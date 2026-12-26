@@ -48,6 +48,23 @@ function getButtonByIcon(iconTestId: string): HTMLButtonElement {
 }
 
 describe("Table", () => {
+  it("keeps room for the longest number a column has shown", () => {
+    const table = (speed: number) => (
+      <ThemeProvider isDark={false}>
+        <Table value={{ name: "lidar", speed }} accessorPath="" />
+      </ThemeProvider>
+    );
+    const minWidth = () => screen.getByTestId("column-header-speed").style.minWidth;
+
+    const { rerender } = render(table(-0.125));
+    const widest = minWidth();
+    expect(widest).toContain("6ch");
+    expect(screen.getByTestId("column-header-name").style.minWidth).toBe("");
+
+    rerender(table(2));
+    expect(minWidth()).toBe(widest);
+  });
+
   describe("empty state", () => {
     it.each([
       ["a number", BasicBuilder.number()],

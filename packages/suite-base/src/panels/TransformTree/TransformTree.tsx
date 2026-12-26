@@ -121,7 +121,7 @@ const INDENT_PX = 12;
 // Matches the cell padding in TransformTree.style.ts: 8px per side, 20px left at a group start.
 const columnWidth = ({ chars, groupStart }: (typeof VALUE_COLUMNS)[number]) =>
   `calc(${chars}ch + ${groupStart ? 28 : 16}px)`;
-// The frame column grows with the deepest shown level so indentation never clips the name.
+// The frame column fits the deepest level, also while it is collapsed: opening a frame moves no column.
 const tableMinWidth = (maxDepth: number) =>
   `calc(${
     FRAME_COLUMN_MIN_CHARS + VALUE_COLUMNS.reduce((sum, column) => sum + column.chars, 0)
@@ -459,7 +459,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
 
   const staticCount = [...known.values()].filter((entry) => staticTopics.has(entry.topic)).length;
   const rootCount = roots.length;
-  const maxDepth = rows.reduce((max, row) => Math.max(max, row.depth), 0);
+  const maxDepth = allRows.reduce((max, row) => Math.max(max, row.depth), 0);
   const warningCount = allRows.reduce((sum, row) => sum + row.warnings.length, 0);
   const warningDetails = allRows
     .flatMap((row) =>

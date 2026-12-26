@@ -46,6 +46,7 @@ const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, cla
   },
   rootFloating: {
     pointerEvents: "none",
+    flexDirection: "column",
     alignItems: "flex-start",
     justifyContent: "flex-start",
     position: "absolute",
@@ -54,7 +55,6 @@ const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, cla
     width: "100%",
     overflow: "hidden",
     zIndex: 1000,
-    gap: spacing(0.75),
     padding: spacing(1.5, 3.75, 4, 4.5),
     paddingTop: `calc(${spacing(1.5)} + ${PANEL_FLOATING_TOOLBAR_HEIGHT})`,
 
@@ -69,10 +69,33 @@ const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, cla
       backdropFilter: "blur(8px)",
       border: `1px solid ${palette.divider}`,
       boxShadow: "0 4px 16px rgb(0 0 0 / 0.18)",
-
-      "&:not(:hover, :focus-within) [data-hide-when-idle]": {
-        display: "none",
-      },
+    },
+    "&:hover [data-floating-add], &:focus-within [data-floating-add]": {
+      opacity: 1,
+      pointerEvents: "auto",
+    },
+  },
+  // Below the series rather than one of their rows, so that it comes and goes without the legend
+  // changing its size
+  floatingAdd: {
+    display: "flex",
+    flex: "none",
+    maxWidth: "100%",
+    marginTop: spacing(0.5),
+    borderRadius: 8,
+    backgroundColor: palette.background.paper,
+    border: `1px solid ${palette.divider}`,
+    boxShadow: "0 4px 16px rgb(0 0 0 / 0.18)",
+    opacity: 0,
+    pointerEvents: "none",
+    // Keeps the pointer on the legend while it crosses the gap
+    position: "relative",
+    "&::before": {
+      content: "''",
+      position: "absolute",
+      insetInline: 0,
+      bottom: "100%",
+      height: spacing(0.75),
     },
   },
   rootLeft: {
@@ -282,6 +305,29 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
   const valuesBySeriesIndex = hoveredValuesBySeriesIndex ?? currentValuesBySeriesIndex;
   const valueSource = hoveredValuesBySeriesIndex ? "hover" : "current";
 
+  // An empty legend consists of it, so there it always shows
+  const isAddFloating = legendDisplay === "floating" && paths.length > 0;
+  const addRow = (
+    <PlotLegendAddRow
+      editing={editing === "new"}
+      onStartEdit={() => {
+        setEditing("new");
+      }}
+      onEndEdit={endEdit}
+      onAdd={(values) => {
+        savePaths([
+          ...paths,
+          ...values.map((value) => ({
+            value,
+            enabled: true,
+            timestampMethod: "receiveTime" as const,
+          })),
+        ]);
+      }}
+      supportsStreamModifiers={supportsStreamModifiers}
+    />
+  );
+
   return (
     <div
       className={cx(classes.root, {
@@ -293,6 +339,7 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
       <div
         ref={gridRef}
         className={classes.grid}
+        data-testid="plot-legend"
         style={{
           height: legendDisplay === "top" ? Math.round(sidebarDimension) : undefined,
           width: legendDisplay === "left" ? Math.round(sidebarDimension) : undefined,
@@ -319,26 +366,13 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
             valueSource={valueSource}
           />
         ))}
-        <PlotLegendAddRow
-          editing={editing === "new"}
-          hideWhenIdle={paths.length > 0}
-          onStartEdit={() => {
-            setEditing("new");
-          }}
-          onEndEdit={endEdit}
-          onAdd={(values) => {
-            savePaths([
-              ...paths,
-              ...values.map((value) => ({
-                value,
-                enabled: true,
-                timestampMethod: "receiveTime" as const,
-              })),
-            ]);
-          }}
-          supportsStreamModifiers={supportsStreamModifiers}
-        />
+        {!isAddFloating && addRow}
       </div>
+      {isAddFloating && (
+        <div className={classes.floatingAdd} data-floating-add>
+          {addRow}
+        </div>
+      )}
       {legendDisplay !== "floating" && (
         <div
           className={cx(
