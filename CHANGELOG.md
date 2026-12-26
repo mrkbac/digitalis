@@ -11,7 +11,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 ## 2026-12-25
 
 - Plot follows your fingers when you drag or pinch it on a phone instead of falling behind. In an emulated phone test with 6 series at 200 Hz, a pinch went from 8 to 36 chart updates per second. Dragging State Transitions keeps up on slow devices too. [#906](https://github.com/mrkbac/digitalis/pull/906) [#910](https://github.com/mrkbac/digitalis/pull/910)
-- Playback does less work: panels update at most once per screen frame, tables, logs, and small charts redraw less, and **Topic health** and **Source info** use no CPU while a recording is paused. [#909](https://github.com/mrkbac/digitalis/pull/909) [#908](https://github.com/mrkbac/digitalis/pull/908)
+- Playback does less work: panels update at most once per screen frame, tables, logs, and small charts redraw less, and **Topic health** and **Source info** stop redrawing while a recording is paused. [#909](https://github.com/mrkbac/digitalis/pull/909) [#908](https://github.com/mrkbac/digitalis/pull/908)
 - **Recently deleted** in the Layouts sidebar brings back deleted layouts that were synced, and **Older versions** in a layout's menu goes back to an earlier save. The organization server keeps deleted layouts and older versions for 30 days. [#903](https://github.com/mrkbac/digitalis/pull/903)
 - Permanently delete a layout and all its older versions from **Recently deleted**, or a single version from **Older versions**, for example one that contains an access token. Both ask first, because this can't be undone. [#905](https://github.com/mrkbac/digitalis/pull/905)
 
