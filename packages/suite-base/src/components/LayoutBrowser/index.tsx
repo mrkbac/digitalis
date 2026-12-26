@@ -5,22 +5,17 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  Alert,
-  Button,
-  Divider,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
-} from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import { Alert, Button, Divider, IconButton, MenuItem } from "@mui/material";
 import * as _ from "lodash-es";
 import { useSnackbar } from "notistack";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAsyncFn } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { LayoutTemplateMenu } from "@digitalis/suite-base/components/LayoutTemplates";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
@@ -232,9 +227,8 @@ export default function LayoutBrowser({
   }, [setSharedSectionExpanded]);
 
   const [templateMenuAnchor, setTemplateMenuAnchor] = useState<HTMLElement | undefined>();
-  const openTemplateMenu = (event: React.MouseEvent<HTMLElement>) => {
-    setTemplateMenuAnchor(event.currentTarget);
-  };
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
 
   const createNewLayout = useCallbackWithToast(async () => {
     const now = currentDateForStorybook ?? new Date();
@@ -379,44 +373,71 @@ export default function LayoutBrowser({
       )}
       {confirmModal}
       <Stack fullHeight gap={1} style={{ pointerEvents: pendingMultiAction ? "none" : "auto" }}>
-        <List className={classes.actionList} disablePadding>
-          <ListItem disablePadding>
-            <ListItemButton onClick={createNewLayout}>
-              <ListItemText data-testid="create-new-layout" disableTypography>
-                Create new layout
-              </ListItemText>
-            </ListItemButton>
-          </ListItem>
-          <ListItem disablePadding>
-            <ListItemButton onClick={openTemplateMenu}>
-              <ListItemText data-testid="layout-from-template" disableTypography>
-                {t("fromTemplate")}…
-              </ListItemText>
-            </ListItemButton>
-          </ListItem>
-          <ListItem disablePadding>
-            <ListItemButton onClick={importLayout}>
-              <ListItemText data-testid="import-layout" disableTypography>
-                Import from file…
-              </ListItemText>
-            </ListItemButton>
-          </ListItem>
-          {restorableStorage && (
-            <ListItem disablePadding>
-              <ListItemButton
+        <div className={classes.actions}>
+          <Button
+            variant="outlined"
+            color="inherit"
+            size="small"
+            startIcon={<AddIcon />}
+            className={classes.newLayout}
+            data-testid="create-new-layout"
+            onClick={createNewLayout}
+          >
+            {t("newLayout")}
+          </Button>
+          <IconButton
+            ref={moreRef}
+            size="small"
+            title={t("moreActions")}
+            aria-label={t("moreActions")}
+            aria-haspopup="menu"
+            aria-expanded={isMoreOpen}
+            onClick={() => {
+              setIsMoreOpen(true);
+            }}
+          >
+            <MoreVertIcon fontSize="small" />
+          </IconButton>
+          <Menu
+            open={isMoreOpen}
+            anchorEl={moreRef.current}
+            onClose={() => {
+              setIsMoreOpen(false);
+            }}
+          >
+            <MenuItem
+              data-testid="layout-from-template"
+              onClick={() => {
+                setIsMoreOpen(false);
+                setTemplateMenuAnchor(moreRef.current ?? undefined);
+              }}
+            >
+              {t("fromTemplate")}…
+            </MenuItem>
+            <MenuItem
+              data-testid="import-layout"
+              onClick={() => {
+                setIsMoreOpen(false);
+                void importLayout();
+              }}
+            >
+              {t("importFromFile")}…
+            </MenuItem>
+            {restorableStorage && <Divider />}
+            {restorableStorage && (
+              <MenuItem
+                data-testid="recently-deleted"
                 disabled={!state.online}
                 onClick={() => {
+                  setIsMoreOpen(false);
                   setIsDeletedOpen(true);
                 }}
               >
-                <ListItemText data-testid="recently-deleted" disableTypography>
-                  {tRestore("recentlyDeleted")}…
-                </ListItemText>
-              </ListItemButton>
-            </ListItem>
-          )}
-        </List>
-        <Divider variant="middle" />
+                {tRestore("recentlyDeleted")}…
+              </MenuItem>
+            )}
+          </Menu>
+        </div>
         <LayoutSection
           {...sectionProps}
           title={layoutManager.supportsSharing ? personalTitle : undefined}
