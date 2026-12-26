@@ -102,11 +102,12 @@ export default function PanelSettings({
   // the Tab panel itself was selected (clicking its tab strip), show the first panel of that tab.
   const singleId = selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined;
   // A narrow window shows one panel, whichever tab it is in, and goes to any panel once selected.
-  const shownPanelId = useShownPanelStore((state) => (inWindow ? undefined : state.shownPanelId));
-  const reachablePanelIds = useMemo(
-    () => (shownPanelId != undefined && data ? getLeafPanelIds(data) : visiblePanelIds),
-    [data, shownPanelId, visiblePanelIds],
-  );
+  // Other layouts (a guide demo's, the one loaded before) don't have that panel.
+  const narrowPanelId = useShownPanelStore((state) => (inWindow ? undefined : state.shownPanelId));
+  const leafPanelIds = useMemo(() => (data ? getLeafPanelIds(data) : []), [data]);
+  const shownPanelId =
+    narrowPanelId != undefined && leafPanelIds.includes(narrowPanelId) ? narrowPanelId : undefined;
+  const reachablePanelIds = shownPanelId != undefined ? leafPanelIds : visiblePanelIds;
   const needsFallback =
     selectedPanelIds.length === 0 ||
     (singleId != undefined &&

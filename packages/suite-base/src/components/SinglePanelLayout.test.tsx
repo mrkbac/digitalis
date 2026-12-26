@@ -287,6 +287,27 @@ describe("SinglePanelLayout", () => {
       expect(shownTab()).toBe("A");
     });
 
+    it("leaves the settings of another layout, such as a guide demo's, on its own panel", async () => {
+      const onSelect = vi.fn();
+      function DemoSpy() {
+        onSelect(useSelectedPanels().selectedPanelIds);
+        return undefined;
+      }
+      const { rerender } = render(<>{app({ isSettingsOpen: false })}</>, { wrapper: Wrapper });
+      await screen.findByText("A content");
+
+      rerender(
+        <>
+          {app({ isSettingsOpen: false })}
+          <MockCurrentLayoutProvider initialState={{ layout: { panels: ["A!demo"] } }}>
+            <DemoSpy />
+            <PanelSettings />
+          </MockCurrentLayoutProvider>
+        </>,
+      );
+      expect(onSelect).toHaveBeenLastCalledWith(["A!demo"]);
+    });
+
     it("follows a panel selected while it is open", async () => {
       render(app({ isSettingsOpen: true }), { wrapper: Wrapper });
       await screen.findByText("A content");
