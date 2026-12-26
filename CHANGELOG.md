@@ -5,7 +5,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 ## 2026-12-26
 
 - On phones, the settings sidebar opens on the panel in view instead of the layout's first panel. Transform Tree shows full frame names on touchscreens, and a panel guide's live demo loads its settings again. [#912](https://github.com/mrkbac/digitalis/pull/912) [#911](https://github.com/mrkbac/digitalis/pull/911) [#917](https://github.com/mrkbac/digitalis/pull/917)
-- Every control has an accessible name, keyboard focus is always visible, and faint low-contrast text is gone. [#916](https://github.com/mrkbac/digitalis/pull/916)
+- Screen readers name many more controls, such as settings fields, sliders and the playback time, keyboard focus is visible on text fields and the 3D view, and tabs and hidden settings rows are no longer drawn faded. [#916](https://github.com/mrkbac/digitalis/pull/916)
 - Rows, columns, and legends in panels, and the playback bar and tabs, stay in place while their contents change. Topic colors stay readable and also appear on hidden topics. [#914](https://github.com/mrkbac/digitalis/pull/914) [#913](https://github.com/mrkbac/digitalis/pull/913) [#915](https://github.com/mrkbac/digitalis/pull/915)
 
 ## 2026-12-25
