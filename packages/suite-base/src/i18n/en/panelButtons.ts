@@ -120,6 +120,7 @@ export const panelButtons = {
   stackTitleBars: { title: "Show title bars" },
   tabAdd: { title: "New tab" },
   tabClose: { title: "Close tab" },
+  stateTransitionsPlaybackBar: { title: "Show on playback bar" },
   stateTransitionsDeleteSeries: { title: "Delete series" },
   stateTransitionsCopyImage: { title: "Copy image" },
   stateTransitionsSavePng: { title: "Save as PNG" },

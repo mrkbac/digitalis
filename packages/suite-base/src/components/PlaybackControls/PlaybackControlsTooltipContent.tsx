@@ -25,6 +25,7 @@ import {
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { customTypography } from "@digitalis/theme";
 
+import type { PinnedStateInfo } from "./PinnedState/types";
 import { THUMBNAIL_WIDTH } from "./scrubPreview";
 
 type PlaybackControlsTooltipItem =
@@ -84,9 +85,11 @@ function Thumbnail({ bitmap, className }: { bitmap: ImageBitmap; className: stri
 
 export function PlaybackControlsTooltipContent(params: {
   stamp: Time;
+  /** The pinned state then */
+  state?: PinnedStateInfo;
   thumbnail?: ImageBitmap;
 }): null | React.JSX.Element {
-  const { stamp, thumbnail } = params;
+  const { stamp, state, thumbnail } = params;
   const { timeFormat, formatTime, formatDate } = useAppTimeFormat();
   const hoveredEvents = useTimelineInteractionState(selectHoveredEvents);
   const startTime = useMessagePipeline(selectStartTime);
@@ -100,6 +103,11 @@ export function PlaybackControlsTooltipContent(params: {
   const timeFromStart = subtractTimes(stamp, startTime);
 
   const tooltipItems: PlaybackControlsTooltipItem[] = [];
+
+  if (state) {
+    tooltipItems.push({ type: "item", title: state.name, value: state.label });
+    tooltipItems.push({ type: "divider" });
+  }
 
   if (!_.isEmpty(hoveredEvents)) {
     Object.values(hoveredEvents).forEach(({ event }) => {

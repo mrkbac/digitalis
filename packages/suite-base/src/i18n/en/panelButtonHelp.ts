@@ -152,6 +152,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
     "Shows or hides the title bars of the panels in the stack. Hidden ones still show while you point at a panel.",
   tabAdd: "Adds an empty tab and switches to it; pick its panels from the list shown in the tab.",
   tabClose: "Shown on a hovered tab: removes it and its panels.",
+  stateTransitionsPlaybackBar:
+    "Next to each series in the legend: colors the playback bar by its state, also while this panel is hidden. One series at a time.",
   stateTransitionsDeleteSeries: "Next to each series in the legend: removes it from the panel.",
   stateTransitionsCopyImage: "Copies the chart with its series names to the clipboard as an image.",
   stateTransitionsSavePng: "Saves the chart with its series names as a PNG file.",

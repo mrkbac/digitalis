@@ -77,6 +77,7 @@ export const selectGetBatchIterator = (ctx: Ctx): Ctx["getBatchIterator"] => ctx
 export const selectGetMessageAtTime = (ctx: Ctx): Ctx["getMessageAtTime"] => ctx.getMessageAtTime;
 export const selectHasLiveHistory = (ctx: Ctx): boolean =>
   ctx.playerState.capabilities.includes(PLAYER_CAPABILITIES.liveHistory);
+export const selectSetSubscriptions = (ctx: Ctx): Ctx["setSubscriptions"] => ctx.setSubscriptions;
 export const selectInspectionIterator = (ctx: Ctx): Ctx["getInspectionIterator"] =>
   ctx.getInspectionIterator;
 export const selectSortedTopics = (ctx: Ctx): Ctx["sortedTopics"] => ctx.sortedTopics;
