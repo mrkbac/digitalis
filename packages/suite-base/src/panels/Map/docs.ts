@@ -144,7 +144,7 @@ const docs: PanelDocs = {
       intro: "Show a GeoJSON, GPX or KML file next to the recorded track.",
       steps: [
         "Open the panel's **More** menu and click **Open GeoJSON, GPX or KML…**.",
-        "Pick the file. It becomes the top layer in **Settings › Map layers**.",
+        "Pick the file. A new one becomes the top layer in **Settings › Map layers**.",
         "Set its **Color** there, for files that bring no colors.",
       ],
     },

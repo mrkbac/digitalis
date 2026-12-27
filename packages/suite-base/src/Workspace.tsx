@@ -28,6 +28,7 @@ import {
 } from "react";
 
 import { pushAll } from "@digitalis/den/collection";
+import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { useStyles } from "@digitalis/suite-base/Workspace.style";
@@ -89,6 +90,7 @@ import VariablesList from "@digitalis/suite-base/components/VariablesList";
 import { WorkspaceDialogs } from "@digitalis/suite-base/components/WorkspaceDialogs";
 import { useAnyPanelWindowOpen } from "@digitalis/suite-base/components/panelWindowStore";
 import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
+import { SESSION_STORAGE_NARROW_SIDEBAR } from "@digitalis/suite-base/constants/browserStorageKeys";
 import { EventsStore, useEvents } from "@digitalis/suite-base/context/EventsContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
@@ -119,10 +121,14 @@ import { WorkspaceProps } from "@digitalis/suite-base/types";
 import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import useBroadcast from "@digitalis/suite-base/util/broadcast/useBroadcast";
+import { recordingName } from "@digitalis/suite-base/util/compareSides";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { lastFileToRestore } from "@digitalis/suite-base/util/lastFileSource";
 import { basename, extname } from "@digitalis/suite-base/util/path";
 import { pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
+import { recentFileTitle } from "@digitalis/suite-base/util/recentSources";
+import { offerPickAgain, REOPEN_LAST_FILE_KEY } from "@digitalis/suite-base/util/reopenFiles";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
 
 import { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
@@ -174,6 +180,26 @@ const selectWorkspaceRightSidebarItem = (store: WorkspaceContextStore) => store.
 const selectWorkspaceRightSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.right.open;
 const selectWorkspaceRightSidebarSize = (store: WorkspaceContextStore) => store.sidebars.right.size;
 
+function readNarrowSidebar(): string | undefined {
+  try {
+    return sessionStorage.getItem(SESSION_STORAGE_NARROW_SIDEBAR) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeNarrowSidebar(page: "left" | "right" | "" | undefined): void {
+  try {
+    if (page == undefined) {
+      sessionStorage.removeItem(SESSION_STORAGE_NARROW_SIDEBAR);
+    } else {
+      sessionStorage.setItem(SESSION_STORAGE_NARROW_SIDEBAR, page);
+    }
+  } catch {
+    // Blocked storage: a reload starts on the panels
+  }
+}
+
 /** The app state a launch link asks for (a PWA protocol launch carries it in `protocol`). */
 function deepLinkUrlState(deepLink: string) {
   const url = new URL(deepLink);
@@ -216,7 +242,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
   const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
-  const { availableSources, selectSource } = usePlayerSelection();
+  const { availableSources, selectSource, selectedRecordings, selectedCompare } =
+    usePlayerSelection();
   const playerPresence = useMessagePipeline(selectPlayerPresence);
   const { alertCount, highestSeverity } = useAlertCount();
 
@@ -246,7 +273,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const layoutManager = useLayoutManager();
   const { parseAndInstallLayout } = useLayoutTransfer();
 
-  const { enqueueSnackbar } = useSnackbar();
+  const { enqueueSnackbar, closeSnackbar } = useSnackbar();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
 
   // A narrow window shows a sidebar as a page over the panels: it starts on the panels, and
@@ -256,8 +283,11 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   // Swapping layouts would remount the panels and close their popped-out windows
   const panelWindowOpen = useAnyPanelWindowOpen();
   const lastSidebars = useRef({ narrow: false, left: false, right: false, dataSourceDialog });
+  const sidebarsStarted = useRef(false);
   useEffect(() => {
     const last = lastSidebars.current;
+    const isStart = !sidebarsStarted.current;
+    sidebarsStarted.current = true;
     lastSidebars.current = {
       narrow,
       left: leftSidebarOpen,
@@ -268,8 +298,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       return;
     }
     if (!last.narrow) {
-      sidebarActions.left.setOpen(false);
-      sidebarActions.right.setOpen(false);
+      // After a reload, the page this tab was on
+      const page = isStart ? readNarrowSidebar() : undefined;
+      sidebarActions.left.setOpen(page === "left");
+      sidebarActions.right.setOpen(page === "right");
     } else if (leftSidebarOpen && rightSidebarOpen) {
       sidebarActions[last.left ? "left" : "right"].setOpen(false);
     } else if (
@@ -281,6 +313,12 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       sidebarActions.right.setOpen(false);
     }
   }, [narrow, leftSidebarOpen, rightSidebarOpen, dataSourceDialog, sidebarActions]);
+  // After the effect above, which reads what the last page load wrote
+  useEffect(() => {
+    writeNarrowSidebar(
+      narrow ? (rightSidebarOpen ? "right" : leftSidebarOpen ? "left" : "") : undefined,
+    );
+  }, [narrow, leftSidebarOpen, rightSidebarOpen]);
 
   const { handleFiles } = useHandleFiles({
     availableSources,
@@ -326,13 +364,28 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       playerPresence === PlayerPresence.INITIALIZING
     ) {
       dialogActions.dataSource.close();
+      closeSnackbar(REOPEN_LAST_FILE_KEY);
     } else if (
       playerPresence === PlayerPresence.NOT_PRESENT &&
       last !== PlayerPresence.NOT_PRESENT
     ) {
       dialogActions.dataSource.open("start");
     }
-  }, [dialogActions.dataSource, playerPresence]);
+  }, [closeSnackbar, dialogActions.dataSource, playerPresence]);
+
+  // A file opened without a handle (some browsers give none) can't come back by itself after a
+  // reload. PlayerManager restores the others.
+  const openFileRef = useLatest(dialogActions.openFile.open);
+  useEffect(() => {
+    const lastFile = lastFileToRestore();
+    if (lastFile?.needsPick === true) {
+      offerPickAgain(lastFile.title, () => {
+        openFileRef.current().catch((error: unknown) => {
+          log.error(error);
+        });
+      });
+    }
+  }, [openFileRef]);
 
   useEffect(() => {
     // Focus on page load to enable keyboard interaction.
@@ -576,8 +629,13 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         }
       : undefined,
   );
-  const [unappliedTime, setUnappliedTime] = useState<{ time?: Time; previousPlayerId?: string }>(
-    targetUrlState ? { time: targetUrlState.time } : {},
+  const [unappliedTime, setUnappliedTime] = useState<{
+    time?: Time;
+    previousPlayerId?: string;
+    /** After a reload: the local file the time belongs to, as titled in lastFileSource */
+    fileTitle?: string;
+  }>(() =>
+    targetUrlState ? { time: targetUrlState.time, fileTitle: lastFileToRestore()?.title } : {},
   );
 
   // Replacing a player changes the pipeline getter; it must not replay the source launch.
@@ -827,6 +885,18 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       return;
     }
 
+    if (unappliedTime.fileTitle != undefined) {
+      const names = (selectedRecordings ?? []).map(recordingName);
+      if (
+        unappliedTime.fileTitle !== recentFileTitle(names) &&
+        unappliedTime.fileTitle !== recentFileTitle(names, selectedCompare)
+      ) {
+        // The user opened something else instead: it starts like any other recording
+        setUnappliedTime({});
+        return;
+      }
+    }
+
     log.debug(`Seeking to url time:`, unappliedTime.time);
     seek(unappliedTime.time);
     setUnappliedTime({ time: undefined });
@@ -836,7 +906,17 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         play?.();
       }
     }
-  }, [getMessagePipeline, play, playerId, playerPresence, resumeSource, seek, unappliedTime]);
+  }, [
+    getMessagePipeline,
+    play,
+    playerId,
+    playerPresence,
+    resumeSource,
+    seek,
+    selectedCompare,
+    selectedRecordings,
+    unappliedTime,
+  ]);
 
   useSeekTimeFromCLI();
 

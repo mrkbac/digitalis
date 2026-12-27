@@ -31,7 +31,7 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   mapGoTo:
     "Moves the map to pasted coordinates, a full plus code or a map link, and pins the place. Pauses following a topic.",
   mapOpenFile:
-    "Shows a file from your device as a map layer. The layout remembers it in this browser only.",
+    "Shows a file from your device as a map layer. It stays in this browser until you sign out; the layout keeps only its name.",
   mapCopyImage: "Copies the map as shown to the clipboard, with its legends and the map credits.",
   mapSavePng: "Saves the same picture as a PNG file.",
   mapDownloadGeoJson:

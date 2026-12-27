@@ -74,6 +74,7 @@ import {
   rememberHandle,
   remoteCompareNames,
 } from "@digitalis/suite-base/util/compareSides";
+import { lastFileToRestore, writeLastFile } from "@digitalis/suite-base/util/lastFileSource";
 import {
   connectionRecentArgs,
   RECENTS_PREVIEW_COUNT,
@@ -81,7 +82,11 @@ import {
   recentFileTitle,
   urlsOf,
 } from "@digitalis/suite-base/util/recentSources";
-import { canReadHandles, offerReopen } from "@digitalis/suite-base/util/reopenFiles";
+import {
+  canReadHandles,
+  offerReopen,
+  REOPEN_LAST_FILE_KEY,
+} from "@digitalis/suite-base/util/reopenFiles";
 import { takeSourcePick } from "@digitalis/suite-base/util/sourcePick";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -89,48 +94,9 @@ import { useTrustedUserScripts } from "./useTrustedUserScripts";
 
 const log = Logger.getLogger(__filename);
 
-// Per tab, so a reload reopens the file that tab had open
-const LAST_FILE_SOURCE_KEY = "lichtblick.lastFileSource";
-// `recentId` is the recent entry it was opened as; entries stored before it existed match by title
-type LastFileSource = { sourceId: string; title: string; recentId?: string };
-
-// Reopening on reload is a convenience: blocked storage or a bad value must not break the app
 /** Starts loading a source's player code without waiting; a failure surfaces when it opens */
 function prefetch(source: IDataSourceFactory): void {
   source.prefetch?.().catch(() => {});
-}
-
-function readLastFile(): LastFileSource | undefined {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(LAST_FILE_SOURCE_KEY) ?? "null") as unknown;
-    if (
-      typeof value === "object" &&
-      value != undefined &&
-      "sourceId" in value &&
-      typeof value.sourceId === "string" &&
-      "title" in value &&
-      typeof value.title === "string"
-    ) {
-      const recentId =
-        "recentId" in value && typeof value.recentId === "string" ? value.recentId : undefined;
-      return { sourceId: value.sourceId, title: value.title, recentId };
-    }
-  } catch (err: unknown) {
-    log.warn("Unable to read last file source", err);
-  }
-  return undefined;
-}
-
-function writeLastFile(lastFile: LastFileSource | undefined): void {
-  try {
-    if (lastFile) {
-      sessionStorage.setItem(LAST_FILE_SOURCE_KEY, JSON.stringify(lastFile) ?? "");
-    } else {
-      sessionStorage.removeItem(LAST_FILE_SOURCE_KEY);
-    }
-  } catch (err: unknown) {
-    log.warn("Unable to store last file source", err);
-  }
 }
 
 type PlayerManagerProps = {
@@ -648,7 +614,7 @@ export default function PlayerManager(
 
               setPlayer(initialized.player);
 
-              // Only handles can be reopened after a reload
+              // Only handles can be reopened after a reload; for other files Workspace asks the user
               if (handles) {
                 const title = recentFileTitle(
                   handles.map((h) => (typeof h === "string" ? recordingName(h) : h.name)),
@@ -664,7 +630,12 @@ export default function PlayerManager(
                 setCurrentRecentId(recentId);
                 writeLastFile({ sourceId: foundSource.id, title, recentId });
               } else {
-                writeLastFile(undefined);
+                writeLastFile({
+                  sourceId: foundSource.id,
+                  // Picking them again opens them merged, so without the sides of a comparison
+                  title: recentFileTitle(files.map(recordingName)),
+                  needsPick: true,
+                });
               }
               return;
             }
@@ -722,10 +693,8 @@ export default function PlayerManager(
     if (selectionSeq.current !== 0) {
       return;
     }
-    const lastFile = readLastFile();
-    // A link that opens a source or a catalog asked for that instead.
-    const params = new URL(window.location.href).searchParams;
-    if (!lastFile || params.has("ds") || params.has("catalog")) {
+    const lastFile = lastFileToRestore();
+    if (!lastFile || lastFile.needsPick === true) {
       return;
     }
     // By title when the id is gone: another tab re-opened the same file and stored its own id
@@ -751,7 +720,7 @@ export default function PlayerManager(
       if (readable) {
         reopen();
       } else {
-        offerReopen(recent.title, reopen);
+        offerReopen(recent.title, reopen, REOPEN_LAST_FILE_KEY);
       }
     })();
   }, [recentsLoaded, recents, openSourceRef]);

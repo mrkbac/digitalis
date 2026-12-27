@@ -3,10 +3,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { Schemas, fetchCurrentSession } from "@digitalis/suite-base/api/organization/client";
-import { startSilentLogin } from "@digitalis/suite-base/api/organization/oidc";
+import { logout, startSilentLogin } from "@digitalis/suite-base/api/organization/oidc";
+import * as mapCache from "@digitalis/suite-base/panels/Map/mapCache";
+import { openedFiles } from "@digitalis/suite-base/panels/Map/openedFiles";
 
 import { useOrganizationSession } from "./OrganizationContext";
 
@@ -18,6 +20,7 @@ vi.mock("@digitalis/suite-base/api/organization/client", async (importOriginal) 
 vi.mock("@digitalis/suite-base/api/organization/oidc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@digitalis/suite-base/api/organization/oidc")>()),
   startSilentLogin: vi.fn(),
+  logout: vi.fn(),
 }));
 
 const API_URL = "https://api.example.com";
@@ -49,6 +52,25 @@ describe("useOrganizationSession", () => {
       expect(fetchSession).toHaveBeenCalledTimes(2);
     });
     expect(result.current).toMatchObject({ status: "authenticated", session });
+    expect(console.warn).toHaveBeenCalled();
+    vi.mocked(console.warn).mockClear();
+  });
+
+  it("clears opened map files on sign-out, also when clearing the map cache fails", async () => {
+    await openedFiles.set("id", "content");
+    vi.spyOn(mapCache, "clearMapCache").mockRejectedValueOnce(new Error("denied"));
+    fetchSession.mockResolvedValue({ status: "authenticated", session });
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+    if (result.current.status === "authenticated") {
+      result.current.logout();
+    }
+    await waitFor(() => {
+      expect(logout).toHaveBeenCalledOnce();
+    });
+    expect(await openedFiles.get("id")).toBeUndefined();
     expect(console.warn).toHaveBeenCalled();
     vi.mocked(console.warn).mockClear();
   });
@@ -138,5 +160,137 @@ describe("useOrganizationSession", () => {
     fail(new Error("aborted"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(result.current.status).toBe("authenticated");
+  });
+
+  it.each([
+    { event: "the browser is back online", target: window, type: "online" },
+    { event: "the tab is shown again", target: document, type: "visibilitychange" },
+  ])("tries again when $event, without leaving the page to log in", async ({ target, type }) => {
+    const oidc = { issuer: "https://idp.example", clientId: "app", scopes: [], silentLogin: true };
+    vi.mocked(startSilentLogin).mockClear();
+    fetchSession.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(result.current.status).toBe("unavailable");
+    });
+
+    fetchSession.mockResolvedValueOnce({ status: "unauthenticated", oidc });
+    act(() => {
+      target.dispatchEvent(new Event(type));
+    });
+
+    await waitFor(() => {
+      expect(result.current).toMatchObject({
+        status: "unauthenticated",
+        login: expect.any(Function),
+      });
+    });
+    expect(startSilentLogin).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalled();
+    vi.mocked(console.warn).mockClear();
+  });
+
+  it("offers to log in instead of swapping the layouts when a retry finds a session", async () => {
+    fetchSession.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const first = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(first.result.current.status).toBe("unavailable");
+    });
+
+    fetchSession.mockResolvedValueOnce({ status: "authenticated", session });
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => {
+      expect(first.result.current).toMatchObject({
+        status: "unauthenticated",
+        login: expect.any(Function),
+      });
+    });
+    first.unmount();
+
+    // The page loaded again, as its login does
+    fetchSession.mockReturnValueOnce(new Promise(() => {}));
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+    expect(result.current).toMatchObject({ status: "authenticated", session });
+    expect(console.warn).toHaveBeenCalled();
+    vi.mocked(console.warn).mockClear();
+  });
+
+  it("asks again when the browser comes online while the first request is failing", async () => {
+    let fail: (error: Error) => void = () => {};
+    fetchSession.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    fetchSession.mockResolvedValueOnce({ status: "authenticated", session });
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+
+    window.dispatchEvent(new Event("online"));
+    fail(new TypeError("Failed to fetch"));
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+  });
+
+  describe("when the browser comes online while an app on a saved session is starting", () => {
+    async function startOnSavedSession() {
+      fetchSession.mockResolvedValueOnce({ status: "authenticated", session });
+      const first = renderHook(() => useOrganizationSession(API_URL));
+      await waitFor(() => {
+        expect(first.result.current.status).toBe("authenticated");
+      });
+      first.unmount();
+
+      let fail: (error: Error) => void = () => {};
+      fetchSession.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      const { result } = renderHook(() => useOrganizationSession(API_URL));
+      return {
+        result,
+        comeOnline: () => {
+          window.dispatchEvent(new Event("online"));
+          fail(new TypeError("Failed to fetch"));
+        },
+      };
+    }
+
+    it("keeps the running session when the second answer has another one", async () => {
+      const { result, comeOnline } = await startOnSavedSession();
+      const initial = result.current;
+      const changed = { ...session, user: { id: "user-1", displayName: "Renamed" } };
+      fetchSession.mockResolvedValueOnce({ status: "authenticated", session: changed });
+
+      comeOnline();
+
+      await waitFor(() => {
+        expect(localStorage.getItem("lichtblick.organization.session")).toContain("Renamed");
+      });
+      expect(result.current).toBe(initial);
+    });
+
+    it("offers to log in without leaving the page when the login has ended", async () => {
+      const oidc = {
+        issuer: "https://idp.example",
+        clientId: "app",
+        scopes: [],
+        silentLogin: true,
+      };
+      vi.mocked(startSilentLogin).mockClear();
+      const { result, comeOnline } = await startOnSavedSession();
+      fetchSession.mockResolvedValueOnce({ status: "unauthenticated", oidc });
+
+      comeOnline();
+
+      await waitFor(() => {
+        expect(result.current.status).toBe("unauthenticated");
+      });
+      expect(startSilentLogin).not.toHaveBeenCalled();
+    });
   });
 });

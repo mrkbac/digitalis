@@ -4,7 +4,12 @@
 
 import JSZip from "jszip";
 
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+
 import { loadGeodata, openGeodataFile, parseGeodata } from "./geodataFile";
+import { clearOpenedFiles } from "./openedFiles";
+
+vi.mock("@digitalis/suite-base/util/httpProxy", () => ({ proxiedFetch: vi.fn() }));
 
 const encode = (text: string) => new TextEncoder().encode(text).buffer;
 const point = (coordinates: unknown, properties: unknown = {}) => ({
@@ -80,6 +85,13 @@ describe("parseGeodata", () => {
   it.each([
     ["other text", encode("lat,lon\n1,2"), "Not a GeoJSON, GPX or KML file"],
     ["other JSON", json({ layout: 1 }), "Not a GeoJSON, GPX or KML file"],
+    ["an unknown kind of place", json({ type: "Spot", coordinates: [8, 47] }), "Not a GeoJSON"],
+    [
+      "only unknown kinds of places",
+      json({ type: "Feature", geometry: { type: "Spot", coordinates: [8, 47] }, properties: {} }),
+      "no points",
+    ],
+    ["features that aren't a list", json({ type: "FeatureCollection" }), "Not a GeoJSON"],
     ["other XML", encode("<svg/>"), "Not a GeoJSON, GPX or KML file"],
     ["a file without places", json({ type: "FeatureCollection", features: [] }), "no points"],
     ["projected coordinates", json(point([500_000, 5_200_000])), "aren't longitude and latitude"],
@@ -91,6 +103,40 @@ describe("parseGeodata", () => {
   ])("rejects %s", async (_name, content, message) => {
     await expect(parseGeodata(content)).rejects.toThrow(message);
   });
+
+  it.each([
+    "urn:ogc:def:crs:OGC:1.3:CRS84",
+    "EPSG:4326",
+    "urn:ogc:def:crs:EPSG::4326",
+    "urn:ogc:def:crs:EPSG:6.6:4326",
+  ])("knows %s as WGS 84", async (name) => {
+    const { bounds } = await parseGeodata(
+      json({ ...point([8, 47]), crs: { properties: { name } } }),
+    );
+    expect(bounds[0]).toEqual([8, 47]);
+  });
+
+  it("stops unpacking an archive that gets too large", async () => {
+    const kmz = await new JSZip()
+      .file("doc.kml", " ".repeat(1_000_000))
+      .generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
+    expect(kmz.byteLength).toBeLessThan(10_000);
+    await expect(parseGeodata(kmz, 500_000)).rejects.toThrow("larger than 0.5 MB");
+  });
+});
+
+describe("loadGeodata", () => {
+  const { signal } = new AbortController();
+
+  it("reads a file from a server, unless it is too large", async () => {
+    vi.mocked(proxiedFetch).mockResolvedValueOnce(new Response(KML));
+    const { features } = await loadGeodata("https://example.com/a.kml", signal);
+    expect(features.features).toHaveLength(1);
+
+    const headers = { "content-length": "100000001" };
+    vi.mocked(proxiedFetch).mockResolvedValueOnce(new Response(KML, { headers }));
+    await expect(loadGeodata("https://example.com/b.kml", signal)).rejects.toThrow("100 MB");
+  });
 });
 
 describe("openGeodataFile", () => {
@@ -100,6 +146,18 @@ describe("openGeodataFile", () => {
     const { url, geodata } = await openGeodataFile(file);
     expect(await loadGeodata(url, signal)).toEqual(geodata);
     expect((await openGeodataFile(file)).url).toBe(url);
-    await expect(loadGeodata("map-file:other", signal)).rejects.toThrow("another browser");
+    await expect(loadGeodata("map-file:other", signal)).rejects.toThrow("does not have");
+  });
+
+  it("names a file the same without a secure context, and forgets it once cleared", async () => {
+    const { signal } = new AbortController();
+    const file = { arrayBuffer: async () => encode(KML) } as File;
+    const { url } = await openGeodataFile(file);
+    vi.stubGlobal("crypto", {});
+    expect((await openGeodataFile(file)).url).toBe(url);
+    vi.unstubAllGlobals();
+
+    await clearOpenedFiles();
+    await expect(loadGeodata(url, signal)).rejects.toThrow("does not have");
   });
 });

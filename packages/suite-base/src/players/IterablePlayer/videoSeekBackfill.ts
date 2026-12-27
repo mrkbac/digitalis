@@ -100,6 +100,7 @@ export async function readVideoGopForSeekTarget(
       start: fromNanoSec(startNs),
       end: fromNanoSec(endNs),
       consumptionType: "full",
+      abort: getAbortSignal(),
     })) {
       if (getAbortSignal()?.aborted === true) {
         return [];
