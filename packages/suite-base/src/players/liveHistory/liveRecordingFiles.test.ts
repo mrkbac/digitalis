@@ -179,18 +179,30 @@ describe("LiveRecordingFiles", () => {
   );
 
   it("reads on in the next file when the one a page ended in was evicted", async () => {
-    const one = await record([1, 1].map((sec, i) => ({ topic: "/a", sec, value: { v: i } })));
-    const two = await record([1, 2].map((sec, i) => ({ topic: "/a", sec, value: { v: 10 + i } })));
+    const parts = [
+      await record([0, 1].map((sec, i) => ({ topic: "/a", sec, value: { v: i } }))),
+      await record([1, 1].map((sec, i) => ({ topic: "/a", sec, value: { v: 10 + i } }))),
+      await record([1, 2].map((sec, i) => ({ topic: "/a", sec, value: { v: 20 + i } }))),
+    ];
     const files = new LiveRecordingFiles(
-      async (file) => await finished(file.name === "one.mcap" ? one.buffer : two.buffer),
+      async (file) => await finished(parts[Number(file.name)]!.buffer),
     );
-    files.files.push({ name: "one.mcap", startNs: SEC }, { name: "two.mcap", startNs: SEC });
+    files.files.push(
+      { name: "0", startNs: 0n },
+      { name: "1", startNs: SEC },
+      { name: "2", startNs: SEC },
+    );
 
-    const first = await files.read(0n, 10n * SEC, ["/a"], 1);
-    await files.drop(["one.mcap"]);
-    const rest = await files.read(0n, 10n * SEC, ["/a"], 1e6, first.next);
+    // Given a page that ended in the second file, evicted while the older first one stays
+    let page = await files.read(0n, 10n * SEC, ["/a"], 1);
+    while (page.next?.file !== "1" || page.messages.length === 0) {
+      page = await files.read(0n, 10n * SEC, ["/a"], 1, page.next);
+    }
+    await files.drop(["1"]);
+    const rest = await files.read(0n, 10n * SEC, ["/a"], 1e6, page.next);
 
-    expect(rest.messages.map((msg) => (msg.message as { v: unknown }).v)).toEqual([10, 11]);
+    // Then only the third file is left to read, from its start
+    expect(rest.messages.map((msg) => (msg.message as { v: unknown }).v)).toEqual([20, 21]);
   });
 
   it.each([

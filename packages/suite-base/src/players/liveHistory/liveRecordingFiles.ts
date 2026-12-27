@@ -120,9 +120,17 @@ export class LiveRecordingFiles {
     const messages: MessageEvent[] = [];
     let bytes = 0;
     let ns = from?.ns ?? startNs;
-    // Not found once it was evicted: then what is left of `files` is read from `ns`.
-    const resumed = this.files.findIndex((file) => file.name === from?.file);
-    for (const file of this.files.slice(Math.max(resumed, 0))) {
+    let files = this.files;
+    if (from) {
+      const resumed = files.findIndex((file) => file.name === from.file);
+      // Evicted since the last page: what followed it starts at `ns` or later. Older files can
+      // still be there (eviction passes over a file in use), and were read already.
+      files =
+        resumed >= 0
+          ? files.slice(resumed)
+          : files.filter((file) => file.startNs != undefined && file.startNs >= from.ns);
+    }
+    for (const file of files) {
       if (file.startNs == undefined || file.startNs > endNs) {
         continue;
       }
