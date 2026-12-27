@@ -165,7 +165,23 @@ describe("<PlacementDetails />", () => {
     const { box, drawFrame } = setup();
     box.part = "gone";
     drawFrame();
-    expect(screen.getByText(/The selected point isn't in this message/)).toBeInTheDocument();
+    expect(screen.getByText(/The selected point isn't drawn in this message/)).toBeInTheDocument();
+  });
+
+  it("doesn't show an object as drawn while its only part is hidden, like a label", () => {
+    const { drawFrame, part } = setup();
+    part.visible = false;
+    drawFrame();
+    expect(screen.getByText("Not drawn at this time.")).toBeInTheDocument();
+  });
+
+  it("shows an adjustment's angles in the same convention as the poses", () => {
+    const { drawFrame, renderer } = setup();
+    renderer.transformTree.frame("base_link")!.offsetEulerDegrees = [30, 0, 40];
+    drawFrame();
+    fireEvent.click(screen.getAllByRole("button", { name: "Samples of base_link in map" })[0]!);
+    // Rx(30) * Rz(40) as roll, pitch, yaw about fixed axes
+    expect(screen.getByTestId("placement")).toHaveTextContent("23.86°-18.75°36.01°");
   });
 
   it("doesn't show an object as drawn once it is hidden while paused", () => {

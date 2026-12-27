@@ -263,6 +263,9 @@ describe("PointsRenderable partPose", () => {
     const points = new PointsRenderable("/points", { topic: "/points" } as BaseUserData, geometry);
     expect(points.partPose(1)).toMatchObject({ position: { x: 1, y: 2, z: 3 } });
 
+    geometry.attributes.position!.setX(0, NaN);
+    expect(points.partPose(0)).toBe("gone");
+
     geometry.resize(1);
     expect(geometry.attributes.position!.count).toBeGreaterThan(1);
     expect(points.partPose(1)).toBe("gone");

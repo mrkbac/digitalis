@@ -32,6 +32,7 @@ import {
   formatRotation,
   Pose,
 } from "../transforms/frameMeasurement";
+import { convertEulerDegrees } from "../transforms/transformOffsets";
 
 /** A moving frame whose transform is held for longer than this is off by 1 m at 10 m/s */
 const LATE_AFTER_NS = 100_000_000n;
@@ -121,6 +122,15 @@ function isVisible(object: THREE.Object3D): boolean {
   return isAllVisible;
 }
 
+/** Whether anything of `renderable` is visible: labels and oversized grids are hidden on their own */
+function hasVisiblePart(renderable: THREE.Object3D): boolean {
+  let hasPart = false;
+  renderable.traverseVisible((node) => {
+    hasPart ||= node.children.length === 0;
+  });
+  return hasPart;
+}
+
 /** Why no lookup placed the selected object in this frame */
 function reasonOf(renderable: THREE.Object3D, object: THREE.Object3D) {
   // Seeks and updates may put new objects in place of the old ones
@@ -176,6 +186,10 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
         note,
         messageTime: (renderable.userData as Partial<typeof renderable.userData>).messageTime,
       };
+      if (next.placement.drawn && !hasVisiblePart(renderable)) {
+        setState({ reason: "placementNotDrawn" });
+        return;
+      }
       setState((previous) => (_.isEqual(previous, next) ? previous : next));
     }, [instanceIndex, name, object, renderable, renderer]),
   );
@@ -326,7 +340,9 @@ function LinkDetails({
           </Typography>
           <Values
             position={offset.xyz.map((value) => formatNumber(value, 3))}
-            angles={offset.rpy.map((value) => formatNumber(value, 2))}
+            angles={convertEulerDegrees(offset.rpy, "intrinsic", DEFAULT_MEASURE_CONVENTION).map(
+              (value) => formatNumber(value, 2),
+            )}
           />
         </>
       )}

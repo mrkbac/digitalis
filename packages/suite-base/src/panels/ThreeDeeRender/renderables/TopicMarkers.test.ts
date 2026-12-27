@@ -209,6 +209,19 @@ describe("TopicMarkers.startFrame", () => {
     expect(renderable.userData).not.toHaveProperty("placement");
   });
 
+  it("gives markers that are deleted and re-added the same objects", () => {
+    const topic = makeTopic();
+    const publish = () => {
+      topic.addMarkerMessage({ ...cube(0, "arm", 2), action: MarkerAction.DELETEALL }, 0n);
+      for (const id of [1, 2, 3]) {
+        topic.addMarkerMessage(cube(id, "arm", 2), 0n);
+      }
+      return [...topic.namespaces.get("ns")!.markersById.values()];
+    };
+    const first = publish();
+    expect(publish().map((marker, i) => marker === first[i])).toEqual([true, true, true]);
+  });
+
   it("keeps recording a pooled marker that a seek moved to a new topic object", () => {
     const place = (topic: TopicMarkers) => {
       new THREE.Scene().add(topic);

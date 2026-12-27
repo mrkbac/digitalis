@@ -35,11 +35,16 @@ const CONSTRUCTORS = {
   [MarkerType.TRIANGLE_LIST]: RenderableTriangleList,
 };
 
+/** First-in-first-out queue made of two stacks: shifting from a long array would copy it */
+type Queue = { incoming: RenderableMarker[]; outgoing: RenderableMarker[] };
+
 /**
- * An object pool for RenderableMarker subclass objects.
+ * An object pool for RenderableMarker subclass objects. Hands them out in the order they were
+ * released, so a topic that deletes and re-adds the same markers gets the same object for each,
+ * which keeps a selected marker selected.
  */
 export class MarkerPool {
-  #renderablesByType = new Map<MarkerType, RenderableMarker[]>();
+  #renderablesByType = new Map<MarkerType, Queue>();
 
   public constructor(private renderer: Renderer) {}
 
@@ -49,9 +54,13 @@ export class MarkerPool {
     marker: Marker,
     receiveTime: bigint | undefined,
   ): RenderableMarker {
-    const renderables = this.#renderablesByType.get(type);
-    if (renderables) {
-      const renderable = renderables.pop();
+    const queue = this.#renderablesByType.get(type);
+    if (queue) {
+      if (queue.outgoing.length === 0) {
+        queue.outgoing = queue.incoming.reverse();
+        queue.incoming = [];
+      }
+      const renderable = queue.outgoing.pop();
       if (renderable) {
         renderable.userData.settingsPath = ["topics", topic];
         renderable.userData.settings = { visible: true, frameLocked: marker.frame_locked };
@@ -67,17 +76,17 @@ export class MarkerPool {
 
   public release(renderable: RenderableMarker): void {
     const type = renderable.userData.marker.type;
-    const renderables = this.#renderablesByType.get(type);
-    if (!renderables) {
-      this.#renderablesByType.set(type, [renderable]);
+    const queue = this.#renderablesByType.get(type);
+    if (!queue) {
+      this.#renderablesByType.set(type, { incoming: [renderable], outgoing: [] });
     } else {
-      renderables.push(renderable);
+      queue.incoming.push(renderable);
     }
   }
 
   public dispose(): void {
-    for (const renderables of this.#renderablesByType.values()) {
-      for (const renderable of renderables) {
+    for (const { incoming, outgoing } of this.#renderablesByType.values()) {
+      for (const renderable of [...incoming, ...outgoing]) {
         renderable.dispose();
       }
     }

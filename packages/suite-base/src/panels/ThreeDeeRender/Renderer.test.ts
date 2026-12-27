@@ -41,6 +41,7 @@ import { Renderable } from "./Renderable";
 import { SceneExtension } from "./SceneExtension";
 import type { SharedMap } from "./SharedMap";
 import { lookupOf, recordLookup } from "./placement";
+import { Urdfs } from "./renderables/Urdfs";
 
 vi.mock("./Picker", async () => {
   const actual = await vi.importActual("./Picker");
@@ -3361,6 +3362,12 @@ describe("Renderer review fixes", () => {
     const moved = new Transform([7, 8, 9], [0, 0, 0, 1]);
     expect(renderer.isStaticSample("a", 10n, Transform.Identity())).toBe(true);
     expect(renderer.isStaticSample("a", 10n, moved)).toBe(false);
+    // Joints of a robot model have no time
+    const urdfs = renderer.sceneExtensions.get(Urdfs.extensionId) as Urdfs;
+    vi.spyOn(urdfs, "hasJointTo").mockImplementation((frameId) => frameId === "joint");
+    expect(renderer.isStaticSample("joint", 0n, moved)).toBe(true);
+    expect(renderer.isStaticSample("joint", 10n, moved)).toBe(false);
+    expect(renderer.isStaticSample("other", 0n, moved)).toBe(false);
 
     renderer.setStaticTransformTopic("/tf_static", { isStatic: false });
 

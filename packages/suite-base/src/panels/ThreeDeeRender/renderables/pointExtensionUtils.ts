@@ -124,6 +124,9 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
     }
     const pose = makePose();
     tempPoint.fromBufferAttribute(position, instanceId);
+    if (!Number.isFinite(tempPoint.x + tempPoint.y + tempPoint.z)) {
+      return "gone"; // e.g. a laser beam without a return
+    }
     pose.position = { x: tempPoint.x, y: tempPoint.y, z: tempPoint.z };
     return pose;
   }
