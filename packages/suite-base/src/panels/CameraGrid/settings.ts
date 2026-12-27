@@ -123,6 +123,12 @@ export function buildSettingsTree(
           input: "boolean",
           value: config.showTimestamps,
         },
+        showTimeDifferences: {
+          label: t("showTimeDifference"),
+          help: t("showTimeDifferenceHelp"),
+          input: "boolean",
+          value: config.showTimeDifferences,
+        },
         linkZoom: {
           label: t("linkZoom"),
           input: "boolean",
@@ -176,6 +182,7 @@ export function settingsReducer(
           break;
         case "showLabels":
         case "showTimestamps":
+        case "showTimeDifferences":
         case "linkZoom":
         case "syncAnnotations":
           draft[path[1]] = value === true;

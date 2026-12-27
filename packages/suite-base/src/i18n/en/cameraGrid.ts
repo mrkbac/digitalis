@@ -20,6 +20,10 @@ export const cameraGrid = {
   showTopicHelp: "Shows each camera's topic name over its image.",
   showTimestamp: "Show timestamp",
   showTimestampHelp: "Shows the timestamp of each camera's current image.",
+  showTimeDifference: "Show time difference",
+  showTimeDifferenceHelp:
+    "Shows how much earlier or later each camera's image is than the reference: the camera you clicked last, or else the first one.",
+  timeReference: "reference",
   cameras: "Cameras",
   camerasHelp: "The cameras in the grid, in display order.",
   moveUp: "Move up",
