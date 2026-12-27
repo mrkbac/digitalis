@@ -671,7 +671,7 @@ describe("Workspace - session-based MCAP resolution", () => {
     const seek = vi.fn();
     let selectionCount = 0;
     const selection = {
-      availableSources: [],
+      availableSources: [{ id: "mcap-local-file", type: "file" }],
       getSelectionCount: () => selectionCount,
       selectSource: vi.fn(async () => {
         selectionCount++;
@@ -710,6 +710,22 @@ describe("Workspace - session-based MCAP resolution", () => {
       rerender(<Workspace deepLinks={["http://localhost/?ds=mcap-local-file"]} />);
     });
     expect(seek).toHaveBeenCalledTimes(seeks);
+  });
+
+  it("keeps the open source in the address bar for a launch that only has a time", async () => {
+    const setConsumer = vi.fn();
+    window.launchQueue = { setConsumer };
+    window.history.replaceState(undefined, "", "/?ds=remote-file&ds.url=example.mcap&time=1");
+    render(<Workspace />);
+    (parseAppURLState as Mock).mockReturnValue({ time: { sec: 123, nsec: 0 } });
+    await act(async () => {
+      await setConsumer.mock.calls[0]![0]({ files: [], targetURL: protocolCallback("time=123") });
+    });
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
+      ds: "remote-file",
+      "ds.url": "example.mcap",
+      time: "123",
+    });
   });
 
   it("applies a launch once across a pipeline change and seeks only the new source", async () => {

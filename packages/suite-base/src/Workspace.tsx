@@ -112,6 +112,7 @@ import {
   playerSourceKey,
   takeResumePlayback,
 } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import { isLocalFileSource } from "@digitalis/suite-base/hooks/useStateToURLSynchronization";
 import { useStructureItemsStoreManager } from "@digitalis/suite-base/panels/Plot/hooks/useStructureItemsStoreManager";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
@@ -830,7 +831,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           // The link's layout is what the sender wants shown, not the sample's own.
           ...(installed && { keepLayout: true }),
         });
-        const link = { selection: getSelectionCount?.(), fileName: dsParams?.name };
+        const link = {
+          selection: getSelectionCount?.(),
+          fileName: isLocalFileSource(ds, availableSources) ? dsParams?.name : undefined,
+        };
         setUnappliedTime((prev) => (prev.time != undefined ? { ...prev, link } : prev));
         void opening.then((opened) => {
           // The link skipped the Open screen; if its source fails to open, go there after all.
@@ -868,6 +872,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     selectEvent,
     selectSource,
     getSelectionCount,
+    availableSources,
     unappliedSourceArgs,
     setUnappliedSourceArgs,
     dialogActions.dataSource,
