@@ -1731,11 +1731,11 @@ export default class FoxgloveWebSocketPlayer implements Player {
       this.#sendPlaybackControl(seekTimeNs);
       return;
     }
-    // While reviewing, the timeline's end is updated once a second (#emitLiveData): a seek to the
-    // end panels were shown means the newest data.
+    // While reviewing, the timeline's end is updated once a second (#emitLiveData): a seek to
+    // exactly the end panels were shown means the newest data. A later time is meant as it is.
     const shownEnd = this.#endTime;
     this.#seekHistory(
-      shownEnd != undefined && !isLessThan(time, shownEnd) ? this.#getCurrentTime() : time,
+      shownEnd != undefined && compare(time, shownEnd) === 0 ? this.#getCurrentTime() : time,
     );
   }
 

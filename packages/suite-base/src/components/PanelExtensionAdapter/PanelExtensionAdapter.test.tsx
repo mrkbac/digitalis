@@ -25,7 +25,11 @@ import {
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
 import { AlertsContext, AlertsContextStore } from "@digitalis/suite-base/context/AlertsContext";
-import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import {
+  TimelineInteractionStateStore,
+  useHoverValue,
+  useTimelineInteractionState,
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { AdvertiseOptions, PlayerPresence } from "@digitalis/suite-base/players/types";
 import * as PanelStateContextProvider from "@digitalis/suite-base/providers/PanelStateContextProvider";
@@ -48,6 +52,8 @@ vi.mock("./useSubscribeMessageRange", () => ({
     return mockRange.subscribe;
   },
 }));
+
+const selectStore = (store: TimelineInteractionStateStore) => store;
 
 describe("PanelExtensionAdapter", () => {
   it("should call initPanel", async () => {
@@ -85,6 +91,46 @@ describe("PanelExtensionAdapter", () => {
     // force a re-render to make sure we do not call init panel again
     handle.rerender(<Wrapper />);
     await sig.promise;
+  });
+
+  it("names the topic to step by: the only one subscribed to, unless the panel says", async () => {
+    let context!: BuiltinPanelExtensionContext;
+    const store: { current?: TimelineInteractionStateStore } = {};
+    const Spy = () => {
+      store.current = useTimelineInteractionState(selectStore);
+      return undefined;
+    };
+    render(
+      <ThemeProvider isDark>
+        <PanelSetup>
+          <MockPanelContextProvider>
+            <PanelExtensionAdapter
+              config={{}}
+              saveConfig={() => {}}
+              initPanel={(ctx: BuiltinPanelExtensionContext) => {
+                context = ctx;
+              }}
+            />
+          </MockPanelContextProvider>
+          <Spy />
+        </PanelSetup>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    const topics = () => [...store.current!.panelStepTopics.values()];
+
+    act(() => {
+      context.subscribe([{ topic: "/a" }]);
+    });
+    expect(topics()).toEqual(["/a"]);
+    act(() => {
+      context.subscribe([{ topic: "/a" }, { topic: "/b" }]);
+    });
+    expect(topics()).toEqual([]);
+    act(() => {
+      context.unstable_setStepTopic?.("/b");
+    });
+    expect(topics()).toEqual(["/b"]);
   });
 
   it("routes nested converter settings through the panel updater", () => {

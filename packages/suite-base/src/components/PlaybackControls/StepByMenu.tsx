@@ -27,17 +27,20 @@ const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(0.5),
     padding: theme.spacing(0, 0.5, 0, 1),
     borderRadius: theme.shape.borderRadius,
+    fontFamily: "inherit",
     fontSize: theme.typography.body2.fontSize,
     color: theme.palette.text.secondary,
     "&:hover, &:focus-visible": { backgroundColor: theme.palette.action.hover },
     "& svg": { flexShrink: 0 },
   },
   compact: {
-    height: 16,
-    padding: 0,
+    height: 18,
+    // Under the first digit of the time
+    padding: theme.spacing(0, 1),
+    justifyContent: "flex-start",
     fontSize: theme.typography.caption.fontSize,
-    // Finger-sized to the top, over the scrubber's empty rim, but not over the buttons below
-    "&::before": { content: '""', position: "absolute", inset: "-4px 0 0" },
+    // Finger-sized to the bottom, over the bar's empty rim
+    "&::before": { content: '""', position: "absolute", inset: "0 0 -8px" },
   },
   pin: { fontSize: "1.2em" },
   label: {
@@ -101,7 +104,7 @@ export function StepByMenu({
         <span className={classes.label}>
           {topic == undefined ? time : <TopicName name={topic} />}
         </span>
-        {!compact && <ArrowDropDownIcon fontSize="small" />}
+        <ArrowDropDownIcon fontSize={compact ? "inherit" : "small"} />
       </ButtonBase>
       <Menu
         anchorEl={anchorEl}
@@ -110,8 +113,8 @@ export function StepByMenu({
           setAnchorEl(undefined);
         }}
         slotProps={{ list: { dense: true } }}
-        anchorOrigin={{ vertical: "top", horizontal: compact ? "right" : "left" }}
-        transformOrigin={{ vertical: "bottom", horizontal: compact ? "right" : "left" }}
+        anchorOrigin={{ vertical: "top", horizontal: "left" }}
+        transformOrigin={{ vertical: "bottom", horizontal: "left" }}
       >
         <ListSubheader>{t("title")}</ListSubheader>
         <MenuItem selected={!isPinned} onClick={choose(undefined)}>

@@ -37,11 +37,11 @@ import {
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { PLAYBACK_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
-  MessagePipelineContext,
-  useMessagePipeline,
-} from "@digitalis/suite-base/components/MessagePipeline";
-import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+  selectHasLiveHistory,
+  selectPlayerPresence,
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import SyncInstanceToggle from "@digitalis/suite-base/components/PlaybackControls/SwitchSyncInstances/SyncInstanceToggle";
 import { useStyles } from "@digitalis/suite-base/components/PlaybackControls/index.style";
 import { useDirectionalSeek } from "@digitalis/suite-base/components/PlaybackControls/useDirectionalSeek";
@@ -55,7 +55,6 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -76,8 +75,6 @@ const ExportRecordingDialog = lazy(async () => ({
   ).ExportRecordingDialog,
 }));
 
-const selectHasLiveHistory = (ctx: MessagePipelineContext) =>
-  ctx.playerState.capabilities.includes(PLAYER_CAPABILITIES.liveHistory);
 const selectPlaybackRepeat = (store: WorkspaceContextStore) => store.playbackControls.repeat;
 
 type PlaybackControlsProps = Readonly<{
@@ -108,7 +105,7 @@ export default function PlaybackControls({
   const { t } = useTranslation("exportRecording");
   const { t: tStep } = useTranslation("playbackStep");
 
-  const { classes, cx } = useStyles();
+  const { classes } = useStyles();
   const repeat = useWorkspaceStore(selectPlaybackRepeat);
   const exportSource = useExportSource();
   const useTrimStore = useTrimStoreApi();
@@ -280,6 +277,14 @@ export default function PlaybackControls({
   const disableControls = presence === PlayerPresence.ERROR;
   // A narrow window keeps time, transport and speed; the editing tools need room.
   const narrow = useNarrowWindow();
+  const stepBy = (
+    <StepByMenu
+      topic={stepTopic}
+      isPinned={isStepTopicPinned}
+      compact={narrow}
+      disabled={disableControls}
+    />
+  );
 
   return (
     <>
@@ -304,7 +309,10 @@ export default function PlaybackControls({
             className={narrow ? classes.shrinkTime : undefined}
           >
             <DataSourceInfoButton disabled={disableControls} />
-            <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
+            <div className={narrow ? classes.timeAndStepBy : classes.wideTime}>
+              <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
+              {narrow && stepBy}
+            </div>
             {/* After the time: it only comes once the recording has loaded, and must not push it */}
             {/* An active cut limits playback: keep its button so it can be seen and cleared */}
             {exportSource && (!narrow || cutActive) && (
@@ -376,16 +384,9 @@ export default function PlaybackControls({
             gap={0.5}
             className={classes.tools}
           >
-            <div className={cx(classes.stepBy, { [classes.stepByNarrow]: narrow })}>
-              <StepByMenu
-                topic={stepTopic}
-                isPinned={isStepTopicPinned}
-                compact={narrow}
-                disabled={disableControls}
-              />
-            </div>
             {!narrow && (
               <>
+                <div className={classes.stepBy}>{stepBy}</div>
                 {/* First, since only some recordings have it: it then comes without moving the rest */}
                 <ScrubPreviewMenu />
                 <SyncInstanceToggle />

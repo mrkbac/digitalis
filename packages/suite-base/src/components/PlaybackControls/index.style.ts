@@ -49,13 +49,9 @@ export const useStyles = makeStyles()((theme) => ({
   tools: { minWidth: 0 },
   // Next to the step buttons, taking the room the other tools leave
   stepBy: { flex: 1, minWidth: 0, display: "flex" },
-  // A phone's row is full: a caption over the step buttons, in the gap below the scrubber
-  stepByNarrow: {
-    position: "absolute",
-    top: theme.spacing(2.5),
-    right: theme.spacing(1),
-    maxWidth: "50%",
-  },
+  wideTime: { display: "contents" },
+  // A phone's row is full: what steps follow is a second line under the time
+  timeAndStepBy: { display: "flex", flexDirection: "column", alignItems: "stretch" },
   scrubberWrapper: {
     position: "sticky",
     top: 0,

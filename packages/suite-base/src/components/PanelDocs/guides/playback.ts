@@ -17,9 +17,8 @@ const docs: PanelDocs = {
       title: "Step through a topic message by message",
       steps: [
         "Click an image, a camera in **Camera Grid** or a panel that shows one topic.",
-        "Press the left or right arrow key, or the step buttons in the playback bar.",
+        "Click the step buttons in the playback bar, or use their shortcuts.",
         "To keep that topic while you click other panels, click its name in the playback bar and pick the topic.",
-        "Hold Shift or Alt to step by time instead.",
       ],
     },
     {

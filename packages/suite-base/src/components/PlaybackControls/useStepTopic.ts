@@ -8,6 +8,7 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   getTopicToSchemaNameMap,
+  selectHasLiveHistory,
   selectInspectionIterator,
   selectPlayerId,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
@@ -20,15 +21,11 @@ import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 const selectFocusedPanelId = (store: TimelineInteractionStateStore) => store.focusedPanelId;
 const selectPinned = (store: TimelineInteractionStateStore) => store.pinnedStepTopic;
 const selectLayoutData = (state: LayoutState) => state.selectedLayout?.data;
-
-const selectHasLiveHistory = (ctx: MessagePipelineContext) =>
-  ctx.playerState.capabilities.includes(PLAYER_CAPABILITIES.liveHistory);
 
 /**
  * The topic whose messages the playback bar steps by: the pinned one, or else the one the focused

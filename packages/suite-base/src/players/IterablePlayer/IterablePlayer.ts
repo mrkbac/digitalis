@@ -12,6 +12,8 @@ import {
   compare,
   fromMillis,
   fromNanoSec,
+  subtract,
+  toMillis,
   toNanoSec,
   toRFC3339String,
   toString,
@@ -98,7 +100,7 @@ const SKIM_STEP_UP_CHECKS = 3;
 // Amount to wait until panels have had the chance to subscribe to topics before
 // we start playback
 const START_DELAY_MS = 100;
-// A step (playUntil) reads up to this much of the recording per tick, whatever the speed
+// A playUntil of at most this much is a step: it goes there in one tick, whatever the speed
 const STEP_TICK_MS = 1000;
 // Shortest pause between playback ticks (see #statePlay)
 const MIN_TICK_MS = 4;
@@ -307,6 +309,8 @@ export class IterablePlayer implements Player {
   #metadata: readonly Metadata[] = Object.freeze([]);
 
   #untilTime?: Time;
+  /** Playing until a time close by (see STEP_TICK_MS) */
+  #isStep = false;
 
   /** Promise that resolves when the player is closed. Only used for testing currently */
   public readonly isClosed: Promise<void>;
@@ -388,6 +392,10 @@ export class IterablePlayer implements Player {
       }
       this.#untilTime = clampTime(opt.untilTime, this.#start, this.#end);
     }
+    this.#isStep =
+      this.#untilTime != undefined &&
+      this.#currentTime != undefined &&
+      toMillis(subtract(this.#untilTime, this.#currentTime)) <= STEP_TICK_MS;
     this.#isPlaying = true;
 
     // If we are idling we can start playing, if we have a next state queued we let that state
@@ -1502,8 +1510,8 @@ export class IterablePlayer implements Player {
       rangeMillis = this.#lastRangeMillis * 0.9 + rangeMillis * 0.1;
     }
     this.#lastRangeMillis = rangeMillis;
-    if (this.#untilTime) {
-      rangeMillis = Math.max(rangeMillis, STEP_TICK_MS);
+    if (this.#isStep && this.#untilTime) {
+      rangeMillis = STEP_TICK_MS;
     }
 
     if (!this.#currentTime) {

@@ -6,6 +6,7 @@ import { fromMillis, toMillis, type Time } from "@foxglove/rostime";
 import { act, renderHook } from "@testing-library/react";
 
 import type { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
 import { useMessageStep } from "./useMessageStep";
 
@@ -64,7 +65,7 @@ function setup({ messages, at, isPlaying = false }: Setup) {
   } as unknown as MessagePipelineContext;
   const moves: string[] = [];
   const move = (name: string) => (time: Time) => {
-    moves.push(`${name} ${toMillis(time)}`);
+    moves.push(`${name} ${time.sec * 1000 + time.nsec / 1e6}`);
     update({ currentTime: time });
   };
   const pause = vi.fn(() => {
@@ -136,10 +137,63 @@ describe("useMessageStep", () => {
       step("/a", "forward");
       step("/a", "forward");
     });
-    // Only the second one, from where the user went
+    // The user's move ends both; the next press starts from there
+    await vi.waitFor(() => {
+      expect(pipeline.getInspectionIterator).toBe(read);
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(moves).toEqual([]);
+    act(() => {
+      step("/a", "forward");
+    });
     await vi.waitFor(() => {
       expect(moves).toEqual(["play 100"]);
     });
+  });
+
+  it("does not stop playback the user started between steps, or one with nowhere to go", async () => {
+    const { step, moves, pause, update } = setup({ messages: [100, 180, 260], at: 260 });
+    const onArrival = () => {
+      if (moves.length === 1) {
+        mocks.listeners.delete(onArrival);
+        update({ isPlaying: true });
+      }
+    };
+    mocks.listeners.add(onArrival);
+    act(() => {
+      step("/a", "backward");
+      step("/a", "backward");
+    });
+    await vi.waitFor(() => {
+      expect(moves).toEqual(["seek 180"]);
+    });
+    update({ currentTime: fromMillis(300) });
+    act(() => {
+      step("/a", "forward");
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(moves).toEqual(["seek 180"]);
+    expect(pause).not.toHaveBeenCalled();
+  });
+
+  it("shows a live message at the end shown, not the newest data", async () => {
+    const { step, moves } = setup({ messages: [100, 100_000], at: 100 });
+    mocks.pipeline.current!.playerState.capabilities = [PLAYER_CAPABILITIES.liveHistory];
+    const seen: Time[] = [];
+    mocks.listeners.add(() => {
+      seen.push(mocks.pipeline.current!.playerState.activeData!.currentTime);
+    });
+    act(() => {
+      step("/a", "forward");
+    });
+    await vi.waitFor(() => {
+      expect(moves).toEqual(["seek 100000.000001"]);
+    });
+    expect(seen).toEqual([{ sec: 100, nsec: 1 }]);
   });
 
   it("does not leave the cut", async () => {
