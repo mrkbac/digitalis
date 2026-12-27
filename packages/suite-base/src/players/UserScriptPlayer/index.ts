@@ -846,9 +846,6 @@ export default class UserScriptPlayer implements Player {
         continue;
       }
 
-      // Record the required input topics to service this output topic
-      state.inputsByOutputTopic.set(scriptData.outputTopic, scriptData.inputTopics);
-
       // Create diagnostic errors if script outputs overlap with real topics
       if (playerTopics.has(scriptData.outputTopic)) {
         this.#setUserScriptDiagnostics(scriptId, [
@@ -862,6 +859,9 @@ export default class UserScriptPlayer implements Player {
         ]);
         continue;
       }
+
+      // Record the required input topics to service this output topic
+      state.inputsByOutputTopic.set(scriptData.outputTopic, scriptData.inputTopics);
 
       // Filter out scripts with compilation errors
       if (hasTransformerErrors(scriptData)) {
@@ -1199,7 +1199,12 @@ export default class UserScriptPlayer implements Player {
 
           state.lastPlayerStateActiveData = activeData;
           if (shouldReset) {
+            const previousInputs = new Map(state.inputsByOutputTopic);
             await this.#resetWorkersUnlocked(state);
+            // E.g. the source now has a topic of its own under a script's output name
+            if (!_.isEqual(previousInputs, state.inputsByOutputTopic)) {
+              this.#setSubscriptionsUnlocked(this.#subscriptions, state);
+            }
           }
         }
 
@@ -1235,7 +1240,13 @@ export default class UserScriptPlayer implements Player {
         const messagesForRecompute: MessageEvent[] = [];
         for (const topic of inputTopicsForRecompute) {
           const messageForRecompute = this.#lastMessageByInputTopic.get(topic);
-          if (messageForRecompute) {
+          // After a seek back the last input can be from after the playhead. At the live end nothing
+          // is newer: a later stamp is from before the source's clock restarted.
+          if (
+            messageForRecompute &&
+            (compare(messageForRecompute.receiveTime, activeData.currentTime) <= 0 ||
+              compare(activeData.currentTime, activeData.endTime) >= 0)
+          ) {
             messagesForRecompute.push(messageForRecompute);
           }
         }
