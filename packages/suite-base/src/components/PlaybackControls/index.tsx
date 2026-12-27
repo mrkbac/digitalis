@@ -29,6 +29,7 @@ import SkipPreviousOutlinedIcon from "@mui/icons-material/SkipPreviousOutlined";
 import { Suspense, lazy, useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
 import { useExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
 import {
   clampTimeToCut,
@@ -65,6 +66,7 @@ import PlaybackTimeDisplay from "./PlaybackTimeDisplay";
 import { RepeatAdapter } from "./RepeatAdapter";
 import { ScrubPreviewMenu } from "./ScrubPreviewMenu";
 import Scrubber from "./Scrubber";
+import { usePinnedStates } from "./StateStrips/usePinnedStates";
 import { StepByMenu } from "./StepByMenu";
 import { TrimBar, useTrimKeyHandlers } from "./TrimRange";
 
@@ -73,6 +75,11 @@ const ExportRecordingDialog = lazy(async () => ({
   default: (
     await import("@digitalis/suite-base/components/ExportRecordingDialog/ExportRecordingDialog")
   ).ExportRecordingDialog,
+}));
+
+// Only loads with a pinned state
+const StateStrips = lazy(async () => ({
+  default: (await import("./StateStrips/StateStrips")).StateStrips,
 }));
 
 const selectPlaybackRepeat = (store: WorkspaceContextStore) => store.playbackControls.repeat;
@@ -206,6 +213,9 @@ export default function PlaybackControls({
     playUntil: playUntilInCut,
   });
 
+  const pinnedStates = usePinnedStates();
+  const isComparing = useCompare() != undefined;
+
   const { topic: stepTopic, isPinned: isStepTopicPinned } = useStepTopic();
   const stepByMessage = useMessageStep({ play: playUntil, pause, seek });
   const step = useCallback(
@@ -290,6 +300,11 @@ export default function PlaybackControls({
       <div className={classes.root}>
         <div className={classes.scrubberWrapper}>
           <Scrubber onSeek={seekInCut} />
+          {pinnedStates.length > 0 && !isComparing && !narrow && (
+            <Suspense fallback={undefined}>
+              <StateStrips paths={pinnedStates} onSeek={seekInCut} />
+            </Suspense>
+          )}
         </div>
         {exportSource && (!narrow || cutActive) && <TrimBar />}
         <Stack direction="row" alignItems="center" flex={1} gap={narrow ? 0.5 : 1}>

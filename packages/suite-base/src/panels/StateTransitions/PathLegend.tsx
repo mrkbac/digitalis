@@ -71,6 +71,8 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
   const { openPanelSettings } = useWorkspaceActions();
   const { classes, theme } = useStyles();
   const deleteTitle = usePanelButtonTitle(STATE_TRANSITIONS_BUTTONS.deleteSeries);
+  const playbackBarTitle = usePanelButtonTitle(STATE_TRANSITIONS_BUTTONS.playbackBar);
+  const PlaybackBarIcon = STATE_TRANSITIONS_BUTTONS.playbackBar.icon;
   const DeleteIcon = STATE_TRANSITIONS_BUTTONS.deleteSeries.icon;
 
   const handleDeletePath = useCallback(
@@ -136,6 +138,30 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                   ? t("addSeriesButton")
                   : stateTransitionPathDisplayName(path, index)}
               </SeriesButton>
+              {paths.length > 0 && (path.arrayExpansion ?? "none") === "none" && (
+                <Button
+                  data-testid={`playback-bar-button-${index}`}
+                  title={playbackBarTitle}
+                  aria-label={playbackBarTitle}
+                  aria-pressed={path.onPlaybackBar === true}
+                  className={classes.dismissIcon}
+                  size="small"
+                  onClick={() => {
+                    saveConfig({
+                      paths: paths.map((other, otherIndex) =>
+                        otherIndex === index
+                          ? { ...other, onPlaybackBar: path.onPlaybackBar !== true }
+                          : other,
+                      ),
+                    });
+                  }}
+                >
+                  <PlaybackBarIcon
+                    color={path.onPlaybackBar === true ? "primary" : "inherit"}
+                    style={{ fontSize: 12 }}
+                  />
+                </Button>
+              )}
               {paths.length > 0 && (
                 <Button
                   data-testid={`delete-topic-button-${index}`}

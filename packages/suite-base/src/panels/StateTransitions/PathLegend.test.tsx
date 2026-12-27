@@ -113,6 +113,18 @@ describe("PathLegend Component", () => {
     expect(mockSaveConfig).toHaveBeenCalledWith({ paths: [props.paths[1]] });
   });
 
+  it("shows a series on the playback bar", async () => {
+    const { user, props } = renderComponent();
+    const button = screen.getByTestId("playback-bar-button-0");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+
+    await user.click(button);
+
+    expect(mockSaveConfig).toHaveBeenCalledWith({
+      paths: [{ ...props.paths[0], onPlaybackBar: true }, props.paths[1]],
+    });
+  });
+
   it("should apply the correct height for each topic", () => {
     renderComponent();
     // 9 y units are 64 px; a step row with lanes is taller.

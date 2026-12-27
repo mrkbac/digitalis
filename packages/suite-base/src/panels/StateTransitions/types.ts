@@ -25,6 +25,8 @@ export type StateTransitionPath = {
   timestampMethod: TimestampMethod;
   /** "step" draws each state on its own lane, joined at each change. Default "bar". */
   display?: "bar" | "step";
+  /** Also shows the states as a strip on the playback bar. */
+  onPlaybackBar?: boolean;
   /** Splits a path matching several values into rows. Default "none". */
   arrayExpansion?: "none" | ArrayExpansion;
 };

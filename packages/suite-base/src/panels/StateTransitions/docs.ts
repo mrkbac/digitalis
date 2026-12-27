@@ -66,6 +66,15 @@ const docs: PanelDocs = {
       } satisfies Partial<StateTransitionConfig>,
     },
     {
+      title: "Keep an eye on a state",
+      intro: "On a live connection it shows what you missed while looking elsewhere.",
+      steps: [
+        "Click **Show on playback bar** next to a series.",
+        "Point at the strip in the playback bar to see a state's name and duration.",
+        "Click a state there to go to its start.",
+      ],
+    },
+    {
       title: "Measure how long a state lasted",
       intro: "See the time between two changes.",
       steps: [
