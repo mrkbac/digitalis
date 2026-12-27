@@ -1441,8 +1441,14 @@ export default class UserScriptPlayer implements Player {
     }
 
     // Scripts and converters run in receive-time order: their outputs are read that way
-    const range =
-      options?.start || options?.end ? { start: options.start, end: options.end } : undefined;
+    let range: BatchIteratorOptions | undefined;
+    if (options?.start || options?.end) {
+      range = { start: options.start, end: options.end };
+      // A live connection's inputs are only there when asked for
+      if (options.includeUndelivered === true) {
+        range = { ...range, liveHistory: options.liveHistory, includeUndelivered: true };
+      }
+    }
     return this.#getVirtualBatchIterator(registration, range);
   }
 
@@ -1488,7 +1494,7 @@ export default class UserScriptPlayer implements Player {
 
   #collectInputIterators(
     inputTopics: readonly string[],
-    options?: { start?: Time; end?: Time },
+    options?: BatchIteratorOptions,
   ): AsyncIterableIterator<Readonly<IIterableSourceIteratorResult>>[] | undefined {
     const iterators: AsyncIterableIterator<Readonly<IIterableSourceIteratorResult>>[] = [];
     for (const inputTopic of inputTopics) {
@@ -1503,7 +1509,7 @@ export default class UserScriptPlayer implements Player {
 
   #getVirtualBatchIterator(
     registration: ScriptRegistration,
-    options?: { start?: Time; end?: Time },
+    options?: BatchIteratorOptions,
   ): AsyncIterableIterator<Readonly<IIterableSourceIteratorResult>> | undefined {
     const inputTopics = registration.inputs;
     if (inputTopics.length === 0) {

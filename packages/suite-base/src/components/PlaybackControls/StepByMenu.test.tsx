@@ -41,15 +41,15 @@ const renderMenu = (props: { topic?: string; compact?: boolean }) =>
   });
 
 describe("StepByMenu", () => {
-  it("pins the topic and goes back to following the clicked panel", () => {
+  it("pins the topic and goes back to following the clicked panel", async () => {
     const { rerender } = renderMenu({ topic: "/camera" });
     fireEvent.click(screen.getByTestId("step-by-button"));
-    fireEvent.click(screen.getAllByRole("menuitem")[1]!);
+    fireEvent.click((await screen.findAllByRole("menuitem"))[1]!);
     rerender(<Menu topic="/radar" />);
     expect(screen.getByTestId("step-by-button").textContent).toBe("/camera");
 
     fireEvent.click(screen.getByTestId("step-by-button"));
-    fireEvent.click(screen.getAllByRole("menuitem")[0]!);
+    fireEvent.click((await screen.findAllByRole("menuitem"))[0]!);
     expect(screen.getByTestId("step-by-button").textContent).toBe("/radar");
   });
 

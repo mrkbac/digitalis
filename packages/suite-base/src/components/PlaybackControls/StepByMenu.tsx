@@ -1,20 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import CheckIcon from "@mui/icons-material/Check";
 import PushPinIcon from "@mui/icons-material/PushPin";
-import { ButtonBase, ListItemIcon, ListItemText, ListSubheader, MenuItem } from "@mui/material";
-import { useState } from "react";
+import { ButtonBase } from "@mui/material";
+import { Suspense, lazy, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
-import {
-  TimelineInteractionStateStore,
-  useTimelineInteractionState,
-} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 
 import { stepSizeMs } from "./sharedHelpers";
@@ -52,10 +46,12 @@ const useStyles = makeStyles()((theme) => ({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  hint: { maxWidth: 320, whiteSpace: "normal" },
 }));
 
-const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinnedStepTopic;
+// Only loads when it opens: it stays out of the startup bundle
+const StepByMenuList = lazy(async () => ({
+  default: (await import("./StepByMenuList")).StepByMenuList,
+}));
 
 type StepByMenuProps = {
   /** The topic steps follow; undefined: they go by time */
@@ -75,7 +71,6 @@ export function StepByMenu({
 }: StepByMenuProps): React.JSX.Element | undefined {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("playbackStep");
-  const setPinned = useTimelineInteractionState(selectSetPinned);
   const [defaultStepSize] = useAppConfigurationValue<number>(AppSetting.DEFAULT_STEP_SIZE);
   const [anchorEl, setAnchorEl] = useState<HTMLElement>();
   const time = `${stepSizeMs(defaultStepSize)} ms`;
@@ -85,10 +80,6 @@ export function StepByMenu({
     return undefined;
   }
 
-  const choose = (pinned: string | undefined) => () => {
-    setPinned(pinned);
-    setAnchorEl(undefined);
-  };
   const title = topic == undefined ? t("byTime") : t(isPinned ? "byPinned" : "byTopic", { topic });
 
   return (
@@ -110,36 +101,18 @@ export function StepByMenu({
         </span>
         <ArrowDropDownIcon fontSize={compact ? "inherit" : "small"} />
       </ButtonBase>
-      <Menu
-        anchorEl={anchorEl}
-        open={anchorEl != undefined}
-        onClose={() => {
-          setAnchorEl(undefined);
-        }}
-        slotProps={{ list: { dense: true } }}
-        anchorOrigin={{ vertical: "top", horizontal: "left" }}
-        transformOrigin={{ vertical: "bottom", horizontal: "left" }}
-      >
-        <ListSubheader>{t("title")}</ListSubheader>
-        <MenuItem selected={!isPinned} onClick={choose(undefined)}>
-          <ListItemIcon>{!isPinned && <CheckIcon fontSize="small" />}</ListItemIcon>
-          <ListItemText
-            className={classes.hint}
-            primary={t("followPanel")}
-            secondary={t("followPanelHint")}
+      {anchorEl && (
+        <Suspense>
+          <StepByMenuList
+            anchorEl={anchorEl}
+            topic={topic}
+            isPinned={isPinned}
+            onClose={() => {
+              setAnchorEl(undefined);
+            }}
           />
-        </MenuItem>
-        {topic != undefined && (
-          <MenuItem selected={isPinned} onClick={choose(topic)}>
-            <ListItemIcon>{isPinned && <CheckIcon fontSize="small" />}</ListItemIcon>
-            <ListItemText
-              className={classes.hint}
-              primary={<TopicName name={topic} />}
-              secondary={t("pinHint")}
-            />
-          </MenuItem>
-        )}
-      </Menu>
+        </Suspense>
+      )}
     </>
   );
 }

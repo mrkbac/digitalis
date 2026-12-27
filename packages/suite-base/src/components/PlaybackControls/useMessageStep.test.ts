@@ -33,7 +33,7 @@ vi.mock("@digitalis/suite-base/components/ExportRecordingDialog/trimStore", () =
 }));
 
 /** A player with messages at the given times that moves as soon as it is told to */
-function setup({ messages, at, isPlaying = false }: Setup) {
+function setup({ messages, at, isPlaying = false, capabilities = [], onRead }: Setup) {
   const activeData = {
     currentTime: fromMillis(at),
     startTime: fromMillis(0),
@@ -48,6 +48,7 @@ function setup({ messages, at, isPlaying = false }: Setup) {
     }
   };
   const iterate = async function* (_topics: string[], range?: { start?: Time; end?: Time }) {
+    onRead?.(update);
     for (const ms of messages) {
       if (
         ms >= (range?.start ? toMillis(range.start) : 0) &&
@@ -58,7 +59,7 @@ function setup({ messages, at, isPlaying = false }: Setup) {
     }
   };
   mocks.pipeline.current = {
-    playerState: { playerId: "1", capabilities: [], activeData },
+    playerState: { playerId: "1", capabilities, activeData },
     getInspectionIterator: iterate,
     getBatchIterator: () => undefined,
     getMessageAtTime: async () => undefined,
@@ -76,7 +77,15 @@ function setup({ messages, at, isPlaying = false }: Setup) {
   );
   return { step: result.current, moves, pause, update };
 }
-type Setup = { messages: number[]; at: number; isPlaying?: boolean };
+type Update = (change: { currentTime?: Time; isPlaying?: boolean }) => void;
+type Setup = {
+  messages: number[];
+  at: number;
+  isPlaying?: boolean;
+  capabilities?: string[];
+  /** Called when a step starts to read */
+  onRead?: (update: Update) => void;
+};
 
 describe("useMessageStep", () => {
   afterEach(() => {
@@ -125,21 +134,24 @@ describe("useMessageStep", () => {
   });
 
   it("gives way when the user goes elsewhere while it reads", async () => {
-    const { step, moves, update } = setup({ messages: [100, 180, 260], at: 100 });
-    const pipeline = mocks.pipeline.current!;
-    const read = pipeline.getInspectionIterator!;
-    pipeline.getInspectionIterator = (...args: Parameters<typeof read>) => {
-      update({ currentTime: fromMillis(50) });
-      pipeline.getInspectionIterator = read;
-      return read(...args);
-    };
+    let hasGone = false;
+    const { step, moves } = setup({
+      messages: [100, 180, 260],
+      at: 100,
+      onRead: (update) => {
+        if (!hasGone) {
+          hasGone = true;
+          update({ currentTime: fromMillis(50) });
+        }
+      },
+    });
     act(() => {
       step("/a", "forward");
       step("/a", "forward");
     });
     // The user's move ends both; the next press starts from there
     await vi.waitFor(() => {
-      expect(pipeline.getInspectionIterator).toBe(read);
+      expect(hasGone).toBe(true);
     });
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -181,8 +193,11 @@ describe("useMessageStep", () => {
   });
 
   it("shows a live message at the end shown, not the newest data", async () => {
-    const { step, moves } = setup({ messages: [100, 100_000], at: 100 });
-    mocks.pipeline.current!.playerState.capabilities = [PLAYER_CAPABILITIES.liveHistory];
+    const { step, moves } = setup({
+      messages: [100, 100_000],
+      at: 100,
+      capabilities: [PLAYER_CAPABILITIES.liveHistory],
+    });
     const seen: Time[] = [];
     mocks.listeners.add(() => {
       seen.push(mocks.pipeline.current!.playerState.activeData!.currentTime);
@@ -194,6 +209,23 @@ describe("useMessageStep", () => {
       expect(moves).toEqual(["seek 100000.000001"]);
     });
     expect(seen).toEqual([{ sec: 100, nsec: 1 }]);
+  });
+
+  it("keeps following live data when asked for the next message", async () => {
+    const { step, moves, pause } = setup({
+      messages: [100_000, 100_100],
+      at: 100_000,
+      isPlaying: true,
+      capabilities: [PLAYER_CAPABILITIES.liveHistory],
+    });
+    act(() => {
+      step("/a", "forward");
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(moves).toEqual([]);
+    expect(pause).not.toHaveBeenCalled();
   });
 
   it("does not leave the cut", async () => {
