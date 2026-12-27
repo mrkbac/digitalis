@@ -120,6 +120,7 @@ describe("MapToolbar result card", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
           onFitToData={undefined}
           exportSource={exportSource}
           savedMeasurements={[]}
@@ -192,6 +193,7 @@ describe("MapToolbar measuring tools", () => {
           measuringRef={{ current: false }}
           onFitToData={undefined}
           onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
           exportSource={exportSource}
           savedMeasurements={[]}
           saveMeasurements={vi.fn()}
@@ -255,6 +257,7 @@ describe("MapToolbar context menu", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
           onFitToData={undefined}
           exportSource={source}
           savedMeasurements={[]}
@@ -359,7 +362,7 @@ describe("MapToolbar context menu", () => {
     // Given no data: only the picture and a place to go to
     const { rightClick, click } = setup();
     const ids = () => panelMenuItems(PANEL_ID).map(({ button }) => button.id);
-    expect(ids()).toEqual(["mapGoTo", "mapCopyImage", "mapSavePng"]);
+    expect(ids()).toEqual(["mapGoTo", "mapOpenFile", "mapCopyImage", "mapSavePng"]);
 
     // When a measurement is drawn, then it can be downloaded
     rightClick();
@@ -367,6 +370,7 @@ describe("MapToolbar context menu", () => {
     click(30, 30);
     expect(ids()).toEqual([
       "mapGoTo",
+      "mapOpenFile",
       "mapCopyImage",
       "mapSavePng",
       "mapDownloadGeoJson",
@@ -462,6 +466,7 @@ describe("MapToolbar saved measurements", () => {
           measuringRef={{ current: false }}
           onFitToData={undefined}
           exportSource={exportSource}
+          onOpenFile={vi.fn()}
           onGoTo={onGoTo}
           savedMeasurements={saved}
           saveMeasurements={saveMeasurements}

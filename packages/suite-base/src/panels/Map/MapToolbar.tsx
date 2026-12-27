@@ -284,6 +284,8 @@ type Props = {
   onFitToData: (() => void) | undefined;
   /** Moves the map to a position; must be stable. */
   onGoTo: (position: LngLat) => void;
+  /** Lets the user pick a file to show; must be stable. */
+  onOpenFile: () => void;
   exportSource: MapExportSource;
   /** Measurements to start with, from the layout */
   savedMeasurements: readonly SavedMeasurement[];
@@ -616,6 +618,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
     measuringRef,
     onFitToData,
     onGoTo,
+    onOpenFile,
     exportSource,
     savedMeasurements,
     saveMeasurements,
@@ -997,6 +1000,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
           setIsGoToOpen(true);
         },
       },
+      { button: MAP_BUTTONS.openFile, onClick: onOpenFile },
       { button: MAP_BUTTONS.copyImage, onClick: picture(copyPng) },
       {
         button: MAP_BUTTONS.savePng,
@@ -1012,7 +1016,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
           ]
         : []),
     ];
-  }, [exportSource, map, stateRef, units]);
+  }, [exportSource, map, onOpenFile, stateRef, units]);
   usePanelMenuItems(getMenuItems, map.getContainer());
 
   // What acts on the pressed spot, and Copy image; the rest for the whole map is in the More menu

@@ -21,6 +21,7 @@ export const panelButtons = {
   mapUndoPoint: { title: "Undo last point" },
   mapDeleteMeasurement: { title: "Delete measurement" },
   mapGoTo: { title: "Go to coordinates…" },
+  mapOpenFile: { title: "Open GeoJSON, GPX or KML…" },
   mapCopyImage: { title: "Copy image" },
   mapSavePng: { title: "Save as PNG" },
   mapDownloadGeoJson: { title: "Download as GeoJSON" },
