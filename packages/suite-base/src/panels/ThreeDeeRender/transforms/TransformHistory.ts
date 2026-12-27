@@ -256,6 +256,7 @@ export class TransformHistory {
       first.#buffer = this.#data.slice(0, count * STRIDE);
       first.#data = first.#buffer;
       first.#size = count;
+      first.#keepEvery = this.#keepEvery;
       // Its newest sample is a kept one: the next set() appends
       first.#headInputs = 1;
       this.removeFirst(count);
