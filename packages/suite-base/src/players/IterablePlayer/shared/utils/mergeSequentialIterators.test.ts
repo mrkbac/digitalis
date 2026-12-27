@@ -207,6 +207,23 @@ describe("mergeSequentialIterators", () => {
     ).toBe(15);
   });
 
+  it.each([1, 2])("reads on after %i empty source(s) in the middle", async (emptyCount) => {
+    const at = (sec: number, messages: IteratorResult<Uint8Array>[]) =>
+      makeMockSource({ sec, nsec: 0 }, { sec, nsec: 0 }, messages);
+    const sources = [
+      at(1, [makeMessageEvent("topic", 1)]),
+      ...Array.from({ length: emptyCount }, (_, i) => at(2 + i, [])),
+      at(9, [makeMessageEvent("topic", 9)]),
+    ];
+
+    const results: IteratorResult[] = [];
+    for await (const result of mergeSequentialIterators([...sources], defaultArgs)) {
+      results.push(result);
+    }
+
+    expect(results).toEqual([makeMessageEvent("topic", 1), makeMessageEvent("topic", 9)]);
+  });
+
   it("handles sources without time info (starts them immediately)", async () => {
     const sourceNoTime = {
       sourceType: "serialized",
