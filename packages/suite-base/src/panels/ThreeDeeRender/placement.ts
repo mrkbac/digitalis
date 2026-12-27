@@ -166,7 +166,7 @@ function poseToMeasured({ position: p, orientation: q }: Readonly<Pose>): Measur
 export function tracePlacement(
   tree: TransformTree,
   lookup: PoseLookup,
-  isStatic: (frameId: string, sampleTime: Time, sample: Transform) => boolean,
+  isStatic: (frameId: string, parentId: string, sampleTime: Time, sample: Transform) => boolean,
 ): Placement {
   const { pose, renderFrameId, fixedFrameId, srcFrameId, dstTime, srcTime } = lookup;
   const walks: {
@@ -187,15 +187,18 @@ export function tracePlacement(
       onLink: (frame, [lowerTime, lower], [upperTime, upper], transform) => {
         const walk = walks.at(-1)!;
         const { offsetPosition, offsetEulerDegrees } = frame;
+        const parentId = frame.parent()!.id;
         walk.links.push({
           child: frame.id,
-          parent: frame.parent()!.id,
+          parent: parentId,
           pose: toMeasuredPose(transform),
           before:
             lowerTime <= walk.time ? { time: lowerTime, pose: toMeasuredPose(lower) } : undefined,
           after:
             upperTime >= walk.time ? { time: upperTime, pose: toMeasuredPose(upper) } : undefined,
-          isStatic: isStatic(frame.id, lowerTime, lower) && isStatic(frame.id, upperTime, upper),
+          isStatic:
+            isStatic(frame.id, parentId, lowerTime, lower) &&
+            isStatic(frame.id, parentId, upperTime, upper),
           offset:
             offsetPosition || offsetEulerDegrees
               ? {

@@ -3456,14 +3456,15 @@ describe("Renderer review fixes", () => {
     expect(renderer.isStaticTransformFrame("a")).toBe(true);
     // Another topic may give the same frame a moving transform
     const moved = new Transform([7, 8, 9], [0, 0, 0, 1]);
-    expect(renderer.isStaticSample("a", 10n, Transform.Identity())).toBe(true);
-    expect(renderer.isStaticSample("a", 10n, moved)).toBe(false);
+    expect(renderer.isStaticSample("a", "root", 10n, Transform.Identity())).toBe(true);
+    expect(renderer.isStaticSample("a", "root", 10n, moved)).toBe(false);
+    expect(renderer.isStaticSample("a", "elsewhere", 10n, Transform.Identity())).toBe(false);
     // Joints of a robot model have no time
     const urdfs = renderer.sceneExtensions.get(Urdfs.extensionId) as Urdfs;
     vi.spyOn(urdfs, "hasJointTo").mockImplementation((frameId) => frameId === "joint");
-    expect(renderer.isStaticSample("joint", 0n, moved)).toBe(true);
-    expect(renderer.isStaticSample("joint", 10n, moved)).toBe(false);
-    expect(renderer.isStaticSample("other", 0n, moved)).toBe(false);
+    expect(renderer.isStaticSample("joint", "root", 0n, moved)).toBe(true);
+    expect(renderer.isStaticSample("joint", "root", 10n, moved)).toBe(false);
+    expect(renderer.isStaticSample("other", "root", 0n, moved)).toBe(false);
 
     renderer.setStaticTransformTopic("/tf_static", { isStatic: false });
 

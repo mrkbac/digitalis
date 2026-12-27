@@ -979,9 +979,14 @@ export class Renderer extends EventEmitter<RendererEvents> {
    * Whether a sample's age doesn't matter: it is the frame's static transform (the frame may have
    * others), or a joint of a robot model, which is added without a time
    */
-  public isStaticSample(frameId: string, time: bigint, sample: Transform): boolean {
+  public isStaticSample(
+    frameId: string,
+    parentFrameId: string,
+    time: bigint,
+    sample: Transform,
+  ): boolean {
     const cached = this.#staticTransformCache.get(frameId);
-    if (cached) {
+    if (cached?.parentFrameId === parentFrameId) {
       const { translation: t, rotation: q } = cached;
       tempTransform.setPositionRotation([t.x, t.y, t.z], [q.x, q.y, q.z, q.w]);
       return (
