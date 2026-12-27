@@ -125,7 +125,7 @@ describe("<PlacementDetails />", () => {
     part.removeFromParent();
     drawFrame();
     expect(
-      screen.getByText("This object was updated or removed. Select it again."),
+      screen.getByText("This object is gone or was replaced. If you see it, select it again."),
     ).toBeInTheDocument();
   });
 
@@ -135,7 +135,7 @@ describe("<PlacementDetails />", () => {
     box.name = "other";
     drawFrame();
     expect(
-      screen.getByText("This object was updated or removed. Select it again."),
+      screen.getByText("This object is gone or was replaced. If you see it, select it again."),
     ).toBeInTheDocument();
   });
 
@@ -228,7 +228,7 @@ describe("<PlacementDetails />", () => {
       renderer.emit("endFrame", renderer.currentTime, renderer);
     });
     expect(
-      screen.getByText("This object was updated or removed. Select it again."),
+      screen.getByText("This object is gone or was replaced. If you see it, select it again."),
     ).toBeInTheDocument();
 
     view.unmount();

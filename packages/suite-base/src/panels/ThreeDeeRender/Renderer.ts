@@ -336,6 +336,10 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #selectionBackdropScene: THREE.Scene;
   #selectionBackdrop: ScreenOverlay;
   #selectedRenderable: PickedRenderable | undefined;
+  /** The selected renderable was removed or shows something else; see #followSelection */
+  #selectionLost = false;
+  /** Whether the selected renderable can be found again by its name; image annotations share one */
+  #canFollowSelection = false;
   #placementRecording: PlacementRecording | undefined;
   public colorScheme: "dark" | "light" = "light";
   public modelCache: ModelCache;
@@ -1046,11 +1050,66 @@ export class Renderer extends EventEmitter<RendererEvents> {
       }
       extension.removeAllRenderables({ keepVideo });
     }
-    // A selection whose renderable was just removed would keep the scene dimmed with nothing lit
-    if (this.#selectedRenderable && !this.#isInScene(this.#selectedRenderable.renderable)) {
+    if (this.#canFollowSelection) {
+      // Before the removed objects are used again
+      this.#followSelection();
+    } else if (this.#selectedRenderable && !this.#isInScene(this.#selectedRenderable.renderable)) {
+      // It would keep the scene dimmed with nothing lit
       this.setSelectedRenderable(undefined);
     }
     this.queueAnimationFrame();
+  }
+
+  /**
+   * Seeks and updates replace renderables. Selects the one that now shows what was selected, or
+   * keeps looking in later frames. Call it before drawing: a lost selection must not dim the scene.
+   */
+  #followSelection(): void {
+    const selection = this.#selectedRenderable;
+    if (!selection || !this.#canFollowSelection) {
+      return;
+    }
+    const { renderable, name = renderable.name } = selection;
+    if (!this.#selectionLost) {
+      if (renderable.name === name && this.#isInScene(renderable)) {
+        return;
+      }
+      deselectObject(renderable);
+      this.#selectionLost = true;
+    }
+    const found = this.#findRenderable(name, renderable);
+    if (!found) {
+      return;
+    }
+    this.#selectionLost = false;
+    this.#selectedRenderable = {
+      renderable: found,
+      instanceIndex: selection.instanceIndex,
+      object: found,
+      name,
+    };
+    selectObject(found);
+    this.emit("selectedRenderable", this.#selectedRenderable, this);
+    this.queueAnimationFrame();
+  }
+
+  /** The only pickable renderable called `name` of the same kind as `like`, if there is just one */
+  #findRenderable(name: string, like: Renderable): Renderable | undefined {
+    const matches: Renderable[] = [];
+    const visit = (object: THREE.Object3D) => {
+      if ((object as Partial<Renderable>).pickable === true) {
+        // Picks report the highest pickable object, never one within it
+        if (object.name === name && object.constructor === like.constructor) {
+          matches.push(object as Renderable);
+        }
+        return;
+      }
+      for (const child of object.children) {
+        visit(child);
+      }
+    };
+    visit(this.#scene);
+    return name !== "" && matches.length === 1 ? matches[0] : undefined;
   }
 
   #isInScene(object: THREE.Object3D): boolean {
@@ -1573,6 +1632,11 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
 
     this.#selectedRenderable = selection;
+    this.#selectionLost = false;
+    this.#canFollowSelection =
+      selection != undefined &&
+      this.#findRenderable(selection.name ?? selection.renderable.name, selection.renderable) ===
+        selection.renderable;
 
     if (selection) {
       // Select the newly selected renderable
@@ -2043,6 +2107,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
       sceneExtension.startFrame(currentTime, renderFrameId, fixedFrameId);
     }
 
+    this.#followSelection();
+
     if (draw) {
       // Only the draw's own cost shrinks with the resolution, not the scene updates before it
       this.#sceneDrawStart = performance.now();
@@ -2086,7 +2152,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.pointRaster.prepare(camera);
     this.gl.render(this.#scene, camera);
 
-    if (this.#selectedRenderable) {
+    if (this.#selectedRenderable && !this.#selectionLost) {
       this.gl.render(this.#selectionBackdropScene, camera);
       this.gl.clearDepth();
       camera.layers.set(LAYER_SELECTED);
@@ -2463,7 +2529,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     // The pick is drawn now (only its readback is awaited) and the camera or canvas can change
     // before it arrives: take the ray and camera pose the pick was drawn with
     // A selected object is on a layer picks don't draw
-    const selected = this.#selectedRenderable?.renderable;
+    const selected = this.#selectionLost ? undefined : this.#selectedRenderable?.renderable;
     if (selected) {
       deselectObject(selected);
     }

@@ -152,8 +152,13 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
   // Parts of a robot model are placed on their own
   const object = selection?.object ?? renderable;
 
+  // The same object in a new renderable, e.g. after a seek, keeps its numbers until the next frame
+  const identity = name ?? renderable;
   useEffect(() => {
     setState(undefined);
+  }, [identity, renderer]);
+
+  useEffect(() => {
     renderer?.inspectPlacement(object);
     return () => {
       renderer?.inspectPlacement(undefined);

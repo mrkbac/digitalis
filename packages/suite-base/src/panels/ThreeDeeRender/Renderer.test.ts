@@ -40,6 +40,7 @@ import { Picker } from "./Picker";
 import { Renderable } from "./Renderable";
 import { SceneExtension } from "./SceneExtension";
 import type { SharedMap } from "./SharedMap";
+import { LAYER_SELECTED } from "./layers";
 import { lookupOf, recordLookup } from "./placement";
 import { Urdfs } from "./renderables/Urdfs";
 
@@ -3270,6 +3271,73 @@ describe("Renderer review fixes", () => {
 
     expect(selected).toHaveBeenCalledWith(undefined, renderer);
     renderer.dispose();
+  });
+
+  describe("following the selection", () => {
+    function setup(names: string[]) {
+      const renderer = new Renderer({ ...defaultRendererProps, canvas });
+      const extension = new SceneExtension("test", renderer);
+      renderer.sceneExtensions.set("test", extension);
+      // Any of its extensions leads to the scene
+      renderer.sceneExtensions.get("foxglove.Grids")!.parent!.add(extension);
+      const place = (name: string) => {
+        const renderable = new Renderable(name, renderer, {
+          receiveTime: 0n,
+          messageTime: 0n,
+          frameId: "map",
+          pose: makePose(),
+          settingsPath: [],
+          settings: { visible: true },
+        });
+        extension.add(renderable);
+        extension.renderables.set(renderable.uuid, renderable);
+        return renderable;
+      };
+      const [renderable] = names.map(place);
+      renderer.setSelectedRenderable({ renderable: renderable!, instanceIndex: 4, name: "a" });
+      const selected = vi.fn();
+      renderer.on("selectedRenderable", selected);
+      return { renderer, place, renderable: renderable!, selected };
+    }
+    const isLit = (object: THREE.Object3D) => object.layers.isEnabled(LAYER_SELECTED);
+
+    it("selects the object that replaces the selected one after a seek", () => {
+      const { renderer, place, renderable, selected } = setup(["a", "b"]);
+      renderer.handleSeek(0n);
+      expect(isLit(renderable)).toBe(false);
+      place("b");
+      renderer.animationFrame();
+      // Still gone: nothing to select, but not forgotten
+      expect(selected).not.toHaveBeenCalled();
+
+      const next = place("a");
+      renderer.animationFrame();
+      expect(selected).toHaveBeenCalledTimes(1);
+      expect(selected.mock.calls[0]![0]).toMatchObject({ instanceIndex: 4, name: "a" });
+      expect(selected.mock.calls[0]![0].renderable).toBe(next);
+      expect(isLit(next)).toBe(true);
+      renderer.dispose();
+    });
+
+    it("moves on when a pooled object now shows something else", () => {
+      const { renderer, place, renderable, selected } = setup(["a"]);
+      renderable.name = "b";
+      const next = place("a");
+      renderer.animationFrame();
+      expect(selected.mock.calls[0]![0].renderable).toBe(next);
+      expect([isLit(renderable), isLit(next)]).toEqual([false, true]);
+      renderer.dispose();
+    });
+
+    it("forgets a removed object whose name several share, like image annotations", () => {
+      const { renderer, place, selected } = setup(["a", "a"]);
+      renderer.handleSeek(0n);
+      expect(selected).toHaveBeenLastCalledWith(undefined, renderer);
+      const next = place("a");
+      renderer.animationFrame();
+      expect(isLit(next)).toBe(false);
+      renderer.dispose();
+    });
   });
 
   it("keeps rendering after a frame throws", () => {

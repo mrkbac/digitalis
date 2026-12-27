@@ -322,6 +322,16 @@ export const RendererOverlay = memo(function RendererOverlay(
     ),
   );
 
+  // The renderer moves the selection to the object that replaces the selected one, e.g. on a seek
+  useRendererEvent(
+    "selectedRenderable",
+    useCallback((selection: PickedRenderable | undefined) => {
+      if (selection) {
+        setSelectedRenderable(selection);
+      }
+    }, []),
+  );
+
   const [framePicking, setFramePicking] = useState(false);
   const stopFramePicking = useCallback(() => {
     setFramePicking(false);
