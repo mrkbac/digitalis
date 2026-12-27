@@ -29,7 +29,10 @@ import { makeStyles } from "tss-react/mui";
 import { pushAll } from "@digitalis/den/collection";
 import { useLatest } from "@digitalis/hooks";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import OverlayToolbar, { useIsShorterThan } from "@digitalis/suite-base/components/OverlayToolbar";
+import OverlayToolbar, {
+  OVERLAY_TOOLBAR_BUTTON_SIZE,
+  useIsShorterThan,
+} from "@digitalis/suite-base/components/OverlayToolbar";
 import {
   type PanelButton,
   PanelIconButton,
@@ -91,10 +94,13 @@ const HANDLE_PICK_PX = 8;
 /** A fingertip covers more than a mouse pointer, so a touch grabs handles from further away. */
 const TOUCH_PICK_PX = 20;
 
-/** Below this panel height the zoom buttons are left out, so the bar fits; wheel and pinch remain. */
-const HIDE_ZOOM_BELOW_PX = 270;
+/**
+ * Below this panel height the zoom buttons are left out, so the bar fits; wheel and pinch remain.
+ * One more button, Re-center, needs its height on top.
+ */
+const HIDE_ZOOM_BELOW_PX = 240;
 /** Below this one the compass goes too; turning the map by hand remains. */
-const HIDE_COMPASS_BELOW_PX = 160;
+const HIDE_COMPASS_BELOW_PX = 144;
 
 /** How long the measurements rest before the layout gets them. */
 const SAVE_DELAY_MS = 300;
@@ -1285,8 +1291,9 @@ export function MapToolbar(props: Props): React.JSX.Element {
       }
     };
   }, [map]);
-  const isShort = useIsShorterThan(map.getContainer(), HIDE_ZOOM_BELOW_PX);
-  const isVeryShort = useIsShorterThan(map.getContainer(), HIDE_COMPASS_BELOW_PX);
+  const recenterHeight = recenter ? OVERLAY_TOOLBAR_BUTTON_SIZE : 0;
+  const isShort = useIsShorterThan(map.getContainer(), HIDE_ZOOM_BELOW_PX + recenterHeight);
+  const isVeryShort = useIsShorterThan(map.getContainer(), HIDE_COMPASS_BELOW_PX + recenterHeight);
   const activeTool = TOOLS.find((option) => option.tool === tool);
   const activeToolTitle = usePanelButtonTitle(activeTool?.button ?? MAP_BUTTONS.measuringTools);
   const selectTool = (newTool: MeasureTool | undefined) => {
