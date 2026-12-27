@@ -30,7 +30,11 @@ const useStyles = makeStyles()((theme) => ({
     fontFamily: "inherit",
     fontSize: theme.typography.body2.fontSize,
     color: theme.palette.text.secondary,
-    "&:hover, &:focus-visible": { backgroundColor: theme.palette.action.hover },
+    "&:focus-visible": { backgroundColor: theme.palette.action.hover },
+    // Not on a touch screen, where it stays after a tap
+    "@media (hover: hover)": {
+      "&:hover": { backgroundColor: theme.palette.action.hover },
+    },
     "& svg": { flexShrink: 0 },
   },
   compact: {
