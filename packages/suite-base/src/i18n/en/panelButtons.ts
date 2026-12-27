@@ -20,6 +20,7 @@ export const panelButtons = {
   mapFinishMeasurement: { title: "Finish" },
   mapUndoPoint: { title: "Undo last point" },
   mapDeleteMeasurement: { title: "Delete measurement" },
+  mapGoTo: { title: "Go to coordinates…" },
   mapCopyImage: { title: "Copy image" },
   mapSavePng: { title: "Save as PNG" },
   mapDownloadGeoJson: { title: "Download as GeoJSON" },

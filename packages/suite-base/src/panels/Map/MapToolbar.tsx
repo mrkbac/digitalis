@@ -51,6 +51,7 @@ import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { customTypography } from "@digitalis/theme";
 
+import { GoToDialog } from "./GoToDialog";
 import { MapViewButtons } from "./MapViewButtons";
 import { MAP_BUTTONS } from "./buttons";
 import { createGeodataFile, ExportData, GeodataFormat, isExportEmpty } from "./exportGeodata";
@@ -281,6 +282,8 @@ type Props = {
   /** Set while a measure tool is active, so the panel ignores clicks on data. */
   measuringRef: RefObject<boolean>;
   onFitToData: (() => void) | undefined;
+  /** Moves the map to a position; must be stable. */
+  onGoTo: (position: LngLat) => void;
   exportSource: MapExportSource;
   /** Measurements to start with, from the layout */
   savedMeasurements: readonly SavedMeasurement[];
@@ -612,12 +615,14 @@ export function MapToolbar(props: Props): React.JSX.Element {
     setMeasureData,
     measuringRef,
     onFitToData,
+    onGoTo,
     exportSource,
     savedMeasurements,
     saveMeasurements,
     bottomLeft,
   } = props;
   const { classes } = useStyles();
+  const [isGoToOpen, setIsGoToOpen] = useState(false);
   const [tool, setTool] = useState<MeasureTool>();
   // Finished measurements stay on the map; the selected one is drawn into and edited.
   const [measurements, setMeasurements] = useState<Measurement[]>(() =>
@@ -986,6 +991,12 @@ export function MapToolbar(props: Props): React.JSX.Element {
       });
     };
     return [
+      {
+        button: MAP_BUTTONS.goTo,
+        onClick: () => {
+          setIsGoToOpen(true);
+        },
+      },
       { button: MAP_BUTTONS.copyImage, onClick: picture(copyPng) },
       {
         button: MAP_BUTTONS.savePng,
@@ -1261,6 +1272,21 @@ export function MapToolbar(props: Props): React.JSX.Element {
   return (
     <>
       <PanelContextMenu getItems={getContextMenuItems} />
+      {isGoToOpen && (
+        <GoToDialog
+          onClose={() => {
+            setIsGoToOpen(false);
+          }}
+          onGoTo={(position) => {
+            const id = nextMeasurementId++;
+            setMeasurements((prev) => [
+              ...prev,
+              { id, tool: "point", points: [position], status: "done", closed: false },
+            ]);
+            onGoTo(position);
+          }}
+        />
+      )}
       {controlElement &&
         createPortal(
           <OverlayToolbar>

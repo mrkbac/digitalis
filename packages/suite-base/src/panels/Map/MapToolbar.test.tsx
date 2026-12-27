@@ -96,6 +96,7 @@ function fakeMap() {
   return { map: map as unknown as MapLibreMap, click, emit, setHandle, container };
 }
 
+const onGoTo = vi.fn();
 const PANEL_ID = "map!a";
 
 /** A panel without data */
@@ -118,6 +119,7 @@ describe("MapToolbar result card", () => {
           showCoordinates={false}
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
+          onGoTo={onGoTo}
           onFitToData={undefined}
           exportSource={exportSource}
           savedMeasurements={[]}
@@ -189,6 +191,7 @@ describe("MapToolbar measuring tools", () => {
           setMeasureData={vi.fn()}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          onGoTo={onGoTo}
           exportSource={exportSource}
           savedMeasurements={[]}
           saveMeasurements={vi.fn()}
@@ -251,6 +254,7 @@ describe("MapToolbar context menu", () => {
           showCoordinates={false}
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
+          onGoTo={onGoTo}
           onFitToData={undefined}
           exportSource={source}
           savedMeasurements={[]}
@@ -352,16 +356,17 @@ describe("MapToolbar context menu", () => {
   });
 
   it("lists downloads in the More menu once there is something to save", () => {
-    // Given no data: only the picture
+    // Given no data: only the picture and a place to go to
     const { rightClick, click } = setup();
     const ids = () => panelMenuItems(PANEL_ID).map(({ button }) => button.id);
-    expect(ids()).toEqual(["mapCopyImage", "mapSavePng"]);
+    expect(ids()).toEqual(["mapGoTo", "mapCopyImage", "mapSavePng"]);
 
     // When a measurement is drawn, then it can be downloaded
     rightClick();
     fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
     click(30, 30);
     expect(ids()).toEqual([
+      "mapGoTo",
       "mapCopyImage",
       "mapSavePng",
       "mapDownloadGeoJson",
@@ -374,6 +379,27 @@ describe("MapToolbar context menu", () => {
     setup({ ...exportSource, isEmpty: () => false, isLoading: () => true });
     const kml = panelMenuItems(PANEL_ID).find(({ button }) => button.id === "mapDownloadKml");
     expect(kml?.disabled).toBe(true);
+  });
+
+  it("goes to entered coordinates and pins them, but not to something else", () => {
+    const { setMeasureData } = setup();
+    act(() => {
+      panelMenuItems(PANEL_ID)
+        .find(({ button }) => button.id === "mapGoTo")
+        ?.onClick();
+    });
+    const input = screen.getByRole("textbox", { name: "Coordinates or plus code" });
+
+    fireEvent.change(input, { target: { value: "somewhere" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(screen.getByText(/^Not a position/)).toBeInTheDocument();
+    expect(onGoTo).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "47.5, 8.25" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(onGoTo).toHaveBeenCalledExactlyOnceWith([8.25, 47.5]);
+    expect(points(setMeasureData).map((f) => f.geometry.coordinates)).toEqual([[8.25, 47.5]]);
+    expect(input).not.toBeInTheDocument();
   });
 
   it("deletes the pressed point from the menu", () => {
@@ -436,6 +462,7 @@ describe("MapToolbar saved measurements", () => {
           measuringRef={{ current: false }}
           onFitToData={undefined}
           exportSource={exportSource}
+          onGoTo={onGoTo}
           savedMeasurements={saved}
           saveMeasurements={saveMeasurements}
         />

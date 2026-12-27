@@ -28,6 +28,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   mapFinishMeasurement: "In the result card while drawing: ends the measurement at its last point.",
   mapUndoPoint: "In the result card while drawing: removes the point placed last.",
   mapDeleteMeasurement: "In the result card: removes the selected measurement from the map.",
+  mapGoTo:
+    "Moves the map to pasted coordinates, a full plus code or a map link, and pins the place. Pauses following a topic.",
   mapCopyImage: "Copies the map as shown to the clipboard, with its legends and the map credits.",
   mapSavePng: "Saves the same picture as a PNG file.",
   mapDownloadGeoJson:
