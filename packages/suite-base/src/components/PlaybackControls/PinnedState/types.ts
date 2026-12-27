@@ -10,3 +10,8 @@ export type StateSamples = {
   start: Time;
   end: Time;
 };
+
+/** A state on the scrubber: the name of its series and its label */
+export type PinnedStateInfo = { name: string; label: string };
+/** Finds the state at a fraction of the scrubber's width */
+export type FindState = (fraction: number) => PinnedStateInfo | undefined;

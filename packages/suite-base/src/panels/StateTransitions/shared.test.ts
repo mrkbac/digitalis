@@ -16,7 +16,7 @@ import {
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
-import { datasetContainsArray, stateTransitionPathDisplayName } from "./shared";
+import { datasetContainsArray, stateTransitionPathDisplayName, withoutPlaybackBar } from "./shared";
 
 const sample = ({
   messageEvent,
@@ -115,5 +115,18 @@ describe("datasetContainsArray", () => {
       PathSampleColumns.from([createMessageAndData(1)]),
     ];
     expect(datasetContainsArray(dataset)).toBe(false);
+  });
+});
+
+describe("withoutPlaybackBar", () => {
+  it("unpins every series, and leaves a config without one as it is", () => {
+    const path = { value: "/a.mode", timestampMethod: "receiveTime" };
+    expect(withoutPlaybackBar({ paths: [{ ...path, onPlaybackBar: true }, path] })).toEqual({
+      paths: [path, path],
+    });
+    const config = { paths: [path] };
+    expect(withoutPlaybackBar(config)).toBe(config);
+    // A panel that was never configured
+    expect(withoutPlaybackBar({})).toEqual({});
   });
 });

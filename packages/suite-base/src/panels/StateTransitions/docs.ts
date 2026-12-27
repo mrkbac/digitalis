@@ -70,8 +70,8 @@ const docs: PanelDocs = {
       intro: "On a live connection it shows what you missed while looking elsewhere.",
       steps: [
         "Click **Show on playback bar** next to a series.",
-        "Point at the strip in the playback bar to see a state's name and duration.",
-        "Click a state there to go to its start.",
+        "Look at the colors on the playback bar: each color is one state.",
+        "Point at the bar to see the state at that time.",
       ],
     },
     {

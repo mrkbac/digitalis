@@ -16,31 +16,27 @@ import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 type LayoutData = NonNullable<NonNullable<LayoutState["selectedLayout"]>["data"]>;
 
-/** The State Transitions series of a layout shown on the playback bar, from hidden panels too. */
-export function pinnedStatesOf(data: LayoutData): StateTransitionPath[] {
-  const pinned = getAllPanelIds(data)
+/** The State Transitions series of a layout shown on the playback bar, also from a hidden panel */
+export function pinnedStateOf(data: LayoutData): StateTransitionPath | undefined {
+  return getAllPanelIds(data)
     .filter((id) => getPanelTypeFromId(id) === "StateTransitions")
     .flatMap((id) => {
       const config = data.configById[id] as Partial<StateTransitionConfig> | undefined;
       return config?.paths ?? [];
     })
-    .filter(
+    .find(
       ({ onPlaybackBar, value, arrayExpansion }) =>
         onPlaybackBar === true && value !== "" && (arrayExpansion ?? "none") === "none",
     );
-  // The same state in two panels is one strip
-  return _.uniqBy(pinned, ({ value, condition, timestampMethod }) =>
-    JSON.stringify([value, condition, timestampMethod]),
-  );
 }
 
-/** The same array until one of the pinned series changes */
-export function usePinnedStates(): StateTransitionPath[] {
-  const previous = useRef<StateTransitionPath[]>([]);
+/** The same object until the pinned series changes */
+export function usePinnedState(): StateTransitionPath | undefined {
+  const previous = useRef<StateTransitionPath>(undefined);
   return useCurrentLayoutSelector(
     useCallback((state: LayoutState) => {
       const data = state.selectedLayout?.data;
-      const pinned = data ? pinnedStatesOf(data) : [];
+      const pinned = data && pinnedStateOf(data);
       if (!_.isEqual(pinned, previous.current)) {
         previous.current = pinned;
       }

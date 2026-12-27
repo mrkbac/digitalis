@@ -23,6 +23,7 @@ vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions");
 describe("PathLegend Component", () => {
   const mockSetFocusedPath = vi.fn();
   const mockSaveConfig = vi.fn();
+  const mockUpdatePanelConfigs = vi.fn();
   const mockOpenPanelSettings = vi.fn();
   const mockSetSelectedPanelIds = vi.fn();
 
@@ -64,7 +65,10 @@ describe("PathLegend Component", () => {
     };
 
     const ui: React.ReactElement = (
-      <MockPanelContextProvider id={propsOverride.panelId}>
+      <MockPanelContextProvider
+        id={propsOverride.panelId}
+        updatePanelConfigs={mockUpdatePanelConfigs}
+      >
         <PathLegend {...props} />
       </MockPanelContextProvider>
     );
@@ -113,16 +117,29 @@ describe("PathLegend Component", () => {
     expect(mockSaveConfig).toHaveBeenCalledWith({ paths: [props.paths[1]] });
   });
 
-  it("shows a series on the playback bar", async () => {
-    const { user, props } = renderComponent();
+  it("shows one series on the playback bar, and none after another click", async () => {
+    const path = (value: string) => ({
+      value,
+      timestampMethod: "receiveTime" as const,
+      onPlaybackBar: undefined,
+    });
+    const pinned = (value: string) => ({ ...path(value), onPlaybackBar: true });
+    const { user } = renderComponent({ paths: [path("/a.mode"), pinned("/b.mode")] });
     const button = screen.getByTestId("playback-bar-button-0");
     expect(button.getAttribute("aria-pressed")).toBe("false");
 
     await user.click(button);
-
-    expect(mockSaveConfig).toHaveBeenCalledWith({
-      paths: [{ ...props.paths[0], onPlaybackBar: true }, props.paths[1]],
+    expect(mockSaveConfig).toHaveBeenLastCalledWith({
+      paths: [pinned("/a.mode"), path("/b.mode")],
     });
+    // The other State Transitions panels' too
+    expect(mockUpdatePanelConfigs).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByTestId("playback-bar-button-1"));
+    expect(mockSaveConfig).toHaveBeenLastCalledWith({
+      paths: [path("/a.mode"), path("/b.mode")],
+    });
+    expect(mockUpdatePanelConfigs).toHaveBeenCalledTimes(1);
   });
 
   it("should apply the correct height for each topic", () => {

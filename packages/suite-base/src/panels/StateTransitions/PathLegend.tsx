@@ -24,6 +24,7 @@ import {
 import {
   laneTextColor,
   stateTransitionPathDisplayName,
+  withoutPlaybackBar,
 } from "@digitalis/suite-base/panels/StateTransitions/shared";
 import {
   PathLegendProps,
@@ -67,7 +68,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
   const { t } = useTranslation("stateTransitions");
   const { paths, rows, setFocusedPath, saveConfig } = props;
   const { setSelectedPanelIds } = useSelectedPanels();
-  const { id: panelId } = usePanelContext();
+  const { id: panelId, updatePanelConfigs } = usePanelContext();
   const { openPanelSettings } = useWorkspaceActions();
   const { classes, theme } = useStyles();
   const deleteTitle = usePanelButtonTitle(STATE_TRANSITIONS_BUTTONS.deleteSeries);
@@ -147,12 +148,15 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                   className={classes.dismissIcon}
                   size="small"
                   onClick={() => {
+                    const isPinned = path.onPlaybackBar !== true;
+                    if (isPinned) {
+                      updatePanelConfigs("StateTransitions", withoutPlaybackBar);
+                    }
                     saveConfig({
-                      paths: paths.map((other, otherIndex) =>
-                        otherIndex === index
-                          ? { ...other, onPlaybackBar: path.onPlaybackBar !== true }
-                          : other,
-                      ),
+                      paths: paths.map((other, otherIndex) => ({
+                        ...other,
+                        onPlaybackBar: isPinned && otherIndex === index ? true : undefined,
+                      })),
                     });
                   }}
                 >

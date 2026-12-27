@@ -11,8 +11,10 @@ import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SettingsTreeAction } from "@digitalis/suite";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
 import { buildSettingsTree } from "@digitalis/suite-base/panels/StateTransitions/settings";
+import { withoutPlaybackBar } from "@digitalis/suite-base/panels/StateTransitions/shared";
 import { assignDefaultColorsToSeries, moveItem } from "@digitalis/suite-base/panels/utils";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
@@ -26,6 +28,7 @@ export function usePanelSettings(
   focusedPath?: readonly string[],
 ): void {
   const updatePanelSettingsTree = usePanelSettingsTreeUpdate();
+  const { updatePanelConfigs } = usePanelContext();
   const { t } = useTranslation("stateTransitions");
 
   const actionHandler = useCallback(
@@ -61,6 +64,9 @@ export function usePanelSettings(
             }),
           );
         } else {
+          if (path[2] === "onPlaybackBar" && value === true) {
+            updatePanelConfigs("StateTransitions", withoutPlaybackBar);
+          }
           saveConfig(
             produce((draft: StateTransitionConfig) => {
               if (draft.paths.length === 0) {
@@ -92,7 +98,7 @@ export function usePanelSettings(
         }
       }
     },
-    [saveConfig],
+    [saveConfig, updatePanelConfigs],
   );
 
   useEffect(() => {
