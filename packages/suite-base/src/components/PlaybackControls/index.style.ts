@@ -76,6 +76,9 @@ export const useStyles = makeStyles()((theme) => ({
     "&.Mui-disabled": { backgroundColor: theme.palette.action.selected },
     svg: swapInStyle,
   },
+  tools: { minWidth: 0 },
+  // Next to the step buttons, taking the room the other tools leave
+  stepBy: { flex: 1, minWidth: 0, display: "flex" },
   scrubberWrapper: {
     position: "sticky",
     top: 0,

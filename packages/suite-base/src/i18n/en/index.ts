@@ -41,6 +41,7 @@ export * from "./panelPlayerState";
 export * from "./panelToolbar";
 export * from "./plot";
 export * from "./playbackSpeed";
+export * from "./playbackStep";
 export * from "./playbackTime";
 export * from "./alertsList";
 export * from "./recordVideo";

@@ -319,6 +319,8 @@ describe("FoxgloveWebSocketPlayer live history", () => {
       vi.useRealTimers();
     }
     expect(await read({ liveHistory: true })).toEqual([10, 11, 12]);
+    // A step looks for a time to seek to, so it may find those too
+    expect(await read({ liveHistory: true, includeUndelivered: true })).toEqual([10, 11, 12, 13]);
   });
 
   it("gives a late subscriber every publisher's frames on a transform topic", async () => {
@@ -416,6 +418,21 @@ describe("FoxgloveWebSocketPlayer live history", () => {
     player.seekPlayback({ sec: 1, nsec: 0 });
     await flush();
     expect(last().currentTime).toEqual({ sec: 10, nsec: 0 });
+  });
+
+  it("seeks to a message newer than the end shown, or to the newest data at that end", async () => {
+    player.pausePlayback();
+    await tick(13, 13);
+    await tick(14, 14);
+    expect(last().endTime).toEqual({ sec: 12, nsec: 0 }); // shown once a second only
+    player.seekPlayback({ sec: 13, nsec: 0 });
+    await flush();
+    expect(last().currentTime).toEqual({ sec: 13, nsec: 0 });
+
+    await tick(15, 15);
+    player.seekPlayback(last().endTime);
+    await flush();
+    expect(last().currentTime).toEqual({ sec: 15, nsec: 0 });
   });
 
   it("goes live again when playing from the newest data", async () => {

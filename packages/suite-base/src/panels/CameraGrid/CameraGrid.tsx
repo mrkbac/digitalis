@@ -269,6 +269,9 @@ export function Tile({
         event.preventDefault();
         event.stopPropagation();
       }}
+      onFocus={() => {
+        onPress(tile.topic);
+      }}
       onPointerDown={(event) => {
         onPress(tile.topic);
         if (event.button === 0) {
@@ -468,9 +471,18 @@ export function CameraGrid({
   }, []);
 
   const pressedTopicRef = useRef<string | undefined>(undefined);
+  const [pressedTopic, setPressedTopicState] = useState<string>();
   const setPressedTopic = useCallback((topic: string) => {
     pressedTopicRef.current = topic;
+    setPressedTopicState(topic);
   }, []);
+
+  // While this panel is focused, steps go by the camera pressed last, or the first one
+  const stepTopic = (shownTiles.find((tile) => tile.topic === pressedTopic) ?? shownTiles[0])
+    ?.topic;
+  useEffect(() => {
+    context.unstable_setStepTopic?.(stepTopic);
+  }, [context, stepTopic]);
 
   const imageMenuItems = useCallback(
     (topic: string | undefined): PanelMenuItem[] => {

@@ -30,6 +30,7 @@ import {
 } from "@digitalis/suite-base/components/PanelContextMenu";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { usePanelStepTopic } from "@digitalis/suite-base/hooks/usePanelStepTopic";
 import { copyText } from "@digitalis/suite-base/panels/Watch/format";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import clipboard from "@digitalis/suite-base/util/clipboard";
@@ -71,6 +72,7 @@ function TablePanel({ config, saveConfig }: Props) {
     () => parseMessagePath(topicPath),
     [topicPath],
   );
+  usePanelStepTopic(topicRosPath?.topicName);
   // The latest match, with other topics' fields used as modifier arguments paired in
   const cachedMessages =
     useMessageDataItem(topicRosPath ? topicPath : "").at(-1)?.queriedData ?? [];

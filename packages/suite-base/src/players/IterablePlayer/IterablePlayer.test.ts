@@ -327,6 +327,46 @@ describe("IterablePlayer", () => {
     }
   });
 
+  it("plays until a time in one update however slow the speed, with every message on the way", async () => {
+    const source = new TestSource();
+    const times = [0.1, 0.4, 0.9];
+    source.messageIterator = async function* () {
+      for (const sec of times) {
+        const msgEvent = messageEvent({ topic: "/a", receiveTime: fromSec(sec) });
+        yield { type: "message-event", msgEvent };
+      }
+    };
+    const player = new IterablePlayer({ source, enablePreload: false, sourceId: "test" });
+    player.setSubscriptions([{ topic: "/a" }]);
+    player.setPlaybackSpeed(0.01);
+    const states: PlayerState[] = [];
+    player.setListener(async (state) => {
+      states.push(state);
+    });
+    try {
+      await vi.waitFor(() => {
+        expect(states.at(-1)?.presence).toBe(PlayerPresence.PRESENT);
+      });
+      player.seekPlayback(fromSec(0));
+      await vi.waitFor(() => {
+        expect(states.at(-1)?.activeData?.currentTime).toEqual(fromSec(0));
+      });
+      states.length = 0;
+      player.playUntil(fromSec(0.9));
+      await vi.waitFor(() => {
+        expect(states.at(-1)?.activeData?.currentTime).toEqual(fromSec(0.9));
+        expect(states.at(-1)?.activeData?.isPlaying).toBe(false);
+      });
+      const updates = states
+        .map(({ activeData }) => activeData?.messages.map((msg) => toSec(msg.receiveTime)) ?? [])
+        .filter((messages) => messages.length > 0);
+      expect(updates).toEqual([times]);
+    } finally {
+      player.close();
+      await player.isClosed;
+    }
+  });
+
   it("loads the current moment again when an update may have moved every message", async () => {
     // Given a paused player and a source whose update moves its messages (e.g. a compared
     // recording moved in time), so it reports no known changed ranges

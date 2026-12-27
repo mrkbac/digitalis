@@ -1,0 +1,93 @@
+/** @jest-environment jsdom */
+
+// SPDX-License-Identifier: MPL-2.0
+
+import { fireEvent, render, screen } from "@testing-library/react";
+
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
+import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
+
+import PlaybackControls from "./index";
+
+const mocks = vi.hoisted(() => ({
+  topic: undefined as string | undefined,
+  stepByMessage: vi.fn(),
+}));
+vi.mock("@digitalis/suite-base/components/PlaybackControls/useStepTopic", () => ({
+  useStepTopic: () => ({ topic: mocks.topic, isPinned: false }),
+}));
+vi.mock("./Scrubber", () => ({ default: () => undefined }));
+vi.mock("@digitalis/suite-base/components/PlaybackControls/useMessageStep", () => ({
+  useMessageStep: () => mocks.stepByMessage,
+}));
+
+function setup(topic: string | undefined) {
+  mocks.topic = topic;
+  mocks.stepByMessage.mockClear();
+  const seek = vi.fn();
+  render(
+    <ThemeProvider isDark>
+      <AppConfigurationContext.Provider value={makeMockAppConfiguration()}>
+        <WorkspaceContextProvider>
+          <MockCurrentLayoutProvider>
+            <TimelineInteractionStateProvider>
+              <EventsProvider>
+                <MockMessagePipelineProvider
+                  startTime={{ sec: 0, nsec: 0 }}
+                  currentTime={{ sec: 5, nsec: 0 }}
+                  endTime={{ sec: 10, nsec: 0 }}
+                >
+                  <PlaybackControls
+                    isPlaying={false}
+                    getTimeInfo={() => ({
+                      startTime: { sec: 0, nsec: 0 },
+                      currentTime: { sec: 5, nsec: 0 },
+                      endTime: { sec: 10, nsec: 0 },
+                    })}
+                    play={() => {}}
+                    pause={() => {}}
+                    seek={seek}
+                  />
+                </MockMessagePipelineProvider>
+              </EventsProvider>
+            </TimelineInteractionStateProvider>
+          </MockCurrentLayoutProvider>
+        </WorkspaceContextProvider>
+      </AppConfigurationContext.Provider>
+    </ThemeProvider>,
+  );
+  return seek;
+}
+
+describe("PlaybackControls stepping", () => {
+  it("steps by message with the buttons and arrow keys, and by time with Shift or Alt", () => {
+    const seek = setup("/camera");
+    fireEvent.click(screen.getByTestId("seek-forward-button"));
+    fireEvent.click(screen.getByTestId("seek-backward-button"));
+    fireEvent.keyDown(document, { key: "ArrowRight" });
+    expect(mocks.stepByMessage.mock.calls.map(([topic, direction]) => [topic, direction])).toEqual([
+      ["/camera", "forward"],
+      ["/camera", "backward"],
+      ["/camera", "forward"],
+    ]);
+    expect(seek).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: "ArrowRight", shiftKey: true });
+    fireEvent.keyDown(document, { key: "ArrowLeft", altKey: true });
+    expect(mocks.stepByMessage).toHaveBeenCalledTimes(3);
+    expect(seek).toHaveBeenCalledTimes(2);
+  });
+
+  it("steps by time without a topic", () => {
+    const seek = setup(undefined);
+    fireEvent.click(screen.getByTestId("seek-forward-button"));
+    expect(seek).toHaveBeenCalledWith({ sec: 5, nsec: 100_000_000 });
+    expect(mocks.stepByMessage).not.toHaveBeenCalled();
+  });
+});
