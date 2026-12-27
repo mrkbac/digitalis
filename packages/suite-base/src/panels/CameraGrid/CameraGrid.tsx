@@ -127,7 +127,14 @@ const useStyles = makeStyles()((theme) => ({
     pointerEvents: "none",
     "&[hidden]": { display: "none" },
   },
+  // A long topic name gives way to the times after it
+  topic: {
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
   timestamp: {
+    flexShrink: 0,
     fontFamily: fontMonospace,
     opacity: 0.8,
   },
@@ -316,7 +323,7 @@ export function Tile({
         className={classes.label}
         hidden={!showLabels && !showTimestamps && !showTimeDifferences}
       >
-        {showLabels && <TopicName name={tile.topic} onDark />}
+        {showLabels && <TopicName name={tile.topic} onDark className={classes.topic} />}
         <span ref={timestampRef} className={classes.timestamp} hidden={!showTimestamps} />
         <span ref={timeDifferenceRef} className={classes.timestamp} hidden={!showTimeDifferences} />
       </div>

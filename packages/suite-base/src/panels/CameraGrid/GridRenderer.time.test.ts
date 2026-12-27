@@ -82,6 +82,7 @@ it.each([
   [20_000n, "+20 µs"],
   [-99_999n, "−100 µs"],
   [100_000n, "+0.1 ms"],
+  [999_960_000n, "+1.00 s"],
   [-1_500_000_000n, "−1.50 s"],
 ])("formatTimeDifference formats %s ns", (ns, expected) => {
   expect(formatTimeDifference(ns)).toBe(expected);

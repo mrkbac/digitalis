@@ -78,6 +78,9 @@ type VideoState = {
 /** Longest a tile goes without a paint while its decoder works through a backlog. */
 const MAX_PAINT_INTERVAL_MS = 100;
 
+/** Longest the time differences stay as they are while there is always a tile decoding. */
+const MAX_TIME_DIFFERENCE_INTERVAL_MS = 250;
+
 /**
  * Frames a tile queues at most, should its decoder fall that far behind. Hidden tiles keep
  * decoding, so a stream with keyframes only at its start doesn't freeze once this is reached.
@@ -135,7 +138,7 @@ export function formatTimeDifference(ns: bigint): string {
   if (size < 0.1) {
     return `${sign}${Number((size * 1000).toPrecision(2))} µs`;
   }
-  return size < 1000 ? `${sign}${size.toFixed(1)} ms` : `${sign}${(size / 1000).toFixed(2)} s`;
+  return size < 999.95 ? `${sign}${size.toFixed(1)} ms` : `${sign}${(size / 1000).toFixed(2)} s`;
 }
 
 function newTile(): TileState {
@@ -164,6 +167,8 @@ export class GridRenderer {
 
   readonly #timeReferenceText: string;
   #timeReference?: string;
+  /** `performance.now()` when the time differences were last shown. */
+  #timeDifferencesAt = 0;
 
   /**
    * `waitingText` is shown on a tile until its first image is drawn, `timeReferenceText` instead of
@@ -292,7 +297,25 @@ export class GridRenderer {
     this.#showTimeDifferences();
   }
 
+  /**
+   * Waits for the images still being decoded: images taken together finish one after another, and
+   * would show the time to the previous image in between.
+   */
+  #updateTimeDifferences(): void {
+    if (this.#timeReference == undefined) {
+      return;
+    }
+    const isDecoding = [...this.#tiles.values()].some((tile) => tile.decoding);
+    if (
+      !isDecoding ||
+      performance.now() - this.#timeDifferencesAt >= MAX_TIME_DIFFERENCE_INTERVAL_MS
+    ) {
+      this.#showTimeDifferences();
+    }
+  }
+
   #showTimeDifferences(): void {
+    this.#timeDifferencesAt = performance.now();
     const reference =
       this.#timeReference != undefined ? this.#tiles.get(this.#timeReference) : undefined;
     const referenceNs = reference?.bitmap ? reference.stampNs : undefined;
@@ -394,7 +417,9 @@ export class GridRenderer {
     tile.config = config;
     tile.drawn = undefined;
     elements.timestamp.textContent = tile.stampText ?? "";
-    this.#showTimeDifferences();
+    if (this.#timeReference != undefined) {
+      this.#showTimeDifferences();
+    }
     // A remounted tile shows its last frame (redrawn on the first resize) instead of waiting text.
     this.#showStatus(tile, tile.bitmap ? undefined : this.#waitingText);
     const Observer = elements.canvas.ownerDocument.defaultView?.ResizeObserver ?? ResizeObserver;
@@ -498,6 +523,7 @@ export class GridRenderer {
       }
     } finally {
       tile.decoding = false;
+      this.#updateTimeDifferences();
     }
   }
 
@@ -650,7 +676,7 @@ export class GridRenderer {
     tile.stampText = formatTimeRaw(stamp);
     tile.stampNs = toNanoSec(stamp);
     elements.timestamp.textContent = tile.stampText;
-    this.#showTimeDifferences();
+    this.#updateTimeDifferences();
     this.#showStatus(tile, undefined);
     this.#draw(tile);
     const aspect = bitmap.width / bitmap.height;

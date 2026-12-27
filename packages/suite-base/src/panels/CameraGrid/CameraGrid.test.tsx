@@ -4,11 +4,12 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 
+import type { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-import { Tile } from "./CameraGrid";
+import { CameraGrid, Tile } from "./CameraGrid";
 import { GridRenderer } from "./GridRenderer";
-import { makeTile } from "./types";
+import { DEFAULT_CONFIG, makeTile } from "./types";
 
 describe("CameraGrid tile", () => {
   it("is focusable and maximizes, zooms and pans from the keyboard", () => {
@@ -120,4 +121,48 @@ describe("CameraGrid tile", () => {
     expect(renderer.panBy).toHaveBeenCalledWith("/camera", -4, -2);
     expect(renderer.zoomAt).toHaveBeenCalledTimes(2);
   });
+});
+
+it("compares the cameras' times to the one pressed last, but not while one is shown alone", () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      public observe() {}
+      public unobserve() {}
+      public disconnect() {}
+    },
+  );
+  const setTimeReference = vi.spyOn(GridRenderer.prototype, "setTimeReference");
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+    setTimeReference.mockRestore();
+  });
+  const context: Partial<BuiltinPanelExtensionContext> = {
+    initialState: {
+      ...DEFAULT_CONFIG,
+      tiles: [makeTile("/front"), makeTile("/left")],
+      showTimeDifferences: true,
+    },
+    panelElement: document.createElement("div"),
+    watch: vi.fn(),
+    subscribe: vi.fn(),
+    saveState: vi.fn(),
+    unstable_setMessagePathDropConfig: vi.fn(),
+    updatePanelSettingsEditor: vi.fn(),
+  };
+  render(
+    <ThemeProvider isDark>
+      <CameraGrid context={context as BuiltinPanelExtensionContext} />
+    </ThemeProvider>,
+  );
+  expect(setTimeReference).toHaveBeenLastCalledWith("/front");
+
+  const left = screen.getByRole("button", { name: "/left" });
+  fireEvent.focus(left);
+  expect(setTimeReference).toHaveBeenLastCalledWith("/left");
+
+  fireEvent.doubleClick(left);
+  expect(setTimeReference).toHaveBeenLastCalledWith(undefined);
+  fireEvent.doubleClick(screen.getByRole("button", { name: "/left" }));
+  expect(setTimeReference).toHaveBeenLastCalledWith("/left");
 });
