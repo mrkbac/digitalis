@@ -4,10 +4,9 @@ import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import {
-  DIVIDER_LINE,
-  DIVIDER_LINE_SHOWN,
+  DIVIDER_HANDLE_SHOWN,
   SHEET_GAP,
-  SHEET_RADIUS,
+  dividerHandle,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
 
@@ -83,11 +82,7 @@ export const useStyles = makeStyles()((theme) => ({
       position: "absolute",
       inset: "0 -3px",
     },
-    "&::after": {
-      ...DIVIDER_LINE,
-      inset: `${SHEET_RADIUS}px 0`,
-      backgroundColor: theme.palette.accent.edge,
-    },
-    "&:hover::after, &:active::after": DIVIDER_LINE_SHOWN,
+    "&::after": dividerHandle(theme.palette, "vertical"),
+    "&:hover::after, &:active::after": DIVIDER_HANDLE_SHOWN,
   },
 }));

@@ -10,9 +10,9 @@ import { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import {
-  DIVIDER_LINE,
-  DIVIDER_LINE_SHOWN,
+  DIVIDER_HANDLE_SHOWN,
   SHEET_RADIUS,
+  dividerHandle,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   JUNCTION_ACTIVE_CLASS,
@@ -135,13 +135,10 @@ const useStyles = makeStyles()(({ breakpoints, palette, shape, typography }) => 
       "--dv-transition-duration": "0.1s",
 
       // A sash hovered or dragged along with another at a junction shows as active, like the pressed one.
-      ".dv-sash:not(.dv-disabled)": {
-        "&::after": { ...DIVIDER_LINE, backgroundColor: palette.accent.edge },
-        [`&:hover::after, &:active::after, &.${JUNCTION_ACTIVE_CLASS}::after`]: DIVIDER_LINE_SHOWN,
-      },
-      // Dockview's sashes are 1px wider than the gap
-      ".dv-horizontal > .dv-sash-container > .dv-sash::after": { inset: `${SHEET_RADIUS}px 0.5px` },
-      ".dv-vertical > .dv-sash-container > .dv-sash::after": { inset: `0.5px ${SHEET_RADIUS}px` },
+      ".dv-horizontal > .dv-sash-container > .dv-sash::after": dividerHandle(palette, "vertical"),
+      ".dv-vertical > .dv-sash-container > .dv-sash::after": dividerHandle(palette, "horizontal"),
+      [`.dv-sash-container > .dv-sash:not(.dv-disabled):is(:hover, :active, .${JUNCTION_ACTIVE_CLASS})::after`]:
+        DIVIDER_HANDLE_SHOWN,
       // While a split is dragged, its cursor shows wherever the pointer goes.
       [`&[${SASH_DRAG_ATTRIBUTE}] *`]: {
         cursor: "inherit !important",

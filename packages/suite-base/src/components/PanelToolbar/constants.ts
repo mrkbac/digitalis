@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import type { Palette } from "@mui/material";
 import { createContext } from "react";
 
 import { duration, radius } from "@digitalis/theme";
@@ -57,17 +58,34 @@ export const NarrowToolbarSlotContext = createContext<
 export const SHEET_GAP = 3;
 export const SHEET_RADIUS = radius.sheet;
 
+/** The handle in the middle of a divider that can be moved: a short pill, in px. */
+const DIVIDER_HANDLE_LENGTH = 56;
+const DIVIDER_HANDLE_WIDTH = 5;
+
 /**
- * Styles for the `::after` of a divider that can be moved: a bar with round ends that fills the gap
- * and stops before the rounded corners of the panels. Shown with `opacity`.
+ * Styles for the `::after` of a divider: its handle, shown while the divider is pointed at or
+ * moved. The ring sets it apart from the border of a selected panel.
  */
-export const DIVIDER_LINE = {
-  content: "''",
-  position: "absolute",
-  borderRadius: radius.round,
-  pointerEvents: "none",
-  opacity: 0,
-  transition: `opacity ${duration.quick}ms ease`,
-} as const;
+export function dividerHandle(
+  palette: Palette,
+  line: "vertical" | "horizontal",
+): Record<string, string | number> {
+  const length = `min(${DIVIDER_HANDLE_LENGTH}px, 60%)`;
+  return {
+    content: "''",
+    position: "absolute",
+    top: "50%",
+    left: "50%",
+    translate: "-50% -50%",
+    width: line === "vertical" ? DIVIDER_HANDLE_WIDTH : length,
+    height: line === "vertical" ? length : DIVIDER_HANDLE_WIDTH,
+    borderRadius: radius.round,
+    backgroundColor: palette.accent.edge,
+    boxShadow: `0 0 0 2px ${palette.background.canvas}`,
+    pointerEvents: "none",
+    opacity: 0,
+    transition: `opacity ${duration.quick}ms ease`,
+  };
+}
 /** Added to a divider's `::after` while it is pointed at or moved. */
-export const DIVIDER_LINE_SHOWN = { opacity: 1, transitionDelay: `${duration.quick}ms` } as const;
+export const DIVIDER_HANDLE_SHOWN = { opacity: 1, transitionDelay: `${duration.quick}ms` } as const;
