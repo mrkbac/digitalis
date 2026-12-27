@@ -54,5 +54,5 @@ export const NarrowToolbarSlotContext = createContext<
 >(undefined);
 
 /** Space between the sheets (panels, sidebars) of the workspace, in px. */
-export const SHEET_GAP = 6;
+export const SHEET_GAP = 3;
 export const SHEET_RADIUS = radius.sheet;

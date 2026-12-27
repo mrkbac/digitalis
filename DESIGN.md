@@ -168,7 +168,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 - The Tab panel is one sheet: its tabs and the panels below lie on the same well. A row of tabs with another row right below stands one step deeper (`background.deepWell`), so that its shown tab joins the row below like any other.
 - The selected panel has one line around it: its hairline turns orange.
 - A selected row is rounded and keeps a little distance from the edge of its list.
-- A narrow window has no gaps: every sheet fills the screen.
+- The gap between sheets is 3 px (`SHEET_GAP`): enough to tell them apart, and the room goes to the data. A narrow window has no gaps: every sheet fills the screen.
 - The open screen starts with one large input and a few cards that say what can be done. Lists come after.
 
 ## Panels: where things are

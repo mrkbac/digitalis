@@ -78,7 +78,7 @@ export const useStyles = makeStyles()((theme) => ({
     "&::before": {
       content: "''",
       position: "absolute",
-      inset: "0 -2px",
+      inset: "0 -3px",
     },
     "&:hover, &:active": {
       backgroundColor: theme.palette.accent.edge,
