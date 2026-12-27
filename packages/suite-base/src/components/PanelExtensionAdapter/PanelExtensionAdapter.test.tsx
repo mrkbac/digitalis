@@ -1567,6 +1567,83 @@ describe("PanelExtensionAdapter", () => {
     expect(frames[rendersBusy]).toEqual(expect.arrayContaining([6, 7]));
   });
 
+  it.each([
+    {
+      name: "every message to a converter that needs them all",
+      supportsLatest: false,
+      skips: false,
+    },
+    { name: "only the latest to a converter that allows it", supportsLatest: true, skips: true },
+  ])("hands a hidden panel $name", async ({ supportsLatest, skips }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const converted: unknown[] = [];
+    const messageConverters = [
+      {
+        fromSchemaName: "src",
+        toSchemaName: "dst",
+        supportsLatestPerRenderTick: supportsLatest,
+        converter: (msg: unknown) => {
+          converted.push(msg);
+          return msg;
+        },
+      },
+    ];
+    const initPanel = (context: PanelExtensionContext) => {
+      context.watch("currentFrame");
+      context.subscribe([
+        { topic: "x", convertTo: "dst", sampling: { mode: "latest-per-render-tick" } },
+      ]);
+      context.onRender = (_renderState, done) => {
+        done();
+      };
+    };
+    const topics = [{ name: "x", schemaName: "src" }];
+    const fixtures = [1, 2, 3].map((value): Fixture => {
+      const message = MessageEventBuilder.messageEvent({
+        topic: "x",
+        receiveTime: { sec: value, nsec: 0 },
+        message: value,
+        schemaName: "src",
+      });
+      return { topics, messageConverters, frame: { x: [message] } };
+    });
+    // Stable props: new ones would re-initialize the panel on every render.
+    const config = {};
+    const saveConfig = () => {};
+    const show = ({ value, visible }: { value: number; visible: boolean }) => (
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup fixture={fixtures[value - 1]}>
+            <PanelVisibleContext.Provider value={visible}>
+              <PanelExtensionAdapter
+                config={config}
+                saveConfig={saveConfig}
+                initPanel={initPanel}
+              />
+            </PanelVisibleContext.Provider>
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>
+    );
+
+    const { rerender } = render(show({ value: 1, visible: false }));
+    await act(async () => undefined);
+    for (const next of [
+      show({ value: 2, visible: false }),
+      show({ value: 3, visible: false }),
+      show({ value: 3, visible: true }),
+    ]) {
+      rerender(next);
+      await act(async () => undefined);
+    }
+
+    expect(converted).toContain(3);
+    expect(converted.includes(2)).toBe(!skips);
+  });
+
   it("should call pause frame with new frame and resume after rendering", async () => {
     const renderStates: Immutable<RenderState>[] = [];
 
