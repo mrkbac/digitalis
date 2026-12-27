@@ -117,6 +117,10 @@ export class TransformTree {
         }
         updated = true;
       }
+    } else if (frame.hasEarlierParents()) {
+      // It may be back under a parent it had before: playback or a seek delivers the transforms
+      // from before it left again
+      added = frame.addEarlierTransform(curParentFrame, time, transform, receiveTime);
     }
 
     if (!cycleDetected && !added) {

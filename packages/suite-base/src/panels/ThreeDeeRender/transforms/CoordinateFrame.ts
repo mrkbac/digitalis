@@ -106,6 +106,11 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
     return this.#parent;
   }
 
+  /** Whether the kept history has parents from before the latest reparenting */
+  public hasEarlierParents(): boolean {
+    return this.#earlier.length > 0;
+  }
+
   /** Every parent this frame has had in its kept history, newest first */
   public allParents(): CoordinateFrame[] {
     const parents: CoordinateFrame[] = this.#parent ? [this.#parent] : [];
@@ -237,6 +242,12 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
       if (first.parent === last.parent) {
         first.transforms.prepend(last.transforms);
       } else {
+        // What a seek's read put here from the earlier window's span, before `last`'s parent took
+        // over, is in the earlier window too: left here, both parents' times would overlap
+        const newest = last.transforms.receiveTimeAt(last.transforms.size() - 1);
+        if (newest != undefined && first.transforms.receiveTimeAt(0) != undefined) {
+          first.transforms.removeFirst(first.transforms.receivedCount(newest));
+        }
         segments.push(last);
       }
     }
