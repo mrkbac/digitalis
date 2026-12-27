@@ -64,6 +64,9 @@ export const HIDDEN_TAB_STYLE = {
   "& *": { visibility: "hidden !important" as "hidden" },
 } as const;
 
+/** Room for the title beside the close button, so clicking a short tab doesn't close it. */
+const MIN_TAB_WIDTH = 56;
+
 const useStyles = makeStyles()((theme) => ({
   root: {
     display: "flex",
@@ -94,8 +97,7 @@ const useStyles = makeStyles()((theme) => ({
     // The same for the shown tab: choosing one must not push the others
     padding: theme.spacing(0, 0.75, 0, 1.5),
     flex: "none",
-    // Room for the title beside the close button, so clicking a short tab doesn't close it.
-    minWidth: theme.spacing(4),
+    minWidth: MIN_TAB_WIDTH,
     maxWidth: 200,
     fontSize: theme.typography.body2.fontSize,
     fontWeight: fontWeight.medium,

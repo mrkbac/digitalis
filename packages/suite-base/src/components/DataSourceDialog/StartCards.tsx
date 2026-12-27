@@ -38,12 +38,10 @@ const useStyles = makeStyles()((theme) => ({
       backgroundColor: theme.palette.accent.fill,
     },
     "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}` },
-    [theme.breakpoints.down("sm")]: {
-      flexDirection: "column",
-      alignItems: "flex-start",
-      gap: theme.spacing(1),
-    },
+    [theme.breakpoints.down("sm")]: { gap: theme.spacing(1), padding: theme.spacing(1) },
   },
+  // Leaves a phone's screen to the search results below
+  hint: { [theme.breakpoints.down("sm")]: { display: "none" } },
   icon: {
     flex: "none",
     display: "grid",
@@ -114,7 +112,12 @@ export function StartCards(): React.JSX.Element {
             <Typography variant="subtitle2" component="div">
               {title}
             </Typography>
-            <Typography variant="caption" component="div" color="textSecondary">
+            <Typography
+              className={classes.hint}
+              variant="caption"
+              component="div"
+              color="textSecondary"
+            >
               {hint}
             </Typography>
           </span>

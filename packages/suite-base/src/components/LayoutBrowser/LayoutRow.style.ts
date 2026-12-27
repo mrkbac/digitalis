@@ -8,6 +8,9 @@ import type {} from "@emotion/styled";
 import { ListItem, MenuItem, styled as muiStyled } from "@mui/material";
 import type {} from "@mui/system";
 
+/** Room for the star and the More button, which always show on touch screens. */
+const ACTIONS_WIDTH = 80;
+
 export const StyledListItem = muiStyled(ListItem, {
   shouldForwardProp: (prop) =>
     prop !== "hasModifications" &&
@@ -27,7 +30,7 @@ export const StyledListItem = muiStyled(ListItem, {
   },
   ".MuiListItemButton-root": {
     maxWidth: "100%",
-    ...(hasFavoriteAction && { paddingRight: theme.spacing(4) }),
+    ...(hasFavoriteAction && { paddingRight: ACTIONS_WIDTH }),
   },
   // A favorite star stays visible even while the other row actions are hidden.
   ".layout-favorite-active": {

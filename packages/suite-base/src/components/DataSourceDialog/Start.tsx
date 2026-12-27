@@ -216,6 +216,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
 
   // The title and the large box stay for every view, until an opened folder needs the room.
   const isWelcome = folder.name == undefined;
+  const showCards = isWelcome && view === "all";
 
   const searching = query.trim() !== "" || kind !== "all";
   const visibleRecents =
@@ -325,6 +326,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           <Tooltip title={t("askAgentHint")} describeChild>
             <Button
               size="small"
+              aria-label={t("askAgent")}
               startIcon={<SparklesIcon fontSize="small" />}
               onClick={() => {
                 sidebarActions.right.selectItem("agent");
@@ -337,13 +339,15 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                 );
               }}
             >
-              {t("askAgent")}
+              {/* Next to the tabs, a phone has room for the icon only */}
+              <span className={classes.askAgentLabel}>{t("askAgent")}</span>
             </Button>
           </Tooltip>
         )}
       </div>
 
-      {isWelcome && view === "all" && query.trim() === "" && <StartCards />}
+      {/* Stays while typing, so that the results do not jump */}
+      {showCards && <StartCards />}
 
       {view === "recent" && recentSources.length === 0 && (
         <Typography variant="body2" color="textSecondary">
@@ -507,7 +511,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       )}
 
       <footer className={classes.footer}>
-        {!isWelcome && (
+        {!showCards && (
           <>
             <Button
               size="small"

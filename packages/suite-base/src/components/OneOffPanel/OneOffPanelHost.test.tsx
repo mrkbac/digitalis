@@ -113,6 +113,8 @@ describe("OneOffPanelHost", () => {
 
     expect(await screen.findByText("Quick note")).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Service Call" })).toBeTruthy();
+    // It is outside the layout: nowhere to drag it to
+    expect(screen.queryByTestId("panel-drag-grip")).toBeNull();
     // Nothing about it reached the layout (or its history)
     expect(JSON.stringify(actions)).not.toContain(ID);
 

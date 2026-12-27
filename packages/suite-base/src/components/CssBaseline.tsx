@@ -55,6 +55,8 @@ const useStyles = makeStyles()(({ breakpoints, palette, shape, typography }) => 
       fontWeight: fontWeight.strong,
       backgroundColor: "transparent",
     },
+    // The browser draws this × in blue
+    "input::-webkit-search-cancel-button": { filter: "grayscale(1)" },
     div: {
       "::-webkit-scrollbar": {
         width: 6,

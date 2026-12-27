@@ -62,6 +62,9 @@ const PRESETS = [
   "presetBeginner",
 ] as const;
 
+/** Room for the three buttons on the right of a question. */
+const ACTIONS_WIDTH = 96;
+
 const useStyles = makeStyles()((theme) => ({
   list: {
     alignSelf: "stretch",
@@ -72,8 +75,7 @@ const useStyles = makeStyles()((theme) => ({
     "&:not(:last-of-type)": { borderBottom: `1px solid ${theme.palette.divider}` },
     "&:hover": { backgroundColor: theme.palette.action.hover },
   },
-  // Room for the three buttons on the right
-  questionText: { paddingRight: theme.spacing(4) },
+  questionText: { paddingRight: ACTIONS_WIDTH },
 }));
 
 /** The instructions to send, or undefined when there are none */

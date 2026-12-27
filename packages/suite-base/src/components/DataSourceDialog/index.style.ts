@@ -91,6 +91,7 @@ export const useStyles = makeStyles()((theme) => ({
     // MUI's minimum width would push a short label's row onto a second line on a phone.
     "& .MuiButton-root": { minWidth: 0 },
   },
+  askAgentLabel: { [theme.breakpoints.down("sm")]: { display: "none" } },
   spacer: {
     // Also in the tab row, whose children keep their size
     "&&": { flex: "auto" },

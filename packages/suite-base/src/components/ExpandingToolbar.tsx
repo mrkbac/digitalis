@@ -56,7 +56,6 @@ export function ToolGroupFixedSizePane({ children }: { children: ReactNode }): R
 }
 
 type Props = {
-  checked?: boolean;
   children: ReactNode;
   icon: ReactNode;
   /** Header of the expanded pane. */
@@ -72,7 +71,6 @@ type Props = {
 /** Expands a floating control into a pane while leaving the surrounding canvas interactive. */
 export default function ExpandingToolbar({
   children,
-  checked,
   icon,
   expanded,
   onToggle,
@@ -88,7 +86,7 @@ export default function ExpandingToolbar({
       <Tooltip placement="left" title={tooltip}>
         <IconButton
           size="small"
-          aria-pressed={expanded || checked === true}
+          aria-pressed={expanded}
           aria-label={tooltip}
           data-testid={`ExpandingToolbar-${tooltip}`}
           onClick={onToggle}

@@ -74,7 +74,6 @@ import {
   Film,
   Fingerprint,
   Flag,
-  Focus,
   Folder,
   FolderOpen,
   Footprints,
@@ -136,6 +135,7 @@ import {
   RectangleHorizontal,
   RefreshCw,
   RefreshCwOff,
+  RotateCw,
   Repeat,
   RotateCcw,
   Route,
@@ -275,7 +275,6 @@ export const FilterIcon = /* @__PURE__ */ createIcon("Filter", ListFilter);
 export const FingerprintIcon = /* @__PURE__ */ createIcon("Fingerprint", Fingerprint);
 export const FitViewIcon = /* @__PURE__ */ createIcon("FitView", Scan);
 export const FlagIcon = /* @__PURE__ */ createIcon("Flag", Flag);
-export const FocusIcon = /* @__PURE__ */ createIcon("Focus", Focus);
 export const FolderIcon = /* @__PURE__ */ createIcon("Folder", Folder);
 export const FolderOpenIcon = /* @__PURE__ */ createIcon("FolderOpen", FolderOpen);
 export const FullscreenIcon = /* @__PURE__ */ createIcon("Fullscreen", Maximize2);
@@ -339,6 +338,7 @@ export const PolylineIcon = /* @__PURE__ */ createIcon("Polyline", Waypoints);
 export const QuoteIcon = /* @__PURE__ */ createIcon("Quote", TextQuote);
 export const RadarIcon = /* @__PURE__ */ createIcon("Radar", Radar);
 export const RectangleIcon = /* @__PURE__ */ createIcon("Rectangle", RectangleHorizontal);
+export const RefreshIcon = /* @__PURE__ */ createIcon("Refresh", RotateCw);
 export const RemoveIcon = /* @__PURE__ */ createIcon("Remove", Minus);
 export const RenameIcon = /* @__PURE__ */ createIcon("Rename", PencilLine);
 export const RepeatIcon = /* @__PURE__ */ createIcon("Repeat", Repeat);

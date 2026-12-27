@@ -69,8 +69,13 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   // A one-off panel, or the one panel of a narrow window, has no room to grow into: no fullscreen
   const narrow = useNarrowWindow();
   const fixedSize = panelWindow?.isOpen === true || oneOff != undefined || narrow;
-  // A narrow window shows one panel at a time: nowhere to drag a panel to
-  const canDrag = !isUnknownPanel && panelWindow?.isOpen !== true && !narrow;
+  // A narrow window shows one panel at a time, and a one-off panel is outside the layout: nowhere
+  // to drag them to
+  const canDrag =
+    !isUnknownPanel &&
+    panelWindow?.isOpen !== true &&
+    !narrow &&
+    panelContext?.connectToolbarDragHandle != undefined;
   // The extra copies of a panel showing every compared recording keep their toolbar's space only
   const { secondary } = useContext(CompareCopyContext);
 
@@ -98,10 +103,10 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   // If we have children then we limit the drag area to the controls. Otherwise the entire
   // toolbar is draggable.
   const rootDragRef =
-    !canDrag || children != undefined ? undefined : panelContext?.connectToolbarDragHandle;
+    !canDrag || children != undefined ? undefined : panelContext.connectToolbarDragHandle;
 
   const controlsDragRef =
-    !canDrag || children == undefined ? undefined : panelContext?.connectToolbarDragHandle;
+    !canDrag || children == undefined ? undefined : panelContext.connectToolbarDragHandle;
 
   const [defaultPanelTitle] = useDefaultPanelTitle();
   const customPanelTitle =
@@ -137,7 +142,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
     // Every panel gets a visible grip, even when its toolbar is full of controls.
     <span
       className={cx(classes.grip, { [classes.draggable]: canDrag })}
-      ref={canDrag ? panelContext?.connectToolbarDragHandle : undefined}
+      ref={canDrag ? panelContext.connectToolbarDragHandle : undefined}
       title={canDrag ? t("dragToMovePanel") : undefined}
       data-testid={canDrag ? "panel-drag-grip" : undefined}
     >

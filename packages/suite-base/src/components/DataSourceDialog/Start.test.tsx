@@ -613,12 +613,19 @@ describe("Start Component", () => {
     expect(screen.queryByTestId("catalog")).not.toBeInTheDocument();
   });
 
-  it("opens sample data from the footer", () => {
+  it("keeps the first steps in place while typing, and offers sample data on every tab", () => {
     setup();
+    expect(screen.getByText("openLocalFilesHint")).toBeInTheDocument();
+    typeUrl("drive");
+    expect(screen.getByText("openLocalFilesHint")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("exploreSampleData"));
-
-    expect(mockOpenDialog).toHaveBeenCalledWith("demo");
+    for (const tab of ["tabAll", "tabCatalog", "tabRecent", "tabRecordings", "tabLive"]) {
+      fireEvent.click(screen.getByText(tab));
+      fireEvent.click(screen.getByText("exploreSampleData"));
+      expect(mockOpenDialog).toHaveBeenLastCalledWith("demo");
+      expect(screen.getByText("openPanelGuide")).toBeInTheDocument();
+    }
+    expect(mockOpenDialog).toHaveBeenCalledTimes(5);
   });
 
   it("does not render recent sources section if there are no recent sources", () => {

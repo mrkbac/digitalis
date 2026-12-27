@@ -73,6 +73,10 @@
         "react-dom-18"
       ]
     },
+    "packages/theme": {
+      // Its shapes go through ci/create-icons.py into iconPaths.ts
+      "ignoreDependencies": ["lucide-react"]
+    },
     "packages/suite-web": {
       "entry": [
         // Bundled by rspack.config.ts
