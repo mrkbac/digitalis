@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import { Button, Chip, alpha } from "@mui/material";
+import { Chip, alpha } from "@mui/material";
 import type { FeatureCollection } from "geojson";
 import * as _ from "lodash-es";
 import {
@@ -40,7 +40,6 @@ import { MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@digitalis/suite-base/components/OverlayToolbar";
-import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
 import {
@@ -64,7 +63,6 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
 import { FollowCamera } from "./FollowCamera";
 import { type MapExportSource, MapToolbar } from "./MapToolbar";
-import { MAP_BUTTONS } from "./buttons";
 import { sampleAt, speedUnitLabel, speedValues, valueRange } from "./colorBy";
 import {
   applySettingsAction,
@@ -349,11 +347,6 @@ const useStyles = makeStyles()((theme) => ({
   },
   // MapLibre adds `.maplibregl-map { position: relative }`, so size explicitly.
   map: { width: "100%", height: "100%" },
-  recenter: {
-    flexShrink: 0,
-    pointerEvents: "auto",
-    "@media (pointer: coarse)": { minHeight: 40 },
-  },
   legends: {
     minHeight: 0,
     overflowY: "auto",
@@ -434,24 +427,6 @@ function ColorLegends(props: {
         </div>
       ))}
     </div>
-  );
-}
-
-/** Shown while following is paused; labeled, so that it explains why the map stopped moving. */
-function RecenterButton({ onClick }: { onClick: () => void }): React.JSX.Element {
-  const { classes } = useStyles();
-  const title = usePanelButtonTitle(MAP_BUTTONS.recenter);
-  const Icon = MAP_BUTTONS.recenter.icon;
-  return (
-    <Button
-      variant="contained"
-      size="small"
-      startIcon={<Icon />}
-      className={classes.recenter}
-      onClick={onClick}
-    >
-      {title}
-    </Button>
   );
 }
 
@@ -707,13 +682,14 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   ]);
 
   useEffect(() => {
-    // Drop the Leaflet-era fields once the config has been migrated.
+    // Drop the fields of earlier versions once the config has been migrated.
     context.saveState({
       ...config,
       ...viewRef.current,
       layer: undefined,
       customTileUrl: undefined,
       maxNativeZoom: undefined,
+      showCoordinates: undefined,
     });
   }, [context, config]);
 
@@ -2347,23 +2323,21 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           <MapToolbar
             map={map}
             units={config.units}
-            showCoordinates={config.showCoordinates}
+            showCoordinates={config.showCursorCoordinates}
             setMeasureData={setMeasureData}
             measuringRef={measuringRef}
             exportSource={exportSource}
             onGoTo={goTo}
             onOpenFile={openFile}
+            recenter={
+              config.followTopic !== ""
+                ? { isPaused: isFollowPaused, onClick: () => followCamera?.resume() }
+                : undefined
+            }
             onFitToData={dataSize > 0 || shownFiles.length > 0 ? zoomToData : undefined}
             savedMeasurements={config.measurements}
             saveMeasurements={saveMeasurements}
-            bottomLeft={
-              isFollowPaused || legends.length > 0 ? (
-                <>
-                  {isFollowPaused && <RecenterButton onClick={() => followCamera?.resume()} />}
-                  {legends.length > 0 && <ColorLegends legends={legends} />}
-                </>
-              ) : undefined
-            }
+            bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
           />
         )}
         {openFileError != undefined ? (

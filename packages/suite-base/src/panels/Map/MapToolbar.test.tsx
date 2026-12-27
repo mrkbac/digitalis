@@ -5,6 +5,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import { enqueueSnackbar } from "notistack";
+import type { ComponentProps } from "react";
 import "@testing-library/jest-dom/vitest";
 
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
@@ -126,6 +127,7 @@ describe("MapToolbar result card", () => {
           onGoTo={onGoTo}
           onOpenFile={vi.fn()}
           onFitToData={undefined}
+          recenter={undefined}
           exportSource={exportSource}
           savedMeasurements={[]}
           saveMeasurements={vi.fn()}
@@ -196,6 +198,7 @@ describe("MapToolbar measuring tools", () => {
           setMeasureData={vi.fn()}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          recenter={undefined}
           onGoTo={onGoTo}
           onOpenFile={vi.fn()}
           exportSource={exportSource}
@@ -242,6 +245,47 @@ describe("MapToolbar measuring tools", () => {
   });
 });
 
+describe("MapToolbar Re-center button", () => {
+  const recenterButton = () => screen.queryByRole("button", { name: "Re-center" });
+  function setup(recenter: ComponentProps<typeof MapToolbar>["recenter"]) {
+    render(
+      <ThemeProvider isDark>
+        <MapToolbar
+          map={fakeMap().map}
+          units="metric"
+          showCoordinates={false}
+          setMeasureData={vi.fn()}
+          measuringRef={{ current: false }}
+          onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
+          onFitToData={undefined}
+          recenter={recenter}
+          exportSource={exportSource}
+          savedMeasurements={[]}
+          saveMeasurements={vi.fn()}
+        />
+      </ThemeProvider>,
+    );
+  }
+
+  it("is there only while a topic is followed", () => {
+    setup(undefined);
+    expect(recenterButton()).toBeNull();
+  });
+
+  it("can't be pressed while the map is on the topic", () => {
+    setup({ isPaused: false, onClick: vi.fn() });
+    expect(recenterButton()).toBeDisabled();
+  });
+
+  it("goes back to the topic once the map was moved away", () => {
+    const onClick = vi.fn();
+    setup({ isPaused: true, onClick });
+    fireEvent.click(recenterButton()!);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+});
+
 describe("MapToolbar context menu", () => {
   function setup(source = exportSource) {
     const { map, container, ...pointer } = fakeMap();
@@ -263,6 +307,7 @@ describe("MapToolbar context menu", () => {
           onGoTo={onGoTo}
           onOpenFile={vi.fn()}
           onFitToData={undefined}
+          recenter={undefined}
           exportSource={source}
           savedMeasurements={[]}
           saveMeasurements={vi.fn()}
@@ -502,6 +547,7 @@ describe("MapToolbar saved measurements", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          recenter={undefined}
           exportSource={exportSource}
           onOpenFile={vi.fn()}
           onGoTo={onGoTo}

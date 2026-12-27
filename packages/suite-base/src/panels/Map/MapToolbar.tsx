@@ -55,7 +55,7 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { customTypography } from "@digitalis/theme";
 
 import { GoToDialog } from "./GoToDialog";
-import { MapViewButtons } from "./MapViewButtons";
+import { MapViewButtons, type Recenter } from "./MapViewButtons";
 import { MAP_BUTTONS } from "./buttons";
 import { createGeodataFile, ExportData, GeodataFormat, isExportEmpty } from "./exportGeodata";
 import { MEASURE_COLOR, MEASURE_HANDLE_LAYERS } from "./features";
@@ -92,7 +92,9 @@ const HANDLE_PICK_PX = 8;
 const TOUCH_PICK_PX = 20;
 
 /** Below this panel height the zoom buttons are left out, so the bar fits; wheel and pinch remain. */
-const HIDE_ZOOM_BELOW_PX = 240;
+const HIDE_ZOOM_BELOW_PX = 270;
+/** Below this one the compass goes too; turning the map by hand remains. */
+const HIDE_COMPASS_BELOW_PX = 160;
 
 /** How long the measurements rest before the layout gets them. */
 const SAVE_DELAY_MS = 300;
@@ -286,6 +288,8 @@ type Props = {
   /** Set while a measure tool is active, so the panel ignores clicks on data. */
   measuringRef: RefObject<boolean>;
   onFitToData: (() => void) | undefined;
+  /** Undefined while no topic is followed. */
+  recenter: Recenter | undefined;
   /** Moves the map to a position; must be stable. */
   onGoTo: (position: LngLat) => void;
   /** Lets the user pick a file to show; must be stable. */
@@ -621,6 +625,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
     setMeasureData,
     measuringRef,
     onFitToData,
+    recenter,
     onGoTo,
     onOpenFile,
     exportSource,
@@ -1281,6 +1286,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
     };
   }, [map]);
   const isShort = useIsShorterThan(map.getContainer(), HIDE_ZOOM_BELOW_PX);
+  const isVeryShort = useIsShorterThan(map.getContainer(), HIDE_COMPASS_BELOW_PX);
   const activeTool = TOOLS.find((option) => option.tool === tool);
   const activeToolTitle = usePanelButtonTitle(activeTool?.button ?? MAP_BUTTONS.measuringTools);
   const selectTool = (newTool: MeasureTool | undefined) => {
@@ -1310,7 +1316,13 @@ export function MapToolbar(props: Props): React.JSX.Element {
       {controlElement &&
         createPortal(
           <OverlayToolbar>
-            <MapViewButtons map={map} showZoom={!isShort} onFitToData={onFitToData} />
+            <MapViewButtons
+              map={map}
+              showZoom={!isShort}
+              showCompass={!isVeryShort}
+              recenter={recenter}
+              onFitToData={onFitToData}
+            />
             <Divider />
             <MeasuringToolsButton
               tool={tool}

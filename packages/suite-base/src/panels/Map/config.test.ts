@@ -39,6 +39,13 @@ describe("normalizeConfig", () => {
     expect(normalizeConfig(smooth).smoothFollow).toBe(true);
   });
 
+  it("hides the cursor coordinates, also in layouts saved while they were on by default", () => {
+    expect(normalizeConfig({}).showCursorCoordinates).toBe(false);
+    const saved: object = { showCoordinates: true };
+    expect(normalizeConfig(saved).showCursorCoordinates).toBe(false);
+    expect(normalizeConfig({ showCursorCoordinates: true }).showCursorCoordinates).toBe(true);
+  });
+
   it("migrates Leaflet-era layouts", () => {
     expect(normalizeConfig({ layer: "map" }).layers).toMatchObject([{ source: "osm" }]);
     expect(normalizeConfig({ layer: "satellite" }).layers).toMatchObject([
