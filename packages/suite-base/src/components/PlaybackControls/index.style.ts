@@ -3,8 +3,9 @@
 
 import { makeStyles } from "tss-react/mui";
 
-/** Playback bar content width (px, inside its padding) below which speed and step buttons give way to the time. */
-const HIDE_BELOW = 356;
+/** Playback bar content widths (px, inside its padding) below which the speed and then the step buttons give way to the time. */
+const HIDE_SPEED_BELOW = 406;
+const HIDE_STEP_BELOW = 356;
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
@@ -35,15 +36,15 @@ export const useStyles = makeStyles()((theme) => ({
     "& form button": { flexShrink: 0 },
     // Copying is also in the format menu: the copy button only shows while the time is edited.
     "& form:not(:focus-within) .copy-time": { display: "none" },
-    "& input": { textOverflow: "ellipsis", paddingRight: 0 },
+    "& input": { textOverflow: "ellipsis" },
   },
-  // Too narrow for the whole clock time: speed and stepping give way (keys still work).
+  // Too narrow for the whole clock time: speed (keys still change it), then stepping, give way.
   speed: {
     display: "flex",
-    [`@container (max-width: ${HIDE_BELOW - 0.05}px)`]: { display: "none" },
+    [`@container (max-width: ${HIDE_SPEED_BELOW - 0.05}px)`]: { display: "none" },
   },
   step: {
-    [`@container (max-width: ${HIDE_BELOW - 0.05}px)`]: { display: "none" },
+    [`@container (max-width: ${HIDE_STEP_BELOW - 0.05}px)`]: { display: "none" },
   },
   tools: { minWidth: 0 },
   // Next to the step buttons, taking the room the other tools leave

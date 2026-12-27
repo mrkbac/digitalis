@@ -9,7 +9,6 @@
 
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { lazy } from "react";
 
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import PlaybackSpeedControls, {
@@ -63,24 +62,6 @@ describe("Given PlaybackSpeedControls", () => {
     expect(screen.getByRole("button", { name: "Faster" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "0.5×" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "1×", pressed: true })).toBeInTheDocument();
-  });
-
-  it("When it has children Then the popover opens with them once they have loaded", async () => {
-    const Extra = lazy(async () => ({ default: () => <div>extra</div> }));
-    render(
-      <MockCurrentLayoutProvider>
-        <MockMessagePipelineProvider capabilities={[PLAYER_CAPABILITIES.setSpeed]}>
-          <PlaybackSpeedControls compact>
-            <Extra />
-          </PlaybackSpeedControls>
-        </MockMessagePipelineProvider>
-      </MockCurrentLayoutProvider>,
-    );
-    fireEvent.click(screen.getByTestId("PlaybackSpeedControls-Dropdown"));
-
-    const popover = await screen.findByRole("dialog");
-    expect(popover).toContainElement(screen.getByText("extra"));
-    expect(screen.getByTestId("PlaybackSpeedControls-Dropdown")).toBeInTheDocument();
   });
 
   it("When the slider moves Then the thumb follows before the player echoes the speed", () => {

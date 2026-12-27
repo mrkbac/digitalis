@@ -147,9 +147,6 @@ export function formatIsoUtc(time: Time): string {
   return `${seconds}.${String(time.nsec).padStart(9, "0")}Z`;
 }
 
-/** "… UTC", "… GMT+2", but not "… PM" */
-const TIME_ZONE_SUFFIX = / (?![AP]M$)\S+$/;
-
 const COPY_COMBO = { key: "c", mod: true, alt: false };
 
 /** h:mm:ss.nnnnnnnnn, keeping the nanoseconds a millisecond format would round away. */
@@ -516,12 +513,11 @@ export function UnconnectedPlaybackTimeDisplay({
     return undefined;
   }, [hasError, inputText, isEditing, isPlaying]);
 
-  // A narrow window has room for the clock time only, without its zone (the format menu has it);
-  // editing still starts from the full date.
+  // A narrow window has room for the clock time only; editing still starts from the full date.
   const narrow = useNarrowWindow();
   const shownTimeString =
     narrow && appTimeFormat.timeFormat !== "SEC" && currentTime
-      ? formatTime(currentTime, timezone).replace(TIME_ZONE_SUFFIX, "")
+      ? formatTime(currentTime, timezone)
       : currentTimeString;
   const displayedText = isEditing ? inputText : shownTimeString;
 

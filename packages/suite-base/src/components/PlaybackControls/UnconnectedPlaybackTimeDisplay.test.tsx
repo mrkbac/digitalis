@@ -70,37 +70,6 @@ describe("UnconnectedPlaybackTimeDisplay", () => {
   });
 });
 
-describe("on a phone", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it.each([
-    ["UTC", "12:00:01.000 AM"],
-    ["Europe/Berlin", "1:00:01.000 AM"],
-  ])("shows the clock time without its zone (%s)", (timezone, expected) => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: true,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-    render(
-      <ThemeProvider isDark={false}>
-        <UnconnectedPlaybackTimeDisplay
-          appTimeFormat={{ ...appTimeFormat, timeFormat: "TOD" }}
-          timezone={timezone}
-          currentTime={{ sec: 1, nsec: 0 }}
-          onSeek={() => {}}
-          onPause={() => {}}
-          isPlaying={false}
-        />
-      </ThemeProvider>,
-    );
-    expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe(expected);
-  });
-});
-
 describe("formatIsoUtc", () => {
   it("keeps nanosecond precision", () => {
     expect(formatIsoUtc({ sec: 1_749_718_240, nsec: 599_000_001 })).toBe(

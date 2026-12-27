@@ -8,7 +8,6 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 
@@ -41,8 +40,8 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 // Only loads when it opens: it stays out of the startup bundle
-const StepByList = lazy(async () => ({
-  default: (await import("./StepByList")).StepByList,
+const StepByMenuList = lazy(async () => ({
+  default: (await import("./StepByMenuList")).StepByMenuList,
 }));
 
 type StepByMenuProps = {
@@ -60,9 +59,6 @@ export function StepByMenu({ topic, isPinned, disabled }: StepByMenuProps): Reac
   const [anchorEl, setAnchorEl] = useState<HTMLElement>();
   const time = `${stepSizeMs(defaultStepSize)} ms`;
 
-  const close = () => {
-    setAnchorEl(undefined);
-  };
   const title = topic == undefined ? t("byTime") : t(isPinned ? "byPinned" : "byTopic", { topic });
 
   return (
@@ -72,7 +68,7 @@ export function StepByMenu({ topic, isPinned, disabled }: StepByMenuProps): Reac
         disabled={disabled}
         title={title}
         aria-label={title}
-        aria-haspopup="dialog"
+        aria-haspopup="menu"
         data-testid="step-by-button"
         onClick={(event) => {
           setAnchorEl(event.currentTarget);
@@ -85,17 +81,15 @@ export function StepByMenu({ topic, isPinned, disabled }: StepByMenuProps): Reac
         <ArrowDropDownIcon fontSize="small" />
       </ButtonBase>
       {anchorEl && (
-        // Around the popover, which measures its content once, when it opens
         <Suspense>
-          <Popover
+          <StepByMenuList
             anchorEl={anchorEl}
-            open
-            onClose={close}
-            anchorOrigin={{ vertical: "top", horizontal: "left" }}
-            transformOrigin={{ vertical: "bottom", horizontal: "left" }}
-          >
-            <StepByList topic={topic} isPinned={isPinned} onChosen={close} />
-          </Popover>
+            topic={topic}
+            isPinned={isPinned}
+            onClose={() => {
+              setAnchorEl(undefined);
+            }}
+          />
         </Suspense>
       )}
     </>

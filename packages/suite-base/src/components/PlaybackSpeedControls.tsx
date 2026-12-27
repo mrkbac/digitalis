@@ -9,7 +9,7 @@ import AddIcon from "@mui/icons-material/Add";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import RemoveIcon from "@mui/icons-material/Remove";
 import { IconButton, Slider, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLatest } from "@digitalis/hooks";
@@ -68,14 +68,8 @@ const DOM_DELTA_PIXEL = 0; // WheelEvent.DOM_DELTA_PIXEL
 const configSpeedSelector = (state: LayoutState) =>
   state.selectedLayout?.data?.playbackConfig.speed;
 
-export default function PlaybackSpeedControls({
-  compact = false,
-  children,
-}: React.PropsWithChildren<{
-  /** A slimmer button, for a phone's bar */
-  compact?: boolean;
-}>): React.JSX.Element {
-  const { classes, cx } = useStyles();
+export default function PlaybackSpeedControls(): React.JSX.Element {
+  const { classes } = useStyles();
   const { t } = useTranslation("playbackSpeed");
   const [anchorEl, setAnchorEl] = useState<undefined | HTMLElement>(undefined);
   const open = Boolean(anchorEl);
@@ -225,121 +219,116 @@ export default function PlaybackSpeedControls({
         disabled={setPlaybackSpeed == undefined}
         title={t("scrollToChange")}
         color="inherit"
-        className={cx({ [classes.compact]: compact })}
       >
         <span className={classes.speedText}>
           {displayedSpeed == undefined ? "–" : formatSpeed(draft ?? displayedSpeed)}
         </span>
       </HoverableIconButton>
-      {/* Lazy children load before the popover opens: it measures its content once */}
-      <Suspense>
-        <Popover
-          anchorEl={anchorEl}
-          open={open}
-          onClose={() => {
-            setAnchorEl(undefined);
-            cancelDrag();
-            setSliderPos(undefined);
-            setDraft(undefined); // don't keep a stale draft if the player clamped the speed
-          }}
-          anchorOrigin={{ vertical: "top", horizontal: "right" }}
-          transformOrigin={{ vertical: "bottom", horizontal: "right" }}
-          slotProps={{
-            paper: {
-              id: "playback-speed-popover",
-              role: "dialog",
-              "aria-labelledby": "playback-speed-title",
-              className: classes.paper,
-            },
-          }}
-        >
-          <Stack direction="row" alignItems="baseline" justifyContent="space-between">
-            <Typography
-              id="playback-speed-title"
-              variant="overline"
-              color="text.secondary"
-              className={classes.title}
-            >
-              {t("playbackSpeed")}
-            </Typography>
-            <Typography variant="h5" className={classes.value}>
-              {formatSpeed(shown)}
-            </Typography>
-          </Stack>
-          <Stack direction="row" alignItems="center" gap={1}>
-            <IconButton
-              size="small"
-              className={classes.stepButton}
-              aria-label={t("slower")}
-              disabled={shown <= MIN_SPEED}
-              onClick={() => {
-                step(-1);
-              }}
-            >
-              <RemoveIcon fontSize="small" />
-            </IconButton>
-            <Slider
-              className={classes.slider}
-              aria-label={t("playbackSpeed")}
-              min={LOG_MIN}
-              max={LOG_MAX}
-              step={0.01}
-              marks={SLIDER_MARKS}
-              value={sliderValue}
-              valueLabelDisplay="off"
-              getAriaValueText={(v) => formatSpeed(roundSpeed(10 ** v))}
-              onPointerCancel={cancelDrag}
-              onChange={(_e, v) => {
-                const next = roundSpeed(10 ** v);
-                dragRef.current ??= { start: configSpeed ?? current };
-                dragRef.current.value = next;
-                setSliderPos(v);
-                setDraft(next);
-                setPlaybackSpeed?.(next);
-              }}
-              onChangeCommitted={() => {
-                // Only commit what this interaction changed; MUI also commits on a key press at
-                // the limit or a click that didn't move the value.
-                const drag = dragRef.current;
-                dragRef.current = undefined;
-                if (drag?.value != undefined) {
-                  setSpeed(drag.value);
-                }
-              }}
-            />
-            <IconButton
-              size="small"
-              className={classes.stepButton}
-              aria-label={t("faster")}
-              disabled={shown >= MAX_SPEED}
-              onClick={() => {
-                step(1);
-              }}
-            >
-              <AddIcon fontSize="small" />
-            </IconButton>
-          </Stack>
-          <ToggleButtonGroup
-            exclusive
-            fullWidth
+      <Popover
+        anchorEl={anchorEl}
+        open={open}
+        onClose={() => {
+          setAnchorEl(undefined);
+          cancelDrag();
+          setSliderPos(undefined);
+          setDraft(undefined); // don't keep a stale draft if the player clamped the speed
+        }}
+        anchorOrigin={{ vertical: "top", horizontal: "right" }}
+        transformOrigin={{ vertical: "bottom", horizontal: "right" }}
+        slotProps={{
+          paper: {
+            id: "playback-speed-popover",
+            role: "dialog",
+            "aria-labelledby": "playback-speed-title",
+            className: classes.paper,
+          },
+        }}
+      >
+        <Stack direction="row" alignItems="baseline" justifyContent="space-between">
+          <Typography
+            id="playback-speed-title"
+            variant="overline"
+            color="text.secondary"
+            className={classes.title}
+          >
+            {t("playbackSpeed")}
+          </Typography>
+          <Typography variant="h5" className={classes.value}>
+            {formatSpeed(shown)}
+          </Typography>
+        </Stack>
+        <Stack direction="row" alignItems="center" gap={1}>
+          <IconButton
             size="small"
-            color="primary"
-            value={QUICK_SPEEDS.includes(shown) ? shown : null}
-            onChange={(_e, v: number | null) => {
-              if (v != null) {
-                setSpeed(v);
-              }
+            className={classes.stepButton}
+            aria-label={t("slower")}
+            disabled={shown <= MIN_SPEED}
+            onClick={() => {
+              step(-1);
             }}
           >
-            {QUICK_SPEEDS.map((option) => (
-              <ToggleButton key={option} value={option} className={classes.preset}>
-                {formatSpeed(option)}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-          {children}
-        </Popover>
-      </Suspense>
+            <RemoveIcon fontSize="small" />
+          </IconButton>
+          <Slider
+            className={classes.slider}
+            aria-label={t("playbackSpeed")}
+            min={LOG_MIN}
+            max={LOG_MAX}
+            step={0.01}
+            marks={SLIDER_MARKS}
+            value={sliderValue}
+            valueLabelDisplay="off"
+            getAriaValueText={(v) => formatSpeed(roundSpeed(10 ** v))}
+            onPointerCancel={cancelDrag}
+            onChange={(_e, v) => {
+              const next = roundSpeed(10 ** v);
+              dragRef.current ??= { start: configSpeed ?? current };
+              dragRef.current.value = next;
+              setSliderPos(v);
+              setDraft(next);
+              setPlaybackSpeed?.(next);
+            }}
+            onChangeCommitted={() => {
+              // Only commit what this interaction changed; MUI also commits on a key press at
+              // the limit or a click that didn't move the value.
+              const drag = dragRef.current;
+              dragRef.current = undefined;
+              if (drag?.value != undefined) {
+                setSpeed(drag.value);
+              }
+            }}
+          />
+          <IconButton
+            size="small"
+            className={classes.stepButton}
+            aria-label={t("faster")}
+            disabled={shown >= MAX_SPEED}
+            onClick={() => {
+              step(1);
+            }}
+          >
+            <AddIcon fontSize="small" />
+          </IconButton>
+        </Stack>
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          size="small"
+          color="primary"
+          value={QUICK_SPEEDS.includes(shown) ? shown : null}
+          onChange={(_e, v: number | null) => {
+            if (v != null) {
+              setSpeed(v);
+            }
+          }}
+        >
+          {QUICK_SPEEDS.map((option) => (
+            <ToggleButton key={option} value={option} className={classes.preset}>
+              {formatSpeed(option)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      </Popover>
     </>
   );
 }

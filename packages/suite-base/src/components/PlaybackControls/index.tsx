@@ -75,10 +75,6 @@ const ExportRecordingDialog = lazy(async () => ({
   ).ExportRecordingDialog,
 }));
 
-const StepByList = lazy(async () => ({
-  default: (await import("./StepByList")).StepByList,
-}));
-
 const selectPlaybackRepeat = (store: WorkspaceContextStore) => store.playbackControls.repeat;
 
 type PlaybackControlsProps = Readonly<{
@@ -403,12 +399,7 @@ export default function PlaybackControls({
               </>
             )}
             <div className={classes.speed}>
-              {/* A phone's bar has no room for more: what steps go by is in the speed's popover */}
-              <PlaybackSpeedControls compact={narrow}>
-                {narrow && stepTopic != undefined && (
-                  <StepByList topic={stepTopic} isPinned={isStepTopicPinned} />
-                )}
-              </PlaybackSpeedControls>
+              <PlaybackSpeedControls />
             </div>
           </Stack>
         </Stack>
