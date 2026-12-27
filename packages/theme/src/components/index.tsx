@@ -878,11 +878,9 @@ export const components: Components<Theme> = {
     styleOverrides: {
       arrow: ({ theme }) => ({
         color: alpha(theme.palette.grey[700], 0.92),
-        backdropFilter: "blur(3px)",
       }),
       tooltip: ({ theme }) => ({
         backgroundColor: alpha(theme.palette.grey[700], 0.92),
-        backdropFilter: "blur(3px)",
         fontWeight: fontWeight.regular,
         fontSize: theme.typography.caption.fontSize,
         borderRadius: theme.shape.borderRadius,

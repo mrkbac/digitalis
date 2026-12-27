@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { tabsClasses } from "@mui/material";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
@@ -71,8 +72,12 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "1 1 auto",
     overflow: "hidden",
 
-    ".MuiTabs-list": { height: "100%", alignItems: "center", paddingInline: theme.spacing(0.75) },
-    ".MuiTabs-indicator": { display: "none" },
+    [`.${tabsClasses.list}`]: {
+      height: "100%",
+      alignItems: "center",
+      paddingInline: theme.spacing(0.75),
+    },
+    [`.${tabsClasses.indicator}`]: { display: "none" },
     ".MuiTab-root": {
       minHeight: 24,
       height: 24,

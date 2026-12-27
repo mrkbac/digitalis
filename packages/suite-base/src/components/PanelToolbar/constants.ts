@@ -3,7 +3,7 @@
 
 import { createContext } from "react";
 
-import { radius } from "@digitalis/theme";
+import { duration, radius } from "@digitalis/theme";
 
 const PANEL_TOOLBAR_MIN_HEIGHT = 30;
 const COMPACT_PANEL_TOOLBAR_HEIGHT = 24;
@@ -56,3 +56,18 @@ export const NarrowToolbarSlotContext = createContext<
 /** Space between the sheets (panels, sidebars) of the workspace, in px. */
 export const SHEET_GAP = 3;
 export const SHEET_RADIUS = radius.sheet;
+
+/**
+ * Styles for the `::after` of a divider that can be moved: a bar with round ends that fills the gap
+ * and stops before the rounded corners of the panels. Shown with `opacity`.
+ */
+export const DIVIDER_LINE = {
+  content: "''",
+  position: "absolute",
+  borderRadius: radius.round,
+  pointerEvents: "none",
+  opacity: 0,
+  transition: `opacity ${duration.quick}ms ease`,
+} as const;
+/** Added to a divider's `::after` while it is pointed at or moved. */
+export const DIVIDER_LINE_SHOWN = { opacity: 1, transitionDelay: `${duration.quick}ms` } as const;

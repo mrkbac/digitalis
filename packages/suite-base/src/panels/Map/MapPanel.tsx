@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import { Button, Chip, alpha } from "@mui/material";
+import { Button, Chip, alpha, chipClasses } from "@mui/material";
 import type { FeatureCollection } from "geojson";
 import * as _ from "lodash-es";
 import {
@@ -398,7 +398,7 @@ const useStyles = makeStyles()((theme) => ({
     borderRadius: radius.control,
     backgroundColor: overlay.background,
     color: overlay.text,
-    "& .MuiChip-label": {
+    [`& .${chipClasses.label}`]: {
       whiteSpace: "normal",
       textAlign: "center",
       paddingBlock: theme.spacing(0.25),

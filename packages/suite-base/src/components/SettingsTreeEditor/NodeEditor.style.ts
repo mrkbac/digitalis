@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { iconButtonClasses } from "@mui/material";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
@@ -96,7 +97,7 @@ export const useStyles = makeStyles()((theme) => ({
     gridColumn: "span 2",
     paddingRight: theme.spacing(0.5),
     minHeight: NODE_HEADER_MIN_HEIGHT,
-    ".MuiIconButton-root:not(:hover)": { color: theme.palette.text.secondary },
+    [`.${iconButtonClasses.root}:not(:hover)`]: { color: theme.palette.text.secondary },
 
     "@media (pointer: fine)": {
       ".MuiCheckbox-root": {

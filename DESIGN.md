@@ -169,6 +169,8 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 - The selected panel has one line around it: its hairline turns orange.
 - A selected row is rounded and keeps a little distance from the edge of its list.
 - The gap between sheets is 3 px (`SHEET_GAP`): enough to tell them apart, and the room goes to the data. A narrow window has no gaps: every sheet fills the screen.
+- A divider that can be moved shows a bar with round ends that fills the gap and stops before the corners of the panels (`DIVIDER_LINE`).
+- No `backdrop-filter` on anything that stays over a panel: the browser blurs what is below again in every frame of playback. Use a background that is 92 % opaque.
 - The open screen starts with one large input and a few cards that say what can be done. Lists come after.
 
 ## Panels: where things are

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { inputBaseClasses } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
 import { controlHeight, fontSize, fontWeight } from "@digitalis/theme";
@@ -47,7 +48,7 @@ export const useStyles = makeStyles()((theme) => ({
   // As high as the box of the other views
   liveSearch: {
     flex: "none",
-    "& .MuiInputBase-root": {
+    [`& .${inputBaseClasses.root}`]: {
       height: "100%",
       fontSize: fontSize.reading,
       paddingInline: theme.spacing(1.5),

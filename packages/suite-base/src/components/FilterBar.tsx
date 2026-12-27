@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton, InputBase, Typography } from "@mui/material";
+import { IconButton, InputBase, Typography, iconButtonClasses } from "@mui/material";
 import { ReactNode } from "react";
 import { makeStyles } from "tss-react/mui";
 
@@ -17,14 +17,14 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0.5, 0.75),
     borderBottom: `1px solid ${theme.palette.divider}`,
 
-    "& > .MuiIconButton-root, & > span > .MuiIconButton-root": {
+    [`& > .${iconButtonClasses.root}, & > span > .${iconButtonClasses.root}`]: {
       minWidth: controlHeight.dense,
       height: controlHeight.dense,
       padding: theme.spacing(0.5),
       borderRadius: radius.control,
     },
     "@media (pointer: coarse)": {
-      "& > .MuiIconButton-root, & > span > .MuiIconButton-root": {
+      [`& > .${iconButtonClasses.root}, & > span > .${iconButtonClasses.root}`]: {
         minWidth: controlHeight.touch,
         height: controlHeight.touch,
       },

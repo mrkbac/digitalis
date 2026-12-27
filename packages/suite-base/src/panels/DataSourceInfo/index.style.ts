@@ -5,6 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import {
+  buttonClasses,
+  iconButtonClasses,
+  outlinedInputClasses,
+  toggleButtonClasses,
+} from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { makeStyles } from "tss-react/mui";
 
@@ -34,13 +40,13 @@ export const useStyles = makeStyles()((theme) => ({
     flexWrap: "wrap",
     alignItems: "center",
     gap: theme.spacing(1),
-    "& .MuiButton-root": { height: controlHeight.base, whiteSpace: "nowrap" },
-    "& .MuiToggleButton-root": {
+    [`& .${buttonClasses.root}`]: { height: controlHeight.base, whiteSpace: "nowrap" },
+    [`& .${toggleButtonClasses.root}`]: {
       height: controlHeight.base,
       padding: theme.spacing(0, 1.5),
       fontSize: fontSize.small,
     },
-    "& .MuiIconButton-root": { height: controlHeight.base, width: controlHeight.base },
+    [`& .${iconButtonClasses.root}`]: { height: controlHeight.base, width: controlHeight.base },
   },
   status: {
     display: "inline-flex",
@@ -169,8 +175,8 @@ export const useStyles = makeStyles()((theme) => ({
     alignItems: "center",
     gap: theme.spacing(1),
     marginBlock: theme.spacing(1.5),
-    "& .MuiOutlinedInput-root": { height: controlHeight.base, fontSize: fontSize.base },
-    "& .MuiButton-root": { height: controlHeight.base },
+    [`& .${outlinedInputClasses.root}`]: { height: controlHeight.base, fontSize: fontSize.base },
+    [`& .${buttonClasses.root}`]: { height: controlHeight.base },
   },
   search: { display: "flex", minWidth: 240, flex: "0 1 340px" },
   // Two boxes: a scrolling box with rounded corners is masked again in every frame of playback

@@ -3,7 +3,12 @@
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
-import { SHEET_GAP } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import {
+  DIVIDER_LINE,
+  DIVIDER_LINE_SHOWN,
+  SHEET_GAP,
+  SHEET_RADIUS,
+} from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
 
 const pageIn = keyframes({ from: { translate: "var(--slide-from) 0" } });
@@ -68,20 +73,21 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "none",
     width: SHEET_GAP,
     cursor: "col-resize",
-    transition: `background-color ${duration.quick}ms ease ${duration.quick}ms`,
-    borderRadius: 2,
     position: "relative",
     zIndex: 1,
     touchAction: "none",
 
-    // A wider invisible hit area around the 1px line
+    // A wider invisible hit area around the line
     "&::before": {
       content: "''",
       position: "absolute",
       inset: "0 -3px",
     },
-    "&:hover, &:active": {
+    "&::after": {
+      ...DIVIDER_LINE,
+      inset: `${SHEET_RADIUS}px 0`,
       backgroundColor: theme.palette.accent.edge,
     },
+    "&:hover::after, &:active::after": DIVIDER_LINE_SHOWN,
   },
 }));

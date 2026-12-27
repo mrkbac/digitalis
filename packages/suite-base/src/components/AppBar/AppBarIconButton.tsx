@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { alpha, IconButton, IconButtonProps, Tooltip } from "@mui/material";
+import { IconButton, IconButtonProps, Tooltip, alpha, svgIconClasses } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
@@ -22,7 +22,7 @@ const useStyles = makeStyles()((theme) => ({
     fontSize: iconSize.large,
     color: alpha(theme.palette.appBar.text!, 0.72),
     padding: theme.spacing(0.75),
-    ".MuiSvgIcon-root": { fontSize: "1em" },
+    [`.${svgIconClasses.root}`]: { fontSize: "1em" },
     margin: theme.spacing(0.5, 0.25),
     // What a finger hits is larger than what is drawn
     "@media (pointer: coarse)": {

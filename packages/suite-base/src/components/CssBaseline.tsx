@@ -9,7 +9,11 @@ import { alpha, GlobalStyles, Theme } from "@mui/material";
 import { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import {
+  DIVIDER_LINE,
+  DIVIDER_LINE_SHOWN,
+  SHEET_RADIUS,
+} from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   JUNCTION_ACTIVE_CLASS,
   SASH_DRAG_ATTRIBUTE,
@@ -112,9 +116,7 @@ const useStyles = makeStyles()(({ breakpoints, palette, shape, typography }) => 
       "--dv-separator-border": "transparent",
       "--dv-paneview-header-border-color": palette.divider,
       "--dv-sash-color": "transparent",
-      "--dv-active-sash-color": palette.accent.edge,
-      "--dv-active-sash-transition-duration": "0.1s",
-      "--dv-active-sash-transition-delay": "0.2s",
+      "--dv-active-sash-color": "transparent",
       "--dv-drag-over-background-color": alpha(palette.primary.main, 0.2),
       "--dv-drag-over-border-color": palette.primary.main,
       "--dv-edge-dock-indicator-color": palette.primary.main,
@@ -133,9 +135,13 @@ const useStyles = makeStyles()(({ breakpoints, palette, shape, typography }) => 
       "--dv-transition-duration": "0.1s",
 
       // A sash hovered or dragged along with another at a junction shows as active, like the pressed one.
-      [`.dv-sash.${JUNCTION_ACTIVE_CLASS}`]: {
-        backgroundColor: "var(--dv-active-sash-color)",
+      ".dv-sash:not(.dv-disabled)": {
+        "&::after": { ...DIVIDER_LINE, backgroundColor: palette.accent.edge },
+        [`&:hover::after, &:active::after, &.${JUNCTION_ACTIVE_CLASS}::after`]: DIVIDER_LINE_SHOWN,
       },
+      // Dockview's sashes are 1px wider than the gap
+      ".dv-horizontal > .dv-sash-container > .dv-sash::after": { inset: `${SHEET_RADIUS}px 0.5px` },
+      ".dv-vertical > .dv-sash-container > .dv-sash::after": { inset: `0.5px ${SHEET_RADIUS}px` },
       // While a split is dragged, its cursor shows wherever the pointer goes.
       [`&[${SASH_DRAG_ATTRIBUTE}] *`]: {
         cursor: "inherit !important",
