@@ -402,7 +402,7 @@ describe("Workspace - Open screen", () => {
     beforeEach(() => {
       sessionStorage.setItem(
         "lichtblick.lastFileSource",
-        '{"sourceId":"mcap-local-file","title":"example.mcap","needsPick":true}',
+        '{"sourceId":"mcap-local-file","pickTitle":"example.mcap"}',
       );
     });
     afterEach(() => {
@@ -426,6 +426,31 @@ describe("Workspace - Open screen", () => {
       presence = PlayerPresence.INITIALIZING;
       rerender(<Workspace />);
       expect(mockCloseSnackbar).toHaveBeenCalledWith(key);
+    });
+
+    it.each([
+      { name: "example.mcap", seeks: 1 },
+      { name: "other.mcap", seeks: 0 },
+    ])("continues at the time only in the file it asked for ($name)", ({ name, seeks }) => {
+      const seek = vi.fn();
+      presence = PlayerPresence.PRESENT;
+      (useMessagePipeline as Mock).mockImplementation(
+        (selector: (ctx: typeof mockPipelineContext) => unknown) =>
+          selector({
+            ...mockPipelineContext,
+            playerState: { ...mockPipelineContext.playerState, presence },
+            seekPlayback: seek as unknown as undefined,
+          }),
+      );
+      (usePlayerSelection as Mock).mockReturnValue({
+        availableSources: [],
+        selectSource: vi.fn().mockResolvedValue(true),
+        selectedRecordings: [new File(["a"], name)],
+      });
+      (parseAppURLState as Mock).mockReturnValue({ time: { sec: 7, nsec: 0 } });
+      render(<Workspace deepLinks={["http://localhost/?time=7"]} />);
+      expect(seek).toHaveBeenCalledTimes(seeks);
+      (parseAppURLState as Mock).mockReturnValue(undefined);
     });
 
     it("doesn't ask when a link opens a source", () => {

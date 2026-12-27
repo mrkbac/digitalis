@@ -25,14 +25,17 @@ export function readLastFile(): LastFileSource | undefined {
       typeof value === "object" &&
       value != undefined &&
       "sourceId" in value &&
-      typeof value.sourceId === "string" &&
-      "title" in value &&
-      typeof value.title === "string"
+      typeof value.sourceId === "string"
     ) {
-      const recentId =
-        "recentId" in value && typeof value.recentId === "string" ? value.recentId : undefined;
-      const needsPick = "needsPick" in value && value.needsPick === true;
-      return { sourceId: value.sourceId, title: value.title, recentId, needsPick };
+      const { sourceId } = value;
+      if ("pickTitle" in value && typeof value.pickTitle === "string") {
+        return { sourceId, title: value.pickTitle, needsPick: true };
+      }
+      if ("title" in value && typeof value.title === "string") {
+        const recentId =
+          "recentId" in value && typeof value.recentId === "string" ? value.recentId : undefined;
+        return { sourceId, title: value.title, recentId };
+      }
     }
   } catch (err: unknown) {
     log.warn("Unable to read last file source", err);
@@ -43,7 +46,10 @@ export function readLastFile(): LastFileSource | undefined {
 export function writeLastFile(lastFile: LastFileSource | undefined): void {
   try {
     if (lastFile) {
-      sessionStorage.setItem(SESSION_STORAGE_LAST_FILE_SOURCE, JSON.stringify(lastFile) ?? "");
+      const { needsPick = false, ...stored } = lastFile;
+      // Without a `title`, older versions ignore it instead of opening a recent of the same name
+      const value = needsPick ? { sourceId: lastFile.sourceId, pickTitle: lastFile.title } : stored;
+      sessionStorage.setItem(SESSION_STORAGE_LAST_FILE_SOURCE, JSON.stringify(value) ?? "");
     } else {
       sessionStorage.removeItem(SESSION_STORAGE_LAST_FILE_SOURCE);
     }

@@ -204,8 +204,7 @@ describe("PlayerManager", () => {
       });
       expect(JSON.parse(sessionStorage.getItem("lichtblick.lastFileSource")!)).toEqual({
         sourceId: "ok",
-        title: "a.mcap",
-        needsPick: true,
+        pickTitle: "a.mcap",
       });
 
       // An earlier recent of the same name may be another file

@@ -49,13 +49,24 @@ async function saveSession(): Promise<void> {
   if (new URLSearchParams(search).has("ds") || SESSION_STORAGE_LAST_FILE_SOURCE in tab) {
     const session: AppSession = { savedAt: Date.now(), search, tab };
     await STORE.set(SESSION_KEY, session);
+  } else {
+    await STORE.delete(SESSION_KEY);
   }
 }
 
-/** Reads the saved session once: if restoring it crashes the app, the next start is clean. */
-async function takeSession(): Promise<AppSession | undefined> {
-  const session = await STORE.get<AppSession>(SESSION_KEY);
-  await STORE.delete(SESSION_KEY);
+/**
+ * Reads and removes the saved session: if restoring it crashes the app, the next start is clean.
+ * One transaction, so of two windows starting together only one gets it, and a session saved
+ * meanwhile is never removed. Leaves it once the start no longer waits for it.
+ */
+async function takeSession(isWaiting: () => boolean): Promise<AppSession | undefined> {
+  const store = await STORE.readwrite();
+  const session = (await store.get(SESSION_KEY)) as AppSession | undefined;
+  if (!isWaiting()) {
+    return undefined;
+  }
+  await store.delete(SESSION_KEY);
+  await store.transaction.done;
   return session && Date.now() - session.savedAt < MAX_AGE_MS ? session : undefined;
 }
 
@@ -65,7 +76,14 @@ async function isOtherAppWindowOpen(): Promise<boolean> {
 }
 
 async function findSession(): Promise<AppSession | undefined> {
-  return (await isOtherAppWindowOpen()) ? undefined : await takeSession();
+  let isWaiting = true;
+  const find = async () =>
+    (await isOtherAppWindowOpen()) ? undefined : await takeSession(() => isWaiting);
+  try {
+    return await promiseTimeout(find(), MAX_WAIT_MS);
+  } finally {
+    isWaiting = false;
+  }
 }
 
 /**
@@ -85,7 +103,7 @@ export async function resumeAppSession(): Promise<void> {
     const isNewWindow = sessionStorage.getItem(STARTED_KEY) == undefined;
     sessionStorage.setItem(STARTED_KEY, "1");
     if (isNewWindow) {
-      const session = await promiseTimeout(findSession(), MAX_WAIT_MS);
+      const session = await findSession();
       if (session && window.location.search === "" && window.location.hash === "") {
         for (const [key, value] of Object.entries(session.tab)) {
           sessionStorage.setItem(key, value);

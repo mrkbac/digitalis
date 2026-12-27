@@ -180,4 +180,46 @@ describe("resumeAppSession", () => {
 
     expect(window.location.search).toBe("");
   });
+
+  it("gives the session to only one of two windows that start together", async () => {
+    await start();
+    window.history.replaceState(undefined, "", `/${SOURCE}`);
+    await setVisibility("hidden");
+    closeApp();
+    vi.resetModules();
+    const first = await import("./resumeAppSession");
+    vi.resetModules();
+    const second = await import("./resumeAppSession");
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    // Both share this jsdom window: the second one must also look new
+    vi.spyOn(Storage.prototype, "getItem").mockReturnValue(null);
+
+    await Promise.all([first.resumeAppSession(), second.resumeAppSession()]);
+
+    expect(replaceState).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the session for the next start when the lookup takes too long", async () => {
+    await start();
+    window.history.replaceState(undefined, "", `/${SOURCE}`);
+    await setVisibility("hidden");
+    closeApp();
+    let answer = () => {};
+    const late = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    vi.spyOn(navigator.locks, "query").mockImplementationOnce(async () => {
+      await late;
+      return { held: [], pending: [] };
+    });
+
+    await start();
+    expect(window.location.search).toBe("");
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    closeApp();
+    await start();
+
+    expect(window.location.search).toContain("ds=foxglove-websocket");
+  });
 });

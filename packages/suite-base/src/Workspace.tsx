@@ -121,11 +121,13 @@ import { WorkspaceProps } from "@digitalis/suite-base/types";
 import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import useBroadcast from "@digitalis/suite-base/util/broadcast/useBroadcast";
+import { recordingName } from "@digitalis/suite-base/util/compareSides";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { lastFileToRestore } from "@digitalis/suite-base/util/lastFileSource";
 import { basename, extname } from "@digitalis/suite-base/util/path";
 import { pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
+import { recentFileTitle } from "@digitalis/suite-base/util/recentSources";
 import { offerPickAgain, REOPEN_LAST_FILE_KEY } from "@digitalis/suite-base/util/reopenFiles";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
 
@@ -240,7 +242,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
   const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
-  const { availableSources, selectSource } = usePlayerSelection();
+  const { availableSources, selectSource, selectedRecordings, selectedCompare } =
+    usePlayerSelection();
   const playerPresence = useMessagePipeline(selectPlayerPresence);
   const { alertCount, highestSeverity } = useAlertCount();
 
@@ -626,8 +629,13 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         }
       : undefined,
   );
-  const [unappliedTime, setUnappliedTime] = useState<{ time?: Time; previousPlayerId?: string }>(
-    targetUrlState ? { time: targetUrlState.time } : {},
+  const [unappliedTime, setUnappliedTime] = useState<{
+    time?: Time;
+    previousPlayerId?: string;
+    /** After a reload: the local file the time belongs to, as titled in lastFileSource */
+    fileTitle?: string;
+  }>(() =>
+    targetUrlState ? { time: targetUrlState.time, fileTitle: lastFileToRestore()?.title } : {},
   );
 
   // Replacing a player changes the pipeline getter; it must not replay the source launch.
@@ -877,6 +885,18 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       return;
     }
 
+    if (unappliedTime.fileTitle != undefined) {
+      const names = (selectedRecordings ?? []).map(recordingName);
+      if (
+        unappliedTime.fileTitle !== recentFileTitle(names) &&
+        unappliedTime.fileTitle !== recentFileTitle(names, selectedCompare)
+      ) {
+        // The user opened something else instead: it starts like any other recording
+        setUnappliedTime({});
+        return;
+      }
+    }
+
     log.debug(`Seeking to url time:`, unappliedTime.time);
     seek(unappliedTime.time);
     setUnappliedTime({ time: undefined });
@@ -886,7 +906,17 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         play?.();
       }
     }
-  }, [getMessagePipeline, play, playerId, playerPresence, resumeSource, seek, unappliedTime]);
+  }, [
+    getMessagePipeline,
+    play,
+    playerId,
+    playerPresence,
+    resumeSource,
+    seek,
+    selectedCompare,
+    selectedRecordings,
+    unappliedTime,
+  ]);
 
   useSeekTimeFromCLI();
 

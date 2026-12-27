@@ -632,10 +632,8 @@ export default function PlayerManager(
               } else {
                 writeLastFile({
                   sourceId: foundSource.id,
-                  title: recentFileTitle(
-                    files.map((f) => (typeof f === "string" ? recordingName(f) : f.name)),
-                    compare,
-                  ),
+                  // Picking them again opens them merged, so without the sides of a comparison
+                  title: recentFileTitle(files.map(recordingName)),
                   needsPick: true,
                 });
               }
