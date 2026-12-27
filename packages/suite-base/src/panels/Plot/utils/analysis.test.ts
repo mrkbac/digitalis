@@ -74,6 +74,22 @@ describe("computeSpectrum", () => {
     expect(spectrum.y[peak]).toBeGreaterThan(0.95);
   });
 
+  it.each([0, 20])(
+    "keeps the height of a tone with millisecond time stamps, dropping 1 in %d",
+    (drop) => {
+      // 30 Hz, so the stamps are 33 or 34 ms apart
+      const samples = Array.from({ length: 1000 }, (_, i) => i).filter((i) => i % drop !== 7);
+      const xs = Float64Array.from(samples, (i) => Math.floor((i * 1000) / 30) / 1000);
+      const ys = Float64Array.from(samples, (i) => Math.sin((2 * Math.PI * 12 * i) / 30));
+
+      const spectrum = computeSpectrum(xs, ys, 0, xs.length)!;
+
+      const peak = argMax(spectrum.y);
+      expect(spectrum.x[peak]).toBeCloseTo(12, 0);
+      expect(spectrum.y[peak]).toBeGreaterThan(0.7);
+    },
+  );
+
   it("skips NaN rows and rows outside the range", () => {
     const xs = Float64Array.from({ length: 300 }, (_, i) => i / 100);
     const ys = sine([...xs], 4, 1);

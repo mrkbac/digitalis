@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { lowerBound, upperBound } from "@digitalis/suite-base/util/sortedSearch";
+
 /** x/y columns of a computed spectrum or histogram outline */
 export type AnalysisColumns = { x: Float64Array; y: Float64Array };
 
@@ -52,7 +54,7 @@ export function fft(re: Float64Array, im: Float64Array): void {
  * Single-sided amplitude spectrum of the samples in rows [start, end) of time-sorted columns.
  *
  * Sampling is rarely even (message jitter, dropped messages), so the samples are linearly
- * resampled onto a grid at the median sample interval (or, past `maxSamples`, averaged over a
+ * resampled onto a grid at the usual sample interval (or, past `maxSamples`, averaged over a
  * coarser grid's cells, so faster content doesn't alias). Then the mean is removed, a Hann window is
  * applied and the signal is zero-padded to a power of two. A sine of amplitude A peaks at about A.
  * Rows with a NaN x or y are skipped. Undefined when there are too few samples.
@@ -84,12 +86,20 @@ export function computeSpectrum(
     diffs[i - 1] = tx[i]! - tx[i - 1]!;
   }
   diffs.sort();
+  const median = diffs[diffs.length >> 1]!;
+  // Mean interval without the gaps: with time stamps cut to milliseconds, the median alone is off
+  // (33 ms at 30 Hz)
+  const regular = diffs.subarray(
+    lowerBound(diffs, 0, diffs.length, median * 0.5),
+    upperBound(diffs, 0, diffs.length, median * 1.5),
+  );
+  const interval = regular.reduce((sum, diff) => sum + diff, 0) / regular.length;
   const span = tx[tx.length - 1]! - tx[0]!;
   // Gaps are interpolated over, so a long gap smears low frequencies; zoom the plot to a
   // gap-free range for a clean spectrum.
-  // Rounded: with one grid point too few, the points drift between samples, which flattens
-  // high frequencies.
-  const count = Math.min(Math.round(span / diffs[diffs.length >> 1]!) + 1, maxSamples);
+  // Even one grid point too few makes the points drift between samples, which flattens high
+  // frequencies.
+  const count = Math.min(Math.round(span / interval) + 1, maxSamples);
   const dt = span / (count - 1);
 
   let size = 1;
@@ -100,7 +110,7 @@ export function computeSpectrum(
   const im = new Float64Array(size);
   // Capped to fewer grid points than samples: average the samples around each grid point (a box
   // low-pass), so frequencies above the grid's Nyquist limit don't alias into the spectrum
-  const decimate = count === maxSamples && dt > diffs[diffs.length >> 1]!;
+  const decimate = count === maxSamples && dt > interval;
   let mean = 0;
   for (let i = 0, j = 0, k = 0; i < count; i++) {
     const t = tx[0]! + i * dt;

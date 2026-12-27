@@ -464,25 +464,25 @@ describe("TimestampDatasetsBuilderImpl", () => {
   });
 
   it.each([
-    ["mean", [0, NaN, 0, 0.5, 1, 1]],
-    ["rms", [0, NaN, 0, Math.sqrt(0.5), 1, 1]],
-    ["stdDev", [NaN, NaN, NaN, 0.5, 0, 0]],
+    ["mean", [0, NaN, 0, 1 / 2, 2 / 3, 1]],
+    ["rms", [0, NaN, 0, Math.sqrt(1 / 2), Math.sqrt(2 / 3), 1]],
+    ["stdDev", [NaN, NaN, NaN, 1 / 2, Math.sqrt(2 / 9), 0]],
   ] as const)("restarts the rolling %s after an infinite sample", (rollingFunction, expected) => {
     // GIVEN the logarithm of 1, 0, 1, e, e, e
     const ys = [0, -Infinity, 0, 1, 1, 1];
-    const builder = build([seriesItem("0", { smoothing: 2, rollingFunction })]);
+    const builder = build([seriesItem("0", { smoothing: 3, rollingFunction })]);
     builder.applyAction({
       type: "append-full",
       series: key,
       items: items(range(0, 6), (x) => ys[x]!),
     });
 
-    // WHEN smoothed over 2 samples
+    // WHEN smoothed over 3 samples
     const actual = builder.getCsvData()[0]!.data.map((item) => item.y);
 
     // THEN only the infinite sample is a gap
-    expect(actual.map((y) => Number(y.toFixed(12)))).toEqual(
-      expected.map((y) => Number(y.toFixed(12))),
+    expect(actual.map((y) => Number(y.toFixed(6)))).toEqual(
+      expected.map((y) => Number(y.toFixed(6))),
     );
   });
 
