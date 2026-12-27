@@ -13,10 +13,11 @@ import {
   Time,
 } from "@foxglove/rostime";
 import { Fade, PopperProps, Tooltip } from "@mui/material";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
+import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
 import { CompareTimelineOverlay } from "@digitalis/suite-base/components/Compare/CompareTimelineOverlay";
 import {
   clampTimeToCut,
@@ -38,6 +39,7 @@ import {
   useClearHoverValue,
   useSetHoverValue,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
@@ -45,12 +47,19 @@ import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
 
 import { EventsOverlay } from "./EventsOverlay";
 import { PanelTimeRangeOverlay } from "./PanelTimeRangeOverlay";
+import type { FindState, PinnedStateInfo } from "./PinnedState/types";
+import { usePinnedState } from "./PinnedState/usePinnedState";
 import PlaybackBarHoverTicks from "./PlaybackBarHoverTicks";
 import { PlaybackControlsTooltipContent } from "./PlaybackControlsTooltipContent";
 import { ProgressPlot } from "./ProgressPlot";
 import Slider, { HoverOverEvent } from "./Slider";
 import { TrimRangeOverlay } from "./TrimRange";
 import { useScrubPreview } from "./useScrubPreview";
+
+// Only loads with a pinned state
+const StateTrack = lazy(async () => ({
+  default: (await import("./PinnedState/StateTrack")).StateTrack,
+}));
 
 type PopperInstance = PopperProps["popperRef"] extends React.Ref<infer T> | undefined ? T : never;
 
@@ -117,6 +126,8 @@ type PlayheadSliderProps = {
   onHoverOver: (event: HoverOverEvent) => void;
   onHoverOut: () => void;
   onChange: (fraction: number) => void;
+  /** Fills the track up to the playhead; it would cover the colors of a pinned state */
+  hasPlayedFill: boolean;
 };
 
 /**
@@ -125,6 +136,7 @@ type PlayheadSliderProps = {
  */
 function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
   const { classes } = useStyles();
+  const { hasPlayedFill } = props;
 
   const startTime = useMessagePipeline(selectStartTime);
   const currentTime = useMessagePipeline(selectCurrentTime);
@@ -137,16 +149,18 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
       }
       return (
         <>
-          <div className={classes.playedClip}>
-            <div className={classes.played} style={{ transform: `scaleX(${val})` }} />
-          </div>
+          {hasPlayedFill && (
+            <div className={classes.playedClip} data-testid="played">
+              <div className={classes.played} style={{ transform: `scaleX(${val})` }} />
+            </div>
+          )}
           <PlayheadRail fraction={val}>
             <div className={classes.marker} />
           </PlayheadRail>
         </>
       );
     },
-    [classes.marker, classes.played, classes.playedClip],
+    [classes.marker, classes.played, classes.playedClip, hasPlayedFill],
   );
 
   const durationSec = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
@@ -195,10 +209,17 @@ export default function Scrubber(props: Props): React.JSX.Element {
     stamp: Time;
     clientX: number;
     clientY: number;
+    state: PinnedStateInfo | undefined;
   };
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | undefined>();
   const latestHoverInfo = useLatest(hoverInfo);
   const thumbnail = useScrubPreview(hoverInfo?.stamp);
+
+  const pinnedState = usePinnedState();
+  const isComparing = useCompare() != undefined;
+  const narrow = useNarrowWindow();
+  const shownState = isComparing || narrow ? undefined : pinnedState;
+  const findStateRef = useRef<FindState>(undefined);
 
   const trim = useTrimStoreApi();
   const latestStartTime = useLatest(startTime);
@@ -232,7 +253,8 @@ export default function Scrubber(props: Props): React.JSX.Element {
       }
       const durationSec = toSec(subtractTimes(latestEndTime.current, latestStartTime.current));
       const timeFromStart = fromSec(fraction * durationSec);
-      setHoverInfo({ stamp: addTimes(latestStartTime.current, timeFromStart), clientX, clientY });
+      const stamp = addTimes(latestStartTime.current, timeFromStart);
+      setHoverInfo({ stamp, clientX, clientY, state: findStateRef.current?.(fraction) });
       setHoverValue({
         componentId: hoverComponentId,
         type: "PLAYBACK_SECONDS",
@@ -300,7 +322,11 @@ export default function Scrubber(props: Props): React.JSX.Element {
     <Tooltip
       title={
         hoverInfo != undefined ? (
-          <PlaybackControlsTooltipContent stamp={hoverInfo.stamp} thumbnail={thumbnail} />
+          <PlaybackControlsTooltipContent
+            stamp={hoverInfo.stamp}
+            state={hoverInfo.state}
+            thumbnail={thumbnail}
+          />
         ) : (
           ""
         )
@@ -320,6 +346,11 @@ export default function Scrubber(props: Props): React.JSX.Element {
         <div className={cx(classes.track, { [classes.trackDisabled]: !startTime })} />
         <Stack position="absolute" flex="auto" fullWidth className={classes.loaded}>
           <LoadedRanges />
+          {shownState && (
+            <Suspense>
+              <StateTrack path={shownState} findStateRef={findStateRef} />
+            </Suspense>
+          )}
         </Stack>
         <Stack
           ref={sliderRef}
@@ -329,7 +360,12 @@ export default function Scrubber(props: Props): React.JSX.Element {
           flex={1}
           data-testid="playback-slider"
         >
-          <PlayheadSlider onHoverOver={onHoverOver} onHoverOut={onHoverOut} onChange={onChange} />
+          <PlayheadSlider
+            onHoverOver={onHoverOver}
+            onHoverOut={onHoverOut}
+            onChange={onChange}
+            hasPlayedFill={!shownState}
+          />
         </Stack>
         <PanelTimeRangeOverlay duration={durationSec} />
         <CompareTimelineOverlay />

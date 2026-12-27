@@ -9,11 +9,13 @@ import { PropsWithChildren, useEffect } from "react";
 import { usePublishPanelTimeRange } from "@digitalis/suite-base/PanelAPI";
 import Panel from "@digitalis/suite-base/components/Panel";
 import { PanelTimeRange } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import type { StateTransitionPath } from "@digitalis/suite-base/panels/StateTransitions/types";
 import { Topic } from "@digitalis/suite-base/players/types";
 import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
+import type { FindState } from "./PinnedState/types";
 import Scrubber from "./Scrubber";
 
 const eventsOverlayRenders = vi.hoisted(() => ({ count: 0 }));
@@ -29,6 +31,18 @@ vi.mock("./EventsOverlay", async (importOriginal) => {
 
 vi.mock("@digitalis/suite-base/hooks/useElementSize", () => ({
   useElementSize: () => ({ ref: undefined, width: 100 }),
+}));
+
+const pinnedState = vi.hoisted(() => ({ current: undefined as StateTransitionPath | undefined }));
+vi.mock("./PinnedState/usePinnedState", () => ({ usePinnedState: () => pinnedState.current }));
+vi.mock("./PinnedState/StateTrack", () => ({
+  StateTrack: ({ findStateRef }: { findStateRef: React.RefObject<FindState | undefined> }) => {
+    findStateRef.current = (fraction) => ({
+      name: "Mode",
+      label: fraction < 0.5 ? "IDLE" : "RUN",
+    });
+    return <div data-testid="state-track" />;
+  },
 }));
 
 type TestConfig = { placeholder?: boolean };
@@ -149,10 +163,33 @@ describe("Scrubber playhead", () => {
     const { rerender } = render(<Playback currentSec={1025} />);
     const playhead = () => screen.getByTestId("playhead").style.getPropertyValue("--playhead");
     expect(playhead()).toBe("0.25");
+    expect(screen.getByTestId("played")).toBeInTheDocument();
 
     const rendersBefore = eventsOverlayRenders.count;
     rerender(<Playback currentSec={1050} />);
     expect(playhead()).toBe("0.5");
     expect(eventsOverlayRenders.count).toBe(rendersBefore);
+  });
+
+  it("names the pinned state under the pointer", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 1000, 20),
+    );
+    pinnedState.current = { value: "/state.mode", timestampMethod: "receiveTime" };
+    render(<Playback currentSec={1025} />);
+    await screen.findByTestId("state-track");
+    // It would cover the colors of the states
+    expect(screen.queryByTestId("played")).not.toBeInTheDocument();
+
+    const slider = screen.getByTestId("playback-slider").firstElementChild!;
+    for (const [clientX, label] of [
+      [400, "IDLE"],
+      [600, "RUN"],
+    ] as const) {
+      fireEvent.pointerMove(slider, { clientX });
+      expect(await screen.findByText(label)).toBeInTheDocument();
+    }
+    pinnedState.current = undefined;
+    vi.restoreAllMocks();
   });
 });

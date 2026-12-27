@@ -9,6 +9,7 @@ import {
   DeleteIcon,
   DownloadIcon,
   MeasureIcon,
+  PinIcon,
   RestoreIcon,
 } from "@digitalis/theme/src/icons";
 
@@ -33,6 +34,7 @@ export const STATE_TRANSITIONS_BUTTONS = {
     placement: "toolbar",
   },
   measure: { id: "stateTransitionsMeasure", icon: MeasureIcon, placement: "toolbar" },
+  playbackBar: { id: "stateTransitionsPlaybackBar", icon: PinIcon, placement: "inline" },
   deleteSeries: { id: "stateTransitionsDeleteSeries", icon: DeleteIcon, placement: "inline" },
   copyImage: { id: "stateTransitionsCopyImage", icon: CopyIcon, placement: "menu" },
   savePng: { id: "stateTransitionsSavePng", icon: DownloadIcon, placement: "menu" },
