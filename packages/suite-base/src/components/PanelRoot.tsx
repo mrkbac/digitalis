@@ -12,6 +12,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
 import {
+  SELECTED_EDGE_TRANSITION,
   SELECTED_EDGE_VAR,
   SHEET_RADIUS,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
@@ -60,7 +61,7 @@ const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected"
       rootSelected: {
         "::after": {
           opacity: 1,
-          transition: `opacity ${duration.base}ms ease`,
+          transition: `opacity ${duration.base}ms ease, ${SELECTED_EDGE_TRANSITION}`,
         },
       },
       entering: {

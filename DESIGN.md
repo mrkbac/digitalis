@@ -83,7 +83,7 @@ Inter for words, IBM Plex Mono for values. Digits always have equal width, so th
 | `dialog`  | 14     | Dialogs                                              |
 | `round`   | full   | Status dots, switches, the play button               |
 
-Corners are concentric: what sits inside takes the next step down. There are three shadows: `elevation.sheet` is the hairline around a sheet on the canvas, `elevation.raised` is for the selected segment, and `elevation.float` for what covers other content. Sheets are 6 px apart.
+Corners are concentric: what sits inside takes the next step down. There are three shadows: `elevation.sheet` is the hairline around a sheet on the canvas, `elevation.raised` is for the selected segment, and `elevation.float` for what covers other content. Sheets are 3 px apart.
 
 - A mark up to 4 px thick, such as a bar or a slider's track, is rounded to half its thickness.
 - A label over a camera image, a map or the 3D scene is `overlay.text` on `overlay.background` in both themes, since the picture behind it can have any color.

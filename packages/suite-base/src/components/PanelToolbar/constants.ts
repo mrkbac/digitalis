@@ -84,3 +84,8 @@ export function dividerLine(palette: Palette, direction: "vertical" | "horizonta
 export const DIVIDER_LINE_SHOWN = { opacity: 1, transitionDelay: `${duration.quick}ms` } as const;
 /** CSS variable that replaces the orange edge of the selected panel while a divider is lit. */
 export const SELECTED_EDGE_VAR = "--selected-panel-edge";
+/** Its value then: the hairline of the other panels, but opaque, since the edge has two layers. */
+export const quietSelectedEdge = ({ background, text }: Palette): string =>
+  `color-mix(in srgb, ${text.primary} 10%, ${background.default})`;
+/** Goes along with the divider's line, so that crossing a divider changes nothing. */
+export const SELECTED_EDGE_TRANSITION = `border-color ${duration.quick}ms ease ${duration.quick}ms`;

@@ -6,6 +6,7 @@ import { makeStyles } from "tss-react/mui";
 import {
   DIVIDER_LINE_SHOWN,
   SELECTED_EDGE_VAR,
+  quietSelectedEdge,
   SHEET_GAP,
   dividerLine,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
@@ -71,7 +72,7 @@ export const useStyles = makeStyles()((theme) => ({
   workspace: {
     padding: `0 ${SHEET_GAP}px`,
     "&:has(> [role=separator]:is(:hover, :active))": {
-      [SELECTED_EDGE_VAR]: theme.palette.elevation.edge,
+      [SELECTED_EDGE_VAR]: quietSelectedEdge(theme.palette),
     },
   },
   resizeHandle: {

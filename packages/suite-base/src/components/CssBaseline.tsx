@@ -11,7 +11,9 @@ import { makeStyles } from "tss-react/mui";
 
 import {
   DIVIDER_LINE_SHOWN,
+  SELECTED_EDGE_TRANSITION,
   SELECTED_EDGE_VAR,
+  quietSelectedEdge,
   SHEET_RADIUS,
   dividerLine,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
@@ -157,13 +159,14 @@ const useStyles = makeStyles()(({ breakpoints, palette, shape, typography }) => 
       // The selected panel's border and its outline (PanelRoot) are one line.
       ".dv-view.visible > .dv-groupview:has([data-selected])": {
         borderColor: `var(${SELECTED_EDGE_VAR}, ${palette.accent.edge})`,
+        transition: SELECTED_EDGE_TRANSITION,
         // Behind the smoothed edge between the two in the corners
         background: `var(${SELECTED_EDGE_VAR}, ${palette.accent.edge})`,
         "--panel-outline-inset": "-1px",
       },
       // One orange line at a time: while a divider shows its own, the selected panel goes without.
       "&:has(.dv-sash:not(.dv-disabled):is(:hover, :active))": {
-        [SELECTED_EDGE_VAR]: palette.elevation.edge,
+        [SELECTED_EDGE_VAR]: quietSelectedEdge(palette),
       },
       // The panels in the tabs of a Tab panel have borders of their own.
       ".dv-view.visible > .dv-groupview:has([data-tab-strip])": {
