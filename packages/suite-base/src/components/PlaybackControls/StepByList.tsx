@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import CheckIcon from "@mui/icons-material/Check";
-import { ListItemIcon, ListItemText, ListSubheader, MenuItem } from "@mui/material";
+import { ListItemIcon, ListItemText, ListSubheader, MenuItem, MenuList } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import {
   TimelineInteractionStateStore,
@@ -18,17 +17,15 @@ const useStyles = makeStyles()({
 
 const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinnedStepTopic;
 
-/** The menu of StepByMenu: follow the clicked panel, or keep `topic`. */
-export function StepByMenuList({
-  anchorEl,
+/** What steps go by: the clicked panel, or `topic` whichever panel is clicked. */
+export function StepByList({
   topic,
   isPinned,
-  onClose,
+  onChosen,
 }: {
-  anchorEl: HTMLElement;
   topic: string | undefined;
   isPinned: boolean;
-  onClose: () => void;
+  onChosen?: () => void;
 }): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("playbackStep");
@@ -36,18 +33,11 @@ export function StepByMenuList({
 
   const choose = (pinned: string | undefined) => () => {
     setPinned(pinned);
-    onClose();
+    onChosen?.();
   };
 
   return (
-    <Menu
-      anchorEl={anchorEl}
-      open
-      onClose={onClose}
-      slotProps={{ list: { dense: true } }}
-      anchorOrigin={{ vertical: "top", horizontal: "left" }}
-      transformOrigin={{ vertical: "bottom", horizontal: "left" }}
-    >
+    <MenuList dense autoFocusItem={onChosen != undefined} data-testid="step-by-list">
       <ListSubheader>{t("title")}</ListSubheader>
       <MenuItem selected={!isPinned} onClick={choose(undefined)}>
         <ListItemIcon>{!isPinned && <CheckIcon fontSize="small" />}</ListItemIcon>
@@ -67,6 +57,6 @@ export function StepByMenuList({
           />
         </MenuItem>
       )}
-    </Menu>
+    </MenuList>
   );
 }

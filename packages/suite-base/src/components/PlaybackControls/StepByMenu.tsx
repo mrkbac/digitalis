@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 
@@ -31,15 +32,6 @@ const useStyles = makeStyles()((theme) => ({
     },
     "& svg": { flexShrink: 0 },
   },
-  compact: {
-    height: 18,
-    // Under the first digit of the time
-    padding: theme.spacing(0, 1),
-    justifyContent: "flex-start",
-    fontSize: theme.typography.caption.fontSize,
-    // Finger-sized to the bottom, over the bar's empty rim
-    "&::before": { content: '""', position: "absolute", inset: "0 0 -8px" },
-  },
   pin: { fontSize: "1.2em" },
   label: {
     overflow: "hidden",
@@ -49,47 +41,38 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 // Only loads when it opens: it stays out of the startup bundle
-const StepByMenuList = lazy(async () => ({
-  default: (await import("./StepByMenuList")).StepByMenuList,
+const StepByList = lazy(async () => ({
+  default: (await import("./StepByList")).StepByList,
 }));
 
 type StepByMenuProps = {
   /** The topic steps follow; undefined: they go by time */
   topic: string | undefined;
   isPinned: boolean;
-  /** As a small caption, for a phone's playback bar */
-  compact: boolean;
   disabled: boolean;
 };
 
 /** Shows what the step buttons and arrow keys step by, and pins the topic they follow. */
-export function StepByMenu({
-  topic,
-  isPinned,
-  compact,
-  disabled,
-}: StepByMenuProps): React.JSX.Element | undefined {
-  const { classes, cx } = useStyles();
+export function StepByMenu({ topic, isPinned, disabled }: StepByMenuProps): React.JSX.Element {
+  const { classes } = useStyles();
   const { t } = useTranslation("playbackStep");
   const [defaultStepSize] = useAppConfigurationValue<number>(AppSetting.DEFAULT_STEP_SIZE);
   const [anchorEl, setAnchorEl] = useState<HTMLElement>();
   const time = `${stepSizeMs(defaultStepSize)} ms`;
 
-  // A phone's bar stays as calm as it was while steps go by time
-  if (compact && topic == undefined) {
-    return undefined;
-  }
-
+  const close = () => {
+    setAnchorEl(undefined);
+  };
   const title = topic == undefined ? t("byTime") : t(isPinned ? "byPinned" : "byTopic", { topic });
 
   return (
     <>
       <ButtonBase
-        className={cx(classes.button, { [classes.compact]: compact })}
+        className={classes.button}
         disabled={disabled}
         title={title}
         aria-label={title}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         data-testid="step-by-button"
         onClick={(event) => {
           setAnchorEl(event.currentTarget);
@@ -99,18 +82,20 @@ export function StepByMenu({
         <span className={classes.label}>
           {topic == undefined ? time : <TopicName name={topic} />}
         </span>
-        <ArrowDropDownIcon fontSize={compact ? "inherit" : "small"} />
+        <ArrowDropDownIcon fontSize="small" />
       </ButtonBase>
       {anchorEl && (
+        // Around the popover, which measures its content once, when it opens
         <Suspense>
-          <StepByMenuList
+          <Popover
             anchorEl={anchorEl}
-            topic={topic}
-            isPinned={isPinned}
-            onClose={() => {
-              setAnchorEl(undefined);
-            }}
-          />
+            open
+            onClose={close}
+            anchorOrigin={{ vertical: "top", horizontal: "left" }}
+            transformOrigin={{ vertical: "bottom", horizontal: "left" }}
+          >
+            <StepByList topic={topic} isPinned={isPinned} onChosen={close} />
+          </Popover>
         </Suspense>
       )}
     </>

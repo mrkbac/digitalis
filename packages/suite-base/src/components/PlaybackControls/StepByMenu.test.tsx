@@ -17,19 +17,12 @@ import { StepByMenu } from "./StepByMenu";
 
 const selectPinned = (store: TimelineInteractionStateStore) => store.pinnedStepTopic;
 
-function Menu({ topic, compact = false }: { topic?: string; compact?: boolean }) {
+function Menu({ topic }: { topic?: string }) {
   const pinned = useTimelineInteractionState(selectPinned);
-  return (
-    <StepByMenu
-      topic={pinned ?? topic}
-      isPinned={pinned != undefined}
-      compact={compact}
-      disabled={false}
-    />
-  );
+  return <StepByMenu topic={pinned ?? topic} isPinned={pinned != undefined} disabled={false} />;
 }
 
-const renderMenu = (props: { topic?: string; compact?: boolean }) =>
+const renderMenu = (props: { topic?: string }) =>
   render(<Menu {...props} />, {
     wrapper: ({ children }) => (
       <ThemeProvider isDark>
@@ -53,10 +46,8 @@ describe("StepByMenu", () => {
     expect(screen.getByTestId("step-by-button").textContent).toBe("/radar");
   });
 
-  it("names the step time without a topic, but not on a phone", () => {
-    const { rerender } = renderMenu({});
+  it("names the step time without a topic", () => {
+    renderMenu({});
     expect(screen.getByTestId("step-by-button").textContent).toBe("100 ms");
-    rerender(<Menu compact />);
-    expect(screen.queryByTestId("step-by-button")).toBeNull();
   });
 });

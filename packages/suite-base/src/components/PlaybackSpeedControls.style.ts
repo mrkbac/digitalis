@@ -13,6 +13,11 @@ export const useStyles = makeStyles()((theme) => ({
     minWidth: "4.75ch",
     textAlign: "end",
   },
+  compact: {
+    paddingInline: 3,
+    "& > span": { fontSize: "0.75rem", marginRight: 0, textAlign: "center" },
+    "@media (pointer: coarse)": { minHeight: 44 },
+  },
   // The bar of a narrow window has no room for both the longest speed and an arrow
   arrow: {
     display: "flex",

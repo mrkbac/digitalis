@@ -75,6 +75,10 @@ const ExportRecordingDialog = lazy(async () => ({
   ).ExportRecordingDialog,
 }));
 
+const StepByList = lazy(async () => ({
+  default: (await import("./StepByList")).StepByList,
+}));
+
 const selectPlaybackRepeat = (store: WorkspaceContextStore) => store.playbackControls.repeat;
 
 type PlaybackControlsProps = Readonly<{
@@ -277,14 +281,6 @@ export default function PlaybackControls({
   const disableControls = presence === PlayerPresence.ERROR;
   // A narrow window keeps time, transport and speed; the editing tools need room.
   const narrow = useNarrowWindow();
-  const stepBy = (
-    <StepByMenu
-      topic={stepTopic}
-      isPinned={isStepTopicPinned}
-      compact={narrow}
-      disabled={disableControls}
-    />
-  );
 
   return (
     <>
@@ -309,10 +305,7 @@ export default function PlaybackControls({
             className={narrow ? classes.shrinkTime : undefined}
           >
             <DataSourceInfoButton disabled={disableControls} />
-            <div className={narrow ? classes.timeAndStepBy : classes.wideTime}>
-              <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
-              {narrow && stepBy}
-            </div>
+            <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
             {/* After the time: it only comes once the recording has loaded, and must not push it */}
             {/* An active cut limits playback: keep its button so it can be seen and cleared */}
             {exportSource && (!narrow || cutActive) && (
@@ -386,7 +379,13 @@ export default function PlaybackControls({
           >
             {!narrow && (
               <>
-                <div className={classes.stepBy}>{stepBy}</div>
+                <div className={classes.stepBy}>
+                  <StepByMenu
+                    topic={stepTopic}
+                    isPinned={isStepTopicPinned}
+                    disabled={disableControls}
+                  />
+                </div>
                 {/* First, since only some recordings have it: it then comes without moving the rest */}
                 <ScrubPreviewMenu />
                 <SyncInstanceToggle />
@@ -404,7 +403,12 @@ export default function PlaybackControls({
               </>
             )}
             <div className={classes.speed}>
-              <PlaybackSpeedControls />
+              {/* A phone's bar has no room for more: what steps go by is in the speed's popover */}
+              <PlaybackSpeedControls compact={narrow}>
+                {narrow && stepTopic != undefined && (
+                  <StepByList topic={stepTopic} isPinned={isStepTopicPinned} />
+                )}
+              </PlaybackSpeedControls>
             </div>
           </Stack>
         </Stack>
