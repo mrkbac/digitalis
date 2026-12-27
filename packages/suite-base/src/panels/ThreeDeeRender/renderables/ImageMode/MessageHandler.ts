@@ -337,11 +337,12 @@ export class MessageHandler {
     const annotations = normalizeAnnotations(messageEvent.message, messageEvent.schemaName);
 
     const { topic } = messageEvent;
+    // Also while synchronized, like the image: shown at once when synchronization is turned off
+    this.#lastReceivedMessages.annotationsByTopic.set(topic, {
+      originalMessage: messageEvent,
+      annotations,
+    });
     if (this.#config.synchronize !== true) {
-      this.#lastReceivedMessages.annotationsByTopic.set(topic, {
-        originalMessage: messageEvent,
-        annotations,
-      });
       this.#emitState();
       return;
     }

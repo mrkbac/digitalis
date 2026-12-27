@@ -112,6 +112,7 @@ import {
   playerSourceKey,
   takeResumePlayback,
 } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import { isLocalFileSource } from "@digitalis/suite-base/hooks/useStateToURLSynchronization";
 import { useStructureItemsStoreManager } from "@digitalis/suite-base/panels/Plot/hooks/useStructureItemsStoreManager";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
@@ -126,7 +127,7 @@ import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { lastFileToRestore } from "@digitalis/suite-base/util/lastFileSource";
 import { basename, extname } from "@digitalis/suite-base/util/path";
-import { pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
+import { keepOpenSource, pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
 import { recentFileTitle } from "@digitalis/suite-base/util/recentSources";
 import { offerPickAgain, REOPEN_LAST_FILE_KEY } from "@digitalis/suite-base/util/reopenFiles";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
@@ -242,7 +243,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
   const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
-  const { availableSources, selectSource, selectedRecordings, selectedCompare } =
+  const { availableSources, getSelectionCount, selectSource, selectedRecordings, selectedCompare } =
     usePlayerSelection();
   const playerPresence = useMessagePipeline(selectPlayerPresence);
   const { alertCount, highestSeverity } = useAlertCount();
@@ -411,9 +412,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       const initialURL = initialLaunchURL.current;
       initialLaunchURL.current = undefined;
       if (files.length === 0 && targetURL != undefined && targetURL !== initialURL) {
-        const url = pwaProtocolUrl(targetURL, new URL(window.location.href));
+        const appURL = new URL(window.location.href);
+        const url = pwaProtocolUrl(targetURL, appURL);
         if (url && parseAppURLState(url)) {
-          window.history.replaceState(undefined, "", url.href);
+          window.history.replaceState(undefined, "", keepOpenSource(url, appURL).href);
           setLaunchedURL(url);
         }
       }
@@ -643,6 +645,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     previousPlayerId?: string;
     /** After a reload: the local file the time belongs to, as titled in lastFileSource */
     fileTitle?: string;
+    /** Once a link opened its source: that selection, and the name of the local file it links to */
+    link?: { selection: number | undefined; fileName: string | undefined };
   }>(() =>
     targetUrlState ? { time: targetUrlState.time, fileTitle: lastFileToRestore()?.title } : {},
   );
@@ -829,13 +833,19 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         if (canSelect?.() === false) {
           return;
         }
-        void selectSource(ds, {
+        const opening = selectSource(ds, {
           type: "connection",
           params: dsParams,
           ...(urls != undefined && { urls }),
           // The link's layout is what the sender wants shown, not the sample's own.
           ...(installed && { keepLayout: true }),
-        }).then((opened) => {
+        });
+        const link = {
+          selection: getSelectionCount?.(),
+          fileName: isLocalFileSource(ds, availableSources) ? dsParams?.name : undefined,
+        };
+        setUnappliedTime((prev) => (prev.time != undefined ? { ...prev, link } : prev));
+        void opening.then((opened) => {
           // The link skipped the Open screen; if its source fails to open, go there after all.
           if (!opened && lastPresence.current === PlayerPresence.NOT_PRESENT) {
             dialogActions.dataSource.open("start");
@@ -870,6 +880,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     fetchLayoutFromUrl,
     selectEvent,
     selectSource,
+    getSelectionCount,
+    availableSources,
     unappliedSourceArgs,
     setUnappliedSourceArgs,
     dialogActions.dataSource,
@@ -894,11 +906,16 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       return;
     }
 
-    if (unappliedTime.fileTitle != undefined) {
+    const { link } = unappliedTime;
+    // The link's source failed or was replaced by another one, maybe the file it asked to pick
+    const isLinkReplaced = link != undefined && link.selection !== getSelectionCount?.();
+    const fileTitle = isLinkReplaced ? link.fileName : unappliedTime.fileTitle;
+    if (isLinkReplaced || fileTitle != undefined) {
       const names = (selectedRecordings ?? []).map(recordingName);
       if (
-        unappliedTime.fileTitle !== recentFileTitle(names) &&
-        unappliedTime.fileTitle !== recentFileTitle(names, selectedCompare)
+        fileTitle == undefined ||
+        (fileTitle !== recentFileTitle(names) &&
+          fileTitle !== recentFileTitle(names, selectedCompare))
       ) {
         // The user opened something else instead: it starts like any other recording
         setUnappliedTime({});
@@ -917,6 +934,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     }
   }, [
     getMessagePipeline,
+    getSelectionCount,
     play,
     playerId,
     playerPresence,

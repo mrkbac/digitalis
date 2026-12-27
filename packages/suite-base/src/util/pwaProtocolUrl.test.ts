@@ -5,7 +5,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { parseAppURLState } from "./appURLState";
-import { pwaProtocolUrl } from "./pwaProtocolUrl";
+import { keepOpenSource, pwaProtocolUrl } from "./pwaProtocolUrl";
 
 const appURL = new URL("https://example.com/studio/?ds=old#old");
 const callback = (protocol: string) =>
@@ -71,4 +71,27 @@ describe("pwaProtocolUrl", () => {
   ])("rejects callbacks outside the app endpoint or without one protocol: %s", (url) => {
     expect(pwaProtocolUrl(url, appURL)).toBeUndefined();
   });
+});
+
+describe("keepOpenSource", () => {
+  const openURL = new URL(
+    "https://example.com/?ds=remote-file&ds.url=https://a.example/1.mcap&ds.url=https://a.example/2.mcap&time=1",
+  );
+
+  it("keeps the open source for a launch that only has a time", () => {
+    const shown = keepOpenSource(new URL("https://example.com/?time=2"), openURL);
+    expect(parseAppURLState(shown)).toEqual({
+      ds: "remote-file",
+      dsParamsArray: { urls: ["https://a.example/1.mcap", "https://a.example/2.mcap"] },
+      time: { sec: 2, nsec: 0 },
+    });
+  });
+
+  it.each(["ds=sample-demo&time=2", "mcap-bundle=session-123"])(
+    "shows only the launch's own source for %s",
+    (query) => {
+      const url = new URL(`https://example.com/?${query}`);
+      expect(keepOpenSource(url, openURL).search).toBe(url.search);
+    },
+  );
 });

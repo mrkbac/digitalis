@@ -832,6 +832,46 @@ describe("MessageHandler: synchronized = true", () => {
     expect(state.annotationsByTopic?.get("annotations1")).not.toBeUndefined();
     expect(state.annotationsByTopic?.get("annotations2")).toBeUndefined();
   });
+  it.each([[false], [true]])(
+    "keeps the newest annotations when synchronization is turned off (first pair received synchronized: %s)",
+    (isFirstSynchronized) => {
+      // Given a pair of image and annotations, then a newer pair while synchronized
+      const config = { annotations: { annotations: { visible: true } }, imageTopic: "image" };
+      const messageHandler = new MessageHandler(
+        { ...config, synchronize: isFirstSynchronized },
+        new HUDItemManager(() => {}),
+      );
+      messageHandler.setAvailableAnnotationTopics(["annotations"]);
+      const receivePair = (time: bigint) => {
+        messageHandler.handleRawImage(
+          wrapInMessageEvent<RawImage>("image", "foxglove.RawImage", time, {
+            timestamp: fromNanoSec(time),
+          }),
+        );
+        messageHandler.handleAnnotations(
+          wrapInMessageEvent(
+            "annotations",
+            "foxglove.ImageAnnotations",
+            time,
+            createCircleAnnotations([time]),
+          ) as MessageEvent<ImageAnnotations>,
+        );
+      };
+      receivePair(1n);
+      messageHandler.setConfig({ ...config, synchronize: true });
+      receivePair(2n);
+
+      // When synchronization is turned off, with no further messages (paused)
+      messageHandler.setConfig({ ...config, synchronize: false });
+
+      // Then the image has the annotations of its own time
+      const state = messageHandler.getRenderStateAndUpdateHUD();
+      expect(state.image?.receiveTime).toEqual(fromNanoSec(2n));
+      const shown = state.annotationsByTopic?.get("annotations");
+      expect(shown?.originalMessage.receiveTime).toEqual(fromNanoSec(2n));
+    },
+  );
+
   it("listener function called whenever a message is handled or when config changes", () => {
     const hud = new HUDItemManager(() => {});
     const initConfig = {
