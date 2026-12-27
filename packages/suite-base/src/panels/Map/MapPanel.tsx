@@ -1878,14 +1878,20 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     };
   }, [dataSize, fitToData, map]);
 
+  const pauseFollowing = useCallback(() => {
+    if (configRef.current.followTopic !== "") {
+      followCamera?.pause();
+    }
+  }, [configRef, followCamera]);
+
   const goTo = useCallback(
     (center: [number, number]) => {
       didInitialFitRef.current = true;
       // Before the jump, as following holds the center on its topic
-      followCamera?.pause();
+      pauseFollowing();
       map?.jumpTo({ center, zoom: Math.max(map.getZoom(), GO_TO_MIN_ZOOM) });
     },
-    [followCamera, map],
+    [map, pauseFollowing],
   );
 
   // Follow a topic.
@@ -1915,9 +1921,9 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   }, [config.followMode, config.followTopic, followCamera]);
 
   const zoomToData = useCallback(() => {
-    followCamera?.pause();
+    pauseFollowing();
     fitToData();
-  }, [fitToData, followCamera]);
+  }, [fitToData, pauseFollowing]);
 
   // --- Hover and click --------------------------------------------------------------------
 
