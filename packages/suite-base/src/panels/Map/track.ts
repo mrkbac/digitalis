@@ -193,6 +193,10 @@ export class TrackStore extends ColumnStore<
 > {
   /** Schema of the latest fix, for messages rebuilt from the columns. */
   public schemaName = "";
+  /** Frame of an odometry topic's positions; empty for places on the Earth. */
+  public frameId = "";
+  /** The frame changed, so no single one belongs to all positions. */
+  public hasSeveralFrames = false;
 
   public constructor(
     public readonly topic: string,
@@ -216,6 +220,9 @@ export class TrackStore extends ColumnStore<
   public push(event: MessageEvent<NavSatFixMsg>): void {
     const { latitude, longitude, altitude, status } = event.message;
     const c = this.columns;
+    const frameId = event.message.frame_id ?? "";
+    this.hasSeveralFrames ||= this.length > 0 && frameId !== this.frameId;
+    this.frameId = frameId;
     const i = this.nextRow();
     this.schemaName = event.schemaName;
     c.time[i] = toSec(event.receiveTime);
@@ -226,6 +233,22 @@ export class TrackStore extends ColumnStore<
     c.alt[i] = altitude ?? NaN;
     c.status[i] = status?.status ?? NO_STATUS;
     c.service[i] = status?.service ?? 0;
+  }
+
+  public override clear(): void {
+    super.clear();
+    this.hasSeveralFrames = false;
+  }
+
+  public override prepend(earlier: TrackStore): void {
+    if (earlier.length > 0) {
+      this.hasSeveralFrames ||=
+        earlier.hasSeveralFrames || (this.length > 0 && earlier.frameId !== this.frameId);
+      if (this.length === 0) {
+        this.frameId = earlier.frameId;
+      }
+    }
+    super.prepend(earlier);
   }
 
   public lngLat(i: number): LngLat {
