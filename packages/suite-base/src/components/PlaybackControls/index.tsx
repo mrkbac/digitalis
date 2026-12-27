@@ -206,20 +206,21 @@ export default function PlaybackControls({
     playUntil: playUntilInCut,
   });
 
-  const { topic: stepTopic, isPinned: isStepTopicPinned } = useStepTopic();
+  const stepSource = useStepTopic();
+  const stepBy = stepSource.moments ?? stepSource.topic;
   const stepByMessage = useMessageStep({ play: playUntil, pause, seek });
   const step = useCallback(
     (direction: "forward" | "backward", event?: KeyboardEvent) => {
       // Shift and Alt always step by time
-      if (stepTopic != undefined && event?.shiftKey !== true && event?.altKey !== true) {
-        stepByMessage(stepTopic, direction, event);
+      if (stepBy != undefined && event?.shiftKey !== true && event?.altKey !== true) {
+        stepByMessage(stepBy, direction, event);
       } else if (direction === "forward") {
         seekForwardAction(event);
       } else {
         seekBackwardAction(event);
       }
     },
-    [seekBackwardAction, seekForwardAction, stepByMessage, stepTopic],
+    [seekBackwardAction, seekForwardAction, stepBy, stepByMessage],
   );
 
   const keyDownHandlers = useMemo(() => {
@@ -326,7 +327,13 @@ export default function PlaybackControls({
             <HoverableIconButton
               disabled={disableControls}
               size="small"
-              title={tStep(stepTopic != undefined ? "previousMessage" : "seekBackward")}
+              title={tStep(
+                stepSource.moments
+                  ? "previousChange"
+                  : stepSource.topic != undefined
+                    ? "previousMessage"
+                    : "seekBackward",
+              )}
               icon={<SkipPreviousOutlinedIcon fontSize="small" />}
               activeIcon={<SkipPreviousIcon fontSize="small" />}
               onClick={() => {
@@ -355,7 +362,13 @@ export default function PlaybackControls({
             <HoverableIconButton
               disabled={disableControls}
               size="small"
-              title={tStep(stepTopic != undefined ? "nextMessage" : "seekForward")}
+              title={tStep(
+                stepSource.moments
+                  ? "nextChange"
+                  : stepSource.topic != undefined
+                    ? "nextMessage"
+                    : "seekForward",
+              )}
               icon={<SkipNextOutlinedIcon fontSize="small" />}
               activeIcon={<SkipNextIcon fontSize="small" />}
               onClick={() => {
@@ -376,11 +389,7 @@ export default function PlaybackControls({
             {!narrow && (
               <>
                 <div className={classes.stepBy}>
-                  <StepByMenu
-                    topic={stepTopic}
-                    isPinned={isStepTopicPinned}
-                    disabled={disableControls}
-                  />
+                  <StepByMenu source={stepSource} disabled={disableControls} />
                 </div>
                 {/* First, since only some recordings have it: it then comes without moving the rest */}
                 <ScrubPreviewMenu />

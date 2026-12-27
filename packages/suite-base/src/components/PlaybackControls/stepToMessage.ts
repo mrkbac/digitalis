@@ -6,6 +6,7 @@ import { Immutable } from "@digitalis/suite";
 import { clampTimeToCut } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import type { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import type { NavigationReads } from "@digitalis/suite-base/components/TopicList/topicNavigationReads";
+import type { PanelStepMoments } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Player, PlayerStateActiveData } from "@digitalis/suite-base/players/types";
 import type { BroadcastMessageEvent } from "@digitalis/suite-base/util/broadcast/types";
@@ -30,6 +31,9 @@ export type StepControls = {
   subscribePipeline: (listener: () => void) => () => void;
   getCut: () => Parameters<typeof clampTimeToCut>[1];
 };
+
+/** What steps go by: the messages of a topic, or the moments a panel offers */
+export type StepBy = string | PanelStepMoments;
 
 /** Presses made while a step is under way, which run after it. The user going elsewhere ends them. */
 export type Presses = {
@@ -70,7 +74,7 @@ async function waitFor(
 async function findTarget(
   { getPipeline, getCut }: StepControls,
   signal: AbortSignal,
-  topic: string,
+  by: StepBy,
   direction: "forward" | "backward",
 ): Promise<Time | undefined> {
   const { playerState, getInspectionIterator, getBatchIterator, getMessageAtTime } = getPipeline();
@@ -78,6 +82,13 @@ async function findTarget(
   if (!activeData) {
     return undefined;
   }
+  // A cut limits playback: a moment outside it isn't there to step to
+  const unlessCut = (time: Time | undefined) =>
+    time && compare(clampTimeToCut(time, getCut()), time) === 0 ? time : undefined;
+  if (typeof by !== "string") {
+    return unlessCut(by.find(activeData.currentTime, direction));
+  }
+  const topic = by;
   const liveHistory = capabilities.includes(PLAYER_CAPABILITIES.liveHistory);
   // Reads go by the names in the recording, not by an extension's alias
   const recordedTopic =
@@ -100,15 +111,14 @@ async function findTarget(
     end: activeData.endTime,
     stats: activeData.topicStats.get(topic),
   });
-  // A cut limits playback: the message outside it isn't there to step to
-  return target && compare(clampTimeToCut(target, getCut()), target) === 0 ? target : undefined;
+  return unlessCut(target);
 }
 
 /** findTarget, but the user doing something else (see `hasMoved`) meanwhile ends all `presses` */
 async function findTargetUnlessMoved(
   controls: StepControls,
   { abort }: Presses,
-  topic: string,
+  by: StepBy,
   direction: "forward" | "backward",
   hasMoved: () => boolean,
 ): Promise<Time | undefined> {
@@ -122,17 +132,17 @@ async function findTargetUnlessMoved(
     abortIfMoved();
     const target = abort.signal.aborted
       ? undefined
-      : await findTarget(controls, abort.signal, topic, direction);
+      : await findTarget(controls, abort.signal, by, direction);
     return abort.signal.aborted ? undefined : target;
   } finally {
     unsubscribe();
   }
 }
 
-/** Runs one of `presses`: moves the playhead to the next or previous message on `topic`. */
+/** Runs one of `presses`: moves the playhead to the next or previous message or moment. */
 export async function stepToMessage(
   controls: StepControls,
-  topic: string,
+  by: StepBy,
   direction: "forward" | "backward",
   presses: Presses,
 ): Promise<void> {
@@ -156,7 +166,7 @@ export async function stepToMessage(
       (isLiveHistory &&
         direction === "forward" &&
         !isLessThan(before.currentTime, before.endTime)) ||
-      !(await findTargetUnlessMoved(controls, presses, topic, direction, hasStoppedOrSeeked))
+      !(await findTargetUnlessMoved(controls, presses, by, direction, hasStoppedOrSeeked))
     ) {
       return;
     }
@@ -180,7 +190,7 @@ export async function stepToMessage(
       compare(activeData.currentTime, from) !== 0
     );
   };
-  const target = await findTargetUnlessMoved(controls, presses, topic, direction, hasMoved);
+  const target = await findTargetUnlessMoved(controls, presses, by, direction, hasMoved);
   const activeData = getPipeline().playerState.activeData;
   if (!target || !activeData) {
     return;

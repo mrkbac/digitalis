@@ -109,6 +109,23 @@ describe("useMessageStep", () => {
     });
   });
 
+  it("steps to a panel's moments, within the cut", async () => {
+    const { step, moves } = setup({ messages: [], at: 100 });
+    mocks.cut.end = fromMillis(10_000);
+    const found = [150, 5000, 20_000];
+    const find = vi.fn(() => fromMillis(found.shift()!));
+    act(() => {
+      step({ label: "/robot.mode", find }, "forward");
+      step({ label: "/robot.mode", find }, "forward");
+      step({ label: "/robot.mode", find }, "forward");
+    });
+    await vi.waitFor(() => {
+      expect(find).toHaveBeenCalledTimes(3);
+    });
+    expect(moves).toEqual(["play 150", "seek 5000"]);
+    expect(find.mock.lastCall).toEqual([fromMillis(5000), "forward"]);
+  });
+
   it("counts every press, but not a held key's repeats while a step is under way", async () => {
     const { step, moves } = setup({ messages: [100, 180, 260, 340], at: 340 });
     act(() => {

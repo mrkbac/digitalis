@@ -50,6 +50,8 @@ import {
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import Stack from "@digitalis/suite-base/components/Stack";
 import TimeBasedChart from "@digitalis/suite-base/components/TimeBasedChart";
+import type { PanelStepMoments } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { usePanelStepMoments } from "@digitalis/suite-base/hooks/usePanelStepTopic";
 import { PathLegend } from "@digitalis/suite-base/panels/StateTransitions/PathLegend";
 import { useStateTransitionsStyles } from "@digitalis/suite-base/panels/StateTransitions/StateTransitions.style";
 import { parseCondition } from "@digitalis/suite-base/panels/StateTransitions/condition";
@@ -82,7 +84,8 @@ import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { STATE_TRANSITIONS_BUTTONS } from "./buttons";
 import { chartToPng } from "./chartImage";
 import { defaultConfig } from "./settings";
-import { laneTextColor } from "./shared";
+import { laneTextColor, stateTransitionPathDisplayName } from "./shared";
+import { findStateChange } from "./stateChanges";
 import { StateTransitionPanelProps } from "./types";
 
 const log = Log.getLogger(__filename);
@@ -192,6 +195,20 @@ function StateTransitions(props: StateTransitionPanelProps) {
     maxWait: LIVE_REDRAW_MS,
   });
   const newItemsByPath = hasRangeData ? EMPTY_ITEMS_BY_PATH : throttledItemsByPath;
+
+  // While this panel is focused, the playback bar's steps go from change to change
+  const latestSamples = useLatest([...decodedMessages, hasRangeData ? {} : itemsByPath]);
+  const stepMoments = useMemo((): PanelStepMoments | undefined => {
+    const shown = paths.filter(({ value }) => value !== "");
+    if (shown.length === 0) {
+      return undefined;
+    }
+    return {
+      label: shown.length === 1 ? stateTransitionPathDisplayName(shown[0]!, 0) : undefined,
+      find: (from, direction) => findStateChange(shown, latestSamples.current, from, direction),
+    };
+  }, [latestSamples, paths]);
+  usePanelStepMoments(stepMoments);
 
   const showPoints = config.showPoints === true;
 
