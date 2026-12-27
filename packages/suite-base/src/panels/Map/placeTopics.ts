@@ -26,7 +26,7 @@ type MapTopic = { name: string; schemaName: string };
 /**
  * Puts the tracks in the robot's own frames on the Earth, next to the ones that are there already,
  * and leaves out what can't be placed. `cache` keeps each placed track until its fixes or its link
- * change. The map is always a new one, as the stores are filled in place and memos would miss it.
+ * change, or it isn't shown any more. The map is always a new one, as the stores are filled in place and memos would miss it.
  */
 export function placeTracks({
   enabledTopics,
@@ -47,7 +47,7 @@ export function placeTracks({
     }
     placed.delete(name);
     const link = linker?.linkOf(raw.frameId);
-    if (!link || "problem" in link) {
+    if (!link || "problem" in link || raw.hasSeveralFrames) {
       continue;
     }
     let track = cache.get(name);
@@ -63,6 +63,11 @@ export function placeTracks({
       cache.set(name, track);
     }
     placed.set(name, track.store);
+  }
+  for (const [name, { store }] of cache) {
+    if (placed.get(name) !== store) {
+      cache.delete(name);
+    }
   }
   return placed;
 }
@@ -136,7 +141,16 @@ export function placeCurrent({
     }
     placedNav.delete(name);
     const nav = currentNav.get(name);
-    const frameId = nav?.at(-1)?.message.frame_id ?? stores.get(name)?.frameId;
+    const store = stores.get(name);
+    const frameIds = new Set(nav?.map((event) => event.message.frame_id ?? ""));
+    if (store && store.length > 0) {
+      frameIds.add(store.frameId);
+    }
+    if (store?.hasSeveralFrames === true || frameIds.size > 1) {
+      placements.set(name, { problem: "Its frame changes, so its positions don't fit together" });
+      return undefined;
+    }
+    const [frameId] = frameIds;
     if (!linker || frameId == undefined) {
       return undefined;
     }

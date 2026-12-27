@@ -596,13 +596,16 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       .map(({ name, schemaName }) => ({ name, schemaName })),
   );
 
+  const hasFramedTopic = enabledTopics.some((topic) => isFramedSchema(topic.schemaName));
   const {
     current: gpsLinks,
     liveTopics: linkTopics,
     addLive: addLiveLink,
   } = useGpsLinker(context, topics, {
-    isEnabled: enabledTopics.some((topic) => isFramedSchema(topic.schemaName)),
+    isEnabled: hasFramedTopic,
   });
+  // Downloads wait for the placement, or they would lack these tracks
+  const isPlacingRef = useLatest(gpsLinks == undefined && hasFramedTopic);
   // Positions in the robot's own frames on the Earth; topics that can't be placed are left out.
   // Tracks are apart from what is current, as redoing them on every playback tick would be slow.
   const placedRef = useRef(new Map<string, PlacedTrack>());
@@ -891,7 +894,6 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
                 }
                 store.prepend(before);
                 store.schemaName ||= before.schemaName;
-                store.frameId ||= before.frameId;
               }
               scheduleTrackFlush("recorded");
             },
@@ -1291,7 +1293,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
 
   const exportSource = useMemo(
     (): MapExportSource => ({
-      isLoading: () => trackReadsRef.current.size > 0,
+      isLoading: () => trackReadsRef.current.size > 0 || isPlacingRef.current,
       isEmpty: () => visibleTracksRef.current.length === 0 && geoRef.current.length === 0,
       read: () => {
         const colorOf = (topic: string) => colorsRef.current.get(topic) ?? lineColors[0]!;
@@ -1314,7 +1316,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         );
       },
     }),
-    [colorsRef, geoRef, legendsRef, mapRef, visibleTracksRef],
+    [colorsRef, geoRef, isPlacingRef, legendsRef, mapRef, visibleTracksRef],
   );
 
   // --- Map --------------------------------------------------------------------------------

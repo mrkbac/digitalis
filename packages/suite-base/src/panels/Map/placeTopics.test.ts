@@ -128,4 +128,34 @@ describe("placeTracks and placeCurrent", () => {
     expect(first).not.toBe(input.stores);
     expect(placeTracks(gpsOnly)).not.toBe(first);
   });
+
+  it("forgets the placed track of a topic that isn't shown any more", () => {
+    const { linker, input } = setup();
+    placeTracks({ ...input, linker });
+    expect([...input.cache.keys()]).toEqual(["/odom"]);
+    placeTracks({ ...input, linker, enabledTopics: topics.slice(0, 1), stores: new Map() });
+    expect(input.cache.size).toBe(0);
+  });
+
+  it("refuses a topic that changes its frame", () => {
+    const { linker, input } = setup();
+    const [last] = input.currentNav.get("/odom")!;
+    const other = { ...last!, message: { ...last!.message, frame_id: "map" } };
+    input.stores.get("/odom")!.push(other);
+    expect(placeTracks({ ...input, linker }).has("/odom")).toBe(false);
+    const result = placeCurrent({ ...input, linker });
+    expect(result.nav.has("/odom")).toBe(false);
+    expect(result.placements.get("/odom")!.problem).toMatch(/frame changes/);
+  });
+
+  it("leaves out empty points of a path", () => {
+    const { linker, input } = setup();
+    const plan = input.currentPaths.get("/plan")!;
+    const poses = [null, ...(plan.message as { poses: unknown[] }).poses];
+    const currentPaths = new Map([
+      ["/plan", { ...plan, message: { ...(plan.message as object), poses } }],
+    ]);
+    const { paths } = placeCurrent({ ...input, currentPaths, linker });
+    expect(JSON.parse(paths[0]!.message.geojson).features[0].geometry.coordinates).toHaveLength(2);
+  });
 });

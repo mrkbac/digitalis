@@ -168,7 +168,7 @@ type FramedMessage = {
   /** Odometry */
   pose?: { position?: FramedPoint; pose?: { position?: FramedPoint } };
   /** Path and PosesInFrame */
-  poses?: { position?: FramedPoint; pose?: { position?: FramedPoint } }[];
+  poses?: ({ position?: FramedPoint; pose?: { position?: FramedPoint } } | null)[];
 };
 
 /** tf2 ignores a leading slash (ROS 1 style frame ids). */
@@ -229,7 +229,7 @@ export function readPath(event: MessageEvent): {
     frameId: frameIdOf(message),
     timeSec: stampSecOf(event),
     points: filterMap(message.poses ?? [], (pose) => {
-      const point = pose.pose?.position ?? pose.position;
+      const point = pose?.pose?.position ?? pose?.position;
       return point && isFinite(point.x) && isFinite(point.y) && isFinite(point.z)
         ? point
         : undefined;

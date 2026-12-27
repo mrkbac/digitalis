@@ -71,6 +71,34 @@ describe("TrackStore", () => {
   });
 });
 
+describe("TrackStore.hasSeveralFrames", () => {
+  const inFrame = (frame_id: string) => {
+    const store = new TrackStore("/odom");
+    store.push({
+      ...storeOf(1, () => [0, 0]).message(0),
+      message: { longitude: 0, latitude: 0, frame_id },
+    });
+    return store;
+  };
+
+  it("notes a frame that changes between history windows", () => {
+    const store = inFrame("odom");
+    store.prepend(inFrame("odom"));
+    expect(store.hasSeveralFrames).toBe(false);
+    store.prepend(inFrame("map"));
+    expect(store.hasSeveralFrames).toBe(true);
+    store.clear();
+    expect(store.hasSeveralFrames).toBe(false);
+  });
+
+  it("takes the frame of the earlier window when it has no positions yet", () => {
+    const store = new TrackStore("/odom");
+    store.prepend(inFrame("odom"));
+    expect(store.frameId).toBe("odom");
+    expect(store.hasSeveralFrames).toBe(false);
+  });
+});
+
 describe("thinTrack", () => {
   // 10k fixes ~1 m apart heading east.
   const store = storeOf(10_000, (i) => [i * 1e-5, 0]);

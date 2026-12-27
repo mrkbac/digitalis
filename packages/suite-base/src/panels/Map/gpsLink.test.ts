@@ -142,4 +142,38 @@ describe("GpsLinker", () => {
     const link = linkerOf(transforms, [...fixes, ...later]).linkOf("odom");
     expect("problem" in link ? link.problem : link.mismatch).toBeLessThan(0.05);
   });
+
+  it("keeps a link until a transform or fix is added", () => {
+    const { transforms, fixes } = drive();
+    const linker = linkerOf(transforms, fixes);
+    const link = linker.linkOf("odom");
+    linker.add([{ ...fixes[0]!, schemaName: "nav_msgs/Odometry" }]);
+    linker.addFixes([]);
+    expect(linker.linkOf("odom")).toBe(link);
+    linker.addFixes([fix(21, 50, 50)]);
+    expect(linker.linkOf("odom")).not.toBe(link);
+  });
+
+  it("refuses fixes of an antenna that changes its frame", () => {
+    const { transforms, fixes } = drive();
+    const changed = [...fixes, fix(21, 50, 50, "other")];
+    expect(problemOf(linkerOf(transforms, changed), "odom")).toMatch(/change the frame/);
+  });
+
+  it("doesn't place a path where a moving frame was at another time", () => {
+    const { transforms, fixes } = drive();
+    const result = linkerOf(transforms, fixes).place("base", at(30).sec, [{ x: 1, y: 0, z: 0 }]);
+    expect(result).toEqual({ problem: expect.stringMatching(/from another time/) });
+  });
+
+  it("only compares the time under the latest parent of a frame that changed it", () => {
+    const { transforms, fixes } = drive();
+    const moved = transforms.map((event, i) =>
+      i > 0 && i <= 8 ? tf(i - 1, "earlier", "base", i * 40, 0) : event,
+    );
+    const linker = linkerOf(moved, fixes);
+    const link = linker.linkOf("odom");
+    expect("problem" in link ? link.problem : link.mismatch).toBeLessThan(0.05);
+    expect(problemOf(linker, "earlier")).toMatch(/No transform connects/);
+  });
 });

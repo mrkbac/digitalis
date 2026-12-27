@@ -22,6 +22,8 @@ const MAX_PAIRS = 500;
 const FIX_LIMIT = 20_000;
 /** A fix this far outside a frame's transforms still counts as covered by them. */
 const COVERAGE_TOLERANCE_NS = 100_000_000n;
+/** The same for a path, which may be planned a bit ahead of transforms that come rarely. */
+const PATH_TOLERANCE_NS = 2_000_000_000n;
 
 /** Where a flat frame lies on the Earth: its point `from`, turned by an angle, is at `to`. */
 export type GpsLink = {
@@ -41,12 +43,16 @@ type Pair = { x: number; y: number; lngLat: LngLat };
 
 class FixStore extends ColumnStore<"time" | "lon" | "lat"> {
   public frameId = "";
+  /** The antenna's frame changed, so no single one belongs to all fixes. */
+  public hasSeveralFrames = false;
 
   public constructor() {
     super({ time: Float64Array, lon: Float64Array, lat: Float64Array }, FIX_LIMIT);
   }
 
-  public push(time: number, lon: number, lat: number): void {
+  public push(time: number, lon: number, lat: number, frameId: string): void {
+    this.hasSeveralFrames ||= this.length > 0 && frameId !== this.frameId;
+    this.frameId = frameId;
     const i = this.nextRow();
     this.columns.time[i] = time;
     this.columns.lon[i] = lon;
@@ -77,11 +83,15 @@ const lowerScratch: [bigint, Transform] = [0n, Transform.Identity()];
 const upperScratch: [bigint, Transform] = [0n, Transform.Identity()];
 
 /** Lookups outside a moving frame's transforms return its first or last one, not where it was. */
-function isCovered(frames: readonly CoordinateFrame[], time: bigint): boolean {
+function isCovered(
+  frames: readonly CoordinateFrame[],
+  time: bigint,
+  tolerance = COVERAGE_TOLERANCE_NS,
+): boolean {
   return frames.every(
     (frame) =>
       frame.transformsSize() === 1 ||
-      frame.findClosestTransforms(lowerScratch, upperScratch, time, COVERAGE_TOLERANCE_NS),
+      frame.findClosestTransforms(lowerScratch, upperScratch, time, tolerance),
   );
 }
 
@@ -149,14 +159,14 @@ export class GpsLinker {
   readonly #fixes = new Map<string, FixStore>();
   readonly #links = new Map<string, GpsLink | NoGpsLink>();
 
-  public constructor() {
+  /** `problem`: why nothing can be placed, whatever the frame, e.g. as the data is unreadable. */
+  public constructor(private readonly problem?: string) {
     // A link needs the whole path, however long ago the robot moved
     this.#tree.setComplete(true);
   }
 
   /** Reads transforms and fixes; other messages are ignored. */
   public add(events: readonly MessageEvent[]): void {
-    this.#links.clear();
     for (const event of events) {
       for (const sample of samplesFromMessage(event.schemaName, event.message).samples) {
         const { translation: t, rotation: r } = sample;
@@ -171,13 +181,13 @@ export class GpsLinker {
             secToNs(sample.stamp),
             new Transform([t.x, t.y, t.z], [r.x, r.y, r.z, r.w]),
           );
+          this.#links.clear();
         }
       }
     }
   }
 
   public addFixes(events: readonly MessageEvent<NavSatFixMsg>[]): void {
-    this.#links.clear();
     for (const event of events) {
       const { latitude, longitude, frame_id: frameId, header } = event.message;
       if (!hasFix(event)) {
@@ -188,8 +198,13 @@ export class GpsLinker {
         store = new FixStore();
         this.#fixes.set(event.topic, store);
       }
-      store.frameId = normalizeFrameId(frameId ?? header?.frame_id ?? "");
-      store.push(stampSecOf(event), longitude, latitude);
+      store.push(
+        stampSecOf(event),
+        longitude,
+        latitude,
+        normalizeFrameId(frameId ?? header?.frame_id ?? ""),
+      );
+      this.#links.clear();
     }
   }
 
@@ -220,6 +235,10 @@ export class GpsLinker {
       return link;
     }
     const time = secToNs(timeSec);
+    const between = frame && root && framesBetween(frame, root);
+    if (between && !isCovered(between, time, PATH_TOLERANCE_NS)) {
+      return { problem: `The transforms from "${frameId}" to "${root.id}" are from another time` };
+    }
     const pose = makePose();
     const out = makePose();
     const places: LngLat[] = [];
@@ -234,6 +253,9 @@ export class GpsLinker {
   }
 
   #findLink(frameId: string): GpsLink | NoGpsLink {
+    if (this.problem != undefined) {
+      return { problem: this.problem };
+    }
     const frame = this.#tree.frame(frameId);
     let problem = "There are no GPS fixes to place it by";
     let best: GpsLink | undefined;
@@ -254,6 +276,9 @@ export class GpsLinker {
     topic: string,
     fixes: FixStore,
   ): GpsLink | NoGpsLink {
+    if (fixes.hasSeveralFrames) {
+      return { problem: `The fixes on ${topic} change the frame of the GPS antenna` };
+    }
     if (fixes.frameId === "") {
       return { problem: `The fixes on ${topic} don't name the frame of the GPS antenna` };
     }

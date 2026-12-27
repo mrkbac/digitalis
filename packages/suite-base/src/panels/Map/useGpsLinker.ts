@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { useDeepMemo } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
 import { MessageEvent, Topic } from "@digitalis/suite";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import {
+  LiveHistoryRead,
+  takeLive,
+} from "@digitalis/suite-base/components/PanelExtensionAdapter/LiveHistoryRead";
 import { isTransformSchema } from "@digitalis/suite-base/panels/TransformTree/transforms";
 
 import { NavMessage } from "./features";
 import { GpsLinker } from "./gpsLink";
 import { expandLocationFixes, isFixSchema, isSupportedSchema, isValidMapMessage } from "./support";
+
+const log = Logger.getLogger(__filename);
 
 /** Live transforms arrive all the time; the link only changes slowly. */
 const LIVE_UPDATE_MS = 2000;
@@ -45,9 +52,11 @@ export function useGpsLinker(
   { isEnabled }: { isEnabled: boolean },
 ): GpsLinkerState {
   const [current, setCurrent] = useState<{ linker: GpsLinker }>();
+  const [liveTopics, setLiveTopics] = useState(NO_TOPICS);
   const linkerRef = useRef<GpsLinker>(undefined);
+  /** The live topics, with the read of what the session kept of them. */
+  const liveReadsRef = useRef<ReadonlyMap<string, LiveHistoryRead>>(new Map());
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const isLive = context.seekPlayback == undefined;
 
   const linkTopics = useDeepMemo(
     isEnabled
@@ -76,60 +85,95 @@ export function useGpsLinker(
     }
     const linker = new GpsLinker();
     linkerRef.current = linker;
-    const pending = new Set(isLive ? [] : linkTopics.map((topic) => topic.name));
+    // Recorded topics that aren't read yet
+    const pending = new Set(linkTopics.map((topic) => topic.name));
+    const recorded = new Set<string>();
+    const liveReads = new Map<string, LiveHistoryRead>();
+    liveReadsRef.current = liveReads;
     let isCancelled = false;
-    if (isLive) {
-      setCurrent({ linker });
-    }
-    const unsubscribes = linkTopics.map((topic) =>
-      context.unstable_subscribeMessageRange({
+    let problem: string | undefined;
+    // Placed once everything is read, so nothing shifts while a recording loads
+    const publish = () => {
+      if (!isCancelled && pending.size === 0) {
+        setCurrent({ linker: problem != undefined ? new GpsLinker(problem) : linker });
+      }
+    };
+    const unsubscribes = linkTopics.map((topic) => {
+      const live = new LiveHistoryRead();
+      const unsubscribe = context.unstable_subscribeMessageRange({
         topic: topic.name,
         convertTo: topic.schemaName,
         liveHistory: true,
-        onNewRangeIterator: async (iterator) => {
-          for await (const batch of iterator) {
-            if (isCancelled) {
-              return;
+        // Placing by a part of the recording could look right and be wrong
+        rethrowErrors: true,
+        onNewRangeIterator: async (iterator, info) => {
+          const isRecorded = info?.liveHistory !== true;
+          if (isRecorded) {
+            recorded.add(topic.name);
+          } else {
+            liveReads.set(topic.name, live);
+          }
+          try {
+            for await (const batch of iterator) {
+              if (isCancelled) {
+                return;
+              }
+              live.read(batch);
+              addTo(linker, batch);
             }
-            addTo(linker, batch);
+          } catch (error) {
+            log.error(`Reading ${topic.name} failed:`, error);
+            if (isRecorded) {
+              problem = `Reading ${topic.name} failed, so it can't be used for placing`;
+            }
+          }
+          if (!isRecorded) {
+            addTo(linker, live.end());
           }
           pending.delete(topic.name);
-          // Placed once everything is read, so nothing shifts while a recording loads
-          if (!isCancelled && pending.size === 0) {
-            setCurrent({ linker });
-          }
+          publish();
         },
-      }),
-    );
+      });
+      // Ranges start at once, if there are any. Without a recording, live messages count from now on
+      if (!recorded.has(topic.name)) {
+        pending.delete(topic.name);
+        if (!liveReads.has(topic.name)) {
+          live.end();
+          liveReads.set(topic.name, live);
+        }
+      }
+      return unsubscribe;
+    });
+    setLiveTopics(linkTopics.filter(({ name }) => liveReads.has(name)));
+    publish();
     return () => {
       isCancelled = true;
       for (const unsubscribe of unsubscribes) {
         unsubscribe();
       }
-      linkerRef.current = undefined;
-      setCurrent(undefined);
-    };
-  }, [context, isEnabled, isLive, linkTopics]);
-
-  useEffect(
-    () => () => {
       clearTimeout(timer.current);
       timer.current = undefined;
-    },
-    [],
-  );
+      linkerRef.current = undefined;
+      liveReadsRef.current = new Map();
+      setLiveTopics(NO_TOPICS);
+      setCurrent(undefined);
+    };
+  }, [context, isEnabled, linkTopics]);
 
   const addLive = useCallback((events: readonly MessageEvent[]) => {
     const linker = linkerRef.current;
-    if (!linker) {
+    const liveReads = liveReadsRef.current;
+    // A recording was read as a whole; its messages come again during playback
+    const live = events.filter((event) => liveReads.has(event.topic));
+    if (!linker || live.length === 0) {
       return;
     }
-    addTo(linker, events);
+    addTo(linker, takeLive(live, liveReads));
     timer.current ??= setTimeout(() => {
       timer.current = undefined;
       setCurrent((prev) => (prev?.linker === linker ? { linker } : prev));
     }, LIVE_UPDATE_MS);
   }, []);
 
-  return { current, liveTopics: isLive ? linkTopics : NO_TOPICS, addLive };
+  return { current, liveTopics, addLive };
 }
