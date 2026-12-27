@@ -23,6 +23,7 @@ import {
   writeCachedSession,
 } from "@digitalis/suite-base/api/organization/sessionCache";
 import { clearMapCache } from "@digitalis/suite-base/panels/Map/mapCache";
+import { clearOpenedFiles } from "@digitalis/suite-base/panels/Map/openedFiles";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
@@ -206,12 +207,16 @@ function authenticated(
     storage: new OrganizationLayoutStorage(client, session),
     logout: () => {
       writeCachedSession(apiUrl, undefined);
-      // Saved map tiles show where this person looked, and may come from private servers
-      void clearMapCache()
-        .catch((error: unknown) => {
-          log.warn("Could not clear the offline maps", error);
-        })
-        .finally(logout);
+      // Saved map tiles show where this person looked, and may come from private servers. Opened
+      // files are theirs, too.
+      void Promise.allSettled([clearMapCache(), clearOpenedFiles()]).then((results) => {
+        for (const result of results) {
+          if (result.status === "rejected") {
+            log.warn("Could not clear the saved map data", result.reason);
+          }
+        }
+        logout();
+      });
     },
   };
 }

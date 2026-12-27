@@ -1819,7 +1819,9 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     }
   }, [configRef, followCamera]);
 
+  const openAttemptRef = useRef(0);
   const openFile = useCallback(() => {
+    const attempt = ++openAttemptRef.current;
     const open = async () => {
       const [picked] = await showOpenFilePicker({
         types: [{ description: "Geodata", accept: { "application/geo+json": GEODATA_EXTENSIONS } }],
@@ -1856,7 +1858,10 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     };
     setOpenFileError(undefined);
     open().catch((error: unknown) => {
-      setOpenFileError(toError(error).message);
+      // A slow file must not report over the one opened after it
+      if (attempt === openAttemptRef.current) {
+        setOpenFileError(toError(error).message);
+      }
     });
   }, [fitTo, pauseFollowing]);
 

@@ -6,7 +6,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { Schemas, fetchCurrentSession } from "@digitalis/suite-base/api/organization/client";
-import { startSilentLogin } from "@digitalis/suite-base/api/organization/oidc";
+import { logout, startSilentLogin } from "@digitalis/suite-base/api/organization/oidc";
+import * as mapCache from "@digitalis/suite-base/panels/Map/mapCache";
+import { openedFiles } from "@digitalis/suite-base/panels/Map/openedFiles";
 
 import { useOrganizationSession } from "./OrganizationContext";
 
@@ -18,6 +20,7 @@ vi.mock("@digitalis/suite-base/api/organization/client", async (importOriginal) 
 vi.mock("@digitalis/suite-base/api/organization/oidc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@digitalis/suite-base/api/organization/oidc")>()),
   startSilentLogin: vi.fn(),
+  logout: vi.fn(),
 }));
 
 const API_URL = "https://api.example.com";
@@ -49,6 +52,25 @@ describe("useOrganizationSession", () => {
       expect(fetchSession).toHaveBeenCalledTimes(2);
     });
     expect(result.current).toMatchObject({ status: "authenticated", session });
+    expect(console.warn).toHaveBeenCalled();
+    vi.mocked(console.warn).mockClear();
+  });
+
+  it("clears opened map files on sign-out, also when clearing the map cache fails", async () => {
+    await openedFiles.set("id", "content");
+    vi.spyOn(mapCache, "clearMapCache").mockRejectedValueOnce(new Error("denied"));
+    fetchSession.mockResolvedValue({ status: "authenticated", session });
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+    if (result.current.status === "authenticated") {
+      result.current.logout();
+    }
+    await waitFor(() => {
+      expect(logout).toHaveBeenCalledOnce();
+    });
+    expect(await openedFiles.get("id")).toBeUndefined();
     expect(console.warn).toHaveBeenCalled();
     vi.mocked(console.warn).mockClear();
   });
