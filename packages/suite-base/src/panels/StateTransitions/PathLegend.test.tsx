@@ -135,11 +135,12 @@ describe("PathLegend Component", () => {
     // The other State Transitions panels' too
     expect(mockUpdatePanelConfigs).toHaveBeenCalledTimes(1);
 
+    // And when unpinning, as a split panel has a copy of the pin
     await user.click(screen.getByTestId("playback-bar-button-1"));
     expect(mockSaveConfig).toHaveBeenLastCalledWith({
       paths: [path("/a.mode"), path("/b.mode")],
     });
-    expect(mockUpdatePanelConfigs).toHaveBeenCalledTimes(1);
+    expect(mockUpdatePanelConfigs).toHaveBeenCalledTimes(2);
   });
 
   it("should apply the correct height for each topic", () => {

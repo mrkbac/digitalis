@@ -9,6 +9,7 @@ import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { parseMessagePath } from "@digitalis/message-path";
 import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import {
   useMessagePipeline,
@@ -17,7 +18,11 @@ import {
 import { selectSetSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { MAX_SAMPLES_PER_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
-import { subscribePayloadFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import {
+  subscribePayloadFromMessagePath,
+  topicArgSubscribePayloads,
+} from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import type { StateSamples } from "./types";
@@ -45,14 +50,14 @@ export function useLiveStateSamples(paths: readonly string[]): StateSamples | un
   const [subscriberId] = useState(() => randomUUID());
   // The server only sends topics someone subscribes to: the panel may be hidden or closed
   useEffect(() => {
-    setSubscriptions(
-      subscriberId,
-      filterMap(paths, (path) => {
+    setSubscriptions(subscriberId, [
+      ...filterMap(paths, (path): SubscribePayload | undefined => {
         const payload = subscribePayloadFromMessagePath(path);
         // For series placed by header stamp
         return payload?.fields ? { ...payload, fields: [...payload.fields, "header"] } : payload;
       }),
-    );
+      ...paths.flatMap((path) => topicArgSubscribePayloads(parseMessagePath(path))),
+    ]);
     return () => {
       setSubscriptions(subscriberId, []);
     };
@@ -69,8 +74,21 @@ export function useLiveStateSamples(paths: readonly string[]): StateSamples | un
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let byPath: Record<string, PathSampleColumns> = {};
     let readUpTo = new Map<string, Time>();
+    // Fields of other topics that a path takes as arguments
+    const parsedPaths = paths.map((path) => parseMessagePath(path));
+    let topicArgs = TopicArgIndex.forPaths(parsedPaths);
 
-    const readTopic = async (topic: string, start: Time) => {
+    const createColumns = () => {
+      const columns = new PathSampleColumns(MAX_SAMPLES_PER_PATH);
+      columns.trackChanges();
+      return columns;
+    };
+
+    const readTopic = async (
+      topic: string,
+      start: Time,
+      onMessage: (message: MessageEvent) => void,
+    ) => {
       const iterator = getPipeline().getBatchIterator(topic, {
         start: readUpTo.get(topic) ?? start,
         liveHistory: true,
@@ -84,12 +102,7 @@ export function useLiveStateSamples(paths: readonly string[]): StateSamples | un
           continue;
         }
         const { msgEvent } = result;
-        for (const path of pathsByTopic[topic] ?? []) {
-          const items = decodeRef.current(path, msgEvent);
-          if (items) {
-            byPath[path]?.pushMessage(msgEvent, items);
-          }
-        }
+        onMessage(msgEvent);
         readUpTo.set(topic, add(msgEvent.receiveTime, { sec: 0, nsec: 1 }));
       }
     };
@@ -98,22 +111,41 @@ export function useLiveStateSamples(paths: readonly string[]): StateSamples | un
       const startedAt = performance.now();
       const activeData = getPipeline().playerState.activeData;
       if (activeData) {
-        const { startTime, endTime } = activeData;
+        const { startTime, endTime, topicStats } = activeData;
         const hasRestarted = [...readUpTo.values()].some(
           (time) => toSec(subtract(time, endTime)) > RESTART_SEC,
         );
         if (hasRestarted || _.isEmpty(byPath)) {
           readUpTo = new Map();
-          byPath = Object.fromEntries(
-            paths.map((path) => {
-              const columns = new PathSampleColumns(MAX_SAMPLES_PER_PATH);
-              columns.trackChanges();
-              return [path, columns];
-            }),
-          );
+          byPath = Object.fromEntries(paths.map((path) => [path, createColumns()]));
+          topicArgs = TopicArgIndex.forPaths(parsedPaths);
         }
-        for (const topic of Object.keys(pathsByTopic)) {
-          await readTopic(topic, startTime);
+        const args = topicArgs;
+        // Before the messages they are paired with
+        for (const topic of args.topics()) {
+          await readTopic(topic, startTime, (message) => {
+            args.add([message]);
+          });
+        }
+        for (const [topic, topicPaths] of Object.entries(pathsByTopic)) {
+          const columns = { ...byPath };
+          // The output of a script or converter, which the server doesn't count. A script can
+          // depend on what it saw before, so it runs over the whole history each time.
+          if (!topicStats.has(topic)) {
+            readUpTo.delete(topic);
+            for (const path of topicPaths) {
+              columns[path] = createColumns();
+            }
+          }
+          await readTopic(topic, startTime, (message) => {
+            for (const path of topicPaths) {
+              const items = decodeRef.current(path, message, args);
+              if (items) {
+                columns[path]?.pushMessage(message, items);
+              }
+            }
+          });
+          byPath = columns;
         }
         if (abort.signal.aborted) {
           return;

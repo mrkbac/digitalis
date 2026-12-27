@@ -14,6 +14,7 @@ import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButto
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import useStyles from "@digitalis/suite-base/panels/StateTransitions/PathLegend.style";
 import { STATE_TRANSITIONS_BUTTONS } from "@digitalis/suite-base/panels/StateTransitions/buttons";
 import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
@@ -69,6 +70,8 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
   const { paths, rows, setFocusedPath, saveConfig } = props;
   const { setSelectedPanelIds } = useSelectedPanels();
   const { id: panelId, updatePanelConfigs } = usePanelContext();
+  // A phone's playback bar doesn't show it
+  const narrow = useNarrowWindow();
   const { openPanelSettings } = useWorkspaceActions();
   const { classes, theme } = useStyles();
   const deleteTitle = usePanelButtonTitle(STATE_TRANSITIONS_BUTTONS.deleteSeries);
@@ -139,7 +142,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                   ? t("addSeriesButton")
                   : stateTransitionPathDisplayName(path, index)}
               </SeriesButton>
-              {paths.length > 0 && (path.arrayExpansion ?? "none") === "none" && (
+              {!narrow && paths.length > 0 && (path.arrayExpansion ?? "none") === "none" && (
                 <Button
                   data-testid={`playback-bar-button-${index}`}
                   title={playbackBarTitle}
@@ -149,9 +152,8 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                   size="small"
                   onClick={() => {
                     const isPinned = path.onPlaybackBar !== true;
-                    if (isPinned) {
-                      updatePanelConfigs("StateTransitions", withoutPlaybackBar);
-                    }
+                    // Also when unpinning: a split panel has a copy of the pin
+                    updatePanelConfigs("StateTransitions", withoutPlaybackBar);
                     saveConfig({
                       paths: paths.map((other, otherIndex) => ({
                         ...other,

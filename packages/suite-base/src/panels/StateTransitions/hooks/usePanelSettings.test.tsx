@@ -337,6 +337,7 @@ describe("buildSettingsTree", () => {
 });
 
 describe("usePanelSettings", () => {
+  const updatePanelConfigs = vi.fn();
   let saveConfig: SaveConfig<StateTransitionConfig> = vi.fn();
 
   beforeEach(() => {
@@ -380,7 +381,7 @@ describe("usePanelSettings", () => {
       {
         wrapper({ children }: PropsWithChildren) {
           return (
-            <MockPanelContextProvider>
+            <MockPanelContextProvider updatePanelConfigs={updatePanelConfigs}>
               <PanelStateContextProvider>{children}</PanelStateContextProvider>
             </MockPanelContextProvider>
           );
@@ -409,6 +410,22 @@ describe("usePanelSettings", () => {
     expect(saveConfig).toHaveBeenCalledWith({
       isSynced: !config.isSynced,
     });
+  });
+
+  it("clears the playback bar in all panels before a series goes on or off it", () => {
+    const { actionHandler } = setup();
+    for (const value of [true, false]) {
+      updatePanelConfigs.mockClear();
+      act(() => {
+        actionHandler({
+          action: "update",
+          payload: { input: "boolean", path: ["paths", "1", "onPlaybackBar"], value },
+        });
+      });
+      expect(updatePanelConfigs).toHaveBeenCalledTimes(1);
+      expect(updatePanelConfigs.mock.lastCall?.[0]).toBe("StateTransitions");
+    }
+    expect(saveConfig).toHaveBeenCalledTimes(2);
   });
 
   it("should update config with updated config for action 'update' - isSynced", () => {

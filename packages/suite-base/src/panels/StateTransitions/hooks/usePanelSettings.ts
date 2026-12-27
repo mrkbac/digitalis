@@ -64,7 +64,8 @@ export function usePanelSettings(
             }),
           );
         } else {
-          if (path[2] === "onPlaybackBar" && value === true) {
+          if (path[2] === "onPlaybackBar") {
+            // Also when unpinning: a split panel has a copy of the pin
             updatePanelConfigs("StateTransitions", withoutPlaybackBar);
           }
           saveConfig(

@@ -12,15 +12,21 @@ import { useLiveStateSamples } from "./useLiveStateSamples";
 const mocks = vi.hoisted(() => ({
   history: [] as { sec: number; mode: string }[],
   end: 0,
+  reads: [] as [topic: string, startSec: number][],
   setSubscriptions: vi.fn<(id: string, subscriptions: SubscribePayload[]) => void>(),
 }));
 
 vi.mock("@digitalis/suite-base/components/MessagePipeline", () => {
   const getPipeline = () => ({
     playerState: {
-      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: mocks.end, nsec: 0 } },
+      activeData: {
+        startTime: { sec: 0, nsec: 0 },
+        endTime: { sec: mocks.end, nsec: 0 },
+        topicStats: new Map([["/state", { numMessages: 1 }]]),
+      },
     },
     async *getBatchIterator(topic: string, { start }: { start: Time }) {
+      mocks.reads.push([topic, start.sec]);
       for (const { sec, mode } of [...mocks.history]) {
         const receiveTime = fromSec(sec);
         if (compare(receiveTime, start) >= 0) {
@@ -87,5 +93,25 @@ describe("useLiveStateSamples", () => {
 
     unmount();
     expect(mocks.setSubscriptions.mock.lastCall?.[1]).toEqual([]);
+  });
+
+  it("runs a script over the whole history each time, and reads the topics a path takes as arguments", async () => {
+    mocks.history = [{ sec: 1, mode: "IDLE" }];
+    mocks.end = 20;
+    const paths = ["/script_output.mode", "/state.mode.@sub(/other.value)"];
+    const { result } = renderHook(() => useLiveStateSamples(paths));
+    mocks.reads = [];
+    mocks.setSubscriptions.mockClear();
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1100);
+      });
+    }
+    const startsOf = (name: string) =>
+      mocks.reads.filter(([topic]) => topic === name).map(([, startSec]) => startSec);
+    expect(new Set(startsOf("/script_output"))).toEqual(new Set([0]));
+    expect(startsOf("/state").at(-1)).toBe(1);
+    expect(startsOf("/other").at(-1)).toBe(1);
+    expect(result.current?.byPath["/script_output.mode"]?.size()).toBe(1);
   });
 });

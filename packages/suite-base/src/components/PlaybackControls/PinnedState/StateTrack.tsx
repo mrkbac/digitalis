@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract, toSec } from "@foxglove/rostime";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { parseMessagePath } from "@digitalis/message-path";
-import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
+  MessagePipelineContext,
+  useMessagePipeline,
+} from "@digitalis/suite-base/components/MessagePipeline";
+import {
+  getTopicToSchemaNameMap,
   selectEndTime,
   selectHasLiveHistory,
   selectPlayerId,
@@ -116,7 +120,15 @@ export function StateTrack(props: TrackProps): React.JSX.Element | undefined {
   const isLive = useMessagePipeline(selectHasLiveHistory);
   const playerId = useMessagePipeline(selectPlayerId);
   const hasStarted = useMessagePipeline(selectStartTime) != undefined;
-  if (!hasStarted) {
+  // A script's output is there only once the script is registered, e.g. after a layout switch
+  const topicName = parseMessagePath(props.path.value)?.topicName ?? "";
+  const hasTopic = useMessagePipeline(
+    useCallback(
+      (ctx: MessagePipelineContext) => Object.hasOwn(getTopicToSchemaNameMap(ctx), topicName),
+      [topicName],
+    ),
+  );
+  if (!hasStarted || !hasTopic) {
     return undefined;
   }
   return isLive ? (
