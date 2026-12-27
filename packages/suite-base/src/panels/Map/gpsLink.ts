@@ -331,6 +331,7 @@ export function placeTrack(store: TrackStore, link: GpsLink): TrackStore {
   for (let i = 0; i < store.length; i++) {
     placed.push(placeFix(store.message(i), link));
   }
+  placed.gaps = [...store.gaps];
   return placed;
 }
 
