@@ -205,7 +205,7 @@ describe("TopicMarkers.startFrame", () => {
       1e-9,
     );
 
-    renderer.inspectPlacement(undefined);
+    renderer.inspectPlacement();
     expect(renderable.userData).not.toHaveProperty("placement");
   });
 

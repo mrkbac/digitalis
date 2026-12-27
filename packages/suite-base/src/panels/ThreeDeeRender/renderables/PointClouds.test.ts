@@ -263,6 +263,8 @@ describe("PointCloudHistoryRenderable decay", () => {
     };
     expect(latest.pickableInstances).toBe(true);
     expect(latest.instanceDetails(0)).toMatchObject({ x: 42, y: 2, z: 3 });
+    // The selected index may come from a larger cloud
+    expect(latest.instanceDetails(1000)).toBeUndefined();
   });
 
   it("puts an older scan (read back after a seek) straight into the ring, keeping the latest", () => {

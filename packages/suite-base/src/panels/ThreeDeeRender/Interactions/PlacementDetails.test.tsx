@@ -39,9 +39,9 @@ function setup({ srcFrameId = "lidar", messageTime = 1040n * MS, hasPart = false
   const renderer = Object.assign(events, {
     currentTime: 1100n * MS,
     transformTree: tree,
-    inspectPlacement: vi.fn((object: THREE.Object3D | undefined) => {
+    inspectPlacement: vi.fn((...objects: THREE.Object3D[]) => {
       recording?.stop();
-      recording = object && recordPlacement(object);
+      recording = objects.length > 0 ? recordPlacement(...objects) : undefined;
     }),
     isStaticSample: (frameId: string) => frameId === "lidar",
   }) as unknown as Renderer;
@@ -137,6 +137,15 @@ describe("<PlacementDetails />", () => {
     expect(
       screen.getByText("This object is gone or was replaced. If you see it, select it again."),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the numbers while the selection moves to a new renderable, e.g. on a seek", () => {
+    const { box, drawFrame, renderer } = setup();
+    drawFrame();
+    box.removeFromParent();
+    Object.assign(renderer, { selectedRenderable: { renderable: new THREE.Group(), name: "box" } });
+    drawFrame();
+    expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_link");
   });
 
   it("says when a visible object isn't placed with transforms, like image annotations", () => {

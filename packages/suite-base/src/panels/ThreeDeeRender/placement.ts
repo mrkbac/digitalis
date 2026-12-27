@@ -73,13 +73,14 @@ export type PlacementRecording = {
 };
 
 /**
- * Starts recording how `object` is placed, or the parent that carries it (some objects are placed
+ * Starts recording how `objects` are placed, or the parents that carry them (some objects are placed
  * with their parent).
  */
-export function recordPlacement(object: THREE.Object3D): PlacementRecording {
-  const chain: THREE.Object3D[] = [];
-  object.traverseAncestors((ancestor) => chain.push(ancestor));
-  chain.unshift(object);
+export function recordPlacement(...objects: THREE.Object3D[]): PlacementRecording {
+  const chain = [...objects];
+  for (const object of objects) {
+    object.traverseAncestors((ancestor) => chain.push(ancestor));
+  }
   let recorded: THREE.Object3D[] = [];
   const stop = () => {
     for (const node of recorded) {

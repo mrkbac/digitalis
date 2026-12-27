@@ -338,8 +338,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #selectedRenderable: PickedRenderable | undefined;
   /** The selected renderable was removed or shows something else; see #followSelection */
   #selectionLost = false;
-  /** Whether the selected renderable can be found again by its name; image annotations share one */
-  #canFollowSelection = false;
   #placementRecording: PlacementRecording | undefined;
   public colorScheme: "dark" | "light" = "light";
   public modelCache: ModelCache;
@@ -1050,13 +1048,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
       }
       extension.removeAllRenderables({ keepVideo });
     }
-    if (this.#canFollowSelection) {
-      // Before the removed objects are used again
-      this.#followSelection();
-    } else if (this.#selectedRenderable && !this.#isInScene(this.#selectedRenderable.renderable)) {
-      // It would keep the scene dimmed with nothing lit
-      this.setSelectedRenderable(undefined);
-    }
+    // Before the removed objects are used again
+    this.#followSelection();
     this.queueAnimationFrame();
   }
 
@@ -1066,7 +1059,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
    */
   #followSelection(): void {
     const selection = this.#selectedRenderable;
-    if (!selection || !this.#canFollowSelection) {
+    if (!selection) {
       return;
     }
     const { renderable, name = renderable.name } = selection;
@@ -1076,6 +1069,11 @@ export class Renderer extends EventEmitter<RendererEvents> {
       }
       deselectObject(renderable);
       this.#selectionLost = true;
+      if (!renderable.hasOwnName) {
+        this.#selectedRenderable = undefined;
+        this.emit("selectedRenderable", undefined, this);
+        return;
+      }
     }
     const found = this.#findRenderable(name, renderable);
     if (!found) {
@@ -1085,7 +1083,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#selectedRenderable = {
       renderable: found,
       instanceIndex: selection.instanceIndex,
-      object: found,
+      object: selection.object,
       name,
     };
     selectObject(found);
@@ -1110,6 +1108,25 @@ export class Renderer extends EventEmitter<RendererEvents> {
     };
     visit(this.#scene);
     return name !== "" && matches.length === 1 ? matches[0] : undefined;
+  }
+
+  /** What is selected, wherever it is shown now */
+  public get selectedRenderable(): PickedRenderable | undefined {
+    return this.#selectedRenderable;
+  }
+
+  /** Without it, the backdrop would dim the scene with nothing lit */
+  #isSelectionVisible(): boolean {
+    let node: THREE.Object3D | null | undefined = this.#selectedRenderable?.renderable;
+    if (!node || this.#selectionLost) {
+      return false;
+    }
+    for (; node; node = node.parent) {
+      if (!node.visible) {
+        return false;
+      }
+    }
+    return true;
   }
 
   #isInScene(object: THREE.Object3D): boolean {
@@ -1608,13 +1625,13 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   /**
-   * Records how `object` is placed from the next frame on, for tracePlacement; undefined stops it.
-   * Its ancestors are included: some objects are placed by a parent.
+   * Records how `objects` are placed from the next frame on, for tracePlacement; none stops it.
+   * Their ancestors are included: some objects are placed by a parent.
    */
-  public inspectPlacement(object: THREE.Object3D | undefined): void {
+  public inspectPlacement(...objects: THREE.Object3D[]): void {
     this.#placementRecording?.stop();
-    this.#placementRecording = object && recordPlacement(object);
-    if (object) {
+    this.#placementRecording = objects.length > 0 ? recordPlacement(...objects) : undefined;
+    if (objects.length > 0) {
       this.queueAnimationFrame();
     }
   }
@@ -1633,10 +1650,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
     this.#selectedRenderable = selection;
     this.#selectionLost = false;
-    this.#canFollowSelection =
-      selection != undefined &&
-      this.#findRenderable(selection.name ?? selection.renderable.name, selection.renderable) ===
-        selection.renderable;
 
     if (selection) {
       // Select the newly selected renderable
@@ -2152,7 +2165,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.pointRaster.prepare(camera);
     this.gl.render(this.#scene, camera);
 
-    if (this.#selectedRenderable && !this.#selectionLost) {
+    if (this.#isSelectionVisible()) {
       this.gl.render(this.#selectionBackdropScene, camera);
       this.gl.clearDepth();
       camera.layers.set(LAYER_SELECTED);

@@ -159,17 +159,27 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
   }, [identity, renderer]);
 
   useEffect(() => {
-    renderer?.inspectPlacement(object);
+    if (object && renderable) {
+      renderer?.inspectPlacement(object, renderable);
+    }
     return () => {
-      renderer?.inspectPlacement(undefined);
+      renderer?.inspectPlacement();
     };
-  }, [object, renderer]);
+  }, [object, renderable, renderer]);
 
   useRendererEvent(
     "endFrame",
     useCallback(() => {
       if (!object || !renderable || !renderer) {
         return;
+      }
+      const current = renderer.selectedRenderable;
+      if (
+        current?.renderable !== renderable &&
+        current?.name != undefined &&
+        current.name === name
+      ) {
+        return; // The selection moved on to a new renderable in this frame
       }
       if (name != undefined && renderable.name !== name) {
         setState({ reason: "placementReplaced" });

@@ -105,6 +105,20 @@ const makeTf = () => ({
   rotation: { x: 0, y: 0, z: 0, w: 1 },
 });
 
+/** Adds a renderable to the renderer's scene */
+function placeRenderable(renderer: Renderer, name: string): Renderable {
+  const renderable = new Renderable(name, renderer, {
+    receiveTime: 0n,
+    messageTime: 0n,
+    frameId: "map",
+    pose: makePose(),
+    settingsPath: [],
+    settings: { visible: true },
+  });
+  renderer.sceneExtensions.get("foxglove.Grids")!.parent!.add(renderable);
+  return renderable;
+}
+
 function createTFMessageEvent(
   parentId: string,
   childId: string,
@@ -1305,21 +1319,11 @@ describe("3D Renderer", () => {
   });
 
   it("selects a renderable and emits event", () => {
-    // Given: A renderer instance and a mock renderable
+    // Given: A renderer instance and a renderable
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
-    const mockRenderable = {
-      id: "test-id",
-      name: "test-name",
-      layers: {
-        set: vi.fn(),
-      },
-      traverse: vi.fn(function (callback) {
-        // Simulate traversing children
-        callback(mockRenderable);
-      }),
-    };
+    const renderable = placeRenderable(renderer, "test-name");
     const selection = {
-      renderable: mockRenderable as any,
+      renderable,
       instanceIndex: 0,
     };
     const emitSpy = vi.spyOn(renderer, "emit");
@@ -1329,7 +1333,7 @@ describe("3D Renderer", () => {
     renderer.setSelectedRenderable(selection);
 
     // Then: Should set layers, emit event, and queue animation frame
-    expect(mockRenderable.layers.set).toHaveBeenCalled();
+    expect(renderable.layers.isEnabled(LAYER_SELECTED)).toBe(true);
     expect(emitSpy).toHaveBeenCalledWith("selectedRenderable", selection, renderer);
     expect(animationFrameSpy).toHaveBeenCalled();
 
@@ -1339,33 +1343,19 @@ describe("3D Renderer", () => {
   it("deselects previous renderable when selecting new one", () => {
     // Given: A renderer with a selected renderable
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
-    const firstRenderable = {
-      id: "first-id",
-      name: "first-name",
-      layers: { set: vi.fn() },
-      traverse: vi.fn(),
-    };
-    const secondRenderable = {
-      id: "second-id",
-      name: "second-name",
-      layers: { set: vi.fn() },
-      traverse: vi.fn(),
-    };
+    const firstRenderable = placeRenderable(renderer, "first-name");
+    const secondRenderable = placeRenderable(renderer, "second-name");
     const firstSelection = { renderable: firstRenderable, instanceIndex: 0 };
     const secondSelection = { renderable: secondRenderable, instanceIndex: 1 };
 
-    // @ts-expect-error - Partial mock for testing
     renderer.setSelectedRenderable(firstSelection);
-    firstRenderable.layers.set.mockClear();
-    secondRenderable.layers.set.mockClear();
 
     // When: Selecting a different renderable
-    // @ts-expect-error - Partial mock for testing
     renderer.setSelectedRenderable(secondSelection);
 
     // Then: Should deselect first and select second
-    expect(firstRenderable.layers.set).toHaveBeenCalled();
-    expect(secondRenderable.layers.set).toHaveBeenCalled();
+    expect(firstRenderable.layers.isEnabled(LAYER_SELECTED)).toBe(false);
+    expect(secondRenderable.layers.isEnabled(LAYER_SELECTED)).toBe(true);
 
     renderer.dispose();
   });
@@ -1373,23 +1363,16 @@ describe("3D Renderer", () => {
   it("deselects renderable when setting to undefined", () => {
     // Given: A renderer with a selected renderable
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
-    const mockRenderable = {
-      id: "test-id",
-      name: "test-name",
-      layers: { set: vi.fn() },
-      traverse: vi.fn(),
-    };
-    const selection = { renderable: mockRenderable, instanceIndex: 0 };
-    // @ts-expect-error - Partial mock for testing
+    const renderable = placeRenderable(renderer, "test-name");
+    const selection = { renderable, instanceIndex: 0 };
     renderer.setSelectedRenderable(selection);
-    mockRenderable.layers.set.mockClear();
     const emitSpy = vi.spyOn(renderer, "emit");
 
     // When: Clearing selection
     renderer.setSelectedRenderable(undefined);
 
     // Then: Should deselect and emit event
-    expect(mockRenderable.layers.set).toHaveBeenCalled();
+    expect(renderable.layers.isEnabled(LAYER_SELECTED)).toBe(false);
     expect(emitSpy).toHaveBeenCalledWith("selectedRenderable", undefined, renderer);
 
     renderer.dispose();
@@ -1402,17 +1385,11 @@ describe("3D Renderer", () => {
       canvas,
       testOptions: { debugPicking: true },
     });
-    const mockRenderable = {
-      id: "test-id",
-      name: "test-name",
-      layers: { set: vi.fn() },
-      traverse: vi.fn(),
-    };
-    const selection = { renderable: mockRenderable, instanceIndex: 0 };
+    const renderable = placeRenderable(renderer, "test-name");
+    const selection = { renderable, instanceIndex: 0 };
     const animationFrameSpy = vi.spyOn(renderer, "animationFrame");
 
     // When: Selecting a renderable
-    // @ts-expect-error - Partial mock for testing
     renderer.setSelectedRenderable(selection);
 
     // Then: Should not queue animation frame
@@ -3261,9 +3238,10 @@ describe("Renderer review fixes", () => {
 
   it("deselects a renderable that clear() removed from the scene", () => {
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
-    const detached = new THREE.Object3D();
-    // @ts-expect-error - a plain object stands in for a disposed renderable
-    renderer.setSelectedRenderable({ renderable: detached });
+    const renderable = placeRenderable(renderer, "annotation");
+    (renderable as { hasOwnName: boolean }).hasOwnName = false;
+    renderer.setSelectedRenderable({ renderable });
+    renderable.removeFromParent();
     const selected = vi.fn();
     renderer.on("selectedRenderable", selected);
 
@@ -3281,14 +3259,7 @@ describe("Renderer review fixes", () => {
       // Any of its extensions leads to the scene
       renderer.sceneExtensions.get("foxglove.Grids")!.parent!.add(extension);
       const place = (name: string) => {
-        const renderable = new Renderable(name, renderer, {
-          receiveTime: 0n,
-          messageTime: 0n,
-          frameId: "map",
-          pose: makePose(),
-          settingsPath: [],
-          settings: { visible: true },
-        });
+        const renderable = placeRenderable(renderer, name);
         extension.add(renderable);
         extension.renderables.set(renderable.uuid, renderable);
         return renderable;
@@ -3329,8 +3300,21 @@ describe("Renderer review fixes", () => {
       renderer.dispose();
     });
 
-    it("forgets a removed object whose name several share, like image annotations", () => {
-      const { renderer, place, selected } = setup(["a", "a"]);
+    it("finds the object when the click reports one that was replaced meanwhile", () => {
+      const { renderer, place, renderable } = setup(["a"]);
+      renderer.setSelectedRenderable(undefined);
+      renderable.removeFromParent();
+      const next = place("a");
+      renderer.setSelectedRenderable({ renderable, name: "a" });
+      renderer.animationFrame();
+      expect(renderer.selectedRenderable!.renderable).toBe(next);
+      expect([isLit(renderable), isLit(next)]).toEqual([false, true]);
+      renderer.dispose();
+    });
+
+    it("forgets a removed object without a name of its own, like image annotations", () => {
+      const { renderer, place, renderable, selected } = setup(["a"]);
+      (renderable as { hasOwnName: boolean }).hasOwnName = false;
       renderer.handleSeek(0n);
       expect(selected).toHaveBeenLastCalledWith(undefined, renderer);
       const next = place("a");
