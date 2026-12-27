@@ -1111,7 +1111,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   /** What is selected, wherever it is shown now */
-  public get selectedRenderable(): PickedRenderable | undefined {
+  public getSelectedRenderable(): PickedRenderable | undefined {
     return this.#selectedRenderable;
   }
 

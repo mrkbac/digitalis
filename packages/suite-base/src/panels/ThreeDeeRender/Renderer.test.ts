@@ -3307,7 +3307,7 @@ describe("Renderer review fixes", () => {
       const next = place("a");
       renderer.setSelectedRenderable({ renderable, name: "a" });
       renderer.animationFrame();
-      expect(renderer.selectedRenderable!.renderable).toBe(next);
+      expect(renderer.getSelectedRenderable()!.renderable).toBe(next);
       expect([isLit(renderable), isLit(next)]).toEqual([false, true]);
       renderer.dispose();
     });

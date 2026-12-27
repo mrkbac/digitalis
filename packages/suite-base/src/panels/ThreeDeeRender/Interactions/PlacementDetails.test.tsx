@@ -43,6 +43,7 @@ function setup({ srcFrameId = "lidar", messageTime = 1040n * MS, hasPart = false
       recording?.stop();
       recording = objects.length > 0 ? recordPlacement(...objects) : undefined;
     }),
+    getSelectedRenderable: () => undefined,
     isStaticSample: (frameId: string) => frameId === "lidar",
   }) as unknown as Renderer;
   const box = new Box("box", renderer, {
@@ -143,7 +144,9 @@ describe("<PlacementDetails />", () => {
     const { box, drawFrame, renderer } = setup();
     drawFrame();
     box.removeFromParent();
-    Object.assign(renderer, { selectedRenderable: { renderable: new THREE.Group(), name: "box" } });
+    Object.assign(renderer, {
+      getSelectedRenderable: () => ({ renderable: new THREE.Group(), name: "box" }),
+    });
     drawFrame();
     expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_link");
   });

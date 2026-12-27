@@ -173,7 +173,7 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
       if (!object || !renderable || !renderer) {
         return;
       }
-      const current = renderer.selectedRenderable;
+      const current = renderer.getSelectedRenderable();
       if (
         current?.renderable !== renderable &&
         current?.name != undefined &&
