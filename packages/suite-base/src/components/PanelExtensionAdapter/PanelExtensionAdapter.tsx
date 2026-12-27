@@ -97,6 +97,9 @@ import { UndeliveredMessages } from "./undeliveredMessages";
 import { useSharedPanelState } from "./useSharedPanelState";
 import { useSubscribeMessageRange } from "./useSubscribeMessageRange";
 
+/** How long a panel may take to save its initial state, see initialStateUntilRef. */
+const INITIAL_STATE_MAX_MS = 5000;
+
 const log = Logger.getLogger(__filename);
 
 /**
@@ -236,8 +239,11 @@ function PanelExtensionAdapter(
 
   const [renderFn, setRenderFn] = useState<RenderFn | undefined>();
   const isPanelInitializedRef = useRef(false);
-  /** Until its first render is done, what a panel saves is its initial state, not a user edit. */
-  const hasRenderedRef = useRef(false);
+  /**
+   * Until its first render is done, what a panel saves is its initial state, not a user edit. Ends
+   * after a while too: some panels never render through `onRender`.
+   */
+  const initialStateUntilRef = useRef(0);
 
   const [slowRender, setSlowRender] = useState(false);
   // What `slowRender` and `error` hold. The render effect sets both for every frame, nearly always
@@ -536,7 +542,7 @@ function PanelExtensionAdapter(
             return;
           }
           render.done = true;
-          hasRenderedRef.current = true;
+          initialStateUntilRef.current = 0;
           resumeFrame();
           if (renderingRef.current === renderToken) {
             renderingRef.current = undefined;
@@ -701,7 +707,8 @@ function PanelExtensionAdapter(
         if (!isMounted()) {
           return;
         }
-        saveConfig(state, hasRenderedRef.current ? undefined : { fillsDefaults: true });
+        const isInitialState = performance.now() < initialStateUntilRef.current;
+        saveConfig(state, isInitialState ? { fillsDefaults: true } : undefined);
       },
 
       unstable_saveDefaults: (state) => {
@@ -1195,7 +1202,7 @@ function PanelExtensionAdapter(
         }
       },
     };
-    hasRenderedRef.current = false;
+    initialStateUntilRef.current = performance.now() + INITIAL_STATE_MAX_MS;
     const onUnmount = initPanel(context);
     isPanelInitializedRef.current = true;
 

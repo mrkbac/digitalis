@@ -149,6 +149,8 @@ export default function CurrentLayoutProvider({
   );
 
   const history = useRef(new LayoutHistory());
+  /** The selected layout's configs as last saved explicitly. */
+  const baselineConfigs = useRef<LayoutData["configById"]>({});
   /** The layout `history` belongs to; unset while another layout loads. */
   const historyLayoutId = useRef<LayoutID | undefined>(undefined);
   /** A revert of the layout being loaded, applied once its history is ready. */
@@ -211,6 +213,7 @@ export default function CurrentLayoutProvider({
           const reverted = revertedWhileLoading.current;
           revertedWhileLoading.current = undefined;
           historyLayoutId.current = layout.id;
+          baselineConfigs.current = migratePanelsState(layout.baseline.data).configById;
           let data = history.current.load(
             saved,
             migratePanelsState(layout.working?.data ?? layout.baseline.data),
@@ -227,6 +230,7 @@ export default function CurrentLayoutProvider({
               data,
               // A rename while the history loaded is newer than the name read before it.
               name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
+              filledDefaults: layout.working?.filledDefaults,
               externalEdit: true,
             },
           });
@@ -281,7 +285,11 @@ export default function CurrentLayoutProvider({
           edited: true,
           filledDefaults:
             isFill?.(selected.data) === true
-              ? addFilledDefaults(selected.filledDefaults ?? {}, selected.data, newData)
+              ? addFilledDefaults(selected.filledDefaults ?? {}, {
+                  baseline: baselineConfigs.current,
+                  before: selected.data.configById,
+                  after: newData.configById,
+                })
               : selected.filledDefaults,
           externalEdit,
         },
@@ -332,6 +340,7 @@ export default function CurrentLayoutProvider({
           revertedWhileLoading.current = { id: updatedLayout.id, data };
           return;
         }
+        baselineConfigs.current = migratePanelsState(updatedLayout.baseline.data).configById;
         // A revert is a step of the layout's history, so it can be undone.
         history.current.sync(data);
         setLayoutState({

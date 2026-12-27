@@ -109,6 +109,19 @@ describe("saving layout edits", () => {
     expect(await saved(ids[0]!)).toBeUndefined();
   });
 
+  it("shows no edit after undoing one from before the layout was opened again", async () => {
+    const { ids, select, saveConfig, saved, actions } = await setup();
+    saveConfig({ topicPath: "" }, { fillsDefaults: true });
+    saveConfig({ topicPath: "/odom" });
+    expect(await saved(ids[0]!)).toBeDefined();
+    await select(ids[1]!);
+    await select(ids[0]!);
+    act(() => {
+      actions.undoLayoutChange();
+    });
+    expect(await saved(ids[0]!)).toBeUndefined();
+  });
+
   it("saves an edit made right after switching layouts", async () => {
     const { ids, select, saved, actions } = await setup();
     await select(ids[1]!);

@@ -373,7 +373,7 @@ export default class LayoutManager implements ILayoutManager {
           ? layout.working
           : isLayoutEqual(baseline, data, filledDefaults)
             ? undefined
-            : { data, savedAt: now };
+            : { data, savedAt: now, ...(filledDefaults && { filledDefaults }) };
 
       const localLayout = await this.local.runExclusive(async (local) => await local.get(id));
       if (!localLayout) {

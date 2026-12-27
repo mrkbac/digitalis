@@ -116,6 +116,13 @@ describe("isLayoutEqual", () => {
       expect(isLayoutEqual(base, current("/odom"))).toBe(false);
     });
 
+    it("ignores a saved value that a panel changed or removed itself", () => {
+      const current = withConfigs({ "Table!a": { title: undefined } });
+      expect(isLayoutEqual(base, current)).toBe(false);
+      expect(isLayoutEqual(base, current, { "Table!a": { title: undefined } })).toBe(true);
+      expect(isLayoutEqual(base, current, { "Table!a": { title: "y" } })).toBe(false);
+    });
+
     it("ignores new undefined values", () => {
       const current = withConfigs({ "Table!a": { title: "x", topicPath: undefined } });
       expect(isLayoutEqual(base, current)).toBe(true);

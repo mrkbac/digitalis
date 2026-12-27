@@ -2686,4 +2686,30 @@ describe("PanelExtensionAdapter", () => {
     panel!.saveState({ value: "picked" });
     expect(saveConfig.mock.lastCall).toEqual([{ value: "picked" }, undefined]);
   });
+
+  it("saves edits of a panel that never renders through onRender", async () => {
+    const saveConfig = vi.fn();
+    let panel: PanelExtensionContext | undefined;
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup>
+            <PanelExtensionAdapter
+              config={{}}
+              saveConfig={saveConfig}
+              initPanel={(context: PanelExtensionContext) => {
+                panel = context;
+              }}
+            />
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    const now = performance.now();
+    const nowSpy = vi.spyOn(performance, "now").mockReturnValue(now + 60_000);
+    panel!.saveState({ value: "picked" });
+    nowSpy.mockRestore();
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "picked" }, undefined]);
+  });
 });

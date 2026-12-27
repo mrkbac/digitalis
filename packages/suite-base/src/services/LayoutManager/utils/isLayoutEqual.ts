@@ -15,10 +15,10 @@ import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
  * considered "equal" then the function returns true. If the two instances are not equal it returns
  * false.
  *
- * Panels add their default config keys during initialization. Treating those as user edits would
- * show every opened layout as edited, so config keys (also of panels without a config yet) that are
- * new in `current` are ignored while they hold the value in `filledDefaults`, see addFilledDefaults.
- * Undefined values are ignored too. Any other difference counts.
+ * Panels fill in config values by themselves, e.g. their defaults when they open. Treating those as
+ * user edits would show every opened layout as edited, so a value that is still the one in
+ * `filledDefaults` (see addFilledDefaults) is no difference. Undefined values are the same as
+ * missing ones.
  */
 export function isLayoutEqual(
   baseline: LayoutData,
@@ -41,17 +41,11 @@ export function isLayoutEqual(
     const panelConfigBaseline = configByIdBaseline[panelId] ?? {};
     const panelConfigCurrent = configByIdCurrent[panelId] ?? {};
 
-    for (const configKey of Object.keys(panelConfigBaseline)) {
-      if (!_.isEqual(panelConfigBaseline[configKey], panelConfigCurrent[configKey])) {
-        return false;
-      }
-    }
-    for (const [configKey, value] of Object.entries(panelConfigCurrent)) {
-      if (
-        !_.isUndefined(value) &&
-        !(configKey in panelConfigBaseline) &&
-        !_.isEqual(value, filledDefaults[panelId]?.[configKey])
-      ) {
+    const filled = filledDefaults[panelId] ?? {};
+    for (const key of Object.keys({ ...panelConfigBaseline, ...panelConfigCurrent })) {
+      const value = panelConfigCurrent[key];
+      const isFilled = key in filled && _.isEqual(value, filled[key]);
+      if (!isFilled && !_.isEqual(value, panelConfigBaseline[key])) {
         return false;
       }
     }
