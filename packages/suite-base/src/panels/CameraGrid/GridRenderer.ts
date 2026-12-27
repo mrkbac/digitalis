@@ -51,6 +51,7 @@ const log = Logger.getLogger(__filename);
 export type TileElements = {
   canvas: HTMLCanvasElement;
   timestamp: HTMLElement;
+  timeDifference: HTMLElement;
   status: HTMLElement;
 };
 
@@ -123,6 +124,20 @@ type TileState = {
   geometry?: Geometry;
 };
 
+/** A signed time difference, e.g. `+33.4 ms`; positive is later than the reference. */
+export function formatTimeDifference(ns: bigint): string {
+  const ms = Number(ns) / 1e6;
+  const sign = ms > 0 ? "+" : ms < 0 ? "−" : "";
+  const size = Math.abs(ms);
+  if (size === 0) {
+    return "0 ms";
+  }
+  if (size < 0.1) {
+    return `${sign}${Number((size * 1000).toPrecision(2))} µs`;
+  }
+  return size < 1000 ? `${sign}${size.toFixed(1)} ms` : `${sign}${(size / 1000).toFixed(2)} s`;
+}
+
 function newTile(): TileState {
   return { decoding: false, annotationTopics: [], matrix: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 } };
 }
@@ -147,10 +162,17 @@ export class GridRenderer {
   /** Topics already warned about, so a broken stream logs once instead of every frame. */
   #malformedAnnotationTopics = new Set<string>();
 
-  /** `waitingText` is shown on a tile until its first image is drawn. */
-  public constructor(onAspectChange: () => void, waitingText: string) {
+  readonly #timeReferenceText: string;
+  #timeReference?: string;
+
+  /**
+   * `waitingText` is shown on a tile until its first image is drawn, `timeReferenceText` instead of
+   * a time difference on the tile the others are compared to.
+   */
+  public constructor(onAspectChange: () => void, waitingText: string, timeReferenceText = "") {
     this.#onAspectChange = onAspectChange;
     this.#waitingText = waitingText;
+    this.#timeReferenceText = timeReferenceText;
   }
 
   public setFrame(messages: Immutable<MessageEvent[]>): void {
@@ -264,6 +286,31 @@ export class GridRenderer {
     }
   }
 
+  /** Shows how far the images are from `topic`'s in time; undefined shows no differences. */
+  public setTimeReference(topic: string | undefined): void {
+    this.#timeReference = topic;
+    this.#showTimeDifferences();
+  }
+
+  #showTimeDifferences(): void {
+    const reference =
+      this.#timeReference != undefined ? this.#tiles.get(this.#timeReference) : undefined;
+    const referenceNs = reference?.bitmap ? reference.stampNs : undefined;
+    for (const tile of this.#tiles.values()) {
+      const element = tile.elements?.timeDifference;
+      if (!element) {
+        continue;
+      }
+      if (referenceNs == undefined || !tile.bitmap || tile.stampNs == undefined) {
+        element.textContent = "";
+      } else if (tile === reference) {
+        element.textContent = this.#timeReferenceText;
+      } else {
+        element.textContent = formatTimeDifference(tile.stampNs - referenceNs);
+      }
+    }
+  }
+
   /** Zooms `topic`'s tile (or all, when linked) by `factor` around CSS pixel (`x`, `y`). */
   public zoomAt(topic: string, factor: number, x: number, y: number): void {
     const tile = this.#tiles.get(topic);
@@ -347,6 +394,7 @@ export class GridRenderer {
     tile.config = config;
     tile.drawn = undefined;
     elements.timestamp.textContent = tile.stampText ?? "";
+    this.#showTimeDifferences();
     // A remounted tile shows its last frame (redrawn on the first resize) instead of waiting text.
     this.#showStatus(tile, tile.bitmap ? undefined : this.#waitingText);
     const Observer = elements.canvas.ownerDocument.defaultView?.ResizeObserver ?? ResizeObserver;
@@ -602,6 +650,7 @@ export class GridRenderer {
     tile.stampText = formatTimeRaw(stamp);
     tile.stampNs = toNanoSec(stamp);
     elements.timestamp.textContent = tile.stampText;
+    this.#showTimeDifferences();
     this.#showStatus(tile, undefined);
     this.#draw(tile);
     const aspect = bitmap.width / bitmap.height;

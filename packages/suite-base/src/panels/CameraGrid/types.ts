@@ -20,6 +20,8 @@ export type CameraGridConfig = {
   columns?: number;
   showLabels: boolean;
   showTimestamps: boolean;
+  /** Show how much earlier or later each image is than the one of the camera pressed last. */
+  showTimeDifferences: boolean;
   /** Zoom and pan all tiles together. */
   linkZoom: boolean;
   /** Only draw annotations stamped like the image, as the Image panel's "Sync annotations". */
@@ -30,6 +32,7 @@ export const DEFAULT_CONFIG: CameraGridConfig = {
   tiles: [],
   showLabels: true,
   showTimestamps: false,
+  showTimeDifferences: false,
   linkZoom: false,
   syncAnnotations: false,
 };

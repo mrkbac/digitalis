@@ -29,6 +29,7 @@ describe("CameraGrid tile", () => {
           renderer={renderer as unknown as GridRenderer}
           showLabels
           showTimestamps={false}
+          showTimeDifferences={false}
           maximized={false}
           onToggleMaximize={onToggleMaximize}
           onPress={vi.fn()}
@@ -80,6 +81,7 @@ describe("CameraGrid tile", () => {
           renderer={renderer as unknown as GridRenderer}
           showLabels
           showTimestamps={false}
+          showTimeDifferences={false}
           maximized={false}
           onToggleMaximize={vi.fn()}
           onPress={vi.fn()}
