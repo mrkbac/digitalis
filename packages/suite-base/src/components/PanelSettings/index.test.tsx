@@ -7,7 +7,9 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import {
+  CurrentLayoutActions,
   SelectedPanelActions,
+  useCurrentLayoutActions,
   useSelectedPanels,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelCatalog, PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
@@ -149,9 +151,11 @@ describe("PanelSettings after another sidebar page", () => {
   };
 
   let selection: SelectedPanelActions;
+  let layoutActions: CurrentLayoutActions;
   let timeline: TimelineInteractionStateStore;
   function Capture() {
     selection = useSelectedPanels();
+    layoutActions = useCurrentLayoutActions();
     timeline = useTimelineInteractionState((store) => store);
     return undefined;
   }
@@ -224,13 +228,29 @@ describe("PanelSettings after another sidebar page", () => {
   });
 
   it("shows the visible panel of the tab when the panel shown before is hidden", () => {
+    // Given the settings of the panel in the first tab
+    const { showSettings, showTopics } = setupSidebar();
+    select(c);
+    showSettings();
+    showTopics();
+
+    // When the second tab is picked while another page is open
+    act(() => {
+      layoutActions.savePanelConfigs({ configs: [{ id: "Tab!t", config: { activeTabIdx: 1 } }] });
+    });
+    showSettings();
+    expect(selection.selectedPanelIds).toEqual([d]);
+  });
+
+  it("goes back to the panel shown before when a panel out of view was touched", () => {
     const { showSettings, showTopics } = setupSidebar();
     select(b);
     showSettings();
     showTopics();
 
+    // A panel in a window of its own shares the focus with this window
     touch(d);
     showSettings();
-    expect(selection.selectedPanelIds).toEqual([c]);
+    expect(selection.selectedPanelIds).toEqual([b]);
   });
 });

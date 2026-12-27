@@ -143,18 +143,20 @@ export default function PanelSettings({
     }
     // Closing the sidebar or opening another of its pages cleared the selection. A panel touched
     // since then wins over the one whose settings were shown.
+    const oneOffType = useOneOffPanels.getState().open?.type;
+    const isOnScreen = (id: string) =>
+      visiblePanelIds.includes(id) || (oneOffType != undefined && id === oneOffPanelId(oneOffType));
     const last = lastShown.get(setSelectedPanelIds);
     const focusedPanelId = timelineInteraction?.getState().focusedPanelId;
     const lastPanelId =
-      focusedPanelId != undefined && focusedPanelId !== last?.focusedPanelId
+      focusedPanelId != undefined &&
+      focusedPanelId !== last?.focusedPanelId &&
+      isOnScreen(focusedPanelId) // not in a window of its own
         ? focusedPanelId
         : last?.panelId;
-    const oneOffType = useOneOffPanels.getState().open?.type;
-    const isOnScreen =
-      lastPanelId != undefined &&
-      ((visiblePanelIds.includes(lastPanelId) && !isTabPanel(lastPanelId)) ||
-        (oneOffType != undefined && lastPanelId === oneOffPanelId(oneOffType)));
-    return isOnScreen ? lastPanelId : getFallbackPanelId(data, lastPanelId, hidden);
+    return lastPanelId != undefined && isOnScreen(lastPanelId) && !isTabPanel(lastPanelId)
+      ? lastPanelId
+      : getFallbackPanelId(data, lastPanelId, hidden);
   }, [
     data,
     hidden,
