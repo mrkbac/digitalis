@@ -1083,7 +1083,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#selectedRenderable = {
       renderable: found,
       instanceIndex: selection.instanceIndex,
-      object: selection.object,
+      object: isWithin(selection.object, found) ? selection.object : found,
       name,
     };
     selectObject(found);
@@ -1115,17 +1115,30 @@ export class Renderer extends EventEmitter<RendererEvents> {
     return this.#selectedRenderable;
   }
 
-  /** Without it, the backdrop would dim the scene with nothing lit */
-  #isSelectionVisible(): boolean {
-    let node: THREE.Object3D | null | undefined = this.#selectedRenderable?.renderable;
-    if (!node || this.#selectionLost) {
+  /**
+   * Puts what the selected renderable draws now on the selection's layer: images and models add
+   * their meshes later. False if there is nothing to light, so that the scene isn't dimmed then.
+   */
+  #lightSelection(): boolean {
+    const renderable = this.#selectedRenderable?.renderable;
+    if (!renderable || this.#selectionLost) {
       return false;
     }
-    for (; node; node = node.parent) {
+    for (let node: THREE.Object3D | null = renderable; node; node = node.parent) {
       if (!node.visible) {
         return false;
       }
     }
+    const parts: THREE.Object3D[] = [];
+    renderable.traverseVisible((node) => {
+      if (node !== renderable && (node.children.length === 0 || "geometry" in node)) {
+        parts.push(node);
+      }
+    });
+    if (parts.length === 0) {
+      return false;
+    }
+    selectObject(renderable);
     return true;
   }
 
@@ -2165,7 +2178,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.pointRaster.prepare(camera);
     this.gl.render(this.#scene, camera);
 
-    if (this.#isSelectionVisible()) {
+    if (this.#lightSelection()) {
       this.gl.render(this.#selectionBackdropScene, camera);
       this.gl.clearDepth();
       camera.layers.set(LAYER_SELECTED);
@@ -2735,6 +2748,14 @@ function queueMessage(
       subscription.queue.push(messageEvent);
     }
   }
+}
+
+function isWithin(object: THREE.Object3D | undefined, ancestor: THREE.Object3D): boolean {
+  let node: THREE.Object3D | null | undefined = object;
+  while (node && node !== ancestor) {
+    node = node.parent;
+  }
+  return node === ancestor;
 }
 
 function selectObject(object: THREE.Object3D) {

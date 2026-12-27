@@ -23,6 +23,7 @@ import {
   PlacementLink,
   tracePlacement,
 } from "../placement";
+import { UrdfRenderable } from "../renderables/Urdfs";
 import { VoxelGridRenderable } from "../renderables/VoxelGrids";
 import { DecayPointRing } from "../renderables/pointClouds/DecayPointRing";
 import { CoordinateFrame, Time } from "../transforms";
@@ -139,7 +140,11 @@ function reasonOf(renderable: THREE.Object3D, object: THREE.Object3D) {
     return "placementReplaced";
   }
   // Images and their annotations are drawn in image coordinates
-  return isVisible(object) ? "placementNotTransformed" : "placementNotDrawn";
+  if (!isVisible(object)) {
+    return "placementNotDrawn";
+  }
+  // Only the parts of a robot are placed, and the selected one is unknown once it was loaded again
+  return renderable instanceof UrdfRenderable ? "placementReplaced" : "placementNotTransformed";
 }
 
 /** The object's placement in the frame just drawn, traced anew after every frame */

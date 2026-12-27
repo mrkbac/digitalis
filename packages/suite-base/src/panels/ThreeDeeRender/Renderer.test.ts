@@ -3300,6 +3300,50 @@ describe("Renderer review fixes", () => {
       renderer.dispose();
     });
 
+    it("lights a mesh that arrives after the seek, and doesn't dim the scene before", async () => {
+      const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      const { renderer, place } = setup(["a"]);
+      await renderer.ready;
+      renderer.addCoordinateFrame("map");
+      const draw = vi.spyOn(renderer.gl, "render");
+      const drawsOf = () => {
+        draw.mockClear();
+        renderer.animationFrame();
+        return draw.mock.calls.length;
+      };
+      renderer.setSelectedRenderable(undefined);
+      const plain = drawsOf();
+      const before = place("c");
+      before.add(new THREE.Mesh());
+      renderer.setSelectedRenderable({ renderable: before, name: "c" });
+      expect(drawsOf()).toBe(plain + 2);
+
+      renderer.handleSeek(0n);
+      const next = place("c");
+      expect(drawsOf()).toBe(plain);
+      expect(renderer.getSelectedRenderable()!.renderable).toBe(next);
+      const mesh = new THREE.Mesh();
+      next.add(mesh);
+      expect(drawsOf()).toBe(plain + 2);
+      expect(isLit(mesh)).toBe(true);
+      next.userData.settings.visible = false;
+      expect(drawsOf()).toBe(plain);
+      visible.mockRestore();
+      renderer.dispose();
+    });
+
+    it("doesn't keep the clicked mesh when its object now shows something else", () => {
+      const { renderer, place, renderable } = setup(["a"]);
+      const mesh = new THREE.Mesh();
+      renderable.add(mesh);
+      renderer.setSelectedRenderable({ renderable, object: mesh, name: "a" });
+      renderable.name = "b";
+      const next = place("a");
+      renderer.animationFrame();
+      expect(renderer.getSelectedRenderable()!.object).toBe(next);
+      renderer.dispose();
+    });
+
     it("finds the object when the click reports one that was replaced meanwhile", () => {
       const { renderer, place, renderable } = setup(["a"]);
       renderer.setSelectedRenderable(undefined);
