@@ -19,7 +19,11 @@ import {
   MISSING_TRANSFORM,
   missingTransformMessage,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/transforms";
-import { MAX_DURATION } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+import {
+  makePose,
+  MAX_DURATION,
+  Pose,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePose";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
@@ -107,6 +111,17 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
   public override dispose(): void {
     this.#points.dispose();
     this.geometry.dispose();
+  }
+
+  public override partPose(instanceId: number | undefined): Pose | undefined {
+    const position = this.geometry.attributes.position;
+    if (instanceId == undefined || !position || instanceId >= position.count) {
+      return undefined;
+    }
+    const pose = makePose();
+    tempPoint.fromBufferAttribute(position, instanceId);
+    pose.position = { x: tempPoint.x, y: tempPoint.y, z: tempPoint.z };
+    return pose;
   }
 
   public setStyle(style: RingStyle): void {

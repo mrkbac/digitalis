@@ -80,6 +80,7 @@ import {
   normalizeTFMessage,
   normalizeTransformStamped,
 } from "./normalizeMessages";
+import { recordPlacement } from "./placement";
 import { CameraStateSettings } from "./renderables/CameraStateSettings";
 import { ImageMode } from "./renderables/ImageMode/ImageMode";
 import { MeasurementTool } from "./renderables/MeasurementTool";
@@ -324,6 +325,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
   public publishClickTool: PublishClickTool;
   /** True while clicks pick frames for the frame-to-frame measurement instead of selecting */
   public framePicking = false;
+  /** Object whose placement is shown, see inspectPlacement */
+  public inspectedObject: THREE.Object3D | undefined;
 
   // Are we connected to a ROS data source? Normalize coordinate frames if so by
   // stripping any leading "/" prefix. See `normalizeFrameId()` for details.
@@ -335,6 +338,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #selectionBackdropScene: THREE.Scene;
   #selectionBackdrop: ScreenOverlay;
   #selectedRenderable: PickedRenderable | undefined;
+  #stopRecordingPlacement: (() => void) | undefined;
   public colorScheme: "dark" | "light" = "light";
   public modelCache: ModelCache;
 
@@ -1526,6 +1530,22 @@ export class Renderer extends EventEmitter<RendererEvents> {
   public resetView(): void {
     this.#imageModeExtension?.resetViewModifications();
     this.queueAnimationFrame();
+  }
+
+  /**
+   * Records how `object` is placed from the next frame on, for tracePlacement; undefined stops it.
+   * Its ancestors are included: some objects are placed by a parent.
+   */
+  public inspectPlacement(object: THREE.Object3D | undefined): void {
+    if (this.inspectedObject === object) {
+      return;
+    }
+    this.#stopRecordingPlacement?.();
+    this.inspectedObject = object;
+    this.#stopRecordingPlacement = object && recordPlacement(object);
+    if (object) {
+      this.queueAnimationFrame();
+    }
   }
 
   public setSelectedRenderable(selection: PickedRenderable | undefined): void {

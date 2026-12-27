@@ -15,6 +15,7 @@ import { TextMarkerBatches } from "./markers/TextMarkerBatches";
 import { missingTransformMessage, MISSING_TRANSFORM } from "./transforms";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
+import { recordLookup } from "../placement";
 import { Marker, MarkerAction, MarkerType } from "../ros";
 import { BaseSettings } from "../settings";
 import { makePose, Pose } from "../transforms";
@@ -84,6 +85,7 @@ type PoseInputs = {
   labelAtlasVersion: number;
   labelScaleFactor: number;
   ros: boolean;
+  inspectedObject: THREE.Object3D | undefined;
 };
 
 export class TopicMarkers extends Renderable<MarkerTopicUserData> {
@@ -173,7 +175,8 @@ export class TopicMarkers extends Renderable<MarkerTopicUserData> {
       last.topicsConfig === topicsConfig &&
       last.labelAtlasVersion === labelAtlasVersion &&
       last.labelScaleFactor === labelScaleFactor &&
-      last.ros === this.renderer.ros
+      last.ros === this.renderer.ros &&
+      last.inspectedObject === this.renderer.inspectedObject
     ) {
       return;
     }
@@ -232,6 +235,15 @@ export class TopicMarkers extends Renderable<MarkerTopicUserData> {
         const frameId = this.renderer.normalizeFrameId(marker.header.frame_id);
         const srcTime = marker.frame_locked ? currentTime : renderable.userData.messageTime;
         const transform = frameTransform(frameId, srcTime);
+        recordLookup(
+          renderable,
+          renderable.userData.pose,
+          renderFrameId,
+          fixedFrameId,
+          frameId,
+          currentTime,
+          srcTime,
+        );
         renderable.visible = transform !== false;
         if (transform === false) {
           missingTransform ??= missingTransformMessage(
@@ -278,6 +290,7 @@ export class TopicMarkers extends Renderable<MarkerTopicUserData> {
       labelAtlasVersion,
       labelScaleFactor,
       ros: this.renderer.ros,
+      inspectedObject: this.renderer.inspectedObject,
     };
   }
 

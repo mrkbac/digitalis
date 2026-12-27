@@ -14,6 +14,7 @@ import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeR
 import { FrameAxes } from "./FrameAxes";
 import { TopicMarkers } from "./TopicMarkers";
 import { RendererConfig } from "../IRenderer";
+import { lookupOf, tracePlacement } from "../placement";
 import { Marker, MarkerAction, MarkerType } from "../ros";
 import { makePose, Transform } from "../transforms";
 import { updatePose } from "../updatePose";
@@ -182,6 +183,30 @@ describe("TopicMarkers.startFrame", () => {
     expect(byId.get(1)!.visible).toBe(false);
     expect(byId.get(2)!.visible).toBe(true);
     expect(renderer.settings.errors.errors.errorAtPath(["topics", "/markers"])).toMatch(/unknown/);
+  });
+
+  it("records how an inspected marker was placed, also when nothing else changed", () => {
+    const topic = makeTopic();
+    new THREE.Scene().add(topic);
+    topic.addMarkerMessage(cube(1, "arm", 2), 2_000_000_000n);
+    topic.startFrame(2_500_000_000n, "base", "map");
+    const renderable = topic.namespaces.get("ns")!.markersById.get(1)!;
+
+    renderer.inspectPlacement(renderable);
+    topic.startFrame(2_500_000_000n, "base", "map");
+    const lookup = lookupOf(renderable, 2_500_000_000n)!;
+    const { drawn, legs } = tracePlacement(renderer.transformTree, lookup, () => false);
+    expect(lookup.srcTime).toBe(2_000_000_000n);
+    expect(legs.map(({ from, to }) => [from, to])).toEqual([
+      ["arm", "map"],
+      ["map", "base"],
+    ]);
+    expect(renderable.position.distanceTo(new THREE.Vector3(...drawn!.position))).toBeLessThan(
+      1e-9,
+    );
+
+    renderer.inspectPlacement(undefined);
+    expect(renderable.userData).not.toHaveProperty("placement");
   });
 
   it("skips repainting with unchanged inputs and redoes it after a change", () => {

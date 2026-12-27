@@ -538,6 +538,8 @@ export const RendererOverlay = memo(function RendererOverlay(
     }
   };
 
+  // The placement shares the canvas height with the toolbar below it
+  const placementHeight = useIsShorterThan(props.canvas, 640) ? undefined : 400;
   // Below this canvas height the measuring buttons fold into one, so the column fits.
   const foldMeasureTools = useIsShorterThan(props.canvas, 300);
 
@@ -556,6 +558,8 @@ export const RendererOverlay = memo(function RendererOverlay(
               inspecting={inspecting}
               onShowTopicSettings={props.onShowTopicSettings}
               selectedObject={selectedObject}
+              selectedRenderable={selectedRenderable}
+              placementHeight={placementHeight}
               onToggleInspecting={() => {
                 setInspecting((old) => !old);
               }}

@@ -115,4 +115,12 @@ export class Renderable<
   public instanceDetails(_instanceId: number): Record<string, RosValue> | undefined {
     return undefined;
   }
+
+  /**
+   * Pose within this object of the part the user selected, e.g. one point of a cloud or the only
+   * cube of an entity. "several" if it can't be told which of the parts was selected.
+   */
+  public partPose(_instanceId: number | undefined): Pose | "several" | undefined {
+    return undefined;
+  }
 }

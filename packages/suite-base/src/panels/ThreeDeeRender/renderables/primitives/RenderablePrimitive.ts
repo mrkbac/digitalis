@@ -16,6 +16,7 @@ import { emptyPose } from "@digitalis/suite-base/util/Pose";
 
 import type { LineMaterialWithAlphaVertex } from "../../LineMaterialWithAlphaVertex";
 import { LayerSettingsEntity } from "../../settings";
+import type { Pose } from "../../transforms";
 
 /** An instanced mesh a batch can draw, with the shared shape its own geometry was cloned from */
 export type InstancedPart = {
@@ -91,6 +92,17 @@ export class RenderablePrimitive extends Renderable<EntityRenderableUserData> {
 
   public override details(): Record<string, RosValue> {
     return this.userData.entity ?? {};
+  }
+
+  /** The primitives of `entity` this object draws */
+  protected primitivesOf(_entity: SceneEntity): readonly { pose: Pose }[] {
+    return [];
+  }
+
+  public override partPose(): Pose | "several" | undefined {
+    const { entity } = this.userData;
+    const primitives = entity ? this.primitivesOf(entity) : [];
+    return primitives.length > 1 ? "several" : primitives[0]?.pose;
   }
 
   public setColorScheme(_colorScheme: "dark" | "light"): void {}

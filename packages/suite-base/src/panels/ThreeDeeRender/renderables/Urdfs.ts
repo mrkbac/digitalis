@@ -52,6 +52,7 @@ import {
 } from "../SceneExtension";
 import { SettingsTreeEntry } from "../SettingsManager";
 import { JOINT_STATES_DATATYPES } from "../foxglove";
+import { recordLookup } from "../placement";
 import {
   ColorRGBA,
   JointState,
@@ -525,6 +526,15 @@ export class Urdfs extends SceneExtension<UrdfRenderable> {
     }
     const applied = this.renderer.transformTree.apply(
       tempOutPose,
+      srcPose,
+      renderFrameId,
+      fixedFrameId,
+      srcFrameId,
+      currentTime,
+      currentTime,
+    );
+    recordLookup(
+      part.object,
       srcPose,
       renderFrameId,
       fixedFrameId,

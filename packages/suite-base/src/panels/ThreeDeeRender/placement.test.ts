@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import * as THREE from "three";
+
+import { lookupOf, PoseLookup, recordLookup, recordPlacement, tracePlacement } from "./placement";
+import { CoordinateFrame, Transform, TransformTree } from "./transforms";
+
+const NO_ROTATION: [number, number, number, number] = [0, 0, 0, 1];
+const QUARTER_TURN: [number, number, number, number] = [0, 0, Math.SQRT1_2, Math.SQRT1_2];
+
+function at(x: number, rotation = NO_ROTATION): Transform {
+  return new Transform([x, 0, 0], [...rotation]);
+}
+
+function lookup(overrides: Partial<PoseLookup> = {}): PoseLookup {
+  return {
+    pose: { position: { x: 1, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },
+    renderFrameId: "base_link",
+    fixedFrameId: "map",
+    srcFrameId: "lidar",
+    dstTime: 200n,
+    srcTime: 150n,
+    ...overrides,
+  };
+}
+
+/** map <- base_link (moving 10 m per 100 ns) <- lidar (static, turned by 90 degrees) */
+function createTree(): TransformTree {
+  const tree = new TransformTree();
+  tree.addTransform("lidar", "base_link", 0n, at(2, QUARTER_TURN));
+  tree.addTransform("base_link", "map", 100n, at(10));
+  tree.addTransform("base_link", "map", 200n, at(20));
+  return tree;
+}
+
+const isStatic = (frameId: string) => frameId === "lidar";
+
+describe("tracePlacement", () => {
+  it("shows both legs with the samples each transform was computed from", () => {
+    const { drawn, legs, missing } = tracePlacement(createTree(), lookup(), isStatic);
+
+    expect(missing).toBeUndefined();
+    // At 150 the car was at 15 m, the point at 15 + 2 m and 1 m to the left; at 200 the car is at 20
+    expect(drawn!.position[0]).toBeCloseTo(-3);
+    expect(drawn!.position[1]).toBeCloseTo(1);
+
+    expect(legs.map(({ from, to, time }) => ({ from, to, time }))).toEqual([
+      { from: "lidar", to: "map", time: 150n },
+      { from: "map", to: "base_link", time: 200n },
+    ]);
+    const [toFixed, toDisplay] = legs;
+    expect(toFixed!.links.map((link) => [link.child, link.parent, link.isDown])).toEqual([
+      ["lidar", "base_link", false],
+      ["base_link", "map", false],
+    ]);
+    expect(toFixed!.links[0]).toMatchObject({ isStatic: true, after: undefined });
+    expect(toFixed!.links[1]).toMatchObject({
+      isStatic: false,
+      pose: { position: [15, 0, 0] },
+      before: { time: 100n, pose: { position: [10, 0, 0] } },
+      after: { time: 200n, pose: { position: [20, 0, 0] } },
+    });
+    expect(toDisplay!.links).toMatchObject([
+      { child: "base_link", isDown: true, before: { time: 200n }, after: { time: 200n } },
+    ]);
+  });
+
+  it("tells a held last sample from a first sample that comes later", () => {
+    const [late] = tracePlacement(createTree(), lookup({ srcTime: 900n }), isStatic).legs;
+    expect(late!.links[1]).toMatchObject({ before: { time: 200n }, after: undefined });
+    const [early] = tracePlacement(createTree(), lookup({ srcTime: 50n }), isStatic).legs;
+    expect(early!.links[1]).toMatchObject({ before: undefined, after: { time: 100n } });
+  });
+
+  it("lists links from the object to the display frame through a common ancestor", () => {
+    const tree = createTree();
+    tree.addTransform("arm", "base_link", 0n, at(1));
+    tree.addTransform("hand", "arm", 0n, at(1));
+    const { legs } = tracePlacement(
+      tree,
+      lookup({ renderFrameId: "hand", fixedFrameId: "lidar", srcFrameId: "lidar", srcTime: 200n }),
+      isStatic,
+    );
+    expect(legs).toHaveLength(1);
+    expect(legs[0]).toMatchObject({ from: "lidar", to: "hand" });
+    expect(legs[0]!.links.map((link) => [link.child, link.isDown])).toEqual([
+      ["lidar", false],
+      ["arm", true],
+      ["hand", true],
+    ]);
+  });
+
+  it("includes manual offsets", () => {
+    const tree = createTree();
+    tree.frame("lidar")!.offsetPosition = [0, 0, 5];
+    const [leg] = tracePlacement(tree, lookup(), isStatic).legs;
+    expect(leg!.links[0]).toMatchObject({
+      pose: { position: [2, 0, 5] },
+      before: { pose: { position: [2, 0, 0] } },
+      offset: { xyz: [0, 0, 5], rpy: [0, 0, 0] },
+    });
+  });
+
+  it("explains a missing transform and keeps the links found before it", () => {
+    const tree = createTree();
+    tree.addTransform("camera", "mast", 0n, at(1));
+    const placement = tracePlacement(tree, lookup({ srcFrameId: "camera" }), isStatic);
+    expect(placement.drawn).toBeUndefined();
+    expect(placement.missing).toContain("separate trees");
+  });
+
+  it("stops observing after the lookup", () => {
+    const tree = createTree();
+    const { legs } = tracePlacement(tree, lookup(), isStatic);
+    const links = legs[0]!.links.length;
+    tree
+      .frame("map")!
+      .applyLocal(lookup().pose, lookup().pose, tree.frame("lidar") as CoordinateFrame, 150n);
+    expect(legs[0]!.links).toHaveLength(links);
+  });
+});
+
+describe("recordPlacement", () => {
+  const record = (object: THREE.Object3D, time: bigint) => {
+    recordLookup(object, lookup().pose, "base_link", "map", "lidar", time, time);
+  };
+
+  it("finds the lookup of the object or the parent that carries it, only while recording", () => {
+    const scene = new THREE.Scene();
+    const parent = new THREE.Object3D();
+    const child = new THREE.Object3D();
+    scene.add(parent.add(child));
+
+    record(parent, 1n);
+    expect(lookupOf(child, 1n)).toBeUndefined();
+
+    const stop = recordPlacement(child);
+    record(parent, 1n);
+    expect(lookupOf(child, 1n)).toMatchObject({ srcFrameId: "lidar", dstTime: 1n });
+    // Not placed since: hidden
+    expect(lookupOf(child, 2n)).toBeUndefined();
+    parent.removeFromParent();
+    expect(lookupOf(child, 1n)).toBeUndefined();
+
+    stop();
+    expect(parent.userData).toEqual({});
+  });
+});

@@ -156,7 +156,7 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   stateTransitionsCopyImage: "Copies the chart with its series names to the clipboard as an image.",
   stateTransitionsSavePng: "Saves the chart with its series names as a PNG file.",
   threeDeeInspect:
-    "Turns on object inspection: shows the selected object's message and summarizes objects under the cursor.",
+    "Turns on object inspection: shows the selected object's message and placement, and summarizes objects under the cursor.",
   threeDeePerspective: "Switches between a perspective 3D camera and a top-down 2D camera.",
   threeDeeZoomToData:
     "Fits the camera to the shown topics, ignoring map tiles, grids, and frame axes.",
