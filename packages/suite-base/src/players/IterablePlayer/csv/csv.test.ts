@@ -114,6 +114,19 @@ describe("time columns", () => {
     expect(numericTimeFormat("t", 1.7e9)).toEqual({ type: "number", nsPerUnit: 1_000_000_000n });
   });
 
+  it("doesn't read the last letter of a plain time name as seconds", () => {
+    const ms = { type: "number", nsPerUnit: 1_000_000n };
+    expect(numericTimeFormat("ts", 1.7e12)).toEqual(ms);
+    expect(numericTimeFormat("TS", 1.7e12)).toEqual(ms);
+    expect(numericTimeFormat("timestamps", 1.7e12)).toEqual(ms);
+    // An explicit unit still wins over the magnitude
+    const sec = { type: "number", nsPerUnit: 1_000_000_000n };
+    expect(numericTimeFormat("ts_s", 1.7e12)).toEqual(sec);
+    expect(numericTimeFormat("Time (s)", 1.7e12)).toEqual(sec);
+    expect(numericTimeFormat("ts_ms", 5)).toEqual(ms);
+    expect(numericTimeFormat("ts", 5)).toEqual(sec);
+  });
+
   it("converts cells to exact nanoseconds", () => {
     const sec = { type: "number", nsPerUnit: 1_000_000_000n } as const;
     expect(cellToNs("1700000000.123456789", sec, ",")).toBe(1700000000123456789n);
