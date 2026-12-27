@@ -18,3 +18,7 @@ export const LOCAL_STORAGE_MONITOR_SETUP = "studio.monitor-setup.";
 // Session storage keys
 export const SESSION_STORAGE_LOGS_SETTINGS = "blick.logs-settings";
 export const SESSION_STORAGE_LICHTBLICK_WORKSPACE = "fox.workspace";
+/** Per tab, so a reload reopens the file that tab had open (see util/lastFileSource) */
+export const SESSION_STORAGE_LAST_FILE_SOURCE = "lichtblick.lastFileSource";
+/** Per tab: the sidebar a narrow window shows as a page ("left", "right" or "") */
+export const SESSION_STORAGE_NARROW_SIDEBAR = "digitalis.narrowSidebar";
