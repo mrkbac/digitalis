@@ -412,7 +412,7 @@ When opening a PR, fill in the template provided:
 
 ### Automated Code Review with CodeRabbit
 
-[CodeRabbit](https://coderabbit.ai) provides automated AI-powered code reviews on PRs targeting `develop` and `main` branches, except for draft PRs or those with titles containing `WIP`, `Draft`, or `[SKIP CI]`. It runs automatically and complements human reviews.
+[CodeRabbit](https://coderabbit.ai) provides automated AI-powered code reviews on PRs with the `coderabbit` label, except for draft PRs or those with titles containing `WIP`, `Draft`, or `[SKIP CI]`. It reviews a PR once, when the label is added, and complements human reviews.
 
 **What CodeRabbit checks:**
 
@@ -424,12 +424,12 @@ When opening a PR, fill in the template provided:
 
 **How it works:**
 
-- CodeRabbit automatically comments with a summary and detailed findings on each PR
+- CodeRabbit comments with a summary and detailed findings on each labeled PR
 - Comments include line-by-line suggestions and context-aware recommendations
 - It respects the project's `.coderabbit.yaml` configuration with domain-specific instructions
 
 **Manual review requests:**
-If you want a fresh review of an existing PR, comment:
+If you want a review of any other PR, or a fresh one after changes, comment:
 
 ```text
 @coderabbitai review
