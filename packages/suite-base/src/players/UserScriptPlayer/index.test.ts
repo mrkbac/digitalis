@@ -2377,6 +2377,20 @@ describe("UserScriptPlayer", () => {
       expect(results[1]!.topic).toBe(outputTopic);
     });
 
+    it("reads its inputs' live history when a step asks for it", async () => {
+      const read = vi.fn(() => undefined);
+      const { userScriptPlayer } = await setupScriptPlayer(read);
+      read.mockClear();
+      const options = {
+        start: { sec: 1, nsec: 0 },
+        end: { sec: 2, nsec: 0 },
+        liveHistory: true,
+        includeUndelivered: true,
+      };
+      userScriptPlayer.getBatchIterator(outputTopic, options);
+      expect(read).toHaveBeenCalledWith("/np_input", options);
+    });
+
     it("passes through stamp results from the underlying iterator", async () => {
       const stamp = { sec: 1, nsec: 0 };
 

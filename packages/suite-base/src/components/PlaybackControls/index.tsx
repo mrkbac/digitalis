@@ -37,14 +37,16 @@ import {
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { PLAYBACK_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
-  MessagePipelineContext,
-  useMessagePipeline,
-} from "@digitalis/suite-base/components/MessagePipeline";
-import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+  selectHasLiveHistory,
+  selectPlayerPresence,
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import SyncInstanceToggle from "@digitalis/suite-base/components/PlaybackControls/SwitchSyncInstances/SyncInstanceToggle";
 import { useStyles } from "@digitalis/suite-base/components/PlaybackControls/index.style";
 import { useDirectionalSeek } from "@digitalis/suite-base/components/PlaybackControls/useDirectionalSeek";
+import { useMessageStep } from "@digitalis/suite-base/components/PlaybackControls/useMessageStep";
+import { useStepTopic } from "@digitalis/suite-base/components/PlaybackControls/useStepTopic";
 import PlaybackSpeedControls from "@digitalis/suite-base/components/PlaybackSpeedControls";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
@@ -53,7 +55,6 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -64,6 +65,7 @@ import PlaybackTimeDisplay from "./PlaybackTimeDisplay";
 import { RepeatAdapter } from "./RepeatAdapter";
 import { ScrubPreviewMenu } from "./ScrubPreviewMenu";
 import Scrubber from "./Scrubber";
+import { StepByMenu } from "./StepByMenu";
 import { TrimBar, useTrimKeyHandlers } from "./TrimRange";
 
 // Only loads when an export is started: the export code stays out of the startup bundle
@@ -73,8 +75,6 @@ const ExportRecordingDialog = lazy(async () => ({
   ).ExportRecordingDialog,
 }));
 
-const selectHasLiveHistory = (ctx: MessagePipelineContext) =>
-  ctx.playerState.capabilities.includes(PLAYER_CAPABILITIES.liveHistory);
 const selectPlaybackRepeat = (store: WorkspaceContextStore) => store.playbackControls.repeat;
 
 type PlaybackControlsProps = Readonly<{
@@ -103,6 +103,7 @@ export default function PlaybackControls({
   const presence = useMessagePipeline(selectPlayerPresence);
   const hasLiveHistory = useMessagePipeline(selectHasLiveHistory);
   const { t } = useTranslation("exportRecording");
+  const { t: tStep } = useTranslation("playbackStep");
 
   const { classes } = useStyles();
   const repeat = useWorkspaceStore(selectPlaybackRepeat);
@@ -205,11 +206,31 @@ export default function PlaybackControls({
     playUntil: playUntilInCut,
   });
 
+  const { topic: stepTopic, isPinned: isStepTopicPinned } = useStepTopic();
+  const stepByMessage = useMessageStep({ play: playUntil, pause, seek });
+  const step = useCallback(
+    (direction: "forward" | "backward", event?: KeyboardEvent) => {
+      // Shift and Alt always step by time
+      if (stepTopic != undefined && event?.shiftKey !== true && event?.altKey !== true) {
+        stepByMessage(stepTopic, direction, event);
+      } else if (direction === "forward") {
+        seekForwardAction(event);
+      } else {
+        seekBackwardAction(event);
+      }
+    },
+    [seekBackwardAction, seekForwardAction, stepByMessage, stepTopic],
+  );
+
   const keyDownHandlers = useMemo(() => {
     const handlers = shortcutKeyHandlers(PLAYBACK_SHORTCUTS, {
       "playback.playPause": togglePlayPause,
-      "playback.stepBackward": seekBackwardAction,
-      "playback.stepForward": seekForwardAction,
+      "playback.stepBackward": (event) => {
+        step("backward", event);
+      },
+      "playback.stepForward": (event) => {
+        step("forward", event);
+      },
       "playback.seekStart": () => {
         const { start } = getPlayableRange();
         if (start) {
@@ -248,8 +269,7 @@ export default function PlaybackControls({
     keyboardScope,
     postBroadcast,
     seek,
-    seekBackwardAction,
-    seekForwardAction,
+    step,
     togglePlayPause,
     trimKeyHandlers,
   ]);
@@ -306,11 +326,11 @@ export default function PlaybackControls({
             <HoverableIconButton
               disabled={disableControls}
               size="small"
-              title="Seek backward"
+              title={tStep(stepTopic != undefined ? "previousMessage" : "seekBackward")}
               icon={<SkipPreviousOutlinedIcon fontSize="small" />}
               activeIcon={<SkipPreviousIcon fontSize="small" />}
               onClick={() => {
-                seekBackwardAction();
+                step("backward");
               }}
               data-testid="seek-backward-button"
               className={classes.step}
@@ -335,11 +355,11 @@ export default function PlaybackControls({
             <HoverableIconButton
               disabled={disableControls}
               size="small"
-              title="Seek forward"
+              title={tStep(stepTopic != undefined ? "nextMessage" : "seekForward")}
               icon={<SkipNextOutlinedIcon fontSize="small" />}
               activeIcon={<SkipNextIcon fontSize="small" />}
               onClick={() => {
-                seekForwardAction();
+                step("forward");
               }}
               data-testid="seek-forward-button"
               className={classes.step}
@@ -351,9 +371,17 @@ export default function PlaybackControls({
             alignItems="center"
             justifyContent="flex-end"
             gap={0.5}
+            className={classes.tools}
           >
             {!narrow && (
               <>
+                <div className={classes.stepBy}>
+                  <StepByMenu
+                    topic={stepTopic}
+                    isPinned={isStepTopicPinned}
+                    disabled={disableControls}
+                  />
+                </div>
                 {/* First, since only some recordings have it: it then comes without moving the rest */}
                 <ScrubPreviewMenu />
                 <SyncInstanceToggle />

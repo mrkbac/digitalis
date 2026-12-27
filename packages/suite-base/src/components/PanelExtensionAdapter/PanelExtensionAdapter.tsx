@@ -65,6 +65,7 @@ import {
   useSetHoverValue,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { usePanelStepTopic } from "@digitalis/suite-base/hooks/usePanelStepTopic";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   AdvertiseOptions,
@@ -230,6 +231,13 @@ function PanelExtensionAdapter(
   const messageConvertersRef = useLatest(messageConverters);
 
   const [localSubscriptions, setLocalSubscriptions] = useState<Subscription[]>([]);
+
+  const [namedStepTopic, setNamedStepTopic] = useState<{ topic: string | undefined }>();
+  const onlyTopic =
+    new Set(localSubscriptions.map(({ topic }) => topic)).size === 1
+      ? localSubscriptions[0]?.topic
+      : undefined;
+  usePanelStepTopic(namedStepTopic ? namedStepTopic.topic : onlyTopic);
 
   const [appSettings, setAppSettings] = useState(new Map<string, AppSettingValue>());
   const [subscribedAppSettings, setSubscribedAppSettings] = useState<string[]>([]);
@@ -987,6 +995,12 @@ function PanelExtensionAdapter(
         return await getMessagePipelineContext().getMessageAtTime(topic, time);
       },
 
+      unstable_setStepTopic: (topic: string | undefined) => {
+        if (isMounted()) {
+          setNamedStepTopic({ topic });
+        }
+      },
+
       unstable_setMessagePathDropConfig(dropConfig) {
         setMessagePathDropConfig(dropConfig);
       },
@@ -1169,6 +1183,7 @@ function PanelExtensionAdapter(
       updatePanelSettingsEditor: ifCurrent(ctx.updatePanelSettingsEditor),
       setDefaultPanelTitle: ifCurrent(ctx.setDefaultPanelTitle),
       unstable_setAlert: ctx.unstable_setAlert && ifCurrent(ctx.unstable_setAlert),
+      unstable_setStepTopic: ctx.unstable_setStepTopic && ifCurrent(ctx.unstable_setStepTopic),
       unstable_setMessagePathDropConfig: ifCurrent(ctx.unstable_setMessagePathDropConfig),
       unstable_subscribeMessageRange: subscribeInstanceRange,
       subscribeMessageRange: subscribeInstanceRange,

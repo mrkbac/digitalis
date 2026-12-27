@@ -607,6 +607,10 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     if (interfaceMode === "image") {
       context.setDefaultPanelTitle(config.imageMode.imageTopic);
     }
+    // While this panel is focused, steps go by the image shown. A 3D scene is about no one topic.
+    context.unstable_setStepTopic?.(
+      interfaceMode === "image" ? config.imageMode.imageTopic : undefined,
+    );
   }, [interfaceMode, context, config.imageMode.imageTopic]);
 
   // Build a list of topics to subscribe to

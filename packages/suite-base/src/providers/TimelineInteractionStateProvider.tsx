@@ -23,6 +23,8 @@ function createTimelineInteractionStateStore(): StoreApi<TimelineInteractionStat
       eventsAtHoverValue: {},
       focusedPanelId: undefined,
       panelTimeRanges: new Map(),
+      panelStepTopics: new Map(),
+      pinnedStepTopic: undefined,
       globalBounds: undefined,
 
       setFocusedPanel: (panelId) => {
@@ -31,6 +33,25 @@ function createTimelineInteractionStateStore(): StoreApi<TimelineInteractionStat
 
       clearFocusedPanel: (panelId) => {
         set((store) => (store.focusedPanelId === panelId ? { focusedPanelId: undefined } : store));
+      },
+
+      setPanelStepTopic: (panelId, topic) => {
+        set((store) => {
+          if (store.panelStepTopics.get(panelId) === topic) {
+            return store;
+          }
+          const panelStepTopics = new Map(store.panelStepTopics);
+          if (topic == undefined) {
+            panelStepTopics.delete(panelId);
+          } else {
+            panelStepTopics.set(panelId, topic);
+          }
+          return { panelStepTopics };
+        });
+      },
+
+      setPinnedStepTopic: (topic) => {
+        set({ pinnedStepTopic: topic });
       },
 
       setPanelTimeRange: (panelId, range) => {

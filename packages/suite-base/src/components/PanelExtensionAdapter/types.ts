@@ -121,6 +121,13 @@ export type BuiltinPanelExtensionContext = {
    */
   unstable_subscribeMessageRange: (args: BuiltinRangeArgs) => () => void;
 
+  /**
+   * The topic this panel is about right now (e.g. the image it shows): while the panel is focused,
+   * the playback bar steps by its messages. Without a call, a panel subscribed to exactly one topic
+   * is about that one.
+   */
+  unstable_setStepTopic?: (topic: string | undefined) => void;
+
   /** All schemas of the data source and its topics, for panels that can't read them one by one */
   unstable_getSchemas?: () =>
     | { schemas: Immutable<RosDatatypes>; topics: Immutable<Topic[]> }
