@@ -3,10 +3,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import {
+  SelectedPanelActions,
+  useSelectedPanels,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelCatalog, PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import {
+  TimelineInteractionStateStore,
+  useTimelineInteractionState,
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import PanelSettings from ".";
@@ -108,5 +116,121 @@ describe("PanelSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "panelInfo" }));
     expect(usePanelGuideStore.getState()).toMatchObject({ open: true, panelType });
     usePanelGuideStore.getState().hide();
+  });
+});
+
+describe("PanelSettings after another sidebar page", () => {
+  const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => `${panelType}!${id}`) as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  // a | b | a Tab panel with c in its first tab and d in its second
+  const fixture: Fixture = {
+    ...baseFixture,
+    layout: {
+      direction: "row",
+      children: [{ panels: [a] }, { panels: [b] }, { panels: ["Tab!t"] }],
+    },
+    savedProps: {
+      [a]: {},
+      [b]: {},
+      [c]: {},
+      [d]: {},
+      "Tab!t": {
+        activeTabIdx: 0,
+        tabs: [
+          { title: "One", layout: { panels: [c] } },
+          { title: "Two", layout: { panels: [d] } },
+        ],
+      },
+    },
+  };
+
+  let selection: SelectedPanelActions;
+  let timeline: TimelineInteractionStateStore;
+  function Capture() {
+    selection = useSelectedPanels();
+    timeline = useTimelineInteractionState((store) => store);
+    return undefined;
+  }
+
+  function setupSidebar() {
+    const catalog = new MockPanelCatalog();
+    const ui = ({ isOpen }: { isOpen: boolean }) => (
+      <PanelSetup panelCatalog={catalog} fixture={fixture}>
+        <Capture />
+        {isOpen && <PanelSettings />}
+      </PanelSetup>
+    );
+    const { rerender } = render(ui({ isOpen: false }));
+    return {
+      showSettings: () => {
+        rerender(ui({ isOpen: true }));
+      },
+      showTopics: () => {
+        rerender(ui({ isOpen: false }));
+      },
+    };
+  }
+
+  const select = (id: string) => {
+    act(() => {
+      selection.setSelectedPanelIds([id]);
+    });
+  };
+  const touch = (id: string) => {
+    act(() => {
+      timeline.setFocusedPanel(id);
+    });
+  };
+
+  it("shows the first panel when none was used yet", () => {
+    const { showSettings } = setupSidebar();
+    showSettings();
+    expect(selection.selectedPanelIds).toEqual([a]);
+  });
+
+  it.each([b, c])("goes back to the panel shown before (%#)", (id) => {
+    // Given the settings of a panel that isn't the first one
+    const { showSettings, showTopics } = setupSidebar();
+    select(id);
+    showSettings();
+    expect(selection.selectedPanelIds).toEqual([id]);
+
+    // When another page shows, Then no panel is selected
+    showTopics();
+    expect(selection.selectedPanelIds).toEqual([]);
+
+    // When the settings show again, Then they are of the same panel, also the second time
+    showSettings();
+    expect(selection.selectedPanelIds).toEqual([id]);
+    showTopics();
+    showSettings();
+    expect(selection.selectedPanelIds).toEqual([id]);
+  });
+
+  it("shows the panel touched while another page was open", () => {
+    const { showSettings, showTopics } = setupSidebar();
+    touch(b);
+    select(b);
+    showSettings();
+    showTopics();
+
+    touch(c);
+    showSettings();
+    expect(selection.selectedPanelIds).toEqual([c]);
+  });
+
+  it("shows the visible panel of the tab when the panel shown before is hidden", () => {
+    const { showSettings, showTopics } = setupSidebar();
+    select(b);
+    showSettings();
+    showTopics();
+
+    touch(d);
+    showSettings();
+    expect(selection.selectedPanelIds).toEqual([c]);
   });
 });

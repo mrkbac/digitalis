@@ -17,7 +17,11 @@ import { PanelSideScope } from "@digitalis/suite-base/components/Compare/Compare
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import { useMonitorSetup } from "@digitalis/suite-base/components/MonitorSetupContext";
-import { isOneOffPanelId } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
+import {
+  isOneOffPanelId,
+  oneOffPanelId,
+  useOneOffPanels,
+} from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { ActionMenu } from "@digitalis/suite-base/components/PanelSettings/ActionMenu";
 import { buildSettingsTree } from "@digitalis/suite-base/components/PanelSettings/settingsTree";
@@ -35,6 +39,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
 import {
   LayoutState,
+  SelectedPanelActions,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
   useSelectedPanels,
@@ -44,6 +49,7 @@ import {
   PanelStateStore,
   usePanelStateStore,
 } from "@digitalis/suite-base/context/PanelStateContext";
+import { TimelineInteractionStateContext } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import {
   getAllPanelIds,
@@ -62,6 +68,15 @@ const EMPTY_SETTINGS_TREE: SettingsTree = Object.freeze({
   actionHandler: () => undefined,
   nodes: {},
 });
+
+/**
+ * The panel whose settings were shown last, and the focused panel at that time. Kept per selection:
+ * a panel's own window and a guide demo each have their own.
+ */
+const lastShown = new WeakMap<
+  SelectedPanelActions["setSelectedPanelIds"],
+  { panelId: string; focusedPanelId: string | undefined }
+>();
 
 type PanelSettingsProps = React.PropsWithChildren<{
   disableToolbar?: boolean;
@@ -98,8 +113,9 @@ export default function PanelSettings({
   );
 
   // Always show something. A panel still on screen (e.g. in another split) stays selected. When
-  // nothing is selected, the selected panel went off screen because its tab was switched away, or
-  // the Tab panel itself was selected (clicking its tab strip), show the first panel of that tab.
+  // nothing is selected, go back to the panel worked on last. When that or the selected panel went
+  // off screen because its tab was switched away, or the Tab panel itself was selected (clicking its
+  // tab strip), show the first panel of that tab.
   const singleId = selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined;
   // A narrow window shows one panel, whichever tab it is in, and goes to any panel once selected.
   // Other layouts (a guide demo's, the one loaded before) don't have that panel.
@@ -114,13 +130,41 @@ export default function PanelSettings({
       // A one-off panel is on screen without being in the layout
       !isOneOffPanelId(singleId) &&
       (!reachablePanelIds.includes(singleId) || isTabPanel(singleId)));
-  const fallbackPanelId = useMemo(
-    () =>
-      needsFallback && data
-        ? (shownPanelId ?? getFallbackPanelId(data, singleId, hidden))
-        : undefined,
-    [data, hidden, needsFallback, shownPanelId, singleId],
-  );
+  const timelineInteraction = useContext(TimelineInteractionStateContext);
+  const fallbackPanelId = useMemo(() => {
+    if (!needsFallback || !data) {
+      return undefined;
+    }
+    if (shownPanelId != undefined) {
+      return shownPanelId;
+    }
+    if (singleId != undefined) {
+      return getFallbackPanelId(data, singleId, hidden);
+    }
+    // Closing the sidebar or opening another of its pages cleared the selection. A panel touched
+    // since then wins over the one whose settings were shown.
+    const last = lastShown.get(setSelectedPanelIds);
+    const focusedPanelId = timelineInteraction?.getState().focusedPanelId;
+    const lastPanelId =
+      focusedPanelId != undefined && focusedPanelId !== last?.focusedPanelId
+        ? focusedPanelId
+        : last?.panelId;
+    const oneOffType = useOneOffPanels.getState().open?.type;
+    const isOnScreen =
+      lastPanelId != undefined &&
+      ((visiblePanelIds.includes(lastPanelId) && !isTabPanel(lastPanelId)) ||
+        (oneOffType != undefined && lastPanelId === oneOffPanelId(oneOffType)));
+    return isOnScreen ? lastPanelId : getFallbackPanelId(data, lastPanelId, hidden);
+  }, [
+    data,
+    hidden,
+    needsFallback,
+    setSelectedPanelIds,
+    shownPanelId,
+    singleId,
+    timelineInteraction,
+    visiblePanelIds,
+  ]);
   useEffect(() => {
     if (
       selectedPanelIdsForTests == undefined &&
@@ -139,6 +183,10 @@ export default function PanelSettings({
   // Automatically deselect the panel we were editing when the settings sidebar closes
   const onUnmountRef = useLatest(() => {
     if (selectedPanelId != undefined) {
+      lastShown.set(setSelectedPanelIds, {
+        panelId: selectedPanelId,
+        focusedPanelId: timelineInteraction?.getState().focusedPanelId,
+      });
       setSelectedPanelIds([]);
     }
   });
