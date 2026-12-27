@@ -239,6 +239,10 @@ export class IterablePlayer implements Player {
   #seekLoadStart?: number;
   /** Stops the loading seek once a newer one has waited for SEEK_SHOW_LIMIT_MS */
   #seekLoadLimit?: ReturnType<typeof setTimeout>;
+  /** Whether #messages holds a seek's messages that the listener has not been given yet */
+  #hasSeekMessagesToEmit = false;
+  /** Whether the last seek to emit was one a newer seek let finish */
+  #isAfterShownSeek = false;
   #presence = PlayerPresence.INITIALIZING;
 
   // To keep reference equality for downstream user memoization cache the currentTime provided in the last activeData update
@@ -877,7 +881,11 @@ export class IterablePlayer implements Player {
           this.#setError(toError(err).message, toError(err));
         });
         if (this.#nextState === "seek-backfill") {
-          // The pending seek resets the playback iterator on the new range
+          // The pending seek resets the playback iterator on the new range. A seek it lets finish
+          // (see seekPlayback) may read messages from before they moved: stop it
+          if (update.updatedRanges == undefined) {
+            this.#abort?.abort();
+          }
           this.#queueEmitState();
         } else if (update.updatedRanges == undefined && this.#state === "seek-backfill") {
           // The running seek may read messages from before they moved: run it again
@@ -1268,6 +1276,10 @@ export class IterablePlayer implements Player {
     //
     // Note: we explicitly avoid setting _lastSeekEmitTime so panels do not reset visualizations
     const seekAckTimeout = setTimeout(() => {
+      // A slow listener has not taken the previous seek's messages yet: they must still show
+      if (this.#hasSeekMessagesToEmit) {
+        return;
+      }
       this.#presence = PlayerPresence.BUFFERING;
       this.#messages = [];
       this.#currentTime = targetTime;
@@ -1297,7 +1309,9 @@ export class IterablePlayer implements Player {
         this.#messages = messages;
         this.#messagesTopics = topics;
         this.#currentTime = targetTime;
-        this.#lastSeekEmitTime = Date.now();
+        this.#lastSeekEmitTime = this.#seekEmitTimeAfterShownSeek();
+        this.#hasSeekMessagesToEmit = true;
+        this.#isAfterShownSeek = true;
         this.#presence = PlayerPresence.PRESENT;
         this.#queueEmitState();
         return;
@@ -1310,7 +1324,10 @@ export class IterablePlayer implements Player {
       this.#messages = messages;
       this.#messagesTopics = topics;
       this.#currentTime = targetTime;
-      this.#lastSeekEmitTime = Date.now();
+      this.#lastSeekEmitTime = this.#isAfterShownSeek
+        ? this.#seekEmitTimeAfterShownSeek()
+        : Date.now();
+      this.#isAfterShownSeek = false;
       this.#presence = PlayerPresence.PRESENT;
       this.#queueEmitState();
       await this.#resetPlaybackIterator();
@@ -1349,6 +1366,14 @@ export class IterablePlayer implements Player {
       this.#endSeekLoad();
       this.#abort = undefined;
     }
+  }
+
+  /**
+   * The time of a seek that follows a shown one (see seekPlayback). The two may finish within the
+   * same millisecond and must still differ, or panels keep the state of the first.
+   */
+  #seekEmitTimeAfterShownSeek(): number {
+    return Math.max(Date.now(), this.#lastSeekEmitTime + 1);
   }
 
   #endSeekLoad(): void {
@@ -1394,6 +1419,7 @@ export class IterablePlayer implements Player {
     }
 
     const messages = this.#messages;
+    this.#hasSeekMessagesToEmit = false;
 
     // After we emit the messages we clear the outgoing message array so we do not emit the messages again
     // Use a stable EMPTY_ARRAY so we don't keep emitting a new messages reference as if messages have changed
