@@ -15,7 +15,6 @@ import { RenderablePrimitive } from "./RenderablePrimitive";
 import type { Renderer } from "../../Renderer";
 import { makeRgb, makeRgba, rgbToThreeColor, SRGBToLinearRGBLUT, stringToRgba } from "../../color";
 import { LayerSettingsEntity } from "../../settings";
-import type { Pose } from "../../transforms";
 
 const tempRgba = makeRgba();
 const tempRgb = makeRgb();
@@ -232,8 +231,8 @@ export class RenderableTriangles extends RenderablePrimitive {
     this.clearErrors();
   }
 
-  protected override primitivesOf(entity: SceneEntity): readonly { pose: Pose }[] {
-    return entity.triangles;
+  public override partPose(): "origin" {
+    return "origin";
   }
 
   public override update(

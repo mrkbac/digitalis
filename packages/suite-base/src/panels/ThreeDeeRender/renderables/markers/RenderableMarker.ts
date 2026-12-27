@@ -31,6 +31,17 @@ export function getMarkerId(topic: string, ns: string, id: number): string {
   return `${topic}:${ns ? ns + ":" : ""}${id}`.replace(/\s/g, "_");
 }
 
+/** Drawn at their `points`; other types ignore them */
+const TYPES_WITH_POINTS: ReadonlySet<MarkerType> = new Set([
+  MarkerType.ARROW,
+  MarkerType.LINE_STRIP,
+  MarkerType.LINE_LIST,
+  MarkerType.CUBE_LIST,
+  MarkerType.SPHERE_LIST,
+  MarkerType.POINTS,
+  MarkerType.TRIANGLE_LIST,
+]);
+
 export class RenderableMarker extends Renderable<MarkerUserData> {
   /**
    * Settings for a marker owned by a layer rather than a topic (e.g. a URDF link). Set it, then
@@ -78,10 +89,9 @@ export class RenderableMarker extends Renderable<MarkerUserData> {
     return this.userData.originalMarker;
   }
 
-  public override partPose(): "several" | undefined {
+  public override partPose(): "origin" | undefined {
     const { type, points } = this.userData.marker;
-    // An arrow's points are its two ends
-    return points.length > 0 && type !== MarkerType.ARROW ? "several" : undefined;
+    return points.length > 0 && TYPES_WITH_POINTS.has(type) ? "origin" : undefined;
   }
 
   public update(marker: Marker, receiveTime: bigint | undefined): void {

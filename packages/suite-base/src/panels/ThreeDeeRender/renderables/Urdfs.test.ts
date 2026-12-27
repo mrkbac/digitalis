@@ -573,6 +573,8 @@ describe("URDF requests", () => {
       const part = parent.userData.parts[0]!.object;
       expect(part.position.toArray()).toEqual([2, 0, 2]);
       // When the link is hidden
+      new THREE.Scene().add(extension);
+      const recording = recordPlacement(part);
       const entry = extension.settingsNodes().find((e) => e.path[1] === "robot")!;
       entry.node.handler!({
         action: "update",
@@ -585,6 +587,9 @@ describe("URDF requests", () => {
       extension.startFrame(0n, "base", "base");
       // Then
       expect(part.visible).toBe(false);
+      expect(lookupOf(part)).toBeUndefined();
+      recording.stop();
+      expect([extension.hasJointTo("arm"), extension.hasJointTo("base")]).toEqual([true, false]);
       extension.dispose();
     });
 

@@ -973,6 +973,12 @@ export class Renderer extends EventEmitter<RendererEvents> {
     return this.#staticTransformCache.has(frameId);
   }
 
+  /** Whether the frame's transform at `time` is a joint of a robot model, added without a time */
+  public isRobotModelTransform(frameId: string, time: bigint): boolean {
+    const urdfs = this.sceneExtensions.get(Urdfs.extensionId);
+    return time === 0n && urdfs instanceof Urdfs && urdfs.hasJointTo(frameId);
+  }
+
   #reapplyStaticTransforms(): void {
     const cache = this.#staticTransformCache;
     this.#batchTransformTreeUpdates(() => {
@@ -2529,7 +2535,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       return undefined;
     }
     const instanceIndex = renderable.pickableInstances ? hit.instanceIndex : undefined;
-    return { renderable, instanceIndex, object: pickedObject };
+    return { renderable, instanceIndex, object: pickedObject, name: renderable.name };
   }
 
   #updateFrameErrors(): void {

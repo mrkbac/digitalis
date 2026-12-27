@@ -157,7 +157,7 @@ function poseToMeasured({ position: p, orientation: q }: Readonly<Pose>): Measur
 export function tracePlacement(
   tree: TransformTree,
   lookup: PoseLookup,
-  isStaticFrame: (frameId: string) => boolean,
+  isStatic: (frameId: string, sampleTime: Time) => boolean,
 ): Placement {
   const { pose, renderFrameId, fixedFrameId, srcFrameId, dstTime, srcTime } = lookup;
   const walks: {
@@ -186,8 +186,7 @@ export function tracePlacement(
             lowerTime <= walk.time ? { time: lowerTime, pose: toMeasuredPose(lower) } : undefined,
           after:
             upperTime >= walk.time ? { time: upperTime, pose: toMeasuredPose(upper) } : undefined,
-          // Robot models add their joints without a time
-          isStatic: isStaticFrame(frame.id) || (lowerTime === 0n && upperTime === 0n),
+          isStatic: isStatic(frame.id, lowerTime),
           offset:
             offsetPosition || offsetEulerDegrees
               ? {

@@ -21,8 +21,8 @@ import { updatePose } from "../updatePose";
 const MS = 1_000_000n;
 
 class Box extends Renderable {
-  public part: Pose | "several" | "gone" | undefined;
-  public override partPose(): Pose | "several" | "gone" | undefined {
+  public part: Pose | "origin" | "gone" | undefined;
+  public override partPose(): Pose | "origin" | "gone" | undefined {
     return this.part;
   }
 }
@@ -44,6 +44,7 @@ function setup({ srcFrameId = "lidar", messageTime = 1040n * MS, hasPart = false
       recording = object && recordPlacement(object);
     }),
     isStaticTransformFrame: (frameId: string) => frameId === "lidar",
+    isRobotModelTransform: () => false,
   }) as unknown as Renderer;
   const box = new Box("box", renderer, {
     pose: makePose(),
@@ -82,7 +83,10 @@ function setup({ srcFrameId = "lidar", messageTime = 1040n * MS, hasPart = false
   const view = render(
     <ThemeProvider isDark={false}>
       <RendererContext.Provider value={renderer}>
-        <PlacementDetails selection={{ renderable: box, object: part }} timezone="UTC" />
+        <PlacementDetails
+          selection={{ renderable: box, object: part, name: "box" }}
+          timezone="UTC"
+        />
       </RendererContext.Provider>
     </ThemeProvider>,
   );
@@ -121,7 +125,23 @@ describe("<PlacementDetails />", () => {
     expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_linkxyz2.0007.000");
     part.removeFromParent();
     drawFrame();
-    expect(screen.getByText("Not drawn at this time.")).toBeInTheDocument();
+    expect(screen.getByText("This object was updated. Select it again.")).toBeInTheDocument();
+  });
+
+  it("doesn't take a pooled object that now shows another marker for the selected one", () => {
+    const { box, drawFrame } = setup();
+    drawFrame();
+    box.name = "other";
+    drawFrame();
+    expect(screen.getByText("This object was updated. Select it again.")).toBeInTheDocument();
+  });
+
+  it("says when a visible object isn't placed with transforms, like image annotations", () => {
+    const { renderer } = setup();
+    act(() => {
+      renderer.emit("endFrame", renderer.currentTime, renderer);
+    });
+    expect(screen.getByText("This isn't placed with transforms.")).toBeInTheDocument();
   });
 
   it("keeps showing an object whose meshes were replaced", () => {
@@ -149,6 +169,7 @@ describe("<PlacementDetails />", () => {
     const { box, drawFrame } = setup();
     drawFrame();
     box.userData.settings.visible = false;
+    box.visible = false;
     drawFrame();
     expect(screen.getByText("Not drawn at this time.")).toBeInTheDocument();
   });

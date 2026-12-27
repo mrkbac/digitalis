@@ -504,8 +504,10 @@ export const threeDee = {
   placementAfterPlayback: "Placed where it was at its message time, {{age}} after playback.",
   placementAtPlaybackTime: "Placed with the transforms at the playback time.",
   placementMessageAge: "Its message is {{age}} older.",
-  placementSeveralParts:
-    "Shows the object's origin. Its parts have their own poses in the message.",
+  placementReplaced: "This object was updated. Select it again.",
+  placementNotTransformed: "This isn't placed with transforms.",
+  placementInstance: "Number {{index}} in the current message.",
+  placementOrigin: "Shows the object's origin. It can be drawn away from it.",
   placementPartGone: "The selected point isn't in this message. Shows the object's origin.",
   placementNoSample: "No transform at this time",
   placementNotLookedUp: "Not looked up",

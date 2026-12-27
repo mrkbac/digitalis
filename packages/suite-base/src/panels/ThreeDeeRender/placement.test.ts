@@ -3,7 +3,7 @@
 import * as THREE from "three";
 
 import { lookupOf, PoseLookup, recordLookup, recordPlacement, tracePlacement } from "./placement";
-import { CoordinateFrame, Transform, TransformTree } from "./transforms";
+import { AnyFrameId, CoordinateFrame, Transform, TransformTree } from "./transforms";
 
 const NO_ROTATION: [number, number, number, number] = [0, 0, 0, 1];
 const QUARTER_TURN: [number, number, number, number] = [0, 0, Math.SQRT1_2, Math.SQRT1_2];
@@ -63,11 +63,6 @@ describe("tracePlacement", () => {
     expect(toDisplay!.links).toMatchObject([
       { child: "base_link", isDown: true, before: { time: 200n }, after: { time: 200n } },
     ]);
-  });
-
-  it("treats the untimed joints of a robot model as static", () => {
-    const [leg] = tracePlacement(createTree(), lookup(), () => false).legs;
-    expect(leg!.links.map((link) => "isStatic" in link && link.isStatic)).toEqual([true, false]);
   });
 
   it("tells a held last sample from a first sample that comes later", () => {
@@ -132,6 +127,17 @@ describe("tracePlacement", () => {
       { child: "base_link", parent: "map", gap: "notLookedUp" },
     ].map((link) => ({ ...link, isDown }));
     expect(legs[0]!.links).toMatchObject(isDown ? links.reverse() : links);
+  });
+
+  it("keeps the object's own pose when there is no display frame", () => {
+    const frame: AnyFrameId = CoordinateFrame.FALLBACK_FRAME_ID;
+    const { drawn, legs } = tracePlacement(
+      createTree(),
+      lookup({ renderFrameId: frame, fixedFrameId: frame }),
+      isStatic,
+    );
+    expect(drawn!.position).toEqual([1, 0, 0]);
+    expect(legs).toEqual([]);
   });
 
   it("stops observing after the lookup", () => {

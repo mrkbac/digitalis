@@ -97,8 +97,8 @@ export class PoseArrayRenderable extends Renderable<PoseArrayUserData> {
     return this.userData.originalMessage;
   }
 
-  public override partPose(): "several" {
-    return "several";
+  public override partPose(): "origin" {
+    return "origin";
   }
 
   public removeArrows(): void {

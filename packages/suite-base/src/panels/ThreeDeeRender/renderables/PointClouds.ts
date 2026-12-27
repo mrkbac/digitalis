@@ -1845,6 +1845,10 @@ class StixelsRenderable extends Renderable<ChildUserData, /*TRenderer=*/ undefin
     this.#stixels.geometry.dispose();
   }
 
+  public override partPose(): "origin" {
+    return "origin";
+  }
+
   public setCameraCoverage(
     original: Uint8Array | undefined,
     painted: Uint8Array | undefined,

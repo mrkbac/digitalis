@@ -297,6 +297,6 @@ describe("TopicMarkers.startFrame", () => {
     topic.addMarkerMessage({ ...cube(2, "map", 0), type: MarkerType.CUBE_LIST, points }, 0n);
     topic.addMarkerMessage({ ...cube(3, "map", 0), type: MarkerType.ARROW, points }, 0n);
     const parts = [...topic.namespaces.get("ns")!.markersById.values()].map((m) => m.partPose());
-    expect(parts).toEqual([undefined, "several", undefined]);
+    expect(parts).toEqual([undefined, "origin", "origin"]);
   });
 });

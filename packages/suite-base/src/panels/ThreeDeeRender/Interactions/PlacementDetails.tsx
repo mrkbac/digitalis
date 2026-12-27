@@ -5,6 +5,7 @@ import { ButtonBase, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type * as THREE from "three";
 import { makeStyles } from "tss-react/mui";
 
 import { formatSeconds } from "@digitalis/suite-base/panels/TopicHealth/health";
@@ -98,7 +99,33 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-type State = { placement: Placement; messageTime?: Time; note?: "several" | "gone" };
+type State =
+  | { placement: Placement; messageTime?: Time; note?: "origin" | "gone" }
+  | { reason: "placementReplaced" | "placementNotTransformed" | "placementNotDrawn" };
+
+function isShown(object: THREE.Object3D): boolean {
+  let node = object;
+  while (node.visible && node.parent) {
+    node = node.parent;
+  }
+  return node.visible && (node as Partial<THREE.Scene>).isScene === true;
+}
+
+/** Why no lookup placed the selected object in this frame */
+function reasonOf(renderable: THREE.Object3D, object: THREE.Object3D) {
+  if (!isShown(renderable)) {
+    return "placementNotDrawn";
+  }
+  let root = object;
+  while (root !== renderable && root.parent) {
+    root = root.parent;
+  }
+  if (root !== renderable) {
+    return "placementReplaced";
+  }
+  // Images and their annotations are drawn in image coordinates
+  return isShown(object) ? "placementNotTransformed" : "placementNotDrawn";
+}
 
 /** The object's placement in the frame just drawn, traced anew after every frame */
 function usePlacement(selection: PickedRenderable | undefined): State | undefined {
@@ -106,6 +133,7 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
   const [state, setState] = useState<State | undefined>();
   const renderable = selection?.renderable;
   const instanceIndex = selection?.instanceIndex;
+  const name = selection?.name;
   // Parts of a robot model are placed on their own
   const object = selection?.object ?? renderable;
 
@@ -123,21 +151,31 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
       if (!object || !renderable || !renderer) {
         return;
       }
+      if (name != undefined && renderable.name !== name) {
+        setState({ reason: "placementReplaced" });
+        return;
+      }
       // Updates may replace the meshes within a renderable
       const lookup = lookupOf(object) ?? lookupOf(renderable);
       const part = renderable.partPose(instanceIndex);
       const note = typeof part === "string" ? part : undefined;
-      const next = lookup && {
+      if (!lookup) {
+        setState({ reason: reasonOf(renderable, object) });
+        return;
+      }
+      const next = {
         placement: tracePlacement(
           renderer.transformTree,
           typeof part === "object" ? lookupOfPart(lookup, part) : lookup,
-          (frameId) => renderer.isStaticTransformFrame(frameId),
+          (frameId, time) =>
+            renderer.isStaticTransformFrame(frameId) ||
+            renderer.isRobotModelTransform(frameId, time),
         ),
         note,
         messageTime: (renderable.userData as Partial<typeof renderable.userData>).messageTime,
       };
       setState((previous) => (_.isEqual(previous, next) ? previous : next));
-    }, [instanceIndex, object, renderable, renderer]),
+    }, [instanceIndex, name, object, renderable, renderer]),
   );
   return state;
 }
@@ -312,18 +350,26 @@ export function PlacementDetails({
   const object = selection?.renderable;
   const [expanded, setExpanded] = useState<string | undefined>();
 
-  if (!object || !state) {
-    return (
-      <Typography variant="body2" color="textDisabled">
-        {t(
-          !object
-            ? "placementSelectHelp"
-            : object instanceof DecayPointRing
-              ? "placementDecayHelp"
-              : "placementNotDrawn",
-        )}
-      </Typography>
-    );
+  const empty = (
+    key:
+      | "placementSelectHelp"
+      | "placementDecayHelp"
+      | "placementReplaced"
+      | "placementNotTransformed"
+      | "placementNotDrawn",
+  ) => (
+    <Typography variant="body2" color="textDisabled">
+      {t(key)}
+    </Typography>
+  );
+  if (!object) {
+    return empty("placementSelectHelp");
+  }
+  if (!state) {
+    return <></>; // until the next frame
+  }
+  if ("reason" in state) {
+    return empty(object instanceof DecayPointRing ? "placementDecayHelp" : state.reason);
   }
 
   const { lookup, drawn, legs, missing } = state.placement;
@@ -370,9 +416,14 @@ export function PlacementDetails({
           <> {t("placementMessageAge", { age: formatAge(messageAge) })}</>
         )}
       </Typography>
+      {isPoint && (
+        <Typography variant="caption" color="textSecondary">
+          {t("placementInstance", { index: selection.instanceIndex })}
+        </Typography>
+      )}
       {state.note && (
         <Typography variant="caption" color="textSecondary">
-          {t(state.note === "several" ? "placementSeveralParts" : "placementPartGone")}
+          {t(state.note === "origin" ? "placementOrigin" : "placementPartGone")}
         </Typography>
       )}
       <div>

@@ -101,10 +101,10 @@ export class RenderablePrimitive extends Renderable<EntityRenderableUserData> {
     return [];
   }
 
-  public override partPose(): Pose | "several" | undefined {
+  public override partPose(): Pose | "origin" | undefined {
     const { entity } = this.userData;
     const primitives = entity ? this.primitivesOf(entity) : [];
-    return primitives.length > 1 ? "several" : primitives[0]?.pose;
+    return primitives.length > 1 ? "origin" : primitives[0]?.pose;
   }
 
   public setColorScheme(_colorScheme: "dark" | "light"): void {}

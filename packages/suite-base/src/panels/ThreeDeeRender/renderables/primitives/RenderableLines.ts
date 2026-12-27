@@ -22,7 +22,6 @@ import type { Renderer } from "../../Renderer";
 import { makeRgba, rgbToThreeColor, SRGBToLinear, stringToRgba } from "../../color";
 import { setLineColors, setLinePositions } from "../../setLinePositions";
 import { LayerSettingsEntity } from "../../settings";
-import type { Pose } from "../../transforms";
 
 const tempRgba = makeRgba();
 
@@ -88,8 +87,8 @@ export class RenderableLines extends RenderablePrimitive {
     this.#lines.length = 0;
   }
 
-  protected override primitivesOf(entity: SceneEntity): readonly { pose: Pose }[] {
-    return entity.lines;
+  public override partPose(): "origin" {
+    return "origin";
   }
 
   public override update(

@@ -40,6 +40,7 @@ import { Picker } from "./Picker";
 import { Renderable } from "./Renderable";
 import { SceneExtension } from "./SceneExtension";
 import type { SharedMap } from "./SharedMap";
+import { lookupOf, recordLookup } from "./placement";
 
 vi.mock("./Picker", async () => {
   const actual = await vi.importActual("./Picker");
@@ -495,6 +496,19 @@ describe("3D Renderer", () => {
     expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1);
     expect(cancelAnimationFrameSpy).toHaveBeenCalledWith(mockResult);
 
+    renderer.dispose();
+  });
+
+  it("forgets how the inspected object was placed at the start of each frame", () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    const object = new THREE.Object3D();
+    new THREE.Scene().add(object);
+    renderer.inspectPlacement(object);
+    recordLookup(object, makePose(), "a", "a", "a", 0n, 0n);
+    expect(lookupOf(object)).toBeDefined();
+
+    renderer.animationFrame();
+    expect(lookupOf(object)).toBeUndefined();
     renderer.dispose();
   });
 

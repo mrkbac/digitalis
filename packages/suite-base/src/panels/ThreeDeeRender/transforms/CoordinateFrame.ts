@@ -524,6 +524,7 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
     if (this.id === FALLBACK_FRAME_ID || srcFrame.id === FALLBACK_FRAME_ID) {
       // Fallback frame will be used as both src and input frame because it is both the render and root/fixed frame
       // This will result in no transformation being done to the input pose.
+      copyPose(out, input);
       return out;
     }
     CoordinateFrame.assertUserFrame(this);

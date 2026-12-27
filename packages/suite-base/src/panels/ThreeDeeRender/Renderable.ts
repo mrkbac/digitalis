@@ -118,10 +118,10 @@ export class Renderable<
 
   /**
    * Pose within this object of the part the user selected, e.g. one point of a cloud or the only
-   * cube of an entity. "several" if it can't be told which of the parts was selected, "gone" if the
-   * object no longer has that part.
+   * cube of an entity. "origin" if only the object's origin is known, not where the selected part
+   * is; "gone" if the object no longer has that part.
    */
-  public partPose(_instanceId: number | undefined): Pose | "several" | "gone" | undefined {
+  public partPose(_instanceId: number | undefined): Pose | "origin" | "gone" | undefined {
     return undefined;
   }
 }
