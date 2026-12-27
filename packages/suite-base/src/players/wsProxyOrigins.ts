@@ -8,6 +8,10 @@ export const PROXY_ORIGINS: ReadonlySet<string> = new Set(
   manifest.content_scripts.flatMap(({ matches }) => matches.map((match) => new URL(match).origin)),
 );
 
+/** The proxy extension's page in the Chrome Web Store. */
+export const PROXY_EXTENSION_URL =
+  "https://chromewebstore.google.com/detail/phikmadelohahpnmmnplakgpiinnmboo";
+
 /** Hosts browsers let an https page reach over plain ws:// and http:// */
 export function isLoopback(hostname: string): boolean {
   return (

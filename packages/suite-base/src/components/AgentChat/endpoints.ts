@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
+import { PROXY_EXTENSION_URL, PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
 import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 /**
@@ -136,7 +136,7 @@ export function unreachableMessage(endpoint: Pick<Endpoint, "name" | "baseUrl">)
   if (!proxied && window.location.protocol === "https:" && url.protocol === "http:" && !local) {
     parts.push(
       PROXY_ORIGINS.has(origin)
-        ? "This page is HTTPS, so the browser blocks plain-HTTP servers other than localhost: install the Digitalis proxy extension and reload the page, or serve it over HTTPS."
+        ? `This page is HTTPS, so the browser blocks plain-HTTP servers other than localhost: install the Digitalis proxy extension (${PROXY_EXTENSION_URL}) and reload the page, or serve it over HTTPS.`
         : "This page is HTTPS, so the browser blocks plain-HTTP servers other than localhost: serve it over HTTPS.",
     );
   } else if (local) {

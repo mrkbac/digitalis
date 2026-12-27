@@ -27,9 +27,8 @@ const docs: PanelDocs = {
       intro:
         "Browsers block `ws://` to other machines from an https page. The extension relays it.",
       steps: [
-        "In **Your browser blocked the connection**, click **Download the extension** and unzip it.",
-        "Open `chrome://extensions` and turn on **Developer mode**.",
-        "Click **Load unpacked** and pick the unzipped `digitalis-proxy` folder.",
+        "In **Your browser blocked the connection**, click **Open in Chrome Web Store**.",
+        "Add the extension to your browser.",
         "Click **Reload and retry**.",
       ],
     },
@@ -69,6 +68,10 @@ const docs: PanelDocs = {
       items: [
         ["No setup needed", "`ws://localhost` and `wss://` addresses."],
         ["Proxy extension", "For Chrome, Edge and other Chromium browsers, version 140 or newer."],
+        [
+          "Installed from a zip file before",
+          "Remove that copy. With two copies, every message arrives twice.",
+        ],
         ["What it can do", "It runs only on Digitalis and asks for no permissions."],
         [
           "Chrome or Edge without it",

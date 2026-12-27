@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { Button, Link, Typography } from "@mui/material";
 import { Trans, useTranslation } from "react-i18next";
@@ -9,7 +9,7 @@ import { makeStyles } from "tss-react/mui";
 
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
+import { PROXY_EXTENSION_URL, PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
 import { fontMonospace } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
@@ -23,11 +23,6 @@ const useStyles = makeStyles()((theme) => ({
   },
   heading: {
     fontWeight: 600,
-  },
-  steps: {
-    margin: 0,
-    paddingLeft: theme.spacing(2.5),
-    "& > li": { marginBottom: theme.spacing(0.5) },
   },
   code: {
     fontFamily: fontMonospace,
@@ -106,38 +101,18 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
           <Typography variant="inherit" className={classes.heading}>
             {t("extensionHeading")}
           </Typography>
-          <ol className={classes.steps}>
-            <li>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<FileDownloadOutlinedIcon style={{ fontSize: 16 }} />}
-                href="/digitalis-proxy.zip"
-                target="_self"
-                download
-              >
-                {t("downloadExtension")}
-              </Button>{" "}
-              {t("unzip")}
-            </li>
-            <li>
-              <Trans
-                t={t}
-                i18nKey="openExtensions"
-                components={{
-                  page: <Code text={`${settingsScheme}://extensions`} copy />,
-                  b: <b />,
-                }}
-              />
-            </li>
-            <li>
-              <Trans
-                t={t}
-                i18nKey="loadUnpacked"
-                components={{ folder: <Code text="digitalis-proxy" />, b: <b /> }}
-              />
-            </li>
-          </ol>
+          <div>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<OpenInNewIcon style={{ fontSize: 16 }} />}
+              href={PROXY_EXTENSION_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("installExtension")}
+            </Button>
+          </div>
           <Typography variant="inherit" color="text.secondary">
             {t("extensionNote")}
           </Typography>

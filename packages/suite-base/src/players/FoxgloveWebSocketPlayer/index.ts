@@ -69,6 +69,7 @@ import {
   Topic,
   TopicStats,
 } from "@digitalis/suite-base/players/types";
+import { PROXY_EXTENSION_URL } from "@digitalis/suite-base/players/wsProxyOrigins";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
 import rosDatatypesToMessageDefinition from "@digitalis/suite-base/util/rosDatatypesToMessageDefinition";
@@ -489,7 +490,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
             this.#alerts.addAlert("ws:connection-failed", {
               severity: "error",
               message: "Your browser blocked ws:// from this https page",
-              tip: `Browsers only allow unencrypted ws:// connections from an https page to localhost. Install the Digitalis proxy extension (chrome-extension/ in the repository), allow "Insecure content" in this site's settings, or serve ${this.#url} over wss://. Then reload the page.`,
+              tip: `Browsers only allow unencrypted ws:// connections from an https page to localhost. Install the Digitalis proxy extension (${PROXY_EXTENSION_URL}), allow "Insecure content" in this site's settings, or serve ${this.#url} over wss://. Then reload the page.`,
               guide: { type: "wsMixedContent", url: this.#url },
             });
           } else if (this.#transport === webTransportBackend) {
