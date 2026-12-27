@@ -319,6 +319,8 @@ describe("FoxgloveWebSocketPlayer live history", () => {
       vi.useRealTimers();
     }
     expect(await read({ liveHistory: true })).toEqual([10, 11, 12]);
+    // A step looks for a time to seek to, so it may find those too
+    expect(await read({ liveHistory: true, includeUndelivered: true })).toEqual([10, 11, 12, 13]);
   });
 
   it("gives a late subscriber every publisher's frames on a transform topic", async () => {

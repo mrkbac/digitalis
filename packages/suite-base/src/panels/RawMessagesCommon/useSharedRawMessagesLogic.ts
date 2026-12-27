@@ -31,6 +31,7 @@ import {
   selectTopicStats,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { usePanelStepTopic } from "@digitalis/suite-base/hooks/usePanelStepTopic";
 import { Topic } from "@digitalis/suite-base/players/types";
 
 import { PREV_MSG_METHOD } from "./constants";
@@ -116,6 +117,7 @@ export function useSharedRawMessagesLogic({
 
   // Only this topic's first/last times: the whole stats Map changes with every live message.
   const topicName = topic?.name;
+  usePanelStepTopic(topicName);
   const firstMessageTime = useMessagePipeline(
     useCallback(
       (ctx: MessagePipelineContext) =>

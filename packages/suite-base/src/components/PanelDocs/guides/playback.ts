@@ -14,6 +14,15 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Step through a topic message by message",
+      steps: [
+        "Click an image, a camera in **Camera Grid** or a panel that shows one topic.",
+        "Press the left or right arrow key, or the step buttons in the playback bar.",
+        "To keep that topic while you click other panels, click its name in the playback bar and pick the topic.",
+        "Hold Shift or Alt to step by time instead.",
+      ],
+    },
+    {
       title: "Preview the camera on the timeline",
       steps: [
         "Click **Timeline preview** in the playback bar.",
@@ -51,7 +60,7 @@ const docs: PanelDocs = {
     {
       title: "Settings",
       items: [
-        ["Step size", "How far one step forward or backward moves."],
+        ["Step size", "How far one step by time moves."],
         ["Message rate", "The most often panels update per second."],
         ["Timestamp format", "Shows times as a date or as seconds."],
         ["Display timestamps in", "The time zone for times."],

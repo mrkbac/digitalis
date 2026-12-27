@@ -1,0 +1,156 @@
+/** @jest-environment jsdom */
+
+// SPDX-License-Identifier: MPL-2.0
+
+import { fromMillis, toMillis, type Time } from "@foxglove/rostime";
+import { act, renderHook } from "@testing-library/react";
+
+import type { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+
+import { useMessageStep } from "./useMessageStep";
+
+const mocks = vi.hoisted(() => ({
+  pipeline: {} as { current?: MessagePipelineContext },
+  listeners: new Set<() => void>(),
+  cut: {} as { end?: Time },
+}));
+
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
+  useMessagePipelineGetter: () => () => mocks.pipeline.current,
+  useMessagePipelineSubscribe: () => (listener: () => void) => {
+    mocks.listeners.add(listener);
+    return () => mocks.listeners.delete(listener);
+  },
+}));
+vi.mock("@digitalis/suite-base/util/broadcast/useBroadcast", () => ({
+  usePostBroadcast: () => () => {},
+}));
+vi.mock("@digitalis/suite-base/components/ExportRecordingDialog/trimStore", () => ({
+  useTrimStoreApi: () => ({ getState: () => mocks.cut }),
+  clampTimeToCut: (time: Time, { end }: { end?: Time }) =>
+    end && toMillis(time) > toMillis(end) ? end : time,
+}));
+
+/** A player with messages at the given times that moves as soon as it is told to */
+function setup({ messages, at, isPlaying = false }: Setup) {
+  const activeData = {
+    currentTime: fromMillis(at),
+    startTime: fromMillis(0),
+    endTime: fromMillis(100_000),
+    isPlaying,
+    topicStats: new Map(),
+  };
+  const update = (change: Partial<typeof activeData>) => {
+    Object.assign(activeData, change);
+    for (const listener of mocks.listeners) {
+      listener();
+    }
+  };
+  const iterate = async function* (_topics: string[], range?: { start?: Time; end?: Time }) {
+    for (const ms of messages) {
+      if (
+        ms >= (range?.start ? toMillis(range.start) : 0) &&
+        ms <= (range?.end ? toMillis(range.end) : Infinity)
+      ) {
+        yield { type: "message-event", msgEvent: { topic: "/a", receiveTime: fromMillis(ms) } };
+      }
+    }
+  };
+  mocks.pipeline.current = {
+    playerState: { playerId: "1", capabilities: [], activeData },
+    getInspectionIterator: iterate,
+    getBatchIterator: () => undefined,
+    getMessageAtTime: async () => undefined,
+  } as unknown as MessagePipelineContext;
+  const moves: string[] = [];
+  const move = (name: string) => (time: Time) => {
+    moves.push(`${name} ${toMillis(time)}`);
+    update({ currentTime: time });
+  };
+  const pause = vi.fn(() => {
+    update({ isPlaying: false });
+  });
+  const { result } = renderHook(() =>
+    useMessageStep({ play: move("play"), pause, seek: move("seek") }),
+  );
+  return { step: result.current, moves, pause, update };
+}
+type Setup = { messages: number[]; at: number; isPlaying?: boolean };
+
+describe("useMessageStep", () => {
+  afterEach(() => {
+    delete mocks.cut.end;
+    mocks.listeners.clear();
+  });
+
+  it("plays to a message close by and seeks to one far away", async () => {
+    const { step, moves } = setup({ messages: [100, 180, 20_000], at: 100 });
+    act(() => {
+      step("/a", "forward");
+      step("/a", "forward");
+    });
+    await vi.waitFor(() => {
+      expect(moves).toEqual(["play 180", "seek 20000"]);
+    });
+  });
+
+  it("counts every press, but not a held key's repeats while a step is under way", async () => {
+    const { step, moves } = setup({ messages: [100, 180, 260, 340], at: 340 });
+    act(() => {
+      step("/a", "backward");
+      step("/a", "backward", { repeat: true });
+      step("/a", "backward", { repeat: false });
+    });
+    await vi.waitFor(() => {
+      expect(moves).toEqual(["seek 260", "seek 180"]);
+    });
+  });
+
+  it("pauses first and steps from where playback stopped", async () => {
+    const { step, moves, pause, update } = setup({
+      messages: [100, 180, 260],
+      at: 100,
+      isPlaying: true,
+    });
+    pause.mockImplementation(() => {
+      update({ currentTime: fromMillis(200), isPlaying: false });
+    });
+    act(() => {
+      step("/a", "forward");
+    });
+    await vi.waitFor(() => {
+      expect(moves).toEqual(["play 260"]);
+    });
+  });
+
+  it("gives way when the user goes elsewhere while it reads", async () => {
+    const { step, moves, update } = setup({ messages: [100, 180, 260], at: 100 });
+    const pipeline = mocks.pipeline.current!;
+    const read = pipeline.getInspectionIterator!;
+    pipeline.getInspectionIterator = (...args: Parameters<typeof read>) => {
+      update({ currentTime: fromMillis(50) });
+      pipeline.getInspectionIterator = read;
+      return read(...args);
+    };
+    act(() => {
+      step("/a", "forward");
+      step("/a", "forward");
+    });
+    // Only the second one, from where the user went
+    await vi.waitFor(() => {
+      expect(moves).toEqual(["play 100"]);
+    });
+  });
+
+  it("does not leave the cut", async () => {
+    const { step, moves } = setup({ messages: [100, 180, 260], at: 180 });
+    mocks.cut.end = fromMillis(200);
+    act(() => {
+      step("/a", "forward");
+      step("/a", "backward");
+    });
+    await vi.waitFor(() => {
+      expect(moves).toEqual(["seek 100"]);
+    });
+  });
+});

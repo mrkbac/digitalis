@@ -2178,7 +2178,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
     if (options?.liveHistory !== true || this.#serverControlsPlayback || !delivered) {
       return undefined;
     }
-    const end = options.end && isLessThan(options.end, delivered) ? options.end : delivered;
+    const newest = options.includeUndelivered === true ? this.#getCurrentTime() : delivered;
+    const end = options.end && isLessThan(options.end, newest) ? options.end : newest;
     // What's older than the history in memory comes from the recording, if there is one
     const inMemory = this.#history.startTime(this.#getCurrentTime());
     const recorded = this.#recorder?.startTime();

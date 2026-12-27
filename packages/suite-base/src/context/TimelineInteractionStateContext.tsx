@@ -51,6 +51,15 @@ export type TimelineInteractionStateStore = Immutable<{
   /** Visible playback time ranges reported by mounted panels. */
   panelTimeRanges: ReadonlyMap<string, PanelTimeRange>;
 
+  /** Topic each panel is about, if it is about one: the playback bar steps by its messages. */
+  panelStepTopics: ReadonlyMap<string, string>;
+
+  /** Topic to step by whichever panel is focused, if the user pinned one. */
+  pinnedStepTopic: string | undefined;
+
+  setPanelStepTopic: (panelId: string, topic: string | undefined) => void;
+  setPinnedStepTopic: (topic: string | undefined) => void;
+
   setFocusedPanel: (panelId: string) => void;
   clearFocusedPanel: (panelId: string) => void;
   setPanelTimeRange: (panelId: string, range: PanelTimeRange | undefined) => void;

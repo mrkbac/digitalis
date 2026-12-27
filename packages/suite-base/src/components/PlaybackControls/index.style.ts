@@ -46,6 +46,16 @@ export const useStyles = makeStyles()((theme) => ({
   step: {
     [`@container (max-width: ${HIDE_STEP_BELOW - 0.05}px)`]: { display: "none" },
   },
+  tools: { minWidth: 0 },
+  // Next to the step buttons, taking the room the other tools leave
+  stepBy: { flex: 1, minWidth: 0, display: "flex" },
+  // A phone's row is full: a caption over the step buttons, in the gap below the scrubber
+  stepByNarrow: {
+    position: "absolute",
+    top: theme.spacing(2.5),
+    right: theme.spacing(1),
+    maxWidth: "50%",
+  },
   scrubberWrapper: {
     position: "sticky",
     top: 0,

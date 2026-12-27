@@ -24,6 +24,10 @@ export const DIRECTION = {
   BACKWARD: -1,
 };
 
+/** The length of a plain step by time: the user's setting, or the default if that isn't usable. */
+export const stepSizeMs = (setting: number | undefined): number =>
+  typeof setting === "number" && setting > 0 ? setting : ARROW_SEEK_DEFAULT_MS;
+
 export const jumpSeek = (
   directionSign: (typeof DIRECTION)[keyof typeof DIRECTION],
   currentTime: Time,
@@ -32,16 +36,13 @@ export const jumpSeek = (
 ): Time => {
   const timeMs = toMillis(currentTime);
 
-  const correctSeekValue =
-    typeof defaultStepSize === "number" && !isNaN(defaultStepSize) && defaultStepSize > 0;
-
   let deltaMs: number;
   if (modifierKeys?.altKey === true) {
     deltaMs = ARROW_SEEK_BIG_MS;
   } else if (modifierKeys?.shiftKey === true) {
     deltaMs = ARROW_SEEK_SMALL_MS;
   } else {
-    deltaMs = correctSeekValue ? defaultStepSize : ARROW_SEEK_DEFAULT_MS;
+    deltaMs = stepSizeMs(defaultStepSize);
   }
 
   return fromMillis(timeMs + deltaMs * directionSign);

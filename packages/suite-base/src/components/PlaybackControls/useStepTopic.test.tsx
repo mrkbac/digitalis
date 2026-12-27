@@ -1,0 +1,100 @@
+/** @jest-environment jsdom */
+
+// SPDX-License-Identifier: MPL-2.0
+
+import { act, renderHook } from "@testing-library/react";
+import { useContext } from "react";
+
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
+import { TimelineInteractionStateContext } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
+
+import { useStepTopic } from "./useStepTopic";
+
+function setup(capabilities: string[] = [PLAYER_CAPABILITIES.liveHistory]) {
+  const { result } = renderHook(
+    () => ({
+      step: useStepTopic(),
+      store: useContext(TimelineInteractionStateContext)!.getState(),
+    }),
+    {
+      wrapper: ({ children }) => (
+        <MockCurrentLayoutProvider>
+          <TimelineInteractionStateProvider>
+            <MockMessagePipelineProvider
+              capabilities={capabilities}
+              topics={[
+                { name: "/camera", schemaName: "foxglove.CompressedImage" },
+                { name: "/radar", schemaName: "foxglove.CompressedImage" },
+              ]}
+            >
+              {children}
+            </MockMessagePipelineProvider>
+          </TimelineInteractionStateProvider>
+        </MockCurrentLayoutProvider>
+      ),
+    },
+  );
+  act(() => {
+    result.current.store.setPanelStepTopic("Image!a", "/camera");
+    result.current.store.setPanelStepTopic("Image!b", "/radar");
+    result.current.store.setPanelStepTopic("Image!c", "/not_in_this_recording");
+  });
+  return result;
+}
+
+describe("useStepTopic", () => {
+  afterEach(() => {
+    act(() => {
+      useShownPanelStore.setState({ shownPanelId: undefined });
+    });
+  });
+
+  it("follows the focused panel, and steps by time without one or for a panel without a topic", () => {
+    const result = setup();
+    expect(result.current.step.topic).toBeUndefined();
+    for (const [panelId, topic] of [
+      ["Image!a", "/camera"],
+      ["Image!b", "/radar"],
+      ["3D!a", undefined],
+      ["Image!c", undefined],
+    ] as const) {
+      act(() => {
+        result.current.store.setFocusedPanel(panelId);
+      });
+      expect(result.current.step).toEqual({ topic, isPinned: false });
+    }
+  });
+
+  it("keeps a pinned topic, unless the recording doesn't have it", () => {
+    const result = setup();
+    act(() => {
+      result.current.store.setFocusedPanel("Image!a");
+      result.current.store.setPinnedStepTopic("/radar");
+    });
+    expect(result.current.step).toEqual({ topic: "/radar", isPinned: true });
+    act(() => {
+      result.current.store.setPinnedStepTopic("/not_in_this_recording");
+    });
+    expect(result.current.step).toEqual({ topic: "/camera", isPinned: false });
+  });
+
+  it("follows the one panel a phone shows without a tap", () => {
+    const result = setup();
+    act(() => {
+      useShownPanelStore.setState({ shownPanelId: "Image!b" });
+    });
+    expect(result.current.step.topic).toBe("/radar");
+  });
+
+  it("steps by time while a live server controls the playback", () => {
+    const result = setup([PLAYER_CAPABILITIES.playbackControl]);
+    act(() => {
+      result.current.store.setFocusedPanel("Image!a");
+    });
+    expect(result.current.step.topic).toBeUndefined();
+  });
+});

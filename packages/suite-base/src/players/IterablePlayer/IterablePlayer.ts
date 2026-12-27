@@ -98,6 +98,8 @@ const SKIM_STEP_UP_CHECKS = 3;
 // Amount to wait until panels have had the chance to subscribe to topics before
 // we start playback
 const START_DELAY_MS = 100;
+// A step (playUntil) reads up to this much of the recording per tick, whatever the speed
+const STEP_TICK_MS = 1000;
 // Shortest pause between playback ticks (see #statePlay)
 const MIN_TICK_MS = 4;
 
@@ -366,6 +368,11 @@ export class IterablePlayer implements Player {
   }
 
   public playUntil(time: Time): void {
+    // A skimming iterator leaves messages out; a step must show the ones at its target
+    if (this.#playbackSkimInterval && !this.#isPlaying) {
+      this.seekPlayback(time);
+      return;
+    }
     this.#startPlayImpl({ untilTime: time });
   }
 
@@ -1495,6 +1502,9 @@ export class IterablePlayer implements Player {
       rangeMillis = this.#lastRangeMillis * 0.9 + rangeMillis * 0.1;
     }
     this.#lastRangeMillis = rangeMillis;
+    if (this.#untilTime) {
+      rangeMillis = Math.max(rangeMillis, STEP_TICK_MS);
+    }
 
     if (!this.#currentTime) {
       throw new Error("Invariant: Tried to play with no current time.");
