@@ -164,6 +164,32 @@ describe("CustomDatasetsBuilderImpl", () => {
     expect(pairs(builder).map(([x]) => x)).toEqual([1, 5, 5.5, 6, 7]);
   });
 
+  it("measures the values whose x is in the range, in any order", () => {
+    // GIVEN x values that go back and forth, and y values with one more message than x has
+    const builder = build();
+    const xs = [5, 1, 9, 2];
+    builder.updateData([
+      { type: "append-full-x", items: values([1, 2, 3, 4], (t) => xs[t - 1]!) },
+      { type: "append-full", series: key, items: values([0, 1, 2, 3, 4], (t) => 10 * t) },
+    ]);
+
+    // WHEN x from 1 to 5 is measured
+    const stats = builder.getRangeStats({ min: 1, max: 5 });
+
+    // THEN 10, 20 and 40 count, but not the value without an x
+    expect(stats).toEqual([
+      {
+        configIndex: 0,
+        count: 3,
+        min: 10,
+        max: 40,
+        mean: 70 / 3,
+        rms: Math.sqrt(700),
+        std: expect.closeTo(Math.sqrt(1400 / 9), 12) as number,
+      },
+    ]);
+  });
+
   it("pairs the x and y values of one batch before thinning either", () => {
     // GIVEN a budget of 1 row per stream and one batch with x and y for six messages
     const builder = build({}, 1);

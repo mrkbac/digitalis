@@ -463,6 +463,76 @@ describe("TimestampDatasetsBuilderImpl", () => {
     expect(builder.getCsvData()[0]!.data.map((item) => item.y)).toEqual([10, 15, NaN, 1, 2]);
   });
 
+  it.each([
+    ["mean", [0, NaN, 0, 0.5, 1, 1]],
+    ["rms", [0, NaN, 0, Math.sqrt(0.5), 1, 1]],
+    ["stdDev", [NaN, NaN, NaN, 0.5, 0, 0]],
+  ] as const)("restarts the rolling %s after an infinite sample", (rollingFunction, expected) => {
+    // GIVEN the logarithm of 1, 0, 1, e, e, e
+    const ys = [0, -Infinity, 0, 1, 1, 1];
+    const builder = build([seriesItem("0", { smoothing: 2, rollingFunction })]);
+    builder.applyAction({
+      type: "append-full",
+      series: key,
+      items: items(range(0, 6), (x) => ys[x]!),
+    });
+
+    // WHEN smoothed over 2 samples
+    const actual = builder.getCsvData()[0]!.data.map((item) => item.y);
+
+    // THEN only the infinite sample is a gap
+    expect(actual.map((y) => Number(y.toFixed(12)))).toEqual(
+      expected.map((y) => Number(y.toFixed(12))),
+    );
+  });
+
+  it("keeps integrating after an infinite sample", () => {
+    const ys = [1, 1, -Infinity, 1, 1];
+    const builder = build([seriesItem("0", { path: "/topic.value.@integral" })]);
+    builder.applyAction({
+      type: "append-full",
+      series: key,
+      items: items(range(0, 5), (x) => ys[x]!),
+    });
+    expect(builder.getCsvData()[0]!.data.map((item) => item.y)).toEqual([0, 1, 1, 1, 2]);
+  });
+
+  it("measures the plotted values between two times without building export rows", () => {
+    // GIVEN preloaded and live rows of a smoothed series, one that is off and one that ends early
+    const builder = build([
+      seriesItem("0", { smoothing: 2 }),
+      seriesItem("1", { enabled: false }),
+      seriesItem("2"),
+    ]);
+    builder.applyAction({ type: "append-full", series: key, items: items([1, 2, 3]) });
+    builder.applyAction({ type: "append-current", series: key, items: items([4, 5]) });
+    for (const other of ["1", "2"]) {
+      builder.applyAction({
+        type: "append-full",
+        series: other as SeriesConfigKey,
+        items: items([1]),
+      });
+    }
+    const getCsvData = vi.spyOn(builder, "getCsvData");
+
+    // WHEN 2 s to 4 s is measured
+    const stats = builder.getRangeStats({ min: 2, max: 4 });
+
+    // THEN the averages 1.5, 2.5 and 3.5 count
+    expect(stats).toEqual([
+      {
+        configIndex: 0,
+        count: 3,
+        min: 1.5,
+        max: 3.5,
+        mean: 2.5,
+        rms: Math.sqrt((1.5 ** 2 + 2.5 ** 2 + 3.5 ** 2) / 3),
+        std: Math.sqrt(2 / 3),
+      },
+    ]);
+    expect(getCsvData).not.toHaveBeenCalled();
+  });
+
   it("extends cached derived values on append like a full recompute", () => {
     // GIVEN a derivative with smoothing, loaded in several batches with redraws in between
     const config = [seriesItem("0", { path: "/topic.value.@derivative", smoothing: 4 })];

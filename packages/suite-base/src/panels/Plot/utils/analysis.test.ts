@@ -61,6 +61,19 @@ describe("computeSpectrum", () => {
     expect(spectrum.x[argMax(spectrum.y)]).toBeCloseTo(12, 0);
   });
 
+  it.each([255, 256, 257])("keeps the taller of two tones the tallest over %d samples", (n) => {
+    // 100 Hz, where the sample times are not exact in floating point
+    const xs = Array.from({ length: n }, (_, i) => i / 100);
+    const low = sine(xs, 6.25, 0.6);
+    const ys = sine(xs, 43.75, 1).map((y, i) => y + low[i]!);
+
+    const spectrum = computeSpectrum(Float64Array.from(xs), ys, 0, n)!;
+
+    const peak = argMax(spectrum.y);
+    expect(spectrum.x[peak]).toBeCloseTo(43.75, 0);
+    expect(spectrum.y[peak]).toBeGreaterThan(0.95);
+  });
+
   it("skips NaN rows and rows outside the range", () => {
     const xs = Float64Array.from({ length: 300 }, (_, i) => i / 100);
     const ys = sine([...xs], 4, 1);

@@ -87,7 +87,9 @@ export function computeSpectrum(
   const span = tx[tx.length - 1]! - tx[0]!;
   // Gaps are interpolated over, so a long gap smears low frequencies; zoom the plot to a
   // gap-free range for a clean spectrum.
-  const count = Math.min(Math.floor(span / diffs[diffs.length >> 1]!) + 1, maxSamples);
+  // Rounded: with one grid point too few, the points drift between samples, which flattens
+  // high frequencies.
+  const count = Math.min(Math.round(span / diffs[diffs.length >> 1]!) + 1, maxSamples);
   const dt = span / (count - 1);
 
   let size = 1;

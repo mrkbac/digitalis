@@ -39,6 +39,25 @@ describe("computeRangeStats", () => {
     });
   });
 
+  it("gives the same standard deviation far from zero", () => {
+    // GIVEN the same small variation around zero and around a large offset
+    const values = [0, 0.125, 0.25];
+    const [near, far] = [0, 1_770_000_000].map((offset, i) =>
+      dataset(
+        i,
+        values.map((y, x) => [x, offset + y]),
+      ),
+    );
+
+    // WHEN both are measured
+    const stats = computeRangeStats([near!, far!], { min: 0, max: 2 });
+
+    // THEN the offset does not change the spread
+    const std = Math.sqrt((2 * 0.125 ** 2) / 3);
+    expect(stats[0]!.std).toBeCloseTo(std, 12);
+    expect(stats[1]!.std).toBeCloseTo(std, 12);
+  });
+
   it("skips line breaks and series without samples in the range", () => {
     // GIVEN one series with a NaN line break and one that ends before the range
     const datasets = [
