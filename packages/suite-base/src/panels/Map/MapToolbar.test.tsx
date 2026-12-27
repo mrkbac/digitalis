@@ -4,15 +4,19 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import { enqueueSnackbar } from "notistack";
 import "@testing-library/jest-dom/vitest";
 
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import { panelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
 
 import { CursorCoordinates, type MapExportSource, MapToolbar } from "./MapToolbar";
 import type { SavedMeasurement } from "./measure";
 
+vi.mock("notistack", () => ({ enqueueSnackbar: vi.fn() }));
+vi.mock("@digitalis/suite-base/util/download", () => ({ downloadFiles: vi.fn() }));
 vi.mock("maplibre-gl", () => ({
   NavigationControl: class {
     #element = document.createElement("div");
@@ -103,7 +107,7 @@ const PANEL_ID = "map!a";
 const exportSource: MapExportSource = {
   isLoading: () => false,
   isEmpty: () => true,
-  read: () => ({ tracks: [], features: [] }),
+  read: async () => ({ data: { tracks: [], features: [] }, thinnedTopics: [] }),
   toPng: async () => new Blob(),
 };
 
@@ -383,6 +387,39 @@ describe("MapToolbar context menu", () => {
     setup({ ...exportSource, isEmpty: () => false, isLoading: () => true });
     const kml = panelMenuItems(PANEL_ID).find(({ button }) => button.id === "mapDownloadKml");
     expect(kml?.disabled).toBe(true);
+  });
+
+  it("tells when a download fails or lacks positions", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const downloadGpx = () => {
+      panelMenuItems(PANEL_ID)
+        .find(({ button }) => button.id === "mapDownloadGpx")
+        ?.onClick();
+    };
+    const read = vi.fn<MapExportSource["read"]>();
+    setup({ ...exportSource, isEmpty: () => false, read });
+
+    read.mockRejectedValueOnce(new Error("The recording closed"));
+    downloadGpx();
+    await vi.waitFor(() => {
+      expect(enqueueSnackbar).toHaveBeenLastCalledWith(
+        "The download failed: The recording closed",
+        { variant: "error" },
+      );
+    });
+
+    const segments = [[{ position: [1, 2], time: undefined }]];
+    read.mockResolvedValueOnce({
+      data: { tracks: [{ name: "/gps/fix", color: "#ff0000", segments }], features: [] },
+      thinnedTopics: ["/gps/fix"],
+    });
+    downloadGpx();
+    await vi.waitFor(() => {
+      expect(enqueueSnackbar).toHaveBeenLastCalledWith(expect.stringContaining("/gps/fix"), {
+        variant: "warning",
+      });
+    });
+    expect(downloadFiles).toHaveBeenCalledTimes(1);
   });
 
   it("goes to entered coordinates and pins them, but not to something else", () => {

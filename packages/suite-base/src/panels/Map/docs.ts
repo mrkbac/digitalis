@@ -201,6 +201,7 @@ const docs: PanelDocs = {
       title: "Downloaded files",
       items: [
         ["Tracks", "Contain every loaded fix, also where the map draws fewer points."],
+        ["Long live tracks", "Past a million positions, some are left out. The map tells you."],
         ["GeoJSON topics", "Contain what the map shows at the current time."],
         ["Positions without a fix", "Are left out; the track continues in a new segment."],
         ["Altitude", "Is written as recorded, usually above the WGS 84 ellipsoid, not sea level."],
