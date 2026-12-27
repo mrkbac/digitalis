@@ -82,6 +82,13 @@ export async function* mergeSequentialIterators<T extends IteratorResult>(
     nextSourceIndex++;
   }
 
+  /** With nothing left to yield, activate pending sources until one has data (some may be empty). */
+  async function activateUntilData(): Promise<void> {
+    while (heap.isEmpty() && nextSourceIndex < sourcesWithTime.length) {
+      await activateNextSource();
+    }
+  }
+
   try {
     // Start sources without time info eagerly.
     for (const source of sourcesWithoutTime) {
@@ -116,11 +123,7 @@ export async function* mergeSequentialIterators<T extends IteratorResult>(
       }
     }
 
-    // If the initial source(s) were empty, advance through pending sources until
-    // we find one with data or exhaust all sources.
-    while (heap.isEmpty() && nextSourceIndex < sourcesWithTime.length) {
-      await activateNextSource();
-    }
+    await activateUntilData();
 
     while (!heap.isEmpty()) {
       const node = heap.pop()!;
@@ -149,10 +152,7 @@ export async function* mergeSequentialIterators<T extends IteratorResult>(
         heap.push({ value, iterator: node.iterator, time: getTime(value) ?? node.time });
       } else {
         activeIterators.delete(node.iterator);
-        if (heap.isEmpty() && nextSourceIndex < sourcesWithTime.length) {
-          // Heap is empty but timed sources remain; activate the next one.
-          await activateNextSource();
-        }
+        await activateUntilData();
       }
     }
   } finally {
