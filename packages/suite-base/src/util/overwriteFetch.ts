@@ -23,8 +23,8 @@ export default function overwriteFetch(): void {
   // https://github.com/DefinitelyTyped/DefinitelyTyped/pull/66824#issuecomment-1753778002
   global.fetch = async (input, init) => {
     // Use this replacement error instead of the original one, because this one will have the correct stack trace.
-    // eslint-disable-next-line @typescript-eslint/no-base-to-string
-    const replacementError = new TypeError(`Failed to fetch: ${input}`);
+    const url = input instanceof Request ? input.url : String(input);
+    const replacementError = new TypeError(`Failed to fetch: ${url}`);
     return await originalFetch(input, init).catch((error: unknown) => {
       if (error instanceof Error && error.message === "Failed to fetch") {
         throw replacementError;

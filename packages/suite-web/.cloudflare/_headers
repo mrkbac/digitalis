@@ -40,3 +40,6 @@
 /sw-worker-owners.js
     ! Cache-Control
     Cache-Control: no-cache
+/sw-offline-copy.js
+    ! Cache-Control
+    Cache-Control: no-cache
