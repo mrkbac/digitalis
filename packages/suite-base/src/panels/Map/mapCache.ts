@@ -341,6 +341,8 @@ async function download(
       });
     }
   };
+  // Asked first: the answer changes when another request finds the extension gone
+  const isProxied = needsHttpProxy(url);
   const response = await proxiedFetch(url, init);
   if (!response.ok) {
     // Gone, or no longer allowed
@@ -352,7 +354,7 @@ async function download(
   const data = await response.arrayBuffer();
   // Proxy extension 1.4 and older don't say where a response came from (its `url` is empty). They
   // load http:// servers, usually local or self-hosted, so the requested address counts for those.
-  const source = response.url || (needsHttpProxy(url) ? url : "");
+  const source = response.url || (isProxied ? url : "");
   const now = Date.now();
   const expires = expiryOf(response.headers, now);
   // A login or error page answered with status 200 is not a tile

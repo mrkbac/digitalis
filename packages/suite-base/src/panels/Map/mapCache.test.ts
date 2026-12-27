@@ -238,6 +238,16 @@ describe("loadMapResource", () => {
     expect(await load(PROXIED)).toBe("tile");
   });
 
+  it("doesn't save a proxied tile that a redirect loaded from a provider that forbids it", async () => {
+    const response = answer("tile", { "Cache-Control": "max-age=60" });
+    Object.defineProperty(response, "url", { value: "https://tile.openstreetmap.org/1/2/3.png" });
+    fetchMock.mockResolvedValueOnce(response);
+    expect(await load(PROXIED)).toBe("tile");
+    await settle();
+    offline();
+    await expect(load(PROXIED)).rejects.toThrow("Failed to fetch");
+  });
+
   it("forgets a tile the server no longer has", async () => {
     fetchMock.mockResolvedValueOnce(answer("tile"));
     await load();
