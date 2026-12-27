@@ -1813,6 +1813,12 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     [dataBounds, fitTo],
   );
 
+  const pauseFollowing = useCallback(() => {
+    if (configRef.current.followTopic !== "") {
+      followCamera?.pause();
+    }
+  }, [configRef, followCamera]);
+
   const openFile = useCallback(() => {
     const open = async () => {
       const [picked] = await showOpenFilePicker({
@@ -1845,14 +1851,14 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             ],
       }));
       didInitialFitRef.current = true;
-      followCamera?.pause();
+      pauseFollowing();
       fitTo(new LngLatBounds(...opened.bounds), 600);
     };
     setOpenFileError(undefined);
     open().catch((error: unknown) => {
       setOpenFileError(toError(error).message);
     });
-  }, [fitTo, followCamera]);
+  }, [fitTo, pauseFollowing]);
 
   // First data without a saved view: frame it, re-fitting while the recording streams in,
   // until the user takes over or loading settles.
@@ -1877,12 +1883,6 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       clearTimeout(timer);
     };
   }, [dataSize, fitToData, map]);
-
-  const pauseFollowing = useCallback(() => {
-    if (configRef.current.followTopic !== "") {
-      followCamera?.pause();
-    }
-  }, [configRef, followCamera]);
 
   const goTo = useCallback(
     (center: [number, number]) => {
