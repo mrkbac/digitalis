@@ -594,6 +594,74 @@ describe("TransformTree", () => {
       ]);
     });
 
+    it("keeps transforms from before a window that another topic or a later window has", () => {
+      // b -> a from one topic, read as a whole; another topic has b -> c, loaded from 30 s on
+      const tree = complete();
+      tree.addTransform("b", "a", 0n, at(0), 0n);
+      tree.addTransform("b", "a", 10n * sec, at(10), 10n * sec);
+      tree.addTransform("b", "a", 40n * sec, at(40), 40n * sec);
+      const middle = complete();
+      middle.addTransform("b", "c", 20n * sec, at(20), 20n * sec);
+      middle.addTransform("b", "c", 28n * sec, at(28), 28n * sec);
+      tree.prepend(middle);
+
+      const seen = [5n, 15n, 25n, 45n].map((t) => {
+        const x = xAt(tree, "b", t * sec);
+        return [tree.frame("b")!.parent()?.id, x];
+      });
+      expect(seen).toEqual([
+        ["a", 0],
+        ["a", 10],
+        ["c", 20],
+        ["a", 40],
+      ]);
+      expect(tree.frame("b")!.transformsSize()).toBe(5);
+    });
+
+    it("keeps the parents of a seek's transforms when later windows show what came between", () => {
+      // The parent of b per second; the end is read first, then seeks go to 11 s and 2 s
+      const parents = Array.from("aaacccaaaaaaccccaaaaaaaaaa");
+      const add = (to: TransformTree, t: number) => {
+        to.addTransform("b", parents[t]!, BigInt(t) * sec, at(t), BigInt(t) * sec);
+      };
+      const tree = complete();
+      for (let t = 20; t < parents.length; t++) {
+        add(tree, t);
+      }
+      [10, 11, 1, 2].forEach((t) => {
+        add(tree, t);
+      });
+      for (const [from, to] of [
+        [8, 20],
+        [0, 8],
+      ] as const) {
+        const earlier = complete();
+        for (let t = from; t < to; t++) {
+          add(earlier, t);
+        }
+        tree.prepend(earlier);
+      }
+      // Seeks after loading, to where the kept history was split
+      add(tree, 11);
+      add(tree, 12);
+
+      const seen = parents.map((_parent, t) => {
+        const x = xAt(tree, "b", BigInt(t) * sec);
+        return [tree.frame("b")!.parent()?.id, x];
+      });
+      expect(seen).toEqual(parents.map((parent, t) => [parent, t]));
+    });
+
+    it("removes a transform without a receive time after a return to the same parent", () => {
+      const tree = complete();
+      tree.addTransform("b", "a", 10n * sec, at(10), 10n * sec);
+      tree.addTransform("b", "c", 20n * sec, at(20), 20n * sec);
+      tree.addTransform("b", "a", 30n * sec, at(30), 30n * sec);
+      tree.addTransform("b", "a", 0n, at(0));
+      tree.removeTransform("b", "a", 0n);
+      expect(tree.frame("b")!.transformsSize()).toBe(3);
+    });
+
     it("reparents in receive order, also to a transform with an older stamp", () => {
       const tree = complete();
       tree.addTransform("b", "c", 10n * sec, at(10), 10n * sec);

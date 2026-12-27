@@ -29,6 +29,12 @@ const tempMatrix = mat4Identity();
 
 const FALLBACK_FRAME_ID = Symbol("FALLBACK_FRAME_ID");
 
+/**
+ * Above this, a transform read out of order no longer splits another parent's period. Topics that
+ * keep fighting over a frame's parent would make a period per transform, which gets slow.
+ */
+const MAX_SPLIT_PARENT_PERIODS = 1000;
+
 /** When a history's first transform was received (its stamp for one always received) */
 function firstReceived(history: TransformHistory): Time {
   return history.receiveTimeAt(0) ?? history.timeAt(0);
@@ -234,21 +240,31 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
     if (!last) {
       return dropped;
     }
+    // Transforms this frame has from the earlier window's span: from a seek's read, or another topic
+    const overlapping: typeof segments = [];
     if (!this.#parent) {
       this.#parent = last.parent;
       this.#transforms.prepend(last.transforms);
     } else {
-      const first = this.#earlier[0] ?? { parent: this.#parent, transforms: this.#transforms };
-      if (first.parent === last.parent) {
+      const own = [...this.#earlier, { parent: this.#parent, transforms: this.#transforms }];
+      const first = own[0]!;
+      const newest = last.transforms.receiveTimeAt(last.transforms.size() - 1);
+      const isOneParent =
+        segments.length === 0 &&
+        first.parent === last.parent &&
+        (own.length === 1 || newest == undefined || firstReceived(own[1]!.transforms) > newest);
+      if (isOneParent) {
         first.transforms.prepend(last.transforms);
       } else {
-        // What a seek's read put here from the earlier window's span, before `last`'s parent took
-        // over, is in the earlier window too: left here, both parents' times would overlap
-        const newest = last.transforms.receiveTimeAt(last.transforms.size() - 1);
-        if (newest != undefined && first.transforms.receiveTimeAt(0) != undefined) {
-          first.transforms.removeFirst(first.transforms.receivedCount(newest));
-        }
         segments.push(last);
+        if (this.#visibility.complete && newest != undefined) {
+          for (const { parent, transforms } of own) {
+            const count = transforms.receivedCount(newest);
+            if (count > 0) {
+              overlapping.push({ parent, transforms: transforms.splitFirst(count) });
+            }
+          }
+        }
       }
     }
     if (!this.#visibility.complete) {
@@ -259,8 +275,19 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
       transforms.setKeepEvery(this.#keepEvery);
     }
     this.#earlier = [...segments, ...this.#earlier];
-    // A seek's read may have put transforms in the earlier window's span
     this.#orderSegments();
+    // Now that the parents of the span are known, each goes where it belongs
+    for (const { parent, transforms } of overlapping) {
+      for (let i = 0; i < transforms.size(); i++) {
+        const time = transforms.timeAt(i);
+        const receiveTime = transforms.receiveTimeAt(i);
+        const transform = transforms.transformAt(i, tempTransform);
+        if (!this.addEarlierTransform(parent, time, transform, receiveTime)) {
+          this.setParent(parent);
+          this.#transforms.set(time, transform, receiveTime);
+        }
+      }
+    }
     return dropped;
   }
 
@@ -360,8 +387,22 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
     }
     const at = this.#earlier[i];
     const after = this.#earlier[i + 1] ?? { parent: this.#parent, transforms: this.#transforms };
+    const receivedAt = at && at.parent !== parent ? at.transforms.receivedCount(key) : 0;
     if (at?.parent === parent) {
       at.transforms.set(time, transform, receiveTime);
+    } else if (
+      at &&
+      receivedAt < at.transforms.size() &&
+      this.#earlier.length < MAX_SPLIT_PARENT_PERIODS
+    ) {
+      // In the middle of another parent's period, which goes on after this transform
+      const before = { parent: at.parent, transforms: at.transforms.splitFirst(receivedAt) };
+      const between = new TransformHistory();
+      for (const history of [before.transforms, between]) {
+        history.setKeepEvery(this.#keepEvery);
+      }
+      between.set(time, transform, receiveTime);
+      this.#earlier.splice(i, 0, before, { parent, transforms: between });
     } else if (after.parent === parent) {
       after.transforms.set(time, transform, receiveTime);
     } else {

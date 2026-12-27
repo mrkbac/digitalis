@@ -247,6 +247,22 @@ export class TransformHistory {
     this.#shrink();
   }
 
+  /** Moves the first `count` samples to a history of their own */
+  public splitFirst(count: number): TransformHistory {
+    const first = new TransformHistory();
+    if (count > 0) {
+      first.#base = this.#base;
+      first.#receiveBase = this.#receiveBase;
+      first.#buffer = this.#data.slice(0, count * STRIDE);
+      first.#data = first.#buffer;
+      first.#size = count;
+      // Its newest sample is a kept one: the next set() appends
+      first.#headInputs = 1;
+      this.removeFirst(count);
+    }
+    return first;
+  }
+
   /**
    * Removes samples older than `duration` ns before the newest one, keeping the newest sample at or
    * before the window start so lookups inside the window still interpolate from it.
