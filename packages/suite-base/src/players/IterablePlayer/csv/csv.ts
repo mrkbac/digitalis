@@ -177,7 +177,7 @@ export function toFieldNames(header: readonly string[]): string[] {
 export type TimeFormat = { type: "date" } | { type: "number"; nsPerUnit: bigint };
 
 const TIME_NAME_RE = /^(time|timestamp|stamp|ts|t|datetime|date|header_stamp)$/i;
-const UNIT_SUFFIX_RE = /[_\s([]*(ns|us|µs|ms|s|sec|secs|seconds)[)\]]?$/i;
+const UNIT_SUFFIX_RE = /([_\s([]*)(ns|us|µs|ms|s|sec|secs|seconds)[)\]]?$/i;
 const NS_PER_UNIT: Record<string, bigint> = {
   ns: 1n,
   us: 1_000n,
@@ -200,8 +200,11 @@ export function isTimeName(header: string): boolean {
  * otherwise from the magnitude of the first value assuming a Unix epoch time.
  */
 export function numericTimeFormat(header: string, firstValue: number): TimeFormat {
-  const unit = UNIT_SUFFIX_RE.exec(header.trim())?.[1]?.toLowerCase();
-  if (unit != undefined && NS_PER_UNIT[unit] != undefined) {
+  const [, separator, suffix] = UNIT_SUFFIX_RE.exec(header.trim()) ?? [];
+  const unit = suffix?.toLowerCase();
+  // A bare "s" ends plain names too ("ts", "timestamps"), so it needs a separator to be a unit
+  const isUnit = unit !== "s" || separator !== "";
+  if (unit != undefined && isUnit && NS_PER_UNIT[unit] != undefined) {
     return { type: "number", nsPerUnit: NS_PER_UNIT[unit] };
   }
   const abs = Math.abs(firstValue);

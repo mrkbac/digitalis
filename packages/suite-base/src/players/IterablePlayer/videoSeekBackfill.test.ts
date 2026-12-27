@@ -235,6 +235,18 @@ describe("readVideoGopForSeekTarget", () => {
     expect(source.reads).toHaveLength(2);
   });
 
+  it("hands the seek's abort signal to the read, so a stalled read can be stopped", async () => {
+    const keyframe = frame(10, 0xff);
+    const target = frame(30, 0x01);
+    const source = fakeSource([keyframe, target]);
+    mockKeyframes();
+    const controller = new AbortController();
+
+    await readVideoGopForSeekTarget(target, source, () => controller.signal);
+
+    expect(source.reads[0]?.abort).toBe(controller.signal);
+  });
+
   it("does not read further windows once aborted", async () => {
     const target = frame(0, 0x01, "h265", 100);
     const source = fakeSource([frame(0, 0xff, "h265", 1), target]);

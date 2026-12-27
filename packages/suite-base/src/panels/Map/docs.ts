@@ -12,11 +12,12 @@ export const DEMO_TOPIC = WORLD.gps;
 
 // A topic and layers chosen so the guide lists the per-topic, custom-source, and elevation fields.
 const topic = { name: "Each topic", schemaName: "sensor_msgs/NavSatFix" };
+const framedTopic = { name: "Odometry topics", schemaName: "nav_msgs/Odometry" };
 const layer = { visible: true, opacity: 1 };
 
 const docs: PanelDocs = {
   intro:
-    "Shows GPS tracks and GeoJSON on a map, with terrain, custom tile layers, and measuring tools.",
+    "Shows GPS tracks, odometry, planned paths and GeoJSON on a map, with terrain, custom tile layers, and measuring tools.",
   schemas: MAP_SCHEMAS,
   buttons: Object.values(MAP_BUTTONS),
   settings: (config) =>
@@ -24,6 +25,7 @@ const docs: PanelDocs = {
       {
         ...normalizeConfig(undefined),
         followTopic: topic.name,
+        shownFramedTopics: [framedTopic.name],
         topicColors: { [topic.name]: "#4e98e2" },
         topicStyles: { [topic.name]: { colorBy: "path" } },
         layers: [
@@ -43,10 +45,17 @@ const docs: PanelDocs = {
             terrain: true,
             label: "Elevation",
           },
+          {
+            ...layer,
+            id: "file",
+            source: "custom",
+            custom: { kind: "geodata", url: "https://example.com/route.gpx" },
+            label: "GeoJSON, GPX or KML file",
+          },
         ],
         ...config,
       },
-      [topic],
+      [topic, framedTopic],
       [],
       new Map(),
     ),
@@ -116,7 +125,37 @@ const docs: PanelDocs = {
     },
     {
       title: "Measure a distance",
-      steps: ["Click **Measure distance and area**.", "Place points along the path on the map."],
+      steps: [
+        "Click **Measuring tools**.",
+        "Click **Measure distance and area**.",
+        "Place points along the path on the map.",
+      ],
+    },
+    {
+      title: "Find a place by its coordinates",
+      steps: [
+        "Open the panel's **More** menu.",
+        "Click **Go to coordinates…** and paste coordinates, a plus code or a map link.",
+        "The map moves there and pins the place.",
+      ],
+    },
+    {
+      title: "Compare with a planned route",
+      intro: "Show a GeoJSON, GPX or KML file next to the recorded track.",
+      steps: [
+        "Open the panel's **More** menu and click **Open GeoJSON, GPX or KML…**.",
+        "Pick the file. A new one becomes the top layer in **Settings › Map layers**.",
+        "Set its **Color** there, for files that bring no colors.",
+      ],
+    },
+    {
+      title: "Show odometry and planned paths",
+      intro: "Compare where the robot thinks it is, and where it plans to go, with its GPS track.",
+      steps: [
+        "Turn on the odometry or path topic in **Settings › Topics**; these start hidden.",
+        "The map says so if the data has no link between the robot's frames and GPS.",
+        "Check how far the two are apart under **Placed by GPS**.",
+      ],
     },
     {
       title: "Open a track in QGIS or Google Earth",
@@ -131,9 +170,38 @@ const docs: PanelDocs = {
   ],
   sections: [
     {
+      title: "Placing odometry and paths",
+      items: [
+        [
+          "What it needs",
+          "GPS fixes that name the antenna's frame, transforms from the topic's frame to that frame, and a robot that moved some 10 m.",
+        ],
+        [
+          "How it works",
+          "The antenna's path in the transforms is laid over its fixes. No axis is assumed to point east or north.",
+        ],
+        ["Drift", "Stays visible: the whole track is moved and turned, never bent to fit."],
+      ],
+    },
+    {
+      title: "Offline",
+      items: [
+        [
+          "Seen areas",
+          "Map areas you have looked at may stay available without a connection. It depends on the map server's rules and the free space.",
+        ],
+        [
+          "Not available offline",
+          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use, and maps from this site. PMTiles and GeoTIFF files aren't saved either. OpenFreeMap works.",
+        ],
+        ["Clear saved maps", "Sign out, or use **Clear offline maps** in **Map layers**."],
+      ],
+    },
+    {
       title: "Downloaded files",
       items: [
         ["Tracks", "Contain every loaded fix, also where the map draws fewer points."],
+        ["Long live tracks", "Past a million positions, some are left out. The map tells you."],
         ["GeoJSON topics", "Contain what the map shows at the current time."],
         ["Positions without a fix", "Are left out; the track continues in a new segment."],
         ["Altitude", "Is written as recorded, usually above the WGS 84 ellipsoid, not sea level."],

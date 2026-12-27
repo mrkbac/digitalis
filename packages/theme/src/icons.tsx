@@ -39,6 +39,7 @@ import {
   ChartSpline,
   Check,
   CircleStop,
+  Compass,
   Video,
   ChevronDown,
   ChevronLeft,
@@ -246,6 +247,7 @@ export const CodeIcon = /* @__PURE__ */ createIcon("Code", Code);
 export const CollapseAllIcon = /* @__PURE__ */ createIcon("CollapseAll", ChevronsDownUp);
 export const ComputerIcon = /* @__PURE__ */ createIcon("Computer", Monitor);
 export const ConnectedIcon = /* @__PURE__ */ createIcon("Connected", Plug);
+export const CompassIcon = /* @__PURE__ */ createIcon("Compass", Compass);
 export const CopyIcon = /* @__PURE__ */ createIcon("Copy", Copy);
 export const CubeIcon = /* @__PURE__ */ createIcon("Cube", Box);
 export const CutIcon = /* @__PURE__ */ createIcon("Cut", Scissors);

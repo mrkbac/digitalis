@@ -4,15 +4,30 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import { enqueueSnackbar } from "notistack";
 import "@testing-library/jest-dom/vitest";
 
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
+import { panelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
 
 import { CursorCoordinates, type MapExportSource, MapToolbar } from "./MapToolbar";
 import type { SavedMeasurement } from "./measure";
 
+vi.mock("notistack", () => ({ enqueueSnackbar: vi.fn() }));
+vi.mock("@digitalis/suite-base/util/download", () => ({ downloadFiles: vi.fn() }));
 vi.mock("maplibre-gl", () => ({
+  NavigationControl: class {
+    #element = document.createElement("div");
+    public onAdd() {
+      this.#element.innerHTML = `<button title="Reset"></button>`;
+      return this.#element;
+    }
+    public onRemove() {
+      this.#element.remove();
+    }
+  },
   Marker: class {
     #at: [number, number] = [0, 0];
     #element = document.createElement("div");
@@ -52,6 +67,9 @@ function fakeMap() {
     removeControl: vi.fn(),
     getCanvasContainer: () => container,
     getContainer: () => container,
+    getZoom: () => 10,
+    getMinZoom: () => 0,
+    getMaxZoom: () => 22,
     doubleClickZoom: { enable: vi.fn(), disable: vi.fn() },
     getLayer: (): unknown => undefined,
     getTerrain: () => undefined,
@@ -82,11 +100,14 @@ function fakeMap() {
   return { map: map as unknown as MapLibreMap, click, emit, setHandle, container };
 }
 
+const onGoTo = vi.fn();
+const PANEL_ID = "map!a";
+
 /** A panel without data */
 const exportSource: MapExportSource = {
   isLoading: () => false,
   isEmpty: () => true,
-  read: () => ({ tracks: [], features: [] }),
+  read: async () => ({ data: { tracks: [], features: [] }, thinnedTopics: [] }),
   toPng: async () => new Blob(),
 };
 
@@ -102,6 +123,8 @@ describe("MapToolbar result card", () => {
           showCoordinates={false}
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
+          onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
           onFitToData={undefined}
           exportSource={exportSource}
           savedMeasurements={[]}
@@ -109,9 +132,8 @@ describe("MapToolbar result card", () => {
         />
       </ThemeProvider>,
     );
-    // jsdom has no layout, so the tools are folded into one button
     fireEvent.click(screen.getByRole("button", { name: "Measuring tools" }));
-    fireEvent.click(screen.getByRole("button", { name: "Measure distance and area" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Measure distance and area" }));
     return { click, setMeasureData };
   }
 
@@ -162,12 +184,71 @@ describe("MapToolbar result card", () => {
   });
 });
 
+describe("MapToolbar measuring tools", () => {
+  function setup() {
+    const { map, click } = fakeMap();
+    render(
+      <ThemeProvider isDark>
+        <MapToolbar
+          map={map}
+          units="metric"
+          showCoordinates={false}
+          setMeasureData={vi.fn()}
+          measuringRef={{ current: false }}
+          onFitToData={undefined}
+          onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
+          exportSource={exportSource}
+          savedMeasurements={[]}
+          saveMeasurements={vi.fn()}
+        />
+      </ThemeProvider>,
+    );
+    const toolsButton = () => screen.getByRole("button", { name: "Measuring tools" });
+    const pick = (name: string) => {
+      fireEvent.click(toolsButton());
+      fireEvent.click(screen.getByRole("menuitemcheckbox", { name }));
+    };
+    return { click, toolsButton, pick };
+  }
+
+  it("marks the button while a tool is on, and turns it off from the card or the menu", () => {
+    const { toolsButton, pick } = setup();
+    expect(toolsButton()).toHaveAttribute("aria-pressed", "false");
+
+    pick("Measure angle");
+    expect(toolsButton()).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Stop measuring" }));
+    expect(toolsButton()).toHaveAttribute("aria-pressed", "false");
+
+    pick("Pin points");
+    pick("Pin points");
+    expect(toolsButton()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("says what height needs without terrain, and offers to clear only what is there", () => {
+    const { click, toolsButton, pick } = setup();
+    fireEvent.click(toolsButton());
+    const height = screen.getByRole("menuitemcheckbox", { name: /^Measure height difference/ });
+    expect(height).toHaveAttribute("aria-disabled", "true");
+    expect(height).toHaveTextContent("Turn on 3D terrain");
+    expect(screen.queryByRole("menuitem", { name: "Clear all measurements" })).toBeNull();
+    fireEvent.keyDown(height, { key: "Escape" });
+
+    pick("Pin points");
+    click(1, 1);
+    fireEvent.click(toolsButton());
+    expect(screen.getByRole("menuitem", { name: "Clear all measurements" })).toBeInTheDocument();
+  });
+});
+
 describe("MapToolbar context menu", () => {
   function setup(source = exportSource) {
     const { map, container, ...pointer } = fakeMap();
     const setMeasureData = vi.fn();
     const panel = document.createElement("div");
     panel.className = PANEL_ROOT_CLASS_NAME;
+    panel.dataset.panelId = PANEL_ID;
     const root = document.createElement("div");
     panel.append(container, root);
     document.body.append(panel);
@@ -179,6 +260,8 @@ describe("MapToolbar context menu", () => {
           showCoordinates={false}
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
+          onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
           onFitToData={undefined}
           exportSource={source}
           savedMeasurements={[]}
@@ -259,28 +342,105 @@ describe("MapToolbar context menu", () => {
     expect(points(setMeasureData)).toHaveLength(2);
   });
 
-  it("offers downloads once there is something to save and the tracks have loaded", () => {
-    // Given no data: nothing to download
-    const { rightClick, click } = setup();
-    const download = () => screen.getByRole("menuitem", { name: "Download as GPX" });
+  it("offers what acts on the pressed spot, and copying the image", () => {
+    const { rightClick } = setup();
     rightClick();
-    expect(download()).toHaveAttribute("aria-disabled", "true");
+    expect(itemNames()).toEqual([
+      expect.stringMatching(/^Copy coordinates/),
+      expect.stringMatching(/^Copy plus code/),
+      "Copy Google Maps link",
+      "Measure from here",
+      "Copy image",
+    ]);
+  });
 
-    // When a measurement is drawn and finished, then it can be downloaded
+  it("doesn't offer to finish a measurement of one point", () => {
+    const { rightClick } = setup();
+    rightClick();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
+    rightClick();
+    expect(itemNames()).not.toContain("Finish measurement");
+  });
+
+  it("lists downloads in the More menu once there is something to save", () => {
+    // Given no data: only the picture and a place to go to
+    const { rightClick, click } = setup();
+    const ids = () => panelMenuItems(PANEL_ID).map(({ button }) => button.id);
+    expect(ids()).toEqual(["mapGoTo", "mapOpenFile", "mapCopyImage", "mapSavePng"]);
+
+    // When a measurement is drawn, then it can be downloaded
+    rightClick();
     fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
     click(30, 30);
-    fireEvent.click(screen.getByRole("button", { name: "Finish (Enter)" }));
-    rightClick();
-    expect(download()).not.toHaveAttribute("aria-disabled");
+    expect(ids()).toEqual([
+      "mapGoTo",
+      "mapOpenFile",
+      "mapCopyImage",
+      "mapSavePng",
+      "mapDownloadGeoJson",
+      "mapDownloadGpx",
+      "mapDownloadKml",
+    ]);
   });
 
   it("waits with downloads while tracks are loading", () => {
-    const { rightClick } = setup({ ...exportSource, isEmpty: () => false, isLoading: () => true });
-    rightClick();
-    expect(screen.getByRole("menuitem", { name: "Download as KML" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    setup({ ...exportSource, isEmpty: () => false, isLoading: () => true });
+    const kml = panelMenuItems(PANEL_ID).find(({ button }) => button.id === "mapDownloadKml");
+    expect(kml?.disabled).toBe(true);
+  });
+
+  it("tells when a download fails or lacks positions", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const downloadGpx = () => {
+      panelMenuItems(PANEL_ID)
+        .find(({ button }) => button.id === "mapDownloadGpx")
+        ?.onClick();
+    };
+    const read = vi.fn<MapExportSource["read"]>();
+    setup({ ...exportSource, isEmpty: () => false, read });
+
+    read.mockRejectedValueOnce(new Error("The recording closed"));
+    downloadGpx();
+    await vi.waitFor(() => {
+      expect(enqueueSnackbar).toHaveBeenLastCalledWith(
+        "The download failed: The recording closed",
+        { variant: "error" },
+      );
+    });
+
+    const segments = [[{ position: [1, 2], time: undefined }]];
+    read.mockResolvedValueOnce({
+      data: { tracks: [{ name: "/gps/fix", color: "#ff0000", segments }], features: [] },
+      thinnedTopics: ["/gps/fix"],
+    });
+    downloadGpx();
+    await vi.waitFor(() => {
+      expect(enqueueSnackbar).toHaveBeenLastCalledWith(expect.stringContaining("/gps/fix"), {
+        variant: "warning",
+      });
+    });
+    expect(downloadFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes to entered coordinates and pins them, but not to something else", () => {
+    const { setMeasureData } = setup();
+    act(() => {
+      panelMenuItems(PANEL_ID)
+        .find(({ button }) => button.id === "mapGoTo")
+        ?.onClick();
+    });
+    const input = screen.getByRole("textbox", { name: "Coordinates or plus code" });
+
+    fireEvent.change(input, { target: { value: "somewhere" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(screen.getByText(/^Not a position/)).toBeInTheDocument();
+    expect(onGoTo).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "47.5, 8.25" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(onGoTo).toHaveBeenCalledExactlyOnceWith([8.25, 47.5]);
+    expect(points(setMeasureData).map((f) => f.geometry.coordinates)).toEqual([[8.25, 47.5]]);
+    expect(input).not.toBeInTheDocument();
   });
 
   it("deletes the pressed point from the menu", () => {
@@ -343,12 +503,13 @@ describe("MapToolbar saved measurements", () => {
           measuringRef={{ current: false }}
           onFitToData={undefined}
           exportSource={exportSource}
+          onOpenFile={vi.fn()}
+          onGoTo={onGoTo}
           savedMeasurements={saved}
           saveMeasurements={saveMeasurements}
         />
       </ThemeProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Measuring tools" }));
     const wait = () => {
       act(() => {
         vi.advanceTimersByTime(1000);
@@ -375,14 +536,16 @@ describe("MapToolbar saved measurements", () => {
     wait();
     expect(saveMeasurements).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear all measurements" }));
+    fireEvent.click(screen.getByRole("button", { name: "Measuring tools" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear all measurements" }));
     wait();
     expect(saveMeasurements).toHaveBeenCalledExactlyOnceWith([]);
   });
 
   it("saves pins and lines once they rest, but not a single point of a line", () => {
     const { click, saveMeasurements, wait } = setup([area]);
-    fireEvent.click(screen.getByRole("button", { name: "Measure distance and area" }));
+    fireEvent.click(screen.getByRole("button", { name: "Measuring tools" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Measure distance and area" }));
     click(5, 5);
     wait();
     expect(saveMeasurements).toHaveBeenLastCalledWith([area]);
@@ -402,7 +565,7 @@ describe("MapToolbar saved measurements", () => {
     expect(saveMeasurements).toHaveBeenLastCalledWith([area, line]);
 
     fireEvent.click(screen.getByRole("button", { name: "Measuring tools" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pin points" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Pin points" }));
     click(9, 9);
     wait();
     expect(saveMeasurements).toHaveBeenLastCalledWith([

@@ -6,6 +6,7 @@ import { toSec } from "@foxglove/rostime";
 import type { MessageEvent } from "@digitalis/suite";
 
 import { LngLat } from "./geo";
+import { hasFix } from "./support";
 import { NavSatFixMsg } from "./types";
 
 type Column =
@@ -27,6 +28,8 @@ export class ColumnStore<K extends string> {
   public version = 0;
   /** Counts in-place replacements of the newest row (while thinned), which keep `version`. */
   public tailReplacements = 0;
+  /** Whether rows were dropped to stay within the limit. */
+  public isThinned = false;
   public readonly columns: Record<K, ColumnArray>;
   readonly #keys: K[];
   #stride = 1;
@@ -49,6 +52,7 @@ export class ColumnStore<K extends string> {
     this.#stride = 1;
     this.#sinceKept = 0;
     this.#tailIsExtra = false;
+    this.isThinned = false;
   }
 
   /** Row index to write the next row to (a row is replaced while thinned). */
@@ -87,6 +91,7 @@ export class ColumnStore<K extends string> {
     if (earlier.length === 0) {
       return;
     }
+    this.isThinned ||= earlier.isThinned;
     if (this.length === 0) {
       // Nothing around the playhead: this store continues where the earlier rows end, at their
       // stride, as if it had read them itself
@@ -130,6 +135,7 @@ export class ColumnStore<K extends string> {
       Math.max(1, this.#stride / earlier.#stride),
       Math.ceil(earlierRows / room),
     );
+    this.isThinned ||= step > 1;
     const added = Math.ceil(earlierRows / step);
     const total = added + this.length;
     let capacity = this.columns[this.#keys[0]!].length;
@@ -152,6 +158,7 @@ export class ColumnStore<K extends string> {
 
   #halve(): void {
     this.version++;
+    this.isThinned = true;
     // Keep rows 0, 2, 4, ... (and an extra newest row); the next kept row follows a full new stride
     // after the last one.
     const extra = this.#tailIsExtra ? 1 : 0;
@@ -193,6 +200,16 @@ export class TrackStore extends ColumnStore<
 > {
   /** Schema of the latest fix, for messages rebuilt from the columns. */
   public schemaName = "";
+  /** Frame of an odometry topic's positions; empty for places on the Earth. */
+  public frameId = "";
+  /** The frame changed, so no single one belongs to all positions. */
+  public hasSeveralFrames = false;
+  /**
+   * When the receiver lost its fix, in seconds. Kept apart from the rows, as an outage often comes
+   * without coordinates, and thinning may drop the rows that report one.
+   */
+  public gaps: number[] = [];
+  #isInGap = false;
 
   public constructor(
     public readonly topic: string,
@@ -216,6 +233,14 @@ export class TrackStore extends ColumnStore<
   public push(event: MessageEvent<NavSatFixMsg>): void {
     const { latitude, longitude, altitude, status } = event.message;
     const c = this.columns;
+    const frameId = event.message.frame_id ?? "";
+    this.hasSeveralFrames ||= this.length > 0 && frameId !== this.frameId;
+    this.frameId = frameId;
+    if (hasFix(event)) {
+      this.#isInGap = false;
+    } else {
+      this.addGap(event);
+    }
     const i = this.nextRow();
     this.schemaName = event.schemaName;
     c.time[i] = toSec(event.receiveTime);
@@ -226,6 +251,33 @@ export class TrackStore extends ColumnStore<
     c.alt[i] = altitude ?? NaN;
     c.status[i] = status?.status ?? NO_STATUS;
     c.service[i] = status?.service ?? 0;
+  }
+
+  /** Notes that there was no position when `event` was received. */
+  public addGap(event: MessageEvent): void {
+    if (!this.#isInGap) {
+      this.#isInGap = true;
+      this.gaps.push(toSec(event.receiveTime));
+    }
+  }
+
+  public override clear(): void {
+    super.clear();
+    this.hasSeveralFrames = false;
+    this.gaps = [];
+    this.#isInGap = false;
+  }
+
+  public override prepend(earlier: TrackStore): void {
+    if (earlier.length > 0) {
+      this.hasSeveralFrames ||=
+        earlier.hasSeveralFrames || (this.length > 0 && earlier.frameId !== this.frameId);
+      if (this.length === 0) {
+        this.frameId = earlier.frameId;
+      }
+    }
+    this.gaps = [...earlier.gaps, ...this.gaps];
+    super.prepend(earlier);
   }
 
   public lngLat(i: number): LngLat {

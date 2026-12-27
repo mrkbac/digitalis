@@ -6,7 +6,6 @@
   "dependencies": {
     "@ai-ecoverse/wasm-tailscale": "1.104.1-13",
     "@digitalis/suite-base": "workspace:*",
-    "@mui/icons-material": "9.6.0",
     "idb": "8.0.4"
   },
   "devDependencies": {

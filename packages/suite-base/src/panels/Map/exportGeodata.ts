@@ -1,13 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { toSec } from "@foxglove/rostime";
 import type { Feature, GeoJsonProperties, Geometry, Position } from "geojson";
+import * as _ from "lodash-es";
 
 import { filterMap } from "@digitalis/den/collection";
+import type { MessageEvent } from "@digitalis/suite";
 import { parseColor, toHex6 } from "@digitalis/suite-base/util/parseColor";
 import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
-import { GeoJsonMessage, hasFix, parseGeoJSON } from "./support";
+import type { NavMessage } from "./features";
+import {
+  GeoJsonMessage,
+  hasFix,
+  isGeoJSONMessage,
+  isValidMapMessage,
+  parseGeoJSON,
+  readPositions,
+} from "./support";
 import { TrackStore } from "./track";
+import type { NavSatFixMsg } from "./types";
 
 export type GeodataFormat = "geojson" | "gpx" | "kml";
 
@@ -18,7 +30,7 @@ type TrackPoint = {
   time: string | undefined;
 };
 
-type ExportTrack = {
+export type ExportTrack = {
   name: string;
   color: string;
   /** A new segment starts where the receiver had no fix */
@@ -34,19 +46,24 @@ export type ExportData = { tracks: ExportTrack[]; features: ExportFeature[] };
 const DEGREE_DIGITS = 1e8;
 const ALTITUDE_DIGITS = 1e3;
 
-/** All fixes of a track at full resolution. Positions reported without a fix are left out. */
-export function trackToExport(store: TrackStore, color: string): ExportTrack {
-  const segments: TrackPoint[][] = [];
-  let segment: TrackPoint[] | undefined;
-  for (let i = 0; i < store.length; i++) {
-    const event = store.message(i);
+/** Collects the segments of a track. */
+class SegmentBuilder {
+  public readonly segments: TrackPoint[][] = [];
+  #segment: TrackPoint[] | undefined;
+
+  /** The next position starts a new segment. */
+  public endSegment(): void {
+    this.#segment = undefined;
+  }
+
+  public add(event: MessageEvent<NavSatFixMsg>): void {
     if (!hasFix(event)) {
-      segment = undefined;
-      continue;
+      this.endSegment();
+      return;
     }
-    if (!segment) {
-      segment = [];
-      segments.push(segment);
+    if (!this.#segment) {
+      this.#segment = [];
+      this.segments.push(this.#segment);
     }
     const { receiveTime } = event;
     const { latitude, longitude, altitude } = event.message;
@@ -57,14 +74,63 @@ export function trackToExport(store: TrackStore, color: string): ExportTrack {
     if (altitude != undefined && isFinite(altitude)) {
       position.push(Math.round(altitude * ALTITUDE_DIGITS) / ALTITUDE_DIGITS);
     }
-    segment.push({
+    this.#segment.push({
       position,
       time: isAbsoluteTime(receiveTime)
         ? new Date(receiveTime.sec * 1000 + receiveTime.nsec / 1e6).toISOString()
         : undefined,
     });
   }
-  return { name: store.topic, color, segments };
+}
+
+/** All kept fixes of a track. Positions reported without a fix are left out. */
+export function trackToExport(store: TrackStore, color: string): ExportTrack {
+  const builder = new SegmentBuilder();
+  const { gaps, columns } = store;
+  let nextGap = 0;
+  for (let i = 0; i < store.length; i++) {
+    while (nextGap < gaps.length && gaps[nextGap]! <= columns.time[i]!) {
+      builder.endSegment();
+      nextGap++;
+    }
+    builder.add(store.message(i));
+  }
+  return { name: store.topic, color, segments: builder.segments };
+}
+
+/** The whole track from the recording, for one that is too long to be kept in full. */
+export async function recordingToExport(
+  batches: AsyncIterable<readonly MessageEvent[]>,
+  {
+    name,
+    color,
+    untilSec,
+    place,
+  }: {
+    name: string;
+    color: string;
+    /** When the last position was received; a read that ends before (e.g. as it closed) throws. */
+    untilSec: number;
+    /** Puts a position in one of the robot's frames on the Earth. */
+    place?: (event: NavMessage) => MessageEvent<NavSatFixMsg>;
+  },
+): Promise<ExportTrack> {
+  const builder = new SegmentBuilder();
+  let lastSec = -Infinity;
+  for await (const batch of batches) {
+    for (const event of readPositions(batch)) {
+      if (isValidMapMessage(event) && !isGeoJSONMessage(event)) {
+        builder.add(place ? place(event) : event);
+      } else {
+        builder.endSegment();
+      }
+      lastSec = toSec(event.receiveTime);
+    }
+  }
+  if (lastSec < untilSec) {
+    throw new Error(`Reading ${name} stopped early`);
+  }
+  return { name, color, segments: builder.segments };
 }
 
 /** Recordings can hold anything as coordinates, which the XML formats would write as it is. */
@@ -183,8 +249,12 @@ function toGpx({ tracks, features }: ExportData): string[] {
   const track = (label: string, segments: TrackPoint[][]) => {
     lines.push(`<trk>${label}\n`);
     for (const segment of segments) {
-      const points = segment.map(({ position, time }) => point("trkpt", position, { time }));
-      lines.push(`<trkseg>\n${points.join("")}</trkseg>\n`);
+      lines.push("<trkseg>\n");
+      // In parts: millions of points don't fit in one string
+      for (const part of _.chunk(segment, 10_000)) {
+        lines.push(part.map(({ position, time }) => point("trkpt", position, { time })).join(""));
+      }
+      lines.push("</trkseg>\n");
     }
     lines.push("</trk>\n");
   };

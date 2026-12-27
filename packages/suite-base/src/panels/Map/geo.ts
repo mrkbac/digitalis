@@ -266,3 +266,87 @@ export function plusCode([lon, lat]: LngLat): string {
   }
   return `${code.slice(0, 8)}+${code.slice(8)}`;
 }
+
+/** The center of a full plus code's area, or undefined if it isn't one, e.g. a shortened code. */
+export function plusCodeToLngLat(code: string): LngLat | undefined {
+  const upper = code.toUpperCase();
+  // Codes of large areas are filled up with zeros and end at the plus
+  if (!/^(?=.{8}\+)(?:[2-9CFGHJMPQRVWX]{2}){1,4}0*\+(?:[2-9CFGHJMPQRVWX]{2,7})?$/.test(upper)) {
+    return undefined;
+  }
+  if (upper.includes("0") && !upper.endsWith("+")) {
+    return undefined;
+  }
+  const digits = Array.from(upper.replace(/[0+]/g, ""), (digit) => PLUS_CODE_DIGITS.indexOf(digit));
+  let [lat, lon, height, width] = [-90, -180, 400, 400];
+  for (let i = 0; i < Math.min(digits.length, 10); i += 2) {
+    height /= 20;
+    width /= 20;
+    lat += digits[i]! * height;
+    lon += digits[i + 1]! * width;
+  }
+  for (const digit of digits.slice(10)) {
+    height /= 5;
+    width /= 4;
+    lat += Math.floor(digit / 4) * height;
+    lon += (digit % 4) * width;
+  }
+  return lat < 90 && lon < 180 ? [lon + width / 2, lat + height / 2] : undefined;
+}
+
+// WGS 84 ellipsoid
+const SEMI_MAJOR_AXIS = 6378137;
+const ECCENTRICITY_SQUARED = 0.00669437999014;
+
+/**
+ * The plane that touches the Earth at `origin`, with x pointing east and y north in meters, as
+ * robots use for their map frames. Exact on the ellipsoid, unlike `offsetMeters`.
+ */
+export class LocalPlane {
+  readonly #sinLat: number;
+  readonly #cosLat: number;
+  readonly #center: [number, number, number];
+
+  public constructor(private readonly origin: LngLat) {
+    this.#sinLat = Math.sin(origin[1] * DEG);
+    this.#cosLat = Math.cos(origin[1] * DEG);
+    this.#center = this.#earthCentered(origin);
+  }
+
+  /** Earth-centered coordinates, turned so that x points to the origin's meridian. */
+  #earthCentered([lon, lat]: LngLat): [number, number, number] {
+    const sin = Math.sin(lat * DEG);
+    const cos = Math.cos(lat * DEG);
+    const n = SEMI_MAJOR_AXIS / Math.sqrt(1 - ECCENTRICITY_SQUARED * sin * sin);
+    const dLon = (lon - this.origin[0]) * DEG;
+    return [
+      n * cos * Math.cos(dLon),
+      n * cos * Math.sin(dLon),
+      n * (1 - ECCENTRICITY_SQUARED) * sin,
+    ];
+  }
+
+  public fromLngLat(lngLat: LngLat): [east: number, north: number] {
+    const [x, y, z] = this.#earthCentered(lngLat);
+    return [y, -this.#sinLat * (x - this.#center[0]) + this.#cosLat * (z - this.#center[2])];
+  }
+
+  /** The place on the ground below or above a point of the plane. */
+  public toLngLat(east: number, north: number): LngLat {
+    const x = this.#center[0] - this.#sinLat * north;
+    const z = this.#center[2] + this.#cosLat * north;
+    // Down to the ellipsoid along the origin's vertical, so that fromLngLat gives the same point
+    // back: solves for the depth on the scaled sphere
+    const k = 1 / (1 - ECCENTRICITY_SQUARED);
+    const a = this.#cosLat ** 2 + k * this.#sinLat ** 2;
+    const b = x * this.#cosLat + k * z * this.#sinLat;
+    const c = x * x + east * east + k * z * z - SEMI_MAJOR_AXIS ** 2;
+    const depth = c / (b + Math.sqrt(Math.max(0, b * b - a * c)));
+    const px = x - depth * this.#cosLat;
+    const pz = z - depth * this.#sinLat;
+    return [
+      this.origin[0] + Math.atan2(east, px) / DEG,
+      Math.atan2(k * pz, Math.hypot(px, east)) / DEG,
+    ];
+  }
+}

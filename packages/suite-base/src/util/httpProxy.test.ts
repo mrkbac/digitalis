@@ -93,6 +93,27 @@ describe("proxiedFetch", () => {
     channel.port2.close();
   });
 
+  it.each([
+    ["no address (extension 1.4 and older)", undefined, "", false],
+    ["the requested address", "http://robot.example/a", "http://robot.example/a", false],
+    ["another address", "https://cdn.example/a", "https://cdn.example/a", true],
+  ])("gives the response's address: %s", async (_name, sent, url, redirected) => {
+    const channel = fakeExtension((_request, port) => {
+      port.postMessage({
+        ev: "head",
+        status: 200,
+        statusText: "OK",
+        headers: [],
+        url: sent,
+        redirected,
+      });
+      port.postMessage({ ev: "end" });
+    });
+    const response = await proxiedFetch("http://robot.example/a");
+    expect(response).toMatchObject({ url, redirected });
+    channel.port2.close();
+  });
+
   it("forwards a text request body and streams the answer as it arrives", async () => {
     let request: ProxyRequest | undefined;
     let port: MessagePort | undefined;

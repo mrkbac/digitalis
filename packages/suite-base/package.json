@@ -81,7 +81,6 @@
     "@lichtblick/suite-upstream": "npm:@lichtblick/suite@1.31.0",
     "@lichtblick/test-builders": "1.0.1",
     "@maplibre/maplibre-gl-style-spec": "27.1.0",
-    "@mui/icons-material": "9.6.0",
     "@mui/material": "9.6.0",
     "@mui/system": "9.6.0",
     "@rspack/core": "2.3.6",
@@ -158,6 +157,7 @@
   },
   "dependencies": {
     "3d-tiles-renderer": "0.5.4",
+    "@noble/hashes": "2.5.1",
     "@tiptap/core": "3.35.2",
     "@tiptap/extension-bubble-menu": "3.35.2",
     "@tiptap/extension-image": "3.35.2",
@@ -170,6 +170,7 @@
     "@tiptap/react": "3.35.2",
     "@tiptap/starter-kit": "3.35.2",
     "@tiptap/suggestion": "3.35.2",
+    "@tmcw/togeojson": "7.1.4",
     "geotiff": "3.0.5",
     "maplibre-gl": "6.21.0",
     "pmtiles": "4.5.0"

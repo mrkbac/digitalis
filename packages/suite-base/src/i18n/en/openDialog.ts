@@ -103,4 +103,7 @@ export const openDialog = {
   kindLive: "Live",
   topicCount_one: "{{count}} topic",
   topicCount_other: "{{count}} topics",
+  pickAgain: "This browser can’t reopen {{title}} by itself. Choose it again to continue.",
+  chooseFile: "Choose file",
+  dismiss: "Dismiss",
 };

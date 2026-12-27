@@ -33,10 +33,17 @@ Ollama: `OLLAMA_ORIGINS=chrome-extension://*`.
 
 ## Install
 
-1. `chrome://extensions` → enable **Developer mode**.
-2. **Load unpacked** → pick this `chrome-extension/` folder.
-3. Reload the extension if previously installed, then reload the Digitalis tab.
+1. Remove any copy loaded from a folder or zip: two copies relay every message twice.
+2. Add it from the [Chrome Web Store](https://chromewebstore.google.com/detail/phikmadelohahpnmmnplakgpiinnmboo).
+3. Reload the Digitalis tab.
 4. Remove the "Insecure content → Allow" site setting if you set it earlier.
+
+To work on the extension, remove the store copy, enable **Developer mode** in
+`chrome://extensions`, **Load unpacked** this `chrome-extension/` folder, and reload the
+Digitalis tab.
+
+The store copy's ID is `phikmadelohahpnmmnplakgpiinnmboo`; an unpacked copy has another one. An HTTP
+server whose CORS headers allow only the old copy's `chrome-extension://<id>` needs the new origin.
 
 ## Publish to the Chrome Web Store
 

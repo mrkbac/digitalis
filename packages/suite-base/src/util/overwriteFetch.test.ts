@@ -42,6 +42,18 @@ describe("overwriteFetch", () => {
     expect(error?.message).toEqual("Failed to fetch: url");
   });
 
+  it("names the URL of a Request", async () => {
+    global.fetch = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+
+    overwriteFetch();
+
+    await expect(fetch(new Request("https://example.com/v1"))).rejects.toThrow(
+      "Failed to fetch: https://example.com/v1",
+    );
+  });
+
   it("does not touch unrelated errrors", async () => {
     const originalError = new TypeError("a different error");
     global.fetch = async () => {

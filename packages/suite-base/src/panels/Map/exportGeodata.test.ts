@@ -4,7 +4,15 @@
 
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 
-import { createGeodataFile, ExportData, geoJsonToExport, trackToExport } from "./exportGeodata";
+import type { MessageEvent } from "@digitalis/suite";
+
+import {
+  createGeodataFile,
+  ExportData,
+  geoJsonToExport,
+  recordingToExport,
+  trackToExport,
+} from "./exportGeodata";
 import { TrackStore } from "./track";
 
 const SEC = 1_700_000_000; // 2023-11-14T22:13:20Z
@@ -116,6 +124,88 @@ describe("track export", () => {
         ],
       ],
     });
+  });
+
+  const segmentLengths = (exported: ReturnType<typeof trackToExport>) =>
+    exported.segments.map((segment) => segment.length);
+  const fixEvent = (sec: number, latitude: number, status = 0): MessageEvent => ({
+    topic: "/gps/fix",
+    schemaName: "sensor_msgs/NavSatFix",
+    receiveTime: { sec: SEC + sec, nsec: 0 },
+    sizeInBytes: 0,
+    message: { latitude, longitude: 1, status: { status, service: 1 } },
+  });
+
+  it("starts a new segment after an outage without coordinates, also across windows", () => {
+    const later = track([
+      { lat: 3, lon: 3, sec: SEC + 10 },
+      { lat: 4, lon: 4, sec: SEC + 10 },
+    ]);
+    const earlier = track([
+      { lat: 1, lon: 1 },
+      { lat: 2, lon: 2 },
+    ]);
+    earlier.addGap(fixEvent(5, NaN, -1));
+    later.prepend(earlier);
+    expect(segmentLengths(trackToExport(later, "red"))).toEqual([2, 2]);
+    later.addGap(fixEvent(20, NaN, -1));
+    later.addGap(fixEvent(21, NaN, -1));
+    later.push(fixEvent(22, 5) as Parameters<TrackStore["push"]>[0]);
+    expect(segmentLengths(trackToExport(later, "red"))).toEqual([2, 2, 1]);
+  });
+
+  it("keeps the gaps of a thinned track, whose rows without a fix may be gone", () => {
+    const store = new TrackStore("/gps/fix", 8);
+    for (let i = 0; i < 40; i++) {
+      store.push(fixEvent(i, 1, i === 21 ? -1 : 0) as Parameters<TrackStore["push"]>[0]);
+    }
+    expect(store.isThinned).toBe(true);
+    expect(trackToExport(store, "red").segments).toHaveLength(2);
+    store.clear();
+    expect(store.isThinned).toBe(false);
+    expect(store.gaps).toEqual([]);
+  });
+
+  it("reads every position of a recording, placed, with a new segment after each outage", async () => {
+    async function* batches() {
+      yield [fixEvent(0, 1), fixEvent(1, 2)];
+      yield [fixEvent(2, NaN, -1), fixEvent(3, 3)];
+      yield [fixEvent(4, 0, -1), fixEvent(5, 90.001), fixEvent(6, 4), fixEvent(7, 5)];
+    }
+    const read = await recordingToExport(batches(), {
+      name: "/gps/fix",
+      color: "red",
+      untilSec: SEC + 7,
+      place: (event) => ({ ...event, message: { ...event.message, longitude: 7 } }),
+    });
+    expect(read.segments.map((segment) => segment.map(({ position }) => position))).toEqual([
+      [
+        [7, 1],
+        [7, 2],
+      ],
+      [[7, 3]],
+      [
+        [7, 4],
+        [7, 5],
+      ],
+    ]);
+    expect(read.segments[0]![0]!.time).toBe("2023-11-14T22:13:20.000Z");
+  });
+
+  it("rejects a read that stopped before the end of the track", async () => {
+    async function* batches() {
+      yield [fixEvent(0, 1)];
+    }
+    await expect(
+      recordingToExport(batches(), { name: "/gps/fix", color: "red", untilSec: SEC + 1 }),
+    ).rejects.toThrow("stopped early");
+  });
+
+  it("writes a long GPX segment as one", async () => {
+    const store = track(Array.from({ length: 10_001 }, () => ({ lat: 1, lon: 1 })));
+    const gpx = await text({ tracks: [trackToExport(store, "red")], features: [] }, "gpx");
+    expect(gpx.match(/<trkseg>/g)).toHaveLength(1);
+    expect(gpx.match(/<trkpt /g)).toHaveLength(10_001);
   });
 
   it("writes no times when the recording's clock doesn't start at a date", async () => {

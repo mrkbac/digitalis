@@ -4,7 +4,14 @@ import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 
 import { emptyOverlayData, overlayStyle } from "./features";
-import { composeStyle, MapLayer, validateSourceUrl, vectorGroup, withBuildings3d } from "./layers";
+import {
+  composeStyle,
+  geodataLayerIds,
+  MapLayer,
+  validateSourceUrl,
+  vectorGroup,
+  withBuildings3d,
+} from "./layers";
 
 const VECTOR_URL = "https://example.com/style.json";
 const vectorStyle: StyleSpecification = {
@@ -109,6 +116,28 @@ describe("composeStyle", () => {
     expect(style.glyphs).toBe(vectorStyle.glyphs);
   });
 
+  it("leaves out glyphs and sprite of a vector style without them", () => {
+    const { glyphs: _glyphs, sprite: _sprite, ...bare } = vectorStyle;
+    const style = composeStyle({
+      layers: [
+        {
+          id: "v",
+          source: "custom",
+          custom: { kind: "vector", url: VECTOR_URL },
+          visible: true,
+          opacity: 1,
+        },
+      ],
+      vectorStyles: new Map([[VECTOR_URL, bare]]),
+      geoTiffs: new Map(),
+      projection: "mercator",
+      overlay: { sources: {}, layers: [] },
+    });
+    // Present but undefined, they make MapLibre reject the whole style
+    expect(Object.keys(style)).not.toContain("glyphs");
+    expect(Object.keys(style)).not.toContain("sprite");
+  });
+
   it("stacks the first layer on top, below the panel's data overlay", () => {
     const ids = compose([
       layer({ id: "top", source: "esri-labels" }),
@@ -138,6 +167,47 @@ describe("composeStyle", () => {
       paint: { "line-opacity": 0.5 },
     });
     expect(validateStyleMin(style)).toEqual([]);
+  });
+
+  it("stays valid with a vector style that has no glyphs or sprite", () => {
+    const { glyphs: _glyphs, ...bare } = { ...vectorStyle, layers: vectorStyle.layers.slice(0, 4) };
+    const style = composeStyle({
+      layers: [
+        layer({ id: "base", source: "custom", custom: { kind: "vector", url: VECTOR_URL } }),
+      ],
+      vectorStyles: new Map([[VECTOR_URL, bare]]),
+      geoTiffs: new Map(),
+      projection: "mercator",
+      overlay: { sources: {}, layers: [] },
+    });
+    expect(validateStyleMin(style)).toEqual([]);
+  });
+
+  it("draws a file's features in their own colors or the layer's", () => {
+    const url = "map-file:1";
+    const file = (id: string, props: Partial<MapLayer> = {}) =>
+      layer({ id, source: "custom", custom: { kind: "geodata", url }, ...props });
+    const data = { type: "FeatureCollection" as const, features: [] };
+    const layers = [
+      file("top", { color: "#00ff00", opacity: 0.5 }),
+      file("hidden", { visible: false }),
+    ];
+    const style = composeStyle({
+      layers,
+      vectorStyles: new Map(),
+      geoTiffs: new Map(),
+      geodata: new Map([[url, data]]),
+      projection: "mercator",
+      overlay: { sources: {}, layers: [] },
+    });
+    expect(validateStyleMin(style)).toEqual([]);
+    expect(Object.keys(style.sources)).toEqual(["top"]);
+    const line = style.layers.find(({ type }) => type === "line");
+    expect(line?.paint).toMatchObject({
+      "line-color": ["coalesce", ["get", "c"], "#00ff00"],
+      "line-opacity": 0.5,
+    });
+    expect(geodataLayerIds(layers)).toEqual(["top:point", "top:line", "top:fill"]);
   });
 
   it("scales zoom-dependent opacity without breaking the expression", () => {

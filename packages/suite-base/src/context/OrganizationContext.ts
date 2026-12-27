@@ -18,6 +18,12 @@ import {
   startLogin,
   startSilentLogin,
 } from "@digitalis/suite-base/api/organization/oidc";
+import {
+  readCachedSession,
+  writeCachedSession,
+} from "@digitalis/suite-base/api/organization/sessionCache";
+import { clearMapCache } from "@digitalis/suite-base/panels/Map/mapCache";
+import { clearOpenedFiles } from "@digitalis/suite-base/panels/Map/openedFiles";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
@@ -47,37 +53,6 @@ export function useOrganization(): OrganizationState {
   return useContext(OrganizationContext);
 }
 
-const SESSION_KEY = "lichtblick.organization.session";
-
-/**
- * The last session confirmed by the API. Starting from it keeps the app on the account's layouts
- * while the API is slow or unreachable: without it the layout manager would start on the local
- * namespace, and whatever it created there would later be imported as "(local)" copies.
- */
-function readCachedSession(apiUrl: string): Schemas["CurrentSession"] | undefined {
-  try {
-    const cached = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null") as {
-      apiUrl: string;
-      session: Schemas["CurrentSession"];
-    } | null;
-    return cached?.apiUrl === apiUrl ? cached.session : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function writeCachedSession(apiUrl: string, session: Schemas["CurrentSession"] | undefined): void {
-  try {
-    if (session) {
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ apiUrl, session }) ?? "");
-    } else {
-      localStorage.removeItem(SESSION_KEY);
-    }
-  } catch (error) {
-    log.warn("Could not save the organization session", error);
-  }
-}
-
 /** Loads the current session from the organization API at `apiUrl`, if one is configured. */
 export function useOrganizationSession(apiUrl: string | undefined): OrganizationState {
   const client = useMemo(
@@ -92,19 +67,56 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
     return cached ? authenticated(client, apiUrl, cached) : { status: "loading" };
   });
 
+  // Counts the tries after the first one failed, see useRetryWhenReachable.
+  const [retries, setRetries] = useState(0);
+  useRetryWhenReachable(state.status, setRetries);
+
   useEffect(() => {
     if (!client || !apiUrl) {
       return;
     }
+    // Set once someone may be working in the app: a late answer must not leave the page or swap
+    // the layouts then. While the status is "loading" the app isn't shown yet.
+    let isInUse = retries > 0;
     const controller = new AbortController();
+    let cameOnline = false;
+    window.addEventListener(
+      "online",
+      () => {
+        cameOnline = true;
+      },
+      { signal: controller.signal },
+    );
     void (async () => {
       try {
-        const result = await fetchCurrentSession(client);
+        const result = await fetchCurrentSession(client).catch(async (error: unknown) => {
+          // Back online while this request was already failing: ask once more
+          if (cameOnline && !controller.signal.aborted) {
+            isInUse ||= readCachedSession(apiUrl) != undefined;
+            return await fetchCurrentSession(client);
+          }
+          throw error;
+        });
         if (controller.signal.aborted) {
           return;
         }
         if (result.status === "authenticated") {
           writeCachedSession(apiUrl, result.session);
+          if (isInUse) {
+            // Loading the page again, whenever the user chooses to log in, starts on the session
+            // just saved. An app that already runs on a saved session keeps that until then.
+            setState((previous) =>
+              previous.status === "authenticated"
+                ? previous
+                : {
+                    status: "unauthenticated",
+                    login: async () => {
+                      window.location.reload();
+                    },
+                  },
+            );
+            return;
+          }
           // Same session as the cached one: keep the storage, so the layout manager isn't rebuilt.
           setState((previous) =>
             previous.status === "authenticated" && _.isEqual(previous.session, result.session)
@@ -116,6 +128,7 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
           const { oidc } = result;
           const isDone =
             oidc != undefined &&
+            !isInUse &&
             (await startSilentLogin(oidc, controller.signal).catch((error: unknown) => {
               if (controller.signal.aborted) {
                 return true;
@@ -151,9 +164,35 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
     return () => {
       controller.abort();
     };
-  }, [client, apiUrl]);
+  }, [client, apiUrl, retries]);
 
   return state;
+}
+
+/**
+ * While the API is unavailable, asks for another try when the browser is back online, or when the
+ * tab is shown again: a network without internet access counts as online the whole time.
+ */
+function useRetryWhenReachable(
+  status: OrganizationState["status"],
+  setRetries: React.Dispatch<React.SetStateAction<number>>,
+): void {
+  useEffect(() => {
+    if (status !== "unavailable") {
+      return;
+    }
+    const retry = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        setRetries((previous) => previous + 1);
+      }
+    };
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [status, setRetries]);
 }
 
 function authenticated(
@@ -168,7 +207,16 @@ function authenticated(
     storage: new OrganizationLayoutStorage(client, session),
     logout: () => {
       writeCachedSession(apiUrl, undefined);
-      logout();
+      // Saved map tiles show where this person looked, and may come from private servers. Opened
+      // files are theirs, too.
+      void Promise.allSettled([clearMapCache(), clearOpenedFiles()]).then((results) => {
+        for (const result of results) {
+          if (result.status === "rejected") {
+            log.warn("Could not clear the saved map data", result.reason);
+          }
+        }
+        logout();
+      });
     },
   };
 }

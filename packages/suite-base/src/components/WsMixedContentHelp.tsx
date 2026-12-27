@@ -7,9 +7,9 @@ import { makeStyles } from "tss-react/mui";
 
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
+import { PROXY_EXTENSION_URL, PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
 import { fontMonospace, fontSize, fontWeight, iconSize } from "@digitalis/theme";
-import { DownloadIcon, SyncIcon } from "@digitalis/theme/src/icons";
+import { OpenInNewIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -22,11 +22,6 @@ const useStyles = makeStyles()((theme) => ({
   },
   heading: {
     fontWeight: fontWeight.strong,
-  },
-  steps: {
-    margin: 0,
-    paddingLeft: theme.spacing(2),
-    "& > li": { marginBottom: theme.spacing(0.5) },
   },
   code: {
     fontFamily: fontMonospace,
@@ -105,38 +100,18 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
           <Typography variant="inherit" className={classes.heading}>
             {t("extensionHeading")}
           </Typography>
-          <ol className={classes.steps}>
-            <li>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<DownloadIcon style={{ fontSize: iconSize.base }} />}
-                href="/digitalis-proxy.zip"
-                target="_self"
-                download
-              >
-                {t("downloadExtension")}
-              </Button>{" "}
-              {t("unzip")}
-            </li>
-            <li>
-              <Trans
-                t={t}
-                i18nKey="openExtensions"
-                components={{
-                  page: <Code text={`${settingsScheme}://extensions`} copy />,
-                  b: <b />,
-                }}
-              />
-            </li>
-            <li>
-              <Trans
-                t={t}
-                i18nKey="loadUnpacked"
-                components={{ folder: <Code text="digitalis-proxy" />, b: <b /> }}
-              />
-            </li>
-          </ol>
+          <div>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<OpenInNewIcon style={{ fontSize: iconSize.base }} />}
+              href={PROXY_EXTENSION_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("installExtension")}
+            </Button>
+          </div>
           <Typography variant="inherit" color="text.secondary">
             {t("extensionNote")}
           </Typography>
