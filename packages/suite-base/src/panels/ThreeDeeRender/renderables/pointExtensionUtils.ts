@@ -113,10 +113,14 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
     this.geometry.dispose();
   }
 
-  public override partPose(instanceId: number | undefined): Pose | undefined {
-    const position = this.geometry.attributes.position;
-    if (instanceId == undefined || !position || instanceId >= position.count) {
+  public override partPose(instanceId: number | undefined): Pose | "gone" | undefined {
+    if (instanceId == undefined) {
       return undefined;
+    }
+    // The buffers keep their size when a scan has fewer points
+    const position = this.geometry.attributes.position;
+    if (!position || instanceId >= Math.min(this.geometry.drawRange.count, position.count)) {
+      return "gone";
     }
     const pose = makePose();
     tempPoint.fromBufferAttribute(position, instanceId);

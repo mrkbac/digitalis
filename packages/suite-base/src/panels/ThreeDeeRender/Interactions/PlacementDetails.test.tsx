@@ -14,63 +14,79 @@ import { PlacementDetails } from "./PlacementDetails";
 import { Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
 import { RendererContext } from "../RendererContext";
-import { recordPlacement } from "../placement";
+import { PlacementRecording, recordLookup, recordPlacement } from "../placement";
 import { makePose, Pose, Transform, TransformTree } from "../transforms";
 import { updatePose } from "../updatePose";
 
 const MS = 1_000_000n;
 
 class Box extends Renderable {
-  public part: Pose | "several" | undefined;
-  public override partPose(): Pose | "several" | undefined {
+  public part: Pose | "several" | "gone" | undefined;
+  public override partPose(): Pose | "several" | "gone" | undefined {
     return this.part;
   }
 }
 
-function setup({ srcFrameId = "lidar" } = {}) {
+function setup({ srcFrameId = "lidar", messageTime = 1040n * MS, hasPart = false } = {}) {
   const tree = new TransformTree();
   const at = (x: number) => new Transform([x, 0, 0], [0, 0, 0, 1]);
   tree.addTransform("lidar", "base_link", 0n, at(2));
   tree.addTransform("base_link", "map", 1000n * MS, at(10));
   tree.addTransform("base_link", "map", 1100n * MS, at(20));
 
-  let stop: (() => void) | undefined;
+  let recording: PlacementRecording | undefined;
   const events = new EventEmitter();
   const renderer = Object.assign(events, {
     currentTime: 1100n * MS,
     transformTree: tree,
     inspectPlacement: vi.fn((object: THREE.Object3D | undefined) => {
-      stop?.();
-      stop = object && recordPlacement(object);
+      recording?.stop();
+      recording = object && recordPlacement(object);
     }),
     isStaticTransformFrame: (frameId: string) => frameId === "lidar",
   }) as unknown as Renderer;
   const box = new Box("box", renderer, {
     pose: makePose(),
     receiveTime: 0n,
-    messageTime: 1040n * MS,
+    messageTime,
     frameId: srcFrameId,
     settingsPath: [],
     settings: { visible: true },
   });
   new THREE.Scene().add(box);
+  // Like a robot model: only its part is placed
+  const part = new THREE.Mesh();
+  box.add(part);
 
   const drawFrame = () => {
     act(() => {
       const { currentTime } = renderer;
-      const { messageTime } = box.userData;
-      updatePose(box, tree, "base_link", "map", srcFrameId, currentTime, messageTime);
+      recording?.clear();
+      if (hasPart) {
+        recordLookup(
+          part,
+          { ...makePose(), position: { x: 0, y: 7, z: 0 } },
+          "base_link",
+          "map",
+          srcFrameId,
+          currentTime,
+          currentTime,
+        );
+      } else if (box.userData.settings.visible) {
+        const srcTime = messageTime > 0n ? messageTime : currentTime;
+        updatePose(box, tree, "base_link", "map", srcFrameId, currentTime, srcTime);
+      }
       renderer.emit("endFrame", currentTime, renderer);
     });
   };
   const view = render(
     <ThemeProvider isDark={false}>
       <RendererContext.Provider value={renderer}>
-        <PlacementDetails selection={{ renderable: box }} timezone="UTC" />
+        <PlacementDetails selection={{ renderable: box, object: part }} timezone="UTC" />
       </RendererContext.Provider>
     </ThemeProvider>,
   );
-  return { box, drawFrame, renderer, view };
+  return { box, drawFrame, part, renderer, view };
 }
 
 describe("<PlacementDetails />", () => {
@@ -97,6 +113,53 @@ describe("<PlacementDetails />", () => {
     box.part = { ...makePose(), position: { x: 0, y: 3, z: 0 } };
     drawFrame();
     expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_linkxyz-4.0003.000");
+  });
+
+  it("shows the placement of the part that was hit", () => {
+    const { drawFrame, part } = setup({ hasPart: true });
+    drawFrame();
+    expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_linkxyz2.0007.000");
+    part.removeFromParent();
+    drawFrame();
+    expect(screen.getByText("Not drawn at this time.")).toBeInTheDocument();
+  });
+
+  it("keeps showing an object whose meshes were replaced", () => {
+    const { drawFrame, part } = setup();
+    part.removeFromParent();
+    drawFrame();
+    expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_linkxyz-4.000");
+  });
+
+  it("shows no message age for objects without a message", () => {
+    const { drawFrame } = setup({ messageTime: -1n });
+    drawFrame();
+    expect(screen.getByTestId("placement")).toHaveTextContent("at the playback time.");
+    expect(screen.queryByText(/Its message is/)).not.toBeInTheDocument();
+  });
+
+  it("says when the selected point is gone", () => {
+    const { box, drawFrame } = setup();
+    box.part = "gone";
+    drawFrame();
+    expect(screen.getByText(/The selected point isn't in this message/)).toBeInTheDocument();
+  });
+
+  it("doesn't show an object as drawn once it is hidden while paused", () => {
+    const { box, drawFrame } = setup();
+    drawFrame();
+    box.userData.settings.visible = false;
+    drawFrame();
+    expect(screen.getByText("Not drawn at this time.")).toBeInTheDocument();
+  });
+
+  it("shows short ages with enough digits", () => {
+    const { drawFrame, renderer } = setup({ messageTime: 1099_600_000n });
+    drawFrame();
+    expect(screen.getByTestId("placement")).toHaveTextContent("400 µs before playback");
+    renderer.currentTime = 1_103_600_000n;
+    drawFrame();
+    expect(screen.getByTestId("placement")).toHaveTextContent("4.0 ms before playback");
   });
 
   it("warns about a transform held for long", () => {

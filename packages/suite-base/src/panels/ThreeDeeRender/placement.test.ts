@@ -65,6 +65,11 @@ describe("tracePlacement", () => {
     ]);
   });
 
+  it("treats the untimed joints of a robot model as static", () => {
+    const [leg] = tracePlacement(createTree(), lookup(), () => false).legs;
+    expect(leg!.links.map((link) => "isStatic" in link && link.isStatic)).toEqual([true, false]);
+  });
+
   it("tells a held last sample from a first sample that comes later", () => {
     const [late] = tracePlacement(createTree(), lookup({ srcTime: 900n }), isStatic).legs;
     expect(late!.links[1]).toMatchObject({ before: { time: 200n }, after: undefined });
@@ -101,12 +106,32 @@ describe("tracePlacement", () => {
     });
   });
 
-  it("explains a missing transform and keeps the links found before it", () => {
+  it("explains frames without a connection", () => {
     const tree = createTree();
     tree.addTransform("camera", "mast", 0n, at(1));
     const placement = tracePlacement(tree, lookup({ srcFrameId: "camera" }), isStatic);
     expect(placement.drawn).toBeUndefined();
     expect(placement.missing).toContain("separate trees");
+  });
+
+  it.each([
+    { name: "up", srcFrameId: "tool", renderFrameId: "map", isDown: false },
+    { name: "down", srcFrameId: "map", renderFrameId: "tool", isDown: true },
+  ])("shows the gap in the chain when walking $name", ({ srcFrameId, renderFrameId, isDown }) => {
+    const tree = createTree();
+    // "arm" has a parent but no sample
+    tree.getOrCreateFrame("arm").setParent(tree.frame("base_link")!);
+    tree.addTransform("tool", "arm", 0n, at(1));
+    const { drawn, legs } = tracePlacement(tree, lookup({ srcFrameId, renderFrameId }), isStatic);
+
+    expect(drawn).toBeUndefined();
+    expect(legs).toHaveLength(1);
+    const links = [
+      { child: "tool", parent: "arm", pose: { position: [1, 0, 0] } },
+      { child: "arm", parent: "base_link", gap: "missing" },
+      { child: "base_link", parent: "map", gap: "notLookedUp" },
+    ].map((link) => ({ ...link, isDown }));
+    expect(legs[0]!.links).toMatchObject(isDown ? links.reverse() : links);
   });
 
   it("stops observing after the lookup", () => {
@@ -132,17 +157,19 @@ describe("recordPlacement", () => {
     scene.add(parent.add(child));
 
     record(parent, 1n);
-    expect(lookupOf(child, 1n)).toBeUndefined();
+    expect(lookupOf(child)).toBeUndefined();
 
-    const stop = recordPlacement(child);
+    const recording = recordPlacement(child);
     record(parent, 1n);
-    expect(lookupOf(child, 1n)).toMatchObject({ srcFrameId: "lidar", dstTime: 1n });
-    // Not placed since: hidden
-    expect(lookupOf(child, 2n)).toBeUndefined();
+    expect(lookupOf(child)).toMatchObject({ srcFrameId: "lidar", dstTime: 1n });
+    // The next frame doesn't place it: hidden
+    recording.clear();
+    expect(lookupOf(child)).toBeUndefined();
+    record(parent, 1n);
     parent.removeFromParent();
-    expect(lookupOf(child, 1n)).toBeUndefined();
+    expect(lookupOf(child)).toBeUndefined();
 
-    stop();
+    recording.stop();
     expect(parent.userData).toEqual({});
   });
 });

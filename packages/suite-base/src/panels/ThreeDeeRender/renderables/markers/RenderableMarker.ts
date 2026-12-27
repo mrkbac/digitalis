@@ -13,7 +13,7 @@ import { RosValue } from "@digitalis/suite-base/players/types";
 import { BaseUserData, Renderable } from "../../Renderable";
 import type { Renderer } from "../../Renderer";
 import { makeRgba, rgbToThreeColor, stringToRgba } from "../../color";
-import { Marker } from "../../ros";
+import { Marker, MarkerType } from "../../ros";
 import type { LayerSettingsMarker } from "../TopicMarkers";
 
 const tempColor = new THREE.Color();
@@ -76,6 +76,12 @@ export class RenderableMarker extends Renderable<MarkerUserData> {
 
   public override details(): Record<string, RosValue> {
     return this.userData.originalMarker;
+  }
+
+  public override partPose(): "several" | undefined {
+    const { type, points } = this.userData.marker;
+    // An arrow's points are its two ends
+    return points.length > 0 && type !== MarkerType.ARROW ? "several" : undefined;
   }
 
   public update(marker: Marker, receiveTime: bigint | undefined): void {

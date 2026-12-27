@@ -14,7 +14,14 @@ import { fontMonospace } from "@digitalis/theme";
 
 import type { PickedRenderable } from "../Picker";
 import { useRenderer, useRendererEvent } from "../RendererContext";
-import { lookupOf, lookupOfPart, Placement, PlacementLink, tracePlacement } from "../placement";
+import {
+  lookupOf,
+  lookupOfPart,
+  Placement,
+  PlacementGap,
+  PlacementLink,
+  tracePlacement,
+} from "../placement";
 import { DecayPointRing } from "../renderables/pointClouds/DecayPointRing";
 import { CoordinateFrame, Time } from "../transforms";
 import {
@@ -55,6 +62,11 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0.25, 0, 0.25, 1),
     "&:hover": { backgroundColor: theme.palette.action.hover },
   },
+  gap: {
+    borderLeft: `2px dashed ${theme.palette.divider}`,
+    marginLeft: theme.spacing(0.5),
+    padding: theme.spacing(0.25, 0, 0.25, 1),
+  },
   source: {
     display: "flex",
     alignItems: "center",
@@ -86,14 +98,16 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-type State = { placement: Placement; messageTime?: Time; hasSeveralParts: boolean };
+type State = { placement: Placement; messageTime?: Time; note?: "several" | "gone" };
 
 /** The object's placement in the frame just drawn, traced anew after every frame */
 function usePlacement(selection: PickedRenderable | undefined): State | undefined {
   const renderer = useRenderer();
   const [state, setState] = useState<State | undefined>();
-  const object = selection?.renderable;
+  const renderable = selection?.renderable;
   const instanceIndex = selection?.instanceIndex;
+  // Parts of a robot model are placed on their own
+  const object = selection?.object ?? renderable;
 
   useEffect(() => {
     setState(undefined);
@@ -106,25 +120,34 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
   useRendererEvent(
     "endFrame",
     useCallback(() => {
-      const lookup = object && renderer && lookupOf(object, renderer.currentTime);
-      const part = object?.partPose(instanceIndex);
+      if (!object || !renderable || !renderer) {
+        return;
+      }
+      // Updates may replace the meshes within a renderable
+      const lookup = lookupOf(object) ?? lookupOf(renderable);
+      const part = renderable.partPose(instanceIndex);
+      const note = typeof part === "string" ? part : undefined;
       const next = lookup && {
         placement: tracePlacement(
           renderer.transformTree,
-          part != undefined && part !== "several" ? lookupOfPart(lookup, part) : lookup,
+          typeof part === "object" ? lookupOfPart(lookup, part) : lookup,
           (frameId) => renderer.isStaticTransformFrame(frameId),
         ),
-        hasSeveralParts: part === "several",
-        messageTime: (object.userData as Partial<typeof object.userData>).messageTime,
+        note,
+        messageTime: (renderable.userData as Partial<typeof renderable.userData>).messageTime,
       };
       setState((previous) => (_.isEqual(previous, next) ? previous : next));
-    }, [instanceIndex, object, renderer]),
+    }, [instanceIndex, object, renderable, renderer]),
   );
   return state;
 }
 
 function formatAge(nanoseconds: bigint): string {
-  return formatSeconds(Number(nanoseconds) / 1e9);
+  const ms = Number(nanoseconds) / 1e6;
+  if (ms < 1) {
+    return `${(ms * 1000).toFixed(0)} µs`;
+  }
+  return ms < 10 ? `${ms.toFixed(1)} ms` : formatSeconds(ms / 1000);
 }
 
 function Values({
@@ -165,6 +188,21 @@ function PoseValues({ pose, isPoint }: { pose: Pose; isPoint?: boolean }): React
           : undefined
       }
     />
+  );
+}
+
+function LinkGap({ gap }: { gap: PlacementGap["gap"] }): React.JSX.Element {
+  const { classes, cx } = useStyles();
+  const { t } = useTranslation("threeDee");
+  const isMissing = gap === "missing";
+  return (
+    <Typography
+      variant="caption"
+      component="div"
+      className={cx(classes.gap, isMissing ? classes.error : classes.tag)}
+    >
+      {t(isMissing ? "placementNoSample" : "placementNotLookedUp")}
+    </Typography>
   );
 }
 
@@ -289,10 +327,13 @@ export function PlacementDetails({
   }
 
   const { lookup, drawn, legs, missing } = state.placement;
-  const isPoint = object.pickableInstances && selection.instanceIndex != undefined;
+  const isPoint =
+    object.pickableInstances && selection.instanceIndex != undefined && state.note == undefined;
   const { srcTime, dstTime, srcFrameId, renderFrameId, fixedFrameId } = lookup;
   const age = dstTime - srcTime;
-  const messageAge = state.messageTime != undefined ? dstTime - state.messageTime : 0n;
+  // Objects without a message, such as grids, have a placeholder time
+  const messageAge =
+    state.messageTime != undefined && state.messageTime > 0n ? dstTime - state.messageTime : 0n;
   const { position: p, orientation: q } = lookup.pose;
   const objectPose: Pose = { position: [p.x, p.y, p.z], rotation: [q.x, q.y, q.z, q.w] };
 
@@ -329,9 +370,9 @@ export function PlacementDetails({
           <> {t("placementMessageAge", { age: formatAge(messageAge) })}</>
         )}
       </Typography>
-      {state.hasSeveralParts && (
+      {state.note && (
         <Typography variant="caption" color="textSecondary">
-          {t("placementSeveralParts")}
+          {t(state.note === "several" ? "placementSeveralParts" : "placementPartGone")}
         </Typography>
       )}
       <div>
@@ -353,6 +394,14 @@ export function PlacementDetails({
             )}
             {leg.links.map((link) => {
               const key = `${legIndex}:${link.child}`;
+              if ("gap" in link) {
+                return (
+                  <Fragment key={key}>
+                    <LinkGap gap={link.gap} />
+                    {frame(link.isDown ? link.child : link.parent)}
+                  </Fragment>
+                );
+              }
               const isExpanded = expanded === key;
               return (
                 <Fragment key={key}>

@@ -18,6 +18,8 @@ import type { Renderable } from "./Renderable";
 export type PickedRenderable = {
   renderable: Renderable;
   instanceIndex?: number;
+  /** The drawn object under the cursor: `renderable` itself or one of its descendants */
+  object?: THREE.Object3D;
 };
 
 /** One pixel of the picking pass: what is under the cursor */

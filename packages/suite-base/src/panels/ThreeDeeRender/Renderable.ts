@@ -118,9 +118,10 @@ export class Renderable<
 
   /**
    * Pose within this object of the part the user selected, e.g. one point of a cloud or the only
-   * cube of an entity. "several" if it can't be told which of the parts was selected.
+   * cube of an entity. "several" if it can't be told which of the parts was selected, "gone" if the
+   * object no longer has that part.
    */
-  public partPose(_instanceId: number | undefined): Pose | "several" | undefined {
+  public partPose(_instanceId: number | undefined): Pose | "several" | "gone" | undefined {
     return undefined;
   }
 }

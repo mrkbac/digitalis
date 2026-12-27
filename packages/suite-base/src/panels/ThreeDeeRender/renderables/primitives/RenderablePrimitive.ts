@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { toNanoSec } from "@foxglove/rostime";
 import { SceneEntity } from "@foxglove/schemas";
 import type * as THREE from "three";
 import type { LineSegments2 } from "three/examples/jsm/lines/webgpu/LineSegments2.js";
@@ -70,6 +71,7 @@ export class RenderablePrimitive extends Renderable<EntityRenderableUserData> {
   ): void {
     this.userData.topic = topic;
     this.userData.entity = entity;
+    this.userData.messageTime = entity ? toNanoSec(entity.timestamp) : -1n;
     this.userData.settings = settings;
     this.userData.receiveTime = receiveTime;
   }

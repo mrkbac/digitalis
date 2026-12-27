@@ -62,20 +62,37 @@ export function recordLookup(
   }
 }
 
+export function isRecordingPlacement(object: THREE.Object3D): boolean {
+  return recordOf(object) != undefined;
+}
+
+export type PlacementRecording = {
+  /** Forgets the lookups. Called before each frame, so that hidden objects don't keep their last */
+  clear: () => void;
+  stop: () => void;
+};
+
 /**
  * Starts recording how `object` is placed, or the parent that carries it (some objects are placed
- * with their parent). Returns a function that stops it.
+ * with their parent).
  */
-export function recordPlacement(object: THREE.Object3D): () => void {
+export function recordPlacement(object: THREE.Object3D): PlacementRecording {
   const nodes: THREE.Object3D[] = [];
   for (let node: THREE.Object3D | null = object; node; node = node.parent) {
     node.userData.placement = {} satisfies PlacementRecord;
     nodes.push(node);
   }
-  return () => {
-    for (const node of nodes) {
-      delete node.userData.placement;
-    }
+  return {
+    clear: () => {
+      for (const node of nodes) {
+        node.userData.placement = {} satisfies PlacementRecord;
+      }
+    },
+    stop: () => {
+      for (const node of nodes) {
+        delete node.userData.placement;
+      }
+    },
   };
 }
 
@@ -90,10 +107,17 @@ export type PlacementLink = {
   /** The newest sample at or before the lookup time, and the oldest at or after it */
   before?: PlacementSample;
   after?: PlacementSample;
-  /** Comes from a static transform topic, so its age doesn't matter */
+  /** From a static transform topic or a robot model, so its age doesn't matter */
   isStatic: boolean;
   /** Manual adjustment from the layout, already part of `pose` */
   offset?: FrameOffset;
+};
+
+/** A link without a transform: none was recorded for the lookup time, or an earlier gap ended it */
+export type PlacementGap = {
+  child: string;
+  parent: string;
+  gap: "missing" | "notLookedUp";
 };
 
 /** The way from one frame to the next fixed point, looked up at one time */
@@ -102,7 +126,7 @@ export type PlacementLeg = {
   to: string;
   time: Time;
   /** In walking order, starting at `from`; each one leads to its child when `isDown` */
-  links: (PlacementLink & { isDown: boolean })[];
+  links: ((PlacementLink | PlacementGap) & { isDown: boolean })[];
 };
 
 export type Placement = {
@@ -136,14 +160,20 @@ export function tracePlacement(
   isStaticFrame: (frameId: string) => boolean,
 ): Placement {
   const { pose, renderFrameId, fixedFrameId, srcFrameId, dstTime, srcTime } = lookup;
-  const walks: { from: string; to: string; time: Time; isDown: boolean; links: PlacementLink[] }[] =
-    [];
+  const walks: {
+    from: string;
+    to: string;
+    time: Time;
+    isDown: boolean;
+    top: CoordinateFrame;
+    links: (PlacementLink | PlacementGap)[];
+  }[] = [];
   const out = makePose();
   const placed = CoordinateFrame.observe(
     {
       onWalk: ({ parent, child, inverted, time }) => {
         const [from, to] = inverted ? [parent.id, child.id] : [child.id, parent.id];
-        walks.push({ from, to, time, isDown: inverted, links: [] });
+        walks.push({ from, to, time, isDown: inverted, top: parent, links: [] });
       },
       onLink: (frame, [lowerTime, lower], [upperTime, upper], transform) => {
         const walk = walks.at(-1)!;
@@ -156,7 +186,8 @@ export function tracePlacement(
             lowerTime <= walk.time ? { time: lowerTime, pose: toMeasuredPose(lower) } : undefined,
           after:
             upperTime >= walk.time ? { time: upperTime, pose: toMeasuredPose(upper) } : undefined,
-          isStatic: isStaticFrame(frame.id),
+          // Robot models add their joints without a time
+          isStatic: isStaticFrame(frame.id) || (lowerTime === 0n && upperTime === 0n),
           offset:
             offsetPosition || offsetEulerDegrees
               ? {
@@ -166,7 +197,18 @@ export function tracePlacement(
               : undefined,
         });
       },
-      onMissing: () => {},
+      onMissing: (missingFrame) => {
+        const { top, links } = walks.at(-1)!;
+        let frame = missingFrame;
+        for (let parent = frame.parent(); parent && frame !== top; parent = frame.parent()) {
+          links.push({
+            child: frame.id,
+            parent: parent.id,
+            gap: frame === missingFrame ? "missing" : "notLookedUp",
+          });
+          frame = parent;
+        }
+      },
     },
     () => tree.apply(out, pose, renderFrameId, fixedFrameId, srcFrameId, dstTime, srcTime),
   );
@@ -204,17 +246,15 @@ export function tracePlacement(
 }
 
 /** The lookup that placed `object` or the parent that carries it, if it is in the scene and drawn */
-export function lookupOf(object: THREE.Object3D, currentTime: Time): PoseLookup | undefined {
+export function lookupOf(object: THREE.Object3D): PoseLookup | undefined {
   let lookup: PoseLookup | undefined;
   let root = object;
   for (let node: THREE.Object3D | null = object; node; node = node.parent) {
     lookup ??= recordOf(node)?.lookup;
     root = node;
   }
-  // Removed objects, and ones a hidden layer no longer places, keep their last lookup
-  return (root as Partial<THREE.Scene>).isScene === true && lookup?.dstTime === currentTime
-    ? lookup
-    : undefined;
+  // An object removed since the frame started may have a lookup
+  return (root as Partial<THREE.Scene>).isScene === true ? lookup : undefined;
 }
 
 /** The same lookup for a part of the object, given the part's pose within the object */

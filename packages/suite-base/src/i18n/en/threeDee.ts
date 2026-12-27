@@ -506,6 +506,9 @@ export const threeDee = {
   placementMessageAge: "Its message is {{age}} older.",
   placementSeveralParts:
     "Shows the object's origin. Its parts have their own poses in the message.",
+  placementPartGone: "The selected point isn't in this message. Shows the object's origin.",
+  placementNoSample: "No transform at this time",
+  placementNotLookedUp: "Not looked up",
   placementObjectPose: "Object in",
   placementLegMessage: "at message time",
   placementLegPlayback: "at playback time",

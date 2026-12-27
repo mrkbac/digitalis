@@ -43,6 +43,7 @@ import {
   VOXEL_GRID_DEFAULTS,
 } from "../settingsNodes/voxelGrids";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
+import { makePose, Pose } from "../transforms";
 import { normalizePackedElementField, numericTypeWidth } from "./FoxgloveGrid";
 import { FieldReader, getReader } from "./pointClouds/fieldReaders";
 
@@ -426,6 +427,19 @@ export class VoxelGridRenderable extends Renderable<VoxelGridUserData> {
       }
     }
     return details;
+  }
+
+  public override partPose(instanceId: number | undefined): Pose | "gone" | undefined {
+    if (instanceId == undefined) {
+      return undefined;
+    }
+    if (instanceId >= this.voxels.count) {
+      return "gone";
+    }
+    const pose = makePose();
+    const [x, y, z] = this.voxels.positions.subarray(instanceId * 3);
+    pose.position = { x: x!, y: y!, z: z! };
+    return pose;
   }
 
   /** Re-decodes the current message with the current settings and uploads the voxels. */

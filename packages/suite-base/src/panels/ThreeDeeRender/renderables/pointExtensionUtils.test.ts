@@ -21,6 +21,7 @@ import {
   keepDecayingTopics,
   pointStyle,
 } from "./pointExtensionUtils";
+import { DynamicBufferGeometry } from "../DynamicBufferGeometry";
 import type { BaseUserData } from "../Renderable";
 import type { Renderer } from "../Renderer";
 import { makePose, Transform, TransformTree } from "../transforms";
@@ -250,6 +251,21 @@ describe("RenderObjectHistory", () => {
     }
     history.dispose();
     expect(live).toBe(0);
+  });
+});
+
+describe("PointsRenderable partPose", () => {
+  it("tells where a point is, and when a smaller scan no longer has it", () => {
+    const geometry = new DynamicBufferGeometry();
+    geometry.createAttribute("position", Float32Array, 3);
+    geometry.resize(2);
+    geometry.attributes.position!.setXYZ(1, 1, 2, 3);
+    const points = new PointsRenderable("/points", { topic: "/points" } as BaseUserData, geometry);
+    expect(points.partPose(1)).toMatchObject({ position: { x: 1, y: 2, z: 3 } });
+
+    geometry.resize(1);
+    expect(geometry.attributes.position!.count).toBeGreaterThan(1);
+    expect(points.partPose(1)).toBe("gone");
   });
 });
 

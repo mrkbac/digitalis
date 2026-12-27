@@ -194,7 +194,7 @@ describe("TopicMarkers.startFrame", () => {
 
     renderer.inspectPlacement(renderable);
     topic.startFrame(2_500_000_000n, "base", "map");
-    const lookup = lookupOf(renderable, 2_500_000_000n)!;
+    const lookup = lookupOf(renderable)!;
     const { drawn, legs } = tracePlacement(renderer.transformTree, lookup, () => false);
     expect(lookup.srcTime).toBe(2_000_000_000n);
     expect(legs.map(({ from, to }) => [from, to])).toEqual([
@@ -285,5 +285,18 @@ describe("TopicMarkers.startFrame", () => {
         });
       }),
     ).toBeGreaterThan(0);
+  });
+
+  it("tells markers made of several parts from single ones", () => {
+    const topic = makeTopic();
+    const points = [
+      { x: 0, y: 0, z: 0 },
+      { x: 1, y: 0, z: 0 },
+    ];
+    topic.addMarkerMessage(cube(1, "map", 0), 0n);
+    topic.addMarkerMessage({ ...cube(2, "map", 0), type: MarkerType.CUBE_LIST, points }, 0n);
+    topic.addMarkerMessage({ ...cube(3, "map", 0), type: MarkerType.ARROW, points }, 0n);
+    const parts = [...topic.namespaces.get("ns")!.markersById.values()].map((m) => m.partPose());
+    expect(parts).toEqual([undefined, "several", undefined]);
   });
 });
