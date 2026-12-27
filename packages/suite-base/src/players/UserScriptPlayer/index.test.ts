@@ -957,6 +957,18 @@ describe("UserScriptPlayer", () => {
         expect(lastOutput()).toEqual([]);
       });
 
+      it("reruns on a live input from before the source's clock restarted", async () => {
+        const { fakePlayer, activeData, userScriptPlayer, lastOutput } = await setupPaused();
+        // A live source: its end is the current time
+        const restarted = { sec: 0, nsec: 0 };
+        await fakePlayer.emit({
+          activeData: { ...activeData, messages: [], currentTime: restarted, endTime: restarted },
+        });
+        await save(userScriptPlayer, scriptCode("v2"));
+
+        expect(lastOutput()).toEqual(["v2"]);
+      });
+
       it("drops the input of a recording once no panel reads the script output", async () => {
         // A recording backfills a topic that is subscribed again, so nothing needs keeping.
         const { userScriptPlayer, lastOutput } = await setupPaused({ recording: true });

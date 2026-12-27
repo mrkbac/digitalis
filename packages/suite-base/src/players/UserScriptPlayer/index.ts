@@ -1240,10 +1240,12 @@ export default class UserScriptPlayer implements Player {
         const messagesForRecompute: MessageEvent[] = [];
         for (const topic of inputTopicsForRecompute) {
           const messageForRecompute = this.#lastMessageByInputTopic.get(topic);
-          // After a seek back the last input can be from after the playhead
+          // After a seek back the last input can be from after the playhead. At the live end nothing
+          // is newer: a later stamp is from before the source's clock restarted.
           if (
             messageForRecompute &&
-            compare(messageForRecompute.receiveTime, activeData.currentTime) <= 0
+            (compare(messageForRecompute.receiveTime, activeData.currentTime) <= 0 ||
+              compare(activeData.currentTime, activeData.endTime) >= 0)
           ) {
             messagesForRecompute.push(messageForRecompute);
           }
