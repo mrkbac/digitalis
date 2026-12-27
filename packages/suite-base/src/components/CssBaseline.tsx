@@ -10,9 +10,10 @@ import { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import {
-  DIVIDER_HANDLE_SHOWN,
+  DIVIDER_LINE_SHOWN,
+  SELECTED_EDGE_VAR,
   SHEET_RADIUS,
-  dividerHandle,
+  dividerLine,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   JUNCTION_ACTIVE_CLASS,
@@ -135,10 +136,10 @@ const useStyles = makeStyles()(({ breakpoints, palette, shape, typography }) => 
       "--dv-transition-duration": "0.1s",
 
       // A sash hovered or dragged along with another at a junction shows as active, like the pressed one.
-      ".dv-horizontal > .dv-sash-container > .dv-sash::after": dividerHandle(palette, "vertical"),
-      ".dv-vertical > .dv-sash-container > .dv-sash::after": dividerHandle(palette, "horizontal"),
+      ".dv-horizontal > .dv-sash-container > .dv-sash::after": dividerLine(palette, "vertical"),
+      ".dv-vertical > .dv-sash-container > .dv-sash::after": dividerLine(palette, "horizontal"),
       [`.dv-sash-container > .dv-sash:not(.dv-disabled):is(:hover, :active, .${JUNCTION_ACTIVE_CLASS})::after`]:
-        DIVIDER_HANDLE_SHOWN,
+        DIVIDER_LINE_SHOWN,
       // While a split is dragged, its cursor shows wherever the pointer goes.
       [`&[${SASH_DRAG_ATTRIBUTE}] *`]: {
         cursor: "inherit !important",
@@ -155,10 +156,14 @@ const useStyles = makeStyles()(({ breakpoints, palette, shape, typography }) => 
       ".dv-view.visible > .dv-groupview": { border: `1px solid ${palette.elevation.edge}` },
       // The selected panel's border and its outline (PanelRoot) are one line.
       ".dv-view.visible > .dv-groupview:has([data-selected])": {
-        borderColor: palette.accent.edge,
+        borderColor: `var(${SELECTED_EDGE_VAR}, ${palette.accent.edge})`,
         // Behind the smoothed edge between the two in the corners
-        background: palette.accent.edge,
+        background: `var(${SELECTED_EDGE_VAR}, ${palette.accent.edge})`,
         "--panel-outline-inset": "-1px",
+      },
+      // One orange line at a time: while a divider shows its own, the selected panel goes without.
+      "&:has(.dv-sash:not(.dv-disabled):is(:hover, :active))": {
+        [SELECTED_EDGE_VAR]: palette.elevation.edge,
       },
       // The panels in the tabs of a Tab panel have borders of their own.
       ".dv-view.visible > .dv-groupview:has([data-tab-strip])": {

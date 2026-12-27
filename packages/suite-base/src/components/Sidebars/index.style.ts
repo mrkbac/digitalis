@@ -4,9 +4,10 @@ import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import {
-  DIVIDER_HANDLE_SHOWN,
+  DIVIDER_LINE_SHOWN,
+  SELECTED_EDGE_VAR,
   SHEET_GAP,
-  dividerHandle,
+  dividerLine,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
 
@@ -67,7 +68,12 @@ export const useStyles = makeStyles()((theme) => ({
     animation: `${pageOut} ${LEAVE_MS}ms ${EASE_OUT} forwards`,
     [NO_MOTION]: { animation: `${fadeOut} ${duration.quick}ms ease forwards` },
   },
-  workspace: { padding: `0 ${SHEET_GAP}px` },
+  workspace: {
+    padding: `0 ${SHEET_GAP}px`,
+    "&:has(> [role=separator]:is(:hover, :active))": {
+      [SELECTED_EDGE_VAR]: theme.palette.elevation.edge,
+    },
+  },
   resizeHandle: {
     flex: "none",
     width: SHEET_GAP,
@@ -82,7 +88,7 @@ export const useStyles = makeStyles()((theme) => ({
       position: "absolute",
       inset: "0 -3px",
     },
-    "&::after": dividerHandle(theme.palette, "vertical"),
-    "&:hover::after, &:active::after": DIVIDER_HANDLE_SHOWN,
+    "&::after": dividerLine(theme.palette, "vertical"),
+    "&:hover::after, &:active::after": DIVIDER_LINE_SHOWN,
   },
 }));

@@ -3,6 +3,7 @@
 
 import type { Palette } from "@mui/material";
 import { createContext } from "react";
+import type { CSSObject } from "tss-react";
 
 import { duration, radius } from "@digitalis/theme";
 
@@ -58,34 +59,28 @@ export const NarrowToolbarSlotContext = createContext<
 export const SHEET_GAP = 3;
 export const SHEET_RADIUS = radius.sheet;
 
-/** The handle in the middle of a divider that can be moved: a short pill, in px. */
-const DIVIDER_HANDLE_LENGTH = 56;
-const DIVIDER_HANDLE_WIDTH = 5;
-
 /**
- * Styles for the `::after` of a divider: its handle, shown while the divider is pointed at or
- * moved. The ring sets it apart from the border of a selected panel.
+ * Styles for the `::after` of a divider that can be moved: a line with round ends that fills the
+ * gap and stops before the rounded corners of the panels. Shown while it is pointed at or moved.
  */
-export function dividerHandle(
-  palette: Palette,
-  line: "vertical" | "horizontal",
-): Record<string, string | number> {
-  const length = `min(${DIVIDER_HANDLE_LENGTH}px, 60%)`;
+export function dividerLine(palette: Palette, direction: "vertical" | "horizontal"): CSSObject {
+  const length = `calc(100% - ${2 * SHEET_RADIUS}px)`;
   return {
     content: "''",
     position: "absolute",
     top: "50%",
     left: "50%",
     translate: "-50% -50%",
-    width: line === "vertical" ? DIVIDER_HANDLE_WIDTH : length,
-    height: line === "vertical" ? length : DIVIDER_HANDLE_WIDTH,
+    width: direction === "vertical" ? SHEET_GAP : length,
+    height: direction === "vertical" ? length : SHEET_GAP,
     borderRadius: radius.round,
     backgroundColor: palette.accent.edge,
-    boxShadow: `0 0 0 2px ${palette.background.canvas}`,
     pointerEvents: "none",
     opacity: 0,
     transition: `opacity ${duration.quick}ms ease`,
   };
 }
 /** Added to a divider's `::after` while it is pointed at or moved. */
-export const DIVIDER_HANDLE_SHOWN = { opacity: 1, transitionDelay: `${duration.quick}ms` } as const;
+export const DIVIDER_LINE_SHOWN = { opacity: 1, transitionDelay: `${duration.quick}ms` } as const;
+/** CSS variable that replaces the orange edge of the selected panel while a divider is lit. */
+export const SELECTED_EDGE_VAR = "--selected-panel-edge";

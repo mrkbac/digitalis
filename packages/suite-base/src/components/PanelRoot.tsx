@@ -11,7 +11,10 @@ import { TransitionStatus } from "react-transition-group";
 import { makeStyles } from "tss-react/mui";
 
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
-import { SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import {
+  SELECTED_EDGE_VAR,
+  SHEET_RADIUS,
+} from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { duration } from "@digitalis/theme";
 
 export const PANEL_ROOT_CLASS_NAME = "LichtblickPanelRoot-root";
@@ -46,7 +49,7 @@ const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected"
           // Reaches under the border of a panel in the layout (CssBaseline)
           inset: "var(--panel-outline-inset, 0)",
           opacity: 0,
-          border: `1.5px solid ${palette.accent.edge}`,
+          border: `1.5px solid var(${SELECTED_EDGE_VAR}, ${palette.accent.edge})`,
           borderRadius: SHEET_RADIUS,
           position: "absolute",
           pointerEvents: "none",
