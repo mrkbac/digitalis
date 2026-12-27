@@ -96,42 +96,29 @@ describe("isLayoutEqual", () => {
     });
   });
 
-  describe("when current layout has additional entries not present in baseline (additive tolerance)", () => {
-    const topicA = BasicBuilder.string();
-    const topicB = BasicBuilder.string();
-    it("should return true when current layout has a new panel ID not present in baseline", () => {
-      // Given
-      const panelId = BasicBuilder.string();
-      const newPanelId = BasicBuilder.string();
-      const base = LayoutBuilder.data({ configById: { [panelId]: { topic: topicA } } });
-      const layoutBaseline = base;
-      const layoutCurrent = {
-        ...base,
-        configById: { [panelId]: { topic: topicA }, [newPanelId]: { topic: topicB } },
-      };
-
-      // When
-      const result = isLayoutEqual(layoutBaseline, layoutCurrent);
-
-      // Then
-      expect(result).toBe(true);
+  describe("when current layout has config keys not present in baseline", () => {
+    const base = LayoutBuilder.data({ configById: { "Table!a": { title: "x" } } });
+    const withConfigs = (configById: LayoutData["configById"]) => ({
+      ...base,
+      configById: { ...base.configById, ...configById },
     });
 
-    it("should return true when current layout's panel config has a new key not present in baseline", () => {
-      // Given
-      const panelId = BasicBuilder.string();
-      const base = LayoutBuilder.data({ configById: { [panelId]: { topic: topicA } } });
-      const layoutBaseline = base;
-      const layoutCurrent = {
-        ...base,
-        configById: { [panelId]: { topic: topicA, newKey: BasicBuilder.string() } },
-      };
+    it.each([
+      { panel: "Table!a", description: "a panel" },
+      { panel: "Table!new", description: "a panel without a config yet" },
+    ])("ignores what $description filled in, but not the user's own value", ({ panel }) => {
+      const filled = { [panel]: { topicPath: "" } };
+      const current = (topicPath: string) =>
+        withConfigs({ [panel]: { ...base.configById[panel], topicPath } });
 
-      // When
-      const result = isLayoutEqual(layoutBaseline, layoutCurrent);
+      expect(isLayoutEqual(base, current(""), filled)).toBe(true);
+      expect(isLayoutEqual(base, current("/odom"), filled)).toBe(false);
+      expect(isLayoutEqual(base, current("/odom"))).toBe(false);
+    });
 
-      // Then
-      expect(result).toBe(true);
+    it("ignores new undefined values", () => {
+      const current = withConfigs({ "Table!a": { title: "x", topicPath: undefined } });
+      expect(isLayoutEqual(base, current)).toBe(true);
     });
   });
 

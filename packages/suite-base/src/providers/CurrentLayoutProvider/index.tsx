@@ -41,8 +41,12 @@ import {
   MAX_SUPPORTED_LAYOUT_VERSION,
   ORG_PERMISSION_PREFIX,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
+import { addFilledDefaults } from "@digitalis/suite-base/providers/CurrentLayoutProvider/filledDefaults";
 import useUpdateSharedPanelState from "@digitalis/suite-base/providers/CurrentLayoutProvider/hooks/useUpdateSharedPanelState";
-import { LayoutHistory } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import {
+  fillsDefaults,
+  LayoutHistory,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import {
   findFavoriteLayout,
   pruneSharedPanelState,
@@ -61,6 +65,12 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { IncompatibleLayoutVersionAlert } from "./IncompatibleLayoutVersionAlert";
 
 const log = Logger.getLogger(__filename);
+
+type CommitOptions = {
+  externalEdit?: boolean;
+  /** Whether panels filled in values themselves, given the data before: see addFilledDefaults. */
+  isFill?: (data: LayoutData) => boolean;
+};
 
 /** Whether this page load is a reload (browser reload, an update's reload) rather than a new start. */
 function isPageReload(): boolean {
@@ -248,7 +258,7 @@ export default function CurrentLayoutProvider({
   const commitLayoutData = useCallback(
     (
       edit: (history: LayoutHistory, data: LayoutData) => LayoutData | undefined,
-      { externalEdit = false }: { externalEdit?: boolean } = {},
+      { externalEdit = false, isFill }: CommitOptions = {},
     ) => {
       const selected = layoutStateRef.current.selectedLayout;
       if (selected?.data == undefined || selected.loading === true) {
@@ -269,6 +279,10 @@ export default function CurrentLayoutProvider({
           data: newData,
           name: selected.name,
           edited: true,
+          filledDefaults:
+            isFill?.(selected.data) === true
+              ? addFilledDefaults(selected.filledDefaults ?? {}, selected.data, newData)
+              : selected.filledDefaults,
           externalEdit,
         },
       });
@@ -278,7 +292,9 @@ export default function CurrentLayoutProvider({
 
   const performAction = useCallback(
     (action: PanelsActions) => {
-      commitLayoutData((h, data) => h.apply(data, action, performance.now()));
+      commitLayoutData((h, data) => h.apply(data, action, performance.now()), {
+        isFill: (data) => fillsDefaults(data, action),
+      });
     },
     [commitLayoutData],
   );
@@ -324,6 +340,7 @@ export default function CurrentLayoutProvider({
             id: updatedLayout.id,
             data,
             name: updatedLayout.name,
+            filledDefaults: selected?.filledDefaults,
             externalEdit: true,
           },
         });

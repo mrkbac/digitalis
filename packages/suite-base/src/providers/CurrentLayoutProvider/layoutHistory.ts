@@ -52,7 +52,7 @@ function coalesceKey(action: PanelsActions): string | undefined {
 }
 
 /** Panels saving their initial config on mount: flagged defaults, or a panel without any config yet. */
-function fillsDefaults(data: LayoutData, action: PanelsActions): boolean {
+export function fillsDefaults(data: LayoutData, action: PanelsActions): boolean {
   return (
     action.type === "SAVE_PANEL_CONFIGS" &&
     (action.payload.fillsDefaults === true ||

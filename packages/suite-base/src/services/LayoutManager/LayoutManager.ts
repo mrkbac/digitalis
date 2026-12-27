@@ -66,6 +66,7 @@ type LayoutUpdate = {
   id: LayoutID;
   name: string | undefined;
   data: LayoutData | undefined;
+  filledDefaults?: LayoutData["configById"];
 };
 
 function updateIds(
@@ -360,7 +361,7 @@ export default class LayoutManager implements ILayoutManager {
     }
   }
 
-  private async performUpdate({ id, name, data }: LayoutUpdate): Promise<Layout> {
+  private async performUpdate({ id, name, data, filledDefaults }: LayoutUpdate): Promise<Layout> {
     return await this.#busy(async () => {
       const now = new Date().toISOString() as ISO8601Timestamp;
       const missing = `Cannot update layout ${id} (${name}) because it does not exist`;
@@ -370,7 +371,7 @@ export default class LayoutManager implements ILayoutManager {
       const newWorking = (layout: Layout, baseline: LayoutData) =>
         data == undefined
           ? layout.working
-          : isLayoutEqual(baseline, data)
+          : isLayoutEqual(baseline, data, filledDefaults)
             ? undefined
             : { data, savedAt: now };
 
@@ -517,7 +518,7 @@ export default class LayoutManager implements ILayoutManager {
             ...(updatedBaseline.untrusted && { untrusted: true }),
             baseline: { data: updatedBaseline.data, savedAt: updatedBaseline.savedAt },
             working:
-              current.working == undefined || isLayoutEqual(current.working.data, uploaded)
+              current.working == undefined || _.isEqual(current.working.data, uploaded)
                 ? undefined
                 : current.working,
             syncInfo: { status: "tracked", lastRemoteSavedAt: updatedBaseline.savedAt },

@@ -15,21 +15,16 @@ import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
  * considered "equal" then the function returns true. If the two instances are not equal it returns
  * false.
  *
- * The comparison is intentionally additive-lenient in two dimensions:
- *
- * 1. Top-level non-configById fields: extra undefined fields in b are ignored.
- * 2. configById (panel configs): two levels of additive tolerance are applied.
- *    a. New panel IDs in b that were not in a are ignored — a panel can be added to the
- *       layout but its first saveConfig call is not a user edit.
- *    b. New config keys in b's panel config that were not in a's panel config are ignored —
- *       panels populate their own default config keys during initialization, and treating
- *       those additions as user edits would create false "unsaved changes" indicators on
- *       shared/team layouts.
- *
- * Existing keys that are present in a and have a different value in b (including removal,
- * i.e., the key is absent in b) are always treated as real differences.
+ * Panels add their default config keys during initialization. Treating those as user edits would
+ * show every opened layout as edited, so config keys (also of panels without a config yet) that are
+ * new in `current` are ignored while they hold the value in `filledDefaults`, see addFilledDefaults.
+ * Undefined values are ignored too. Any other difference counts.
  */
-export function isLayoutEqual(baseline: LayoutData, current: LayoutData): boolean {
+export function isLayoutEqual(
+  baseline: LayoutData,
+  current: LayoutData,
+  filledDefaults: LayoutData["configById"] = {},
+): boolean {
   const { configById: configByIdBaseline, ...restBaseline } = baseline;
   const { configById: configByIdCurrent, ...restCurrent } = current;
 
@@ -41,16 +36,22 @@ export function isLayoutEqual(baseline: LayoutData, current: LayoutData): boolea
     return false;
   }
 
-  // For configById, only check panel IDs that existed in the baseline (a).
-  // New panel entries added by panel initialization are not considered user edits.
-  for (const panelId of Object.keys(configByIdBaseline)) {
+  const panelIds = new Set([...Object.keys(configByIdBaseline), ...Object.keys(configByIdCurrent)]);
+  for (const panelId of panelIds) {
     const panelConfigBaseline = configByIdBaseline[panelId] ?? {};
     const panelConfigCurrent = configByIdCurrent[panelId] ?? {};
 
-    // For each key in the baseline panel config, check it still has the same value.
-    // New keys added to current's panel config are ignored (panel default initialization).
     for (const configKey of Object.keys(panelConfigBaseline)) {
       if (!_.isEqual(panelConfigBaseline[configKey], panelConfigCurrent[configKey])) {
+        return false;
+      }
+    }
+    for (const [configKey, value] of Object.entries(panelConfigCurrent)) {
+      if (
+        !_.isUndefined(value) &&
+        !(configKey in panelConfigBaseline) &&
+        !_.isEqual(value, filledDefaults[panelId]?.[configKey])
+      ) {
         return false;
       }
     }

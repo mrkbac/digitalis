@@ -236,6 +236,8 @@ function PanelExtensionAdapter(
 
   const [renderFn, setRenderFn] = useState<RenderFn | undefined>();
   const isPanelInitializedRef = useRef(false);
+  /** Until its first render is done, what a panel saves is its initial state, not a user edit. */
+  const hasRenderedRef = useRef(false);
 
   const [slowRender, setSlowRender] = useState(false);
   // What `slowRender` and `error` hold. The render effect sets both for every frame, nearly always
@@ -534,6 +536,7 @@ function PanelExtensionAdapter(
             return;
           }
           render.done = true;
+          hasRenderedRef.current = true;
           resumeFrame();
           if (renderingRef.current === renderToken) {
             renderingRef.current = undefined;
@@ -698,7 +701,14 @@ function PanelExtensionAdapter(
         if (!isMounted()) {
           return;
         }
-        saveConfig(state);
+        saveConfig(state, hasRenderedRef.current ? undefined : { fillsDefaults: true });
+      },
+
+      unstable_saveDefaults: (state) => {
+        if (!isMounted()) {
+          return;
+        }
+        saveConfig(state as Partial<unknown>, { fillsDefaults: true });
       },
 
       layout,
@@ -1143,6 +1153,7 @@ function PanelExtensionAdapter(
       ...ctx,
       layout: { addPanel: ifCurrent(ctx.layout.addPanel) },
       saveState: ifCurrent(ctx.saveState),
+      unstable_saveDefaults: ctx.unstable_saveDefaults && ifCurrent(ctx.unstable_saveDefaults),
       seekPlayback: ctx.seekPlayback && ifCurrent(ctx.seekPlayback),
       setParameter: ifCurrent(ctx.setParameter),
       setVariable: ifCurrent(ctx.setVariable),
@@ -1184,6 +1195,7 @@ function PanelExtensionAdapter(
         }
       },
     };
+    hasRenderedRef.current = false;
     const onUnmount = initPanel(context);
     isPanelInitializedRef.current = true;
 

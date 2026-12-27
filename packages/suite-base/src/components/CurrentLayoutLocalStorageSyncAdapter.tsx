@@ -29,7 +29,15 @@ function selectLayoutLoading(state: LayoutState): boolean | undefined {
   return state.selectedLayout?.loading;
 }
 
-type OwnedLayout = { id: LayoutID; data: LayoutData };
+function selectFilledDefaults(state: LayoutState): LayoutData["configById"] | undefined {
+  return state.selectedLayout?.filledDefaults;
+}
+
+type OwnedLayout = {
+  id: LayoutID;
+  data: LayoutData;
+  filledDefaults: LayoutData["configById"] | undefined;
+};
 
 const log = Log.getLogger(__filename);
 
@@ -51,6 +59,7 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   const currentLayoutData = useCurrentLayoutSelector(selectLayoutData);
   const currentLayoutId = useCurrentLayoutSelector(selectLayoutId);
   const loading = useCurrentLayoutSelector(selectLayoutLoading);
+  const filledDefaults = useCurrentLayoutSelector(selectFilledDefaults);
 
   const layoutManager = useLayoutManager();
 
@@ -63,25 +72,18 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   ) {
     owned.current =
       currentLayoutId != undefined && currentLayoutData != undefined
-        ? { id: currentLayoutId, data: currentLayoutData }
+        ? { id: currentLayoutId, data: currentLayoutData, filledDefaults }
         : undefined;
   }
   const layout = owned.current;
 
-  /** A just-selected layout: its first save is the load (plus panel setup), not an edit. */
-  const skipSaveFor = useRef<LayoutID | undefined>(undefined);
-
   const save = useDebouncedCallback(
-    async ({ id, data }: OwnedLayout) => {
+    async (edited: OwnedLayout) => {
       // Callers fire and forget (`void save(...)`), so nothing may reject.
       try {
-        if (skipSaveFor.current === id) {
-          skipSaveFor.current = undefined;
-          return;
-        }
         // Only the data (panel configuration), saved to the 'working' copy so the layout shows
         // as edited. Renames go through layoutManager.updateLayout separately.
-        await layoutManager.updateLayout({ id, data });
+        await layoutManager.updateLayout(edited);
       } catch (error) {
         log.error(error);
       }
@@ -123,7 +125,8 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
       // Save the previous layout's pending edit to that layout before switching.
       void save.flush();
       prevId.current = layout?.id;
-      skipSaveFor.current = layout?.id;
+      // What was just loaded is already stored. Any later change is saved, however soon it comes.
+      return;
     }
     if (layout) {
       void save(layout);

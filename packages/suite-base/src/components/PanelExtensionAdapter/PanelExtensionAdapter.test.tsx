@@ -2655,4 +2655,35 @@ describe("PanelExtensionAdapter", () => {
     view.rerender(<Wrapper showPanel={false} />);
     expect(hoverValue).toBeUndefined();
   });
+
+  it("saves state as defaults until the first render is done, then as edits", async () => {
+    const saveConfig = vi.fn();
+    let panel: PanelExtensionContext | undefined;
+    let renderDone: (() => void) | undefined;
+    const initPanel = (context: PanelExtensionContext) => {
+      panel = context;
+      context.onRender = (_state, done) => {
+        renderDone = done;
+      };
+      context.watch("topics");
+      context.saveState({ value: "initial" });
+    };
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup>
+            <PanelExtensionAdapter config={{}} saveConfig={saveConfig} initPanel={initPanel} />
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "initial" }, { fillsDefaults: true }]);
+
+    act(() => {
+      renderDone!();
+    });
+    panel!.saveState({ value: "picked" });
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "picked" }, undefined]);
+  });
 });
