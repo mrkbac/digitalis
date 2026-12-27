@@ -152,6 +152,111 @@ describe("LiveRecorder", () => {
     await recorder.stop();
   });
 
+  it("gives the file after a reconnect its own name when the last one was rotated", async () => {
+    remote.start.mockClear();
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError: () => {},
+    });
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    fileSize = 513 * MIB;
+    await flush(); // rotated
+    fileSize = 1;
+    recorder.record(channel, { sec: 2, nsec: 0 }, new Uint8Array(1));
+    await flush();
+    await recorder.close(); // disconnected
+    recorder.record(channel, { sec: 3, nsec: 0 }, new Uint8Array(1)); // reconnected
+    await flush();
+    await recorder.stop();
+
+    const names = remote.start.mock.calls.map(([name]) => name);
+    expect(names).toHaveLength(3);
+    expect(new Set(names).size).toBe(3);
+  });
+
+  it.each(["close", "forget"] as const)(
+    "writes what was recorded when %s() comes while the file is being created",
+    async (finish) => {
+      const opened = Promise.withResolvers<void>();
+      remote.start.mockImplementationOnce(async () => {
+        calls.push("start file");
+        await opened.promise;
+      });
+      const recorder = new LiveRecorder({
+        profile: "",
+        source: { url: "ws://localhost:8765" },
+        onError: () => {},
+      });
+      recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+      const finished = recorder[finish]();
+      // The next connection's messages don't wait for the last file either.
+      recorder.record(channel, { sec: 2, nsec: 0 }, new Uint8Array(1));
+      await flush();
+      opened.resolve();
+      await finished;
+      await flush();
+      await recorder.stop();
+
+      expect(calls).toEqual([
+        "start file",
+        "channel 0",
+        "append 1",
+        finish === "close" ? "stop" : "forget",
+        "start file",
+        "channel 0",
+        "append 1",
+        "stop",
+      ]);
+    },
+  );
+
+  it("finishes the last file before the worker ends when stopped right after a disconnect", async () => {
+    const opened = Promise.withResolvers<void>();
+    remote.start.mockImplementationOnce(async () => {
+      calls.push("start file");
+      await opened.promise;
+    });
+    (globalThis as { Worker?: unknown }).Worker = class {
+      public terminate() {
+        calls.push("terminate");
+      }
+    };
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError: () => {},
+    });
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    const closed = recorder.close();
+    const stopped = recorder.stop();
+    await flush();
+    opened.resolve();
+    await Promise.all([closed, stopped]);
+
+    expect(calls).toEqual(["start file", "channel 0", "append 1", "stop", "terminate"]);
+  });
+
+  it("doesn't hang when writing the last batch fails while the file is being finished", async () => {
+    const onError = vi.fn();
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError,
+    });
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    // The failure ends the worker, which then never answers the stop() behind the batch.
+    remote.append.mockRejectedValueOnce(new Error("quota exceeded"));
+    remote.stop.mockImplementationOnce(async () => {
+      await new Promise<void>(() => {});
+    });
+    await recorder.close();
+    await recorder.stop();
+
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(await recorder.backfill({ sec: 1, nsec: 0 }, ["/a"], {})).toEqual([]);
+  });
+
   it("forgets the old recording before the file that follows a clock reset starts", async () => {
     const recorder = new LiveRecorder({
       profile: "",
