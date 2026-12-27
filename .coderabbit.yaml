@@ -104,6 +104,9 @@ reviews:
 
   auto_review:
     enabled: true
+    # Only risky PRs, one review each. On any PR, `@coderabbitai review` asks for one by hand.
+    labels: ["coderabbit"]
+    auto_incremental_review: false
     ignore_title_keywords:
       - "WIP"
       - "Draft"
@@ -112,7 +115,6 @@ reviews:
     base_branches:
       - "develop"
       - "main"
-    labels: ["!dependabot"]
     ignore_usernames: ["lichtblick-bot", "dependabot"] # ignore bot PRs
 
 chat:
