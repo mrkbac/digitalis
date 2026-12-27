@@ -11,6 +11,8 @@ export type ParsedPosition =
 
 type Coordinate = { degrees: number; axis?: "lat" | "lon" };
 
+/** Longer than any way to write two coordinates; the patterns below are slow on long texts. */
+const MAX_PAIR_LENGTH = 100;
 const NUMBER = String.raw`(\d+(?:\.\d+)?)`;
 // 47.3769 or 47° 22' 36.8"
 const ANGLE = String.raw`${NUMBER}\s*°?(?:\s*${NUMBER}\s*'(?:\s*${NUMBER}\s*")?)?`;
@@ -53,6 +55,9 @@ function matchPair(text: string): (Coordinate | undefined)[] {
 }
 
 function parsePair(text: string): ParsedPosition {
+  if (text.length > MAX_PAIR_LENGTH) {
+    return { error: "unreadable" };
+  }
   const normalized = text
     .replace(/[−–]/g, "-")
     .replace(/[′’ʹ]/g, "'")
@@ -70,10 +75,36 @@ function parsePair(text: string): ParsedPosition {
   return { position: [lon.degrees, lat.degrees] };
 }
 
+/** Reads coordinates or a plus code. */
+function parsePlace(place: string): ParsedPosition {
+  // Google Maps copies plus codes with the town behind them
+  const code = /^([2-9CFGHJMPQRVWX0]{2,8}\+[2-9CFGHJMPQRVWX]*)(?:[\s,]|$)/i.exec(place)?.[1];
+  if (code) {
+    const position = plusCodeToLngLat(code);
+    return position
+      ? { position }
+      : { error: code.indexOf("+") === 8 ? "unreadable" : "shortPlusCode" };
+  }
+  return parsePair(place);
+}
+
+/** The place in a link's query. A plus is a space there, except in a plus code. */
+function placeInQuery(search: string, name: string): string | undefined {
+  const withPluses = new URLSearchParams(search.replaceAll("+", "%2B")).get(name);
+  return withPluses
+    ?.replaceAll("+", " ")
+    .replace(/^([2-9CFGHJMPQRVWX0]{4,8}) (?=[2-9CFGHJMPQRVWX]{0,7}(?:[\s,]|$))/i, "$1+");
+}
+
 /** The part of a map link or `geo:` address that names its place, or undefined for other text. */
 function placeInLink(text: string): string | undefined {
   if (/^geo:/i.test(text)) {
-    return /^geo:([^;?]+)/i.exec(text)?.[1]?.split(",").slice(0, 2).join(",") ?? "";
+    const [path = "", search = ""] = text.slice("geo:".length).split("?", 2);
+    const coordinates = path.split(";", 1)[0]!.split(",").slice(0, 2).join(",");
+    // `geo:0,0?q=47.5,8.25(Name)` has its place in the query, which can also be a mere name
+    const query = placeInQuery(search, "q")?.replace(/\([^()]*\)$/, "");
+    const isQueryOnly = /^0(?:\.0*)?,0(?:\.0*)?$/.test(coordinates);
+    return query != undefined && (isQueryOnly || parsePlace(query).position) ? query : coordinates;
   }
   if (!/^https?:\/\//i.test(text) || !URL.canParse(text)) {
     return undefined;
@@ -84,7 +115,7 @@ function placeInLink(text: string): string | undefined {
   if (pin) {
     return `${pin[1]},${pin[2]}`;
   }
-  const query = url.searchParams.get("query") ?? url.searchParams.get("q");
+  const query = placeInQuery(url.search, "query") ?? placeInQuery(url.search, "q");
   const view = /@(-?[\d.]+),(-?[\d.]+)/.exec(url.pathname);
   return query ?? (view ? `${view[1]},${view[2]}` : "");
 }
@@ -92,12 +123,5 @@ function placeInLink(text: string): string | undefined {
 /** Reads coordinates (latitude first), a full plus code, or a map link holding either. */
 export function parsePosition(text: string): ParsedPosition {
   const trimmed = text.trim();
-  const place = (placeInLink(trimmed) ?? trimmed).trim();
-  // Google Maps copies plus codes with the town behind them
-  const code = /^([2-9CFGHJMPQRVWX0]{2,8}\+[2-9CFGHJMPQRVWX]*)(?:[\s,]|$)/i.exec(place)?.[1];
-  if (code) {
-    const position = plusCodeToLngLat(code);
-    return position ? { position } : { error: "shortPlusCode" };
-  }
-  return parsePair(place);
+  return parsePlace((placeInLink(trimmed) ?? trimmed).trim());
 }

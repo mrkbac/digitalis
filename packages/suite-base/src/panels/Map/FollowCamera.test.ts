@@ -137,11 +137,23 @@ describe("FollowCamera", () => {
     expect(listener.onPause).toHaveBeenCalledOnce();
   });
 
-  it("does nothing without a target", () => {
-    const { camera, listener, propose } = setup();
+  it("leaves moves by hand alone without a target", () => {
+    const { camera, listener, emit, propose } = setup();
     camera.setTarget(undefined, { isSmooth: false });
-    camera.pause();
+    emit("drag", { originalEvent: {} });
+    emit("boxzoomend");
     expect(listener.onPause).not.toHaveBeenCalled();
     expect(propose(3, 4)).toEqual({});
+  });
+
+  it("stays paused when the first target comes after the move to another place", () => {
+    const { camera, map, listener } = setup();
+    camera.setTarget(undefined, { isSmooth: false });
+    camera.pause();
+    expect(listener.onPause).toHaveBeenCalledOnce();
+    camera.setTarget({ center: [11, 51] }, { isSmooth: false });
+    expect(map.jumpTo).not.toHaveBeenCalled();
+    camera.resume();
+    expect(map.easeTo).toHaveBeenCalledOnce();
   });
 });

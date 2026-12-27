@@ -1889,6 +1889,12 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     [dataBounds, fitTo],
   );
 
+  const pauseFollowing = useCallback(() => {
+    if (configRef.current.followTopic !== "") {
+      followCamera?.pause();
+    }
+  }, [configRef, followCamera]);
+
   const openFile = useCallback(() => {
     const open = async () => {
       const [picked] = await showOpenFilePicker({
@@ -1921,14 +1927,14 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             ],
       }));
       didInitialFitRef.current = true;
-      followCamera?.pause();
+      pauseFollowing();
       fitTo(new LngLatBounds(...opened.bounds), 600);
     };
     setOpenFileError(undefined);
     open().catch((error: unknown) => {
       setOpenFileError(toError(error).message);
     });
-  }, [fitTo, followCamera]);
+  }, [fitTo, pauseFollowing]);
 
   // First data without a saved view: frame it, re-fitting while the recording streams in,
   // until the user takes over or loading settles.
@@ -1958,10 +1964,10 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     (center: [number, number]) => {
       didInitialFitRef.current = true;
       // Before the jump, as following holds the center on its topic
-      followCamera?.pause();
+      pauseFollowing();
       map?.jumpTo({ center, zoom: Math.max(map.getZoom(), GO_TO_MIN_ZOOM) });
     },
-    [followCamera, map],
+    [map, pauseFollowing],
   );
 
   // Follow a topic.
@@ -1991,9 +1997,9 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   }, [config.followMode, config.followTopic, followCamera]);
 
   const zoomToData = useCallback(() => {
-    followCamera?.pause();
+    pauseFollowing();
     fitToData();
-  }, [fitToData, followCamera]);
+  }, [fitToData, pauseFollowing]);
 
   // --- Hover and click --------------------------------------------------------------------
 
