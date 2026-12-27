@@ -43,8 +43,7 @@ function setup({ srcFrameId = "lidar", messageTime = 1040n * MS, hasPart = false
       recording?.stop();
       recording = object && recordPlacement(object);
     }),
-    isStaticTransformFrame: (frameId: string) => frameId === "lidar",
-    isRobotModelTransform: () => false,
+    isStaticSample: (frameId: string) => frameId === "lidar",
   }) as unknown as Renderer;
   const box = new Box("box", renderer, {
     pose: makePose(),
@@ -125,7 +124,9 @@ describe("<PlacementDetails />", () => {
     expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_linkxyz2.0007.000");
     part.removeFromParent();
     drawFrame();
-    expect(screen.getByText("This object was updated. Select it again.")).toBeInTheDocument();
+    expect(
+      screen.getByText("This object was updated or removed. Select it again."),
+    ).toBeInTheDocument();
   });
 
   it("doesn't take a pooled object that now shows another marker for the selected one", () => {
@@ -133,7 +134,9 @@ describe("<PlacementDetails />", () => {
     drawFrame();
     box.name = "other";
     drawFrame();
-    expect(screen.getByText("This object was updated. Select it again.")).toBeInTheDocument();
+    expect(
+      screen.getByText("This object was updated or removed. Select it again."),
+    ).toBeInTheDocument();
   });
 
   it("says when a visible object isn't placed with transforms, like image annotations", () => {
@@ -203,7 +206,9 @@ describe("<PlacementDetails />", () => {
     act(() => {
       renderer.emit("endFrame", renderer.currentTime, renderer);
     });
-    expect(screen.getByText("Not drawn at this time.")).toBeInTheDocument();
+    expect(
+      screen.getByText("This object was updated or removed. Select it again."),
+    ).toBeInTheDocument();
 
     view.unmount();
     expect(box.userData).not.toHaveProperty("placement");

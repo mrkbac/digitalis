@@ -3357,6 +3357,10 @@ describe("Renderer review fixes", () => {
     renderer.addMessageEvent(createTFMessageEvent("root", "a", 10n, [10n], "/tf_static"));
     renderer.animationFrame();
     expect(renderer.isStaticTransformFrame("a")).toBe(true);
+    // Another topic may give the same frame a moving transform
+    const moved = new Transform([7, 8, 9], [0, 0, 0, 1]);
+    expect(renderer.isStaticSample("a", 10n, Transform.Identity())).toBe(true);
+    expect(renderer.isStaticSample("a", 10n, moved)).toBe(false);
 
     renderer.setStaticTransformTopic("/tf_static", { isStatic: false });
 

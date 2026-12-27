@@ -77,23 +77,31 @@ export type PlacementRecording = {
  * with their parent).
  */
 export function recordPlacement(object: THREE.Object3D): PlacementRecording {
-  const nodes: THREE.Object3D[] = [];
-  for (let node: THREE.Object3D | null = object; node; node = node.parent) {
-    node.userData.placement = {} satisfies PlacementRecord;
-    nodes.push(node);
-  }
-  return {
-    clear: () => {
-      for (const node of nodes) {
-        node.userData.placement = {} satisfies PlacementRecord;
-      }
-    },
-    stop: () => {
-      for (const node of nodes) {
-        delete node.userData.placement;
-      }
-    },
+  const chain: THREE.Object3D[] = [];
+  object.traverseAncestors((ancestor) => chain.push(ancestor));
+  chain.unshift(object);
+  let recorded: THREE.Object3D[] = [];
+  const stop = () => {
+    for (const node of recorded) {
+      delete node.userData.placement;
+    }
+    recorded = [];
   };
+  const clear = () => {
+    stop();
+    // Pooled objects move to other parents, and updates replace the meshes within an object: record
+    // on the current ancestors of all that carried it at first
+    const nodes = new Set(chain);
+    for (const node of chain) {
+      node.traverseAncestors((ancestor) => nodes.add(ancestor));
+    }
+    recorded = [...nodes];
+    for (const node of recorded) {
+      node.userData.placement = {} satisfies PlacementRecord;
+    }
+  };
+  clear();
+  return { clear, stop };
 }
 
 /** One recorded transform sample a link was computed from */
@@ -157,7 +165,7 @@ function poseToMeasured({ position: p, orientation: q }: Readonly<Pose>): Measur
 export function tracePlacement(
   tree: TransformTree,
   lookup: PoseLookup,
-  isStatic: (frameId: string, sampleTime: Time) => boolean,
+  isStatic: (frameId: string, sampleTime: Time, sample: Transform) => boolean,
 ): Placement {
   const { pose, renderFrameId, fixedFrameId, srcFrameId, dstTime, srcTime } = lookup;
   const walks: {
@@ -186,7 +194,7 @@ export function tracePlacement(
             lowerTime <= walk.time ? { time: lowerTime, pose: toMeasuredPose(lower) } : undefined,
           after:
             upperTime >= walk.time ? { time: upperTime, pose: toMeasuredPose(upper) } : undefined,
-          isStatic: isStatic(frame.id, lowerTime),
+          isStatic: isStatic(frame.id, lowerTime, lower) && isStatic(frame.id, upperTime, upper),
           offset:
             offsetPosition || offsetEulerDegrees
               ? {

@@ -14,7 +14,7 @@ import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeR
 import { FrameAxes } from "./FrameAxes";
 import { TopicMarkers } from "./TopicMarkers";
 import { RendererConfig } from "../IRenderer";
-import { lookupOf, tracePlacement } from "../placement";
+import { lookupOf, recordPlacement, tracePlacement } from "../placement";
 import { Marker, MarkerAction, MarkerType } from "../ros";
 import { makePose, Transform } from "../transforms";
 import { updatePose } from "../updatePose";
@@ -207,6 +207,30 @@ describe("TopicMarkers.startFrame", () => {
 
     renderer.inspectPlacement(undefined);
     expect(renderable.userData).not.toHaveProperty("placement");
+  });
+
+  it("keeps recording a pooled marker that a seek moved to a new topic object", () => {
+    const place = (topic: TopicMarkers) => {
+      new THREE.Scene().add(topic);
+      topic.addMarkerMessage(cube(1, "arm", 2), 2_000_000_000n);
+      return topic.namespaces.get("ns")!.markersById.get(1)!;
+    };
+    const before = makeTopic();
+    const renderable = place(before);
+    const recording = recordPlacement(renderable);
+    before.dispose();
+    renderable.removeFromParent();
+    const after = makeTopic();
+    expect(place(after)).toBe(renderable);
+
+    // The second frame has the same inputs
+    for (let frame = 0; frame < 2; frame++) {
+      recording.clear();
+      after.startFrame(2_500_000_000n, "base", "map");
+      expect(lookupOf(renderable)).toBeDefined();
+    }
+    recording.stop();
+    expect(after.userData).not.toHaveProperty("placement");
   });
 
   it("skips repainting with unchanged inputs and redoes it after a change", () => {

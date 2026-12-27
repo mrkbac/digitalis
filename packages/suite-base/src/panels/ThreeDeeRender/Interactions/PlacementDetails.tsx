@@ -23,6 +23,7 @@ import {
   PlacementLink,
   tracePlacement,
 } from "../placement";
+import { VoxelGridRenderable } from "../renderables/VoxelGrids";
 import { DecayPointRing } from "../renderables/pointClouds/DecayPointRing";
 import { CoordinateFrame, Time } from "../transforms";
 import {
@@ -103,28 +104,31 @@ type State =
   | { placement: Placement; messageTime?: Time; note?: "origin" | "gone" }
   | { reason: "placementReplaced" | "placementNotTransformed" | "placementNotDrawn" };
 
-function isShown(object: THREE.Object3D): boolean {
+/** Whether `object` is in the tree below `ancestor`, or in a scene */
+function isWithin(object: THREE.Object3D, ancestor?: THREE.Object3D): boolean {
   let node = object;
-  while (node.visible && node.parent) {
+  while (node !== ancestor && node.parent) {
     node = node.parent;
   }
-  return node.visible && (node as Partial<THREE.Scene>).isScene === true;
+  return ancestor ? node === ancestor : (node as Partial<THREE.Scene>).isScene === true;
+}
+
+function isVisible(object: THREE.Object3D): boolean {
+  let isAllVisible = object.visible;
+  object.traverseAncestors((ancestor) => {
+    isAllVisible &&= ancestor.visible;
+  });
+  return isAllVisible;
 }
 
 /** Why no lookup placed the selected object in this frame */
 function reasonOf(renderable: THREE.Object3D, object: THREE.Object3D) {
-  if (!isShown(renderable)) {
-    return "placementNotDrawn";
-  }
-  let root = object;
-  while (root !== renderable && root.parent) {
-    root = root.parent;
-  }
-  if (root !== renderable) {
+  // Seeks and updates may put new objects in place of the old ones
+  if (!isWithin(object, renderable) || !isWithin(renderable)) {
     return "placementReplaced";
   }
   // Images and their annotations are drawn in image coordinates
-  return isShown(object) ? "placementNotTransformed" : "placementNotDrawn";
+  return isVisible(object) ? "placementNotTransformed" : "placementNotDrawn";
 }
 
 /** The object's placement in the frame just drawn, traced anew after every frame */
@@ -167,9 +171,7 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
         placement: tracePlacement(
           renderer.transformTree,
           typeof part === "object" ? lookupOfPart(lookup, part) : lookup,
-          (frameId, time) =>
-            renderer.isStaticTransformFrame(frameId) ||
-            renderer.isRobotModelTransform(frameId, time),
+          (frameId, time, sample) => renderer.isStaticSample(frameId, time, sample),
         ),
         note,
         messageTime: (renderable.userData as Partial<typeof renderable.userData>).messageTime,
@@ -418,7 +420,9 @@ export function PlacementDetails({
       </Typography>
       {isPoint && (
         <Typography variant="caption" color="textSecondary">
-          {t("placementInstance", { index: selection.instanceIndex })}
+          {t(object instanceof VoxelGridRenderable ? "placementVoxel" : "placementInstance", {
+            index: selection.instanceIndex,
+          })}
         </Typography>
       )}
       {state.note && (

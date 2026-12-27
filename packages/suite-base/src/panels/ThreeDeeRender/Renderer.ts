@@ -973,8 +973,20 @@ export class Renderer extends EventEmitter<RendererEvents> {
     return this.#staticTransformCache.has(frameId);
   }
 
-  /** Whether the frame's transform at `time` is a joint of a robot model, added without a time */
-  public isRobotModelTransform(frameId: string, time: bigint): boolean {
+  /**
+   * Whether a sample's age doesn't matter: it is the frame's static transform (the frame may have
+   * others), or a joint of a robot model, which is added without a time
+   */
+  public isStaticSample(frameId: string, time: bigint, sample: Transform): boolean {
+    const cached = this.#staticTransformCache.get(frameId);
+    if (cached) {
+      const { translation: t, rotation: q } = cached;
+      tempTransform.setPositionRotation([t.x, t.y, t.z], [q.x, q.y, q.z, q.w]);
+      return (
+        vec3.equals(tempTransform.position(), sample.position()) &&
+        quat.equals(tempTransform.rotation(), sample.rotation())
+      );
+    }
     const urdfs = this.sceneExtensions.get(Urdfs.extensionId);
     return time === 0n && urdfs instanceof Urdfs && urdfs.hasJointTo(frameId);
   }

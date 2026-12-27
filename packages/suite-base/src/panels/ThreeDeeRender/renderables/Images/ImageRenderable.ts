@@ -367,6 +367,11 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     this.userData.messageTime = toNanoSec("header" in image ? image.header.stamp : image.timestamp);
   }
 
+  /** The camera; the image is drawn at a distance from it */
+  public override partPose(): "origin" {
+    return "origin";
+  }
+
   public override details(): Record<string, RosValue> {
     return { image: this.userData.image, camera_info: this.userData.cameraInfo };
   }
