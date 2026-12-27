@@ -9,12 +9,9 @@ export const wsMixedContent = {
   intro:
     "Browsers only allow unencrypted <ws/> connections from an https page to localhost, so <url/> was blocked. Use one of these, then reload the page.",
   extensionHeading: "Recommended: install the Digitalis proxy extension",
-  downloadExtension: "Download the extension",
-  unzip: "and unzip it.",
-  openExtensions: "Open <page/> and turn on <b>Developer mode</b>.",
-  loadUnpacked: "Click <b>Load unpacked</b> and pick the unzipped <folder/> folder.",
+  installExtension: "Open in Chrome Web Store",
   extensionNote:
-    "Needs Chrome, Edge or another Chromium browser, version 140 or newer. It runs only on this site, asks for no permissions and relays only ws:// connections.",
+    "Needs Chrome, Edge or another Chromium browser, version 140 or newer. It runs only on this site, asks for no permissions and relays only ws:// and http:// connections. If you installed it from the zip file before, remove that copy first.",
   extensionElsewhere:
     "The Digitalis proxy extension runs on <site/> only. Open this connection there to use it.",
   allowHeading: "Allow insecure content for this site",
