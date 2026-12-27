@@ -205,7 +205,7 @@ test("on a phone, the agent opens over the Open screen and closes back to it", {
   await page.goto("/");
   const openScreen = page.getByTestId("DataSourceDialog");
   const sidebar = page.getByTestId("sidebar-right");
-  const askAgent = openScreen.getByText("Ask the agent");
+  const askAgent = openScreen.getByRole("button", { name: "Ask the agent" });
 
   // When the agent is asked, Then its sidebar can be used: clicks fail on a covered element
   await askAgent.click();
