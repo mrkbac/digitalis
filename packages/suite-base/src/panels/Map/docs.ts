@@ -192,7 +192,7 @@ const docs: PanelDocs = {
         ],
         [
           "Not available offline",
-          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use, and maps from this site or loaded through the proxy extension. OpenFreeMap works.",
+          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use, and maps from this site. OpenFreeMap works.",
         ],
         ["Clear saved maps", "Sign out, or use **Clear offline maps** in **Map layers**."],
       ],

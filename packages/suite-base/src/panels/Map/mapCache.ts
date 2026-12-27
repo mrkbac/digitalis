@@ -4,7 +4,7 @@ import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 
 import Logger from "@digitalis/log";
 import { cachedAccountId } from "@digitalis/suite-base/api/organization/sessionCache";
-import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 const log = Logger.getLogger(__filename);
 
@@ -350,14 +350,15 @@ async function download(
     throw new HttpError(response.status, response.statusText, url);
   }
   const data = await response.arrayBuffer();
-  const finalUrl = response.url || url;
+  // Proxy extension 1.4 and older don't say where a response came from (its `url` is empty). They
+  // load http:// servers, usually local or self-hosted, so the requested address counts for those.
+  const source = response.url || (needsHttpProxy(url) ? url : "");
   const now = Date.now();
   const expires = expiryOf(response.headers, now);
   // A login or error page answered with status 200 is not a tile
   const isPage = response.headers.get("Content-Type")?.startsWith("text/html") === true;
-  // Checked again: a redirect may lead to a provider that forbids saving. The proxy extension
-  // doesn't tell where a response came from (its `url` is empty), so those aren't saved.
-  if (expires == undefined || !isStorable(response.url)) {
+  // Checked again: a redirect may lead to a provider that forbids saving
+  if (expires == undefined || !isStorable(source)) {
     forget();
   } else if (slot && !isPage && data.byteLength <= MAX_ENTRY_BYTES) {
     // Copied: MapLibre transfers the original to its worker
@@ -366,7 +367,7 @@ async function download(
       size: data.byteLength,
       used: now,
       expires,
-      ...(response.redirected ? { redirectedTo: withoutQuery(finalUrl) } : {}),
+      ...(response.redirected ? { redirectedTo: withoutQuery(response.url) } : {}),
     };
     write(slot, entry).catch((error: unknown) => {
       log.debug("Not saving map data", error);
@@ -374,7 +375,7 @@ async function download(
   }
   return {
     data,
-    url: finalUrl,
+    url: response.url || url,
     cacheControl: response.headers.get("Cache-Control") ?? undefined,
     expires: response.headers.get("Expires") ?? undefined,
     etag: response.headers.get("ETag") ?? undefined,
