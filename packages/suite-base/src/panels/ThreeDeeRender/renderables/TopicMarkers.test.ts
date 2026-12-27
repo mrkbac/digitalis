@@ -211,15 +211,26 @@ describe("TopicMarkers.startFrame", () => {
 
   it("gives markers that are deleted and re-added the same objects", () => {
     const topic = makeTopic();
-    const publish = () => {
+    const publish = (ids: number[]) => {
       topic.addMarkerMessage({ ...cube(0, "arm", 2), action: MarkerAction.DELETEALL }, 0n);
-      for (const id of [1, 2, 3]) {
+      for (const id of ids) {
         topic.addMarkerMessage(cube(id, "arm", 2), 0n);
       }
-      return [...topic.namespaces.get("ns")!.markersById.values()];
+      return new Map(topic.namespaces.get("ns")!.markersById);
     };
-    const first = publish();
-    expect(publish().map((marker, i) => marker === first[i])).toEqual([true, true, true]);
+    const first = publish([1, 2, 3, 4, 5]);
+    // Fewer markers leave spare objects in the pool
+    for (const ids of [[1, 2, 3], [3, 1], [2, 1], [1], [5, 4, 3, 2, 1]]) {
+      const markers = publish(ids);
+      expect(ids.map((id) => markers.get(id) === first.get(id))).toEqual(ids.map(() => true));
+    }
+    // New markers use the spares, each only once
+    const others = publish([6, 7, 8, 9, 10]);
+    const spares = new Set(first.values());
+    expect([...others.values()].map((marker) => spares.delete(marker))).toEqual(
+      Array(5).fill(true),
+    );
+    expect(others.get(6)!.name).toContain("6");
   });
 
   it("keeps recording a pooled marker that a seek moved to a new topic object", () => {

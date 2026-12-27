@@ -170,6 +170,11 @@ describe("<PlacementDetails />", () => {
 
   it("doesn't show an object as drawn while its only part is hidden, like a label", () => {
     const { drawFrame, part } = setup();
+    const outline = new THREE.LineSegments();
+    outline.visible = false;
+    part.add(outline);
+    drawFrame();
+    expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_link");
     part.visible = false;
     drawFrame();
     expect(screen.getByText("Not drawn at this time.")).toBeInTheDocument();

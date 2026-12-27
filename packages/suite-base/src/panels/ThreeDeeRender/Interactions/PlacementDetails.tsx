@@ -126,7 +126,8 @@ function isVisible(object: THREE.Object3D): boolean {
 function hasVisiblePart(renderable: THREE.Object3D): boolean {
   let hasPart = false;
   renderable.traverseVisible((node) => {
-    hasPart ||= node.children.length === 0;
+    // Outlines are children of their mesh
+    hasPart ||= node.children.length === 0 || "geometry" in node;
   });
   return hasPart;
 }
