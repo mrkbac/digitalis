@@ -79,6 +79,9 @@ async function findTarget(
     return undefined;
   }
   const liveHistory = capabilities.includes(PLAYER_CAPABILITIES.liveHistory);
+  // Reads go by the names in the recording, not by an extension's alias
+  const recordedTopic =
+    activeData.topics.find(({ name }) => name === topic)?.aliasedFromName ?? topic;
   const reads: NavigationReads = {
     iterateTimes: (name, range) =>
       getInspectionIterator?.([name], range) ??
@@ -90,7 +93,7 @@ async function findTarget(
   const target = await findStepTarget({
     reads,
     signal,
-    topic,
+    topic: recordedTopic,
     from: activeData.currentTime,
     direction,
     start: activeData.startTime,
@@ -101,6 +104,31 @@ async function findTarget(
   return target && compare(clampTimeToCut(target, getCut()), target) === 0 ? target : undefined;
 }
 
+/** findTarget, but the user doing something else (see `hasMoved`) meanwhile ends all `presses` */
+async function findTargetUnlessMoved(
+  controls: StepControls,
+  { abort }: Presses,
+  topic: string,
+  direction: "forward" | "backward",
+  hasMoved: () => boolean,
+): Promise<Time | undefined> {
+  const abortIfMoved = () => {
+    if (hasMoved()) {
+      abort.abort();
+    }
+  };
+  const unsubscribe = controls.subscribePipeline(abortIfMoved);
+  try {
+    abortIfMoved();
+    const target = abort.signal.aborted
+      ? undefined
+      : await findTarget(controls, abort.signal, topic, direction);
+    return abort.signal.aborted ? undefined : target;
+  } finally {
+    unsubscribe();
+  }
+}
+
 /** Runs one of `presses`: moves the playhead to the next or previous message on `topic`. */
 export async function stepToMessage(
   controls: StepControls,
@@ -108,20 +136,27 @@ export async function stepToMessage(
   direction: "forward" | "backward",
   presses: Presses,
 ): Promise<void> {
-  const { play, pause, seek, postBroadcast, getPipeline, subscribePipeline } = controls;
-  const { abort } = presses;
-  const { signal } = abort;
+  const { play, pause, seek, postBroadcast, getPipeline } = controls;
+  const { signal } = presses.abort;
 
   const { activeData: before, capabilities } = getPipeline().playerState;
   const isLiveHistory = capabilities.includes(PLAYER_CAPABILITIES.liveHistory);
   if (before?.isPlaying === true && presses.arrivedAt == undefined) {
+    const { lastSeekTime } = before;
+    const hasStoppedOrSeeked = () => {
+      const { playerId, activeData } = getPipeline().playerState;
+      return (
+        playerId !== presses.playerId ||
+        activeData?.isPlaying !== true ||
+        activeData.lastSeekTime !== lastSeekTime
+      );
+    };
     // With nowhere to go, playback just goes on, as while following live data
     if (
       (isLiveHistory &&
         direction === "forward" &&
         !isLessThan(before.currentTime, before.endTime)) ||
-      !(await findTarget(controls, signal, topic, direction)) ||
-      signal.aborted
+      !(await findTargetUnlessMoved(controls, presses, topic, direction, hasStoppedOrSeeked))
     ) {
       return;
     }
@@ -145,46 +180,40 @@ export async function stepToMessage(
       compare(activeData.currentTime, from) !== 0
     );
   };
-  if (hasMoved()) {
-    abort.abort();
-    return;
-  }
-  const unsubscribe = subscribePipeline(() => {
-    if (hasMoved()) {
-      abort.abort();
-    }
-  });
-  let target: Time | undefined;
-  try {
-    target = await findTarget(controls, signal, topic, direction);
-  } finally {
-    unsubscribe();
-  }
+  const target = await findTargetUnlessMoved(controls, presses, topic, direction, hasMoved);
   const activeData = getPipeline().playerState.activeData;
-  if (!target || !activeData || signal.aborted) {
+  if (!target || !activeData) {
     return;
   }
 
-  if (isLiveHistory && compare(target, activeData.endTime) === 0) {
-    // A live player takes a seek to the end shown for "go to the newest", past this message
-    target = add(target, { sec: 0, nsec: 1 });
-  }
+  // A live player takes a seek to the end shown for "go to the newest", past this message
+  const destination =
+    isLiveHistory && compare(target, activeData.endTime) === 0
+      ? add(target, { sec: 0, nsec: 1 })
+      : target;
   const plays =
     play != undefined &&
     direction === "forward" &&
     toMillis(subtract(target, from)) <= MAX_PLAY_THROUGH_MS;
   if (plays) {
-    play(target);
-    postBroadcast({ type: "playUntil", time: target });
+    play(destination);
+    postBroadcast({ type: "playUntil", time: destination });
   } else {
-    seek(target);
-    postBroadcast({ type: "seek", time: target });
+    seek(destination);
+    postBroadcast({ type: "seek", time: destination });
   }
-  await waitFor(
-    controls,
-    signal,
-    (data) => compare(data.currentTime, from) !== 0 && !(plays && data.isPlaying),
-  );
-  // The next step finds that the user moved if the playhead isn't there
-  presses.arrivedAt = target;
+  let hasPlayed = false;
+  await waitFor(controls, signal, ({ currentTime, isPlaying }) => {
+    if (!plays) {
+      return compare(currentTime, from) !== 0;
+    }
+    // Paused by the user before anything arrived, it doesn't get there
+    const hasStopped = hasPlayed && !isPlaying;
+    hasPlayed ||= isPlaying;
+    return hasStopped || (!isPlaying && compare(currentTime, from) !== 0);
+  });
+  // The next step finds that the user moved if the playhead isn't there. A server's clock may have
+  // kept it from going past the message.
+  const reached = getPipeline().playerState.activeData?.currentTime;
+  presses.arrivedAt = reached && compare(reached, target) === 0 ? target : destination;
 }

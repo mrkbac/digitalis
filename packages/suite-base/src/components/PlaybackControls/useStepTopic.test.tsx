@@ -5,6 +5,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { useContext } from "react";
 
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
 import { TimelineInteractionStateContext } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
@@ -18,6 +19,7 @@ function setup(capabilities: string[] = [PLAYER_CAPABILITIES.liveHistory]) {
   const { result } = renderHook(
     () => ({
       step: useStepTopic(),
+      setSubscriptions: useMessagePipeline((ctx) => ctx.setSubscriptions),
       store: useContext(TimelineInteractionStateContext)!.getState(),
     }),
     {
@@ -69,11 +71,17 @@ describe("useStepTopic", () => {
     }
   });
 
-  it("keeps a pinned topic, unless the recording doesn't have it", () => {
+  it("keeps a pinned topic, unless there are no messages of it", () => {
     const result = setup();
     act(() => {
       result.current.store.setFocusedPanel("Image!a");
       result.current.store.setPinnedStepTopic("/radar");
+      result.current.setSubscriptions("Image!a", [{ topic: "/camera" }]);
+    });
+    // The live history only grows for topics that a panel shows
+    expect(result.current.step).toEqual({ topic: "/camera", isPinned: false });
+    act(() => {
+      result.current.setSubscriptions("Image!b", [{ topic: "/radar" }]);
     });
     expect(result.current.step).toEqual({ topic: "/radar", isPinned: true });
     act(() => {

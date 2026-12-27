@@ -39,7 +39,12 @@ function setup({ messages, at, isPlaying = false, capabilities = [], onRead }: S
     startTime: fromMillis(0),
     endTime: fromMillis(100_000),
     isPlaying,
+    lastSeekTime: 0,
     topicStats: new Map(),
+    topics: [
+      { name: "/a", schemaName: undefined },
+      { name: "/alias", schemaName: undefined, aliasedFromName: "/a" },
+    ],
   };
   const update = (change: Partial<typeof activeData>) => {
     Object.assign(activeData, change);
@@ -47,10 +52,11 @@ function setup({ messages, at, isPlaying = false, capabilities = [], onRead }: S
       listener();
     }
   };
-  const iterate = async function* (_topics: string[], range?: { start?: Time; end?: Time }) {
+  const iterate = async function* (topics: string[], range?: { start?: Time; end?: Time }) {
     onRead?.(update);
     for (const ms of messages) {
       if (
+        topics.includes("/a") &&
         ms >= (range?.start ? toMillis(range.start) : 0) &&
         ms <= (range?.end ? toMillis(range.end) : Infinity)
       ) {
@@ -72,12 +78,11 @@ function setup({ messages, at, isPlaying = false, capabilities = [], onRead }: S
   const pause = vi.fn(() => {
     update({ isPlaying: false });
   });
-  const { result } = renderHook(() =>
-    useMessageStep({ play: move("play"), pause, seek: move("seek") }),
-  );
-  return { step: result.current, moves, pause, update };
+  const play = vi.fn(move("play"));
+  const { result } = renderHook(() => useMessageStep({ play, pause, seek: move("seek") }));
+  return { step: result.current, moves, play, pause, update };
 }
-type Update = (change: { currentTime?: Time; isPlaying?: boolean }) => void;
+type Update = (change: { currentTime?: Time; isPlaying?: boolean; lastSeekTime?: number }) => void;
 type Setup = {
   messages: number[];
   at: number;
@@ -226,6 +231,57 @@ describe("useMessageStep", () => {
     });
     expect(moves).toEqual([]);
     expect(pause).not.toHaveBeenCalled();
+  });
+
+  it("reads an aliased topic by its name in the recording", async () => {
+    const { step, moves } = setup({ messages: [100, 180], at: 100 });
+    act(() => {
+      step("/alias", "forward");
+    });
+    await vi.waitFor(() => {
+      expect(moves).toEqual(["play 180"]);
+    });
+  });
+
+  it("steps again right after the user paused a step that was still loading", async () => {
+    const { step, moves, play, update } = setup({ messages: [100, 180], at: 100 });
+    play.mockImplementationOnce(() => {
+      update({ isPlaying: true });
+    });
+    act(() => {
+      step("/a", "forward");
+    });
+    await vi.waitFor(() => {
+      expect(play).toHaveBeenCalledTimes(1);
+    });
+    await act(async () => {
+      update({ isPlaying: false });
+    });
+    act(() => {
+      step("/a", "forward", { repeat: true });
+    });
+    await vi.waitFor(() => {
+      expect(moves).toEqual(["play 180"]);
+    });
+  });
+
+  it("leaves playback alone when the user seeks while the first step reads", async () => {
+    const { step, moves, pause } = setup({
+      messages: [100, 180, 260],
+      at: 100,
+      isPlaying: true,
+      onRead: (update) => {
+        update({ currentTime: fromMillis(50), lastSeekTime: 1 });
+      },
+    });
+    act(() => {
+      step("/a", "forward");
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(pause).not.toHaveBeenCalled();
+    expect(moves).toEqual([]);
   });
 
   it("does not leave the cut", async () => {

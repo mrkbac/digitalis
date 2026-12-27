@@ -21,6 +21,7 @@ import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 const selectFocusedPanelId = (store: TimelineInteractionStateStore) => store.focusedPanelId;
@@ -53,18 +54,30 @@ export function useStepTopic(): { topic: string | undefined; isPinned: boolean }
   );
 
   const candidate = isVisible ? ofPanel : undefined;
-  // A pinned topic the open recording doesn't have waits for one that does
+  const narrow = useNarrowWindow();
+  // A pinned topic waits while the open recording doesn't have it, while no panel subscribes to it
+  // on a live connection (its history doesn't grow then), and while a phone's bar can't show it
   const topic = useMessagePipeline(
     useCallback(
       (ctx: MessagePipelineContext) => {
         const known = getTopicToSchemaNameMap(ctx);
-        return [pinned, candidate].find((name) => name != undefined && Object.hasOwn(known, name));
+        const hasPin =
+          pinned != undefined &&
+          !narrow &&
+          Object.hasOwn(known, pinned) &&
+          (!selectHasLiveHistory(ctx) ||
+            ctx.subscriptions.some((subscription) => subscription.topic === pinned));
+        if (hasPin) {
+          return pinned;
+        }
+        return candidate != undefined && Object.hasOwn(known, candidate) ? candidate : undefined;
       },
-      [candidate, pinned],
+      [candidate, narrow, pinned],
     ),
   );
 
-  // Not while a live server controls the playback: then there are no messages to look up
+  // By time while a live server controls the playback, and for the output of user scripts and
+  // converters in a recording: those have no messages to look up
   const playerId = useMessagePipeline(selectPlayerId);
   const hasLiveHistory = useMessagePipeline(selectHasLiveHistory);
   const getInspectionIterator = useMessagePipeline(selectInspectionIterator);
