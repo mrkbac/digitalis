@@ -148,8 +148,12 @@ describe("<PlacementDetails />", () => {
   });
 
   it("keeps showing an object whose meshes were replaced", () => {
-    const { drawFrame, part } = setup();
+    const { box, drawFrame, part } = setup();
     part.removeFromParent();
+    drawFrame();
+    // Its model is still loading
+    expect(screen.getByText("Not drawn at this time.")).toBeInTheDocument();
+    box.add(new THREE.Mesh());
     drawFrame();
     expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_linkxyz-4.000");
   });

@@ -174,9 +174,11 @@ export class TopicMarkers extends Renderable<MarkerTopicUserData> {
       last.topicsConfig === topicsConfig &&
       last.labelAtlasVersion === labelAtlasVersion &&
       last.labelScaleFactor === labelScaleFactor &&
-      last.ros === this.renderer.ros &&
-      !isRecordingPlacement(this)
+      last.ros === this.renderer.ros
     ) {
+      if (isRecordingPlacement(this)) {
+        this.#recordInspected(currentTime, renderFrameId, fixedFrameId);
+      }
       return;
     }
 
@@ -290,6 +292,26 @@ export class TopicMarkers extends Renderable<MarkerTopicUserData> {
       labelScaleFactor,
       ros: this.renderer.ros,
     };
+  }
+
+  /** Repeats the lookup behind the inspected marker's last pose update, which is still drawn */
+  #recordInspected(currentTime: bigint, renderFrameId: string, fixedFrameId: string): void {
+    for (const ns of this.namespaces.values()) {
+      for (const renderable of ns.settings.visible ? ns.markersById.values() : []) {
+        if (isRecordingPlacement(renderable)) {
+          const { marker, messageTime, pose } = renderable.userData;
+          recordLookup(
+            renderable,
+            pose,
+            renderFrameId,
+            fixedFrameId,
+            this.renderer.normalizeFrameId(marker.header.frame_id),
+            currentTime,
+            marker.frame_locked ? currentTime : messageTime,
+          );
+        }
+      }
+    }
   }
 
   #addOrUpdateMarker(marker: Marker, receiveTime: bigint): void {

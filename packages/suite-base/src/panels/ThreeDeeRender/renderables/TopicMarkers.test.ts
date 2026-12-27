@@ -193,7 +193,12 @@ describe("TopicMarkers.startFrame", () => {
     const renderable = topic.namespaces.get("ns")!.markersById.get(1)!;
 
     renderer.inspectPlacement(renderable);
+    const posed = renderable.position.clone();
+    renderable.position.set(0, 0, 0);
     topic.startFrame(2_500_000_000n, "base", "map");
+    // Without posing all markers of the topic again
+    expect(renderable.position.toArray()).toEqual([0, 0, 0]);
+    renderable.position.copy(posed);
     const lookup = lookupOf(renderable)!;
     const { drawn, legs } = tracePlacement(renderer.transformTree, lookup, () => false);
     expect(lookup.srcTime).toBe(2_000_000_000n);

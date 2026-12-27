@@ -127,7 +127,8 @@ function hasVisiblePart(renderable: THREE.Object3D): boolean {
   let hasPart = false;
   renderable.traverseVisible((node) => {
     // Outlines are children of their mesh
-    hasPart ||= node.children.length === 0 || "geometry" in node;
+    // An object without children has nothing to draw yet, e.g. while its model loads
+    hasPart ||= node !== renderable && (node.children.length === 0 || "geometry" in node);
   });
   return hasPart;
 }
@@ -182,7 +183,7 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
         placement: tracePlacement(
           renderer.transformTree,
           typeof part === "object" ? lookupOfPart(lookup, part) : lookup,
-          (frameId, time, sample) => renderer.isStaticSample(frameId, time, sample),
+          (...sample) => renderer.isStaticSample(...sample),
         ),
         note,
         messageTime: (renderable.userData as Partial<typeof renderable.userData>).messageTime,
