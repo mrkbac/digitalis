@@ -130,9 +130,9 @@ Several agent sessions often run at once on one machine and share its RAM. `type
 
 CodeRabbit does about one review per hour across all PRs, so only risky PRs get one.
 
-- Label a PR `coderabbit` if it touches sign-in, parsers or decoders, stored data (recordings, layouts), new math, server routes or releases. Set the label when you create the PR. Other PRs merge without CodeRabbit.
-- Opening a labeled PR starts the review. Later pushes don't.
-- If the label came later or the review was rate limited, comment `@coderabbitai review`. The oldest labeled PR without a review goes first. This comment works on any PR, labeled or not.
+- Label a PR `coderabbit` if it touches sign-in, parsers or decoders, stored data (recordings, layouts), new math, server routes or releases. Other PRs merge without CodeRabbit.
+- Adding the label starts the review. Later pushes don't.
+- If the review was rate limited, comment `@coderabbitai review`. The oldest labeled PR without a review goes first. This comment works on any PR, labeled or not.
 - The `CodeRabbit` check also passes when a review was skipped or rate limited. For a labeled PR, check that the review really ran before merging.
 - Fix every finding or answer it with a reason, and resolve each thread before merging. Ask for a second review only after a big rewrite.
 
