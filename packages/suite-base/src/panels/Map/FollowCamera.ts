@@ -65,7 +65,7 @@ export class FollowCamera {
     map.on("touchstart", this.#onTouchStart);
     map.on("drag", this.#onDrag);
     map.on("rotatestart", this.#onRotateStart);
-    map.on("boxzoomend", this.pause);
+    map.on("boxzoomend", this.#pauseByHand);
 
     const { signal } = this.#abort;
     const element = map.getCanvasContainer();
@@ -91,7 +91,7 @@ export class FollowCamera {
     this.#map.off("touchstart", this.#onTouchStart);
     this.#map.off("drag", this.#onDrag);
     this.#map.off("rotatestart", this.#onRotateStart);
-    this.#map.off("boxzoomend", this.pause);
+    this.#map.off("boxzoomend", this.#pauseByHand);
   }
 
   /** Follows `target` from now on, or nothing when undefined. A pause stays. */
@@ -101,13 +101,22 @@ export class FollowCamera {
     this.#update();
   }
 
-  /** Leaves the camera to the user, or to a move that shows something else, until `resume`. */
-  public pause = (): void => {
-    if (this.#isPaused || !this.#target) {
+  /**
+   * Leaves the camera to a move that shows something else until `resume`, also when the target
+   * isn't known yet.
+   */
+  public pause(): void {
+    if (this.#isPaused) {
       return;
     }
     this.#isPaused = true;
     this.#listener.onPause();
+  }
+
+  #pauseByHand = (): void => {
+    if (this.#target) {
+      this.pause();
+    }
   };
 
   /** Pauses within a gesture that already moved the center unseen, so the map doesn't jump there. */
@@ -116,7 +125,7 @@ export class FollowCamera {
       const [lng, lat] = this.#target.center;
       this.#drift = { lng: lng - this.#proposed.lng, lat: lat - this.#proposed.lat };
     }
-    this.pause();
+    this.#pauseByHand();
   }
 
   public resume = (): void => {
@@ -192,7 +201,7 @@ export class FollowCamera {
     // Arrow keys pan; with Shift they rotate and tilt
     const key = originalEvent as Partial<KeyboardEvent> | undefined;
     if (key?.key?.startsWith("Arrow") === true && key.shiftKey !== true) {
-      this.pause();
+      this.#pauseByHand();
     }
   };
 
@@ -215,7 +224,7 @@ export class FollowCamera {
     // No `instanceof`: the panel may be in a window of its own
     const touches = (originalEvent as Partial<TouchEvent> | undefined)?.touches;
     if (!touches || !this.#isPinch) {
-      this.pause();
+      this.#pauseByHand();
       return;
     }
     // Two fingers zoom around the target. The one left afterwards may pan, but not by lifting it.
