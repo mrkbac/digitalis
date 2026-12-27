@@ -836,13 +836,11 @@ function PanelExtensionAdapter(
         });
 
         undelivered.setRequestedTopics(new Set(localSubs.map((sub) => sub.topic)));
-        // A topic needs only its latest message per render if every subscription to it samples
+        // A topic needs only its latest message per render if every subscription to it may sample
         const unsampledTopics = new Set(
-          localSubs
-            .filter(
-              (sub) => sub.preload === true || sub.sampling?.mode !== "latest-per-render-tick",
-            )
-            .map((sub) => sub.topic),
+          subscribePayloads
+            .filter((payload) => payload.samplingRequest == undefined)
+            .map((payload) => payload.topic),
         );
         hiddenFrames.setSampledTopics(
           new Set(localSubs.map((sub) => sub.topic).filter((topic) => !unsampledTopics.has(topic))),
