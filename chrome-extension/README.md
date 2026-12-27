@@ -39,7 +39,11 @@ Ollama: `OLLAMA_ORIGINS=chrome-extension://*`.
 4. Remove the "Insecure content → Allow" site setting if you set it earlier.
 
 To work on the extension, remove the store copy, enable **Developer mode** in
-`chrome://extensions`, and **Load unpacked** this `chrome-extension/` folder.
+`chrome://extensions`, **Load unpacked** this `chrome-extension/` folder, and reload the
+Digitalis tab.
+
+The store copy's ID is `phikmadelohahpnmmnplakgpiinnmboo`; an unpacked copy has another one. An HTTP
+server whose CORS headers allow only the old copy's `chrome-extension://<id>` needs the new origin.
 
 ## Publish to the Chrome Web Store
 
