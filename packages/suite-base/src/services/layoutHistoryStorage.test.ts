@@ -85,4 +85,32 @@ describe("layoutHistoryStorage", () => {
       expect(await savedSteps()).toEqual([10, 12, 13]);
     });
   });
+
+  it("keeps a step dropped after a reload out of the history, but not another tab's", async () => {
+    const savedSteps = async () =>
+      (await written.get<HistorySnapshot>("h"))?.entries.map((entry) => entry.savedAt);
+    const beforeReload = await import("./layoutHistoryStorage");
+    beforeReload.saveLayoutHistory("h", snapshot(20, 21, 22));
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(async () => {
+      expect(await savedSteps()).toEqual([20, 21, 22]);
+    });
+
+    vi.resetModules();
+    const reloaded = await import("./layoutHistoryStorage");
+    await reloaded.loadLayoutHistory("h");
+    vi.resetModules();
+    const otherTab = await import("./layoutHistoryStorage");
+    // Undo to 21 and edit, while another tab adds a step
+    otherTab.saveLayoutHistory("h", snapshot(20, 21, 22, 23));
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(async () => {
+      expect(await savedSteps()).toEqual([20, 21, 22, 23]);
+    });
+    reloaded.saveLayoutHistory("h", snapshot(20, 21, 24));
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(async () => {
+      expect(await savedSteps()).toEqual([20, 21, 23, 24]);
+    });
+  });
 });
