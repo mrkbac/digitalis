@@ -408,10 +408,9 @@ export function rotationConventionHelp(convention: RotationConvention): string {
 /**
  * Default for a transform topic's "static" setting: by convention, static transforms are published
  * on `tf_static`-style topics. Users override it per topic under Transforms > Static topics.
+ * Shared with the recording export, which carries static transforms into trimmed clips.
  */
-export function defaultIsStaticTransformTopic(topic: string): boolean {
-  return topic.endsWith("tf_static") || topic.endsWith("static_transform");
-}
+export { defaultIsStaticTransformTopic } from "@digitalis/mcap-support/src/staticTransformTopic";
 
 /** The "Static topics" child of the Transforms node: one switch per transform topic */
 export function staticTransformTopicsNode(

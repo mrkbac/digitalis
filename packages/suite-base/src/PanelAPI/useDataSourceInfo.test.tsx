@@ -15,11 +15,15 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 
+import { MessagePipelineProvider } from "@digitalis/suite-base/components/MessagePipeline";
+import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import { MessageEvent, PlayerStateActiveData, Topic } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import * as PanelAPI from ".";
 
@@ -66,9 +70,48 @@ describe("useDataSourceInfo", () => {
       services: [],
       datatypes: new Map(Object.entries({ Foo: { definitions: [] } })),
       capabilities: ["hello"],
-      startTime: { sec: 0, nsec: 1 },
       playerId: "1",
     });
+  });
+
+  it("doesn't re-render when the start time moves, as it does on a live connection", async () => {
+    const player = new FakePlayer();
+    const appConfiguration = makeMockAppConfiguration();
+    const state = (startSec: number): PlayerStateActiveData => ({
+      messages: [],
+      topics,
+      topicStats: new Map(),
+      datatypes,
+      startTime: { sec: startSec, nsec: 0 },
+      endTime: { sec: startSec + 30, nsec: 0 },
+      currentTime: { sec: startSec + 30, nsec: 0 },
+      isPlaying: true,
+      speed: 1,
+      lastSeekTime: 0,
+      totalBytesReceived: 0,
+    });
+    let renders = 0;
+    renderHook(
+      () => {
+        renders++;
+        return PanelAPI.useDataSourceInfo();
+      },
+      {
+        wrapper: ({ children }) => (
+          <AppConfigurationContext.Provider value={appConfiguration}>
+            <MessagePipelineProvider player={player}>{children}</MessagePipelineProvider>
+          </AppConfigurationContext.Provider>
+        ),
+      },
+    );
+    await act(async () => {
+      await player.emit({ activeData: state(1) });
+    });
+    const rendersAfterFirstState = renders;
+    await act(async () => {
+      await player.emit({ activeData: state(2) });
+    });
+    expect(renders).toBe(rendersAfterFirstState);
   });
 
   it("doesn't change when messages change", () => {
@@ -94,7 +137,6 @@ describe("useDataSourceInfo", () => {
       services: [],
       datatypes: new Map(Object.entries({ Foo: { definitions: [] } })),
       capabilities: ["hello"],
-      startTime: { sec: 0, nsec: 1 },
       playerId: "1",
     });
     const firstResult = result.current;
@@ -112,7 +154,6 @@ describe("useDataSourceInfo", () => {
       services: [],
       datatypes: new Map(Object.entries({ Foo: { definitions: [] } })),
       capabilities: ["hello"],
-      startTime: { sec: 0, nsec: 1 },
       playerId: "1",
     });
   });

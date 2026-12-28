@@ -34,47 +34,38 @@ const commonProps: Props = {
   isSynced: true,
   width: 800,
   height: 600,
-  data: {
-    datasets: [
-      {
-        borderColor: "#4e98e2",
-        label: "/turtle1/pose.x",
-        showLine: true,
-        borderWidth: 1,
-        pointRadius: 1.5,
-        pointHoverRadius: 3,
-        pointBackgroundColor: "#74beff",
-        pointBorderColor: "transparent",
-        data: [
-          {
-            x: dataX,
-            y: dataY,
-            value: dataY,
-          },
-        ],
-      },
-      {
-        borderColor: "#f5774d",
-        label: "a42771fb-b547-4c61-bbaa-9059dec68e49",
-        showLine: true,
-        borderWidth: 1,
-        pointRadius: 1.5,
-        pointHoverRadius: 3,
-        pointBackgroundColor: "#ff9d73",
-        pointBorderColor: "transparent",
-        data: [],
-      },
-    ],
-  },
-  annotations: [],
-  xAxes: {
-    ticks: { precision: 3 },
-    grid: { color: "rgba(187, 187, 187, 0.2)" },
-  },
-  yAxes: {
-    ticks: { precision: 3 },
-    grid: { color: "rgba(187, 187, 187, 0.2)" },
-  },
+  datasets: [
+    {
+      borderColor: "#4e98e2",
+      label: "/turtle1/pose.x",
+      showLine: true,
+      borderWidth: 1,
+      pointRadius: 1.5,
+      pointHoverRadius: 3,
+      pointBackgroundColor: "#74beff",
+      pointBorderColor: "transparent",
+      data: [
+        {
+          x: dataX,
+          y: dataY,
+          value: dataY,
+        },
+      ],
+    },
+    {
+      borderColor: "#f5774d",
+      label: "a42771fb-b547-4c61-bbaa-9059dec68e49",
+      showLine: true,
+      borderWidth: 1,
+      pointRadius: 1.5,
+      pointHoverRadius: 3,
+      pointBackgroundColor: "#ff9d73",
+      pointBorderColor: "transparent",
+      data: [],
+    },
+  ],
+  minY: 0,
+  maxY: 10,
 };
 
 export default {
@@ -126,8 +117,8 @@ export const CanZoomAndUpdate: StoryObj = {
 
       setChartProps(
         produce((draft) => {
-          draft.data!.datasets[0]!.data[1] = {
-            ...draft.data!.datasets[0]!.data[0]!,
+          draft.datasets[0]!.data[1] = {
+            ...draft.datasets[0]!.data[0]!,
             x: 20,
           };
         }),

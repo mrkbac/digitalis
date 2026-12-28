@@ -11,10 +11,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { StoreApi } from "zustand";
 
 import { useGuaranteedContext } from "@digitalis/hooks";
 import { Immutable } from "@digitalis/suite";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import {
@@ -24,7 +26,7 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline";
 import { MessagePipelineInternalState } from "@digitalis/suite-base/components/MessagePipeline/store";
 import { CompareSide } from "@digitalis/suite-base/players/types";
-import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { shortcutKeyHandlers, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { OffsetRequest, nextOffsets, pendingRequests } from "./offsetRequests";
 import { SideView } from "./sideView";
@@ -128,19 +130,32 @@ export function CompareProvider({ children }: { children: React.ReactNode }): Re
     return { sides, activeSide, setActiveSide, rootStore, requestOffset };
   }, [chosenSide, compareSides, requestOffset, rootStore, views]);
 
+  const showNextSide = useCallback(() => {
+    if (!value) {
+      return false;
+    }
+    const index = value.sides.findIndex((side) => side.prefix === value.activeSide);
+    setActiveSide(value.sides[(index + 1) % value.sides.length]!.prefix);
+    return true;
+  }, [value]);
   const keyDownHandlers = useMemo(
-    () =>
-      shortcutKeyHandlers(APP_SHORTCUTS, {
-        "app.nextCompareSide": () => {
-          if (!value) {
-            return false;
-          }
-          const index = value.sides.findIndex((side) => side.prefix === value.activeSide);
-          setActiveSide(value.sides[(index + 1) % value.sides.length]!.prefix);
-          return true;
-        },
-      }),
-    [value],
+    () => shortcutKeyHandlers(APP_SHORTCUTS, { "app.nextCompareSide": showNextSide }),
+    [showNextSide],
+  );
+  const { t } = useTranslation("commandPalette");
+  useContributeCommands(() =>
+    value
+      ? [
+          {
+            id: "compare.next",
+            title: t("nextCompared"),
+            group: t("groupView"),
+            keywords: ["compare", "side"],
+            shortcut: shortcutLabel(APP_SHORTCUTS, "app.nextCompareSide"),
+            run: showNextSide,
+          },
+        ]
+      : [],
   );
 
   return (

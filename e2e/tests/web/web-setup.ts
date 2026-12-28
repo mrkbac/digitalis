@@ -1,17 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { chromium, FullConfig } from "@playwright/test";
+import playwright, { type FullConfig } from "@playwright/test";
 
 import { STORAGE_STATE } from "./playwright.config";
 
 async function webSetup(config: FullConfig): Promise<void> {
   console.debug("Running web setup...");
 
-  const browser = await chromium.launch();
+  // A run of one browser (--project) may have only that one installed
+  const { defaultBrowserType, baseURL } = config.filteredProjects[0].use;
+  const browser = await playwright[defaultBrowserType].launch();
   const page = await browser.newPage();
 
-  const baseURL: boolean = config.projects[0].use.baseURL;
   if (!baseURL) {
     throw new Error("Web baseURL not defined");
   }

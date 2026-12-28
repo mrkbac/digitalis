@@ -12,6 +12,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import {
   OrganizationState,
   useOrganization,
@@ -62,6 +63,7 @@ export function UserMenu({
   // The modal lives outside the menu, which closes when log out is picked.
   const [confirm, confirmModal] = useConfirm();
   const organizationItems = useOrganizationMenuItems(handleClose, loginLabel, confirm, t);
+  useContributeOrganizationCommands(loginLabel, confirm, t);
   return (
     <>
       {confirmModal}
@@ -89,6 +91,85 @@ export function UserMenu({
       </Menu>
     </>
   );
+}
+
+/** Asks first: logging out reloads the app. */
+async function confirmLogout(
+  { session, logout }: Extract<OrganizationState, { status: "authenticated" }>,
+  confirm: ReturnType<typeof useConfirm>[0],
+  t: TFunction<"appBar">,
+): Promise<void> {
+  const action = await confirm({
+    title: t("logOutTitle"),
+    prompt: t("logOutPrompt", { name: session.user.displayName }),
+    ok: t("logOut"),
+    variant: "danger",
+  });
+  if (action === "ok") {
+    logout();
+  }
+}
+
+/** The server's links that are safe to open, labeled with their organization. */
+function organizationLinks(
+  session: Extract<OrganizationState, { status: "authenticated" }>["session"],
+): { id: string; url: string; label: string }[] {
+  const organizationNames = new Map(session.organizations.map((org) => [org.id, org.displayName]));
+  return session.links
+    .filter((link) => isSafeUrl(link.url))
+    .map(({ id, url, label, organizationId }) => {
+      const name = organizationId != undefined ? organizationNames.get(organizationId) : undefined;
+      return { id, url, label: name != undefined ? `${name}: ${label}` : label };
+    });
+}
+
+/** The same actions as the menu, in the command palette. */
+function useContributeOrganizationCommands(
+  loginLabel: string,
+  confirm: ReturnType<typeof useConfirm>[0],
+  t: TFunction<"appBar">,
+): void {
+  const organization = useOrganization();
+  const { t: tCommands } = useTranslation("commandPalette");
+  useContributeCommands(() => {
+    const group = tCommands("groupAccount");
+    if (organization.status === "unauthenticated" && organization.login) {
+      const { login } = organization;
+      return [
+        {
+          id: "account.login",
+          title: loginLabel,
+          group,
+          keywords: ["sign in"],
+          run: () => {
+            void login();
+          },
+        },
+      ];
+    }
+    if (organization.status === "authenticated") {
+      return [
+        ...organizationLinks(organization.session).map(({ id, url, label }) => ({
+          id: `account.link.${id}`,
+          title: label,
+          group,
+          run: () => {
+            window.open(url, "_blank", "noopener,noreferrer");
+          },
+        })),
+        {
+          id: "account.logout",
+          title: t("logOut"),
+          group,
+          keywords: ["sign out"],
+          run: () => {
+            void confirmLogout(organization, confirm, t);
+          },
+        },
+      ];
+    }
+    return [];
+  });
 }
 
 /** Menu items for the organization status; empty when there is nothing to show. */
@@ -127,45 +208,26 @@ function useOrganizationMenuItems(
       ];
     }
     case "authenticated": {
-      const { session, logout } = organization;
-      const organizationNames = new Map(
-        session.organizations.map((org) => [org.id, org.displayName]),
-      );
-      const links = session.links.filter((link) => isSafeUrl(link.url));
+      const { session } = organization;
       return [
         <ListSubheader key="user">{session.user.displayName}</ListSubheader>,
-        ...links.map((link) => {
-          const organizationName =
-            link.organizationId != undefined
-              ? organizationNames.get(link.organizationId)
-              : undefined;
-          return (
-            <MenuItem
-              key={`link-${link.id}`}
-              component="a"
-              href={link.url}
-              onClick={onClose}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {organizationName != undefined ? `${organizationName}: ${link.label}` : link.label}
-            </MenuItem>
-          );
-        }),
+        ...organizationLinks(session).map(({ id, url, label }) => (
+          <MenuItem
+            key={`link-${id}`}
+            component="a"
+            href={url}
+            onClick={onClose}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {label}
+          </MenuItem>
+        )),
         <MenuItem
           key="logout"
           onClick={() => {
             onClose();
-            void confirm({
-              title: t("logOutTitle"),
-              prompt: t("logOutPrompt", { name: session.user.displayName }),
-              ok: t("logOut"),
-              variant: "danger",
-            }).then((action) => {
-              if (action === "ok") {
-                logout();
-              }
-            });
+            void confirmLogout(organization, confirm, t);
           }}
         >
           {t("logOut")}

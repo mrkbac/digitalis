@@ -29,6 +29,7 @@ import SkipPreviousOutlinedIcon from "@mui/icons-material/SkipPreviousOutlined";
 import { Suspense, lazy, useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import { useExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
 import {
   clampTimeToCut,
@@ -57,7 +58,7 @@ import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/use
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
-import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { shortcutKeyHandlers, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { DataSourceInfoButton } from "./DataSourceInfoButton";
 import { LiveHistoryControls } from "./LiveHistoryControls";
@@ -104,6 +105,7 @@ export default function PlaybackControls({
   const hasLiveHistory = useMessagePipeline(selectHasLiveHistory);
   const { t } = useTranslation("exportRecording");
   const { t: tStep } = useTranslation("playbackStep");
+  const { t: tCommands } = useTranslation("commandPalette");
 
   const { classes } = useStyles();
   const repeat = useWorkspaceStore(selectPlaybackRepeat);
@@ -208,6 +210,24 @@ export default function PlaybackControls({
 
   const stepSource = useStepTopic();
   const stepBy = stepSource.moments ?? stepSource.topic;
+  const previousTitle = tStep(
+    stepSource.moments
+      ? stepSource.moments.kind === "events"
+        ? "previousEvent"
+        : "previousChange"
+      : stepSource.topic != undefined
+        ? "previousMessage"
+        : "seekBackward",
+  );
+  const nextTitle = tStep(
+    stepSource.moments
+      ? stepSource.moments.kind === "events"
+        ? "nextEvent"
+        : "nextChange"
+      : stepSource.topic != undefined
+        ? "nextMessage"
+        : "seekForward",
+  );
   const stepByMessage = useMessageStep({ play: playUntil, pause, seek });
   const step = useCallback(
     (direction: "forward" | "backward", event?: KeyboardEvent) => {
@@ -279,6 +299,72 @@ export default function PlaybackControls({
   // A narrow window keeps time, transport and speed; the editing tools need room.
   const narrow = useNarrowWindow();
 
+  useContributeCommands(() => {
+    if (disableControls) {
+      return [];
+    }
+    const { "playback.trimIn": trimIn, "playback.trimOut": trimOut } = trimKeyHandlers;
+    return [
+      {
+        id: "playback.step-forward",
+        title: nextTitle,
+        detail: stepSource.moments?.label ?? stepSource.topic,
+        keywords: ["step forward"],
+        shortcut: shortcutLabel(PLAYBACK_SHORTCUTS, "playback.stepForward"),
+        run: () => {
+          step("forward");
+        },
+      },
+      {
+        id: "playback.step-backward",
+        title: previousTitle,
+        detail: stepSource.moments?.label ?? stepSource.topic,
+        keywords: ["step backward"],
+        shortcut: shortcutLabel(PLAYBACK_SHORTCUTS, "playback.stepBackward"),
+        run: () => {
+          step("backward");
+        },
+      },
+      ...(hasLiveHistory
+        ? []
+        : [
+            {
+              id: "playback.loop",
+              title: tCommands(repeat ? "loopOff" : "loopOn"),
+              keywords: ["repeat"],
+              run: toggleRepeat,
+            },
+          ]),
+      ...(exportSource && (!narrow || cutActive)
+        ? [
+            {
+              id: "playback.cut",
+              title: editingCut ? t("hideCutHandles") : t("cutRecording"),
+              keywords: ["trim", "crop"],
+              run: toggleCutEditing,
+            },
+          ]
+        : []),
+      ...(cutActive ? [{ id: "playback.cut-remove", title: t("removeCut"), run: clearCut }] : []),
+      ...(trimIn && trimOut
+        ? [
+            {
+              id: "playback.trim-in",
+              title: t("setIn"),
+              shortcut: shortcutLabel(PLAYBACK_SHORTCUTS, "playback.trimIn"),
+              run: trimIn,
+            },
+            {
+              id: "playback.trim-out",
+              title: t("setOut"),
+              shortcut: shortcutLabel(PLAYBACK_SHORTCUTS, "playback.trimOut"),
+              run: trimOut,
+            },
+          ]
+        : []),
+    ].map((command) => ({ ...command, group: tCommands("groupPlayback") }));
+  });
+
   return (
     <>
       <RepeatAdapter
@@ -327,15 +413,7 @@ export default function PlaybackControls({
             <HoverableIconButton
               disabled={disableControls}
               size="small"
-              title={tStep(
-                stepSource.moments
-                  ? stepSource.moments.kind === "events"
-                    ? "previousEvent"
-                    : "previousChange"
-                  : stepSource.topic != undefined
-                    ? "previousMessage"
-                    : "seekBackward",
-              )}
+              title={previousTitle}
               icon={<SkipPreviousOutlinedIcon fontSize="small" />}
               activeIcon={<SkipPreviousIcon fontSize="small" />}
               onClick={() => {
@@ -364,15 +442,7 @@ export default function PlaybackControls({
             <HoverableIconButton
               disabled={disableControls}
               size="small"
-              title={tStep(
-                stepSource.moments
-                  ? stepSource.moments.kind === "events"
-                    ? "nextEvent"
-                    : "nextChange"
-                  : stepSource.topic != undefined
-                    ? "nextMessage"
-                    : "seekForward",
-              )}
+              title={nextTitle}
               icon={<SkipNextOutlinedIcon fontSize="small" />}
               activeIcon={<SkipNextIcon fontSize="small" />}
               onClick={() => {

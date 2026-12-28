@@ -18,6 +18,10 @@ pnpm test:e2e:web
 # Run in debug mode (step-by-step)
 pnpm test:e2e:web:debug
 
+# Run Firefox and WebKit too (on Linux without a display: prefix with xvfb-run)
+pnpm exec playwright install firefox webkit
+pnpm test:e2e:web:browsers
+
 # View latest web test report
 pnpm test:e2e:web:report
 ```
@@ -37,6 +41,12 @@ All E2E tests are labeled with one of two tags that control which CI pipeline ex
 | ------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `@smoke`      | Every PR / every push                           | Critical user-path tests: opening files, basic player controls, primary layout and menu actions |
 | `@regression` | Nightly (02:00 UTC) + `develop` / `main` merges | Edge cases, keyboard shortcuts, extended scenarios, slower workflows (extensions, remote data)  |
+
+### Firefox and WebKit
+
+`E2E Regression` runs both nightly and by hand, not on PRs. `playwright.config.ts` lists the tests they can't run, each with its reason.
+
+Playwright's WebKit is not Safari. On Linux it has no WebGPU, no OPFS in its private contexts and no iOS touch or scrollbar behavior. Check 3D, live recording and phone gestures on a real device.
 
 ### Run by category locally
 

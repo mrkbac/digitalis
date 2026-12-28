@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { IconButton, IconButtonProps, Typography } from "@mui/material";
+import type { TFunction } from "i18next";
 import { ComponentType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,6 +25,8 @@ export type PanelButton = {
   placement: "toolbar" | "overlay" | "inline" | "menu";
   /** The shortcut that does the same; its key is appended to the title, e.g. "Box zoom (Z)". */
   shortcut?: KeyboardShortcut;
+  /** Other words the command palette finds it by. */
+  keywords?: readonly string[];
 };
 
 type PanelIconButtonProps = Omit<IconButtonProps, "title" | "children"> & {
@@ -38,6 +41,11 @@ type PanelIconButtonProps = Omit<IconButtonProps, "title" | "children"> & {
  */
 export function usePanelButtonTitle(button: PanelButton): string {
   const { t } = useTranslation("panelButtons");
+  return panelButtonTitle(button, t);
+}
+
+/** Same as {@link usePanelButtonTitle}, outside a component. */
+export function panelButtonTitle(button: PanelButton, t: TFunction<"panelButtons">): string {
   const title = t(`${button.id}.title`);
   const binding = button.shortcut != undefined ? firstBindingLabel(button.shortcut) : undefined;
   return binding != undefined ? `${title} (${binding})` : title;

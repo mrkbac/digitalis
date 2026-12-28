@@ -13,7 +13,7 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 
-import type { StepSource } from "./useStepTopic";
+import { type StepSource, pinnableStep } from "./useStepTopic";
 
 const useStyles = makeStyles()({
   hint: { maxWidth: 320, whiteSpace: "normal" },
@@ -24,13 +24,14 @@ const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinne
 /** The menu of StepByMenu: follow the clicked panel, or keep what `source` steps by. */
 export function StepByMenuList({
   anchorEl,
-  source: { topic, moments, momentsPanelId, isPinned },
+  source,
   onClose,
 }: {
   anchorEl: HTMLElement;
   source: StepSource;
   onClose: () => void;
 }): React.JSX.Element {
+  const { topic, moments, isPinned } = source;
   const { classes } = useStyles();
   const { t } = useTranslation("playbackStep");
   const setPinned = useTimelineInteractionState(selectSetPinned);
@@ -41,12 +42,7 @@ export function StepByMenuList({
   };
 
   const areEvents = moments?.kind === "events";
-  const current: PinnedStep | undefined =
-    topic != undefined
-      ? { topic }
-      : momentsPanelId != undefined
-        ? { panelId: momentsPanelId }
-        : undefined;
+  const current = pinnableStep(source);
 
   return (
     <Menu
