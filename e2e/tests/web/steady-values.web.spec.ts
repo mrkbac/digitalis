@@ -154,7 +154,8 @@ async function expectSteady(page: Page, ...names: string[]): Promise<void> {
     await play.click();
     await expect(play).toHaveAccessibleName("Pause", { timeout: 1000 });
   }).toPass();
-  const getSeen = async () => await page.evaluate(() => (window as unknown as { seen: Seen }).seen);
+  const getSeen = async () =>
+    await page.evaluate(() => (window as unknown as { seen: Partial<Seen> }).seen);
   for (const name of names) {
     await expect
       .poll(async () => (await getSeen())[name]?.texts, { timeout: 15_000 })
@@ -165,7 +166,7 @@ async function expectSteady(page: Page, ...names: string[]): Promise<void> {
 
   const seen = await getSeen();
   for (const name of names) {
-    const { texts, boxes, isCut } = seen[name];
+    const { texts, boxes, isCut } = seen[name]!;
     expect(texts.length, `values seen of ${name}`).toBeGreaterThan(2);
     // Less than a pixel: Firefox and WebKit round where they draw a small digit
     for (const side of ["x", "y", "width", "height"] as const) {
