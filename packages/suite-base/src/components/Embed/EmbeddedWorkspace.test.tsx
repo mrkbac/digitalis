@@ -133,6 +133,12 @@ describe("EmbeddedWorkspace", () => {
     expect(layout?.selectedLayout?.isAutomatic).toBe(true);
     const refitted = Object.keys(layout?.selectedLayout?.data?.configById ?? {});
     expect(refitted.map((id) => id.split("!")[0])).toEqual(["RosOut"]);
+
+    // A host that selects these very panels wants to keep them
+    act(() => {
+      actions!.changePanelLayout({ layout: layout?.selectedLayout?.data?.layout });
+    });
+    expect(layout?.selectedLayout?.isAutomatic).toBe(false);
     // Loading, topics and the edit follow each other faster here than useConfigById's check allows
     const warnings = (console.warn as Mock).mock.calls.map((call) => String(call[0]));
     expect(warnings.filter((text) => !text.includes("changing frequently"))).toEqual([]);
