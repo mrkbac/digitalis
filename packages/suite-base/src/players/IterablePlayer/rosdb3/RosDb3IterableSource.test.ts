@@ -394,6 +394,13 @@ describe("RosDb3IterableSource", () => {
       expect(init.topics.map((topic) => topic.name)).toEqual(["/a", "/late"]);
       expect([init.start.sec, init.end.sec]).toEqual([10, 20]);
     });
+
+    it("opens a recording with unreadable QoS profiles", async () => {
+      const topic = topicRow(1, "/a").replace("[]", "- history: [");
+      const source = new RosDb3IterableSource([await makePart(topic + messageRow(1, 1, 10))]);
+      sources.push(source);
+      expect((await source.initialize()).topics).toHaveLength(1);
+    });
   });
 
   it("closes all split file handles after initialization fails", async () => {

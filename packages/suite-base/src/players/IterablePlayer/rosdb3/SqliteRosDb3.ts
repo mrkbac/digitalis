@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { parseQosProfiles } from "@foxglove/rosbag2";
 import type { MessageReadOptions, RawMessage, SqliteDb, TopicDefinition } from "@foxglove/rosbag2";
 import { fromNanoSec, toNanoSec } from "@foxglove/rostime";
 import type { Time } from "@foxglove/rostime";
@@ -30,8 +29,8 @@ export class SqliteRosDb3 implements SqliteDb {
   public async open(): Promise<void> {
     const connection = await openSqliteFile(this.#file);
     try {
-      // Older ROS 2 bags do not have an offered QoS profiles column. Later columns are unused.
-      for (const [id, name, type, serializationFormat, qos] of connection.db.selectArrays(
+      // Later columns (the QoS profiles, which older bags lack) are unused.
+      for (const [id, name, type, serializationFormat] of connection.db.selectArrays(
         "SELECT * FROM topics",
       )) {
         if (
@@ -47,7 +46,7 @@ export class SqliteRosDb3 implements SqliteDb {
           name,
           type,
           serializationFormat,
-          offeredQosProfiles: parseQosProfiles(typeof qos === "string" ? qos : "[]"),
+          offeredQosProfiles: [],
         });
         this.#topicIds.set(name, topicId);
       }
