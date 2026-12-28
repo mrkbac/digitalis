@@ -49,6 +49,7 @@ import {
   certainProblem,
   groupModifierStart,
   missingData,
+  modifierArgProblem,
   partProblemText,
 } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import {
@@ -877,6 +878,10 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       if (error != undefined) {
         return { error };
       }
+    }
+    const argProblem = modifierArgProblem(path, wholePath, topicsByName, structures);
+    if (argProblem) {
+      return { error: argProblem };
     }
     const [part] = wholePath.messagePath;
     for (const operand of part?.type === "expression"

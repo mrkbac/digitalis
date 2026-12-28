@@ -445,6 +445,12 @@ describe("expressions", () => {
     ["/a.x =< 1", "/a.x <= 1"],
     ["/a.b{id=>5}.x", "/a.b{id>=5}.x"],
     ["/a.b{id===5}.x", "/a.b{id==5}.x"],
+    // Function calls
+    ["abs(/a.x)", "/a.x.@abs"],
+    ["1 + sqrt(/a.x ** 2)", "1 + (/a.x ** 2).@sqrt"],
+    ["abs( (/a.x - 1) * 2 ) > 3", "((/a.x - 1) * 2).@abs > 3"],
+    ["abs(/a.b{s==')'}.x)", "/a.b{s==')'}.x.@abs"],
+    ["derivative(/a.x)", "/a.x.@derivative"],
     // Text
     ["/a.s == READY", '/a.s == "READY"'],
   ])("knows how to fix %s", (path, expected) => {
@@ -454,8 +460,8 @@ describe("expressions", () => {
   });
 
   it.each([
-    ["abs(/a.x)", /^Write \.@abs after the value, like \/.*\.@abs$/],
-    ["1 + sqrt(/a.x ** 2)", /^Write \.@sqrt after the value/],
+    ["abs(/a.x", /^Write \.@abs after the value, like \/.*\.@abs$/],
+    ["max(/a.x, /a.y)", /^Write \.@max after the value/],
     ["/a.x - /b", /^Pick a field of \/b$/],
     ["/a.x - /b.", /^Pick a field of \/b$/],
   ])("says what to do about %s", (path, message) => {

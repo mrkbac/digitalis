@@ -576,6 +576,16 @@ describe("MessagePathInput Component", () => {
       ["/odom.velocity«-2»", "« - 2»", "Add spaces around the operator"],
       ["/odom.velocity«*»3.6", "« * »", "Add spaces around the operator"],
       ["/odom.«Velocity»", "«velocity»", "Did you mean .velocity?"],
+      ["/odom.velocity.@add(/state.«velocty»)", "«velocity»", "Did you mean .velocity?"],
+      [
+        "/odom.velocity.@max(/odom.velocity, /state.«velocty»)",
+        "«velocity»",
+        "Did you mean .velocity?",
+      ],
+      ["(/odom.velocity - 1).@add(/state.«velocty»)", "«velocity»", "Did you mean .velocity?"],
+      ["/odom.velocity.@add(/state.«velocty») * 2", "«velocity»", "Did you mean .velocity?"],
+      ["/odom.velocity.@delta.@add(/state.«velocty»)", "«velocity»", "Did you mean .velocity?"],
+      ["«abs(/odom.velocity)»", "«/odom.velocity.@abs»", "Did you mean /odom.velocity.@abs?"],
       ["«/Odom»", "«/odom»", "Did you mean /odom?"],
     ])("corrects only the wrong part of %s", async (marked, fixed, label) => {
       const path = marked.replaceAll(/[«»]/g, "");
@@ -659,6 +669,16 @@ describe("MessagePathInput Component", () => {
         expect(onChange).not.toHaveBeenCalled();
       },
     );
+
+    it.each([
+      ["/odom.velocity.@add(/state.velocity)", null],
+      ["/odom.velocity.@add(/state.speed)", "No such field: /state.speed"],
+      ["/odom.velocity.@add(/state.velocity-1)", "No such field: /state.velocity-1"],
+      ["/odom.velocity.@add(/state.velocity.x)", "No such field: /state.velocity.x"],
+      ["/odom.velocity.@add(/other.speed)", null], // can't be checked
+    ])("checks the field in %s", (path, expected) => {
+      expect(openList(path).title).toBe(expected);
+    });
 
     it("suggests no arithmetic in a filter", () => {
       const { title, first } = openList("/odom.items[:]{size-1>0}.size");

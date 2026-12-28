@@ -398,7 +398,7 @@ export function traversalProblem(
   { messagePath, topicLoc }: Pick<MessagePath, "messagePath" | "topicLoc">,
   { msgPathPart, structureItem }: StructureTraversalResult,
   structure: MessagePathStructureItem | undefined,
-  options: { streamModifiers: boolean; isInFilter?: boolean },
+  options: { streamModifiers: boolean; noArithmetic?: boolean },
 ): Partial<MessagePathProblem> {
   const partIndex = msgPathPart ? messagePath.indexOf(msgPathPart) : messagePath.length;
   // An unknown field is only noticed at the part after it
@@ -416,7 +416,7 @@ export function traversalProblem(
       if (!result.valid || result.structureItem == undefined) {
         return traversalProblem({ messagePath: fields, topicLoc }, result, structureItem, {
           ...options,
-          isInFilter: true,
+          noArithmetic: true,
         });
       }
     }
@@ -433,7 +433,7 @@ export function traversalProblem(
   // `/a.x-2` reads as a field `x-2`. Filters have no arithmetic
   const [, field, number] = /^(.*\w)-(\d*)$/.exec(part.name) ?? [];
   if (
-    options.isInFilter !== true &&
+    options.noArithmetic !== true &&
     part.loc &&
     part.repr === part.name &&
     field != undefined &&

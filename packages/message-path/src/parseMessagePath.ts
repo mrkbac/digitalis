@@ -366,16 +366,36 @@ function findForeignOperator(path: string): MessagePathProblem | undefined {
   return undefined;
 }
 
-/** `abs(` before the value it applies to, which ends reading at the bracket */
+/** `abs(/a.x)` for `/a.x.@abs`. Reading ends at the bracket. */
 function functionCallProblem(path: string, offset: number): MessagePathProblem | undefined {
   const name = path[offset] === "(" ? /[a-z_]+$/.exec(path.slice(0, offset))?.[0] : undefined;
   const docs = name != undefined ? modifierDocs(name) : undefined;
-  return (
-    docs && {
-      message: `Write .@${name} after the value, like ${docs.example}`,
-      loc: { start: offset - name!.length, end: offset },
+  if (name == undefined || !docs) {
+    return undefined;
+  }
+  const message = `Write .@${name} after the value, like ${docs.example}`;
+  const start = offset - name.length;
+  const end = closingParenthesis(path, offset);
+  if (end == undefined) {
+    return { message, loc: { start, end: offset } };
+  }
+  const value = path.slice(offset + 1, end).trim();
+  const isPath = parsePathExpression(value).result?.kind === "path";
+  const fix = `${isPath ? value : `(${value})`}.@${name}`;
+  return { message, loc: { start, end: end + 1 }, fix };
+}
+
+function closingParenthesis(path: string, open: number): number | undefined {
+  const unquoted = path.replace(QUOTED, mask);
+  let depth = 0;
+  for (let i = open; i < unquoted.length; i++) {
+    if (unquoted[i] === "(") {
+      depth++;
+    } else if (unquoted[i] === ")" && --depth === 0) {
+      return i;
     }
-  );
+  }
+  return undefined;
 }
 
 const MAX_FIXES = 20;

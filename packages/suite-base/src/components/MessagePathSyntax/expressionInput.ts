@@ -4,6 +4,7 @@
 import {
   FLOAT64_STRUCTURE,
   isNumericStructure,
+  isTopicArg,
   parseMessagePath,
   expressionNodes,
   expressionPaths,
@@ -189,6 +190,51 @@ export function certainProblem(
     if (part.type === "modifier" && modifierResultStructure(part, undefined) == undefined) {
       const fix = modifierFix(part, undefined, options);
       return { message: partProblemText(part), loc: part.loc, fix };
+    }
+  }
+  return undefined;
+}
+
+/** An unknown field of another topic in a modifier, like `/b.y` in `/a.x.@add(/b.y)`. */
+export function modifierArgProblem(
+  text: string,
+  { messagePath, modifiersAfter = [] }: MessagePath,
+  topicsByName: ReadonlyMap<string, Topic>,
+  structures: Record<string, MessagePathStructureItem>,
+): MessagePathProblem | undefined {
+  const parts = messagePath.flatMap((part) =>
+    part.type !== "expression"
+      ? [part]
+      : [...expressionNodes(part.expression)].flatMap((node) =>
+          node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [],
+        ),
+  );
+  for (const part of [...parts, ...modifiersAfter]) {
+    if (part.type !== "modifier" || !part.loc) {
+      continue;
+    }
+    let end = part.loc.start;
+    for (const arg of part.args.filter(isTopicArg)) {
+      const name = `${arg.topicName}.${arg.path.join(".")}`;
+      const start = text.indexOf(name, end);
+      end = start + name.length;
+      const structure = structures[topicsByName.get(arg.topicName)?.schemaName ?? ""];
+      const argPath = parseMessagePath(name);
+      if (!structure || !argPath) {
+        continue;
+      }
+      const traversal = traverseStructure(structure, argPath.messagePath);
+      if (!traversal.valid || traversal.structureItem == undefined) {
+        const { loc, fix } = traversalProblem(argPath, traversal, structure, {
+          streamModifiers: false,
+          noArithmetic: true,
+        });
+        return {
+          message: `No such field: ${name}`,
+          loc: loc && { start: start + loc.start, end: start + loc.end },
+          fix,
+        };
+      }
     }
   }
   return undefined;
