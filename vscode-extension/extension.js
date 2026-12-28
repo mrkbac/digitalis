@@ -96,7 +96,8 @@ function editorHtml(url) {
       const app = document.querySelector("iframe").contentWindow;
       window.addEventListener("message", ({ source, data }) => {
         if (source === app && data?.unusedKey) {
-          window.dispatchEvent(new KeyboardEvent("keydown", data.unusedKey));
+          const { type, init } = data.unusedKey;
+          window.dispatchEvent(new KeyboardEvent(type, init));
         }
       });
     </script>

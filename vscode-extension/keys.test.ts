@@ -24,6 +24,7 @@ describe("keys handed to VS Code", () => {
   });
 
   afterEach(() => {
+    window.dispatchEvent(new Event("blur"));
     vi.useRealTimers();
   });
 
@@ -35,7 +36,7 @@ describe("keys handed to VS Code", () => {
   ])("sends a shortcut the app doesn't use: %s %o", (key, options) => {
     press(key, options);
     expect(postMessage).toHaveBeenCalledExactlyOnceWith(
-      { unusedKey: expect.objectContaining({ key, ...options }) },
+      { unusedKey: { type: "keydown", init: expect.objectContaining({ key, ...options }) } },
       "*",
     );
   });
@@ -43,6 +44,7 @@ describe("keys handed to VS Code", () => {
   it.each<[string, KeyboardEventInit]>([
     ["p", {}],
     ["Escape", {}],
+    ["Alt", { altKey: true }],
     ["c", { ctrlKey: true }],
     ["Z", { metaKey: true, shiftKey: true }],
     ["@", { ctrlKey: true, altKey: true, modifierAltGraph: true }],
@@ -59,5 +61,21 @@ describe("keys handed to VS Code", () => {
     press("k", { ctrlKey: true });
     window.removeEventListener("keydown", use);
     expect(postMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["is released", () => window.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt" }))],
+    ["may go up in another window", () => window.dispatchEvent(new Event("blur"))],
+  ])("tells VS Code that the modifier of a sent shortcut %s", (_name, release) => {
+    release();
+    expect(postMessage).not.toHaveBeenCalled();
+    press("z", { altKey: true });
+    release();
+    release();
+    expect(postMessage).toHaveBeenCalledTimes(2);
+    expect(postMessage).toHaveBeenLastCalledWith(
+      { unusedKey: { type: "keyup", init: expect.objectContaining({ altKey: false }) } },
+      "*",
+    );
   });
 });
