@@ -86,7 +86,6 @@ function isTypeOnly(node) {
 
 /**
  * Forbid static imports of heavy libraries, panels and players outside the code that owns them.
- * @type {import("eslint").Rule.RuleModule}
  */
 module.exports = {
   meta: {
