@@ -65,6 +65,30 @@ describe("ChunkCursor", () => {
   );
 });
 
+it("doesn't load a chunk to index it when none of its channels is read", async () => {
+  const cursor = new ChunkCursor({
+    chunkIndex: {
+      messageStartTime: 0n,
+      messageEndTime: 0n,
+      chunkStartOffset: 0n,
+      chunkLength: 0n,
+      messageIndexOffsets: new Map([[1, 0n]]),
+      messageIndexLength: 0n,
+      compression: "",
+      compressedSize: 4n,
+      uncompressedSize: 4n,
+    },
+    relevantChannels: new Set([2]),
+    startingAt: undefined,
+    endingAt: undefined,
+    reverse: false,
+  });
+  const loadChunk = vi.fn();
+  await cursor.loadMessageIndexes({ size: vi.fn(), read: vi.fn() }, loadChunk);
+  expect(loadChunk).not.toHaveBeenCalled();
+  expect(cursor.messageIndex().logTimes).toHaveLength(0);
+});
+
 describe("ChunkMessageIndex.scan", () => {
   it("rejects a truncated record at the end of the chunk", () => {
     const chunkIndex = {

@@ -5,7 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { McapIndexedReader, McapTypes, McapWriter, TempBuffer } from "@digitalis/mcap-core";
+import {
+  McapIndexedReader,
+  McapTypes,
+  McapWriter,
+  TempBuffer,
+  checkChunk,
+} from "@digitalis/mcap-core";
 
 import { loadDecompressHandlers } from "./decompressHandlers";
 import {
@@ -241,6 +247,30 @@ describe("exportMcap", () => {
       expect([...reader.statistics!.channelMessageCounts.values()]).toEqual([10n, 10n, 10n]);
     },
   );
+
+  it("copies a chunk whose data and message index are damaged, so readers still notice", async () => {
+    const input = await makeInput({ chunkSize: 100 });
+    damageMessageIndex(input, 0, 0xff);
+    const { chunkStartOffset, chunkLength } = input.reader.chunkIndexes[1]!;
+    // The chunk's last byte
+    input.buffer.get()[Number(chunkStartOffset + chunkLength) - 1]! ^= 0xff;
+    const output = new TempBuffer();
+    await exportMcap(input.reader, input.buffer, output, {
+      topics: new Map([
+        ["/a", {}],
+        ["/b", {}],
+        ["/c", {}],
+      ]),
+      compression: "none",
+    });
+    const reader = await McapIndexedReader.Initialize({ readable: output });
+    const errors = await Promise.all(
+      reader.chunkIndexes.map(async (chunk) => await checkChunk(output, {}, chunk)),
+    );
+    expect(errors.map((error) => error != undefined)).toEqual(
+      reader.chunkIndexes.map((_chunk, i) => i === 1),
+    );
+  });
 
   it("decimates across a chunk whose message index is damaged", async () => {
     const input = await makeInput({ chunkSize: 100 });

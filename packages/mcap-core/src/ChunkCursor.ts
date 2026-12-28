@@ -354,7 +354,15 @@ export class ChunkCursor {
     cache?: ChunkMessageIndexCache,
   ): Promise<void> {
     const { messageIndexOffsets, messageIndexLength, uncompressedSize } = this.chunkIndex;
-    if ((messageIndexOffsets.size === 0 || messageIndexLength === 0n) && uncompressedSize > 0n) {
+    const mayBeRelevant =
+      messageIndexOffsets.size === 0 ||
+      !this.#relevantChannels ||
+      [...messageIndexOffsets.keys()].some((id) => this.#relevantChannels!.has(id));
+    if (
+      (messageIndexOffsets.size === 0 || messageIndexLength === 0n) &&
+      mayBeRelevant &&
+      uncompressedSize > 0n
+    ) {
       // Keyed by the chunk's start offset, which no message index section can have
       const key = this.chunkIndex.chunkStartOffset;
       let index = cache?.getChunkMessageIndex?.(key);

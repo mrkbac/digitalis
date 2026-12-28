@@ -12,6 +12,7 @@ import {
   McapTypes,
   Opcode,
   messageIndexLists,
+  checkChunk,
 } from "@digitalis/mcap-core";
 
 import { loadDecompressHandlers } from "./decompressHandlers";
@@ -477,12 +478,24 @@ export async function exportMcap(
       chunk.chunkLength + chunk.messageIndexLength,
     );
     // Undefined for a damaged index too: the chunk is rewritten then, which rebuilds it
-    const indexCounts = countIndexedMessages(
+    const readCounts = countIndexedMessages(
       bytes.subarray(Number(chunk.chunkLength)),
       chunk,
       startTime,
       endTime,
     );
+
+    const isDataDamaged =
+      hasIndexes &&
+      !readCounts &&
+      (await checkChunk(readable, await loadDecompressHandlers(), {
+        ...chunk,
+        messageIndexLength: 0n,
+      })) != undefined;
+    // If its data is damaged too, it is copied if possible, with its CRC, so readers report that
+    const indexCounts = isDataDamaged
+      ? new Map<number, { total: number; inRange: number }>()
+      : readCounts;
 
     // A chunk may embed Channel records. A renamed channel's embedded record would still carry
     // the old topic, so such chunks are rewritten, which drops embedded records.
