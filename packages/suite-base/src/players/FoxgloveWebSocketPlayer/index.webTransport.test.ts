@@ -2,7 +2,7 @@
 
 /** @vitest-environment jsdom */
 
-import { PlayerState } from "@digitalis/suite-base/players/types";
+import { PlayerPresence, PlayerState } from "@digitalis/suite-base/players/types";
 
 import FoxgloveWebSocketPlayer, { FIRST_CONNECT_TIMEOUT_MS } from "./index";
 import { CONTROL_STREAM_TIMEOUT_MS } from "./webTransportBackend";
@@ -17,6 +17,31 @@ class PendingWebTransport {
 
   public constructor() {
     PendingWebTransport.instances.push(this);
+  }
+}
+
+/** Refuses every connection, unless `accepts` */
+class FakeWebSocket {
+  public static instances: FakeWebSocket[] = [];
+  public static accepts = false;
+  public onopen?: (event: unknown) => void;
+  public onclose?: (event: unknown) => void;
+  public onmessage?: (event: unknown) => void;
+  public close = vi.fn();
+  public send = vi.fn();
+
+  public constructor(public url: string) {
+    FakeWebSocket.instances.push(this);
+    setTimeout(() => {
+      if (FakeWebSocket.accepts) {
+        this.onopen?.({});
+        this.onmessage?.({
+          data: JSON.stringify({ op: "serverInfo", name: "bridge", capabilities: [] }),
+        });
+      } else {
+        this.onclose?.({ code: 1006, reason: "", wasClean: false });
+      }
+    }, 1);
   }
 }
 
@@ -38,6 +63,9 @@ describe("FoxgloveWebSocketPlayer over WebTransport", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     PendingWebTransport.instances = [];
+    FakeWebSocket.instances = [];
+    vi.stubGlobal("Worker", undefined);
+    vi.stubGlobal("WebSocket", FakeWebSocket);
     vi.stubGlobal("WebTransport", PendingWebTransport);
   });
   afterEach(() => {
@@ -95,7 +123,7 @@ describe("FoxgloveWebSocketPlayer over WebTransport", () => {
     async (state) => {
       const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
       setPermissionState(state);
-      const { player, states } = await openFor(FIRST_CONNECT_TIMEOUT_MS + 1);
+      const { player, states } = await openFor(FIRST_CONNECT_TIMEOUT_MS + 10);
 
       expect(PendingWebTransport.instances[0]!.close).toHaveBeenCalled();
       const tip = states.at(-1)?.alerts?.[0]?.tip;
@@ -105,4 +133,55 @@ describe("FoxgloveWebSocketPlayer over WebTransport", () => {
       consoleError.mockRestore(); // the player logs the alert
     },
   );
+
+  describe("falling back to WebSocket", () => {
+    beforeEach(() => {
+      FakeWebSocket.accepts = true;
+      setPermissionState("granted");
+    });
+    afterEach(() => {
+      FakeWebSocket.accepts = false;
+    });
+
+    it("uses the bridge's WebSocket when WebTransport can't connect", async () => {
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { player, states } = await openFor(FIRST_CONNECT_TIMEOUT_MS + 10);
+      expect(FakeWebSocket.instances.map(({ url }) => url)).toEqual(["ws://192.0.2.10:8766"]);
+      expect(states.at(-1)?.presence).toBe(PlayerPresence.PRESENT);
+      expect(states.flatMap(({ alerts }) => alerts ?? [])).toEqual([]);
+      // Links and the list of recent sources keep the address that was opened
+      expect(states.at(-1)?.urlState?.parameters?.url).toBe(URL_WITH_HASH);
+
+      // It worked, so a reconnect starts with it
+      FakeWebSocket.instances[0]!.onclose?.({ code: 1006 });
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(FakeWebSocket.instances).toHaveLength(2);
+      expect(PendingWebTransport.instances).toHaveLength(1);
+      player.close();
+      consoleError.mockRestore(); // the player logs the drop
+    });
+
+    it("uses it right away in a browser without WebTransport", async () => {
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.stubGlobal("WebTransport", undefined);
+      const { player, states } = await openFor(10);
+      expect(FakeWebSocket.instances).toHaveLength(1);
+      expect(states.at(-1)?.presence).toBe(PlayerPresence.PRESENT);
+      expect(states.at(-1)?.alerts ?? []).toEqual([]);
+      player.close();
+      consoleError.mockRestore(); // the player logs the first failure
+    });
+
+    it("explains the browser when neither works there, and stops", async () => {
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      FakeWebSocket.accepts = false;
+      vi.stubGlobal("WebTransport", undefined);
+      const { player, states } = await openFor(60_000);
+      expect(FakeWebSocket.instances).toHaveLength(1);
+      expect(states.at(-1)?.presence).toBe(PlayerPresence.ERROR);
+      expect(states.at(-1)?.alerts?.[0]?.message).toContain("does not support WebTransport");
+      player.close();
+      consoleError.mockRestore(); // the player logs the alert
+    });
+  });
 });

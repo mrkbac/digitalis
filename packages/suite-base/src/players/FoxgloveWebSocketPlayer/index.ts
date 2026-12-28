@@ -118,6 +118,7 @@ import { webSocketBackend } from "./webSocketBackend";
 import {
   isWebTransportUrl,
   mayAskForLocalNetwork,
+  webSocketUrlOf,
   webTransportBackend,
 } from "./webTransportBackend";
 
@@ -188,6 +189,13 @@ export default class FoxgloveWebSocketPlayer implements Player {
 
   #transport: LiveConnectionBackend;
   #url: string; // WebSocket URL.
+  /**
+   * The other way to reach the same bridge, tried when `#transport` can't connect and kept once it
+   * did: a link the bridge printed for WebTransport also works over WebSocket.
+   */
+  #alternative?: { transport: LiveConnectionBackend; url: string };
+  /** Why `#transport` couldn't connect, while the alternative is tried */
+  #firstFailure?: { retryable?: boolean; reason?: string };
   /** Name the server gives itself, once known. */
   #serverName?: string;
   #name: string;
@@ -320,6 +328,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
     this.#transport =
       transport ?? (isWebTransportUrl(url) ? webTransportBackend : webSocketBackend);
     this.#url = url;
+    const webSocketUrl = this.#transport === webTransportBackend ? webSocketUrlOf(url) : undefined;
+    if (webSocketUrl != undefined) {
+      this.#alternative = { transport: webSocketBackend, url: webSocketUrl };
+    }
     this.#name = url;
     this.#sourceId = sourceId;
     this.#urlState = {
@@ -387,6 +399,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
       handlers: {
         open: () => {
           opened = true;
+          this.#firstFailure = undefined;
           this.#hasConnected = true;
           if (this.#connectionAttemptTimeout != undefined) {
             clearTimeout(this.#connectionAttemptTimeout);
@@ -441,8 +454,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
         // is established
         close: (event) => {
           log.info("Connection closed:", event);
-          const close = event as { retryable?: boolean; reason?: string } | undefined;
-          const terminal = close?.retryable === false;
+          let close = event as { retryable?: boolean; reason?: string } | undefined;
+          let terminal = close?.retryable === false;
           this.#presence = terminal ? PlayerPresence.ERROR : PlayerPresence.RECONNECTING;
           // Finish the file; the next connection records to a new one in the same recorder
           void this.#recorder?.close().catch((error: unknown) => {
@@ -484,10 +497,29 @@ export default class FoxgloveWebSocketPlayer implements Player {
             this.#openTimeout = setTimeout(this.#open, 0);
             return;
           }
+          if (!opened && this.#alternative) {
+            const failed = { transport: this.#transport, url: this.#url };
+            this.#transport = this.#alternative.transport;
+            this.#url = this.#alternative.url;
+            this.#alternative = failed;
+            if (this.#firstFailure == undefined) {
+              this.#firstFailure = close ?? {};
+              this.#presence = PlayerPresence.RECONNECTING;
+              this.#emitState();
+              this.#openTimeout = setTimeout(this.#open, 0);
+              return;
+            }
+            // Neither works: report why the first one, which is next again, didn't
+            close = this.#firstFailure;
+            terminal = this.#firstFailure.retryable === false;
+            blockedAsMixedContent = false;
+            this.#firstFailure = undefined;
+            this.#presence = terminal ? PlayerPresence.ERROR : PlayerPresence.RECONNECTING;
+          }
           if (terminal) {
             this.#alerts.addAlert("ws:connection-failed", {
               severity: "error",
-              message: close.reason ?? "Connection failed",
+              message: close?.reason ?? "Connection failed",
             });
           } else if (blockedAsMixedContent) {
             this.#alerts.addAlert("ws:connection-failed", {
@@ -497,10 +529,12 @@ export default class FoxgloveWebSocketPlayer implements Player {
               guide: { type: "wsMixedContent", url: this.#url },
             });
           } else if (this.#transport === webTransportBackend) {
+            const needsExtension =
+              this.#alternative != undefined && isMixedContentWs(this.#alternative.url);
             this.#alerts.addAlert("ws:connection-failed", {
               severity: "error",
               message: "Connection failed",
-              tip: `Check that the bridge at ${this.#url.replace(/#.*/, "")} is running and reachable over UDP, and that this site may access your local network (see the browser's site settings). A link with #sha256= stops working when the bridge renews its certificate: open the link it prints now.`,
+              tip: `Check that the bridge at ${this.#url.replace(/#.*/, "")} is running and reachable over UDP, and that this site may access your local network (see the browser's site settings). A link with #sha256= stops working when the bridge renews its certificate: open the link it prints now.${needsExtension ? ` Where UDP is blocked, the Digitalis proxy extension (${PROXY_EXTENSION_URL}) lets it connect over WebSocket instead.` : ""}`,
             });
           } else {
             this.#alerts.addAlert("ws:connection-failed", {
