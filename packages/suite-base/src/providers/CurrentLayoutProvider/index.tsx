@@ -41,6 +41,7 @@ import {
   MAX_SUPPORTED_LAYOUT_VERSION,
   ORG_PERMISSION_PREFIX,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
+import { isUntouchedDefault } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import {
   addFilledDefaults,
   dropPickedDefaults,
@@ -73,6 +74,8 @@ const log = Logger.getLogger(__filename);
 
 type CommitOptions = {
   externalEdit?: boolean;
+  /** Not something the user made of the layout: an automatic one stays automatic. */
+  keepsAutomatic?: boolean;
   /** How the edit changes which values count as filled in by panels. */
   updateFilled?: (data: LayoutData) => typeof addFilledDefaults;
 };
@@ -234,6 +237,7 @@ export default function CurrentLayoutProvider({
               data,
               // A rename while the history loaded is newer than the name read before it.
               name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
+              isAutomatic: isUntouchedDefault(layout),
               filledDefaults: layout.working?.filledDefaults,
               externalEdit: true,
             },
@@ -266,7 +270,7 @@ export default function CurrentLayoutProvider({
   const commitLayoutData = useCallback(
     (
       edit: (history: LayoutHistory, data: LayoutData) => LayoutData | undefined,
-      { externalEdit = false, updateFilled }: CommitOptions = {},
+      { externalEdit = false, keepsAutomatic = false, updateFilled }: CommitOptions = {},
     ) => {
       const selected = layoutStateRef.current.selectedLayout;
       if (selected?.data == undefined || selected.loading === true) {
@@ -287,6 +291,7 @@ export default function CurrentLayoutProvider({
           data: newData,
           name: selected.name,
           edited: true,
+          isAutomatic: keepsAutomatic && selected.isAutomatic === true,
           filledDefaults:
             updateFilled?.(selected.data)(selected.filledDefaults ?? {}, {
               baseline: baselineConfigs.current,
@@ -302,12 +307,43 @@ export default function CurrentLayoutProvider({
 
   const performAction = useCallback(
     (action: PanelsActions) => {
+      const { selectedLayout } = layoutStateRef.current;
       commitLayoutData((h, data) => h.apply(data, action, performance.now()), {
+        keepsAutomatic:
+          action.type === "SET_PLAYBACK_CONFIG" ||
+          (selectedLayout?.data != undefined && fillsDefaults(selectedLayout.data, action)),
         updateFilled: (data) =>
           fillsDefaults(data, action) ? addFilledDefaults : dropPickedDefaults,
       });
     },
     [commitLayoutData],
+  );
+
+  const showAutomaticLayout = useCallback(
+    (panels: LayoutData) => {
+      const { selectedLayout } = layoutStateRef.current;
+      if (selectedLayout?.isAutomatic !== true || selectedLayout.data == undefined) {
+        return;
+      }
+      const data = { ...panels, playbackConfig: selectedLayout.data.playbackConfig };
+      baselineConfigs.current = data.configById;
+      // Undo leads back to this layout, not to one made for another recording
+      history.current.replaceCurrent(data);
+      setLayoutState({
+        sharedPanelState: pruneSharedPanelState(
+          layoutStateRef.current.sharedPanelState,
+          data.configById,
+        ),
+        selectedLayout: {
+          id: selectedLayout.id,
+          data,
+          name: selectedLayout.name,
+          isAutomatic: true,
+          externalEdit: true,
+        },
+      });
+    },
+    [setLayoutState],
   );
 
   /**
@@ -374,6 +410,7 @@ export default function CurrentLayoutProvider({
             id: updatedLayout.id,
             data,
             name: updatedLayout.name,
+            isAutomatic: isUntouchedDefault(updatedLayout),
             filledDefaults: selected?.filledDefaults,
             externalEdit: true,
           },
@@ -549,6 +586,7 @@ export default function CurrentLayoutProvider({
       updateSharedPanelState,
       setCurrentLayout: () => {},
       setSelectedLayoutId,
+      showAutomaticLayout,
       getCurrentLayoutState: () => layoutStateRef.current,
 
       savePanelConfigs: (payload: SaveConfigsPayload) => {
@@ -629,6 +667,7 @@ export default function CurrentLayoutProvider({
       performAction,
       setSelectedLayoutId,
       setSelectedPanelIds,
+      showAutomaticLayout,
       updateSharedPanelState,
     ],
   );

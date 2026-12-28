@@ -35,8 +35,10 @@ import {
   FAVORITES_TIMEOUT_MS,
   MAX_SUPPORTED_LAYOUT_VERSION,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { ILayoutManager, LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import {
   deleteLayoutHistory,
   loadLayoutHistory,
@@ -231,6 +233,7 @@ describe("CurrentLayoutProvider", () => {
           id: "example",
           data: expectedState,
           name: "Example layout",
+          isAutomatic: false,
           externalEdit: true,
         },
       });
@@ -1376,6 +1379,81 @@ describe("CurrentLayoutProvider", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe("automatic layout", () => {
+    const AUTOMATIC: LayoutData = {
+      ...TEST_LAYOUT,
+      layout: { panels: ["map!auto1", "Plot!auto1"] },
+      configById: { "map!auto1": {}, "Plot!auto1": {} },
+    };
+
+    const load = async (layout: Layout) => {
+      mockLayoutManager.isBusy.mockReturnValue(false);
+      mockLayoutManager.getLayouts.mockResolvedValue([layout]);
+      mockLayoutManager.getLayout.mockResolvedValue(layout);
+      mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: layout.id });
+      const { result } = renderTest({ mockLayoutManager, mockUserProfile });
+      await waitFor(() => {
+        expect(result.current.layoutState.selectedLayout?.data).toBeDefined();
+      });
+      return result;
+    };
+    const untouched = () => ({
+      ...LayoutBuilder.layout({ permission: "CREATOR_WRITE" }),
+      working: undefined,
+      baseline: { data: defaultLayout, savedAt: undefined },
+    });
+
+    it("follows the recording until the first edit", async () => {
+      const result = await load(untouched());
+      const { actions } = result.current;
+      const selected = () => result.current.layoutState.selectedLayout;
+      expect(selected()?.isAutomatic).toBe(true);
+
+      act(() => {
+        actions.showAutomaticLayout(AUTOMATIC);
+      });
+      expect(selected()?.data).toEqual({
+        ...AUTOMATIC,
+        playbackConfig: defaultLayout.playbackConfig,
+      });
+      expect(selected()?.edited).not.toBe(true);
+
+      // What a panel picks by itself is no edit
+      act(() => {
+        actions.savePanelConfigs({
+          configs: [{ id: "map!auto1", config: { zoom: 3 } }],
+          fillsDefaults: true,
+        });
+      });
+      expect(selected()?.data?.configById["map!auto1"]).toEqual({ zoom: 3 });
+      expect(selected()?.isAutomatic).toBe(true);
+
+      act(() => {
+        actions.savePanelConfigs({ configs: [{ id: "map!auto1", config: { zoom: 5 } }] });
+      });
+      expect(selected()?.isAutomatic).toBe(false);
+      const edited = selected()?.data;
+      act(() => {
+        actions.showAutomaticLayout({ ...AUTOMATIC, layout: { panels: ["Plot!auto1"] } });
+      });
+      expect(selected()?.data).toEqual(edited);
+    });
+
+    it.each([
+      ["edited", { working: { data: defaultLayout, savedAt: undefined } }],
+      ["shared", { permission: "ORG_WRITE" as const }],
+      ["someone's own", { baseline: { data: TEST_LAYOUT, savedAt: undefined } }],
+    ])("leaves an %s layout alone", async (_name, changes) => {
+      const result = await load({ ...untouched(), ...changes });
+      const before = result.current.layoutState.selectedLayout?.data;
+      act(() => {
+        result.current.actions.showAutomaticLayout(AUTOMATIC);
+      });
+      expect(result.current.layoutState.selectedLayout?.isAutomatic).toBe(false);
+      expect(result.current.layoutState.selectedLayout?.data).toEqual(before);
     });
   });
 });

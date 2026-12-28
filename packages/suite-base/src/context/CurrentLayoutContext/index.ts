@@ -59,6 +59,11 @@ export type LayoutState = Readonly<{
         data: LayoutData | undefined;
         name?: string;
         edited?: boolean;
+        /**
+         * The untouched default layout, whose panels follow the open recording. What it shows is
+         * never saved; the first edit makes it a layout like any other.
+         */
+        isAutomatic?: boolean;
         /** What panels filled in since the layout was loaded, see addFilledDefaults. */
         filledDefaults?: LayoutData["configById"];
         /**
@@ -92,6 +97,9 @@ export interface ICurrentLayout {
      */
     getCurrentLayoutState: () => LayoutState;
     setSelectedLayoutId: (id: LayoutID | undefined) => void;
+
+    /** Shows `data` in the current layout as long as that is automatic (see LayoutState). */
+    showAutomaticLayout: (data: LayoutData) => void;
 
     /**
      * Update the transient state associated with a particular panel type.

@@ -12,7 +12,7 @@ import { BasicBuilder } from "@lichtblick/test-builders";
 import * as THREE from "three";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
-import type { Mock } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
 import { CameraModelsMap } from "@digitalis/den/image/types";
@@ -280,6 +280,81 @@ describe("3D Renderer", () => {
     expect(renderer.getCameraState()!.distance).toBeCloseTo(55);
     renderer.dispose();
     vi.unstubAllGlobals();
+  });
+
+  describe("first view", () => {
+    const show = (renderer: Renderer, name: string, size: number) => {
+      const extension = new SceneExtension(name, renderer);
+      const renderable = new Renderable(name, renderer, {
+        settingsPath: ["topics", name],
+      } as never);
+      renderable.add(new THREE.Mesh(new THREE.BoxGeometry(size, size, size)));
+      extension.add(renderable);
+      extension.renderables.set(name, renderable);
+      vi.spyOn(extension, "startFrame").mockImplementation(() => {});
+      renderer.sceneExtensions.set(name, extension);
+    };
+    const create = async (props: { framesFirstData?: boolean } = { framesFirstData: true }) => {
+      const renderer = new Renderer({ ...defaultRendererProps, canvas, ...props });
+      await renderer.ready;
+      return renderer;
+    };
+    let now = 0;
+    let clock: MockInstance<typeof performance.now>;
+    beforeEach(() => {
+      now = 1000;
+      clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    });
+    afterEach(() => {
+      clock.mockRestore();
+    });
+
+    it("moves closer to something small, and stays there", async () => {
+      const renderer = await create();
+      const configChange = vi.fn();
+      renderer.on("configChange", configChange);
+      renderer.animationFrame();
+      expect(renderer.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+
+      show(renderer, "arm", 1);
+      renderer.animationFrame();
+      const { cameraState, scene } = renderer.config;
+      expect(cameraState.distance).toBeCloseTo((Math.sqrt(0.75) * 1.1) / Math.sin(Math.PI / 8));
+      expect(scene.transforms?.axisScale).toBeCloseTo(Math.sqrt(cameraState.distance / 20), 1);
+      expect(configChange).toHaveBeenLastCalledWith(renderer, { isAutomatic: true });
+
+      now += 5000;
+      show(renderer, "table", 4);
+      renderer.animationFrame();
+      expect(renderer.config.cameraState).toEqual(cameraState);
+      renderer.dispose();
+    });
+
+    it("doesn't move away from the robot for a scan of the surroundings", async () => {
+      const renderer = await create();
+      show(renderer, "scan", 300);
+      renderer.animationFrame();
+      expect(renderer.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      renderer.dispose();
+    });
+
+    it("leaves a view someone picked alone", async () => {
+      const saved = await create({});
+      show(saved, "arm", 1);
+      saved.animationFrame();
+      expect(saved.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      saved.dispose();
+
+      const moved = await create();
+      const picked = { ...DEFAULT_CAMERA_STATE, distance: 7 };
+      moved.updateConfig((draft) => {
+        draft.cameraState = picked;
+      });
+      show(moved, "arm", 1);
+      moved.animationFrame();
+      expect(moved.config.cameraState).toEqual(picked);
+      moved.dispose();
+    });
   });
 
   it.each([true, false])("fits visible topic geometry in perspective=%s", (perspective) => {

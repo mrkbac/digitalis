@@ -14,6 +14,7 @@ import {
 } from "@digitalis/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
 import {
   LayoutData,
+  LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
@@ -73,6 +74,9 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     vi.restoreAllMocks();
   });
 
+  const readEdited = (selector: unknown, data: LayoutData) =>
+    selector === selectLayoutData ? data : selector === selectLayoutId ? mockLayoutId : undefined;
+
   function renderComponent() {
     // A fresh element each time, so React re-renders the adapter instead of bailing out.
     const component = () => (
@@ -94,7 +98,7 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     const { rerender } = renderComponent();
     const modifiedData = { ...mockLayoutData, modified: true };
     (useCurrentLayoutSelector as Mock).mockImplementation((selector) =>
-      selector === selectLayoutData ? modifiedData : mockLayoutId,
+      readEdited(selector, modifiedData),
     );
     await act(async () => {
       rerender();
@@ -113,11 +117,25 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     expect(flushPendingLayoutSave()).toBe(false); // nothing left
   });
 
+  it("doesn't save an automatic layout", async () => {
+    const { rerender } = renderComponent();
+    const state: LayoutState = {
+      selectedLayout: { id: mockLayoutId, data: { ...mockLayoutData }, isAutomatic: true },
+    };
+    (useCurrentLayoutSelector as Mock).mockImplementation((selector) => selector(state));
+    await act(async () => {
+      rerender();
+    });
+
+    expect(flushPendingLayoutSave()).toBe(false);
+    expect(mockLayoutManager.updateLayout).not.toHaveBeenCalled();
+  });
+
   it("writes a pending edit when the page is hidden for a reload or close", async () => {
     const { rerender } = renderComponent();
     const modifiedData = { ...mockLayoutData, modified: true };
     (useCurrentLayoutSelector as Mock).mockImplementation((selector) =>
-      selector === selectLayoutData ? modifiedData : mockLayoutId,
+      readEdited(selector, modifiedData),
     );
     await act(async () => {
       rerender();
@@ -137,7 +155,7 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     const { rerender } = renderComponent();
     const modifiedData = { ...mockLayoutData, modified: true };
     (useCurrentLayoutSelector as Mock).mockImplementation((selector) =>
-      selector === selectLayoutData ? modifiedData : mockLayoutId,
+      readEdited(selector, modifiedData),
     );
     await act(async () => {
       rerender();
@@ -158,7 +176,7 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     const { rerender } = renderComponent();
     const modifiedData = { ...mockLayoutData, modified: true };
     (useCurrentLayoutSelector as Mock).mockImplementation((selector) =>
-      selector === selectLayoutData ? modifiedData : mockLayoutId,
+      readEdited(selector, modifiedData),
     );
     await act(async () => {
       rerender();

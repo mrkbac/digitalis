@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+
+import { useCreateFromTemplate } from "@digitalis/suite-base/components/LayoutTemplates";
+import {
+  useMessagePipeline,
+  useMessagePipelineGetter,
+} from "@digitalis/suite-base/components/MessagePipeline";
+import {
+  selectPlayerId,
+  selectTopicStatsOrEmpty,
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import {
+  selectIsLive,
+  usePlayerStatus,
+} from "@digitalis/suite-base/components/PlayerStatus/usePlayerStatus";
+import {
+  LayoutState,
+  useCurrentLayoutActions,
+  useCurrentLayoutSelector,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { closeToast } from "@digitalis/suite-base/ui/toast";
+import {
+  OVERVIEW_TEMPLATE,
+  showsNothingFrom,
+  topicsWithMessages,
+} from "@digitalis/suite-base/util/layoutTemplates";
+import { offer } from "@digitalis/suite-base/util/reopenFiles";
+
+/** Panels pick their first topic, and a live connection announces its topics, within this time. */
+const SETTLE_MS = 3000;
+const OFFER_KEY = "offer-overview";
+
+const selectLayoutId = (state: LayoutState) => state.selectedLayout?.id;
+
+/** Offers an overview when a layout someone made shows nothing from the data source just opened. */
+export function useOfferOverview(): void {
+  const { t } = useTranslation("layoutTemplates");
+  const getPipeline = useMessagePipelineGetter();
+  const { getCurrentLayoutState } = useCurrentLayoutActions();
+  const createFromTemplate = useCreateFromTemplate();
+  const layoutId = useCurrentLayoutSelector(selectLayoutId);
+  const playerId = useMessagePipeline(selectPlayerId);
+  const isLive = useMessagePipeline(selectIsLive);
+  const { kind } = usePlayerStatus();
+  const isOpen = kind === "ready" || kind === "live";
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      const { selectedLayout } = getCurrentLayoutState();
+      const pipeline = getPipeline();
+      const topics = isLive
+        ? pipeline.sortedTopics
+        : topicsWithMessages(pipeline.sortedTopics, selectTopicStatsOrEmpty(pipeline));
+      // An empty layout is one to fill by hand
+      if (
+        selectedLayout?.data?.layout == undefined ||
+        selectedLayout.isAutomatic === true ||
+        topics.length === 0 ||
+        !showsNothingFrom(
+          selectedLayout.data,
+          new Set(pipeline.subscriptions.map(({ topic }) => topic)),
+          topics,
+        )
+      ) {
+        return;
+      }
+      offer(
+        t("nothingShown"),
+        t("showOverview"),
+        () => {
+          void createFromTemplate({
+            template: OVERVIEW_TEMPLATE,
+            result: OVERVIEW_TEMPLATE.build(topics, pipeline.datatypes, {
+              isLive,
+            }),
+          });
+        },
+        OFFER_KEY,
+      );
+    }, SETTLE_MS);
+    return () => {
+      clearTimeout(timer);
+      closeToast(OFFER_KEY);
+    };
+  }, [
+    createFromTemplate,
+    getCurrentLayoutState,
+    getPipeline,
+    isLive,
+    isOpen,
+    layoutId,
+    playerId,
+    t,
+  ]);
+}

@@ -4,8 +4,15 @@
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 
-import { getPanelTypeFromId, validateLayoutData } from "./layout";
-import { LAYOUT_TEMPLATES, LayoutTemplateId, TemplateTopic } from "./layoutTemplates";
+import { getPanelTypeFromId, PANEL_TITLE_CONFIG_KEY, validateLayoutData } from "./layout";
+import {
+  automaticLayout,
+  LAYOUT_TEMPLATES,
+  LayoutTemplateId,
+  showsNothingFrom,
+  TemplateTopic,
+  topicsWithMessages,
+} from "./layoutTemplates";
 
 function build(id: LayoutTemplateId, topics: TemplateTopic[], datatypes: RosDatatypes = new Map()) {
   const template = LAYOUT_TEMPLATES.find((tmpl) => tmpl.id === id)!;
@@ -198,5 +205,104 @@ describe("signals template", () => {
     const { topics, panels } = build("signals", [IMAGE, NO_SCHEMA], DATATYPES);
     expect(topics).toEqual([]);
     expect(panels).toEqual([{ type: "Plot", config: { paths: [] } }]);
+  });
+});
+
+describe("overview template", () => {
+  it("shows the scene first, then cameras, map and plots", () => {
+    const { types, panels, topics } = build(
+      "overview",
+      [IMAGE, VIDEO, POINTS, TF, GPS, ODOM, LOG],
+      DATATYPES,
+    );
+    expect(types).toEqual(["3D", "CameraGrid", "map", "Plot", "Plot", "RosOut"]);
+    expect(panels[0]!.config.topics).toEqual({ "/points": { visible: true } });
+    expect(topics).toEqual([
+      "/camera/image",
+      "/camera3/video",
+      "/gps",
+      "/odom",
+      "/points",
+      "/transforms",
+    ]);
+  });
+
+  it("names a plot after what its series share", () => {
+    const { panels } = build("overview", [GPS, ODOM], DATATYPES);
+    const plot = panels.find(({ config }) => config[PANEL_TITLE_CONFIG_KEY] === "/odom.pose")!;
+    expect(plot.config).toMatchObject({
+      showLegend: true,
+      paths: [
+        { value: "/odom.pose.x", label: "x" },
+        { value: "/odom.pose.y", label: "y" },
+      ],
+    });
+  });
+
+  it("puts something to stand on into a scene without scans or maps", () => {
+    const layers = (topics: TemplateTopic[]) => build("overview", topics).panels[0]!.config.layers;
+    expect(layers([TF])).toBeDefined();
+    expect(layers([TF, POINTS])).toBeUndefined();
+    expect(layers([TF, GRID])).toBeUndefined();
+  });
+
+  it("shows a recording of numbers as plots and states", () => {
+    expect(build("overview", [ODOM], DATATYPES).types).toEqual([
+      "Plot",
+      "Plot",
+      "StateTransitions",
+    ]);
+  });
+
+  it("shows texts next to their timeline", () => {
+    const text: RosDatatypes = new Map([
+      ["pkg/Text", { definitions: [{ name: "data", type: "string" }] }],
+    ]);
+    const { types, panels } = build("overview", [{ name: "/say", schemaName: "pkg/Text" }], text);
+    expect(types).toEqual(["RawMessages", "StateTransitions"]);
+    expect(panels[0]!.config).toEqual({ topicPath: "/say" });
+  });
+
+  it("falls back to logs, then to the first topic's messages", () => {
+    expect(build("overview", [LOG]).types).toEqual(["RosOut"]);
+    const { types, panels } = build("overview", [NO_SCHEMA]);
+    expect(types).toEqual(["RawMessages"]);
+    expect(panels[0]!.config).toEqual({ topicPath: "/raw" });
+  });
+
+  it("has the same panel ids every time as an automatic layout", () => {
+    const layout = () => automaticLayout([IMAGE, TF, ODOM], DATATYPES, { isLive: false });
+    expect(getPanelIds(layout().layout)).toEqual([
+      "3D!auto1",
+      "Image!auto1",
+      "Plot!auto1",
+      "Plot!auto2",
+    ]);
+    expect(layout()).toEqual(layout());
+  });
+});
+
+describe("topicsWithMessages", () => {
+  it("leaves out empty topics when the source counts them", () => {
+    expect(
+      topicsWithMessages(
+        [IMAGE, GPS, LOG],
+        new Map([
+          ["/gps", { numMessages: 3 }],
+          ["/log", {}],
+        ]),
+      ),
+    ).toEqual([GPS]);
+    expect(topicsWithMessages([IMAGE, GPS], new Map())).toEqual([IMAGE, GPS]);
+  });
+});
+
+describe("showsNothingFrom", () => {
+  const layout = automaticLayout([IMAGE, POINTS, TF], new Map(), { isLive: false });
+
+  it("counts topics panels read or are set up for, but not transforms", () => {
+    expect(showsNothingFrom(layout, new Set(["/transforms"]), [GPS, TF])).toBe(true);
+    expect(showsNothingFrom(layout, new Set(["/gps"]), [GPS, TF])).toBe(false);
+    expect(showsNothingFrom(layout, new Set(), [IMAGE])).toBe(false);
   });
 });

@@ -33,6 +33,10 @@ function selectFilledDefaults(state: LayoutState): LayoutData["configById"] | un
   return state.selectedLayout?.filledDefaults;
 }
 
+function selectIsAutomatic(state: LayoutState): boolean {
+  return state.selectedLayout?.isAutomatic === true;
+}
+
 type OwnedLayout = {
   id: LayoutID;
   data: LayoutData;
@@ -60,6 +64,7 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   const currentLayoutId = useCurrentLayoutSelector(selectLayoutId);
   const loading = useCurrentLayoutSelector(selectLayoutLoading);
   const filledDefaults = useCurrentLayoutSelector(selectFilledDefaults);
+  const isAutomatic = useCurrentLayoutSelector(selectIsAutomatic);
 
   const layoutManager = useLayoutManager();
 
@@ -128,10 +133,11 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
       // What was just loaded is already stored. Any later change is saved, however soon it comes.
       return;
     }
-    if (layout) {
+    // An automatic layout is made anew for each recording; there is nothing of the user's in it.
+    if (layout && !isAutomatic) {
       void save(layout);
     }
-  }, [layout, save]);
+  }, [layout, isAutomatic, save]);
 
   return <></>;
 }

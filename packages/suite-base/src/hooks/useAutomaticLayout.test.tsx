@@ -1,0 +1,161 @@
+/** @jest-environment jsdom */
+
+// SPDX-License-Identifier: MPL-2.0
+
+import { renderHook } from "@testing-library/react";
+
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import {
+  LayoutData,
+  LayoutState,
+  useCurrentLayoutActions,
+  useCurrentLayoutSelector,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useAutomaticLayout } from "@digitalis/suite-base/hooks/useAutomaticLayout";
+import { useOfferOverview } from "@digitalis/suite-base/hooks/useOfferOverview";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { PlayerPresence, Topic } from "@digitalis/suite-base/players/types";
+import { offer } from "@digitalis/suite-base/util/reopenFiles";
+
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", async (original) => ({
+  ...(await original<object>()),
+  useCurrentLayoutActions: vi.fn(),
+  useCurrentLayoutSelector: vi.fn(),
+}));
+vi.mock("@digitalis/suite-base/util/reopenFiles", () => ({ offer: vi.fn() }));
+vi.mock("@digitalis/suite-base/components/LayoutTemplates", () => ({
+  useCreateFromTemplate: () => createFromTemplate,
+}));
+
+const createFromTemplate = vi.fn();
+const showAutomaticLayout = vi.fn();
+const CAMERA: Topic = { name: "/camera", schemaName: "sensor_msgs/msg/CompressedImage" };
+const POINTS: Topic = { name: "/points", schemaName: "sensor_msgs/msg/PointCloud2" };
+
+let layout: LayoutState;
+let pipeline: Omit<React.ComponentProps<typeof MockMessagePipelineProvider>, "children">;
+
+function render<T>(hook: () => T) {
+  return renderHook(hook, {
+    wrapper: ({ children }) => (
+      <MockMessagePipelineProvider {...pipeline}>{children}</MockMessagePipelineProvider>
+    ),
+  });
+}
+
+const shownPanels = () =>
+  showAutomaticLayout.mock.calls.map(([data]) =>
+    Object.keys((data as LayoutData).configById).join(" "),
+  );
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  layout = { selectedLayout: { id: "id" as never, data: undefined, isAutomatic: true } };
+  pipeline = {
+    playerId: "one",
+    presence: PlayerPresence.PRESENT,
+    capabilities: [PLAYER_CAPABILITIES.playbackControl],
+    currentTime: { sec: 1, nsec: 0 },
+    topics: [CAMERA],
+  };
+  vi.mocked(useCurrentLayoutActions).mockReturnValue({
+    showAutomaticLayout,
+    getCurrentLayoutState: () => layout,
+  } as never);
+  vi.mocked(useCurrentLayoutSelector).mockImplementation((selector) => selector(layout));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe("useAutomaticLayout", () => {
+  it("fits the layout to each recording once, before panels show", () => {
+    pipeline = { ...pipeline, presence: PlayerPresence.INITIALIZING, topics: [] };
+    const { result, rerender } = render(useAutomaticLayout);
+    expect(result.current).toBe(true);
+
+    pipeline = { ...pipeline, presence: PlayerPresence.PRESENT, topics: [CAMERA] };
+    rerender();
+    expect(result.current).toBe(false);
+    expect(shownPanels()).toEqual(["Image!auto1"]);
+
+    pipeline = { ...pipeline, topics: [CAMERA, POINTS] };
+    rerender();
+    expect(showAutomaticLayout).toHaveBeenCalledTimes(1);
+
+    pipeline = { ...pipeline, playerId: "two", topics: [POINTS] };
+    rerender();
+    expect(shownPanels()).toEqual(["Image!auto1", "3D!auto1"]);
+  });
+
+  it("takes in the topics a live connection announces in its first moments", () => {
+    pipeline = { ...pipeline, capabilities: [] };
+    const { rerender } = render(useAutomaticLayout);
+    pipeline = { ...pipeline, topics: [CAMERA, POINTS] };
+    rerender();
+    expect(shownPanels()).toEqual(["Image!auto1", "3D!auto1 Image!auto1"]);
+
+    vi.advanceTimersByTime(5000);
+    pipeline = { ...pipeline, topics: [POINTS] };
+    rerender();
+    expect(showAutomaticLayout).toHaveBeenCalledTimes(2);
+  });
+
+  it("neither changes nor holds back a layout someone made", () => {
+    layout.selectedLayout!.isAutomatic = false;
+    const { result } = render(useAutomaticLayout);
+    expect(result.current).toBe(false);
+    expect(showAutomaticLayout).not.toHaveBeenCalled();
+  });
+
+  it("holds nothing back without a data source or without topics", () => {
+    pipeline = { ...pipeline, topics: [] };
+    expect(render(useAutomaticLayout).result.current).toBe(false);
+    pipeline = { ...pipeline, presence: PlayerPresence.NOT_PRESENT };
+    expect(render(useAutomaticLayout).result.current).toBe(false);
+  });
+});
+
+describe("useOfferOverview", () => {
+  const own = (configById: LayoutData["configById"]) => {
+    layout.selectedLayout!.isAutomatic = false;
+    layout.selectedLayout!.data = {
+      configById,
+      layout: { panels: Object.keys(configById) },
+      globalVariables: {},
+      userNodes: {},
+      playbackConfig: { speed: 1 },
+    };
+  };
+  const open = () => {
+    const { unmount } = render(useOfferOverview);
+    vi.advanceTimersByTime(10_000);
+    unmount();
+  };
+
+  it("offers an overview when an own layout shows nothing from the recording", () => {
+    own({ "Image!a": { imageMode: { imageTopic: "/other" } } });
+    open();
+    expect(offer).toHaveBeenCalledTimes(1);
+
+    const [, , accept] = vi.mocked(offer).mock.calls[0]!;
+    accept();
+    const [{ template, result }] = createFromTemplate.mock.calls[0]!;
+    expect(template.id).toBe("overview");
+    expect(result.topics).toEqual(["/camera"]);
+  });
+
+  it("stays quiet when the layout shows something, is empty, or is automatic", () => {
+    own({ "Image!a": { imageMode: { imageTopic: "/camera" } } });
+    open();
+    own({});
+    layout.selectedLayout!.data!.layout = undefined;
+    open();
+    own({ "Image!a": {} });
+    layout.selectedLayout!.isAutomatic = true;
+    open();
+    expect(offer).not.toHaveBeenCalled();
+  });
+});

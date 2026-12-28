@@ -8,6 +8,12 @@ import { useTranslation } from "react-i18next";
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { Command } from "@digitalis/suite-base/components/CommandPalette/commands";
+import {
+  useMessagePipeline,
+  useMessagePipelineGetter,
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { selectTopicStatsOrEmpty } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { selectIsLive } from "@digitalis/suite-base/components/PlayerStatus/usePlayerStatus";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
@@ -16,9 +22,12 @@ import {
   LAYOUT_TEMPLATES,
   LayoutTemplate,
   LayoutTemplateResult,
+  topicsWithMessages,
 } from "@digitalis/suite-base/util/layoutTemplates";
 
 const MAX_LISTED_TOPICS = 3;
+
+type TemplatePreview = { template: LayoutTemplate; result: LayoutTemplateResult };
 
 /** One line saying which topics a template would use. */
 function topicSummary({ topics }: LayoutTemplateResult, t: TFunction<"layoutTemplates">): string {
@@ -32,24 +41,13 @@ function topicSummary({ topics }: LayoutTemplateResult, t: TFunction<"layoutTemp
   });
 }
 
-/** Builds every template for the current data source and creates + selects a layout from one. */
-function useLayoutTemplates(): {
-  previews: { template: LayoutTemplate; result: LayoutTemplateResult }[];
-  create: (preview: { template: LayoutTemplate; result: LayoutTemplateResult }) => Promise<void>;
-} {
+/** Creates and selects a layout with what a template made. */
+export function useCreateFromTemplate(): (preview: TemplatePreview) => Promise<void> {
   const { t } = useTranslation("layoutTemplates");
-  const { topics, datatypes } = useDataSourceInfo();
   const layoutManager = useLayoutManager();
   const { setSelectedLayoutId } = useCurrentLayoutActions();
-
-  const previews = useMemo(
-    () =>
-      LAYOUT_TEMPLATES.map((template) => ({ template, result: template.build(topics, datatypes) })),
-    [topics, datatypes],
-  );
-
-  const create = useCallbackWithToast(
-    async ({ template, result }: { template: LayoutTemplate; result: LayoutTemplateResult }) => {
+  return useCallbackWithToast(
+    async ({ template, result }: TemplatePreview) => {
       const layout = await layoutManager.saveNewLayout({
         name: t(template.id),
         data: result.data,
@@ -58,6 +56,30 @@ function useLayoutTemplates(): {
       setSelectedLayoutId(layout.id);
     },
     [layoutManager, setSelectedLayoutId, t],
+  );
+}
+
+/** Builds every template for the current data source and creates + selects a layout from one. */
+function useLayoutTemplates(): {
+  previews: TemplatePreview[];
+  create: (preview: TemplatePreview) => Promise<void>;
+} {
+  const { topics, datatypes } = useDataSourceInfo();
+  const getPipeline = useMessagePipelineGetter();
+  const isLive = useMessagePipeline(selectIsLive);
+  const create = useCreateFromTemplate();
+
+  const previews = useMemo(
+    () =>
+      LAYOUT_TEMPLATES.map((template) => ({
+        template,
+        result: template.build(
+          isLive ? topics : topicsWithMessages(topics, selectTopicStatsOrEmpty(getPipeline())),
+          datatypes,
+          { isLive },
+        ),
+      })),
+    [topics, datatypes, getPipeline, isLive],
   );
 
   return { previews, create };

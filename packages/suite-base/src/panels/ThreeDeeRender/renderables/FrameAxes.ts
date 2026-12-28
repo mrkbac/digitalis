@@ -451,7 +451,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     }
   }
 
-  #setAxisScale(scale: number): void {
+  public setAxisScale(scale: number): void {
     for (const renderable of this.renderables.values()) {
       renderable.userData.axis.scale.set(scale, scale, scale);
     }
@@ -543,7 +543,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
         this.#setLabelSize(labelSize ?? DEFAULT_TF_LABEL_SIZE);
       } else if (setting === "axisScale") {
         const axisScale = value as number | undefined;
-        this.#setAxisScale(axisScale ?? DEFAULT_AXIS_SCALE);
+        this.setAxisScale(axisScale ?? DEFAULT_AXIS_SCALE);
       } else if (setting === "lineWidth") {
         const lineWidth = value as number | undefined;
         this.#setLineWidth(lineWidth ?? DEFAULT_LINE_WIDTH_PX);

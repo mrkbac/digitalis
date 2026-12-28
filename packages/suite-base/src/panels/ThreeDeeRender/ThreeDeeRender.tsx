@@ -163,6 +163,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       imageMode: (partialConfig?.imageMode ?? {}) as Partial<ImageModeConfig>,
     };
   });
+  const [hasSavedCamera] = useState(
+    () => (initialState as DeepPartial<RendererConfig> | undefined)?.cameraState != undefined,
+  );
   const configRef = useLatest(config);
   const customCameraModelsRef = useLatest(customCameraModels);
   const lastSavedConfig = useRef<Immutable<RendererConfig> | undefined>(undefined);
@@ -287,6 +290,11 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
             displayTemporaryError,
             testOptions,
             customCameraModels,
+            framesFirstData:
+              interfaceMode === "3d" &&
+              sharedMapLayerId == undefined &&
+              !hasSavedCamera &&
+              configRef.current.scene.syncCamera !== true,
           })
         : undefined;
     setRenderer(newRenderer);
@@ -314,6 +322,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     testOptions,
     displayTemporaryError,
     disposeRenderer,
+    hasSavedCamera,
   ]);
 
   useEffect(() => {

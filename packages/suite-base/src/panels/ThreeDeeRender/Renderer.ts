@@ -84,6 +84,7 @@ import {
 } from "./normalizeMessages";
 import { PlacementRecording, recordPlacement } from "./placement";
 import { CameraStateSettings } from "./renderables/CameraStateSettings";
+import type { FrameAxes } from "./renderables/FrameAxes";
 import { ImageMode } from "./renderables/ImageMode/ImageMode";
 import { MeasurementTool } from "./renderables/MeasurementTool";
 import { PublishClickTool } from "./renderables/PublishClickTool";
@@ -252,6 +253,9 @@ function settingsPathOf(object: THREE.Object3D): Path | undefined {
  */
 const FRAME_DRAW_BUDGET_MS = 4;
 const drawFrame = { time: -1, spentMs: 0 };
+/** The first view follows the topics that arrive this long after the first one, then stays. */
+const FIRST_VIEW_SETTLE_MS = 1000;
+const FIRST_VIEW_CHECK_MS = 100;
 /** The camera is at rest once it hasn't moved for this long: draw at full resolution again */
 const CAMERA_REST_MS = 150;
 
@@ -377,6 +381,14 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #animationFrame?: number;
   /** The view travels to a new place: what is drawn meanwhile. The config holds `to` already. */
   #cameraGlide?: { from: CameraState; to: CameraState; startTime: number | undefined };
+  /** Set while the camera may still move to fit the first data, see #frameFirstView. */
+  #firstView?: {
+    initial: CameraState;
+    state: CameraState;
+    scalesAxes: boolean;
+    until: number;
+    nextCheck: number;
+  };
   /** Advances three's node frame; once per drawn frame (see stopThreeAnimationLoop) */
   #advanceNodeFrame = (): void => {};
   #historyRepaintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -407,6 +419,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     fetchAsset: BuiltinPanelExtensionContext["unstable_fetchAsset"];
     displayTemporaryError?: (message: string) => void;
     testOptions: TestOptions;
+    /** Nobody picked a camera view yet: choose one that fits the first data. */
+    framesFirstData?: boolean;
   }) {
     super();
     this.customCameraModels = args.customCameraModels;
@@ -598,6 +612,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#canvas.ownerDocument.addEventListener("visibilitychange", this.#onVisibilityChange);
 
     this.setCameraState(config.cameraState);
+    if (args.framesFirstData === true) {
+      this.#firstView = {
+        initial: config.cameraState,
+        state: config.cameraState,
+        scalesAxes: config.scene.transforms?.axisScale == undefined,
+        until: Infinity,
+        nextCheck: 0,
+      };
+    }
     this.sharedMap?.attach(this, this.#drawScene);
     this.animationFrame();
   }
@@ -1528,12 +1551,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     return this.cameraHandler.getCameraDistance();
   }
 
-  /** Fit visible topic geometry, excluding map tiles, grids, and transform helpers. */
-  public zoomToData(): void {
-    const state = this.getCameraState();
-    if (!state) {
-      return;
-    }
+  /** Bounds of the visible topic geometry, excluding map tiles, grids, and transform helpers. */
+  #visibleDataBounds(): THREE.Box3 {
     const bounds = new THREE.Box3();
     const box = new THREE.Box3();
     const point = new THREE.Vector3();
@@ -1605,8 +1624,13 @@ export class Renderer extends EventEmitter<RendererEvents> {
         });
       }
     }
+    return bounds;
+  }
+
+  /** `state` moved and pointed so that the camera sees all of `bounds`. */
+  #cameraStateFor(bounds: THREE.Box3, state: CameraState): CameraState | undefined {
     if (bounds.isEmpty()) {
-      return;
+      return undefined;
     }
     const sphere = bounds.getBoundingSphere(new THREE.Sphere());
     const camera = this.cameraHandler.getActiveCamera();
@@ -1620,9 +1644,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
       ? radius / Math.sin(angle)
       : (2 * radius) / Math.min(1, aspect);
     if (!Number.isFinite(distance) || distance <= 0) {
-      return;
+      return undefined;
     }
-    const cameraState: CameraState = {
+    return {
       ...state,
       targetOffset: sphere.center.toArray(),
       distance,
@@ -1635,6 +1659,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
           : 2 * (state.near + Math.abs(sphere.center.z) + radius),
       ),
     };
+  }
+
+  /** Fit the data on screen (see #visibleDataBounds). */
+  public zoomToData(): void {
+    const state = this.getCameraState();
+    const cameraState = state && this.#cameraStateFor(this.#visibleDataBounds(), state);
+    if (!cameraState) {
+      return;
+    }
     this.updateConfig((draft) => {
       draft.cameraState = cameraState;
     });
@@ -1644,6 +1677,76 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.cameraHandler.commitPendingCameraState();
     this.glideCameraFrom(state);
     this.queueAnimationFrame();
+  }
+
+  /**
+   * The default view suits a vehicle in the open. While a view nobody picked yet shows its first
+   * data, move closer to something small, such as a robot arm. Never away: far points of a scan
+   * would make the robot tiny. The frame axes shrink with it, or they would cover what is small.
+   */
+  #frameFirstView(): void {
+    const view = this.#firstView;
+    if (!view) {
+      return;
+    }
+    const now = performance.now();
+    if (now > view.until || !_.isEqual(this.config.cameraState, view.state)) {
+      this.#firstView = undefined;
+      return;
+    }
+    if (now < view.nextCheck) {
+      return;
+    }
+    let bounds = this.#visibleDataBounds();
+    if (bounds.isEmpty()) {
+      bounds = this.#frameBounds();
+    }
+    if (bounds.isEmpty()) {
+      return;
+    }
+    if (view.until === Infinity) {
+      view.until = now + FIRST_VIEW_SETTLE_MS;
+    }
+    view.nextCheck = now + FIRST_VIEW_CHECK_MS;
+    const fitted = this.#cameraStateFor(bounds, view.initial);
+    const cameraState = fitted && fitted.distance < view.initial.distance ? fitted : view.initial;
+    if (_.isEqual(cameraState, view.state)) {
+      return;
+    }
+    view.state = cameraState;
+    // Less than the view, to stay visible next to something small
+    const axisScale = _.round(Math.sqrt(cameraState.distance / view.initial.distance), 2);
+    this.updateConfig(
+      (draft) => {
+        draft.cameraState = cameraState;
+        if (view.scalesAxes) {
+          (draft.scene.transforms ??= {}).axisScale = axisScale;
+        }
+      },
+      { isAutomatic: true },
+    );
+    if (view.scalesAxes) {
+      this.#frameAxes()?.setAxisScale(axisScale);
+    }
+    this.setCameraState(cameraState);
+    this.queueAnimationFrame();
+  }
+
+  #frameAxes(): FrameAxes | undefined {
+    // FrameAxes.extensionId; a type-only import keeps the scene extensions out of this module
+    return this.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes | undefined;
+  }
+
+  /** Bounds of the origins of the visible frames. */
+  #frameBounds(): THREE.Box3 {
+    const bounds = new THREE.Box3();
+    for (const axis of this.#frameAxes()?.renderables.values() ?? []) {
+      if (axis.visible) {
+        axis.updateWorldMatrix(true, false);
+        bounds.expandByPoint(new THREE.Vector3().setFromMatrixPosition(axis.matrixWorld));
+      }
+    }
+    return bounds;
   }
 
   /**
@@ -2115,6 +2218,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       try {
         this.#stepCameraGlide(time ?? performance.now());
         if (this.#frameHandler(this.currentTime)) {
+          this.#frameFirstView();
           this.#measureMotionFrame(interval);
         }
       } finally {
