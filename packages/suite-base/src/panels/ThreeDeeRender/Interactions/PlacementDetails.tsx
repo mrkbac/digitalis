@@ -112,7 +112,13 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-type Placed = { placement: Placement; messageTime?: Time; note?: "origin" | "gone" };
+type Placed = {
+  placement: Placement;
+  messageTime?: Time;
+  note?: "origin" | "gone";
+  /** Shows one point of the object */
+  isPoint: boolean;
+};
 
 type State =
   /** `before` is what was shown before the last step */
@@ -165,9 +171,10 @@ function isShortStep(duration: bigint): boolean {
   return duration <= MAX_PLAYED_STEP_NS && duration >= -MAX_PLAYED_STEP_NS;
 }
 
-/** Whether both are the way between the same frames, so that their numbers can be compared */
+/** Whether both are the way between the same frames at different times */
 function isComparable({ lookup: a }: Placement, { lookup: b }: Placement): boolean {
   return (
+    a.dstTime !== b.dstTime &&
     a.srcFrameId === b.srcFrameId &&
     a.renderFrameId === b.renderFrameId &&
     a.fixedFrameId === b.fixedFrameId
@@ -191,6 +198,19 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
     setState(undefined);
     history.current = { movedAt: 0 };
   }, [identity, renderer]);
+
+  // Another part of the same object was picked. After a seek the renderable is another one, too.
+  const picked = useRef({ renderable, object, instanceIndex });
+  useEffect(() => {
+    const last = picked.current;
+    picked.current = { renderable, object, instanceIndex };
+    if (
+      last.renderable === renderable &&
+      (last.object !== object || last.instanceIndex !== instanceIndex)
+    ) {
+      history.current = { movedAt: 0 };
+    }
+  }, [instanceIndex, object, renderable]);
 
   useEffect(() => {
     if (object && renderable) {
@@ -234,6 +254,7 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
           (...sample) => renderer.isStaticSample(...sample),
         ),
         note,
+        isPoint: renderable.pickableInstances && instanceIndex != undefined && note == undefined,
         messageTime: (renderable.userData as Partial<typeof renderable.userData>).messageTime,
       };
       if (next.placement.drawn && !hasVisiblePart(renderable)) {
@@ -250,7 +271,7 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
         } else if (before && !isShortStep(dstTime - before.placement.lookup.dstTime)) {
           before = undefined;
         }
-        movedAt = now;
+        movedAt = last ? now : 0;
       }
       history.current = { last: next, before, movedAt };
       const compared = {
@@ -351,14 +372,18 @@ function ChangeText({ before, after }: { before: Pose; after: Pose }): React.JSX
 function LinkChange({
   link,
   before,
+  wasDrawn,
 }: {
   link: PlacementLink;
   before: PlacementLink | PlacementGap | undefined;
+  /** Otherwise a lookup without this link may have ended before it */
+  wasDrawn: boolean;
 }): React.JSX.Element | undefined {
   const { classes } = useStyles();
   const { t } = useTranslation("threeDee");
   if (!before || "gap" in before) {
-    return <span className={classes.changed}>{t("placementNew")}</span>;
+    const isNew = before ? before.gap === "missing" : wasDrawn;
+    return isNew ? <span className={classes.changed}>{t("placementNew")}</span> : undefined;
   }
   if (changeOf(before.pose, link.pose)) {
     return <ChangeText before={before.pose} after={link.pose} />;
@@ -526,8 +551,7 @@ export function PlacementDetails({
 
   const { lookup, drawn, legs, missing } = state.placement;
   const before = state.before?.placement;
-  const isPoint =
-    object.pickableInstances && selection.instanceIndex != undefined && state.note == undefined;
+  const { isPoint } = state;
   const { srcTime, dstTime, srcFrameId, renderFrameId, fixedFrameId } = lookup;
   const age = dstTime - srcTime;
   // Objects without a message, such as grids, have a placeholder time
@@ -535,8 +559,10 @@ export function PlacementDetails({
     state.messageTime != undefined && state.messageTime > 0n ? dstTime - state.messageTime : 0n;
   const objectPose = poseToMeasured(lookup.pose);
   const step = before ? dstTime - before.lookup.dstTime : 0n;
-  // The same number may be another point in the next message
-  const drawnBefore = isPoint ? undefined : before?.drawn;
+  // The same number may be another point in the next message, and the origin is no point
+  const isPoseComparable =
+    !isPoint && state.before?.isPoint !== true && state.note === state.before?.note;
+  const drawnBefore = isPoseComparable ? before?.drawn : undefined;
 
   const frame = (id: string) => (
     <Typography variant="body2" component="div" className={classes.frame}>
@@ -568,7 +594,7 @@ export function PlacementDetails({
             : t("placementSinceEarlier", { time: formatAge(step) })}{" "}
           {drawn && drawnBefore && <ChangeText before={drawnBefore} after={drawn} />}
           {drawn && !before.drawn && t("placementNotPlacedBefore")}
-          {isPoint && before.drawn && t("placementPointNotCompared")}
+          {drawn && before.drawn && !isPoseComparable && t("placementOnlyTransforms")}
           {state.messageTime != undefined &&
             state.messageTime > 0n &&
             state.messageTime === state.before?.messageTime && <> {t("placementSameMessage")}</>}
@@ -604,7 +630,7 @@ export function PlacementDetails({
             </Typography>
             <PoseValues
               pose={objectPose}
-              before={before && !isPoint ? poseToMeasured(before.lookup.pose) : undefined}
+              before={before && isPoseComparable ? poseToMeasured(before.lookup.pose) : undefined}
               isPoint={isPoint}
             />
           </>
@@ -655,7 +681,11 @@ export function PlacementDetails({
                     </Typography>
                     {before && (
                       <Typography variant="caption" component="div" color="textSecondary">
-                        <LinkChange link={link} before={linkBefore} />
+                        <LinkChange
+                          link={link}
+                          before={linkBefore}
+                          wasDrawn={before.drawn != undefined}
+                        />
                       </Typography>
                     )}
                   </ButtonBase>

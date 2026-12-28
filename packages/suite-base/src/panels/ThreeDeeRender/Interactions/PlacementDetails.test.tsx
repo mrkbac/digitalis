@@ -11,6 +11,7 @@ import * as THREE from "three";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { PlacementDetails } from "./PlacementDetails";
+import type { PickedRenderable } from "../Picker";
 import { Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
 import { RendererContext } from "../RendererContext";
@@ -27,7 +28,19 @@ class Box extends Renderable {
   }
 }
 
-function setup({ srcFrameId = "lidar", messageTime = 1040n * MS, hasPart = false } = {}) {
+type SetupOptions = {
+  srcFrameId?: string;
+  messageTime?: bigint;
+  hasPart?: boolean;
+  instanceIndex?: number;
+};
+
+function setup({
+  srcFrameId = "lidar",
+  messageTime = 1040n * MS,
+  hasPart = false,
+  instanceIndex,
+}: SetupOptions = {}) {
   const tree = new TransformTree();
   const at = (x: number) => new Transform([x, 0, 0], [0, 0, 0, 1]);
   tree.addTransform("lidar", "base_link", 0n, at(2));
@@ -80,17 +93,21 @@ function setup({ srcFrameId = "lidar", messageTime = 1040n * MS, hasPart = false
       renderer.emit("endFrame", currentTime, renderer);
     });
   };
-  const view = render(
+  const withSelection = (selection: Partial<PickedRenderable>) => (
     <ThemeProvider isDark={false}>
       <RendererContext.Provider value={renderer}>
         <PlacementDetails
-          selection={{ renderable: box, object: part, name: "box" }}
+          selection={{ renderable: box, object: part, name: "box", ...selection }}
           timezone="UTC"
         />
       </RendererContext.Provider>
-    </ThemeProvider>,
+    </ThemeProvider>
   );
-  return { box, drawFrame, part, renderer, view };
+  const view = render(withSelection({ instanceIndex }));
+  const select = (selection: Partial<PickedRenderable>) => {
+    view.rerender(withSelection(selection));
+  };
+  return { select, box, drawFrame, part, renderer, view };
 }
 
 describe("<PlacementDetails />", () => {
@@ -212,6 +229,62 @@ describe("<PlacementDetails />", () => {
     moveTo(2150n, 16);
     expect(screen.queryByTestId("placement-step")).toBeNull();
     clock.mockRestore();
+  });
+
+  describe("after a step", () => {
+    const step = (renderer: Renderer, drawFrame: () => void, ms: bigint) => {
+      const now = performance.now();
+      const clock = vi.spyOn(performance, "now").mockReturnValue(now + 1000);
+      renderer.currentTime += ms * MS;
+      drawFrame();
+      clock.mockRestore();
+    };
+
+    it("doesn't compare a point with the origin shown when it is gone", () => {
+      const { box, drawFrame, renderer } = setup({ instanceIndex: 3 });
+      Object.assign(box, { pickableInstances: true });
+      box.part = { ...makePose(), position: { x: 30, y: 0, z: 0 } };
+      drawFrame();
+      box.part = "gone";
+      step(renderer, drawFrame, 10n);
+      expect(screen.getByTestId("placement-step")).toHaveTextContent(
+        "10 ms earlier: only the transforms are compared.",
+      );
+    });
+
+    it("doesn't compare a part with the one selected before", () => {
+      const { box, drawFrame, renderer, select } = setup({ hasPart: true });
+      drawFrame();
+      step(renderer, drawFrame, 10n);
+      expect(screen.getByTestId("placement-step")).toBeInTheDocument();
+      select({ object: box.add(new THREE.Mesh()).children.at(-1)! });
+      drawFrame();
+      expect(screen.queryByTestId("placement-step")).toBeNull();
+    });
+
+    it("calls only the transform that was missing new", () => {
+      const { drawFrame, renderer } = setup({ srcFrameId: "camera", messageTime: -1n });
+      renderer.transformTree.getOrCreateFrame("camera");
+      drawFrame();
+      expect(screen.getByRole("status")).toHaveTextContent("Can't be placed");
+      renderer.transformTree.addTransform("camera", "map", 0n, Transform.Identity());
+      step(renderer, drawFrame, 10n);
+      expect(screen.getByTestId("placement-step")).toHaveTextContent(
+        "it couldn't be placed before",
+      );
+      expect(
+        screen.getByRole("button", { name: "Samples of base_link in map" }),
+      ).not.toHaveTextContent("new");
+    });
+
+    it("compares nothing when it is back at the same time", () => {
+      const { drawFrame, renderer } = setup();
+      drawFrame();
+      step(renderer, drawFrame, 10n);
+      renderer.currentTime -= 10n * MS;
+      drawFrame();
+      expect(screen.queryByTestId("placement-step")).toBeNull();
+    });
   });
 
   it("shows no message age for objects without a message", () => {

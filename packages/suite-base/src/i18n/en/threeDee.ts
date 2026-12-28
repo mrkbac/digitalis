@@ -508,7 +508,7 @@ export const threeDee = {
   placementSameSample: "no new sample",
   placementSameMessage: "Still the same message.",
   placementNotPlacedBefore: "it couldn't be placed before.",
-  placementPointNotCompared: "points aren't compared, only transforms.",
+  placementOnlyTransforms: "only the transforms are compared.",
   placementAtMessageTime: "Placed where it was at its message time, {{age}} before playback.",
   placementAfterPlayback: "Placed where it was at its message time, {{age}} after playback.",
   placementAtPlaybackTime: "Placed with the transforms at the playback time.",

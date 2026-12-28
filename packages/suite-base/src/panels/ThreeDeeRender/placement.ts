@@ -154,10 +154,17 @@ export type PlacementChange = {
   degrees: number;
 };
 
+/** Recorded rotations may have any length; one of zeros is drawn like no rotation */
+function unitQuaternion(rotation: Readonly<Quat>): Quat {
+  const length = Math.hypot(...rotation);
+  return length > 0 ? (rotation.map((value) => value / length) as Quat) : [0, 0, 0, 1];
+}
+
 /** How far a pose moved and turned; undefined when both are too small to show */
 export function changeOf(before: MeasuredPose, after: MeasuredPose): PlacementChange | undefined {
   const meters = Math.hypot(...after.position.map((value, i) => value - before.position[i]!));
-  const dot = after.rotation.reduce((sum, value, i) => sum + value * before.rotation[i]!, 0);
+  const [a, b] = [unitQuaternion(before.rotation), unitQuaternion(after.rotation)];
+  const dot = a.reduce((sum, value, i) => sum + value * b[i]!, 0);
   const degrees = (2 * Math.acos(Math.min(1, Math.abs(dot))) * 180) / Math.PI;
   return meters >= 0.0005 || degrees >= 0.005 ? { meters, degrees } : undefined;
 }

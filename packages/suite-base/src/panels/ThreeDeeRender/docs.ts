@@ -109,6 +109,7 @@ const docs: PanelDocs = {
         "Select the object in the scene.",
         "Open **Placement**.",
         "Open a transform to see its samples and their times.",
+        "Step playback to see what changed.",
       ],
     },
     {

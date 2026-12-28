@@ -199,6 +199,11 @@ describe("changeOf", () => {
     expect(change.degrees).toBeCloseTo(90);
   });
 
+  it("doesn't need unit quaternions, and takes one of zeros as no rotation", () => {
+    expect(changeOf(pose(1, 0, 0), pose(1, 0, 0.5))).toBeUndefined();
+    expect(changeOf(pose(1, 0, 0.5), pose(1, 2, 2))!.degrees).toBeCloseTo(90);
+  });
+
   it("takes both quaternions of one rotation as the same, and leaves out what rounds to 0", () => {
     expect(changeOf(pose(1, 0, 1), pose(1.0001, 0, -1))).toBeUndefined();
   });
