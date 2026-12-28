@@ -86,7 +86,8 @@ export class H264 {
     // width or height means the aspect ratio is unspecified.
     const { cropRect, sar_width: sarWidth = 0, sar_height: sarHeight = 0 } = sps;
     if (sarWidth > 0 && sarHeight > 0 && sarWidth !== sarHeight) {
-      config.displayAspectWidth = Math.round(cropRect.width * (sarWidth / sarHeight));
+      // The decoder rejects a size of 0
+      config.displayAspectWidth = Math.max(1, Math.round(cropRect.width * (sarWidth / sarHeight)));
       config.displayAspectHeight = cropRect.height;
     }
 

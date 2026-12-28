@@ -377,6 +377,20 @@ describe("decodeRawImage", () => {
     expect(Array.from(output.slice(8, 12))).toEqual([0, 0, 255, 255]);
   });
 
+  it.each(["yuyv", "mono8"])("reads signed bytes as unsigned for %s images", (encoding) => {
+    const bytes = new Uint8Array([200, 200, 100, 220]);
+    const decode = (data: Uint8Array | Int8Array) => {
+      const output = new Uint8ClampedArray(2 * 4);
+      decodeRawImage(
+        createMockROSImage({ encoding, width: 2, height: 1, step: 4, data: data as Int8Array }),
+        {},
+        output,
+      );
+      return Array.from(output);
+    };
+    expect(decode(new Int8Array(bytes.buffer))).toEqual(decode(bytes));
+  });
+
   it.each(["flat", "rgba-fields"] as const)(
     "falls back to grayscale for mono8 in %s color mode",
     (colorMode) => {

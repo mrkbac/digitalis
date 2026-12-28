@@ -175,6 +175,11 @@ describe("H264", () => {
       return new Uint8Array([0, 0, 0, 1, ...bytes]);
     }
 
+    it("keeps the display width above 0 for extremely narrow pixels", () => {
+      const config = H264.ParseDecoderConfig(spsWithSampleAspectRatio(1, 65535));
+      expect(config).toMatchObject({ displayAspectWidth: 1, displayAspectHeight: 1080 });
+    });
+
     it.each([false, true])(
       "bases the display size on the visible picture, without the padding rows (interlaced: %s)",
       (interlaced) => {

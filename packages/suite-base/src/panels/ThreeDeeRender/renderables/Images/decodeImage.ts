@@ -274,7 +274,12 @@ export function decodeRawImage(
 ): void {
   const { encoding, width, height, step } = image;
   const is_bigendian = "is_bigendian" in image ? image.is_bigendian : false;
-  const rawData = image.data as Uint8Array;
+  const { data } = image;
+  // The decoders read unsigned bytes
+  const rawData =
+    data instanceof Int8Array
+      ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+      : data;
   switch (encoding) {
     case "yuv422":
     case "uyvy":
