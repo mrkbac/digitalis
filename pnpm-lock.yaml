@@ -405,8 +405,8 @@ importers:
         specifier: 1.0.1
         version: 1.0.1
       heap-js:
-        specifier: 2.7.1
-        version: 2.7.1
+        specifier: 4.0.2
+        version: 4.0.2
       lodash-es:
         specifier: 4.18.1
         version: 4.18.1
@@ -742,8 +742,8 @@ importers:
         specifier: 3.4.4
         version: 3.4.4
       heap-js:
-        specifier: 2.7.1
-        version: 2.7.1
+        specifier: 4.0.2
+        version: 4.0.2
       i18next:
         specifier: 27.2.17
         version: 27.2.17(typescript@6.0.3)
@@ -4629,8 +4629,8 @@ packages:
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
 
-  heap-js@2.7.1:
-    resolution: {integrity: sha512-EQfezRg0NCZGNlhlDR3Evrw1FVL2G3LhU7EgPoxufQKruNBSYA8MiRPHeWbU+36o+Fhel0wMwM+sLEiBAlNLJA==}
+  heap-js@4.0.2:
+    resolution: {integrity: sha512-GW007t1x7+FdQWAooawGIo2yje1qrPp+kFn8wOEzZ45rhhpU3EDnw9OX0Piz+F/Xg2snbFSU+Xr7bV9vYxkV1A==}
     engines: {node: '>=10.0.0'}
 
   heap@0.2.7:
@@ -10089,7 +10089,7 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.5
 
-  heap-js@2.7.1: {}
+  heap-js@4.0.2: {}
 
   heap@0.2.7: {}
 
