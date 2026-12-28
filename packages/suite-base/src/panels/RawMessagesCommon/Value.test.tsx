@@ -9,7 +9,7 @@
 
 import "@testing-library/jest-dom/vitest";
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { PropsValue, ValueAction } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
@@ -134,6 +134,22 @@ describe("Value", () => {
         expect(screen.getByTestId("highlighted-value")).toBeInTheDocument();
       });
     });
+  });
+
+  it("shows the actions on a tap and hides them on a tap elsewhere", () => {
+    render(<Value {...createDefaultProps({ itemLabel: "7", arrLabel: "(1)[7]" })} />);
+    const value = screen.getByTestId("highlighted-value");
+    const tap = (element: Element) => {
+      for (const type of ["pointerOver", "pointerDown", "pointerUp", "pointerOut"] as const) {
+        fireEvent[type](element, { pointerType: "touch" });
+      }
+    };
+
+    tap(value);
+    expect(screen.getByLabelText(/copy/i)).toBeInTheDocument();
+
+    tap(document.body);
+    expect(screen.queryByLabelText(/copy/i)).not.toBeInTheDocument();
   });
 
   describe("copy action", () => {

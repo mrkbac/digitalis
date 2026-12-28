@@ -15,7 +15,7 @@ import {
 import { SearchIcon } from "@digitalis/theme/src/icons";
 
 import type { InputVariant } from "./Inputs";
-import type { MenuItemProps } from "./Menu";
+import { moveFocus, type MenuItemProps } from "./Menu";
 import { Paper, type PaperProps } from "./Paper";
 import { DenseContext, MenuKindContext } from "./menuKind";
 import { type DataAttributes, usePopupPlace } from "./shared";
@@ -175,6 +175,16 @@ export function Select<T = any>({
           <BaseSelect.Popup
             {...list}
             render={<Paper elevation={8} {...paper} />}
+            onKeyDown={(event) => {
+              list.onKeyDown?.(event);
+              // Base UI also stops on disabled choices
+              if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+                moveFocus(event, { text: "", time: 0 });
+                if (event.defaultPrevented) {
+                  event.preventBaseUIHandler();
+                }
+              }
+            }}
             className={cx(
               "ui-Popover-paper",
               "ui-Menu",
