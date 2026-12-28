@@ -11,6 +11,8 @@ import type { Mock } from "vitest";
 import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
 import { TopicAliasingPlayer } from "@digitalis/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
 import UserScriptPlayer from "@digitalis/suite-base/players/UserScriptPlayer";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
 import { createMessagePipelineStore } from "./store";
@@ -225,4 +227,53 @@ describe("package:// assets during recording playback", () => {
       store.getState().public.fetchAsset("package://test_robot/meshes/box.stl"),
     ).rejects.toThrow('ROS package "test_robot" or the requested resource was not found.');
   });
+});
+
+it("hands out the last message of each subscribed topic, also when the frame lacks it", () => {
+  const store = createMessagePipelineStore({
+    promisesToWaitForRef: { current: [] },
+    initialPlayer: new FakePlayer(),
+  });
+  const { public: pipeline, dispatch } = store.getState();
+  const event = (topic: string, sec: number) => ({
+    topic,
+    receiveTime: { sec, nsec: 0 },
+    message: { x: sec },
+    schemaName: "schema",
+    sizeInBytes: 0,
+  });
+  const frame = (sec: number, messages: ReturnType<typeof event>[]) => {
+    dispatch({
+      type: "update-player-state",
+      playerState: PlayerBuilder.playerState({
+        capabilities: [PLAYER_CAPABILITIES.playbackControl],
+        activeData: PlayerBuilder.activeData({ currentTime: { sec, nsec: 0 }, messages }),
+      }),
+    });
+  };
+  pipeline.setSubscriptions("plot", [
+    { topic: "/slow", fields: ["header", "x"] },
+    { topic: "/fast", fields: ["x"] },
+  ]);
+  pipeline.setSubscriptions("other", [{ topic: "/unrelated" }]);
+
+  // GIVEN frames where only the first has a message on /slow
+  const slow = event("/slow", 1);
+  frame(1, [slow, event("/fast", 1), event("/unrelated", 1)]);
+  const fast = event("/fast", 3);
+  frame(3, [fast]);
+
+  // THEN both topics of the subscriber are there, and no other
+  expect(pipeline.getLastMessages("plot")).toEqual([slow, fast]);
+  expect(pipeline.getLastMessages("unknown")).toEqual([]);
+
+  // WHEN seeked back to before the last message on /fast
+  frame(2, []);
+  // THEN that message from the future is not handed out
+  expect(pipeline.getLastMessages("plot")).toEqual([slow]);
+
+  // WHEN the panel needs a field the message was not loaded with
+  pipeline.setSubscriptions("plot", [{ topic: "/slow", fields: ["header", "x", "y"] }]);
+  // THEN the message is left out, since the field would look absent
+  expect(pipeline.getLastMessages("plot")).toEqual([]);
 });

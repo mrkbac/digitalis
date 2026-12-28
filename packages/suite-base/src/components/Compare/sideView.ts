@@ -101,6 +101,11 @@ export class SideView {
         (getBatchIterator) => (topic, options) =>
           this.#mapIterator(getBatchIterator(this.toSide(topic), options)),
       ),
+      getLastMessages: this.#wrap(
+        context.getLastMessages,
+        (getLastMessages) => (id) =>
+          getLastMessages(`${id}${this.#idSuffix}`).map((event) => this.#mapEvent(event)),
+      ),
       getMessageAtTime: this.#wrap(
         context.getMessageAtTime,
         (getMessageAtTime) => async (topic, time, abortSignal) => {
