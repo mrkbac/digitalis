@@ -19,15 +19,18 @@ import * as _ from "lodash-es";
 import {
   expressionResultStructure,
   filterComparisons,
+  modifierDocs,
   modifierResultStructure,
+  modifierSuggestions,
   MessagePath,
   MessagePathFilter,
+  MessagePathModifier,
+  MessagePathProblem,
   quoteFieldNameIfNeeded,
   MessagePathPart,
   PrimitiveType,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
-  SourceRange,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import { isTypicalFilterName } from "@digitalis/suite-base/components/MessagePathSyntax/isTypicalFilterName";
@@ -38,6 +41,7 @@ import {
 } from "@digitalis/suite-base/components/MessagePathSyntax/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { assertNever } from "@digitalis/suite-base/util/assertNever";
+import { closestName } from "@digitalis/suite-base/util/closestName";
 import naturalSort from "@digitalis/suite-base/util/naturalSort";
 
 const STRUCTURE_ITEM_INTEGER_TYPES = [
@@ -375,17 +379,31 @@ export const traverseStructure = (
   return { valid: true, msgPathPart: undefined, structureItem };
 };
 
+/** The modifier probably meant by one that is unknown for `input`, e.g. `.@round(2)`. */
+export function modifierFix(
+  { name, repr }: MessagePathModifier,
+  input: MessagePathStructureItem | undefined,
+  options: { streamModifiers: boolean },
+): string | undefined {
+  const names = modifierSuggestions(input, options).map((item) => item.split("(")[0]!);
+  const closest = modifierDocs(name) ? undefined : closestName(name, names);
+  return closest != undefined ? `.@${closest}${repr.slice(name.length)}` : undefined;
+}
+
 /**
- * Where a path does not fit its structure: the unknown field, or the part that does not fit what is
- * before it. For a path that does fit, this is its last part.
+ * Where a path does not fit its structure, and what was probably meant there: the unknown field, or
+ * the part that does not fit what is before it. Has a message only if it is a special case. For a path that does fit, this is its last part.
  */
-export function traversalProblemRange(
+export function traversalProblem(
   { messagePath, topicLoc }: Pick<MessagePath, "messagePath" | "topicLoc">,
   { msgPathPart, structureItem }: StructureTraversalResult,
-): SourceRange | undefined {
-  const index = msgPathPart ? messagePath.indexOf(msgPathPart) : messagePath.length;
+  structure: MessagePathStructureItem | undefined,
+  options: { streamModifiers: boolean; noArithmetic?: boolean },
+): Partial<MessagePathProblem> {
+  const partIndex = msgPathPart ? messagePath.indexOf(msgPathPart) : messagePath.length;
   // An unknown field is only noticed at the part after it
-  const part = messagePath[msgPathPart && structureItem ? index : index - 1];
+  const index = msgPathPart && structureItem ? partIndex : partIndex - 1;
+  const part = messagePath[index];
   if (part?.type === "filter" && msgPathPart === part) {
     for (const { path, nameLoc } of filterComparisons(part)) {
       let start = nameLoc;
@@ -396,9 +414,39 @@ export function traversalProblemRange(
       });
       const result = traverseStructure(structureItem, fields);
       if (!result.valid || result.structureItem == undefined) {
-        return traversalProblemRange({ messagePath: fields, topicLoc }, result);
+        return traversalProblem({ messagePath: fields, topicLoc }, result, structureItem, {
+          ...options,
+          noArithmetic: true,
+        });
       }
     }
   }
-  return part?.loc ?? topicLoc;
+  const loc = part?.loc ?? topicLoc;
+  const container = part && traverseStructure(structure, messagePath.slice(0, index)).structureItem;
+  if (part?.type === "modifier") {
+    return { loc, fix: modifierFix(part, container, options) };
+  }
+  if (part?.type !== "name" || container?.structureType !== "message") {
+    return { loc };
+  }
+  const names = Object.keys(container.nextByName);
+  // `/a.x-2` reads as a field `x-2`. Filters have no arithmetic
+  const [, field, number] = /^(.*\w)-(\d*)$/.exec(part.name) ?? [];
+  if (
+    options.noArithmetic !== true &&
+    part.loc &&
+    part.repr === part.name &&
+    field != undefined &&
+    names.includes(field) &&
+    !names.includes(part.name)
+  ) {
+    const start = part.loc.start + field.length;
+    return {
+      message: "Put spaces around operators, like /a.x - /a.y",
+      loc: { start, end: part.loc.end },
+      fix: ` - ${number}`,
+    };
+  }
+  const closest = closestName(part.name, names);
+  return { loc, fix: closest != undefined ? quoteFieldNameIfNeeded(closest) : undefined };
 }

@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: MPL-2.0
+
+/** How many letters are missing, extra, wrong or swapped with their neighbor between two words. */
+function editDistance(a: string, b: string): number {
+  let beforePrevious: number[] = [];
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const isSame = a[i - 1] === b[j - 1];
+      let distance = Math.min(
+        previous[j]! + 1,
+        row[j - 1]! + 1,
+        previous[j - 1]! + (isSame ? 0 : 1),
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        distance = Math.min(distance, beforePrevious[j - 2]! + 1);
+      }
+      row.push(distance);
+    }
+    beforePrevious = previous;
+    previous = row;
+  }
+  return previous[b.length]!;
+}
+
+const MAX_TYPOS = 2;
+
+const words = (name: string) =>
+  name
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== "");
+
+const digits = (text: string) => text.replace(/\D/g, "");
+
+const isDigit = (code: number) => code >= 48 && code <= 57;
+const isLetter = (code: number) =>
+  (code >= 97 && code <= 122) || (code >= 65 && code <= 90) || code > 127;
+
+const letterCount = (name: string) =>
+  Array.from(name, (char) => char.charCodeAt(0)).filter(isLetter).length;
+
+/**
+ * Whether `candidate` has the digits in `nameDigits` and about as many letters. Rejects most names
+ * without splitting them into words, as there can be thousands at each key press.
+ */
+function mayBeTypo(nameDigits: string, nameLetters: number, candidate: string): boolean {
+  let digitCount = 0;
+  let letters = 0;
+  for (let i = 0; i < candidate.length; i++) {
+    const code = candidate.charCodeAt(i);
+    if (isDigit(code)) {
+      if (code !== nameDigits.charCodeAt(digitCount++)) {
+        return false;
+      }
+    } else if (isLetter(code)) {
+      letters++;
+    }
+  }
+  return digitCount === nameDigits.length && Math.abs(letters - nameLetters) <= MAX_TYPOS;
+}
+
+/** Typos between the words of a name and `candidate`, or undefined if they are more likely different names. */
+function typoCount(a: readonly string[], candidate: string): number | undefined {
+  const b = words(candidate);
+  if (a.join("") === b.join("")) {
+    return 0;
+  }
+  if (a.length !== b.length) {
+    return undefined;
+  }
+  let total = 0;
+  for (const [i, word] of a.entries()) {
+    const other = b[i]!;
+    if (word === other) {
+      continue;
+    }
+    const length = Math.max(word.length, other.length);
+    // Short words (`x` and `y`, `min` and `max`), numbers and first letters tell names apart
+    if (length < 4 || !word.startsWith(other.charAt(0)) || digits(word) !== digits(other)) {
+      return undefined;
+    }
+    const distance = editDistance(word, other);
+    if (distance > (length < 8 ? 1 : 2)) {
+      return undefined;
+    }
+    total += distance;
+  }
+  return total <= MAX_TYPOS ? total : undefined;
+}
+
+/**
+ * The one of `candidates` that `name` is most likely a typo of. Undefined when nothing is really
+ * close, two are equally close, or `name` is one of them.
+ */
+export function closestName(name: string, candidates: Iterable<string>): string | undefined {
+  let best: string | undefined;
+  let bestCount = Infinity;
+  const nameWords = words(name);
+  const nameDigits = digits(name);
+  const nameLetters = letterCount(name);
+  for (const candidate of candidates) {
+    if (candidate === name) {
+      return undefined;
+    }
+    const count = mayBeTypo(nameDigits, nameLetters, candidate)
+      ? typoCount(nameWords, candidate)
+      : undefined;
+    if (count != undefined && count <= bestCount) {
+      best = count < bestCount ? candidate : undefined;
+      bestCount = count;
+    }
+  }
+  return best;
+}

@@ -38,6 +38,8 @@ export type MessagePathProblem = {
   message: string;
   /** Missing if it concerns the whole path */
   loc?: SourceRange;
+  /** What was probably meant instead of the text at `loc` */
+  fix?: string;
 };
 
 export type MessagePathFilter = {

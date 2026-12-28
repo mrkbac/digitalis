@@ -7,30 +7,83 @@ import {
   mapFilterComparisons,
   MessagePath,
   MessagePathFilter,
+  MessagePathPart,
+  MessagePathProblem,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
 } from "@digitalis/message-path";
-import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
+import { closestName } from "@digitalis/suite-base/util/closestName";
+import { enumValuesByDatatypeAndField, SHARED_VALUE } from "@digitalis/suite-base/util/enums";
+
+import { traverseStructure } from "./messagePathsForDatatype";
 
 type EnumValues = ReturnType<typeof enumValuesByDatatypeAndField>;
+
+/** The field a filter compares, and its constants by value */
+function comparedField(
+  filter: MessagePathFilter,
+  structureItem: MessagePathStructureItem | undefined,
+  enumValues: EnumValues,
+): { item?: MessagePathStructureItem; constants?: Record<string, string> } {
+  let container = structureItem;
+  for (const name of filter.path.slice(0, -1)) {
+    container = container?.structureType === "message" ? container.nextByName[name] : undefined;
+  }
+  const field = filter.path.at(-1);
+  return container == undefined || field == undefined
+    ? {}
+    : {
+        item: container.structureType === "message" ? container.nextByName[field] : undefined,
+        constants: enumValues[container.datatype]?.[field],
+      };
+}
 
 function resolveEnumFilter(
   filter: MessagePathFilter,
   structureItem: MessagePathStructureItem | undefined,
   enumValues: EnumValues,
 ): MessagePathFilter {
-  let container = structureItem;
-  for (const name of filter.path.slice(0, -1)) {
-    container = container?.structureType === "message" ? container.nextByName[name] : undefined;
-  }
-  const field = filter.path.at(-1);
-  const valuesByName =
-    container != undefined && field != undefined
-      ? enumValues[container.datatype]?.[field]
-      : undefined;
-  const entry = Object.entries(valuesByName ?? {}).find(([, name]) => name === filter.value);
+  const { constants = {} } = comparedField(filter, structureItem, enumValues);
+  const entry = Object.entries(constants).find(([, name]) => name === filter.value);
   // An unknown name keeps `isEnum`, so the filter matches nothing
   return entry ? { ...filter, value: entry[0], isEnum: false } : filter;
+}
+
+/** A bare word in a filter that is no constant of the field, so the filter matches nothing. */
+export function enumNameProblem(
+  messagePath: readonly MessagePathPart[],
+  structure: MessagePathStructureItem,
+  enumValues: EnumValues,
+): MessagePathProblem | undefined {
+  for (const [index, part] of messagePath.entries()) {
+    if (part.type !== "filter") {
+      continue;
+    }
+    const { structureItem } = traverseStructure(structure, messagePath.slice(0, index));
+    for (const comparison of filterComparisons(part)) {
+      const { value, valueLoc: start } = comparison;
+      if (comparison.isEnum !== true || typeof value !== "string") {
+        continue;
+      }
+      const loc = { start, end: start + value.length };
+      const { item, constants } = comparedField(comparison, structureItem, enumValues);
+      if (constants) {
+        const names = Object.values(constants);
+        if (!names.includes(value)) {
+          const fix = closestName(value, names);
+          return fix == undefined && names.includes(SHARED_VALUE)
+            ? {
+                message: `${value} is unknown or shares its value with another constant. Use the number`,
+                loc,
+              }
+            : { message: `Unknown constant ${value}`, loc, fix };
+        }
+      } else if (item?.structureType === "primitive" && item.primitiveType === "string") {
+        return { message: "Text needs quotes", loc, fix: `"${value}"` };
+      }
+    }
+  }
+  return undefined;
 }
 
 /**

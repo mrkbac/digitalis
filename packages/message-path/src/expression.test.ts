@@ -420,6 +420,124 @@ describe("expressions", () => {
     expect(messagePathSyntaxError(path)?.loc).toEqual({ start, end: expected.indexOf("»") - 1 });
   });
 
+  it.each([
+    // Missing spaces
+    ["/a.x*2", "/a.x * 2"],
+    ["/a.x *2", "/a.x * 2"],
+    ["/a.x-/b.y", "/a.x - /b.y"],
+    ["/a.x -/b.y", "/a.x - /b.y"],
+    ["/a.x/2", "/a.x / 2"],
+    ["(/a.x + 1)/(/a.y + 1)", "(/a.x + 1) / (/a.y + 1)"],
+    ["(/a.x + 1)*2", "(/a.x + 1) * 2"],
+    ["/a.x>=5", "/a.x >= 5"],
+    // Operators of other languages
+    ["/a.x > 1 && /a.y > 1", "/a.x > 1 and /a.y > 1"],
+    ["/a.x||/a.y", "/a.x or /a.y"],
+    ["/a.x^2", "/a.x ** 2"],
+    ["/a.x = 1", "/a.x == 1"],
+    ["/a.b{id=5}.x", "/a.b{id==5}.x"],
+    ["/a.b{id==5 && n==1}.x", "/a.b{id==5 and n==1}.x"],
+    ["/a.x === 1", "/a.x == 1"],
+    ["/a.x!==1", "/a.x != 1"],
+    ["/a.x <> 1", "/a.x != 1"],
+    ["/a.x =! 1", "/a.x != 1"],
+    ["/a.x => 1", "/a.x >= 1"],
+    ["/a.x =< 1", "/a.x <= 1"],
+    ["/a.b{id=>5}.x", "/a.b{id>=5}.x"],
+    ["/a.b{id===5}.x", "/a.b{id==5}.x"],
+    // Function calls
+    ["abs(/a.x)", "/a.x.@abs"],
+    ["1 + sqrt(/a.x ** 2)", "1 + (/a.x ** 2).@sqrt"],
+    ["abs( (/a.x - 1) * 2 ) > 3", "((/a.x - 1) * 2).@abs > 3"],
+    ["abs(/a.b{s==')'}.x)", "/a.b{s==')'}.x.@abs"],
+    ["derivative(/a.x)", "/a.x.@derivative"],
+    // Text
+    ["/a.s == READY", '/a.s == "READY"'],
+  ])("knows how to fix %s", (path, expected) => {
+    const { loc, fix } = messagePathSyntaxError(path)!;
+    expect(path.slice(0, loc!.start) + fix! + path.slice(loc!.end)).toBe(expected);
+    expect(parseMessagePath(expected)).toBeDefined();
+  });
+
+  it.each([
+    ["abs(/a.x", /^Write \.@abs after the value, like \/.*\.@abs$/],
+    ["max(/a.x, /a.y)", /^Write \.@max after the value/],
+    ["/a.x - /b", /^Pick a field of \/b$/],
+    ["/a.x - /b.", /^Pick a field of \/b$/],
+  ])("says what to do about %s", (path, message) => {
+    expect(messagePathSyntaxError(path)).toMatchObject({
+      message: expect.stringMatching(message),
+      loc: expect.anything(),
+    });
+    expect(messagePathSyntaxError(path)?.fix).toBeUndefined();
+  });
+
+  // Typing on makes these right, or something else is wrong
+  it.each([
+    "/a.x =",
+    "/a.x = ",
+    "/a.x*",
+    "/a.x ===",
+    "/a.x =~ 1",
+    "/a.b{s=~'x'}.c",
+    '/a.s == "x && y',
+    "/a.x * -/b.y +",
+    "/a.x - /b/c#",
+    "/a.b{s=='a=b'}.c[",
+  ])("has no fix for %s", (path) => {
+    expect(messagePathSyntaxError(path)).toBeDefined();
+    expect(messagePathSyntaxError(path)?.fix).toBeUndefined();
+  });
+
+  it("only offers fixes that end in a path that parses", () => {
+    const valid = [
+      "/a.x - /b.y",
+      "(/a.x + 1) * 2 > 3 and /a.y != 4",
+      '/a.s == "go" or not /a.x <= 1',
+      "/a.b[:]{id==5 and n>=1}.x.@abs",
+      "/a.b{s=='x'}.c / 2",
+      "(/a.x - 1).@mul(2).@abs",
+    ];
+    const tokens =
+      "= == === != !== =! => =< <> =~ ! ~ < > && || & | ^ ** * / % + - and or not ( ) { } [ ] . .@ , abs( AUTO 5".split(
+        " ",
+      );
+    const mistakes = new Set<string>();
+    for (const path of valid) {
+      for (let at = 0; at <= path.length; at++) {
+        mistakes.add(path.slice(0, at)); // unfinished
+        mistakes.add(path.slice(0, at) + path.slice(at + 1));
+        for (const token of tokens) {
+          mistakes.add(path.slice(0, at) + token + path.slice(at));
+          mistakes.add(path.slice(0, at) + token + path.slice(at + 1));
+          mistakes.add(path.slice(0, at) + token + path.slice(at + 2));
+        }
+      }
+      mistakes.add(path.replaceAll(" ", ""));
+    }
+    let fixed = 0;
+    const broken: string[] = [];
+    for (const mistake of mistakes) {
+      let path = mistake;
+      let steps = 0;
+      for (; steps < 100; steps++) {
+        const problem = messagePathSyntaxError(path);
+        if (problem?.fix == undefined || !problem.loc) {
+          break;
+        }
+        path = path.slice(0, problem.loc.start) + problem.fix + path.slice(problem.loc.end);
+      }
+      if (steps > 0) {
+        fixed++;
+        if (parseMessagePath(path) == undefined) {
+          broken.push(`${mistake} became ${path}`);
+        }
+      }
+    }
+    expect(broken).toEqual([]);
+    expect(fixed).toBeGreaterThan(1000);
+  });
+
   it("gives no place for a problem of the whole path", () => {
     expect(messagePathSyntaxError("1 + 2")?.loc).toBeUndefined();
     expect(messagePathSyntaxError("  ")).toEqual({ message: "Incomplete path" });
