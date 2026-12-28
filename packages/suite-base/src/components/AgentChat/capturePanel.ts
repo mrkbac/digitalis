@@ -85,14 +85,41 @@ function stopStream(stream: MediaStream): void {
   }
 }
 
+/**
+ * A video element that shows the capture of `element`. The browser captures a frame only when the
+ * page repaints, which it doesn't while playback is paused, so an almost invisible pixel over the
+ * element changes until the first frame is there.
+ */
+async function playCapture(stream: MediaStream, element: Element): Promise<HTMLVideoElement> {
+  const video = document.createElement("video");
+  video.srcObject = stream;
+  video.muted = true;
+  const { x, y } = element.getBoundingClientRect();
+  const pixel = document.createElement("div");
+  pixel.style.cssText = `position: fixed; left: ${Math.ceil(x)}px; top: ${Math.ceil(y)}px; width: 1px; height: 1px; pointer-events: none; z-index: ${STAGE_Z + 3};`;
+  document.body.append(pixel);
+  let frameRequest: number;
+  let count = 0;
+  const repaint = () => {
+    pixel.style.background = `rgb(128 128 128 / ${1 + (count++ % 2)}%)`;
+    frameRequest = requestAnimationFrame(repaint);
+  };
+  repaint();
+  try {
+    await video.play();
+  } finally {
+    cancelAnimationFrame(frameRequest!);
+    pixel.remove();
+  }
+  return video;
+}
+
 /** A JPEG data URL of what a panel shows right now. */
 export async function capturePanel(panelId: string): Promise<string> {
-  const stream = await captureElementStream(panelElement(panelId));
+  const panel = panelElement(panelId);
+  const stream = await captureElementStream(panel);
   try {
-    const video = document.createElement("video");
-    video.srcObject = stream;
-    video.muted = true;
-    await video.play();
+    const video = await playCapture(stream, panel);
     if (video.videoWidth === 0 || video.videoHeight === 0) {
       throw new Error(`Panel ${panelId} isn't visible`);
     }
@@ -277,10 +304,7 @@ async function recordStage(
     if (signal.aborted) {
       throw new Error("Recording stopped");
     }
-    const video = document.createElement("video");
-    video.srcObject = stream;
-    video.muted = true;
-    await video.play();
+    const video = await playCapture(stream, stage);
     if (request === "layout") {
       // The stage keeps its shape when the sharing bar shrinks the page, but the layout doesn't.
       await new Promise((resolve) => setTimeout(resolve, SHARE_BAR_MS));

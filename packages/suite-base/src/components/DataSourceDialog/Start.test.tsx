@@ -66,6 +66,11 @@ vi.mock("@digitalis/suite-base/components/Catalog/Catalog", () => ({
   ),
 }));
 
+// It lists the browser's recordings, which can finish after the test
+vi.mock("@digitalis/suite-base/components/LiveRecordingsList", () => ({
+  LiveRecordingsList: () => <div data-testid="live-recordings" />,
+}));
+
 vi.mock("@digitalis/suite-base/components/Catalog/useCatalogUrl", () => ({
   useCatalogUrl: vi.fn(),
 }));
