@@ -191,13 +191,15 @@ describe("useOfferOverview", () => {
     expect(offer).toHaveBeenCalledTimes(2);
   });
 
-  it("doesn't offer again when a connection comes back", () => {
+  it("doesn't offer again when a connection comes back with another player id", () => {
     own({ "Image!a": {} });
+    const urlState = { sourceId: "foxglove-websocket", parameters: { url: "ws://robot:8765" } };
+    pipeline = { ...pipeline, capabilities: [], urlState };
     const { rerender } = render(useOfferOverview);
     vi.advanceTimersByTime(10_000);
     pipeline = { ...pipeline, presence: PlayerPresence.RECONNECTING };
     rerender();
-    pipeline = { ...pipeline, presence: PlayerPresence.PRESENT };
+    pipeline = { ...pipeline, presence: PlayerPresence.PRESENT, playerId: "two" };
     rerender();
     vi.advanceTimersByTime(10_000);
     expect(offer).toHaveBeenCalledTimes(1);

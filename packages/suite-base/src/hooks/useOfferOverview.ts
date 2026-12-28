@@ -32,6 +32,11 @@ const SETTLE_MS = 3000;
 const OFFER_KEY = "offer-overview";
 
 const selectHasTopics = (ctx: MessagePipelineContext) => ctx.sortedTopics.length > 0;
+/** A live connection may come back with another player id, but its address stays. */
+const selectSource = (ctx: MessagePipelineContext) =>
+  selectIsLive(ctx) && ctx.playerState.urlState != undefined
+    ? JSON.stringify(ctx.playerState.urlState)
+    : selectPlayerId(ctx);
 const selectLoadedLayoutId = ({ selectedLayout }: LayoutState) =>
   selectedLayout?.loading === true ? undefined : selectedLayout?.id;
 
@@ -42,7 +47,7 @@ export function useOfferOverview(): void {
   const { getCurrentLayoutState } = useCurrentLayoutActions();
   const showOverview = useShowOverview();
   const layoutId = useCurrentLayoutSelector(selectLoadedLayoutId);
-  const playerId = useMessagePipeline(selectPlayerId);
+  const source = useMessagePipeline(selectSource);
   const isLive = useMessagePipeline(selectIsLive);
   const { kind } = usePlayerStatus();
   const hasTopics = useMessagePipeline(selectHasTopics);
@@ -52,7 +57,7 @@ export function useOfferOverview(): void {
   const offeredFor = useRef(new Set<string>());
 
   useEffect(() => {
-    const key = `${playerId} ${layoutId}`;
+    const key = `${source} ${layoutId}`;
     if (!isOpen || layoutId == undefined || offeredFor.current.has(key)) {
       return;
     }
@@ -92,5 +97,5 @@ export function useOfferOverview(): void {
       clearTimeout(timer);
       closeToast(OFFER_KEY);
     };
-  }, [getCurrentLayoutState, getPipeline, isLive, isOpen, layoutId, playerId, showOverview, t]);
+  }, [getCurrentLayoutState, getPipeline, isLive, isOpen, layoutId, showOverview, source, t]);
 }
