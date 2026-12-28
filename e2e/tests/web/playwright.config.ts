@@ -115,6 +115,10 @@ export default defineConfig({
     {
       name: "web-webkit",
       grepInvert: [...CHROMIUM_ONLY, ...NOT_IN_WEBKIT],
+      // It draws on the CPU, which leaves CI's machines too slow for two tests at once
+      workers: 1,
+      timeout: 60 * 1000,
+      expect: { timeout: 15 * 1000 },
       use: { ...sharedUse, ...devices["Desktop Safari"] },
     },
   ],
