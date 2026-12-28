@@ -26,6 +26,7 @@ import PlexMono from "@digitalis/suite-base/styles/assets/PlexMono.woff2";
 
 import { createExtensionFrame, FrameMessage } from "./extensionFrame";
 import { FrameError, toFrameError } from "./frameError";
+import { markUnanswered } from "./unansweredSettings";
 
 const log = Logger.getLogger(__filename);
 
@@ -78,8 +79,9 @@ function readTheme(element: HTMLElement) {
   return { color, fontFamily, fontSize, colorScheme };
 }
 
-/** Whether the person is using the page: a frame must not press keys in the app on its own. */
-function isUserActive(): boolean {
+/** Whether the person is using the frame's window: it must not press keys in the app on its own. */
+function isUserActive(frame: HTMLIFrameElement): boolean {
+  const { navigator } = frame.ownerDocument.defaultView ?? window;
   // Older browsers can't tell
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   return navigator.userActivation?.isActive ?? true;
@@ -157,16 +159,24 @@ export function initSandboxedPanel(
     if (!settings) {
       return;
     }
-    context.updatePanelSettingsEditor({
-      ...settings,
-      nodes: produce(settings.nodes, (nodes: SettingsNodes) => {
+    let { nodes } = settings;
+    if (entered.size > 0) {
+      nodes = produce(nodes, (draft: SettingsNodes) => {
         for (const { path, values } of entered.values()) {
-          const field = findField(nodes, path);
+          const field = findField(draft, path);
           if (field) {
             (field as { value: unknown }).value = values.at(-1);
           }
         }
-      }),
+      });
+      // Unchanged nodes are the panel's own answer
+      if (nodes !== settings.nodes) {
+        markUnanswered(nodes);
+      }
+    }
+    context.updatePanelSettingsEditor({
+      ...settings,
+      nodes,
       actionHandler: (action: SettingsTreeAction) => {
         frame.post({ type: "settingsAction", action });
         if (action.action === "update") {
@@ -478,14 +488,14 @@ export function initSandboxedPanel(
       dropStatuses.set(key, status);
     },
     key: (type: "keydown" | "keyup", init: KeyboardEventInit) => {
-      if (isUserActive() && frame.iframe.ownerDocument.activeElement === frame.iframe) {
+      if (isUserActive(frame.iframe) && frame.iframe.ownerDocument.activeElement === frame.iframe) {
         frame.iframe.dispatchEvent(
           new KeyboardEvent(type, { ...init, bubbles: true, cancelable: true }),
         );
       }
     },
     focus: () => {
-      if (isUserActive()) {
+      if (isUserActive(frame.iframe)) {
         frame.iframe.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
       }
     },
