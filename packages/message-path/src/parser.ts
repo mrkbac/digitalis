@@ -258,8 +258,7 @@ class PathParser {
           return this.#match(/[\w/-]+/y) || this.#fail();
       }
     });
-    // null, not undefined: what readers of plain paths have always got
-    return { ...topic, messagePath: this.#messagePath(), modifier: null as unknown as undefined };
+    return { ...topic, messagePath: this.#messagePath(), modifier: undefined };
   }
 
   /** The parts after a topic. A final `.` adds an empty name, so autocomplete shows the fields. */

@@ -26,10 +26,6 @@ import { OperatorType } from "./types";
 
 vi.mock("./parser", { spy: true });
 
-// The parser returns null for a plain path without a time-series modifier
-
-const MISSING = null;
-
 const parseMessagePath = (path: string) => withoutRanges(parseWithRanges(path));
 
 describe("parseRosPath", () => {
@@ -47,7 +43,7 @@ describe("parseRosPath", () => {
         { type: "name", name: "stuff", repr: "stuff" },
         { type: "slice", start: 0, end: 0 },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/some0/nice_topic.with[99].stuff[0].@derivative")).toEqual({
       topicName: "/some0/nice_topic",
@@ -69,13 +65,13 @@ describe("parseRosPath", () => {
         { type: "name", name: "stuff", repr: "stuff" },
         { type: "slice", start: 0, end: 0 },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("some_nice_topic")).toEqual({
       topicName: "some_nice_topic",
       topicNameRepr: "some_nice_topic",
       messagePath: [],
-      modifier: MISSING,
+      modifier: undefined,
     });
   });
 
@@ -84,31 +80,31 @@ describe("parseRosPath", () => {
       topicName: "/foo/bar",
       topicNameRepr: String.raw`"/foo/bar"`,
       messagePath: [{ type: "name", name: "baz", repr: "baz" }],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`"\"/foo/bar\"".baz`)).toEqual({
       topicName: `"/foo/bar"`,
       topicNameRepr: String.raw`"\"/foo/bar\""`,
       messagePath: [{ type: "name", name: "baz", repr: "baz" }],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`"\"".baz`)).toEqual({
       topicName: `"`,
       topicNameRepr: String.raw`"\""`,
       messagePath: [{ type: "name", name: "baz", repr: "baz" }],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`"\\".baz`)).toEqual({
       topicName: "\\",
       topicNameRepr: String.raw`"\\"`,
       messagePath: [{ type: "name", name: "baz", repr: "baz" }],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`"\\a".baz`)).toEqual({
       topicName: "\\a",
       topicNameRepr: String.raw`"\\a"`,
       messagePath: [{ type: "name", name: "baz", repr: "baz" }],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`/foo."/foo/bar".baz`)).toEqual({
       topicName: "/foo",
@@ -117,7 +113,7 @@ describe("parseRosPath", () => {
         { type: "name", name: "/foo/bar", repr: String.raw`"/foo/bar"` },
         { type: "name", name: "baz", repr: "baz" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`/foo."\"/foo/bar\"".baz`)).toEqual({
       topicName: "/foo",
@@ -126,7 +122,7 @@ describe("parseRosPath", () => {
         { type: "name", name: `"/foo/bar"`, repr: String.raw`"\"/foo/bar\""` },
         { type: "name", name: "baz", repr: "baz" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`/foo."\"".baz`)).toEqual({
       topicName: "/foo",
@@ -135,7 +131,7 @@ describe("parseRosPath", () => {
         { type: "name", name: `"`, repr: String.raw`"\""` },
         { type: "name", name: "baz", repr: "baz" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`/foo."\\".baz`)).toEqual({
       topicName: "/foo",
@@ -144,7 +140,7 @@ describe("parseRosPath", () => {
         { type: "name", name: "\\", repr: String.raw`"\\"` },
         { type: "name", name: "baz", repr: "baz" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`/foo."\\a".baz`)).toEqual({
       topicName: "/foo",
@@ -153,7 +149,7 @@ describe("parseRosPath", () => {
         { type: "name", name: "\\a", repr: String.raw`"\\a"` },
         { type: "name", name: "baz", repr: "baz" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath(String.raw`""".baz`)).toBeUndefined();
     expect(parseMessagePath(String.raw`"\a".baz`)).toBeUndefined();
@@ -174,7 +170,7 @@ describe("parseRosPath", () => {
         { type: "slice", start: 0, end: 0 },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[1:3].bar")).toEqual({
       topicName: "/topic",
@@ -184,7 +180,7 @@ describe("parseRosPath", () => {
         { type: "slice", start: 1, end: 3 },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[1:].bar")).toEqual({
       topicName: "/topic",
@@ -194,7 +190,7 @@ describe("parseRosPath", () => {
         { type: "slice", start: 1, end: Infinity },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[:10].bar")).toEqual({
       topicName: "/topic",
@@ -204,7 +200,7 @@ describe("parseRosPath", () => {
         { type: "slice", start: 0, end: 10 },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[:].bar")).toEqual({
       topicName: "/topic",
@@ -214,7 +210,7 @@ describe("parseRosPath", () => {
         { type: "slice", start: 0, end: Infinity },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[$a].bar")).toEqual({
       topicName: "/topic",
@@ -228,7 +224,7 @@ describe("parseRosPath", () => {
         },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[$a:$b].bar")).toEqual({
       topicName: "/topic",
@@ -242,7 +238,7 @@ describe("parseRosPath", () => {
         },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[$a:].bar")).toEqual({
       topicName: "/topic",
@@ -256,7 +252,7 @@ describe("parseRosPath", () => {
         },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[$a:5].bar")).toEqual({
       topicName: "/topic",
@@ -266,7 +262,7 @@ describe("parseRosPath", () => {
         { type: "slice", start: { variableName: "a", startLoc: "/topic.foo[".length }, end: 5 },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[:$b].bar")).toEqual({
       topicName: "/topic",
@@ -276,7 +272,7 @@ describe("parseRosPath", () => {
         { type: "slice", start: 0, end: { variableName: "b", startLoc: "/topic.foo[:".length } },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo[2:$b].bar")).toEqual({
       topicName: "/topic",
@@ -286,7 +282,7 @@ describe("parseRosPath", () => {
         { type: "slice", start: 2, end: { variableName: "b", startLoc: "/topic.foo[2:".length } },
         { type: "name", name: "bar", repr: "bar" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
   });
 
@@ -373,7 +369,7 @@ describe("parseRosPath", () => {
           operator: equal,
         },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
   });
 
@@ -415,7 +411,7 @@ describe("parseRosPath", () => {
           operator: greaterThan,
         },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
   });
 
@@ -445,7 +441,7 @@ describe("parseRosPath", () => {
           operator: notEqual,
         },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
   });
 
@@ -454,13 +450,13 @@ describe("parseRosPath", () => {
       topicName: "/",
       topicNameRepr: "/",
       messagePath: [],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.")).toEqual({
       topicName: "/topic",
       topicNameRepr: "/topic",
       messagePath: [{ type: "name", name: "", repr: "" }],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.hi.")).toEqual({
       topicName: "/topic",
@@ -469,7 +465,7 @@ describe("parseRosPath", () => {
         { type: "name", name: "hi", repr: "hi" },
         { type: "name", name: "", repr: "" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.hi.@")).toEqual({
       topicName: "/topic",
@@ -478,7 +474,7 @@ describe("parseRosPath", () => {
         { type: "name", name: "hi", repr: "hi" },
         { type: "modifier", name: "", args: [], repr: "" },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo{}")).toEqual({
       topicName: "/topic",
@@ -494,7 +490,7 @@ describe("parseRosPath", () => {
           repr: "",
         },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo{bar}")).toEqual({
       topicName: "/topic",
@@ -510,7 +506,7 @@ describe("parseRosPath", () => {
           repr: "bar",
         },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo{==1}")).toEqual({
       topicName: "/topic",
@@ -527,7 +523,7 @@ describe("parseRosPath", () => {
           operator: "==",
         },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
     expect(parseMessagePath("/topic.foo{==-3}")).toEqual({
       topicName: "/topic",
@@ -544,7 +540,7 @@ describe("parseRosPath", () => {
           operator: "==",
         },
       ],
-      modifier: MISSING,
+      modifier: undefined,
     });
   });
 

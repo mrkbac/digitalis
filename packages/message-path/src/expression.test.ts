@@ -109,7 +109,7 @@ describe("expressions", () => {
       topicName: "/a",
       topicNameRepr: "/a",
       messagePath: [{ type: "name", name: "b-c", repr: "b-c" }],
-      modifier: null,
+      modifier: undefined,
     });
     expect(parseMessagePath("/a.x.@derivative")?.modifier).toBe("derivative");
     // Names may contain `-`, so a minus right before a topic is part of its name
@@ -124,7 +124,7 @@ describe("expressions", () => {
         { type: "name", name: "a.b", repr: "`a.b`" },
         { type: "name", name: "c`d", repr: "`c``d`" },
       ],
-      modifier: null,
+      modifier: undefined,
     });
   });
 
