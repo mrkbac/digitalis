@@ -75,6 +75,7 @@ describe("UnconnectedPanelLayout", () => {
 
   afterEach(() => {
     (console.error as Mock).mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it("has its size before its panels are drawn, also when it was empty before", async () => {
@@ -132,8 +133,6 @@ describe("UnconnectedPanelLayout", () => {
     const { width, height } = container.querySelector<HTMLElement>(".dv-dockview")!.style;
     expect([width, height]).toEqual(["800px", "600px"]);
     expect(onChange).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
   });
 
   it("observes the replacement Dockview after dismissing a layout error", async () => {

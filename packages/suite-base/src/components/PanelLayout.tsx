@@ -444,7 +444,7 @@ export function UnconnectedPanelLayout(props: Readonly<Props>): React.ReactEleme
     (api: DockviewApi, newLayout: LayoutNode | undefined) => {
       const element = rootRef.current?.querySelector<HTMLElement>(":scope > *");
       if (element) {
-        // Before the new layout counts as shown: dockview reports this as a change of the old one
+        // It had no size while it was empty and hidden; its first panel would be drawn tiny
         layOutToContainer(element, api);
       }
       shownLayoutRef.current = newLayout;
