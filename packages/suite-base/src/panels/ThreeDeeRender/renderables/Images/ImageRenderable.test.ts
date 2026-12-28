@@ -1093,6 +1093,7 @@ describe("ImageRenderable error handling", () => {
   });
 
   it("replaces the placeholder when the frame arrives after its decode gave up waiting", async () => {
+    const decode = vi.fn();
     let outputFrame: (timestampMicros: number) => void = () => {};
     vi.stubGlobal("isSecureContext", true);
     vi.stubGlobal(
@@ -1108,7 +1109,7 @@ describe("ImageRenderable error handling", () => {
         public configure() {
           this.state = "configured";
         }
-        public decode() {}
+        public decode = decode;
         public reset() {}
         public close() {}
       },
@@ -1165,6 +1166,29 @@ describe("ImageRenderable error handling", () => {
     await vi.waitFor(() => {
       expect(shownTimestamp()).toBe(2000);
     });
+
+    // And a seek while a late frame is being painted settles only once its own frame was decoded
+    const makeBitmap = self.createImageBitmap;
+    renderable.setImage(h264([0, 0, 0, 1, 0x61, 0x88, 0x84, 0x23], 3_000_000));
+    renderable.flushPendingDecodes();
+    await renderable.settleVideoDecodes();
+    const latePaint = Promise.withResolvers<void>();
+    self.createImageBitmap = vi.fn(async (source: ImageBitmapSource) => {
+      await latePaint.promise;
+      return await makeBitmap(source);
+    });
+    outputFrame(3000);
+    await vi.waitFor(() => {
+      expect(self.createImageBitmap).toHaveBeenCalled();
+    });
+    renderable.resetVideoForSeek();
+    const target = h264([...sps, 0, 0, 0, 1, 0x65, 0x88, 0x84, 0x21], 5_000_000);
+    decode.mockClear();
+    renderable.setImage(target);
+    renderable.flushPendingDecodes();
+    latePaint.resolve();
+    await renderable.settleVideoDecodes();
+    expect(decode).toHaveBeenCalledTimes(1);
     renderable.dispose();
   });
 

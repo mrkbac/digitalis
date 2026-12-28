@@ -147,7 +147,8 @@ export async function decodeCompressedVideoToBitmap(
     }
     // A late frame may already have been painted when it arrived
     return videoFrame &&
-      (videoPlayer.lastImageBitmap == undefined ||
+      (videoFrame.timestamp === timestampMicros ||
+        videoPlayer.lastImageBitmap == undefined ||
         videoFrame.timestamp !== videoPlayer.lastImageBitmapTimestampMicros)
       ? await paintVideoBitmap(videoPlayer, videoFrame, resizeWidth)
       : await latestVideoBitmap(videoPlayer, resizeWidth);

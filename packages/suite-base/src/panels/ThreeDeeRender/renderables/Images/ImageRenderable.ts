@@ -790,9 +790,14 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       last.resizeWidth,
       last.onDecoded,
       { decode: async () => await latestVideoBitmap(player, last.resizeWidth) },
-    ).finally(() => {
-      this.#activeVideoDecode = undefined;
-    });
+    )
+      // Frames queued meanwhile (a seek) belong to this drain: a seek waits for it to settle
+      .then(async () => {
+        await this.#drainPendingVideoDecodes();
+      })
+      .finally(() => {
+        this.#activeVideoDecode = undefined;
+      });
   }
 
   async #startDecode(
