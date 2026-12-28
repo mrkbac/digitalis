@@ -10,9 +10,10 @@ import { useState } from "react";
 
 import classes from "@digitalis/suite-base/panels/Gauge/Gauge.module.css";
 import { buildConicGradient } from "@digitalis/suite-base/panels/Gauge/buildConicGradient";
+import { STEADY_DIGITS, SteadyText } from "@digitalis/suite-base/panels/shared/steadyReading";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
-import { formatReading, toNumber, validLimits } from "./limits";
+import { gaugeReading, toNumber, validLimits } from "./limits";
 import { GaugeConfig } from "./types";
 
 /** Arc display: a track filled with the color scale up to the value, with the value in the middle. */
@@ -47,6 +48,8 @@ export function ArcGauge({
     ) + padding;
   const [clipPathId] = useState(() => `gauge-clip-path-${randomUUID()}`);
   const hasValue = Number.isFinite(rawValue);
+  // The arc has room for this many digits side by side
+  const { reading, scale } = gaugeReading(rawValue, limits, 6.5);
   const thickness = radius - innerRadius;
   const midRadius = (radius + innerRadius) / 2;
   // CSS conic angles run clockwise from 12 o'clock; the arc starts at the lower left.
@@ -96,9 +99,9 @@ export function ArcGauge({
         )}
         <div
           className={cx(classes.value, outOfBounds && classes.outOfBounds)}
-          style={{ top: pct(centerY, height) }}
+          style={{ ...STEADY_DIGITS, top: pct(centerY, height), fontSize: `${16 * scale}cqw` }}
         >
-          {hasValue ? formatReading(rawValue) : "—"}
+          {hasValue ? <SteadyText as="span" reading={reading} /> : "—"}
         </div>
         {limits != undefined && (
           <>

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { SteadyReading, steadyReading } from "@digitalis/suite-base/panels/shared/steadyReading";
+
 import { GaugeConfig } from "./types";
 
 /**
@@ -46,14 +48,20 @@ export function validAngles({
 }
 
 /**
- * A live reading with a fixed number of decimals for its size (2 below 10, 1 below 100, none
- * above), so trailing zeros stay and the number doesn't jump around as the value changes.
+ * A live reading in the middle of the gauge. Its number of decimals follows from the limits, not
+ * from the value, so that the decimal point stays in place. `scale` shrinks the text where the
+ * limits or the value need more than `maxWidth` digits; it is the same for all values in between.
  */
-export function formatReading(value: number): string {
-  const abs = Math.abs(value);
-  const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
-  return value.toLocaleString(undefined, {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
+export function gaugeReading(
+  value: number,
+  limits: { min: number; max: number } | undefined,
+  maxWidth: number,
+): { reading: SteadyReading; scale: number } {
+  const { min, max } = limits ?? { min: 0, max: 1 };
+  const largest = Math.max(Math.abs(min), Math.abs(max));
+  const decimals = largest <= 10 ? 2 : largest <= 1000 ? 1 : 0;
+  const read = (number: number) => steadyReading(number, { min, max, decimals });
+  const reading = read(value);
+  const width = Math.max(reading.width, read(min).width, read(max).width);
+  return { reading, scale: Math.min(1, maxWidth / width) };
 }

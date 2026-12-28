@@ -70,6 +70,15 @@ describe("Table", () => {
     expect(minWidth()).toBe(widest);
   });
 
+  it("keeps room for the longest double as soon as a column shows a measured value", () => {
+    render(
+      <ThemeProvider isDark={false}>
+        <Table value={{ speed: 7.742311011408951 }} accessorPath="" />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("column-header-speed").style.minWidth).toContain("22ch");
+  });
+
   describe("empty state", () => {
     it.each([
       ["a number", BasicBuilder.number()],
