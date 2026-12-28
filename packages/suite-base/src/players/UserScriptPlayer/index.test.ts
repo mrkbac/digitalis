@@ -208,6 +208,29 @@ describe("UserScriptPlayer", () => {
       expect(states[0]?.activeData?.datatypes).toEqual(basicDatatypes);
     });
 
+    it("start no worker when the player is closed while they load", async () => {
+      const loading = Promise.withResolvers<RosDatatypes>();
+      vi.mocked(loadBasicDatatypes).mockReturnValueOnce(loading.promise);
+      const createWorker = vi.spyOn(UserScriptPlayer, "CreateTransformWorker");
+      const fakePlayer = new FakePlayer();
+      const player = new UserScriptPlayer(fakePlayer, defaultUserScriptActions);
+      const listener = vi.fn(async () => {});
+      player.setListener(listener);
+      void player.setUserScripts({
+        [nodeId]: { name: `${DEFAULT_STUDIO_SCRIPT_PREFIX}1`, sourceCode: nodeUserCode },
+      });
+
+      const emit = fakePlayer.emit({ activeData: basicPlayerState });
+      await delay(0);
+      player.close();
+      loading.resolve(basicDatatypes);
+      await emit;
+
+      expect(createWorker).not.toHaveBeenCalled();
+      expect(listener).not.toHaveBeenCalled();
+      createWorker.mockRestore();
+    });
+
     it("show the data with an alert when they fail to load, and load with the next state", async () => {
       vi.mocked(loadBasicDatatypes).mockRejectedValueOnce(new Error("Loading chunk failed"));
       const { fakePlayer, states } = listen();

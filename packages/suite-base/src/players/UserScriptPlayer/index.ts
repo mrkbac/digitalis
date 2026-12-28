@@ -264,6 +264,7 @@ export default class UserScriptPlayer implements Player {
 
   // Loaded before the first active state is handled, and nothing reads it earlier. Empty until then.
   #basicDatatypes: RosDatatypes = new Map();
+  #isClosed = false;
   #memoizedScriptTopics: readonly Topic[] = [];
 
   #subscriptions: SubscribePayload[] = [];
@@ -1177,6 +1178,10 @@ export default class UserScriptPlayer implements Player {
 
       if (this.#basicDatatypes.size === 0) {
         this.#basicDatatypes = await loadBasicDatatypes();
+        // close() has already terminated the workers, so nothing may start new ones
+        if (this.#isClosed) {
+          return;
+        }
       }
 
       const { messages, topics, datatypes } = activeData;
@@ -1411,6 +1416,7 @@ export default class UserScriptPlayer implements Player {
   }
 
   public close = (): void => {
+    this.#isClosed = true;
     void this.#protectedState.runExclusive(async (state) => {
       for (const scriptRegistration of state.scriptRegistrations) {
         scriptRegistration.terminate();
