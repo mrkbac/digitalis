@@ -13,20 +13,21 @@ import { ListItemIcon, ListItemText, ListSubheader, MenuItem } from "@digitalis/
 import { CheckIcon } from "@digitalis/theme/src/icons";
 
 import classes from "./StepByMenuList.module.css";
-import type { StepSource } from "./useStepTopic";
+import { type StepSource, pinnableStep } from "./useStepTopic";
 
 const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinnedStep;
 
 /** The menu of StepByMenu: follow the clicked panel, or keep what `source` steps by. */
 export function StepByMenuList({
   anchorEl,
-  source: { topic, moments, momentsPanelId, isPinned },
+  source,
   onClose,
 }: {
   anchorEl: HTMLElement;
   source: StepSource;
   onClose: () => void;
 }): React.JSX.Element {
+  const { topic, moments, isPinned } = source;
   const { t } = useTranslation("playbackStep");
   const setPinned = useTimelineInteractionState(selectSetPinned);
 
@@ -35,12 +36,8 @@ export function StepByMenuList({
     onClose();
   };
 
-  const current: PinnedStep | undefined =
-    topic != undefined
-      ? { topic }
-      : momentsPanelId != undefined
-        ? { panelId: momentsPanelId }
-        : undefined;
+  const areEvents = moments?.kind === "events";
+  const current = pinnableStep(source);
 
   return (
     <Menu
@@ -69,10 +66,12 @@ export function StepByMenuList({
               topic != undefined ? (
                 <TopicName name={topic} />
               ) : (
-                (moments?.label ?? t("stateChanges"))
+                (moments?.label ?? t(areEvents ? "events" : "stateChanges"))
               )
             }
-            secondary={t(topic != undefined ? "pinHint" : "pinChangesHint")}
+            secondary={t(
+              topic != undefined ? "pinHint" : areEvents ? "pinEventsHint" : "pinChangesHint",
+            )}
           />
         </MenuItem>
       )}

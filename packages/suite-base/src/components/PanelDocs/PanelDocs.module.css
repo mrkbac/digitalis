@@ -249,6 +249,8 @@
 }
 
 .kbd {
+  /* Firefox and Safari don't wrap between inline boxes without a space */
+  display: inline-block;
   font-family: var(--font-mono);
   font-size: var(--font-small);
   white-space: nowrap;

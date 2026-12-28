@@ -126,6 +126,10 @@ function InteractionsBaseComponent({
       toolbarItems={toolbarItems}
       title={
         <Tabs
+          // A click leaves the focus where it was: tabs take the arrow keys, which step playback
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
           className={classes.tabs}
           value={tab}
           onChange={(_event, value: typeof tab) => {

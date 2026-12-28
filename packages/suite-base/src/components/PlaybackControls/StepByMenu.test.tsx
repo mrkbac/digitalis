@@ -2,8 +2,9 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
+import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
   TimelineInteractionStateStore,
@@ -49,7 +50,10 @@ describe("StepByMenu", () => {
   it("names the changes of a panel and pins that panel", async () => {
     function ChangesMenu({ label }: { label?: string }) {
       const pinned = useTimelineInteractionState(selectPinned);
-      const source = { moments: { label, find: async () => undefined }, momentsPanelId: "a" };
+      const source = {
+        moments: { kind: "changes" as const, label, find: async () => undefined },
+        momentsPanelId: "a",
+      };
       return (
         <>
           <StepByMenu source={{ ...source, isPinned: pinned != undefined }} disabled={false} />
@@ -65,6 +69,37 @@ describe("StepByMenu", () => {
     fireEvent.click(screen.getByTestId("step-by-button"));
     fireEvent.click((await screen.findAllByRole("menuitem"))[1]!);
     expect(screen.getByRole("status", { hidden: true }).textContent).toBe('{"panelId":"a"}');
+  });
+
+  it("pins and unpins from the command palette", () => {
+    renderMenu({ topic: "/camera" });
+    const run = (title: string) => {
+      const command = contributedCommands().find(({ id }) => id === "playback.step-by")!;
+      expect(command.title).toBe(title);
+      act(() => {
+        command.run!();
+      });
+    };
+    run("Always step by /camera");
+    expect(screen.getByTestId("step-by-button").title).toContain("pinned");
+    run("Step by the panel you click");
+    expect(screen.getByTestId("step-by-button").title).not.toContain("pinned");
+  });
+
+  it("names the events", async () => {
+    const moments = { kind: "events" as const, label: undefined, find: async () => undefined };
+    render(
+      <StepByMenu
+        source={{ moments, momentsPanelId: "events", isPinned: false }}
+        disabled={false}
+      />,
+      { wrapper },
+    );
+    expect(screen.getByTestId("step-by-button").textContent).toBe("Events");
+    fireEvent.click(screen.getByTestId("step-by-button"));
+    expect((await screen.findAllByRole("menuitem"))[1]!.textContent).toBe(
+      "EventsKeep the events, whichever panel you click",
+    );
   });
 
   it("names the step time without a topic", () => {

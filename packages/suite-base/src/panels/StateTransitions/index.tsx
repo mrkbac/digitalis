@@ -21,10 +21,9 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 import { useTranslation } from "react-i18next";
 import { useDebounce } from "use-debounce";
 
-import { useLatest } from "@digitalis/hooks";
+import { useDeepMemo, useLatest } from "@digitalis/hooks";
 import Log from "@digitalis/log";
 import { parseMessagePath } from "@digitalis/message-path";
-import { OnClickArg as OnChartClickArgs } from "@digitalis/suite-base/components/Chart";
 import {
   configuredFocus,
   useComparedPaths,
@@ -58,9 +57,11 @@ import {
   LIVE_REDRAW_MS,
   EMPTY_PATHS,
   EMPTY_TOPICS,
-  STATE_TRANSITION_PLUGINS,
 } from "@digitalis/suite-base/panels/StateTransitions/constants";
-import { PX_PER_Y_UNIT } from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
+import {
+  PX_PER_Y_UNIT,
+  Y_AXIS_MAX,
+} from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
 import useChartScalesAndBounds from "@digitalis/suite-base/panels/StateTransitions/hooks/useChartScalesAndBounds";
 import { useDecodedMessageRange } from "@digitalis/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange";
 import { usePanelSettings } from "@digitalis/suite-base/panels/StateTransitions/hooks/usePanelSettings";
@@ -216,11 +217,13 @@ function StateTransitions(props: StateTransitionPanelProps) {
       theme.palette.mode,
     );
 
+  // New data rarely changes these: with many rows, rendering the legend and the settings again took
+  // longer than drawing the chart
+  const legendRows = useDeepMemo(rows);
   const rowsHeight = rows.reduce((sum, row) => sum + row.span, 0) * PX_PER_Y_UNIT;
   const height = Math.max(80, rowsHeight + X_AXIS_HEIGHT_PX);
 
-  const { yScale, xScale, databounds, width, sizeRef, sizeElement } = useChartScalesAndBounds(
-    minY,
+  const { databounds, width, sizeRef, sizeElement } = useChartScalesAndBounds(
     currentTimeSinceStart,
     endTimeSinceStart,
     config,
@@ -328,11 +331,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
   );
 
   const onClick = useCallback(
-    ({ x: seekSeconds }: OnChartClickArgs) => {
-      if (seekSeconds == undefined) {
-        return;
-      }
-
+    (seekSeconds: number) => {
       if (deltaMode.active) {
         deltaMode.handleChartClick(seekSeconds);
         return;
@@ -389,17 +388,20 @@ function StateTransitions(props: StateTransitionPanelProps) {
   }, [deltaMode.active, markerA, markerB, paths]);
 
   // Settings edit the configured paths, not one per compared recording
-  const configuredPathState = useMemo(
-    () =>
-      props.config.paths.map((path, index) => ({
-        path,
-        isArray: pathState.some(
-          (state, expandedIndex) =>
-            state.isArray &&
-            configuredFocus(["paths", String(expandedIndex)], config.paths)?.[1] === String(index),
-        ),
-      })),
-    [config.paths, pathState, props.config.paths],
+  const configuredPathState = useDeepMemo(
+    useMemo(
+      () =>
+        props.config.paths.map((path, index) => ({
+          path,
+          isArray: pathState.some(
+            (state, expandedIndex) =>
+              state.isArray &&
+              configuredFocus(["paths", String(expandedIndex)], config.paths)?.[1] ===
+                String(index),
+          ),
+        })),
+      [config.paths, pathState, props.config.paths],
+    ),
   );
   usePanelSettings(
     props.config,
@@ -540,20 +542,19 @@ function StateTransitions(props: StateTransitionPanelProps) {
             isSynced={config.isSynced}
             width={width ?? 0}
             height={height}
-            data={data}
+            datasets={data.datasets}
             dataBounds={databounds}
             onResetChange={onResetChange}
-            xAxes={xScale}
-            yAxes={yScale}
-            plugins={STATE_TRANSITION_PLUGINS}
+            minY={minY ?? Number.MIN_SAFE_INTEGER}
+            maxY={Y_AXIS_MAX}
+            xAxisLabel={config.xAxisLabel}
             annotations={annotations}
-            interactionMode="lastX"
             onClick={onClick}
             currentTime={currentTimeSinceStart}
           />
           <PathLegend
             paths={paths}
-            rows={rows}
+            rows={legendRows}
             setFocusedPath={setFocusedPath}
             saveConfig={saveConfig}
           />

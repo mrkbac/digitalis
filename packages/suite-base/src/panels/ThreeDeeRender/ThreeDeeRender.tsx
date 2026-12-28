@@ -124,6 +124,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     unstable_fetchAsset: fetchAsset,
     unstable_setMessagePathDropConfig: setMessagePathDropConfig,
     unstable_setAlert: setPanelAlert,
+    unstable_saveDefaults: saveDefaults = saveState,
   } = context;
   const { t, i18n } = useTranslation("threeDee");
 
@@ -410,13 +411,22 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
   // Save the panel configuration when it changes
   const updateConfig = useCallback(
-    (curRenderer: Renderer) => {
+    (curRenderer: Renderer, options?: { isAutomatic?: boolean }) => {
+      if (options?.isAutomatic === true) {
+        // Save the user's changes first, so they don't pass for the renderer's own
+        throttledSave.cancel();
+        if (configRef.current !== lastSavedConfig.current) {
+          saveState(configRef.current);
+        }
+        saveDefaults(curRenderer.config);
+        lastSavedConfig.current = curRenderer.config;
+      }
       // A renderer created before the next render (e.g. replacing a disposed one) must start from
       // this config, not the one from the last render
       configRef.current = curRenderer.config;
       setConfig(curRenderer.config);
     },
-    [configRef],
+    [configRef, saveDefaults, saveState, throttledSave],
   );
   useRendererEvent("configChange", updateConfig, renderer);
 
@@ -588,6 +598,10 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
   useEffect(() => {
     throttledSave(config);
+    if (lastSavedConfig.current == undefined) {
+      // The initial config, before the first render: see PanelExtensionAdapter's saveState
+      throttledSave.flush();
+    }
   }, [config, throttledSave]);
 
   // Keep default panel title up to date with selected image topic in image mode

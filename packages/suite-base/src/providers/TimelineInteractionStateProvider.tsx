@@ -22,6 +22,7 @@ function createTimelineInteractionStateStore(): StoreApi<TimelineInteractionStat
     return {
       eventsAtHoverValue: {},
       focusedPanelId: undefined,
+      areEventsFocused: false,
       panelTimeRanges: new Map(),
       panelStepTopics: new Map(),
       panelStepMoments: new Map(),
@@ -29,7 +30,19 @@ function createTimelineInteractionStateStore(): StoreApi<TimelineInteractionStat
       globalBounds: undefined,
 
       setFocusedPanel: (panelId) => {
-        set((store) => (store.focusedPanelId === panelId ? store : { focusedPanelId: panelId }));
+        set((store) =>
+          store.focusedPanelId === panelId && !store.areEventsFocused
+            ? store
+            : { focusedPanelId: panelId, areEventsFocused: false },
+        );
+      },
+
+      focusEvents: () => {
+        set({ areEventsFocused: true });
+      },
+
+      clearFocusedEvents: () => {
+        set({ areEventsFocused: false });
       },
 
       clearFocusedPanel: (panelId) => {

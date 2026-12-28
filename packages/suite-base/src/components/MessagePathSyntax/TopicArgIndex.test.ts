@@ -48,6 +48,23 @@ describe("TopicArgIndex", () => {
     expect(index.resolverFor(path, { sec: 12, nsec: 0 })(arg)).toBe(expected);
   });
 
+  it.each([0, 9e8])("includes the age limit itself, from %d ns into a second on", (startNsec) => {
+    // GIVEN a value received at 10 s + startNsec, and a limit of 0.3 s
+    const path = parseMessagePath("(/a.x - /req.data).@max_age(0.3)")!;
+    const index = TopicArgIndex.forPaths([path]);
+    index.add([{ ...at(10, 3), receiveTime: { sec: 10, nsec: startNsec } }]);
+
+    // WHEN it is read 1 ns before the limit, at it, and 1 ns after it
+    const values = [299_999_999, 300_000_000, 300_000_001].map((age) => {
+      const nsec = startNsec + age;
+      const time = { sec: 10 + Math.floor(nsec / 1e9), nsec: nsec % 1e9 };
+      return index.resolverFor(path, time)(arg);
+    });
+
+    // THEN only the last read is too late
+    expect(values).toEqual([3, 3, undefined]);
+  });
+
   it("reads array elements, negative indexes from the end", () => {
     const first = { topicName: "/req", path: ["data", 0] };
     const last = { topicName: "/req", path: ["data", -1] };

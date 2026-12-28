@@ -4,6 +4,7 @@ import { Time } from "@foxglove/rostime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ContributeCommandsContext } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import {
   TrimStoreContext,
   createTrimStore,
@@ -200,12 +201,14 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
                       <PanelCatalogProvider>
                         <MessagePipelineProvider player={player}>
                           <TrimStoreContext.Provider value={trimStore}>
-                            <Content
-                              settingsWidth={settingsWidth}
-                              startTime={startTime}
-                              keyboardScope={keyboardScope}
-                            />
-                            {children}
+                            <ContributeCommandsContext.Provider value={false}>
+                              <Content
+                                settingsWidth={settingsWidth}
+                                startTime={startTime}
+                                keyboardScope={keyboardScope}
+                              />
+                              {children}
+                            </ContributeCommandsContext.Provider>
                           </TrimStoreContext.Provider>
                         </MessagePipelineProvider>
                       </PanelCatalogProvider>

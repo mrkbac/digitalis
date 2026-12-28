@@ -88,7 +88,7 @@ export default function useConfigById<Config extends Record<string, unknown>>(
   const config = useCurrentLayoutSelector(configSelector);
 
   const saveConfig: SaveConfig<Config> = useCallback(
-    (newConfig) => {
+    (newConfig, { fillsDefaults } = {}) => {
       if (panelId == undefined) {
         return;
       }
@@ -102,11 +102,13 @@ export default function useConfigById<Config extends Record<string, unknown>>(
         if (currentConfig) {
           savePanelConfigs({
             configs: [{ id: panelId, config: newConfig(currentConfig) }],
+            ...(fillsDefaults === true && { fillsDefaults }),
           });
         }
       } else {
         savePanelConfigs({
           configs: [{ id: panelId, config: newConfig }],
+          ...(fillsDefaults === true && { fillsDefaults }),
         });
       }
     },

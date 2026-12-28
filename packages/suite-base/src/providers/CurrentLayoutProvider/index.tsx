@@ -40,8 +40,16 @@ import {
   MAX_SUPPORTED_LAYOUT_VERSION,
   ORG_PERMISSION_PREFIX,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
+import {
+  addFilledDefaults,
+  dropPickedDefaults,
+  rebaseFilledDefaults,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/filledDefaults";
 import useUpdateSharedPanelState from "@digitalis/suite-base/providers/CurrentLayoutProvider/hooks/useUpdateSharedPanelState";
-import { LayoutHistory } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import {
+  fillsDefaults,
+  LayoutHistory,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import {
   findFavoriteLayout,
   pruneSharedPanelState,
@@ -61,6 +69,12 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { IncompatibleLayoutVersionAlert } from "./IncompatibleLayoutVersionAlert";
 
 const log = Logger.getLogger(__filename);
+
+type CommitOptions = {
+  externalEdit?: boolean;
+  /** How the edit changes which values count as filled in by panels. */
+  updateFilled?: (data: LayoutData) => typeof addFilledDefaults;
+};
 
 /** Whether this page load is a reload (browser reload, an update's reload) rather than a new start. */
 function isPageReload(): boolean {
@@ -138,6 +152,8 @@ export default function CurrentLayoutProvider({
   );
 
   const history = useRef(new LayoutHistory());
+  /** The selected layout's configs as last saved explicitly. */
+  const baselineConfigs = useRef<LayoutData["configById"]>({});
   /** The layout `history` belongs to; unset while another layout loads. */
   const historyLayoutId = useRef<LayoutID | undefined>(undefined);
   /** A revert of the layout being loaded, applied once its history is ready. */
@@ -200,6 +216,7 @@ export default function CurrentLayoutProvider({
           const reverted = revertedWhileLoading.current;
           revertedWhileLoading.current = undefined;
           historyLayoutId.current = layout.id;
+          baselineConfigs.current = migratePanelsState(layout.baseline.data).configById;
           let data = history.current.load(
             saved,
             migratePanelsState(layout.working?.data ?? layout.baseline.data),
@@ -216,6 +233,7 @@ export default function CurrentLayoutProvider({
               data,
               // A rename while the history loaded is newer than the name read before it.
               name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
+              filledDefaults: layout.working?.filledDefaults,
               externalEdit: true,
             },
           });
@@ -247,7 +265,7 @@ export default function CurrentLayoutProvider({
   const commitLayoutData = useCallback(
     (
       edit: (history: LayoutHistory, data: LayoutData) => LayoutData | undefined,
-      { externalEdit = false }: { externalEdit?: boolean } = {},
+      { externalEdit = false, updateFilled }: CommitOptions = {},
     ) => {
       const selected = layoutStateRef.current.selectedLayout;
       if (selected?.data == undefined || selected.loading === true) {
@@ -268,6 +286,12 @@ export default function CurrentLayoutProvider({
           data: newData,
           name: selected.name,
           edited: true,
+          filledDefaults:
+            updateFilled?.(selected.data)(selected.filledDefaults ?? {}, {
+              baseline: baselineConfigs.current,
+              before: selected.data.configById,
+              after: newData.configById,
+            }) ?? selected.filledDefaults,
           externalEdit,
         },
       });
@@ -277,7 +301,10 @@ export default function CurrentLayoutProvider({
 
   const performAction = useCallback(
     (action: PanelsActions) => {
-      commitLayoutData((h, data) => h.apply(data, action, performance.now()));
+      commitLayoutData((h, data) => h.apply(data, action, performance.now()), {
+        updateFilled: (data) =>
+          fillsDefaults(data, action) ? addFilledDefaults : dropPickedDefaults,
+      });
     },
     [commitLayoutData],
   );
@@ -290,6 +317,29 @@ export default function CurrentLayoutProvider({
   useEffect(() => {
     const listener: LayoutManagerEventTypes["change"] = (event) => {
       const { updatedLayout } = event;
+      if (
+        updatedLayout != undefined &&
+        updatedLayout.id === layoutStateRef.current.selectedLayout?.id &&
+        updatedLayout.id === historyLayoutId.current
+      ) {
+        const oldBaseline = baselineConfigs.current;
+        baselineConfigs.current = migratePanelsState(updatedLayout.baseline.data).configById;
+        const { selectedLayout } = layoutStateRef.current;
+        if (selectedLayout.filledDefaults) {
+          // No need to tell listeners: the next edit is saved with it
+          layoutStateRef.current = {
+            ...layoutStateRef.current,
+            selectedLayout: {
+              ...selectedLayout,
+              filledDefaults: rebaseFilledDefaults(
+                selectedLayout.filledDefaults,
+                oldBaseline,
+                baselineConfigs.current,
+              ),
+            },
+          };
+        }
+      }
       const selected = layoutStateRef.current.selectedLayout;
       if (
         event.type === "change" &&
@@ -323,6 +373,7 @@ export default function CurrentLayoutProvider({
             id: updatedLayout.id,
             data,
             name: updatedLayout.name,
+            filledDefaults: selected?.filledDefaults,
             externalEdit: true,
           },
         });

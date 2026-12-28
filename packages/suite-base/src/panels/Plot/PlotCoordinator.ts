@@ -62,6 +62,7 @@ import {
 import { getPixelForXValue } from "./utils/getPixelForXValue";
 import { getPixelForYValue } from "./utils/getPixelForYValue";
 import type { PackedDataset } from "./utils/packedDataset";
+import { pinchEvents } from "./utils/pinchEvents";
 import { RangeStat } from "./utils/rangeStats";
 import { getSeriesTimestamp } from "./utils/seriesTimestamp";
 import { pathToSubscribePayload } from "./utils/subscription";
@@ -131,6 +132,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   private currentValuesByConfigIndex: unknown[] = [];
   /** Message time of each current value, for series not timed by receive time */
   private currentValueTimesByConfigIndex: (Time | undefined)[] = [];
+  /**
+   * Last message received that matches each series' path, to read again when its settings change.
+   * With a header stamp it may lack a time or not be the shown one. Unset for derived series.
+   */
+  private currentMessagesByConfigIndex: (Immutable<MessageEvent> | undefined)[] = [];
   /** Flag indicating that new Y bounds should be sent to the renderer because the bounds have been reset */
   private shouldResetY = false;
   private holdYRange = false;
@@ -218,7 +224,14 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     this.shouldSync = shouldSync;
   }
 
-  public handlePlayerState(state: Immutable<PlayerState>): void {
+  /**
+   * @param lastMessages the newest message of each topic. Pass it after a config change: a paused
+   * frame lacks the topics that had no message right then, so their legend values would stay blank.
+   */
+  public handlePlayerState(
+    state: Immutable<PlayerState>,
+    lastMessages?: Immutable<MessageEvent[]>,
+  ): void {
     if (this.isDestroyed()) {
       return;
     }
@@ -270,6 +283,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.derivedGeneration += 1;
       this.currentValuesByConfigIndex = [];
       this.currentValueTimesByConfigIndex = [];
+      this.currentMessagesByConfigIndex = [];
       this.legendCandidatesByConfigIndex.clear();
       // The first player state is no seek: there is no held range yet
       if (!Number.isNaN(this.lastSeekTime)) {
@@ -283,6 +297,9 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     const handlePlayerStateResult = this.datasetsBuilder.handlePlayerState(state);
 
     this.keepLegendMessages(messages);
+    if (lastMessages) {
+      this.fillMissingValues(lastMessages);
+    }
     this.updateCurrentValues(this.series, messages);
     this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
 
@@ -348,6 +365,18 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
   }
 
+  /** Read the values of series without one from the newest messages known */
+  private fillMissingValues(lastMessages: Immutable<MessageEvent[]>): void {
+    for (const seriesItem of this.series) {
+      if (this.currentValuesByConfigIndex[seriesItem.configIndex] != undefined) {
+        continue;
+      }
+      // The topic's newest message may not match the path's filters; the earlier one did
+      const earlier = this.currentMessagesByConfigIndex[seriesItem.configIndex];
+      this.updateCurrentValues([seriesItem], earlier ? [earlier, ...lastMessages] : lastMessages);
+    }
+  }
+
   /** Legend values of `series` from the newest of `messages` */
   private updateCurrentValues(
     series: Immutable<SeriesItem[]>,
@@ -374,6 +403,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         );
         if (items.length > 0) {
           this.currentValuesByConfigIndex[seriesItem.configIndex] = items[items.length - 1];
+          this.currentMessagesByConfigIndex[seriesItem.configIndex] = msgEvent;
           break;
         }
       }
@@ -473,13 +503,14 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       if (msgEvent.topic !== parsed.topicName) {
         continue;
       }
-      const time = getSeriesTimestamp(msgEvent, timestampMethod, timestampParsed);
-      const latest = this.currentValueTimesByConfigIndex[configIndex];
-      if (!time || (latest && compareTime(time, latest) < 0)) {
+      const items = simpleGetMessagePathDataItems(msgEvent, parsed, this.datasetsBuilder.topicArgs);
+      if (items.length === 0) {
         continue;
       }
-      const items = simpleGetMessagePathDataItems(msgEvent, parsed, this.datasetsBuilder.topicArgs);
-      if (items.length > 0) {
+      this.currentMessagesByConfigIndex[configIndex] = msgEvent;
+      const time = getSeriesTimestamp(msgEvent, timestampMethod, timestampParsed);
+      const latest = this.currentValueTimesByConfigIndex[configIndex];
+      if (time && !(latest && compareTime(time, latest) < 0)) {
         this.currentValuesByConfigIndex[configIndex] = items[items.length - 1];
         this.currentValueTimesByConfigIndex[configIndex] = time;
       }
@@ -630,6 +661,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     const newSeriesKeysByTopic = new Map<string, Set<SeriesConfigKey>>();
     const newCurrentValuesByConfigIndex: unknown[] = [];
     const newCurrentValueTimesByConfigIndex: (Time | undefined)[] = [];
+    const newCurrentMessagesByConfigIndex: (Immutable<MessageEvent> | undefined)[] = [];
     const candidates = filterMap(config.paths, (path, idx) => {
       if (isReferenceLinePlotPathType(path)) {
         return;
@@ -729,6 +761,14 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         newCurrentValueTimesByConfigIndex[item.configIndex] =
           this.currentValueTimesByConfigIndex[existingSeries.configIndex];
       }
+      // Not for a derived series: no messages are read for it, so the message would get outdated
+      if (!isDerivedSeries(item)) {
+        const samePath = this.series.find(
+          (old) => !isDerivedSeries(old) && _.isEqual(old.parsed, item.parsed),
+        );
+        newCurrentMessagesByConfigIndex[item.configIndex] =
+          samePath && this.currentMessagesByConfigIndex[samePath.configIndex];
+      }
 
       if (pathToSubscribePayload(item.parsed, "full") != undefined) {
         const topic = item.parsed.topicName;
@@ -765,6 +805,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
 
     this.currentValuesByConfigIndex = newCurrentValuesByConfigIndex;
     this.currentValueTimesByConfigIndex = newCurrentValueTimesByConfigIndex;
+    this.currentMessagesByConfigIndex = newCurrentMessagesByConfigIndex;
     this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
 
     // Dispatch because bounds changed
@@ -873,27 +914,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         : !(ev.type === "scroll" && ev.deltaY === 0);
   }
 
-  /**
-   * Two-finger touch gesture: zoom around the midpoint like the wheel does, and pan with it. An
-   * x-only zoom mode pans only x, so y stays fitted to the data while pinching along time.
-   */
-  public pinch(
-    { center, deltaX, deltaY, scale }: PinchEvent,
-    boundingClientRect: { left: number; top: number },
-  ): void {
-    this.pushInteractionEvent({
-      type: "scroll",
-      deltaX: -deltaX,
-      deltaY: this.zoomMode === "x" ? 0 : -deltaY,
-    });
-    this.pushInteractionEvent({
-      type: "wheel",
-      deltaY: scale > 1 ? -1 : 1,
-      span: 1 / scale,
-      clientX: center.x,
-      clientY: center.y,
-      boundingClientRect,
-    });
+  /** Two-finger touch gesture, see `pinchEvents` */
+  public pinch(event: PinchEvent, boundingClientRect: { left: number; top: number }): void {
+    for (const interaction of pinchEvents(event, boundingClientRect, this.zoomMode)) {
+      this.pushInteractionEvent(interaction);
+    }
     // Both fingers report their moves right before the next frame, one after the other. Waiting
     // for the frame draws them together.
     this.pinchFrame ??= requestAnimationFrame(() => {

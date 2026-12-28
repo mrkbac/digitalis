@@ -34,6 +34,8 @@ export const threeDee = {
   restoreGraphics: "Restore",
   webGpuRequired:
     "The 3D panel needs WebGPU, which this browser doesn't provide. Use a current Chrome, Edge or Safari, or enable WebGPU in your browser settings.",
+  webGpuRequiredForImages:
+    "The Image panel needs WebGPU, which this browser doesn't provide. The Camera Grid panel shows images without it. Or use a current Chrome, Edge or Safari, or enable WebGPU in your browser settings.",
   gpuMs: "GPU ms",
   webGpuStartFailed: "The 3D panel couldn't start WebGPU: {{error}}",
 
@@ -500,6 +502,16 @@ export const threeDee = {
   placementDecayHelp: "These are older scans, each placed at its own time. Select the latest scan.",
   placementDrawnIn: "Drawn in",
   placementMissing: "Can't be placed",
+  placementSinceEarlier: "Compared with {{time}} earlier:",
+  placementSinceLater: "Compared with {{time}} later:",
+  placementChanged: "moved {{meters}} m, turned {{degrees}}°",
+  placementUnchanged: "unchanged",
+  placementNew: "new",
+  placementSameSample: "no new sample",
+  placementSameMessage: "Still the same message.",
+  placementPlacedBefore: "it could be placed then.",
+  placementNotPlacedBefore: "it couldn't be placed before.",
+  placementOnlyTransforms: "only the transforms are compared.",
   placementAtMessageTime: "Placed where it was at its message time, {{age}} before playback.",
   placementAfterPlayback: "Placed where it was at its message time, {{age}} after playback.",
   placementAtPlaybackTime: "Placed with the transforms at the playback time.",

@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from "react";
 
 import classes from "./AnimatedThumbnail.module.css";
 import { readCachedPreview } from "./indexFolder";
-import { PREVIEW_FPS, PreviewFrame } from "./preview";
-import { CatalogRecording } from "./types";
+import type { PreviewFrame } from "./preview";
+import { CatalogRecording, PREVIEW_FPS } from "./types";
 
 // Clips shown in several places at once (a row and its popover) are read once. The most recently
 // shown clips are kept so scrolling back doesn't read them again. Each is up to ~120 JPEG frames

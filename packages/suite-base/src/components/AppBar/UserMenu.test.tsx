@@ -4,6 +4,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
+import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";
 import type { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
 
@@ -50,6 +51,37 @@ describe("UserMenu log out", () => {
       fireEvent.click(screen.getByRole("button", { name: "logOut" }));
     });
     expect(logout).toHaveBeenCalledOnce();
+  });
+});
+
+describe("UserMenu commands", () => {
+  const props = { accountSources: [], handleClose, open: false };
+
+  it("asks before logging out from the command palette", async () => {
+    render(<UserMenu {...props} />);
+    const command = contributedCommands().find(({ id }) => id === "account.logout")!;
+    act(() => {
+      command.run!();
+    });
+    expect(screen.getByRole("dialog")).toHaveTextContent("logOutTitle");
+    expect(logout).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "logOut" }));
+    });
+    expect(logout).toHaveBeenCalledOnce();
+  });
+
+  it("offers signing in only while signed out", () => {
+    const login = vi.fn(async () => {});
+    vi.mocked(useOrganization).mockReturnValue({
+      status: "unauthenticated",
+      login,
+    } as unknown as ReturnType<typeof useOrganization>);
+    render(<UserMenu {...props} />);
+    const commands = contributedCommands();
+    expect(commands.map(({ id }) => id)).toEqual(["account.login"]);
+    commands[0]!.run!();
+    expect(login).toHaveBeenCalledOnce();
   });
 });
 

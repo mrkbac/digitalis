@@ -12,7 +12,7 @@ import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { PreviewPlayer } from "./PreviewPlayer";
 import classes from "./RecordingDetails.module.css";
-import { PreviewFrame } from "./preview";
+import type { PreviewFrame } from "./preview";
 import { CatalogRecording } from "./types";
 
 export function RecordingDetails({

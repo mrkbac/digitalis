@@ -707,9 +707,10 @@ describe("PlotCoordinator", () => {
         },
       ] as SeriesItem[];
 
+      (simpleGetMessagePathDataItems as Mock).mockReturnValue([10]);
+
       plotCoordinator.handlePlayerState(state);
 
-      expect(simpleGetMessagePathDataItems).not.toHaveBeenCalled();
       expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([]);
     });
   });
@@ -1715,7 +1716,7 @@ describe("PlotCoordinator", () => {
     it("should correctly process paths and generate series", () => {
       const config = PlotBuilder.config();
       (parseMessagePath as Mock).mockReturnValue(BasicBuilder.string());
-      (fillInGlobalVariablesInPath as Mock).mockReturnValue(undefined);
+      (fillInGlobalVariablesInPath as Mock).mockReturnValue({ topicName: "/topic" });
       (stringifyMessagePath as Mock).mockReturnValue("");
 
       plotCoordinator.handleConfig(config, "light", {});

@@ -14,27 +14,24 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { ChartOptions, InteractionMode, ScaleOptions } from "chart.js";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
 import cx from "clsx";
 import * as _ from "lodash-es";
 import React, {
-  ComponentProps,
   MouseEvent,
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 
-import { useMountedState } from "@digitalis/hooks";
+import { debouncePromise } from "@digitalis/den/async";
+import { useLatest, useMountedState } from "@digitalis/hooks";
 import { usePublishPanelTimeRange } from "@digitalis/suite-base/PanelAPI";
-import ChartComponent from "@digitalis/suite-base/components/Chart/index";
-import { RpcElement, RpcScales } from "@digitalis/suite-base/components/Chart/types";
-import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
@@ -43,20 +40,24 @@ import {
   useSetHoverValue,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
-import { Bounds } from "@digitalis/suite-base/types/Bounds";
+import usePanning from "@digitalis/suite-base/panels/Plot/hooks/usePanning";
+import useRenderer from "@digitalis/suite-base/panels/Plot/hooks/useRenderer";
+import type { ChartScales } from "@digitalis/suite-base/panels/Plot/types";
+import type { Bounds1D } from "@digitalis/suite-base/types/Bounds";
 import { Tooltip } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { fontMonospace, useTheme } from "@digitalis/theme";
+import { toError } from "@digitalis/suite-base/util/toError";
+import { useTheme } from "@digitalis/theme";
 
+import { ChartUpdater } from "./ChartUpdater";
 import HoverBar from "./HoverBar";
 import TimeBasedChartTooltipContent, {
   TimeBasedChartTooltipData,
 } from "./TimeBasedChartTooltipContent";
 import { VerticalBarWrapper } from "./VerticalBarWrapper";
 import classes from "./index.module.css";
+import type { ChartDatasets } from "./types";
 import useDownsample from "./useDownsampler";
-
-type ChartComponentProps = ComponentProps<typeof ChartComponent>;
 
 const selectGlobalBounds = (store: TimelineInteractionStateStore) => store.globalBounds;
 const selectSetGlobalBounds = (store: TimelineInteractionStateStore) => store.setGlobalBounds;
@@ -64,24 +65,25 @@ const selectSetGlobalBounds = (store: TimelineInteractionStateStore) => store.se
 export type Props = {
   width: number;
   height: number;
-  data?: ChartComponentProps["data"];
-  dataBounds?: Bounds;
-  xAxes?: ScaleOptions<"linear">;
-  yAxes: ScaleOptions<"linear">;
+  datasets: ChartDatasets;
+  /** Fits the data when unset */
+  dataBounds?: Bounds1D;
+  minY?: number;
+  maxY?: number;
+  xAxisLabel?: string;
   annotations?: AnnotationOptions[];
   /** Gets the function that resets the view while there is something to reset, else undefined. */
   onResetChange?: (reset: (() => void) | undefined) => void;
   isSynced?: boolean;
-  interactionMode?: InteractionMode;
-  onClick?: ChartComponentProps["onClick"];
-  plugins?: ChartOptions["plugins"];
+  /** `x` is the clicked time in seconds since the start */
+  onClick?: (x: number) => void;
   currentTime?: number;
 };
 
 /** Playback time in seconds since the start, for the playback bar alone. */
 const PlaybackTimeContext = createContext<number | undefined>(undefined);
 
-function PlaybackBar(props: { scales: RpcScales | undefined; className: string }) {
+function PlaybackBar(props: { scales: ChartScales | undefined; className: string }) {
   const currentTime = useContext(PlaybackTimeContext);
   return (
     <VerticalBarWrapper scales={props.scales} xValue={currentTime}>
@@ -90,123 +92,44 @@ function PlaybackBar(props: { scales: RpcScales | undefined; className: string }
   );
 }
 
-// Create a chart with any y-axis but with an x-axis that shows playback time since the
-// start of the bag, and which is kept in sync with other instances of this
-// component (including the hover cursor). Uses chart.js internally, with a zoom/pan plugin, and with our
-// standard tooltips.
+// A chart of states over the playback time since the start of the bag, kept in sync with other
+// instances of this component and plots (including the hover cursor). Drawn by the plots' renderer.
 export default function TimeBasedChart(props: Props): React.JSX.Element {
-  const requestID = useRef<number>(0);
   const {
+    annotations,
     currentTime,
-    data,
     dataBounds,
+    datasets: sourceDatasets,
     height,
     isSynced = false,
     onResetChange,
+    maxY,
+    minY,
+    onClick,
     width,
-    xAxes,
-    yAxes,
+    xAxisLabel = "",
   } = props;
 
-  const [datasetBounds, setDatasetBounds] = useState<Bounds>({
-    x: {
-      min: 0,
-      max: 0,
-    },
-    y: {
-      min: 0,
-      max: 0,
-    },
-  });
+  const view = React.useMemo(() => ({ width, height }), [width, height]);
 
-  const [viewportBounds, setViewportBounds] = useState<Bounds>({
-    x: {
-      min: 0,
-      max: 0,
-    },
-    y: {
-      min: 0,
-      max: 0,
-    },
-  });
-
-  const view = React.useMemo(
-    () => ({
-      width,
-      height,
-      bounds: viewportBounds,
-    }),
-    [width, height, viewportBounds],
-  );
-
-  const { provided, setScales } = useDownsample(
+  const { provided: datasets, setScales: setDownsamplerScales } = useDownsample(
     React.useMemo(
-      () => (data?.datasets ?? []).filter((dataset) => dataset.label != undefined),
-      [data],
+      () => sourceDatasets.filter((dataset) => dataset.label != undefined),
+      [sourceDatasets],
     ),
     view,
   );
 
-  React.useEffect(() => {
-    setDatasetBounds((oldBounds) => {
-      if (provided != undefined && !_.isEqual(oldBounds, provided.bounds)) {
-        return provided.bounds;
-      }
-      return oldBounds;
-    });
-  }, [provided]);
-
-  const bounds = dataBounds ?? datasetBounds;
-
   const theme = useTheme();
   const componentId = useMemo(() => randomUUID(), []);
   const isMounted = useMountedState();
-  const canvasContainer = useRef<HTMLDivElement>(null);
+  const [canvasContainer, setCanvasContainer] = useState<HTMLDivElement | null>(null);
 
   const [hasUserPannedOrZoomed, setHasUserPannedOrZoomed] = useState<boolean>(false);
 
   const pauseFrame = useMessagePipeline(
     useCallback((messagePipeline) => messagePipeline.pauseFrame, []),
   );
-
-  const resumeFrame = useRef<() => void | undefined>(undefined);
-  const requestedResumeFrame = useRef<() => void | undefined>(undefined);
-
-  // when data changes, we pause and wait for onFinishRender to resume
-  const onStartRender = useCallback(() => {
-    if (resumeFrame.current) {
-      resumeFrame.current();
-    }
-    // during streaming the message pipeline should not give us any more data until we finish
-    // rendering this update
-    resumeFrame.current = pauseFrame("TimeBasedChart");
-  }, [pauseFrame]);
-
-  // resumes any paused frames
-  // since we render in a web-worker we need to pause/resume the message pipeline to keep
-  // our plot rendeirng in-sync with data rendered elsewhere in the app
-  const onFinishRender = useCallback(() => {
-    const current = resumeFrame.current;
-    resumeFrame.current = undefined;
-    requestedResumeFrame.current = current;
-
-    if (current) {
-      // allow the chart offscreen canvas to render to screen before calling done
-      requestID.current = requestAnimationFrame(() => {
-        current();
-        requestedResumeFrame.current = undefined;
-      });
-    }
-  }, []);
-
-  useEffect(() => {
-    // cleanup paused frames on unmount or dataset changes
-    return () => {
-      onFinishRender();
-      cancelAnimationFrame(requestID.current);
-      requestedResumeFrame.current?.();
-    };
-  }, [pauseFrame, onFinishRender]);
 
   const globalBounds = useTimelineInteractionState(selectGlobalBounds);
   const setGlobalBounds = useTimelineInteractionState(selectSetGlobalBounds);
@@ -217,104 +140,13 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     [globalBounds, isSynced],
   );
 
+  const [scales, setScales] = useState<ChartScales>();
   // some callbacks don't need to re-create when the current scales change, so we keep a ref
-  const currentScalesRef = useRef<RpcScales | undefined>(undefined);
-
-  const onResetZoom = useCallback(() => {
-    setHasUserPannedOrZoomed(false);
-    setGlobalBounds(undefined);
-  }, [setGlobalBounds]);
-
-  const [hasVerticalExclusiveZoom, setHasVerticalExclusiveZoom] = useState<boolean>(false);
-  const [hasBothAxesZoom, setHasBothAxesZoom] = useState<boolean>(false);
-
-  const zoomMode = useMemo<"x" | "y" | "xy">(() => {
-    if (hasVerticalExclusiveZoom) {
-      return "y";
-    } else if (hasBothAxesZoom) {
-      return "xy";
-    }
-    return "x";
-  }, [hasBothAxesZoom, hasVerticalExclusiveZoom]);
-
-  const keyDownHandlers = React.useMemo(
-    () => ({
-      v: () => {
-        setHasVerticalExclusiveZoom(true);
-      },
-      b: () => {
-        setHasBothAxesZoom(true);
-      },
-    }),
-    [setHasVerticalExclusiveZoom, setHasBothAxesZoom],
-  );
-  const keyUphandlers = React.useMemo(
-    () => ({
-      v: () => {
-        setHasVerticalExclusiveZoom(false);
-      },
-      b: () => {
-        setHasBothAxesZoom(false);
-      },
-    }),
-    [setHasVerticalExclusiveZoom, setHasBothAxesZoom],
-  );
-
-  const mouseYRef = useRef<number | undefined>(undefined);
+  const currentScalesRef = useRef<ChartScales | undefined>(undefined);
 
   // We use a custom tooltip so we can style it more nicely, and so that it can break
   // out of the bounds of the canvas, in case the panel is small.
-  const [activeTooltip, setActiveTooltip] = useState<{
-    x: number;
-    y: number;
-    data: TimeBasedChartTooltipData[];
-  }>();
-
-  const updateTooltip = useCallback((elements: RpcElement[]) => {
-    if (elements.length === 0 || mouseYRef.current == undefined) {
-      setActiveTooltip(undefined);
-      return;
-    }
-
-    const tooltipItems: { item: TimeBasedChartTooltipData; element: RpcElement }[] = [];
-
-    for (const element of elements) {
-      const { data: datum } = element;
-      if (datum == undefined) {
-        continue;
-      }
-
-      const { value, constantName, states } = datum;
-      if (value == undefined && states == undefined) {
-        continue;
-      }
-
-      tooltipItems.push({
-        item: {
-          configIndex: element.datasetIndex,
-          value: value ?? (states ?? []).join(", "),
-          constantName,
-        },
-        element,
-      });
-    }
-
-    const element = tooltipItems[0]?.element;
-
-    if (!element) {
-      setActiveTooltip(undefined);
-      return;
-    }
-
-    const canvasRect = canvasContainer.current?.getBoundingClientRect();
-    if (canvasRect) {
-      setActiveTooltip({
-        x: canvasRect.left + element.view.x,
-        y: canvasRect.top + mouseYRef.current,
-        data: tooltipItems.map((item) => item.item),
-      });
-    }
-  }, []);
+  const [activeTooltip, setActiveTooltip] = useState<TimeBasedChartTooltipData[]>();
 
   const setHoverValue = useSetHoverValue();
   const clearHoverValue = useClearHoverValue();
@@ -322,199 +154,83 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     clearHoverValue(componentId);
   }, [clearHoverValue, componentId]);
 
+  const renderer = useRenderer(canvasContainer, theme, "states");
+
+  // Looking up the states is async: the mouse may have left meanwhile
+  const isMousePresent = useRef(false);
+  const updateTooltip = useMemo(
+    () =>
+      debouncePromise(async (pixel: { x: number; y: number }) => {
+        const elements = (await renderer?.getElementsAtPixel(pixel)) ?? [];
+        if (!isMounted() || !isMousePresent.current) {
+          return;
+        }
+        const items = elements.flatMap(({ data: { value, constantName, states }, configIndex }) =>
+          value == undefined && states == undefined
+            ? []
+            : [{ configIndex, value: (value ?? states?.join(", ")) as string, constantName }],
+        );
+        setActiveTooltip(items.length > 0 ? items : undefined);
+      }),
+    [isMounted, renderer],
+  );
+
   const onMouseOut = useCallback(() => {
+    isMousePresent.current = false;
     setActiveTooltip(undefined);
     clearGlobalHoverTime();
   }, [clearGlobalHoverTime]);
 
-  // currentScalesRef is used because we don't need to change this callback content when the scales change
-  // this does mean that scale changes don't remove tooltips - which is a future enhancement
+  // The time at a mouse position. Reads a ref, so it needn't change with the scales.
+  const getTimeAt = useCallback((event: MouseEvent<HTMLElement>): number | undefined => {
+    const xScale = currentScalesRef.current?.x;
+    if (!xScale) {
+      return undefined;
+    }
+    const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    const time =
+      xScale.min + ((x - xScale.left) / (xScale.right - xScale.left)) * (xScale.max - xScale.min);
+    return Number.isFinite(time) ? time : undefined;
+  }, []);
+
   const onMouseMove = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
+    (event: MouseEvent<HTMLElement>) => {
+      const time = getTimeAt(event);
       const xScale = currentScalesRef.current?.x;
-      if (!xScale || !canvasContainer.current) {
-        setActiveTooltip(undefined);
-        clearGlobalHoverTime();
+      if (time == undefined || !xScale || time < xScale.min || time > xScale.max) {
+        onMouseOut();
         return;
       }
-
-      const canvasContainerRect = canvasContainer.current.getBoundingClientRect();
-
-      // tooltip vertical placement align with the cursor y value
-      mouseYRef.current = event.pageY - canvasContainerRect.top;
-
-      const mouseX = event.pageX - canvasContainerRect.left;
-      const pixels = xScale.pixelMax - xScale.pixelMin;
-      const range = xScale.max - xScale.min;
-      const xVal = (range / pixels) * (mouseX - xScale.pixelMin) + xScale.min;
-
-      const xInBounds = xVal >= xScale.min && xVal <= xScale.max;
-      if (!xInBounds || isNaN(xVal)) {
-        setActiveTooltip(undefined);
-        clearGlobalHoverTime();
-        return;
-      }
-
-      setHoverValue({
-        componentId,
-        value: xVal,
-        type: "PLAYBACK_SECONDS",
-      });
+      isMousePresent.current = true;
+      setHoverValue({ componentId, value: time, type: "PLAYBACK_SECONDS" });
+      const rect = event.currentTarget.getBoundingClientRect();
+      updateTooltip({ x: event.clientX - rect.left, y: event.clientY - rect.top });
     },
-    [setHoverValue, componentId, clearGlobalHoverTime],
+    [componentId, getTimeAt, onMouseOut, setHoverValue, updateTooltip],
   );
 
-  const plugins = useMemo<ChartOptions["plugins"]>(() => {
-    return {
-      decimation: {
-        enabled: true,
-        algorithm: "lttb",
-      },
-      legend: {
-        display: false,
-      },
-      datalabels: {
-        display: false,
-      },
-      tooltip: {
-        enabled: false, // Disable native tooltips since we use custom ones.
-      },
-      zoom: {
-        zoom: {
-          enabled: true,
-          mode: zoomMode,
-        },
-        pan: {
-          mode: "xy",
-          enabled: true,
-        },
-      },
-      ...props.plugins,
-      annotation: { annotations: props.annotations },
-    };
-  }, [props.annotations, props.plugins, zoomMode]);
-
-  // To avoid making a new xScale identity on all updates that might change the min/max
-  // we memo the min/max X values so only when the values change is the scales object re-made
-  const { min: minX, max: maxX } = useMemo(() => {
+  const { min: minX, max: maxX } = dataBounds ?? {};
+  // Unset keeps what the chart shows
+  const xBounds = useMemo((): Partial<Bounds1D> | undefined => {
     // when unlocking sync keep the last manually panned/zoomed chart state
     if (!syncedGlobalBounds && hasUserPannedOrZoomed) {
-      return { min: undefined, max: undefined };
+      return undefined;
     }
 
     // If we're the source of global bounds then use our current values
     // to avoid scale feedback jitter.
     if (syncedGlobalBounds?.sourceId === componentId && syncedGlobalBounds.userInteraction) {
-      return { min: undefined, max: undefined };
+      return undefined;
     }
-
-    let min = bounds.x.min;
-    let max = bounds.x.max;
 
     // If the global bounds are from user interaction, we use that unconditionally.
     if (syncedGlobalBounds?.userInteraction === true) {
-      min = syncedGlobalBounds.min;
-      max = syncedGlobalBounds.max;
+      return { min: syncedGlobalBounds.min, max: syncedGlobalBounds.max };
     }
 
-    // if the min/max are the same, use undefined to fall-back to chart component auto-scales
-    // without this the chart axis does not appear since it has as 0 size
-    if (min === max) {
-      return { min: undefined, max: undefined };
-    }
-
-    return { min, max };
-  }, [componentId, bounds.x.max, bounds.x.min, syncedGlobalBounds, hasUserPannedOrZoomed]);
-
-  const xScale = useMemo<ScaleOptions>(() => {
-    const defaultXTicksSettings: ScaleOptions["ticks"] = {
-      font: {
-        family: fontMonospace,
-        size: 10,
-      },
-      color: theme.palette.text.secondary,
-      maxRotation: 0,
-    };
-
-    const scale: ScaleOptions<"linear"> = {
-      grid: { color: theme.palette.divider },
-      ...xAxes,
-      min: minX,
-      max: maxX,
-      ticks: {
-        display: true,
-        ...defaultXTicksSettings,
-        ...xAxes?.ticks,
-      },
-      title: {
-        ...xAxes?.title,
-        color: theme.palette.text.primary,
-      },
-    };
-
-    return scale;
-  }, [theme.palette, xAxes, minX, maxX]);
-
-  const yScale = useMemo<ScaleOptions>(() => {
-    const defaultYTicksSettings: ScaleOptions["ticks"] = {
-      font: {
-        family: fontMonospace,
-        size: 10,
-      },
-      color: theme.palette.text.secondary,
-      padding: 0,
-    };
-
-    let { min: minY, max: maxY } = yAxes;
-
-    // chartjs doesn't like it when only one of min/max are specified for scales
-    // so if either is specified then we specify both
-    if (maxY == undefined && minY != undefined) {
-      maxY = bounds.y.max;
-    }
-    if (minY == undefined && maxY != undefined) {
-      minY = bounds.y.min;
-    }
-
-    return {
-      type: "linear",
-      ...yAxes,
-      min: minY,
-      max: maxY,
-      ticks: {
-        ...defaultYTicksSettings,
-        ...yAxes.ticks,
-      },
-    };
-  }, [bounds.y, yAxes, theme.palette]);
-
-  const options = useMemo<ChartOptions>(() => {
-    return {
-      maintainAspectRatio: false,
-      animation: false,
-      // Disable splines, they seem to cause weird rendering artifacts:
-      elements: { line: { tension: 0 } },
-      interaction: {
-        intersect: false,
-        mode: props.interactionMode ?? "x",
-      },
-      scales: {
-        x: xScale,
-        y: yScale,
-      },
-      plugins,
-    };
-  }, [plugins, xScale, yScale, props.interactionMode]);
-
-  const onHover = useCallback(
-    (elements: RpcElement[]) => {
-      // onHover could fire after component unmounts so we need to guard with mounted checks
-      if (isMounted()) {
-        updateTooltip(elements);
-      }
-    },
-    [isMounted, updateTooltip],
-  );
+    // An empty range has no axis: fit the data instead
+    return minX === maxX ? { min: undefined, max: undefined } : { min: minX, max: maxX };
+  }, [componentId, minX, maxX, syncedGlobalBounds, hasUserPannedOrZoomed]);
 
   const publishTimeRange = usePublishPanelTimeRange();
   useEffect(() => {
@@ -522,7 +238,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
   }, [publishTimeRange]);
 
   const onScalesUpdate = useCallback(
-    (scales: RpcScales, { userInteraction }: { userInteraction: boolean }) => {
+    (newScales: ChartScales, { userInteraction }: { userInteraction: boolean }) => {
       if (!isMounted()) {
         return;
       }
@@ -533,8 +249,8 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
       // loop on boundary conditions when the chart is adjusting its own Y axis
       // to fit the dataset.
       if (
-        scales.x != undefined &&
-        _.isEqual(scales.x, currentScalesRef.current?.x) &&
+        newScales.x != undefined &&
+        _.isEqual(newScales.x, currentScalesRef.current?.x) &&
         !userInteraction
       ) {
         return;
@@ -544,21 +260,15 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
         setHasUserPannedOrZoomed(true);
       }
 
-      currentScalesRef.current = scales;
-      publishTimeRange(scales.x);
-      if (scales.x != undefined && scales.y != undefined) {
-        const { x, y } = scales;
-        setViewportBounds({
-          x,
-          y,
-        });
-      }
+      currentScalesRef.current = newScales;
+      setScales(newScales);
+      publishTimeRange(newScales.x);
 
       // Scales updated which indicates we might need to adjust the downsampling
-      setScales(scales);
+      setDownsamplerScales(newScales);
 
       // chart indicated we got a scales update, we may need to update global bounds
-      if (!isSynced || !scales.x) {
+      if (!isSynced || !newScales.x) {
         return;
       }
 
@@ -566,8 +276,8 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
       // we set the sync scale value so other synced charts follow our zoom/pan behavior
       if (userInteraction) {
         setGlobalBounds({
-          min: scales.x.min,
-          max: scales.x.max,
+          min: newScales.x.min,
+          max: newScales.x.max,
           sourceId: componentId,
           userInteraction: true,
         });
@@ -578,7 +288,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
       // the sync value is conditionally set depending on the state of the existing sync value
       setGlobalBounds((old) => {
         // no scale from our plot, always use old value
-        const scalesX = scales.x;
+        const scalesX = newScales.x;
         if (!scalesX) {
           return old;
         }
@@ -618,11 +328,91 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
         };
       });
     },
-    [componentId, isMounted, isSynced, publishTimeRange, setGlobalBounds, setScales],
+    [componentId, isMounted, isSynced, publishTimeRange, setDownsamplerScales, setGlobalBounds],
   );
 
-  const datasets = provided?.data.datasets;
   const datasetsLength = datasets?.length ?? 0;
+
+  const [updateError, setUpdateError] = useState<unknown>();
+  const callbacks = useLatest({ onScalesUpdate, pauseFrame });
+  const [chart, setChart] = useState<ChartUpdater>();
+  useLayoutEffect(() => {
+    if (!renderer) {
+      return;
+    }
+    const newChart = new ChartUpdater(renderer, {
+      // While the chart draws, the message pipeline waits: panels stay in step, and data doesn't
+      // come faster than it is drawn
+      onStart: () => {
+        const resume = callbacks.current.pauseFrame("TimeBasedChart");
+        // Let the canvas reach the screen first
+        return () => requestAnimationFrame(resume);
+      },
+      onScales: (newScales, opt) => {
+        callbacks.current.onScalesUpdate(newScales, opt);
+      },
+      onError: setUpdateError,
+    });
+    // A new renderer (after a theme change) starts empty: keep the zoom of the one before
+    newChart.update({ xBounds: currentScalesRef.current?.x });
+    setChart(newChart);
+    return () => {
+      newChart.destroy();
+      setChart(undefined);
+    };
+  }, [callbacks, renderer]);
+  useLayoutEffect(() => {
+    // A hidden panel has no size, and its renderer is gone
+    if (width > 0 && height > 0) {
+      chart?.update({ size: { width: Math.floor(width), height: Math.floor(height) } });
+    }
+  }, [chart, width, height]);
+  useLayoutEffect(() => {
+    if (xBounds) {
+      chart?.update({ xBounds });
+    }
+  }, [chart, xBounds]);
+  useLayoutEffect(() => {
+    chart?.update({ yBounds: { min: minY, max: maxY } });
+  }, [chart, minY, maxY]);
+  useLayoutEffect(() => {
+    chart?.update({ xAxisLabel, annotations });
+  }, [chart, xAxisLabel, annotations]);
+  useLayoutEffect(() => {
+    if (datasets) {
+      chart?.updateDatasets(datasets);
+    }
+  }, [chart, datasets]);
+
+  const onResetZoom = useCallback(() => {
+    chart?.dropGestures();
+    setHasUserPannedOrZoomed(false);
+    setGlobalBounds(undefined);
+  }, [chart, setGlobalBounds]);
+
+  const draggingRef = useRef(false);
+  usePanning(canvasContainer, chart, draggingRef);
+
+  const onWheel = useCallback(
+    (event: React.WheelEvent<HTMLElement>) => {
+      const { left, top } = event.currentTarget.getBoundingClientRect();
+      const { deltaY, clientX, clientY } = event;
+      const boundingClientRect = { left, top };
+      chart?.addInteractionEvent({ type: "wheel", deltaY, clientX, clientY, boundingClientRect });
+    },
+    [chart],
+  );
+
+  const onChartClick = useCallback(
+    (event: MouseEvent<HTMLElement>) => {
+      const time = getTimeAt(event);
+      // The click at the end of a drag is part of it
+      if (time != undefined && !draggingRef.current) {
+        onClick?.(time);
+      }
+    },
+    [getTimeAt, onClick],
+  );
 
   const colorsByDatasetIndex: Record<string, undefined | string> = useMemo(() => {
     if (datasets == undefined) {
@@ -644,7 +434,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
   const tooltipContent = useMemo(() => {
     return activeTooltip ? (
       <TimeBasedChartTooltipContent
-        content={activeTooltip.data}
+        content={activeTooltip}
         multiDataset={datasetsLength > 1}
         colorsByConfigIndex={colorsByDatasetIndex}
         labelsByConfigIndex={labelsByDatasetIndex}
@@ -665,10 +455,6 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     onResetChange?.(showReset ? onResetZoom : undefined);
   }, [onResetChange, onResetZoom, showReset]);
 
-  const scales = currentScalesRef.current;
-  const chartData = provided?.data;
-  const isBoundsReset = globalBounds == undefined;
-  const onClick = props.onClick;
   const isTooltipShown = activeTooltip != undefined;
   const playbackBarClass = cx(classes.bar, classes.playbackBar);
   // A playback tick moves only the playback bar, which reads the time from context. Everything
@@ -699,45 +485,29 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
               </HoverBar>
               <PlaybackBar scales={scales} className={playbackBarClass} />
 
-              <div ref={canvasContainer} onMouseMove={onMouseMove} onMouseOut={onMouseOut}>
-                <ChartComponent
-                  type="scatter"
-                  width={width}
-                  height={height}
-                  isBoundsReset={isBoundsReset}
-                  options={options}
-                  data={chartData}
-                  onClick={onClick}
-                  onScalesUpdate={onScalesUpdate}
-                  onStartRender={onStartRender}
-                  onFinishRender={onFinishRender}
-                  onHover={onHover}
-                />
-              </div>
-
-              <KeyListener global keyDownHandlers={keyDownHandlers} keyUpHandlers={keyUphandlers} />
+              <div
+                ref={setCanvasContainer}
+                className={classes.chart}
+                style={{ width, height }}
+                onClick={onChartClick}
+                onMouseMove={onMouseMove}
+                onMouseOut={onMouseOut}
+                onWheel={onWheel}
+              />
             </div>
           </Stack>
         </Tooltip>
       </Stack>
     ),
     [
-      chartData,
       componentId,
       height,
-      isBoundsReset,
       isTooltipShown,
-      keyDownHandlers,
-      keyUphandlers,
-      onClick,
-      onFinishRender,
-      onHover,
+      onChartClick,
       onMouseMove,
       onMouseOut,
       onResetZoom,
-      onScalesUpdate,
-      onStartRender,
-      options,
+      onWheel,
       playbackBarClass,
       scales,
       theme,
@@ -745,6 +515,10 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
       width,
     ],
   );
+
+  if (updateError != undefined) {
+    throw toError(updateError);
+  }
 
   // avoid rendering if width/height are 0 - usually on initial mount
   // so we don't trigger onFinishRender if we know we will immediately resize

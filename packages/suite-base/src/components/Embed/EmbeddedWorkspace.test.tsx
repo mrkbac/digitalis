@@ -6,6 +6,7 @@ import { act, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
+import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
@@ -50,6 +51,8 @@ describe("EmbeddedWorkspace", () => {
       </ThemeProvider>,
     );
     expect((await screen.findAllByTitle(/play/i)).length).toBeGreaterThan(0);
+    // Its controls are not the app's, so the app's command palette doesn't offer them
+    expect(contributedCommands()).toEqual([]);
 
     // The test setup's ResizeObserver calls back synchronously, inside a render.
     const errors = (console.error as Mock).mock.calls.map((call) => String(call[0]));

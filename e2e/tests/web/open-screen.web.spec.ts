@@ -174,16 +174,10 @@ for (const width of [360, 1280]) {
   test(`the bottom row of the Open screen fits on one line at ${width} px`, {
     tag: "@regression",
   }, async ({ page }) => {
-    // Given an opened folder: until then, cards above offer the sample data and the guide
-    await page.addInitScript(() => {
-      window.showDirectoryPicker = async () => {
-        const root = await navigator.storage.getDirectory();
-        return await root.getDirectoryHandle("recordings", { create: true });
-      };
-    });
     await page.goto("/");
     const openScreen = page.getByTestId("DataSourceDialog");
-    await openScreen.getByRole("button", { name: "Open folder…" }).first().click();
+    // On the overview, cards offer the sample data and the guide
+    await openScreen.getByRole("button", { name: "Catalog", exact: true }).click();
     await page.setViewportSize({ width, height: 740 });
     const footer = openScreen.locator("footer");
     await expect(footer.getByRole("button")).toHaveCount(3);

@@ -17,12 +17,16 @@ import {
   TimelinePositionedEvent,
   useEvents,
 } from "@digitalis/suite-base/context/EventsContext";
+import { useEventSteps } from "@digitalis/suite-base/hooks/useEventSteps";
 import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 export const EVENT_SCHEMAS = addFoxgloveSchema(new Set<string>(), "foxglove.Event");
 
 const selectSetEvents = (store: EventsStore) => store.setEvents;
 const selectSetEventsSupported = (store: EventsStore) => store.setEventsSupported;
+
+// One array, so that live data without events doesn't update the events store all the time
+const NO_EVENTS: TimelinePositionedEvent[] = [];
 
 type PartialEvent = Partial<Omit<FoxgloveEvent, "metadata">> & {
   metadata?: ({ key?: string; value?: string } | undefined)[];
@@ -122,13 +126,14 @@ export function TopicEventsSync(): null {
     };
   }, [eventTopicsKey, subscribeMessageRange]);
 
-  const positioned = useMemo(
-    () =>
-      startTime && endTime
-        ? positionEvents([...eventsByTopic.values()].flat(), startTime, endTime)
-        : [],
-    [endTime, eventsByTopic, startTime],
-  );
+  const positioned = useMemo(() => {
+    const events = [...eventsByTopic.values()].flat();
+    return events.length > 0 && startTime && endTime
+      ? positionEvents(events, startTime, endTime)
+      : NO_EVENTS;
+  }, [endTime, eventsByTopic, startTime]);
+
+  useEventSteps(positioned);
 
   useEffect(() => {
     setEventsSupported(eventTopicsKey !== "");

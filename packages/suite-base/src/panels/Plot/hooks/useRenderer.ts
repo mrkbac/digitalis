@@ -6,10 +6,12 @@ import { useEffect, useState } from "react";
 import { Theme } from "@digitalis/theme";
 
 import { OffscreenCanvasRenderer } from "../OffscreenCanvasRenderer";
+import type { ChartRendererProps } from "../types";
 
 const useRenderer = (
   canvasDiv: HTMLDivElement | null,
   theme: Theme,
+  style?: ChartRendererProps["style"],
 ): OffscreenCanvasRenderer | undefined => {
   const [renderer, setRenderer] = useState<OffscreenCanvasRenderer | undefined>(undefined);
 
@@ -30,7 +32,7 @@ const useRenderer = (
     canvasDiv.appendChild(canvas);
 
     const offscreenCanvas = canvas.transferControlToOffscreen();
-    const newRenderer = new OffscreenCanvasRenderer(offscreenCanvas, theme);
+    const newRenderer = new OffscreenCanvasRenderer(offscreenCanvas, theme, style);
     setRenderer(newRenderer);
 
     return () => {
@@ -38,7 +40,7 @@ const useRenderer = (
       setRenderer(undefined);
       newRenderer.destroy();
     };
-  }, [canvasDiv, theme]);
+  }, [canvasDiv, style, theme]);
 
   return renderer;
 };

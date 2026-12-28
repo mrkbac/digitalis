@@ -16,6 +16,11 @@
   white-space: nowrap;
 }
 
+.changed {
+  color: var(--primary);
+  font-weight: var(--weight-strong);
+}
+
 .axis {
   color: var(--text-secondary);
 }

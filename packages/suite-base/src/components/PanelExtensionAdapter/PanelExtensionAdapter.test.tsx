@@ -2701,4 +2701,87 @@ describe("PanelExtensionAdapter", () => {
     view.rerender(<Wrapper showPanel={false} />);
     expect(hoverValue).toBeUndefined();
   });
+
+  it("saves state as defaults until the first render is done, then as edits", async () => {
+    const saveConfig = vi.fn();
+    let panel: PanelExtensionContext | undefined;
+    let renderDone: (() => void) | undefined;
+    const initPanel = (context: PanelExtensionContext) => {
+      panel = context;
+      context.onRender = (_state, done) => {
+        renderDone = done;
+      };
+      context.watch("topics");
+      context.saveState({ value: "initial" });
+    };
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup>
+            <PanelExtensionAdapter config={{}} saveConfig={saveConfig} initPanel={initPanel} />
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "initial" }, { fillsDefaults: true }]);
+
+    act(() => {
+      renderDone!();
+    });
+    panel!.saveState({ value: "picked" });
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "picked" }, undefined]);
+  });
+
+  it("saves edits of a panel that never renders through onRender", async () => {
+    const saveConfig = vi.fn();
+    let panel: PanelExtensionContext | undefined;
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup>
+            <PanelExtensionAdapter
+              config={{}}
+              saveConfig={saveConfig}
+              initPanel={(context: PanelExtensionContext) => {
+                panel = context;
+              }}
+            />
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    const now = performance.now();
+    const nowSpy = vi.spyOn(performance, "now").mockReturnValue(now + 60_000);
+    panel!.saveState({ value: "picked" });
+    nowSpy.mockRestore();
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "picked" }, undefined]);
+  });
+
+  it("saves an edit the user makes before the first render", async () => {
+    const saveConfig = vi.fn();
+    let panel: PanelExtensionContext | undefined;
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup>
+            <PanelExtensionAdapter
+              config={{}}
+              saveConfig={saveConfig}
+              initPanel={(context: PanelExtensionContext) => {
+                panel = context;
+              }}
+            />
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    panel!.saveState({ value: "default" });
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "default" }, { fillsDefaults: true }]);
+    panel!.panelElement.dispatchEvent(new Event("pointerdown"));
+    panel!.saveState({ value: "picked" });
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "picked" }, undefined]);
+  });
 });

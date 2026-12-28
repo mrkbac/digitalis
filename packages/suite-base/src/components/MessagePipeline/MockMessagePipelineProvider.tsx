@@ -209,6 +209,7 @@ function getPublicState(
     getBatchIterator: () => {
       return undefined;
     },
+    getLastMessages: () => [],
     getMessageAtTime: async () => {
       return undefined;
     },

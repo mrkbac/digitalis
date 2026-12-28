@@ -17,6 +17,11 @@
   display: block;
 }
 
+.chart {
+  position: relative;
+  cursor: crosshair;
+}
+
 .playbackBar {
   background-color: var(--time-now);
 }

@@ -2,7 +2,15 @@
 
 import * as THREE from "three";
 
-import { lookupOf, PoseLookup, recordLookup, recordPlacement, tracePlacement } from "./placement";
+import {
+  changeOf,
+  findSameLink,
+  lookupOf,
+  PoseLookup,
+  recordLookup,
+  recordPlacement,
+  tracePlacement,
+} from "./placement";
 import { AnyFrameId, CoordinateFrame, Transform, TransformTree } from "./transforms";
 
 const NO_ROTATION: [number, number, number, number] = [0, 0, 0, 1];
@@ -177,5 +185,38 @@ describe("recordPlacement", () => {
 
     recording.stop();
     expect(parent.userData).toEqual({});
+  });
+});
+
+describe("changeOf", () => {
+  const pose = (x: number, z: number, w: number) => ({
+    position: [x, 0, 0] as [number, number, number],
+    rotation: [0, 0, z, w] as [number, number, number, number],
+  });
+
+  it("measures the distance and the turn", () => {
+    const change = changeOf(pose(1, 0, 1), pose(4, Math.SQRT1_2, Math.SQRT1_2))!;
+    expect(change.meters).toBeCloseTo(3);
+    expect(change.degrees).toBeCloseTo(90);
+  });
+
+  it("doesn't need unit quaternions, and takes one of zeros as no rotation", () => {
+    expect(changeOf(pose(1, 0, 0), pose(1, 0, 0.5))).toBeUndefined();
+    expect(changeOf(pose(1, 0, 0.5), pose(1, 2, 2))!.degrees).toBeCloseTo(90);
+  });
+
+  it("takes both quaternions of one rotation as the same, and leaves out what rounds to 0", () => {
+    expect(changeOf(pose(1, 0, 1), pose(1.0001, 0, -1))).toBeUndefined();
+  });
+});
+
+describe("findSameLink", () => {
+  it("tells a new link from one on a way that wasn't taken", () => {
+    const link = { child: "a", parent: "b", gap: "missing" as const, isDown: false };
+    const leg = { from: "a", to: "b", time: 0n, links: [link] };
+    const placement = { lookup: lookup(), drawn: undefined, legs: [leg] };
+    expect(findSameLink(placement, leg, link)).toBe(link);
+    expect(findSameLink(placement, leg, { ...link, child: "c" })).toBe("new");
+    expect(findSameLink({ ...placement, legs: [] }, leg, link)).toBeUndefined();
   });
 });

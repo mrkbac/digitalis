@@ -30,6 +30,14 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Step from event to event",
+      steps: [
+        "Click an event in the **Events** sidebar.",
+        "Click the step buttons in the playback bar, or use their shortcuts.",
+        "Click a panel to step by what it shows again.",
+      ],
+    },
+    {
       title: "Preview the camera on the timeline",
       steps: [
         "Click **Timeline preview** in the playback bar.",

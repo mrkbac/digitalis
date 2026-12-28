@@ -19,9 +19,9 @@ import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { PauseIcon, PlayIcon } from "@digitalis/theme/src/icons";
 
 import classes from "./PreviewPlayer.module.css";
-import { PREVIEW_FPS, PreviewFrame } from "./preview";
+import type { PreviewFrame } from "./preview";
 import { isCompressedImageSchema } from "./thumbnail";
-import { CatalogRecording } from "./types";
+import { CatalogRecording, PREVIEW_FPS } from "./types";
 
 type Props = {
   recording: CatalogRecording;

@@ -18,6 +18,7 @@ import {
 } from "@digitalis/mcap-core";
 import {
   ExportCompression,
+  countCarriedMessages,
   countTimesInRange,
   exportMcap,
   loadDecompressHandlers,
@@ -264,9 +265,29 @@ function ExportForm({
       ),
     [rows, messageTimes, startNs, endNs, rangeShare],
   );
+  // Earlier static transforms the export carries to the start. Only known with exact counts.
+  const carriedCounts = useMemo(
+    () =>
+      new Map(
+        rows.map((row) => [
+          row.topic,
+          messageTimes
+            ? countCarriedMessages(
+                row.topic,
+                row.channelIds.flatMap((id) => messageTimes.get(id) ?? []),
+                startNs,
+                endNs,
+              )
+            : 0,
+        ]),
+      ),
+    [rows, messageTimes, startNs, endNs],
+  );
   const exportedCount = (topic: string) => {
     const edit = edits.get(topic)!;
-    return edit.keep ? Math.ceil(inRangeCounts.get(topic)! / edit.everyNth) : 0;
+    return edit.keep
+      ? Math.ceil(inRangeCounts.get(topic)! / edit.everyNth) + carriedCounts.get(topic)!
+      : 0;
   };
   const totalExported = rows.reduce((sum, row) => sum + exportedCount(row.topic), 0);
   const totalMessages = rows.reduce((sum, row) => sum + row.messageCount, 0);
@@ -492,7 +513,7 @@ function ExportForm({
                       </TableCell>
                       <TableCell className={classes.wrap}>{row.schemaName}</TableCell>
                       <TableCell align="right" className={classes.count}>
-                        {edit.keep && inRange === 0 ? (
+                        {edit.keep && exported === 0 ? (
                           t("noneInRange")
                         ) : (
                           <Tooltip

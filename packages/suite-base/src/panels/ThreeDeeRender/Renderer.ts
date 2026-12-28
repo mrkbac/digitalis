@@ -614,7 +614,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
         return;
       }
       if (!device) {
-        this.#reportGpuError(new Error(i18next.t("threeDee:webGpuRequired")));
+        this.#reportGpuError(
+          new Error(
+            i18next.t(
+              this.interfaceMode === "image"
+                ? "threeDee:webGpuRequiredForImages"
+                : "threeDee:webGpuRequired",
+            ),
+          ),
+        );
         return;
       }
       // The renderer copied its parameters; hand it the shared device before it creates its own
@@ -1177,9 +1185,12 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#scene.add(extension);
   }
 
-  public updateConfig(updateHandler: (draft: RendererConfig) => void): void {
+  public updateConfig(
+    updateHandler: (draft: RendererConfig) => void,
+    options?: { isAutomatic?: boolean },
+  ): void {
     this.config = produce(this.config, updateHandler);
-    this.emit("configChange", this);
+    this.emit("configChange", this, options);
   }
 
   #addTransformSubscriptions(): void {

@@ -68,6 +68,7 @@ function setup({ messages, at, isPlaying = false, capabilities = [], onRead }: S
     playerState: { playerId: "1", capabilities, activeData },
     getInspectionIterator: iterate,
     getBatchIterator: () => undefined,
+    getLastMessages: () => [],
     getMessageAtTime: async () => undefined,
   } as unknown as MessagePipelineContext;
   const moves: string[] = [];
@@ -115,9 +116,9 @@ describe("useMessageStep", () => {
     const found = [150, 5000, 20_000];
     const find = vi.fn(async () => fromMillis(found.shift()!));
     act(() => {
-      step({ label: "/robot.mode", find }, "forward");
-      step({ label: "/robot.mode", find }, "forward");
-      step({ label: "/robot.mode", find }, "forward");
+      step({ kind: "changes" as const, label: "/robot.mode", find }, "forward");
+      step({ kind: "changes" as const, label: "/robot.mode", find }, "forward");
+      step({ kind: "changes" as const, label: "/robot.mode", find }, "forward");
     });
     await vi.waitFor(() => {
       expect(find).toHaveBeenCalledTimes(3);

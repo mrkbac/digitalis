@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -49,6 +50,7 @@ function remoteFileUrls(
 
 export function DataSource(): React.JSX.Element | undefined {
   const { t } = useTranslation("appBar");
+  const { t: tCommands } = useTranslation("commandPalette");
 
   const playerName = useMessagePipeline(selectPlayerName);
   const playerPresence = useMessagePipeline(selectPlayerPresence);
@@ -70,6 +72,40 @@ export function DataSource(): React.JSX.Element | undefined {
     openOneOffPanel("SourceInfo", anchorRef.current ?? undefined);
   };
   const downloadUrls = remoteFileUrls(urlParameters);
+
+  useContributeCommands(() =>
+    playerPresence === PlayerPresence.NOT_PRESENT
+      ? []
+      : [
+          {
+            id: "source.info",
+            title: t("viewDataSourceInfo"),
+            group: tCommands("groupSource"),
+            keywords: ["recording", "topics", "statistics"],
+            run: openInfo,
+          },
+          ...downloadUrls.map((url) => ({
+            id: `source.download.${url}`,
+            title: t("downloadFile", { name: recordingName(url) }),
+            group: tCommands("groupSource"),
+            run: () => {
+              Object.assign(document.createElement("a"), {
+                href: url,
+                target: "_blank",
+                rel: "noreferrer",
+                download: "",
+              }).click();
+            },
+          })),
+          {
+            id: "source.close",
+            title: isLiveConnection ? t("disconnect") : t("closeDataSource"),
+            group: tCommands("groupSource"),
+            keywords: ["recording", "file"],
+            run: closeSource,
+          },
+        ],
+  );
 
   const initializing = playerPresence === PlayerPresence.INITIALIZING;
 

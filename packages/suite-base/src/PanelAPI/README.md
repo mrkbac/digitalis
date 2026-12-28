@@ -19,7 +19,6 @@ Using this hook inside a panel will cause the panel to re-render automatically w
   topics: Topic[],
   datatypes: RosDatatypes,
   capabilities: string[],
-  startTime?: Time,
   playerId: string,
 };
 ```

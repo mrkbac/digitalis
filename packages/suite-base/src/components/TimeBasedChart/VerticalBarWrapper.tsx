@@ -7,12 +7,12 @@
 
 import { CSSProperties, useMemo } from "react";
 
-import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
+import type { ChartScales } from "@digitalis/suite-base/panels/Plot/types";
 
 import classes from "./VerticalBarWrapper.module.css";
 
 type VerticalBarWrapperProps = {
-  scales?: RpcScales;
+  scales?: ChartScales;
   xValue?: number;
 };
 
@@ -27,16 +27,16 @@ export function VerticalBarWrapper({
       return;
     }
 
-    const pixels = xScale.pixelMax - xScale.pixelMin;
+    const pixels = xScale.right - xScale.left;
     const range = xScale.max - xScale.min;
 
     if (pixels === 0 || range === 0) {
       return;
     }
 
-    const pos = (xValue - xScale.min) / (range / pixels) + xScale.pixelMin;
+    const pos = (xValue - xScale.min) / (range / pixels) + xScale.left;
     // don't show hoverbar if it falls outsize our boundary
-    if (pos < xScale.pixelMin || pos > xScale.pixelMax) {
+    if (pos < xScale.left || pos > xScale.right) {
       return;
     }
     return pos;

@@ -8,7 +8,6 @@
 import { add, fromSec, toSec } from "@foxglove/rostime";
 import { useMemo } from "react";
 
-import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -18,6 +17,7 @@ import HoverBar from "@digitalis/suite-base/components/TimeBasedChart/HoverBar";
 import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
+import type { ChartScales } from "@digitalis/suite-base/panels/Plot/types";
 import { Tooltip } from "@digitalis/suite-base/ui";
 
 import classes from "./PlaybackBarHoverTicks.module.css";
@@ -52,7 +52,7 @@ export default function PlaybackBarHoverTicks(props: Props): React.JSX.Element {
     return formatTime(stamp);
   }, [formatTime, hoverValue, startTime]);
 
-  const scaleBounds = useMemo<RpcScales | undefined>(() => {
+  const scaleBounds = useMemo<ChartScales | undefined>(() => {
     if (startTime == undefined || endTime == undefined) {
       return;
     }
@@ -61,8 +61,8 @@ export default function PlaybackBarHoverTicks(props: Props): React.JSX.Element {
       x: {
         min: 0,
         max: toSec(endTime) - toSec(startTime),
-        pixelMin: 0,
-        pixelMax: width ?? 0,
+        left: 0,
+        right: width ?? 0,
       },
     };
   }, [width, startTime, endTime]);
@@ -70,24 +70,31 @@ export default function PlaybackBarHoverTicks(props: Props): React.JSX.Element {
   // Hover time is only displayed when the hover value originates from other components
   const displayHoverTime = hoverValue != undefined && hoverValue.componentId !== componentId;
 
+  const tick = <div className={classes.tick} />;
+
   return (
     <Stack ref={ref} flex="auto">
       {scaleBounds && (
         <HoverBar componentId={componentId} scales={scaleBounds} isPlaybackSeconds>
-          <Tooltip
-            arrow
-            classes={{ popper: classes.tooltip }}
-            placement="top"
-            disableFocusListener
-            disableHoverListener
-            disableTouchListener
-            disableInteractive
-            instant
-            open={displayHoverTime}
-            title={<div className={classes.time}>{hoverTimeDisplay}</div>}
-          >
-            <div className={classes.tick} />
-          </Tooltip>
+          {/* Only while shown, as it renders with every live update: that keeps it above the moving tick */}
+          {displayHoverTime ? (
+            <Tooltip
+              open
+              arrow
+              classes={{ popper: classes.tooltip }}
+              placement="top"
+              disableFocusListener
+              disableHoverListener
+              disableTouchListener
+              disableInteractive
+              instant
+              title={<div className={classes.time}>{hoverTimeDisplay}</div>}
+            >
+              {tick}
+            </Tooltip>
+          ) : (
+            tick
+          )}
         </HoverBar>
       )}
     </Stack>

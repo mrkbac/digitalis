@@ -135,7 +135,7 @@ export function CallService({ config, saveConfig }: Props): React.JSX.Element {
     const previousSchema = filledSchema.current;
     filledSchema.current = requestSchema;
     if (!isEditedMessage(config.requestPayload, datatypes, previousSchema)) {
-      saveConfig({ requestPayload: template });
+      saveConfig({ requestPayload: template }, { fillsDefaults: true });
     }
   }, [config.requestPayload, datatypes, requestSchema, saveConfig]);
 
