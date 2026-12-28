@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Simulation, type RobotState } from "./simulation";
-import { clearance, DROP_SPOT } from "./world";
+import { clearance, createRandom, DROP_SPOT } from "./world";
 
 const DT = 0.05;
 
@@ -73,6 +73,31 @@ describe("Simulation", () => {
     const { x, y } = simulation.robot;
     run(simulation, 30);
     expect(Math.hypot(simulation.robot.x - x, simulation.robot.y - y)).toBeGreaterThan(2);
+  });
+
+  it("never gets stuck, whatever goals and drives it is given", () => {
+    const random = createRandom(5);
+    const between = (limit: number) => (random() - 0.5) * 2 * limit;
+    for (let i = 0; i < 150; i++) {
+      const simulation = new Simulation();
+      run(simulation, random() * 60);
+      const [x, y, speed, turn] = [between(12), between(8), between(1), between(1.5)];
+      if (i % 2 === 0) {
+        simulation.goTo({ x, y });
+      } else {
+        run(simulation, 6, () => {
+          simulation.drive(speed, turn);
+        });
+      }
+      run(simulation, 60);
+      const { robot } = simulation;
+      const before = { x: robot.x, y: robot.y };
+      let farthest = 0;
+      run(simulation, 60, () => {
+        farthest = Math.max(farthest, Math.hypot(robot.x - before.x, robot.y - before.y));
+      });
+      expect(farthest, JSON.stringify({ i, x, y, speed, turn, robot })).toBeGreaterThan(1);
+    }
   });
 
   it.each(["CHARGING", "PICKING"] as const)("goes back when taken away while %s", (state) => {

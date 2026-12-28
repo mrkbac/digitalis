@@ -261,23 +261,36 @@ export class Simulation {
     robot.speed = approach(robot.speed, speed, ACCELERATION * dt);
     robot.turn = approach(robot.turn, turn, TURN_ACCELERATION * dt);
     robot.yaw = wrapAngle(robot.yaw + robot.turn * dt);
-    const next = {
-      x: robot.x + Math.cos(robot.yaw) * robot.speed * dt,
-      y: robot.y + Math.sin(robot.yaw) * robot.speed * dt,
-    };
-    // By hand it can only get as far as the racks, and always away from them
-    const room = clearance(next);
-    const bumpsIntoPerson = this.#walkers.some(
-      (person) =>
-        Math.hypot(person.x - next.x, person.y - next.y) <
-        Math.min(ROBOT_RADIUS + 0.25, Math.hypot(person.x - robot.x, person.y - robot.y)),
+    const x = robot.x + Math.cos(robot.yaw) * robot.speed * dt;
+    const y = robot.y + Math.sin(robot.yaw) * robot.speed * dt;
+    // Racks and walls run along x and y, so the robot slides along them instead of getting stuck
+    const wanted = { x, y };
+    const next = [wanted, { x, y: robot.y }, { x: robot.x, y }].find((point) =>
+      this.#hasRoom(point),
     );
-    if ((room < ROBOT_RADIUS && room < clearance(robot)) || bumpsIntoPerson) {
+    if (!next) {
       robot.speed = 0;
       return;
     }
+    if (next !== wanted) {
+      robot.speed = (Math.sign(robot.speed) * Math.hypot(next.x - robot.x, next.y - robot.y)) / dt;
+    }
     robot.x = next.x;
     robot.y = next.y;
+  }
+
+  /** Whether the robot can move to a point. It can always move away from what it touches. */
+  #hasRoom(point: Point2): boolean {
+    const { robot } = this;
+    const room = clearance(point);
+    return (
+      (room >= ROBOT_RADIUS || room >= clearance(robot)) &&
+      this.#walkers.every(
+        (person) =>
+          Math.hypot(person.x - point.x, person.y - point.y) >=
+          Math.min(ROBOT_RADIUS + 0.25, Math.hypot(person.x - robot.x, person.y - robot.y)),
+      )
+    );
   }
 
   #walk(walker: Walker, dt: number): void {
@@ -293,8 +306,9 @@ export class Simulation {
       return;
     }
     const toRobot = Math.hypot(this.robot.x - walker.x, this.robot.y - walker.y);
+    // Narrow enough that at a corner of the route the robot is never in both directions
     const isTowardsRobot =
-      (this.robot.x - walker.x) * dx + (this.robot.y - walker.y) * dy > 0.5 * toRobot * left;
+      (this.robot.x - walker.x) * dx + (this.robot.y - walker.y) * dy > 0.8 * toRobot * left;
     if (toRobot < 1.1 && isTowardsRobot) {
       walker.speed = 0;
       walker.waited += dt;
