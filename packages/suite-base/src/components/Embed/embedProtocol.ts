@@ -13,7 +13,16 @@ type PlaybackOptions = { autoplay?: boolean; startTime?: Time | number };
 export type EmbedDataSource =
   | ({ type: "file"; file: File | File[] } & PlaybackOptions)
   | ({ type: "remote-file"; urls: string[] } & PlaybackOptions)
-  | { type: "live"; protocol: string; url: string; transport?: string };
+  | {
+      type: "live";
+      protocol: string;
+      url: string;
+      /** "parent": the host page owns the connection and passes its frames through a port. */
+      transport?: string;
+    };
+
+/** The port to a connection the host page owns, sent next to the source it belongs to. */
+type EmbedParentTransport = { id: string; port: MessagePort };
 
 export type EmbedSidebars = { left?: "open" | "closed"; right?: "open" | "closed" };
 
@@ -31,11 +40,16 @@ export type EmbedCommand =
       type: "handshake-ack";
       payload: {
         initialDataSource?: EmbedDataSource;
+        initialParentTransport?: EmbedParentTransport;
         initialLayoutParams?: EmbedLayoutParams;
         initialSidebars?: EmbedSidebars;
       };
     }
-  | { type: "set-data-source"; payload: EmbedDataSource }
+  | {
+      type: "set-data-source";
+      payload: EmbedDataSource;
+      parentTransport?: EmbedParentTransport;
+    }
   | { type: "select-layout"; payload: EmbedLayoutParams }
   | { type: "set-layout"; payload: unknown }
   | { type: "get-layout" }
@@ -46,7 +60,8 @@ export type EmbedCommand =
   | { type: "play-until"; payload: { time: Time } };
 
 export type EmbedHandlers = {
-  setDataSource: (source: EmbedDataSource) => void;
+  /** `parentPort` carries the connection of a live source with transport "parent". */
+  setDataSource: (source: EmbedDataSource, parentPort: MessagePort | undefined) => void;
   /** `origin` is the host page's, so hosts never share stored layouts. */
   selectLayout: (params: EmbedLayoutParams, origin: string) => void;
   setSidebars: (sidebars: EmbedSidebars) => void;
@@ -58,7 +73,7 @@ export type EmbedHandlers = {
 };
 
 /** What the host's SDK may use: only features this page has. */
-const CAPABILITIES = ["initial-sidebars"];
+const CAPABILITIES = ["initial-sidebars", "parent-owned-live-transport"];
 
 /**
  * Talks to the host page: asks for its origin, then for the initial state, then answers commands.
@@ -102,7 +117,8 @@ export class EmbedChannel {
     const handlers = this.#handlers;
     switch (command.type) {
       case "handshake-ack": {
-        const { initialDataSource, initialLayoutParams, initialSidebars } = command.payload;
+        const { initialDataSource, initialParentTransport, initialLayoutParams, initialSidebars } =
+          command.payload;
         if (initialSidebars) {
           handlers.setSidebars(initialSidebars);
         }
@@ -110,13 +126,13 @@ export class EmbedChannel {
           handlers.selectLayout(initialLayoutParams, this.#origin);
         }
         if (initialDataSource) {
-          handlers.setDataSource(initialDataSource);
+          handlers.setDataSource(initialDataSource, initialParentTransport?.port);
         }
         this.#post({ type: "foxglove-handshake-complete" });
         break;
       }
       case "set-data-source":
-        handlers.setDataSource(command.payload);
+        handlers.setDataSource(command.payload, command.parentTransport?.port);
         break;
       case "select-layout":
         handlers.selectLayout(command.payload, this.#origin);
