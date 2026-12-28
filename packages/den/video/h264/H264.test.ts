@@ -132,6 +132,64 @@ describe("H264", () => {
     });
   });
 
+  describe("ParseDecoderConfig with a sample aspect ratio", () => {
+    /** Baseline SPS of a 1440x1080 video, coded as 1440x1088 with 8 cropped rows */
+    function spsWithSampleAspectRatio(sarWidth: number, sarHeight: number): Uint8Array {
+      const ue = (value: number) => {
+        const bits = (value + 1).toString(2);
+        return "0".repeat(bits.length - 1) + bits;
+      };
+      const u = (value: number, width: number) => value.toString(2).padStart(width, "0");
+      const bits = [
+        u(0x67, 8), // NAL header
+        u(66, 8), // profile_idc
+        u(0, 8), // constraint flags
+        u(40, 8), // level_idc
+        ue(0), // seq_parameter_set_id
+        ue(0), // log2_max_frame_num_minus4
+        ue(2), // pic_order_cnt_type
+        ue(1), // max_num_ref_frames
+        "0", // gaps_in_frame_num_value_allowed_flag
+        ue(1440 / 16 - 1), // pic_width_in_mbs_minus1
+        ue(1088 / 16 - 1), // pic_height_in_map_units_minus1
+        "1", // frame_mbs_only_flag
+        "1", // direct_8x8_inference_flag
+        "1", // frame_cropping_flag
+        ue(0), // left
+        ue(0), // right
+        ue(0), // top
+        ue(4), // bottom, in units of 2 rows
+        "1", // vui_parameters_present_flag
+        "1", // aspect_ratio_info_present_flag
+        u(255, 8), // aspect_ratio_idc: Extended_SAR
+        u(sarWidth, 16),
+        u(sarHeight, 16),
+        "00000", // no overscan, video signal, chroma location, timing or HRD info
+        "1", // stop bit
+      ].join("");
+      const bytes = bits.match(/.{1,8}/g)!.map((byte) => parseInt(byte.padEnd(8, "0"), 2));
+      return new Uint8Array([0, 0, 0, 1, ...bytes]);
+    }
+
+    it("bases the display size on the visible picture, without the padding rows", () => {
+      expect(H264.ParseDecoderConfig(spsWithSampleAspectRatio(4, 3))).toEqual({
+        codec: "avc1.420028",
+        codedWidth: 1440,
+        codedHeight: 1088,
+        displayAspectWidth: 1920,
+        displayAspectHeight: 1080,
+      });
+    });
+
+    it.each([
+      [1, 1],
+      [4, 0],
+    ])("sets no display size for %i:%i", (sarWidth, sarHeight) => {
+      const config = H264.ParseDecoderConfig(spsWithSampleAspectRatio(sarWidth, sarHeight));
+      expect(config).toEqual({ codec: "avc1.420028", codedWidth: 1440, codedHeight: 1088 });
+    });
+  });
+
   it("ParseDecoderConfig with spsData undefined", () => {
     const NALU = new Uint8Array([0x00]);
     const decoderConfig = H264.ParseDecoderConfig(NALU);
