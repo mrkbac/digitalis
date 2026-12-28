@@ -2,11 +2,13 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
@@ -14,6 +16,18 @@ import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import EmbeddedWorkspace from "./EmbeddedWorkspace";
+
+// Dockview shows no panels without a layout engine: stands in for a panel, which subscribes when it
+// mounts.
+vi.mock("@digitalis/suite-base/components/PanelLayout", () => ({
+  default: function OnePanel() {
+    const setSubscriptions = useMessagePipeline((ctx) => ctx.setSubscriptions);
+    useEffect(() => {
+      setSubscriptions("panel", [{ topic: "/log" }]);
+    }, [setSubscriptions]);
+    return null;
+  },
+}));
 
 // The docs pages render this outside the app, so it must bring every context its parts need.
 describe("EmbeddedWorkspace", () => {
@@ -57,6 +71,34 @@ describe("EmbeddedWorkspace", () => {
     // The test setup's ResizeObserver calls back synchronously, inside a render.
     const errors = (console.error as Mock).mock.calls.map((call) => String(call[0]));
     expect(errors.filter((message) => !message.includes("flushSync"))).toEqual([]);
+    (console.error as Mock).mockClear();
+  });
+
+  it("keeps the panels' topics when a live connection starts its session", async () => {
+    const player = new FakePlayer();
+    render(
+      <ThemeProvider isDark={false}>
+        <EmbeddedWorkspace
+          createPlayer={() => player}
+          layout={{ configById: {}, layout: undefined }}
+        />
+      </ThemeProvider>,
+    );
+    const topics = () => player.subscriptions.map(({ topic }) => topic);
+    await act(async () => {
+      await player.emit({ playerId: "connecting" });
+    });
+    await waitFor(() => {
+      expect(topics()).toEqual(["/log"]);
+    });
+
+    player.subscriptions = [];
+    await act(async () => {
+      await player.emit({ playerId: "session" });
+    });
+    await waitFor(() => {
+      expect(topics()).toEqual(["/log"]);
+    });
     (console.error as Mock).mockClear();
   });
 

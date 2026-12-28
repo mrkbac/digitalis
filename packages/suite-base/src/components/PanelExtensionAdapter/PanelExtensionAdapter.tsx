@@ -782,6 +782,7 @@ function PanelExtensionAdapter(
 
       setSharedPanelState,
 
+      // oxlint-disable-next-line typescript/no-deprecated -- implements every overload
       watch: (field: keyof ExtensionRenderState) => {
         if (!isMounted()) {
           return;
@@ -799,6 +800,7 @@ function PanelExtensionAdapter(
         });
       },
 
+      // oxlint-disable-next-line typescript/no-deprecated -- implements every overload
       subscribe: (topics: ReadonlyArray<string | BuiltinSubscription>) => {
         if (!isMounted()) {
           return;
