@@ -13,6 +13,7 @@ import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import {
   createGeometry,
+  createPointBuffers,
   HistoryLimits,
   payloadFingerprint,
   PointsRenderable,
@@ -254,13 +255,21 @@ describe("RenderObjectHistory", () => {
   });
 });
 
+function createPoints(geometry: DynamicBufferGeometry) {
+  return new PointsRenderable(
+    "/points",
+    { topic: "/points" } as BaseUserData,
+    createPointBuffers("/points", geometry),
+  );
+}
+
 describe("PointsRenderable partPose", () => {
   it("tells where a point is, and when a smaller scan no longer has it", () => {
     const geometry = new DynamicBufferGeometry();
     geometry.createAttribute("position", Float32Array, 3);
     geometry.resize(2);
     geometry.attributes.position!.setXYZ(1, 1, 2, 3);
-    const points = new PointsRenderable("/points", { topic: "/points" } as BaseUserData, geometry);
+    const points = createPoints(geometry);
     expect(points.partPose(1)).toMatchObject({ position: { x: 1, y: 2, z: 3 } });
 
     geometry.attributes.position!.setX(0, NaN);
@@ -276,7 +285,7 @@ describe("PointsRenderable mesh shapes", () => {
   function setup() {
     const geometry = createGeometry("/points", THREE.DynamicDrawUsage);
     geometry.resize(3);
-    const points = new PointsRenderable("/points", { topic: "/points" } as BaseUserData, geometry);
+    const points = createPoints(geometry);
     points.syncPoints();
     const all = () => {
       const found: THREE.Object3D[] = [];

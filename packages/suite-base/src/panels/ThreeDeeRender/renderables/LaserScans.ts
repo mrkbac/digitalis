@@ -12,6 +12,7 @@ import * as THREE from "three/webgpu";
 import { SettingsTreeAction } from "@digitalis/suite";
 import {
   createGeometry,
+  createPointBuffers,
   PointsRenderable,
   DECAY_HISTORY_LIMITS,
   DECAY_LIMITED,
@@ -129,7 +130,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
         laserScan: userData.latestLaserScan,
         originalMessage: userData.latestOriginalMessage,
       },
-      geometry,
+      createPointBuffers(topic, geometry),
     );
 
     this.#latest = {
