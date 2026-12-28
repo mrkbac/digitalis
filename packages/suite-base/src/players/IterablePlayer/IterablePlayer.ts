@@ -1803,6 +1803,8 @@ export class IterablePlayer implements Player {
           fullyLoadedFractionRanges: this.#progress.fullyLoadedFractionRanges,
           messageCache: progress.messageCache,
           memoryInfo: {
+            // From the start, so that no row of Playback Performance appears later
+            [MEMORY_INFO_BUFFERED_MSGS]: this.#bufferImpl.getCacheSize(),
             ...this.#progress.memoryInfo,
             ...progress.memoryInfo,
           },
