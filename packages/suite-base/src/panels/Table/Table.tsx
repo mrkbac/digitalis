@@ -31,6 +31,7 @@ import { useLatest } from "@digitalis/hooks";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 import { MenuItem, Select, Typography } from "@digitalis/suite-base/ui";
 
 import classes from "./Table.module.css";
@@ -38,31 +39,6 @@ import TableCell from "./TableCell";
 import { TABLE_BUTTONS } from "./buttons";
 import { setTableRows } from "./pressedCell";
 import { CellValue, MergedColumnsType, TableFeatures, tableFeatureSet } from "./types";
-
-type TypedArray =
-  | Int8Array
-  | Uint8Array
-  | Uint8ClampedArray
-  | Int16Array
-  | Uint16Array
-  | Int32Array
-  | Uint32Array
-  | Float32Array
-  | Float64Array;
-
-function isTypedArray(value: unknown): value is TypedArray {
-  return (
-    value instanceof Uint8Array ||
-    value instanceof Uint8ClampedArray ||
-    value instanceof Int8Array ||
-    value instanceof Uint16Array ||
-    value instanceof Int16Array ||
-    value instanceof Uint32Array ||
-    value instanceof Int32Array ||
-    value instanceof Float32Array ||
-    value instanceof Float64Array
-  );
-}
 
 const columnHelper = createColumnHelper<TableFeatures, CellValue>();
 
@@ -312,7 +288,9 @@ export default function Table({
     if (Array.isArray(value)) {
       return value.slice(start, end);
     }
-    return isTypedArray(value) ? Array.from(value.subarray(start, end)) : [value].slice(start, end);
+    return isTypedArray(value)
+      ? Array.from<number | bigint>(value.subarray(start, end))
+      : [value].slice(start, end);
   }, [value, pageIndex, pageSize]);
 
   const [expanded, setExpanded] = React.useState<ExpandedState>({});
