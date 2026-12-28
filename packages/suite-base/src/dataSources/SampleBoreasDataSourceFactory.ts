@@ -14,7 +14,7 @@ import SampleBoreasLayout from "./SampleBoreasLayout.json";
 
 // Streamed with HTTP range requests; the host must allow CORS GET/HEAD with a Range header.
 // Rebuild the file with `uv run ci/create-boreas-showcase.py`.
-const SAMPLE_URL = "https://pub-28ff7cafca60457aa0fb10e79c70ff4b.r2.dev/boreas-showcase-v2.mcap";
+const SAMPLE_URL = "https://pub-28ff7cafca60457aa0fb10e79c70ff4b.r2.dev/boreas-showcase-v3.mcap";
 
 class SampleBoreasDataSourceFactory implements IDataSourceFactory {
   public id = "sample-boreas";
@@ -25,8 +25,8 @@ class SampleBoreasDataSourceFactory implements IDataSourceFactory {
   public iconName: IDataSourceFactory["iconName"] = "FileASPX";
   public hidden = true;
   public sampleLayout = SampleBoreasLayout as IDataSourceFactory["sampleLayout"];
-  // Bump when SampleBoreasLayout.json changes so saved copies are replaced. 2: acceleration slider.
-  public sampleLayoutVersion = 2;
+  // Bump when SampleBoreasLayout.json changes so saved copies are replaced. 2: acceleration slider. 3: H.264.
+  public sampleLayoutVersion = 3;
 
   public prefetch = loadIterablePlayer;
 
@@ -45,7 +45,7 @@ class SampleBoreasDataSourceFactory implements IDataSourceFactory {
       urlParams: {},
       sourceId: this.id,
       readAheadDuration: { sec: 10, nsec: 0 },
-      // The sample's camera is H.265 foxglove.CompressedVideo, which
+      // The sample's camera is H.264 foxglove.CompressedVideo, which
       // cannot decode a P/B-frame in isolation, so on a backward seek the backfill is expanded to
       // include the preceding GOP.
       expandBackfill: expandVideoSeekBackfill,

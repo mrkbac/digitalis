@@ -1,8 +1,8 @@
 {
   "file": {
-    "url": "https://pub-28ff7cafca60457aa0fb10e79c70ff4b.r2.dev/boreas-showcase-v2.mcap",
-    "sha256": "0284c9994fb8d2ee52c68b9c873628c1f30fdeaf5d9cef588a39300d4cd0df6a",
-    "size": 308832468
+    "url": "https://pub-28ff7cafca60457aa0fb10e79c70ff4b.r2.dev/boreas-showcase-v3.mcap",
+    "sha256": "64694e3ed4a0cd9475c1ad652585fc68cb4fbb648aad16e44435594570b78d8d",
+    "size": 310694458
   },
   "container": {
     "chunk_count": 65,
@@ -27,16 +27,16 @@
       "indexed_count": 1,
       "first_log_time": "1598988240835735000",
       "last_log_time": "1598988240835735000",
-      "first_sha256": "f76dcf9fe309e751bb9deef319407aefc1195d10ac84fb1dfcba06a4df61aa8e",
+      "first_sha256": "a6f95aec607b0331ab60afe117a97086e7826c6c8c5eb80490b19a972b53eb7b",
       "fields": {
         "transforms[0].header.frame_id": "lidar",
         "transforms[0].child_frame_id": "camera",
         "transforms[0].transform.translation.x": 0.8969058610203351,
         "transforms[0].transform.translation.y": -0.03966007177591938,
         "transforms[0].transform.translation.z": -0.3481550131182626,
-        "transforms[0].transform.rotation.x": 0.5110232555374747,
-        "transforms[0].transform.rotation.y": -0.4976702530140889,
-        "transforms[0].transform.rotation.z": 0.4842919210570992,
+        "transforms[0].transform.rotation.x": 0.5110232555374749,
+        "transforms[0].transform.rotation.y": -0.49767025301408857,
+        "transforms[0].transform.rotation.z": 0.484291921057099,
         "transforms[0].transform.rotation.w": -0.5065973615837316
       }
     },
@@ -69,7 +69,7 @@
       "indexed_count": 20,
       "first_log_time": "1598988240835735000",
       "last_log_time": "1598988259835735000",
-      "first_sha256": "f1d5cee73470c314f58977f7f5e5583008cb0a741fb34f0f047150d343a58443",
+      "first_sha256": "09d0742c5e6b76b39850333313d3ac6880cd30a98749725ed451fcb4311b542a",
       "fields": {}
     },
     {
@@ -81,13 +81,13 @@
       "indexed_count": 1977,
       "first_log_time": "1598988240837812000",
       "last_log_time": "1598988260827849000",
-      "first_sha256": "6cf88ce6bc03220125764d889007a581f55aeedfc377196541a9081bfab74270",
+      "first_sha256": "3814b46bcf797c7722c255f55cd365f661194cb0ee1844d3be0443bde214a623",
       "fields": {
         "speed": 0.02712035276077625,
         "accel_long": 0.002730079599742623,
         "accel_lat": 0.0,
         "yaw_rate": 0.0,
-        "heading": 246.67123203800566,
+        "heading": 246.67123203800568,
         "roll": 0.5172233158159047
       }
     },
@@ -100,14 +100,14 @@
       "indexed_count": 1977,
       "first_log_time": "1598988240837812000",
       "last_log_time": "1598988260827849000",
-      "first_sha256": "de31370094f7e6d84d6957097a933ca47e2a0d508a875716d67cfc8562d5d10f",
+      "first_sha256": "23a5607e5504b19b115d244e1ecfe207b1e00419c2ebaebee688b1ed80c61776",
       "fields": {
         "angularVelocity.x": -0.00107221596267,
         "angularVelocity.y": -0.000858880244635,
         "angularVelocity.z": 0.00118781327859,
         "roll": 0.5172233158159047,
         "pitch": 0.07745080493754262,
-        "heading": 246.67123203800566
+        "heading": 246.67123203800568
       }
     },
     {
@@ -153,10 +153,10 @@
       "indexed_count": 246,
       "first_log_time": "1598988240918831000",
       "last_log_time": "1598988260761276000",
-      "first_sha256": "cdea15f9c209fdda27d7d9ed09da4baf53bead3bbfc5427834d04e8d55fad564",
+      "first_sha256": "86ff3559536e9085e8f3ea054b2c7943d76a16fd7d0cac74c913c2c1693c80f6",
       "fields": {
         "frame_id": "camera",
-        "format": "h265"
+        "format": "h264"
       }
     },
     {
@@ -187,11 +187,11 @@
       "indexed_count": 246,
       "first_log_time": "1598988240915831000",
       "last_log_time": "1598988260758276000",
-      "first_sha256": "1f21202fc865d3261420bf0ae4db815adf225a84e783d707763c4b32a6732f84",
+      "first_sha256": "34f1229b3c7b650500700b929f221475374bd5fc62463496e6d96bc7d2ca50ca",
       "fields": {
         "points[0].type": 2,
-        "points[0].points[0].x": 2110.533917740502,
-        "points[0].points[0].y": 1114.2557747442029,
+        "points[0].points[0].x": 2110.5339177405017,
+        "points[0].points[0].y": 1114.2557747442027,
         "points[0].outline_color.r": 0.27,
         "points[0].outline_color.g": 0.62,
         "points[0].outline_color.b": 1.0,
@@ -207,7 +207,7 @@
       "indexed_count": 79,
       "first_log_time": "1598988240919816000",
       "last_log_time": "1598988260670477000",
-      "first_sha256": "7cd30e664fd888177f0fee4f8b10bddc4903c330bae4a45e2e16b8362a9cb910",
+      "first_sha256": "bdbde355176963e7d2947c64d8ed838433b3beef1362bed30aaa73491b1bc89c",
       "fields": {
         "header.seq": 0,
         "header.frame_id": "radar",
@@ -223,7 +223,7 @@
       "indexed_count": 79,
       "first_log_time": "1598988240919816000",
       "last_log_time": "1598988260670477000",
-      "first_sha256": "3813bd882603124c8961d99ed32f155012fb00b3336259bce0684ca8dd7d0aa8",
+      "first_sha256": "cfc6d6c59daa557453f68a59b9334f578bdc31873e24b0e2b6dc4e8d21f5e80e",
       "fields": {
         "header.frame_id": "radar",
         "height": 1,
@@ -279,7 +279,7 @@
       "indexed_count": 191,
       "first_log_time": "1598988240924685000",
       "last_log_time": "1598988260732284000",
-      "first_sha256": "626147058b03db5b91f735089720c1676883ee2a2c3aee3187d4225f8f78c137",
+      "first_sha256": "d94d8fae8f432269eeb1d207e5d9a9cd32700ee14492bd8df1cf43c8e6062269",
       "fields": {
         "deletions[0].type": 1,
         "deletions[0].id": "",
