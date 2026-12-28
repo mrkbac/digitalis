@@ -15,7 +15,7 @@ import { renderToString } from "react-dom/server";
 import { initI18n } from "@digitalis/suite-base/i18n";
 
 import { PanelGuideSite, guidePageTitle, loadSiteEntries, panelSlug } from "./PanelGuideSite";
-import { fillShell, llmsText } from "./staticDocs";
+import { fillShell, llmsText, sitemap } from "./staticDocs";
 import rootPackage from "../../../../../package.json";
 
 const FONT_CSS = ["inter.css", "plex-mono.css"].map(
@@ -92,11 +92,16 @@ it("renders the static panel guide", async () => {
     return fillShell(shell, {
       title: guidePageTitle(panelTitle),
       description,
+      path: `docs/${slug ?? ""}`,
       styles: fonts + usedStyles(app),
       app,
     });
   };
 
+  // Cloudflare Pages serves `plot.html` as `plot`.
+  const slugs = entries.flatMap(({ info }) =>
+    info.hidden !== true ? [panelSlug(info.title)] : [],
+  );
   const files: Record<string, string> = {
     "docs/index.html": render(
       undefined,
@@ -104,6 +109,12 @@ it("renders the static panel guide", async () => {
       `How to use ${product}: message paths, functions and every panel.`,
     ),
     "llms.txt": llmsText(entries, product, rootPackage.homepage),
+    "sitemap.xml": sitemap(rootPackage.homepage, [
+      "",
+      "docs/",
+      ...slugs.map((slug) => `docs/${slug}`),
+    ]),
+    "robots.txt": `User-agent: *\nAllow: /\n\nSitemap: ${rootPackage.homepage}sitemap.xml\n`,
   };
   for (const { info, docs } of entries) {
     if (info.hidden !== true) {
@@ -122,6 +133,7 @@ it("renders the static panel guide", async () => {
     // Only a template for the pages above; don't deploy it.
     fs.rmSync(`${out}/docs/_shell.html`);
   }
+  expect(files["sitemap.xml"]).toContain(`<loc>${rootPackage.homepage}docs/plot</loc>`);
   // Generated from the functions themselves (message-path's modifiers.ts)
   expect(files["docs/message-paths.html"]).toContain(".@derivative");
   expect(files["docs/connect-to-a-robot.html"]).toContain("Tailscale");
