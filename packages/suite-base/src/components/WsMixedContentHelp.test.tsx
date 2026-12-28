@@ -13,6 +13,8 @@ import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import WsMixedContentHelp from "./WsMixedContentHelp";
 
 const CHROME = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36";
+const ANDROID =
+  "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36";
 const FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0";
 
 function renderHelp(userAgent: string) {
@@ -39,8 +41,11 @@ describe("WsMixedContentHelp", () => {
     expect(link).toHaveAttribute("target", "_blank");
   });
 
-  it("doesn't offer the extension in Firefox", () => {
-    renderHelp(FIREFOX);
+  it.each([
+    ["Firefox", FIREFOX],
+    ["Chrome on a phone", ANDROID],
+  ])("doesn't offer the extension in %s", (_name, userAgent) => {
+    renderHelp(userAgent);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

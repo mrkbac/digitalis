@@ -112,6 +112,11 @@ const SETTINGS = [
   { title: "liveHistory", tab: "general", keywords: ["record", "disk", "memory"] },
   { title: "localResourceFolders", tab: "general", keywords: ["urdf", "mesh", "package"] },
   { title: "agent", tab: "agent", keywords: ["ai", "model", "api key"] },
+  {
+    title: "browserExtension",
+    tab: "extensions",
+    keywords: ["chrome", "proxy", "ws://", "web store"],
+  },
   { title: "advanced", tab: "advanced", keywords: ["debug", "memory indicator", "sandbox"] },
   { title: "tailscaleServer", tab: "advanced", keywords: ["tailscale"] },
 ] as const satisfies readonly {

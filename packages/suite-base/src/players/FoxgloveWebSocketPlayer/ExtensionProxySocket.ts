@@ -6,16 +6,18 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import type { IWebSocket } from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer/protocol/protocol";
+import {
+  OPEN_TYPE,
+  PROXY_MISSING_REASON,
+  relayedUrls,
+} from "@digitalis/suite-base/players/proxyExtension";
 import { PROXY_ORIGINS, isLoopback } from "@digitalis/suite-base/players/wsProxyOrigins";
 
 // Page half of the WebSocket proxy extension in chrome-extension/. Chrome blocks an https
 // page from opening ws:// to a non-loopback host (mixed content); the extension can, so we
 // hand it a MessagePort and run the socket's traffic over that port.
 
-const OPEN_TYPE = "licht-ws-proxy:open";
 const ATTACH_TIMEOUT_MS = 1000;
-// Also sent by chrome-extension/content.js when the extension was reloaded or removed.
-export const PROXY_MISSING_REASON = "WebSocket proxy extension unavailable";
 
 type FromProxy =
   | { ev: "attached" }
@@ -71,11 +73,14 @@ export default class ExtensionProxySocket implements IWebSocket {
   public onclose: ((event: unknown) => void) | undefined = undefined;
   public onmessage: ((event: unknown) => void) | undefined = undefined;
 
+  readonly #url: string;
   #port: MessagePort;
+  #isOpen = false;
   #closed = false;
   #attachTimeout: ReturnType<typeof setTimeout>;
 
   public constructor(url: string, protocols?: string[] | string) {
+    this.#url = url;
     const channel = new MessageChannel();
     this.#port = channel.port1;
     this.#port.onmessage = (event: MessageEvent<FromProxy>) => {
@@ -126,6 +131,10 @@ export default class ExtensionProxySocket implements IWebSocket {
         break;
       case "open":
         this.protocol = msg.protocol;
+        if (!this.#isOpen) {
+          this.#isOpen = true;
+          relayedUrls.setState((urls) => [...urls, this.#url], true);
+        }
         this.onopen?.({});
         break;
       case "message":
@@ -145,6 +154,9 @@ export default class ExtensionProxySocket implements IWebSocket {
       return;
     }
     this.#closed = true;
+    if (this.#isOpen) {
+      relayedUrls.setState((urls) => urls.toSpliced(urls.indexOf(this.#url), 1), true);
+    }
     clearTimeout(this.#attachTimeout);
     // No content script answered, or it reported the extension gone (reloaded or removed)
     if (event.reason === PROXY_MISSING_REASON) {
