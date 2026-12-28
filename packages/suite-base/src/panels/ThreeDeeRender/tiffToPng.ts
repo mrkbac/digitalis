@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-/** Malformed TIFFs can make UTIF loop forever, so a decode that takes longer is abandoned. */
+/** A damaged or huge TIFF can take very long, so a decode that takes longer is abandoned. */
 export const TIFF_DECODE_TIMEOUT_MS = 10_000;
 
 /** True if `data` starts with a little-endian ("II*\0") or big-endian ("MM\0*") TIFF header. */

@@ -82,12 +82,12 @@ const useStyles = makeStyles()((theme) => ({
     paddingLeft: theme.spacing(2),
   },
   stale: {
-    color: theme.palette.text.secondary,
+    // the tooltip is dark gray in both themes: text.secondary is unreadable on it in light mode
+    opacity: 0.7,
     fontWeight: fontWeight.regular,
   },
   header: {
     gridColumn: "1/4",
-    // the tooltip is dark gray in both themes: text.secondary is unreadable on it in light mode
     opacity: 0.7,
   },
   overflow: {

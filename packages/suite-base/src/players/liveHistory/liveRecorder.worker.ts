@@ -20,7 +20,7 @@ import {
   openGrowing,
   type RecordedFile,
 } from "./liveRecordingFiles";
-import { LIVE_RECORDINGS_DIR, findLiveRecording, liveRecordingLockName } from "./liveRecordings";
+import { browserDirectory, findLiveRecording, liveRecordingLockName } from "./liveRecordings";
 
 /** fsync on this cadence; a reload keeps what was written even without it. */
 const FLUSH_INTERVAL_MS = 1000;
@@ -114,8 +114,7 @@ async function start(name: string, profile: string, source: Record<string, strin
   });
   await locked;
   try {
-    const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle(LIVE_RECORDINGS_DIR, { create: true });
+    const dir = await browserDirectory();
     const exists = await dir.getFileHandle(name).then(
       () => true,
       () => false,

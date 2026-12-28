@@ -49,6 +49,8 @@ export const useStyles = makeStyles<Partial<{ style: IndicatorStyle; backgroundC
       fontWeight: fontWeight.strong,
       letterSpacing: "-0.01em",
       fontSize: "inherit",
+      // Room for descenders: the overflow is hidden
+      lineHeight: 1.3,
       whiteSpace: "pre",
       minWidth: 0,
       overflow: "hidden",

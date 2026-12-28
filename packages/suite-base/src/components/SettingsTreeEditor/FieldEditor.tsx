@@ -36,6 +36,7 @@ import {
 } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { CloseIcon, ErrorIcon, SearchIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
@@ -310,6 +311,8 @@ function SelectField({
     setOpen(false);
     setQuery("");
   };
+
+  useBackCloses({ open, onClose: close });
 
   const hasError = !selectedOption && (!isEmpty || field.value != undefined);
   return (

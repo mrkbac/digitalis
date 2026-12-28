@@ -18,8 +18,14 @@ export type TestImage = {
   rowsPerStrip?: number;
   isPlanar?: boolean;
   photometric?: number;
+  /** Palette: all reds, then all greens, then all blues (16 bits each). */
+  colorMap?: number[];
+  /** What bands after the colors mean, 1: alpha that the colors are multiplied with. */
+  extraSamples?: number[];
   noData?: string;
   compression?: number;
+  /** 2: samples are stored as the change to the pixel before (the caller writes them that way). */
+  predictor?: number;
   compress?: (data: Uint8Array) => Uint8Array;
   isOverview?: boolean;
   /** Change the index entry of a strip or tile. */
@@ -118,6 +124,10 @@ export function writeTiff(
           ]
         : []),
       { id: 284, type: 3, values: [isPlanar ? 2 : 1] },
+      ...(image.predictor != undefined
+        ? [{ id: 317, type: 3 as const, values: [image.predictor] }]
+        : []),
+      ...(image.colorMap ? [{ id: 320, type: 3 as const, values: image.colorMap }] : []),
       ...(tileSize == undefined
         ? []
         : [
@@ -126,6 +136,7 @@ export function writeTiff(
             { id: 324, type: 4 as const, values: offsets },
             { id: 325, type: 4 as const, values: sizes },
           ]),
+      ...(image.extraSamples ? [{ id: 338, type: 3 as const, values: image.extraSamples }] : []),
       {
         id: 339,
         type: 3,
