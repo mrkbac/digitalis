@@ -96,7 +96,7 @@ describe("Simulation", () => {
       run(simulation, 60, () => {
         farthest = Math.max(farthest, Math.hypot(robot.x - before.x, robot.y - before.y));
       });
-      expect(farthest, JSON.stringify({ i, x, y, speed, turn, robot })).toBeGreaterThan(1);
+      expect({ i, isStuck: farthest < 1 }).toEqual({ i, isStuck: false });
     }
   });
 

@@ -62,7 +62,7 @@ export const liveRobotLayout: LayoutData = {
         calibrationTopic: "/camera/camera_info",
       },
     },
-    "Teleop!drive": { topic: "/cmd_vel" },
+    "Teleop!drive": { topic: "/cmd_vel", gamepad: false },
     "Gauge!battery": {
       path: "/battery.percentage.@mul(100)",
       minValue: 0,
@@ -114,7 +114,7 @@ export const liveRobotLayout: LayoutData = {
           { panels: ["StateTransitions!state"] },
           { panels: ["Plot!speed"] },
         ],
-        sizes: [31, 37, 12, 20],
+        sizes: [28, 41, 12, 19],
       },
     ],
     sizes: [62, 38],
