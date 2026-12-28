@@ -4,11 +4,6 @@
   "license": "MIT",
   "private": true,
   "main": "./src/index.ts",
-  "files": [
-    "dist",
-    "src",
-    "LICENSE"
-  ],
   "devDependencies": {
     "@types/lodash-es": "^4"
   },

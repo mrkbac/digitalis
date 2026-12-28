@@ -3,15 +3,6 @@
   "description": "Incubation area for code that may be released under future @digitalis packages",
   "license": "MPL-2.0",
   "private": true,
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/mrkbac/digitalis.git"
-  },
-  "author": {
-    "name": "Lichtblick",
-    "email": "lichtblick@bmwgroup.com"
-  },
-  "homepage": "https://github.com/lichtblick-suite",
   "dependencies": {
     "@foxglove/comlink": "4.4.3",
     "async-mutex": "0.5.0",

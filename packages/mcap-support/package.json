@@ -3,20 +3,7 @@
   "description": "Common schema and message parsing logic for use with MCAP and related protocols",
   "license": "MPL-2.0",
   "private": true,
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/mrkbac/digitalis.git"
-  },
-  "author": {
-    "name": "Lichtblick",
-    "email": "lichtblick@bmwgroup.com"
-  },
-  "homepage": "https://github.com/lichtblick-suite",
   "main": "./src/index.ts",
-  "files": [
-    "dist",
-    "src"
-  ],
   "devDependencies": {
     "@foxglove/cdr": "3.5.1"
   },

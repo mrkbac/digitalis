@@ -2,18 +2,7 @@
   "name": "@digitalis/suite-base",
   "description": "Core components of Digitalis",
   "private": true,
-  "productName": "Digitalis",
-  "productDescription": "Digitalis",
   "license": "MPL-2.0",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/lichtblick-suite/lichtblick/tree/main/packages/suite-base"
-  },
-  "author": {
-    "name": "Lichtblick",
-    "email": "lichtblick@bmwgroup.com"
-  },
-  "homepage": "https://github.com/lichtblick-suite",
   "main": "./src/index.ts",
   "sideEffects": [
     "*.css",
