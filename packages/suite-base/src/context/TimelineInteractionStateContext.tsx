@@ -14,6 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import type { Time } from "@foxglove/rostime";
 import { createContext, useCallback } from "react";
 import { StoreApi } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
@@ -37,6 +38,21 @@ export type SyncBounds = {
 /** Visible bounds in seconds from the start of the playback timeline. */
 export type PanelTimeRange = { min: number; max: number };
 
+/** Moments a panel is about, such as the changes of a state, for the playback bar to step by. */
+export type PanelStepMoments = {
+  /** Names them when they are about one thing, e.g. a message path. */
+  label: string | undefined;
+  /** The closest one after (or before) `from`; waits a moment for data still loading. */
+  find: (
+    from: Time,
+    direction: "forward" | "backward",
+    signal: AbortSignal,
+  ) => Promise<Time | undefined>;
+};
+
+/** What the user pinned the steps to: a topic's messages, or the moments of a panel. */
+export type PinnedStep = { topic: string } | { panelId: string };
+
 /**
  * The TimelineInteractionStateStore manages state related to dynamic user interactions with data in the app.
  * Things like the hovered time value and global bounds for plots are managed here.
@@ -54,11 +70,15 @@ export type TimelineInteractionStateStore = Immutable<{
   /** Topic each panel is about, if it is about one: the playback bar steps by its messages. */
   panelStepTopics: ReadonlyMap<string, string>;
 
-  /** Topic to step by whichever panel is focused, if the user pinned one. */
-  pinnedStepTopic: string | undefined;
+  /** Moments of the panels that have such, which the playback bar steps by instead. */
+  panelStepMoments: ReadonlyMap<string, PanelStepMoments>;
+
+  /** What to step by whichever panel is focused, if the user pinned something. */
+  pinnedStep: PinnedStep | undefined;
 
   setPanelStepTopic: (panelId: string, topic: string | undefined) => void;
-  setPinnedStepTopic: (topic: string | undefined) => void;
+  setPanelStepMoments: (panelId: string, moments: PanelStepMoments | undefined) => void;
+  setPinnedStep: (step: PinnedStep | undefined) => void;
 
   setFocusedPanel: (panelId: string) => void;
   clearFocusedPanel: (panelId: string) => void;
