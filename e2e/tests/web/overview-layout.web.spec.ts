@@ -30,4 +30,5 @@ test("a recording opens with panels that fit it, and an own layout only gets an 
   await expect(page.getByText("three-panels-layout", { exact: true })).toBeVisible();
   // The start layout follows recordings, so the offer needs no new one
   await expect(page.getByText("Default", { exact: true })).toBeVisible();
+  await expect(page.getByText("Overview", { exact: true })).toBeHidden();
 });
