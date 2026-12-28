@@ -14,6 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+// The stats are updated in place and drawn once per tick: React Compiler would keep the first ones.
+"use no memo";
+
 import { subtract as subtractTimes, toSec } from "@foxglove/rostime";
 import { Typography } from "@mui/material";
 import React, { ReactElement, useContext, useEffect, useReducer, useRef } from "react";

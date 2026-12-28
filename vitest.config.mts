@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { rspack } from "@rspack/core";
 import fs from "node:fs";
 import path from "node:path";
 import { Plugin } from "vite";
@@ -31,6 +32,32 @@ function testAssets(): Plugin {
   };
 }
 
+/** The same files as REACT_COMPILER_DIR in packages/suite-base/rspack.ts */
+const reactCompilerDir = path.join(suiteBaseSrc, "panels") + path.sep;
+
+/** Compiles the panels with React Compiler, as the app's build does, so the tests run that code. */
+function reactCompiler(): Plugin {
+  return {
+    name: "react-compiler",
+    enforce: "pre",
+    async transform(source, id) {
+      if (!id.startsWith(reactCompilerDir) || !/(?<!\.(?:test|stories))\.tsx?$/.test(id)) {
+        return undefined;
+      }
+      const { code, map } = await rspack.experiments.swc.transform(source, {
+        filename: id,
+        sourceMaps: true,
+        jsc: {
+          parser: { syntax: "typescript", tsx: id.endsWith("x") },
+          target: "es2022",
+          transform: { react: { runtime: "automatic" }, reactCompiler: true },
+        },
+      });
+      return { code, map };
+    },
+  };
+}
+
 const suiteBaseAlias = [
   { find: /^.*\.svg$/, replacement: path.join(suiteBaseSrc, "test/mocks/MockSvg.tsx") },
   { find: /^.*\.(glb|md|png)$/, replacement: path.join(suiteBaseSrc, "test/mocks/fileMock.ts") },
@@ -44,7 +71,7 @@ const suiteBaseAlias = [
 
 const project = (name: string, test: InlineConfig) =>
   defineProject({
-    plugins: [testAssets()],
+    plugins: [testAssets(), reactCompiler()],
     resolve: { alias: suiteBaseAlias },
     test: {
       name,

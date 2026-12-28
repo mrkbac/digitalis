@@ -69,15 +69,24 @@ function decoderSrcAliases(): Record<string, string> {
 }
 
 /**
+ * What React Compiler compiles: the panels, which render again on every playback frame. They load
+ * on demand, so the code it adds doesn't slow down startup. Compiling the rest of the app too made
+ * the startup code 5% larger without making playback any faster.
+ */
+export const REACT_COMPILER_DIR = path.join(import.meta.dirname, "src", "panels") + path.sep;
+
+/**
  * Transpiles TypeScript/TSX with Rspack's built-in SWC loader (type checking runs separately with
  * `pnpm typecheck`). `refresh` enables React Fast Refresh for the dev server.
  */
 export function swcRule({
   isDev,
   refresh = false,
+  reactCompiler = false,
 }: {
   isDev: boolean;
   refresh?: boolean;
+  reactCompiler?: boolean;
 }): RuleSetRule {
   return {
     test: /\.tsx?$/,
@@ -90,6 +99,7 @@ export function swcRule({
         target: "es2022",
         transform: {
           react: { runtime: "automatic", development: isDev, refresh },
+          reactCompiler,
         },
       },
     },
@@ -202,8 +212,14 @@ export function makeConfig(
           parser: { url: false },
         },
         {
-          ...swcRule({ isDev, refresh: isServe }),
           resourceQuery: { not: [/raw/] },
+          oneOf: [
+            {
+              ...swcRule({ isDev, refresh: isServe, reactCompiler: true }),
+              include: REACT_COMPILER_DIR,
+            },
+            swcRule({ isDev, refresh: isServe }),
+          ],
         },
         {
           // "?raw" imports are used to load the original un-modified source

@@ -113,6 +113,8 @@ function ProfileChart({ profile }: { profile: ProfileSeries }): React.JSX.Elemen
 
 /** Tool picker and result list for the 3D panel's measurement tool */
 export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.Element {
+  // Renders what `tool` holds, which changes in place: React Compiler would keep the first list.
+  "use no memo";
   const { classes, cx } = useStyles();
   const { t } = useTranslation("threeDee");
   const tool = renderer.measurementTool;
