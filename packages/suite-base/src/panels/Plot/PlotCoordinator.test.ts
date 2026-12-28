@@ -2103,6 +2103,23 @@ describe("PlotCoordinator", () => {
       expect(result).toBe(-1);
     });
 
+    it("ignores the chart's stand-in time axis until the recording's range is known", async () => {
+      plotCoordinator["isTimeseriesPlot"] = true;
+      const axis = { left: 0, right: 100, min: 0 };
+      renderer.updateDatasets.mockResolvedValue({ x: { ...axis, max: 1 } });
+      await plotCoordinator["dispatchRender"]();
+      await plotCoordinator["dispatchDatasetsRender"]([]);
+
+      expect(plotCoordinator.getXValueAtPixel(50)).toBe(-1);
+
+      plotCoordinator["datasetRange"] = { min: 0, max: 10 };
+      renderer.updateDatasets.mockResolvedValue({ x: { ...axis, max: 10 } });
+      await plotCoordinator["dispatchRender"]();
+      await plotCoordinator["dispatchDatasetsRender"]([]);
+
+      expect(plotCoordinator.getXValueAtPixel(50)).toBe(5);
+    });
+
     it("should return -1 when pixelRange is zero or negative", () => {
       plotCoordinator["latestXScale"] = buildXScale({
         left: 50,
