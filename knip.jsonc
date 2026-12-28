@@ -62,7 +62,6 @@
       "ignoreDependencies": [
         // ProvidePlugin
         "buffer",
-        "@svgr/webpack",
         "css-loader",
         "style-loader",
         // Loaded by `@tiptap/react/menus`; @tiptap/react lists it only as optional
