@@ -42,6 +42,31 @@ describe("H264", () => {
     expect(findNextStartCode(NALU2, 15)).toBe(14);
   });
 
+  it("findNextStartCode agrees with a byte-by-byte search for every short input", () => {
+    const naiveSearch = (data: number[], start: number) => {
+      for (let i = start; i < data.length - 3; i++) {
+        const [a, b, c, d] = data.slice(i, i + 4);
+        if (a === 0 && b === 0 && (c === 1 || (c === 0 && d === 1))) {
+          return i;
+        }
+      }
+      return data.length;
+    };
+    // Bytes 0, 1 and 2 stand for every case the search tells apart
+    const mismatches: unknown[] = [];
+    for (let length = 0; length <= 8; length++) {
+      for (let n = 0; n < 3 ** length; n++) {
+        const data = Array.from({ length }, (_v, i) => Math.floor(n / 3 ** i) % 3);
+        for (let start = 0; start <= length + 1; start++) {
+          if (findNextStartCode(new Uint8Array(data), start) !== naiveSearch(data, start)) {
+            mismatches.push({ data, start });
+          }
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
   it("findNextStartCodeEnd", () => {
     const NALU1 = new Uint8Array([0x00, 0x00, 0x00, 0x01, 0x02, 0x03]);
 
@@ -104,6 +129,76 @@ describe("H264", () => {
       codec: "avc1.64001E",
       codedWidth: 640,
       codedHeight: 368,
+    });
+  });
+
+  describe("ParseDecoderConfig with a sample aspect ratio", () => {
+    /** SPS of a 1440x1080 video, coded as 1440x1088 with 8 cropped rows */
+    function spsWithSampleAspectRatio(
+      sarWidth: number,
+      sarHeight: number,
+      { interlaced = false } = {},
+    ): Uint8Array {
+      const ue = (value: number) => {
+        const bits = (value + 1).toString(2);
+        return "0".repeat(bits.length - 1) + bits;
+      };
+      const u = (value: number, width: number) => value.toString(2).padStart(width, "0");
+      const bits = [
+        u(0x67, 8), // NAL header
+        u(66, 8), // profile_idc
+        u(0, 8), // constraint flags
+        u(40, 8), // level_idc
+        ue(0), // seq_parameter_set_id
+        ue(0), // log2_max_frame_num_minus4
+        ue(2), // pic_order_cnt_type
+        ue(1), // max_num_ref_frames
+        "0", // gaps_in_frame_num_value_allowed_flag
+        ue(1440 / 16 - 1), // pic_width_in_mbs_minus1
+        ue(1088 / (interlaced ? 32 : 16) - 1), // pic_height_in_map_units_minus1
+        interlaced ? "00" : "1", // frame_mbs_only_flag, mb_adaptive_frame_field_flag
+        "1", // direct_8x8_inference_flag
+        "1", // frame_cropping_flag
+        ue(0), // left
+        ue(0), // right
+        ue(0), // top
+        ue(interlaced ? 2 : 4), // bottom, in units of 2 rows (of a field if interlaced)
+        "1", // vui_parameters_present_flag
+        "1", // aspect_ratio_info_present_flag
+        u(255, 8), // aspect_ratio_idc: Extended_SAR
+        u(sarWidth, 16),
+        u(sarHeight, 16),
+        "00000", // no overscan, video signal, chroma location, timing or HRD info
+        "1", // stop bit
+      ].join("");
+      const bytes = bits.match(/.{1,8}/g)!.map((byte) => parseInt(byte.padEnd(8, "0"), 2));
+      return new Uint8Array([0, 0, 0, 1, ...bytes]);
+    }
+
+    it("keeps the display width above 0 for extremely narrow pixels", () => {
+      const config = H264.ParseDecoderConfig(spsWithSampleAspectRatio(1, 65535));
+      expect(config).toMatchObject({ displayAspectWidth: 1, displayAspectHeight: 1080 });
+    });
+
+    it.each([false, true])(
+      "bases the display size on the visible picture, without the padding rows (interlaced: %s)",
+      (interlaced) => {
+        expect(H264.ParseDecoderConfig(spsWithSampleAspectRatio(4, 3, { interlaced }))).toEqual({
+          codec: "avc1.420028",
+          codedWidth: 1440,
+          codedHeight: 1088,
+          displayAspectWidth: 1920,
+          displayAspectHeight: 1080,
+        });
+      },
+    );
+
+    it.each([
+      [1, 1],
+      [4, 0],
+    ])("sets no display size for %i:%i", (sarWidth, sarHeight) => {
+      const config = H264.ParseDecoderConfig(spsWithSampleAspectRatio(sarWidth, sarHeight));
+      expect(config).toEqual({ codec: "avc1.420028", codedWidth: 1440, codedHeight: 1088 });
     });
   });
 
