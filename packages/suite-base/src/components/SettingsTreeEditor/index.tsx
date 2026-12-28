@@ -135,7 +135,6 @@ export default function SettingsTreeEditor({
             variant="filled"
             onChange={handleFilterChange}
             value={filterText}
-            className={classes.textField}
             fullWidth
             placeholder={t("searchPanelSettings")}
             slotProps={{

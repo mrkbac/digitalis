@@ -253,10 +253,6 @@ export function ModelPicker({
           aria-label={t("model")}
           slotProps={{
             ...params.slotProps,
-            input: {
-              ...params.slotProps.input,
-              disableUnderline: true,
-            },
           }}
         />
       )}

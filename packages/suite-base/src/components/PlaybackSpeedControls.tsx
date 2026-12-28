@@ -314,7 +314,6 @@ export default function PlaybackSpeedControls(): React.JSX.Element {
           </IconButton>
         </Stack>
         <ToggleButtonGroup
-          exclusive
           fullWidth
           size="small"
           color="primary"

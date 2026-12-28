@@ -114,7 +114,6 @@ export function MessageEditor(props: Props): React.JSX.Element {
         <Tooltip title={formAvailable ? "" : "No message definition available for a form"}>
           <ToggleButtonGroup
             size="small"
-            exclusive
             value={formAvailable ? mode : "json"}
             disabled={!formAvailable}
             onChange={(_event, newMode: MessageEditorMode | null) => {

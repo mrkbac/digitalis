@@ -7,7 +7,6 @@ import {
   type HTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
-  type ReactElement,
   type ReactNode,
   type SyntheticEvent,
   useEffect,
@@ -42,14 +41,12 @@ export function Alert({
   action,
   children,
   className,
-  closeText = "Close",
   onClose,
   severity = "success",
   variant = "standard",
   ...rest
 }: Omit<PaperProps, "variant"> & {
   action?: ReactNode;
-  closeText?: string;
   /** Shows a button to close it. */
   onClose?: (event: MouseEvent<HTMLElement>) => void;
   severity?: StatusColor;
@@ -72,8 +69,8 @@ export function Alert({
             <IconButton
               size="small"
               color="inherit"
-              aria-label={closeText}
-              title={closeText}
+              aria-label="Close"
+              title="Close"
               onClick={onClose}
             >
               <CloseIcon fontSize="small" />
@@ -93,7 +90,7 @@ export type ChipProps = Omit<ComponentPropsWithRef<"div">, "color" | "children">
   /** Reacts to the pointer, even without `onClick`. */
   clickable?: boolean;
   color?: Color | "default";
-  deleteIcon?: ReactElement<{ className?: string; onClick?: (event: MouseEvent) => void }>;
+  deleteIcon?: ReactNode;
   disabled?: boolean;
   icon?: ReactNode;
   label?: ReactNode;

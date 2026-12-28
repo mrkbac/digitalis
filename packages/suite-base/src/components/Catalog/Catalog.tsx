@@ -385,7 +385,6 @@ export default function Catalog({
           <Select
             size="small"
             value={gpsTopic ?? ""}
-            displayEmpty
             onChange={(event) => {
               setGpsTopic(event.target.value === "" ? undefined : event.target.value);
             }}
@@ -401,7 +400,6 @@ export default function Catalog({
         {viewProp == undefined && section === "recordings" && (
           <ToggleButtonGroup
             size="small"
-            exclusive
             value={view}
             onChange={(_event, value: "list" | "grid" | "map" | null) => {
               if (value) {
@@ -435,7 +433,6 @@ export default function Catalog({
         <div className={classes.header}>
           <ToggleButtonGroup
             size="small"
-            exclusive
             value={section}
             aria-label={t("catalogSections")}
             onChange={(_event, value: CatalogSection | null) => {
@@ -470,7 +467,6 @@ export default function Catalog({
           {section === "timeline" && absoluteRange && relativeRange && (
             <ToggleButtonGroup
               size="small"
-              exclusive
               value={clock}
               aria-label={t("timelineClock")}
               onChange={(_event, value: TimelineClock | null) => {

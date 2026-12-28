@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useSnackbar } from "notistack";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -29,6 +28,7 @@ import {
   ListItemText,
   Typography,
 } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { DeleteIcon } from "@digitalis/theme/src/icons";
 
@@ -67,7 +67,6 @@ function RestoreDialog({
   onClose: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("layoutRestore");
-  const { enqueueSnackbar } = useSnackbar();
   // Once per opened dialog: a list that changes under the pointer invites a wrong click.
   const [loadOnce] = useState(() => load);
   const rows = useAsync(loadOnce, [loadOnce]);
@@ -88,10 +87,10 @@ function RestoreDialog({
     try {
       await run();
       setErased((previous) => new Set(previous).add(key));
-      enqueueSnackbar(done, { variant: "success" });
+      showToast(done, { variant: "success" });
     } catch (error) {
       log.error(error);
-      enqueueSnackbar(toError(error).message, { variant: "error" });
+      showToast(toError(error).message, { variant: "error" });
     }
     setIsBusy(false);
   };
@@ -101,14 +100,14 @@ function RestoreDialog({
     try {
       const isHere = await row.restore();
       if (isHere) {
-        enqueueSnackbar(t("restored", { name: row.name }), { variant: "success" });
+        showToast(t("restored", { name: row.name }), { variant: "success" });
       } else {
-        enqueueSnackbar(t("restoredOnServer", { name: row.name }), { variant: "warning" });
+        showToast(t("restoredOnServer", { name: row.name }), { variant: "warning" });
       }
       onClose();
     } catch (error) {
       log.error(error);
-      enqueueSnackbar(toError(error).message, { variant: "error" });
+      showToast(toError(error).message, { variant: "error" });
       setIsBusy(false);
     }
   };

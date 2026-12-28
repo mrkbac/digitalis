@@ -111,7 +111,6 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
     <Paper className={classes.root} elevation={4} data-testid="measure-panel">
       <ToggleButtonGroup
         size="small"
-        exclusive
         value={tool.kind}
         onChange={(_event, kind: MeasureKind | null) => {
           if (kind) {
@@ -138,7 +137,6 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
           size="small"
           variant="standard"
           fullWidth
-          displayEmpty
           value={tool.resultFrameId ?? DISPLAY_FRAME}
           onChange={(event) => {
             const value = event.target.value;

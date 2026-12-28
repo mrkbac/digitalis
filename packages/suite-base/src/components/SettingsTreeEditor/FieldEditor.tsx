@@ -298,7 +298,6 @@ function SelectField({
     <Select
       className={cx(hasError && classes.error)}
       size="small"
-      displayEmpty
       fullWidth
       disabled={field.disabled}
       data-testid="FieldEditor-Select"
@@ -483,7 +482,6 @@ function FieldInput({
           className={classes.styledToggleButtonGroup}
           fullWidth
           value={field.value ?? UNDEFINED_SENTINEL_VALUE}
-          exclusive
           disabled={field.disabled}
           size="small"
           onChange={(_event, value) => {
@@ -566,7 +564,6 @@ function FieldInput({
           className={classes.styledToggleButtonGroup}
           fullWidth
           value={field.value ?? false}
-          exclusive
           disabled={field.disabled}
           size="small"
           onChange={(_event, value) => {

@@ -17,7 +17,6 @@
 import { add as addTimes, fromSec, subtract as subtractTimes, toSec } from "@foxglove/rostime";
 import { produce } from "immer";
 import * as _ from "lodash-es";
-import { useSnackbar } from "notistack";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -52,6 +51,7 @@ import formatMessage from "@digitalis/suite-base/panels/Log/formatMessages";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { Alert, Button, Divider, LinearProgress } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 
 import LogList, { LogListApi, LogListProps } from "./LogList";
@@ -178,7 +178,6 @@ export function PlayheadLogList(
 }
 
 const LogPanel = React.memo(({ config, saveConfig }: Props) => {
-  const { enqueueSnackbar } = useSnackbar();
   const { topics } = useDataSourceInfo();
   const {
     minLogLevel,
@@ -267,17 +266,17 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
   const copy = useCallback(
     async (lines: string[]) => {
       if (lines.length === 0) {
-        enqueueSnackbar(t("nothingToCopy"), { variant: "warning" });
+        showToast(t("nothingToCopy"), { variant: "warning" });
         return;
       }
       try {
         await clipboard.copy(lines.join("\n"));
-        enqueueSnackbar(t("logsCopied"), { variant: "success" });
+        showToast(t("logsCopied"), { variant: "success" });
       } catch (error) {
         console.warn(error);
       }
     },
-    [enqueueSnackbar, t],
+    [t],
   );
 
   const copyRow = useCallback(

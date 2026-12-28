@@ -7,7 +7,6 @@ import "@testing-library/jest-dom/vitest";
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { useSnackbar } from "notistack";
 import type { Mock } from "vitest";
 
 import { ExtensionDetails } from "@digitalis/suite-base/components/ExtensionDetails";
@@ -17,10 +16,9 @@ import {
   useExtensionMarketplace,
 } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
-vi.mock("notistack", () => ({
-  useSnackbar: vi.fn(),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", () => ({
   useExtensionCatalog: vi.fn(),
@@ -31,7 +29,6 @@ vi.mock("@digitalis/suite-base/context/ExtensionMarketplaceContext", () => ({
 }));
 
 describe("ExtensionDetails Component", () => {
-  const mockEnqueueSnackbar = vi.fn();
   const mockInstallExtensions = vi.fn();
   const mockUninstallExtension = vi.fn();
   const mockGetMarkdown = vi.fn();
@@ -41,7 +38,6 @@ describe("ExtensionDetails Component", () => {
   });
 
   beforeEach(() => {
-    (useSnackbar as Mock).mockReturnValue({ enqueueSnackbar: mockEnqueueSnackbar });
     (useExtensionCatalog as Mock).mockImplementation((selector) => {
       const mockExtensionCatalog = {
         installExtensions: mockInstallExtensions,
@@ -145,7 +141,7 @@ describe("ExtensionDetails Component", () => {
       fireEvent.click(screen.getByText("Install"));
 
       await waitFor(() => {
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
+        expect(showToast).toHaveBeenCalledWith(
           expect.stringMatching(/different extension \(other\.thing\)/),
           { variant: "error" },
         );
@@ -182,7 +178,7 @@ describe("ExtensionDetails Component", () => {
       fireEvent.click(screen.getByText("Install"));
 
       await waitFor(() => {
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(expect.stringMatching(message), {
+        expect(showToast).toHaveBeenCalledWith(expect.stringMatching(message), {
           variant: "error",
         });
       });
@@ -199,7 +195,7 @@ describe("ExtensionDetails Component", () => {
       fireEvent.click(screen.getByText("Install"));
 
       await waitFor(() => {
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(`Failed to install ${extension.name}`, {
+        expect(showToast).toHaveBeenCalledWith(`Failed to install ${extension.name}`, {
           variant: "error",
         });
       });
@@ -290,10 +286,9 @@ describe("ExtensionDetails Component", () => {
           mockExtension.namespace,
           mockExtension.id,
         );
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-          `${mockExtension.name} uninstalled successfully`,
-          { variant: "success" },
-        );
+        expect(showToast).toHaveBeenCalledWith(`${mockExtension.name} uninstalled successfully`, {
+          variant: "success",
+        });
       });
     });
 
@@ -327,7 +322,7 @@ describe("ExtensionDetails Component", () => {
       fireEvent.click(uninstallButton);
 
       await waitFor(() => {
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith("Uninstall failed", { variant: "error" });
+        expect(showToast).toHaveBeenCalledWith("Uninstall failed", { variant: "error" });
       });
     });
 
@@ -340,7 +335,7 @@ describe("ExtensionDetails Component", () => {
       fireEvent.click(uninstallButton);
 
       await waitFor(() => {
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith("Failed to uninstall extension", {
+        expect(showToast).toHaveBeenCalledWith("Failed to uninstall extension", {
           variant: "error",
         });
       });
@@ -367,10 +362,9 @@ describe("ExtensionDetails Component", () => {
       await mockUninstallExtension.mock.results[0]?.value;
 
       // The uninstall finished, so it is still announced
-      expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-        `${mockExtension.name} uninstalled successfully`,
-        { variant: "success" },
-      );
+      expect(showToast).toHaveBeenCalledWith(`${mockExtension.name} uninstalled successfully`, {
+        variant: "success",
+      });
     });
   });
 });

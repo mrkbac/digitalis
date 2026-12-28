@@ -7,14 +7,14 @@
 
 import cx from "clsx";
 import { HTMLAttributes, PropsWithChildren, Ref } from "react";
-import { TransitionStatus } from "react-transition-group";
 
 import classes from "./PanelRoot.module.css";
+import type { FullscreenState } from "./useFullscreenState";
 
 export const PANEL_ROOT_CLASS_NAME = "LichtblickPanelRoot-root";
 
 type PanelRootProps = {
-  fullscreenState: TransitionStatus;
+  fullscreenState: FullscreenState;
   selected: boolean;
   sourceRect: DOMRectReadOnly | undefined;
   hasFullscreenDescendant: boolean;

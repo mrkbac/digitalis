@@ -19,7 +19,6 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Transition } from "react-transition-group";
 
 import { useLatest, useMountedState, useShallowMemo } from "@digitalis/hooks";
 import { Time } from "@digitalis/suite";
@@ -53,6 +52,7 @@ import {
   PanelStatics,
   GenericPanelProps,
 } from "@digitalis/suite-base/components/types";
+import { useFullscreenState } from "@digitalis/suite-base/components/useFullscreenState";
 import {
   useCurrentLayoutActions,
   useSelectedPanels,
@@ -437,6 +437,15 @@ export default function Panel<
       },
       [parentPanelContext],
     );
+    const fullscreenState = useFullscreenState({
+      isFullscreen: fullscreen,
+      root: panelRootRef,
+      // As long as the transition in PanelRoot
+      exitDuration: theme.transitions.duration.shorter,
+      onExited: () => {
+        setHasFullscreenDescendant(false);
+      },
+    });
 
     const {
       isDragging,
@@ -711,70 +720,56 @@ export default function Panel<
         <PanelContext.Provider value={panelContextValue}>
           <KeyListener global keyUpHandlers={keyUpHandlers} keyDownHandlers={keyDownHandlers} />
           {isFullscreen && <KeyListener global keyDownHandlers={fullScreenKeyHandlers} />}
-          <Transition
-            in={fullscreen}
-            onExited={() => {
-              setHasFullscreenDescendant(false);
-            }}
-            nodeRef={panelRootRef}
-            timeout={{
-              // match to transition duration inside PanelRoot
-              exit: theme.transitions.duration.shorter,
-            }}
+          <PanelRoot
+            onClick={onPanelRootClick}
+            onPointerDownCapture={focusPanel}
+            onWheelCapture={focusPanel}
+            onFocusCapture={focusPanel}
+            hasFullscreenDescendant={hasFullscreenDescendant}
+            fullscreenState={fullscreenState}
+            sourceRect={fullscreenSourceRect}
+            selected={(isSelected && !narrow) || (isDragging && isValidTarget && isOver)}
+            data-testid={cx("panel-mouseenter-container", childId)}
+            data-panel-id={childId}
+            ref={panelRootCallbackRef}
           >
-            {(fullscreenState) => (
-              <PanelRoot
-                onClick={onPanelRootClick}
-                onPointerDownCapture={focusPanel}
-                onWheelCapture={focusPanel}
-                onFocusCapture={focusPanel}
-                hasFullscreenDescendant={hasFullscreenDescendant}
-                fullscreenState={fullscreenState}
-                sourceRect={fullscreenSourceRect}
-                selected={(isSelected && !narrow) || (isDragging && isValidTarget && isOver)}
-                data-testid={cx("panel-mouseenter-container", childId)}
-                data-panel-id={childId}
-                ref={panelRootCallbackRef}
-              >
-                {!isFullscreen && (
-                  <PanelOverlay
-                    {...panelOverlayProps}
-                    ref={(el) => {
-                      quickActionsOverlayRef.current = el;
-                      return connectDragHandle?.(el);
-                    }}
-                  />
-                )}
-
-                <PanelErrorBoundary
-                  onRemovePanel={removePanel}
-                  onResetPanel={resetPanel}
-                  onLogError={logRenderError}
-                >
-                  {panelBody}
-                </PanelErrorBoundary>
-                {/* Containers hold panels that show it themselves */}
-                {needsPlayer && <PanelPlayerState />}
-                {process.env.NODE_ENV !== "production" && (
-                  <div className={classes.perfInfo} ref={perfInfo} />
-                )}
-
-                {showLogs ? (
-                  <PanelLogs
-                    logs={logs}
-                    initialHeight={loadPanelLogsHeight()}
-                    onClose={() => {
-                      setShowLogs(false);
-                    }}
-                    onClear={() => {
-                      setLogs([]);
-                    }}
-                    onHeightChange={savePanelLogsHeight}
-                  />
-                ) : undefined}
-              </PanelRoot>
+            {!isFullscreen && (
+              <PanelOverlay
+                {...panelOverlayProps}
+                ref={(el) => {
+                  quickActionsOverlayRef.current = el;
+                  return connectDragHandle?.(el);
+                }}
+              />
             )}
-          </Transition>
+
+            <PanelErrorBoundary
+              onRemovePanel={removePanel}
+              onResetPanel={resetPanel}
+              onLogError={logRenderError}
+            >
+              {panelBody}
+            </PanelErrorBoundary>
+            {/* Containers hold panels that show it themselves */}
+            {needsPlayer && <PanelPlayerState />}
+            {process.env.NODE_ENV !== "production" && (
+              <div className={classes.perfInfo} ref={perfInfo} />
+            )}
+
+            {showLogs ? (
+              <PanelLogs
+                logs={logs}
+                initialHeight={loadPanelLogsHeight()}
+                onClose={() => {
+                  setShowLogs(false);
+                }}
+                onClear={() => {
+                  setLogs([]);
+                }}
+                onHeightChange={savePanelLogsHeight}
+              />
+            ) : undefined}
+          </PanelRoot>
         </PanelContext.Provider>
       </Profiler>
     );

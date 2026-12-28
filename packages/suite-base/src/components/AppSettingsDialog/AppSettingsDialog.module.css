@@ -95,15 +95,11 @@
     min-height: auto;
     padding-top: 12px;
     padding-bottom: 12px;
-  }
-}
 
-.indicator {
-  @media (min-width:600px) {
-    right: 0;
-    width: 100%;
-    background-color: var(--action-hover);
-    border-radius: var(--radius-control);
+    &:global(.ui-selected) {
+      background: var(--action-hover);
+      border-radius: var(--radius-control);
+    }
   }
 }
 

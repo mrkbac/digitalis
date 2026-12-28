@@ -131,6 +131,10 @@
     .ui-DialogContent + & {
       padding-top: 0;
     }
+
+    > .ui-FormControlLabel {
+      margin-left: 0;
+    }
   }
 
   .ui-Drawer {

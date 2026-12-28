@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import * as _ from "lodash-es";
-import { useSnackbar } from "notistack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -42,6 +41,7 @@ import {
   personalLayoutCopy,
 } from "@digitalis/suite-base/services/ILayoutStorage";
 import { Alert, Button, Divider, IconButton, MenuItem } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { AddIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
@@ -61,7 +61,6 @@ export default function LayoutBrowser({
   currentDateForStorybook?: Date;
 }>): React.JSX.Element {
   const { t } = useTranslation("layoutTemplates");
-  const { enqueueSnackbar } = useSnackbar();
   const layoutManager = useLayoutManager();
   const [prompt, promptModal] = usePrompt();
   const organization = useOrganization();
@@ -184,7 +183,7 @@ export default function LayoutBrowser({
         }
         dispatch({ type: "shift-multi-action" });
       } catch (err: unknown) {
-        enqueueSnackbar(`Error processing layouts: ${toError(err).message}`, {
+        showToast(`Error processing layouts: ${toError(err).message}`, {
           variant: "error",
         });
         dispatch({ type: "clear-multi-action" });
@@ -194,7 +193,7 @@ export default function LayoutBrowser({
     processAction().catch((err: unknown) => {
       log.error(err);
     });
-  }, [dispatch, enqueueSnackbar, layoutManager, state.multiAction]);
+  }, [dispatch, layoutManager, state.multiAction]);
 
   useEffect(() => {
     const listener = () => void reloadLayouts();

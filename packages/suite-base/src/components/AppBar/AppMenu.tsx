@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useSnackbar } from "notistack";
 import { ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -28,6 +27,7 @@ import { useInstallPrompt } from "@digitalis/suite-base/hooks/useInstallPrompt";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { checkForServiceWorkerUpdate } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 import { Divider, ListSubheader, MenuItem } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { AppMenuProps } from "./types";
@@ -39,7 +39,6 @@ const MENU_RECENTS_COUNT = 5;
 export function AppMenu(props: AppMenuProps): React.JSX.Element {
   const { open, handleClose, anchorEl } = props;
   const { t } = useTranslation("appBar");
-  const { enqueueSnackbar } = useSnackbar();
 
   const { recentSources, selectRecent } = usePlayerSelection();
   const exportSource = useExportSource();
@@ -70,7 +69,7 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
   const checkForUpdates = () => {
     checkForServiceWorkerUpdate()
       .then((found) => {
-        enqueueSnackbar(t(found ? "updateReady" : "noUpdateAvailable"), {
+        showToast(t(found ? "updateReady" : "noUpdateAvailable"), {
           variant: found ? "info" : "success",
           // only feedback that the manual check ran; the app bar button is the real signal
           autoHideDuration: 3000,
@@ -78,7 +77,7 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
       })
       .catch((error: unknown) => {
         console.error(error);
-        enqueueSnackbar(t("updateCheckFailed"), { variant: "error" });
+        showToast(t("updateCheckFailed"), { variant: "error" });
       });
   };
 

@@ -10,7 +10,6 @@ import type {
   MapTouchEvent,
   PointLike,
 } from "maplibre-gl";
-import { enqueueSnackbar } from "notistack";
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -48,6 +47,7 @@ import {
   Tooltip,
   Typography,
 } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -949,14 +949,14 @@ export function MapToolbar(props: Props): React.JSX.Element {
         }
         downloadFiles([createGeodataFile(data, format)]);
         if (thinnedTopics.length > 0) {
-          enqueueSnackbar(
+          showToast(
             `The file lacks some positions of ${thinnedTopics.join(", ")}: live tracks this long are thinned out.`,
             { variant: "warning" },
           );
         }
       };
       save().catch((error: unknown) => {
-        enqueueSnackbar(`The download failed: ${toError(error).message}`, { variant: "error" });
+        showToast(`The download failed: ${toError(error).message}`, { variant: "error" });
       });
     };
     const picture = (action: (png: Promise<Blob>) => Promise<void>) => () => {

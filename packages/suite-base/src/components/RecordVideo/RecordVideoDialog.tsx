@@ -127,7 +127,6 @@ function Setup(): ReactNode {
             {t("show")}
           </Typography>
           <ToggleButtonGroup
-            exclusive
             size="small"
             value={format}
             aria-label={t("show")}
@@ -184,7 +183,6 @@ function Setup(): ReactNode {
             {t("length")}
           </Typography>
           <ToggleButtonGroup
-            exclusive
             size="small"
             value={length}
             aria-label={t("length")}

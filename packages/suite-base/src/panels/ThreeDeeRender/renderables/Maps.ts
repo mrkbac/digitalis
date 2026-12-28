@@ -6,7 +6,6 @@ import { toNanoSec } from "@foxglove/rostime";
 import { t } from "i18next";
 import * as _ from "lodash-es";
 import type { ErrorEvent as MapErrorEvent, StyleSpecification } from "maplibre-gl";
-import { enqueueSnackbar } from "notistack";
 import * as THREE from "three";
 
 import Logger from "@digitalis/log";
@@ -30,6 +29,7 @@ import {
   loadSavedSources,
   rememberSource,
 } from "@digitalis/suite-base/panels/Map/savedSources";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
 import type { AnyRendererSubscription } from "../IRenderer";
 import { createBundledDracoLoader } from "../ModelCache";
@@ -722,7 +722,7 @@ export class Maps extends SceneExtension<MapRenderable> {
       if (action.payload.id === "clear-offline-maps") {
         clearMapCache().catch((error: unknown) => {
           log.warn("Could not clear the offline maps", error);
-          enqueueSnackbar("Could not clear the offline maps. Try again.", { variant: "error" });
+          showToast("Could not clear the offline maps. Try again.", { variant: "error" });
         });
         return;
       }

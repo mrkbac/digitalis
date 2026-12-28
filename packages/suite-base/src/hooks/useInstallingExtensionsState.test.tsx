@@ -5,13 +5,12 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
-import { useSnackbar } from "notistack";
-import type { Mock } from "vitest";
 
 import {
   ExtensionData,
   InstallExtensionsResult,
 } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
 import { useInstallingExtensionsState } from "./useInstallingExtensionsState";
 
@@ -35,22 +34,14 @@ vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", async () => ({
     }),
 }));
 
-vi.mock("notistack", () => ({
-  useSnackbar: vi.fn(),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 describe("useInstallingExtensionsState", () => {
   const playMock = vi.fn();
-  const enqueueSnackbar = vi.fn();
-  const closeSnackbar = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockStore.installingProgress = { installed: 0, total: 0, inProgress: false };
-    (useSnackbar as Mock).mockReturnValue({
-      enqueueSnackbar,
-      closeSnackbar,
-    });
   });
 
   const createExtensionData = (count: number): ExtensionData[] => {
@@ -88,7 +79,7 @@ describe("useInstallingExtensionsState", () => {
       });
 
       // Then
-      expect(enqueueSnackbar).toHaveBeenCalledWith(
+      expect(showToast).toHaveBeenCalledWith(
         "Successfully installed all 3 extensions.",
         expect.objectContaining({ variant: "success" }),
       );
@@ -136,8 +127,8 @@ describe("useInstallingExtensionsState", () => {
       });
 
       // Then
-      expect(enqueueSnackbar).toHaveBeenCalledWith(summary, expect.objectContaining({ variant }));
-      expect(enqueueSnackbar).toHaveBeenCalledWith(
+      expect(showToast).toHaveBeenCalledWith(summary, expect.objectContaining({ variant }));
+      expect(showToast).toHaveBeenCalledWith(
         details,
         expect.objectContaining({ variant: "error", persist: true }),
       );
@@ -174,7 +165,7 @@ describe("useInstallingExtensionsState", () => {
       expect(playMock).toHaveBeenCalled();
     });
 
-    it("should show progress snackbar when installation is in progress", () => {
+    it("should show progress toast when installation is in progress", () => {
       // Given
       const extensionsToBeInstalled = BasicBuilder.number();
       mockStore.installingProgress = {
@@ -192,12 +183,11 @@ describe("useInstallingExtensionsState", () => {
       );
 
       // Then
-      expect(enqueueSnackbar).toHaveBeenCalledWith(
+      expect(showToast).toHaveBeenCalledWith(
         `Installing ${extensionsToBeInstalled} extensions...`,
         expect.objectContaining({
           variant: "info",
           persist: true,
-          preventDuplicate: true,
         }),
       );
     });
@@ -224,7 +214,7 @@ describe("useInstallingExtensionsState", () => {
       });
 
       // Then
-      expect(enqueueSnackbar).toHaveBeenCalledWith(
+      expect(showToast).toHaveBeenCalledWith(
         `An error occurred during extension installation: ${errorMessage}`,
         expect.objectContaining({ variant: "error" }),
       );

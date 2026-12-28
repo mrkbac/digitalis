@@ -168,6 +168,12 @@
     "no-restricted-imports": [
       "error",
       {
+        "patterns": [
+          {
+            "group": ["@base-ui/react", "@base-ui/react/*"],
+            "message": "Only our own components build on Base UI. Use @digitalis/suite-base/ui."
+          }
+        ],
         "paths": [
           {
             "name": "path",
@@ -256,6 +262,7 @@
         "vitest.config.mts",
         "packages/oxlint-plugin/**",
         "packages/suite-base/cssModuleName.mts",
+        "packages/suite-base/src/ui/**",
         "packages/suite-base/rspack.ts",
         "packages/suite-web/src/rspackConfigs.ts"
       ],

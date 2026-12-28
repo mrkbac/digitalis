@@ -78,7 +78,6 @@ export type InputBaseProps = Omit<
     | "onPaste"
   > & {
     value?: unknown;
-    disableUnderline?: boolean;
     endAdornment?: ReactNode;
     error?: boolean;
     /** Looks focused, for a field that is filled in elsewhere. */
@@ -104,7 +103,6 @@ export function InputBase({
   autoFocus,
   className,
   defaultValue,
-  disableUnderline: _disableUnderline,
   disabled: disabledProp,
   endAdornment,
   error: errorProp,
@@ -281,12 +279,11 @@ export function FormControl({
 export function FormLabel({
   children,
   className,
-  component: Component = "label",
   ...rest
-}: LabelHTMLAttributes<HTMLLabelElement> & { component?: ElementType }): React.JSX.Element {
+}: LabelHTMLAttributes<HTMLLabelElement>): React.JSX.Element {
   const form = useContext(FormControlContext);
   return (
-    <Component
+    <label
       {...rest}
       className={cx(
         "ui-FormLabel",
@@ -297,7 +294,7 @@ export function FormLabel({
     >
       {children}
       {form?.required === true && <span aria-hidden> *</span>}
-    </Component>
+    </label>
   );
 }
 

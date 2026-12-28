@@ -220,7 +220,6 @@ export function OffsetEditor({
         </span>
         <ToggleButtonGroup
           size="small"
-          exclusive
           value={step}
           aria-label={t("editor.stepLabel")}
           onChange={(_event, value: AdjustStep | null) => {

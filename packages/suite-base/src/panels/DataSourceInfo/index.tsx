@@ -779,7 +779,6 @@ export function RecordingInspector({
               <div className={classes.actions}>
                 <ToggleButtonGroup
                   size="small"
-                  exclusive
                   value={tree ? "tree" : "flat"}
                   onChange={(_event, value: string | null) => {
                     if (value) {

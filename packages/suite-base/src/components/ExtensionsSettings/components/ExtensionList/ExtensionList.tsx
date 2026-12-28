@@ -14,7 +14,6 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { useSnackbar } from "notistack";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -49,6 +48,7 @@ import {
   TableSortLabel,
   Typography,
 } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { findInstalledExtension } from "@digitalis/suite-base/util/extensionMarketplace";
 import { fontWeight } from "@digitalis/theme";
 
@@ -92,7 +92,6 @@ export default function ExtensionList({
   const narrow = useNarrowWindow();
   const installedExtensions = useExtensionCatalog((state) => state.installedExtensions);
   const uninstallExtension = useExtensionCatalog((state) => state.uninstallExtension);
-  const { enqueueSnackbar } = useSnackbar();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isBulkOperating, setIsBulkOperating] = useState(false);
 
@@ -111,7 +110,7 @@ export default function ExtensionList({
     const extensionsToUninstall = selectedExtensions.filter((ext) => isExtensionInstalled(ext));
 
     if (extensionsToUninstall.length === 0) {
-      enqueueSnackbar("No installed extensions to uninstall from selection", {
+      showToast("No installed extensions to uninstall from selection", {
         variant: "info",
       });
       return;
@@ -134,25 +133,19 @@ export default function ExtensionList({
     }
 
     if (successCount > 0) {
-      enqueueSnackbar(`${successCount} extension(s) uninstalled successfully`, {
+      showToast(`${successCount} extension(s) uninstalled successfully`, {
         variant: "success",
       });
     }
     if (failCount > 0) {
-      enqueueSnackbar(`${failCount} extension(s) failed to uninstall`, {
+      showToast(`${failCount} extension(s) failed to uninstall`, {
         variant: "error",
       });
     }
 
     setIsBulkOperating(false);
     setRowSelection({});
-  }, [
-    enqueueSnackbar,
-    installedExtensions,
-    isExtensionInstalled,
-    selectedExtensions,
-    uninstallExtension,
-  ]);
+  }, [installedExtensions, isExtensionInstalled, selectedExtensions, uninstallExtension]);
 
   // Rendered inline, not as a column `cell`: flexRender mounts `cell` as a component, so a new
   // closure (on every catalog or operation change) would remount the button and drop a click

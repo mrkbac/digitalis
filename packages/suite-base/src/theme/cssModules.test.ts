@@ -61,7 +61,7 @@ function usedClasses(): { used: Map<string, Set<string> | undefined>; missing: s
   return { used, missing };
 }
 
-describe("CSS Modules", () => {
+describe("Styles", () => {
   const { used, missing } = usedClasses();
 
   it("defines every class the components use", () => {
@@ -82,6 +82,26 @@ describe("CSS Modules", () => {
     expect(unused).toEqual([]);
   });
 
+  it("draws only classes of our components that exist", () => {
+    const classNames = (source: string) => [...source.matchAll(/(?<![\w-])ui-[\w-]+/g)];
+    const scripts = files
+      .filter((file) => /(?<!\.test)\.tsx?$/.test(file))
+      .map((file) => fs.readFileSync(file, "utf8"))
+      .join("\n");
+    const names = new Set(classNames(scripts).map(([name]) => name));
+    // `ui-Button-${size}` stands for all that start like it
+    const prefixes = [...names].filter((name) => name.endsWith("-"));
+    const unknown = files
+      .filter((file) => file.endsWith(".css"))
+      .flatMap((file) =>
+        [...fs.readFileSync(file, "utf8").matchAll(/\.(ui-[\w-]+)/g)]
+          .map(([, name]) => name!)
+          .filter((name) => !names.has(name) && !prefixes.some((start) => name.startsWith(start)))
+          .map((name) => `${path.relative(packagesDir, file)}: .${name}`),
+      );
+    expect([...new Set(unknown)]).toEqual([]);
+  });
+
   it("uses only variables that the theme or a component sets", () => {
     const styles = files.filter((file) => file.endsWith(".css"));
     const css = styles.map((file) => fs.readFileSync(file, "utf8")).join("\n");
@@ -99,10 +119,6 @@ describe("CSS Modules", () => {
       "--transform-origin",
       "--collapsible-panel-height",
       "--accordion-panel-height",
-      "--active-tab-height",
-      "--active-tab-left",
-      "--active-tab-top",
-      "--active-tab-width",
     ]);
     // A variable with a fallback value may be unset
     const unset = [...css.matchAll(/var\((--[\w-]+)\)/g)]

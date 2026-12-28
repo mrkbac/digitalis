@@ -15,6 +15,7 @@ export * from "./Popover";
 export * from "./Select";
 export * from "./Table";
 export * from "./Tabs";
+export * from "./Toasts";
 export * from "./Tooltip";
 export * from "./Typography";
 export * from "./hooks";

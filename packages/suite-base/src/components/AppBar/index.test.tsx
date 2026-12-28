@@ -12,7 +12,6 @@ import userEvent from "@testing-library/user-event";
 import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPalette";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
-import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
 import {
@@ -63,7 +62,6 @@ function Wrapper({
       }}
     />,
     <AppConfigurationContext.Provider value={appConfiguration} />,
-    <StudioToastProvider />,
     <TimelineInteractionStateProvider />,
     <MockMessagePipelineProvider name="example.mcap" presence={presence} />,
     <MockCurrentLayoutProvider />,

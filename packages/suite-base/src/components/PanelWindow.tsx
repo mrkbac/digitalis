@@ -67,8 +67,12 @@ const replacementWindows = new Map<
   }
 >();
 
-/** Mirror global/library CSS, including styles loaded by panels added after the window opens. */
-function copyStyles(source: Document, target: Document): () => void {
+/**
+ * Mirror global/library CSS, including styles loaded by panels added after the window opens.
+ * `onReady` runs once the style sheets there are now have loaded.
+ */
+function copyStyles(source: Document, target: Document, onReady: () => void): () => void {
+  const loading: Promise<unknown>[] = [];
   const copies = new Map<CSSStyleSheet, HTMLStyleElement | HTMLLinkElement>();
   const sync = () => {
     const sheets = new Set(source.styleSheets);
@@ -86,6 +90,13 @@ function copyStyles(source: Document, target: Document): () => void {
           if (copy instanceof target.defaultView!.HTMLLinkElement) {
             copy.rel = "stylesheet";
             copy.href = sheet.href!;
+            const link = copy;
+            loading.push(
+              new Promise((resolve) => {
+                link.onload = resolve;
+                link.onerror = resolve;
+              }),
+            );
           }
           copies.set(sheet, copy);
           target.head.appendChild(copy);
@@ -111,6 +122,11 @@ function copyStyles(source: Document, target: Document): () => void {
     }
   };
   sync();
+  if (loading.length === 0) {
+    onReady();
+  } else {
+    void Promise.all(loading).then(onReady);
+  }
   const observer = new MutationObserver(sync);
   observer.observe(source.head, {
     childList: true,
@@ -133,10 +149,18 @@ function copyStyles(source: Document, target: Document): () => void {
 /** The app's styles and theme for a panel in a window of its own. */
 function PanelWindowStyles({ target, children }: PropsWithChildren<{ target: Window }>) {
   const outerTheme = useTheme();
-  useLayoutEffect(() => copyStyles(document, target.document), [target]);
+  // A panel that is drawn without its styles would measure itself wrong
+  const [hasStyles, setHasStyles] = useState(false);
+  useLayoutEffect(
+    () =>
+      copyStyles(document, target.document, () => {
+        setHasStyles(true);
+      }),
+    [target],
+  );
   return (
     <ThemeProvider isDark={outerTheme.palette.mode === "dark"} ownerDocument={target.document}>
-      <AppCssBaseline>{children}</AppCssBaseline>
+      <AppCssBaseline>{hasStyles && children}</AppCssBaseline>
     </ThemeProvider>
   );
 }

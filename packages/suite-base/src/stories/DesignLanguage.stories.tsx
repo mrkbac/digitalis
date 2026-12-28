@@ -150,7 +150,7 @@ function DesignLanguage(): React.JSX.Element {
           <TextField size="small" error defaultValue="/odom.twst" />
         </div>
         <div className={classes.row}>
-          <ToggleButtonGroup size="small" value="pose" exclusive>
+          <ToggleButtonGroup size="small" value="pose">
             <ToggleButton value="off">Off</ToggleButton>
             <ToggleButton value="pose">Pose</ToggleButton>
             <ToggleButton value="position">Position</ToggleButton>

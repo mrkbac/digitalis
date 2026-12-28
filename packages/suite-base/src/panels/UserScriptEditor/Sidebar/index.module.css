@@ -9,16 +9,12 @@
     padding: 8px 8px;
   }
 
-  & :global(.ui-Tabs-indicator) {
-    background-color: color-mix(in srgb, var(--primary) 16%, transparent);
-    right: 0;
-    width: 100%;
+  & :global(.ui-Tab.ui-selected) {
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
     border-radius: var(--radius-control);
-    transition: none;
-    pointer-events: none;
 
     :global(:where([data-color-mode="light"])) & {
-      background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+      background: color-mix(in srgb, var(--primary) 8%, transparent);
     }
   }
 }

@@ -75,7 +75,6 @@ type Size = "small" | "medium" | "large";
 
 export type ButtonProps = ButtonBaseProps & {
   color?: Color | "inherit";
-  endIcon?: ReactNode;
   fullWidth?: boolean;
   size?: Size;
   startIcon?: ReactNode;
@@ -89,7 +88,6 @@ export function Button(props: ButtonProps): React.JSX.Element {
     children,
     className,
     color = "primary",
-    endIcon,
     fullWidth = false,
     size = "medium",
     startIcon,
@@ -112,28 +110,21 @@ export function Button(props: ButtonProps): React.JSX.Element {
         <span className="ui-Button-startIcon">{startIcon}</span>
       )}
       {children}
-      {endIcon != undefined && endIcon !== false && (
-        <span className="ui-Button-endIcon">{endIcon}</span>
-      )}
     </ButtonBase>
   );
 }
 
-type ButtonGroupLook = Pick<ButtonProps, "color" | "disabled" | "size" | "variant">;
+type ButtonGroupLook = Pick<ButtonProps, "color" | "size" | "variant">;
 const ButtonGroupContext = createContext<ButtonGroupLook>({});
 
 export function ButtonGroup({
   className,
   color = "primary",
-  disabled,
   size = "medium",
   variant = "outlined",
   ...rest
 }: Omit<ComponentPropsWithRef<"div">, "color"> & ButtonGroupLook): React.JSX.Element {
-  const look = useMemo(
-    () => ({ color, size, variant, ...(disabled != undefined && { disabled }) }),
-    [color, disabled, size, variant],
-  );
+  const look = useMemo(() => ({ color, size, variant }), [color, size, variant]);
   return (
     <ButtonGroupContext value={look}>
       <div
@@ -185,7 +176,7 @@ export function Fab({
 
 type ToggleValue = string | number | boolean | undefined;
 type ToggleGroup = {
-  color: ToggleButtonProps["color"];
+  color: Color | "standard";
   disabled: boolean;
   fullWidth: boolean;
   size: Size;
@@ -195,7 +186,6 @@ type ToggleGroup = {
 const ToggleGroupContext = createContext<ToggleGroup | undefined>(undefined);
 
 export type ToggleButtonProps = Omit<ButtonBaseProps, "onChange"> & {
-  color?: Color | "standard";
   onChange?: (event: MouseEvent<HTMLElement>, value: any) => void;
   /** Without a ToggleButtonGroup, which knows it from its value. */
   selected?: boolean;
@@ -205,7 +195,6 @@ export type ToggleButtonProps = Omit<ButtonBaseProps, "onChange"> & {
 
 export function ToggleButton({
   className,
-  color,
   disabled = false,
   onChange,
   onClick,
@@ -216,7 +205,7 @@ export function ToggleButton({
 }: ToggleButtonProps): React.JSX.Element {
   const group = useContext(ToggleGroupContext);
   const isSelected = selected ?? (group != undefined && Object.is(group.value, value));
-  const pressedColor = color ?? group?.color ?? "standard";
+  const pressedColor = group?.color ?? "standard";
   return (
     <ButtonBase
       {...rest}
@@ -245,8 +234,6 @@ export function ToggleButton({
 export type ToggleButtonGroupProps = Omit<ComponentPropsWithRef<"div">, "color" | "onChange"> & {
   color?: Color | "standard";
   disabled?: boolean;
-  /** One of the buttons at most; the only way it works here. */
-  exclusive: true;
   fullWidth?: boolean;
   /** `null` when the selected button is pressed again. */
   onChange?: (event: MouseEvent<HTMLElement>, value: any) => void;
@@ -260,7 +247,6 @@ export function ToggleButtonGroup({
   className,
   color = "standard",
   disabled = false,
-  exclusive: _exclusive,
   fullWidth = false,
   onChange,
   orientation = "horizontal",

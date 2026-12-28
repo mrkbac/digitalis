@@ -18,7 +18,6 @@ import {
   ScaleControl,
   StyleSpecification,
 } from "maplibre-gl";
-import { closeSnackbar, enqueueSnackbar } from "notistack";
 import {
   useCallback,
   useEffect,
@@ -48,6 +47,7 @@ import { topicSegmentColor } from "@digitalis/suite-base/components/TopicName/to
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { Chip } from "@digitalis/suite-base/ui";
+import { closeToast, showToast } from "@digitalis/suite-base/ui/toast";
 import { turboColorString } from "@digitalis/suite-base/util/colorUtils";
 import { formatTime } from "@digitalis/suite-base/util/formatTime";
 import { darkColor, lineColors } from "@digitalis/suite-base/util/plotColors";
@@ -545,7 +545,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       if (action.action === "perform-node-action" && action.payload.id === "clear-offline-maps") {
         clearMapCache().catch((error: unknown) => {
           log.warn("Could not clear the offline maps", error);
-          enqueueSnackbar("Could not clear the offline maps. Try again.", { variant: "error" });
+          showToast("Could not clear the offline maps. Try again.", { variant: "error" });
         });
         return;
       }
@@ -1191,7 +1191,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       const untilSec = store.columns.time[store.length - 1]!;
       const schemaName = navTopicsRef.current.find(({ name }) => name === topic)?.schemaName;
       const link = placedRef.current.get(topic)?.link;
-      const notice = enqueueSnackbar(`Reading all positions of ${topic} for the download…`, {
+      const notice = showToast(`Reading all positions of ${topic} for the download…`, {
         variant: "info",
         persist: true,
       });
@@ -1215,7 +1215,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           reject(new Error(`${topic} is no longer in the data source`));
         }
       }).finally(() => {
-        closeSnackbar(notice);
+        closeToast(notice);
       });
       if (tracksRef.current.get(topic) !== store || store.version !== version) {
         throw new Error(`${topic} changed while it was read`);

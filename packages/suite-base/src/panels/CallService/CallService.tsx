@@ -251,7 +251,6 @@ export function CallService({ config, saveConfig }: Props): React.JSX.Element {
             <Select
               size="small"
               variant="standard"
-              disableUnderline
               SelectDisplayProps={{ "aria-label": "Call history" }}
               value={selected.id}
               className={classes.history}

@@ -12,8 +12,6 @@ import { SharedRootContext } from "@digitalis/suite-base/context/SharedRootConte
 import UserProfileLocalStorageProvider from "@digitalis/suite-base/providers/UserProfileLocalStorageProvider";
 
 import { StudioApp } from "./StudioApp";
-import StudioToastProvider from "./components/StudioToastProvider";
-import CurrentLayoutProvider from "./providers/CurrentLayoutProvider";
 import LayoutManagerProvider from "./providers/LayoutManagerProvider";
 
 let mockOrganizationState: { status: string } = { status: "disabled" };
@@ -203,14 +201,11 @@ describe("StudioApp", () => {
     expect(providerCount).toBeGreaterThan(5);
   });
 
-  it("puts the toast provider outside the layout providers that show toasts", () => {
+  it("nests the layout manager inside the user profile it stores favorites in", () => {
     renderWithContext();
 
     const providerTypes = mockMultiProvider.mock.calls[0]![0].providers.map(
       (provider) => provider.type,
-    );
-    expect(providerTypes.indexOf(StudioToastProvider)).toBeLessThan(
-      providerTypes.indexOf(CurrentLayoutProvider),
     );
     expect(providerTypes.indexOf(UserProfileLocalStorageProvider)).toBeLessThan(
       providerTypes.indexOf(LayoutManagerProvider),

@@ -106,8 +106,4 @@
       font-size: 1.25rem;
     }
   }
-
-  .ui-MenuItem-divider {
-    border-bottom: 1px solid var(--divider);
-  }
 }

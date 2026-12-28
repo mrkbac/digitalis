@@ -98,7 +98,6 @@ export type AutocompleteProps<
     /** Always shown over the options, such as buttons to filter them. */
     listHeader?: ReactNode;
     loading?: boolean;
-    loadingText?: ReactNode;
     multiple?: Multiple;
     noOptionsText?: ReactNode;
     onChange?: (
@@ -170,14 +169,12 @@ export function Autocomplete<
   isOptionEqualToValue = (option, value) => option === value,
   listHeader,
   loading = false,
-  loadingText = "Loading…",
   multiple: multipleProp,
   noOptionsText = "No options",
   onBlur,
   onChange,
   onClose,
   onInputChange,
-  onKeyDown,
   onOpen,
   openOnFocus = false,
   options,
@@ -372,7 +369,6 @@ export function Autocomplete<
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    onKeyDown?.(event);
     if (event.defaultPrevented || event.nativeEvent.isComposing) {
       return;
     }
@@ -718,7 +714,7 @@ export function Autocomplete<
             </Listbox>
           ) : (
             <div className="ui-Autocomplete-status" role="presentation" onMouseDown={keepFocus}>
-              {loading ? loadingText : noOptionsText}
+              {loading ? "Loading…" : noOptionsText}
             </div>
           )}
         </Paper>

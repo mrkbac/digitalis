@@ -453,7 +453,6 @@ export default React.memo(function LayoutRow({
       <Menu
         id="layout-action-menu"
         open={contextMenuTarget != undefined}
-        disableAutoFocus
         disableRestoreFocus
         anchorReference={contextMenuTarget?.type === "position" ? "anchorPosition" : "anchorEl"}
         anchorPosition={

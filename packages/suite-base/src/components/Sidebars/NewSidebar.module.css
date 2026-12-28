@@ -77,10 +77,6 @@
     padding-inline: 6px;
   }
 
-  & :global(.ui-Tabs-indicator) {
-    display: none;
-  }
-
   & :global(.ui-Tab) {
     min-height: 24px;
     height: 24px;
@@ -118,7 +114,7 @@
       height: 30px;
       align-self: flex-end;
       position: relative;
-      background-color: var(--background-side);
+      background: var(--background-side);
       border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
       padding-bottom: 4px;
 

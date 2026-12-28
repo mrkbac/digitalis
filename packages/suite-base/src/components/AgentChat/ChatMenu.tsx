@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useSnackbar } from "notistack";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,6 +13,7 @@ import {
   MenuItem,
   Tooltip,
 } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import {
   BugIcon,
@@ -65,7 +65,6 @@ export function ChatMenu({
   onLogout?: () => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { enqueueSnackbar } = useSnackbar();
   const { dialogActions } = useWorkspaceActions();
   const [anchor, setAnchor] = useState<HTMLElement | undefined>();
   const close = () => {
@@ -75,8 +74,8 @@ export function ChatMenu({
     close();
     clipboard
       .copy(text)
-      .then(() => enqueueSnackbar(t("copied"), { variant: "success" }))
-      .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
+      .then(() => showToast(t("copied"), { variant: "success" }))
+      .catch(() => showToast(t("copyFailed"), { variant: "error" }));
   };
   const empty = history.length === 0;
 

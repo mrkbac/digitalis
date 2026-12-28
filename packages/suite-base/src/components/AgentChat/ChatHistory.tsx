@@ -3,7 +3,6 @@
 import { add, fromSec } from "@foxglove/rostime";
 import cx from "clsx";
 import { TFunction } from "i18next";
-import { useSnackbar } from "notistack";
 import {
   ComponentProps,
   createContext,
@@ -44,6 +43,7 @@ import {
   Tooltip,
   Typography,
 } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { getAllPanelIds, showPanel } from "@digitalis/suite-base/util/tabLayout";
 import {
@@ -81,7 +81,6 @@ function CopyButton({
   disabled?: boolean;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { enqueueSnackbar } = useSnackbar();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) {
@@ -107,7 +106,7 @@ function CopyButton({
               .then(() => {
                 setCopied(true);
               })
-              .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
+              .catch(() => showToast(t("copyFailed"), { variant: "error" }));
           }}
         >
           {copied ? (
@@ -152,7 +151,6 @@ function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): Reac
  */
 export function useMarkdownComponents(onAsk: ((text: string) => void) | undefined): Components {
   const { t } = useTranslation("agentChat");
-  const { enqueueSnackbar } = useSnackbar();
   const { getCurrentLayoutState, changePanelLayout, savePanelConfigs } = useCurrentLayoutActions();
   const { setSelectedPanelIds } = useSelectedPanels();
   const seekPlayback = useMessagePipeline((ctx: MessagePipelineContext) => ctx.seekPlayback);
@@ -192,7 +190,7 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
               onClick={() => {
                 const data = getCurrentLayoutState().selectedLayout?.data;
                 if (!data || !getAllPanelIds(data).includes(id)) {
-                  enqueueSnackbar(t("panelGone"), { variant: "info" });
+                  showToast(t("panelGone"), { variant: "info" });
                   return;
                 }
                 // Brings its tab, and every tab it is nested in, to the front.
@@ -242,7 +240,6 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
     }),
     [
       changePanelLayout,
-      enqueueSnackbar,
       getCurrentLayoutState,
       onAsk,
       savePanelConfigs,

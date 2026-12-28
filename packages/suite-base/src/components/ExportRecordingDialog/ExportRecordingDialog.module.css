@@ -4,6 +4,15 @@
   flex: 1;
 }
 
+.filter {
+  flex: 1;
+
+  /* A line of its own */
+  @media (max-width:599.95px) {
+    flex-basis: 100%;
+  }
+}
+
 /* Tall dialog whose topic table takes the remaining height, so only the table scrolls. */
 .paper {
   height: 100%;

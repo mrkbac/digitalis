@@ -30,8 +30,6 @@ import "./Menu.css";
 export type MenuProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> &
   PopupPositionProps & {
     children?: ReactNode;
-    /** Leaves the focus where it was, for menus that open next to a field one types in. */
-    disableAutoFocus?: boolean;
     disableRestoreFocus?: boolean;
     /** Open, but neither seen nor in the way of the pointer. */
     isInvisible?: boolean;
@@ -55,7 +53,6 @@ export function Menu({
   anchorReference,
   children,
   className,
-  disableAutoFocus: _disableAutoFocus,
   disableRestoreFocus = false,
   isInvisible = false,
   onClose,
@@ -148,8 +145,6 @@ function FocusFirstItem(): React.JSX.Element {
 
 export type MenuItemProps = Omit<ButtonBaseProps, "onClick" | "type"> & {
   dense?: boolean;
-  /** A line below. */
-  divider?: boolean;
   onClick?: (event: React.MouseEvent<HTMLLIElement>) => void;
   selected?: boolean;
   /** In a Select, what picking the item means. */
@@ -160,7 +155,6 @@ export type MenuItemProps = Omit<ButtonBaseProps, "onClick" | "type"> & {
 export function MenuItem({
   className,
   dense = false,
-  divider = false,
   selected = false,
   value,
   ...rest
@@ -169,7 +163,6 @@ export function MenuItem({
   const names = cx(
     "ui-MenuItem",
     dense && "ui-MenuItem-dense",
-    divider && "ui-MenuItem-divider",
     selected && "ui-selected",
     className,
   );

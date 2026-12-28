@@ -5,13 +5,13 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import * as notistack from "notistack";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import PanelLogs from "@digitalis/suite-base/components/PanelLogs";
 import { PanelLog } from "@digitalis/suite-base/components/types";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
 function renderPanelLogs(
   logs: PanelLog[],
@@ -29,6 +29,8 @@ function getLogCountText(count: number) {
     );
   });
 }
+
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 describe("PanelLogs", () => {
   beforeEach(() => {
@@ -161,17 +163,12 @@ describe("PanelLogs", () => {
     it("When copy is clicked Then reports the failure", async () => {
       const writeText = vi.fn().mockRejectedValue(new Error("denied"));
       Object.assign(navigator, { clipboard: { writeText } });
-      const enqueueSnackbar = vi.fn();
-      vi.spyOn(notistack, "useSnackbar").mockReturnValue({
-        enqueueSnackbar,
-        closeSnackbar: vi.fn(),
-      });
       renderPanelLogs([{ id: 1, timestamp: "t1", level: "info", message: "x" }]);
 
       fireEvent.click(screen.getByRole("button", { name: "Copy to clipboard" }));
 
       await waitFor(() => {
-        expect(enqueueSnackbar).toHaveBeenCalledWith("Could not copy the logs to the clipboard.", {
+        expect(showToast).toHaveBeenCalledWith("Could not copy the logs to the clipboard.", {
           variant: "error",
         });
       });

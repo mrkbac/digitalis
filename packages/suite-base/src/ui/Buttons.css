@@ -181,28 +181,16 @@
     color: var(--text-disabled);
   }
 
-  .ui-Button-startIcon,
-  .ui-Button-endIcon {
+  .ui-Button-startIcon {
     display: inherit;
+    margin: 0 8px 0 -4px;
 
     > :first-child {
       font-size: var(--icon-base);
     }
-  }
-
-  .ui-Button-startIcon {
-    margin: 0 8px 0 -4px;
 
     .ui-Button-small > & {
       margin-left: -2px;
-    }
-  }
-
-  .ui-Button-endIcon {
-    margin: 0 -4px 0 8px;
-
-    .ui-Button-small > & {
-      margin-right: -2px;
     }
   }
 

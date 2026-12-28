@@ -153,7 +153,6 @@ export function SavedCatalogs({
           {...catalogSelect}
           size="small"
           value={activeId}
-          displayEmpty
           inputProps={{ "aria-label": t("catalogSource") }}
           onChange={(event) => {
             select(event.target.value);

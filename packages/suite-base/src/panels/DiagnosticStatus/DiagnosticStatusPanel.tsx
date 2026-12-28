@@ -145,10 +145,6 @@ const DiagnosticStatusPanel = (props: DiagnosticStatusPanelProps): React.JSX.Ele
             <TextField
               variant="standard"
               {...params}
-              slotProps={{
-                ...params.slotProps,
-                input: { ...params.slotProps.input, disableUnderline: true },
-              }}
               placeholder={selectedDisplayName ?? t("filter")}
             />
           )}

@@ -123,7 +123,6 @@ export function AppSettingsDialog(
       </DialogTitle>
       <div className={cx(classes.layoutGrid, narrow && classes.narrowGrid)}>
         <Tabs
-          classes={{ indicator: classes.indicator }}
           value={activeTab}
           orientation={smUp ? "vertical" : "horizontal"}
           // A row of tabs wider than a phone scrolls instead of cutting the last ones off

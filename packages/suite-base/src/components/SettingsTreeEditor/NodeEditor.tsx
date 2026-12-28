@@ -1038,7 +1038,6 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
             <ToggleButtonGroup
               className={classes.topicVisibilityFilter}
               size="small"
-              exclusive
               value={state.visibilityFilter}
               aria-label={t("filterListHelp")}
               onChange={(_event, value: SelectVisibilityFilterValue | null) => {

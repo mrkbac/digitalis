@@ -90,7 +90,6 @@ export function ColorSchemeSettings(): React.JSX.Element {
         color="primary"
         size="small"
         fullWidth
-        exclusive
         value={colorScheme}
         onChange={handleChange}
       >
@@ -229,7 +228,6 @@ export function TimeFormat({
         size="small"
         orientation={orientation}
         fullWidth
-        exclusive
         value={timeFormat}
         onChange={(_, value?: TimeDisplayMethod) => value != undefined && void setTimeFormat(value)}
       >

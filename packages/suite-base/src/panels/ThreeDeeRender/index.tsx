@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useSnackbar } from "notistack";
 import React, { useMemo } from "react";
 
 import { CameraModelsMap } from "@digitalis/den/image/types";
@@ -26,14 +25,7 @@ import { ThreeDeeRender } from "./ThreeDeeRender";
 import { InitPanelArgs, InterfaceMode } from "./types";
 
 function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
-  const {
-    crash,
-    interfaceMode,
-    testOptions,
-    customCameraModels,
-    enqueueSnackbarFromParent,
-    logError,
-  } = args;
+  const { crash, interfaceMode, testOptions, customCameraModels, logError } = args;
   return createSyncRoot(
     <CaptureErrorBoundary onError={crash}>
       <ThreeDeeRender
@@ -41,7 +33,6 @@ function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
         interfaceMode={interfaceMode}
         testOptions={testOptions}
         customCameraModels={customCameraModels}
-        enqueueSnackbarFromParent={enqueueSnackbarFromParent}
         logError={logError}
       />
     </CaptureErrorBoundary>,
@@ -58,7 +49,6 @@ type Props = {
 
 function ThreeDeeRenderAdapter(interfaceMode: InterfaceMode, props: Props) {
   const crash = useCrash();
-  const { enqueueSnackbar } = useSnackbar();
   const panelContext = React.useContext(PanelContext);
 
   const customCameraModels = useExtensionCatalog(
@@ -86,23 +76,9 @@ function ThreeDeeRenderAdapter(interfaceMode: InterfaceMode, props: Props) {
           debugPicking: props.debugPicking,
         },
         customCameraModels,
-        enqueueSnackbarFromParent: (
-          message: string,
-          variant?: "default" | "error" | "success" | "warning" | "info",
-        ) => {
-          enqueueSnackbar(message, { variant: variant ?? "default" });
-        },
         logError,
       }),
-    [
-      crash,
-      interfaceMode,
-      props.onDownloadImage,
-      props.debugPicking,
-      customCameraModels,
-      enqueueSnackbar,
-      logError,
-    ],
+    [crash, interfaceMode, props.onDownloadImage, props.debugPicking, customCameraModels, logError],
   );
 
   return (

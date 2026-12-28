@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import cx from "clsx";
-import { useSnackbar } from "notistack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,6 +9,7 @@ import classes from "@digitalis/suite-base/components/PanelLogs.module.css";
 import { PanelLog, PanelLogLevel, PanelLogsProps } from "@digitalis/suite-base/components/types";
 import { MAX_HEIGHT, MIN_HEIGHT } from "@digitalis/suite-base/constants/panelLogs";
 import { Chip, IconButton, Typography } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { ClearAllIcon, CloseIcon, CopyIcon, DragIcon } from "@digitalis/theme/src/icons";
 
 /** Most severe first, the order the filter chips are shown in. */
@@ -32,7 +32,6 @@ export default function PanelLogs({
   onHeightChange,
 }: PanelLogsProps): React.ReactElement {
   const { t } = useTranslation("panelLogs");
-  const { enqueueSnackbar } = useSnackbar();
   const [height, setHeight] = useState(initialHeight);
   const [isDragging, setIsDragging] = useState(false);
   const [hiddenLevels, setHiddenLevels] = useState<ReadonlySet<PanelLogLevel>>(new Set());
@@ -116,9 +115,9 @@ export default function PanelLogs({
 
   const copyLogs = useCallback(() => {
     navigator.clipboard.writeText(visibleLogs.map(formatLog).join("\n")).catch(() => {
-      enqueueSnackbar(t("copyFailed"), { variant: "error" });
+      showToast(t("copyFailed"), { variant: "error" });
     });
-  }, [enqueueSnackbar, t, visibleLogs]);
+  }, [t, visibleLogs]);
 
   // Keep the newest entry in view unless the user scrolled up to read older ones.
   useLayoutEffect(() => {

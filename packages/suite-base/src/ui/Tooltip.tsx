@@ -38,7 +38,6 @@ export type TooltipProps = Omit<HTMLAttributes<HTMLElement>, "title" | "children
   /** How long a finger rests on the child until the tooltip shows. */
   enterTouchDelay?: number;
   followCursor?: boolean;
-  leaveDelay?: number;
   /** How long it stays after the finger is lifted. */
   leaveTouchDelay?: number;
   /** Space between the child and the tooltip, in pixels. */
@@ -72,7 +71,6 @@ export function Tooltip({
   enterTouchDelay = 700,
   followCursor = false,
   instant = false,
-  leaveDelay = 0,
   leaveTouchDelay = 1500,
   offset = arrow ? 10 : 8,
   onClose,
@@ -123,6 +121,11 @@ export function Tooltip({
       child.onTouchEnd?.(event);
       touch.end();
     };
+    // The browser takes the finger over, to scroll
+    props.onTouchCancel = (event: TouchEvent<HTMLElement>) => {
+      child.onTouchCancel?.(event);
+      touch.end();
+    };
   }
 
   const { side, align } = sideAndAlign(placement);
@@ -146,12 +149,11 @@ export function Tooltip({
       <BaseTooltip.Trigger
         ref={ref}
         delay={enterDelay}
-        closeDelay={leaveDelay}
         // It may say what the next click does
         closeOnClick={false}
         render={cloneElement(children, props)}
       />
-      {open || !isEmpty ? (
+      {!isEmpty && (
         <BaseTooltip.Portal container={container}>
           <BaseTooltip.Positioner
             side={side}
@@ -177,7 +179,7 @@ export function Tooltip({
             </BaseTooltip.Popup>
           </BaseTooltip.Positioner>
         </BaseTooltip.Portal>
-      ) : undefined}
+      )}
     </BaseTooltip.Root>
   );
 }

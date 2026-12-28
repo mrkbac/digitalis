@@ -289,7 +289,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       {/* What to show on the left; the controls for that view on the right. */}
       <div className={classes.tabRow}>
         <ToggleButtonGroup
-          exclusive
           size="small"
           value={view}
           onChange={(_event, value: View | null) => {
@@ -308,7 +307,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
         <div className={classes.spacer} />
         {view === "recent" && (
           <ToggleButtonGroup
-            exclusive
             size="small"
             value={kind}
             onChange={(_event, value: Kind | null) => {

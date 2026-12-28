@@ -38,30 +38,6 @@
     }
   }
 
-  .ui-Tabs-indicator {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: var(--active-tab-width);
-    height: 2px;
-    background-color: var(--primary);
-    translate: var(--active-tab-left) 0;
-    transition:
-      translate var(--duration-base) var(--ease-in-out),
-      width var(--duration-base) var(--ease-in-out);
-
-    .ui-Tabs-vertical > * > * > & {
-      top: 0;
-      bottom: auto;
-      width: 2px;
-      height: var(--active-tab-height);
-      translate: 0 var(--active-tab-top);
-      transition:
-        translate var(--duration-base) var(--ease-in-out),
-        height var(--duration-base) var(--ease-in-out);
-    }
-  }
-
   .ui-Tab {
     flex-shrink: 0;
     max-width: 360px;
@@ -85,6 +61,11 @@
 
     &.ui-selected {
       color: var(--primary);
+      background: linear-gradient(var(--primary) 0 0) bottom / 100% 2px no-repeat;
+
+      .ui-Tabs-vertical & {
+        background: linear-gradient(var(--primary) 0 0) left / 2px 100% no-repeat;
+      }
     }
 
     &:focus-visible {

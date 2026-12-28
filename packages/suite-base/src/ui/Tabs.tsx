@@ -17,7 +17,6 @@ import "./Buttons.css";
 import "./Tabs.css";
 
 export type TabsProps = Omit<ComponentPropsWithRef<"div">, "onChange"> & {
-  classes?: { indicator?: string };
   onChange?: (event: any, value: any) => void;
   orientation?: "horizontal" | "vertical";
   slotProps?: { scroller?: HTMLAttributes<HTMLElement> & { ref?: Ref<HTMLDivElement> } };
@@ -31,7 +30,6 @@ export function Tabs({
   "aria-label": label,
   children,
   className,
-  classes,
   onChange,
   orientation = "horizontal",
   slotProps,
@@ -89,7 +87,6 @@ export function Tabs({
       >
         <BaseTabs.List aria-label={label} className="ui-Tabs-list">
           {children}
-          <BaseTabs.Indicator className={cx("ui-Tabs-indicator", classes?.indicator)} />
         </BaseTabs.List>
       </div>
     </BaseTabs.Root>

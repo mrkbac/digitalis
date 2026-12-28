@@ -41,11 +41,7 @@ export type SelectProps<T> = Omit<
   SelectDisplayProps?: HTMLAttributes<HTMLElement> & DataAttributes;
   /** MenuItems, whose `value` each stands for a choice. */
   children?: ReactNode;
-  color?: "primary" | "secondary";
-  disableUnderline?: boolean;
   disabled?: boolean;
-  /** Shows the choice whose value is "". */
-  displayEmpty?: boolean;
   error?: boolean;
   fullWidth?: boolean;
   inputProps?: HTMLAttributes<HTMLElement> & DataAttributes;
@@ -69,10 +65,7 @@ export function Select<T = any>({
   SelectDisplayProps,
   children,
   className,
-  color: _color,
-  disableUnderline: _disableUnderline,
   disabled = false,
-  displayEmpty: _displayEmpty,
   error = false,
   fullWidth = false,
   id,

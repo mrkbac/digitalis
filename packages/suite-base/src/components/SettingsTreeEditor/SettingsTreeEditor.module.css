@@ -15,12 +15,6 @@
   column-gap: 8px;
 }
 
-.textField {
-  & :global(.ui-OutlinedInput-notchedOutline) {
-    border: none;
-  }
-}
-
 .startAdornment {
   display: flex;
 }

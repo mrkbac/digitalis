@@ -232,7 +232,9 @@ export function makeConfig(
         },
         {
           test: /\.css$/,
-          loader: localRequire.resolve("style-loader"),
+          loader: isDev
+            ? localRequire.resolve("style-loader")
+            : rspack.CssExtractRspackPlugin.loader,
           sideEffects: true,
         },
         {
@@ -268,6 +270,14 @@ export function makeConfig(
       ],
     },
     plugins: [
+      ...(isDev
+        ? []
+        : [
+            new rspack.CssExtractRspackPlugin({
+              filename: "[name].[contenthash:16].css",
+              chunkFilename: "[name].[contenthash:16].css",
+            }),
+          ]),
       new rspack.ProvidePlugin({
         // Some dependencies call Buffer without importing it (@foxglove/wasm-zstd, wasm-lz4).
         // Our own code must not rely on this.

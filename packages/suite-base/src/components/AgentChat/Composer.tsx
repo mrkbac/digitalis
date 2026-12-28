@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import cx from "clsx";
-import { useSnackbar } from "notistack";
 import {
   Dispatch,
   ReactElement,
@@ -23,6 +22,7 @@ import {
   Typography,
   useForkRef,
 } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import {
   AddBookmarkIcon,
@@ -214,9 +214,8 @@ export function Composer({
 }): ReactElement {
   const { t } = useTranslation("agentChat");
   const [dragging, setDragging] = useState(false);
-  const { enqueueSnackbar } = useSnackbar();
   const dictation = useDictation(draft, onDraftChange, (error) => {
-    enqueueSnackbar(t("dictationFailed", { error }), { variant: "warning" });
+    showToast(t("dictationFailed", { error }), { variant: "warning" });
   });
   const text = draft.trim();
 
@@ -280,11 +279,11 @@ export function Composer({
       );
       const failed = results.length - read.length;
       if (failed > 0) {
-        enqueueSnackbar(t("imageFailed", { count: failed }), { variant: "warning" });
+        showToast(t("imageFailed", { count: failed }), { variant: "warning" });
       }
       onImagesChange((current) => [...current, ...read].slice(0, MAX_IMAGES));
       if (images.length + read.length > MAX_IMAGES) {
-        enqueueSnackbar(t("tooManyImages", { count: MAX_IMAGES }), { variant: "warning" });
+        showToast(t("tooManyImages", { count: MAX_IMAGES }), { variant: "warning" });
       }
     });
     return true;

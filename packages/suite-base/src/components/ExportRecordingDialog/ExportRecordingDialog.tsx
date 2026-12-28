@@ -407,7 +407,7 @@ function ExportForm({
             </Typography>
           </Stack>
 
-          <Stack direction="row" gap={1} alignItems="center">
+          <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
             <TextField
               size="small"
               placeholder={t("filterTopics")}
@@ -415,7 +415,7 @@ function ExportForm({
               onChange={(event) => {
                 setFilter(event.target.value);
               }}
-              className={classes.grow}
+              className={classes.filter}
             />
             <Button
               size="small"

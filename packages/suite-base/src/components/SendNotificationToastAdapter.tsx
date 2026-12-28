@@ -5,11 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useSnackbar, VariantType } from "notistack";
 import { useLayoutEffect, useState } from "react";
 
 import NotificationModal from "@digitalis/suite-base/components/NotificationModal";
 import { Link } from "@digitalis/suite-base/ui";
+import { showToast, type ToastVariant } from "@digitalis/suite-base/ui/toast";
 import {
   DetailsType,
   NotificationType,
@@ -19,7 +19,7 @@ import {
   NotificationMessage,
 } from "@digitalis/suite-base/util/sendNotification";
 
-const severityToToastAppearance = (severity: NotificationSeverity): VariantType => {
+const severityToToastAppearance = (severity: NotificationSeverity): ToastVariant => {
   switch (severity) {
     case "error":
       return "error";
@@ -33,7 +33,6 @@ const severityToToastAppearance = (severity: NotificationSeverity): VariantType 
 };
 
 export default function SendNotificationToastAdapter(): React.JSX.Element {
-  const { enqueueSnackbar } = useSnackbar();
   const [notificationDetails, setNotificationDetails] = useState<NotificationMessage | undefined>(
     undefined,
   );
@@ -46,7 +45,7 @@ export default function SendNotificationToastAdapter(): React.JSX.Element {
         _type: NotificationType,
         severity: NotificationSeverity,
       ): void => {
-        enqueueSnackbar(
+        showToast(
           <div>
             {message}{" "}
             <Link
@@ -72,7 +71,7 @@ export default function SendNotificationToastAdapter(): React.JSX.Element {
     return () => {
       unsetNotificationHandler();
     };
-  }, [enqueueSnackbar]);
+  }, []);
 
   if (notificationDetails == undefined) {
     return <></>;

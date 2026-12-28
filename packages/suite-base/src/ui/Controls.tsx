@@ -184,16 +184,15 @@ export function RadioGroup({
 
 export function Radio({
   className,
-  size = "small",
   ...rest
-}: Omit<ToggleProps, "children">): React.JSX.Element {
+}: Omit<ToggleProps, "children" | "size">): React.JSX.Element {
   const group = useContext(RadioGroupContext);
   return (
     <NativeToggle
       name={group?.name}
       {...rest}
       type="radio"
-      size={size}
+      size="small"
       {...(group && {
         checked: String(group.value) === String(rest.value),
         onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -247,7 +246,6 @@ export type SliderProps = Omit<
   value?: number;
   /** Shows the value over the thumb while it is used. */
   valueLabelDisplay?: "auto" | "off";
-  valueLabelFormat?: (value: number) => ReactNode;
 };
 
 export function Slider({
@@ -267,7 +265,6 @@ export function Slider({
   step = 1,
   value,
   valueLabelDisplay = "off",
-  valueLabelFormat = (shown) => shown,
   ...rest
 }: SliderProps): React.JSX.Element {
   const [ownValue, setOwnValue] = useState(defaultValue ?? min);
@@ -329,7 +326,7 @@ export function Slider({
           >
             {valueLabelDisplay === "auto" && (
               <span aria-hidden className="ui-Slider-valueLabel">
-                {valueLabelFormat(current)}
+                {current}
               </span>
             )}
           </BaseSlider.Thumb>

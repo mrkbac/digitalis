@@ -4,7 +4,6 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
-import { enqueueSnackbar } from "notistack";
 import type { Mock } from "vitest";
 
 import {
@@ -12,6 +11,7 @@ import {
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { FILE_ACCEPT_TYPE } from "@digitalis/suite-base/context/Workspace/constants";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 
 import { useOpenFile } from "./useOpenFile";
@@ -22,9 +22,7 @@ vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
 
 vi.mock("@digitalis/suite-base/util/showOpenFilePicker", () => ({ default: vi.fn() }));
 
-vi.mock("notistack", () => ({
-  enqueueSnackbar: vi.fn(),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 const SUPPORTED_FILE_TYPES = [".mcap"];
 
@@ -137,7 +135,7 @@ describe("useOpenFile", () => {
     await expect(result.current()).rejects.toThrow(
       "Multiple file extensions detected: .mcap, .txt. All files must have the same extension.",
     );
-    expect(enqueueSnackbar).toHaveBeenCalledWith(
+    expect(showToast).toHaveBeenCalledWith(
       expect.stringContaining("Multiple file extensions detected"),
       { variant: "error" },
     );
@@ -157,7 +155,7 @@ describe("useOpenFile", () => {
     await expect(result.current()).rejects.toThrow(
       "Cannot find a source to handle files with extension .mcap",
     );
-    expect(enqueueSnackbar).toHaveBeenCalledWith(
+    expect(showToast).toHaveBeenCalledWith(
       expect.stringContaining("Cannot find a source to handle files"),
       { variant: "error" },
     );
@@ -178,7 +176,7 @@ describe("useOpenFile", () => {
     await expect(result.current()).rejects.toThrow(
       "Opening multiple .json files at once is not supported.",
     );
-    expect(enqueueSnackbar).toHaveBeenCalledWith(
+    expect(showToast).toHaveBeenCalledWith(
       expect.stringContaining("Opening multiple .json files at once"),
       { variant: "error" },
     );

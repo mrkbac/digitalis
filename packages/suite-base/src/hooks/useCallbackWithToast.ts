@@ -5,10 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useSnackbar } from "notistack";
 import { useCallback } from "react";
 
 import Logger from "@digitalis/log";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
 const log = Logger.getLogger(__filename);
 
@@ -19,7 +19,6 @@ export default function useCallbackWithToast<Args extends unknown[]>(
   callback: (...args: Args) => Promise<void> | void,
   deps: unknown[],
 ): (...args: Args) => Promise<void> {
-  const { enqueueSnackbar } = useSnackbar();
   return useCallback(
     async (...args: Args) => {
       try {
@@ -27,10 +26,10 @@ export default function useCallbackWithToast<Args extends unknown[]>(
         return;
       } catch (error) {
         log.error(error);
-        enqueueSnackbar(String(error), { variant: "error" });
+        showToast(String(error), { variant: "error" });
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [enqueueSnackbar, ...deps],
+    [...deps],
   );
 }
