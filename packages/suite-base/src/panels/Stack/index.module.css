@@ -128,11 +128,6 @@
   width: 96px;
 }
 
-.dropOver {
-  color: var(--text-primary);
-  background-color: var(--action-selected);
-}
-
 .empty {
   display: flex;
   flex-direction: column;
@@ -143,4 +138,10 @@
   padding: 16px;
   color: var(--text-secondary);
   text-align: center;
+}
+
+/* After .empty, which it changes */
+.dropOver {
+  color: var(--text-primary);
+  background-color: var(--action-selected);
 }

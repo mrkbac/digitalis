@@ -199,6 +199,7 @@
   }
 
   .ui-Slider-control {
+    user-select: none;
     padding: 13px 0;
 
     @media (pointer: coarse) {
@@ -224,6 +225,11 @@
 
     .ui-Slider-small & {
       height: 2px;
+    }
+
+    /* Where the system picks the colors, only borders show */
+    @media (forced-colors: active) {
+      outline: 1px solid;
     }
   }
 
@@ -273,6 +279,10 @@
     border-radius: 50%;
     background-color: currentcolor;
     transition: box-shadow var(--duration-quick) var(--ease-in-out);
+
+    @media (forced-colors: active) {
+      border: 2px solid;
+    }
 
     .ui-Slider-small & {
       width: 12px;

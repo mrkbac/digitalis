@@ -102,6 +102,17 @@ describe("Styles", () => {
     expect([...new Set(unknown)]).toEqual([]);
   });
 
+  it("appends nothing to a variable, such as two digits for its opacity", () => {
+    const wrong = files
+      .filter((file) => file.endsWith(".css"))
+      .flatMap((file) =>
+        [...fs.readFileSync(file, "utf8").matchAll(/var\([^()]*\)[\w#]+/g)].map(
+          ([text]) => `${path.relative(packagesDir, file)}: ${text}`,
+        ),
+      );
+    expect(wrong).toEqual([]);
+  });
+
   it("uses only variables that the theme or a component sets", () => {
     const styles = files.filter((file) => file.endsWith(".css"));
     const css = styles.map((file) => fs.readFileSync(file, "utf8")).join("\n");

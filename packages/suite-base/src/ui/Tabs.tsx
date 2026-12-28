@@ -51,11 +51,14 @@ export function Tabs({
     if (!element || !tab || variant !== "scrollable") {
       return;
     }
-    // Not scrollIntoView, which also scrolls the page around the tabs
-    if (tab.offsetLeft < element.scrollLeft) {
-      element.scrollLeft = tab.offsetLeft;
-    } else if (tab.offsetLeft + tab.offsetWidth > element.scrollLeft + element.clientWidth) {
-      element.scrollLeft = tab.offsetLeft + tab.offsetWidth - element.clientWidth;
+    // Not scrollIntoView, which also scrolls the page around the tabs. A bit of the next tab shows,
+    // so that a mouse without a sideways wheel can reach it
+    const start = tab.offsetLeft - 32;
+    const end = tab.offsetLeft + tab.offsetWidth + 32;
+    if (start < element.scrollLeft) {
+      element.scrollLeft = start;
+    } else if (end > element.scrollLeft + element.clientWidth) {
+      element.scrollLeft = end - element.clientWidth;
     }
   }, [value, variant]);
   return (
@@ -79,6 +82,13 @@ export function Tabs({
       <div
         {...scroller}
         ref={setScroller}
+        onKeyDown={(event) => {
+          scroller.onKeyDown?.(event);
+          // Theirs also at the first and the last tab, not the playback's
+          if (event.key === "Home" || event.key === "End") {
+            event.preventDefault();
+          }
+        }}
         className={cx(
           "ui-Tabs-scroller",
           variant === "scrollable" && "ui-Tabs-scrollable",

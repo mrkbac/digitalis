@@ -540,12 +540,12 @@ export default function Catalog({
                   </Typography>
                   {r.error != undefined && (
                     <Tooltip title={r.error}>
-                      <Chip size="small" color="error" label={t("error")} />
+                      <Chip size="small" clickable={false} color="error" label={t("error")} />
                     </Tooltip>
                   )}
                   {r.noSummary === true && (
                     <Tooltip title={t("noSummaryDescription")}>
-                      <Chip size="small" label={t("noSummary")} />
+                      <Chip size="small" clickable={false} label={t("noSummary")} />
                     </Tooltip>
                   )}
                 </Stack>
@@ -681,12 +681,17 @@ export default function Catalog({
                           </Typography>
                           {r.error != undefined && (
                             <Tooltip title={r.error}>
-                              <Chip size="small" color="error" label={t("error")} />
+                              <Chip
+                                size="small"
+                                clickable={false}
+                                color="error"
+                                label={t("error")}
+                              />
                             </Tooltip>
                           )}
                           {r.noSummary === true && (
                             <Tooltip title={t("noSummaryDescription")}>
-                              <Chip size="small" label={t("noSummary")} />
+                              <Chip size="small" clickable={false} label={t("noSummary")} />
                             </Tooltip>
                           )}
                         </Stack>

@@ -6,6 +6,12 @@
     inset: 0;
     z-index: 1300;
     outline: 0;
+
+    /* One that stays in the page while closed, whatever its class makes of `display` */
+    &[hidden],
+    & > [hidden] {
+      display: none !important;
+    }
   }
 
   .ui-Backdrop {

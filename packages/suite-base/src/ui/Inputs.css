@@ -118,10 +118,6 @@
       padding: 8px 9px;
     }
 
-    &.ui-Input.ui-InputBase-sizeSmall > .ui-InputBase-input {
-      padding: 6px 8px;
-    }
-
     &:is(.ui-focused, :focus-within) {
       background-color: var(--action-focus);
     }
@@ -133,6 +129,11 @@
     &.ui-error:is(.ui-focused, :focus-within) {
       background-color: var(--error-focus);
     }
+  }
+
+  /* `:where`, so that a Select's and an Autocomplete's own padding wins */
+  .ui-Input:where(.ui-InputBase-sizeSmall) > .ui-InputBase-input {
+    padding: 6px 8px;
   }
 
   .ui-Input:hover {
@@ -187,7 +188,7 @@
       padding: 8px 10px;
     }
 
-    &.ui-InputBase-sizeSmall > .ui-InputBase-input {
+    &:where(.ui-InputBase-sizeSmall) > .ui-InputBase-input {
       padding: 6px 8px;
     }
 

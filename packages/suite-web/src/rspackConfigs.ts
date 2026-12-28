@@ -117,7 +117,7 @@ function docsShell(productName: string) {
     chunks: ["main"],
     minify: false,
     templateContent: `<!doctype html>
-<html lang="en">
+<html lang="en" data-color-mode="light">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -129,7 +129,6 @@ function docsShell(productName: string) {
       global = globalThis;
     </script>
     <style>body { margin: 0; background: ${palette.light.background.default}; }</style>
-    <!--STYLES-->
   </head>
   <body>
     <div id="root"><!--APP--></div>

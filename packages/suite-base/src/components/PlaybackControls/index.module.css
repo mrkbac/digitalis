@@ -115,6 +115,7 @@
   }
 
   &:global(.ui-disabled) {
+    color: var(--text-disabled);
     background-color: var(--action-selected);
   }
 

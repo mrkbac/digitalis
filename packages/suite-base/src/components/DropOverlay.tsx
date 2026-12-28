@@ -16,26 +16,23 @@
 
 import { PropsWithChildren } from "react";
 
-import { Dialog } from "@digitalis/suite-base/components/BackClosable";
-import { Typography } from "@digitalis/suite-base/ui";
+import { Portal, Typography } from "@digitalis/suite-base/ui";
 
 import classes from "./DropOverlay.module.css";
 
-function DropOverlay(props: PropsWithChildren<{ open: boolean }>): React.JSX.Element {
-  return (
-    <Dialog
-      fullScreen
-      open={props.open}
-      style={{ zIndex: 10000000 }}
-      classes={{ paperFullScreen: classes.outer }}
-    >
-      <div className={classes.inner}>
-        <Typography variant="h1" align="center">
-          {props.children}
-        </Typography>
+function DropOverlay(props: PropsWithChildren<{ open: boolean }>): React.JSX.Element | undefined {
+  return props.open ? (
+    // Not a dialog: opening under the pointer, that would end the drag
+    <Portal>
+      <div className={classes.outer}>
+        <div className={classes.inner}>
+          <Typography variant="h1" align="center">
+            {props.children}
+          </Typography>
+        </div>
       </div>
-    </Dialog>
-  );
+    </Portal>
+  ) : undefined;
 }
 
 export default DropOverlay;

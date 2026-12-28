@@ -9,7 +9,6 @@ overrides:
   '@foxglove/rosbag2>@foxglove/schemas': 2.4.0
   dompurify@<3.5.2: 3.5.2
   workbox-build@7.4.1>glob: 14.0.6
-  utif>pako: ^2.2.0
 
 importers:
 
@@ -161,8 +160,8 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
       cbor-x:
-        specifier: 1.6.9
-        version: 1.6.9
+        specifier: 1.6.12
+        version: 1.6.12
       protobufjs:
         specifier: 8.8.1
         version: 8.8.1
@@ -278,8 +277,8 @@ importers:
         specifier: 1.0.1
         version: 1.0.1
       cbor-x:
-        specifier: 1.6.9
-        version: 1.6.9
+        specifier: 1.6.12
+        version: 1.6.12
       flatbuffers:
         specifier: 25.9.23
         version: 25.9.23
@@ -287,8 +286,8 @@ importers:
         specifier: 1.3.0
         version: 1.3.0
       msgpackr:
-        specifier: 2.1.4
-        version: 2.1.4
+        specifier: 2.1.6
+        version: 2.1.6
       protobufjs:
         specifier: 8.8.1
         version: 8.8.1
@@ -520,9 +519,6 @@ importers:
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
-      '@types/utif':
-        specifier: ^3.0.6
-        version: 3.0.6
       '@types/wicg-file-system-access':
         specifier: 2023.10.7
         version: 2023.10.7
@@ -661,9 +657,6 @@ importers:
       use-sync-external-store:
         specifier: 1.7.0
         version: 1.7.0(react@19.3.1)
-      utif:
-        specifier: 3.1.0
-        version: 3.1.0
       vitest-canvas-mock:
         specifier: 1.2.0
         version: 1.2.0(vitest@5.1.2)
@@ -3590,9 +3583,6 @@ packages:
   '@types/use-sync-external-store@0.0.6':
     resolution: {integrity: sha512-zFDAD+tlpf2r4asuHEj0XH6pY6i0g5NeAHPn+15wk3BV6JA69eERFXC1gyGThDkVa1zCyKr5jox1+2LbV/AMLg==}
 
-  '@types/utif@3.0.6':
-    resolution: {integrity: sha512-4XHDJkLHoUeLA2P/VOd6dpDJpSTpV84tN9EyHojZrW22jtUR0VrdLwVRUAw+oI3g72vSzOo+YQOzfwcW6WYHLw==}
-
   '@types/webxr@0.5.24':
     resolution: {integrity: sha512-h8fgEd/DpoS9CBrjEQXR+dIDraopAEfu4wYVNY2tEPwk60stPWhvZMf4Foo5FakuQ7HFZoa8WceaWFervK2Ovg==}
 
@@ -3909,8 +3899,8 @@ packages:
   cbor-js@0.1.0:
     resolution: {integrity: sha512-7sQ/TvDZPl7csT1Sif9G0+MA0I0JOVah8+wWlJVQdVEgIbCzlN/ab3x+uvMNsc34TUvO6osQTAmB2ls80JX6tw==}
 
-  cbor-x@1.6.9:
-    resolution: {integrity: sha512-TCT9XHLb4iPGQ99fpQjcTRncbus6cXHvSD/RY+bPrDACBCJKiQLmAM6r7/BgQcI5i+8h4gwp4vjfb6S6T8bPGw==}
+  cbor-x@1.6.12:
+    resolution: {integrity: sha512-Cxy3ZHf0gK3qbJE1Mc0PxRPACnzmMY4L11TNuytNV8BWvAYEZtJm+puQvgutIyTZ+Brh515yhdd96J+PFan2nQ==}
 
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
@@ -5346,8 +5336,8 @@ packages:
     resolution: {integrity: sha512-/dOQboWnkR1cjm88XyH/cGSivECGgyQu3814+bNUAq5wACQC8Ya/CViB9WApvWJ5Hya/JJQQmUeBFOZj8MLjGA==}
     hasBin: true
 
-  msgpackr@2.1.4:
-    resolution: {integrity: sha512-TvP18sX5U3MXoHHSUZen/FagaNTEJObyb8OlnJcNbqN6Ux/oCwYJrHhCOzi31bItyW/Efz1IDnRDKQ23j4ZuvA==}
+  msgpackr@2.1.6:
+    resolution: {integrity: sha512-2hvi26eiyGGxkn3vghdeGJ2q84YE3/8M7hBLh0ZTBDblR4Mls7FRRCNi+ywAy5IhaOL0rSZCulW7cokXu2YX0g==}
 
   murmurhash-js@1.0.0:
     resolution: {integrity: sha512-TvmkNhkv8yct0SVBSy+o8wYzXjE4Zz3PCesbfs8HiCXXdcTuocApFv11UWlNFWKYsP2okqrhb7JNlSm9InBhIw==}
@@ -6496,9 +6486,6 @@ packages:
     resolution: {integrity: sha512-6L+EeigHMQhdaIPNIFUKwfWJSwWFQ8gJbJ2DLOs5sDIegTwR9fRxvnM3uciHKjIZhFz+KAv2emhWMRvDmMcY8A==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-
-  utif@3.1.0:
-    resolution: {integrity: sha512-WEo4D/xOvFW53K5f5QTaTbbiORcm2/pCL9P6qmJnup+17eYfKaEhDeX9PeQkuyEoIxlbGklDuGl8xwuXYMrrXQ==}
 
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
@@ -9284,10 +9271,6 @@ snapshots:
 
   '@types/use-sync-external-store@0.0.6': {}
 
-  '@types/utif@3.0.6':
-    dependencies:
-      '@types/node': 26.6.11
-
   '@types/webxr@0.5.24': {}
 
   '@types/wicg-file-system-access@2023.10.7': {}
@@ -9651,7 +9634,7 @@ snapshots:
 
   cbor-js@0.1.0: {}
 
-  cbor-x@1.6.9:
+  cbor-x@1.6.12:
     optionalDependencies:
       cbor-extract: 2.2.3
 
@@ -11383,7 +11366,7 @@ snapshots:
       '@msgpackr-extract/msgpackr-extract-win32-x64': 3.0.7
     optional: true
 
-  msgpackr@2.1.4:
+  msgpackr@2.1.6:
     optionalDependencies:
       msgpackr-extract: 3.0.7
 
@@ -12805,10 +12788,6 @@ snapshots:
   use-sync-external-store@1.7.0(react@19.3.1):
     dependencies:
       react: 19.3.1
-
-  utif@3.1.0:
-    dependencies:
-      pako: 2.2.0
 
   util-deprecate@1.0.2: {}
 

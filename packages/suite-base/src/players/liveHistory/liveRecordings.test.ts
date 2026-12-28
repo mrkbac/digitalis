@@ -3,6 +3,8 @@
 import "fake-indexeddb/auto";
 
 import {
+  STORAGE_UNAVAILABLE_ERROR,
+  browserDirectory,
   chooseRecordingFolder,
   evictLiveRecordings,
   forgetRecordingFolder,
@@ -41,6 +43,26 @@ function fakeDirectory(sizes: Record<string, number>) {
   };
   return { files, directory };
 }
+
+describe("browserDirectory", () => {
+  it("names the error when the window can't use browser storage", async () => {
+    vi.stubGlobal("navigator", {
+      storage: {
+        getDirectory: async () => {
+          throw new DOMException("unknown transient reason", "UnknownError");
+        },
+      },
+    });
+    try {
+      await expect(browserDirectory()).rejects.toMatchObject({
+        name: STORAGE_UNAVAILABLE_ERROR,
+        message: expect.stringContaining("UnknownError: unknown transient reason"),
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("evictLiveRecordings", () => {
   let held: string[];

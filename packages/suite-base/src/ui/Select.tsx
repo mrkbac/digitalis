@@ -12,6 +12,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { SearchIcon } from "@digitalis/theme/src/icons";
+
 import type { InputVariant } from "./Inputs";
 import type { MenuItemProps } from "./Menu";
 import { Paper, type PaperProps } from "./Paper";
@@ -30,8 +32,6 @@ export type SelectProps<T> = Omit<
 > & {
   /** Attributes of the list that opens. */
   MenuProps?: {
-    /** Off when something else in the list takes the focus, such as a search field. */
-    autoFocus?: boolean;
     slotProps?: {
       list?: HTMLAttributes<HTMLElement> & { dense?: boolean };
       paper?: Partial<PaperProps> & DataAttributes;
@@ -55,6 +55,16 @@ export type SelectProps<T> = Omit<
   readOnly?: boolean;
   /** What to show for the value, instead of the content of its MenuItem. */
   renderValue?: (value: T) => ReactNode;
+  /**
+   * A field above the choices that narrows them down. A mouse or the keyboard goes there at once,
+   * a finger has to tap it, since that brings up the on-screen keyboard.
+   */
+  search?: {
+    placeholder: string;
+    /** Instead of the choices, when none is left. */
+    emptyText: string;
+    matches: (text: string, query: string) => boolean;
+  };
   size?: "small" | "medium";
   value?: T;
   variant?: InputVariant;
@@ -78,6 +88,7 @@ export function Select<T = any>({
   open,
   readOnly,
   renderValue,
+  search,
   size = "medium",
   value,
   variant = "outlined",
@@ -91,7 +102,12 @@ export function Select<T = any>({
   const shown = renderValue
     ? renderValue(value as T)
     : menuItems(children).find((item) => item.props.value === value)?.props.children;
-  return (
+  const choices = (
+    <MenuKindContext value="select">
+      <DenseContext value={dense}>{children}</DenseContext>
+    </MenuKindContext>
+  );
+  const root = (
     <BaseSelect.Root
       value={value ?? null}
       disabled={disabled}
@@ -131,6 +147,13 @@ export function Select<T = any>({
           {...inputProps}
           {...SelectDisplayProps}
           id={id}
+          onKeyDown={(event) => {
+            SelectDisplayProps?.onKeyDown?.(event);
+            if (event.key === " ") {
+              // Opens the list; not also a shortcut of the page
+              event.stopPropagation();
+            }
+          }}
           className={cx("ui-Select-select", "ui-InputBase-input", SelectDisplayProps?.className)}
         >
           {/* Something with a height, for a value without a text */}
@@ -141,6 +164,7 @@ export function Select<T = any>({
         </svg>
       </div>
       <BaseSelect.Portal container={container}>
+        <BaseSelect.Backdrop className="ui-Popup-shield" />
         <BaseSelect.Positioner
           alignItemWithTrigger={false}
           align="center"
@@ -160,13 +184,33 @@ export function Select<T = any>({
               listClassName,
             )}
           >
-            <MenuKindContext value="select">
-              <DenseContext value={dense}>{children}</DenseContext>
-            </MenuKindContext>
+            {search ? (
+              <>
+                <div className="ui-Select-search">
+                  <SearchIcon fontSize="small" />
+                  <BaseSelect.Input
+                    aria-label={search.placeholder}
+                    placeholder={search.placeholder}
+                    className="ui-Select-searchInput"
+                  />
+                </div>
+                <BaseSelect.Empty className="ui-Select-empty">{search.emptyText}</BaseSelect.Empty>
+                <BaseSelect.List className="ui-Select-list">{choices}</BaseSelect.List>
+              </>
+            ) : (
+              choices
+            )}
           </BaseSelect.Popup>
         </BaseSelect.Positioner>
       </BaseSelect.Portal>
     </BaseSelect.Root>
+  );
+  return search ? (
+    <BaseSelect.FilterProvider autoHighlight filter={search.matches}>
+      {root}
+    </BaseSelect.FilterProvider>
+  ) : (
+    root
   );
 }
 

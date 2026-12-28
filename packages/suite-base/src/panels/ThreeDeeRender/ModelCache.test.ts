@@ -3,7 +3,8 @@
 
 import { JSDOM } from "jsdom";
 import * as THREE from "three";
-import UTIF from "utif";
+
+import { writeTiff } from "@digitalis/suite-base/panels/Map/geotiff/testTiff";
 
 import { MeshUpAxis, ModelCache } from "./ModelCache";
 import { decodeTiffToPng } from "./decodeTiffToPng";
@@ -329,7 +330,12 @@ describe("model dependencies", () => {
         scenes: [{ nodes: [] }],
         images: [{ uri: "textures/paint.tiff" }, { uri: "textures/broken.tif" }],
       })!,
-      "package://robot/textures/paint.tiff": new Uint8Array(UTIF.encodeImage(pixels, 2, 1)),
+      "package://robot/textures/paint.tiff": new Uint8Array(
+        writeTiff(
+          [{ width: 2, height: 1, bands: 4, sample: (x, _y, band) => pixels[x * 4 + band]! }],
+          { epsg: 4326, x: 0, y: 0, pixelSize: 1 },
+        ),
+      ),
       "package://robot/textures/broken.tif": new Uint8Array([0x49, 0x49, 42, 0, 1]),
     });
     const error = vi.fn();

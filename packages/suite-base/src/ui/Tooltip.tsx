@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { type Anchor, type Placement, sideAndAlign, usePopupPlace } from "./shared";
 import "./Tooltip.css";
@@ -97,6 +98,30 @@ export function Tooltip({
   };
   const touch = useLongPress(setOpen, { enterTouchDelay, leaveTouchDelay });
 
+  // Escape closes it, and also does what it does without a tooltip. An open tooltip would take the
+  // key from the dialog around it, so it goes before Base UI sees the key.
+  const latestSetOpen = useRef(setOpen);
+  useEffect(() => {
+    latestSetOpen.current = setOpen;
+  });
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const doc = container?.ownerDocument ?? document;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        flushSync(() => {
+          latestSetOpen.current(false);
+        });
+      }
+    };
+    doc.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      doc.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [container, open]);
+
   const child = children.props as TriggerProps;
   const text = typeof title === "string" && title !== "" ? title : undefined;
   const props: TriggerProps = { ...rest, className: cx(className, child.className) || undefined };
@@ -141,6 +166,12 @@ export function Tooltip({
           (disableFocusListener && details.reason === "trigger-focus")
         ) {
           details.cancel();
+          return;
+        }
+        if (details.reason === "escape-key") {
+          // Only one that its owner keeps open gets here
+          details.cancel();
+          details.allowPropagation();
           return;
         }
         setOpen(value);

@@ -51,8 +51,9 @@ export default function ChangePanelMenu({
   const clickAway = useClickAway<HTMLDivElement>(
     open && !narrow
       ? (event) => {
-          // Clicking the menu item that opened this submenu keeps it open.
-          if (!(event.target instanceof Node && anchorEl?.contains(event.target) === true)) {
+          // Clicking the menu item that opened this submenu keeps it open. No `instanceof
+          // Node`: a panel in its own window has nodes of another class.
+          if (anchorEl?.contains(event.target as Node) !== true) {
             onClose();
           }
         }

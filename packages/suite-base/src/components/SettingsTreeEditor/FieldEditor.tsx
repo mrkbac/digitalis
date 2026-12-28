@@ -23,10 +23,9 @@ import {
 } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import {
   Autocomplete,
-  InputBase,
-  ListSubheader,
   MenuItem,
   Select,
   Slider,
@@ -38,7 +37,7 @@ import {
   useMediaQuery,
 } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { CloseIcon, ErrorIcon, SearchIcon, WarningIcon } from "@digitalis/theme/src/icons";
+import { CloseIcon, ErrorIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
 import { scrollSettingsRowIntoView, useIsHighlighted } from "./settingsHighlight";
@@ -63,8 +62,9 @@ function formatRate(hz: number): string {
 }
 
 /** Whether every word of the query is in the label, in any order and case. */
-function matchesQuery(label: string, words: readonly string[]): boolean {
+function matchesQuery(label: string, query: string): boolean {
   const lower = label.toLowerCase();
+  const words = query.trim().toLowerCase().split(/\s+/);
   return words.every((word) => lower.includes(word));
 }
 
@@ -147,8 +147,7 @@ function CustomValueSelect({
       }
       // Every word of the query, anywhere in the topic, e.g. "rear comp"
       filterOptions={(options, { inputValue }) => {
-        const words = inputValue.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        return options.filter((option) => matchesQuery(option.label, words));
+        return options.filter((option) => matchesQuery(option.label, inputValue));
       }}
       onOpen={() => {
         setIsOpen(true);
@@ -218,24 +217,6 @@ type SelectFieldOption = Immutable<{
   disabled?: boolean;
 }>;
 
-/**
- * The search at the top of a Select's list. Select gives each child an option's role and click
- * handler; this takes none of them, so a tap into the search selects nothing.
- */
-function SelectSearchHeader({
-  className,
-  children,
-}: {
-  className: string;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <ListSubheader className={className} role="presentation">
-      {children}
-    </ListSubheader>
-  );
-}
-
 /** A list this long gets a search field, e.g. the topics of a single-topic panel. */
 const SEARCH_MIN_OPTIONS = 8;
 
@@ -256,7 +237,6 @@ function SelectField({
   // A phone opens the list to scroll it; its keyboard comes up only when the search is tapped
   const coarse = useMediaQuery("(pointer: coarse)");
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
 
   // One type for the string and the number options
   const options: readonly SelectFieldOption[] = field.options;
@@ -272,11 +252,6 @@ function SelectField({
     selectValue = INVALID_SENTINEL_VALUE;
   }
 
-  const searchable = options.length >= SEARCH_MIN_OPTIONS;
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const shown =
-    words.length === 0 ? options : options.filter((option) => matchesQuery(option.label, words));
-
   const commit = (value: unknown) => {
     actionHandler({
       action: "update",
@@ -290,8 +265,9 @@ function SelectField({
   };
   const close = () => {
     setOpen(false);
-    setQuery("");
   };
+
+  useBackCloses({ open, onClose: close });
 
   const hasError = !selectedOption && (!isEmpty || field.value != undefined);
   return (
@@ -319,63 +295,28 @@ function SelectField({
       onChange={(event) => {
         commit(event.target.value);
       }}
+      search={
+        options.length >= SEARCH_MIN_OPTIONS
+          ? {
+              placeholder: t("searchOptions"),
+              emptyText: t("noMatchingOptions"),
+              matches: matchesQuery,
+            }
+          : undefined
+      }
       MenuProps={{
-        // With a mouse the search takes the focus, so typing filters at once
-        autoFocus: !searchable || coarse,
         slotProps: {
           list: { dense: !coarse },
           paper: { className: classes.selectMenu },
         },
       }}
     >
-      {searchable && (
-        <SelectSearchHeader className={classes.selectSearch!}>
-          <SearchIcon fontSize="small" />
-          <InputBase
-            fullWidth
-            autoFocus={!coarse}
-            placeholder={t("searchOptions")}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                // Enter picks the first match
-                event.preventDefault();
-                const first = shown.find((option) => option.disabled !== true);
-                if (first) {
-                  commit(first.value ?? UNDEFINED_SENTINEL_VALUE);
-                  close();
-                }
-              } else if (
-                event.key !== "Escape" &&
-                event.key !== "ArrowDown" &&
-                event.key !== "ArrowUp"
-              ) {
-                // The list would jump to an option starting with the typed letter
-                event.stopPropagation();
-              }
-            }}
-          />
-        </SelectSearchHeader>
-      )}
-      {shown.map(({ label, value = UNDEFINED_SENTINEL_VALUE, disabled }) => (
+      {options.map(({ label, value = UNDEFINED_SENTINEL_VALUE, disabled }) => (
         <MenuItem key={value} value={value} disabled={disabled} className={classes.selectOption}>
           {label}
         </MenuItem>
       ))}
-      {/* The selected option stays an item while the search hides it, so the field still shows it */}
-      {selectedOption && !shown.includes(selectedOption) && (
-        <MenuItem
-          style={{ display: "none" }}
-          disabled
-          value={selectedOption.value ?? UNDEFINED_SENTINEL_VALUE}
-        />
-      )}
       {isEmpty && <MenuItem disabled>No options</MenuItem>}
-      {!isEmpty && shown.length === 0 && <MenuItem disabled>{t("noMatchingOptions")}</MenuItem>}
-      {!selectedOption && <MenuItem style={{ display: "none" }} value={INVALID_SENTINEL_VALUE} />}
     </Select>
   );
 }

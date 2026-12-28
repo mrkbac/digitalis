@@ -23,7 +23,7 @@ const ICONS: { [variant: string]: typeof InfoIcon } = {
 /** Where the messages of `showToast` appear. Once per page. */
 export function Toasts(): React.JSX.Element {
   return (
-    <Toast.Provider toastManager={toastManager} limit={5}>
+    <Toast.Provider toastManager={toastManager} limit={Infinity}>
       <Toast.Portal>
         <Toast.Viewport className="ui-Toasts">
           <ToastList />

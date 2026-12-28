@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -13,12 +13,14 @@ import {
   Menu,
   MenuItem,
   MenuList,
+  Popper,
   Popover,
   type PopoverProps,
   Select,
   Toasts,
   Tooltip,
 } from ".";
+import { usePopupPosition } from "./shared";
 import { closeToast, showToast } from "./toast";
 
 type OpenerProps = {
@@ -143,7 +145,201 @@ describe("Popover", () => {
   });
 });
 
+describe("The focus after a popup", () => {
+  it.each([
+    ["Popover", Popover],
+    ["Menu", Menu],
+    ["Popper", Popper as typeof Popover],
+  ])("returns to exactly the element that had it: %s", async (_name, Popup) => {
+    const user = userEvent.setup();
+    function Panel() {
+      const [anchor, setAnchor] = useState<HTMLElement>();
+      return (
+        <div
+          data-testid="panel"
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key === "o") {
+              setAnchor(event.currentTarget);
+            }
+          }}
+        >
+          <button>First button of the panel</button>
+          <Popup
+            anchorEl={anchor}
+            open={anchor != undefined}
+            onClose={() => {
+              setAnchor(undefined);
+            }}
+          >
+            <input autoFocus aria-label="Name" />
+          </Popup>
+        </div>
+      );
+    }
+    render(<Panel />);
+    screen.getByTestId("panel").focus();
+    await user.keyboard("o");
+    expect(await screen.findByLabelText("Name")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    });
+    expect(screen.getByTestId("panel")).toHaveFocus();
+  });
+
+  it("returns to the button of a menu whose item opened a dialog", async () => {
+    const user = userEvent.setup();
+    function App() {
+      const [anchor, setAnchor] = useState<HTMLElement>();
+      const [isDialogOpen, setIsDialogOpen] = useState(false);
+      return (
+        <>
+          <button
+            onClick={(event) => {
+              setAnchor(event.currentTarget);
+            }}
+          >
+            More
+          </button>
+          <Menu open={anchor != undefined} anchorEl={anchor}>
+            <MenuItem
+              onClick={() => {
+                setAnchor(undefined);
+                setIsDialogOpen(true);
+              }}
+            >
+              Rename
+            </MenuItem>
+          </Menu>
+          {isDialogOpen && (
+            <Dialog
+              open
+              onClose={() => {
+                setIsDialogOpen(false);
+              }}
+            >
+              <input autoFocus aria-label="Name" />
+            </Dialog>
+          )}
+        </>
+      );
+    }
+    render(<App />);
+    await user.tab();
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(screen.getByRole("menuitem")).toHaveFocus();
+    });
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+    });
+    expect(screen.getByLabelText("Name")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    expect(screen.getByText("More")).toHaveFocus();
+  });
+});
+
+describe("usePopupPosition", () => {
+  it("stays where it was once its owner has forgotten the anchor", () => {
+    vi.stubGlobal("DOMRect", TestRect);
+    const anchorEl = { getBoundingClientRect: () => new DOMRect(40, 50, 20, 10) };
+    const { result, rerender } = renderHook(
+      ({ open }) =>
+        usePopupPosition(
+          {
+            anchorEl: open ? anchorEl : undefined,
+            anchorOrigin: { vertical: "bottom", horizontal: "left" },
+          },
+          open,
+        ),
+      { initialProps: { open: true } },
+    );
+    expect(result.current.anchor.getBoundingClientRect()).toMatchObject({ x: 40, y: 60 });
+    rerender({ open: false });
+    expect(result.current.anchor.getBoundingClientRect()).toMatchObject({ x: 40, y: 60 });
+    vi.unstubAllGlobals();
+  });
+});
+
+/** jsdom has none. */
+class TestRect {
+  public constructor(
+    public x = 0,
+    public y = 0,
+    public width = 0,
+    public height = 0,
+  ) {}
+}
+
 describe("Select", () => {
+  it("opens with Space, which is then no shortcut of the page", async () => {
+    const user = userEvent.setup();
+    const onPageKey = vi.fn();
+    document.addEventListener("keydown", onPageKey);
+    render(
+      <Select value={1}>
+        <MenuItem value={1}>Normal</MenuItem>
+      </Select>,
+    );
+    await user.tab();
+    await user.keyboard(" ");
+    expect(await screen.findByRole("option")).toBeInTheDocument();
+    expect(onPageKey.mock.calls.filter(([event]) => event.key === " ")).toEqual([]);
+    document.removeEventListener("keydown", onPageKey);
+  });
+
+  it("covers the page while open, so that a click elsewhere only closes it", async () => {
+    render(
+      <Select value={1}>
+        <MenuItem value={1}>Normal</MenuItem>
+      </Select>,
+    );
+    await userEvent.click(screen.getByRole("combobox"));
+    await screen.findByRole("option");
+    expect(document.querySelector(".ui-Popup-shield")).toBeInTheDocument();
+  });
+
+  it("keeps the focus in its search while typing, and Enter picks the first match", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Select
+        value={12}
+        search={{
+          placeholder: "Search…",
+          emptyText: "Nothing found",
+          matches: (text, query) => text.includes(query),
+        }}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      >
+        {[10, 12, 14, 16].map((size) => (
+          <MenuItem key={size} value={size}>
+            {size} px
+          </MenuItem>
+        ))}
+      </Select>,
+    );
+    await user.tab();
+    await user.keyboard("{Enter}");
+    const search = await screen.findByPlaceholderText("Search…");
+    await waitFor(() => {
+      expect(search).toHaveFocus();
+    });
+    await user.keyboard("1");
+    await user.keyboard("4");
+    expect(search).toHaveFocus();
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["14 px"]);
+    await user.keyboard("x");
+    expect(await screen.findByText("Nothing found")).toBeInTheDocument();
+    await user.keyboard("{Backspace}{Enter}");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(14);
+  });
+
   it("shows the picked choice's text and reports its value", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -207,6 +403,61 @@ describe("Dialog", () => {
     fireEvent.mouseDown(outside);
     fireEvent.click(outside);
     expect(onClose).toHaveBeenCalledExactlyOnceWith("backdropClick");
+  });
+});
+
+describe("Escape", () => {
+  it("is for the page around a dialog that leaves it usable", async () => {
+    const onClose = vi.fn();
+    const onPageKey = vi.fn();
+    document.addEventListener("keydown", onPageKey);
+    render(
+      <>
+        <input aria-label="Message" />
+        <Dialog open disableEnforceFocus onClose={onClose}>
+          <button>Open file</button>
+        </Dialog>
+      </>,
+    );
+    screen.getByLabelText("Message").focus();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onPageKey.mock.calls[0]?.[0].defaultPrevented).toBe(false);
+    screen.getByText("Open file").focus();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+    document.removeEventListener("keydown", onPageKey);
+  });
+
+  it("reaches the fields of a dialog that can't be closed", async () => {
+    const onPageKey = vi.fn();
+    document.addEventListener("keydown", onPageKey);
+    render(
+      <Dialog open>
+        <input autoFocus aria-label="Search" />
+      </Dialog>,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onPageKey.mock.calls[0]?.[0].defaultPrevented).toBe(false);
+    document.removeEventListener("keydown", onPageKey);
+  });
+
+  it("closes an open tooltip and does what it does without one", async () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog open onClose={onClose}>
+        <Tooltip title="Save the layout">
+          <button />
+        </Tooltip>
+      </Dialog>,
+    );
+    await userEvent.tab();
+    await screen.findByRole("tooltip");
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
   });
 });
 
@@ -303,6 +554,18 @@ describe("Toasts", () => {
     show("Installing 2 of 2", { key: "install", persist: true });
     expect(screen.queryByText("Installing 1 of 2")).not.toBeInTheDocument();
     expect(screen.getByText("Installing 2 of 2")).toBeInTheDocument();
+  });
+
+  it("shows all that wait to be closed, not only the newest", () => {
+    const keys = [1, 2, 3, 4, 5, 6, 7].map((n) => show(`Failed ${n}`, { persist: true }));
+    for (const toast of screen.getAllByText(/^Failed \d$/)) {
+      expect(toast.closest("[data-limited]")).toBeNull();
+    }
+    expect(screen.getAllByText(/^Failed \d$/)).toHaveLength(7);
+    act(() => {
+      keys.forEach(closeToast);
+    });
+    wait(1000);
   });
 
   it("closes by its key, its button or its own action", () => {

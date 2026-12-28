@@ -242,6 +242,13 @@ export type ToggleButtonGroupProps = Omit<ComponentPropsWithRef<"div">, "color" 
   value: unknown;
 };
 
+const ARROW_STEPS: { [key: string]: number | undefined } = {
+  ArrowLeft: -1,
+  ArrowUp: -1,
+  ArrowRight: 1,
+  ArrowDown: 1,
+};
+
 /** A segmented control: one track, and a raised pill that slides to the selected button. */
 export function ToggleButtonGroup({
   className,
@@ -249,6 +256,7 @@ export function ToggleButtonGroup({
   disabled = false,
   fullWidth = false,
   onChange,
+  onKeyDown,
   orientation = "horizontal",
   size = "medium",
   value,
@@ -272,6 +280,21 @@ export function ToggleButtonGroup({
       <div
         role="group"
         {...rest}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          const step = ARROW_STEPS[event.key];
+          if (step == undefined || event.defaultPrevented) {
+            return;
+          }
+          const buttons = [
+            ...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled)"),
+          ];
+          const index = buttons.indexOf(event.target as HTMLElement);
+          if (index >= 0) {
+            event.preventDefault();
+            buttons.at((index + step) % buttons.length)?.focus();
+          }
+        }}
         className={cx(
           "ui-ToggleButtonGroup",
           orientation === "vertical" && "ui-vertical",

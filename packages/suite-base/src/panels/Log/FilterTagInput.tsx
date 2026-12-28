@@ -50,6 +50,7 @@ export function FilterTagInput({
         <TextField
           {...params}
           size="small"
+          variant="standard"
           className={classes.input}
           placeholder={t("searchPlaceholder")}
           error={error != undefined}

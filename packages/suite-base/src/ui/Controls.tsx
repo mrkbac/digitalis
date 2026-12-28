@@ -10,6 +10,7 @@ import {
   type Ref,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -152,7 +153,7 @@ const RadioGroupContext = createContext<RadioGroupState | undefined>(undefined);
 export function RadioGroup({
   className,
   defaultValue,
-  name,
+  name: nameProp,
   onChange,
   value: valueProp,
   ...rest
@@ -164,6 +165,9 @@ export function RadioGroup({
 }): React.JSX.Element {
   const [ownValue, setOwnValue] = useState(defaultValue);
   const value = valueProp ?? ownValue;
+  // Makes it one stop for Tab, with arrow keys inside
+  const ownName = useId();
+  const name = nameProp ?? ownName;
   const state = useMemo<RadioGroupState>(
     () => ({
       name,

@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import {
   Autocomplete,
+  Avatar,
   type AutocompleteProps,
   Button,
   Checkbox,
@@ -16,6 +17,7 @@ import {
   FormControlLabel,
   FormLabel,
   InputBase,
+  MenuItem,
   Radio,
   RadioGroup,
   Slider,
@@ -65,6 +67,25 @@ describe("ToggleButtonGroup", () => {
     await userEvent.click(screen.getByText("2D"));
     expect(onChange.mock.calls).toEqual([["3d"], [null]]);
   });
+
+  it("moves between its buttons with the arrow keys", async () => {
+    render(
+      <ToggleButtonGroup value="2d">
+        <ToggleButton value="2d">2D</ToggleButton>
+        <ToggleButton value="off" disabled>
+          Off
+        </ToggleButton>
+        <ToggleButton value="3d">3D</ToggleButton>
+      </ToggleButtonGroup>,
+    );
+    screen.getByText("2D").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByText("3D")).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByText("2D")).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getByText("3D")).toHaveFocus();
+  });
 });
 
 describe("Checkbox and Radio", () => {
@@ -97,6 +118,11 @@ describe("Checkbox and Radio", () => {
       </RadioGroup>,
     );
     expect(screen.getByLabelText("A")).toBeChecked();
+    // One group for the browser too, so that Tab stops once
+    expect(screen.getByLabelText<HTMLInputElement>("A").name).not.toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>("B").name).toBe(
+      screen.getByLabelText<HTMLInputElement>("A").name,
+    );
     await userEvent.click(screen.getByLabelText("B"));
     expect(screen.getByLabelText("A")).not.toBeChecked();
     expect(screen.getByLabelText("B")).toBeChecked();
@@ -142,6 +168,21 @@ describe("Tabs", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Events" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith("events");
   });
+
+  it("keeps Home at its first tab from being a shortcut of the page", async () => {
+    const onPageKey = vi.fn();
+    document.addEventListener("keydown", onPageKey);
+    render(
+      <Tabs value="topics">
+        <Tab value="topics" label="Topics" />
+      </Tabs>,
+    );
+    await userEvent.tab();
+    await userEvent.keyboard("{Home}");
+    const homeKey = onPageKey.mock.calls.find(([event]) => event.key === "Home");
+    expect(homeKey?.[0].defaultPrevented).toBe(true);
+    document.removeEventListener("keydown", onPageKey);
+  });
 });
 
 describe("Chip", () => {
@@ -155,7 +196,29 @@ describe("Chip", () => {
   });
 });
 
+describe("Avatar", () => {
+  it("shows the initial when the picture doesn't load", () => {
+    render(
+      <Avatar src="/gone.png" alt="Ada">
+        A
+      </Avatar>,
+    );
+    fireEvent.error(screen.getByRole("img"));
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByText("A")).toBeInTheDocument();
+  });
+});
+
 describe("Fields", () => {
+  it("names a select without a label by its attributes", () => {
+    render(
+      <TextField select value="zstd" slotProps={{ htmlInput: { "aria-label": "Compression" } }}>
+        <MenuItem value="zstd">Zstandard</MenuItem>
+      </TextField>,
+    );
+    expect(screen.getByRole("combobox", { name: "Compression" })).toBeInTheDocument();
+  });
+
   it("connects a text field with its label and help", () => {
     render(<TextField label="Name" helperText="Shown in the list" error />);
     const input = screen.getByRole("textbox", { name: "Name" });
@@ -207,6 +270,28 @@ describe("Autocomplete", () => {
     expect(onPick).toHaveBeenCalledExactlyOnceWith("/CAM_BACK");
     expect(input).toHaveValue("/CAM_BACK");
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+
+  it("keeps the highlighted option when the options are built anew", async () => {
+    const onPick = vi.fn();
+    const items = () => TOPICS.map((name) => ({ name }));
+    const field = (options: { name: string }[]) => (
+      <Autocomplete
+        options={options}
+        getOptionLabel={(option) => option.name}
+        onChange={(_event, picked) => {
+          onPick(picked?.name);
+        }}
+        renderInput={(params) => <TextField {...params} label="Topic" />}
+      />
+    );
+    const { rerender } = render(field(items()));
+    await userEvent.click(screen.getByRole("combobox"));
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    // A topic that is new moves the others down
+    rerender(field([{ name: "/CAM_NEW" }, ...items()]));
+    await userEvent.keyboard("{Enter}");
+    expect(onPick).toHaveBeenCalledExactlyOnceWith("/CAM_FRONT");
   });
 
   it("picks the first option on Enter with autoHighlight", async () => {

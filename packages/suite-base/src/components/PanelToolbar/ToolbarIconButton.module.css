@@ -27,7 +27,7 @@
 }
 
 /* Every panel repeats these: they step back until pointed at, so the data stands out. */
-.quiet {
+.quiet:not(:global(.ui-disabled)) {
   color: var(--text-secondary);
 
   &:hover {

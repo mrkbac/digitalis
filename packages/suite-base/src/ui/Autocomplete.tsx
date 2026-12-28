@@ -207,7 +207,10 @@ export function Autocomplete<
   // Until something is typed, a value in the field doesn't narrow down the options
   const [isTyped, setIsTyped] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  const [highlighted, setHighlighted] = useState(-1);
+  const [highlighted, setHighlightedIndex] = useState(-1);
+  /** To find it again when the options are built anew, which live data does all the time. */
+  const highlightedKey = useRef<string | number>(undefined);
+  const shownQuery = useRef<string>(undefined);
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLElement>(null);
@@ -231,6 +234,12 @@ export function Autocomplete<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPopupOpen, options, query]);
 
+  const optionKey = (option: T) => getOptionKey?.(option) ?? getOptionLabel(option);
+  const setHighlighted = (index: number) => {
+    const option = shown[index];
+    highlightedKey.current = option == undefined ? undefined : optionKey(option);
+    setHighlightedIndex(index);
+  };
   const isSelected = (option: T) => values.some((item) => isOptionEqualToValue(option, item));
   const isDisabled = (option: T) => getOptionDisabled?.(option) ?? false;
 
@@ -278,10 +287,21 @@ export function Autocomplete<
   };
 
   // The value is where the keyboard starts, or the first option with autoHighlight
-  const firstShown = shown[0];
   useLayoutEffect(() => {
     if (!isPopupOpen) {
+      shownQuery.current = undefined;
       setHighlighted(-1);
+      return;
+    }
+    const isSameQuery = shownQuery.current === query;
+    shownQuery.current = query;
+    const kept =
+      isSameQuery && highlightedKey.current != undefined
+        ? shown.findIndex((option) => optionKey(option) === highlightedKey.current)
+        : -1;
+    if (kept >= 0) {
+      scrollToHighlighted.current = false;
+      setHighlighted(kept);
       return;
     }
     const selected = isTyped || multiple ? -1 : shown.findIndex((option) => isSelected(option));
@@ -294,7 +314,7 @@ export function Autocomplete<
           : -1,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPopupOpen, query, shown.length, firstShown]);
+  }, [isPopupOpen, query, shown]);
 
   useEffect(() => {
     if (highlighted >= 0 && scrollToHighlighted.current) {
@@ -446,7 +466,7 @@ export function Autocomplete<
   const optionNode = (option: T, index: number): ReactNode => {
     const selected = isSelected(option);
     const optionProps: AutocompleteOptionProps = {
-      key: getOptionKey?.(option) ?? getOptionLabel(option),
+      key: optionKey(option),
       id: `${id}-option-${index}`,
       role: "option",
       tabIndex: -1,

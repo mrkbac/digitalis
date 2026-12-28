@@ -16,19 +16,6 @@
   box-sizing: border-box;
 }
 
-.narrowNav {
-  width: 100%;
-  border-right: none;
-}
-
-.narrowSearch {
-  padding-right: 0;
-}
-
-.narrowMain {
-  padding-top: 0;
-}
-
 /* Stays while the page scrolls. The icons line up with the page's text, not their buttons' edges. */
 .narrowBar {
   position: sticky;
@@ -258,4 +245,18 @@
   margin-right: 4px;
   border: 1px solid var(--divider);
   border-radius: var(--radius-control);
+}
+
+/* The narrow window's, after the rules they change */
+.narrowNav {
+  width: 100%;
+  border-right: none;
+}
+
+.narrowSearch {
+  padding-right: 0;
+}
+
+.narrowMain {
+  padding-top: 0;
 }

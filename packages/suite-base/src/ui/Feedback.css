@@ -422,22 +422,6 @@
     }
   }
 
-  .ui-Snackbar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: fixed;
-    right: 8px;
-    bottom: 24px;
-    left: 8px;
-    z-index: 1400;
-    pointer-events: none;
-
-    > * {
-      pointer-events: auto;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .ui-Skeleton,
     .ui-Skeleton::after {

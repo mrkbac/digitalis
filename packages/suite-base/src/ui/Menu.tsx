@@ -15,6 +15,7 @@ import {
 import { ButtonBase, type ButtonBaseProps } from "./Buttons";
 import { Paper, type PaperProps } from "./Paper";
 import { SelectOption } from "./SelectOption";
+import { useFocusReturn } from "./hooks";
 import { DenseContext, MenuKindContext } from "./menuKind";
 import {
   type CloseReason,
@@ -66,6 +67,10 @@ export function Menu({
     { anchorEl, anchorOrigin, anchorPosition, anchorReference, transformOrigin },
     open,
   );
+  const popupRef = useFocusReturn<HTMLDivElement>(open, {
+    doc: container?.ownerDocument,
+    isDisabled: disableRestoreFocus,
+  });
   const { dense = false, className: listClassName, ...list } = slotProps?.list ?? {};
   const { className: paperClassName, ...paper } = slotProps?.paper ?? {};
   return (
@@ -99,7 +104,8 @@ export function Menu({
           <BaseMenu.Popup
             {...rest}
             {...list}
-            finalFocus={disableRestoreFocus ? false : undefined}
+            ref={popupRef}
+            finalFocus={false}
             render={<Paper elevation={8} {...paper} />}
             className={cx(
               "ui-Popover-paper",

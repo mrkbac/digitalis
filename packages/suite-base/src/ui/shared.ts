@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { createContext, type CSSProperties, useContext, useMemo } from "react";
+import { createContext, type CSSProperties, useContext, useMemo, useRef } from "react";
 
 import type { PaletteMode } from "@digitalis/theme";
 
@@ -114,21 +114,27 @@ export function usePopupPosition(
   const { top, left } = point ?? {};
   const x = FRACTION[anchorOrigin.horizontal];
   const y = FRACTION[anchorOrigin.vertical];
+  // Owners forget the anchor when they close the popup, which then fades out where it was
+  const last = useRef<DOMRect>(undefined);
   const anchor = useMemo(() => {
     if (top != undefined && left != undefined) {
-      return { getBoundingClientRect: () => new DOMRect(left, top, 0, 0) };
+      const rect = new DOMRect(left, top, 0, 0);
+      return {
+        getBoundingClientRect: () => {
+          last.current = rect;
+          return rect;
+        },
+      };
     }
-    // The anchor can be gone while the popup closes: it stays where it was.
-    let last = new DOMRect();
     const element = resolveAnchor(anchorEl);
     return {
       contextElement: element != undefined && "nodeType" in element ? element : undefined,
       getBoundingClientRect: () => {
         const rect = resolveAnchor(anchorEl)?.getBoundingClientRect();
         if (rect) {
-          last = new DOMRect(rect.x + rect.width * x, rect.y + rect.height * y, 0, 0);
+          last.current = new DOMRect(rect.x + rect.width * x, rect.y + rect.height * y, 0, 0);
         }
-        return last;
+        return last.current ?? new DOMRect();
       },
     };
     // Measured again each time it opens

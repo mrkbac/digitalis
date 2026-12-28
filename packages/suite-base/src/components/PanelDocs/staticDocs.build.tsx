@@ -50,7 +50,7 @@ function fontFaces(out: string): string {
   return `${preloads}<style>${css}</style>`;
 }
 
-const TEST_SHELL = "<title>%TITLE%</title>%DESCRIPTION%<!--STYLES--><main><!--APP--></main>";
+const TEST_SHELL = "<head><title>%TITLE%</title>%DESCRIPTION%</head><main><!--APP--></main>";
 
 /** The variables and the page itself, which every page needs. */
 const PAGE_CSS: Record<string, string> = import.meta.glob(
@@ -128,6 +128,8 @@ it("renders the static panel guide", async () => {
   expect(files["docs/plot.html"]).toContain("Plot one value against another");
   // The browser hydrates with the real product name; the tests' one would mismatch on every page.
   expect(files["docs/plot.html"]).not.toContain("TestApp");
+  // Nor would a wrapper that ThemeProvider draws only inside of another one
+  expect(files["docs/plot.html"]).not.toContain('style="display:contents"');
   expect(files["docs/plot.html"]).toMatch(/<style>[^<]*\.PanelGuideSite_page_\w+/);
   // Renders every page, which takes longer than the default 5 s on a busy machine.
 }, 60_000);

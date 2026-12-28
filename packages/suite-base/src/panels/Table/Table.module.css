@@ -56,7 +56,7 @@
   width: auto;
   text-align: left;
 
-  &#expander {
+  &:global(#expander) {
     width: 28px;
   }
 }

@@ -198,7 +198,7 @@
 }
 
 .warningRow {
-  background-color: var(--warning)1a;
+  background-color: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 
 .staticBadge {

@@ -37,9 +37,11 @@
   &.selected,
   &.isDragging:active {
     /* use opaque color for better drag preview */
-    background-color: color-mix(in srgb, var(--primary) 16%, var(--background-side));
+    background-color: color-mix(in srgb, var(--primary) 8%, var(--background-side));
 
     :global(:where([data-color-mode="dark"])) & {
+      background-color: color-mix(in srgb, var(--primary) 16%, var(--background-side));
+
       &::after {
         content: "";
         position: absolute;

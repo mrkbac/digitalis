@@ -10,9 +10,9 @@ import {
   Drawer,
   Menu,
   Popover,
-  useBackClosesSelect,
+  Select,
 } from "@digitalis/suite-base/components/BackClosable";
-import { MenuItem, Select } from "@digitalis/suite-base/ui";
+import { MenuItem } from "@digitalis/suite-base/ui";
 
 /** Every media query matches (a phone) or none does (a desktop window). */
 function stubWindow(size: "narrow" | "wide"): void {
@@ -152,10 +152,9 @@ describe("BackClosable", () => {
     stubWindow("narrow");
     const closeDialog = vi.fn();
     function WithSelect(): React.JSX.Element {
-      const select = useBackClosesSelect();
       return (
         <Dialog open onClose={closeDialog}>
-          <Select {...select} value="a" inputProps={{ "aria-label": "choice" }}>
+          <Select value="a" inputProps={{ "aria-label": "choice" }}>
             <MenuItem value="a">option a</MenuItem>
             <MenuItem value="b">option b</MenuItem>
           </Select>

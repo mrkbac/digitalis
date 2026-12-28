@@ -435,6 +435,7 @@ export function TextField({
       {select ? (
         <Select
           {...field}
+          inputProps={slotProps?.htmlInput}
           {...slotProps?.select}
           id={id}
           labelId={labelId}

@@ -14,6 +14,8 @@ import {
   MenuProps,
   Popover as UiPopover,
   PopoverProps,
+  Select as UiSelect,
+  type SelectProps,
 } from "@digitalis/suite-base/ui";
 /* eslint-enable no-restricted-imports */
 
@@ -39,8 +41,8 @@ export function useBackClosesModal({
 }
 
 /**
- * `open`/`onOpen`/`onClose` for a Select (or a select TextField's `slotProps.select`): Back
- * closes its menu in a narrow window, not the dialog around it.
+ * `open`/`onOpen`/`onClose` for an Autocomplete or a select TextField's `slotProps.select`: Back
+ * closes its list in a narrow window, not the dialog around it.
  */
 export function useBackClosesSelect(): { open: boolean; onOpen: () => void; onClose: () => void } {
   const [open, setOpen] = useState(false);
@@ -55,6 +57,11 @@ export function useBackClosesSelect(): { open: boolean; onOpen: () => void; onCl
     },
     onClose,
   };
+}
+
+/** A Select whose list Back closes in a narrow window. */
+export function Select<T>(props: SelectProps<T>): React.JSX.Element {
+  return <UiSelect {...useBackClosesSelect()} {...props} />;
 }
 
 /** A Dialog that Back closes in a narrow window. */

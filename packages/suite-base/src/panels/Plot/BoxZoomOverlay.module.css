@@ -11,5 +11,5 @@
   position: absolute;
   pointer-events: none;
   border: 1px solid var(--primary);
-  background-color: var(--primary)22;
+  background-color: color-mix(in srgb, var(--primary) 13%, transparent);
 }

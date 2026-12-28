@@ -14,6 +14,7 @@ import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerCon
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Toasts } from "@digitalis/suite-base/ui";
 
 import { MonitorSetupButtons } from "./AppBar/MonitorSetupButtons";
 import { MonitorSetupProvider, useMonitorSetup } from "./MonitorSetupContext";
@@ -24,6 +25,7 @@ function renderThemed(element: ReactElement) {
   return render(
     <ThemeProvider isDark>
       <LayoutManagerContext.Provider value={layouts}>{element}</LayoutManagerContext.Provider>
+      <Toasts />
     </ThemeProvider>,
   );
 }
@@ -155,7 +157,7 @@ it("does not change the layout when the browser blocks the new window", () => {
   );
   fireEvent.click(screen.getByTestId("new-window-button"));
   expect(onAction).not.toHaveBeenCalled();
-  expect(screen.getByRole("alert").textContent).toContain("Could not open a window");
+  expect(screen.getByText(/Could not open a window/)).toBeDefined();
 });
 
 it("reports a storage failure without losing open windows", async () => {
@@ -166,7 +168,7 @@ it("reports a storage failure without losing open windows", async () => {
   renderThemed(<Wrapper />);
   fireEvent.click(screen.getByTestId("save-monitor-setup"));
   await waitFor(() => {
-    expect(screen.getByRole("alert").textContent).toContain("Could not save monitor setup");
+    expect(screen.getByText(/Could not save monitor setup/)).toBeDefined();
   });
   expect(open).not.toHaveBeenCalled();
 });
@@ -350,7 +352,7 @@ it("retains closed view snapshots for Restore when browser storage fails", async
   );
   expect(screen.getByTestId("restore-monitor-setup").hasAttribute("disabled")).toBe(true);
   fireEvent.click(screen.getByText("Close window"));
-  expect(screen.getByRole("alert").textContent).toContain("Could not save monitor setup");
+  expect(screen.getByText(/Could not save monitor setup/)).toBeDefined();
   expect(screen.getByTestId("restore-monitor-setup").hasAttribute("disabled")).toBe(false);
   await act(async () => {
     fireEvent.click(screen.getByTestId("restore-monitor-setup"));

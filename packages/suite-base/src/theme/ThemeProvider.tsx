@@ -29,7 +29,8 @@ export default function ThemeProvider({
   const inheritedDocument = useContext(ThemeDocumentContext);
   const ownerDocument = explicitDocument ?? inheritedDocument ?? pageDocument;
   // Nested panel themes style their subtree; the outer theme owns document/PWA chrome.
-  const ownsDocument = inheritedDocument !== ownerDocument;
+  // While pre-rendering there is no document, but the page is the same one the browser hydrates.
+  const ownsDocument = inheritedDocument == undefined || inheritedDocument !== ownerDocument;
   const theme = themes[isDark ? "dark" : "light"];
   const outerTheme = useTheme();
   // Before the first paint, so that no frame shows the other theme
@@ -66,9 +67,13 @@ export default function ThemeProvider({
     const dimmed = darken(appBar, 0.4);
     const update = () => {
       const backdrops = ownerDocument.querySelectorAll<HTMLElement>(".ui-Backdrop");
-      // A closing dialog's backdrop fades to opacity 0 before it is removed: undim right away.
+      // A closing dialog's backdrop fades out before it is removed: undim right away.
       const covered = [...backdrops].some(
-        (el) => el.style.opacity !== "0" && el.getBoundingClientRect().top <= 0,
+        (el) =>
+          !el.hasAttribute("data-ending-style") &&
+          // A closed dialog that stays in the page
+          el.closest("[hidden]") == undefined &&
+          el.getBoundingClientRect().top <= 0,
       );
       const content = covered ? dimmed : appBar;
       for (const meta of metas) {
@@ -97,7 +102,7 @@ export default function ThemeProvider({
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ["class", "style"],
+            attributeFilter: ["class", "style", "hidden", "data-ending-style"],
           });
         }
       }

@@ -50,6 +50,41 @@
     }
   }
 
+  /* The top of the menu rather than a box in it, as in the command palette */
+  .ui-Select-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: sticky;
+    top: -4px;
+    z-index: 1;
+    margin: -4px -4px 4px;
+    padding: 4px 12px;
+    border-bottom: 1px solid var(--divider);
+    background-color: var(--background-menu);
+  }
+
+  .ui-Select-searchInput {
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+
+  .ui-Select-list {
+    outline: 0;
+  }
+
+  .ui-Select-empty:not(:empty) {
+    padding: 6px 16px;
+    color: var(--text-secondary);
+  }
+
   .ui-Select-menu {
     min-width: var(--anchor-width);
 

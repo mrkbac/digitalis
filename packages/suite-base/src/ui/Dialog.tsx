@@ -13,6 +13,7 @@ import {
 import { Paper, type PaperProps } from "./Paper";
 import { focusedWithin } from "./Popover";
 import { Typography, type TypographyProps } from "./Typography";
+import { useFocusReturn, useForkRef } from "./hooks";
 import { type CloseReason, type DataAttributes, type TextColor, usePopupPlace } from "./shared";
 import "./Dialog.css";
 
@@ -53,6 +54,10 @@ function Modal({
 }: ModalProps & { paperClassName?: string }): React.JSX.Element {
   const place = usePopupPlace();
   const popupRef = useRef<HTMLDivElement>(null);
+  const setPopup = useForkRef(
+    popupRef,
+    useFocusReturn(open, { doc: (container ?? place.container)?.ownerDocument }),
+  );
   // A press that starts in the dialog, to select text, and ends outside doesn't close it
   const pressedOutside = useRef(false);
   const { className: paperOwnClassName, ...paper } = slotProps?.paper ?? {};
@@ -64,9 +69,18 @@ function Modal({
       // Toasts and the page around a dialog in a container don't close it
       disablePointerDismissal
       onOpenChange={(value, details) => {
-        if (!value && details.reason === "escape-key") {
-          onClose?.(details.event, "escapeKeyDown");
+        if (value || details.reason !== "escape-key") {
+          return;
         }
+        const isElsewhere =
+          disableEnforceFocus && popupRef.current?.contains(details.event.target as Node) !== true;
+        if (onClose == undefined || isElsewhere) {
+          // The key belongs to what has the focus, e.g. to clear a field
+          details.cancel();
+          details.allowPropagation();
+          return;
+        }
+        onClose(details.event, "escapeKeyDown");
       }}
     >
       <BaseDialog.Portal container={container ?? place.container} keepMounted={keepMounted}>
@@ -90,8 +104,9 @@ function Modal({
           />
           <BaseDialog.Popup
             {...rest}
-            ref={popupRef}
+            ref={setPopup}
             initialFocus={() => focusedWithin(popupRef.current)}
+            finalFocus={false}
             render={<Paper {...paper} />}
             className={cx(paperClassName, paperOwnClassName)}
           >

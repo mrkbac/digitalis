@@ -67,6 +67,8 @@ const replacementWindows = new Map<
   }
 >();
 
+const STYLES_TIMEOUT_MS = 5000;
+
 /**
  * Mirror global/library CSS, including styles loaded by panels added after the window opens.
  * `onReady` runs once the style sheets there are now have loaded.
@@ -95,6 +97,8 @@ function copyStyles(source: Document, target: Document, onReady: () => void): ()
               new Promise((resolve) => {
                 link.onload = resolve;
                 link.onerror = resolve;
+                // Better without its styles than blank
+                setTimeout(resolve, STYLES_TIMEOUT_MS);
               }),
             );
           }

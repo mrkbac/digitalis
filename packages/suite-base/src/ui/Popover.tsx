@@ -6,6 +6,7 @@ import { type HTMLAttributes, type ReactNode, type Ref, useMemo, useRef } from "
 import { createPortal } from "react-dom";
 
 import { Paper, type PaperProps } from "./Paper";
+import { useFocusReturn, useForkRef } from "./hooks";
 import {
   type Anchor,
   type CloseReason,
@@ -48,6 +49,7 @@ export function Popover({
     open,
   );
   const popupRef = useRef<HTMLDivElement>(null);
+  const ref = useForkRef(popupRef, useFocusReturn(open, { doc: container?.ownerDocument }));
   const paper = slotProps?.paper;
   return (
     <BasePopover.Root
@@ -64,14 +66,19 @@ export function Popover({
         <BasePopover.Positioner {...position} data-color-mode={mode} className="ui-Popup">
           <BasePopover.Popup
             {...rest}
-            ref={popupRef}
+            ref={ref}
             initialFocus={() => focusedWithin(popupRef.current)}
+            finalFocus={false}
             render={<Paper elevation={8} {...paper} />}
             // Its content says what it is
             role="presentation"
             className={cx("ui-Popover-paper", className, paper?.className)}
           >
             {children}
+            {/* Base UI keeps Tab inside only with a way out for screen readers */}
+            <BasePopover.Close tabIndex={-1} className="ui-visuallyHidden">
+              Close
+            </BasePopover.Close>
           </BasePopover.Popup>
         </BasePopover.Positioner>
       </BasePopover.Portal>
@@ -110,6 +117,7 @@ export function Popper({
   ...rest
 }: PopperProps): React.JSX.Element {
   const { container, mode } = usePopupPlace(anchorEl);
+  const popupRef = useFocusReturn<HTMLDivElement>(open, { doc: container?.ownerDocument });
   const { side, align } = sideAndAlign(placement);
   const anchor = useMemo(
     () => (typeof anchorEl === "function" ? () => resolveAnchor(anchorEl) ?? null : anchorEl),
@@ -135,6 +143,7 @@ export function Popper({
           className={cx("ui-Popup", "ui-Popper", className)}
         >
           <BasePopover.Popup
+            ref={popupRef}
             initialFocus={false}
             finalFocus={false}
             role="presentation"

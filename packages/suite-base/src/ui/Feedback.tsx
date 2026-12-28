@@ -9,8 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
-  useEffect,
-  useRef,
+  useState,
 } from "react";
 
 import { SvgIcon } from "@digitalis/theme";
@@ -24,7 +23,6 @@ import {
 
 import { ButtonBase, IconButton } from "./Buttons";
 import { Paper, type PaperProps } from "./Paper";
-import { Portal } from "./Popover";
 import { Typography, type TypographyProps } from "./Typography";
 import type { Color, StatusColor } from "./shared";
 import "./Feedback.css";
@@ -225,10 +223,18 @@ export function Avatar({
   src,
   ...rest
 }: ComponentPropsWithRef<"div"> & { alt?: string; src?: string }): React.JSX.Element {
+  const [failedSrc, setFailedSrc] = useState<string>();
   return (
     <div {...rest} className={cx("ui-Avatar", className)}>
-      {src != undefined && src !== "" ? (
-        <img className="ui-Avatar-img" src={src} alt={alt} />
+      {src != undefined && src !== "" && src !== failedSrc ? (
+        <img
+          className="ui-Avatar-img"
+          src={src}
+          alt={alt}
+          onError={() => {
+            setFailedSrc(src);
+          }}
+        />
       ) : (
         (children ?? (
           <SvgIcon className="ui-Avatar-fallback">
@@ -342,38 +348,4 @@ export function Skeleton({
       className={cx("ui-Skeleton", animation !== false && `ui-Skeleton-${animation}`, className)}
     />
   );
-}
-
-/** A message over the bottom of the page that goes away by itself. */
-export function Snackbar({
-  autoHideDuration,
-  children,
-  onClose,
-  open,
-}: {
-  autoHideDuration: number;
-  children: ReactNode;
-  onClose: () => void;
-  open: boolean;
-}): React.JSX.Element | undefined {
-  const latest = useRef(onClose);
-  useEffect(() => {
-    latest.current = onClose;
-  });
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      latest.current();
-    }, autoHideDuration);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [autoHideDuration, open]);
-  return open ? (
-    <Portal>
-      <div className="ui-Snackbar">{children}</div>
-    </Portal>
-  ) : undefined;
 }

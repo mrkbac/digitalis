@@ -5,7 +5,7 @@
 }
 
 /* In the color picked by the user, see actionButtonStyle */
-.colored {
+.colored:not(:disabled) {
   background-color: var(--button-color);
   color: var(--button-text);
 

@@ -119,16 +119,15 @@ export function ContextMenu(props: {
       onClose={onClose}
       onContextMenu={(event) => {
         event.preventDefault();
-        const root = event.currentTarget;
-        const paper = root.querySelector(".ui-Paper");
-        if (paper?.contains(event.target as Node) === true) {
+        // Of the menu itself or of the layer around it
+        if (event.currentTarget.matches(".ui-Paper")) {
           return;
         }
-        // The backdrop covers the page: close, then hand the right-click to what is under it
+        // That layer covers the page: close, then hand the right-click to what is under it
         onClose();
         const target = document
           .elementsFromPoint(event.clientX, event.clientY)
-          .find((element) => !root.contains(element));
+          .find((element) => element.closest("[data-base-ui-portal]") == undefined);
         target?.dispatchEvent(
           new MouseEvent("contextmenu", {
             bubbles: true,

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import cx from "clsx";
 import { ReactNode, Suspense, useMemo } from "react";
 
 import { useGuaranteedContext } from "@digitalis/hooks";
@@ -12,9 +11,9 @@ import CurrentLayoutContext from "@digitalis/suite-base/context/CurrentLayoutCon
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
-// Not BackClosable's Popover: Back for quick panels is the host's own (useBackCloses).
+// Not those of BackClosable: Back for quick panels is the host's own (useBackCloses).
 // eslint-disable-next-line no-restricted-imports
-import { CircularProgress, Popover } from "@digitalis/suite-base/ui";
+import { CircularProgress, type CloseReason, Dialog, Popover } from "@digitalis/suite-base/ui";
 
 import classes from "./OneOffPanelHost.module.css";
 import {
@@ -86,6 +85,28 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
   const anchored = anchorEl?.isConnected === true;
   const rect = anchored ? anchorEl.getBoundingClientRect() : undefined;
   const up = rect != undefined && rect.top + rect.height / 2 > window.innerHeight / 2;
+  const onClose = (
+    event: { target?: EventTarget | null; defaultPrevented?: boolean },
+    reason: CloseReason,
+  ) => {
+    // Escape in a field or editor is the field's own (to clear it, or reset a draft), and so
+    // is one a control inside already handled (it calls preventDefault)
+    if (
+      reason === "escapeKeyDown" &&
+      (event.defaultPrevented === true ||
+        (event.target instanceof Element && event.target.closest(EDITABLE) != undefined))
+    ) {
+      return;
+    }
+    closeOneOffPanel();
+  };
+  if (narrow) {
+    return (
+      <Dialog open fullScreen onClose={onClose} classes={{ paper: classes.fullScreen }}>
+        {body}
+      </Dialog>
+    );
+  }
   return (
     <Popover
       open
@@ -96,21 +117,10 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
             anchorReference: "anchorPosition",
             anchorPosition: { top: 48, left: window.innerWidth / 2 },
           })}
-      onClose={(event: { target?: EventTarget | null; defaultPrevented?: boolean }, reason) => {
-        // Escape in a field or editor is the field's own (to clear it, or reset a draft), and so
-        // is one a control inside already handled (it calls preventDefault)
-        if (
-          reason === "escapeKeyDown" &&
-          (event.defaultPrevented === true ||
-            (event.target instanceof Element && event.target.closest(EDITABLE) != undefined))
-        ) {
-          return;
-        }
-        closeOneOffPanel();
-      }}
+      onClose={onClose}
       anchorOrigin={{ vertical: up ? "top" : "bottom", horizontal: "center" }}
       transformOrigin={{ vertical: up ? "bottom" : "top", horizontal: "center" }}
-      slotProps={{ paper: { className: cx(classes.popover, narrow && classes.fullScreen) } }}
+      slotProps={{ paper: { className: classes.popover } }}
     >
       {body}
     </Popover>

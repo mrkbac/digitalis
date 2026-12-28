@@ -14,29 +14,6 @@
   max-width: calc(100vw - 32px);
 }
 
-.selectSearch {
-  /* The top of the menu rather than a box in it, as in the command palette */
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: -4px -4px 4px;
-  padding: 4px 12px;
-  line-height: normal;
-  letter-spacing: normal;
-  border-bottom: 1px solid var(--divider);
-  background-color: var(--background-menu);
-
-  /* Takes the width of the options rather than widening the menu */
-  & input {
-    width: 0;
-    flex: auto;
-  }
-}
-
-/* Topic names are long: wrap them instead of cutting them off on a narrow screen */
 .selectOption {
   white-space: normal;
   overflow-wrap: anywhere;

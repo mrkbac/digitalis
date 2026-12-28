@@ -7,6 +7,12 @@
     top: 50px;
     right: 16px;
     left: 16px;
+    /* Room for the shadow */
+    padding-bottom: 32px;
+    /* Scrolls when many wait to be closed */
+    max-height: calc(100vh - 82px);
+    overflow-y: auto;
+    scrollbar-width: none;
     z-index: 1400;
     display: flex;
     /* The newest comes last, so that it doesn't push the others */
@@ -19,6 +25,7 @@
   /* A sheet like every other one; only the icon has the color of the kind of message. */
   .ui-Toast {
     display: flex;
+    flex-shrink: 0;
     gap: 6px;
     align-items: center;
     max-width: min(600px, 100%);
@@ -45,10 +52,6 @@
     &[data-ending-style] {
       opacity: 0;
       translate: 0 -8px;
-    }
-
-    &[data-limited] {
-      display: none;
     }
   }
 

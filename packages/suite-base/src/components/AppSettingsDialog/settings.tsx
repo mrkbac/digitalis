@@ -11,6 +11,7 @@ import { useStore } from "zustand";
 
 import { filterMap } from "@digitalis/den/collection";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { Select, useBackClosesSelect } from "@digitalis/suite-base/components/BackClosable";
 import { RecordingFolderButtons } from "@digitalis/suite-base/components/RecordingFolderButtons";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
@@ -37,7 +38,6 @@ import {
   FormHelperText,
   FormLabel,
   MenuItem,
-  Select,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -185,12 +185,15 @@ export function TimezoneSettings(): React.ReactElement {
     return detectItem;
   }, [allItems, detectItem, timezone]);
 
+  const backClosesList = useBackClosesSelect();
   return (
     <FormControl fullWidth>
       <FormLabel>{t("displayTimestampsIn")}:</FormLabel>
       <Autocomplete
+        {...backClosesList}
         options={allItems.includes(selectedItem) ? allItems : [...allItems, selectedItem]}
         value={selectedItem}
+        getOptionDisabled={(option) => option.divider === true}
         renderOption={({ key: _muiKey, ...props }, option: Option) =>
           option.divider === true ? (
             <Divider key={option.key} />
