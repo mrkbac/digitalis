@@ -63,7 +63,12 @@ export function useAutomaticLayout(): boolean {
 
   // Before paint, so that the panels made for one recording never show with the next
   useLayoutEffect(() => {
-    if (!isAutomatic || !isOpen || topics.length === 0) {
+    if (!isOpen || topics.length === 0) {
+      return;
+    }
+    if (!isAutomatic) {
+      // Edits stay over the next source, and so do the panels they were made to when undone
+      setFittedPlayerId(playerId);
       return;
     }
     if (
@@ -94,7 +99,7 @@ export function useAutomaticLayout(): boolean {
     topics,
   ]);
 
-  // A source without topics gets the default panels, which say so
+  // A source without topics leaves the panels as they are, and they say so
   return (
     isAutomatic && kind !== "none" && fittedPlayerId !== playerId && (!isOpen || topics.length > 0)
   );

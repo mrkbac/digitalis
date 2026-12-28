@@ -121,6 +121,16 @@ describe("useAutomaticLayout", () => {
     expect(showAutomaticLayout).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the panels when edits are undone over the next recording", () => {
+    const { rerender } = render(useAutomaticLayout);
+    layout.selectedLayout!.isAutomatic = false;
+    pipeline = { ...pipeline, playerId: "two", topics: [POINTS] };
+    rerender();
+    layout.selectedLayout!.isAutomatic = true;
+    rerender();
+    expect(shownPanels()).toEqual(["Image!auto1"]);
+  });
+
   it("neither changes nor holds back a layout someone made", () => {
     layout.selectedLayout!.isAutomatic = false;
     const { result } = render(useAutomaticLayout);
@@ -172,6 +182,17 @@ describe("useOfferOverview", () => {
     pipeline = { ...pipeline, presence: PlayerPresence.RECONNECTING };
     rerender();
     pipeline = { ...pipeline, presence: PlayerPresence.PRESENT };
+    rerender();
+    vi.advanceTimersByTime(10_000);
+    expect(offer).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the topics of a live connection", () => {
+    own({ "Image!a": {} });
+    pipeline = { ...pipeline, capabilities: [], topics: [] };
+    const { rerender } = render(useOfferOverview);
+    vi.advanceTimersByTime(10_000);
+    pipeline = { ...pipeline, topics: [CAMERA] };
     rerender();
     vi.advanceTimersByTime(10_000);
     expect(offer).toHaveBeenCalledTimes(1);

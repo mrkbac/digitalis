@@ -42,6 +42,7 @@ import {
   ORG_PERMISSION_PREFIX,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
 import {
+  defaultLayout,
   hasSamePanels,
   isUntouchedDefault,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
@@ -341,8 +342,13 @@ export default function CurrentLayoutProvider({
       }
       const data = { ...panels, playbackConfig: selectedLayout.data.playbackConfig };
       baselineConfigs.current = data.configById;
-      // Undo never leads to a layout made for another recording
-      history.current.load(undefined, data);
+      // Undo never leads to a layout made for another recording, but it still brings back the edits
+      // a revert just removed
+      const { entries, index } = history.current.snapshot();
+      const edits = hasSamePanels(selectedLayout.data, defaultLayout)
+        ? entries.slice(0, index).filter((entry) => !hasSamePanels(entry.data, defaultLayout))
+        : [];
+      history.current.load({ entries: edits, index: edits.length - 1 }, data);
       automaticData.current = data;
       setLayoutState({
         sharedPanelState: pruneSharedPanelState(
@@ -376,6 +382,10 @@ export default function CurrentLayoutProvider({
       ) {
         const oldBaseline = baselineConfigs.current;
         baselineConfigs.current = migratePanelsState(updatedLayout.baseline.data).configById;
+        if (!isUntouchedDefault({ ...updatedLayout, working: undefined })) {
+          // Saved as someone's own: undoing further edits must not let recordings replace it
+          automaticData.current = undefined;
+        }
         const { selectedLayout } = layoutStateRef.current;
         if (selectedLayout.filledDefaults) {
           // No need to tell listeners: the next edit is saved with it
@@ -590,8 +600,8 @@ export default function CurrentLayoutProvider({
     if (selectionSeq.current !== startSeq) {
       return;
     }
-    const defaultLayout = await layoutManager.saveNewLayout(DEFAULT_LAYOUT);
-    await selectInitial(defaultLayout.id);
+    const newLayout = await layoutManager.saveNewLayout(DEFAULT_LAYOUT);
+    await selectInitial(newLayout.id);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [getUserProfile, layoutManager, setSelectedLayoutId]);

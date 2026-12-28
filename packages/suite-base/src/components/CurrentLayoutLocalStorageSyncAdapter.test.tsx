@@ -149,6 +149,24 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     expect(await stored()).toEqual([{ ...defaultLayout, playbackConfig: { speed: 2 } }]);
   });
 
+  it("never stores an automatic layout's panels while another layout loads", async () => {
+    let state: LayoutState = {
+      selectedLayout: { id: mockLayoutId, data: mockLayoutData, isAutomatic: true },
+    };
+    (useCurrentLayoutSelector as Mock).mockImplementation((selector) => selector(state));
+    const { rerender } = renderComponent();
+    state = {
+      selectedLayout: { id: LayoutBuilder.layoutId(), data: mockLayoutData, loading: true },
+    };
+    await act(async () => {
+      rerender();
+    });
+    await act(async () => {
+      flushPendingLayoutSave();
+    });
+    expect(mockLayoutManager.updateLayout).not.toHaveBeenCalled();
+  });
+
   it("writes a pending edit when the page is hidden for a reload or close", async () => {
     const { rerender } = renderComponent();
     const modifiedData = { ...mockLayoutData, modified: true };

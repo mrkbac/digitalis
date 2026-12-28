@@ -88,6 +88,11 @@ const log = Logger.getLogger(__filename);
 /** Transforms are read back this far before a read-back scan's oldest header stamp */
 const STAMP_LOOKBACK_NS = 1_000_000_000n;
 
+type FirstViewConfig = DeepPartial<RendererConfig> & {
+  /** Set by layouts made for the open recording (see OVERVIEW_TEMPLATE). */
+  framesFirstData?: boolean;
+};
+
 /** Resolves after the renderer's next frame (or on abort) */
 async function nextFrame(renderer: Renderer, signal: AbortSignal): Promise<void> {
   await new Promise<void>((resolve) => {
@@ -163,12 +168,13 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       imageMode: (partialConfig?.imageMode ?? {}) as Partial<ImageModeConfig>,
     };
   });
-  /** The default camera of a panel without a saved one, to frame its first data. */
-  const [unsavedCamera] = useState(() =>
-    (initialState as DeepPartial<RendererConfig> | undefined)?.cameraState == undefined
+  /** The default camera of a panel made for the open recording, until it framed the first data. */
+  const [unsavedCamera] = useState(() => {
+    const saved = initialState as FirstViewConfig | undefined;
+    return saved?.framesFirstData === true && saved.cameraState == undefined
       ? config.cameraState
-      : undefined,
-  );
+      : undefined;
+  });
   const configRef = useLatest(config);
   const customCameraModelsRef = useLatest(customCameraModels);
   const lastSavedConfig = useRef<Immutable<RendererConfig> | undefined>(undefined);

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useCreateFromTemplate } from "@digitalis/suite-base/components/LayoutTemplates";
 import {
+  MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
 } from "@digitalis/suite-base/components/MessagePipeline";
@@ -30,6 +31,7 @@ import { offer } from "@digitalis/suite-base/util/reopenFiles";
 const SETTLE_MS = 3000;
 const OFFER_KEY = "offer-overview";
 
+const selectHasTopics = (ctx: MessagePipelineContext) => ctx.sortedTopics.length > 0;
 const selectLayoutId = (state: LayoutState) => state.selectedLayout?.id;
 
 /** Offers an overview when a layout someone made shows nothing from the data source just opened. */
@@ -42,7 +44,8 @@ export function useOfferOverview(): void {
   const playerId = useMessagePipeline(selectPlayerId);
   const isLive = useMessagePipeline(selectIsLive);
   const { kind } = usePlayerStatus();
-  const isOpen = kind === "ready" || kind === "live";
+  const hasTopics = useMessagePipeline(selectHasTopics);
+  const isOpen = hasTopics && (kind === "ready" || kind === "live");
 
   // A connection that comes back is not a new source
   const offeredFor = useRef<string | undefined>(undefined);

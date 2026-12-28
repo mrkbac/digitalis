@@ -43,6 +43,7 @@ type OwnedLayout = {
   id: LayoutID;
   data: LayoutData;
   filledDefaults?: LayoutData["configById"];
+  isAutomatic: boolean;
 };
 
 const log = Log.getLogger(__filename);
@@ -75,17 +76,19 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   const owned = useRef<OwnedLayout | undefined>(undefined);
   if (
     loading !== true &&
-    (owned.current?.id !== currentLayoutId || owned.current?.data !== currentLayoutData)
+    (owned.current?.id !== currentLayoutId ||
+      owned.current?.data !== currentLayoutData ||
+      owned.current?.isAutomatic !== isAutomatic)
   ) {
     owned.current =
       currentLayoutId != undefined && currentLayoutData != undefined
-        ? { id: currentLayoutId, data: currentLayoutData, filledDefaults }
+        ? { id: currentLayoutId, data: currentLayoutData, filledDefaults, isAutomatic }
         : undefined;
   }
   const layout = owned.current;
 
   const save = useDebouncedCallback(
-    async (edited: OwnedLayout) => {
+    async (edited: Omit<OwnedLayout, "isAutomatic">) => {
       // Callers fire and forget (`void save(...)`), so nothing may reject.
       try {
         // Only the data (panel configuration), saved to the 'working' copy so the layout shows
@@ -128,18 +131,18 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
       // The layout present on mount is already stored.
       mounted.current = true;
       prevId.current = layout?.id;
-      storedSpeed.current = isAutomatic ? layout?.data.playbackConfig : undefined;
+      storedSpeed.current = layout?.isAutomatic === true ? layout.data.playbackConfig : undefined;
       return;
     }
     if (layout?.id !== prevId.current) {
       // Save the previous layout's pending edit to that layout before switching.
       void save.flush();
       prevId.current = layout?.id;
-      storedSpeed.current = isAutomatic ? layout?.data.playbackConfig : undefined;
+      storedSpeed.current = layout?.isAutomatic === true ? layout.data.playbackConfig : undefined;
       // What was just loaded is already stored. Any later change is saved, however soon it comes.
       return;
     }
-    if (layout && isAutomatic) {
+    if (layout?.isAutomatic === true) {
       const { playbackConfig } = layout.data;
       // Also after undoing the edits that were stored
       if (!_.isEqual(playbackConfig, storedSpeed.current)) {
@@ -148,9 +151,9 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
       }
     } else if (layout) {
       storedSpeed.current = undefined;
-      void save(layout);
+      void save(_.omit(layout, "isAutomatic"));
     }
-  }, [layout, isAutomatic, save]);
+  }, [layout, save]);
 
   return <></>;
 }

@@ -502,6 +502,7 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
         ? add({
             type: "3D",
             config: {
+              framesFirstData: true,
               // Something to stand on, where no scan or map shows the ground
               ...(clouds.length === 0 && grid == undefined && { layers: DEFAULT_GRID_LAYERS }),
               topics: Object.fromEntries(

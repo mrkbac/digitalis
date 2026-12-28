@@ -13,6 +13,10 @@ import { useEffect } from "react";
 import type { Mock } from "vitest";
 
 import { Condvar } from "@digitalis/den/async";
+import {
+  CurrentLayoutLocalStorageSyncAdapter,
+  flushPendingLayoutSave,
+} from "@digitalis/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
 import { PanelRemounter } from "@digitalis/suite-base/components/PanelRemounter";
 import {
   CurrentLayoutActions,
@@ -39,6 +43,8 @@ import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProv
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { ILayoutManager, LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
+import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
 import {
   deleteLayoutHistory,
   loadLayoutHistory,
@@ -1403,6 +1409,7 @@ describe("CurrentLayoutProvider", () => {
     const untouched = () => ({
       ...LayoutBuilder.layout({ permission: "CREATOR_WRITE" }),
       working: undefined,
+      syncInfo: undefined,
       baseline: { data: defaultLayout, savedAt: undefined },
     });
 
@@ -1472,6 +1479,101 @@ describe("CurrentLayoutProvider", () => {
         actions.redoLayoutChange();
       });
       expect(selected()?.isAutomatic).toBe(false);
+    });
+
+    // The provider, storage and saving together, since each decides a part of what is kept
+    describe("with stored layouts", () => {
+      const start = async () => {
+        const layoutManager = new LayoutManager({
+          local: new MockLayoutStorage(LayoutManager.LOCAL_STORAGE_NAMESPACE, [
+            { ...untouched(), id: "default" as LayoutID },
+            {
+              ...untouched(),
+              id: "own" as LayoutID,
+              baseline: { data: TEST_LAYOUT, savedAt: undefined },
+            },
+          ]),
+          remote: undefined,
+        });
+        mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: "default" });
+        mockUserProfile.setUserProfile.mockResolvedValue(undefined);
+        const { result } = renderTest({
+          mockLayoutManager: layoutManager,
+          mockUserProfile,
+          siblings: <CurrentLayoutLocalStorageSyncAdapter />,
+        });
+        const selected = () => result.current.layoutState.selectedLayout;
+        await waitFor(() => {
+          expect(selected()?.isAutomatic).toBe(true);
+        });
+        const { actions } = result.current;
+        act(() => {
+          actions.showAutomaticLayout(AUTOMATIC);
+        });
+        const stored = async () => {
+          await act(async () => {
+            flushPendingLayoutSave();
+          });
+          await waitFor(() => {
+            expect(layoutManager.isBusy()).toBe(false);
+          });
+          return await layoutManager.getLayout("default" as LayoutID);
+        };
+        return { actions, layoutManager, selected, stored };
+      };
+
+      it("leaves the stored Default alone when another layout is selected", async () => {
+        const { actions, selected, stored } = await start();
+        await act(async () => {
+          actions.setSelectedLayoutId("own" as LayoutID);
+        });
+        await waitFor(() => {
+          expect(selected()).toMatchObject({ id: "own", loading: false });
+        });
+        expect((await stored())?.working).toBeUndefined();
+      });
+
+      it("stays someone's own after an explicit save, also when edits are undone", async () => {
+        const { actions, layoutManager, selected, stored } = await start();
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        const edited = selected()?.data;
+        expect((await stored())?.working?.data).toEqual(edited);
+        await act(async () => {
+          await layoutManager.overwriteLayout({ id: "default" as LayoutID });
+        });
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        expect(selected()?.isAutomatic).toBe(false);
+        expect(selected()?.data?.layout).toEqual(AUTOMATIC.layout);
+        const layout = await stored();
+        expect(layout?.baseline.data).toEqual(edited);
+        expect(layout?.working?.data.layout).toEqual(AUTOMATIC.layout);
+      });
+
+      it("brings edits back when a revert is undone", async () => {
+        const { actions, layoutManager, selected, stored } = await start();
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        const edited = selected()?.data;
+        await stored();
+        await act(async () => {
+          await layoutManager.revertLayout({ id: "default" as LayoutID });
+        });
+        expect(selected()?.isAutomatic).toBe(true);
+        act(() => {
+          actions.showAutomaticLayout(AUTOMATIC);
+        });
+        expect(selected()?.data?.layout).toEqual(AUTOMATIC.layout);
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        expect(selected()?.data).toEqual(edited);
+        expect(selected()?.isAutomatic).toBe(false);
+      });
     });
 
     it.each([
