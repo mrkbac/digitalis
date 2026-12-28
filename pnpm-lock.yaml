@@ -604,9 +604,6 @@ importers:
       immer:
         specifier: 11.2.14
         version: 11.2.14
-      intervals-fn:
-        specifier: 3.0.3
-        version: 3.0.3
       jszip:
         specifier: 3.10.2
         version: 3.10.2
@@ -4924,9 +4921,6 @@ packages:
     resolution: {integrity: sha512-4gd7VpWNQNB4UKKCFFVcp1AVv+FMOgs9NKzjHKusc8jTMhd5eL1NqQqOpE0KzMds804/yHlglp3uxgluOqAPLw==}
     engines: {node: '>= 0.4'}
 
-  intervals-fn@3.0.3:
-    resolution: {integrity: sha512-8jHsv7lOAIWJLp1gl2PGRj6bvmEhp8XbtMe3oH1CHsaC63hGFlmiV6RsATLe9U/jtZpdLF+OXIbA0hvoyyrOzw==}
-
   is-alphabetical@2.0.1:
     resolution: {integrity: sha512-FWyyY60MeTNyeSRpkM2Iry0G9hpr7/9kD40mD/cGQEuilcZYS4okz8SN2Q6rLCJ8gbCt6fN+rC+6tMGS99LaxQ==}
 
@@ -5981,9 +5975,6 @@ packages:
 
   railroad-diagrams@1.0.0:
     resolution: {integrity: sha512-cz93DjNeLY0idrCNOH6PviZGRN9GJhsdm9hpn1YCS879fj4W+x5IFJhhkRZcwVgMmFF7R82UA/7Oh+R8lLZg6A==}
-
-  ramda@0.25.0:
-    resolution: {integrity: sha512-GXpfrYVPwx3K7RQ6aYT8KPS8XViSXUVJT1ONhoKPE9VAleW42YE+U+8VEyGWt41EnEQW7gwecYJriTI0pKoecQ==}
 
   randexp@0.4.6:
     resolution: {integrity: sha512-80WNmd9DA0tmZrw9qQa62GPPWfuXJknrmVmLcxvq4uZBdYqb1wYoKTmnlGUchvVWe0XiLupYkBoXVOxz3C8DYQ==}
@@ -10985,10 +10976,6 @@ snapshots:
       hasown: 2.0.4
       side-channel: 1.1.1
 
-  intervals-fn@3.0.3:
-    dependencies:
-      ramda: 0.25.0
-
   is-alphabetical@2.0.1: {}
 
   is-alphanumerical@2.0.1:
@@ -12378,8 +12365,6 @@ snapshots:
   raf-schd@4.0.3: {}
 
   railroad-diagrams@1.0.0: {}
-
-  ramda@0.25.0: {}
 
   randexp@0.4.6:
     dependencies:
