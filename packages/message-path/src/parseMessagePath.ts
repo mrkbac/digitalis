@@ -15,7 +15,7 @@
 //   You may not use this file except in compliance with the License.
 
 import { STREAM_MODIFIERS } from "./modifiers";
-import { parsePathExpression, parsePlainPath } from "./parser";
+import { parsePath } from "./parser";
 import {
   MessagePath,
   MessagePathExpression,
@@ -178,14 +178,13 @@ export function expressionProblem(
   );
 }
 
-/** Parse `path` as an expression like `/a.x - /a.y`, once it failed to parse as a plain path. */
-function parseExpression(path: string): MessagePath | undefined {
-  const expression = parsePathExpression(path).result;
+/** The message path of `path`, whose time-series modifiers are still among its parts. */
+function parseParts(path: string): MessagePath | undefined {
+  const expression = parsePath(path).result;
   if (!expression) {
     return undefined;
   }
   if (expression.kind === "path") {
-    // A plain path with surrounding spaces or parentheses
     const { topicName, topicNameRepr, topicLoc, messagePath } = expression;
     return { topicName, topicNameRepr, topicLoc, messagePath, modifier: undefined };
   }
@@ -242,7 +241,7 @@ function partAfterStreamProblem(parts: readonly MessagePathPart[]): MessagePathP
 
 function parseUncached(path: string): MessagePath | undefined {
   try {
-    const result = parsePlainPath(path).result ?? parseExpression(path);
+    const result = parseParts(path);
     // A time-series modifier like `.@derivative` is computed across messages. At most one is
     // allowed (two if the first is `.@unwrap`), and only modifiers may follow it. Inputs check that those are scalar.
     const parts = result?.messagePath ?? [];
@@ -295,16 +294,13 @@ export function messagePathSyntaxError(path: string): MessagePathProblem | undef
   if (parseMessagePath(path) != undefined) {
     return undefined;
   }
-  const plain = parsePlainPath(path);
-  const whole = parsePathExpression(path);
-  const expression = whole.result;
+  const { result: expression, offset, unclosed } = parsePath(path);
   const parts =
-    plain.result?.messagePath ??
-    (expression?.kind === "path"
+    expression?.kind === "path"
       ? expression.messagePath
       : expression?.kind === "modified"
         ? expression.modifiers
-        : []);
+        : [];
   const inner = expression?.kind === "modified" ? expression.expression : expression;
   const problem = inner && inner.kind !== "path" ? expressionProblem(inner) : undefined;
   if (problem) {
@@ -322,7 +318,6 @@ export function messagePathSyntaxError(path: string): MessagePathProblem | undef
   if (operator) {
     return { message: "Put spaces around operators, like /a.x - /a.y", loc: operator };
   }
-  const offset = Math.max(plain.offset, whole.offset);
   if (offset < path.length) {
     return {
       message: `Unexpected "${path[offset]}" at column ${offset + 1}`,
@@ -330,10 +325,11 @@ export function messagePathSyntaxError(path: string): MessagePathProblem | undef
     };
   }
   const trimmedEnd = path.trimEnd().length;
-  for (const { unclosed: start } of [plain, whole]) {
-    if (start != undefined) {
-      return { message: `"${path[start]}" is not closed`, loc: { start, end: trimmedEnd } };
-    }
+  if (unclosed != undefined) {
+    return {
+      message: `"${path[unclosed]}" is not closed`,
+      loc: { start: unclosed, end: trimmedEnd },
+    };
   }
   // The end is missing: point at the last word, e.g. the operator in `/a.x -`
   const start = path.slice(0, trimmedEnd).search(/\S+$/);

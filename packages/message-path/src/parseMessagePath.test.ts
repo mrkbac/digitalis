@@ -776,7 +776,7 @@ describe("parseRosPath", () => {
     const path = "/some/topic";
     const invalidPath = "/some/topic[";
 
-    const parse = vi.mocked(parser.parsePlainPath).mockClear();
+    const parse = vi.mocked(parser.parsePath).mockClear();
     const firstResult = parseWithRanges(path);
 
     expect(firstResult).toBeDefined();
