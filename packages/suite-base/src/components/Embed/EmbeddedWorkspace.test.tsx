@@ -8,6 +8,7 @@ import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
+import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
 import {
@@ -140,6 +141,59 @@ describe("EmbeddedWorkspace", () => {
     });
     expect(layout?.selectedLayout?.isAutomatic).toBe(false);
     // Loading, topics and the edit follow each other faster here than useConfigById's check allows
+    const warnings = (console.warn as Mock).mock.calls.map((call) => String(call[0]));
+    expect(warnings.filter((text) => !text.includes("changing frequently"))).toEqual([]);
+    (console.warn as Mock).mockClear();
+    (console.error as Mock).mockClear();
+  });
+
+  it("tells its panels which recordings are compared", async () => {
+    const player = new FakePlayer();
+    function Sides() {
+      return (
+        <span>
+          {useCompare()
+            ?.sides.map(({ name }) => name)
+            .join(" and ")}
+        </span>
+      );
+    }
+    render(
+      <ThemeProvider isDark={false}>
+        <EmbeddedWorkspace
+          createPlayer={() => player}
+          layout={{ configById: {}, layout: undefined }}
+        >
+          <Sides />
+        </EmbeddedWorkspace>
+      </ThemeProvider>,
+    );
+    await act(async () => {}); // the player gets its listener
+    const start = { sec: 0, nsec: 0 };
+    const side = { start, end: { sec: 10, nsec: 0 }, sharedStart: start, offsetSec: 0 };
+    await act(async () => {
+      await player.emit({
+        activeData: {
+          messages: [],
+          totalBytesReceived: 0,
+          currentTime: { sec: 0, nsec: 0 },
+          startTime: { sec: 0, nsec: 0 },
+          endTime: { sec: 10, nsec: 0 },
+          isPlaying: false,
+          speed: 1,
+          lastSeekTime: 0,
+          topics: [],
+          topicStats: new Map(),
+          datatypes: new Map(),
+          compareSides: [
+            { ...side, prefix: "/a", name: "first" },
+            { ...side, prefix: "/b", name: "second" },
+          ],
+        },
+      });
+    });
+    expect(screen.getByText("first and second")).toBeInTheDocument();
+    // Loading and the first frame follow each other faster here than useConfigById's check allows
     const warnings = (console.warn as Mock).mock.calls.map((call) => String(call[0]));
     expect(warnings.filter((text) => !text.includes("changing frequently"))).toEqual([]);
     (console.warn as Mock).mockClear();

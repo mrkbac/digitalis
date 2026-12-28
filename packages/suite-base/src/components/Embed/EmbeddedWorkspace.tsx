@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ContributeCommandsContext } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
+import { CompareProvider } from "@digitalis/suite-base/components/Compare/CompareContext";
 import {
   TrimStoreContext,
   createTrimStore,
@@ -214,12 +215,14 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
                         <MessagePipelineProvider player={player}>
                           <TrimStoreContext.Provider value={trimStore}>
                             <ContributeCommandsContext.Provider value={false}>
-                              <Content
-                                settingsWidth={settingsWidth}
-                                startTime={startTime}
-                                keyboardScope={keyboardScope}
-                              />
-                              {children}
+                              <CompareProvider>
+                                <Content
+                                  settingsWidth={settingsWidth}
+                                  startTime={startTime}
+                                  keyboardScope={keyboardScope}
+                                />
+                                {children}
+                              </CompareProvider>
                             </ContributeCommandsContext.Provider>
                           </TrimStoreContext.Provider>
                         </MessagePipelineProvider>

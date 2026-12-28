@@ -46,6 +46,15 @@ describe("applyKeybindings", () => {
     expect(seen.at(-1)).toBe(" ");
   });
 
+  it("does nothing behind an open dialog", () => {
+    const { seen } = setup({ overrides: [{ id: "player.togglePlayback", binding: { key: "p" } }] });
+    const dialog = document.createElement("div");
+    dialog.className = "ui-Modal";
+    document.body.append(dialog);
+    press({ key: "p", code: "KeyP" }, dialog);
+    expect(seen).toEqual(["p"]);
+  });
+
   it("leaves a command's old key to the focused element, e.g. a panel's emergency stop", () => {
     const { seen } = setup({
       overrides: [

@@ -107,6 +107,10 @@ function isTyping(event: KeyboardEvent): boolean {
 const isInThreeDee = ({ target }: Event) =>
   target instanceof Element && target.closest('[data-panel-id^="3D!"]') != undefined;
 
+/** The viewer's shortcuts don't work behind an open dialog. */
+const isInDialog = ({ target }: Event) =>
+  target instanceof Element && target.closest(".ui-Modal") != undefined;
+
 /** No host may take the keys that stop a robot from the Teleop panel that drives it. */
 const isEmergencyStop = (event: KeyboardEvent) =>
   event.target instanceof Element &&
@@ -184,7 +188,7 @@ export function applyKeybindings(
     const command = remapped.find(
       ({ binding, ...rest }) =>
         binding != undefined &&
-        (!rest.isThreeDee || inThreeDee) &&
+        (rest.isThreeDee ? inThreeDee : !isInDialog(event)) &&
         matchesBinding(event, binding, keyboard),
     );
     if (command) {
