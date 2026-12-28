@@ -115,7 +115,7 @@ function GridMapStory(): React.JSX.Element {
                 colorLayer: "slope",
                 elevationLayer: "",
                 colorMode: "gradient",
-                interpolation: "nearest",
+                interpolationMethod: "nearestNeighbor",
               } as Partial<LayerSettingsGridMap>,
             },
             cameraState: {

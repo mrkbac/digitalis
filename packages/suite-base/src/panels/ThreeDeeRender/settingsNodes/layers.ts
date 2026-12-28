@@ -22,6 +22,7 @@ import type {
   DocumentedNodes,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
+import type { RendererConfig } from "../IRenderer";
 import type { LayerSettingsGrid } from "../renderables/Grids";
 import type { LayerSettingsMap } from "../renderables/Maps";
 import type { LayerSettingsCustomUrdf, LayerSettingsUrdf } from "../renderables/Urdfs";
@@ -665,6 +666,7 @@ export const MAP_DEFAULTS: LayerSettingsMap = {
 /** `layerError`: the error of one map layer, if any. */
 export function mapSettingsNode(
   config: LayerSettingsMap,
+  scene: Pick<RendererConfig, "locationFixTopic" | "enuFrameId">,
   locationTopics: string[],
   frameOptions: SelectOption[],
   saved: readonly SourceParams[],
@@ -676,14 +678,14 @@ export function mapSettingsNode(
     label: config.label,
     icon: "Map",
     fields: {
-      locationTopic: topicSelectField({
+      locationFixTopic: topicSelectField({
         label: "Location topic",
         input: "select",
         options: [
           { label: "Auto", value: undefined },
           ...locationTopics.map((topic) => ({ label: topic, value: topic })),
         ],
-        value: config.locationTopic,
+        value: scene.locationFixTopic,
         help: "NavSatFix or LocationFix topic that places the map. For fixes without a frame_id, select the location frame; otherwise the fix is placed at the ENU frame's origin.",
       }),
       locationFrame: {
@@ -696,11 +698,11 @@ export function mapSettingsNode(
         value: config.locationFrame,
         help: t("threeDee:locationFrameHelp"),
       },
-      enuFrame: {
+      enuFrameId: {
         label: "ENU frame",
         input: "select",
         options: [{ label: "<Fixed frame>", value: undefined }, ...frameOptions],
-        value: config.enuFrame,
+        value: scene.enuFrameId,
         help: "Frame whose X axis points east, Y north and Z up.",
       },
       zOffset: {

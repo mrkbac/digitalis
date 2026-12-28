@@ -173,6 +173,186 @@ describe("migrateSettingNames", () => {
     ).toEqual({ paths: [{ value: "/a.x", enabled: true }] });
   });
 
+  it("renames the settings of 3D topics", () => {
+    expect(
+      migrate("3D", {
+        scene: { transforms: { axisScale: 2, lineWidth: 1 }, syncTimestamps: true },
+        topics: {
+          "/grid": { visible: true, interpolation: "nearest", lighting: false, sync: true },
+          "/depth": {
+            renderMode: "depth",
+            rgbTopic: "/color",
+            depthScale: 0.01,
+            depthDistanceType: "z",
+          },
+          "/image": { renderMode: "plane", projectionDistance: 5, sync: false },
+          "/voxels": { bitColorMode: "type", markedPresentColor: "#ff0000" },
+          "/points": { pointShape: "cube", showOutlines: true },
+          "/markers": { showOutlines: false },
+          "/broken": undefined,
+        },
+      }),
+    ).toEqual({
+      scene: { transforms: { axisSize: 2, lineWidth: 1 } },
+      synchronize: true,
+      syncedTopics: { "/grid": true, "/image": false },
+      topics: {
+        "/grid": { visible: true, interpolationMethod: "nearestNeighbor", useLighting: false },
+        "/depth": {
+          renderMode: "pointCloud",
+          siblingRgbTopic: "/color",
+          customDepthScale: 0.01,
+          distanceType: "zAxis",
+        },
+        "/image": { renderMode: "planeProjection", projectionDistance: 5 },
+        "/voxels": { colorMode: "by type", markedAndPresentColor: "#ff0000" },
+        "/points": { pointShape: "cube", cubeOutline: true },
+        "/markers": { showOutlines: false },
+        "/broken": undefined,
+      },
+    });
+  });
+
+  it("reads the 3D settings that Foxglove stores elsewhere", () => {
+    expect(
+      migrate("3D", {
+        cameraState: { distance: 5, logDepth: true },
+        topics: {
+          "/gridmap": {
+            colorMode: "colorMap",
+            colorGradient: ["#000", "#fff"],
+            elevationMode: "flat",
+            elevationLayer: "height",
+          },
+        },
+      }),
+    ).toEqual({
+      cameraState: { distance: 5 },
+      scene: { logDepth: true },
+      topics: {
+        "/gridmap": { colorMode: "colormap", gradient: ["#000", "#fff"], elevationLayer: "" },
+      },
+    });
+  });
+
+  it("moves where the scene is on the globe out of the 3D map layer", () => {
+    expect(
+      migrate("3D", {
+        layers: {
+          map: { layerId: "lichtblick.Map", locationTopic: "/gps", enuFrame: "map", zOffset: 1 },
+          other: { layerId: "lichtblick.Map", locationTopic: "/gps2" },
+        },
+      }),
+    ).toEqual({
+      locationFixTopic: "/gps",
+      enuFrameId: "map",
+      layers: {
+        map: { layerId: "lichtblick.Map", zOffset: 1 },
+        other: { layerId: "lichtblick.Map" },
+      },
+    });
+  });
+
+  it("opens Foxglove's map layers as one map, the highest on top", () => {
+    const url = "https://tiles.example.com/{z}/{x}/{y}.png";
+    expect(
+      migrate("3D", {
+        layers: {
+          grid: { layerId: "foxglove.Grid", size: 10 },
+          street: { layerId: "foxglove.TiledMap", serverConfig: "map", zPosition: -1, order: 2 },
+          own: {
+            layerId: "foxglove.TiledMap",
+            serverConfig: "custom",
+            customMapTileServer: url,
+            opacity: 0.5,
+            visible: false,
+          },
+          chart: { layerId: "foxglove.TiledMap", serverConfig: "isobaths" },
+        },
+      }),
+    ).toEqual({
+      layers: {
+        grid: { layerId: "foxglove.Grid", size: 10 },
+        street: {
+          layerId: "lichtblick.Map",
+          instanceId: "street",
+          label: "Map",
+          order: 2,
+          visible: true,
+          zOffset: -1,
+          layers: [
+            {
+              id: "own",
+              source: "custom",
+              custom: { kind: "raster", url },
+              visible: false,
+              opacity: 0.5,
+            },
+            { id: "street", source: "osm", visible: true, opacity: 1 },
+          ],
+        },
+      },
+    });
+  });
+
+  it("turns the overlays of an Image panel into Foxglove's list, in the same order", () => {
+    expect(
+      migrate("Image", {
+        synchronize: true,
+        imageMode: {
+          imageTopic: "/image",
+          overlays: {
+            "/mask": { visible: true, blendMode: "multiply", alphaMode: "white" },
+            "/depth": { visible: false, blendMode: "additive", alphaMode: "alpha" },
+            "/gone": undefined,
+          },
+        },
+      }),
+    ).toEqual({
+      imageMode: {
+        imageTopic: "/image",
+        synchronize: true,
+        overlayTopics: [
+          {
+            id: "/mask",
+            topic: "/mask",
+            order: 0,
+            visible: true,
+            blendMode: "multiply",
+            pixelAlphaMode: "white-transparent",
+          },
+          {
+            id: "/depth",
+            topic: "/depth",
+            order: 1,
+            visible: false,
+            blendMode: "add",
+            pixelAlphaMode: "none",
+          },
+        ],
+      },
+    });
+  });
+
+  it("keeps converted 3D and Image panels as they are", () => {
+    const configById = {
+      "3D!a": {
+        cameraState: { distance: 5 },
+        scene: { logDepth: true, transforms: { axisSize: 1 } },
+        synchronize: true,
+        syncedTopics: { "/a": true },
+        topics: { "/a": { visible: true, colorMode: "colormap" } },
+        layers: { map: { layerId: "lichtblick.Map", layers: [] } },
+      },
+      "Image!b": {
+        imageMode: { synchronize: true, overlayTopics: [{ id: "a", topic: "/a", order: 0 }] },
+      },
+    };
+    const result = migrateSettingNames(configById);
+    expect(result["3D!a"]).toBe(configById["3D!a"]);
+    expect(result["Image!b"]).toBe(configById["Image!b"]);
+  });
+
   it("keeps the title a user gave any panel", () => {
     expect(migrate("Extension.panel", { lichtblickPanelTitle: "Speed" })).toEqual({
       foxglovePanelTitle: "Speed",

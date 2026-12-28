@@ -156,7 +156,7 @@ const ImageModeRosImage = ({ imageType }: { imageType: "raw" | "png" }): React.J
           scene: {
             transforms: {
               showLabel: false,
-              axisScale: 0,
+              axisSize: 0,
             },
           },
           imageMode: {
@@ -432,7 +432,7 @@ const ImageModeFoxgloveImage = ({
           followTf: undefined,
           scene: {
             transforms: {
-              axisScale: 0,
+              axisSize: 0,
               showLabel: false,
             },
           },

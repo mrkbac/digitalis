@@ -481,10 +481,10 @@ export const FOXGLOVE_GRID_DEFAULTS: LayerSettingsFoxgloveGrid = {
   colorMap: "turbo",
   explicitAlpha: 1,
   elevationField: undefined,
-  interpolation: "nearest",
+  interpolationMethod: "nearestNeighbor",
   showLines: false,
   lineColor: rgbaToCssString({ r: 0, g: 0, b: 0, a: 0.5 }),
-  lighting: true,
+  useLighting: true,
   drawBehind: false,
 };
 
@@ -506,22 +506,22 @@ function foxgloveGridDisplayFields(
       ],
       value: settings.elevationField,
     },
-    lighting: {
+    useLighting: {
       label: t("threeDee:cellGridLighting"),
       help: t("threeDee:cellGridLightingHelp"),
       input: "boolean",
-      value: settings.lighting,
+      value: settings.useLighting,
       disabled: settings.elevationField == undefined,
     },
-    interpolation: {
+    interpolationMethod: {
       label: t("threeDee:cellGridInterpolation"),
       help: t("threeDee:cellGridInterpolationHelp"),
       input: "select",
       options: [
-        { label: t("threeDee:cellGridInterpolationNearest"), value: "nearest" },
+        { label: t("threeDee:cellGridInterpolationNearest"), value: "nearestNeighbor" },
         { label: t("threeDee:cellGridInterpolationLinear"), value: "linear" },
       ],
-      value: settings.interpolation,
+      value: settings.interpolationMethod,
     },
     showLines: {
       label: t("threeDee:cellGridShowLines"),
@@ -576,8 +576,8 @@ export const GRID_MAP_DEFAULTS: LayerSettingsGridMap = {
   colorMode: "colormap",
   colorLayer: undefined,
   elevationLayer: undefined,
-  interpolation: "linear",
-  lighting: true,
+  interpolationMethod: "linear",
+  useLighting: true,
   drawBehind: false,
 };
 
@@ -632,21 +632,21 @@ export function gridMapSettingsNode(
         options: [{ label: t("threeDee:gridMapNoLayer"), value: "" }, ...layerOptions],
         value: resolved.elevationLayer ?? "",
       },
-      interpolation: {
+      interpolationMethod: {
         label: t("threeDee:gridMapInterpolation"),
         help: t("threeDee:gridMapInterpolationHelp"),
         input: "select",
         options: [
           { label: t("threeDee:gridMapInterpolationLinear"), value: "linear" },
-          { label: t("threeDee:gridMapInterpolationNearest"), value: "nearest" },
+          { label: t("threeDee:gridMapInterpolationNearest"), value: "nearestNeighbor" },
         ],
-        value: settings.interpolation,
+        value: settings.interpolationMethod,
       },
-      lighting: {
+      useLighting: {
         label: t("threeDee:gridMapLighting"),
         help: t("threeDee:gridMapLightingHelp"),
         input: "boolean",
-        value: settings.lighting,
+        value: settings.useLighting,
       },
       drawBehind: {
         label: t("threeDee:gridMapDrawBehind"),
@@ -774,8 +774,8 @@ export function imageProjectionSettingsNode(
       input: "select",
       options: [
         { label: t("threeDee:renderModeDefault"), value: "default" },
-        { label: t("threeDee:renderModePlane"), value: "plane" },
-        { label: t("threeDee:renderModeDepth"), value: "depth" },
+        { label: t("threeDee:renderModePlane"), value: "planeProjection" },
+        { label: t("threeDee:renderModeDepth"), value: "pointCloud" },
       ],
       value: renderMode,
     },
@@ -793,7 +793,7 @@ export function imageProjectionSettingsNode(
     case "default":
       Object.assign(fields, projectionFields(config, t("threeDee:imageDistanceHelp")), tintField);
       break;
-    case "plane":
+    case "planeProjection":
       Object.assign(
         fields,
         {
@@ -821,17 +821,17 @@ export function imageProjectionSettingsNode(
         tintField,
       );
       break;
-    case "depth":
+    case "pointCloud":
       Object.assign(fields, {
-        depthDistanceType: {
+        distanceType: {
           label: t("threeDee:depthDistanceType"),
           help: t("threeDee:depthDistanceTypeHelp"),
           input: "select",
           options: [
-            { label: t("threeDee:depthDistanceZ"), value: "z" },
+            { label: t("threeDee:depthDistanceZ"), value: "zAxis" },
             { label: t("threeDee:depthDistanceEuclidean"), value: "euclidean" },
           ],
-          value: config.depthDistanceType ?? "z",
+          value: config.distanceType ?? "zAxis",
         },
         pointSize: {
           label: t("threeDee:pointSize"),
@@ -843,7 +843,7 @@ export function imageProjectionSettingsNode(
           placeholder: String(DEFAULT_DEPTH_POINT_SIZE),
           value: config.pointSize,
         },
-        depthScale: {
+        customDepthScale: {
           label: t("threeDee:depthScale"),
           help: t("threeDee:depthScaleHelp"),
           input: "number",
@@ -851,17 +851,17 @@ export function imageProjectionSettingsNode(
           step: 0.001,
           precision: 6,
           placeholder: t("threeDee:auto"),
-          value: config.depthScale,
+          value: config.customDepthScale,
         },
-        rgbTopic: topicSelectField({
+        siblingRgbTopic: topicSelectField({
           label: t("threeDee:rgbTopic"),
           help: t("threeDee:rgbTopicHelp"),
           input: "select",
           options: [{ label: t("threeDee:rgbTopicNone"), value: undefined }, ...rgbTopicOptions],
-          value: config.rgbTopic,
+          value: config.siblingRgbTopic,
         }),
       } satisfies DocumentedFields);
-      if (config.rgbTopic == undefined) {
+      if (config.siblingRgbTopic == undefined) {
         Object.assign(
           fields,
           colorModeSettingsFields({
@@ -894,7 +894,7 @@ export type LayerSettingsPointExtension = BaseSettings &
     /** Cube edge length or sphere diameter in meters, when `pointShape` is "cube" or "sphere" */
     cubeSize: number;
     /** Draw cube edges, when `pointShape` is "cube" */
-    showOutlines?: boolean;
+    cubeOutline?: boolean;
     decayTime: number;
   };
 
@@ -982,11 +982,11 @@ export function pointSettingsNode(
             min: 0,
           },
           ...(pointShape === "cube" && {
-            showOutlines: {
+            cubeOutline: {
               label: t("threeDee:showOutline"),
               help: t("threeDee:cubeOutlineHelp"),
               input: "boolean",
-              value: config.showOutlines ?? false,
+              value: config.cubeOutline ?? false,
             },
           }),
         }

@@ -64,7 +64,7 @@ export const defaultLayout: LayoutData =
       ],
       sizes: [70, 30],
     },
-    version: 3,
+    version: 4,
   } satisfies LayoutData);
 
 /** The 3D panel of the built-in default before its grid changed, still stored for most people. */

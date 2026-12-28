@@ -756,7 +756,7 @@ export const Foxglove_Grid_Elevation: StoryObj = {
 };
 
 export const Foxglove_Grid_Elevation_Lines_Linear: StoryObj = {
-  render: () => <ElevationGrid settings={{ showLines: true, interpolation: "linear" }} />,
+  render: () => <ElevationGrid settings={{ showLines: true, interpolationMethod: "linear" }} />,
 };
 
 export const Foxglove_Grid_Uint8_Values: StoryObj = {

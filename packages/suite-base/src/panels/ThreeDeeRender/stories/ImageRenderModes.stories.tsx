@@ -171,7 +171,7 @@ export const PlaneProjection: StoryObj<Args> = {
   ...Template,
   args: {
     topics: {
-      "/cam/color": { visible: true, cameraInfoTopic: "/cam/info", renderMode: "plane" },
+      "/cam/color": { visible: true, cameraInfoTopic: "/cam/info", renderMode: "planeProjection" },
     },
   },
 };
@@ -183,7 +183,7 @@ export const PlaneProjectionMaxDistance: StoryObj<Args> = {
       "/cam/color": {
         visible: true,
         cameraInfoTopic: "/cam/info",
-        renderMode: "plane",
+        renderMode: "planeProjection",
         projectionDistance: 4,
       },
     },
@@ -197,7 +197,7 @@ export const DepthMapColorMap: StoryObj<Args> = {
       "/cam/depth": {
         visible: true,
         cameraInfoTopic: "/cam/info",
-        renderMode: "depth",
+        renderMode: "pointCloud",
         pointSize: 3,
       },
     },
@@ -211,8 +211,8 @@ export const DepthMapRgbTopic: StoryObj<Args> = {
       "/cam/depth": {
         visible: true,
         cameraInfoTopic: "/cam/info",
-        renderMode: "depth",
-        rgbTopic: "/cam/color",
+        renderMode: "pointCloud",
+        siblingRgbTopic: "/cam/color",
         pointSize: 3,
       },
     },
@@ -227,7 +227,7 @@ export const DepthMapSettings: StoryObj<Args> = {
       "/cam/depth": {
         visible: true,
         cameraInfoTopic: "/cam/info",
-        renderMode: "depth",
+        renderMode: "pointCloud",
         colorMode: "gradient",
         pointSize: 3,
       },

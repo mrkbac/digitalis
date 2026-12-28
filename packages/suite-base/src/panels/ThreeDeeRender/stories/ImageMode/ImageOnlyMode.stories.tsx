@@ -284,7 +284,7 @@ const ImageWith3D = (initialConfig: ImageModeConfig): React.JSX.Element => {
           followTf: undefined,
           scene: {
             transforms: {
-              axisScale: 0,
+              axisSize: 0,
               showLabel: false,
             },
           },

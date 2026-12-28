@@ -623,9 +623,7 @@ describe("ThreeDeeRender", () => {
         instanceId: "map",
         visible: false,
         layers: [{ id: "roads", source: "ofm-liberty", visible: true, opacity: 0.6 }],
-        locationTopic: "/gps",
         locationFrame: "base_link",
-        enuFrame: "map",
         zOffset: 2,
       };
       const grid = { layerId: "foxglove.Grid", visible: false, size: 10 };

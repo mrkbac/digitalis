@@ -160,7 +160,7 @@ export const VoxelGrid_ByType: StoryObj = {
 export const VoxelGrid_Height: StoryObj = {
   render: () => (
     <VoxelGridStory
-      bitConfig={{ bitColorMode: "rainbow", useLighting: false }}
+      bitConfig={{ colorMode: "rainbow", useLighting: false }}
       packedConfig={{ colorMode: "gradient", colorField: "intensity" }}
     />
   ),
