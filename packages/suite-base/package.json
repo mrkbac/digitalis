@@ -144,7 +144,7 @@
     "3d-tiles-renderer": "0.5.4",
     "@base-ui/react": "1.10.0",
     "@noble/hashes": "2.5.1",
-    "@tiptap/core": "3.35.2",
+    "@tiptap/core": "3.35.3",
     "@tiptap/extension-bubble-menu": "3.35.2",
     "@tiptap/extension-image": "3.35.2",
     "@tiptap/extension-list": "3.35.2",
