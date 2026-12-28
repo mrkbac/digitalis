@@ -52,6 +52,7 @@ import {
 } from "@digitalis/suite-base/services/layoutHistoryStorage";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import { showToast } from "@digitalis/suite-base/ui/toast";
 
 // Each test starts without a saved layout history.
@@ -385,6 +386,42 @@ describe("CurrentLayoutProvider", () => {
       result.current.actions.redoLayoutChange();
     });
     expect(config()).toEqual({ "ExamplePanel!1": { foo: "changed" } });
+  });
+
+  it("undoes to a step saved under former setting names", async () => {
+    const layoutData = (config: PanelConfig): LayoutData => ({
+      ...TEST_LAYOUT,
+      layout: { panels: ["Gauge!1"] },
+      configById: { "Gauge!1": config },
+    });
+    const layout = {
+      id: "example",
+      name: "Test layout",
+      baseline: { data: layoutData({ displayMode: "slider" }), updatedAt: "2026-01-01T00:00:00Z" },
+    };
+    mockLayoutManager.getLayouts.mockResolvedValue([layout]);
+    mockLayoutManager.getLayout.mockResolvedValue(layout);
+    mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: "example" });
+    vi.mocked(loadLayoutHistory).mockResolvedValueOnce({
+      entries: [
+        { data: layoutData({ displayMode: "roll" }), savedAt: 1, kind: "opened" },
+        { data: layoutData({ displayMode: "slider" }), savedAt: 2, kind: "opened" },
+      ],
+      index: 1,
+    });
+
+    const { result } = renderTest({ mockLayoutManager, mockUserProfile });
+    await act(async () => {
+      await result.current.childMounted;
+    });
+    const config = () => result.current.layoutState.selectedLayout?.data?.configById;
+    await waitFor(() => {
+      expect(config()).toEqual({ "Gauge!1": { style: "bar" } });
+    });
+    act(() => {
+      result.current.actions.undoLayoutChange();
+    });
+    expect(config()).toEqual({ "Gauge!1": { style: "roll" } });
   });
 
   it("takes a rename of the open layout without losing its undo history", async () => {

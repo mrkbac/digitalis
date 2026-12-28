@@ -5,7 +5,11 @@ import { Time } from "@foxglove/rostime";
 
 import type { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
-import { getTimestampForMessage } from "@digitalis/suite-base/util/time";
+import {
+  getPublishTime,
+  getTimestampForMessage,
+  type TimestampMethod,
+} from "@digitalis/suite-base/util/time";
 
 /**
  * A message path's value in one message, without the message. `value` and `constantName` are only
@@ -13,6 +17,8 @@ import { getTimestampForMessage } from "@digitalis/suite-base/util/time";
  */
 export type PathSample = {
   receiveTime: Time;
+  /** The receive time if unset. */
+  publishTime?: Time;
   /** The message's header stamp, if it has one. */
   headerStamp: Time | undefined;
   count: number;
@@ -32,6 +38,7 @@ export function toPathSample(
   const only = queriedData.length === 1 ? queriedData[0] : undefined;
   return {
     receiveTime: message.receiveTime,
+    publishTime: getPublishTime(message),
     headerStamp: getTimestampForMessage(message.message),
     count: queriedData.length,
     value: only?.value,
@@ -40,13 +47,13 @@ export function toPathSample(
 }
 
 // One sample = receive sec, receive nsec, header sec, header nsec (NO_STAMP without one), value
-// word. Seconds keep their low 32 bits and bit 31 of the nsec word (nsec < 1e9 < 2^31) marks a
+// word, publish sec, publish nsec. Seconds keep their low 32 bits and bit 31 of the nsec word (nsec < 1e9 < 2^31) marks a
 // negative second, so signed ROS 2 stamps and unsigned ROS 1 ones (up to 2^32 - 1) both round-trip.
 // (Float64 storage would be simpler but made ingest about 5x slower.)
 // The value word is an index into the value table, or NUMBER for a plain number, which is kept in
 // a Float64Array column instead: no table entry per distinct float. Bit 31 (MIXED) marks a sample
 // standing for a merged stretch that held more than one value.
-const STRIDE = 5;
+const STRIDE = 7;
 const NO_STAMP = 0xffffffff;
 const NEGATIVE = 0x80000000;
 const U32 = 0x100000000;
@@ -98,7 +105,7 @@ function readTime(data: Uint32Array, at: number): Time {
 }
 
 /**
- * Samples of one message path, oldest first, in 20 bytes each (28 for plain numbers): timestamps
+ * Samples of one message path, oldest first, in 28 bytes each (36 for plain numbers): timestamps
  * in a typed array, numbers in another, and each other distinct value stored once.
  *
  * At most `maxSamples` are kept. Each time the budget is reached, the history is thinned one level
@@ -309,6 +316,7 @@ export class PathSampleColumns {
     const only = queriedData.length === 1 ? queriedData[0] : undefined;
     this.#append(
       message.receiveTime,
+      getPublishTime(message),
       getTimestampForMessage(message.message),
       queriedData.length,
       only?.value,
@@ -320,6 +328,7 @@ export class PathSampleColumns {
   public push(sample: PathSample): void {
     this.#append(
       sample.receiveTime,
+      sample.publishTime ?? sample.receiveTime,
       sample.headerStamp,
       sample.count,
       sample.value,
@@ -330,6 +339,7 @@ export class PathSampleColumns {
 
   #append(
     receiveTime: Time,
+    publishTime: Time,
     headerStamp: Time | undefined,
     count: number,
     value: unknown,
@@ -353,6 +363,9 @@ export class PathSampleColumns {
     if (!writeTime(data, n * STRIDE, receiveTime)) {
       return;
     }
+    if (!writeTime(data, n * STRIDE + 5, publishTime)) {
+      writeTime(data, n * STRIDE + 5, receiveTime);
+    }
     if (!headerStamp || !writeTime(data, n * STRIDE + 2, headerStamp)) {
       data[n * STRIDE + 3] = NO_STAMP;
     }
@@ -365,7 +378,15 @@ export class PathSampleColumns {
     }
     this.#length++;
     if (this.#changes) {
-      this.#changes.#append(receiveTime, headerStamp, count, value, constantName, items);
+      this.#changes.#append(
+        receiveTime,
+        publishTime,
+        headerStamp,
+        count,
+        value,
+        constantName,
+        items,
+      );
     }
 
     if (this.#provisional) {
@@ -397,6 +418,24 @@ export class PathSampleColumns {
 
   public receiveTime(i: number): Time {
     return readTime(this.#data, i * STRIDE);
+  }
+
+  public publishTime(i: number): Time {
+    return readTime(this.#data, i * STRIDE + 5);
+  }
+
+  /** The time `method` places sample i at, or undefined when it has none. */
+  public timestamp(i: number, method: TimestampMethod): Time | undefined {
+    switch (method) {
+      case "publishTime":
+        return this.publishTime(i);
+      case "headerStamp":
+        return this.headerStamp(i);
+      case "receiveTime":
+      default:
+        // Hand-written layouts may have no method
+        return this.receiveTime(i);
+    }
   }
 
   public headerStamp(i: number): Time | undefined {
@@ -435,6 +474,7 @@ export class PathSampleColumns {
     }
     return {
       receiveTime: this.receiveTime(i),
+      publishTime: this.publishTime(i),
       headerStamp: this.headerStamp(i),
       ...this.sampleValue(i),
     };

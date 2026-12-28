@@ -98,8 +98,8 @@ const Plot = (props: PlotProps): React.JSX.Element => {
       ...(path.timestampPath != undefined && {
         timestampPath: sidePath(path.timestampPath, side.prefix),
       }),
-      ...(path.xValue != undefined && {
-        xValue: sidePath(path.xValue, side.prefix),
+      ...(path.xValuePath != undefined && {
+        xValuePath: sidePath(path.xValuePath, side.prefix),
       }),
     });
   }, [props.config.paths]);

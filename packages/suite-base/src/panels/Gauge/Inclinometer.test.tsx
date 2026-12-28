@@ -13,7 +13,7 @@ import { DEFAULT_CONFIG } from "./constants";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-const config = { ...DEFAULT_CONFIG, displayMode: "roll" as const };
+const config = { ...DEFAULT_CONFIG, style: "roll" as const };
 
 describe("Inclinometer", () => {
   it.each([
@@ -49,9 +49,7 @@ describe("Inclinometer", () => {
   it.each(["roll", "pitch"] as const)(
     "tilts the %s horizon clockwise for positive angles",
     (mode) => {
-      const { container } = render(
-        <Inclinometer config={{ ...config, displayMode: mode }} value={20} />,
-      );
+      const { container } = render(<Inclinometer config={{ ...config, style: mode }} value={20} />);
       expect(screen.getByRole("img").getAttribute("aria-label")).toBe(`${mode}: 20.0°`);
       expect(container.querySelector('[transform="rotate(20 160 150)"]')).not.toBeNull();
     },

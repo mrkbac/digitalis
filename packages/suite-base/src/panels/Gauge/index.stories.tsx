@@ -262,32 +262,30 @@ export const StringValue: StoryObj = {
 };
 
 export const Roll: StoryObj = {
-  render: () => <GaugePanel overrideConfig={{ path: "/data.value", displayMode: "roll" }} />,
+  render: () => <GaugePanel overrideConfig={{ path: "/data.value", style: "roll" }} />,
   parameters: { panelSetup: { fixture: makeFixture(12) } },
 };
 
 export const Pitch: StoryObj = {
-  render: () => <GaugePanel overrideConfig={{ path: "/data.value", displayMode: "pitch" }} />,
+  render: () => <GaugePanel overrideConfig={{ path: "/data.value", style: "pitch" }} />,
   parameters: { panelSetup: { fixture: makeFixture(-25) } },
 };
 
 export const RollRadians: StoryObj = {
   render: () => (
-    <GaugePanel
-      overrideConfig={{ path: "/data.value", displayMode: "roll", angleUnit: "radians" }}
-    />
+    <GaugePanel overrideConfig={{ path: "/data.value", style: "roll", angleUnit: "radians" }} />
   ),
   parameters: { panelSetup: { fixture: makeFixture(Math.PI / 6) } },
 };
 
 export const InclinometerNoData: StoryObj = {
-  render: () => <GaugePanel overrideConfig={{ displayMode: "roll" }} />,
+  render: () => <GaugePanel overrideConfig={{ style: "roll" }} />,
 };
 
 export const Slider: StoryObj = {
   render: () => (
     <GaugePanel
-      overrideConfig={{ path: "/data.value", displayMode: "slider", minValue: -10, maxValue: 30 }}
+      overrideConfig={{ path: "/data.value", style: "bar", minValue: -10, maxValue: 30 }}
     />
   ),
   parameters: { panelSetup: { fixture: makeFixture(12) } },
@@ -296,7 +294,7 @@ export const Slider: StoryObj = {
 export const SliderAboveLimit: StoryObj = {
   render: () => (
     <GaugePanel
-      overrideConfig={{ path: "/data.value", displayMode: "slider", minValue: -10, maxValue: 30 }}
+      overrideConfig={{ path: "/data.value", style: "bar", minValue: -10, maxValue: 30 }}
     />
   ),
   parameters: { panelSetup: { fixture: makeFixture(42) } },

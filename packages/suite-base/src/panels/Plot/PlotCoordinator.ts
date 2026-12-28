@@ -38,7 +38,7 @@ import {
   Viewport,
 } from "./builders/IDatasetsBuilder";
 import { isDerivedSeries } from "./builders/utils";
-import { DEFAULT_SLIDING_WINDOW_SECONDS } from "./constants";
+import { DEFAULT_SLIDING_WINDOW_SECONDS, LINE_DASHES } from "./constants";
 import {
   ConfigBounds,
   Dataset,
@@ -53,6 +53,7 @@ import {
 import {
   getPlotMode,
   getTimeWindow,
+  isOnSecondaryAxis,
   isReferenceLinePlotPathType,
   PlotAnalysisRange,
   PlotConfig,
@@ -549,11 +550,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       timeWindow === "sliding"
         ? (config.followingViewWidth ?? DEFAULT_SLIDING_WINDOW_SECONDS)
         : undefined;
-    this.playheadCenter = config.playheadPosition === "center";
+    this.playheadCenter = config.playbackBarPosition === "center";
     this.absoluteTimeTicks =
-      this.isTimeseriesPlot && !this.analysis && config.timestampFormat === "absolute";
+      this.isTimeseriesPlot && !this.analysis && config.xAxisDisplayMethod === "absolute";
     this.relativeToNowTicks =
-      this.isTimeseriesPlot && !this.analysis && config.timestampFormat === "relativeToNow";
+      this.isTimeseriesPlot && !this.analysis && config.xAxisDisplayMethod === "relativeToNow";
     this.updateTickFormat();
 
     const isPathXAxis = config.xAxisVal === "custom" || config.xAxisVal === "currentCustom";
@@ -563,7 +564,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.zoomMode = defaultZoomMode;
       this.updateAction.zoomMode = defaultZoomMode;
     }
-    this.updateAction.equalAxes = isPathXAxis && config.axisScales === "equal";
+    this.updateAction.equalAxes = isPathXAxis && config.axisScalesMode === "lockedScales";
 
     const newConfigBounds = {
       x:
@@ -586,7 +587,8 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.configBounds.y.max !== newConfigBounds.y.max;
     this.configBounds = newConfigBounds;
 
-    const newY2Bounds = this.analysis ? {} : { min: config.minY2Value, max: config.maxY2Value };
+    const secondaryAxis = config.secondaryAxes?.[0];
+    const newY2Bounds = this.analysis ? {} : { min: secondaryAxis?.min, max: secondaryAxis?.max };
     if (!_.isEqual(newY2Bounds, this.configY2Bounds)) {
       this.configY2Bounds = newY2Bounds;
       this.updateAction.y2Bounds = newY2Bounds;
@@ -615,11 +617,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         value,
         scaleID: vertical
           ? ("x" as const)
-          : path.axis === "secondary"
+          : isOnSecondaryAxis(config, path)
             ? ("y2" as const)
             : ("y" as const),
         label: label === "" ? undefined : label,
-        dashed: path.referenceLineDashed,
+        lineDash: LINE_DASHES[path.lineStyle ?? "dashed"],
         width: path.lineSize,
         shade,
         shadeSeries:
@@ -638,14 +640,14 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     this.updateAction.yAxisLabel = config.yAxisLabel ?? "";
     this.updateAction.referenceLines = referenceLines;
     this.updateAction.yLogScale = config.yAxisLogScale ?? false;
-    this.updateAction.y2LogScale = config.y2AxisLogScale ?? false;
+    this.updateAction.y2LogScale = secondaryAxis?.logScale ?? false;
     this.updateAction.showXAxisGrid = config.showXAxisGrid ?? true;
-    this.updateAction.showYAxisGrid = config.showYAxisGrid ?? true;
+    this.updateAction.showYAxisGrid = config.showYAxisGridLines ?? true;
     this.updateAction.y2Axis = {
-      display: config.paths.some((path) => path.enabled && path.axis === "secondary"),
-      showLabels: config.showY2AxisLabels ?? true,
-      label: config.y2AxisLabel ?? "",
-      showGrid: config.showY2AxisGrid ?? false,
+      display: config.paths.some((path) => path.enabled && isOnSecondaryAxis(config, path)),
+      showLabels: secondaryAxis?.showTickLabels ?? true,
+      label: secondaryAxis?.label ?? "",
+      showGrid: secondaryAxis?.showGridLines ?? false,
     };
 
     const holdYRange = config.yRangeMode === "hold";
@@ -675,7 +677,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       const filledParsed = resolveEnumNames(fillInGlobalVariablesInPath(parsed, globalVariables));
 
       // A series' own x path only applies to accumulated path plots
-      const xPath = config.xAxisVal === "custom" ? path.xValue?.trim() : undefined;
+      const xPath = config.xAxisVal === "custom" ? path.xValuePath?.trim() : undefined;
       const xParsedRaw = xPath ? parseMessagePath(xPath) : undefined;
       const xParsed = xParsedRaw
         ? fillInGlobalVariablesInPath(xParsedRaw, globalVariables)
@@ -706,12 +708,12 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         color,
         contrastColor: getContrastColor(colorScheme, color),
         lineSize: path.lineSize ?? 1.0,
-        lineDash: path.lineDash,
+        lineDash: path.lineDash ?? LINE_DASHES[path.lineStyle ?? "solid"],
         timestampMethod: path.timestampMethod,
         showLine: path.showLine ?? true,
         enabled: path.enabled,
-        interpolation: path.interpolation ?? "linear",
-        yAxisID: path.axis === "secondary" ? "y2" : "y",
+        interpolation: path.lineInterpolation ?? "linear",
+        yAxisID: isOnSecondaryAxis(config, path) ? "y2" : "y",
         smoothing: path.smoothing ?? 0,
         drawAs: path.drawAs,
         rollingFunction: path.rollingFunction,

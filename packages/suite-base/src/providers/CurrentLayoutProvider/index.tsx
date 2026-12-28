@@ -67,6 +67,7 @@ import {
   saveLayoutHistory,
 } from "@digitalis/suite-base/services/layoutHistoryStorage";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
+import { migrateSettingNames } from "@digitalis/suite-base/services/migrateLayout/migrateSettingNames";
 import { PanelConfig, PlaybackConfig, UserScripts } from "@digitalis/suite-base/types/panels";
 import { showToast } from "@digitalis/suite-base/ui/toast";
 import { windowAppURLState } from "@digitalis/suite-base/util/appURLState";
@@ -236,7 +237,15 @@ export default function CurrentLayoutProvider({
           automaticData.current = isAutomatic ? layout.baseline.data : undefined;
           let data = history.current.load(
             // The steps of an automatic layout would be those of another recording
-            isAutomatic ? undefined : saved,
+            isAutomatic || saved == undefined
+              ? undefined
+              : {
+                  ...saved,
+                  entries: saved.entries.map((entry) => ({
+                    ...entry,
+                    data: migratePanelsState(entry.data),
+                  })),
+                },
             migratePanelsState(layout.working?.data ?? layout.baseline.data),
           );
           if (reverted?.id === layout.id) {
@@ -254,7 +263,9 @@ export default function CurrentLayoutProvider({
               name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
               isAutomatic,
               storedDefault: isAutomatic ? layout.baseline.data : undefined,
-              filledDefaults: layout.working?.filledDefaults,
+              filledDefaults:
+                layout.working?.filledDefaults &&
+                migrateSettingNames(layout.working.filledDefaults),
               externalEdit: true,
             },
           });
@@ -419,7 +430,9 @@ export default function CurrentLayoutProvider({
                 data,
                 name: updatedLayout.name,
                 isAutomatic: false,
-                filledDefaults: updatedLayout.working?.filledDefaults,
+                filledDefaults:
+                  updatedLayout.working?.filledDefaults &&
+                  migrateSettingNames(updatedLayout.working.filledDefaults),
                 externalEdit: true,
               },
             });

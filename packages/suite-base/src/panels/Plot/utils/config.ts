@@ -31,14 +31,16 @@ export type PlotPath = BasePlotPath & {
   timestampPath?: string;
   showLine?: boolean;
   lineSize?: number;
-  /** Dash pattern of the line in pixels (on, off, …); unset is solid */
+  /** Unset is solid for series and dashed for reference lines. */
+  lineStyle?: PlotLineStyle;
+  /** Dash pattern in pixels (on, off, …) replacing `lineStyle`'s while comparing; never saved. */
   lineDash?: readonly number[];
   /** "step" holds each value until the next sample (sample-and-hold). */
-  interpolation?: PlotInterpolation;
-  /** Which y-axis the series is drawn against. */
-  axis?: PlotYAxis;
+  lineInterpolation?: PlotInterpolation;
+  /** `id` of the secondary y-axis the series is drawn against; unset or unknown is the primary. */
+  yAxisId?: string;
   /** Per-series x-value path for "Path (accumulated)" plots; falls back to the panel x-axis path. */
-  xValue?: string;
+  xValuePath?: string;
   /** Trailing rolling window in samples for timestamp plots. 0 or unset disables it. */
   smoothing?: number;
   /** Time plots: color the background instead of drawing a line; a line if unset */
@@ -47,8 +49,6 @@ export type PlotPath = BasePlotPath & {
   rollingFunction?: RollingFunction;
   /** Reference lines only: "x" draws a vertical line at the value instead of a horizontal one. */
   referenceLineAxis?: PlotReferenceLineAxis;
-  /** Reference lines only: unset draws a dashed line, like older layouts. */
-  referenceLineDashed?: boolean;
   /** Horizontal reference lines only: shade where series are above or below the line (time plots). */
   referenceLineShade?: PlotReferenceLineShade;
   /** Message path of the series to shade; unset shades every series on the line's y axis. */
@@ -58,16 +58,26 @@ export type PlotPath = BasePlotPath & {
 export type PlotReferenceLineAxis = "y" | "x";
 export type PlotReferenceLineShade = "none" | "above" | "below";
 export type PlotInterpolation = "linear" | "step";
+export type PlotLineStyle = "solid" | "dashed" | "dotted";
 export type PlotYAxis = "primary" | "secondary";
 export type PlotTimeWindow = "automatic" | "sliding" | "fixed";
-export type PlotPlayheadPosition = "right" | "center";
+export type PlotPlaybackBarPosition = "right" | "center";
 /** x labels: seconds since start, wall-clock time, or seconds before the current time */
-export type PlotTimestampFormat = "relative" | "absolute" | "relativeToNow";
-export type PlotAxisScales = "independent" | "equal";
+export type PlotXAxisDisplayMethod = "relative" | "absolute" | "relativeToNow";
+export type PlotAxisScalesMode = "independent" | "lockedScales";
 /** "fft" plots each series' frequency spectrum, "histogram" its value distribution */
 export type PlotMode = "time" | "fft" | "histogram";
 /** Which samples an FFT or histogram uses: the time window the time plot would show, or all */
 export type PlotAnalysisRange = "visible" | "all";
+export type PlotSecondaryAxis = {
+  id: string;
+  label?: string;
+  min?: number;
+  max?: number;
+  showTickLabels?: boolean;
+  showGridLines?: boolean;
+  logScale?: boolean;
+};
 /** Where a series' x value comes from on a time plot */
 export type PlotTimestampMethod = TimestampMethod | "customField";
 
@@ -95,6 +105,17 @@ export function isReferenceLinePlotPathType(path: Immutable<PlotPath>): boolean 
   // The whole value: `2 * /a.x` is an expression, not a line at 2
   const value = path.value.trim();
   return value !== "" && !Number.isNaN(Number(value));
+}
+
+/** Id of the secondary axis this app creates; imported layouts may use others. */
+export const SECONDARY_AXIS_ID = "secondary";
+
+export function isOnSecondaryAxis(
+  config: Immutable<Pick<PlotConfig, "secondaryAxes">>,
+  path: Immutable<Pick<PlotPath, "yAxisId">>,
+): boolean {
+  const axis = config.secondaryAxes?.[0];
+  return axis != undefined && axis.id === path.yAxisId;
 }
 
 /**
@@ -147,22 +168,17 @@ export type PlotConfig = {
   xAxisLabel?: string;
   yAxisLabel?: string;
   showXAxisGrid?: boolean;
-  showYAxisGrid?: boolean;
+  showYAxisGridLines?: boolean;
   /** Logarithmic primary y-axis */
   yAxisLogScale?: boolean;
-  /** Secondary y-axis settings. The axis shows when at least one series uses it. */
-  y2AxisLabel?: string;
-  showY2AxisLabels?: boolean;
-  showY2AxisGrid?: boolean;
-  minY2Value?: number;
-  maxY2Value?: number;
-  y2AxisLogScale?: boolean;
+  /** Only the first one is drawn, when at least one series uses it. */
+  secondaryAxes?: PlotSecondaryAxis[];
   /** Unset on older layouts; see getTimeWindow. */
-  timeWindow?: PlotTimeWindow;
-  playheadPosition?: PlotPlayheadPosition;
-  timestampFormat?: PlotTimestampFormat;
-  /** "equal" locks one x unit to one y unit (path x-axis plots only). */
-  axisScales?: PlotAxisScales;
+  timeWindowMode?: PlotTimeWindow;
+  playbackBarPosition?: PlotPlaybackBarPosition;
+  xAxisDisplayMethod?: PlotXAxisDisplayMethod;
+  /** "lockedScales" locks one x unit to one y unit (path x-axis plots only). */
+  axisScalesMode?: PlotAxisScalesMode;
   followingViewWidth?: number;
   /** Unset on older layouts; see getPlotMode. */
   plotMode?: PlotMode;
@@ -175,12 +191,12 @@ export type PlotConfig = {
 };
 
 /**
- * The time window of a timestamp plot. Older layouts have no `timeWindow` and express it through
+ * The time window of a timestamp plot. Older layouts have no `timeWindowMode` and express it through
  * `followingViewWidth` (sliding) or `minXValue`/`maxXValue` (fixed).
  */
 export function getTimeWindow(config: Immutable<PlotConfig>): PlotTimeWindow {
-  if (config.timeWindow) {
-    return config.timeWindow;
+  if (config.timeWindowMode) {
+    return config.timeWindowMode;
   }
   if (config.followingViewWidth != undefined) {
     return "sliding";

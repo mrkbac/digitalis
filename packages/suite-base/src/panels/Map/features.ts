@@ -11,7 +11,7 @@ import { darkColor, lightColor } from "@digitalis/suite-base/util/plotColors";
 import { lowerBound, upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
 import { normalize } from "./colorBy";
-import { DEFAULT_POINT_SIZE, HeadingFormat, TopicStyle } from "./config";
+import { DEFAULT_POINT_SIZE, HeadingFormat, TopicConfig } from "./config";
 import { bearingDegrees, ellipseRing, LngLat } from "./geo";
 import { getAccuracy } from "./getAccuracy";
 import { GeoJsonMessage, hasFix, parseGeoJSON } from "./support";
@@ -307,7 +307,7 @@ export type DrawnTrack = {
   length: number;
   tailReplacements: number;
   color: string;
-  style: TopicStyle;
+  style: TopicConfig;
   /** Per-fix values (NaN where unknown) and their color scale, when colored by a value. */
   colorScale?: ColorScale;
   /** First and last fix of a track cut to its trail; hovers stay inside it. */
@@ -364,7 +364,7 @@ export function trackFeatures(
       const t = normalize(value, colorScale.range);
       return VALUE_COLORS[Math.round((colorScale.reverse ? 1 - t : t) * 63)]!;
     };
-    const r = style.pointSize ?? DEFAULT_POINT_SIZE;
+    const r = (style.pointSize ?? DEFAULT_POINT_SIZE) / 2;
     if (history === "points" || history === "both") {
       for (const i of indices) {
         points.push({
@@ -422,7 +422,7 @@ export function trackFeatures(
 export function currentFeatures(
   messages: readonly NavMessage[],
   colors: ReadonlyMap<string, string>,
-  styles: Readonly<Record<string, TopicStyle>>,
+  styles: Readonly<Record<string, TopicConfig>>,
   headings: ReadonlyMap<string, number>,
 ): { markers: FeatureCollection; accuracy: FeatureCollection } {
   const markers: Feature[] = [];
@@ -441,7 +441,7 @@ export function currentFeatures(
       properties: {
         i,
         c: color,
-        r: style.pointSize ?? DEFAULT_POINT_SIZE,
+        r: (style.pointSize ?? DEFAULT_POINT_SIZE) / 2,
         h: headings.get(event.topic) ?? -1,
       },
     });

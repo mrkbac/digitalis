@@ -12,7 +12,9 @@ import { normalizeTabs } from "@digitalis/suite-base/util/tabLayout";
 
 import { migrateLegacyToNew3DPanels } from "./migrateLegacyToNew3DPanels";
 import { migrateLegacyToNewImagePanels } from "./migrateLegacyToNewImagePanels";
+import { migrateMarkdownPanels } from "./migrateMarkdownPanels";
 import { migrateMosaicLayout } from "./migrateMosaicLayout";
+import { migrateSettingNames } from "./migrateSettingNames";
 
 /**
  * Layout data version written by this app. Version 2 stores the layout as a tree of tab groups
@@ -33,6 +35,8 @@ export function migratePanelsState(data: MarkOptional<LayoutData, "configById">)
   result = migrateMosaicLayout(result);
   result = migrateLegacyToNew3DPanels(result);
   result = migrateLegacyToNewImagePanels(result);
+  result = migrateMarkdownPanels(result);
+  result = { ...result, configById: migrateSettingNames(result.configById) };
   // Panels stacked into one group are shown as a Tab panel.
   result = normalizeTabs(result);
   result.version = Math.max(result.version ?? 0, LAYOUT_VERSION);

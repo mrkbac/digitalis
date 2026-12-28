@@ -301,7 +301,7 @@
       "followMode": "follow-pose",
       "followTf": "base_link",
       "imageMode": {},
-      "lichtblickPanelTitle": "3D: LiDAR, radar, tracked objects"
+      "foxglovePanelTitle": "3D: LiDAR, radar, tracked objects"
     },
     "Image!camera": {
       "cameraState": {
@@ -349,7 +349,7 @@
         "rotation": 0,
         "annotations": {}
       },
-      "lichtblickPanelTitle": "Camera with LiDAR and boxes projected"
+      "foxglovePanelTitle": "Camera with LiDAR and boxes projected"
     },
     "Gauge!speed": {
       "path": "/boreas/motion.speed.@mul(3.6)",
@@ -358,14 +358,14 @@
       "colorMode": "colormap",
       "colorMap": "red-yellow-green",
       "reverse": true,
-      "displayMode": "arc",
-      "lichtblickPanelTitle": "Speed (km/h)"
+      "style": "dial",
+      "foxglovePanelTitle": "Speed (km/h)"
     },
     "Gauge!roll": {
       "path": "/boreas/motion.roll",
       "minValue": -10,
       "maxValue": 10,
-      "displayMode": "roll",
+      "style": "roll",
       "angleUnit": "degrees",
       "angleRange": 30,
       "warningAngle": 5,
@@ -373,13 +373,13 @@
       "colorMode": "colormap",
       "colorMap": "red-yellow-green",
       "reverse": false,
-      "lichtblickPanelTitle": "Roll"
+      "foxglovePanelTitle": "Roll"
     },
     "Gauge!pitch": {
       "path": "/boreas/motion.pitch",
       "minValue": -10,
       "maxValue": 10,
-      "displayMode": "pitch",
+      "style": "pitch",
       "angleUnit": "degrees",
       "angleRange": 30,
       "warningAngle": 5,
@@ -387,17 +387,17 @@
       "colorMode": "colormap",
       "colorMap": "red-yellow-green",
       "reverse": false,
-      "lichtblickPanelTitle": "Pitch"
+      "foxglovePanelTitle": "Pitch"
     },
     "Gauge!accel": {
       "path": "/boreas/motion.accel_long",
       "minValue": -1.5,
       "maxValue": 1.5,
-      "displayMode": "slider",
+      "style": "bar",
       "colorMode": "colormap",
       "colorMap": "turbo",
       "reverse": false,
-      "lichtblickPanelTitle": "Accel limits (m/s²)"
+      "foxglovePanelTitle": "Accel limits (m/s²)"
     },
     "Indicator!drive": {
       "path": "/boreas/vehicle/state.drive_state",
@@ -431,7 +431,7 @@
           "label": "Braking"
         }
       ],
-      "lichtblickPanelTitle": "Drive state"
+      "foxglovePanelTitle": "Drive state"
     },
     "Indicator!vru": {
       "path": "/boreas/objects/tracks.tracks[0].distance_m",
@@ -453,7 +453,7 @@
           "label": "Object < 15 m"
         }
       ],
-      "lichtblickPanelTitle": "Nearest object"
+      "foxglovePanelTitle": "Nearest object"
     },
     "map!drive": {
       "followTopic": "/boreas/gps",
@@ -477,14 +477,14 @@
           "opacity": 1
         }
       ],
-      "topicStyles": {
+      "topicConfig": {
         "/boreas/gps": {
           "history": "line",
           "colorBy": "speed",
           "accuracy": true
         }
       },
-      "lichtblickPanelTitle": "Map: route, events, speed"
+      "foxglovePanelTitle": "Map: route, events, speed"
     },
     "Watch!vehicle": {
       "sparklines": true,
@@ -550,7 +550,7 @@
           "flipVertical": false
         }
       ],
-      "lichtblickPanelTitle": "Camera with 2D boxes · radar"
+      "foxglovePanelTitle": "Camera with 2D boxes · radar"
     },
     "Plot!objects": {
       "paths": [
@@ -559,35 +559,35 @@
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "Cars",
-          "interpolation": "step"
+          "lineInterpolation": "step"
         },
         {
           "value": "/boreas/perception/stats.pedestrians",
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "Pedestrians",
-          "interpolation": "step"
+          "lineInterpolation": "step"
         },
         {
           "value": "/boreas/perception/stats.cyclists",
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "Cyclists",
-          "interpolation": "step"
+          "lineInterpolation": "step"
         },
         {
           "value": "/boreas/perception/stats.nearest_distance",
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "Nearest (m)",
-          "axis": "secondary"
+          "yAxisId": "secondary"
         },
         {
           "value": "/boreas/objects/tracks.tracks[:]{id==$selected_id}.distance_m",
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "Selected object (m)",
-          "axis": "secondary"
+          "yAxisId": "secondary"
         }
       ],
       "showLegend": true,
@@ -598,14 +598,19 @@
       "showXAxisLabels": true,
       "showYAxisLabels": true,
       "sidebarDimension": 240,
-      "lichtblickPanelTitle": "Objects around the vehicle",
-      "y2AxisLabel": "m",
-      "minY2Value": 0,
-      "timeWindow": "automatic"
+      "foxglovePanelTitle": "Objects around the vehicle",
+      "timeWindowMode": "automatic",
+      "secondaryAxes": [
+        {
+          "id": "secondary",
+          "label": "m",
+          "min": 0
+        }
+      ]
     },
     "Table!tracks": {
       "topicPath": "/boreas/objects/tracks.tracks",
-      "lichtblickPanelTitle": "Tracks, nearest first"
+      "foxglovePanelTitle": "Tracks, nearest first"
     },
     "PieChart!classes": {
       "path": "/boreas/objects/class_counts.counts",
@@ -626,7 +631,7 @@
     "RawMessages!track": {
       "topicPath": "/boreas/objects/tracks.tracks[:]{track==$track}",
       "diffEnabled": false,
-      "lichtblickPanelTitle": "Track inspector ($track)"
+      "foxglovePanelTitle": "Track inspector ($track)"
     },
     "Plot!speed": {
       "paths": [
@@ -641,14 +646,14 @@
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "Longitudinal (m/s²)",
-          "axis": "secondary"
+          "yAxisId": "secondary"
         },
         {
           "value": "/boreas/imu.angularVelocity.z.@degrees",
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "Yaw rate (°/s)",
-          "axis": "secondary"
+          "yAxisId": "secondary"
         },
         {
           "value": "50",
@@ -667,9 +672,14 @@
       "showXAxisLabels": true,
       "showYAxisLabels": true,
       "sidebarDimension": 240,
-      "lichtblickPanelTitle": "Speed and acceleration",
-      "y2AxisLabel": "m/s²",
-      "timeWindow": "automatic"
+      "foxglovePanelTitle": "Speed and acceleration",
+      "timeWindowMode": "automatic",
+      "secondaryAxes": [
+        {
+          "id": "secondary",
+          "label": "m/s²"
+        }
+      ]
     },
     "StateTransitions!drive": {
       "isSynced": true,
@@ -720,7 +730,7 @@
       "showXAxisLabels": true,
       "showYAxisLabels": true,
       "sidebarDimension": 240,
-      "lichtblickPanelTitle": "Lateral acceleration distribution",
+      "foxglovePanelTitle": "Lateral acceleration distribution",
       "plotMode": "histogram",
       "analysisRange": "all"
     },
@@ -737,7 +747,7 @@
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "Comfort score",
-          "axis": "secondary"
+          "yAxisId": "secondary"
         }
       ],
       "showLegend": true,
@@ -748,8 +758,13 @@
       "showXAxisLabels": true,
       "showYAxisLabels": true,
       "sidebarDimension": 240,
-      "lichtblickPanelTitle": "Ride comfort (user script)",
-      "y2AxisLabel": "score"
+      "foxglovePanelTitle": "Ride comfort (user script)",
+      "secondaryAxes": [
+        {
+          "id": "secondary",
+          "label": "score"
+        }
+      ]
     },
     "Plot!trajectory": {
       "paths": [
@@ -768,12 +783,12 @@
       "showXAxisLabels": true,
       "showYAxisLabels": true,
       "sidebarDimension": 240,
-      "lichtblickPanelTitle": "Driven path (map frame, m)",
+      "foxglovePanelTitle": "Driven path (map frame, m)",
       "xAxisPath": {
         "value": "/boreas/tf.transforms[0].transform.translation.x",
         "enabled": true
       },
-      "axisScales": "equal"
+      "axisScalesMode": "lockedScales"
     },
     "DiagnosticSummary!all": {
       "minLevel": 0,
@@ -793,7 +808,7 @@
       "minLogLevel": 2,
       "topics": {},
       "regex": false,
-      "lichtblickPanelTitle": "Events (info and above)"
+      "foxglovePanelTitle": "Events (info and above)"
     },
     "TopicHealth!all": {
       "tolerancePercent": 20,
@@ -822,7 +837,7 @@
     },
     "Notes!about": {
       "fontSize": 13,
-      "text": "# Boreas showcase drive\n\n20 seconds at a busy Toronto intersection (wait, pull away, turn left), every sensor at full rate:\n128-beam LiDAR (10 Hz, all points), 5 MP camera with calibration, Navtech radar,\nGNSS/INS, and 3D boxes for every car, pedestrian and cyclist.\n\n## Things to try\n- [ ] Click a box in the 3D panel: the Watch row and the Perception plot follow it.\n- [ ] Move the track slider on the Perception tab to inspect any track.\n- [ ] Open the Health tab and seek to a camera frame gap.\n- [ ] Edit the Ride comfort script on this tab; its plot updates live.\n- [ ] Sort the tracks table by speed.\n\n## Formats in this file\nEvery topic uses a different encoding, so each panel below is fed by a different decoder.\n\n| Panel | Topic | Encoding |\n|---|---|---|\n| 3D: LiDAR | `/boreas/lidar` | Cloudini `CompressedPointCloud2` (CDR) |\n| 3D: radar points | `/boreas/radar/points` | ROS 2 msg `PointCloud2` (CDR) |\n| 3D: transforms | `/boreas/tf`, `/boreas/tf_static` | ROS 2 IDL `TFMessage` (CDR) |\n| 3D: boxes, trails, route | `/boreas/objects`, `…/trails`, `/boreas/route` | JSON Schema `SceneUpdate` |\n| Image: camera | `/boreas/camera/image` | Protobuf `CompressedVideo` (H.265) |\n| Image: calibration | `/boreas/camera/calibration` | ROS 2 msg `CameraInfo` (CDR) |\n| Image: projected boxes | `/boreas/camera/annotations` | JSON Schema `ImageAnnotations` |\n| Image: radar | `/boreas/radar/image` | ROS 1 `CompressedImage` |\n| Map: position | `/boreas/gps` | FlatBuffers `LocationFix` |\n| Map: route | `/boreas/map/route` | JSON Schema `GeoJSON` |\n| Gauges, plots | `/boreas/motion` | OMG IDL `boreas::Motion` (CDR) |\n| Yaw rate plot | `/boreas/imu` | Cap'n Proto `Imu` |\n| State Transitions | `/boreas/vehicle/state` | CBOR with JSON Schema enums |\n| Object plot, Watch | `/boreas/perception/stats` | MessagePack, no schema |\n| Tracks table | `/boreas/objects/tracks` | JSON, no schema |\n| Pie Chart | `/boreas/objects/class_counts` | ROS 2 msg `float32[]` (CDR) |\n| Diagnostics | `/diagnostics` | ROS 1 `DiagnosticArray` |\n| Log | `/rosout` | ROS 2 msg `rcl_interfaces/Log` (CDR) |\n\nThe container mixes zstd, lz4 and uncompressed chunks with overlapping time ranges, and\ncarries a calibration YAML and a README as attachments (Source Info panel).\n\n## Credits\nBoreas: A Multi-Season Autonomous Driving Dataset. Keenan Burnett et al.,\nUniversity of Toronto. CC BY 4.0.\nhttps://www.boreas.utias.utoronto.ca/ · https://creativecommons.org/licenses/by/4.0/\n\nAdapted for Digitalis: boxes interpolated between the 5 Hz labels and stitched across\nthe dataset's 20-second tracking segments; dynamics, logs and diagnostics derived from\nthe recorded data.\n"
+      "markdown": "# Boreas showcase drive\n\n20 seconds at a busy Toronto intersection (wait, pull away, turn left), every sensor at full rate:\n128-beam LiDAR (10 Hz, all points), 5 MP camera with calibration, Navtech radar,\nGNSS/INS, and 3D boxes for every car, pedestrian and cyclist.\n\n## Things to try\n- [ ] Click a box in the 3D panel: the Watch row and the Perception plot follow it.\n- [ ] Move the track slider on the Perception tab to inspect any track.\n- [ ] Open the Health tab and seek to a camera frame gap.\n- [ ] Edit the Ride comfort script on this tab; its plot updates live.\n- [ ] Sort the tracks table by speed.\n\n## Formats in this file\nEvery topic uses a different encoding, so each panel below is fed by a different decoder.\n\n| Panel | Topic | Encoding |\n|---|---|---|\n| 3D: LiDAR | `/boreas/lidar` | Cloudini `CompressedPointCloud2` (CDR) |\n| 3D: radar points | `/boreas/radar/points` | ROS 2 msg `PointCloud2` (CDR) |\n| 3D: transforms | `/boreas/tf`, `/boreas/tf_static` | ROS 2 IDL `TFMessage` (CDR) |\n| 3D: boxes, trails, route | `/boreas/objects`, `…/trails`, `/boreas/route` | JSON Schema `SceneUpdate` |\n| Image: camera | `/boreas/camera/image` | Protobuf `CompressedVideo` (H.265) |\n| Image: calibration | `/boreas/camera/calibration` | ROS 2 msg `CameraInfo` (CDR) |\n| Image: projected boxes | `/boreas/camera/annotations` | JSON Schema `ImageAnnotations` |\n| Image: radar | `/boreas/radar/image` | ROS 1 `CompressedImage` |\n| Map: position | `/boreas/gps` | FlatBuffers `LocationFix` |\n| Map: route | `/boreas/map/route` | JSON Schema `GeoJSON` |\n| Gauges, plots | `/boreas/motion` | OMG IDL `boreas::Motion` (CDR) |\n| Yaw rate plot | `/boreas/imu` | Cap'n Proto `Imu` |\n| State Transitions | `/boreas/vehicle/state` | CBOR with JSON Schema enums |\n| Object plot, Watch | `/boreas/perception/stats` | MessagePack, no schema |\n| Tracks table | `/boreas/objects/tracks` | JSON, no schema |\n| Pie Chart | `/boreas/objects/class_counts` | ROS 2 msg `float32[]` (CDR) |\n| Diagnostics | `/diagnostics` | ROS 1 `DiagnosticArray` |\n| Log | `/rosout` | ROS 2 msg `rcl_interfaces/Log` (CDR) |\n\nThe container mixes zstd, lz4 and uncompressed chunks with overlapping time ranges, and\ncarries a calibration YAML and a README as attachments (Source Info panel).\n\n## Credits\nBoreas: A Multi-Season Autonomous Driving Dataset. Keenan Burnett et al.,\nUniversity of Toronto. CC BY 4.0.\nhttps://www.boreas.utias.utoronto.ca/ · https://creativecommons.org/licenses/by/4.0/\n\nAdapted for Digitalis: boxes interpolated between the 5 Hz labels and stitched across\nthe dataset's 20-second tracking segments; dynamics, logs and diagnostics derived from\nthe recorded data.\n"
     }
   },
   "globalVariables": {
@@ -838,6 +853,8 @@
   "playbackConfig": {
     "speed": 1
   },
-  "layout": { "panels": ["Tab!main"] },
+  "layout": {
+    "panels": ["Tab!main"]
+  },
   "version": 2
 }

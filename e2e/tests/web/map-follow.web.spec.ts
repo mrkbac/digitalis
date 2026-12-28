@@ -62,7 +62,7 @@ type Point = { x: number; y: number };
 
 /** Opens the recording in a Map panel that follows the robot (red); the base station is blue. */
 async function openMap(page: Page, config: object = {}): Promise<void> {
-  const style = { history: "none", accuracy: false, pointSize: 12 };
+  const style = { history: "none", accuracy: false, pointSize: 24 };
   const layout = {
     configById: {
       "map!a": {
@@ -72,7 +72,7 @@ async function openMap(page: Page, config: object = {}): Promise<void> {
         showScale: false,
         followTopic: "/robot",
         topicColors: { "/robot": "#ff0000", "/base": "#0000ff" },
-        topicStyles: { "/robot": style, "/base": style },
+        topicConfig: { "/robot": style, "/base": style },
         ...config,
       },
     },
