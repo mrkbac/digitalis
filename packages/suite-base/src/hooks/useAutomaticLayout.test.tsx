@@ -25,10 +25,10 @@ vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", async (original) =
 }));
 vi.mock("@digitalis/suite-base/util/reopenFiles", () => ({ offer: vi.fn() }));
 vi.mock("@digitalis/suite-base/components/LayoutTemplates", () => ({
-  useCreateFromTemplate: () => createFromTemplate,
+  useShowOverview: () => showOverview,
 }));
 
-const createFromTemplate = vi.fn();
+const showOverview = vi.fn();
 const showAutomaticLayout = vi.fn();
 const CAMERA: Topic = { name: "/camera", schemaName: "sensor_msgs/msg/CompressedImage" };
 const POINTS: Topic = { name: "/points", schemaName: "sensor_msgs/msg/PointCloud2" };
@@ -170,18 +170,36 @@ describe("useOfferOverview", () => {
 
     const [, , accept] = vi.mocked(offer).mock.calls[0]!;
     accept();
-    const [{ template, result }] = createFromTemplate.mock.calls[0]!;
-    expect(template.id).toBe("overview");
-    expect(result.topics).toEqual(["/camera"]);
+    expect(showOverview.mock.calls[0]![0].topics).toEqual(["/camera"]);
   });
 
-  it("doesn't offer again when a connection comes back", () => {
+  it("doesn't offer an overview that would show nothing either", () => {
     own({ "Image!a": {} });
+    pipeline.topics = [{ name: "/tf", schemaName: "tf2_msgs/msg/TFMessage" }];
+    open();
+    expect(offer).not.toHaveBeenCalled();
+  });
+
+  it("offers once for each layout, also when switching back to it", () => {
+    own({ "Image!a": {} });
+    const { rerender } = render(useOfferOverview);
+    for (const id of ["id", "other", "id", "other"]) {
+      layout = { selectedLayout: { ...layout.selectedLayout!, id: id as never } };
+      rerender();
+      vi.advanceTimersByTime(10_000);
+    }
+    expect(offer).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't offer again when a connection comes back with another player id", () => {
+    own({ "Image!a": {} });
+    const urlState = { sourceId: "foxglove-websocket", parameters: { url: "ws://robot:8765" } };
+    pipeline = { ...pipeline, capabilities: [], urlState };
     const { rerender } = render(useOfferOverview);
     vi.advanceTimersByTime(10_000);
     pipeline = { ...pipeline, presence: PlayerPresence.RECONNECTING };
     rerender();
-    pipeline = { ...pipeline, presence: PlayerPresence.PRESENT };
+    pipeline = { ...pipeline, presence: PlayerPresence.PRESENT, playerId: "two" };
     rerender();
     vi.advanceTimersByTime(10_000);
     expect(offer).toHaveBeenCalledTimes(1);

@@ -55,6 +55,7 @@ import classes from "./RendererOverlay.module.css";
 import { Stats } from "./Stats";
 import { IMAGE_BUTTONS, MeasureIcon, THREE_DEE_BUTTONS } from "./buttons";
 import { positionMenuItems } from "./positionMenuItems";
+import type { ImagePixel } from "./renderables/ImageMode/types";
 import { PublishClickType } from "./renderables/PublishClickTool";
 import { THREE_DEE_SHORTCUTS } from "./shortcuts";
 import { InterfaceMode } from "./types";
@@ -233,6 +234,10 @@ export const RendererOverlay = memo(function RendererOverlay(
     undefined,
   );
   const [inspecting, setInspecting] = useState(false);
+  const [readPixel, setReadPixel] = useState<ImagePixel>();
+  const stopReadingPixel = useCallback(() => {
+    setReadPixel(undefined);
+  }, []);
   const renderer = useRenderer();
   // The fixed frame appears once transforms arrive; the overlay re-renders only when that changes
   const [hasFixedFrame, setHasFixedFrame] = useState(renderer?.fixedFrameId != undefined);
@@ -250,6 +255,7 @@ export const RendererOverlay = memo(function RendererOverlay(
     // Selections refer to objects owned by the previous renderer.
     setSelectedRenderables([]);
     setSelectedRenderable(undefined);
+    setReadPixel(undefined);
   }, [renderer]);
 
   // Toggle object selection mode on/off in the renderer
@@ -464,7 +470,23 @@ export const RendererOverlay = memo(function RendererOverlay(
         return [];
       }
       if (props.interfaceMode === "image") {
-        return toContextMenuItems(getMenuItems(), (button) => tButtons(`${button.id}.title`));
+        const items = toContextMenuItems(getMenuItems(), (button) =>
+          tButtons(`${button.id}.title`),
+        );
+        const rect = press.target.getBoundingClientRect();
+        const pixel = renderer
+          .getImageMode()
+          ?.pixelAt({ x: press.clientX - rect.left, y: press.clientY - rect.top });
+        if (pixel) {
+          items.push({
+            type: "item",
+            label: tMenu("readPixel"),
+            onclick: () => {
+              setReadPixel(pixel);
+            },
+          });
+        }
+        return items;
       }
       // A long press picks what the publish tool publishes
       return props.publishActive ? [] : positionMenuItems(renderer, press, tMenu);
@@ -649,8 +671,8 @@ export const RendererOverlay = memo(function RendererOverlay(
           />
         </div>
       )}
-      {props.interfaceMode === "image" && renderer && (
-        <PixelReadout renderer={renderer} canvas={props.canvas} isInspecting={inspecting} />
+      {readPixel && renderer && (
+        <PixelReadout renderer={renderer} pixel={readPixel} onClose={stopReadingPixel} />
       )}
       <HUD renderer={renderer} />
       {props.hoverInspector && <RendererHoverTooltip canvas={props.canvas} />}

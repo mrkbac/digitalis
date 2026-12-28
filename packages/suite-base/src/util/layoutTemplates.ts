@@ -38,6 +38,7 @@ import {
   pickSignals,
   SignalGroup,
 } from "@digitalis/suite-base/util/overviewTopics";
+import { TAB_PANEL_TYPE } from "@digitalis/suite-base/util/tabLayout";
 
 /** The part of a data source topic that templates look at. */
 export type TemplateTopic = { name: string; schemaName?: string };
@@ -166,9 +167,16 @@ function namesWithSchema(
     .sort();
 }
 
+type AddPanel = (panel: Panel) => { panels: string[] };
+
 /** One panel visible, the others a tab away. */
-function tabs(groups: readonly { panels: string[] }[]): LayoutNode | undefined {
-  return groups.length > 0 ? { panels: groups.flatMap((group) => group.panels) } : undefined;
+function tabs(add: AddPanel, groups: readonly LayoutNode[]): LayoutNode | undefined {
+  return groups.length > 1
+    ? add({
+        type: TAB_PANEL_TYPE,
+        config: { activeTabIdx: 0, tabs: groups.map((layout) => ({ title: "", layout })) },
+      })
+    : groups[0];
 }
 
 /** Lays out panels with each panel in its own group; empty entries are dropped. */
@@ -186,7 +194,7 @@ function split(direction: "row" | "column", nodes: (LayoutNode | undefined)[], s
 }
 
 function makeLayout(
-  build: (add: (panel: Panel) => { panels: string[] }) => LayoutNode | undefined,
+  build: (add: AddPanel) => LayoutNode | undefined,
   makePanelId: (type: string) => string = getPanelIdForType,
 ) {
   const configById: LayoutData["configById"] = {};
@@ -544,7 +552,7 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
 
       if (main) {
         // One wide strip below, the rest a tab away
-        const strip = tabs([...plotPanels, ...messagePanels]);
+        const strip = tabs(add, [...plotPanels, ...messagePanels]);
         return split(
           "column",
           [split("row", [main, split("column", others)], [62, 38]), strip],
@@ -568,7 +576,7 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
                     },
                   })
                 : undefined,
-              tabs(messagePanels),
+              tabs(add, messagePanels),
             ]),
           ],
           [62, 38],

@@ -262,6 +262,12 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
               typeof savedTitle === "string" && savedTitle !== ""
                 ? savedTitle
                 : (panelCatalog?.getPanelByType(type)?.title ?? type);
+            // Firefox runs other tasks while it opens a window, so the panel may have mounted by now
+            const mounted = panelsRef.current.get(item.panelId);
+            if (mounted) {
+              mounted.open(undefined, child);
+              continue;
+            }
             const cancel = waitForPanelWindow(child);
             pending.current.set(item.panelId, { child, cancel });
             try {

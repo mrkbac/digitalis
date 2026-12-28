@@ -66,8 +66,12 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
           event.topic === primaryTopic ? event.receiveTime : undefined,
         ),
       );
-      // A batch of only other topics' messages leaves the kept batch as it is
-      const keptEvents = messageEvents.some((event) => event.topic === primaryTopic)
+      // A batch of only the arguments' messages leaves the kept batch as it is. One of any other
+      // topic is for the path that is about to replace this one: restore() needs it then
+      const keptEvents = messageEvents.some(
+        ({ topic }) =>
+          topic === primaryTopic || !topics.some((subscription) => subscription.topic === topic),
+      )
         ? messageEvents
         : prevValue.messageEvents;
 
@@ -101,7 +105,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
         path,
       };
     },
-    [cachedGetMessagePathDataItems, historySize, path, topicArgs],
+    [cachedGetMessagePathDataItems, historySize, path, topicArgs, topics],
   );
 
   const restore = useCallback(

@@ -258,6 +258,7 @@
         "benchmark/**",
         "ci/**",
         "e2e/**",
+        "vscode-extension/**",
         "packages/suite-web/rspack.config.ts",
         "vitest.config.mts",
         "packages/oxlint-plugin/**",

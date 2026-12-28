@@ -46,8 +46,9 @@ export function TabOverflowMenu({
 }): React.JSX.Element | undefined {
   const { t } = useTranslation("general");
   const [overflowing, setOverflowing] = useState(false);
-  // The tabs out of view, taken when the menu opens
-  const [menu, setMenu] = useState<{ anchor: HTMLElement; tabs: HTMLElement[] } | undefined>();
+  const [anchor, setAnchor] = useState<HTMLElement | undefined>();
+  // The tabs out of view, taken when the menu opens and kept while it fades out
+  const [tabs, setTabs] = useState<HTMLElement[]>([]);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function TabOverflowMenu({
       setOverflowing(next);
       if (!next) {
         // The button unmounts; don't leave the menu anchored to it.
-        setMenu(undefined);
+        setAnchor(undefined);
       }
     };
     // Tabs change size with their titles and badges, so each tab is observed, not just the strip.
@@ -106,31 +107,32 @@ export function TabOverflowMenu({
         aria-label={t("moreTabs")}
         title={t("moreTabs")}
         aria-haspopup="menu"
-        aria-expanded={menu != undefined}
+        aria-expanded={anchor != undefined}
         onClick={(event) => {
           const strip = stripRef.current;
           if (strip) {
-            setMenu({ anchor: event.currentTarget, tabs: hiddenTabs(strip) });
+            setTabs(hiddenTabs(strip));
+            setAnchor(event.currentTarget);
           }
         }}
       >
         <ExpandMoreIcon fontSize="inherit" />
       </IconButton>
       <Menu
-        anchorEl={menu?.anchor}
-        open={menu != undefined}
+        anchorEl={anchor}
+        open={anchor != undefined}
         onClose={() => {
-          setMenu(undefined);
+          setAnchor(undefined);
         }}
       >
-        {menu?.tabs.map((tab, index) => (
+        {tabs.map((tab, index) => (
           <MenuItem
             // Tabs have no ids of their own; the list is fixed while the menu is open.
             key={index}
             dense
             selected={tab.getAttribute("aria-selected") === "true"}
             onClick={() => {
-              setMenu(undefined);
+              setAnchor(undefined);
               tab.scrollIntoView({ block: "nearest", inline: "nearest" });
               tab.click();
             }}

@@ -16,11 +16,17 @@ import { selectIsLive } from "@digitalis/suite-base/components/PlayerStatus/useP
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
+import {
+  canFollowRecordings,
+  defaultLayout,
+  isUntouchedDefault,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { ListItemText, MenuItem } from "@digitalis/suite-base/ui";
 import {
   LAYOUT_TEMPLATES,
   LayoutTemplate,
   LayoutTemplateResult,
+  OVERVIEW_TEMPLATE,
   templateTopics,
 } from "@digitalis/suite-base/util/layoutTemplates";
 
@@ -55,6 +61,42 @@ export function useCreateFromTemplate(): (preview: TemplatePreview) => Promise<v
       setSelectedLayoutId(layout.id);
     },
     [layoutManager, setSelectedLayoutId, t],
+  );
+}
+
+/**
+ * Switches to a layout that shows an overview of whatever is open (see `useAutomaticLayout`), so
+ * the next recording needs no other one. `result` is for an app whose default layout doesn't.
+ */
+export function useShowOverview(): (result: LayoutTemplateResult) => Promise<void> {
+  const { t } = useTranslation("layoutTemplates");
+  const layoutManager = useLayoutManager();
+  const { setSelectedLayoutId } = useCurrentLayoutActions();
+  const createFromTemplate = useCreateFromTemplate();
+  return useCallbackWithToast(
+    async (result: LayoutTemplateResult) => {
+      if (!canFollowRecordings) {
+        await createFromTemplate({ template: OVERVIEW_TEMPLATE, result });
+        return;
+      }
+      const layouts = await layoutManager.getLayouts();
+      let layout = layouts.find(isUntouchedDefault);
+      if (!layout) {
+        // The account's sync takes an untouched default for the layout of the same name
+        const names = new Set(layouts.map(({ name }) => name));
+        let name = t("overview");
+        for (let count = 2; names.has(name); count++) {
+          name = `${t("overview")} ${count}`;
+        }
+        layout = await layoutManager.saveNewLayout({
+          name,
+          data: defaultLayout,
+          permission: "CREATOR_WRITE",
+        });
+      }
+      setSelectedLayoutId(layout.id);
+    },
+    [createFromTemplate, layoutManager, setSelectedLayoutId, t],
   );
 }
 
