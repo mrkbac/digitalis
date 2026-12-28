@@ -72,6 +72,7 @@ import {
   setPanelDropConfig,
 } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getSiblingGroup } from "@digitalis/suite-base/util/layoutTree";
@@ -224,11 +225,17 @@ export default function Panel<
       saveConfig(defaultConfig);
     }, [defaultConfig, saveConfig]);
 
+    const filledConfig = useMemo(
+      () => configWithDefaults(defaultConfig, savedConfig),
+      [defaultConfig, savedConfig],
+    );
+
     // PanelSettings needs useConfigById to return a complete config. If there is no saved config
     // (or it is an empty object), or if keys have been added to the default config since it was
-    // previously saved, we save the default config provided by the panel. This typically happens
-    // when a new panel is added and the layout does not yet have a config. Even if this effect gets
-    // run more than once, we only need to save the default config once.
+    // previously saved, or a saved value has the wrong type, we save the default config provided
+    // by the panel. This typically happens when a new panel is added and the layout does not yet
+    // have a config. Even if this effect gets run more than once, we only need to save the default
+    // config once.
     //
     // An empty object can occur when swapping a panel
     const savedDefaultConfig = useRef(false);
@@ -245,16 +252,16 @@ export default function Panel<
         fillDefaults(defaultConfig);
       } else if (
         Object.entries(defaultConfig).some(
-          ([key, value]) => value != undefined && !(key in savedConfig),
+          ([key, value]) => value != undefined && filledConfig[key] !== savedConfig[key],
         )
       ) {
-        fillDefaults({ ...defaultConfig, ...savedConfig });
+        fillDefaults(filledConfig);
       }
-    }, [childId, defaultConfig, savePanelConfigs, savedConfig]);
+    }, [childId, defaultConfig, filledConfig, savePanelConfigs, savedConfig]);
 
     const panelComponentConfig = useMemo(
-      () => ({ ...defaultConfig, ...savedConfig, ...overrideConfig }),
-      [savedConfig, defaultConfig, overrideConfig],
+      () => ({ ...filledConfig, ...overrideConfig }),
+      [filledConfig, overrideConfig],
     );
 
     // Open a panel next to the current panel, of the specified `panelType`.

@@ -216,7 +216,9 @@ export function stopThreeAnimationLoop(gl: THREE.WebGPURenderer): () => void {
     return () => {};
   }
   animation.stop();
-  animation.start = () => {};
+  // Not a function made here: inlined into a method of Renderer by the minifier, it would keep that
+  // renderer alive as long as three's (see Renderer.dispose)
+  animation.start = _.noop;
   return () => {
     gl.updateFrame();
   };
@@ -834,7 +836,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#stopWatchingDevice?.();
     this.#forgetDeviceErrors?.();
     // three may still hold its renderer, which must not hold this one
-    this.gl.onDeviceLost = () => {};
+    this.gl.onDeviceLost = _.noop;
     // Rejects when startup failed, which was already reported
     this.gl.dispose().catch((error: unknown) => {
       log.debug(error);
