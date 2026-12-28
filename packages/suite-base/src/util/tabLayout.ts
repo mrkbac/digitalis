@@ -358,6 +358,8 @@ function normalizeTabsOnce<T extends TreeData>(data: T): T {
             activeTabIdx = tabs.length + getActiveTabIndex(merged);
           }
           pushAll(tabs, getTabs(merged));
+          // Its tabs live in the kept Tab panel now; left here, they would be converted twice
+          configs[id] = { ...merged, tabs: [] };
         } else {
           if (id === shownId) {
             activeTabIdx = tabs.length;
