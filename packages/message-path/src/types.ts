@@ -42,7 +42,7 @@ export type MessagePathProblem = {
 
 export type MessagePathFilter = {
   type: "filter";
-  path: string[];
+  path: readonly string[];
   /** `null` matches a missing field with `==`, a present one with `!=` */
   value?: number | string | bigint | boolean | null | { variableName: string; startLoc: number };
   nameLoc: number;
@@ -61,7 +61,7 @@ export type MessagePathFilter = {
    * Combines other filters, e.g. `{a==1 or not b}`; `path` is then empty and `value` unset.
    * `not` has one operand, `and` and `or` two.
    */
-  logic?: { op: "and" | "or" | "not"; operands: MessagePathFilter[] };
+  logic?: { op: "and" | "or" | "not"; operands: readonly MessagePathFilter[] };
 };
 
 export type MessagePathName = {
@@ -148,7 +148,7 @@ export type MessagePathExpression =
       topicName: string;
       topicNameRepr: string;
       topicLoc?: SourceRange;
-      messagePath: MessagePathPart[];
+      messagePath: readonly MessagePathPart[];
     }
   | { kind: "unary"; op: "-" | "+" | "not"; operand: MessagePathExpression }
   | {
@@ -161,7 +161,7 @@ export type MessagePathExpression =
       /** `(a - b).@abs` */
       kind: "modified";
       expression: MessagePathExpression;
-      modifiers: MessagePathModifier[];
+      modifiers: readonly MessagePathModifier[];
       /** Offset just after the closing parenthesis */
       end: number;
     };
@@ -193,7 +193,7 @@ export type MessagePath = {
   topicNameRepr: string;
   /** Where the topic was read; missing for an expression, whose operands have their own */
   topicLoc?: SourceRange;
-  messagePath: MessagePathPart[];
+  messagePath: readonly MessagePathPart[];
   /**
    * Time-series modifier like `.@derivative`, computed across messages. Per-message modifiers
    * before it are part of `messagePath`.
@@ -204,7 +204,7 @@ export type MessagePath = {
   /** The values are unwrapped before `modifier`, as in `.@unwrap.@derivative` */
   unwrapFirst?: true;
   /** Scalar modifiers applied to the result of `modifier`, e.g. `.@abs` in `.@derivative.@abs` */
-  modifiersAfter?: MessagePathModifier[];
+  modifiersAfter?: readonly MessagePathModifier[];
 };
 
 // "Structure items" are a more useful version of `datatypes`. They can be

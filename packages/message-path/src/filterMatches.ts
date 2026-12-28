@@ -34,11 +34,6 @@ export function mapFilterComparisons(
     : fn(filter);
 }
 
-type ReadonlyFilter = Readonly<Omit<MessagePathFilter, "path" | "logic">> & {
-  readonly path: readonly string[];
-  readonly logic?: { readonly op: string; readonly operands: readonly ReadonlyFilter[] };
-};
-
 /** The field at `path` in `value`, or undefined if it is missing */
 function fieldAt(value: unknown, path: readonly string[]): unknown {
   let current = value;
@@ -51,7 +46,7 @@ function fieldAt(value: unknown, path: readonly string[]): unknown {
   return current;
 }
 
-export function filterMatches(filter: ReadonlyFilter, value: unknown): boolean {
+export function filterMatches(filter: MessagePathFilter, value: unknown): boolean {
   const { logic } = filter;
   if (logic) {
     const results = logic.operands.map((operand) =>

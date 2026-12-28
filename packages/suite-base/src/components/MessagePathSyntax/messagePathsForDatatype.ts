@@ -297,7 +297,7 @@ export function messagePathsForStructure(
 // does not) and does not hold onto objects as strongly (it uses WeakMap).
 export const traverseStructure = (
   initialStructureItem: MessagePathStructureItem | undefined,
-  messagePath: MessagePathPart[],
+  messagePath: readonly MessagePathPart[],
 ): StructureTraversalResult => {
   let structureItem = initialStructureItem;
   if (!structureItem) {

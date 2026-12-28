@@ -15,9 +15,9 @@ import {
 } from "./modifiers";
 import { expressionNodes } from "./parseMessagePath";
 import {
+  MessagePath,
   MessagePathBinaryOperator,
   MessagePathExpression,
-  MessagePathModifierArg,
   MessagePathPart,
   MessagePathProblem,
   MessagePathStructureItem,
@@ -250,20 +250,14 @@ export function expressionTopicArgs(
  * `/a.data - /b.data`. Modifiers after a time-series modifier are computed across samples, where no
  * message is there to pair with.
  */
-export function topicArgsOf(path: {
-  readonly topicName: string;
-  readonly messagePath: readonly (
-    | { readonly type: "modifier"; readonly args: readonly MessagePathModifierArg[] }
-    // Deeply readonly in callers; only read here
-    | { readonly type: "expression"; readonly expression: object }
-    | { readonly type: Exclude<MessagePathPart["type"], "modifier" | "expression"> }
-  )[];
-}): Readonly<MessagePathTopicArg>[] {
+export function topicArgsOf(
+  path: Pick<MessagePath, "topicName" | "messagePath">,
+): Readonly<MessagePathTopicArg>[] {
   return path.messagePath.flatMap((part) =>
     part.type === "modifier"
       ? part.args.filter(isTopicArg)
       : part.type === "expression"
-        ? expressionTopicArgs(part.expression as MessagePathExpression, path.topicName)
+        ? expressionTopicArgs(part.expression, path.topicName)
         : [],
   );
 }
@@ -273,12 +267,10 @@ export function topicArgsOf(path: {
  * `.@max_age(0.5)` anywhere in the path; undefined for no limit. NaN (an unset variable) lets no
  * value through.
  */
-export function topicArgMaxAge(path: {
-  readonly messagePath: readonly { readonly type: string }[];
-  readonly modifiersAfter?: readonly { readonly type: string }[];
-}): number | undefined {
-  // Deeply readonly in callers; only read here
-  const parts = [...path.messagePath, ...(path.modifiersAfter ?? [])] as MessagePathPart[];
+export function topicArgMaxAge(
+  path: Pick<MessagePath, "messagePath" | "modifiersAfter">,
+): number | undefined {
+  const parts = [...path.messagePath, ...(path.modifiersAfter ?? [])];
   let maxAge: number | undefined;
   const readLimit = (part: MessagePathPart) => {
     if (part.type === "modifier" && part.name === MAX_AGE && part.args.length === 1) {

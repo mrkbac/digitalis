@@ -11,8 +11,6 @@ import {
   filterComparisons,
   STAMP_FIELDS,
   type MessagePath,
-  type MessagePathExpression,
-  type MessagePathFilter,
   type MessagePathName,
 } from "@digitalis/message-path";
 import type { Immutable } from "@digitalis/suite";
@@ -28,11 +26,7 @@ export function pathToSubscribePayload(
   const { messagePath: parts, topicName: topic } = path;
 
   if (parts[0]?.type === "expression") {
-    const fields = expressionTopLevelFields(
-      // Deeply readonly here; only read
-      parts[0].expression as MessagePathExpression,
-      topic,
-    );
+    const fields = expressionTopLevelFields(parts[0].expression, topic);
     // Always subscribe to the header so it is available for header stamp mode
     return fields
       ? { topic, preloadType, fields: [...new Set(["header", ...fields])] }
@@ -66,8 +60,7 @@ export function pathToSubscribePayload(
       break;
     }
 
-    // Deeply readonly here; only read
-    for (const { path: filterPath } of filterComparisons(part as MessagePathFilter)) {
+    for (const { path: filterPath } of filterComparisons(part)) {
       const field = filterPath[0];
       if (field != undefined) {
         fields.add(field);

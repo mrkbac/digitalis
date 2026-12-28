@@ -10,7 +10,6 @@ import {
   evaluateExpression,
   filterMatches,
   MessagePath,
-  MessagePathExpression,
   MessagePathExpressionPart,
   ResolveTopicArg,
   sliceIndexRange,
@@ -110,8 +109,7 @@ function expressionItems(
   const receiveTime = event.recordedTime ?? event.receiveTime;
   const [expressionPart, ...modifiers] = filledInPath.messagePath;
   let result = evaluateExpression(
-    // Deeply readonly here; evaluation only reads it
-    (expressionPart as Immutable<MessagePathExpressionPart>).expression as MessagePathExpression,
+    (expressionPart as Immutable<MessagePathExpressionPart>).expression,
     filledInPath.topicName,
     event.message,
     resolveTopicArg,
