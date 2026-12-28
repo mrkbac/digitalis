@@ -361,7 +361,8 @@ export interface components {
     Id: string;
     /**
      * @description What crashed, without the error's message or anything else that can quote the user's data.
-     *     Every value is a word from a fixed list, a version or a place in a build file.
+     *     Every value is a word from a fixed list, a version or a place in a build file. Anyone can
+     *     call this route, so a server must check these patterns and keep no other fields.
      */
     CrashReport: {
       /** @example 1.24.0+0a1b2c3 */

@@ -12,6 +12,7 @@ import { CrashReport, CrashSource, createCrashReport } from "./crashReport";
 /** A crash can repeat on every frame, so each one is sent once and a page load has a limit. */
 const MAX_REPORTS_PER_PAGE = 10;
 const sent = new Set<string>();
+const lastCrashListeners = new Set<(crash: LastCrash) => void>();
 
 export type LastCrash = {
   report: CrashReport;
@@ -61,8 +62,24 @@ export function readLastCrash(): LastCrash | undefined {
   }
 }
 
+/** Calls the listener with each new crash. Returns a function that stops it. */
+export function listenToLastCrash(listener: (crash: LastCrash) => void): () => void {
+  lastCrashListeners.add(listener);
+  return () => {
+    lastCrashListeners.delete(listener);
+  };
+}
+
 function storeLastCrash(crash: LastCrash) {
-  sessionStorage.setItem(SESSION_STORAGE_LAST_CRASH, JSON.stringify(crash) ?? "");
+  try {
+    sessionStorage.setItem(SESSION_STORAGE_LAST_CRASH, JSON.stringify(crash) ?? "");
+  } catch (err: unknown) {
+    // Full or blocked storage only costs the preview after a reload, not the report
+    console.warn("Could not keep the last crash", err);
+  }
+  for (const listener of lastCrashListeners) {
+    listener(crash);
+  }
 }
 
 /** Read from storage, not from React: the app may have crashed before it rendered. */

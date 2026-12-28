@@ -7,7 +7,10 @@ import type { Mock } from "vitest";
 const STORAGE_KEY = "studio.app-configuration.crashReports";
 
 vi.mock("@digitalis/suite-base/constants/config", () => ({
-  APP_CONFIG: { apiUrl: "https://api.example/", version: "1.24.0 (0a1b2c3, built today)" },
+  APP_CONFIG: {
+    apiUrl: "https://api.example/",
+    version: "1.24.0 (0a1b2c3, built today)",
+  },
 }));
 
 function crash(column: number) {
@@ -113,6 +116,28 @@ describe("reportCrash", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(reporter.readLastCrash()).toMatchObject({ isSendAttempted: true });
+  });
+
+  it("sends the crash and tells listeners when the tab can't store it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    localStorage.setItem(STORAGE_KEY, "true");
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const listener = vi.fn();
+    const stop = reporter.listenToLastCrash(listener);
+
+    await reporter.reportCrash("error", crash(1));
+    stop();
+    await reporter.reportCrash("error", crash(2));
+
+    expect(setItem).toHaveBeenCalledTimes(2);
+    setItem.mockRestore();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ isSendAttempted: true }));
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockClear();
   });
 
   it("doesn't throw when the server can't be reached", async () => {

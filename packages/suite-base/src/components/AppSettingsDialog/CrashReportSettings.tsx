@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Checkbox, FormControlLabel, Link, Typography } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
@@ -10,7 +10,7 @@ import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import { crashReports } from "@digitalis/suite-base/i18n/en/crashReports";
 import { CrashReport, describeApp } from "@digitalis/suite-base/util/crashReport";
-import { readLastCrash } from "@digitalis/suite-base/util/crashReporter";
+import { listenToLastCrash, readLastCrash } from "@digitalis/suite-base/util/crashReporter";
 import { customTypography } from "@digitalis/theme";
 
 import { useStyles as useDialogStyles } from "./AppSettingsDialog.style";
@@ -47,7 +47,9 @@ export default function CrashReportSettings(): React.JSX.Element {
   const { classes } = useStyles();
   const [isOn = false, setIsOn] = useAppConfigurationValue<boolean>(AppSetting.CRASH_REPORTS);
   const [isShown, setIsShown] = useState(false);
-  const lastCrash = isShown ? readLastCrash() : undefined;
+  const [lastCrash, setLastCrash] = useState(readLastCrash);
+
+  useEffect(() => listenToLastCrash(setLastCrash), []);
 
   return (
     <Stack>

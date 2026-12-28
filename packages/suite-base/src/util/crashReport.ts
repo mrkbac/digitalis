@@ -64,13 +64,17 @@ const REASONS: [RegExp, string][] = [
   [/^Failed to fetch|^Load failed|^NetworkError when/, "network"],
 ];
 
-/** The end of a stack line in any browser: origin, chunk name and content hash of a file, line and column. */
+/**
+ * The end of a stack line in any browser: origin, chunk name and content hash of a file, line and
+ * column. The address starts where the browser put it, not inside another one (`blob:https://…`).
+ */
 const FRAME =
-  /(https?:\/\/[^/\s()@]+)\/(?:[\w-]+\/)*(?:([\w-]+)\.)?([0-9a-f]{16}\.js:\d{1,7}:\d{1,8})\)?$/;
+  /(?:^|[\s(@])(https?:\/\/[^/\s()@]+)\/(?:[\w-]+\/)*(?:([\w-]+)\.)?([0-9a-f]{16}\.js:\d{1,7}:\d{1,8})\)?$/;
 
 /**
  * Names of the build's chunks (see `webpackChunkName` and entrypoint.tsx), or their numbers. A file
- * with any other name is reported by its hash alone, because a stack can be made up too.
+ * with any other name is reported by its hash alone: a stack can be made up, but dropping the place
+ * would hide every crash in a chunk that is missing here.
  */
 const CHUNK_NAME = /^(main|startup-app|startup-webroot|mcap-source-worker|\d{1,5})$/;
 

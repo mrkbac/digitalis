@@ -84,10 +84,13 @@ describe("createCrashReport", () => {
     [`    at a (${ORIGIN}/?ds.url=wss://${SECRET}:8765:1:2)`],
     [`    at a (${ORIGIN}/?x=/${SECRET}.0123456789abcdef.js:1:2)`],
     [`    at a (blob:${ORIGIN}/${SECRET}:1:2)`],
+    [`    at a (blob:${ORIGIN}/${SECRET}/${FILE}:1:2)`],
     [`    at a (file:///home/${SECRET}/x.0123456789abcdef.js:1:2)`],
     [`    at eval (eval at ${SECRET} (${ORIGIN}/${FILE}:1:2), <anonymous>:3:4)`],
   ])("keeps data out of the report: stack line %j", (line) => {
-    const error = errorWith({ stack: `${line}\n    at a (${ORIGIN}/${FILE}:5:6)` });
+    const error = errorWith({
+      stack: `${line}\n    at a (${ORIGIN}/${FILE}:5:6)`,
+    });
 
     const report = createCrashReport("error", error, VERSION);
 
@@ -112,8 +115,14 @@ describe("createCrashReport", () => {
   });
 
   it("reports the cause of a wrapped error, if it happened in our code", () => {
-    const cause = errorWith({ name: "RangeError", stack: `at b (${ORIGIN}/${FILE}:3:4)` });
-    const wrapped = errorWith({ name: "Error", message: "Minified React error #520; visit" });
+    const cause = errorWith({
+      name: "RangeError",
+      stack: `at b (${ORIGIN}/${FILE}:3:4)`,
+    });
+    const wrapped = errorWith({
+      name: "Error",
+      message: "Minified React error #520; visit",
+    });
     wrapped.cause = cause;
     cause.cause = wrapped;
     expect(createCrashReport("recovered", wrapped, VERSION)).toMatchObject({
@@ -121,7 +130,9 @@ describe("createCrashReport", () => {
       frames: [`${FILE}:3:4`],
     });
 
-    wrapped.cause = errorWith({ stack: "at b (https://other.example/x.js:3:4)" });
+    wrapped.cause = errorWith({
+      stack: "at b (https://other.example/x.js:3:4)",
+    });
     expect(createCrashReport("recovered", wrapped, VERSION)).toMatchObject({
       reason: "react-520",
       frames: [`${FILE}:1:2`],
@@ -146,6 +157,13 @@ describe("createCrashReport", () => {
 
   it.each([
     ["an error outside our code", errorWith({ stack: "at a (chrome-extension://abc/x.js:1:2)" })],
+    ["a blob", errorWith({ stack: `at a (blob:${ORIGIN}/${FILE}:1:2)` })],
+    [
+      "another site's address that holds ours",
+      errorWith({
+        stack: `at a (https://other.example/?next=${ORIGIN}/${FILE}:1:2)`,
+      }),
+    ],
     ["a canceled operation", errorWith({ name: "AbortError" })],
     ["a value that is no error", SECRET],
     ["nothing", undefined],
