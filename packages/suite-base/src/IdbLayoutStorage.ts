@@ -15,7 +15,7 @@ import {
   Layout,
   layoutIsShared,
 } from "@digitalis/suite-base/services/ILayoutStorage";
-import { migrateLayout } from "@digitalis/suite-base/services/migrateLayout";
+import { migrateLayout, migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 
 const log = Log.getLogger(__filename);
 
@@ -35,8 +35,9 @@ interface LayoutsDB extends IDB.DBSchema {
   };
 }
 
+/** Stored layouts can be from different app versions: converted, the same one is equal again. */
 function layoutData(layout: Layout) {
-  return layout.working?.data ?? layout.baseline.data;
+  return migratePanelsState(layout.working?.data ?? layout.baseline.data);
 }
 
 /**
