@@ -41,7 +41,8 @@ import { AlertsList } from "@digitalis/suite-base/components/AlertList/AlertsLis
 import { AppBar } from "@digitalis/suite-base/components/AppBar";
 import { AttachmentList } from "@digitalis/suite-base/components/Attachments/AttachmentList";
 import { useToggleColorScheme } from "@digitalis/suite-base/components/ColorSchemeThemeProvider";
-import { CommandPalette } from "@digitalis/suite-base/components/CommandPalette/CommandPalette";
+import { CommandPaletteHost } from "@digitalis/suite-base/components/CommandPalette/CommandPaletteHost";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import { LayoutShortcutListener } from "@digitalis/suite-base/components/CommandPalette/layoutShortcuts";
 import { useCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
 import {
@@ -124,7 +125,7 @@ import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import useBroadcast from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { recordingName } from "@digitalis/suite-base/util/compareSides";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
-import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { shortcutKeyHandlers, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { lastFileToRestore } from "@digitalis/suite-base/util/lastFileSource";
 import { basename, extname } from "@digitalis/suite-base/util/path";
 import { keepOpenSource, pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
@@ -521,6 +522,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       sidebarActions.right.selectItem("agent");
     }
   }, [agentAsked, sidebarActions.right]);
+  const focusAgent = useCallback(() => {
+    sidebarActions.right.selectItem("agent");
+    useAgentStatus.setState((state) => ({ focusRequest: state.focusRequest + 1 }));
+  }, [sidebarActions.right]);
   const rightSidebarItems = useMemo(() => {
     const items = new Map<RightSidebarItemKey, SidebarItem>([
       [
@@ -563,6 +568,39 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     return items;
   }, [agentStatus, agentUnread, enableDebugMode, showEventsTab]);
 
+  // Every sidebar tab, so a new one is in the command palette by itself
+  useContributeCommands(() => {
+    const tab = (key: string, { title }: SidebarItem, run: () => void) => ({
+      id: `view.sidebar.${key}`,
+      title: t("commandPalette:showSidebarTab", { tab: title }),
+      group: t("commandPalette:groupView"),
+      keywords: ["sidebar", key],
+      run,
+    });
+    // The start page shows only the right sidebar
+    const left = dataSourceDialog.open
+      ? []
+      : [...leftSidebarItems].map(([key, item]) =>
+          tab(key, item, () => {
+            sidebarActions.left.selectItem(key);
+          }),
+        );
+    const right = [...rightSidebarItems].map(([key, item]) =>
+      key === "agent"
+        ? {
+            ...tab(key, item, focusAgent),
+            shortcut: shortcutLabel(APP_SHORTCUTS, "app.focusAgent"),
+          }
+        : tab(key, item, () => {
+            sidebarActions.right.selectItem(key);
+          }),
+    );
+    // Panel settings and layouts have commands of their own
+    return [...left, ...right].filter(
+      ({ id }) => id !== "view.sidebar.panel-settings" && id !== "view.sidebar.layouts",
+    );
+  });
+
   const toggleColorScheme = useToggleColorScheme();
   const keyDownHandlers = useMemo(
     () =>
@@ -574,10 +612,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         "app.toggleRightSidebar": () => {
           sidebarActions.right.setOpen((oldValue) => !oldValue);
         },
-        "app.focusAgent": () => {
-          sidebarActions.right.selectItem("agent");
-          useAgentStatus.setState((state) => ({ focusRequest: state.focusRequest + 1 }));
-        },
+        "app.focusAgent": focusAgent,
         "app.togglePanelSettings": () => {
           sidebarActions.left.selectItem(
             leftSidebarOpen && leftSidebarItem === "panel-settings" ? undefined : "panel-settings",
@@ -597,6 +632,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     [
       dialogActions.dataSource,
       dialogActions.openFile,
+      focusAgent,
       leftSidebarItem,
       leftSidebarOpen,
       sidebarActions.left,
@@ -964,7 +1000,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       <SyncAdapters />
       <KeyListener global keyDownHandlers={keyDownHandlers} />
       <LayoutShortcutListener />
-      <CommandPalette />
+      <CommandPaletteHost />
       <KeyboardShortcuts />
       <PanelGuide />
       <LiveRecordingsDialog />

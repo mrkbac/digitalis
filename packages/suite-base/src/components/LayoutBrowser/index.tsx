@@ -21,7 +21,6 @@ import {
   LayoutState,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";
 import {
@@ -35,7 +34,6 @@ import { useLayoutFavorites } from "@digitalis/suite-base/hooks/useLayoutFavorit
 import { useLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";
-import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   Layout,
@@ -47,6 +45,7 @@ import { AddIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
 import LayoutSection from "./LayoutSection";
 import { RecentlyDeletedDialog } from "./RestoreDialog";
+import { createEmptyLayout } from "./emptyLayout";
 import { useStyles } from "./index.style";
 import { useShareLayoutDialog } from "./useShareLayoutDialog";
 
@@ -230,19 +229,9 @@ export default function LayoutBrowser({
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
   const createNewLayout = useCallbackWithToast(async () => {
-    const now = currentDateForStorybook ?? new Date();
-    const name = `Unnamed layout ${now.toLocaleDateString("en-US")} at ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
-    const layoutData: Omit<LayoutData, "name" | "id"> = {
-      configById: {},
-      globalVariables: {},
-      userNodes: {},
-      playbackConfig: defaultPlaybackConfig,
-    };
-    const newLayout = await layoutManager.saveNewLayout({
-      name,
-      data: layoutData,
-      permission: "CREATOR_WRITE",
-    });
+    const newLayout = await layoutManager.saveNewLayout(
+      createEmptyLayout(currentDateForStorybook ?? new Date()),
+    );
     await onSelectLayout(newLayout);
     setPersonalSectionExpanded(true);
   }, [currentDateForStorybook, layoutManager, onSelectLayout, setPersonalSectionExpanded]);

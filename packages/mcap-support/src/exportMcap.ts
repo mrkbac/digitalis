@@ -14,6 +14,7 @@ import {
 } from "@digitalis/mcap-core";
 
 import { loadDecompressHandlers } from "./decompressHandlers";
+import { defaultIsStaticTransformTopic } from "./staticTransformTopic";
 
 export type ExportTopicOptions = {
   /** Topic name in the output file. Defaults to the input topic name. */
@@ -91,6 +92,8 @@ const MAX_TIME = 0xffff_ffff_ffff_ffffn;
 const RECORD_PREFIX = 1 + 8; // opcode + record length
 const MESSAGE_LOG_TIME = 2 + 4; // channel id + sequence
 const MESSAGE_INDEX_ENTRY = 8 + 8; // log time + offset
+/** Size of the chunks static transforms carried to a trimmed start are written in. */
+const HISTORY_BATCH_BYTES = 1024 * 1024;
 
 /**
  * Filters one chunk's messages by channel, time and decimation, working on raw record bytes.
@@ -255,6 +258,20 @@ function countIndexedMessages(
   return counts;
 }
 
+/** Time ranges of the runs of time-overlapping chunks, given chunks sorted by start time. */
+function chunkRuns(chunks: readonly McapTypes.ChunkIndex[]): [bigint, bigint][] {
+  const runs: [bigint, bigint][] = [];
+  for (const { messageStartTime: start, messageEndTime: end } of chunks) {
+    const last = runs[runs.length - 1];
+    if (last && start <= last[1]) {
+      last[1] = end > last[1] ? end : last[1];
+    } else {
+      runs.push([start, end]);
+    }
+  }
+  return runs;
+}
+
 /**
  * Writes a new MCAP file containing the messages of `reader` within a time range, keeping only
  * selected topics, optionally renaming them and decimating them.
@@ -263,6 +280,9 @@ function countIndexedMessages(
  * kept, undecimated channels are copied as-is without decompressing them. Other chunks are
  * filtered record by record via `processChunk`. Message payloads are never decoded, so this
  * works for every message encoding.
+ *
+ * When the start is trimmed, earlier messages of kept static transform topics are read through
+ * `reader` (which must be able to decompress the file's chunks) and written at `startTime`.
  */
 export async function exportMcap(
   reader: McapIndexedReader,
@@ -358,6 +378,58 @@ export async function exportMcap(
       messageEndTime = result.messageEndTime;
     }
   };
+
+  // Static transforms are usually published once, at the start of a recording: a clip starting
+  // later would have none and its frames wouldn't resolve. Every earlier message of a kept static
+  // transform topic is carried to the clip start (each may add transforms). Moving them, rather
+  // than keeping their log times, keeps the clip's time range, and players deliver them on load.
+  const staticTopics = [...new Set([...jobChannels.values()].map(({ topic }) => topic))].filter(
+    defaultIsStaticTransformTopic,
+  );
+  if (startTime > 0n && startTime <= endTime && staticTopics.length > 0) {
+    // Never decimated: dropping one could lose transforms.
+    const channels = new Map(
+      [...jobChannels].map(([id, channel]) => [id, { ...channel, everyNth: 1 }]),
+    );
+    const records = new McapRecordBuilder();
+    const flushHistory = async () => {
+      if (records.length === 0) {
+        return;
+      }
+      const result = await processChunk({
+        records: records.buffer,
+        compression: "",
+        uncompressedSize: BigInt(records.length),
+        startTime,
+        endTime: startTime,
+        channels,
+        topicCounters: new Map(),
+        outputCompression,
+      });
+      records.reset();
+      if (result && result.bytes.byteLength > 0) {
+        await writeChunk(result);
+      }
+    };
+    // Read one run of time-overlapping chunks at a time, so cancellation is noticed between them
+    // even when a chunk without message indexes has to be scanned and holds no static message.
+    // Runs don't overlap in time, so together they yield each message once and in order.
+    for (const [runStart, runEnd] of chunkRuns(reader.chunksInTimeRange(0n, startTime - 1n))) {
+      signal?.throwIfAborted();
+      for await (const message of reader.readMessages({
+        topics: staticTopics,
+        startingAt: runStart,
+        endingAt: runEnd < startTime ? runEnd : startTime - 1n,
+      })) {
+        signal?.throwIfAborted();
+        records.writeMessage({ ...message, logTime: startTime });
+        if (records.length >= HISTORY_BATCH_BYTES) {
+          await flushHistory();
+        }
+      }
+    }
+    await flushHistory();
+  }
 
   const chunks = reader.chunkIndexes
     .filter((chunk) => chunk.messageEndTime >= startTime && chunk.messageStartTime <= endTime)
@@ -634,6 +706,27 @@ export async function readMessageTimes(
     }
   }
   return new Map([...perChannel].map(([id, times]) => [id, BigUint64Array.from(times).sort()]));
+}
+
+/**
+ * Messages of `topic` that {@link exportMcap} carries to a trimmed `startTime`: all earlier ones
+ * of a static transform topic, never decimated. 0 for other topics. `channelTimes` are the
+ * topic's channels' message times from {@link readMessageTimes}.
+ */
+export function countCarriedMessages(
+  topic: string,
+  channelTimes: Iterable<BigUint64Array>,
+  startTime: bigint,
+  endTime: bigint,
+): number {
+  if (startTime <= 0n || startTime > endTime || !defaultIsStaticTransformTopic(topic)) {
+    return 0;
+  }
+  let count = 0;
+  for (const times of channelTimes) {
+    count += countTimesInRange(times, 0n, startTime - 1n);
+  }
+  return count;
 }
 
 /** Number of sorted `times` in [start, end]. */

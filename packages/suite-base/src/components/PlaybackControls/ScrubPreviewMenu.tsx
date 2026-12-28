@@ -3,8 +3,10 @@
 
 import { Divider, ListItemIcon, ListItemText, ListSubheader, MenuItem } from "@mui/material";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { CheckIcon, ImageIcon, ImageOffIcon } from "@digitalis/theme/src/icons";
@@ -14,8 +16,31 @@ import { usePreviewTopic } from "./useScrubPreview";
 
 /** Picks the image topic shown as a thumbnail when hovering the playback bar. */
 export function ScrubPreviewMenu(): null | React.JSX.Element {
+  const { t } = useTranslation("commandPalette");
   const { imageTopics, topic, setSetting } = usePreviewTopic();
   const [anchorEl, setAnchorEl] = useState<undefined | HTMLElement>(undefined);
+
+  useContributeCommands(() =>
+    imageTopics.length === 0
+      ? []
+      : [
+          {
+            id: "playback.preview",
+            title: t("timelinePreview"),
+            group: t("groupPlayback"),
+            detail: topic,
+            keywords: ["thumbnail", "image"],
+            children: () =>
+              [PREVIEW_TOPIC_OFF, ...imageTopics].map((value) => ({
+                id: `playback.preview.${value}`,
+                title: value === PREVIEW_TOPIC_OFF ? t("timelinePreviewOff") : value,
+                run: () => {
+                  void setSetting(value);
+                },
+              })),
+          },
+        ],
+  );
 
   if (imageTopics.length === 0) {
     return null;

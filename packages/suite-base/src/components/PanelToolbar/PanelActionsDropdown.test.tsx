@@ -10,6 +10,7 @@ import "@testing-library/jest-dom/vitest";
 import { useCallback } from "react";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
+import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 import { PanelCatalog } from "@digitalis/suite-base/components/PanelCatalog";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
@@ -209,5 +210,21 @@ describe("panel actions", () => {
 
     // Then its actions are gone
     expect(panelMenuItems("Tab!a")).toEqual([]);
+  });
+
+  // When this fails for a new item: add it to the commands beside the menu
+  it("offers every action of the menu in the command palette", async () => {
+    const user = userEvent.setup();
+    render(
+      <Providers>
+        <Actions items={[{ button, onClick: vi.fn() }]} />
+      </Providers>,
+    );
+    await user.click(screen.getByTestId("panel-menu"));
+
+    const items = screen.getAllByRole("menuitem").map((element) => element.textContent);
+    const commands = contributedCommands("Tab!a").map(({ title }) => title.replace("…", ""));
+    expect(items).toContain("Download image");
+    expect(commands).toEqual(items);
   });
 });

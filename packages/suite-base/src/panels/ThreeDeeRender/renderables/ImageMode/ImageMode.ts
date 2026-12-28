@@ -462,7 +462,7 @@ export class ImageMode
     this.hud.displayIfTrue(imageTopic == undefined, NO_IMAGE_TOPICS_HUD_ITEM);
 
     if (imageTopic) {
-      this.setImageTopic(imageTopic, this.getImageModeSettings());
+      this.setImageTopic(imageTopic, this.getImageModeSettings(), { isAutomatic: true });
     }
   };
 
@@ -473,6 +473,7 @@ export class ImageMode
   protected setImageTopic(
     imageTopic: Topic,
     prev: Pick<ImageModeConfig, "imageTopic" | "calibrationTopic">,
+    options?: { isAutomatic?: boolean },
   ): void {
     const topics = this.renderer.topics ?? [];
     const calibrationTopic = nextCalibrationTopic({
@@ -497,7 +498,7 @@ export class ImageMode
         this.#clearCameraModel();
       }
       draft.imageMode.calibrationTopic = calibrationTopic;
-    });
+    }, options);
     // The handler drops its image and camera info when it sees the topics change. Tell it now,
     // before messages on the new topics arrive, or the next setting change drops them.
     this.messageHandler.setConfig(this.getImageModeSettings());

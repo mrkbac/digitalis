@@ -82,6 +82,12 @@ export type BuiltinPanelExtensionContext = {
   ) => void;
 
   /**
+   * Like `saveState`, for values the panel picked by itself (e.g. the first topic it can show): the
+   * layout doesn't count as edited.
+   */
+  unstable_saveDefaults?: (state: unknown) => void;
+
+  /**
    * Fetch an asset from Studio's asset manager.
    *
    * The asset manager will determine how to fetch the asset. I.E. http(s) uris will use http requests

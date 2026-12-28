@@ -5,14 +5,10 @@ import { Divider, IconButton, InputBase, List, ListItemButton, Typography } from
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
-import { create } from "zustand";
 
 import Logger from "@digitalis/log";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
-import KeyListener from "@digitalis/suite-base/components/KeyListener";
-import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
-import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
 import { BackIcon, ChevronRightIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
@@ -25,7 +21,7 @@ import {
   pushRecentCommandId,
   rankCommands,
 } from "./commands";
-import { useAppCommands } from "./useAppCommands";
+import { type Confirm, useAppCommands } from "./useAppCommands";
 
 const log = Logger.getLogger(__filename);
 
@@ -89,47 +85,17 @@ const useStyles = makeStyles()((theme) => ({
   empty: { padding: theme.spacing(2), color: theme.palette.text.secondary },
 }));
 
-/** Whether the palette is open, so menus can open it too. */
-export const useCommandPaletteStore = create<{
-  open: boolean;
-  show: () => void;
-  hide: () => void;
-  toggle: () => void;
-}>()((set) => ({
-  open: false,
-  show: () => {
-    set({ open: true });
-  },
-  hide: () => {
-    set({ open: false });
-  },
-  toggle: () => {
-    set((state) => ({ open: !state.open }));
-  },
-}));
-
-/** Mounts the Cmd/Ctrl+K shortcut; the palette itself only renders while open. */
-export function CommandPalette(): React.JSX.Element {
-  const open = useCommandPaletteStore((state) => state.open);
-  const toggle = useCommandPaletteStore((state) => state.toggle);
-  const close = useCommandPaletteStore((state) => state.hide);
-  const keyDownHandlers = useMemo(
-    () => shortcutKeyHandlers(APP_SHORTCUTS, { "app.commandPalette": toggle }),
-    [toggle],
-  );
-  return (
-    <>
-      <KeyListener global keyDownHandlers={keyDownHandlers} />
-      {open && <CommandPaletteDialog onClose={close} />}
-    </>
-  );
-}
-
 /** The open palette: search input, ranked results and sub-menu breadcrumbs. */
-function CommandPaletteDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
+export function CommandPalette({
+  onClose,
+  confirm,
+}: {
+  onClose: () => void;
+  confirm: Confirm;
+}): React.JSX.Element {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("commandPalette");
-  const { commands: appCommands, queryCommands } = useAppCommands();
+  const { commands: appCommands, queryCommands } = useAppCommands({ confirm });
   const [recentIds, setRecentIds] = useState(loadRecentCommandIds);
   const [state, dispatch] = useReducer(paletteReducer, initialPaletteState);
   const [loading, setLoading] = useState(false);

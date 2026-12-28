@@ -10,7 +10,7 @@ import { MenuItem } from "@mui/material";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPalette";
+import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPaletteHost";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
 import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";

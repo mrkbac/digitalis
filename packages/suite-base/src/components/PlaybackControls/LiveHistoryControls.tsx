@@ -4,10 +4,12 @@
 import { compare } from "@foxglove/rostime";
 import { Button, ListItemIcon, ListItemText, MenuItem } from "@mui/material";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 import { useStore } from "zustand";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import {
   MessagePipelineContext,
@@ -56,6 +58,7 @@ export function LiveHistoryControls({
   seek: NonNullable<Player["seekPlayback"]>;
 }>): React.JSX.Element {
   const { classes, cx } = useStyles();
+  const { t } = useTranslation("commandPalette");
   // A phone's bar needs the room for the time: the red dot alone says live
   const narrow = useNarrowWindow();
   const isLive = useMessagePipeline(selectIsLive);
@@ -71,6 +74,35 @@ export function LiveHistoryControls({
     }
     play();
   };
+
+  useContributeCommands(() => [
+    ...(isLive
+      ? []
+      : [
+          {
+            id: "playback.live",
+            title: t("goLive"),
+            group: t("groupPlayback"),
+            keywords: ["newest", "latest", "now"],
+            run: goLive,
+          },
+        ]),
+    {
+      id: "playback.live-history",
+      title: t("liveHistoryLength"),
+      group: t("groupPlayback"),
+      detail: formatLiveHistoryWindow(windowSec),
+      keywords: ["memory", "buffer"],
+      children: () =>
+        LIVE_HISTORY_WINDOW_OPTIONS_SEC.map((sec) => ({
+          id: `playback.live-history.${sec}`,
+          title: formatLiveHistoryWindow(sec),
+          run: () => {
+            setWindowSec(sec);
+          },
+        })),
+    },
+  ]);
 
   return (
     <>

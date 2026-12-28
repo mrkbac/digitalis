@@ -30,7 +30,12 @@ export const MAP_BUTTONS = {
   compass: { id: "mapCompass", icon: CompassIcon, placement: "overlay" },
   recenter: { id: "mapRecenter", icon: MyLocationIcon, placement: "overlay" },
   zoomToData: { id: "mapZoomToData", icon: FitViewIcon, placement: "overlay" },
-  measuringTools: { id: "mapMeasuringTools", icon: MeasureIcon, placement: "overlay" },
+  measuringTools: {
+    id: "mapMeasuringTools",
+    icon: MeasureIcon,
+    placement: "overlay",
+    keywords: ["measure", "distance", "height"],
+  },
   // In the menu of the measuring tools
   distance: { id: "mapMeasureDistance", icon: MeasureIcon, placement: "overlay" },
   height: { id: "mapMeasureHeight", icon: AltitudeIcon, placement: "overlay" },

@@ -21,11 +21,13 @@ import { makeStyles } from "tss-react/mui";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import ChangePanelMenu from "@digitalis/suite-base/components/PanelToolbar/ChangePanelMenu";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { ChevronRightIcon, MoreIcon } from "@digitalis/theme/src/icons";
@@ -80,7 +82,9 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
     getCurrentLayoutState: getCurrentLayout,
     closePanel,
     splitPanel,
+    swapPanel,
   } = useCurrentLayoutActions();
+  const panelCatalog = useContext(PanelCatalogContext);
   const handleMenuClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     setSubmenuAnchorEl(undefined);
     setPanelItems(panelContext ? panelMenuItems(panelContext.id) : []);
@@ -132,6 +136,88 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
   }, [panelContext]);
 
   const type = panelContext?.type;
+  const askAgent = () => {
+    // The workspace opens the agent; the id lets it find the panel. The user finishes it.
+    if (panelContext) {
+      const custom = panelContext.config[PANEL_TITLE_CONFIG_KEY];
+      const title = typeof custom === "string" && custom !== "" ? custom : panelContext.title;
+      useAgentStatus.setState({ draft: `About the panel "${title}" (${panelContext.id}): ` });
+    }
+  };
+
+  // The menu's actions, in the command palette while this is the current panel
+  useContributeCommands(
+    () => {
+      const id = panelContext?.id;
+      if (id == undefined || type == undefined) {
+        return [];
+      }
+      const isInWindow = panelWindow?.isOpen === true;
+      const command = (key: string, title: string, run: () => void) => ({
+        id: `panel.action.${key}`,
+        title,
+        run,
+      });
+      return [
+        ...panelMenuItems(id)
+          .filter((item) => item.disabled !== true)
+          .map(({ button, onClick }) => ({
+            // The id its toolbar button has too, so the action is listed once
+            id: `panel.button.${button.id}`,
+            title: tButtons(`${button.id}.title`),
+            run: onClick,
+          })),
+        {
+          id: "panel.action.change",
+          title: `${t("changePanel")}…`,
+          keywords: ["swap", "replace", "type"],
+          children: () =>
+            (panelCatalog?.getPanels() ?? [])
+              .filter((info) => info.type !== type)
+              .map((info) => ({
+                id: `panel.action.change.${info.type}`,
+                title: info.title,
+                detail: info.description,
+                run: () => {
+                  swapPanel({ originalId: id, type: info.type, config: info.config ?? {} });
+                },
+              })),
+        },
+        command("ask-agent", t("askAgent"), askAgent),
+        ...(canArrange
+          ? [
+              command("split-right", t("splitRight"), () => {
+                split(id, "row");
+              }),
+              command("split-down", t("splitDown"), () => {
+                split(id, "column");
+              }),
+            ]
+          : []),
+        ...(canArrange && panelContext?.isFullscreen !== true && !isInWindow
+          ? [command("fullscreen", t("fullscreen"), enterFullscreen)]
+          : []),
+        ...(isInWindow
+          ? [command("return", t("returnToWorkspace"), panelWindow.close)]
+          : canArrange && panelWindow
+            ? [
+                command("popout", t("openPopout"), () => {
+                  panelWindow.open("popout");
+                }),
+                ...(panelWindow.supportsPiP
+                  ? [
+                      command("pip", t("openPictureInPicture"), () => {
+                        panelWindow.open("pip");
+                      }),
+                    ]
+                  : []),
+              ]
+            : []),
+        command("remove", t("removePanel"), close),
+      ];
+    },
+    { panelId: panelContext?.id },
+  );
 
   if (type == undefined) {
     return <></>;
@@ -224,15 +310,7 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
         <MenuItem
           onClick={(event) => {
             event.stopPropagation();
-            // The workspace opens the agent; the id lets it find the panel. The user finishes it.
-            if (panelContext) {
-              const custom = panelContext.config[PANEL_TITLE_CONFIG_KEY];
-              const title =
-                typeof custom === "string" && custom !== "" ? custom : panelContext.title;
-              useAgentStatus.setState({
-                draft: `About the panel "${title}" (${panelContext.id}): `,
-              });
-            }
+            askAgent();
             handleMenuClose();
           }}
           onMouseEnter={handleSubmenuClose}

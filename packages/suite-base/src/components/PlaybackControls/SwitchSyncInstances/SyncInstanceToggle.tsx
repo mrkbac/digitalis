@@ -4,6 +4,7 @@
 import { Tooltip, Typography, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
@@ -13,6 +14,7 @@ import { SyncDisabledIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 const SyncInstanceToggle = (): React.JSX.Element => {
   const { t } = useTranslation("syncTabs");
+  const { t: tCommands } = useTranslation("commandPalette");
   const theme = useTheme();
   const syncInstances = useWorkspaceStore((store) => store.playbackControls.syncInstances);
   const otherTabs = useOtherTabCount();
@@ -23,6 +25,21 @@ const SyncInstanceToggle = (): React.JSX.Element => {
 
   // Alone: keep showing the real setting, but there is nothing to sync with yet.
   const alone = otherTabs === 0;
+
+  useContributeCommands(() =>
+    alone
+      ? []
+      : [
+          {
+            id: "playback.sync-tabs",
+            title: syncInstances ? t("turnOff") : t("turnOn"),
+            group: tCommands("groupPlayback"),
+            run: () => {
+              setSyncInstances(!syncInstances);
+            },
+          },
+        ],
+  );
 
   let description: string;
   if (alone) {

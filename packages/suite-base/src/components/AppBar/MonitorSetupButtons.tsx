@@ -3,6 +3,7 @@
 
 import { useTranslation } from "react-i18next";
 
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import { useMonitorSetup } from "@digitalis/suite-base/components/MonitorSetupContext";
 import { OpenInNewIcon, RestoreIcon, SaveIcon } from "@digitalis/theme/src/icons";
 
@@ -12,6 +13,31 @@ import { AppBarIconButton } from "./AppBarIconButton";
 export function MonitorSetupButtons({ disabled }: { disabled: boolean }): React.JSX.Element | null {
   const setup = useMonitorSetup();
   const { t } = useTranslation("appBar");
+  const { t: tCommands } = useTranslation("commandPalette");
+  useContributeCommands(() => {
+    if (!setup || setup.busy) {
+      return [];
+    }
+    const group = tCommands("groupView");
+    return [
+      ...(disabled
+        ? []
+        : [{ id: "window.new", title: t("newWindow"), group, run: setup.newWindow }]),
+      ...(setup.canSave
+        ? [{ id: "window.save-setup", title: t("saveMonitorSetup"), group, run: setup.save }]
+        : []),
+      ...(setup.canRestore
+        ? [
+            {
+              id: "window.restore-setup",
+              title: t("restoreMonitorSetup"),
+              group,
+              run: setup.restore,
+            },
+          ]
+        : []),
+    ];
+  });
   if (!setup) {
     return null;
   }
