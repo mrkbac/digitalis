@@ -14,6 +14,13 @@ const sharedUse = {
   screenshot: "only-on-failure",
 } as const;
 
+// Firefox and WebKit draw on the CPU, which leaves CI's machines too slow for two tests at once
+const slowDrawing = {
+  workers: 1,
+  timeout: 60 * 1000,
+  expect: { timeout: 15 * 1000 },
+};
+
 // Tests that can't run outside Chromium, by title or file name. Not a list of known bugs: a new
 // test runs everywhere until it proves that it can't.
 const CHROMIUM_ONLY = [
@@ -98,6 +105,7 @@ export default defineConfig({
     {
       name: "web-firefox",
       grepInvert: [...CHROMIUM_ONLY, ...NOT_IN_FIREFOX],
+      ...slowDrawing,
       use: {
         ...sharedUse,
         ...devices["Desktop Firefox"],
@@ -115,10 +123,7 @@ export default defineConfig({
     {
       name: "web-webkit",
       grepInvert: [...CHROMIUM_ONLY, ...NOT_IN_WEBKIT],
-      // It draws on the CPU, which leaves CI's machines too slow for two tests at once
-      workers: 1,
-      timeout: 60 * 1000,
-      expect: { timeout: 15 * 1000 },
+      ...slowDrawing,
       use: { ...sharedUse, ...devices["Desktop Safari"] },
     },
   ],
