@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { addDecoder, BaseDecoder } from "geotiff";
+
 import { type TestImage, writeTiff } from "@digitalis/suite-base/panels/Map/geotiff/testTiff";
 
 import { decodeTiff } from "./decodeTiffToPng";
@@ -48,6 +50,22 @@ describe("decodeTiff", () => {
     expect(await decodeRow([pixel], { bits: 16 })).toEqual([0, 51, 255, 255]);
     expect(await decodeRow([pixel], { bits: 16, littleEndian: false })).toEqual([0, 51, 255, 255]);
     expect(await decodeRow([[0, 0.2, 1]], { bits: 32, isFloat: true })).toEqual([0, 51, 255, 255]);
+  });
+
+  it("limits an endless strip to the height of the image", async () => {
+    // Decoders allocate their output for this many rows
+    const heights: number[] = [];
+    class TestDecoder extends BaseDecoder {
+      public override decodeBlock(buffer: ArrayBuffer): ArrayBuffer {
+        heights.push(this.parameters.tileHeight);
+        return buffer;
+      }
+    }
+    const compression = 65000;
+    addDecoder(compression, async () => TestDecoder);
+    const pixels = await decodeRow([[7]], { rowsPerStrip: 2 ** 32 - 1, compression });
+    expect(pixels).toEqual([7, 7, 7, 255]);
+    expect(heights).toEqual([1]);
   });
 
   it("undoes the predictor of 16-bit samples, in either byte order", async () => {

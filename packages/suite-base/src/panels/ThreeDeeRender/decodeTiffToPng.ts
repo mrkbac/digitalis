@@ -51,7 +51,12 @@ export async function decodeTiff(data: Uint8Array): Promise<RgbaImage> {
   // The "pool" is geotiff's way to pass our own decoder
   const pool: Pick<Pool, "bindParameters"> = {
     bindParameters: (compression, parameters) => {
-      const decoder = tiffDecoder({ compression, parameters, littleEndian: tiff.littleEndian });
+      const decoder = tiffDecoder({
+        compression,
+        // The tag itself may say 2^32-1 rows, for a single strip
+        parameters: { ...parameters, tileHeight: image.getTileHeight() },
+        littleEndian: tiff.littleEndian,
+      });
       return { decode: async (block) => await (await decoder).decode(block as ArrayBuffer) };
     },
   };
