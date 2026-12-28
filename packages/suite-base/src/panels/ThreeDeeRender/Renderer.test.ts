@@ -40,6 +40,7 @@ import { Picker } from "./Picker";
 import { Renderable } from "./Renderable";
 import { SceneExtension } from "./SceneExtension";
 import type { SharedMap } from "./SharedMap";
+import * as gpuDevice from "./gpuDevice";
 
 vi.mock("./Picker", async () => {
   const actual = await vi.importActual("./Picker");
@@ -2092,6 +2093,19 @@ describe("3D Renderer", () => {
     // Then: Should return cannot drop
     expect(status.canDrop).toBe(false);
 
+    renderer.dispose();
+  });
+
+  it.each([
+    ["3d", "The 3D panel needs WebGPU"],
+    ["image", "The Camera Grid panel shows images without it"],
+  ] as const)("names the %s panel when the browser has no WebGPU", async (interfaceMode, text) => {
+    vi.spyOn(gpuDevice, "getGpuDevice").mockResolvedValueOnce(undefined);
+    const renderer = new Renderer({ ...defaultRendererProps, canvas, interfaceMode });
+
+    await renderer.ready;
+
+    expect(renderer.gpuError?.message).toContain(text);
     renderer.dispose();
   });
 

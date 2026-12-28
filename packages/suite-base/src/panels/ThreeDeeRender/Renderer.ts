@@ -606,7 +606,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
         return;
       }
       if (!device) {
-        this.#reportGpuError(new Error(i18next.t("threeDee:webGpuRequired")));
+        this.#reportGpuError(
+          new Error(
+            i18next.t(
+              this.interfaceMode === "image"
+                ? "threeDee:webGpuRequiredForImages"
+                : "threeDee:webGpuRequired",
+            ),
+          ),
+        );
         return;
       }
       // The renderer copied its parameters; hand it the shared device before it creates its own
