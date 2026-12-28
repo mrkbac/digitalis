@@ -26,6 +26,16 @@ describe("ChunkCursor", () => {
         ],
       });
       const indexes = builder.buffer;
+      const records = new McapRecordBuilder();
+      for (const logTime of [5n, 25n]) {
+        records.writeMessage({
+          channelId: 1,
+          sequence: 0,
+          logTime,
+          publishTime: logTime,
+          data: new Uint8Array(),
+        });
+      }
       const cursor = new ChunkCursor({
         chunkIndex: {
           messageStartTime: 10n,
@@ -48,9 +58,9 @@ describe("ChunkCursor", () => {
         read: async (offset: bigint, size: bigint) =>
           indexes.subarray(Number(offset), Number(offset + size)),
       };
-      await expect(cursor.loadMessageIndexes(readable, async () => view(indexes))).rejects.toThrow(
-        "earlier than chunk messageStartTime",
-      );
+      await expect(
+        cursor.loadMessageIndexes(readable, async () => view(records.buffer)),
+      ).rejects.toThrow("earlier than chunk messageStartTime");
     },
   );
 });

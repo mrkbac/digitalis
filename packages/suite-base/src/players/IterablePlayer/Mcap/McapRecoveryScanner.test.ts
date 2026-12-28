@@ -428,6 +428,25 @@ describe("McapIterableSource recovery", () => {
     expect(init.alerts[0]?.tip).toMatch(/could not be read/);
   });
 
+  it.each([
+    ["type", 0],
+    ["length", 3],
+  ])(
+    "reads every message when the %s of a message index record is damaged",
+    async (_field, offsetInRecord) => {
+      // Given a finished file, whose summary still lists every chunk
+      const bytes = await makeMcap({ finish: true });
+      const [messageIndexOffset] = (await chunkIndexes(bytes))[1]!.messageIndexOffsets.values();
+      bytes[Number(messageIndexOffset) + offsetInRecord]! ^= 0xff;
+
+      // When
+      const { values } = await openSource(bytes);
+
+      // Then
+      expect(values).toEqual([1, 2, 3, 4, 5]);
+    },
+  );
+
   it("skips a chunk found corrupt mid-read without scanning the file", async () => {
     // Given a finished file whose summary still lists a corrupt chunk
     const bytes = await makeMcap({ finish: true });

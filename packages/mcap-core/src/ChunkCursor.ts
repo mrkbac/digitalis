@@ -34,6 +34,7 @@ export class ChunkMessageIndex {
   public static parse(view: DataView, chunkIndex: ChunkIndex): ChunkMessageIndex {
     // Pass 1: find the entry lists and count the entries
     const lists: { channelId: number; start: number; count: number }[] = [];
+    const missingChannels = new Set(chunkIndex.messageIndexOffsets.keys());
     let total = 0;
     let pos = 0;
     while (view.byteLength - pos >= 9) {
@@ -48,6 +49,8 @@ export class ChunkMessageIndex {
         if (end - start < 6) {
           throw new Error(`MessageIndex record at offset ${pos} is too short`);
         }
+        const channelId = view.getUint16(start, true);
+        missingChannels.delete(channelId);
         const length = view.getUint32(start + 2, true);
         if (length % 16 !== 0 || length > end - start - 6) {
           throw new Error(
@@ -55,11 +58,7 @@ export class ChunkMessageIndex {
           );
         }
         if (length > 0) {
-          lists.push({
-            channelId: view.getUint16(start, true),
-            start: start + 6,
-            count: length / 16,
-          });
+          lists.push({ channelId, start: start + 6, count: length / 16 });
           total += length / 16;
         }
       }
@@ -67,6 +66,9 @@ export class ChunkMessageIndex {
     }
     if (pos !== view.byteLength) {
       throw new Error(`${view.byteLength - pos} bytes remaining in message index section`);
+    }
+    if (missingChannels.size > 0) {
+      throw new Error(`No MessageIndex record for channels ${[...missingChannels].join(", ")}`);
     }
 
     // Pass 2: copy the entries out in file order, noting whether that order is sorted (one
@@ -374,10 +376,15 @@ export class ChunkCursor {
         this.chunkIndex.messageIndexLength,
         readOptions,
       );
-      index = ChunkMessageIndex.parse(
-        new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
-        this.chunkIndex,
-      );
+      try {
+        index = ChunkMessageIndex.parse(
+          new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+          this.chunkIndex,
+        );
+      } catch {
+        // Only the index is damaged: the chunk's own records still say where its messages are
+        index = ChunkMessageIndex.scan(await loadChunk(this.chunkIndex), this.chunkIndex);
+      }
       cache?.setChunkMessageIndex?.(
         messageIndexStartOffset,
         index,
