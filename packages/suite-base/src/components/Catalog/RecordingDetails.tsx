@@ -12,7 +12,7 @@ import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { PreviewPlayer } from "./PreviewPlayer";
-import { PreviewFrame } from "./preview";
+import type { PreviewFrame } from "./preview";
 import { CatalogRecording } from "./types";
 
 const useStyles = makeStyles()((theme) => ({
