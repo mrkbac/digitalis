@@ -15,10 +15,11 @@ on:
 permissions:
   contents: read
 
-# One run at a time. A started run always finishes (cancelling one throws away its runner
-# minutes and leaves no result); of the runs still waiting, GitHub keeps only the newest.
+# One run at a time per trigger. A started run always finishes (cancelling one throws away its
+# runner minutes and leaves no result); of the runs still waiting, GitHub keeps only the newest.
+# The nightly run has its own queue, or a push to licht could drop it while it waits.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -58,12 +59,11 @@ jobs:
         run: node e2e/ci-helpers/generate-test-summary.ts >> "$GITHUB_STEP_SUMMARY"
 
   e2e-web-other-browsers:
-    # Not on pushes to licht: runs queue one at a time there
+    # Not on pushes to licht: those runs queue one at a time
     if: github.event_name != 'push'
 
     runs-on: ubuntu-latest
 
-    # Pushes to licht wait for this run
     timeout-minutes: 30
 
     strategy:
