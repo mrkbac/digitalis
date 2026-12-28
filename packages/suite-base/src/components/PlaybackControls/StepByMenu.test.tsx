@@ -49,7 +49,10 @@ describe("StepByMenu", () => {
   it("names the changes of a panel and pins that panel", async () => {
     function ChangesMenu({ label }: { label?: string }) {
       const pinned = useTimelineInteractionState(selectPinned);
-      const source = { moments: { label, find: async () => undefined }, momentsPanelId: "a" };
+      const source = {
+        moments: { kind: "changes" as const, label, find: async () => undefined },
+        momentsPanelId: "a",
+      };
       return (
         <>
           <StepByMenu source={{ ...source, isPinned: pinned != undefined }} disabled={false} />
