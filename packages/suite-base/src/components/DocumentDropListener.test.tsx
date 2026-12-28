@@ -15,7 +15,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { SnackbarProvider } from "notistack";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { Mock } from "vitest";
@@ -54,11 +53,9 @@ describe("<DocumentDropListener>", () => {
     act(() => {
       root.render(
         <div>
-          <SnackbarProvider>
-            <ThemeProvider isDark={false}>
-              <DocumentDropListener allowedExtensions={[]} />
-            </ThemeProvider>
-          </SnackbarProvider>
+          <ThemeProvider isDark={false}>
+            <DocumentDropListener allowedExtensions={[]} />
+          </ThemeProvider>
         </div>,
       );
     });
@@ -113,14 +110,9 @@ describe("<DocumentDropListener> enhanced functionality", () => {
       const root = createTestRoot(wrapper);
       root.render(
         <div>
-          <SnackbarProvider>
-            <ThemeProvider isDark={false}>
-              <DocumentDropListener
-                allowedExtensions={[".json", ".foxe", ".mcap"]}
-                onDrop={onDrop}
-              />
-            </ThemeProvider>
-          </SnackbarProvider>
+          <ThemeProvider isDark={false}>
+            <DocumentDropListener allowedExtensions={[".json", ".foxe", ".mcap"]} onDrop={onDrop} />
+          </ThemeProvider>
         </div>,
       );
     }).not.toThrow();
@@ -148,11 +140,9 @@ describe("<DocumentDropListener> onDrop useCallback", () => {
     // Given
     const root = createTestRoot(wrapper);
     root.render(
-      <SnackbarProvider>
-        <ThemeProvider isDark={false}>
-          <DocumentDropListener allowedExtensions={[".json"]} onDrop={onDropSpy} />
-        </ThemeProvider>
-      </SnackbarProvider>,
+      <ThemeProvider isDark={false}>
+        <DocumentDropListener allowedExtensions={[".json"]} onDrop={onDropSpy} />
+      </ThemeProvider>,
     );
 
     // When - drop event without dataTransfer
@@ -170,11 +160,9 @@ describe("<DocumentDropListener> onDrop useCallback", () => {
     // Given
     const root = createTestRoot(wrapper);
     root.render(
-      <SnackbarProvider>
-        <ThemeProvider isDark={false}>
-          <DocumentDropListener onDrop={onDropSpy} />
-        </ThemeProvider>
-      </SnackbarProvider>,
+      <ThemeProvider isDark={false}>
+        <DocumentDropListener onDrop={onDropSpy} />
+      </ThemeProvider>,
     );
 
     // When - drop event with dataTransfer but no allowed extensions

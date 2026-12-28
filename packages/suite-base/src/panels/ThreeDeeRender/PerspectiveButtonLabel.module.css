@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.label {
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum','calt' 0;
+  font-size: var(--font-small);
+  font-weight: var(--weight-strong);
+  line-height: 1em;
+}

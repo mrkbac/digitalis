@@ -5,16 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  List,
-  ListItem,
-  ListItemText,
-  PopoverPosition,
-  Skeleton,
-  ToggleButton,
-  Tooltip,
-  Typography,
-} from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { MouseEvent, Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,6 +23,16 @@ import { SKELETON_ITEMS } from "@digitalis/suite-base/components/TopicList/const
 import { getDraggedMessagePath } from "@digitalis/suite-base/components/TopicList/getDraggedMessagePath";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { MessagePathSelectionProvider } from "@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
+import {
+  List,
+  ListItem,
+  ListItemText,
+  PopoverPosition,
+  Skeleton,
+  ToggleButton,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { fontSize, iconSize } from "@digitalis/theme";
 import {
   ChevronRightIcon,
@@ -44,13 +44,13 @@ import {
 
 import { MessagePathRow } from "./MessagePathRow";
 import { SelectedTopicKeys } from "./SelectedTopicKeys";
-import { useStyles } from "./TopicList.style";
+import classes from "./TopicList.module.css";
 import { TopicRow } from "./TopicRow";
+import rowClasses from "./TopicRow.module.css";
 import { groupTopicListItems, TopicListRow } from "./groupTopicListItems";
 import { useMultiSelection } from "./useMultiSelection";
 import { useOpenMessagePathsInPanel, usePrefetchOpenInSchemas } from "./useOpenMessagePathsInPanel";
 import { useTopicListSearch } from "./useTopicListSearch";
-import { useTopicListStyles } from "./useTopicListStyles";
 
 // Only needed on right-click: kept out of the startup bundle
 const ContextMenu = lazy(async () => ({
@@ -59,7 +59,6 @@ const ContextMenu = lazy(async () => ({
 
 export function TopicList(): React.JSX.Element {
   const { t } = useTranslation("topicList");
-  const { classes } = useStyles();
   const [undebouncedFilterText, setFilterText] = useState<string>("");
   const [debouncedFilterText] = useDebounce(undebouncedFilterText, 50);
   const onClear = () => {
@@ -391,12 +390,10 @@ function NamespaceRow({
   style: React.CSSProperties;
   onToggle: () => void;
 }): React.JSX.Element {
-  const { classes } = useTopicListStyles();
-  const { classes: namespaceClasses } = useStyles();
   const Chevron = row.expanded ? ExpandMoreIcon : ChevronRightIcon;
   return (
     <div
-      className={classes.row}
+      className={rowClasses.row}
       style={{ ...style, paddingLeft: indentPx(row.depth) - 4, cursor: "pointer" }}
       role="button"
       tabIndex={0}
@@ -411,7 +408,7 @@ function NamespaceRow({
     >
       <Chevron style={{ fontSize: fontSize.title }} color="action" />
       <FolderIcon style={{ fontSize: iconSize.base }} color="action" />
-      <Typography variant="body2" noWrap className={namespaceClasses.namespaceLabel}>
+      <Typography variant="body2" noWrap className={classes.namespaceLabel}>
         {row.label}
       </Typography>
       <Typography variant="caption" color="textSecondary">

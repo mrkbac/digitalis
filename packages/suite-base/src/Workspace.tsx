@@ -15,7 +15,6 @@
 
 import { Time } from "@foxglove/rostime";
 import { t } from "i18next";
-import { useSnackbar } from "notistack";
 import {
   Suspense,
   lazy,
@@ -31,7 +30,7 @@ import { pushAll } from "@digitalis/den/collection";
 import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import { useStyles } from "@digitalis/suite-base/Workspace.style";
+import classes from "@digitalis/suite-base/Workspace.module.css";
 import { ClipPanels } from "@digitalis/suite-base/components/AgentChat/ClipPanels";
 import {
   useAgentStatus,
@@ -120,6 +119,7 @@ import { PanelStateContextProvider } from "@digitalis/suite-base/providers/Panel
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import { layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 import { WorkspaceProps } from "@digitalis/suite-base/types";
+import { showToast, closeToast } from "@digitalis/suite-base/ui/toast";
 import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import useBroadcast from "@digitalis/suite-base/util/broadcast/useBroadcast";
@@ -239,7 +239,6 @@ function BackToOpenScreen({ workspaceShown }: { workspaceShown: boolean }): null
 
 /** Keeps the active workspace mounted while applying file and protocol launch requests. */
 function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
-  const { classes } = useStyles();
   const containerRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
@@ -275,7 +274,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const layoutManager = useLayoutManager();
   const { parseAndInstallLayout } = useLayoutTransfer();
 
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
 
   // A narrow window shows a sidebar as a page over the panels: it starts on the panels, and
@@ -366,14 +364,14 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       playerPresence === PlayerPresence.INITIALIZING
     ) {
       dialogActions.dataSource.close();
-      closeSnackbar(REOPEN_LAST_FILE_KEY);
+      closeToast(REOPEN_LAST_FILE_KEY);
     } else if (
       playerPresence === PlayerPresence.NOT_PRESENT &&
       last !== PlayerPresence.NOT_PRESENT
     ) {
       dialogActions.dataSource.open("start");
     }
-  }, [closeSnackbar, dialogActions.dataSource, playerPresence]);
+  }, [dialogActions.dataSource, playerPresence]);
 
   // A file opened without a handle (some browsers give none) can't come back by itself after a
   // reload. PlayerManager restores the others.
@@ -436,11 +434,11 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         );
       } catch (error) {
         log.error("Failed to open launched files", error);
-        enqueueSnackbar("Failed to open the launched file", { variant: "error" });
+        showToast("Failed to open the launched file", { variant: "error" });
       }
     });
     return () => window.launchQueue?.setConsumer(() => {});
-  }, [enqueueSnackbar]);
+  }, []);
 
   // Launches from inside the app, e.g. a catalog entry with its layout, apply like a link.
   const appLaunchURL = useAppLaunch((state) => state.url);
@@ -781,7 +779,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       } catch (error) {
         if (!controller.signal.aborted) {
           log.error("Could not open the layout from the link", error);
-          enqueueSnackbar("Could not open the layout from the link", { variant: "error" });
+          showToast("Could not open the layout from the link", { variant: "error" });
         }
         return { installed: false };
       }
@@ -802,12 +800,12 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       try {
         parsedUrl = new URL(layoutUrl);
       } catch {
-        enqueueSnackbar("Invalid layout URL", { variant: "error" });
+        showToast("Invalid layout URL", { variant: "error" });
         return;
       }
 
       if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-        enqueueSnackbar("Layout URL must use http or https protocol", { variant: "error" });
+        showToast("Layout URL must use http or https protocol", { variant: "error" });
         return;
       }
 
@@ -823,7 +821,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         signal.throwIfAborted();
         if (!response.ok) {
           log.error(`Failed to fetch layout: ${safeUrlLabel} (status ${response.status})`);
-          enqueueSnackbar(`Failed to load layout (HTTP ${response.status})`, { variant: "error" });
+          showToast(`Failed to load layout (HTTP ${response.status})`, { variant: "error" });
           return;
         }
 
@@ -839,10 +837,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           return;
         }
         log.error(`Could not load layout from ${safeUrlLabel}`, error);
-        enqueueSnackbar("Failed to load layout from URL", { variant: "error" });
+        showToast("Failed to load layout from URL", { variant: "error" });
       }
     },
-    [installLayoutText, enqueueSnackbar],
+    [installLayoutText],
   );
 
   // Load data source from URL.

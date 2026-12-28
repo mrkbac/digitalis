@@ -42,7 +42,7 @@ const tailscaleAsset = `tailscale/client-${version}.wasm.gz`;
  * shared module that pulls in a panel's heavy dependencies (three.js, monaco, a player) is caught
  * in CI instead of slowing every start. Raise it only for code that is needed to show the app.
  */
-const STARTUP_JS_BUDGET_BYTES = 3_420_000;
+const STARTUP_JS_BUDGET_BYTES = 2_970_000;
 
 /**
  * Unhashed scripts in public/ that the service worker imports, in this order, before workbox's own
@@ -117,7 +117,7 @@ function docsShell(productName: string) {
     chunks: ["main"],
     minify: false,
     templateContent: `<!doctype html>
-<html lang="en">
+<html lang="en" data-color-mode="light">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -128,8 +128,7 @@ function docsShell(productName: string) {
     <script>
       global = globalThis;
     </script>
-    <style>body { margin: 0; background: ${palette.light.background?.default}; }</style>
-    <!--STYLES-->
+    <style>body { margin: 0; background: ${palette.light.background.default}; }</style>
   </head>
   <body>
     <div id="root"><!--APP--></div>
@@ -409,7 +408,7 @@ export const mainConfig =
                       ...(JSON.parse(input.toString()) as Record<string, unknown>),
                       name: params.product.name,
                       short_name: params.product.name,
-                      background_color: palette.dark.background?.default,
+                      background_color: palette.dark.background.default,
                       theme_color: palette.dark.appBar.main,
                     })!
                   : input,
@@ -446,13 +445,13 @@ export const mainConfig =
         }
         #root {
           height: 100dvh;
-          background-color: ${palette.light.background?.default};
-          color: ${palette.light.text?.primary};
+          background-color: ${palette.light.background.default};
+          color: ${palette.light.text.primary};
         }
         @media (prefers-color-scheme: dark) {
           #root {
-            background-color: ${palette.dark.background?.default};
-            color: ${palette.dark.text?.primary};
+            background-color: ${palette.dark.background.default};
+            color: ${palette.dark.text.primary};
           }
         }
       </style>

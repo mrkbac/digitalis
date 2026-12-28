@@ -4,27 +4,21 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { renderHook } from "@testing-library/react";
-import { enqueueSnackbar } from "notistack";
 import type { Mock } from "vitest";
 
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import { useAppParameters } from "@digitalis/suite-base/context/AppParametersContext";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { parseTimestampStr } from "@digitalis/suite-base/util/parseMultipleTimes";
 
 import useSeekTimeFromCLI from "./useSeekTimeFromCLI";
 
-vi.mock("notistack", () => ({
-  enqueueSnackbar: vi.fn(),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 vi.mock("@digitalis/suite-base/components/MessagePipeline");
 vi.mock("@digitalis/suite-base/context/AppParametersContext");
 vi.mock("@digitalis/suite-base/util/parseMultipleTimes");
-vi.mock("notistack", () => ({
-  enqueueSnackbar: vi.fn(),
-}));
-
 describe("useSeekTimeFromCLI", () => {
   const mockSeekPlayback = vi.fn();
   const mockUseMessagePipelineGetter = useMessagePipelineGetter as Mock;
@@ -97,7 +91,7 @@ describe("useSeekTimeFromCLI", () => {
     });
 
     expect(mockSeekPlayback).not.toHaveBeenCalled();
-    expect(enqueueSnackbar).toHaveBeenCalledWith(
+    expect(showToast).toHaveBeenCalledWith(
       "Invalid time format using 'time' parameter on CLI. Please check and try again.",
       {
         variant: "warning",

@@ -5,9 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useRef, ReactNode, useState, useLayoutEffect } from "react";
-import { makeStyles } from "tss-react/mui";
+
+import classes from "./Slider.module.css";
 
 export type HoverOverEvent = {
   /** Hovered `fraction` value */
@@ -27,32 +29,6 @@ type Props = {
   renderSlider?: (value?: number) => ReactNode;
 };
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    label: "Slider-root",
-    display: "flex",
-    width: "100%",
-    height: "100%",
-    position: "relative",
-    alignItems: "center",
-    cursor: "pointer",
-    // A finger dragging along the timeline seeks; without this the browser takes it as a scroll
-    // and cancels the drag.
-    touchAction: "none",
-  },
-  rootDisabled: {
-    label: "Slider-rootDisabled",
-    cursor: "not-allowed",
-    opacity: theme.palette.action.disabledOpacity,
-  },
-  range: {
-    label: "Slider-range",
-    backgroundColor: theme.palette.action.active,
-    position: "absolute",
-    height: "100%",
-  },
-}));
-
 function defaultRenderSlider(value: number | undefined, className: string): ReactNode {
   if (value == undefined || isNaN(value)) {
     return null;
@@ -69,7 +45,6 @@ export default function Slider(props: Props): React.JSX.Element {
     onHoverOut,
     onChange,
   } = props;
-  const { classes, cx } = useStyles();
 
   const elRef = useRef<HTMLDivElement | null>(null);
 
@@ -209,11 +184,9 @@ export default function Slider(props: Props): React.JSX.Element {
       onPointerMove={onPointerMove}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={cx(classes.root, {
-        [classes.rootDisabled]: disabled,
-      })}
+      className={cx(classes.root, disabled && classes.rootDisabled)}
     >
-      {renderSlider(fraction, classes.range)}
+      {renderSlider(fraction, classes.range!)}
     </div>
   );
 }

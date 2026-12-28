@@ -1,0 +1,147 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: auto;
+  overflow: hidden;
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex: auto;
+  min-height: 0;
+}
+
+.bodyX {
+  flex-direction: column;
+}
+
+.hideTitleBars {
+  --panel-title-toolbar-space: 0px;
+  --panel-floating-toolbar-height: var(--panel-toolbar-height, 30px);
+}
+
+.scroller {
+  position: relative;
+  flex: auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  /* The rail beside it scrolls instead. */
+  scrollbar-width: none;
+}
+
+/* The gaps show the divider color between items, like the splits of a layout. */
+.track {
+  display: flex;
+  gap: 2px;
+  background-color: var(--divider);
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.horizontal {
+  flex-direction: row;
+  height: 100%;
+  min-height: 0;
+}
+
+.vertical {
+  flex-direction: column;
+}
+
+.grid {
+  display: grid;
+  flex: 1 0 auto;
+  gap: 2px;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.handle {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+
+  &:hover,
+  &:active {
+    background-color: var(--primary);
+  }
+}
+
+.handleY {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  cursor: row-resize;
+}
+
+.handleX {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 5px;
+  cursor: col-resize;
+}
+
+/* Shown over the end of the stack while a panel is dragged over it. */
+.dropBar {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius-control);
+  background-color: var(--background-paper);
+  color: var(--text-secondary);
+  font-size: var(--font-base);
+  text-align: center;
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+
+  :global(:where([data-color-mode="light"])) & {
+    box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+  }
+}
+
+.dropBarY {
+  left: 8px;
+  right: 16px;
+  bottom: 8px;
+  height: 40px;
+}
+
+.dropBarX {
+  top: 8px;
+  bottom: 16px;
+  right: 8px;
+  width: 96px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: auto;
+  padding: 16px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* After .empty, which it changes */
+.dropOver {
+  color: var(--text-primary);
+  background-color: var(--action-selected);
+}

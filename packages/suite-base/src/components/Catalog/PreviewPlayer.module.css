@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.screen {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background-color: var(--action-hover);
+  cursor: ew-resize;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.loading {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* Jump between frames instead of gliding, so the bar shows the clip is a few stills, not video. */
+.seek {
+  & :global(.ui-Slider-thumb),
+  & :global(.ui-Slider-track) {
+    transition: none;
+  }
+}
+
+.time {
+  min-width: 120px;
+  text-align: right;
+  font-feature-settings: "tnum";
+}

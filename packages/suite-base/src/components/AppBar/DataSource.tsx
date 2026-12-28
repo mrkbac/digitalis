@@ -5,10 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { ButtonBase, IconButton, MenuItem, Tooltip } from "@mui/material";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
@@ -30,42 +28,13 @@ import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectio
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { ButtonBase, IconButton, MenuItem, Tooltip } from "@digitalis/suite-base/ui";
 import { recordingName } from "@digitalis/suite-base/util/compareSides";
-import { fontWeight, iconSize } from "@digitalis/theme";
+import { iconSize } from "@digitalis/theme";
 import { CloseIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./DataSource.module.css";
 import { EndTimestamp } from "./EndTimestamp";
-
-const useStyles = makeStyles()((theme) => ({
-  sourceName: {
-    font: "inherit",
-    fontSize: theme.typography.body2.fontSize,
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    flex: "auto",
-    justifyContent: "center",
-    // No vertical padding: the app bar centers this, and padding would make it taller than the bar
-    padding: theme.spacing(0, 0.5),
-    whiteSpace: "nowrap",
-    minWidth: 0,
-    // What a finger hits is larger than what is drawn
-    "@media (pointer: coarse)": {
-      ".MuiIconButton-root::after": { content: '""', position: "absolute", inset: -8 },
-    },
-  },
-  textTruncate: {
-    font: "inherit",
-    fontWeight: fontWeight.medium,
-    minWidth: 0,
-    overflow: "hidden",
-    borderRadius: theme.shape.borderRadius,
-    padding: theme.spacing(0.25, 0.5),
-    "&:hover, &.Mui-focusVisible": {
-      backgroundColor: theme.palette.action.hover,
-    },
-  },
-}));
 
 const selectPlayerAlerts = (ctx: MessagePipelineContext) => ctx.playerState.alerts;
 const selectUrlParameters = (ctx: MessagePipelineContext) => ctx.playerState.urlState?.parameters;
@@ -82,7 +51,6 @@ function remoteFileUrls(
 export function DataSource(): React.JSX.Element | undefined {
   const { t } = useTranslation("appBar");
   const { t: tCommands } = useTranslation("commandPalette");
-  const { classes } = useStyles();
 
   const playerName = useMessagePipeline(selectPlayerName);
   const playerPresence = useMessagePipeline(selectPlayerPresence);

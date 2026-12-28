@@ -27,6 +27,7 @@ import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer
 import { rememberPlaybackForReload } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { closeToast, showToast } from "@digitalis/suite-base/ui/toast";
 import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import { encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
@@ -34,10 +35,6 @@ import { encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
 import Workspace from "./Workspace";
 
 // ── style ─────────────────────────────────────────────────────────────────────
-vi.mock("@digitalis/suite-base/Workspace.style", () => ({
-  useStyles: () => ({ classes: { container: "" } }),
-}));
-
 // ── external libs ─────────────────────────────────────────────────────────────
 vi.mock("i18next", () => ({ t: (key: string) => key }));
 vi.mock("react-i18next", () => ({
@@ -49,13 +46,7 @@ vi.mock("@digitalis/log", () => ({
   default: { getLogger: () => ({ debug: vi.fn(), error: vi.fn() }) },
 }));
 
-const mockEnqueueSnackbar = vi.fn();
-const mockCloseSnackbar = vi.fn();
-vi.mock("notistack", () => ({
-  useSnackbar: () => ({ enqueueSnackbar: mockEnqueueSnackbar, closeSnackbar: mockCloseSnackbar }),
-  enqueueSnackbar: (...args: unknown[]) => mockEnqueueSnackbar(...args) as unknown,
-  closeSnackbar: (key: unknown) => mockCloseSnackbar(key) as unknown,
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 let mockNarrow = false;
 vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -430,8 +421,8 @@ describe("Workspace - Open screen", () => {
 
     it("asks for a file the browser can't reopen, until a source opens", () => {
       const { rerender } = render(<Workspace />);
-      expect(mockEnqueueSnackbar).toHaveBeenCalledOnce();
-      const [, { key, action }] = mockEnqueueSnackbar.mock.lastCall as [
+      expect(showToast).toHaveBeenCalledOnce();
+      const [, { key, action }] = vi.mocked(showToast).mock.lastCall as [
         string,
         { key: string; action: (key: string) => React.ReactElement },
       ];
@@ -439,10 +430,10 @@ describe("Workspace - Open screen", () => {
       fireEvent.click(getByText("openDialog:chooseFile"));
       expect(mockWorkspaceActions.dialogActions.openFile.open).toHaveBeenCalledOnce();
 
-      mockCloseSnackbar.mockClear();
+      vi.mocked(closeToast).mockClear();
       presence = PlayerPresence.INITIALIZING;
       rerender(<Workspace />);
-      expect(mockCloseSnackbar).toHaveBeenCalledWith(key);
+      expect(closeToast).toHaveBeenCalledWith(key);
     });
 
     it.each([
@@ -473,7 +464,7 @@ describe("Workspace - Open screen", () => {
     it("doesn't ask when a link opens a source", () => {
       window.history.replaceState(undefined, "", "/?ds=remote-file");
       render(<Workspace />);
-      expect(mockEnqueueSnackbar).not.toHaveBeenCalled();
+      expect(showToast).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -840,7 +831,7 @@ describe("Workspace - session-based MCAP resolution", () => {
     await act(async () => {
       await consume({ files: [handle] });
     });
-    expect(mockEnqueueSnackbar).toHaveBeenCalledWith("Failed to open the launched file", {
+    expect(showToast).toHaveBeenCalledWith("Failed to open the launched file", {
       variant: "error",
     });
   });
@@ -969,7 +960,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     });
     expect(mockParseAndInstallLayout).not.toHaveBeenCalled();
     expect(mockDeleteLayout).not.toHaveBeenCalled();
-    expect(mockEnqueueSnackbar).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
     view.unmount();
     delete window.launchQueue;
   });
@@ -1111,7 +1102,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     expect(mockDeleteLayout).not.toHaveBeenCalled();
   });
 
-  it("should show error snackbar for non-http(s) URL", async () => {
+  it("should show error toast for non-http(s) URL", async () => {
     // Given
     (parseAppURLState as Mock).mockReturnValue({
       layoutUrl: "file:///local/layout.json",
@@ -1124,16 +1115,13 @@ describe("Workspace - fetchLayoutFromUrl", () => {
 
     // Then
     await waitFor(() => {
-      expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-        "Layout URL must use http or https protocol",
-        {
-          variant: "error",
-        },
-      );
+      expect(showToast).toHaveBeenCalledWith("Layout URL must use http or https protocol", {
+        variant: "error",
+      });
     });
   });
 
-  it("should show error snackbar on HTTP error response", async () => {
+  it("should show error toast on HTTP error response", async () => {
     // Given
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 404 });
     (parseAppURLState as Mock).mockReturnValue({
@@ -1149,13 +1137,13 @@ describe("Workspace - fetchLayoutFromUrl", () => {
 
     // Then
     await waitFor(() => {
-      expect(mockEnqueueSnackbar).toHaveBeenCalledWith("Failed to load layout (HTTP 404)", {
+      expect(showToast).toHaveBeenCalledWith("Failed to load layout (HTTP 404)", {
         variant: "error",
       });
     });
   });
 
-  it("should show error snackbar on network error", async () => {
+  it("should show error toast on network error", async () => {
     // Given
     global.fetch = vi.fn().mockRejectedValue(new Error("Network error"));
     (parseAppURLState as Mock).mockReturnValue({
@@ -1171,7 +1159,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
 
     // Then
     await waitFor(() => {
-      expect(mockEnqueueSnackbar).toHaveBeenCalledWith("Failed to load layout from URL", {
+      expect(showToast).toHaveBeenCalledWith("Failed to load layout from URL", {
         variant: "error",
       });
     });
@@ -1273,7 +1261,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it("should show error snackbar for malformed URL that cannot be parsed", async () => {
+  it("should show error toast for malformed URL that cannot be parsed", async () => {
     // Given
     (parseAppURLState as Mock).mockReturnValue({
       layoutUrl: "not a valid url ://",
@@ -1284,7 +1272,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
 
     // Then
     await waitFor(() => {
-      expect(mockEnqueueSnackbar).toHaveBeenCalledWith("Invalid layout URL", { variant: "error" });
+      expect(showToast).toHaveBeenCalledWith("Invalid layout URL", { variant: "error" });
     });
   });
 });

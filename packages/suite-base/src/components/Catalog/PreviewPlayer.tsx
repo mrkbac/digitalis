@@ -2,51 +2,26 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { fromSec } from "@foxglove/rostime";
-import { IconButton, LinearProgress, MenuItem, Select, Slider, Typography } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useAsync } from "@digitalis/hooks";
 import Stack from "@digitalis/suite-base/components/Stack";
+import {
+  IconButton,
+  LinearProgress,
+  MenuItem,
+  Select,
+  Slider,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { PauseIcon, PlayIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./PreviewPlayer.module.css";
 import type { PreviewFrame } from "./preview";
 import { isCompressedImageSchema } from "./thumbnail";
 import { CatalogRecording, PREVIEW_FPS } from "./types";
-
-const useStyles = makeStyles()((theme) => ({
-  screen: {
-    position: "relative",
-    aspectRatio: "16 / 9",
-    borderRadius: theme.shape.borderRadius,
-    overflow: "hidden",
-    backgroundColor: theme.palette.action.hover,
-    cursor: "ew-resize",
-  },
-  image: {
-    display: "block",
-    width: "100%",
-    height: "100%",
-    objectFit: "contain",
-  },
-  loading: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  // Jump between frames instead of gliding, so the bar shows the clip is a few stills, not video.
-  seek: {
-    "& .MuiSlider-thumb, & .MuiSlider-track": { transition: "none" },
-  },
-  time: {
-    minWidth: 120,
-    textAlign: "right",
-    fontFeatureSettings: `"tnum"`,
-  },
-}));
 
 type Props = {
   recording: CatalogRecording;
@@ -56,7 +31,6 @@ type Props = {
 
 /** A looping low frame rate preview of a recording's camera, scrubbed by hovering. */
 export function PreviewPlayer({ recording, loadPreview }: Props): React.JSX.Element | null {
-  const { classes } = useStyles();
   const { t } = useTranslation("catalog");
   const imageTopics = useMemo(
     () =>

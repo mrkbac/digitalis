@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { useGuaranteedContext } from "@digitalis/hooks";
 import { Immutable } from "@digitalis/suite";
@@ -14,19 +13,7 @@ import {
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import type { HoverValue } from "@digitalis/suite-base/types/hoverValue";
 
-const useStyles = makeStyles()((theme) => ({
-  // Same look as the hover bar of TimeBasedChart and Plot
-  cursor: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 1,
-    marginLeft: -1,
-    display: "none",
-    backgroundColor: theme.palette.warning.main,
-    pointerEvents: "none",
-  },
-}));
+import classes from "./TimelineHoverCursor.module.css";
 
 /**
  * Horizontal position (0..1) of the shared hovered playback time on a timeline spanning the whole
@@ -49,7 +36,6 @@ export function playbackHoverFraction(
  * subscription, so hovering never re-renders the host.
  */
 export function TimelineHoverCursor({ durationSec }: { durationSec: number }): React.JSX.Element {
-  const { classes } = useStyles();
   const store = useGuaranteedContext(TimelineInteractionStateContext);
   const ref = useRef<HTMLDivElement>(null);
 

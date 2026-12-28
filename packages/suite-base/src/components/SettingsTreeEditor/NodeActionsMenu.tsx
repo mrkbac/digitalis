@@ -5,20 +5,20 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  MenuItem,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  Divider,
-  Tooltip,
-  useTheme,
-} from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { NodeActionsMenuProps } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import {
+  Divider,
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  Tooltip,
+} from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { useTheme } from "@digitalis/theme";
 import { MoreIcon } from "@digitalis/theme/src/icons";
 
 import { icons } from "./icons";

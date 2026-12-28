@@ -4,8 +4,9 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
-import { createTheme } from "@mui/material";
 import { render, screen } from "@testing-library/react";
+
+import { themes } from "@digitalis/theme";
 
 import { Inclinometer } from "./Inclinometer";
 import { DEFAULT_CONFIG } from "./constants";
@@ -23,7 +24,7 @@ describe("Inclinometer", () => {
   ] as const)("colors the %s° readout as %s", (value, severity) => {
     render(<Inclinometer config={config} value={value} />);
     expect(screen.getByText(`${value.toFixed(1)}°`).getAttribute("fill")).toBe(
-      createTheme().palette[severity].main,
+      themes.light.palette[severity].main,
     );
   });
 

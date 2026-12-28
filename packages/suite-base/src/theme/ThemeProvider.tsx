@@ -5,25 +5,18 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import createCache from "@emotion/cache";
-import { CacheProvider } from "@emotion/react";
-import { ThemeProvider as MuiThemeProvider, darken } from "@mui/material";
 import * as React from "react";
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo } from "react";
-import { TssCacheProvider } from "tss-react";
+import { createContext, useContext, useLayoutEffect, useMemo } from "react";
 
-import { createMuiTheme } from "@digitalis/theme";
+import { PopupPlaceProvider, usePopupPlace } from "@digitalis/suite-base/ui/shared";
+import { darken, ThemeContextProvider, themes, useTheme } from "@digitalis/theme";
+import "@digitalis/theme/src/theme.css";
 
 /** Carries document ownership across built-in panels with separate React roots. */
 export const ThemeDocumentContext = createContext<Document | undefined>(undefined);
 
 // No document while the panel guide is pre-rendered (staticDocs.build.tsx); effects don't run there.
 const pageDocument = typeof document === "undefined" ? undefined : document;
-
-// Make sure mui styles are loaded first so that our makeStyles customizations
-// take precedence.
-/** Exported for pre-rendering, which collects the styles a page used. */
-export const muiCache = createCache({ key: "mui", prepend: true });
 
 export default function ThemeProvider({
   children,
@@ -36,29 +29,21 @@ export default function ThemeProvider({
   const inheritedDocument = useContext(ThemeDocumentContext);
   const ownerDocument = explicitDocument ?? inheritedDocument ?? pageDocument;
   // Nested panel themes style their subtree; the outer theme owns document/PWA chrome.
-  const ownsDocument = inheritedDocument !== ownerDocument;
-  const windowCaches = useMemo(
-    () =>
-      ownerDocument == undefined || ownerDocument === pageDocument
-        ? undefined
-        : {
-            mui: createCache({ key: "mui", prepend: true, container: ownerDocument.head }),
-            tss: createCache({ key: "tss", container: ownerDocument.head }),
-          },
-    [ownerDocument],
-  );
-  useEffect(() => {
+  // While pre-rendering there is no document, but the page is the same one the browser hydrates.
+  const ownsDocument = inheritedDocument == undefined || inheritedDocument !== ownerDocument;
+  const theme = themes[isDark ? "dark" : "light"];
+  const outerTheme = useTheme();
+  // Before the first paint, so that no frame shows the other theme
+  useLayoutEffect(() => {
     if (!ownsDocument || ownerDocument == undefined) {
       return;
     }
-    // Trick CodeEditor into sync with our theme
+    // Selects the variables of theme.css; CodeEditor reads it too
     ownerDocument.documentElement.setAttribute("data-color-mode", isDark ? "dark" : "light");
 
     // remove styles set to prevent browser flash on init
     ownerDocument.querySelector("#loading-styles")?.remove();
   }, [isDark, ownerDocument, ownsDocument]);
-
-  const muiTheme = useMemo(() => createMuiTheme(isDark ? "dark" : "light"), [isDark]);
 
   useLayoutEffect(() => {
     if (!ownsDocument || ownerDocument == undefined) {
@@ -74,19 +59,21 @@ export default function ThemeProvider({
       ownerDocument.head.appendChild(meta);
       metas.push(meta);
     }
-    const appBar = muiTheme.palette.appBar.main ?? "";
-    // A dialog's backdrop (black at 0.4, see MuiBackdrop) dims the app bar when it covers it; dim
+    const appBar = theme.palette.appBar.main;
+    // A dialog's backdrop (black at 0.4, see ui/Dialog.css) dims the app bar when it covers it; dim
     // the title bar controls with it. Only a backdrop reaching the top of the window counts: a
     // full-page dialog that starts below the app bar leaves the app bar, and so the title bar, as
-    // is. Menus and popovers use invisible backdrops and leave the color alone.
+    // is. Menus and popovers have no backdrop and leave the color alone.
     const dimmed = darken(appBar, 0.4);
     const update = () => {
-      const backdrops = ownerDocument.querySelectorAll<HTMLElement>(
-        ".MuiBackdrop-root:not(.MuiBackdrop-invisible)",
-      );
-      // A closing dialog's backdrop fades to opacity 0 before it is removed: undim right away.
+      const backdrops = ownerDocument.querySelectorAll<HTMLElement>(".ui-Backdrop");
+      // A closing dialog's backdrop fades out before it is removed: undim right away.
       const covered = [...backdrops].some(
-        (el) => el.style.opacity !== "0" && el.getBoundingClientRect().top <= 0,
+        (el) =>
+          !el.hasAttribute("data-ending-style") &&
+          // A closed dialog that stays in the page
+          el.closest("[hidden]") == undefined &&
+          el.getBoundingClientRect().top <= 0,
       );
       const content = covered ? dimmed : appBar;
       for (const meta of metas) {
@@ -110,12 +97,12 @@ export default function ThemeProvider({
     const observeModals = () => {
       modalObserver.disconnect();
       for (const child of ownerDocument.body.children) {
-        if (child.classList.contains("MuiModal-root")) {
+        if (child.querySelector(".ui-Backdrop") != undefined) {
           modalObserver.observe(child, {
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ["class", "style"],
+            attributeFilter: ["class", "style", "hidden", "data-ending-style"],
           });
         }
       }
@@ -133,20 +120,29 @@ export default function ThemeProvider({
         ownerWindow.cancelAnimationFrame(frame);
       }
     };
-  }, [muiTheme, ownerDocument, ownsDocument]);
+  }, [theme, ownerDocument, ownsDocument]);
 
-  const content = (
-    <CacheProvider value={windowCaches?.mui ?? muiCache}>
-      <MuiThemeProvider theme={muiTheme}>{children}</MuiThemeProvider>
-    </CacheProvider>
-  );
+  const isNested = !ownsDocument && theme !== outerTheme;
+  const container = ownerDocument === pageDocument ? undefined : ownerDocument?.body;
+  const outerMode = usePopupPlace().mode;
+  const mode = ownsDocument ? undefined : isNested ? theme.name : outerMode;
+  const popupPlace = useMemo(() => ({ container, mode }), [container, mode]);
+
   return (
     <ThemeDocumentContext.Provider value={ownerDocument}>
-      {windowCaches ? (
-        <TssCacheProvider value={windowCaches.tss}>{content}</TssCacheProvider>
-      ) : (
-        content
-      )}
+      <ThemeContextProvider value={theme}>
+        <PopupPlaceProvider value={popupPlace}>
+          {ownsDocument ? (
+            children
+          ) : (
+            // Also where the theme is the outer one: a wrapper that comes and goes with the theme
+            // would throw away the elements inside
+            <div data-color-mode={theme.name} style={{ display: "contents" }}>
+              {children}
+            </div>
+          )}
+        </PopupPlaceProvider>
+      </ThemeContextProvider>
     </ThemeDocumentContext.Provider>
   );
 }

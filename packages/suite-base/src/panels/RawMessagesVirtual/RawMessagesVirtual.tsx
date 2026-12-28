@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
-import { Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -21,7 +20,7 @@ import { Toolbar } from "@digitalis/suite-base/panels/RawMessagesCommon/Toolbar"
 import Value from "@digitalis/suite-base/panels/RawMessagesCommon/Value";
 import { CUSTOM_METHOD } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 import getDiff from "@digitalis/suite-base/panels/RawMessagesCommon/getDiff";
-import { useStylesRawMessagesVirtual } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import classes from "@digitalis/suite-base/panels/RawMessagesCommon/index.StylesRawMessagesVirtual.module.css";
 import { buildSettingsTree } from "@digitalis/suite-base/panels/RawMessagesCommon/settings";
 import {
   diffLabels,
@@ -42,10 +41,10 @@ import {
 import { VirtualizedTree } from "@digitalis/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
 import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { Typography } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element => {
-  const { classes } = useStylesRawMessagesVirtual();
   const { config, saveConfig } = props;
   const { openSiblingPanel } = usePanelContext();
   const { topicPath, diffMethod, diffTopicPath, diffEnabled, showFullMessageForDiff, fontSize } =
@@ -87,7 +86,7 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
 
   const valueRenderer = useValueRenderer({
     datatypes,
-    hoverObserverClassName: classes.hoverObserver,
+    hoverObserverClassName: classes.hoverObserver!,
     onTopicPathChange,
     openSiblingPanel,
   });

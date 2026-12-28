@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time } from "@foxglove/rostime";
-import { useMediaQuery } from "@mui/material";
 import * as _ from "lodash-es";
 import { useEffect, useRef, useState } from "react";
 
@@ -27,6 +26,7 @@ import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { useMediaQuery } from "@digitalis/suite-base/ui";
 import { validateLayoutData } from "@digitalis/suite-base/util/layout";
 
 const EMPTY_LAYOUT: EmbeddedLayout = { configById: {}, layout: undefined, globalVariables: {} };
@@ -182,7 +182,7 @@ type Shown = {
  * may send them as soon as the viewer is ready.
  */
 export function EmbedPage(): React.JSX.Element {
-  const isDark = useMediaQuery("(prefers-color-scheme: dark)", { noSsr: true });
+  const isDark = useMediaQuery("(prefers-color-scheme: dark)");
   const [shown, setShown] = useState<Shown>({ run: 0, layout: EMPTY_LAYOUT, settingsOpen: false });
   const controls = useRef<Controls>(undefined);
   const pending = useRef<((playback: Playback) => void)[]>([]);

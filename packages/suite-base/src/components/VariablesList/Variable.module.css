@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  @media (pointer: fine) {
+    &:not(:hover) .copyButton {
+      visibility: hidden;
+    }
+  }
+}
+
+.copyButton {
+  top: 0;
+  right: 0;
+  z-index: 1000;
+
+  &:global(.ui-Button) {
+    position: absolute;
+    padding-left: 8px;
+    padding-right: 8px;
+    margin: 6px;
+    min-width: auto;
+  }
+}
+
+.input {
+  font: inherit;
+  flex: auto;
+
+  & :global(.ui-InputBase-input) {
+    padding: 0;
+  }
+
+  &:global(.ui-error) {
+    color: var(--error);
+  }
+}
+
+.edgeEnd {
+  margin-right: -12px;
+}
+
+.editorWrapper {
+  position: relative;
+  background-color: var(--grey-50);
+}
+
+.listItemButton {
+  &:focus-within {
+    background-color: transparent;
+  }
+
+  &:global(.ui-selected) {
+    color: var(--primary);
+    transition: background-color var(--duration-slow) ease-in-out;
+  }
+}
+
+.listItemText {
+  margin-block: 0;
+}

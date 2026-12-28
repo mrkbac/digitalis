@@ -5,13 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { IconButton, MenuItem } from "@mui/material";
+import cx from "clsx";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import { useStyles } from "@digitalis/suite-base/components/PanelSettings/ActionMenu.style";
+import classes from "@digitalis/suite-base/components/PanelSettings/ActionMenu.module.css";
 import { ActionMenuProps } from "@digitalis/suite-base/components/PanelSettings/types";
+import { IconButton, MenuItem } from "@digitalis/suite-base/ui";
 import { MoreIcon } from "@digitalis/theme/src/icons";
 
 export function ActionMenu({
@@ -19,7 +20,6 @@ export function ActionMenu({
   onShare,
   fontSize = "medium",
 }: ActionMenuProps): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const [anchorEl, setAnchorEl] = useState<undefined | HTMLElement>();
   const { t } = useTranslation("panelSettings");
 
@@ -46,7 +46,7 @@ export function ActionMenu({
   return (
     <div>
       <IconButton
-        className={cx({ [classes.iconButtonSmall]: fontSize === "small" })}
+        className={cx(fontSize === "small" && classes.iconButtonSmall)}
         data-testid="basic-button"
         id="basic-button"
         aria-label={t("moreActions")}

@@ -5,111 +5,20 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { alpha } from "@mui/material";
+import cx from "clsx";
 import { HTMLAttributes, PropsWithChildren, Ref } from "react";
-import { TransitionStatus } from "react-transition-group";
-import { makeStyles } from "tss-react/mui";
 
-import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
-import {
-  SELECTED_EDGE_TRANSITION,
-  SELECTED_EDGE_VAR,
-  SHEET_RADIUS,
-} from "@digitalis/suite-base/components/PanelToolbar/constants";
-import { duration } from "@digitalis/theme";
+import classes from "./PanelRoot.module.css";
+import type { FullscreenState } from "./useFullscreenState";
 
 export const PANEL_ROOT_CLASS_NAME = "LichtblickPanelRoot-root";
 
 type PanelRootProps = {
-  fullscreenState: TransitionStatus;
+  fullscreenState: FullscreenState;
   selected: boolean;
   sourceRect: DOMRectReadOnly | undefined;
   hasFullscreenDescendant: boolean;
 } & HTMLAttributes<HTMLDivElement>;
-
-const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected">>()(
-  (theme, props) => {
-    const { palette, transitions } = theme;
-    const { sourceRect, hasFullscreenDescendant } = props;
-    const fullscreenDuration = transitions.duration.shorter;
-
-    return {
-      root: {
-        display: "flex",
-        flexDirection: "column",
-        flex: "1 1 auto",
-        overflow: "hidden",
-        backgroundColor: palette.background.default,
-        border: `0px solid ${alpha(palette.primary.main, 0.67)}`,
-        transition: transitions.create("border-width", {
-          duration: fullscreenDuration, // match to timeout duration inside Panel component
-        }),
-
-        "::after": {
-          content: "''",
-          // Reaches under the border of a panel in the layout (CssBaseline)
-          inset: "var(--panel-outline-inset, 0)",
-          opacity: 0,
-          border: `1.5px solid var(${SELECTED_EDGE_VAR}, ${palette.accent.edge})`,
-          borderRadius: SHEET_RADIUS,
-          position: "absolute",
-          pointerEvents: "none",
-          transition: `opacity ${duration.quick}ms ease`,
-          zIndex: 10000 + 1,
-        },
-      },
-      rootSelected: {
-        "::after": {
-          opacity: 1,
-          transition: `opacity ${duration.base}ms ease, ${SELECTED_EDGE_TRANSITION}`,
-        },
-      },
-      entering: {
-        position: "fixed",
-        top: sourceRect?.top ?? 0,
-        left: sourceRect?.left ?? 0,
-        right: sourceRect ? window.innerWidth - sourceRect.right : 0,
-        bottom: sourceRect ? window.innerHeight - sourceRect.bottom : 0,
-        zIndex: 10000,
-      },
-      entered: {
-        borderWidth: 4,
-        position: "fixed",
-        top: APP_BAR_HEIGHT, // offset by app bar height
-        left: 0,
-        right: 0,
-        bottom: 77, // match PlaybackBar height
-        zIndex: 10000,
-        transition: transitions.create(["border-width", "top", "right", "bottom", "left"], {
-          duration: fullscreenDuration, // match to timeout duration inside Panel component
-        }),
-      },
-      exiting: {
-        position: "fixed",
-        top: sourceRect?.top ?? 0,
-        left: sourceRect?.left ?? 0,
-        right: sourceRect ? window.innerWidth - sourceRect.right : 0,
-        bottom: sourceRect ? window.innerHeight - sourceRect.bottom : 0,
-        zIndex: 10000,
-        transition: transitions.create(["border-width", "top", "right", "bottom", "left"], {
-          duration: fullscreenDuration, // match to timeout duration inside Panel component
-        }),
-      },
-      exited: {
-        position: "relative",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        // "z-index: 1" makes panel drag & drop work more reliably (see
-        // https://github.com/foxglove/studio/pull/3355), but it also makes fullscreen panels get
-        // overlapped by other parts of the panel layout. So we turn it back to auto when a
-        // descendant is fullscreen.
-        zIndex: hasFullscreenDescendant ? "auto" : 1,
-      },
-    };
-  },
-);
 
 export function PanelRoot(
   props: PropsWithChildren<PanelRootProps> & { ref?: Ref<HTMLDivElement> },
@@ -121,20 +30,42 @@ export function PanelRoot(
     selected,
     sourceRect,
     ref,
+    style,
     ...rest
   } = props;
-  const { classes, cx } = useStyles({ sourceRect, hasFullscreenDescendant });
+  // Fullscreen starts from the place in the layout, and ends there
+  const isMoving = fullscreenState === "entering" || fullscreenState === "exiting";
 
-  const classNames = cx(PANEL_ROOT_CLASS_NAME, className, classes.root, {
-    [classes.entering]: fullscreenState === "entering",
-    [classes.entered]: fullscreenState === "entered",
-    [classes.exiting]: fullscreenState === "exiting",
-    [classes.exited]: fullscreenState === "exited",
-    [classes.rootSelected]: selected,
-  });
+  const classNames = cx(
+    PANEL_ROOT_CLASS_NAME,
+    className,
+    classes.root,
+    isMoving && classes.moving,
+    fullscreenState === "entered" && classes.entered,
+    fullscreenState === "exiting" && classes.exiting,
+    fullscreenState === "exited" && classes.exited,
+    hasFullscreenDescendant && classes.hasFullscreenDescendant,
+    selected && classes.rootSelected,
+  );
 
   return (
-    <div ref={ref} className={classNames} data-selected={selected ? "" : undefined} {...rest}>
+    <div
+      ref={ref}
+      className={classNames}
+      data-selected={selected ? "" : undefined}
+      style={
+        isMoving && sourceRect
+          ? {
+              top: sourceRect.top,
+              left: sourceRect.left,
+              right: window.innerWidth - sourceRect.right,
+              bottom: window.innerHeight - sourceRect.bottom,
+              ...style,
+            }
+          : style
+      }
+      {...rest}
+    >
       {props.children}
     </div>
   );

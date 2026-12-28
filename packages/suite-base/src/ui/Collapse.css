@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Collapse {
+    height: var(--collapsible-panel-height, var(--accordion-panel-height));
+    overflow: hidden;
+    transition: height var(--duration-base) var(--ease-in-out);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      height: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .ui-Accordion {
+    position: relative;
+  }
+
+  .ui-AccordionSummary {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible {
+      background-color: var(--action-focus);
+    }
+  }
+
+  .ui-AccordionSummary-content {
+    display: flex;
+    flex-grow: 1;
+    min-width: 0;
+  }
+
+  .ui-AccordionSummary-expandIconWrapper {
+    display: flex;
+    color: var(--action-active);
+    transition: transform var(--duration-base) var(--ease-in-out);
+
+    [data-panel-open] > & {
+      transform: rotate(180deg);
+    }
+  }
+
+  .ui-AccordionDetails {
+    padding: 8px 16px 16px;
+  }
+}

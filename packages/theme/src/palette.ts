@@ -5,61 +5,61 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import type { PaletteOptions } from "@mui/material/styles";
-import type { CSSProperties } from "react";
+export type PaletteMode = "dark" | "light";
 
-declare module "@mui/material/styles" {
-  interface Palette {
-    name: string;
-    appBar: {
-      main: CSSProperties["color"];
-      primary: CSSProperties["color"];
-      text: CSSProperties["color"];
-    };
-    /** The same two marks wherever time is drawn: the timeline, plots, states and logs. */
-    time: { now: CSSProperties["color"]; hover: CSSProperties["color"] };
-    /**
-     * The accent as an area rather than as text: the main button, the played part, the edge of the
-     * selected panel. `primary.main` is for text and icons, which need more contrast on white.
-     */
-    accent: { fill: string; onFill: string; edge: string };
-    /** The only shadows. Everything else is separated by its background. */
-    elevation: {
-      /** The hairline around a sheet on the canvas. */
-      sheet: string;
-      /** The color of that hairline, for a border. */
-      edge: string;
-      /** The selected segment and other pieces that sit just above their track. */
-      raised: string;
-      /** Menus, popovers, dialogs: anything that covers other content. */
-      float: string;
-    };
-  }
-  interface PaletteOptions {
-    name: string;
-    appBar: {
-      main: CSSProperties["color"];
-      primary: CSSProperties["color"];
-      text: CSSProperties["color"];
-    };
-    time: { now: CSSProperties["color"]; hover: CSSProperties["color"] };
-    accent: { fill: string; onFill: string; edge: string };
-    elevation: { sheet: string; edge: string; raised: string; float: string };
-  }
-  interface TypeBackground {
+/** The colors the design language decides on. theme.ts derives the rest. */
+export type PaletteOptions = {
+  name: string;
+  mode: PaletteMode;
+  /** How far the lighter and darker shades of a color are from it. */
+  tonalOffset: number;
+  appBar: { main: string; primary: string; text: string };
+  primary: { main: string };
+  /**
+   * The accent as an area rather than as text: the main button, the played part, the edge of the
+   * selected panel. `primary.main` is for text and icons, which need more contrast on white.
+   */
+  accent: { fill: string; onFill: string; edge: string };
+  /** The same two marks wherever time is drawn: the timeline, plots, states and logs. */
+  time: { now: string; hover: string };
+  /** The only shadows. Everything else is separated by its background. */
+  elevation: {
+    /** The hairline around a sheet on the canvas. */
+    sheet: string;
+    /** The color of that hairline, for a border. */
+    edge: string;
+    /** The selected segment and other pieces that sit just above their track. */
+    raised: string;
+    /** Menus, popovers, dialogs: anything that covers other content. */
+    float: string;
+  };
+  secondary: { main: string };
+  error: { main: string };
+  warning: { main: string };
+  success: { main: string };
+  info: { main: string };
+  text: { primary: string; secondary: string };
+  divider: string;
+  background: {
     /** The frame: behind the app bar and the sheets that float on it. */
-    canvas: CSSProperties["color"];
+    canvas: string;
     /** The title bar along the top of a panel, a step above the frame. */
-    strip: CSSProperties["color"];
+    strip: string;
     /** What tabs stand on, a step below the frame, so that the shown one comes forward. */
-    well: CSSProperties["color"];
+    well: string;
     /** What tabs stand on that have another row of tabs on a well right below them. */
-    deepWell: CSSProperties["color"];
+    deepWell: string;
     /** The tool views beside the data: sidebars and the playback bar. */
-    side: CSSProperties["color"];
-    menu: CSSProperties["color"];
-  }
-}
+    side: string;
+    default: string;
+    paper: string;
+    menu: string;
+  };
+  grey: Record<
+    50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | "A100" | "A200" | "A400" | "A700",
+    string
+  >;
+};
 
 /** Brand accent (buttons, links, focus, logo). Change this to rebrand. */
 export const ACCENT = "#ff7a29";
@@ -163,8 +163,6 @@ export const light: PaletteOptions = {
     secondary: "#575964",
   },
   divider: "#dde0e6",
-  // As light as a selected row, so that colored topic names stay readable on a focused one
-  action: { focus: "rgb(0 0 0 / 0.08)" },
   grey: {
     50: "#fafafa",
     100: "#f5f5f5",

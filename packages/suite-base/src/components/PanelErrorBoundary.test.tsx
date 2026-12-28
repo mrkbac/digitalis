@@ -282,7 +282,7 @@ describe("PanelErrorBoundary", () => {
       // Then
       expect(screen.getByText("This panel encountered an unexpected error")).toBeTruthy();
       // Check for code element with empty error message using querySelector
-      const codeElement = document.querySelector("code.MuiTypography-subtitle2");
+      const codeElement = document.querySelector("code.ui-Typography-subtitle2");
       expect(codeElement).toBeTruthy();
       expect(codeElement?.textContent).toBe("");
     });

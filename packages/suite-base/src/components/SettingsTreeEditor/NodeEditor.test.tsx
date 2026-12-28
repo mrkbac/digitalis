@@ -94,7 +94,7 @@ describe("handleDropNode", () => {
 const headingLabel =
   (text: string) =>
   (_content: string, element: Element | null): boolean =>
-    element?.tagName === "H6" && element.textContent === text;
+    element?.classList.contains("ui-Typography") === true && element.textContent === text;
 
 describe("topic name tree", () => {
   it("compacts single-child paths and keeps filters when switching between tree and list", async () => {

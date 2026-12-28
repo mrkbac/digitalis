@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { useVirtualizer } from "@tanstack/react-virtual";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { Fragment, memo, useCallback, useId, useMemo, useRef, useState } from "react";
 
@@ -22,7 +23,7 @@ import {
   TREE_NODE_INDENTATION,
 } from "@digitalis/suite-base/panels/RawMessagesVirtual/constants";
 
-import { useStyles } from "./VirtualizedTree.style";
+import classes from "./VirtualizedTree.module.css";
 import { flattenTreeData, searchTreeData } from "./flattenTreeData";
 
 const chevron = (points: string) => (
@@ -57,8 +58,6 @@ export const VirtualizedTree = memo(function VirtualizedTree({
   search = "",
   previousData,
 }: PropsVirtualizedTree) {
-  const { classes, cx } = useStyles();
-
   const parentRef = useRef<HTMLDivElement>(null);
   // Row ids must be unique across panels for aria-activedescendant.
   const rowIdPrefix = useId();
@@ -306,13 +305,14 @@ export const VirtualizedTree = memo(function VirtualizedTree({
                 aria-level={node.depth + 1}
                 aria-expanded={node.isExpandable ? expanded : undefined}
                 aria-selected={virtualRow.index === activeIndex}
-                className={cx(classes.row, {
-                  [classes.activeRow]: virtualRow.index === activeIndex,
-                  [classes.added]: node.diffStatus === "added",
-                  [classes.deleted]: node.diffStatus === "deleted",
-                  [classes.changedValue]: changed,
-                  [classes.searchMatch]: searchResult?.matches.has(node.key) === true,
-                })}
+                className={cx(
+                  classes.row,
+                  virtualRow.index === activeIndex && classes.activeRow,
+                  node.diffStatus === "added" && classes.added,
+                  node.diffStatus === "deleted" && classes.deleted,
+                  changed && classes.changedValue,
+                  searchResult?.matches.has(node.key) === true && classes.searchMatch,
+                )}
                 style={{
                   transform: `translateY(${virtualRow.start}px)`,
                   paddingLeft: node.depth * TREE_NODE_INDENTATION,

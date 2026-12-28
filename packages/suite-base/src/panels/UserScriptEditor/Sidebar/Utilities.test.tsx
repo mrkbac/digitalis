@@ -90,9 +90,9 @@ describe("Utilities", () => {
     renderUtilities({ script });
 
     // Then
-    expect(
-      screen.getByText(utilityFiles[0]!.fileName).closest(".MuiListItemButton-root"),
-    ).toHaveClass("Mui-selected");
+    expect(screen.getByText(utilityFiles[0]!.fileName).closest(".ui-ListItemButton")).toHaveClass(
+      "ui-selected",
+    );
   });
 
   it("should mark the generated types entry as selected when the script matches it", () => {
@@ -103,8 +103,8 @@ describe("Utilities", () => {
     renderUtilities({ script });
 
     // Then
-    expect(screen.getByText("generatedTypes.ts").closest(".MuiListItemButton-root")).toHaveClass(
-      "Mui-selected",
+    expect(screen.getByText("generatedTypes.ts").closest(".ui-ListItemButton")).toHaveClass(
+      "ui-selected",
     );
   });
 

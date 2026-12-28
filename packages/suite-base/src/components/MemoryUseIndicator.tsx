@@ -5,59 +5,22 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Tooltip, Typography } from "@mui/material";
+import cx from "clsx";
 import { useEffect, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import {
   type MessagePipelineContext,
   useMessagePipelineSubscribe,
 } from "@digitalis/suite-base/components/MessagePipeline";
-import { fontWeight } from "@digitalis/theme";
+import { Tooltip, Typography } from "@digitalis/suite-base/ui";
+import { useTheme } from "@digitalis/theme";
+
+import classes from "./MemoryUseIndicator.module.css";
 
 const SPARK_WIDTH = 30;
 const SPARK_HEIGHT = 20;
 /** Samples kept for the sparkline, one per second. */
 const HISTORY = 30;
-
-const useStyles = makeStyles()((theme) => ({
-  // Fixed box + strict containment: changing the text relayouts only this box, never the app bar.
-  root: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    width: `calc(${SPARK_WIDTH}px + ${theme.spacing(0.5)} + 11ch)`,
-    height: "2.4em",
-    padding: theme.spacing(0, 0.5),
-    borderRadius: theme.shape.borderRadius,
-    fontSize: theme.typography.caption.fontSize,
-    fontVariantNumeric: "tabular-nums",
-    overflow: "hidden",
-    contain: "strict",
-    cursor: "default",
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-    "&:focus-visible": { outline: `1px solid ${theme.palette.primary.main}` },
-  },
-  spark: { flex: "none", display: "block" },
-  lines: {
-    display: "flex",
-    flexDirection: "column",
-    minWidth: 0,
-    whiteSpace: "nowrap",
-  },
-  line: { lineHeight: 1.15 },
-  unit: { color: theme.palette.text.secondary },
-  dim: { color: theme.palette.text.secondary },
-  warn: { color: theme.palette.warning.main },
-  bad: { color: theme.palette.error.main },
-  table: {
-    borderCollapse: "collapse",
-    fontVariantNumeric: "tabular-nums",
-    "& th": { textAlign: "left", fontWeight: fontWeight.regular, paddingRight: theme.spacing(1.5) },
-    "& td": { textAlign: "right" },
-  },
-  note: { display: "block", marginTop: theme.spacing(0.5), opacity: 0.8 },
-}));
 
 type HeapInfo = { usedJSHeapSize: number; jsHeapSizeLimit: number };
 
@@ -189,7 +152,7 @@ function barHeight(ms: number): number {
 
 /** Worst frame per second over the last {@link HISTORY} seconds; the newest bar is on the right. */
 function Sparkline(props: { history: readonly number[] }): React.JSX.Element {
-  const { classes, theme } = useStyles();
+  const theme = useTheme();
   const barWidth = SPARK_WIDTH / HISTORY;
   const offset = HISTORY - props.history.length;
   const colors = {
@@ -235,7 +198,6 @@ function Sparkline(props: { history: readonly number[] }): React.JSX.Element {
  */
 function MemoryUseIndicator(): React.JSX.Element {
   const stats = useDebugStats();
-  const { classes, cx } = useStyles();
 
   const heapPercent = stats?.heap
     ? (stats.heap.usedJSHeapSize / stats.heap.jsHeapSizeLimit) * 100
@@ -250,7 +212,7 @@ function MemoryUseIndicator(): React.JSX.Element {
         : undefined;
   const frameLevel = stats ? level(stats.maxFrameMs, FRAME_WARN_MS, FRAME_BAD_MS) : undefined;
   const heapLevel = heapPercent != undefined ? level(heapPercent, 60, 85) : undefined;
-  const levelClass = (l: Level) => cx({ [classes.warn]: l === "warn", [classes.bad]: l === "bad" });
+  const levelClass = (l: Level) => cx(l === "warn" && classes.warn, l === "bad" && classes.bad);
 
   const tooltip = stats && (
     <>

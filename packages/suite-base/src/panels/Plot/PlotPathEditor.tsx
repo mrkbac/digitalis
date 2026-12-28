@@ -1,25 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 
+import classes from "./PlotPathEditor.module.css";
 import { resolvePlotPaths } from "./utils/plottableFields";
 
 // A message is accepted too: it adds one series per numeric field, e.g. x, y and z
 const VALID_TYPES = [...PLOTABLE_ROS_TYPES, "message"];
-
-const useStyles = makeStyles()({
-  root: {
-    // Wide enough for a path even in a narrow floating legend
-    minWidth: 260,
-    flex: "auto",
-  },
-});
 
 /**
  * Inline message path input for a Plot legend row. Enter or leaving the field commits, Escape
@@ -38,7 +30,6 @@ export function PlotPathEditor({
   onCommit: (paths: string[]) => void;
   onCancel: () => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const [value, setValue] = useState(initialValue);
   // Read in key handlers that run before React re-renders with a just-picked suggestion
   const latestValue = useRef(initialValue);

@@ -9,22 +9,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // fil
 
-import { Container } from "@mui/material";
 import { useCallback } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 
+import classes from "./PanelGrid.module.css";
 import { PanelGridCard } from "./PanelGridCard";
 import { PanelSelection } from "./types";
-
-const useStyles = makeStyles()((theme) => ({
-  grid: {
-    display: "grid !important",
-    gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
-    gap: theme.spacing(2),
-  },
-}));
 
 type Props = {
   filteredPanels: PanelInfo[];
@@ -34,7 +25,6 @@ type Props = {
 
 export function PanelGrid(props: Props): React.JSX.Element {
   const { filteredPanels, onPanelSelect, searchQuery = "" } = props;
-  const { classes } = useStyles();
 
   const displayPanelListItem = useCallback(
     (panelInfo: PanelInfo) => {
@@ -53,9 +43,5 @@ export function PanelGrid(props: Props): React.JSX.Element {
     [onPanelSelect, searchQuery],
   );
 
-  return (
-    <Container className={classes.grid} maxWidth={false}>
-      {filteredPanels.map(displayPanelListItem)}
-    </Container>
-  );
+  return <div className={classes.grid}>{filteredPanels.map(displayPanelListItem)}</div>;
 }

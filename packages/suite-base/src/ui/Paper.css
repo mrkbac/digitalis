@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Paper {
+    background-color: var(--background-paper);
+    color: var(--text-primary);
+    transition: box-shadow var(--duration-slow) var(--ease-in-out);
+  }
+
+  .ui-Paper-rounded {
+    border-radius: var(--radius-control);
+  }
+
+  .ui-Paper-outlined {
+    border: 1px solid var(--divider);
+  }
+
+  .ui-Paper-elevated {
+    box-shadow: var(--elevation-float);
+  }
+
+  .ui-Card {
+    overflow: hidden;
+  }
+
+  .ui-CardContent {
+    padding: 16px;
+  }
+
+  .ui-CardActionArea {
+    display: block;
+    width: 100%;
+    border-radius: inherit;
+    text-align: inherit;
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    &:hover::after,
+    &:focus-visible::after {
+      background-color: var(--action-hover);
+    }
+  }
+
+  .ui-CardMedia {
+    display: block;
+    width: 100%;
+    object-fit: cover;
+  }
+
+  .ui-CardHeader {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .ui-CardHeader-content {
+    flex: 1 1 auto;
+  }
+
+  .ui-CardHeader-action {
+    flex: 0 0 auto;
+    margin-bottom: -4px;
+  }
+
+  .ui-AppBar {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: 100%;
+  }
+}

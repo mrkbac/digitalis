@@ -14,8 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { useTheme } from "@mui/material";
 import { StoryObj } from "storybook-react-rsbuild";
+
+import { useTheme } from "@digitalis/theme";
 
 import { InteractionContextMenu } from "./InteractionContextMenu";
 import type { Renderable } from "../Renderable";

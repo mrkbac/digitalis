@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: hidden;
+}
+
+.badge {
+  align-items: center;
+
+  & :global(.ui-Badge-badge) {
+    margin: -2px 0px -2px 8px;
+    position: relative;
+    transform: none;
+
+    &:global(.ui-Badge-invisible) {
+      display: none;
+    }
+  }
+}
+
+.tabs {
+  min-height: 36px;
+  position: relative;
+  bottom: -1px;
+
+  & :global(.ui-Tab) {
+    min-height: auto;
+    min-width: 32px;
+    padding: 12px 16px;
+    color: var(--text-secondary);
+
+    &:global(.ui-selected) {
+      color: var(--text-primary);
+    }
+  }
+}

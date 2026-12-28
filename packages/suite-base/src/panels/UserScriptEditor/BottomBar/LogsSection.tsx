@@ -5,28 +5,27 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Link, List, ListItem, ListItemButton, ListItemText, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import { JSONTree as Tree } from "react-json-tree";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import {
+  Link,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemText,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { useJsonTreeTheme } from "@digitalis/suite-base/util/globalConstants";
 
-const useStyles = makeStyles()({
-  list: {
-    height: "100%",
-    overflowY: "auto",
-  },
-});
+import classes from "./LogsSection.module.css";
 
 const LogsSection = ({ logs }: { logs: readonly UserScriptLog[] }): React.JSX.Element => {
   // Manage auto-scroll behavior when user is also manually scrolling the list.
   const [autoScroll, setAutoScroll] = useState(true);
-
-  const { classes } = useStyles();
 
   const listRef = useRef<HTMLUListElement>(null);
 

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, LinearProgress, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { formatByteSize } from "@digitalis/den/format";
 import { TempBuffer } from "@digitalis/mcap-core";
@@ -19,19 +17,12 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { Button, LinearProgress, Typography } from "@digitalis/suite-base/ui";
 import { mergeArgs } from "@digitalis/suite-base/util/compareSides";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { formatHms } from "@digitalis/suite-base/util/formatTime";
-import { customTypography } from "@digitalis/theme";
 
-const useStyles = makeStyles()((theme) => ({
-  numeric: {
-    fontFeatureSettings: `${customTypography.fontFeatureSettings}, "zero"`,
-  },
-  progress: {
-    marginTop: theme.spacing(0.5),
-  },
-}));
+import classes from "./SourceActions.module.css";
 
 const selectLiveStats = (ctx: MessagePipelineContext) => ctx.playerState.activeData?.liveStats;
 const selectTotalBytes = (ctx: MessagePipelineContext) =>
@@ -71,7 +62,6 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 /** Live sources with a rolling history: session totals, history fill and saving it to MCAP. */
 function LiveHistory(): React.JSX.Element | null {
   const { t, i18n } = useTranslation("dataSourceInfo");
-  const { classes } = useStyles();
   const stats = useMessagePipeline(selectLiveStats);
   const totalBytes = useMessagePipeline(selectTotalBytes) ?? 0;
   const exportLiveHistory = useMessagePipeline(selectExportLiveHistory);

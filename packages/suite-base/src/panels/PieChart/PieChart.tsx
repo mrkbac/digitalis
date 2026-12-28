@@ -27,10 +27,10 @@ import { useLegendCount } from "@digitalis/suite-base/components/SettingsTreeEdi
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
-import { createMuiTheme, fontSansSerif } from "@digitalis/theme";
+import { fontSansSerif, themes } from "@digitalis/theme";
 import { PieChartIcon } from "@digitalis/theme/src/icons";
 
-import { useStyles } from "./PieChart.style";
+import classes from "./PieChart.module.css";
 import { DEFAULT_CONFIG } from "./constants";
 import { isNumericArrayPath } from "./isNumericArrayPath";
 import { buildSettingsTree } from "./settings";
@@ -141,7 +141,6 @@ export function buildChartConfig(
 }
 
 export function PieChart({ context }: PieChartProps): React.JSX.Element {
-  const { classes } = useStyles();
   const { legendCount } = useLegendCount();
 
   const [config, setConfig] = useState<PieChartConfig>(() => ({
@@ -186,7 +185,7 @@ export function PieChart({ context }: PieChartProps): React.JSX.Element {
     nodes: settingsTree,
   });
   const chartTheme = useMemo((): ChartTheme => {
-    const { palette } = createMuiTheme(colorScheme);
+    const { palette } = themes[colorScheme];
     return {
       text: palette.text.primary,
       mutedText: palette.text.secondary,

@@ -4,8 +4,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { createTheme, Theme } from "@mui/material/styles";
 import { renderHook } from "@testing-library/react";
+
+import { Theme, themes } from "@digitalis/theme";
 
 import useRenderer from "./useRenderer";
 import { OffscreenCanvasRenderer } from "../OffscreenCanvasRenderer";
@@ -32,7 +33,7 @@ describe("useRenderer hook", () => {
 
   beforeEach(() => {
     canvasDiv = document.createElement("div");
-    theme = createTheme();
+    theme = themes.light;
   });
 
   it("should create a renderer and attach canvas to the canvasDiv", () => {

@@ -1,0 +1,240 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: auto;
+  overflow: hidden;
+}
+
+.strip {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  flex: auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: var(--radius-control);
+  gap: 2px;
+}
+
+.toolbar {
+  background-color: var(--background-well);
+}
+
+.toolbarOverTabs {
+  background-color: var(--background-deep-well);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  height: 22px;
+  gap: 4px;
+  /* The same for the shown tab: choosing one must not push the others */
+  padding: 0px 6px 0px 12px;
+  flex: none;
+  min-width: 56px;
+  max-width: 200px;
+  font-size: var(--font-base);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+
+  /* The shown tab always has its close button; the space for it would look like a mistake */
+  &:not([aria-selected=true]) {
+    @media (hover: hover) {
+      &:not(:hover, :focus-within) :global(.close) {
+        opacity: 0;
+      }
+    }
+  }
+}
+
+.resting {
+  position: relative;
+  isolation: isolate;
+  color: var(--text-secondary);
+  border-radius: var(--radius-control);
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &:hover::before {
+    content: "";
+    position: absolute;
+    inset: 0 var(--radius-control);
+    z-index: -1;
+    border-radius: var(--radius-control);
+    background-color: color-mix(in srgb, var(--background-strip) 60%, transparent);
+    pointer-events: none;
+  }
+}
+
+/* Joined to the title bars of the panels below it */
+.active {
+  align-self: flex-end;
+  height: calc(var(--panel-toolbar-height, 30px) - 4px);
+  position: relative;
+  background-color: var(--background-strip);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  padding-bottom: 4px;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: var(--radius-control);
+    height: var(--radius-control);
+    pointer-events: none;
+  }
+
+  &::before {
+    right: 100%;
+    background-image: radial-gradient(circle at 0 0, transparent 5.501px, var(--background-strip) var(--radius-control));
+  }
+
+  &::after {
+    left: 100%;
+    background-image: radial-gradient(circle at 100% 0, transparent 5.501px, var(--background-strip) var(--radius-control));
+  }
+
+  &,
+  &:hover {
+    color: var(--text-primary);
+    background-color: var(--background-strip);
+  }
+}
+
+/* Joined to the well that another Tab panel's tabs stand on right below it */
+.activeOverTabs {
+  position: relative;
+  background-color: var(--background-well);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  padding-bottom: 4px;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: var(--radius-control);
+    height: var(--radius-control);
+    pointer-events: none;
+  }
+
+  &::before {
+    right: 100%;
+    background-image: radial-gradient(circle at 0 0, transparent 5.501px, var(--background-well) var(--radius-control));
+  }
+
+  &::after {
+    left: 100%;
+    background-image: radial-gradient(circle at 100% 0, transparent 5.501px, var(--background-well) var(--radius-control));
+  }
+
+  &,
+  &:hover {
+    color: var(--text-primary);
+    background-color: var(--background-well);
+  }
+}
+
+.dropOver {
+  background-color: var(--action-hover);
+}
+
+.dropOverResting {
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 var(--radius-control);
+    z-index: -1;
+    border-radius: var(--radius-control);
+    background-color: color-mix(in srgb, var(--background-strip) 60%, transparent);
+    pointer-events: none;
+  }
+}
+
+.title {
+  flex: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.replaced {
+  visibility: hidden;
+}
+
+/*
+ * The title turns into text to edit, in the same place: this inset and padding add up to the
+ * tab's own. The tab itself looks like the field; the caret and the selection mark it.
+ */
+.titleInput {
+  position: absolute;
+  inset-inline: 4px;
+  width: calc(100% - 8px);
+  padding-inline: 8px;
+  padding-block: 0;
+  border: none;
+  outline: none;
+  background-color: transparent;
+
+  &::selection {
+    background-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  }
+}
+
+.close {
+  border-radius: var(--radius-control);
+  font-size: var(--font-base);
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+}
+
+.content {
+  position: relative;
+  flex: auto;
+  min-height: 0;
+  display: flex;
+
+  /* The tabs and the panels below them lie on one well, which also shows in the panels' corners. */
+  && :global(.dockview-theme-lichtblick) {
+    --dv-group-view-background-color: var(--background-well);
+
+    /* A panel's title bar goes on into the tab above it, without a line in between */
+    & :global(.dv-view):global(.visible) > :global(.dv-groupview):not(:has([data-selected])) {
+      border-top-color: var(--background-strip);
+    }
+  }
+}
+
+.tabContent {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/**
+ * Hidden tabs stay laid out under the shown one. `visibility` is inherited but descendants can
+ * override it (e.g. a chart hover bar sets inline `visibility: visible`), which would draw them
+ * over the shown tab, so force it on every descendant; `!important` beats inline styles.
+ */
+.hiddenTab {
+  /* Skips style, layout and paint of the hidden panels (all on the main thread, every frame) */
+  content-visibility: hidden;
+  visibility: hidden;
+  pointer-events: none;
+
+  & * {
+    visibility: hidden !important;
+  }
+}

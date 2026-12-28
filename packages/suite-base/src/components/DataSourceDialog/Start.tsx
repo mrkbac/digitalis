@@ -5,19 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  Button,
-  CircularProgress,
-  IconButton,
-  List,
-  ListItem,
-  ListItemButton,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import cx from "clsx";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -44,7 +32,7 @@ import {
   useSavedCatalogs,
 } from "@digitalis/suite-base/components/DataSourceDialog/SavedCatalogs";
 import { StartCards } from "@digitalis/suite-base/components/DataSourceDialog/StartCards";
-import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
+import classes from "@digitalis/suite-base/components/DataSourceDialog/index.module.css";
 import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipeline/selectors";
@@ -58,6 +46,19 @@ import {
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import {
+  Button,
+  CircularProgress,
+  IconButton,
+  List,
+  ListItem,
+  ListItemButton,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { RECENTS_PREVIEW_COUNT, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 import { iconSize } from "@digitalis/theme";
@@ -100,7 +101,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     clearRecents,
   } = usePlayerSelection();
   const hasPlayer = useMessagePipeline(selectHasPlayer);
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("openDialog");
   const { timeZone } = useAppTimeFormat();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
@@ -257,7 +257,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       : [];
 
   return (
-    <Stack className={cx(classes.page, { [classes.welcome]: isWelcome })}>
+    <Stack className={cx(classes.page, isWelcome && classes.welcome)}>
       {isWelcome && (
         <Typography variant="h1" component="h1" className={classes.hero}>
           {t("startTitle")}
@@ -289,7 +289,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       {/* What to show on the left; the controls for that view on the right. */}
       <div className={classes.tabRow}>
         <ToggleButtonGroup
-          exclusive
           size="small"
           value={view}
           onChange={(_event, value: View | null) => {
@@ -308,7 +307,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
         <div className={classes.spacer} />
         {view === "recent" && (
           <ToggleButtonGroup
-            exclusive
             size="small"
             value={kind}
             onChange={(_event, value: Kind | null) => {

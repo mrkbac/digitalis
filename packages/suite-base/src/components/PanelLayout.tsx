@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { CircularProgress } from "@mui/material";
 import {
   DockviewApi,
   DockviewDidDropEvent,
@@ -67,6 +66,7 @@ import {
   usePanelCatalog,
 } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { CircularProgress } from "@digitalis/suite-base/ui";
 import {
   PANEL_COMPONENT,
   dockviewToLayout,
@@ -82,7 +82,7 @@ import { observeContainerSize } from "@digitalis/suite-base/util/observeContaine
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 import ErrorBoundary from "./ErrorBoundary";
-import { useStyles } from "./PanelLayout.style";
+import classes from "./PanelLayout.module.css";
 import { PanelRemounter } from "./PanelRemounter";
 import { getForeignPanelId } from "./PanelTab";
 import { PanelWindow, PanelWindowContext } from "./PanelWindow";
@@ -611,7 +611,6 @@ function ignoreLayoutChange() {}
 
 /** The current layout; with `onlyPanelId`, just that panel, never writing the saved layout. */
 export default function PanelLayout({ onlyPanelId }: { onlyPanelId?: string }): React.JSX.Element {
-  const { classes } = useStyles();
   const { changePanelLayout } = useCurrentLayoutActions();
   const layoutExists = useCurrentLayoutSelector(selectedLayoutExistsSelector);
   const savedLayout = useCurrentLayoutSelector(selectedLayoutTreeSelector);

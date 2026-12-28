@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { useTheme } from "@mui/material";
 // Import only the TypeScript language: the bare "monaco-editor" entry registers ~80 languages and
 // the CSS/HTML/JSON language services with their workers.
 import "monaco-editor/languages/definitions/typescript/register.js";
@@ -35,6 +34,7 @@ import inScreenshotTests from "@digitalis/suite-base/stories/inScreenshotTests";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
 import { basename } from "@digitalis/suite-base/util/path";
+import { useTheme } from "@digitalis/theme";
 
 import MonacoEditor, { EditorDidMount, EditorWillMount } from "./MonacoEditor";
 import { themes } from "./theme";

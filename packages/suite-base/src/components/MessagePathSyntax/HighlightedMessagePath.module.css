@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.punctuation {
+  color: var(--text-secondary);
+}
+
+.literal {
+  color: #7ee787;
+
+  :global(:where([data-color-mode="light"])) & {
+    color: #017a1e;
+  }
+}
+
+.keyword {
+  color: #d2a8ff;
+
+  :global(:where([data-color-mode="light"])) & {
+    color: #8545d5;
+  }
+}
+
+.variable {
+  color: #ffa657;
+
+  :global(:where([data-color-mode="light"])) & {
+    color: #b14801;
+  }
+}
+
+.modifier {
+  color: #d2a8ff;
+
+  :global(:where([data-color-mode="light"])) & {
+    color: #8545d5;
+  }
+}
+
+.problem {
+  color: var(--error);
+  /* Not only the color: topic names can be reddish too */
+  text-decoration: underline var(--error) 1px;
+  text-underline-offset: 3px;
+}

@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.filterStartAdornment {
+  display: flex;
+}
+
+.filterSearchBar {
+  top: 0;
+  z-index: 1100;
+  padding: 4px;
+  position: sticky;
+  background-color: var(--background-paper);
+}

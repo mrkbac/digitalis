@@ -1,34 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton, Tooltip } from "@mui/material";
 import { type Map as MapLibreMap, NavigationControl } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
-import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@digitalis/suite-base/components/OverlayToolbar";
 import { PanelButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
-import { radius } from "@digitalis/theme";
+import { IconButton, Tooltip } from "@digitalis/suite-base/ui";
 
+import classes from "./MapViewButtons.module.css";
 import { MAP_BUTTONS } from "./buttons";
-
-const useStyles = makeStyles()((theme) => ({
-  // MapLibre's compass button, drawn like the bar's other buttons
-  compass: {
-    // MapLibre's own rules for its corners are as specific as one class more
-    "&& .maplibregl-ctrl.maplibregl-ctrl-group": {
-      margin: 0,
-      background: "none",
-      boxShadow: "none",
-    },
-    "&& button": {
-      width: OVERLAY_TOOLBAR_BUTTON_SIZE,
-      height: OVERLAY_TOOLBAR_BUTTON_SIZE,
-      borderRadius: radius.control,
-      "&:not(:disabled):hover": { backgroundColor: theme.palette.action.hover },
-      "&:focus-visible": { outline: "1px solid currentColor", outlineOffset: -1 },
-    },
-  },
-}));
 
 function ViewButton(props: {
   button: PanelButton;
@@ -51,7 +30,6 @@ function ViewButton(props: {
 
 /** MapLibre's compass, which turns and tilts the map when dragged, inside our bar. */
 function Compass({ map }: { map: MapLibreMap }): React.JSX.Element {
-  const { classes } = useStyles();
   const title = usePanelButtonTitle(MAP_BUTTONS.compass);
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

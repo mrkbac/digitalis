@@ -1,18 +1,19 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton, Tooltip } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
+import cx from "clsx";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { IconButton, Tooltip } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { useTheme } from "@digitalis/theme";
 import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
-import { useStyles } from "./Watch.style";
+import classes from "./Watch.module.css";
 import { HISTORY_SIZE, WatchStore, historyValues } from "./WatchStore";
 import { WatchTree } from "./WatchTree";
 import { WATCH_BUTTONS } from "./buttons";
@@ -72,7 +73,6 @@ function PathEditor({
   schema: Schema;
   onDone: (paths: string[] | undefined) => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const [path, setPathState] = useState(initialPath);
   // Picking a suggestion with Enter updates the path during that same key event
   const pathRef = useRef(initialPath);
@@ -268,7 +268,6 @@ export const WatchRowView = memo(function WatchRowViewInner({
   onDropRow,
 }: Props): React.JSX.Element {
   const { t } = useTranslation("watch");
-  const { classes, cx } = useStyles();
   const theme = useTheme();
   const actionButtons = [
     {
@@ -465,7 +464,7 @@ export const WatchRowView = memo(function WatchRowViewInner({
     <>
       <div
         ref={setRoot}
-        className={cx(classes.row, { [classes.dropTarget]: isDropTarget })}
+        className={cx(classes.row, isDropTarget && classes.dropTarget)}
         data-testid="watch-row"
         data-expandable="false"
         data-expanded={expanded}
@@ -503,7 +502,7 @@ export const WatchRowView = memo(function WatchRowViewInner({
             <span
               role="button"
               tabIndex={0}
-              className={cx(classes.name, { [classes.invalid]: invalid })}
+              className={cx(classes.name, invalid && classes.invalid)}
               onClick={() => {
                 onAction("openInPlot", row.id);
               }}

@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Chip, IconButton, Typography } from "@mui/material";
-import { useSnackbar } from "notistack";
+import cx from "clsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useStylesPanelLogs } from "@digitalis/suite-base/components/PanelLogs.style";
+import classes from "@digitalis/suite-base/components/PanelLogs.module.css";
 import { PanelLog, PanelLogLevel, PanelLogsProps } from "@digitalis/suite-base/components/types";
 import { MAX_HEIGHT, MIN_HEIGHT } from "@digitalis/suite-base/constants/panelLogs";
+import { Chip, IconButton, Typography } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { ClearAllIcon, CloseIcon, CopyIcon, DragIcon } from "@digitalis/theme/src/icons";
 
 /** Most severe first, the order the filter chips are shown in. */
@@ -30,9 +31,7 @@ export default function PanelLogs({
   initialHeight = MAX_HEIGHT,
   onHeightChange,
 }: PanelLogsProps): React.ReactElement {
-  const { classes, cx } = useStylesPanelLogs();
   const { t } = useTranslation("panelLogs");
-  const { enqueueSnackbar } = useSnackbar();
   const [height, setHeight] = useState(initialHeight);
   const [isDragging, setIsDragging] = useState(false);
   const [hiddenLevels, setHiddenLevels] = useState<ReadonlySet<PanelLogLevel>>(new Set());
@@ -116,9 +115,9 @@ export default function PanelLogs({
 
   const copyLogs = useCallback(() => {
     navigator.clipboard.writeText(visibleLogs.map(formatLog).join("\n")).catch(() => {
-      enqueueSnackbar(t("copyFailed"), { variant: "error" });
+      showToast(t("copyFailed"), { variant: "error" });
     });
-  }, [enqueueSnackbar, t, visibleLogs]);
+  }, [t, visibleLogs]);
 
   // Keep the newest entry in view unless the user scrolled up to read older ones.
   useLayoutEffect(() => {

@@ -94,7 +94,7 @@ describe("CompareDialog", () => {
     });
 
     expect(screen.getAllByLabelText("Recording name")).toHaveLength(2);
-    const chips = [...document.querySelectorAll(".MuiChip-label")].map((chip) => chip.textContent);
+    const chips = [...document.querySelectorAll(".ui-Chip-label")].map((chip) => chip.textContent);
     expect(chips).toEqual(["b.mcap", "b2.mcap", "c.mcap"]);
   });
 
@@ -239,7 +239,7 @@ describe("CompareDialog", () => {
     await pickElsewhere(1, "ws", "ws://localhost:8765");
 
     expect(screen.getByText(/can't be compared/)).toBeTruthy();
-    expect(document.querySelectorAll(".MuiChip-label")).toHaveLength(0);
+    expect(document.querySelectorAll(".ui-Chip-label")).toHaveLength(0);
   });
 
   it("refuses a live connection whose URL ends in .mcap", async () => {
@@ -250,7 +250,7 @@ describe("CompareDialog", () => {
     await pickElsewhere(1, "ws", "ws://localhost:8765/live.mcap");
 
     expect(screen.getByText(/can't be compared/)).toBeTruthy();
-    expect(document.querySelectorAll(".MuiChip-label")).toHaveLength(0);
+    expect(document.querySelectorAll(".ui-Chip-label")).toHaveLength(0);
   });
 
   it("adds a catalog recording to its row without opening it or its layout", async () => {
@@ -271,7 +271,7 @@ describe("CompareDialog", () => {
 
     expect(useAppLaunch.getState().url).toBeUndefined();
     expect(selection.selectSource).not.toHaveBeenCalled();
-    const chips = [...document.querySelectorAll(".MuiChip-label")].map((chip) => chip.textContent);
+    const chips = [...document.querySelectorAll(".ui-Chip-label")].map((chip) => chip.textContent);
     expect(chips).toEqual(["a.mcap"]);
   });
 
@@ -373,7 +373,7 @@ describe("CompareDialog", () => {
     });
 
     expect(screen.getByText(/different cookie setting/)).toBeTruthy();
-    const chips = [...document.querySelectorAll(".MuiChip-label")].map((chip) => chip.textContent);
+    const chips = [...document.querySelectorAll(".ui-Chip-label")].map((chip) => chip.textContent);
     expect(chips).toEqual(["race.mcap"]);
   });
 
@@ -384,7 +384,7 @@ describe("CompareDialog", () => {
     });
     await pickElsewhere(1, "remote", "https://example.com/run,1.mcap");
 
-    const chips = [...document.querySelectorAll(".MuiChip-label")].map((chip) => chip.textContent);
+    const chips = [...document.querySelectorAll(".ui-Chip-label")].map((chip) => chip.textContent);
     expect(chips).toEqual(["run,1.mcap"]);
     expect(screen.queryByText(/can't be compared/)).toBeNull();
   });

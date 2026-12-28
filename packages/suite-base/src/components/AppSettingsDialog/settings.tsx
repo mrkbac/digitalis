@@ -5,23 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  Autocomplete,
-  Checkbox,
-  Divider,
-  FormControl,
-  FormControlLabel,
-  FormHelperText,
-  FormLabel,
-  MenuItem,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  ToggleButtonGroupProps,
-} from "@mui/material";
 import { MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 import { useStore } from "zustand";
 
 import { filterMap } from "@digitalis/den/collection";
@@ -45,6 +30,20 @@ import {
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
 import {
+  Autocomplete,
+  Checkbox,
+  Divider,
+  FormControl,
+  FormControlLabel,
+  FormHelperText,
+  FormLabel,
+  MenuItem,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  ToggleButtonGroupProps,
+} from "@digitalis/suite-base/ui";
+import {
   formatTime,
   guessTimezone,
   timezoneAbbreviation,
@@ -54,26 +53,9 @@ import { parseTailscaleServer, tailscaleServer } from "@digitalis/suite-base/uti
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 import { ComputerIcon, DarkModeIcon, LightModeIcon } from "@digitalis/theme/src/icons";
 
-const MESSAGE_RATES = [1, 3, 5, 10, 15, 20, 30, 60];
+import classes from "./settings.module.css";
 
-const useStyles = makeStyles()((theme) => ({
-  checkbox: {
-    "&.MuiCheckbox-root": {
-      paddingTop: 0,
-    },
-  },
-  formControlLabel: {
-    "&.MuiFormControlLabel-root": {
-      alignItems: "start",
-    },
-  },
-  toggleButton: {
-    display: "flex !important",
-    flexDirection: "column",
-    gap: theme.spacing(0.75),
-    lineHeight: "1 !important",
-  },
-}));
+const MESSAGE_RATES = [1, 3, 5, 10, 15, 20, 30, 60];
 
 function formatTimezone(name: string) {
   const zoneAbbr = timezoneAbbreviation(name);
@@ -87,7 +69,6 @@ function formatTimezone(name: string) {
 }
 
 export function ColorSchemeSettings(): React.JSX.Element {
-  const { classes } = useStyles();
   const [colorScheme = "system", setColorScheme] = useAppConfigurationValue<string>(
     AppSetting.COLOR_SCHEME,
   );
@@ -109,7 +90,6 @@ export function ColorSchemeSettings(): React.JSX.Element {
         color="primary"
         size="small"
         fullWidth
-        exclusive
         value={colorScheme}
         onChange={handleChange}
       >
@@ -132,7 +112,6 @@ export function CompactPanelsSettings(): React.JSX.Element {
   const [enabled = false, setEnabled] = useAppConfigurationValue<boolean>(
     AppSetting.COMPACT_PANELS,
   );
-  const { classes } = useStyles();
 
   return (
     <Stack>
@@ -214,6 +193,7 @@ export function TimezoneSettings(): React.ReactElement {
         {...backClosesList}
         options={allItems.includes(selectedItem) ? allItems : [...allItems, selectedItem]}
         value={selectedItem}
+        getOptionDisabled={(option) => option.divider === true}
         renderOption={({ key: _muiKey, ...props }, option: Option) =>
           option.divider === true ? (
             <Divider key={option.key} />
@@ -251,7 +231,6 @@ export function TimeFormat({
         size="small"
         orientation={orientation}
         fullWidth
-        exclusive
         value={timeFormat}
         onChange={(_, value?: TimeDisplayMethod) => value != undefined && void setTimeFormat(value)}
       >
@@ -421,14 +400,7 @@ export function StepSize(): React.ReactElement {
         slotProps={{
           input: {
             type: "number",
-            sx: {
-              "& input::-webkit-outer-spin-button, & input::-webkit-inner-spin-button": {
-                display: "none",
-              },
-              "& input[type=number]": {
-                MozAppearance: "textfield",
-              },
-            },
+            className: classes.noSpinButtons,
           },
         }}
         error={isStepSizeInvalid}

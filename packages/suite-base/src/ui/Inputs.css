@@ -1,0 +1,319 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-InputBase {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+    box-sizing: border-box;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum", "calt" 0;
+    font-weight: var(--weight-regular);
+    font-size: var(--font-reading);
+    line-height: 1.4375em;
+    letter-spacing: 0;
+    cursor: text;
+
+    &.ui-disabled {
+      color: var(--text-disabled);
+      cursor: default;
+    }
+  }
+
+  .ui-InputBase-input {
+    display: block;
+    box-sizing: content-box;
+    width: 100%;
+    min-width: 0;
+    height: 1.4375em;
+    margin: 0;
+    padding: 4px 0 5px;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: currentcolor;
+    font: inherit;
+    font-feature-settings: inherit;
+    letter-spacing: inherit;
+    -webkit-tap-highlight-color: transparent;
+
+    &::placeholder {
+      color: currentcolor;
+      opacity: 0.6;
+    }
+
+    &:invalid {
+      box-shadow: none;
+    }
+
+    &::-webkit-search-decoration {
+      appearance: none;
+    }
+
+    &:disabled {
+      opacity: 1;
+      -webkit-text-fill-color: var(--text-disabled);
+    }
+
+    .ui-InputBase-sizeSmall > & {
+      height: 16px;
+      min-height: 16px;
+      font-size: var(--font-base);
+      line-height: 16px;
+    }
+  }
+
+  .ui-InputBase-multiline {
+    padding: 4px 0 5px;
+
+    &.ui-InputBase-sizeSmall {
+      padding-top: 1px;
+    }
+
+    > .ui-InputBase-input {
+      --line: 1.4375em;
+
+      height: auto;
+      min-height: calc(var(--min-lines) * var(--line));
+      max-height: calc(var(--max-lines) * var(--line));
+      padding: 0;
+      overflow-y: auto;
+      resize: none;
+      field-sizing: content;
+    }
+
+    &.ui-InputBase-sizeSmall > .ui-InputBase-input {
+      --line: 16px;
+    }
+  }
+
+  .ui-Input,
+  .ui-FilledInput,
+  .ui-OutlinedInput {
+    border-radius: var(--radius-control);
+
+    &.ui-InputBase-adornedStart {
+      padding-inline-start: 10px;
+    }
+
+    &.ui-InputBase-adornedEnd {
+      padding-inline-end: 10px;
+    }
+
+    &.ui-InputBase-sizeSmall {
+      &.ui-InputBase-adornedStart {
+        padding-inline-start: 8px;
+      }
+
+      &.ui-InputBase-adornedEnd {
+        padding-inline-end: 8px;
+      }
+    }
+  }
+
+  .ui-Input,
+  .ui-FilledInput {
+    > .ui-InputBase-input {
+      padding: 8px 9px;
+    }
+
+    &:is(.ui-focused, :focus-within) {
+      background-color: var(--action-focus);
+    }
+
+    &.ui-error {
+      background-color: var(--error-hover);
+    }
+
+    &.ui-error:is(.ui-focused, :focus-within) {
+      background-color: var(--error-focus);
+    }
+  }
+
+  /* `:where`, so that a Select's and an Autocomplete's own padding wins */
+  .ui-Input:where(.ui-InputBase-sizeSmall) > .ui-InputBase-input {
+    padding: 6px 8px;
+  }
+
+  .ui-Input:hover {
+    background-color: var(--action-hover);
+  }
+
+  .ui-FilledInput {
+    background-color: var(--input-fill);
+    transition: background-color var(--duration-quick) var(--ease-out);
+
+    @media (hover: hover) {
+      &:hover:not(:focus-within, .ui-error, .ui-disabled) {
+        background-color: var(--input-fill-hover);
+      }
+    }
+
+    /* The tint alone is too faint to find the field again with the keyboard */
+    &:has(:focus-visible) {
+      outline: 1px solid var(--primary);
+      outline-offset: -1px;
+    }
+
+    &.ui-disabled {
+      background-color: var(--action-disabled-background);
+      opacity: 0.5;
+    }
+
+    &.ui-InputBase-multiline {
+      padding: 16px 12px 17px;
+
+      &.ui-InputBase-sizeSmall {
+        padding-block: 8px 9px;
+      }
+    }
+  }
+
+  /* Focus is a thin line with a soft halo, which shows without a heavy frame. */
+  .ui-OutlinedInput {
+    transition: box-shadow var(--duration-quick) ease;
+
+    /* Not a border, so that a field is as high as a button */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 1px solid var(--input-border);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    > .ui-InputBase-input {
+      padding: 8px 10px;
+    }
+
+    &:where(.ui-InputBase-sizeSmall) > .ui-InputBase-input {
+      padding: 6px 8px;
+    }
+
+    @media (hover: hover) {
+      &:hover::after {
+        border-color: var(--text-primary);
+      }
+    }
+
+    &:is(.ui-focused, :focus-within) {
+      box-shadow: 0 0 0 3px var(--focus-halo);
+
+      &::after {
+        border-color: var(--primary);
+      }
+    }
+
+    &.ui-error::after {
+      border-color: var(--error);
+    }
+
+    &.ui-disabled::after {
+      border-color: var(--action-disabled);
+    }
+
+    &.ui-InputBase-multiline {
+      padding: 16.5px 14px;
+
+      &.ui-InputBase-sizeSmall {
+        padding-block: 8.5px;
+      }
+    }
+  }
+
+  .ui-InputAdornment {
+    display: flex;
+    align-items: center;
+    max-height: 2em;
+    color: var(--action-active);
+    white-space: nowrap;
+  }
+
+  .ui-FormControl {
+    display: inline-flex;
+    flex-direction: column;
+    position: relative;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    vertical-align: top;
+  }
+
+  .ui-FormLabel {
+    display: block;
+    position: relative;
+    max-width: 100%;
+    margin-bottom: 4px;
+    padding: 2.6px 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum", "calt" 0;
+    font-weight: var(--weight-regular);
+    font-size: var(--font-base);
+    line-height: 1.4375em;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+
+    .ui-TextField > & {
+      white-space: nowrap;
+    }
+
+    .ui-FormControl:focus-within > & {
+      color: var(--primary);
+    }
+
+    &.ui-error {
+      color: var(--error);
+    }
+
+    &.ui-disabled {
+      color: var(--text-disabled);
+    }
+  }
+
+  .ui-FormHelperText {
+    margin: 3px 0 0;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum", "calt" 0;
+    font-weight: var(--weight-regular);
+    font-size: var(--font-small);
+    line-height: 16px;
+    letter-spacing: 0;
+    text-align: left;
+
+    .ui-InputBase-sizeSmall + & {
+      margin-top: 4px;
+    }
+
+    &.ui-disabled {
+      color: var(--text-disabled);
+    }
+
+    &.ui-error {
+      color: var(--error);
+    }
+  }
+
+  .ui-FormControlLabel {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 16px;
+    margin-left: -11px;
+    vertical-align: middle;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &.ui-disabled {
+      cursor: default;
+
+      .ui-Typography {
+        color: var(--text-disabled);
+      }
+    }
+  }
+}

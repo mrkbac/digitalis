@@ -12,11 +12,9 @@ import {
   fromSec,
   Time,
 } from "@foxglove/rostime";
-import { Fade, PopperProps, Tooltip } from "@mui/material";
+import cx from "clsx";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
-import { useLatest } from "@digitalis/hooks";
 import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
 import { CompareTimelineOverlay } from "@digitalis/suite-base/components/Compare/CompareTimelineOverlay";
 import {
@@ -42,9 +40,9 @@ import {
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { Tooltip } from "@digitalis/suite-base/ui";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
 
 import { EventsOverlay } from "./EventsOverlay";
 import { PanelTimeRangeOverlay } from "./PanelTimeRangeOverlay";
@@ -53,6 +51,7 @@ import { usePinnedState } from "./PinnedState/usePinnedState";
 import PlaybackBarHoverTicks from "./PlaybackBarHoverTicks";
 import { PlaybackControlsTooltipContent } from "./PlaybackControlsTooltipContent";
 import { ProgressPlot } from "./ProgressPlot";
+import classes from "./Scrubber.module.css";
 import Slider, { HoverOverEvent } from "./Slider";
 import { TrimRangeOverlay } from "./TrimRange";
 import { useScrubPreview } from "./useScrubPreview";
@@ -60,60 +59,6 @@ import { useScrubPreview } from "./useScrubPreview";
 // Only loads with a pinned state
 const StateTrack = lazy(async () => ({
   default: (await import("./PinnedState/StateTrack")).StateTrack,
-}));
-
-type PopperInstance = PopperProps["popperRef"] extends React.Ref<infer T> | undefined ? T : never;
-
-const TRACK_HEIGHT = 6;
-
-const useStyles = makeStyles()((theme) => ({
-  marker: {
-    backgroundColor: theme.palette.text.primary,
-    position: "absolute",
-    top: "calc(50% - 9px)",
-    left: "100%",
-    height: 18,
-    borderRadius: 2,
-    width: 4,
-    transform: "translate(-50%, 0)",
-    // Keeps the playhead apart from the played part beside it
-    boxShadow: `0 0 0 2px ${theme.palette.background.side}`,
-    transition: `scale ${duration.base}ms ${EASE_OUT}`,
-    "*:hover > * > &": { scale: "1.25" },
-    [NO_MOTION]: { transition: "none" },
-  },
-  // Rounds the start of the played part, which a scaled box can't do itself
-  playedClip: {
-    position: "absolute",
-    width: "100%",
-    height: TRACK_HEIGHT,
-    borderRadius: TRACK_HEIGHT / 2,
-    overflow: "hidden",
-    pointerEvents: "none",
-  },
-  // Scales rather than resizes: a tick changes no layout.
-  played: {
-    height: "100%",
-    transformOrigin: "left",
-    willChange: "transform",
-    backgroundColor: theme.palette.time.now,
-  },
-  loaded: {
-    height: TRACK_HEIGHT,
-    borderRadius: TRACK_HEIGHT / 2,
-    overflow: "hidden",
-  },
-  track: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: TRACK_HEIGHT,
-    borderRadius: TRACK_HEIGHT / 2,
-    backgroundColor: theme.palette.action.focus,
-  },
-  trackDisabled: {
-    opacity: theme.palette.action.disabledOpacity,
-  },
 }));
 
 const selectHasStartTime = (ctx: MessagePipelineContext) => selectStartTime(ctx) != undefined;
@@ -138,7 +83,6 @@ type PlayheadSliderProps = {
  * the playhead and not the whole scrubber with its tooltip and overlays.
  */
 function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
-  const { classes } = useStyles();
   const { hasPlayedFill } = props;
 
   const startTime = useMessagePipeline(selectStartTime);
@@ -163,7 +107,7 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
         </>
       );
     },
-    [classes.marker, classes.played, classes.playedClip, hasPlayedFill],
+    [hasPlayedFill],
   );
 
   const durationSec = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
@@ -197,7 +141,6 @@ function LoadedRanges(): React.JSX.Element {
 
 export default function Scrubber(props: Props): React.JSX.Element {
   const { onSeek } = props;
-  const { classes, cx } = useStyles();
 
   const [hoverComponentId] = useState<string>(() => randomUUID());
   const postBroadcast = usePostBroadcast();
@@ -217,7 +160,6 @@ export default function Scrubber(props: Props): React.JSX.Element {
     state: PinnedStateInfo | undefined;
   };
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | undefined>();
-  const latestHoverInfo = useLatest(hoverInfo);
   const thumbnail = useScrubPreview(hoverInfo?.stamp);
 
   const pinnedState = usePinnedState();
@@ -276,47 +218,15 @@ export default function Scrubber(props: Props): React.JSX.Element {
   // Clean up the hover value when we are unmounted -- important for storybook.
   useEffect(() => onHoverOut, [onHoverOut]);
 
-  const popperRef = React.useRef<PopperInstance>(null);
-
-  const isHovered = hoverInfo != undefined;
-  const popperProps: Partial<PopperProps> = useMemo(
+  // At the pointer. A new object for each move and preview, so that the tooltip follows.
+  const anchorEl = useMemo(
     () => ({
-      open: isHovered, // Keep the tooltip visible while dragging even when the mouse is outside the playback bar
-      popperRef,
-      modifiers: [
-        {
-          name: "computeStyles",
-          options: {
-            gpuAcceleration: false, // Fixes hairline seam on arrow in chrome.
-          },
-        },
-        {
-          name: "offset",
-          options: {
-            // Offset popper to hug the track better.
-            offset: [0, 4],
-          },
-        },
-      ],
-      anchorEl: {
-        getBoundingClientRect: () => {
-          return new DOMRect(
-            latestHoverInfo.current?.clientX ?? 0,
-            latestHoverInfo.current?.clientY ?? 0,
-            0,
-            0,
-          );
-        },
-      },
+      getBoundingClientRect: () =>
+        new DOMRect(hoverInfo?.clientX ?? 0, hoverInfo?.clientY ?? 0, 0, 0),
     }),
-    [isHovered, latestHoverInfo],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hoverInfo, thumbnail],
   );
-
-  useEffect(() => {
-    if (popperRef.current != undefined) {
-      void popperRef.current.update();
-    }
-  }, [hoverInfo, thumbnail]);
 
   return (
     <Tooltip
@@ -333,8 +243,12 @@ export default function Scrubber(props: Props): React.JSX.Element {
       }
       placement="top"
       disableInteractive
-      slots={{ transition: Fade }}
-      slotProps={{ transition: { timeout: 0 }, popper: popperProps }}
+      instant
+      anchorEl={anchorEl}
+      // Hugs the track
+      offset={4}
+      // Also while dragging outside of the playback bar
+      open={hoverInfo != undefined}
     >
       <Stack
         direction="row"
@@ -343,7 +257,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
         position="relative"
         style={{ height: 32 }}
       >
-        <div className={cx(classes.track, { [classes.trackDisabled]: !hasStartTime })} />
+        <div className={cx(classes.track, !hasStartTime && classes.trackDisabled)} />
         <Stack position="absolute" flex="auto" fullWidth className={classes.loaded}>
           <LoadedRanges />
           {shownState && (

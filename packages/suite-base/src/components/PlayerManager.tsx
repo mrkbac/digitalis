@@ -15,7 +15,6 @@
 //   You may not use this file except in compliance with the License.
 
 import * as _ from "lodash-es";
-import { useSnackbar } from "notistack";
 import {
   PropsWithChildren,
   useCallback,
@@ -67,6 +66,7 @@ import {
 import UserScriptPlayer from "@digitalis/suite-base/players/UserScriptPlayer";
 import { Player } from "@digitalis/suite-base/players/types";
 import { UserScripts } from "@digitalis/suite-base/types/panels";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { updateAppURLState } from "@digitalis/suite-base/util/appURLState";
 import {
   Recording,
@@ -235,8 +235,6 @@ export default function PlayerManager(
     });
   }, [player, userScripts, isLayoutLoading]);
 
-  const { enqueueSnackbar } = useSnackbar();
-
   const [selectedSource, setSelectedSource] = useState<IDataSourceFactory | undefined>();
   const [selectedRecordings, setSelectedRecordings] = useState<readonly Recording[] | undefined>();
   const [selectedRemoteFile, setSelectedRemoteFile] = useState<RemoteFileSelection | undefined>();
@@ -314,7 +312,7 @@ export default function PlayerManager(
         (source) => (source.id === sourceId || source.legacyIds?.includes(sourceId)) ?? false,
       );
       if (!foundSource) {
-        enqueueSnackbar(`Unknown data source: ${sourceId}`, {
+        showToast(`Unknown data source: ${sourceId}`, {
           variant: "warning",
         });
         return;
@@ -351,7 +349,7 @@ export default function PlayerManager(
           }
         } catch (error) {
           if (!controller.signal.aborted) {
-            enqueueSnackbar(toError(error).message, { variant: "error" });
+            showToast(toError(error).message, { variant: "error" });
           }
           return;
         } finally {
@@ -385,7 +383,7 @@ export default function PlayerManager(
           initialized = await initializePlayer({});
         } catch (error) {
           if (seq === selectionSeq.current) {
-            enqueueSnackbar(toError(error).message, { variant: "error" });
+            showToast(toError(error).message, { variant: "error" });
           }
           return;
         }
@@ -446,7 +444,7 @@ export default function PlayerManager(
             }
           } catch (error) {
             log.error(error);
-            enqueueSnackbar(`Could not open the sample layout: ${String(error)}`, {
+            showToast(`Could not open the sample layout: ${String(error)}`, {
               variant: "error",
             });
           }
@@ -455,7 +453,7 @@ export default function PlayerManager(
       }
 
       if (!args) {
-        enqueueSnackbar("Unable to initialize player: no args", {
+        showToast("Unable to initialize player: no args", {
           variant: "error",
         });
         return;
@@ -475,7 +473,7 @@ export default function PlayerManager(
             return;
           }
           if (!handle) {
-            enqueueSnackbar(
+            showToast(
               `${linkedName} isn't a live session this browser saved, or a file in a catalog folder it can still read. Open the file or its folder from the start page.`,
               { variant: "error" },
             );
@@ -642,16 +640,16 @@ export default function PlayerManager(
           }
         }
 
-        enqueueSnackbar("Unable to initialize player", { variant: "error" });
+        showToast("Unable to initialize player", { variant: "error" });
       } catch (error) {
         transport?.dispose?.();
         // A superseded selection (closed or replaced meanwhile) shouldn't surface its error
         if (seq === selectionSeq.current) {
-          enqueueSnackbar(toError(error).message, { variant: "error" });
+          showToast(toError(error).message, { variant: "error" });
         }
       }
     },
-    [playerSources, enqueueSnackbar, isMounted, addRecent, layoutManager, setSelectedLayoutId],
+    [playerSources, isMounted, addRecent, layoutManager, setSelectedLayoutId],
   );
 
   // Opening from what the user did (a menu, the open page, a recent, a link): a source picked for
@@ -673,10 +671,10 @@ export default function PlayerManager(
   // Select a recent entry by id
   // necessary to pull out callback creation to avoid capturing the initial player in closure context
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const selectRecent = useCallback(
-    createSelectRecentCallback(recents, selectSource, enqueueSnackbar),
-    [recents, enqueueSnackbar, selectSource],
-  );
+  const selectRecent = useCallback(createSelectRecentCallback(recents, selectSource), [
+    recents,
+    selectSource,
+  ]);
 
   // After a reload, reopen the file this tab had open. The URL takes precedence (ds=...).
   // Reads the latest openSource: a data loader's source shows up once extensions have loaded.
@@ -829,13 +827,12 @@ export default function PlayerManager(
 function createSelectRecentCallback(
   recents: RecentRecord[],
   selectSource: (sourceId: string, dataSourceArgs: DataSourceArgs) => Promise<unknown>,
-  enqueueSnackbar: ReturnType<typeof useSnackbar>["enqueueSnackbar"],
 ) {
   return async (recentId: string): Promise<void> => {
     // find the recent from the list and initialize
     const foundRecent = recents.find((value) => value.id === recentId);
     if (!foundRecent) {
-      enqueueSnackbar(`Failed to restore recent: ${recentId}`, {
+      showToast(`Failed to restore recent: ${recentId}`, {
         variant: "error",
       });
       return;

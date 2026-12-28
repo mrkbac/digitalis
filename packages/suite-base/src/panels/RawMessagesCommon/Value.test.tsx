@@ -40,16 +40,6 @@ vi.mock("./HighlightedValue", () => ({
   ),
 }));
 
-vi.mock("./index.style", () => ({
-  useStylesValue: () => ({
-    classes: {
-      root: "mock-root",
-      hoverActions: "mock-hover-actions",
-    },
-    cx: (...args: string[]) => args.join(" "),
-  }),
-}));
-
 const createDefaultProps = (overrides?: Partial<PropsValue>): PropsValue => ({
   arrLabel: "",
   basePath: "/topic",

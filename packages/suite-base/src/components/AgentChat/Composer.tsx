@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ButtonBase, IconButton, InputBase, Tooltip, Typography } from "@mui/material";
-import { useForkRef } from "@mui/material/utils";
-import { useSnackbar } from "notistack";
+import cx from "clsx";
 import {
   Dispatch,
   ReactElement,
@@ -14,11 +12,18 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import {
+  ButtonBase,
+  IconButton,
+  InputBase,
+  Tooltip,
+  Typography,
+  useForkRef,
+} from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { fontSize } from "@digitalis/theme";
 import {
   AddBookmarkIcon,
   AddImageIcon,
@@ -28,6 +33,7 @@ import {
   StopIcon,
 } from "@digitalis/theme/src/icons";
 
+import classes from "./Composer.module.css";
 import { ContextMeter } from "./ContextMeter";
 import {
   applySuggestion,
@@ -43,64 +49,6 @@ const MAX_IMAGE_SIDE = 1568;
 const MAX_IMAGES = 10;
 /** Files larger than this are refused before decoding, which happens at full size. */
 const MAX_IMAGE_BYTES = 30e6;
-
-const useStyles = makeStyles()((theme) => ({
-  footer: {
-    position: "relative",
-    padding: theme.spacing(0.75, 1),
-    borderTop: `1px solid ${theme.palette.divider}`,
-  },
-  box: {
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.background.paper,
-    "&:focus-within": { borderColor: theme.palette.primary.main },
-  },
-  dragging: { borderColor: theme.palette.primary.main, borderStyle: "dashed" },
-  // One row: the text grows upwards, the buttons stay on its last line.
-  input: { flex: 1, padding: theme.spacing(0.5, 0.75), fontSize: theme.typography.body2.fontSize },
-  row: {
-    display: "flex",
-    alignItems: "flex-end",
-    gap: theme.spacing(0.25),
-    padding: theme.spacing(0.25, 0.5),
-  },
-  images: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: theme.spacing(0.75),
-    padding: theme.spacing(1),
-  },
-  thumb: {
-    position: "relative",
-    width: 56,
-    height: 56,
-    borderRadius: theme.shape.borderRadius,
-    overflow: "hidden",
-    border: `1px solid ${theme.palette.divider}`,
-    "& img": { width: "100%", height: "100%", objectFit: "cover", display: "block" },
-  },
-  remove: {
-    position: "absolute",
-    top: 2,
-    right: 2,
-    padding: 1,
-    backgroundColor: theme.palette.background.paper,
-    "&:hover": { backgroundColor: theme.palette.background.paper },
-  },
-  removeIcon: { fontSize: fontSize.base },
-  listening: { color: theme.palette.error.main },
-  queued: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(0.25, 0.5, 0.25, 1),
-    marginBottom: theme.spacing(0.5),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.action.hover,
-  },
-  queuedText: { flex: 1, minWidth: 0, justifyContent: "flex-start", textAlign: "start" },
-}));
 
 /** ↑ in an empty box brings back the last question; anything else keeps the box as it is. */
 export function recall(draft: string, lastQuestion: string | undefined): string | undefined {
@@ -265,11 +213,9 @@ export function Composer({
   onNewChat: () => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes, cx } = useStyles();
   const [dragging, setDragging] = useState(false);
-  const { enqueueSnackbar } = useSnackbar();
   const dictation = useDictation(draft, onDraftChange, (error) => {
-    enqueueSnackbar(t("dictationFailed", { error }), { variant: "warning" });
+    showToast(t("dictationFailed", { error }), { variant: "warning" });
   });
   const text = draft.trim();
 
@@ -333,11 +279,11 @@ export function Composer({
       );
       const failed = results.length - read.length;
       if (failed > 0) {
-        enqueueSnackbar(t("imageFailed", { count: failed }), { variant: "warning" });
+        showToast(t("imageFailed", { count: failed }), { variant: "warning" });
       }
       onImagesChange((current) => [...current, ...read].slice(0, MAX_IMAGES));
       if (images.length + read.length > MAX_IMAGES) {
-        enqueueSnackbar(t("tooManyImages", { count: MAX_IMAGES }), { variant: "warning" });
+        showToast(t("tooManyImages", { count: MAX_IMAGES }), { variant: "warning" });
       }
     });
     return true;
@@ -398,7 +344,7 @@ export function Composer({
         </div>
       ))}
       <div
-        className={cx(classes.box, { [classes.dragging]: dragging })}
+        className={cx(classes.box, dragging && classes.dragging)}
         onDragOver={(event) => {
           if (onImagesChange && event.dataTransfer.types.includes("Files")) {
             event.preventDefault();
@@ -546,7 +492,7 @@ export function Composer({
                 size="small"
                 aria-label={dictation.listening ? t("stopDictation") : t("dictate")}
                 aria-pressed={dictation.listening}
-                className={cx({ [classes.listening]: dictation.listening })}
+                className={cx(dictation.listening && classes.listening)}
                 onClick={dictation.toggle}
               >
                 <MicrophoneIcon

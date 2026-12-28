@@ -5,7 +5,7 @@ import React, { type CSSProperties, useRef, useState } from "react";
 
 import { Immutable } from "@digitalis/suite";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
-import { useDeltaOverlayStyles } from "@digitalis/suite-base/panels/shared/DeltaOverlay.style";
+import classes from "@digitalis/suite-base/panels/shared/DeltaOverlay.module.css";
 import { MISSING_VALUE_PLACEHOLDER } from "@digitalis/suite-base/panels/shared/constants";
 import { DELTA_OVERLAY_BUTTONS } from "@digitalis/suite-base/panels/shared/deltaOverlayButtons";
 
@@ -54,7 +54,6 @@ export const DeltaOverlay = React.memo(function DeltaOverlay(
     onRemoveMarkerB,
     style,
   } = props;
-  const { classes } = useDeltaOverlayStyles();
   const overlayRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
     pointerId: number;
@@ -167,7 +166,6 @@ export const DeltaOverlay = React.memo(function DeltaOverlay(
           <PanelIconButton
             button={DELTA_OVERLAY_BUTTONS.removeMarkerA}
             className={classes.removeButton}
-            disableRipple
             data-testid="delta-overlay-remove-marker-a"
             data-delta-overlay-action
             onClick={onRemoveMarkerA}
@@ -192,7 +190,6 @@ export const DeltaOverlay = React.memo(function DeltaOverlay(
           <PanelIconButton
             button={DELTA_OVERLAY_BUTTONS.removeMarkerB}
             className={classes.removeButton}
-            disableRipple
             data-testid="delta-overlay-remove-marker-b"
             data-delta-overlay-action
             onClick={onRemoveMarkerB}

@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.search {
+  padding: 2px 8px;
+  margin-bottom: 4px;
+  border-radius: var(--radius-control);
+  background-color: var(--action-hover);
+  font-size: var(--font-base);
+}
+
+.subheader {
+  line-height: 2.5;
+  background-color: var(--background-paper);
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+  font-weight: var(--weight-strong);
+}
+
+/* The ⋯ button shows on hover and focus, and always on the open row and on touch screens. */
+.row {
+  & :global(.chat-actions) {
+    opacity: 0;
+  }
+
+  &:hover :global(.chat-actions),
+  &:focus-within :global(.chat-actions),
+  & :global(.chat-actions)[aria-expanded='true'] {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    & :global(.chat-actions) {
+      opacity: 1;
+    }
+  }
+}
+
+.rename {
+  padding: 4px 8px;
+}
+
+.danger {
+  color: var(--error);
+
+  & :global(.ui-ListItemIcon) {
+    color: inherit;
+  }
+}

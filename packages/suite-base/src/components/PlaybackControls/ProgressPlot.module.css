@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.loadingIndicator {
+  position: absolute;
+  /* One stripe wider than the track, which clips it: moving it takes no repainting */
+  left: -16px;
+  right: 0;
+  height: 100%;
+  animation: animatedBackground 300ms linear infinite;
+  background-repeat: repeat-x;
+  background-size: 16px 100%;
+  background-image: repeating-linear-gradient(90deg,var(--background-paper),var(--background-paper) 4px,transparent 4px,transparent 8px);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.range {
+  position: absolute;
+  background-color: hsl(from var(--text-secondary) h s calc(l - 25));
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+
+  :global(:where([data-color-mode="light"])) & {
+    background-color: hsl(from var(--text-secondary) h s calc(l + 25));
+  }
+}
+
+@keyframes animatedBackground {
+  to { translate: 16px 0; }
+}

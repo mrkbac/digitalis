@@ -5,20 +5,18 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import cx from "clsx";
 import * as _ from "lodash-es";
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import { HIDDEN_RENDER_INTERVAL_MS } from "@digitalis/suite-base/components/PanelExtensionAdapter/hiddenFrames";
-import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
-import { parseColor, toHex8 } from "@digitalis/suite-base/util/parseColor";
-import { radius } from "@digitalis/theme";
 
 import type { PlotCoordinator } from "./PlotCoordinator";
-import { PlotLegendAddRow, PlotLegendRow, ROW_HEIGHT } from "./PlotLegendRow";
+import classes from "./PlotLegend.module.css";
+import { PlotLegendAddRow, PlotLegendRow } from "./PlotLegendRow";
 import { PlotPath, PlotConfig } from "./utils/config";
 
 const minLegendWidth = 25;
@@ -36,132 +34,6 @@ type Props = Immutable<{
   /** Whether series paths may end in a time-series modifier like `.@derivative` */
   supportsStreamModifiers: boolean;
 }>;
-
-const useStyles = makeStyles<void, "grid" | "floatingAdd">()(
-  ({ palette, spacing }, _params, classes) => ({
-    // Not clipped: the resize handle's hit area reaches over the plot beside the legend. It still
-    // shrinks to leave the plot room, its grid scrolling.
-    root: {
-      display: "flex",
-      minWidth: 0,
-      minHeight: 0,
-    },
-    rootFloating: {
-      pointerEvents: "none",
-      flexDirection: "column",
-      alignItems: "flex-start",
-      justifyContent: "flex-start",
-      position: "absolute",
-      inset: "0 0 0 0",
-      height: "100%",
-      width: "100%",
-      overflow: "hidden",
-      zIndex: 1000,
-      padding: spacing(1.5, 4, 4, 4),
-      paddingTop: `calc(${spacing(1.5)} + ${PANEL_FLOATING_TOOLBAR_HEIGHT})`,
-
-      [`.${classes.grid}`]: {
-        pointerEvents: "auto",
-        flex: "0 1 auto",
-        width: "max-content",
-        maxHeight: "100%",
-        borderRadius: radius.control,
-        gridTemplateColumns: "auto repeat(2, minmax(max-content, auto)) auto",
-        backgroundColor: toHex8(parseColor(palette.background.paper).alpha(0.92)),
-        border: `1px solid ${palette.divider}`,
-        boxShadow: palette.elevation.float,
-      },
-      [`&:hover .${classes.floatingAdd}, &:focus-within .${classes.floatingAdd}`]: {
-        opacity: 1,
-        pointerEvents: "auto",
-      },
-    },
-    // Below the series rather than one of their rows, so that it comes and goes without the legend
-    // changing its size
-    floatingAdd: {
-      display: "flex",
-      flex: "none",
-      maxWidth: "100%",
-      marginTop: spacing(0.5),
-      borderRadius: radius.control,
-      backgroundColor: palette.background.paper,
-      border: `1px solid ${palette.divider}`,
-      boxShadow: palette.elevation.float,
-      opacity: 0,
-      pointerEvents: "none",
-      // Keeps the pointer on the legend while it crosses the gap
-      position: "relative",
-      "&::before": {
-        content: "''",
-        position: "absolute",
-        insetInline: 0,
-        bottom: "100%",
-        height: spacing(0.75),
-      },
-    },
-    rootLeft: {
-      alignItems: "flex-start",
-      maxWidth: "80%",
-      paddingTop: PANEL_FLOATING_TOOLBAR_HEIGHT,
-
-      [`.${classes.grid}`]: {
-        overflow: "auto",
-        height: "100%",
-        alignContent: "flex-start",
-      },
-    },
-    rootTop: {
-      flexDirection: "column",
-      maxHeight: "80%",
-      paddingTop: PANEL_FLOATING_TOOLBAR_HEIGHT,
-    },
-    grid: {
-      alignItems: "center",
-      display: "grid",
-      gridTemplateColumns: "auto repeat(2, minmax(max-content, 1fr)) auto",
-      gridAutoRows: ROW_HEIGHT,
-      width: "100%",
-      columnGap: 1,
-      overflow: "auto",
-      justifyItems: "flex-start",
-    },
-    dragHandle: {
-      position: "relative",
-      zIndex: 1,
-      flex: "none",
-      userSelect: "none",
-      touchAction: "none",
-      border: `0px solid ${palette.action.hover}`,
-
-      "&:hover, &:active": {
-        borderColor: palette.action.selected,
-      },
-      // A wider invisible hit area around the thin line, wider still for a finger
-      "&::before": {
-        content: "''",
-        position: "absolute",
-      },
-    },
-    dragHandleLeft: {
-      marginLeft: spacing(-0.75),
-      cursor: "ew-resize",
-      borderRightWidth: 2,
-      height: "100%",
-      width: 4,
-      "&::before": { inset: "0 -6px" },
-      "@media (pointer: coarse)": { "&::before": { inset: "0 -12px" } },
-    },
-    dragHandleTop: {
-      marginTop: spacing(-0.75),
-      cursor: "ns-resize",
-      borderBottomWidth: 2,
-      width: "100%",
-      height: 4,
-      "&::before": { inset: "-6px 0" },
-      "@media (pointer: coarse)": { "&::before": { inset: "-12px 0" } },
-    },
-  }),
-);
 
 const emptyPaths: string[] = [];
 
@@ -187,7 +59,6 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
       gridRef.current.scrollLeft = 0;
     }
   }, []);
-  const { classes, cx } = useStyles();
 
   // The pointer that drags the handle, while it does
   const dragStart = useRef<{ pointerId: number; x: number; y: number; sidebarDimension: number }>(
@@ -332,11 +203,12 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
 
   return (
     <div
-      className={cx(classes.root, {
-        [classes.rootFloating]: legendDisplay === "floating",
-        [classes.rootLeft]: legendDisplay === "left",
-        [classes.rootTop]: legendDisplay === "top",
-      })}
+      className={cx(
+        classes.root,
+        legendDisplay === "floating" && classes.rootFloating,
+        legendDisplay === "left" && classes.rootLeft,
+        legendDisplay === "top" && classes.rootTop,
+      )}
     >
       <div
         ref={gridRef}

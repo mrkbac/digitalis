@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.tick {
+  position: absolute;
+  height: 16px;
+  border-radius: 1px;
+  width: 2px;
+  top: 8px;
+  transform: translate(-50%, 0);
+  background-color: var(--time-hover);
+}
+
+.time {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  line-height: 16px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.tooltip {
+  &[data-popper-placement*="top"] :global(.ui-Tooltip-tooltip) {
+    margin-bottom: 8px !important;
+  }
+}

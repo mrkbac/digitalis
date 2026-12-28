@@ -5,16 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  AppBar,
-  CircularProgress,
-  IconButton,
-  InputAdornment,
-  TextField,
-  Typography,
-} from "@mui/material";
 import { useCallback, useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectSeekPlayback } from "@digitalis/suite-base/components/MessagePipeline/selectors";
@@ -29,33 +20,18 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import {
+  AppBar,
+  CircularProgress,
+  IconButton,
+  InputAdornment,
+  TextField,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 import { EventView } from "./EventView";
-
-const useStyles = makeStyles()((theme) => ({
-  appBar: {
-    top: -1,
-    zIndex: theme.zIndex.appBar - 1,
-    display: "flex",
-    flexDirection: "row",
-    padding: theme.spacing(1),
-    gap: theme.spacing(1),
-    alignItems: "center",
-    borderBottom: `1px solid ${theme.palette.divider}`,
-  },
-  grid: {
-    display: "grid",
-    flexShrink: 1,
-    gridTemplateColumns: "auto 1fr",
-    overflowY: "auto",
-    padding: theme.spacing(1),
-  },
-  root: {
-    backgroundColor: theme.palette.background.paper,
-    maxHeight: "100%",
-  },
-}));
+import classes from "./EventsList.module.css";
 
 const selectEventFilter = (store: EventsStore) => store.filter;
 const selectSetEventFilter = (store: EventsStore) => store.setFilter;
@@ -126,11 +102,9 @@ export function EventsList(): React.JSX.Element {
     [setHoveredEvent],
   );
 
-  const { classes } = useStyles();
-
   return (
     <Stack className={classes.root} fullHeight>
-      <AppBar className={classes.appBar} position="sticky" color="inherit" elevation={0}>
+      <AppBar className={classes.appBar}>
         <TextField
           variant="filled"
           fullWidth

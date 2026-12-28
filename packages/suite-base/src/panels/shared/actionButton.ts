@@ -3,27 +3,20 @@
 
 // Shared bits of the button panels (Publish, Call Service).
 
-import { makeStyles } from "tss-react/mui";
-
 import type { DocumentedFields } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import type { Style } from "@digitalis/suite-base/ui/shared";
+import { darken, getContrastText } from "@digitalis/theme";
 
-export const useActionButtonStyles = makeStyles<{ buttonColor?: string }>()(
-  (theme, { buttonColor }) => {
-    const augmented = buttonColor
-      ? theme.palette.augmentColor({ color: { main: buttonColor } })
-      : undefined;
-    // Classes are used by the importing panels.
-    /* eslint-disable tss-unused-classes/unused-classes */
-    return {
-      wrapper: { display: "contents" },
-      button: {
-        backgroundColor: augmented?.main,
-        color: augmented?.contrastText,
-        "&:hover": { backgroundColor: augmented?.dark },
-      },
-    };
-  },
-);
+/** Style of a button in a color picked by the user; undefined for the normal color. */
+export function actionButtonStyle(buttonColor: string | undefined): Style | undefined {
+  return buttonColor
+    ? {
+        "--button-color": buttonColor,
+        "--button-text": getContrastText(buttonColor),
+        "--button-hover": darken(buttonColor, 0.3),
+      }
+    : undefined;
+}
 
 export function formatTime(date: Date): string {
   return date.toLocaleTimeString(undefined, { hour12: false });

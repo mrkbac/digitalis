@@ -1,0 +1,190 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.chip {
+  font: inherit;
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-round);
+  padding: 0px 8px;
+  background: transparent;
+}
+
+.chipActive {
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+}
+
+.error {
+  color: var(--error);
+  font-size: var(--font-small);
+}
+
+.root {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  /* A long press opens the menu, which copies; iOS would select text as well */
+  @media (pointer: coarse) {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  & th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    text-align: left;
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+    color: var(--text-secondary);
+    background: var(--background-paper);
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--divider);
+  }
+
+  & td {
+    padding: 2px 8px;
+    white-space: nowrap;
+    border-bottom: 1px solid color-mix(in srgb, var(--divider) 50%, transparent);
+  }
+
+  & tbody tr:hover {
+    background: var(--action-hover);
+  }
+
+  & tbody tr {
+    @media (hover: hover) {
+      &:not(:hover, :focus-within) :global(.row-action):not([aria-pressed='true']) {
+        opacity: 0;
+      }
+    }
+  }
+}
+
+/*
+ * Takes the free width, so that filtering the rows moves none of the numbers. Its minimum width
+ * is in characters of this font.
+ */
+.topicColumn {
+  width: 100%;
+  font-family: var(--font-mono);
+}
+
+.number {
+  min-width: calc(9ch + 16px);
+  text-align: right !important;
+  font-family: var(--font-mono);
+}
+
+.namespace {
+  color: var(--text-secondary);
+}
+
+.namespaceButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.topicButton {
+  font: inherit;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.schema {
+  margin-left: 8px;
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: currentColor;
+}
+
+.ok {
+  color: var(--success);
+}
+
+.slow {
+  color: var(--warning);
+}
+
+.stale {
+  color: var(--error);
+}
+
+.unmeasured {
+  color: var(--text-disabled);
+}
+
+.expected {
+  font: inherit;
+  width: 9ch;
+
+  & input {
+    text-align: right;
+    padding: 0;
+  }
+}
+
+.muted {
+  color: var(--text-secondary);
+}
+
+.sparkline {
+  width: 80px;
+  height: 16px;
+  vertical-align: middle;
+
+  & polyline {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+.actions {
+  text-align: right;
+
+  & :global(.ui-IconButton) {
+    padding: 2px;
+  }
+}

@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import type { SvgIcon } from "@mui/material";
 import { ComponentType, createContext, useContext } from "react";
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
@@ -13,6 +12,7 @@ import { PanelStatics } from "@digitalis/suite-base/components/types";
 import { Namespace } from "@digitalis/suite-base/types";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import type { SvgIconProps } from "@digitalis/theme";
 
 export type PanelComponent = ComponentType<{ childId?: string; tabId?: string }> &
   PanelStatics<PanelConfig>;
@@ -25,7 +25,7 @@ export type PanelInfo = {
   keywords?: readonly string[];
   thumbnail?: string;
   /** Small icon shown next to the title in panel pickers. */
-  icon?: typeof SvgIcon;
+  icon?: ComponentType<SvgIconProps>;
   /** In-app docs behind the panel toolbar's info button; loaded lazily. */
   docs?: () => Promise<{ default: PanelDocs }>;
 

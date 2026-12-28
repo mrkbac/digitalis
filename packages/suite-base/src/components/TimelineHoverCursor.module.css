@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* Same look as the hover bar of TimeBasedChart and Plot */
+.cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  margin-left: -1px;
+  display: none;
+  background-color: var(--warning);
+  pointer-events: none;
+}

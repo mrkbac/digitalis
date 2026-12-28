@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.subheader {
+  line-height: 2.5;
+  background-color: var(--background-menu);
+}

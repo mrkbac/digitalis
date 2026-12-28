@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ButtonBase } from "@mui/material";
 import { Suspense, lazy, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
@@ -13,37 +11,12 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
-import { controlHeight, fontSize, iconSize, radius } from "@digitalis/theme";
+import { ButtonBase } from "@digitalis/suite-base/ui";
 import { ExpandMoreIcon, PinIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./StepByMenu.module.css";
 import { stepSizeMs } from "./sharedHelpers";
 import { type StepSource, pinnableStep } from "./useStepTopic";
-
-const useStyles = makeStyles()((theme) => ({
-  button: {
-    minWidth: 0,
-    maxWidth: "100%",
-    height: controlHeight.base,
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(0, 0.5, 0, 1),
-    borderRadius: radius.control,
-    fontFamily: "inherit",
-    fontSize: fontSize.base,
-    color: theme.palette.text.secondary,
-    "&:focus-visible": { backgroundColor: theme.palette.action.hover },
-    // Not on a touch screen, where it stays after a tap
-    "@media (hover: hover)": {
-      "&:hover": { backgroundColor: theme.palette.action.hover },
-    },
-    "& svg": { flexShrink: 0 },
-  },
-  pin: { fontSize: iconSize.small },
-  label: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-}));
 
 const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinnedStep;
 
@@ -60,7 +33,6 @@ type StepByMenuProps = {
 
 /** Shows what the step buttons and arrow keys step by, and pins the topic or panel they follow. */
 export function StepByMenu({ source, disabled }: StepByMenuProps): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("playbackStep");
   const { t: tCommands } = useTranslation("commandPalette");
   const [defaultStepSize] = useAppConfigurationValue<number>(AppSetting.DEFAULT_STEP_SIZE);

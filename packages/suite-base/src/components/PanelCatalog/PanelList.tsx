@@ -5,13 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { List, ListSubheader } from "@mui/material";
 import { Fragment, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { List, ListSubheader } from "@digitalis/suite-base/ui";
 
+import classes from "./PanelList.module.css";
 import { PanelListItem } from "./PanelListItem";
 import { PanelSelection } from "./types";
 
@@ -26,13 +26,6 @@ type Props = {
   suggestedCount?: number;
   topicCountsByPanelType?: ReadonlyMap<string, number>;
 };
-
-const useStyles = makeStyles()((theme) => ({
-  subheader: {
-    lineHeight: 2.5,
-    backgroundColor: theme.palette.background.menu,
-  },
-}));
 
 function blurActiveElement() {
   // Clear focus from the panel menu button so that spacebar doesn't trigger
@@ -54,7 +47,6 @@ export function PanelList(props: Props): React.JSX.Element {
     topicCountsByPanelType,
   } = props;
   const { t } = useTranslation("addPanel");
-  const { classes } = useStyles();
 
   const highlightedPanel = useMemo(() => {
     return highlightedPanelIdx != undefined ? filteredPanels[highlightedPanelIdx] : undefined;

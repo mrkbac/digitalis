@@ -9,18 +9,14 @@ import type { Mock } from "vitest";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
 import * as filePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 
 import { useLayoutTransfer } from "./useLayoutTransfer";
 import { useLayoutManager } from "../context/LayoutManagerContext";
 
-const mockEnqueueSnackbar = vi.fn();
-
-vi.mock("notistack", () => ({
-  useSnackbar: () => ({ enqueueSnackbar: mockEnqueueSnackbar }),
-  enqueueSnackbar: (...args: unknown[]) => mockEnqueueSnackbar(...args),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: vi.fn(),
@@ -202,10 +198,9 @@ describe("useLayoutTransfer", () => {
       await result.current.importLayout();
     });
 
-    expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-      expect.stringContaining("is not a valid layout"),
-      { variant: "error" },
-    );
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining("is not a valid layout"), {
+      variant: "error",
+    });
     expect(saveNewLayoutMock).not.toHaveBeenCalled();
     expect(onSelectLayoutMock).not.toHaveBeenCalled();
   });

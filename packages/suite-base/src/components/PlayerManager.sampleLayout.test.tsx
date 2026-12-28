@@ -44,9 +44,7 @@ vi.mock("@digitalis/suite-base/hooks/useIndexedDbRecents", () => ({
 vi.mock("./useTrustedUserScripts", () => ({
   useTrustedUserScripts: () => ({ scripts: {}, prompt: undefined }),
 }));
-vi.mock("notistack", () => ({
-  useSnackbar: () => ({ enqueueSnackbar: vi.fn(), closeSnackbar: vi.fn() }),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 const sample = {
   id: "sample-demo",

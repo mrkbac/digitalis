@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, Typography, useTheme } from "@mui/material";
 import type { FeatureCollection, LineString, Point } from "geojson";
 import {
   GeoJSONSource,
@@ -13,14 +12,16 @@ import {
 } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
 import { AutoHideAttributionControl } from "@digitalis/suite-base/panels/Map/AutoHideAttributionControl";
 import { PRESETS } from "@digitalis/suite-base/panels/Map/layers";
 // oxlint-disable-next-line @digitalis/heavy-imports -- Catalog.tsx loads this file lazily
 import { followConnection, transformRequest } from "@digitalis/suite-base/panels/Map/maplibre";
+import { Button, Typography } from "@digitalis/suite-base/ui";
+import { useTheme } from "@digitalis/theme";
 
+import classes from "./CatalogMap.module.css";
 import { Bounds, pickTrack } from "./track";
 import { CatalogRecording } from "./types";
 
@@ -39,35 +40,6 @@ type Props = {
   onSearchArea: (bounds: Bounds) => void;
 };
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "relative",
-    flex: 1,
-    minHeight: 0,
-    borderRadius: theme.shape.borderRadius,
-    overflow: "hidden",
-    border: `1px solid ${theme.palette.divider}`,
-  },
-  // MapLibre adds `.maplibregl-map { position: relative }`, so size explicitly.
-  map: {
-    width: "100%",
-    height: "100%",
-  },
-  overlay: {
-    position: "absolute",
-    top: theme.spacing(1.5),
-    left: theme.spacing(1.5),
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(1),
-  },
-  hint: {
-    backgroundColor: theme.palette.background.paper,
-    padding: theme.spacing(0.5, 1),
-    borderRadius: theme.shape.borderRadius,
-  },
-}));
-
 type Properties = { id: string; name: string };
 
 export default function CatalogMap({
@@ -77,7 +49,6 @@ export default function CatalogMap({
   onSelect,
   onSearchArea,
 }: Props): React.JSX.Element {
-  const { classes } = useStyles();
   const theme = useTheme();
   const { t } = useTranslation("catalog");
   const containerRef = useRef<HTMLDivElement>(null);

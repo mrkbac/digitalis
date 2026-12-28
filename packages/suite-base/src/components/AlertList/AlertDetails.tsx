@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { AccordionDetails } from "@mui/material";
 import { lazy, Suspense, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PlayerAlertGuide } from "@digitalis/suite-base/players/types";
+import { AccordionDetails } from "@digitalis/suite-base/ui";
 import { DetailsType } from "@digitalis/suite-base/util/sendNotification";
 
-import { useStyles } from "./AlertsList.style";
+import classes from "./AlertsList.module.css";
 
 // Loaded on demand: it's only needed after the browser blocked a ws:// connection
 const WsMixedContentHelp = lazy(
@@ -20,7 +20,6 @@ export function AlertDetails(
 ): React.JSX.Element {
   const { t } = useTranslation("alertsList");
   const { details, tip, guide } = props;
-  const { classes } = useStyles();
 
   const content = useMemo((): React.ReactNode => {
     if (details instanceof Error) {

@@ -19,13 +19,13 @@ import LayoutManagerProvider from "@digitalis/suite-base/providers/LayoutManager
 import { StudioLogsSettingsProvider } from "@digitalis/suite-base/providers/StudioLogsSettingsProvider/StudioLogsSettingsProvider";
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
 import UserProfileLocalStorageProvider from "@digitalis/suite-base/providers/UserProfileLocalStorageProvider";
+import { Toasts } from "@digitalis/suite-base/ui";
 
 import Workspace from "./Workspace";
 import DocumentTitleAdapter from "./components/DocumentTitleAdapter";
 import MultiProvider from "./components/MultiProvider";
 import PlayerManager from "./components/PlayerManager";
 import SendNotificationToastAdapter from "./components/SendNotificationToastAdapter";
-import StudioToastProvider from "./components/StudioToastProvider";
 import { UserScriptStateProvider } from "./context/UserScriptStateContext";
 import CurrentLayoutProvider from "./providers/CurrentLayoutProvider";
 import ExtensionCatalogProvider from "./providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
@@ -57,9 +57,8 @@ export function StudioApp(): React.JSX.Element {
 
   const providers = [
     /* eslint-disable react/jsx-key */
-    // The logs and toast providers come first so they are available to all downstream providers
+    // Comes first so it is available to all downstream providers
     <StudioLogsSettingsProvider />,
-    <StudioToastProvider />,
     <OrganizationProvider value={organization} />,
     // The layout manager stores favorites in the user profile, so it is nested inside it.
     <UserProfileLocalStorageProvider />,
@@ -96,6 +95,7 @@ export function StudioApp(): React.JSX.Element {
 
   return (
     <MultiProvider providers={providers}>
+      <Toasts />
       <DocumentTitleAdapter />
       <SendNotificationToastAdapter />
       {organization.status === "authenticated" && organization.session.personal && (

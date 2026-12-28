@@ -5,9 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import cx from "clsx";
 import { useState } from "react";
 
-import { useStyles } from "@digitalis/suite-base/panels/Gauge/Gauge.style";
+import classes from "@digitalis/suite-base/panels/Gauge/Gauge.module.css";
 import { buildConicGradient } from "@digitalis/suite-base/panels/Gauge/buildConicGradient";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
@@ -22,7 +23,6 @@ export function ArcGauge({
   config: GaugeConfig;
   value: unknown;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const rawValue = toNumber(value);
 
   // Without valid limits the fill and knob are hidden (scaledValue is NaN).

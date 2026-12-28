@@ -6,11 +6,11 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import * as Comlink from "@foxglove/comlink";
-import type { Theme } from "@mui/material";
 
 import { ComlinkWrap } from "@digitalis/den/worker";
 import { Immutable } from "@digitalis/suite";
 import { Bounds } from "@digitalis/suite-base/types/Bounds";
+import { Theme } from "@digitalis/theme";
 
 import { ChartRenderer } from "./ChartRenderer";
 import type { Service } from "./ChartRenderer.worker";

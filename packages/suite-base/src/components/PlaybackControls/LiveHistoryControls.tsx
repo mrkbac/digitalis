@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { compare } from "@foxglove/rostime";
-import { Button, ListItemIcon, ListItemText, MenuItem } from "@mui/material";
+import cx from "clsx";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 import { useStore } from "zustand";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
@@ -23,22 +22,10 @@ import {
   liveHistorySettings,
 } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
 import { Player } from "@digitalis/suite-base/players/types";
+import { Button, ListItemIcon, ListItemText, MenuItem } from "@digitalis/suite-base/ui";
 import { CheckIcon, DotIcon, HistoryIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()((theme) => ({
-  liveButton: {
-    minWidth: 0,
-    // A narrow bar squeezes the time instead: squeezed, the dot ran over the label
-    flexShrink: 0,
-    whiteSpace: "nowrap",
-    paddingTop: 0,
-    paddingBottom: 0,
-    "&.Mui-disabled": { color: theme.palette.error.main },
-  },
-  dotOnly: {
-    "& .MuiButton-startIcon": { margin: 0 },
-  },
-}));
+import classes from "./LiveHistoryControls.module.css";
 
 /** Live = playing at the newest received data. */
 const selectIsLive = ({ playerState }: MessagePipelineContext) => {
@@ -57,7 +44,6 @@ export function LiveHistoryControls({
   play: NonNullable<Player["startPlayback"]>;
   seek: NonNullable<Player["seekPlayback"]>;
 }>): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("commandPalette");
   // A phone's bar needs the room for the time: the red dot alone says live
   const narrow = useNarrowWindow();
@@ -116,7 +102,7 @@ export function LiveHistoryControls({
         title={isLive ? "Showing live data" : "Jump to the newest data and follow it"}
         data-testid="live-button"
         aria-label="Live"
-        className={cx(classes.liveButton, { [classes.dotOnly]: narrow })}
+        className={cx(classes.liveButton, narrow && classes.dotOnly)}
       >
         {!narrow && "Live"}
       </Button>

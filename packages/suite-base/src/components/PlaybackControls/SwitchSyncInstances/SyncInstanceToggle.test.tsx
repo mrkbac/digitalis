@@ -89,14 +89,14 @@ describe("SyncInstanceToggle", () => {
   it("shows the tab count", async () => {
     const button = setup({ syncInstances: true, otherTabs: 2 });
 
-    fireEvent.mouseOver(button);
+    await userEvent.hover(button);
     expect(await screen.findByText(/2 other tabs open/)).toBeInTheDocument();
   });
 
   it("explains itself on hover", async () => {
     const button = setup({ syncInstances: false, otherTabs: 0 });
 
-    fireEvent.mouseOver(button);
+    await userEvent.hover(button);
     expect(await screen.findByText(/Open TestApp in another tab/)).toBeInTheDocument();
   });
 

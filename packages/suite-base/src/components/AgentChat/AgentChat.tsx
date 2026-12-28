@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
-  Alert,
-  Button,
-  Chip,
-  CircularProgress,
-  IconButton,
-  Tooltip,
-  Typography,
-} from "@mui/material";
-import {
   ReactElement,
   useCallback,
   useEffect,
@@ -19,7 +10,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
@@ -33,10 +23,19 @@ import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/a
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import {
+  Alert,
+  Button,
+  Chip,
+  CircularProgress,
+  IconButton,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { iconSize } from "@digitalis/theme";
 import { AddCommentIcon, HistoryIcon, UndoIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./AgentChat.module.css";
 import { InstructionsIndicator, useAgentInstructions } from "./AgentSettings";
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ChatHistory, ChatScroller, useMarkdownComponents } from "./ChatHistory";
@@ -101,30 +100,8 @@ const log = Logger.getLogger(__filename);
 const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId;
 const selectSourceName = (ctx: MessagePipelineContext) => ctx.playerState.name;
 
-const useStyles = makeStyles()((theme) => ({
-  root: { height: "100%", minHeight: 0 },
-  header: {
-    padding: theme.spacing(0.5, 0.5, 0.5, 1.5),
-    borderBottom: `1px solid ${theme.palette.divider}`,
-  },
-  messages: { flex: 1, overflowY: "auto", padding: theme.spacing(1.5), minHeight: 0 },
-  step: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.75),
-    minWidth: 0,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.caption.fontSize,
-    "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  },
-  undo: { alignSelf: "flex-start" },
-  stepIcon: { fontSize: iconSize.small, flex: "none" },
-  chip: { alignSelf: "flex-start", maxWidth: "100%" },
-}));
-
 /** The agent's watches: their own component, since a fast topic changes them every frame. */
 function WatchChips(): ReactElement | undefined {
-  const { classes } = useStyles();
   const { t } = useTranslation("agentChat");
   const watches = useWatches((state) => state.watches);
   if (watches.length === 0) {
@@ -160,7 +137,6 @@ function WatchChips(): ReactElement | undefined {
 
 export default function AgentChat(): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes } = useStyles();
   const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
   const [endpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
@@ -798,7 +774,7 @@ export default function AgentChat(): ReactElement {
         </Stack>
       ) : (
         <ChatScroller
-          className={classes.messages}
+          className={classes.messages!}
           busy={running}
           // A new question, or a summary at the end, scrolls to show it.
           pinKey={`${chatId ?? ""}:${questions}:${summary?.upTo ?? 0}`}

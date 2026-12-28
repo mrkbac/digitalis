@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Chip, List, ListItemButton, ListItemText, Tooltip, Typography } from "@mui/material";
 import { ReactElement, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,6 +8,14 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import type { HistoryEntry } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import {
+  Chip,
+  List,
+  ListItemButton,
+  ListItemText,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 
 import { describeChange } from "./describeChange";
 

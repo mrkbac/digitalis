@@ -6,27 +6,20 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time } from "@foxglove/rostime";
-import { Typography } from "@mui/material";
 import { useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { Typography } from "@digitalis/suite-base/ui";
 import { isAbsoluteTime, formatTimeRaw } from "@digitalis/suite-base/util/time";
-import { customTypography } from "@digitalis/theme";
+
+import classes from "./Timestamp.module.css";
 
 type Props = {
   time: Time;
 };
 
-const useStyles = makeStyles()(() => ({
-  numericValue: {
-    fontFeatureSettings: `${customTypography.fontFeatureSettings}, "zero"`,
-  },
-}));
-
 export default function Timestamp(props: Props): React.JSX.Element {
-  const { classes } = useStyles();
   const { time } = props;
   const { formatDate, formatTime } = useAppTimeFormat();
   const currentTimeStr = useMemo(() => formatTime(time), [time, formatTime]);

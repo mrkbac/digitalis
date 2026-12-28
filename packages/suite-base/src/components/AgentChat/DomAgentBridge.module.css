@@ -1,0 +1,59 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/*
+ * Transparent in the corner and under the app, so a click there never opens it by accident;
+ * focusing it (Tab, or an agent's focus or press) brings it up, visible and clickable.
+ */
+.open {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  opacity: 0;
+  z-index: -1;
+
+  &:focus {
+    width: auto;
+    height: auto;
+    padding: 4px;
+    opacity: 1;
+    z-index: 1200;
+  }
+}
+
+/* Fixed: over the app, taking no layout space; below dialogs, so approvals stay on top */
+.panel {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 1200;
+  width: 420px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  font-size: var(--font-small);
+}
+
+.request {
+  font: inherit;
+  font-family: var(--font-mono);
+  color: inherit;
+  background: transparent;
+  resize: vertical;
+}
+
+.response {
+  margin: 0;
+  max-height: 30vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: var(--font-mono);
+}
+
+.image {
+  max-width: 100%;
+}

@@ -5,20 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  Button,
-  IconButton,
-  ThemeProvider as MuiThemeProvider,
-  Portal,
-  Typography,
-} from "@mui/material";
+import cx from "clsx";
 import { useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
-import { createMuiTheme } from "@digitalis/theme";
+import { Button, IconButton, Portal, Typography } from "@digitalis/suite-base/ui";
 import { CloseIcon, WarningIcon } from "@digitalis/theme/src/icons";
+import "@digitalis/theme/src/theme.css";
+
+import classes from "./CompatibilityBanner.module.css";
 
 // First Chrome with every Baseline API we use (e.g. Uint8Array.fromBase64)
 const MINIMUM_CHROME_VERSION = 140;
@@ -31,64 +27,6 @@ const MINIMUM_CHROME_VERSION = 140;
 function hasRequiredApis(): boolean {
   return "fromBase64" in Uint8Array;
 }
-const BANNER_HEIGHT = 54;
-const BANNER_MOBILE_HEIGHT = 100;
-
-const useStyles = makeStyles<void, "button" | "icon">()((theme, _params, classes) => ({
-  root: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-    minHeight: BANNER_HEIGHT,
-    backgroundColor: theme.palette.primary.main,
-    color: theme.palette.primary.contrastText,
-    boxSizing: "border-box",
-    padding: theme.spacing(1, 1.5),
-    zIndex: theme.zIndex.modal + 1,
-    gap: theme.spacing(1),
-    position: "fixed",
-    top: 0,
-    right: 0,
-    left: 0,
-
-    [theme.breakpoints.down("md")]: {
-      [`.${classes.icon}`]: {
-        display: "none",
-      },
-    },
-    [theme.breakpoints.down("sm")]: {
-      height: BANNER_MOBILE_HEIGHT,
-
-      [`.${classes.button}`]: {
-        display: "none",
-      },
-    },
-  },
-  fullscreen: {
-    flexDirection: "column",
-    bottom: 0,
-    minHeight: "100vh",
-    justifyContent: "center",
-    backgroundColor: theme.palette.background.paper,
-    color: theme.palette.text.primary,
-    textAlign: "center",
-  },
-  icon: {
-    color: theme.palette.primary.dark,
-  },
-  button: {
-    whiteSpace: "nowrap",
-  },
-  spacer: {
-    height: BANNER_HEIGHT,
-    flex: "none",
-
-    [theme.breakpoints.down("sm")]: {
-      minHeight: BANNER_MOBILE_HEIGHT,
-    },
-  },
-}));
 
 function CompatibilityBannerBase({
   isDismissable,
@@ -97,10 +35,11 @@ function CompatibilityBannerBase({
   isDismissable: boolean;
   onDismiss: () => void;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
-
   return (
-    <div className={cx(classes.root, { [classes.fullscreen]: !isDismissable })}>
+    <div
+      data-color-mode="dark"
+      className={cx(classes.root, { [classes.fullscreen!]: !isDismissable })}
+    >
       <Stack direction={!isDismissable ? "column" : "row"} alignItems="center" gap={2}>
         <WarningIcon className={classes.icon} />
 
@@ -144,8 +83,6 @@ export function CompatibilityBanner({
   /** Stories set it; the app uses the feature check */
   supported?: boolean;
 }): React.JSX.Element | null {
-  const { classes } = useStyles();
-  const muiTheme = createMuiTheme("dark");
   const [showBanner, setShowBanner] = useState(true);
 
   // A dismissable banner means the app can start; when it can't, always say why
@@ -154,7 +91,7 @@ export function CompatibilityBanner({
   }
 
   return (
-    <MuiThemeProvider theme={muiTheme}>
+    <>
       <Portal>
         <CompatibilityBannerBase
           isDismissable={isDismissable}
@@ -164,6 +101,6 @@ export function CompatibilityBanner({
         />
       </Portal>
       <div className={classes.spacer} />
-    </MuiThemeProvider>
+    </>
   );
 }

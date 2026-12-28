@@ -14,21 +14,10 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import {
-  Alert,
-  Button,
-  Divider,
-  FormControlLabel,
-  ListItemIcon,
-  ListItemText,
-  MenuItem,
-  Switch,
-  Typography,
-} from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { ReactElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { ParameterValue } from "@digitalis/suite";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
@@ -50,12 +39,24 @@ import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import {
+  Alert,
+  Button,
+  Divider,
+  FormControlLabel,
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  Switch,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { CameraIcon, DownloadIcon, UploadIcon } from "@digitalis/theme/src/icons";
 
 import { ParameterRow } from "./ParameterRow";
 import { PARAMETERS_BUTTONS } from "./buttons";
+import classes from "./index.module.css";
 import {
   allGroupKeys,
   buildRows,
@@ -99,19 +100,6 @@ function selectParameters(ctx: MessagePipelineContext): ReadonlyMap<string, Para
   );
 }
 
-const useStyles = makeStyles()((theme) => ({
-  compare: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(0.5, 0.75),
-    borderBottom: `1px solid ${theme.palette.divider}`,
-  },
-  list: { flex: 1, overflow: "auto", contain: "strict" },
-  summary: { flex: "1 1 200px" },
-  wrap: { flexWrap: "wrap" },
-}));
-
 /** Highlights parameters whose value changed since the previous update, after the first load. */
 function useChangedParameters(
   parameters: ReadonlyMap<string, ParameterValue>,
@@ -154,7 +142,6 @@ function useChangedParameters(
 }
 
 function Parameters({ config, saveConfig }: Props): ReactElement {
-  const { classes, cx } = useStyles();
   const capabilities = useMessagePipeline(selectPlayerCapabilities);
   const setParameter = useMessagePipeline(selectSetParameter);
   const parameters = useMessagePipeline(selectParameters);

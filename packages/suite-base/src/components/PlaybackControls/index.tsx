@@ -33,7 +33,7 @@ import {
   selectPlayerPresence,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import SyncInstanceToggle from "@digitalis/suite-base/components/PlaybackControls/SwitchSyncInstances/SyncInstanceToggle";
-import { useStyles } from "@digitalis/suite-base/components/PlaybackControls/index.style";
+import classes from "@digitalis/suite-base/components/PlaybackControls/index.module.css";
 import { useDirectionalSeek } from "@digitalis/suite-base/components/PlaybackControls/useDirectionalSeek";
 import { useMessageStep } from "@digitalis/suite-base/components/PlaybackControls/useMessageStep";
 import { useStepTopic } from "@digitalis/suite-base/components/PlaybackControls/useStepTopic";
@@ -104,7 +104,6 @@ export default function PlaybackControls({
   const { t: tStep } = useTranslation("playbackStep");
   const { t: tCommands } = useTranslation("commandPalette");
 
-  const { classes } = useStyles();
   const repeat = useWorkspaceStore(selectPlaybackRepeat);
   const exportSource = useExportSource();
   const useTrimStore = useTrimStoreApi();

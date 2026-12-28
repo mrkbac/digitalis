@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import type { SvgIcon } from "@mui/material";
-import { IconButtonProps } from "@mui/material";
-
 import { MessagePathStructureItem } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
@@ -11,6 +8,7 @@ import { useMessageDataItem } from "@digitalis/suite-base/components/MessagePath
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 import { Topic as PlayerTopic, MessageEvent } from "@digitalis/suite-base/players/types";
 import { OpenSiblingPanel, SaveConfig } from "@digitalis/suite-base/types/panels";
+import { IconButtonProps } from "@digitalis/suite-base/ui";
 
 export type RawMessagesVirtualPanelConfig = {
   diffEnabled: boolean;
@@ -111,8 +109,8 @@ export type PropsValue = {
 
 export type ValueActionItem = {
   key: string;
-  /** Declared button: tooltip and icon (a MUI icon, drawn at the text size). */
-  button: PanelButton & { icon: typeof SvgIcon };
+  /** Declared button: tooltip and icon (drawn at the text size). */
+  button: PanelButton;
   /** Replaces the declared tooltip and icon for a moment, e.g. "Copied" after copying. */
   feedback?: { tooltip: string; icon: React.ReactNode };
   onClick?: IconButtonProps["onClick"];

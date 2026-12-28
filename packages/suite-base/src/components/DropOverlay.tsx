@@ -14,53 +14,25 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { alpha, Typography } from "@mui/material";
 import { PropsWithChildren } from "react";
-import { makeStyles } from "tss-react/mui";
 
-import { Dialog } from "@digitalis/suite-base/components/BackClosable";
-import { fontWeight, radius } from "@digitalis/theme";
+import { Portal, Typography } from "@digitalis/suite-base/ui";
 
-const useStyles = makeStyles()((theme) => ({
-  outer: {
-    background: alpha(theme.palette.background.paper, 0.84),
-    backgroundImage: `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})`,
-    pointerEvents: "none",
-    padding: theme.spacing(4),
-    boxShadow: "none",
-    maxHeight: "none", // override inset for titlebar area in the installed app
-  },
-  inner: {
-    borderRadius: radius.dialog,
-    height: "100%",
-    border: `2px dashed ${theme.palette.text.primary}`,
-    display: "flex",
-    flexDirection: "column",
-    textAlign: "center",
-    alignItems: "center",
-    justifyContent: "center",
-    fontWeight: fontWeight.strong,
-    padding: theme.spacing(4),
-    lineHeight: "normal",
-  },
-}));
+import classes from "./DropOverlay.module.css";
 
-function DropOverlay(props: PropsWithChildren<{ open: boolean }>): React.JSX.Element {
-  const { classes } = useStyles();
-  return (
-    <Dialog
-      fullScreen
-      open={props.open}
-      style={{ zIndex: 10000000 }}
-      classes={{ paperFullScreen: classes.outer }}
-    >
-      <div className={classes.inner}>
-        <Typography variant="h1" align="center">
-          {props.children}
-        </Typography>
+function DropOverlay(props: PropsWithChildren<{ open: boolean }>): React.JSX.Element | undefined {
+  return props.open ? (
+    // Not a dialog: opening under the pointer, that would end the drag
+    <Portal>
+      <div className={classes.outer}>
+        <div className={classes.inner}>
+          <Typography variant="h1" align="center">
+            {props.children}
+          </Typography>
+        </div>
       </div>
-    </Dialog>
-  );
+    </Portal>
+  ) : undefined;
 }
 
 export default DropOverlay;

@@ -1,0 +1,112 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.backdrop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  inset: 0;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 1299;
+  padding: 16px;
+  container: backdrop / size;
+  background-color: transparent;
+}
+
+.invalidTarget {
+  background-color: color-mix(in srgb, var(--background-default) 62%, transparent);
+}
+
+.validTarget {
+  align-items: flex-end;
+  background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+
+  :global(:where([data-color-mode="light"])) & {
+    background-color: color-mix(in srgb, var(--primary) 4%, transparent);
+  }
+}
+
+.selected {
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--primary) 8%, transparent), color-mix(in srgb, var(--primary) 8%, transparent));
+  background-color: color-mix(in srgb, var(--background-default) 62%, transparent);
+
+  :global(:where([data-color-mode="light"])) & {
+    background-image: linear-gradient(to bottom, color-mix(in srgb, var(--primary) 4%, transparent), color-mix(in srgb, var(--primary) 4%, transparent));
+  }
+}
+
+.highlightActive {
+  :global(.LichtblickPanelRoot-root):not(:hover) & {
+    visibility: hidden;
+  }
+}
+
+.highlightAll {
+  :global(.LichtblickPanelRoot-root):not(:hover) & {
+    & .buttonGroup {
+      visibility: hidden;
+    }
+  }
+}
+
+.buttonGroup {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+
+  @container backdrop (max-height: 80px) {
+    flex-direction: row;
+  }
+
+  @container backdrop (min-height: 120px) {
+    margin-top: var(--panel-toolbar-height, 30px);
+  }
+
+  @container backdrop (min-width: 240px) {
+    flex-direction: row;
+  }
+}
+
+.buttonPaper {
+  flex: 0 0 50%;
+  min-width: 50%;
+}
+
+.button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  white-space: nowrap;
+  text-align: left;
+
+  & :global(.ui-Button-startIcon) {
+    position: relative;
+    margin: 0;
+
+    & svg {
+      height: 1em;
+      width: 1em;
+      font-size: 32px;
+    }
+  }
+}
+
+.buttonText {
+  @container backdrop (max-width: 120px) {
+    display: none;
+  }
+
+  @container backdrop (max-height: 80px) {
+    display: none;
+  }
+}
+
+.chip {
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  padding-inline: 16px;
+
+  :global(:where([data-color-mode="light"])) & {
+    box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+  }
+}

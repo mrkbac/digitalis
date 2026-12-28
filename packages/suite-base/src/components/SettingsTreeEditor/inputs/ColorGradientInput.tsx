@@ -5,12 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { TextField, useTheme } from "@mui/material";
 import { useCallback, useState } from "react";
 
 import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TextField } from "@digitalis/suite-base/ui";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { useTheme } from "@digitalis/theme";
 
 import { ColorPickerControl, useColorPickerControl } from "./ColorPickerControl";
 import { ColorSwatch } from "./ColorSwatch";

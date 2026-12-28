@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.customMarker {
+  background-color: var(--background-paper);
+  border: 1px solid var(--text-primary);
+  height: 150%;
+  position: absolute;
+  top: -25%;
+  width: 6px;
+}
+
+.customRange {
+  background-color: var(--info-dark);
+  border-radius: var(--radius-control);
+  height: 20%;
+  left: 0;
+  position: absolute;
+}
+
+.errorTrack {
+  background-color: var(--error-light);
+  height: 30px;
+  width: 300px;
+}
+
+.infoTrack {
+  background-color: var(--info);
+  height: 20px;
+  width: 500px;
+}

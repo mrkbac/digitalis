@@ -41,6 +41,11 @@ if (typeof window !== "undefined") {
   }
 }
 
+// jsdom does not include scrollIntoView.
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView = noOp;
+}
+
 // jsdom does not include ResizeObserver.
 class ResizeObserverMock {
   #callback: ResizeObserverCallback;

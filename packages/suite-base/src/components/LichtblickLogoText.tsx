@@ -5,10 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { SvgIcon, SvgIconProps } from "@mui/material";
-
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
-import { fontSansSerif } from "@digitalis/theme";
+import { SvgIcon, SvgIconProps, fontSansSerif } from "@digitalis/theme";
 
 import { TraceMark } from "./LichtblickLogo";
 

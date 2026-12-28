@@ -5,6 +5,7 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import "@testing-library/jest-dom/vitest";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
@@ -382,13 +383,13 @@ describe("Table", () => {
       expect(getColumnText(container, 1)[0]).toBe("0");
     });
 
-    it("should change the page size", () => {
+    it("should change the page size", async () => {
       // Given
       const { container } = renderTable(items);
 
       // When
       fireEvent.mouseDown(screen.getByRole("combobox"));
-      fireEvent.click(screen.getByRole("option", { name: "Show 20" }));
+      await userEvent.click(await screen.findByRole("option", { name: "Show 20" }));
 
       // Then
       expect(screen.getByText("1 of 2")).toBeInTheDocument();

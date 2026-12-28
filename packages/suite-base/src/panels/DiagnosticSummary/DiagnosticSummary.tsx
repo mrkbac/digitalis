@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { MenuItem, Select, Typography } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,7 +26,7 @@ import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
 import DiagnosticNodeRow from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
-import { useStyles } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
+import classes from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.module.css";
 import {
   KNOWN_LEVELS,
   LEVEL_NAMES,
@@ -39,6 +38,7 @@ import {
   useDiagnosticsPanelSettings,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
 import { DiagnosticSummaryProps } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
+import { MenuItem, Select, Typography } from "@digitalis/suite-base/ui";
 import toggle from "@digitalis/suite-base/util/toggle";
 
 import { buildSettingsTree } from "./utils/buildSettingsTree";
@@ -48,7 +48,6 @@ const ROW_HEIGHT = 30;
 
 const DiagnosticSummary = (props: DiagnosticSummaryProps): React.JSX.Element => {
   const { config, saveConfig } = props;
-  const { classes } = useStyles();
   const { t } = useTranslation("diagnostics");
   const { minLevel, pinnedIds, hardwareIdFilter, sortByLevel = true, showHistory = true } = config;
   const { openSiblingPanel } = usePanelContext();

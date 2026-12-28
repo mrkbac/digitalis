@@ -14,12 +14,12 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { useSnackbar } from "notistack";
 import { useCallback, useLayoutEffect, useState } from "react";
 
 import { pushAll } from "@digitalis/den/collection";
 import Logger from "@digitalis/log";
 import DropOverlay from "@digitalis/suite-base/components/DropOverlay";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { rememberFolder } from "@digitalis/suite-base/util/compareSides";
 import { extname } from "@digitalis/suite-base/util/path";
 
@@ -34,8 +34,6 @@ export default function DocumentDropListener(props: DocumentDropListenerProps): 
   const [hovering, setHovering] = useState(false);
 
   const { onDrop: onDropProp, allowedExtensions } = props;
-
-  const { enqueueSnackbar } = useSnackbar();
 
   const onDrop = useCallback(
     async (ev: DragEvent) => {
@@ -152,13 +150,13 @@ export default function DocumentDropListener(props: DocumentDropListenerProps): 
 
       // Check for no supported files
       if (filteredFiles.length === 0 && filteredHandles?.length === 0) {
-        enqueueSnackbar("The file format is not supported.", { variant: "error" });
+        showToast("The file format is not supported.", { variant: "error" });
         return;
       }
 
       onDropProp?.({ files: filteredFiles, handles: filteredHandles });
     },
-    [enqueueSnackbar, onDropProp, allowedExtensions],
+    [onDropProp, allowedExtensions],
   );
 
   const onDragOver = useCallback(

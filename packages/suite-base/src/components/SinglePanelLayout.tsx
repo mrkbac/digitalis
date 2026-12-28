@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@mui/material";
+import cx from "clsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { keyframes } from "tss-react";
-import { makeStyles } from "tss-react/mui";
 
 import { AddPanelMenu } from "@digitalis/suite-base/components/AppBar/AddPanelMenu";
 import { Drawer } from "@digitalis/suite-base/components/BackClosable";
 import PanelLayout, { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
-import { LONG_PRESS_MS, useDragToReorder } from "@digitalis/suite-base/components/useDragToReorder";
+import { useDragToReorder } from "@digitalis/suite-base/components/useDragToReorder";
 import {
   LayoutState,
   useCurrentLayoutActions,
@@ -26,132 +24,13 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
+import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds, movePanelInOrder } from "@digitalis/suite-base/util/layoutTree";
 import { getLayoutTrees, getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
-import { duration } from "@digitalis/theme";
 import { AddIcon, AppsIcon } from "@digitalis/theme/src/icons";
 
-/** Tiles that can trade places with the lifted one wobble a little, inviting the drop. */
-const wobble = keyframes({
-  from: { rotate: "-0.8deg" },
-  to: { rotate: "0.8deg" },
-});
-
-const useStyles = makeStyles()((theme) => ({
-  layout: {
-    flex: "1 1 0",
-    minHeight: 0,
-    display: "flex",
-    // No title row: the bottom bar names the panel
-    "--panel-title-toolbar-space": "0px",
-  },
-  bar: {
-    flex: "none",
-    display: "flex",
-    alignItems: "center",
-    borderTop: `1px solid ${theme.palette.divider}`,
-    backgroundColor: theme.palette.background.paper,
-  },
-  tabs: {
-    flex: "1 1 auto",
-    minWidth: 0,
-    minHeight: 0,
-  },
-  actions: {
-    flex: "none",
-    display: "flex",
-    alignItems: "center",
-    paddingRight: theme.spacing(0.5),
-    borderLeft: `1px solid ${theme.palette.divider}`,
-    // Thumb-sized and apart, like the playback buttons: the panel's controls sit next to All panels
-    "@media (pointer: coarse)": {
-      "& .MuiIconButton-root": { minWidth: 44, minHeight: 44 },
-      // The 44px box is the tap area: no extra area overlapping the neighbor
-      "& .MuiIconButton-root::after": { inset: 0 },
-    },
-  },
-  // Keeps its place while the next panel, whose buttons go in here, is still starting
-  panelActions: {
-    minWidth: 52,
-    display: "flex",
-    justifyContent: "flex-end",
-  },
-  overview: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
-    gap: theme.spacing(1),
-    padding: theme.spacing(2, 2, "calc(16px + env(safe-area-inset-bottom))"),
-    maxHeight: "70vh",
-    overflowY: "auto",
-    // Tiles' offsets are measured against it while dragging
-    position: "relative",
-  },
-  tile: {
-    flexDirection: "column",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(1.5, 1),
-    borderRadius: theme.shape.borderRadius,
-    border: `1px solid ${theme.palette.divider}`,
-    backgroundColor: theme.palette.background.paper,
-    fontSize: theme.typography.caption.fontSize,
-    textAlign: "center",
-    overflowWrap: "anywhere",
-    // A long press picks the tile up: no text selection or link menu meanwhile
-    userSelect: "none",
-    WebkitTouchCallout: "none",
-    transition: theme.transitions.create(["scale", "rotate", "box-shadow", "opacity"], {
-      duration: theme.transitions.duration.short,
-    }),
-  },
-  // The finger rests on it: it sinks in while the long press charges up
-  tilePressing: {
-    scale: "0.94",
-    transitionDuration: `${LONG_PRESS_MS}ms`,
-    transitionTimingFunction: "ease-in",
-  },
-  // Picked up: it pops out, tilts and follows the pointer above the others
-  tileLifted: {
-    zIndex: 2,
-    scale: "1.08",
-    rotate: "2deg",
-    boxShadow: theme.shadows[12],
-    borderColor: theme.palette.primary.main,
-    pointerEvents: "none",
-    transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)",
-    "@media (prefers-reduced-motion: reduce)": { rotate: "none" },
-  },
-  tileWobbling: {
-    animation: `${wobble} 0.28s ease-in-out infinite alternate`,
-    "&:nth-of-type(2n)": {
-      animationDelay: `-${duration.base}ms`,
-      animationDirection: "alternate-reverse",
-    },
-    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-  },
-  // It can't go there (another container)
-  tileUnavailable: {
-    opacity: 0.35,
-  },
-  tileSelected: {
-    borderColor: theme.palette.primary.main,
-    color: theme.palette.primary.main,
-  },
-  tab: {
-    minHeight: 52,
-    minWidth: 72,
-    maxWidth: 128,
-    padding: theme.spacing(0.75, 1.5),
-    textTransform: "none",
-    fontSize: theme.typography.caption.fontSize,
-    "& > span": {
-      maxWidth: "100%",
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap",
-    },
-  },
-}));
+import classes from "./SinglePanelLayout.module.css";
 
 const ADD = "add";
 
@@ -175,7 +54,6 @@ export default function SinglePanelLayout({
 }: {
   barContainer?: HTMLElement | null;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("addPanel");
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // The catalog opens over the bar, which is always on screen (the + tab may be scrolled away)
@@ -328,7 +206,6 @@ export default function SinglePanelLayout({
         className={classes.tabs}
         value={shownId ?? false}
         variant="scrollable"
-        scrollButtons={false}
         aria-label="Panels"
       >
         {panels.map(({ id, title, Icon }) => (
@@ -401,17 +278,19 @@ export default function SinglePanelLayout({
             <ButtonBase
               key={id}
               data-tile-id={id}
-              className={cx(classes.tile, {
-                [classes.tileSelected]: id === shownId,
-                [classes.tilePressing]: reorder.pressingId === id,
-                [classes.tileLifted]: reorder.drag?.id === id,
-                [classes.tileWobbling]:
-                  reorder.drag != undefined &&
+              className={cx(
+                classes.tile,
+                id === shownId && classes.tileSelected,
+                reorder.pressingId === id && classes.tilePressing,
+                reorder.drag?.id === id && classes.tileLifted,
+                reorder.drag != undefined &&
                   reorder.drag.id !== id &&
-                  reorder.drag.allowed.has(id),
-                [classes.tileUnavailable]:
-                  reorder.drag != undefined && !reorder.drag.allowed.has(id),
-              })}
+                  reorder.drag.allowed.has(id) &&
+                  classes.tileWobbling,
+                reorder.drag != undefined &&
+                  !reorder.drag.allowed.has(id) &&
+                  classes.tileUnavailable,
+              )}
               onClick={() => {
                 show(id);
                 setOverviewOpen(false);
@@ -422,7 +301,7 @@ export default function SinglePanelLayout({
             </ButtonBase>
           ))}
           <ButtonBase
-            className={cx(classes.tile, { [classes.tileUnavailable]: reorder.drag != undefined })}
+            className={cx(classes.tile, reorder.drag != undefined && classes.tileUnavailable)}
             onClick={() => {
               setOverviewOpen(false);
               setAddOpen(true);

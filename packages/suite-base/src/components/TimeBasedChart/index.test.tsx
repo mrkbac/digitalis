@@ -14,6 +14,7 @@ import type {
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import TimeBasedChart from "./index";
+import classes from "./index.module.css";
 import type { ChartDatasets } from "./types";
 
 const mocks = vi.hoisted(() => ({
@@ -42,13 +43,13 @@ vi.mock("@digitalis/suite-base/panels/Plot/hooks/useRenderer", async () => {
   }
   return { default: useRenderer };
 });
-vi.mock("@mui/material", async (importOriginal) => {
-  const material = await importOriginal<typeof import("@mui/material")>();
+vi.mock("@digitalis/suite-base/ui", async (importOriginal) => {
+  const ui = await importOriginal<typeof import("@digitalis/suite-base/ui")>();
   return {
-    ...material,
-    Tooltip: (props: Parameters<typeof material.Tooltip>[0]) => {
+    ...ui,
+    Tooltip: (props: Parameters<typeof ui.Tooltip>[0]) => {
       mocks.tooltipRenders++;
-      return <material.Tooltip {...props} />;
+      return <ui.Tooltip {...props} />;
     },
   };
 });
@@ -117,7 +118,7 @@ async function settle() {
 
 /** The element that takes the mouse */
 function chartArea(container: HTMLElement) {
-  return container.querySelector<HTMLElement>('[class*="-chart"]')!;
+  return container.querySelector<HTMLElement>(`.${classes.chart}`)!;
 }
 
 const sentXBounds = () =>

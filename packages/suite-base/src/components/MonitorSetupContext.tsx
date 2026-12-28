@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Alert, Snackbar } from "@mui/material";
 import {
   createContext,
   PropsWithChildren,
@@ -24,6 +23,7 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import {
   getPanelIdForType,
   getPanelTypeFromId,
@@ -85,10 +85,6 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
   const [panels, setPanels] = useState(new Map<string, MonitorPanel>());
   const panelsRef = useRef(new Map<string, MonitorPanel>());
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{
-    text: string;
-    severity: "success" | "warning" | "error";
-  }>();
   // Listed as waiting (waitForPanelWindow) so a narrow window keeps the layout that adopts them
   const pending = useRef(
     new Map<string, { child: Window; bounds?: WindowBounds; cancel: () => void }>(),
@@ -145,7 +141,7 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
           try {
             localStorage.setItem(key, JSON.stringify(next)!);
           } catch {
-            setNotice({ text: t("monitorSetupSaveFailed"), severity: "error" });
+            showToast(t("monitorSetupSaveFailed"), { variant: "error" });
           }
           setSaved(next);
         }
@@ -158,7 +154,7 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
         // An empty URL keeps one document; "about:blank" swaps in a second (see PanelWindow)
         const child = window.open("", "_blank", "popup,width=1000,height=700");
         if (!child) {
-          setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
+          showToast(t("monitorWindowBlocked"), { variant: "error" });
           return;
         }
         // The panel may mount seconds later on a busy page; name the window right away
@@ -179,7 +175,7 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
           pending.current.delete(id);
           cancel();
           child.close();
-          setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
+          showToast(t("monitorWindowBlocked"), { variant: "error" });
         }
       },
       save: () => {
@@ -216,11 +212,11 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
             }
             localStorage.setItem(key, JSON.stringify(setup)!);
             setSaved(setup);
-            setNotice({ text: t("monitorSetupSaved"), severity: "success" });
+            showToast(t("monitorSetupSaved"), { variant: "success" });
           })
           .catch(() => {
             if (operation.current.version === version) {
-              setNotice({ text: t("monitorSetupSaveFailed"), severity: "error" });
+              showToast(t("monitorSetupSaveFailed"), { variant: "error" });
             }
           })
           .finally(() => {
@@ -251,12 +247,12 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
               openParent === true ||
               (!exists && currentIds.some((id) => Object.hasOwn(configs, id)))
             ) {
-              setNotice({ text: t("monitorSetupRestoreFailed"), severity: "error" });
+              showToast(t("monitorSetupRestoreFailed"), { variant: "error" });
               continue;
             }
             const child = window.open("", "_blank", "popup,width=1000,height=700");
             if (!child) {
-              setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
+              showToast(t("monitorWindowBlocked"), { variant: "error" });
               continue;
             }
             // The panel's tab title: its custom title, else its panel type's
@@ -280,7 +276,7 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
               pending.current.delete(item.panelId);
               cancel();
               child.close();
-              setNotice({ text: t("monitorSetupRestoreFailed"), severity: "error" });
+              showToast(t("monitorSetupRestoreFailed"), { variant: "error" });
             }
           }
         }
@@ -301,12 +297,12 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
               }
             }
             if (saved.some((item) => !panelsRef.current.has(item.panelId) && !item.configs)) {
-              setNotice({ text: t("monitorPanelsMissing"), severity: "warning" });
+              showToast(t("monitorPanelsMissing"), { variant: "warning" });
             }
           })
           .catch(() => {
             if (operation.current.version === version) {
-              setNotice({ text: t("monitorSetupRestoreFailed"), severity: "error" });
+              showToast(t("monitorSetupRestoreFailed"), { variant: "error" });
             }
           })
           .finally(() => {
@@ -334,25 +330,5 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
     ],
   );
 
-  return (
-    <MonitorSetupContext.Provider value={value}>
-      {children}
-      <Snackbar
-        open={notice != undefined}
-        autoHideDuration={6000}
-        onClose={() => {
-          setNotice(undefined);
-        }}
-      >
-        <Alert
-          severity={notice?.severity}
-          onClose={() => {
-            setNotice(undefined);
-          }}
-        >
-          {notice?.text}
-        </Alert>
-      </Snackbar>
-    </MonitorSetupContext.Provider>
-  );
+  return <MonitorSetupContext.Provider value={value}>{children}</MonitorSetupContext.Provider>;
 }

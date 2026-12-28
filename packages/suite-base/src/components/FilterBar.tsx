@@ -1,61 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton, InputBase, Typography, iconButtonClasses } from "@mui/material";
+import cx from "clsx";
 import { ReactNode } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { PanelButton, PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
-import { controlHeight, radius } from "@digitalis/theme";
+import { IconButton, InputBase, Typography } from "@digitalis/suite-base/ui";
 import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()((theme) => ({
-  bar: {
-    display: "flex",
-    flex: "none",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(0.5, 0.75),
-    borderBottom: `1px solid ${theme.palette.divider}`,
-
-    [`& > .${iconButtonClasses.root}, & > span > .${iconButtonClasses.root}`]: {
-      minWidth: controlHeight.dense,
-      height: controlHeight.dense,
-      padding: theme.spacing(0.5),
-      borderRadius: radius.control,
-    },
-    "@media (pointer: coarse)": {
-      [`& > .${iconButtonClasses.root}, & > span > .${iconButtonClasses.root}`]: {
-        minWidth: controlHeight.touch,
-        height: controlHeight.touch,
-      },
-    },
-  },
-  field: {
-    flex: "1 1 auto",
-    minWidth: 0,
-    height: controlHeight.dense,
-    gap: theme.spacing(0.5),
-    paddingInline: theme.spacing(0.75, 0.25),
-    borderRadius: radius.control,
-    backgroundColor: theme.palette.action.hover,
-    font: "inherit",
-
-    "& input": { padding: 0 },
-    "&.Mui-focused": { boxShadow: `inset 0 0 0 1px ${theme.palette.primary.main}` },
-    "&.Mui-error": { boxShadow: `inset 0 0 0 1px ${theme.palette.error.main}` },
-    "@media (pointer: coarse)": { height: controlHeight.touch },
-  },
-  icon: { color: theme.palette.text.secondary },
-  clear: { padding: theme.spacing(0.25) },
-  count: { flex: "none", textAlign: "end", fontVariantNumeric: "tabular-nums" },
-}));
+import classes from "./FilterBar.module.css";
 
 /**
  * What narrows down a panel's content, directly below its toolbar: a {@link FilterField}, a
  * {@link FilterCount}, its toggles, then the rest.
  */
 export function FilterBar(props: { children: ReactNode; className?: string }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   return <div className={cx(classes.bar, props.className)}>{props.children}</div>;
 }
 
@@ -72,7 +30,6 @@ export function FilterField(props: {
   onClose?: () => void;
 }): React.JSX.Element {
   const { value, onChange, label, placeholder, error, autoFocus, onClose } = props;
-  const { classes } = useStyles();
   return (
     <InputBase
       className={classes.field}
@@ -114,7 +71,6 @@ export function FilterField(props: {
 /** "12 / 340" while something is filtered out, else "340". */
 export function FilterCount(props: { shown: number; total: number }): React.JSX.Element {
   const { shown, total } = props;
-  const { classes } = useStyles();
   return (
     <Typography
       variant="caption"

@@ -5,10 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Theme, useTheme } from "@mui/material";
 import Cytoscape from "cytoscape";
 import CytoscapeDagre from "cytoscape-dagre";
 import { RefObject, useEffect, useRef } from "react";
+
+import { Theme, useTheme } from "@digitalis/theme";
 
 Cytoscape.use(CytoscapeDagre); // eslint-disable-line react-hooks/rules-of-hooks -- Cytoscape plugin registration, not a React hook
 Cytoscape.warnings(false);

@@ -1,0 +1,156 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/*
+ * Not clipped: the resize handle's hit area reaches over the plot beside the legend. It still
+ * shrinks to leave the plot room, its grid scrolling.
+ */
+.root {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.rootFloating {
+  pointer-events: none;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  position: absolute;
+  inset: 0 0 0 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  z-index: 1000;
+  padding: 12px 32px 32px 32px;
+  padding-top: calc(12px + var(--panel-floating-toolbar-height, 0px));
+
+  & .grid {
+    pointer-events: auto;
+    flex: 0 1 auto;
+    width: max-content;
+    max-height: 100%;
+    border-radius: var(--radius-control);
+    grid-template-columns: auto repeat(2, minmax(max-content, auto)) auto;
+    background-color: color-mix(in srgb, var(--background-paper) 92%, transparent);
+    border: 1px solid var(--divider);
+    box-shadow: var(--elevation-float);
+  }
+
+  &:hover .floatingAdd,
+  &:focus-within .floatingAdd {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/*
+ * Below the series rather than one of their rows, so that it comes and goes without the legend
+ * changing its size
+ */
+.floatingAdd {
+  display: flex;
+  flex: none;
+  max-width: 100%;
+  margin-top: 4px;
+  border-radius: var(--radius-control);
+  background-color: var(--background-paper);
+  border: 1px solid var(--divider);
+  box-shadow: var(--elevation-float);
+  opacity: 0;
+  pointer-events: none;
+  /* Keeps the pointer on the legend while it crosses the gap */
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 6px;
+  }
+}
+
+.rootLeft {
+  align-items: flex-start;
+  max-width: 80%;
+  padding-top: var(--panel-floating-toolbar-height, 0px);
+
+  & .grid {
+    overflow: auto;
+    height: 100%;
+    align-content: flex-start;
+  }
+}
+
+.rootTop {
+  flex-direction: column;
+  max-height: 80%;
+  padding-top: var(--panel-floating-toolbar-height, 0px);
+}
+
+.grid {
+  align-items: center;
+  display: grid;
+  grid-template-columns: auto repeat(2, minmax(max-content, 1fr)) auto;
+  grid-auto-rows: 24px;
+  width: 100%;
+  column-gap: 1px;
+  overflow: auto;
+  justify-items: flex-start;
+}
+
+.dragHandle {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  user-select: none;
+  touch-action: none;
+  border: 0px solid var(--action-hover);
+
+  &:hover,
+  &:active {
+    border-color: var(--action-selected);
+  }
+
+  /* A wider invisible hit area around the thin line, wider still for a finger */
+  &::before {
+    content: '';
+    position: absolute;
+  }
+}
+
+.dragHandleLeft {
+  margin-left: -6px;
+  cursor: ew-resize;
+  border-right-width: 2px;
+  height: 100%;
+  width: 4px;
+
+  &::before {
+    inset: 0 -6px;
+  }
+
+  @media (pointer: coarse) {
+    &::before {
+      inset: 0 -12px;
+    }
+  }
+}
+
+.dragHandleTop {
+  margin-top: -6px;
+  cursor: ns-resize;
+  border-bottom-width: 2px;
+  width: 100%;
+  height: 4px;
+
+  &::before {
+    inset: -6px 0;
+  }
+
+  @media (pointer: coarse) {
+    &::before {
+      inset: -12px 0;
+    }
+  }
+}

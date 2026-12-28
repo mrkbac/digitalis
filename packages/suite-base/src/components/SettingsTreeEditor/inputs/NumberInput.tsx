@@ -5,14 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { IconButton, TextFieldProps, TextField } from "@mui/material";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { useCallback, useRef } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
-import { customTypography } from "@digitalis/theme";
+import { IconButton, TextField, TextFieldProps } from "@digitalis/suite-base/ui";
 import { ChevronLeftIcon, ChevronRightIcon } from "@digitalis/theme/src/icons";
+
+import classes from "./NumberInput.module.css";
 
 const Constants = {
   ScrubPrecision: 4,
@@ -20,53 +21,6 @@ const Constants = {
   MouseDeadZonePx: 3,
   TouchDeadZonePx: 8,
 } as const;
-
-const useStyles = makeStyles()((theme) => ({
-  iconButton: {
-    "&.MuiIconButton-edgeStart": {
-      marginLeft: theme.spacing(-0.75),
-      borderTopRightRadius: 0,
-      borderBottomRightRadius: 0,
-    },
-    "&.MuiIconButton-edgeEnd": {
-      marginRight: theme.spacing(-0.75),
-      borderTopLeftRadius: 0,
-      borderBottomLeftRadius: 0,
-    },
-  },
-
-  textField: {
-    ".MuiInputBase-formControl.MuiInputBase-root": {
-      paddingTop: 0,
-      paddingBottom: 0,
-    },
-    ".MuiInputBase-input": {
-      textAlign: "center",
-      fontFamily: customTypography.fontMonospace,
-      cursor: "ew-resize",
-      // A sideways drag scrubs the value; a vertical one still scrolls the settings
-      touchAction: "pan-y",
-
-      "&::-webkit-outer-spin-button, &::-webkit-inner-spin-button": {
-        appearance: "none",
-        margin: 0,
-      },
-    },
-    "@media (pointer: fine)": {
-      ".MuiIconButton-root": {
-        visibility: "hidden",
-      },
-      "&:hover .MuiIconButton-root": {
-        visibility: "visible",
-      },
-    },
-  },
-  textFieldReadonly: {
-    ".MuiInputBase-input": {
-      cursor: "auto",
-    },
-  },
-}));
 
 export function NumberInput(
   props: {
@@ -81,7 +35,6 @@ export function NumberInput(
     inputAriaLabel?: string;
   } & Omit<TextFieldProps, "onChange">,
 ): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const {
     value,
     step = 1,
@@ -200,7 +153,7 @@ export function NumberInput(
         updateValue(event.target.value.length > 0 ? Number(event.target.value) : undefined);
       }}
       type="number"
-      className={cx(classes.textField, { [classes.textFieldReadonly]: readOnly })}
+      className={cx(classes.textField, readOnly === true && classes.textFieldReadonly)}
       slotProps={{
         htmlInput: {
           ref: inputRef,

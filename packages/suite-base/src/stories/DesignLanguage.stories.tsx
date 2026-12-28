@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
+import { StoryObj } from "storybook-react-rsbuild";
+
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   Alert,
   Button,
@@ -14,92 +18,13 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Typography,
-} from "@mui/material";
-import { StoryObj } from "storybook-react-rsbuild";
-import { makeStyles } from "tss-react/mui";
-
-import EmptyState from "@digitalis/suite-base/components/EmptyState";
-import { customTypography, fontSize, iconSize, radius } from "@digitalis/theme";
+} from "@digitalis/suite-base/ui";
+import { iconSize, radius, useTheme } from "@digitalis/theme";
 import * as icons from "@digitalis/theme/src/icons";
 
-export default { title: "Design language" };
+import classes from "./DesignLanguage.stories.module.css";
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(1),
-    backgroundColor: theme.palette.background.canvas,
-    color: theme.palette.text.primary,
-  },
-  sheet: {
-    display: "flex",
-    flexDirection: "column",
-    gap: theme.spacing(1.5),
-    padding: theme.spacing(2),
-    borderRadius: radius.sheet,
-    backgroundColor: theme.palette.background.default,
-  },
-  wide: { gridColumn: "span 2" },
-  row: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: theme.spacing(1) },
-  swatches: { display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: theme.spacing(1) },
-  swatch: {
-    height: 48,
-    borderRadius: radius.control,
-    border: `1px solid ${theme.palette.divider}`,
-  },
-  quiet: { color: theme.palette.text.secondary },
-  mono: { fontFamily: customTypography.fontMonospace },
-  typeRow: {
-    display: "grid",
-    gridTemplateColumns: "72px 72px 1fr",
-    alignItems: "baseline",
-    gap: theme.spacing(1),
-  },
-  shape: {
-    display: "flex",
-    alignItems: "end",
-    width: 88,
-    height: 64,
-    padding: theme.spacing(1),
-    backgroundColor: theme.palette.action.selected,
-  },
-  iconGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(32px, 1fr))",
-    gap: theme.spacing(1),
-    color: theme.palette.text.secondary,
-    justifyItems: "center",
-  },
-  time: {
-    position: "relative",
-    height: 72,
-    borderRadius: radius.control,
-    backgroundColor: theme.palette.background.canvas,
-    overflow: "hidden",
-  },
-  line: { position: "absolute", top: 0, bottom: 0, width: 1 },
-  now: { left: "42%", backgroundColor: theme.palette.time.now },
-  hover: { left: "68%", backgroundColor: theme.palette.time.hover },
-  timeLabel: {
-    position: "absolute",
-    bottom: 4,
-    marginLeft: theme.spacing(0.5),
-    whiteSpace: "nowrap",
-    fontSize: fontSize.small,
-  },
-  menu: {
-    width: 200,
-    borderRadius: radius.sheet,
-    border: `1px solid ${theme.palette.divider}`,
-    backgroundColor: theme.palette.background.menu,
-    boxShadow: theme.palette.elevation.float,
-    padding: theme.spacing(0, 0.5),
-    ".MuiMenuItem-root": { borderRadius: radius.item, gap: theme.spacing(1) },
-  },
-  empty: { position: "relative", height: 120 },
-}));
+export default { title: "Design language" };
 
 const SURFACES = ["canvas", "default", "paper", "menu"] as const;
 
@@ -114,9 +39,8 @@ const TYPE = [
 function Sheet(
   props: React.PropsWithChildren<{ title: string; rule: string; wide?: boolean }>,
 ): React.JSX.Element {
-  const { classes, cx } = useStyles();
   return (
-    <section className={cx(classes.sheet, { [classes.wide]: props.wide })}>
+    <section className={cx(classes.sheet, { [classes.wide!]: props.wide })}>
       <div>
         <Typography variant="h5">{props.title}</Typography>
         <Typography variant="body2" className={classes.quiet}>
@@ -129,7 +53,7 @@ function Sheet(
 }
 
 function DesignLanguage(): React.JSX.Element {
-  const { classes, cx, theme } = useStyles();
+  const theme = useTheme();
   const { primary, error, warning, success, info } = theme.palette;
   return (
     <div className={classes.root}>
@@ -226,7 +150,7 @@ function DesignLanguage(): React.JSX.Element {
           <TextField size="small" error defaultValue="/odom.twst" />
         </div>
         <div className={classes.row}>
-          <ToggleButtonGroup size="small" value="pose" exclusive>
+          <ToggleButtonGroup size="small" value="pose">
             <ToggleButton value="off">Off</ToggleButton>
             <ToggleButton value="pose">Pose</ToggleButton>
             <ToggleButton value="position">Position</ToggleButton>

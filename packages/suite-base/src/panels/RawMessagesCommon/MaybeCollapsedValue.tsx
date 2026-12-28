@@ -14,11 +14,11 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Tooltip } from "@mui/material";
 import { useCallback, useState } from "react";
 
 import { COLLAPSE_TEXT_OVER_LENGTH } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 import { PropsMaybeCollapsedValue } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { Tooltip } from "@digitalis/suite-base/ui";
 
 export default function MaybeCollapsedValue({
   itemLabel,

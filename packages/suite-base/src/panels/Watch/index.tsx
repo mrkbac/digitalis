@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { toSec } from "@foxglove/rostime";
-import { IconButton, Tooltip } from "@mui/material";
-import { useSnackbar } from "notistack";
 import {
   useCallback,
   useContext,
@@ -35,10 +33,12 @@ import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/op
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { IconButton, Tooltip } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
-import { useStyles } from "./Watch.style";
+import classes from "./Watch.module.css";
 import { Painters, RowAction, WatchRowView, isCompositionEnter } from "./WatchRowView";
 import { Playback, WatchStore, createPlaybackClock } from "./WatchStore";
 import { WATCH_BUTTONS } from "./buttons";
@@ -75,9 +75,7 @@ function Watch({ config: rawConfig, saveConfig }: Props): React.JSX.Element {
   const config = useMemo(() => migrateConfig(rawConfig), [rawConfig]);
   const { rows, sparklines, flashChanges, showAge, staleAfterSec } = config;
   const { t } = useTranslation("watch");
-  const { classes } = useStyles();
   const addTitle = usePanelButtonTitle(WATCH_BUTTONS.add);
-  const { enqueueSnackbar } = useSnackbar();
   const { openSiblingPanel, setMessagePathDropConfig } = usePanelContext();
   const updatePanelSettingsTree = usePanelSettingsTreeUpdate();
   const { globalVariables } = useGlobalVariables();
@@ -238,7 +236,7 @@ function Watch({ config: rawConfig, saveConfig }: Props): React.JSX.Element {
           break;
         case "copy":
           void clipboard.copy(copyText(store.get(id)?.value)).then(() => {
-            enqueueSnackbar(t("copied"), { variant: "success", autoHideDuration: 1000 });
+            showToast(t("copied"), { variant: "success", autoHideDuration: 1000 });
           });
           break;
         case "edit":
@@ -255,7 +253,7 @@ function Watch({ config: rawConfig, saveConfig }: Props): React.JSX.Element {
           break;
       }
     },
-    [enqueueSnackbar, invalid, openSiblingPanel, rows, schema, store, t, updateConfig],
+    [invalid, openSiblingPanel, rows, schema, store, t, updateConfig],
   );
 
   // Pull a field out of an expanded row into its own row below it; with Shift every field below
@@ -328,11 +326,11 @@ function Watch({ config: rawConfig, saveConfig }: Props): React.JSX.Element {
         event.preventDefault();
         addPaths(paths);
         if (paths.length > 1) {
-          enqueueSnackbar(t("addedRows", { count: paths.length }), { variant: "info" });
+          showToast(t("addedRows", { count: paths.length }), { variant: "info" });
         }
       }
     },
-    [addPaths, enqueueSnackbar, t],
+    [addPaths, t],
   );
 
   return (

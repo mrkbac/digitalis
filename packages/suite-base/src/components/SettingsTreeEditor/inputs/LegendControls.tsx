@@ -4,8 +4,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2025 Takayuki Honda <takayuki.honda@tier4.jp>
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton } from "@mui/material";
-
+import { IconButton } from "@digitalis/suite-base/ui";
 import { AddIcon, RemoveIcon } from "@digitalis/theme/src/icons";
 
 import { useLegendCount } from "./useLegendCount";

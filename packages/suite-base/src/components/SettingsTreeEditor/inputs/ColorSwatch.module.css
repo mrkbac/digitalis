@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  /*
+   * Color on top of white/black diagonal gradient. Color must be specified as a gradient because a
+   * background color can't be stacked on top of a background image.
+   */
+  background-image: linear-gradient(to bottom right, white 50%, black 50%);
+  border-radius: var(--radius-control);
+  display: inline-flex;
+  aspect-ratio: 1/1;
+  flex-shrink: 0;
+}
+
+.swatch {
+  aspect-ratio: 1/1;
+}
+
+.sizeSmall {
+  height: 16px;
+  width: 16px;
+}
+
+.sizeMedium {
+  height: 16px;
+  width: 16px;
+}
+
+.sizeLarge {
+  height: 24px;
+  width: 24px;
+}

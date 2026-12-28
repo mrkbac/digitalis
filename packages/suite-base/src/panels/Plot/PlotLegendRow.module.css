@@ -1,0 +1,110 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: contents;
+  cursor: pointer;
+
+  &:hover {
+    & > * {
+      background-color: var(--background-paper);
+      background-image: linear-gradient(0deg ,var(--action-hover) ,var(--action-hover));
+    }
+  }
+
+  @media (hover: hover) {
+    &:not(:hover, :focus-within) .actionButton {
+      opacity: 0;
+    }
+  }
+}
+
+.showPlotValue {
+  & .plotName {
+    grid-column: span 1;
+    padding: 0px 12px 0px 4px;
+  }
+}
+
+.listIcon {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  height: 24px;
+  left: 0;
+}
+
+.checkbox {
+  height: 24px;
+  width: 24px;
+  border-radius: 0;
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+}
+
+.disabledPathLabel {
+  opacity: 0.5;
+}
+
+.draggable {
+  cursor: grab;
+}
+
+.dragging {
+  opacity: 0.5;
+}
+
+.plotName {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  justify-self: stretch;
+  gap: 4px;
+  height: 24px;
+  padding-inline: 6px 16px;
+  grid-column: span 2;
+  font-feature-settings: 'tnum','calt' 0, "zero";
+
+  & :global(.ui-Typography) {
+    white-space: nowrap;
+  }
+}
+
+.plotValue {
+  display: flex;
+  align-items: center;
+  justify-self: stretch;
+  height: 24px;
+  padding: 2px 8px 2px 2px;
+  /*
+   * Fixed-width digits and a fixed column width keep the legend from resizing as values change
+   * (e.g. between whole and fractional values); longer values are clipped with the full value in
+   * the title.
+   */
+  font-variant-numeric: tabular-nums;
+  width: 16ch;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.errorIcon {
+  color: var(--error);
+}
+
+.actionButton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: sticky;
+  right: 0;
+
+  & :global(.ui-ButtonBase) {
+    height: 24px;
+    width: 24px;
+
+    &:hover {
+      background-color: var(--action-hover);
+    }
+  }
+}

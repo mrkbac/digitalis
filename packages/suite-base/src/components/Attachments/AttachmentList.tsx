@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { List, ListItemButton, ListItemIcon, ListItemText, Typography } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -13,9 +12,16 @@ import {
 } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectRecordingFiles } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import {
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Typography,
+} from "@digitalis/suite-base/ui";
 
 import { AttachmentDialog } from "./AttachmentDialog";
-import { useStyles } from "./AttachmentList.style";
+import classes from "./AttachmentList.module.css";
 import { previewKind } from "./attachments";
 import { PREVIEW_ICONS } from "./constants";
 
@@ -27,7 +33,6 @@ function iconFor(mediaType: string) {
 
 /** Left sidebar tab listing the recording's attachments; a click previews one. */
 export function AttachmentList(): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("attachments");
   const files = useMessagePipeline(selectRecordingFiles) ?? [];
   const localFile = useExportableFile();

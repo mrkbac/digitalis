@@ -5,47 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Divider, Paper, IconButton, Tooltip, Typography } from "@mui/material";
 import React, { ReactNode } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import OverlayToolbar from "@digitalis/suite-base/components/OverlayToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Divider, IconButton, Paper, Tooltip, Typography } from "@digitalis/suite-base/ui";
 import { CollapseAllIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./ExpandingToolbar.module.css";
+
 const PANE_HEIGHT = 240;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    pointerEvents: "auto",
-    backgroundColor: theme.palette.background.default,
-    width: 280,
-  },
-  content: {
-    position: "relative",
-  },
-  // Looks like the selected MUI Tab this header used to be.
-  title: {
-    lineHeight: 1.25,
-    position: "relative",
-    padding: theme.spacing(0.75, 1.5, 1),
-    color: theme.palette.text.primary,
-
-    "&::after": {
-      content: '""',
-      position: "absolute",
-      left: "12.5%",
-      right: "12.5%",
-      bottom: 0,
-      height: 2,
-      backgroundColor: theme.palette.primary.main,
-    },
-  },
-  minimizeButton: {
-    borderRadius: 0,
-    borderTopRightRadius: theme.shape.borderRadius,
-  },
-}));
 
 export function ToolGroupFixedSizePane({
   children,
@@ -85,8 +54,6 @@ export default function ExpandingToolbar({
   dataTest,
   toolbarItems,
 }: Props): React.JSX.Element {
-  const { classes } = useStyles();
-
   const toolbar = (
     <OverlayToolbar>
       <Tooltip placement="left" title={tooltip}>

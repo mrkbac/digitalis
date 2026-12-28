@@ -1,0 +1,59 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  column-gap: 16px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-control);
+  padding: 6px 32px 6px 12px;
+  margin-block: 12px;
+  background: var(--background-paper);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 2px;
+
+  @media (hover: hover) {
+    &:not(:hover, :focus-within) .copy {
+      opacity: 0;
+    }
+  }
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.label {
+  font-size: var(--font-small);
+  font-weight: var(--weight-strong);
+  color: var(--text-secondary);
+}
+
+/* Wraps rather than truncating: every value stays readable in a narrow drawer */
+.value {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  color: var(--text-secondary);
+}
+
+.copy {
+  padding: 2px;
+  color: var(--text-secondary);
+}
+
+.copyAll {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--text-secondary);
+}

@@ -2,6 +2,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract } from "@foxglove/rostime";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import cx from "clsx";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { formatByteSize } from "@digitalis/den/format";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import {
   Alert,
   Button,
@@ -19,32 +29,17 @@ import {
   ToggleButtonGroup,
   Tooltip,
   Typography,
-} from "@mui/material";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
-
-import { formatByteSize } from "@digitalis/den/format";
-import Stack from "@digitalis/suite-base/components/Stack";
-import { TopicName } from "@digitalis/suite-base/components/TopicName";
-import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
-import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+} from "@digitalis/suite-base/ui";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
-import { iconSize, radius } from "@digitalis/theme";
 import { FolderOpenIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
+import classes from "./Catalog.module.css";
 import { CatalogEvents, formatCatalogTime } from "./CatalogEvents";
 import { QuickFilters } from "./QuickFilters";
 import { RecordingDetails } from "./RecordingDetails";
-import {
-  RecordingThumbnail,
-  THUMB_WIDTH,
-  formatStart,
-  recordingCaption,
-} from "./RecordingThumbnail";
+import { RecordingThumbnail, formatStart, recordingCaption } from "./RecordingThumbnail";
 import { useRegisterAgentCatalog } from "./agentCatalogs";
 import {
   CatalogSection,
@@ -71,188 +66,6 @@ const ROW_HEIGHT = 52;
 const NARROW_LIST_WIDTH = 900;
 // Below this width (a phone) even the compact columns leave no room for names: rows stack instead.
 const STACKED_LIST_WIDTH = 640;
-const COLUMNS = `${THUMB_WIDTH}px minmax(0, 1fr) 210px 120px 100px 120px 80px`;
-// With the details pane open (it lists messages and topics) or in a narrow window, those columns
-// make room for names.
-const COMPACT_COLUMNS = `${THUMB_WIDTH}px minmax(0, 1fr) 190px 110px 90px`;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    flex: 1,
-    minHeight: 0,
-    gap: theme.spacing(1),
-  },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: theme.spacing(1),
-    minHeight: 30,
-  },
-  folderButton: {
-    minWidth: 0,
-    fontWeight: theme.typography.fontWeightBold,
-  },
-  folderName: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    maxWidth: 240,
-  },
-  spacer: {
-    flex: 1,
-  },
-  row: {
-    display: "grid",
-    gridTemplateColumns: COLUMNS,
-    alignItems: "center",
-    gap: theme.spacing(2),
-    padding: theme.spacing(0, 1.5),
-    width: "100%",
-    textAlign: "left",
-  },
-  compactRow: {
-    gridTemplateColumns: COMPACT_COLUMNS,
-  },
-  // Name on top, start · duration · size below.
-  stackedRow: {
-    gridTemplateColumns: `${THUMB_WIDTH}px minmax(0, 1fr)`,
-    gap: theme.spacing(1.5),
-  },
-  stackedCaption: {
-    display: "flex",
-    minWidth: 0,
-    whiteSpace: "pre",
-    "& > :first-of-type": { overflow: "hidden", textOverflow: "ellipsis" },
-    "& > :last-of-type": { flexShrink: 0 },
-  },
-  stackedSort: {
-    display: "flex",
-    flexWrap: "wrap",
-    columnGap: theme.spacing(2),
-    minWidth: 0,
-  },
-  headRow: {
-    borderBottom: `1px solid ${theme.palette.divider}`,
-    paddingBottom: theme.spacing(1),
-  },
-  bodyRow: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    height: ROW_HEIGHT,
-    borderBottom: `1px solid ${theme.palette.divider}`,
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-  },
-  selectedRow: {
-    backgroundColor: theme.palette.action.selected,
-  },
-  body: {
-    flex: 1,
-    minHeight: 0,
-    paddingBottom: theme.spacing(2),
-  },
-  // A narrow window has no room beside the details: they take the whole width, and Close goes back.
-  detailsOnly: {
-    "& > :not(:last-child)": { display: "none" },
-    "& > :last-child": { width: "100%", borderLeft: "none", paddingLeft: 0 },
-  },
-  list: {
-    flex: 1,
-    minWidth: 0,
-  },
-  scroller: {
-    flex: 1,
-    overflow: "auto",
-    minHeight: 0,
-  },
-  timelineRow: {
-    gridTemplateColumns: "minmax(100px, 1fr) minmax(0, 3fr)",
-  },
-  timelineTrack: {
-    position: "relative",
-    height: theme.spacing(1.5),
-    backgroundColor: theme.palette.action.hover,
-  },
-  timelineBar: {
-    position: "absolute",
-    height: "100%",
-    minWidth: 2,
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.primary.main,
-  },
-  numeric: {
-    textAlign: "right",
-    fontFeatureSettings: `"tnum"`,
-  },
-  grid: {
-    flex: 1,
-    minWidth: 0,
-    overflow: "auto",
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-    alignContent: "start",
-    gap: theme.spacing(2),
-    paddingRight: theme.spacing(1),
-  },
-  card: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "stretch",
-    gap: theme.spacing(0.75),
-    padding: theme.spacing(1),
-    textAlign: "left",
-    borderRadius: theme.spacing(1),
-    border: `1px solid ${theme.palette.divider}`,
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-  },
-  selectedCard: {
-    borderColor: theme.palette.primary.main,
-    backgroundColor: theme.palette.action.selected,
-  },
-  cardThumbnail: {
-    width: "100%",
-    aspectRatio: "16 / 9",
-  },
-  emptyIcon: {
-    fontSize: iconSize.hero,
-  },
-  progress: {
-    flex: 1,
-    minWidth: 80,
-  },
-  message: {
-    padding: theme.spacing(2),
-  },
-  dropZone: {
-    flex: 1,
-    minHeight: 0,
-    borderRadius: theme.shape.borderRadius,
-    outline: "2px dashed transparent",
-    outlineOffset: theme.spacing(0.5),
-  },
-  // Says at rest already that something can be dropped here
-  dropTarget: {
-    minHeight: 200,
-    borderRadius: radius.sheet,
-    outlineColor: theme.palette.divider,
-    outlineOffset: -2,
-  },
-  dragging: {
-    outlineColor: theme.palette.primary.main,
-    backgroundColor: theme.palette.action.hover,
-  },
-  empty: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    textAlign: "center",
-    gap: theme.spacing(1.5),
-    maxWidth: 520,
-    margin: "0 auto",
-    padding: theme.spacing(4, 0),
-  },
-}));
 
 type Props = {
   folder: CatalogBackend;
@@ -284,7 +97,6 @@ export default function Catalog({
   sort: sortProp,
   onSortChange,
 }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t, i18n } = useTranslation("catalog");
   const { timeZone } = useAppTimeFormat();
   const { recordings, progress, error, open } = folder;
@@ -486,7 +298,7 @@ export default function Catalog({
   if (folder.name == undefined) {
     return (
       <Stack
-        className={cx(classes.dropZone, classes.dropTarget, { [classes.dragging]: dragging })}
+        className={cx(classes.dropZone, classes.dropTarget, dragging && classes.dragging)}
         {...dropProps}
       >
         <Stack className={classes.empty}>
@@ -513,7 +325,7 @@ export default function Catalog({
 
   return (
     <Stack
-      className={cx(classes.root, classes.dropZone, { [classes.dragging]: dragging })}
+      className={cx(classes.root, classes.dropZone, dragging && classes.dragging)}
       {...dropProps}
     >
       {/* One line: folder, count, filters, then the view's controls. */}
@@ -573,7 +385,6 @@ export default function Catalog({
           <Select
             size="small"
             value={gpsTopic ?? ""}
-            displayEmpty
             onChange={(event) => {
               setGpsTopic(event.target.value === "" ? undefined : event.target.value);
             }}
@@ -589,7 +400,6 @@ export default function Catalog({
         {viewProp == undefined && section === "recordings" && (
           <ToggleButtonGroup
             size="small"
-            exclusive
             value={view}
             onChange={(_event, value: "list" | "grid" | "map" | null) => {
               if (value) {
@@ -623,7 +433,6 @@ export default function Catalog({
         <div className={classes.header}>
           <ToggleButtonGroup
             size="small"
-            exclusive
             value={section}
             aria-label={t("catalogSections")}
             onChange={(_event, value: CatalogSection | null) => {
@@ -658,7 +467,6 @@ export default function Catalog({
           {section === "timeline" && absoluteRange && relativeRange && (
             <ToggleButtonGroup
               size="small"
-              exclusive
               value={clock}
               aria-label={t("timelineClock")}
               onChange={(_event, value: TimelineClock | null) => {
@@ -674,7 +482,7 @@ export default function Catalog({
         </div>
       )}
       {errorAlert}
-      <Stack direction="row" className={cx(classes.body, { [classes.detailsOnly]: detailsOnly })}>
+      <Stack direction="row" className={cx(classes.body, detailsOnly && classes.detailsOnly)}>
         {section === "events" ? (
           <CatalogEvents
             recordings={recordings}
@@ -719,7 +527,7 @@ export default function Catalog({
             {shown.map((r) => (
               <ButtonBase
                 key={r.id}
-                className={cx(classes.card, { [classes.selectedCard]: r.id === selectedId })}
+                className={cx(classes.card, r.id === selectedId && classes.selectedCard)}
                 onClick={() => {
                   setSelectedId(r.id);
                 }}
@@ -732,12 +540,12 @@ export default function Catalog({
                   </Typography>
                   {r.error != undefined && (
                     <Tooltip title={r.error}>
-                      <Chip size="small" color="error" label={t("error")} />
+                      <Chip size="small" clickable={false} color="error" label={t("error")} />
                     </Tooltip>
                   )}
                   {r.noSummary === true && (
                     <Tooltip title={t("noSummaryDescription")}>
-                      <Chip size="small" label={t("noSummary")} />
+                      <Chip size="small" clickable={false} label={t("noSummary")} />
                     </Tooltip>
                   )}
                 </Stack>
@@ -774,7 +582,7 @@ export default function Catalog({
                 </div>
               </div>
             ) : (
-              <div className={cx(classes.row, classes.headRow, { [classes.compactRow]: compact })}>
+              <div className={cx(classes.row, classes.headRow, compact && classes.compactRow)}>
                 <span />
                 {sortLabel("name", t("name"))}
                 {sortLabel("start", t("start"))}
@@ -806,9 +614,12 @@ export default function Catalog({
                     return (
                       <ButtonBase
                         key={r.id}
-                        className={cx(classes.row, classes.bodyRow, classes.timelineRow, {
-                          [classes.selectedRow]: r.id === selectedId,
-                        })}
+                        className={cx(
+                          classes.row,
+                          classes.bodyRow,
+                          classes.timelineRow,
+                          r.id === selectedId && classes.selectedRow,
+                        )}
                         style={{ transform: `translateY(${item.start}px)` }}
                         onClick={() => {
                           setSelectedId(r.id);
@@ -849,11 +660,13 @@ export default function Catalog({
                   return (
                     <ButtonBase
                       key={r.id}
-                      className={cx(classes.row, classes.bodyRow, {
-                        [classes.compactRow]: compact,
-                        [classes.stackedRow]: stacked,
-                        [classes.selectedRow]: r.id === selectedId,
-                      })}
+                      className={cx(
+                        classes.row,
+                        classes.bodyRow,
+                        compact && classes.compactRow,
+                        stacked && classes.stackedRow,
+                        r.id === selectedId && classes.selectedRow,
+                      )}
                       style={{ transform: `translateY(${item.start}px)` }}
                       onClick={() => {
                         setSelectedId(r.id);
@@ -868,12 +681,17 @@ export default function Catalog({
                           </Typography>
                           {r.error != undefined && (
                             <Tooltip title={r.error}>
-                              <Chip size="small" color="error" label={t("error")} />
+                              <Chip
+                                size="small"
+                                clickable={false}
+                                color="error"
+                                label={t("error")}
+                              />
                             </Tooltip>
                           )}
                           {r.noSummary === true && (
                             <Tooltip title={t("noSummaryDescription")}>
-                              <Chip size="small" label={t("noSummary")} />
+                              <Chip size="small" clickable={false} label={t("noSummary")} />
                             </Tooltip>
                           )}
                         </Stack>
@@ -922,9 +740,7 @@ export default function Catalog({
                               ?.slice(0, 30)
                               .map((topic) => topic.name)
                               .join("\n")}
-                            slotProps={{
-                              tooltip: { sx: { whiteSpace: "pre-line" } },
-                            }}
+                            classes={{ tooltip: classes.topicsTooltip }}
                           >
                             <Typography variant="body2" className={classes.numeric}>
                               {r.topics?.length ?? "–"}

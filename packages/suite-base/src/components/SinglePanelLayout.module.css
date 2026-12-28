@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.layout {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  /* No title row: the bottom bar names the panel */
+  --panel-title-toolbar-space: 0px;
+}
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--divider);
+  background-color: var(--background-paper);
+}
+
+.tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  border-left: 1px solid var(--divider);
+
+  /* Thumb-sized and apart, like the playback buttons: the panel's controls sit next to All panels */
+  @media (pointer: coarse) {
+    & :global(.ui-IconButton) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    /* The 44px box is the tap area: no extra area overlapping the neighbor */
+    & :global(.ui-IconButton)::after {
+      inset: 0;
+    }
+  }
+}
+
+/* Keeps its place while the next panel, whose buttons go in here, is still starting */
+.panelActions {
+  min-width: 52px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  max-height: 70vh;
+  overflow-y: auto;
+  /* Tiles' offsets are measured against it while dragging */
+  position: relative;
+}
+
+.tile {
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--divider);
+  background-color: var(--background-paper);
+  font-size: var(--font-small);
+  text-align: center;
+  overflow-wrap: anywhere;
+  /* A long press picks the tile up: no text selection or link menu meanwhile */
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: scale 180ms cubic-bezier(0.77, 0, 0.175, 1) 0ms,rotate 180ms cubic-bezier(0.77, 0, 0.175, 1) 0ms,box-shadow 180ms cubic-bezier(0.77, 0, 0.175, 1) 0ms,opacity 180ms cubic-bezier(0.77, 0, 0.175, 1) 0ms;
+}
+
+/* The finger rests on it: it sinks in while the long press charges up */
+.tilePressing {
+  scale: 0.94;
+  transition-duration: 400ms;
+  transition-timing-function: ease-in;
+}
+
+/* Picked up: it pops out, tilts and follows the pointer above the others */
+.tileLifted {
+  z-index: 2;
+  scale: 1.08;
+  rotate: 2deg;
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  border-color: var(--primary);
+  pointer-events: none;
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  :global(:where([data-color-mode="light"])) & {
+    box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    rotate: none;
+  }
+}
+
+.tileWobbling {
+  animation: wobble 0.28s ease-in-out infinite alternate;
+
+  &:nth-of-type(2n) {
+    animation-delay: calc(-1 * var(--duration-base));
+    animation-direction: alternate-reverse;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* It can't go there (another container) */
+.tileUnavailable {
+  opacity: 0.35;
+}
+
+.tileSelected {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.tab {
+  min-height: 52px;
+  min-width: 72px;
+  max-width: 128px;
+  padding: 6px 12px;
+  text-transform: none;
+  font-size: var(--font-small);
+
+  & > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@keyframes wobble {
+  from {
+    rotate: -0.8deg;
+  }
+  to {
+    rotate: 0.8deg;
+  }
+}

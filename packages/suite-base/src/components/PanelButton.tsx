@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton, IconButtonProps, Typography } from "@mui/material";
 import type { TFunction } from "i18next";
 import { ComponentType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import OverlayToolbar from "@digitalis/suite-base/components/OverlayToolbar";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
 import type { panelButtons } from "@digitalis/suite-base/i18n/en/panelButtons";
+import { IconButton, IconButtonProps, Typography } from "@digitalis/suite-base/ui";
 import { firstBindingLabel, KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /**
@@ -81,7 +81,6 @@ export function PanelButtonPreview(props: { button: PanelButton }): React.JSX.El
   const inert = {
     component: "span",
     tabIndex: -1,
-    disableRipple: true,
     style: { pointerEvents: "none" },
   } as const;
   const preview = <PanelIconButton button={props.button} {...inert} />;

@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.checkbox {
+  border-radius: var(--radius-control);
+  padding: 8px;
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+}
+
+.checkboxSizeSmall {
+  padding: 4px;
+}

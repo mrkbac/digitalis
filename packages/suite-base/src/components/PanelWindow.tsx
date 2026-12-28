@@ -2,13 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
-  Alert,
-  Button,
-  CssBaseline,
-  ThemeProvider as MuiThemeProvider,
-  useTheme,
-} from "@mui/material";
-import {
   createContext,
   PropsWithChildren,
   ReactNode,
@@ -21,40 +14,29 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import AppCssBaseline from "@digitalis/suite-base/components/CssBaseline";
 import CurrentLayoutContext, {
   LayoutState,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Alert, Button } from "@digitalis/suite-base/ui";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
+import { useTheme } from "@digitalis/theme";
 
 import { DockPanelContext, PanelVisibleContext } from "./DockPanelContext";
 import { useMonitorSetup } from "./MonitorSetupContext";
 import { PanelHostContext } from "./PanelHostContext";
+import classes from "./PanelWindow.module.css";
 import { PanelWindowWorkspace } from "./PanelWindowWorkspace";
 import Stack from "./Stack";
 import { WindowBounds } from "./monitorSetup";
 import { hostPanelWindow, waitForPanelWindow } from "./panelWindowStore";
 
-const useStyles = makeStyles()({
-  // Installed app with window controls overlay: the OS title bar overlays the page.
-  titleBar: {
-    flex: "none",
-    height: "env(titlebar-area-height, 0px)",
-    WebkitAppRegion: "drag",
-  },
-  // Row flex keeps the workspace's full height; its child grows to the full width.
-  contents: { flex: 1, minHeight: 0, display: "flex", "& > *": { flex: 1, minWidth: 0 } },
-});
-
 /**
  * The window's contents below the space the OS title bar takes, if it overlays the page.
- * Rendered inside the portal so its styles go to the window's own style cache.
  */
 function WindowFrame({ children }: PropsWithChildren): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <>
       <div className={classes.titleBar} />
@@ -85,18 +67,17 @@ const replacementWindows = new Map<
   }
 >();
 
-/** Mirror global/library CSS, including styles loaded by panels added after the window opens. */
-function copyStyles(source: Document, target: Document): () => void {
+const STYLES_TIMEOUT_MS = 5000;
+
+/**
+ * Mirror global/library CSS, including styles loaded by panels added after the window opens.
+ * `onReady` runs once the style sheets there are now have loaded.
+ */
+function copyStyles(source: Document, target: Document, onReady: () => void): () => void {
+  const loading: Promise<unknown>[] = [];
   const copies = new Map<CSSStyleSheet, HTMLStyleElement | HTMLLinkElement>();
   const sync = () => {
-    // Emotion regenerates MUI/TSS styles locally; copying them can override local customizations.
-    const generated = new Set(
-      Array.from(
-        source.querySelectorAll<HTMLStyleElement>("style[data-emotion]"),
-        (el) => el.sheet,
-      ),
-    );
-    const sheets = new Set(Array.from(source.styleSheets).filter((sheet) => !generated.has(sheet)));
+    const sheets = new Set(source.styleSheets);
     for (const [sheet, copy] of copies) {
       if (!sheets.has(sheet)) {
         copy.remove();
@@ -111,13 +92,28 @@ function copyStyles(source: Document, target: Document): () => void {
           if (copy instanceof target.defaultView!.HTMLLinkElement) {
             copy.rel = "stylesheet";
             copy.href = sheet.href!;
+            const link = copy;
+            loading.push(
+              new Promise((resolve) => {
+                link.onload = resolve;
+                link.onerror = resolve;
+                // Better without its styles than blank
+                setTimeout(resolve, STYLES_TIMEOUT_MS);
+              }),
+            );
           }
           copies.set(sheet, copy);
           target.head.appendChild(copy);
         }
         copy.media = sheet.disabled ? "not all" : sheet.media.mediaText;
         if (!sheet.href) {
-          const css = Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n");
+          // The text as written: `cssText` leaves out a shorthand with a variable when a longhand
+          // follows. Only rules added by script have no text.
+          const written = sheet.ownerNode?.textContent ?? "";
+          const css =
+            written !== ""
+              ? written
+              : Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n");
           if (copy.textContent !== css) {
             copy.textContent = css;
           }
@@ -130,6 +126,11 @@ function copyStyles(source: Document, target: Document): () => void {
     }
   };
   sync();
+  if (loading.length === 0) {
+    onReady();
+  } else {
+    void Promise.all(loading).then(onReady);
+  }
   const observer = new MutationObserver(sync);
   observer.observe(source.head, {
     childList: true,
@@ -149,40 +150,21 @@ function copyStyles(source: Document, target: Document): () => void {
   };
 }
 
-/** Give portaled controls their own caches so new styles stay in the panel document. */
+/** The app's styles and theme for a panel in a window of its own. */
 function PanelWindowStyles({ target, children }: PropsWithChildren<{ target: Window }>) {
   const outerTheme = useTheme();
-  useLayoutEffect(() => copyStyles(document, target.document), [target]);
-  const theme = useMemo(
-    () => ({
-      ...outerTheme,
-      components: {
-        ...outerTheme.components,
-        MuiModal: {
-          ...outerTheme.components?.MuiModal,
-          defaultProps: {
-            ...outerTheme.components?.MuiModal?.defaultProps,
-            container: target.document.body,
-          },
-        },
-        // Poppers (tooltips, the Notes `/` menu) portal to the global document by default.
-        MuiPopper: {
-          ...outerTheme.components?.MuiPopper,
-          defaultProps: {
-            ...outerTheme.components?.MuiPopper?.defaultProps,
-            container: target.document.body,
-          },
-        },
-      },
-    }),
-    [outerTheme, target],
+  // A panel that is drawn without its styles would measure itself wrong
+  const [hasStyles, setHasStyles] = useState(false);
+  useLayoutEffect(
+    () =>
+      copyStyles(document, target.document, () => {
+        setHasStyles(true);
+      }),
+    [target],
   );
   return (
     <ThemeProvider isDark={outerTheme.palette.mode === "dark"} ownerDocument={target.document}>
-      <MuiThemeProvider theme={theme}>
-        <CssBaseline />
-        <AppCssBaseline>{children}</AppCssBaseline>
-      </MuiThemeProvider>
+      <AppCssBaseline>{hasStyles && children}</AppCssBaseline>
     </ThemeProvider>
   );
 }

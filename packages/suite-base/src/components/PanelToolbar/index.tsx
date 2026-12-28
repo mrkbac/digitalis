@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Typography } from "@mui/material";
+import cx from "clsx";
 import React, { useContext, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -22,11 +22,7 @@ import { useTranslation } from "react-i18next";
 import { CompareCopyContext } from "@digitalis/suite-base/components/Compare/ComparedPanel";
 import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
-import {
-  GRIP_CLASS,
-  ICON_CLASS,
-  useStyles,
-} from "@digitalis/suite-base/components/PanelToolbar/PanelToolbar.style";
+import classes from "@digitalis/suite-base/components/PanelToolbar/PanelToolbar.module.css";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelToolbarProps } from "@digitalis/suite-base/components/PanelToolbar/types";
@@ -34,6 +30,7 @@ import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { Typography } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import {
   DragIcon,
@@ -55,7 +52,6 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   isUnknownPanel = false,
   hasName = true,
 }: PanelToolbarProps) {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const panelContext = useContext(PanelContext);
   const {
@@ -84,15 +80,11 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       <>
         {additionalIcons}
         {fixedSize ? undefined : isFullscreen === true ? (
-          <ToolbarIconButton
-            value="exit-fullscreen"
-            title="Exit fullscreen"
-            onClick={exitFullscreen}
-          >
+          <ToolbarIconButton title="Exit fullscreen" onClick={exitFullscreen}>
             <FullscreenExitIcon />
           </ToolbarIconButton>
         ) : (
-          <ToolbarIconButton value="fullscreen" title="fullscreen" onClick={enterFullscreen}>
+          <ToolbarIconButton title="fullscreen" onClick={enterFullscreen}>
             <FullscreenIcon />
           </ToolbarIconButton>
         )}
@@ -141,18 +133,18 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   const grip = (hasName || canDrag) && (
     // Every panel gets a visible grip, even when its toolbar is full of controls.
     <span
-      className={cx(classes.grip, { [classes.draggable]: canDrag })}
+      className={cx(classes.grip, canDrag && classes.draggable)}
       ref={canDrag ? panelContext.connectToolbarDragHandle : undefined}
       title={canDrag ? t("dragToMovePanel") : undefined}
       data-testid={canDrag ? "panel-drag-grip" : undefined}
     >
-      {hasName && <Icon className={ICON_CLASS} fontSize="inherit" />}
-      {canDrag && <DragIcon className={GRIP_CLASS} fontSize="inherit" />}
+      {hasName && <Icon className="PanelToolbar-icon" fontSize="inherit" />}
+      {canDrag && <DragIcon className="PanelToolbar-grip" fontSize="inherit" />}
     </span>
   );
   return (
     <header
-      className={cx(classes.root, { [classes.floating]: children == undefined }, className)}
+      className={cx(classes.root, children == undefined && classes.floating, className)}
       data-testid="mosaic-drag-handle"
       ref={rootDragRef}
       style={{
@@ -161,7 +153,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       }}
     >
       {hasName ? (
-        <div className={cx(classes.name, { [classes.iconOnly]: children != undefined || !title })}>
+        <div className={cx(classes.name, (children != undefined || !title) && classes.iconOnly)}>
           {grip}
           {children == undefined && title && (
             <Typography noWrap variant="body2" color="inherit" className={classes.title}>

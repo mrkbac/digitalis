@@ -9,7 +9,7 @@ it("fills the shell with escaped metadata, keeping `$` sequences as written", ()
     styles: "<style>$'</style>",
     app: "$`",
   };
-  expect(fillShell("<title>%TITLE%</title>%DESCRIPTION%<!--STYLES--><!--APP-->", page)).toBe(
-    "<title>A &amp; B</title>Costs $$ and $&amp;<style>$'</style>$`",
+  expect(fillShell("<title>%TITLE%</title>%DESCRIPTION%</head><!--APP-->", page)).toBe(
+    "<title>A &amp; B</title>Costs $$ and $&amp;<style>$'</style></head>$`",
   );
 });

@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.paper {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  padding: 8px 8px 0px 16px;
+}
+
+.title {
+  flex: 1;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+
+  /* Finger-sized rows, tall enough for the description under the title */
+  & :global(.ui-ListItemButton) {
+    min-height: 44px;
+    height: auto;
+    cursor: pointer;
+  }
+}

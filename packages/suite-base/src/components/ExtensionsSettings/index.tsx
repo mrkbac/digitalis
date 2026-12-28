@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Alert, AlertTitle, Button, Typography } from "@mui/material";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,14 +13,14 @@ import useExtensionSettings from "@digitalis/suite-base/components/ExtensionsSet
 import { FocusedExtension } from "@digitalis/suite-base/components/ExtensionsSettings/types";
 import SearchBar from "@digitalis/suite-base/components/SearchBar/SearchBar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Alert, AlertTitle, Button, Typography } from "@digitalis/suite-base/ui";
 
 import ExtensionList from "./components/ExtensionList/ExtensionList";
 import { useDirectoryExtensions } from "./hooks/useDirectoryExtensions";
-import { useStyles } from "./index.style";
+import classes from "./index.module.css";
 
 export default function ExtensionsSettings(): React.ReactElement {
   const { t } = useTranslation("extensionsSettings");
-  const { classes } = useStyles();
   const { directoryLoader, directoryError, directoryBusy, updateDirectories } =
     useDirectoryExtensions();
 

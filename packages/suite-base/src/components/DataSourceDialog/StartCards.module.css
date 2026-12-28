@@ -1,0 +1,59 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+
+  @media (max-width:599.95px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.card {
+  justify-content: flex-start;
+  text-align: start;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-sheet);
+  background-color: var(--background-side);
+  box-shadow: var(--elevation-sheet);
+  transition: background-color var(--duration-quick) ease;
+
+  &:hover {
+    background-color: var(--background-strip);
+  }
+
+  &:hover :global(.card-icon) {
+    color: var(--accent-on-fill);
+    background-color: var(--accent-fill);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+  }
+
+  @media (max-width:599.95px) {
+    gap: 8px;
+    padding: 8px;
+  }
+}
+
+/* Leaves a phone's screen to the search results below */
+.hint {
+  @media (max-width:599.95px) {
+    display: none;
+  }
+}
+
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-size: 20px;
+  border-radius: var(--radius-control);
+  background-color: var(--action-hover);
+  transition: color var(--duration-quick) ease, background-color var(--duration-quick) ease;
+}

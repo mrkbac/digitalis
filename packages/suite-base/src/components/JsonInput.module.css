@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.editor {
+  font-family: var(--font-mono);
+  padding: 12px;
+
+  & textarea {
+    overflow: auto !important;
+  }
+}
+
+.error {
+  color: var(--error);
+}

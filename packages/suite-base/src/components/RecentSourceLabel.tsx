@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-import { useStyles } from "@digitalis/suite-base/components/RecentSourceLabel.style";
+import classes from "@digitalis/suite-base/components/RecentSourceLabel.module.css";
 import {
   RecentSource,
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import ICONS from "@digitalis/suite-base/theme/icons";
+import { Tooltip, Typography } from "@digitalis/suite-base/ui";
 import { formatTimeAgo, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 import { iconSize } from "@digitalis/theme";
 import { PinIcon } from "@digitalis/theme/src/icons";
@@ -22,7 +22,6 @@ type Props = {
 
 /** Icon, identifying name and details (source type, location, last opened) for a recent source */
 export function RecentSourceLabel({ recent, hidePinIndicator = false }: Props): React.JSX.Element {
-  const { classes } = useStyles();
   const { i18n } = useTranslation();
   const { availableSources } = usePlayerSelection();
 

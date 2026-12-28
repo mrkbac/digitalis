@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { fromSec, add as addTimes, subtract as subtractTimes, toSec } from "@foxglove/rostime";
-import { useTheme } from "@mui/material";
+import cx from "clsx";
 import { useCallback } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { Time } from "@digitalis/suite";
 import AutoSizingCanvas from "@digitalis/suite-base/components/AutoSizingCanvas";
@@ -25,31 +24,10 @@ import {
   TimelineHoverCursor,
   usePublishPlaybackHover,
 } from "@digitalis/suite-base/components/TimelineHoverCursor";
+import { useTheme } from "@digitalis/theme";
 
+import classes from "./SeverityTimeline.module.css";
 import { LogLevel, NormalizedLogMessage } from "./types";
-
-const HEIGHT = 8;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "relative",
-    height: HEIGHT,
-    flex: "none",
-    backgroundColor: theme.palette.action.hover,
-  },
-  seekable: {
-    cursor: "pointer",
-  },
-  playhead: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: "100%",
-    width: 2,
-    marginLeft: -1,
-    backgroundColor: theme.palette.time.now,
-  },
-}));
 
 /**
  * Duration rounded up to a power-of-two step of at most 1/1024 of it, so a live source's growing
@@ -99,7 +77,6 @@ export function binLevels(
 }
 
 function Playhead({ start }: { start: Time }) {
-  const { classes } = useStyles();
   const currentTime = useMessagePipelineBatchedWhenHidden(selectCurrentTime, {
     flushKey: selectLastSeekTime,
   });
@@ -127,7 +104,6 @@ export function SeverityTimeline({
   items: readonly NormalizedLogMessage[];
   onSeek?: (time: Time) => void;
 }): React.JSX.Element | null {
-  const { classes, cx } = useStyles();
   const { palette } = useTheme();
   const start = useMessagePipeline(selectStartTime);
   // Rounded so live sources redraw only when columns move; seeking and the playhead use the exact end
@@ -197,7 +173,7 @@ export function SeverityTimeline({
 
   return (
     <div
-      className={cx(classes.root, { [classes.seekable]: onSeek != undefined })}
+      className={cx(classes.root, onSeek != undefined && classes.seekable)}
       onClick={onClick}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}

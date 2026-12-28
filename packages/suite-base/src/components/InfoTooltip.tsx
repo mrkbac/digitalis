@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ClickAwayListener, Tooltip, TooltipProps } from "@mui/material";
 import { useState } from "react";
+
+import { Tooltip, TooltipProps, useClickAway } from "@digitalis/suite-base/ui";
 
 type Props = {
   /** The explanation */
@@ -32,50 +33,47 @@ export function InfoTooltip({
   const hide = () => {
     setOpen(false);
   };
+  const clickAway = useClickAway<HTMLSpanElement>(open ? hide : undefined);
   return (
-    <ClickAwayListener
-      onClickAway={hide}
-      mouseEvent={open ? "onClick" : false}
-      touchEvent={open ? "onTouchEnd" : false}
+    <Tooltip
+      title={title}
+      open={open}
+      placement={placement}
+      arrow={arrow}
+      onOpen={() => {
+        setOpen(true);
+      }}
+      onClose={hide}
+      // The explanation describes the trigger, which keeps its own name (text or aria-label)
+      describeChild
+      // A tap opens it (onClick), and it stays until the next tap elsewhere
+      disableTouchListener
     >
-      <Tooltip
-        title={title}
-        open={open}
-        placement={placement}
-        arrow={arrow}
-        onOpen={() => {
+      <span
+        ref={clickAway.ref}
+        className={className}
+        role="button"
+        tabIndex={0}
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        onClick={(event) => {
+          // Explains the row it sits in, e.g. a settings node: a tap must not also toggle it
+          event.stopPropagation();
+          clickAway.onClick();
           setOpen(true);
         }}
-        onClose={hide}
-        // The explanation describes the trigger, which keeps its own name (text or aria-label)
-        describeChild
-        // A tap opens it (onClick), and it stays until the next tap elsewhere
-        disableTouchListener
-      >
-        <span
-          className={className}
-          role="button"
-          tabIndex={0}
-          aria-label={ariaLabel}
-          aria-expanded={open}
-          onClick={(event) => {
-            // Explains the row it sits in, e.g. a settings node: a tap must not also toggle it
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            setOpen((current) => !current);
+          } else if (event.key === "Escape" && open) {
             event.stopPropagation();
-            setOpen(true);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              setOpen((current) => !current);
-            } else if (event.key === "Escape" && open) {
-              event.stopPropagation();
-              hide();
-            }
-          }}
-        >
-          {children}
-        </span>
-      </Tooltip>
-    </ClickAwayListener>
+            hide();
+          }
+        }}
+      >
+        {children}
+      </span>
+    </Tooltip>
   );
 }

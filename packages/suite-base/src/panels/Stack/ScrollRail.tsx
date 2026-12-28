@@ -1,43 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
 import { PointerEvent, useEffect, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
-import { duration, radius } from "@digitalis/theme";
+import classes from "./ScrollRail.module.css";
 
 /** Attribute on each item of a Stack panel, holding its index. */
 export const STACK_ITEM_ATTRIBUTE = "data-stack-index";
-
-const RAIL_WIDTH = 10;
-
-const useStyles = makeStyles()((theme) => ({
-  rail: {
-    position: "relative",
-    flex: "none",
-    touchAction: "none",
-    cursor: "pointer",
-  },
-  railY: { width: RAIL_WIDTH, marginLeft: theme.spacing(0.25) },
-  railX: { height: RAIL_WIDTH, marginTop: theme.spacing(0.25) },
-  segment: {
-    position: "absolute",
-    borderRadius: 2,
-    backgroundColor: theme.palette.action.selected,
-    transition: `background-color ${duration.quick}ms`,
-    "&:hover": { backgroundColor: theme.palette.text.disabled },
-  },
-  segmentY: { left: 2, right: 2 },
-  segmentX: { top: 2, bottom: 2 },
-  inView: { backgroundColor: theme.palette.text.disabled },
-  thumb: {
-    position: "absolute",
-    inset: 0,
-    border: `1px solid ${theme.palette.text.secondary}`,
-    borderRadius: radius.item,
-    pointerEvents: "none",
-  },
-}));
 
 type Segment = { start: number; size: number; indices: number[] };
 type Metrics = { total: number; view: number; pos: number; segments: Segment[] };
@@ -89,7 +59,6 @@ type Props = {
  * wheel over it, drag along it, or click an item's bar to bring the item into view.
  */
 export function ScrollRail({ scroller, horizontal, titles }: Props): React.JSX.Element | null {
-  const { classes, cx } = useStyles();
   const [metrics, setMetrics] = useState<Metrics | undefined>(undefined);
 
   useEffect(() => {
@@ -188,9 +157,11 @@ export function ScrollRail({ scroller, horizontal, titles }: Props): React.JSX.E
           key={segment.start}
           data-segment={i}
           title={segment.indices.map((index) => titles[index] ?? "").join(" | ")}
-          className={cx(classes.segment, horizontal ? classes.segmentX : classes.segmentY, {
-            [classes.inView]: segment.start < pos + view && segment.start + segment.size > pos,
-          })}
+          className={cx(
+            classes.segment,
+            horizontal ? classes.segmentX : classes.segmentY,
+            segment.start < pos + view && segment.start + segment.size > pos && classes.inView,
+          )}
           style={place(segment.start, segment.size)}
         />
       ))}

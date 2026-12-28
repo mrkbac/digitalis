@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Tooltip, Fade, useTheme } from "@mui/material";
+import cx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -56,16 +56,17 @@ import {
 import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/shared/measureModeEscapeHandler";
 import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import useAppendOnlyKey from "@digitalis/suite-base/panels/shared/useAppendOnlyKey";
+import { Tooltip } from "@digitalis/suite-base/ui";
 import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { iconSize } from "@digitalis/theme";
+import { iconSize, useTheme } from "@digitalis/theme";
 import { WarningIcon } from "@digitalis/theme/src/icons";
 
 import { BoxZoomOverlay } from "./BoxZoomOverlay";
 import { PlayheadDots } from "./PlayheadDots";
-import { useStyles } from "./Plot.style";
+import classes from "./Plot.module.css";
 import { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegend, sameValues } from "./PlotLegend";
 import { RangeStatsTable } from "./RangeStats";
@@ -117,7 +118,6 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     sidebarDimension,
   } = config;
 
-  const { classes, cx } = useStyles();
   const theme = useTheme();
   const { t } = useTranslation("plot");
 
@@ -497,8 +497,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
           title={tooltipContent ?? <></>}
           disableInteractive
           followCursor
-          slots={{ transition: Fade }}
-          slotProps={{ transition: { timeout: 0 } }}
+          instant
         >
           <div className={classes.verticalBarWrapper} data-testid="vertical-bar-wrapper">
             <div

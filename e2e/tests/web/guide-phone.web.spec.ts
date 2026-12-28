@@ -14,9 +14,7 @@ test("on a phone, every guide page fits the window and keeps its buttons in reac
     .getByRole("button", { name: /^Guide/ })
     .tap();
   const guide = page.getByRole("dialog");
-  const entries = guide
-    .getByRole("navigation", { name: "Guide" })
-    .locator(".MuiListItemButton-root");
+  const entries = guide.getByRole("navigation", { name: "Guide" }).locator(".ui-ListItemButton");
   await expect(entries.filter({ hasText: "Message paths" })).toBeVisible();
   const titles = await entries.allTextContents();
   expect(titles.length).toBeGreaterThan(30);

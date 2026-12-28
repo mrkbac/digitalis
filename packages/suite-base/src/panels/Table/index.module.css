@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.toolbar {
+  padding-block: 0;
+}
+
+.content {
+  font-family: var(--font-mono);
+
+  /* A long press opens the menu, which copies; iOS would select text as well */
+  @media (pointer: coarse) {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}

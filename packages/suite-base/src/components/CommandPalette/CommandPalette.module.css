@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.paper {
+  align-self: flex-start;
+  margin-top: 12vh;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* Opened by keyboard many times a day: it is just there. */
+  animation: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.crumb {
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: var(--radius-control);
+  background-color: var(--action-selected);
+}
+
+.input {
+  flex: 1;
+  font-size: var(--font-reading);
+}
+
+.list {
+  overflow-y: auto;
+  padding: 4px 0px;
+}
+
+.item {
+  gap: 12px;
+  padding-block: 4px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  padding: 0px 6px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-control);
+}
+
+.footer {
+  display: flex;
+  gap: 16px;
+  padding: 6px 12px;
+  color: var(--text-secondary);
+}
+
+/* Key hints mean nothing on a touch screen without a keyboard. */
+.keyboardOnly {
+  @media (hover: none) and (pointer: coarse) {
+    display: none;
+  }
+}
+
+.empty {
+  padding: 16px;
+  color: var(--text-secondary);
+}

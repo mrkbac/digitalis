@@ -1,5 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
+import { TFunction } from "i18next";
+import * as _ from "lodash-es";
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { useAsync } from "@digitalis/hooks";
+import Log from "@digitalis/log";
+import type { Immutable, SettingsTreeNodes } from "@digitalis/suite";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
+import { PanelButton, PanelButtonPreview } from "@digitalis/suite-base/components/PanelButton";
+import highlight from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight.module.css";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { panelButtonHelp } from "@digitalis/suite-base/i18n/en/panelButtonHelp";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import {
   Button,
   Chip,
@@ -11,32 +29,11 @@ import {
   ListSubheader,
   TextField,
   Typography,
-} from "@mui/material";
-import { TFunction } from "i18next";
-import * as _ from "lodash-es";
-import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
-
-import { useAsync } from "@digitalis/hooks";
-import Log from "@digitalis/log";
-import type { Immutable, SettingsTreeNodes } from "@digitalis/suite";
-import { Dialog } from "@digitalis/suite-base/components/BackClosable";
-import { PanelButton, PanelButtonPreview } from "@digitalis/suite-base/components/PanelButton";
-import { useHighlightStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
-import Stack from "@digitalis/suite-base/components/Stack";
-import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
-import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import {
-  NARROW_FULL_SCREEN_PAPER,
-  useNarrowWindow,
-} from "@digitalis/suite-base/hooks/useNarrowWindow";
-import { panelButtonHelp } from "@digitalis/suite-base/i18n/en/panelButtonHelp";
-import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/ui";
 import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { customTypography, fontSize, fontWeight } from "@digitalis/theme";
 import { BackIcon, CloseIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./PanelDocs.module.css";
 import { usePanelGuideStore } from "./PanelGuide";
 import type { DemoData } from "./demoPlayer";
 import { GUIDE_PAGES } from "./guides";
@@ -350,138 +347,6 @@ export type LoadedDocs = {
   haystack: string;
 };
 
-const useStyles = makeStyles()((theme) => ({
-  paper: { height: "84vh", flexDirection: "row", overflow: "hidden" },
-  // A narrow window shows the list or a page, each filling the screen.
-  narrowPaper: NARROW_FULL_SCREEN_PAPER,
-  narrowNav: { width: "100%", borderRight: "none" },
-  narrowSearch: { paddingRight: 0 },
-  narrowMain: { paddingTop: 0 },
-  // Stays while the page scrolls. The icons line up with the page's text, not their buttons' edges.
-  narrowBar: {
-    position: "sticky",
-    top: 0,
-    zIndex: 2,
-    display: "flex",
-    justifyContent: "space-between",
-    marginInline: theme.spacing(-1),
-    paddingBlock: theme.spacing(0.5),
-    backgroundColor: theme.palette.background.paper,
-    backgroundImage: "inherit",
-  },
-  nav: {
-    width: 260,
-    flexShrink: 0,
-    display: "flex",
-    flexDirection: "column",
-    borderRight: `1px solid ${theme.palette.divider}`,
-  },
-  // flex: in a row with the narrow window's close button, it still takes the whole width
-  search: { flex: 1, padding: theme.spacing(2, 2, 1) },
-  list: { overflowY: "auto", flex: 1 },
-  listGroup: { backgroundColor: "transparent", lineHeight: 2.5 },
-  main: { flex: 1, overflowY: "auto", padding: theme.spacing(2, 3, 3), position: "relative" },
-  close: { position: "absolute", top: theme.spacing(1), right: theme.spacing(1) },
-  intro: { margin: theme.spacing(1, 0, 1) },
-  // One grid for the whole page, so terms line up across sections.
-  grid: {
-    display: "grid",
-    // The last column may get narrower than its longest path, which then breaks
-    gridTemplateColumns: "auto minmax(80px, max-content) minmax(0, 1fr)",
-    overflowWrap: "anywhere",
-    columnGap: theme.spacing(1.5),
-    rowGap: theme.spacing(0.5),
-    alignItems: "center",
-    // No room for two columns of text: what a row says goes below its name
-    [theme.breakpoints.down("sm")]: {
-      gridTemplateColumns: "auto minmax(0, 1fr)",
-      rowGap: 0,
-    },
-  },
-  rowText: {
-    [theme.breakpoints.down("sm")]: { gridColumn: 2, marginBottom: theme.spacing(1) },
-  },
-  // Clears the sticky jump bar when jumped to.
-  sectionTitle: { gridColumn: "1 / -1", marginTop: theme.spacing(2), scrollMarginTop: 48 },
-  groupTitle: {
-    gridColumn: "2 / -1",
-    marginTop: theme.spacing(1.5),
-    fontWeight: fontWeight.strong,
-  },
-  fullRow: { gridColumn: "1 / -1" },
-  // Stays visible while scrolling, so long pages (e.g. 3D settings) stay navigable.
-  rowAnchor: { scrollMarginTop: 64 },
-  hit: { display: "block", borderRadius: theme.shape.borderRadius },
-  mark: {
-    backgroundColor: "transparent",
-    color: theme.palette.primary.main,
-    fontWeight: fontWeight.strong,
-  },
-  jump: {
-    position: "sticky",
-    // Flush with the scroll container's top (its padding)
-    top: theme.spacing(-2),
-    zIndex: 1,
-    display: "flex",
-    flexWrap: "wrap",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(1, 0),
-    backgroundColor: theme.palette.background.paper,
-    backgroundImage: "inherit",
-    // Its many lines would cover a phone's page
-    [theme.breakpoints.down("sm")]: { position: "static" },
-  },
-
-  // On the page (not the dialog's paper), match the page's background.
-  jumpPage: { backgroundColor: theme.palette.background.default, backgroundImage: "none" },
-  chips: { display: "flex", flexWrap: "wrap", gap: theme.spacing(0.5) },
-  chip: { fontFamily: customTypography.fontMonospace },
-  term: { fontWeight: fontWeight.strong },
-  taskTitle: { alignSelf: "start" },
-  activeStep: { color: theme.palette.primary.main },
-  task: { marginBottom: theme.spacing(1) },
-  showMe: { minWidth: 0, padding: theme.spacing(0, 0.5), marginLeft: theme.spacing(-0.5) },
-  demoAnchor: { scrollMarginTop: 56 },
-  // Text and demo side by side; the demo stays in view while the tasks scroll.
-  wide: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.5fr)",
-    gridTemplateAreas: `"head demo" "body demo"`,
-    gridTemplateRows: "auto 1fr",
-    columnGap: theme.spacing(4),
-    alignItems: "start",
-    [theme.breakpoints.down("lg")]: {
-      gridTemplateColumns: "minmax(0, 1fr)",
-      gridTemplateAreas: `"head" "demo" "body"`,
-    },
-  },
-  head: { gridArea: "head" },
-  body: { gridArea: "body" },
-  demoAside: {
-    gridArea: "demo",
-    position: "sticky",
-    top: theme.spacing(2),
-    // Sticky makes a stacking context: above the page's bars, so the panel's fullscreen covers them.
-    zIndex: theme.zIndex.appBar + 1,
-    // The window less the site bar, this aside's top offset, the caption, and the page's bottom.
-    "--demo-height": "max(540px, calc(100dvh - 130px))",
-    [theme.breakpoints.down("lg")]: { position: "static", "--demo-height": "540px" },
-  },
-  steps: { margin: 0, paddingLeft: theme.spacing(2) },
-  code: { fontFamily: customTypography.fontMonospace, fontSize: fontSize.base },
-  kbd: {
-    // Firefox and Safari don't wrap between inline boxes without a space
-    display: "inline-block",
-    fontFamily: customTypography.fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    whiteSpace: "nowrap",
-    padding: theme.spacing(0, 0.75),
-    marginRight: theme.spacing(0.5),
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-  },
-}));
-
 // Loads the panel setup (mock player and layout) only for pages that have a demo.
 const PanelDemoView = lazy(async () => await import("./PanelDemoView"));
 
@@ -576,7 +441,6 @@ export function GuideSearchResults(props: {
   hits: readonly SearchHit[];
   onOpen: (hit: SearchHit) => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const { hits, onOpen } = props;
   return (
@@ -613,7 +477,6 @@ export function GuideSearchResults(props: {
 
 /** Draws `**label**` bold and `` `path` `` as code; everything else as plain text. */
 function InlineMarkup(props: { text: string }): React.JSX.Element {
-  const { classes } = useStyles();
   // Captured delimiters land at odd indices.
   const parts = props.text.split(/(\*\*[^*]+\*\*|`[^`]+`)/);
   return (
@@ -634,7 +497,6 @@ function InlineMarkup(props: { text: string }): React.JSX.Element {
 }
 
 function SectionTitle(props: { title: string; id: string }): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <Typography
       variant="overline"
@@ -658,8 +520,6 @@ export function PanelDocsView(props: {
 }): React.JSX.Element {
   const { entry, words, wide = false, focus } = props;
   const narrow = useNarrowWindow();
-  const { classes, cx } = useStyles();
-  const { classes: highlight } = useHighlightStyles();
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     setHydrated(true);
@@ -991,7 +851,6 @@ export function GuideList(props: {
   linkTo?: (entry: LoadedDocs) => string;
   showEmpty: boolean;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const { visible, selected, onSelect, linkTo, showEmpty } = props;
   return (
@@ -1023,7 +882,6 @@ export function GuideList(props: {
 }
 
 export function PanelGuideDialog(): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const { t: tButtons } = useTranslation("panelButtons");
   const { t: tShortcuts } = useTranslation("keyboardShortcuts");
@@ -1069,17 +927,14 @@ export function PanelGuideDialog(): React.JSX.Element {
       fullWidth
       maxWidth="lg"
       fullScreen={narrow}
-      classes={{ paper: cx(classes.paper, { [classes.narrowPaper]: narrow }) }}
+      classes={{ paper: cx(classes.paper, narrow && classes.narrowPaper) }}
       aria-labelledby="panel-guide-title"
     >
       {showNav && (
-        <nav
-          className={cx(classes.nav, { [classes.narrowNav]: narrow })}
-          aria-label={t("panelGuide")}
-        >
+        <nav className={cx(classes.nav, narrow && classes.narrowNav)} aria-label={t("panelGuide")}>
           <Stack direction="row" alignItems="center">
             <GuideSearchField
-              className={cx(classes.search, { [classes.narrowSearch]: narrow })}
+              className={cx(classes.search, narrow && classes.narrowSearch)}
               autoFocus={!narrow}
               query={query}
               setQuery={setQuery}
@@ -1113,10 +968,7 @@ export function PanelGuideDialog(): React.JSX.Element {
       )}
       {/* Keyed so switching panels starts at the top. */}
       {showMain && (
-        <main
-          key={selected?.info.type}
-          className={cx(classes.main, { [classes.narrowMain]: narrow })}
-        >
+        <main key={selected?.info.type} className={cx(classes.main, narrow && classes.narrowMain)}>
           {narrow ? (
             <div className={classes.narrowBar}>
               <IconButton

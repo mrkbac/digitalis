@@ -14,10 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Divider, ListItemIcon, ListItemText, MenuItem } from "@mui/material";
+import cx from "clsx";
 import React, { MouseEvent, useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
@@ -29,9 +28,11 @@ import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { Divider, ListItemIcon, ListItemText, MenuItem } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { ChevronRightIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./PanelActionsDropdown.module.css";
 import { panelMenuItems, type PanelMenuItem } from "./panelMenuItems";
 
 type Props = {
@@ -40,28 +41,7 @@ type Props = {
   openSettings?: () => void;
 };
 
-const useStyles = makeStyles()((theme) => ({
-  error: { color: theme.palette.error.main },
-  icon: {
-    marginRight: theme.spacing(-1),
-  },
-  menuItem: {
-    display: "flex",
-    gap: theme.spacing(1),
-    alignItems: "center",
-
-    "&.Mui-selected": {
-      backgroundColor: theme.palette.action.hover,
-
-      "&:hover": {
-        backgroundColor: theme.palette.action.hover,
-      },
-    },
-  },
-}));
-
 function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const [menuAnchorEl, setMenuAnchorEl] = useState<undefined | HTMLElement>(undefined);
   const [subMenuAnchorEl, setSubmenuAnchorEl] = useState<undefined | HTMLElement>(undefined);
   // The panel's own actions, read when the menu opens so their disabled states are current

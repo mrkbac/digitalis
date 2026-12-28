@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PaletteMode } from "@mui/material";
+import { PaletteMode } from "@digitalis/theme";
 
 /**
  * Text colors for topic name segments, one set per theme. Each keeps at least 4.5:1 contrast

@@ -5,75 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import cx from "clsx";
 import { CSSProperties, PropsWithChildren } from "react";
-import { makeStyles } from "tss-react/mui";
+import "./Stack.css";
 
-const useStyles = makeStyles<StackProps>({ name: "FoxgloveStack" })((theme, props) => ({
-  root: {
-    display: props.inline === true ? "inline-flex" : "flex",
-    flexDirection: props.direction,
-    flex: props.flex,
-    flexShrink: props.flexShrink,
-    flexGrow: props.flexGrow,
-    flexWrap: props.flexWrap,
-    justifyContent: props.justifyContent,
-    alignItems: props.alignItems,
-    alignSelf: props.alignSelf,
-    overflow: props.overflow,
-    overflowX: props.overflowX,
-    overflowY: props.overflowY,
-    position: props.position,
+/** `theme.spacing`: steps of 8 px. */
+const px = (steps: number | undefined) => (steps == undefined ? undefined : steps * 8);
 
-    ...(props.zeroMinWidth === true && {
-      minWidth: 0,
-    }),
-    ...(props.fullHeight === true && {
-      height: "100%",
-    }),
-    ...(props.fullWidth === true && {
-      width: "100%",
-    }),
-    ...(props.gap != undefined && {
-      gap: theme.spacing(props.gap),
-    }),
-    ...(props.padding != undefined && {
-      padding: theme.spacing(props.padding),
-    }),
-    ...(props.paddingX != undefined && {
-      paddingLeft: theme.spacing(props.paddingX),
-      paddingRight: theme.spacing(props.paddingX),
-    }),
-    ...(props.paddingY != undefined && {
-      paddingTop: theme.spacing(props.paddingY),
-      paddingBottom: theme.spacing(props.paddingY),
-    }),
-    ...(props.paddingTop != undefined && {
-      paddingTop: theme.spacing(props.paddingTop),
-    }),
-    ...(props.paddingBottom != undefined && {
-      paddingBottom: theme.spacing(props.paddingBottom),
-    }),
-    ...(props.paddingLeft != undefined && {
-      paddingLeft: theme.spacing(props.paddingLeft),
-    }),
-    ...(props.paddingRight != undefined && {
-      paddingRight: theme.spacing(props.paddingRight),
-    }),
-    ...(props.paddingBlock != undefined && {
-      paddingBlock: theme.spacing(props.paddingBlock),
-    }),
-    ...(props.paddingBlockStart != undefined && {
-      paddingBlockStart: theme.spacing(props.paddingBlockStart),
-    }),
-    ...(props.paddingInline != undefined && {
-      paddingInline: theme.spacing(props.paddingInline),
-    }),
-    ...(props.paddingInlineStart != undefined && {
-      paddingInlineStart: theme.spacing(props.paddingInlineStart),
-    }),
-  },
-}));
-
+/** A flex box. Its props are inline styles, so a class for the same property has no effect. */
 export default function Stack(
   props: PropsWithChildren<StackProps> & { ref?: React.Ref<HTMLDivElement> },
 ): React.JSX.Element {
@@ -82,7 +21,7 @@ export default function Stack(
     alignSelf,
     children,
     className,
-    direction = "column",
+    direction,
     flex,
     flexGrow,
     flexShrink,
@@ -96,12 +35,12 @@ export default function Stack(
     overflowX,
     overflowY,
     padding,
-    paddingBottom,
-    paddingLeft,
-    paddingRight,
-    paddingTop,
     paddingX,
     paddingY,
+    paddingBottom = paddingY ?? padding,
+    paddingLeft = paddingX ?? padding,
+    paddingRight = paddingX ?? padding,
+    paddingTop = paddingY ?? padding,
     paddingBlock,
     paddingBlockStart,
     paddingInline,
@@ -114,43 +53,33 @@ export default function Stack(
     ...rest
   } = props;
 
-  const { classes, cx } = useStyles({
-    alignItems,
-    alignSelf,
-    direction,
-    flex,
-    flexGrow,
-    flexShrink,
-    flexWrap,
-    fullHeight,
-    fullWidth,
-    gap,
-    inline,
-    justifyContent,
-    overflow,
-    overflowX,
-    overflowY,
-    padding,
-    paddingBlock,
-    paddingBlockStart,
-    paddingBottom,
-    paddingInline,
-    paddingInlineStart,
-    paddingLeft,
-    paddingRight,
-    paddingTop,
-    paddingX,
-    paddingY,
-    position,
-    testId,
-    zeroMinWidth,
-  });
-
   return (
     <div
       ref={ref}
-      className={cx(classes.root, className)}
-      style={style}
+      className={cx("ui-Stack", inline && "ui-Stack-inline", className)}
+      style={{
+        flexDirection: direction,
+        flex,
+        ...(flexGrow != undefined && { flexGrow }),
+        ...(flexShrink != undefined && { flexShrink }),
+        flexWrap,
+        justifyContent,
+        alignItems,
+        alignSelf,
+        overflow,
+        ...(overflowX != undefined && { overflowX }),
+        ...(overflowY != undefined && { overflowY }),
+        position,
+        minWidth: zeroMinWidth ? 0 : undefined,
+        height: fullHeight ? "100%" : undefined,
+        width: fullWidth ? "100%" : undefined,
+        gap: px(gap),
+        paddingTop: px(paddingTop ?? paddingBlockStart ?? paddingBlock),
+        paddingBottom: px(paddingBottom ?? paddingBlock),
+        paddingLeft: px(paddingLeft ?? paddingInlineStart ?? paddingInline),
+        paddingRight: px(paddingRight ?? paddingInline),
+        ...style,
+      }}
       data-testid={testId}
       {...rest}
     >

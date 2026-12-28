@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.appBar {
+  top: -1px;
+  z-index: 1099;
+  display: flex;
+  flex-direction: row;
+  padding: 8px;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid var(--divider);
+}
+
+.grid {
+  display: grid;
+  flex-shrink: 1;
+  grid-template-columns: auto 1fr;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.root {
+  background-color: var(--background-paper);
+  max-height: 100%;
+}

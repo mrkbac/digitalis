@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.list {
+  height: 100%;
+  overflow-y: auto;
+}

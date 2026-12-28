@@ -16,7 +16,7 @@ import { getRelativePosition } from "chart.js/helpers";
 import type { Context as DatalabelContext } from "chartjs-plugin-datalabels";
 
 import type { ChartDatum } from "@digitalis/suite-base/components/TimeBasedChart/types";
-// Not the package index: it pulls MUI component styles and icons, which crash in a worker
+// Not the package index: it pulls in React and the icons, which a worker doesn't need
 import { fontMonospace } from "@digitalis/theme/src/typography";
 
 declare module "chart.js" {

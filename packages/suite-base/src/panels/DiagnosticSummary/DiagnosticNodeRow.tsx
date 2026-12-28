@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { fromSec } from "@foxglove/rostime";
-import { ListItem, ListItemButton, ListItemText, Typography } from "@mui/material";
 import React, { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,7 +9,7 @@ import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import PublishPointIcon from "@digitalis/suite-base/components/PublishPointIcon";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
-import { useStyles } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
+import classes from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.module.css";
 import DiagnosticTimeline from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticTimeline";
 import {
   LEVEL_NAMES,
@@ -22,6 +21,7 @@ import {
   formatElapsed,
   levelAt,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/history";
+import { ListItem, ListItemButton, ListItemText, Typography } from "@digitalis/suite-base/ui";
 
 import { DIAGNOSTIC_SUMMARY_BUTTONS } from "./buttons";
 
@@ -75,7 +75,6 @@ function DiagnosticNodeRow(props: Readonly<NodeRowProps>) {
     showHistory = false,
     onSeek,
   } = props;
-  const { classes } = useStyles();
   const levelSince = useLevelSince(info, history, range, staleSec);
 
   const handleClick = useCallback(() => {

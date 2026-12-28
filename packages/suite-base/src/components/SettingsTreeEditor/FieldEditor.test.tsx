@@ -341,7 +341,7 @@ describe("FieldEditor", () => {
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
         this: HTMLElement,
       ) {
-        // height 0 matches jsdom's offsetHeight, so MUI sees an unscaled list
+        // height 0 matches jsdom's offsetHeight, so the field sees an unscaled list
         return {
           top: this.getAttribute("aria-selected") === "true" ? -100 : 0,
           height: 0,
@@ -488,7 +488,7 @@ describe("FieldEditor", () => {
       const select = screen.getByRole("combobox");
       fireEvent.mouseDown(select);
       const selectOption2 = await screen.findByText(option2);
-      fireEvent.click(selectOption2);
+      await userEvent.click(selectOption2);
 
       expect(props.actionHandler).toHaveBeenCalledWith({
         action: "update",

@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.marker {
+  background-color: var(--text-primary);
+  position: absolute;
+  top: calc(50% - 9px);
+  left: 100%;
+  height: 18px;
+  border-radius: 2px;
+  width: 4px;
+  transform: translate(-50%, 0);
+  /* Keeps the playhead apart from the played part beside it */
+  box-shadow: 0 0 0 2px var(--background-side);
+  transition: scale var(--duration-base) var(--ease-out);
+
+  *:hover > * > & {
+    scale: 1.25;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* Rounds the start of the played part, which a scaled box can't do itself */
+.playedClip {
+  position: absolute;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Scales rather than resizes: a tick changes no layout. */
+.played {
+  height: 100%;
+  transform-origin: left;
+  will-change: transform;
+  background-color: var(--time-now);
+}
+
+.loaded {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  border-radius: 3px;
+  background-color: var(--action-focus);
+}
+
+.trackDisabled {
+  opacity: 0.38;
+}

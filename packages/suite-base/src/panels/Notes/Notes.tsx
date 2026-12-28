@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract } from "@foxglove/rostime";
-import { alpha, useTheme } from "@mui/material";
 import { Editor, Extension, JSONContent } from "@tiptap/core";
 import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
@@ -16,7 +15,6 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 import { useDebouncedCallback } from "use-debounce";
 
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
@@ -24,10 +22,11 @@ import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import type { Style } from "@digitalis/suite-base/ui/shared";
 import { formatDuration } from "@digitalis/suite-base/util/formatTime";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { fontMonospace, fontWeight } from "@digitalis/theme";
 
+import classes from "./Notes.module.css";
 import { FormatMenu, SlashMenu, TableMenu, useSlashMenu } from "./NotesMenus";
 import { NOTES_SHORTCUTS } from "./shortcuts";
 import {
@@ -94,130 +93,11 @@ const MarkdownClipboard = Extension.create({
   },
 });
 
-const useStyles = makeStyles<{ fontSize: number }>()(
-  ({ palette, spacing, typography, shape }, { fontSize }) => ({
-    editor: {
-      flex: "auto",
-      minHeight: 0,
-      overflowY: "auto",
-      // The editable area fills the panel, so a click anywhere below the text focuses it.
-      display: "flex",
-      flexDirection: "column",
-      backgroundColor: palette.background.default,
-      "& .ProseMirror": {
-        flex: "1 0 auto",
-        padding: spacing(1, 1.5),
-        outline: "none",
-        fontFamily: typography.body2.fontFamily,
-        fontSize,
-        lineHeight: 1.5,
-        color: palette.text.primary,
-        overflowWrap: "anywhere",
-        "& > :first-of-type": { marginTop: 0 },
-        "& p": { margin: spacing(0.5, 0) },
-        "& h1, & h2, & h3, & h4, & h5, & h6": {
-          margin: spacing(1.5, 0, 0.5),
-          fontWeight: fontWeight.strong,
-          lineHeight: 1.25,
-        },
-        // Scale with the size picked in the settings
-        "& h1": { fontSize: fontSize * 2 },
-        "& h2": { fontSize: fontSize * 1.6 },
-        "& h3": { fontSize: fontSize * 1.35 },
-        "& h4": { fontSize: fontSize * 1.15 },
-        "& h5, & h6": { fontSize: "1em" },
-        "& ul, & ol": { margin: spacing(0.5, 0), paddingLeft: "1.5em" },
-        "& li > p": { margin: 0 },
-        "& ul[data-type=taskList]": {
-          listStyle: "none",
-          paddingLeft: "0.25em",
-        },
-        "& ul[data-type=taskList] > li": {
-          display: "flex",
-          alignItems: "flex-start",
-          gap: "0.5em",
-        },
-        "& ul[data-type=taskList] > li > label": {
-          flex: "none",
-          userSelect: "none",
-        },
-        "& ul[data-type=taskList] > li > label input": {
-          margin: 0,
-          height: "1.5em",
-          accentColor: palette.primary.main,
-          cursor: "pointer",
-        },
-        "& ul[data-type=taskList] > li > div": { flex: "auto", minWidth: 0 },
-        "& ul[data-type=taskList] > li[data-checked=true] > div": {
-          color: palette.text.secondary,
-          textDecoration: "line-through",
-        },
-        "& a": { color: "inherit" },
-        "& a[href^='#t=']": { fontFamily: fontMonospace, textDecoration: "none" },
-        "& code": {
-          fontFamily: fontMonospace,
-          fontSize: "1em",
-          padding: "0.1em 0.3em",
-          borderRadius: shape.borderRadius,
-          backgroundColor: palette.action.hover,
-        },
-        "& pre": {
-          margin: spacing(1, 0),
-          padding: spacing(1),
-          borderRadius: shape.borderRadius,
-          backgroundColor: palette.action.hover,
-          overflowX: "auto",
-          "& code": { padding: 0, backgroundColor: "transparent" },
-        },
-        "& blockquote": {
-          margin: spacing(1, 0),
-          paddingLeft: spacing(1.5),
-          borderLeft: `3px solid ${palette.divider}`,
-          color: palette.text.secondary,
-        },
-        "& hr": {
-          border: "none",
-          borderTop: `1px solid ${palette.divider}`,
-          margin: spacing(2, 0),
-        },
-        "& table": {
-          borderCollapse: "collapse",
-          margin: spacing(1, 0),
-          tableLayout: "fixed",
-          width: "100%",
-        },
-        "& th, & td": {
-          border: `1px solid ${palette.divider}`,
-          padding: spacing(0.5, 1),
-          verticalAlign: "top",
-          "& > p": { margin: 0 },
-        },
-        "& th": { fontWeight: fontWeight.strong, backgroundColor: palette.action.hover },
-        "& .selectedCell": {
-          backgroundColor: alpha(palette.primary.main, 0.15),
-        },
-        "& p.is-editor-empty:first-of-type::before": {
-          content: "attr(data-placeholder)",
-          float: "left",
-          height: 0,
-          pointerEvents: "none",
-          color: palette.text.disabled,
-        },
-      },
-    },
-  }),
-);
-
 type Props = { config: NotesConfig; saveConfig: SaveConfig<NotesConfig> };
 
 /** Layout notes edited as formatted text and stored as Markdown, with autosave. */
 export function Notes({ config, saveConfig }: Props): React.JSX.Element {
   const { t } = useTranslation("notes");
-  const theme = useTheme();
-  const fontSize =
-    config.fontSize ??
-    Number.parseFloat(String(theme.typography.body2.fontSize)) * theme.typography.htmlFontSize;
-  const { classes } = useStyles({ fontSize });
   const textRef = useRef(config.text);
 
   useNotesSettings(config, saveConfig);
@@ -369,7 +249,15 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
   return (
     <Stack fullHeight>
       <PanelToolbar />
-      <EditorContent editor={editor} className={classes.editor} />
+      <EditorContent
+        editor={editor}
+        className={classes.editor}
+        style={
+          config.fontSize != undefined
+            ? ({ "--notes-font-size": `${config.fontSize}px` } as Style)
+            : undefined
+        }
+      />
       <SlashMenu state={slash.state} />
       <FormatMenu editor={editor} />
       <TableMenu editor={editor} />

@@ -112,7 +112,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | Loading  | Keep the old content. After 300 ms a thin bar at the top edge. No spinners over data |
 | Empty    | `EmptyState`: the panel's icon at 32 px, one sentence, at most one action      |
 
-- The highlight of a row in a list, tree or menu is rounded and clear of the edges on both sides (`rowHighlight`, `MuiListItemButton`). Rows with a line between them, as in tables, and lines of text light up from edge to edge.
+- The highlight of a row in a list, tree or menu is rounded and clear of the edges on both sides (`rowHighlight`, `ListItemButton`). Rows with a line between them, as in tables, and lines of text light up from edge to edge.
 
 > **Do** write "No messages on this topic yet".
 > **Don't** write "No data" or show an empty frame.

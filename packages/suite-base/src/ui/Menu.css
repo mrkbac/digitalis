@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Menu {
+    margin: 0;
+    padding: 4px;
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum", "calt" 0;
+    font-size: var(--font-reading);
+    line-height: 20px;
+    outline: 0;
+    list-style: none;
+
+    &.ui-Popover-paper {
+      max-height: calc(100vh - 96px);
+      border: 1px solid var(--divider);
+      border-radius: var(--radius-sheet);
+      background-color: var(--background-menu);
+      box-shadow: var(--elevation-float);
+    }
+
+    .ui-ListItem,
+    .ui-MenuItem {
+      border-radius: var(--radius-item);
+    }
+
+    .ui-ListSubheader-sticky {
+      background-color: var(--background-menu);
+    }
+  }
+
+  .ui-Menu-dense,
+  .ui-MenuItem-dense {
+    font-size: var(--font-base);
+    line-height: 16px;
+  }
+
+  .ui-MenuItem {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    position: relative;
+    box-sizing: border-box;
+    min-height: 28px;
+    padding: 6px 16px;
+    outline: 0;
+    color: inherit;
+    text-align: start;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--action-hover);
+      }
+    }
+
+    &:focus-visible {
+      background-color: var(--action-focus);
+    }
+
+    &.ui-selected,
+    &[data-selected] {
+      background-color: var(--selected);
+
+      &:hover {
+        background-color: var(--selected-hover);
+      }
+
+      &:focus-visible {
+        background-color: var(--selected-focus);
+      }
+    }
+
+    &.ui-disabled,
+    &[data-disabled] {
+      opacity: var(--action-disabled-opacity);
+      pointer-events: none;
+    }
+
+    .ui-ListItemText {
+      margin-block: 0;
+    }
+
+    .ui-ListItemText-inset {
+      padding-left: 36px;
+    }
+
+    .ui-ListItemIcon {
+      min-width: 36px;
+    }
+
+    & + .ui-Divider {
+      margin-block: 8px;
+    }
+  }
+
+  .ui-MenuItem-dense,
+  .ui-Menu-dense .ui-MenuItem {
+    padding-block: 4px;
+
+    .ui-ListItemIcon svg {
+      font-size: 1.25rem;
+    }
+  }
+}

@@ -6,9 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { add, fromSec, toSec } from "@foxglove/rostime";
-import { Tooltip } from "@mui/material";
 import { useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import {
   MessagePipelineContext,
@@ -20,32 +18,9 @@ import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteraction
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
 import type { ChartScales } from "@digitalis/suite-base/panels/Plot/types";
-import { customTypography } from "@digitalis/theme";
+import { Tooltip } from "@digitalis/suite-base/ui";
 
-const useStyles = makeStyles()((theme) => ({
-  tick: {
-    position: "absolute",
-    height: 16,
-    borderRadius: 1,
-    width: 2,
-    top: 8,
-    transform: "translate(-50%, 0)",
-    backgroundColor: theme.palette.time.hover,
-  },
-  time: {
-    textAlign: "center",
-    fontFamily: customTypography.fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    lineHeight: theme.typography.caption.lineHeight,
-    letterSpacing: theme.typography.caption.letterSpacing,
-    whiteSpace: "nowrap",
-  },
-  tooltip: {
-    '&[data-popper-placement*="top"] .MuiTooltip-tooltip': {
-      marginBottom: `${theme.spacing(1)} !important`,
-    },
-  },
-}));
+import classes from "./PlaybackBarHoverTicks.module.css";
 
 function getStartTime(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.startTime;
@@ -61,7 +36,6 @@ type Props = {
 
 export default function PlaybackBarHoverTicks(props: Props): React.JSX.Element {
   const { componentId } = props;
-  const { classes } = useStyles();
 
   const startTime = useMessagePipeline(getStartTime);
   const endTime = useMessagePipeline(getEndTime);
@@ -113,7 +87,7 @@ export default function PlaybackBarHoverTicks(props: Props): React.JSX.Element {
               disableHoverListener
               disableTouchListener
               disableInteractive
-              slotProps={{ transition: { timeout: 0 } }}
+              instant
               title={<div className={classes.time}>{hoverTimeDisplay}</div>}
             >
               {tick}

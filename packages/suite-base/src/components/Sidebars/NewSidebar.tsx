@@ -5,13 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Badge, IconButton, Tab, Tabs } from "@mui/material";
+import cx from "clsx";
 import { Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useStyles } from "@digitalis/suite-base/components/Sidebars/NewSidebar.style";
+import classes from "@digitalis/suite-base/components/Sidebars/NewSidebar.module.css";
 import { NewSidebarProps } from "@digitalis/suite-base/components/Sidebars/types";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Badge, IconButton, Tab, Tabs } from "@digitalis/suite-base/ui";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
 // Only shows when the tabs overflow: kept out of the startup bundle
@@ -26,7 +27,6 @@ export function NewSidebar<K extends string>({
   activeTab,
   setActiveTab,
 }: NewSidebarProps<K>): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("general");
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -57,11 +57,13 @@ export function NewSidebar<K extends string>({
             badgeContent={item.badge?.count}
             variant={item.badge && item.badge.count == undefined ? "dot" : "standard"}
             color={item.badge?.color}
+            className={classes.badgeRoot}
             classes={{
-              root: classes.badgeRoot,
-              badge: classes.badge,
-              invisible: classes.badgeInvisible,
-              dot: classes.dot,
+              badge: cx(
+                classes.badge,
+                !item.badge && classes.badgeInvisible,
+                item.badge && item.badge.count == undefined && classes.dot,
+              ),
             }}
           >
             {item.title}
@@ -75,14 +77,15 @@ export function NewSidebar<K extends string>({
         data-testid={`${key}-${anchor}`}
       />
     ));
-  }, [items, classes.badgeRoot, classes.badge, classes.badgeInvisible, classes.dot, anchor]);
+  }, [items, anchor]);
 
   return (
     <Stack
-      className={cx(classes.root, {
-        [classes.anchorLeft]: anchor === "left",
-        [classes.anchorRight]: anchor === "right",
-      })}
+      className={cx(
+        classes.root,
+        anchor === "left" && classes.anchorLeft,
+        anchor === "right" && classes.anchorRight,
+      )}
       flexShrink={0}
       overflow="hidden"
       data-tourid={`sidebar-${anchor}`}
@@ -95,7 +98,6 @@ export function NewSidebar<K extends string>({
           textColor="inherit"
           // A narrow sidebar scrolls its tabs instead of cutting the last one off.
           variant="scrollable"
-          scrollButtons={false}
           value={activeTab ?? false}
           onChange={handleTabChange}
         >

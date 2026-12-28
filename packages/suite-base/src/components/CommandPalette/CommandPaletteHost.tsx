@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { enqueueSnackbar } from "notistack";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -78,7 +78,7 @@ export function CommandPaletteHost(): React.JSX.Element {
       },
       (error: unknown) => {
         close();
-        enqueueSnackbar(toError(error).message, { variant: "error" });
+        showToast(toError(error).message, { variant: "error" });
       },
     );
   }, [CommandPalette, close, open]);

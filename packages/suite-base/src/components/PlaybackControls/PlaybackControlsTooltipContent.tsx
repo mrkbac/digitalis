@@ -6,10 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { compare as compareTimes, subtract as subtractTimes, toSec, Time } from "@foxglove/rostime";
-import { Divider, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { Fragment, useEffect, useRef } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import {
   sideLocalTime,
@@ -23,48 +21,14 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
-import { customTypography, fontSize } from "@digitalis/theme";
+import { Divider, Typography } from "@digitalis/suite-base/ui";
 
 import type { PinnedStateInfo } from "./PinnedState/types";
-import { THUMBNAIL_WIDTH } from "./scrubPreview";
+import classes from "./PlaybackControlsTooltipContent.module.css";
 
 type PlaybackControlsTooltipItem =
   | { type: "divider" }
   | { type: "item"; title: string; value: string };
-
-const useStyles = makeStyles()((theme) => ({
-  tooltipDivider: {
-    gridColumn: "span 2",
-    marginBlock: theme.spacing(0.5),
-    opacity: 0.5,
-  },
-  tooltipWrapper: {
-    fontFeatureSettings: `${customTypography.fontFeatureSettings}, "zero"`,
-    fontFamily: theme.typography.body1.fontFamily,
-    whiteSpace: "nowrap",
-    columnGap: theme.spacing(0.5),
-    display: "grid",
-    alignItems: "center",
-    gridTemplateColumns: "auto auto",
-    width: "100%",
-    flexDirection: "column",
-  },
-  thumbnail: {
-    gridColumn: "span 2",
-    justifySelf: "center",
-    display: "block",
-    width: THUMBNAIL_WIDTH,
-    height: "auto",
-    marginBottom: theme.spacing(0.5),
-    borderRadius: theme.shape.borderRadius,
-  },
-  itemKey: {
-    fontSize: fontSize.small,
-    opacity: 0.7,
-    textAlign: "end",
-    textTransform: "lowercase",
-  },
-}));
 
 const selectHoveredEvents = (store: TimelineInteractionStateStore) => store.eventsAtHoverValue;
 
@@ -94,7 +58,6 @@ export function PlaybackControlsTooltipContent(params: {
   const hoveredEvents = useTimelineInteractionState(selectHoveredEvents);
   const startTime = useMessagePipeline(selectStartTime);
   const compare = useCompare();
-  const { classes } = useStyles();
 
   if (!startTime) {
     return null;
@@ -162,7 +125,7 @@ export function PlaybackControlsTooltipContent(params: {
 
   return (
     <div className={classes.tooltipWrapper}>
-      {thumbnail && <Thumbnail bitmap={thumbnail} className={classes.thumbnail} />}
+      {thumbnail && <Thumbnail bitmap={thumbnail} className={classes.thumbnail!} />}
       {tooltipItems.map((item, idx) => {
         if (item.type === "divider") {
           return <Divider key={`divider_${idx}`} className={classes.tooltipDivider} />;

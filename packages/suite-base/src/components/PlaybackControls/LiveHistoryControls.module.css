@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.liveButton {
+  min-width: 0;
+  /* A narrow bar squeezes the time instead: squeezed, the dot ran over the label */
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding-top: 0;
+  padding-bottom: 0;
+
+  &:global(.ui-disabled) {
+    color: var(--error);
+  }
+}
+
+.dotOnly {
+  & :global(.ui-Button-startIcon) {
+    margin: 0;
+  }
+}

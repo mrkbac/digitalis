@@ -5,16 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { useTranslation } from "react-i18next";
+
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import {
   Button,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
-} from "@mui/material";
-import { useTranslation } from "react-i18next";
-
-import { Dialog } from "@digitalis/suite-base/components/BackClosable";
+} from "@digitalis/suite-base/ui";
 
 type Props = {
   onClose: () => void;

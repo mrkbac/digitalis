@@ -6,8 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, subtract, toSec } from "@foxglove/rostime";
-import { IconButton, InputBase, Tooltip } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import cx from "clsx";
 import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -53,6 +53,7 @@ import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { IconButton, InputBase, Tooltip } from "@digitalis/suite-base/ui";
 import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
 import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 import { toError } from "@digitalis/suite-base/util/toError";
@@ -78,7 +79,7 @@ import {
   staleAfterSec,
   topicStatus,
 } from "./health";
-import { useStyles } from "./index.style";
+import classes from "./index.module.css";
 import { buildSettingsTree } from "./settings";
 
 const SAMPLE_INTERVAL_MS = 1000;
@@ -120,7 +121,6 @@ function formatHz(hz: number | undefined): string {
 }
 
 function Sparkline({ values, label }: { values: readonly number[]; label: string }) {
-  const { classes } = useStyles();
   if (values.length < 2) {
     return <span className={classes.muted}>—</span>;
   }
@@ -143,7 +143,6 @@ function ExpectedInput({
   row: Row;
   onChange: (value: number | undefined) => void;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const [draft, setDraft] = useState<string>();
   const shown = row.autoExpected ? "" : String(row.expectedHz ?? "");
   const commit = () => {
@@ -181,7 +180,6 @@ function ExpectedInput({
 }
 
 function DelayTableCell({ text, help, isLate }: DelayCell): React.JSX.Element {
-  const { classes, cx } = useStyles();
   return (
     <td
       className={cx(
@@ -202,7 +200,6 @@ type Props = {
 };
 
 function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelContextMenu");
   const detailedStatsTitle = usePanelButtonTitle(TOPIC_HEALTH_BUTTONS.detailedStats);
   const openInRawMessagesTitle = usePanelButtonTitle(TOPIC_HEALTH_BUTTONS.openInRawMessages);

@@ -6,14 +6,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MenuItem } from "@mui/material";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPaletteHost";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
-import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
 import {
@@ -33,6 +31,7 @@ import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/Ti
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { MenuItem } from "@digitalis/suite-base/ui";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import { AppBar } from ".";
@@ -63,7 +62,6 @@ function Wrapper({
       }}
     />,
     <AppConfigurationContext.Provider value={appConfiguration} />,
-    <StudioToastProvider />,
     <TimelineInteractionStateProvider />,
     <MockMessagePipelineProvider name="example.mcap" presence={presence} />,
     <MockCurrentLayoutProvider />,

@@ -6,7 +6,7 @@ import { memo, useMemo } from "react";
 import useGetItemStringWithTimezone from "@digitalis/suite-base/components/JsonTree/useGetItemStringWithTimezone";
 import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
-import { useStyles } from "./ObjectSummary.style";
+import classes from "./ObjectSummary.module.css";
 
 type ObjectSummaryProps = {
   value: unknown;
@@ -16,7 +16,6 @@ type ObjectSummaryProps = {
  * Component that displays a summary for arrays and objects in the tree view.
  */
 function ObjectSummary({ value }: ObjectSummaryProps): React.JSX.Element | null {
-  const { classes } = useStyles();
   const getItemString = useGetItemStringWithTimezone();
 
   const summary = useMemo((): React.ReactNode => {

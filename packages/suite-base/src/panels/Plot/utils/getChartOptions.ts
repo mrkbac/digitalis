@@ -5,7 +5,7 @@ import { ChartOptions, Scale, Tick, Ticks } from "chart.js";
 import { formatNumber } from "chart.js/helpers";
 
 import { ChartOptionsPlot } from "@digitalis/suite-base/panels/Plot/types";
-// Not the package index: it pulls MUI component styles and icons, which crash in a worker
+// Not the package index: it pulls in React and the icons, which a worker doesn't need
 import { fontMonospace } from "@digitalis/theme/src/typography";
 
 /**

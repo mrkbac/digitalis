@@ -6,8 +6,17 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Accordion } from "@digitalis/suite-base/ui";
 
-import { AlertDetails } from "./AlertDetails";
+import { AlertDetails as AlertDetailsContent } from "./AlertDetails";
+
+function AlertDetails(props: React.ComponentProps<typeof AlertDetailsContent>) {
+  return (
+    <Accordion defaultExpanded>
+      <AlertDetailsContent {...props} />
+    </Accordion>
+  );
+}
 
 function renderAlertDetails(details: unknown, tip?: string) {
   return render(

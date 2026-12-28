@@ -1,0 +1,143 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 8px 6px 8px;
+  margin: 3px;
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--elevation-sheet);
+  /* Keeps its height in a flex column of panels. */
+  flex-shrink: 0;
+  position: relative;
+  background-color: var(--background-side);
+  z-index: 100000;
+  overflow-x: auto;
+  /* The controls below drop out by the bar's own width, also where it is narrow in a wide window. */
+  container-type: inline-size;
+
+  @media (max-width:599.95px) {
+    margin: 0;
+    border-radius: 0;
+  }
+}
+
+.cutAnchor {
+  position: relative;
+  height: 0;
+  z-index: 100001;
+}
+
+.cutCard {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 100% - 16px);
+  padding: 4px 8px 4px 12px;
+  border-radius: var(--radius-sheet);
+  background-color: var(--background-menu);
+  box-shadow: var(--elevation-float);
+
+  &:empty {
+    display: none;
+  }
+}
+
+/*
+ * A narrow window keeps one row: the time field gives up width (ending in "…") before buttons do.
+ * A thumb-sized target each, so reaching for pause doesn't seek
+ */
+.transport {
+  @media (pointer: coarse) {
+    & > button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}
+
+.shrinkTime {
+  min-width: 0;
+
+  & * {
+    min-width: 0;
+  }
+
+  /* A plain block would let the text field keep its content width past the form. */
+  & form {
+    display: flex;
+  }
+
+  & > :has(form),
+  & form > * {
+    flex-grow: 1;
+  }
+
+  & form button {
+    flex-shrink: 0;
+  }
+
+  /* Copying is also in the format menu: the copy button only shows while the time is edited. */
+  & form:not(:focus-within) :global(.copy-time) {
+    display: none;
+  }
+
+  & input {
+    text-overflow: ellipsis;
+  }
+}
+
+/* Too narrow for the whole clock time: speed (keys still change it), then stepping, give way. */
+.speed {
+  display: flex;
+
+  @container (max-width: 405.95px) {
+    display: none;
+  }
+}
+
+.step {
+  @container (max-width: 355.95px) {
+    display: none;
+  }
+}
+
+.playButton {
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  color: var(--accent-on-fill);
+  background-color: var(--accent-fill);
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--accent-fill), white 15%);
+  }
+
+  &:global(.ui-disabled) {
+    color: var(--text-disabled);
+    background-color: var(--action-selected);
+  }
+
+  & svg {
+    animation: var(--animation-swap-in);
+  }
+}
+
+.tools {
+  min-width: 0;
+}
+
+/* Next to the step buttons, taking the room the other tools leave */
+.stepBy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.scrubberWrapper {
+  position: sticky;
+  top: 0;
+  right: 0;
+  left: 0;
+}

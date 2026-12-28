@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Badge, Typography } from "@mui/material";
+import cx from "clsx";
 import { FzfResultItem } from "fzf";
 import { useMemo } from "react";
 
@@ -13,11 +13,12 @@ import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars"
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
+import { Badge, Typography } from "@digitalis/suite-base/ui";
 import { iconSize } from "@digitalis/theme";
 import { DragIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./TopicRow.module.css";
 import { MessagePathSearchItem } from "./getMessagePathSearchItems";
-import { useTopicListStyles } from "./useTopicListStyles";
 
 export function MessagePathRow({
   messagePathResult,
@@ -34,8 +35,6 @@ export function MessagePathRow({
   onDoubleClick?: React.MouseEventHandler<HTMLDivElement>;
   onContextMenu: React.MouseEventHandler<HTMLDivElement>;
 }): React.JSX.Element {
-  const { cx, classes } = useTopicListStyles();
-
   const {
     fullPath,
     suffix: { pathSuffix, type, isLeaf },
@@ -61,10 +60,12 @@ export function MessagePathRow({
   return (
     <div
       ref={dragRef}
-      className={cx(classes.row, classes.fieldRow, {
-        [classes.isDragging]: isDragging,
-        [classes.selected]: selected,
-      })}
+      className={cx(
+        classes.row,
+        classes.fieldRow,
+        isDragging && classes.isDragging,
+        selected && classes.selected,
+      )}
       style={style}
       onClick={onClick}
       onDoubleClick={onDoubleClick}

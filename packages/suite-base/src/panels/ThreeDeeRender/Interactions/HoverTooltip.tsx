@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Divider, Paper, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { isThreeDeeShortcut } from "@digitalis/suite-base/panels/ThreeDeeRender/shortcuts";
+import { Divider, Paper, Typography } from "@digitalis/suite-base/ui";
 
-import { useStyles } from "./HoverTooltip.style";
+import classes from "./HoverTooltip.module.css";
 import {
   HOVER_TOOLTIP_DWELL_MS,
   HOVER_TOOLTIP_GRACE_PERIOD_MS,
@@ -31,7 +31,6 @@ export function HoverTooltip({
   position,
   canvas,
 }: HoverTooltipProperties): React.JSX.Element | null {
-  const { classes } = useStyles();
   const paperRef = useRef<HTMLDivElement>(null);
   const graceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dwellTimer = useRef<ReturnType<typeof setTimeout>>(undefined);

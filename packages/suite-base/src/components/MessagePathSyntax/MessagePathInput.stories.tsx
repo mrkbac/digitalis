@@ -14,11 +14,11 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Stack } from "@mui/material";
 import { useState } from "react";
 import { fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
+import Stack from "@digitalis/suite-base/components/Stack";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
@@ -61,13 +61,7 @@ function MessagePathInputStory(props: {
 
   return (
     <PanelSetup fixture={(props.heavy ?? false) ? heavyFixture : MessagePathInputStoryFixture}>
-      <Stack
-        direction="row"
-        sx={{
-          flex: "auto",
-          margin: 1.25,
-        }}
-      >
+      <Stack direction="row" flex="auto" style={{ margin: 10 }}>
         <MessagePathInput
           path={path}
           validTypes={props.validTypes}
@@ -280,7 +274,7 @@ const noop = () => {};
 export const PathStates: StoryObj = {
   render: () => (
     <PanelSetup fixture={MessagePathInputStoryFixture}>
-      <Stack sx={{ flex: "auto", gap: 1, margin: 1.25 }}>
+      <Stack flex="auto" gap={1} style={{ margin: 10 }}>
         {[
           "/some_topic/state.items[:]{id==1}.speed",
           "/some_topic/state.items[:]{id==$global_var_2}.speed.@abs",

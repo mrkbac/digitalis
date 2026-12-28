@@ -2,7 +2,6 @@
 
 import { subtract, toSec } from "@foxglove/rostime";
 import { useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import {
   MessagePipelineContext,
@@ -18,16 +17,7 @@ import {
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
 
-const useStyles = makeStyles()((theme) => ({
-  range: {
-    position: "absolute",
-    top: "calc(50% + 5px)",
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: theme.palette.text.secondary,
-    pointerEvents: "none",
-  },
-}));
+import classes from "./PanelTimeRangeOverlay.module.css";
 
 const selectFocusedPanelId = (store: TimelineInteractionStateStore) => store.focusedPanelId;
 const selectFocusedRange = (store: TimelineInteractionStateStore) =>
@@ -37,7 +27,6 @@ const selectDuration = ({ playerState: { activeData } }: MessagePipelineContext)
 const selectLayoutData = (state: LayoutState) => state.selectedLayout?.data;
 
 export function PanelTimeRangeOverlay(): React.JSX.Element | null {
-  const { classes } = useStyles();
   const duration = useMessagePipeline(selectDuration);
   const focusedPanelId = useTimelineInteractionState(selectFocusedPanelId);
   const range = useTimelineInteractionState(selectFocusedRange);

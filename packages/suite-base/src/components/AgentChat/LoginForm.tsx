@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Alert, Button, Link, TextField, Typography } from "@mui/material";
 import { ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Alert, Button, Link, TextField, Typography } from "@digitalis/suite-base/ui";
 
 import { Endpoint } from "./endpoints";
 import { login } from "./openrouter";

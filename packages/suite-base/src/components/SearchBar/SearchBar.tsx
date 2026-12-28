@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton, TextField, InputAdornment } from "@mui/material";
-import { TextFieldProps } from "@mui/material/TextField";
 import { PropsWithChildren } from "react";
 
-import { useStyles } from "@digitalis/suite-base/components/SearchBar/SearchBar.style";
+import classes from "@digitalis/suite-base/components/SearchBar/SearchBar.module.css";
+import { IconButton, InputAdornment, TextField, TextFieldProps } from "@digitalis/suite-base/ui";
 import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 function SearchBar(
@@ -26,8 +25,6 @@ function SearchBar(
     showClearIcon = false,
     ...rest
   } = props;
-
-  const { classes } = useStyles();
 
   return (
     <div className={classes.filterSearchBar}>

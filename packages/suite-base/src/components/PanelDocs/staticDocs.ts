@@ -47,7 +47,8 @@ export function fillShell(
       // Callbacks: a replacement string would expand `$&` and the like.
       .replace("%TITLE%", () => escape(page.title))
       .replace("%DESCRIPTION%", () => escape(page.description))
-      .replace("<!--STYLES-->", () => page.styles)
+      // After the build's style sheet, as in the app
+      .replace("</head>", () => `${page.styles}</head>`)
       .replace("<!--APP-->", () => page.app)
   );
 }

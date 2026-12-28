@@ -3,7 +3,7 @@
 import { SourceRange } from "@digitalis/message-path";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 
-import { useStyles } from "./HighlightedMessagePath.style";
+import classes from "./HighlightedMessagePath.module.css";
 import { MessagePathToken, messagePathTokens, topicOfToken } from "./messagePathTokens";
 
 type Props = {
@@ -14,7 +14,6 @@ type Props = {
 
 /** A message path or expression in syntax colors, with its topics in their usual colors. */
 export function HighlightedMessagePath({ path, problem }: Props): React.JSX.Element {
-  const { classes } = useStyles();
   const tokens = messagePathTokens(path);
   /** The tokens from `from` to `to`, cut there if one spans it */
   const renderTokens = (from: number, to: number) =>

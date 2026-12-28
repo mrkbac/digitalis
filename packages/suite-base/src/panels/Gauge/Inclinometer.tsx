@@ -4,9 +4,10 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
-import { useTheme } from "@mui/material";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+
+import { useTheme } from "@digitalis/theme";
 
 import { toNumber, validAngles } from "./limits";
 import { GaugeConfig } from "./types";

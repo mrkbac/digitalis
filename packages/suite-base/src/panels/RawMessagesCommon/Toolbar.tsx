@@ -5,17 +5,23 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Checkbox, FormControlLabel, MenuItem, Select, SelectChangeEvent } from "@mui/material";
 import React from "react";
 
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
-import { useStylesToolbar } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import classes from "@digitalis/suite-base/panels/RawMessagesCommon/index.StylesToolbar.module.css";
 import {
   PropsToolbar,
   RawMessagesVirtualPanelConfig,
 } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import {
+  Checkbox,
+  FormControlLabel,
+  MenuItem,
+  Select,
+  SelectChangeEvent,
+} from "@digitalis/suite-base/ui";
 
 import { RAW_MESSAGES_BUTTONS } from "./buttons";
 import { PREV_MSG_METHOD, CUSTOM_METHOD } from "./constants";
@@ -37,7 +43,6 @@ function ToolbarComponent(props: PropsToolbar): React.JSX.Element {
     onToggleSearch,
   } = props;
 
-  const { classes } = useStylesToolbar();
   return (
     <>
       <PanelToolbar

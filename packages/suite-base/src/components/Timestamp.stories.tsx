@@ -6,11 +6,11 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time } from "@foxglove/rostime";
-import { Stack } from "@mui/material";
 import { PropsWithChildren, useState } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import Stack from "@digitalis/suite-base/components/Stack";
 import Timestamp from "@digitalis/suite-base/components/Timestamp";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
@@ -34,12 +34,7 @@ function TimestampStory(props: PropsWithChildren<Props>): React.JSX.Element {
 
   return (
     <AppConfigurationContext.Provider value={value}>
-      <Stack
-        spacing={2}
-        sx={{
-          padding: 2,
-        }}
-      >
+      <Stack gap={2} padding={2}>
         <Timestamp time={time} />
       </Stack>
     </AppConfigurationContext.Provider>

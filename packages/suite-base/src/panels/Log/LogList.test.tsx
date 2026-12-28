@@ -20,6 +20,7 @@ import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/Ti
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import LogList, { LogListApi, LogListProps, rowsToRender } from "./LogList";
+import rowClasses from "./LogMessage.module.css";
 import { PlayheadLogList } from "./index";
 
 function createMockLogMessage(
@@ -321,8 +322,7 @@ describe("LogList Component", () => {
     /** Whether a row steps back, as those after the playhead do */
     const isDimmed = (text: string) => {
       const row = screen.getByText(text).closest("[aria-posinset]")!.firstElementChild!;
-      const time = row.querySelector("[class*=meta]")!;
-      return getComputedStyle(row).color === getComputedStyle(time).color;
+      return row.classList.contains(rowClasses.future!);
     };
 
     const items = Array.from({ length: 5 }, (_, i) => createMockLogMessage(i, 2));

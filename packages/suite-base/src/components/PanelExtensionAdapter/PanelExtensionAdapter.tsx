@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { compare, fromSec, toSec } from "@foxglove/rostime";
-import { useTheme } from "@mui/material";
 import { current, isDraft, produce } from "immer";
 import {
   CSSProperties,
@@ -81,6 +80,7 @@ import { PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
 import { assertNever } from "@digitalis/suite-base/util/assertNever";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { useTheme } from "@digitalis/theme";
 
 import { PanelConfigVersionError } from "./PanelConfigVersionError";
 import { HiddenFrames } from "./hiddenFrames";

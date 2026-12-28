@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.button {
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  gap: 4px;
+  padding: 0px 4px 0px 8px;
+  border-radius: var(--radius-control);
+  font-family: inherit;
+  font-size: var(--font-base);
+  color: var(--text-secondary);
+
+  &:focus-visible {
+    background-color: var(--action-hover);
+  }
+
+  /* Not on a touch screen, where it stays after a tap */
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--action-hover);
+    }
+  }
+
+  & svg {
+    flex-shrink: 0;
+  }
+}
+
+.pin {
+  font-size: 14px;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

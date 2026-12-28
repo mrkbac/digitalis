@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time } from "@foxglove/rostime";
-import { IconButton, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { ContributeCommandsContext } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import {
@@ -38,58 +36,11 @@ import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/Ti
 import WorkspaceContextProvider, {
   makeWorkspaceContextInitialState,
 } from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { IconButton, Typography } from "@digitalis/suite-base/ui";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "flex",
-    flexDirection: "column",
-    width: "100%",
-    height: "100%",
-    overflow: "hidden",
-    // Focusable, so a click anywhere in it lets its playback shortcuts work.
-    outline: "none",
-    containerType: "inline-size",
-  },
-  main: {
-    display: "flex",
-    flex: "auto",
-    minHeight: 0,
-    // Too narrow for settings beside the panel: the panel on top, the settings below. The embed's
-    // own width, not the window's: 560px is the 280px settings plus a panel as wide as them, so a
-    // guide demo in a 600-870px window stacks too rather than squeeze the panel.
-    "@container (max-width: 559.95px)": { flexDirection: "column" },
-  },
-  settings: {
-    display: "flex",
-    flexDirection: "column",
-    flexShrink: 0,
-    overflow: "auto",
-    width: "var(--settings-width)",
-    borderRight: `1px solid ${theme.palette.divider}`,
-    "@container (max-width: 559.95px)": {
-      order: 1,
-      width: "auto",
-      maxHeight: "50%",
-      borderRight: "none",
-      borderTop: `1px solid ${theme.palette.divider}`,
-    },
-  },
-  settingsHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingLeft: theme.spacing(1.5),
-    minHeight: 30,
-  },
-  layout: {
-    position: "relative",
-    flex: "auto",
-    minWidth: 0,
-    minHeight: 0,
-  },
-}));
+import classes from "./EmbeddedWorkspace.module.css";
 
 export type EmbeddedLayout = Pick<LayoutData, "configById" | "layout"> &
   Partial<Pick<LayoutData, "globalVariables" | "userNodes" | "playbackConfig">>;
@@ -117,7 +68,6 @@ function Content(props: {
   keyboardScope: "page" | "workspace";
 }): React.JSX.Element {
   useSeekOnReady(props.startTime);
-  const { classes } = useStyles();
   const { t } = useTranslation("panelSettings");
   const settingsOpen = useWorkspaceStore(WorkspaceStoreSelectors.selectPanelSettingsOpen);
   const { sidebarActions } = useWorkspaceActions();

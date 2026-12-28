@@ -16,27 +16,12 @@
 
 import { Row } from "@tanstack/react-table";
 import React, { PropsWithChildren } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import { CellValue, TableFeatures } from "@digitalis/suite-base/panels/Table/types";
 
+import classes from "./TableCell.module.css";
 import { TABLE_BUTTONS } from "./buttons";
-
-const useStyles = makeStyles()((theme) => ({
-  objectCell: {
-    fontStyle: "italic",
-    cursor: "pointer",
-  },
-  iconButton: {
-    marginTop: theme.spacing(-0.5),
-    marginLeft: theme.spacing(-0.5),
-
-    "&:hover": {
-      backgroundColor: "transparent",
-    },
-  },
-}));
 
 type TableCellProps = {
   row: Row<TableFeatures, CellValue>;
@@ -48,7 +33,6 @@ export default function TableCell({
   accessorPath,
   children,
 }: PropsWithChildren<TableCellProps>): React.JSX.Element {
-  const { classes } = useStyles();
   const [isExpanded, setIsExpanded] = React.useState(false);
   const toggleIsExpanded = React.useCallback(() => {
     setIsExpanded((expanded) => !expanded);

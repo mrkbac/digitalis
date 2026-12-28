@@ -45,14 +45,14 @@ E2E tests: `pnpm test:e2e:web`
 
 - Follow TypeScript strict patterns; avoid `any` unless necessary.
 - Prefer `undefined` over `null` (except where React APIs require otherwise).
-- Use `tss-react/mui` patterns for styling instead of ad-hoc styling approaches.
-- Keep component structure consistent with the contributing guide (`index.tsx`, component file, `types.ts`, `constants.ts`, `*.style.ts`, tests).
+- Style components with CSS Modules (`Component.module.css`) and the variables of `packages/theme/src/theme.css`. Use inline styles only for values that change at runtime.
+- Keep component structure consistent with the contributing guide (`index.tsx`, component file, `types.ts`, `constants.ts`, `*.module.css`, tests).
 - New source files start with `// SPDX-License-Identifier: MPL-2.0` (oxlint adds it). Keep existing copyright lines in other files as they are.
 - If changing UI behavior, validate it in the running web app.
 
 ## UI Consistency
 
-- Follow [`DESIGN.md`](DESIGN.md), the design language, for all UI. Its values live in `packages/theme`; the `@digitalis/design-tokens` lint rule rejects others. Reuse existing components, MUI controls, `tss-react/mui` styles, and theme tokens for typography, colors, spacing, borders, and icons.
+- Follow [`DESIGN.md`](DESIGN.md), the design language, for all UI. Its values live in `packages/theme`; the `@digitalis/design-tokens` lint rule rejects others. Reuse existing components, the controls in `packages/suite-base/src/ui` (our own, on Base UI; read its `README.md`), and theme tokens for typography, colors, spacing, borders, and icons.
 - Match the alignment, sizing, and information density of neighboring panels. Do not introduce separate branding or a bespoke visual style unless the user explicitly requests it.
 - Preserve existing UI terminology and the selected interface language; use the project's localization patterns for new text.
 

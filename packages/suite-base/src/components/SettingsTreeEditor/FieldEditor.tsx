@@ -5,20 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  Autocomplete,
-  InputBase,
-  ListSubheader,
-  MenuItem,
-  Select,
-  Slider,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Tooltip,
-  Typography,
-  useMediaQuery,
-} from "@mui/material";
+import cx from "clsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,7 +13,7 @@ import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digita
 import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
 import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.style";
+import classes from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.module.css";
 import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
 import {
   EditorSettingsTreeAction,
@@ -37,20 +24,29 @@ import {
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import {
+  Autocomplete,
+  MenuItem,
+  Select,
+  Slider,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  Typography,
+  useMediaQuery,
+} from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { CloseIcon, ErrorIcon, SearchIcon, WarningIcon } from "@digitalis/theme/src/icons";
+import { CloseIcon, ErrorIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
-import {
-  scrollSettingsRowIntoView,
-  useHighlightStyles,
-  useIsHighlighted,
-} from "./settingsHighlight";
+import { scrollSettingsRowIntoView, useIsHighlighted } from "./settingsHighlight";
+import highlight from "./settingsHighlight.module.css";
 import { useTopicPreviews } from "./useTopicPreviews";
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
-/** Used to avoid MUI errors when an invalid option is selected */
+/** Shows the value of a select that isn't one of its options */
 const INVALID_SENTINEL_VALUE = randomUUID();
 
 /** Text that reads as a topic; the items of an autocomplete field can also be schemas or frames. */
@@ -66,8 +62,9 @@ function formatRate(hz: number): string {
 }
 
 /** Whether every word of the query is in the label, in any order and case. */
-function matchesQuery(label: string, words: readonly string[]): boolean {
+function matchesQuery(label: string, query: string): boolean {
   const lower = label.toLowerCase();
+  const words = query.trim().toLowerCase().split(/\s+/);
   return words.every((word) => lower.includes(word));
 }
 
@@ -87,7 +84,6 @@ function CustomValueSelect({
   >;
   path: readonly string[];
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const rootRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const topics = field.options.flatMap((option) =>
@@ -97,7 +93,7 @@ function CustomValueSelect({
   const foundOption = field.options.find((option) => option.value === field.value);
   const selectedOption = useMemo(
     () => foundOption,
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- options are rebuilt on every tree update; a new `value` object makes MUI scroll the open list back to it
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- options are rebuilt on every tree update; a new `value` object makes the field scroll the open list back to it
     [foundOption?.value, foundOption?.label, foundOption?.disabled],
   );
 
@@ -135,7 +131,7 @@ function CustomValueSelect({
     <Autocomplete<Immutable<SelectOption>, false, false, true>
       ref={rootRef}
       data-testid="FieldEditor-CustomValueSelect"
-      className={cx(classes.autocomplete, classes.topicField)}
+      className={classes.topicField}
       size="small"
       freeSolo
       selectOnFocus
@@ -151,8 +147,7 @@ function CustomValueSelect({
       }
       // Every word of the query, anywhere in the topic, e.g. "rear comp"
       filterOptions={(options, { inputValue }) => {
-        const words = inputValue.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        return options.filter((option) => matchesQuery(option.label, words));
+        return options.filter((option) => matchesQuery(option.label, inputValue));
       }}
       onOpen={() => {
         setIsOpen(true);
@@ -180,24 +175,10 @@ function CustomValueSelect({
       }}
       slotProps={{
         clearIndicator: { size: "small", className: classes.clearIndicator },
-        // The list may be wider than the field, so whole topic names fit
-        popper: {
-          placement: "bottom-start",
-          className: classes.topicPopper,
-          style: { width: "max-content" },
-          modifiers: [
-            {
-              name: "minWidthOfField",
-              enabled: true,
-              phase: "beforeWrite",
-              requires: ["computeStyles"],
-              fn: ({ state }) => {
-                state.styles.popper!.minWidth = `${state.rects.reference.width}px`;
-              },
-            },
-          ],
-        },
       }}
+      // So whole topic names fit
+      wideList
+      popperClassName={classes.topicPopper}
       clearIcon={<CloseIcon fontSize="small" />}
       renderInput={(params) => (
         <TextField
@@ -236,24 +217,6 @@ type SelectFieldOption = Immutable<{
   disabled?: boolean;
 }>;
 
-/**
- * The search at the top of a Select's list. Select gives each child an option's role and click
- * handler; this takes none of them, so a tap into the search selects nothing.
- */
-function SelectSearchHeader({
-  className,
-  children,
-}: {
-  className: string;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <ListSubheader className={className} role="presentation">
-      {children}
-    </ListSubheader>
-  );
-}
-
 /** A list this long gets a search field, e.g. the topics of a single-topic panel. */
 const SEARCH_MIN_OPTIONS = 8;
 
@@ -270,12 +233,10 @@ function SelectField({
   field: Immutable<Extract<EditorSettingsTreeField, { input: "select" }>>;
   path: readonly string[];
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("settingsEditor");
   // A phone opens the list to scroll it; its keyboard comes up only when the search is tapped
-  const coarse = useMediaQuery("(pointer: coarse)", { noSsr: true });
+  const coarse = useMediaQuery("(pointer: coarse)");
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
 
   // One type for the string and the number options
   const options: readonly SelectFieldOption[] = field.options;
@@ -291,11 +252,6 @@ function SelectField({
     selectValue = INVALID_SENTINEL_VALUE;
   }
 
-  const searchable = options.length >= SEARCH_MIN_OPTIONS;
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const shown =
-    words.length === 0 ? options : options.filter((option) => matchesQuery(option.label, words));
-
   const commit = (value: unknown) => {
     actionHandler({
       action: "update",
@@ -309,7 +265,6 @@ function SelectField({
   };
   const close = () => {
     setOpen(false);
-    setQuery("");
   };
 
   useBackCloses({ open, onClose: close });
@@ -317,9 +272,8 @@ function SelectField({
   const hasError = !selectedOption && (!isEmpty || field.value != undefined);
   return (
     <Select
-      className={cx({ [classes.error]: hasError })}
+      className={cx(hasError && classes.error)}
       size="small"
-      displayEmpty
       fullWidth
       disabled={field.disabled}
       data-testid="FieldEditor-Select"
@@ -341,63 +295,28 @@ function SelectField({
       onChange={(event) => {
         commit(event.target.value);
       }}
+      search={
+        options.length >= SEARCH_MIN_OPTIONS
+          ? {
+              placeholder: t("searchOptions"),
+              emptyText: t("noMatchingOptions"),
+              matches: matchesQuery,
+            }
+          : undefined
+      }
       MenuProps={{
-        // With a mouse the search takes the focus, so typing filters at once
-        autoFocus: !searchable || coarse,
         slotProps: {
           list: { dense: !coarse },
           paper: { className: classes.selectMenu },
         },
       }}
     >
-      {searchable && (
-        <SelectSearchHeader className={classes.selectSearch}>
-          <SearchIcon fontSize="small" />
-          <InputBase
-            fullWidth
-            autoFocus={!coarse}
-            placeholder={t("searchOptions")}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                // Enter picks the first match
-                event.preventDefault();
-                const first = shown.find((option) => option.disabled !== true);
-                if (first) {
-                  commit(first.value ?? UNDEFINED_SENTINEL_VALUE);
-                  close();
-                }
-              } else if (
-                event.key !== "Escape" &&
-                event.key !== "ArrowDown" &&
-                event.key !== "ArrowUp"
-              ) {
-                // The list would jump to an option starting with the typed letter
-                event.stopPropagation();
-              }
-            }}
-          />
-        </SelectSearchHeader>
-      )}
-      {shown.map(({ label, value = UNDEFINED_SENTINEL_VALUE, disabled }) => (
+      {options.map(({ label, value = UNDEFINED_SENTINEL_VALUE, disabled }) => (
         <MenuItem key={value} value={value} disabled={disabled} className={classes.selectOption}>
           {label}
         </MenuItem>
       ))}
-      {/* The selected option stays an item while the search hides it, so the field still shows it */}
-      {selectedOption && !shown.includes(selectedOption) && (
-        <MenuItem
-          style={{ display: "none" }}
-          disabled
-          value={selectedOption.value ?? UNDEFINED_SENTINEL_VALUE}
-        />
-      )}
       {isEmpty && <MenuItem disabled>No options</MenuItem>}
-      {!isEmpty && shown.length === 0 && <MenuItem disabled>{t("noMatchingOptions")}</MenuItem>}
-      {!selectedOption && <MenuItem style={{ display: "none" }} value={INVALID_SENTINEL_VALUE} />}
     </Select>
   );
 }
@@ -411,8 +330,6 @@ function FieldInput({
   field: Immutable<EditorSettingsTreeField>;
   path: readonly string[];
 }): React.JSX.Element {
-  const { classes } = useStyles();
-
   const handleMessagePathChange = useCallback(
     (value: string) => {
       actionHandler({
@@ -428,7 +345,6 @@ function FieldInput({
       return (
         <Autocomplete
           data-testid="FieldEditor-Autocomplete"
-          className={classes.autocomplete}
           size="small"
           freeSolo={true}
           value={field.value}
@@ -507,7 +423,6 @@ function FieldInput({
           className={classes.styledToggleButtonGroup}
           fullWidth
           value={field.value ?? UNDEFINED_SENTINEL_VALUE}
-          exclusive
           disabled={field.disabled}
           size="small"
           onChange={(_event, value) => {
@@ -590,7 +505,6 @@ function FieldInput({
           className={classes.styledToggleButtonGroup}
           fullWidth
           value={field.value ?? false}
-          exclusive
           disabled={field.disabled}
           size="small"
           onChange={(_event, value) => {
@@ -735,8 +649,6 @@ function FieldInput({
 function FieldLabel({
   field,
 }: Readonly<{ field: Immutable<EditorSettingsTreeField> }>): React.JSX.Element {
-  const { classes } = useStyles();
-
   if (field.input === "vec2" || field.input === "vec3") {
     const labels = field.labels ?? ["X", "Y", "Z"].slice(0, field.input === "vec2" ? 2 : 3);
     return (
@@ -807,8 +719,6 @@ function FieldLabel({
 function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Element {
   const indent = Math.min(props.indent ?? props.path.length, 4);
   const paddingLeft = 0.75 + 2 * (indent - 1);
-  const { classes, cx } = useStyles();
-  const { classes: highlight } = useHighlightStyles();
   const highlighted = useIsHighlighted(props.path);
   const labelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -823,7 +733,7 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
     <>
       <Stack
         ref={labelRef}
-        className={cx({ [highlight.highlighted]: highlighted })}
+        className={cx(highlighted && highlight.highlighted)}
         direction="row"
         alignItems="center"
         justifyContent="flex-end"
@@ -866,11 +776,12 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
         }
       >
         <div
-          className={cx(classes.fieldWrapper, {
-            [highlight.highlighted]: highlighted,
-            [classes.error]: props.field.error != undefined,
-            [classes.warning]: props.field.error == undefined && props.field.warning != undefined,
-          })}
+          className={cx(
+            classes.fieldWrapper,
+            highlighted && highlight.highlighted,
+            props.field.error != undefined && classes.error,
+            props.field.error == undefined && props.field.warning != undefined && classes.warning,
+          )}
         >
           <FieldInput actionHandler={props.actionHandler} field={props.field} path={props.path} />
         </div>

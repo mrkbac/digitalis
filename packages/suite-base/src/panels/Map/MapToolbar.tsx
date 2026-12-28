@@ -1,16 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import {
-  Divider,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  MenuItem,
-  Paper,
-  Tooltip,
-  Typography,
-} from "@mui/material";
 import type { FeatureCollection, Geometry } from "geojson";
 import { Marker } from "maplibre-gl";
 import type {
@@ -20,11 +10,9 @@ import type {
   MapTouchEvent,
   PointLike,
 } from "maplibre-gl";
-import { enqueueSnackbar } from "notistack";
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { pushAll } from "@digitalis/den/collection";
 import { useLatest } from "@digitalis/hooks";
@@ -42,7 +30,6 @@ import {
   PanelContextMenu,
   type PanelContextMenuItem,
 } from "@digitalis/suite-base/components/PanelContextMenu";
-import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   type PanelMenuItem,
   toContextMenuItems,
@@ -50,14 +37,26 @@ import {
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
+import {
+  Divider,
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  Paper,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { toError } from "@digitalis/suite-base/util/toError";
-import { customTypography, fontWeight, overlay, radius as cornerRadius } from "@digitalis/theme";
+import { fontWeight, overlay, radius as cornerRadius } from "@digitalis/theme";
 
 import { GoToDialog } from "./GoToDialog";
+import classes from "./MapToolbar.module.css";
 import { MapViewButtons, type Recenter } from "./MapViewButtons";
 import { MAP_BUTTONS } from "./buttons";
 import { createGeodataFile, ExportData, GeodataFormat, isExportEmpty } from "./exportGeodata";
@@ -204,59 +203,6 @@ function MeasuringToolsButton(props: {
     </>
   );
 }
-
-const useStyles = makeStyles()((theme) => ({
-  topLeft: {
-    position: "absolute",
-    top: 10,
-    left: 10,
-    pointerEvents: "none",
-  },
-  bottomLeft: {
-    position: "absolute",
-    bottom: 36,
-    left: 10,
-    // Stay below the panel toolbar; the legends scroll when they don't fit.
-    maxHeight: `calc(100% - 46px - ${PANEL_FLOATING_TOOLBAR_HEIGHT})`,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: theme.spacing(0.5),
-    pointerEvents: "none",
-  },
-  result: {
-    padding: theme.spacing(0.75, 1),
-    pointerEvents: "auto",
-    maxWidth: 280,
-  },
-  resultHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: theme.spacing(1),
-    marginRight: theme.spacing(-0.75),
-  },
-  resultActions: {
-    display: "flex",
-    gap: theme.spacing(0.5),
-    marginTop: theme.spacing(0.5),
-    marginLeft: theme.spacing(-0.75),
-  },
-  coordinates: {
-    padding: theme.spacing(0.25, 1),
-    pointerEvents: "auto",
-    cursor: "copy",
-    border: 0,
-    color: "inherit",
-    textAlign: "left",
-    "&:focus-visible": {
-      outline: `2px solid ${theme.palette.primary.main}`,
-    },
-    fontFamily: customTypography.fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    fontVariantNumeric: "tabular-nums",
-  },
-}));
 
 /** Map-anchored labels are plain DOM (MapLibre markers), styled inline. */
 function labelElement(text: string): HTMLElement {
@@ -490,7 +436,6 @@ export function CursorCoordinates({
     slope?: TerrainSlope;
   }>();
   const [copied, setCopied] = useState(false);
-  const { classes } = useStyles();
 
   useEffect(() => {
     // One update per frame however fast the mouse moves; the slope (4 more terrain queries) only
@@ -639,7 +584,6 @@ export function MapToolbar(props: Props): React.JSX.Element {
     saveMeasurements,
     bottomLeft,
   } = props;
-  const { classes } = useStyles();
   const [isGoToOpen, setIsGoToOpen] = useState(false);
   const [tool, setTool] = useState<MeasureTool>();
   // Finished measurements stay on the map; the selected one is drawn into and edited.
@@ -1005,14 +949,14 @@ export function MapToolbar(props: Props): React.JSX.Element {
         }
         downloadFiles([createGeodataFile(data, format)]);
         if (thinnedTopics.length > 0) {
-          enqueueSnackbar(
+          showToast(
             `The file lacks some positions of ${thinnedTopics.join(", ")}: live tracks this long are thinned out.`,
             { variant: "warning" },
           );
         }
       };
       save().catch((error: unknown) => {
-        enqueueSnackbar(`The download failed: ${toError(error).message}`, { variant: "error" });
+        showToast(`The download failed: ${toError(error).message}`, { variant: "error" });
       });
     };
     const picture = (action: (png: Promise<Blob>) => Promise<void>) => () => {

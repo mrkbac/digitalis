@@ -5,11 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Divider, ListSubheader, MenuItem, PaperProps } from "@mui/material";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useStyles } from "@digitalis/suite-base/components/AppBar/AppMenu.style";
+import classes from "@digitalis/suite-base/components/AppBar/AppMenu.module.css";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPaletteHost";
 import { LAYOUT_SHORTCUTS } from "@digitalis/suite-base/components/CommandPalette/layoutShortcuts";
@@ -27,6 +26,7 @@ import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/use
 import { useCheckForUpdates } from "@digitalis/suite-base/hooks/useCheckForUpdates";
 import { useInstallPrompt } from "@digitalis/suite-base/hooks/useInstallPrompt";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import { Divider, ListSubheader, MenuItem } from "@digitalis/suite-base/ui";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { AppMenuProps } from "./types";
@@ -37,7 +37,6 @@ const MENU_RECENTS_COUNT = 5;
 /** The app menu: one flat list, grouped by headings, so every action is one click away. */
 export function AppMenu(props: AppMenuProps): React.JSX.Element {
   const { open, handleClose, anchorEl } = props;
-  const { classes } = useStyles();
   const { t } = useTranslation("appBar");
 
   const { recentSources, selectRecent } = usePlayerSelection();
@@ -88,7 +87,6 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
       anchorEl={anchorEl}
       id="app-menu"
       open={open}
-      disableAutoFocusItem
       onClose={handleClose}
       slotProps={{
         list: {
@@ -98,7 +96,7 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
         },
         paper: {
           "data-tourid": "app-menu",
-        } as Partial<PaperProps & { "data-tourid"?: string }>,
+        },
       }}
     >
       {item("open", t("open"), () => {

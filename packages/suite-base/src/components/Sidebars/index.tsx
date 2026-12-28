@@ -5,10 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import cx from "clsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
-import { LEAVE_MS, useStyles } from "@digitalis/suite-base/components/Sidebars/index.style";
+import classes from "@digitalis/suite-base/components/Sidebars/index.module.css";
 import { SidebarProps } from "@digitalis/suite-base/components/Sidebars/types";
 import {
   availableKey,
@@ -16,9 +17,12 @@ import {
 } from "@digitalis/suite-base/components/Sidebars/utils";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { duration } from "@digitalis/theme";
 
 import { NewSidebar } from "./NewSidebar";
 
+/** How long a closed sidebar stays to move out, in ms. */
+const LEAVE_MS = duration.base;
 const DEFAULT_SIDEBAR_WIDTH_PX = 320;
 /** Neither sidebar may push the panel area below this share of the window. */
 const MIN_CHILDREN_PERCENTAGE = 10;
@@ -33,7 +37,6 @@ function ResizeHandle({
   onResize: (percentage: number) => void;
   onResizeEnd: () => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <div
       className={classes.resizeHandle}
@@ -104,7 +107,6 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
     setRightSidebarSize,
     hasGutter = false,
   } = props;
-  const { classes, cx } = useStyles();
   // A narrow window shows a sidebar as a page over the panels, which keep running under it.
   const narrow = useNarrowWindow();
 
@@ -117,13 +119,15 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   const left = useShownSidebar(selectedLeftKey);
   const right = useShownSidebar(selectedRightKey);
   const sidebarClass = (anchor: "left" | "right", { isLeaving }: { isLeaving: boolean }) =>
-    cx(classes.sidebar, classes[anchor], {
-      [classes.narrowSidebar]: narrow,
-      [classes.leaving]: isLeaving && !narrow,
-      [classes.leavingLeft]: isLeaving && !narrow && hasGutter && anchor === "left",
-      [classes.leavingRight]: isLeaving && !narrow && hasGutter && anchor === "right",
-      [classes.narrowLeaving]: isLeaving && narrow,
-    });
+    cx(
+      classes.sidebar,
+      classes[anchor],
+      narrow && classes.narrowSidebar,
+      isLeaving && !narrow && classes.leaving,
+      isLeaving && !narrow && hasGutter && anchor === "left" && classes.leavingLeft,
+      isLeaving && !narrow && hasGutter && anchor === "right" && classes.leavingRight,
+      isLeaving && narrow && classes.narrowLeaving,
+    );
   useBackCloses({
     open: leftSidebarOpen,
     onClose: () => {
@@ -209,9 +213,10 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
       <div
         key="children"
         role="main"
-        className={cx(classes.children, {
-          [classes.coveredChildren]: narrow && (left.key != undefined || right.key != undefined),
-        })}
+        className={cx(
+          classes.children,
+          narrow && (left.key != undefined || right.key != undefined) && classes.coveredChildren,
+        )}
       >
         <ErrorBoundary>{children as React.JSX.Element}</ErrorBoundary>
       </div>

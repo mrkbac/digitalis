@@ -23,7 +23,7 @@ import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import Start, { type StartHandle } from "./Start";
 
-/** The app's theme has colors that MUI's own does not. */
+/** The app's colors and window. */
 const render = (ui: React.ReactElement) =>
   renderWithoutTheme(ui, {
     wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,
@@ -481,7 +481,7 @@ describe("Start Component", () => {
     expect(screen.getByRole("switch", { name: "showCatalogNamed" })).not.toBeChecked();
   });
 
-  it("keeps additional local catalogs in separate slots and restores them after reopening", () => {
+  it("keeps additional local catalogs in separate slots and restores them after reopening", async () => {
     const dialog = setup();
     fireEvent.click(screen.getByText("tabCatalog"));
     fireEvent.click(screen.getByRole("button", { name: "addLocalCatalog" }));
@@ -496,7 +496,7 @@ describe("Start Component", () => {
     setup();
     fireEvent.click(screen.getByText("tabCatalog"));
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "catalogSource" }));
-    expect(screen.getAllByRole("option", { name: "newLocalFolder" })).toHaveLength(2);
+    expect(await screen.findAllByRole("option", { name: "newLocalFolder" })).toHaveLength(2);
   });
 
   it("opens the top search match on Enter, a recent before a catalog recording", () => {

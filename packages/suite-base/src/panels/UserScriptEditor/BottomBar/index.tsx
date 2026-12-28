@@ -15,9 +15,7 @@
 //   You may not use this file except in compliance with the License.
 //
 
-import { Badge, Button, Divider, Paper, Tab, Tabs, badgeClasses, tabClasses } from "@mui/material";
 import { ReactElement, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
@@ -28,7 +26,10 @@ import DiagnosticsSection from "@digitalis/suite-base/panels/UserScriptEditor/Bo
 import LogsSection from "@digitalis/suite-base/panels/UserScriptEditor/BottomBar/LogsSection";
 import { USER_SCRIPTS_SHORTCUTS } from "@digitalis/suite-base/panels/UserScriptEditor/shortcuts";
 import { Diagnostic, UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { Badge, Button, Divider, Paper, Tab, Tabs } from "@digitalis/suite-base/ui";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+
+import classes from "./index.module.css";
 
 type Props = {
   diagnostics: readonly Diagnostic[];
@@ -41,46 +42,6 @@ type Props = {
 
 type BottomBarModes = "logs" | "diagnostics";
 
-const TAB_HEIGHT = 36;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "flex",
-    flexDirection: "column",
-    height: "100%",
-    overflowY: "hidden",
-  },
-  badge: {
-    alignItems: "center",
-
-    [`.${badgeClasses.badge}`]: {
-      margin: theme.spacing(-0.25, 0, -0.25, 1),
-      position: "relative",
-      transform: "none",
-
-      [`&.${badgeClasses.invisible}`]: {
-        display: "none",
-      },
-    },
-  },
-  tabs: {
-    minHeight: TAB_HEIGHT,
-    position: "relative",
-    bottom: -1,
-
-    [`.${tabClasses.root}`]: {
-      minHeight: "auto",
-      minWidth: theme.spacing(4),
-      padding: theme.spacing(1.5, 2),
-      color: theme.palette.text.secondary,
-
-      "&.Mui-selected": {
-        color: theme.palette.text.primary,
-      },
-    },
-  },
-}));
-
 const selectUserScriptActions = (store: UserScriptStore) => store.actions;
 
 const BottomBar = ({
@@ -91,7 +52,6 @@ const BottomBar = ({
   onChangeTab,
   save,
 }: Props): ReactElement => {
-  const { classes } = useStyles();
   const [bottomBarDisplay, setBottomBarDisplay] = useState<BottomBarModes>("diagnostics");
 
   const { clearUserScriptLogs } = useUserScriptState(selectUserScriptActions);
