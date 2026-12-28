@@ -420,7 +420,11 @@ function arithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unkn
 }
 
 /** Comparisons need two numbers, two strings or two booleans; ordering not booleans. */
-function compare(op: MessagePathBinaryOperator, a: unknown, b: unknown): boolean | undefined {
+export function compareValues(
+  op: MessagePathBinaryOperator,
+  a: unknown,
+  b: unknown,
+): boolean | undefined {
   const x = toNumber(a);
   const y = toNumber(b);
   let order: number;
@@ -474,7 +478,7 @@ function binary(op: MessagePathBinaryOperator, a: unknown, b: unknown): unknown 
     const y = truth(b);
     return x == undefined || y == undefined ? undefined : op === "and" ? x && y : x || y;
   }
-  return COMPARISONS.has(op) ? compare(op, a, b) : arithmetic(op, a, b);
+  return COMPARISONS.has(op) ? compareValues(op, a, b) : arithmetic(op, a, b);
 }
 
 /** Whether `value` is missing (`== null`) or present (`!= null`), element-wise over an array */

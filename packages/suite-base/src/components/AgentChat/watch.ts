@@ -4,7 +4,13 @@ import { compare as compareTime, Time, toDate } from "@foxglove/rostime";
 import { useEffect } from "react";
 import { create } from "zustand";
 
-import { filterComparisons, flatParts, hasVariables, MessagePath } from "@digitalis/message-path";
+import {
+  compareValues,
+  filterComparisons,
+  flatParts,
+  hasVariables,
+  MessagePath,
+} from "@digitalis/message-path";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import {
   MessagePipelineContext,
@@ -76,26 +82,7 @@ function compareTrue(value: unknown, compare: Compare): boolean {
     typeof value === "string" && typeof compare.value !== "string" && (op === "==" || op === "!=")
       ? String(compare.value)
       : compare.value;
-  // A bigint field against a number compares exactly: JS compares the two without rounding.
-  const numeric =
-    (typeof value === "number" || typeof value === "bigint") && typeof target === "number";
-  if (!numeric && typeof value !== typeof target) {
-    return false;
-  }
-  const [a, b] = [value, target] as [number | string, number | string];
-  // <= and >= are exact across bigint and number, where === is always false; NaN fails both.
-  const equal = numeric ? a <= b && a >= b : value === target;
-  switch (op) {
-    case "==":
-      return equal;
-    case "!=":
-      return !equal;
-    default:
-      if (typeof value === "boolean") {
-        return false;
-      }
-      return op === ">" ? a > b : op === ">=" ? a >= b : op === "<" ? a < b : a <= b;
-  }
+  return compareValues(op, value, target) === true;
 }
 
 /** The values of one message that make the watch true: the path's, filtered by the compare. */
