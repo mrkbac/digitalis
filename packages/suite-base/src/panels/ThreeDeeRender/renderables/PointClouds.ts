@@ -27,7 +27,10 @@ import {
   updateDecayRing,
   isSameRecord,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointExtensionUtils";
-import { colorFieldComputedPrefix } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
+import {
+  colorFieldComputedPrefix,
+  isIntensityField,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 import {
   DEFAULT_DECAY_MAX_POINTS_MILLIONS,
   DEFAULT_POINT_SETTINGS,
@@ -68,6 +71,7 @@ import {
   ColorConverter,
   colorHasTransparency,
   getColorConverter,
+  typicalRange,
 } from "./colorMode";
 import { DecayPointRing, type RingScanInfo } from "./pointClouds/DecayPointRing";
 import {
@@ -1175,6 +1179,12 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
             maxColorValue = value;
           }
         }
+      }
+      if (settings.colorField != undefined && isIntensityField(settings.colorField)) {
+        [minColorValue, maxColorValue] = typicalRange(values.subarray(0, pointCount)) ?? [
+          minColorValue,
+          maxColorValue,
+        ];
       }
       minColorValue = settings.minValue ?? minColorValue;
       maxColorValue = settings.maxValue ?? maxColorValue;

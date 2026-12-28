@@ -2,9 +2,48 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { type Label, type LabelNodeMaterial, LabelPool } from "@foxglove/three-text/webgpu";
-import { varyingProperty } from "three/tsl";
+import {
+  Discard,
+  Fn,
+  attribute,
+  length,
+  max,
+  uniform,
+  uv,
+  varying,
+  varyingProperty,
+  vec2,
+  vec4,
+} from "three/tsl";
+import * as THREE from "three/webgpu";
 
 import { pickObjectId, pickOutput } from "./Picker";
+
+/** Corner radius of a label's background, as a share of its height */
+const CORNER_RADIUS = 0.2;
+
+/**
+ * Cuts the corners off a label's background. A label is one box per character, so each fragment
+ * has to know where in the whole label it is: `size` is the label's size and `corner` its lower
+ * left corner, both in the units of the character boxes.
+ */
+export function roundLabelCorners(
+  material: LabelNodeMaterial,
+  { size, corner }: { size: THREE.Node<"vec2">; corner: THREE.Node<"vec2"> },
+): void {
+  const color = material.fragmentNode as THREE.Node<"vec4">;
+  const position = attribute<"vec2">("instanceBoxPosition", "vec2").add(
+    uv().mul(attribute<"vec2">("instanceBoxSize", "vec2")),
+  );
+  const halfSize = varying(size.mul(0.5));
+  const fromCenter = varying(position.sub(corner).sub(size.mul(0.5)));
+  material.fragmentNode = Fn(() => {
+    const radius = halfSize.y.mul(2 * CORNER_RADIUS);
+    const outside = max(fromCenter.abs().sub(halfSize).add(radius), vec2(0));
+    Discard(length(outside).greaterThan(radius));
+    return vec4(color);
+  })();
+}
 
 /**
  * LabelPool whose labels work with WebGPURenderer and the Picker:
@@ -21,6 +60,14 @@ export class PickableLabelPool extends LabelPool {
     const label = super.createLabel();
     // Works around the library's InstancedMesh; drop once three-text draws a plain Mesh
     Object.assign(label.mesh, { isInstancedMesh: false });
+    const material = label.material as LabelNodeMaterial;
+    const size = uniform(new THREE.Vector2());
+    const setLabelSize = material.setLabelSize.bind(material);
+    material.setLabelSize = (width, height) => {
+      size.value.set(width, height);
+      setLabelSize(width, height);
+    };
+    roundLabelCorners(material, { size, corner: vec2(0) });
     const picking = label.pickingMaterial as LabelNodeMaterial;
     picking.fragmentNode = null;
     picking.outputNode = pickOutput(

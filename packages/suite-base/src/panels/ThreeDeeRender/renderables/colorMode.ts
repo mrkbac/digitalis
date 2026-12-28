@@ -17,6 +17,37 @@ import {
 
 export type ColorConverter = (output: ColorRGBA, colorValue: number) => void;
 
+const RANGE_SAMPLES = 2048;
+// Prime, so that samples don't always hit the same beams of a scan stored column by column
+const RANGE_SAMPLE_STEP = 7919;
+const rangeSamples = new Float64Array(RANGE_SAMPLES);
+
+/**
+ * The range that holds all but the lowest and highest 2 % of the finite values, estimated from a
+ * sample. A few very bright reflectors would otherwise squeeze everything else into one color.
+ * It starts a little lower, because the first colors of a color map can't be told from a dark
+ * background. Undefined when that range is empty.
+ */
+export function typicalRange(values: ArrayLike<number>): [min: number, max: number] | undefined {
+  const all = values.length <= RANGE_SAMPLES;
+  const step = values.length % RANGE_SAMPLE_STEP === 0 ? 1 : RANGE_SAMPLE_STEP;
+  let count = 0;
+  let index = 0;
+  for (let i = 0; i < Math.min(values.length, RANGE_SAMPLES); i++) {
+    const value = values[all ? i : index]!;
+    index = (index + step) % values.length;
+    if (Number.isFinite(value)) {
+      rangeSamples[count++] = value;
+    }
+  }
+  const sorted = rangeSamples.subarray(0, count).sort();
+  const min = sorted[Math.floor((count - 1) * 0.02)];
+  const max = sorted[Math.ceil((count - 1) * 0.98)];
+  return min != undefined && max != undefined && max > min
+    ? [min - 0.07 * (max - min), max]
+    : undefined;
+}
+
 const tempColor1 = { r: 0, g: 0, b: 0, a: 0 };
 const tempColor2 = { r: 0, g: 0, b: 0, a: 0 };
 export function getColorConverter<

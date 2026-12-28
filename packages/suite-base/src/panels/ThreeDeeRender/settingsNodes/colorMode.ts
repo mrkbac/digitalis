@@ -27,6 +27,10 @@ export interface ColorModeSettings {
 export const RGBA_PACKED_FIELDS = new Set<string>(["rgb", "rgba"]);
 export const INTENSITY_FIELDS = new Set<string>(["intensity", "i"]);
 
+export function isIntensityField(field: string): boolean {
+  return INTENSITY_FIELDS.has(field.toLowerCase());
+}
+
 export function bestColorByField(
   fields: string[],
   { supportsPackedRgbModes }: { supportsPackedRgbModes: boolean },
@@ -41,7 +45,7 @@ export function bestColorByField(
   }
   // second priority is intensity fields
   for (const field of fields) {
-    if (INTENSITY_FIELDS.has(field.toLowerCase())) {
+    if (isIntensityField(field)) {
       return field;
     }
   }

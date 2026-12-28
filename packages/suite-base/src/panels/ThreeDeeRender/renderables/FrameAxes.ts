@@ -26,7 +26,7 @@ import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
 import { SettingsTreeEntry } from "../SettingsManager";
-import { getLuminance, stringToRgb } from "../color";
+import { DARK_LABEL_BACKGROUND, getLuminance, stringToRgb } from "../color";
 import { AXIS_LENGTH, BaseSettings, PRECISION_DISTANCE } from "../settings";
 import {
   DEFAULT_ADJUST_STEP,
@@ -35,7 +35,6 @@ import {
   DEFAULT_LINE_COLOR_STR,
   DEFAULT_LINE_WIDTH_PX,
   DEFAULT_ROTATION_CONVENTION,
-  DEFAULT_TF_LABEL_SIZE,
   frameFields,
   PRECISION_ADJUST_DEGREES,
   staticTransformTopicsNode,
@@ -134,6 +133,51 @@ class FrameAxisRenderable extends Renderable<FrameAxisUserData> {
   }
 }
 
+/** Line height on screen of labels without a size in meters */
+const LABEL_PX = 14;
+/** Width of a character relative to the line height, in the monospace label font */
+const CHARACTER_ASPECT = 0.5;
+
+type ScreenBox = { x: number; y: number; width: number; height: number };
+
+/** How many CSS pixels a meter at `position` covers on a canvas of this height */
+function pixelsPerMeter(
+  camera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
+  position: THREE.Vector3,
+  canvasHeight: number,
+): number {
+  const scale = (camera.projectionMatrix.elements[5] * canvasHeight) / 2;
+  if (camera instanceof THREE.OrthographicCamera) {
+    return scale;
+  }
+  const depth = -tempViewPosition.copy(position).applyMatrix4(camera.matrixWorldInverse).z;
+  return scale / Math.max(depth, camera.near);
+}
+
+/** The box a label covers in CSS pixels, by its center. Changes `position`. */
+function screenBox(
+  position: THREE.Vector3,
+  camera: THREE.Camera,
+  canvasSize: THREE.Vector2,
+  width: number,
+  height: number,
+): ScreenBox {
+  position.project(camera);
+  return {
+    x: (position.x * canvasSize.width) / 2,
+    y: (position.y * canvasSize.height) / 2,
+    width,
+    height,
+  };
+}
+
+function boxesOverlap(a: ScreenBox, b: ScreenBox): boolean {
+  return (
+    Math.abs(a.x - b.x) * 2 < a.width + b.width && Math.abs(a.y - b.y) * 2 < a.height + b.height
+  );
+}
+
+const tempViewPosition = new THREE.Vector3();
 const tempVec = new THREE.Vector3();
 const tempVecB = new THREE.Vector3();
 const tempColor = new THREE.Color();
@@ -148,6 +192,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   #lineMaterial: Line2NodeMaterial;
   #linePickingMaterial: Line2NodeMaterial;
 
+  /** Screen boxes of the labels shown in this frame */
+  readonly #placedLabels: ScreenBox[] = [];
   #labelForegroundColor = 1;
   #labelBackgroundColor = new THREE.Color();
   #lineGeometry: LineGeometry;
@@ -177,7 +223,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     const color = stringToRgb(
       new THREE.Color(),
       this.renderer.config.scene.transforms?.lineColor ?? DEFAULT_LINE_COLOR_STR,
-    );
+    ).convertSRGBToLinear();
     this.#lineMaterial = new Line2NodeMaterial({ linewidth, color });
 
     this.#lineGeometry = this.renderer.sharedGeometry.getGeometry(
@@ -337,9 +383,13 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     // to float a little above the up axis arrow, proportional to the height of the label
     const axisScale = this.renderer.config.scene.transforms?.axisScale ?? DEFAULT_AXIS_SCALE;
     const axisLength = AXIS_LENGTH * axisScale;
-    const labelSize = this.renderer.config.scene.transforms?.labelSize ?? DEFAULT_TF_LABEL_SIZE;
+    const fixedLabelSize = this.renderer.config.scene.transforms?.labelSize;
     const labelScale = this.renderer.config.scene.labelScaleFactor ?? DEFAULT_LABEL_SCALE_FACTOR;
-    const labelOffsetZ = axisLength + labelSize * labelScale * 1.5;
+    const showLabels = this.renderer.config.scene.transforms?.showLabel ?? true;
+    const camera = this.renderer.cameraHandler.getActiveCamera();
+    const canvasSize = this.renderer.input.canvasSize;
+    const placedLabels = this.#placedLabels;
+    placedLabels.length = 0;
 
     // Update the lines and labels between coordinate frames
     for (const renderable of this.renderables.values()) {
@@ -371,7 +421,28 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       }
 
       const label = renderable.userData.label;
-      label.visible = this.renderer.config.scene.transforms?.showLabel ?? true;
+      label.visible = showLabels;
+      let labelSize = fixedLabelSize ?? 0;
+      if (fixedLabelSize == undefined && showLabels && canvasSize.height > 0) {
+        // The same size on screen from anywhere, without the names that would cover others
+        const pixels = pixelsPerMeter(camera, worldPosition, canvasSize.height);
+        labelSize = LABEL_PX / pixels;
+        const height = LABEL_PX * labelScale;
+        const box = screenBox(
+          tempVec.copy(worldPosition),
+          camera,
+          canvasSize,
+          (childFrame?.displayName().length ?? 0) * height * CHARACTER_ASPECT,
+          height,
+        );
+        const isHighlighted = this.#labelHighlights.has(renderable.userData.frameId);
+        label.visible = isHighlighted || !placedLabels.some((other) => boxesOverlap(box, other));
+        if (label.visible) {
+          placedLabels.push(box);
+        }
+        label.setLineHeight(labelSize);
+      }
+      const labelOffsetZ = axisLength + labelSize * labelScale * 1.5;
       // Add the label offset in "world" coordinates (in the render frame)
       worldPosition.z += labelOffsetZ;
       // Transform worldPosition back to the local coordinate frame of the
@@ -385,9 +456,12 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     colorScheme: "dark" | "light",
     backgroundColor: THREE.Color | undefined,
   ): void {
-    const foreground = colorScheme === "dark" ? 1 : 0;
-    this.#labelForegroundColor = foreground;
-    this.#labelBackgroundColor.setRGB(1 - foreground, 1 - foreground, 1 - foreground);
+    this.#labelForegroundColor = colorScheme === "dark" ? 1 : 0;
+    if (colorScheme === "dark") {
+      this.#labelBackgroundColor.copy(DARK_LABEL_BACKGROUND);
+    } else {
+      this.#labelBackgroundColor.setRGB(1, 1, 1);
+    }
     if (backgroundColor) {
       this.#labelForegroundColor =
         getLuminance(backgroundColor.r, backgroundColor.g, backgroundColor.b) > 0.5 ? 0 : 1;
@@ -462,7 +536,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   }
 
   #setLineColor(color: string): void {
-    stringToRgb(this.#lineMaterial.color, color);
+    stringToRgb(this.#lineMaterial.color, color).convertSRGBToLinear();
   }
 
   public override handleSettingsAction = (action: SettingsTreeAction): void => {
@@ -540,7 +614,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
         this.#updateHud();
       } else if (setting === "labelSize") {
         const labelSize = value as number | undefined;
-        this.#setLabelSize(labelSize ?? DEFAULT_TF_LABEL_SIZE);
+        this.#setLabelSize(labelSize ?? 0);
       } else if (setting === "axisScale") {
         const axisScale = value as number | undefined;
         this.#setAxisScale(axisScale ?? DEFAULT_AXIS_SCALE);
@@ -621,7 +695,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     const label = this.renderer.labelPool.acquire();
     label.setBillboard(true);
     label.setText(text);
-    label.setLineHeight(config.scene.transforms?.labelSize ?? DEFAULT_TF_LABEL_SIZE);
+    label.setLineHeight(config.scene.transforms?.labelSize ?? 0);
 
     // Set the initial settings from default values merged with any user settings
     const frameKey = `frame:${frameId}`;

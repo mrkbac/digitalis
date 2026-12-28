@@ -15,6 +15,7 @@ import { SettingsTreeAction } from "@digitalis/suite";
 import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+import { DARK_LABEL_BACKGROUND } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
 
 import { RendererConfig } from "../IRenderer";
@@ -160,9 +161,11 @@ describe("FrameAxes", () => {
       // When: Setting dark color scheme
       frameAxes.setColorScheme("dark", undefined);
 
-      // Then: Should set white text (1, 1, 1) on black background (0, 0, 0)
+      // Then: Should set white text on the dark theme's data background
       expect(setColorSpy).toHaveBeenCalledWith(1, 1, 1);
-      expect(setBackgroundSpy).toHaveBeenCalledWith(0, 0, 0);
+      const { r, g, b } = DARK_LABEL_BACKGROUND;
+      expect(setBackgroundSpy).toHaveBeenCalledWith(r, g, b);
+      expect(Math.max(r, g, b)).toBeLessThan(0.05);
     });
 
     it("sets labels to black foreground on white background for light theme", () => {
@@ -202,6 +205,38 @@ describe("FrameAxes", () => {
 
       // Then: Should use white foreground for dark background
       expect(setColorSpy).toHaveBeenCalledWith(1, 1, 1);
+    });
+  });
+
+  describe("frame names without a set size", () => {
+    const visibleNames = (labelSize?: number) => {
+      renderer.updateConfig((draft) => {
+        draft.scene.transforms = { labelSize };
+      });
+      renderer.input.canvasSize.set(800, 600);
+      for (const [name, y] of [
+        ["near_a", 0],
+        ["near_b", 0.001],
+        ["apart", 5],
+      ] as const) {
+        renderer.addTransform("root", name, 0n, { x: 0, y, z: 0 }, { x: 0, y: 0, z: 0, w: 1 });
+      }
+      renderer.emit("transformTreeUpdated", renderer);
+      const frameAxes = renderer.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes;
+      frameAxes.startFrame(0n, "root", "root");
+      return ["near_a", "near_b", "apart"].filter(
+        (name) => frameAxes.renderables.get(name)?.userData.label.visible === true,
+      );
+    };
+
+    it("hides a name that would cover another", () => {
+      const names = visibleNames();
+      expect(names).toContain("apart");
+      expect(names.filter((name) => name.startsWith("near"))).toHaveLength(1);
+    });
+
+    it("shows every name once a size is set", () => {
+      expect(visibleNames(0.2)).toEqual(["near_a", "near_b", "apart"]);
     });
   });
 
