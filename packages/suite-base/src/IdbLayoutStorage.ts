@@ -10,6 +10,7 @@ import * as _ from "lodash-es";
 
 import Log from "@digitalis/log";
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import {
   ILayoutStorage,
   Layout,
@@ -35,9 +36,14 @@ interface LayoutsDB extends IDB.DBSchema {
   };
 }
 
-/** Stored layouts can be from different app versions: converted, the same one is equal again. */
 function layoutData(layout: Layout) {
-  return migratePanelsState(layout.working?.data ?? layout.baseline.data);
+  return layout.working?.data ?? layout.baseline.data;
+}
+
+/** Stored layouts can be from different app versions: converted, the same one is equal again. */
+function isSameStoredData(a: LayoutData, b: LayoutData): boolean {
+  // Compared as stored first, because converting very old panels gives them random ids
+  return _.isEqual(a, b) || _.isEqual(migratePanelsState(a), migratePanelsState(b));
 }
 
 /**
@@ -126,7 +132,7 @@ export class IdbLayoutStorage implements ILayoutStorage {
         const data = layoutData(layout);
         const isDuplicate = targetRecords.some(
           (record) =>
-            record.layout.name === layout.name && _.isEqual(layoutData(record.layout), data),
+            record.layout.name === layout.name && isSameStoredData(layoutData(record.layout), data),
         );
         if (!isDuplicate) {
           let name = layout.name;
