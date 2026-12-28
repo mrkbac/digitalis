@@ -442,13 +442,16 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
         settings.colorMap = "turbo";
 
         // Update user settings with the newly selected color field
-        this.renderer.updateConfig((draft) => {
-          const updatedUserSettings = { ...userSettings };
-          updatedUserSettings.colorField = settings.colorField;
-          updatedUserSettings.colorMode = settings.colorMode;
-          updatedUserSettings.colorMap = settings.colorMap;
-          draft.topics[topic] = updatedUserSettings;
-        });
+        this.renderer.updateConfig(
+          (draft) => {
+            const updatedUserSettings = { ...userSettings };
+            updatedUserSettings.colorField = settings.colorField;
+            updatedUserSettings.colorMode = settings.colorMode;
+            updatedUserSettings.colorMap = settings.colorMap;
+            draft.topics[topic] = updatedUserSettings;
+          },
+          { isAutomatic: true },
+        );
       }
 
       const messageTime = toNanoSec(laserScan.timestamp);
