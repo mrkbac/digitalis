@@ -23,6 +23,7 @@ import {
   applyModifier,
   forEachExpressionValue,
   filterMatches,
+  isArrayLike,
   isFilterVariable,
   mapFilterComparisons,
   sliceIndexRange,
@@ -51,6 +52,7 @@ import type { TopicArgIndex } from "./TopicArgIndex";
 import { TypicalFilterNames } from "./isTypicalFilterName";
 import { messagePathStructures } from "./messagePathsForDatatype";
 import { resolveEnumNamesInPath } from "./resolveEnumNames";
+import { filterLiteral } from "./stringifyRosPath";
 
 type ValueInMapRecord<T> = T extends Map<unknown, infer I> ? I : never;
 
@@ -291,6 +293,16 @@ export function fillInGlobalVariablesInPath(
   };
 }
 
+/** `[:]{some_id==123}` for an array element with a field that is typically filtered on */
+function typicalFilter(element: unknown): string | undefined {
+  if (typeof element !== "object" || element == undefined) {
+    return undefined;
+  }
+  const name = TypicalFilterNames.find((id) => id in element);
+  const literal = name && filterLiteral((element as Record<string, unknown>)[name]);
+  return literal ? `[:]{${name}==${literal}}` : undefined;
+}
+
 // Get a new item that has `queriedData` set to the values and paths as queried by `rosPath`.
 // Exported for tests.
 export function getMessagePathDataItems(
@@ -308,31 +320,18 @@ export function getMessagePathDataItems(
     return;
   }
 
-  // Apply top-level filters first. If a message matches all top-level filters, then this function
-  // will *always* return a history item, so this is our only chance to return nothing.
-  for (const item of filledInPath.messagePath) {
-    if (item.type === "filter") {
-      if (!filterMatches(item, message.message)) {
-        return [];
-      }
-    } else {
-      break;
-    }
-  }
-
   const resolveTopicArg = topicArgs?.resolverFor(filledInPath, message.receiveTime);
+  const receiveTime = message.recordedTime ?? message.receiveTime;
   const queriedData: MessagePathDataItem[] = [];
   // Traverse the message (via `value`) and the `messagePath` at the same time. Also keep track
   // of a `path` string that we should show in the tooltip of the point.
   function traverse(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    value: any,
+    value: unknown,
     pathIndex: number,
     path: string,
     structureItem: MessagePathStructureItem | undefined,
   ) {
     const pathItem = filledInPath.messagePath[pathIndex];
-    const nextPathItem = filledInPath.messagePath[pathIndex + 1];
     if (!pathItem) {
       // If we're at the end of the `messagePath`, we're done! Just store the point, even if the
       // value itself is null/undefined (e.g. a message field explicitly set to null).
@@ -343,9 +342,8 @@ export function getMessagePathDataItems(
         prevPathItem = filledInPath.messagePath[pathIndex - 2];
       }
       if (prevPathItem?.type === "name") {
-        const fieldName = prevPathItem.name;
         const enumMap = structureItem != undefined ? enumValues[structureItem.datatype] : undefined;
-        constantName = enumMap?.[fieldName]?.[value];
+        constantName = enumMap?.[prevPathItem.name]?.[String(value)];
       }
       queriedData.push({ value, path, constantName });
       return;
@@ -354,86 +352,60 @@ export function getMessagePathDataItems(
     if (value == undefined) {
       return;
     }
-    if (
-      pathItem.type === "name" &&
-      (structureItem == undefined || structureItem.structureType === "message")
-    ) {
-      // If the `pathItem` is a name, we're traversing down using that name.
-      const next = structureItem?.nextByName[pathItem.name];
-      traverse(value[pathItem.name], pathIndex + 1, `${path}.${pathItem.repr}`, next);
-    } else if (
-      pathItem.type === "slice" &&
-      (structureItem == undefined || structureItem.structureType === "array")
-    ) {
-      const { start, end } = pathItem;
-      if (typeof start === "object" || typeof end === "object") {
-        throw new Error(
-          "getMessagePathDataItems only works on paths where global variables have been filled in",
-        );
-      }
-      const startIdx: number = start;
-      const endIdx: number = end;
-      if (typeof startIdx !== "number" || typeof endIdx !== "number") {
+    const structureType = structureItem?.structureType;
+    switch (pathItem.type) {
+      case "name":
+        if (typeof value === "object" && (structureType ?? "message") === "message") {
+          const next =
+            structureItem?.structureType === "message"
+              ? structureItem.nextByName[pathItem.name]
+              : undefined;
+          const field = (value as Record<string, unknown>)[pathItem.name];
+          traverse(field, pathIndex + 1, `${path}.${pathItem.repr}`, next);
+        }
+        return;
+      case "slice": {
+        if (!isArrayLike(value) || (structureType ?? "array") !== "array") {
+          return;
+        }
+        const { start, end } = pathItem;
+        if (typeof start === "object" || typeof end === "object") {
+          throw new Error(
+            "getMessagePathDataItems only works on paths where global variables have been filled in",
+          );
+        }
+        const next = structureItem?.structureType === "array" ? structureItem.next : undefined;
+        // A filter after this names the element by itself
+        const isFiltered = filledInPath.messagePath[pathIndex + 1]?.type === "filter";
+        const { first, last } = sliceIndexRange(start, end, value.length);
+        for (let index = first; index <= last; index++) {
+          const element = value[index];
+          if (element == undefined) {
+            continue;
+          }
+          // Show negative slices as offsets from the end, since that's how the user wrote them.
+          const selector = isFiltered
+            ? "[:]"
+            : (typicalFilter(element) ?? `[${start < 0 ? index - value.length : index}]`);
+          traverse(element, pathIndex + 1, path + selector, next);
+        }
         return;
       }
-
-      // If the `pathItem` is a slice, iterate over all the relevant elements in the array.
-      const arrayLength = value.length as number;
-      const { first, last } = sliceIndexRange(startIdx, endIdx, arrayLength);
-      for (let index = first; index <= last; index++) {
-        // Show negative slices as offsets from the end, since that's how the user wrote them.
-        const i = startIdx < 0 ? index - arrayLength : index;
-        const arrayElement = value[index];
-        if (arrayElement == undefined) {
-          continue;
+      case "filter":
+        if (filterMatches(pathItem, value)) {
+          traverse(value, pathIndex + 1, `${path}{${pathItem.repr}}`, structureItem);
         }
-        // Ideally show something like `/topic.object[:]{some_id=123}` for the path, but fall
-        // back to `/topic.object[10]` if necessary. In any case, make sure that the user can
-        // actually identify where the value came from.
-        let newPath;
-        if (nextPathItem?.type === "filter") {
-          // If we have a filter set after this, it will update the path appropriately.
-          newPath = `${path}[:]`;
-        } else if (typeof arrayElement === "object") {
-          // See if `arrayElement` has a property that we typically filter on. If so, show that.
-          const name = TypicalFilterNames.find((id) => id in arrayElement);
-          if (name != undefined) {
-            newPath = `${path}[:]{${name}==${arrayElement[name]}}`;
-          } else {
-            // Use `i` here instead of `index`, since it's only different when `i` is negative,
-            // and in that case it's probably more useful to show to the user how many elements
-            // from the end of the array this data is, since they clearly are thinking in that way
-            // (otherwise they wouldn't have chosen a negative slice).
-            newPath = `${path}[${i}]`;
-          }
-        } else {
-          // Use `i` here instead of `index`, since it's only different when `i` is negative,
-          // and in that case it's probably more useful to show to the user how many elements
-          // from the end of the array this data is, since they clearly are thinking in that way
-          // (otherwise they wouldn't have chosen a negative slice).
-          newPath = `${path}[${i}]`;
+        return;
+      case "modifier": {
+        const modified = applyModifier(value, pathItem, resolveTopicArg, receiveTime);
+        if (modified != undefined) {
+          // The schema does not describe modifier results
+          traverse(modified, pathIndex + 1, `${path}.@${pathItem.repr}`, undefined);
         }
-        traverse(arrayElement, pathIndex + 1, newPath, structureItem?.next);
+        return;
       }
-    } else if (pathItem.type === "filter") {
-      if (filterMatches(pathItem, value)) {
-        traverse(value, pathIndex + 1, `${path}{${pathItem.repr}}`, structureItem);
-      }
-    } else if (pathItem.type === "modifier") {
-      const modified = applyModifier(
-        value,
-        pathItem,
-        resolveTopicArg,
-        message.recordedTime ?? message.receiveTime,
-      );
-      if (modified != undefined) {
-        // The schema does not describe modifier results
-        traverse(modified, pathIndex + 1, `${path}.@${pathItem.repr}`, undefined);
-      }
-    } else {
-      console.warn(
-        `Unknown pathItem.type ${pathItem.type} for structureType: ${structureItem?.structureType}`,
-      );
+      case "expression":
+        return;
     }
   }
   // An expression is always the first part, followed only by modifiers. Kept apart from
@@ -447,7 +419,7 @@ export function getMessagePathDataItems(
       filledInPath,
       message.message,
       resolveTopicArg,
-      message.recordedTime ?? message.receiveTime,
+      receiveTime,
       (value, index) => {
         const path = index == undefined ? first.repr : `(${first.repr})[${index}]`;
         queriedData.push({ value, path: path + suffix, constantName: undefined });
