@@ -1979,7 +1979,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
             ? {
                 severity: "info",
                 message: "This connection isn't recorded",
-                tip: "The browser doesn't allow recordings in this window, which is normal for private windows. The connection and its history in memory are unaffected.",
+                tip: "The browser didn't open its storage for this window, which is normal for private windows. The connection and its history in memory are unaffected.",
                 error,
               }
             : {
