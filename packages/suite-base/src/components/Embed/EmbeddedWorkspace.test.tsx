@@ -110,6 +110,10 @@ describe("EmbeddedWorkspace", () => {
       actions!.savePanelConfigs({ configs: [{ id: panels[0]!, config: { searchTerms: ["x"] } }] });
     });
     expect(layout?.selectedLayout?.isAutomatic).toBe(false);
+    // Loading, topics and the edit follow each other faster here than useConfigById's check allows
+    const warnings = (console.warn as Mock).mock.calls.map((call) => String(call[0]));
+    expect(warnings.filter((text) => !text.includes("changing frequently"))).toEqual([]);
+    (console.warn as Mock).mockClear();
     (console.error as Mock).mockClear();
   });
 
