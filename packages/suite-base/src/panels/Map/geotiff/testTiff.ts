@@ -20,6 +20,8 @@ export type TestImage = {
   photometric?: number;
   /** Palette: all reds, then all greens, then all blues (16 bits each). */
   colorMap?: number[];
+  /** What bands after the colors mean, 1: alpha that the colors are multiplied with. */
+  extraSamples?: number[];
   noData?: string;
   compression?: number;
   /** 2: samples are stored as the change to the pixel before (the caller writes them that way). */
@@ -134,6 +136,7 @@ export function writeTiff(
             { id: 324, type: 4 as const, values: offsets },
             { id: 325, type: 4 as const, values: sizes },
           ]),
+      ...(image.extraSamples ? [{ id: 338, type: 3 as const, values: image.extraSamples }] : []),
       {
         id: 339,
         type: 3,

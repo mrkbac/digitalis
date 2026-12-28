@@ -87,6 +87,35 @@ describe("decodeTiff", () => {
     expect(await decodeRow([[90, 128]])).toEqual([90, 90, 90, 128]);
   });
 
+  it("reads packed 12-bit samples, in either byte order", async () => {
+    for (const littleEndian of [true, false]) {
+      // Two pixels in three bytes: 0x333 and 0xfff
+      const bytes = [0x33, 0x3f, 0xff];
+      const file = writeTiff([{ width: 3, height: 1, sample: (x) => bytes[x]! }], {
+        ...GEO,
+        littleEndian,
+      });
+      const view = new DataView(file);
+      const tags = view.getUint32(4, littleEndian) + 2;
+      view.setUint32(tags + 12 + 8, 2, littleEndian); // ImageWidth
+      view.setUint16(tags + 3 * 12 + 8, 12, littleEndian); // BitsPerSample
+      const { rgba } = await decodeTiff(new Uint8Array(file));
+      expect(Array.from(rgba)).toEqual([51, 51, 51, 255, 255, 255, 255, 255]);
+    }
+  });
+
+  it("divides colors by the alpha they were multiplied with", async () => {
+    const pixels = [
+      [50, 100, 0, 128],
+      [0, 0, 0, 0],
+    ];
+    expect(await decodeRow(pixels, { extraSamples: [1] })).toEqual([100, 199, 0, 128, 0, 0, 0, 0]);
+    // Separate alpha, and files that don't say what the band is
+    for (const extraSamples of [[2], [0]]) {
+      expect(await decodeRow(pixels, { extraSamples })).toEqual(pixels.flat());
+    }
+  });
+
   it("converts CMYK and YCbCr", async () => {
     expect(await decodeRow([[0, 255, 55, 0]], { photometric: 5 })).toEqual([255, 0, 200, 255]);
     expect(await decodeRow([[0, 0, 0, 255]], { photometric: 5 })).toEqual([0, 0, 0, 255]);

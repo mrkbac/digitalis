@@ -5,6 +5,7 @@ import { fromArrayBuffer, type Pool } from "geotiff";
 import {
   fixBigEndian,
   registerFastDecoders,
+  swapBytes,
   tiffDecoder,
 } from "@digitalis/suite-base/panels/Map/geotiff/decoders";
 
@@ -21,6 +22,9 @@ const BITS_PER_SAMPLE = 258;
 /** TIFF SampleFormat */
 const UNSIGNED = 1;
 const FLOAT = 3;
+
+/** TIFF ExtraSamples */
+const PREMULTIPLIED_ALPHA = 1;
 
 export type RgbaImage = {
   width: number;
@@ -61,9 +65,14 @@ export async function decodeTiff(data: Uint8Array): Promise<RgbaImage> {
     },
   };
   const samples = await image.readRasters({ interleave: true, pool: pool as Pool });
+  const bits = image.getBitsPerSample(0);
+  if (!tiff.littleEndian && bits > 8 && bits % 8 !== 0) {
+    // geotiff unpacks these in the byte order of the computer, then reads them in that of the file
+    swapBytes(samples.buffer as ArrayBuffer, samples.BYTES_PER_ELEMENT);
+  }
   const rgba = new Uint8ClampedArray(width * height * 4);
   // Brings samples to 0-255; floats are 0-1
-  const scale = sampleFormat === FLOAT ? 255 : 255 / (2 ** image.getBitsPerSample(0) - 1);
+  const scale = sampleFormat === FLOAT ? 255 : 255 / (2 ** bits - 1);
 
   switch (photometric) {
     case WHITE_IS_ZERO:
@@ -120,6 +129,16 @@ export async function decodeTiff(data: Uint8Array): Promise<RgbaImage> {
       break;
     default:
       throw new Error(`Unsupported TIFF color space ${photometric}`);
+  }
+  if (directory.getValue("ExtraSamples")?.[0] === PREMULTIPLIED_ALPHA) {
+    for (let i = 0; i < rgba.length; i += 4) {
+      const alpha = rgba[i + 3]!;
+      if (alpha > 0) {
+        rgba[i] = (rgba[i]! * 255) / alpha;
+        rgba[i + 1] = (rgba[i + 1]! * 255) / alpha;
+        rgba[i + 2] = (rgba[i + 2]! * 255) / alpha;
+      }
+    }
   }
   return { width, height, rgba };
 }
