@@ -260,6 +260,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
   #connectedAtMs?: number;
   /** Records the current connection to browser storage; one file per connection. */
   #recorder?: LiveRecorder;
+  readonly #isRecorded: boolean;
   /** Set once the recorder couldn't be started, so it isn't retried for every message. */
   #recorderUnavailable = false;
   /** Newest message handed to panels, to catch them up after a pause. */
@@ -312,11 +313,15 @@ export default class FoxgloveWebSocketPlayer implements Player {
     url,
     sourceId,
     transport,
+    isRecorded = true,
   }: {
     url: string;
     sourceId: string;
     transport?: LiveConnectionBackend;
+    /** Whether the session may be recorded to disk, if the settings say so. */
+    isRecorded?: boolean;
   }) {
+    this.#isRecorded = isRecorded;
     this.#transport =
       transport ?? (isWebTransportUrl(url) ? webTransportBackend : webSocketBackend);
     this.#url = url;
@@ -1965,6 +1970,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
   /** The recorder for this connection, started on first use while recording is on. */
   #recordingFor(): LiveRecorder | undefined {
     if (
+      this.#isRecorded &&
       !this.#recorder &&
       !this.#recorderUnavailable &&
       liveHistorySettings.getState().diskMiB > 0 &&

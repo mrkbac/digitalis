@@ -11,30 +11,29 @@ import { build, preview, type PreviewServer } from "vite";
 
 const ROOT = path.resolve(__dirname, "../../..");
 
-const teleop = (view: FrameLocator | Page) => view.getByTestId(/panel-mouseenter-container Teleop/);
+const panel = (view: FrameLocator | Page, type: string) =>
+  view.getByTestId(new RegExp(`panel-mouseenter-container ${type}`));
 
-/** Data reached the panels, and the robot follows the joystick. */
-async function expectLiveRobot(page: Page, view: FrameLocator | Page): Promise<void> {
-  // Values of the battery's gauge, and the robot's states
-  await expect(view.getByTestId(/panel-mouseenter-container Gauge/)).toContainText(/6\d\.\d/);
-  await expect(view.getByText("/camera/image/compressed").first()).toBeVisible();
-  const stick = teleop(view).getByRole("img").first();
-  const box = (await stick.boundingBox())!;
+/** Pushes the joystick forward. */
+async function pushStick(page: Page, view: FrameLocator | Page): Promise<void> {
+  const teleop = panel(view, "Teleop");
+  const box = (await teleop.getByRole("img").first().boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 8, { steps: 4 });
-  await expect(teleop(view)).toContainText(/linear\.?x 0\.\d/);
-  await page.mouse.up();
+  await expect(teleop).toContainText(/linear\.?x 0\.\d/);
 }
 
-test("opens a robot to drive from the start page", async ({ page }) => {
+test("opens a robot to drive from the start page", { tag: "@smoke" }, async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try a live robot" }).click();
   await expect(page.getByTestId("player-status-pill")).toHaveAttribute("aria-label", "Live");
-  await expectLiveRobot(page, page);
+  await expect(panel(page, "Gauge")).toContainText(/6\d\.\d/, { timeout: 15_000 });
+  await pushStick(page, page);
+  await page.mouse.up();
 });
 
-test.describe("in another site's page", () => {
+test.describe("in another site's page", { tag: "@smoke" }, () => {
   let server: PreviewServer;
 
   test.beforeAll(async () => {
@@ -43,7 +42,7 @@ test.describe("in another site's page", () => {
       configFile: false as const,
       logLevel: "warn" as const,
       root: path.join(ROOT, "e2e/fixtures/embed-robot"),
-      build: { outDir },
+      build: { outDir, emptyOutDir: true },
       preview: { port: 0, host: "127.0.0.1" },
     };
     await build({
@@ -64,7 +63,15 @@ test.describe("in another site's page", () => {
   test("shows and drives the page's own robot", async ({ page, baseURL }) => {
     const src = encodeURIComponent(`${baseURL}/embed`);
     await page.goto(`${server.resolvedUrls!.local[0]}?src=${src}`);
-    await expectLiveRobot(page, page.frameLocator("iframe"));
+    const viewer = page.frameLocator("iframe");
+    const state = panel(viewer, "RawMessages");
+    await expect(state).toContainText("DRIVING", { timeout: 15_000 });
+
+    // The robot says itself that it is driven by hand, and later that it went back to work
+    await pushStick(page, viewer);
+    await expect(state).toContainText("MANUAL");
+    await page.mouse.up();
+    await expect(state).toContainText("DRIVING", { timeout: 15_000 });
     await expect(page).toHaveTitle("A page with a robot of its own");
   });
 });

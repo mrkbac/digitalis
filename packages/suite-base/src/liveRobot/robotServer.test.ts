@@ -12,7 +12,7 @@ type Received = { topic: string; message: Record<string, unknown>; time: bigint 
 async function connect() {
   const texts: { op: string; channels?: Channel[]; [key: string]: unknown }[] = [];
   const received: Received[] = [];
-  const topics = new Map<number, Channel>();
+  const topics = new Map<number, { topic: string; reader: MessageReader }>();
   const onOpen = vi.fn();
   const onClose = vi.fn();
   const connection = createRobotServer()({
@@ -28,10 +28,9 @@ async function connect() {
       }
       const view = new DataView(data as ArrayBuffer);
       expect(view.getUint8(0)).toBe(1);
-      const channel = topics.get(view.getUint32(1, true))!;
-      const reader = new MessageReader(parse(channel.schema, { ros2: true }));
+      const { topic, reader } = topics.get(view.getUint32(1, true))!;
       received.push({
-        topic: channel.topic,
+        topic,
         message: reader.readMessage(new Uint8Array(data as ArrayBuffer, 13)),
         time: view.getBigUint64(5, true),
       });
@@ -42,7 +41,8 @@ async function connect() {
   const subscribe = (...names: string[]) => {
     const subscriptions = names.map((name) => {
       const channel = channels.find(({ topic }) => topic === name)!;
-      topics.set(channel.id + 100, channel);
+      const reader = new MessageReader(parse(channel.schema, { ros2: true }));
+      topics.set(channel.id + 100, { topic: name, reader });
       return { id: channel.id + 100, channelId: channel.id };
     });
     connection.send(JSON.stringify({ op: "subscribe", subscriptions })!);
@@ -134,7 +134,8 @@ describe("createRobotServer", () => {
     const { subscribe, publish, latest } = await connect();
     subscribe("/state", "/odom", "/plan");
     for (let i = 0; i < 20; i++) {
-      publish("/cmd_vel", { linear: { x: 0.4, y: 0, z: 0 }, angular: { x: 0, y: 0, z: 0.2 } });
+      const twist = { linear: { x: 0.4, y: 0, z: 0 }, angular: { x: 0, y: 0, z: 0.2 } };
+      publish("/cmd_vel", i < 10 ? twist : { header: { frame_id: "base_link" }, twist });
       await vi.advanceTimersByTimeAsync(50);
     }
     expect(latest("/state")).toEqual({ data: "MANUAL" });

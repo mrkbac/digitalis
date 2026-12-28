@@ -29,6 +29,8 @@ type Topic = {
 
 /** What clients may send, as JSON. */
 type Command = {
+  /** Of a stamped command. */
+  twist?: Command;
   linear?: { x?: number };
   angular?: { z?: number };
   header?: { frame_id?: string };
@@ -283,7 +285,8 @@ export function createRobotServer(): ParentTransportFactory {
     };
     const receiveCommand = (topic: string | undefined, command: Command) => {
       if (topic === "/cmd_vel") {
-        simulation.drive(command.linear?.x ?? 0, command.angular?.z ?? 0);
+        const { linear, angular } = command.twist ?? command;
+        simulation.drive(linear?.x ?? 0, angular?.z ?? 0);
       } else if (topic === "/goal_pose") {
         const { x, y } = command.pose?.position ?? {};
         if (x == undefined || y == undefined) {

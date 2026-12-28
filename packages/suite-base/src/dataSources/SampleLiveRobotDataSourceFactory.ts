@@ -16,8 +16,6 @@ export default class SampleLiveRobotDataSourceFactory implements IDataSourceFact
   public sampleLayout?: IDataSourceFactory["sampleLayout"];
   public sampleLayoutVersion?: number;
 
-  public prefetch = loadFoxgloveWebSocketPlayer;
-
   public async initialize(): Promise<Player | undefined> {
     const [FoxgloveWebSocketPlayer, { createLiveRobotBackend }, layout] = await Promise.all([
       loadFoxgloveWebSocketPlayer(),
@@ -30,6 +28,8 @@ export default class SampleLiveRobotDataSourceFactory implements IDataSourceFact
       url: "Demo",
       sourceId: this.id,
       transport: createLiveRobotBackend(),
+      // A demo must not fill the disk or push out recordings of real robots
+      isRecorded: false,
     });
   }
 }

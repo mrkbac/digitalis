@@ -5,9 +5,26 @@
   // Someone else's web page: it owns the connection to its robot, and shows it with the embed SDK
   import { FoxgloveViewer } from "@foxglove/embed";
 
-  import { liveRobotLayout } from "@digitalis/suite-base/liveRobot/layout";
   import { createRobotServer } from "@digitalis/suite-base/liveRobot/robotServer";
 
+  const layout = {
+    configById: {
+      "Image!camera": { imageMode: { imageTopic: "/camera/image/compressed" } },
+      "Teleop!drive": { topic: "/cmd_vel" },
+      "RawMessages!state": { topicPath: "/state.data" },
+    },
+    layout: {
+      direction: "row",
+      children: ["Image!camera", "Teleop!drive", "RawMessages!state"].map((id) => ({
+        panels: [id],
+      })),
+      sizes: [40, 30, 30],
+    },
+    globalVariables: {},
+    userNodes: {},
+    playbackConfig: { speed: 1 },
+    version: 2,
+  };
   const viewer = new FoxgloveViewer({
     parent: document.getElementById("viewer"),
     src: new URLSearchParams(location.search).get("src"),
@@ -18,7 +35,7 @@
       url: "robot://host-page",
       transport: createRobotServer(),
     },
-    initialLayoutParams: { storageKey: "robot", opaqueLayout: liveRobotLayout },
+    initialLayoutParams: { storageKey: "robot", opaqueLayout: layout },
   });
   viewer.addEventListener("error", ({ detail }) => {
     document.title = `Error: ${detail}`;

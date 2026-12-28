@@ -75,6 +75,31 @@ describe("Simulation", () => {
     expect(Math.hypot(simulation.robot.x - x, simulation.robot.y - y)).toBeGreaterThan(2);
   });
 
+  it.each(["CHARGING", "PICKING"] as const)("goes back when taken away while %s", (state) => {
+    const simulation = new Simulation();
+    const { robot } = simulation;
+    for (let i = 0; i < 3600 / DT && robot.state !== state; i++) {
+      simulation.step(DT);
+    }
+    expect(robot.state).toBe(state);
+    const { x, y, battery } = robot;
+    run(simulation, 2, () => {
+      simulation.drive(-0.5, 0);
+    });
+    expect(Math.hypot(robot.x - x, robot.y - y)).toBeGreaterThan(0.5);
+    expect(robot.isLoaded).toBe(false);
+
+    for (let i = 0; i < 60 / DT && robot.state !== state; i++) {
+      simulation.step(DT);
+    }
+    expect(robot.state).toBe(state);
+    expect(Math.hypot(robot.x - x, robot.y - y)).toBeLessThan(0.4);
+    run(simulation, 60);
+    expect(
+      state === "CHARGING" ? robot.battery > battery : robot.delivered + Number(robot.isLoaded) > 0,
+    ).toBe(true);
+  });
+
   it("ignores zeros that Teleop sends before anyone drives", () => {
     const simulation = new Simulation();
     simulation.drive(0, 0);

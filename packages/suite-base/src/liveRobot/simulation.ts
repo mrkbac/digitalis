@@ -36,7 +36,7 @@ export type Person = Point2 & { id: number; yaw: number; speed: number; color: C
 
 type Task =
   | { type: "drive"; to: Point2; then: "charge" | "drop" | "none" | "pick" }
-  | { type: "wait"; until: number; then: "charge" | "drop" | "none" | "pick" };
+  | { type: "wait"; to: Point2; until: number; then: "charge" | "drop" | "none" | "pick" };
 
 type Walker = Person & {
   route: readonly Point2[];
@@ -168,7 +168,8 @@ export class Simulation {
       const isFresh = sinceCommand < COMMAND_TIMEOUT_SEC;
       this.#move(isFresh ? this.#command.speed : 0, isFresh ? this.#command.turn : 0, dt);
     } else {
-      if (this.robot.state === "MANUAL" && this.#task.type === "drive") {
+      if (this.robot.state === "MANUAL") {
+        // Back to where it was driving, picking or charging
         this.#task = this.#driveTo(this.#task.to, this.#task.then);
       }
       this.#work(dt);
@@ -202,7 +203,7 @@ export class Simulation {
       this.robot.state = (
         { charge: "CHARGING", drop: "DROPPING", pick: "PICKING", none: "DRIVING" } as const
       )[task.then];
-      this.#task = { type: "wait", until: this.time + 3, then: task.then };
+      this.#task = { type: "wait", to: task.to, until: this.time + 3, then: task.then };
     }
   }
 
