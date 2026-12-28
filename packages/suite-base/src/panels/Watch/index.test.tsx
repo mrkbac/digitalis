@@ -10,7 +10,7 @@ import type { Mock } from "vitest";
 
 import { pushAll } from "@digitalis/den/collection";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
-import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/test/PanelSetup";
 
 import Watch from ".";
 import { DEFAULT_CONFIG, WatchConfig } from "./config";

@@ -1125,7 +1125,7 @@ export default function Workspace(props: WorkspaceProps): React.JSX.Element {
   return (
     <WorkspaceContextProvider
       initialState={initialState}
-      disablePersistenceForStorybook={props.disablePersistenceForStorybook}
+      disablePersistence={props.disablePersistence}
     >
       <MonitorSetupProvider>
         <WorkspaceContent {...props} />

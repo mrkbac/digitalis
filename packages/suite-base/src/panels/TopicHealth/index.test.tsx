@@ -12,7 +12,7 @@ import { Profiler } from "react";
 
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 
 import TopicHealth from ".";
 

@@ -58,7 +58,6 @@ import {
   RendererConfig,
   RendererEvents,
   RendererSubscription,
-  TestOptions,
 } from "./IRenderer";
 import { Input } from "./Input";
 import { ModelCache } from "./ModelCache";
@@ -287,7 +286,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   public customCameraModels: CameraModelsMap = new Map();
 
-  public debugPicking: boolean;
+  public debugPicking = false;
   public config: Immutable<RendererConfig>;
   public settings: SettingsManager;
   // [{ name, datatype }]
@@ -413,8 +412,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #fetchAsset: BuiltinPanelExtensionContext["unstable_fetchAsset"];
 
   public readonly displayTemporaryError?: (str: string) => void;
-  /** Options passed for local testing and storybook. */
-  public readonly testOptions: TestOptions;
 
   public constructor(args: {
     canvas: HTMLCanvasElement;
@@ -424,7 +421,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
     customCameraModels: CameraModelsMap;
     fetchAsset: BuiltinPanelExtensionContext["unstable_fetchAsset"];
     displayTemporaryError?: (message: string) => void;
-    testOptions: TestOptions;
     /** Nobody picked a camera view yet: choose one that fits the first data. */
     framesFirstData?: boolean;
   }) {
@@ -443,8 +439,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
     Object.defineProperty(this, "ownerWindow", { enumerable: false });
     const config = (this.config = args.config);
     this.#fetchAsset = args.fetchAsset;
-    this.testOptions = args.testOptions;
-    this.debugPicking = args.testOptions.debugPicking ?? false;
 
     this.hud = new HUDItemManager(this.#onHUDItemsChange);
 

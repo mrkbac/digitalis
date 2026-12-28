@@ -124,7 +124,6 @@ const defaultRendererProps = {
   config: defaultRendererConfig,
   interfaceMode: "3d" as const,
   fetchAsset,
-  testOptions: {},
   customCameraModels: new Map(),
 };
 

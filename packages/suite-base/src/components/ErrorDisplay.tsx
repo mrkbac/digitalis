@@ -14,8 +14,7 @@ import { fontWeight } from "@digitalis/theme";
 import classes from "./ErrorDisplay.module.css";
 
 /**
- * Remove source locations (which often include file hashes) so storybook screenshots can be
- * deterministic.
+ * Remove source locations (which often include file hashes), so that tests can compare the text.
  */
 function sanitizeStack(stack: string) {
   return stack.replace(/\s+\(.+\)$/gm, "").replace(/\s+https?:\/\/.+$/gm, "");

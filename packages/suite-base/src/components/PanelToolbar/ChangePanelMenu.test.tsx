@@ -4,7 +4,7 @@
 import { act, fireEvent, render, within } from "@testing-library/react";
 
 import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 
 import ChangePanelMenu from "./ChangePanelMenu";
 
