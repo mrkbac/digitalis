@@ -21,7 +21,14 @@ import { PlayerAlert, PlayerPresence } from "@digitalis/suite-base/players/types
  * - live / ready: data is flowing (live connection) or the recording is open
  */
 export type PlayerStatusKind =
-  "none" | "connecting" | "opening" | "loading" | "reconnecting" | "failed" | "live" | "ready";
+  | "none"
+  | "connecting"
+  | "opening"
+  | "loading"
+  | "reconnecting"
+  | "failed"
+  | "live"
+  | "ready";
 
 export type PlayerStatus = {
   kind: PlayerStatusKind;

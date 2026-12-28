@@ -57,7 +57,11 @@ export function usePopupPlace(anchor?: Anchor): PopupPlace {
 
 export type AnchorRect = { getBoundingClientRect: () => DOMRect };
 export type Anchor =
-  Element | AnchorRect | (() => Element | AnchorRect | null | undefined) | null | undefined;
+  | Element
+  | AnchorRect
+  | (() => Element | AnchorRect | null | undefined)
+  | null
+  | undefined;
 
 export function resolveAnchor(anchor: Anchor): Element | AnchorRect | undefined {
   return (typeof anchor === "function" ? anchor() : anchor) ?? undefined;

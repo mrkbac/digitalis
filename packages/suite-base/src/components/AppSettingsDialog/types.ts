@@ -4,4 +4,10 @@
 export type AppSettingsSectionKey = "legal";
 
 export type AppSettingsTab =
-  "general" | "agent" | "privacy" | "extensions" | "advanced" | "changelog" | "about";
+  | "general"
+  | "agent"
+  | "privacy"
+  | "extensions"
+  | "advanced"
+  | "changelog"
+  | "about";

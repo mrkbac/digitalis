@@ -25,7 +25,10 @@ export type UpdateGlobalVariablesAction = {
   globalVariables: GlobalVariables;
 };
 export type GaugeAndIndicatorAction =
-  FrameAction | PathAction | SeekAction | UpdateGlobalVariablesAction;
+  | FrameAction
+  | PathAction
+  | SeekAction
+  | UpdateGlobalVariablesAction;
 
 export type DeltaMarkerSeriesValue = {
   configIndex: number;

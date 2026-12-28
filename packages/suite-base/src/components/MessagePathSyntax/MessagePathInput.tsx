@@ -121,7 +121,8 @@ export function getFirstInvalidVariableFromRosPath(
 
 /** An error makes the path invalid; a warning says why it can't be checked or shows nothing yet. */
 type PathIssue =
-  { error: MessagePathProblem; warning?: undefined } | { warning: string; error?: undefined };
+  | { error: MessagePathProblem; warning?: undefined }
+  | { warning: string; error?: undefined };
 
 type AutocompleteState = {
   autocompleteItems: string[];

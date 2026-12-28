@@ -11,7 +11,9 @@ export type DecompressRequest = {
   decompressedSize: bigint;
 };
 export type DecompressReply =
-  { ready: true } | { id: number; result: Uint8Array } | { id: number; error: string };
+  | { ready: true }
+  | { id: number; result: Uint8Array }
+  | { id: number; error: string };
 
 /** Worker-like: a Web Worker in the app, a fake in tests */
 export type DecompressWorker = {

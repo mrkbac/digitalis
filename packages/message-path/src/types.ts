@@ -104,7 +104,10 @@ export type MessagePathTopicArg = {
  * field of another topic.
  */
 export type MessagePathModifierArg =
-  number | readonly string[] | Readonly<MessagePathVariable> | Readonly<MessagePathTopicArg>;
+  | number
+  | readonly string[]
+  | Readonly<MessagePathVariable>
+  | Readonly<MessagePathTopicArg>;
 
 /** A per-message modifier like `.@abs`, `.@mul(2)` or `.@product(width, height)`. */
 export type MessagePathModifier = {
@@ -118,7 +121,15 @@ export type MessagePathModifier = {
 };
 
 export type MessagePathBinaryOperator =
-  OperatorType | "+" | "-" | "*" | "/" | "%" | "**" | "and" | "or";
+  | OperatorType
+  | "+"
+  | "-"
+  | "*"
+  | "/"
+  | "%"
+  | "**"
+  | "and"
+  | "or";
 
 /**
  * An expression over fields, e.g. `/motor.commanded - /motor.measured`. Operands on the path's own

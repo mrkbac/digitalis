@@ -27,7 +27,8 @@ import type { PinnedStateInfo } from "./PinnedState/types";
 import classes from "./PlaybackControlsTooltipContent.module.css";
 
 type PlaybackControlsTooltipItem =
-  { type: "divider" } | { type: "item"; title: string; value: string };
+  | { type: "divider" }
+  | { type: "item"; title: string; value: string };
 
 const selectHoveredEvents = (store: TimelineInteractionStateStore) => store.eventsAtHoverValue;
 

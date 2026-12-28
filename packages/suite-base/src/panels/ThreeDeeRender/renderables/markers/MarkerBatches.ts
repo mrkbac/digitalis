@@ -24,7 +24,11 @@ import { setLineColors, setLinePositions } from "../../setLinePositions";
 /** A marker drawn as one mesh (and maybe an outline) that a batch can draw instead */
 type LineMarker = RenderableLineList | RenderableLineStrip;
 type BatchableMarker =
-  RenderableArrow | RenderableCube | RenderableSphere | RenderableCylinder | LineMarker;
+  | RenderableArrow
+  | RenderableCube
+  | RenderableSphere
+  | RenderableCylinder
+  | LineMarker;
 
 function isLineMarker(marker: RenderableMarker): marker is LineMarker {
   return marker instanceof RenderableLineList || marker instanceof RenderableLineStrip;
