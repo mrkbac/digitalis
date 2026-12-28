@@ -76,6 +76,9 @@ function Content(props: {
   const seek = useMessagePipeline((ctx) => ctx.seekPlayback);
   const playUntil = useMessagePipeline((ctx) => ctx.playUntil);
   const isPlaying = useMessagePipeline((ctx) => ctx.playerState.activeData?.isPlaying === true);
+  // A new session (e.g. a live connection that opened) drops what the panels subscribed to: remount
+  // them, as the app's workspace does
+  const playerId = useMessagePipeline((ctx) => ctx.playerState.playerId);
   const getMessagePipeline = useMessagePipelineGetter();
   const getTimeInfo = useCallback(
     () => getMessagePipeline().playerState.activeData ?? {},
@@ -106,7 +109,7 @@ function Content(props: {
           </div>
         )}
         <div className={classes.layout}>
-          <PanelLayout />
+          <PanelLayout key={playerId} />
         </div>
       </div>
       {play && pause && seek && (
