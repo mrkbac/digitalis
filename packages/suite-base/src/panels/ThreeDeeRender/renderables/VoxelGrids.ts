@@ -348,8 +348,7 @@ export function decodePackedVoxelGrid(
 }
 
 type VoxelGridMessage =
-  | { kind: "bit"; message: BitVoxelGrid }
-  | { kind: "packed"; message: VoxelGrid };
+  { kind: "bit"; message: BitVoxelGrid } | { kind: "packed"; message: VoxelGrid };
 
 export type VoxelGridUserData = BaseUserData & {
   settings: LayerSettingsVoxelGrid;

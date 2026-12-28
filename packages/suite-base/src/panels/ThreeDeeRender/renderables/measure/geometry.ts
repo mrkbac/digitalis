@@ -6,13 +6,7 @@ import * as THREE from "three";
 import { AnyFrameId, makePose, TransformTree } from "../../transforms";
 
 export type MeasureKind =
-  | "point"
-  | "distance"
-  | "polyline"
-  | "angle"
-  | "area"
-  | "height"
-  | "profile";
+  "point" | "distance" | "polyline" | "angle" | "area" | "height" | "profile";
 
 /** How many points each kind needs; reaching `max` finishes the measurement automatically */
 export const KIND_POINTS: Record<MeasureKind, { min: number; max: number }> = {

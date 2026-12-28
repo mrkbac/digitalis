@@ -29,8 +29,7 @@ export type Rect = { x: number; y: number; width: number; height: number };
  * open_in_panel makes one, which never enters the layout.
  */
 export type ClipPanel =
-  | { panelId: string }
-  | { paths: string[]; panelType?: string; title?: string };
+  { panelId: string } | { paths: string[]; panelType?: string; title?: string };
 
 export type ClipRequest = {
   format: ClipFormat;

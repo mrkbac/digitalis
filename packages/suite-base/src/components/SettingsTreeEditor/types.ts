@@ -62,8 +62,7 @@ export type EditorSettingsTreeNodeActionItem = Omit<Foxglove.SettingsTreeNodeAct
 };
 
 export type EditorSettingsTreeNodeAction =
-  | EditorSettingsTreeNodeActionItem
-  | SettingsTreeNodeActionDivider;
+  EditorSettingsTreeNodeActionItem | SettingsTreeNodeActionDivider;
 
 export type EditorSettingsTreeNode = Omit<
   SettingsTreeNode,

@@ -107,8 +107,7 @@ export type Service = {
 };
 
 type ClientChannelSchemaInfo =
-  | { schema: string; schemaEncoding: string }
-  | { schema?: undefined; schemaEncoding?: undefined };
+  { schema: string; schemaEncoding: string } | { schema?: undefined; schemaEncoding?: undefined };
 export type ClientChannel = {
   id: ClientChannelId;
   topic: string;
@@ -118,12 +117,7 @@ export type ClientChannel = {
 export type ClientChannelWithoutId = Omit<ClientChannel, "id">;
 
 export type ParameterValue =
-  | undefined
-  | number
-  | boolean
-  | string
-  | { [key: string]: ParameterValue }
-  | ParameterValue[];
+  undefined | number | boolean | string | { [key: string]: ParameterValue } | ParameterValue[];
 export type Parameter = {
   name: string;
   value: ParameterValue;

@@ -28,8 +28,7 @@ import {
 } from "./IIterableSource";
 
 type BagSource =
-  | { type: "file"; file: File }
-  | { type: "remote"; url: string; credentials?: RequestCredentials };
+  { type: "file"; file: File } | { type: "remote"; url: string; credentials?: RequestCredentials };
 
 export class BagIterableSource implements ISerializedIterableSource {
   readonly #source: BagSource;

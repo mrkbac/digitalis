@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 export type MessagePathTokenKind =
-  | "topic"
-  | "field"
-  | "literal"
-  | "keyword"
-  | "variable"
-  | "modifier"
-  | "punctuation"
-  | "text";
+  "topic" | "field" | "literal" | "keyword" | "variable" | "modifier" | "punctuation" | "text";
 
 export type MessagePathToken = {
   kind: MessagePathTokenKind;

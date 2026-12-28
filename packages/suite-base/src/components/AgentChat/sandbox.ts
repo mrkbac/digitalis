@@ -80,9 +80,7 @@ export async function transpileAnalysis(code: string, signal: AbortSignal): Prom
 }
 
 type Reply =
-  | { type: "ready" | "ack" }
-  | { type: "result"; json: string }
-  | { type: "error"; message: string };
+  { type: "ready" | "ack" } | { type: "result"; json: string } | { type: "error"; message: string };
 
 /**
  * Feed `items` batch by batch to the model's process(), then return finish()'s result as JSON.

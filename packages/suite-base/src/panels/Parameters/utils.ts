@@ -8,15 +8,7 @@ import { ParameterValue } from "@digitalis/suite";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 export type ParameterType =
-  | "bool"
-  | "int"
-  | "float"
-  | "string"
-  | "bytes"
-  | "time"
-  | "list"
-  | "dict"
-  | "unset";
+  "bool" | "int" | "float" | "string" | "bytes" | "time" | "list" | "dict" | "unset";
 
 export function parameterType(value: ParameterValue): ParameterType {
   if (value == undefined) {

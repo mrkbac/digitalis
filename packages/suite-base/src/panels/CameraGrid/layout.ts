@@ -13,11 +13,7 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 
 export type ImageKind =
-  | "raw-ros"
-  | "raw-foxglove"
-  | "compressed-ros"
-  | "compressed-foxglove"
-  | "video";
+  "raw-ros" | "raw-foxglove" | "compressed-ros" | "compressed-foxglove" | "video";
 
 const IMAGE_KINDS: readonly (readonly [ReadonlySet<string>, ImageKind])[] = [
   [ROS_IMAGE_DATATYPES, "raw-ros"],

@@ -47,8 +47,7 @@ export type UpdateLayoutRequest = {
 };
 
 export type UpdateLayoutResponse =
-  | { status: "success"; newLayout: RemoteLayout }
-  | { status: "conflict" };
+  { status: "success"; newLayout: RemoteLayout } | { status: "conflict" };
 
 export interface IRemoteLayoutStorage {
   /**

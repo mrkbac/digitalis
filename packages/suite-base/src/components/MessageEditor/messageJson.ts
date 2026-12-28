@@ -8,8 +8,7 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import buildSampleMessage from "./buildSampleMessage";
 
 export type ParsedMessage =
-  | { value: Record<string, unknown>; error?: undefined }
-  | { value?: undefined; error: string };
+  { value: Record<string, unknown>; error?: undefined } | { value?: undefined; error: string };
 
 /** Parses editor text into a message object, or describes why it is not one. */
 export function parseMessageJson(text: string): ParsedMessage {

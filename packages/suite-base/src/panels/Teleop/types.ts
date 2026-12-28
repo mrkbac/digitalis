@@ -21,12 +21,7 @@ export type ButtonSetting = ButtonName | "none";
 export type AxisInput = "none" | "leftX" | "leftY" | "rightX" | "rightY" | "triggers";
 
 export type TwistField =
-  | "linear-x"
-  | "linear-y"
-  | "linear-z"
-  | "angular-x"
-  | "angular-y"
-  | "angular-z";
+  "linear-x" | "linear-y" | "linear-z" | "angular-x" | "angular-y" | "angular-z";
 
 /** Velocity field = max * input * speed; max is undefined while its settings field is cleared */
 export type AxisMapping = { input: AxisInput; max: number | undefined };

@@ -6,8 +6,7 @@ import { type LngLat, plusCodeToLngLat } from "./geo";
 export type PositionError = "unreadable" | "shortPlusCode" | "outOfRange";
 
 export type ParsedPosition =
-  | { position: LngLat; error?: undefined }
-  | { position?: undefined; error: PositionError };
+  { position: LngLat; error?: undefined } | { position?: undefined; error: PositionError };
 
 type Coordinate = { degrees: number; axis?: "lat" | "lon" };
 
