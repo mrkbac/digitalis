@@ -59,7 +59,7 @@ import {
 } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { UserScript, UserScripts } from "@digitalis/suite-base/types/panels";
-import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
+import { loadBasicDatatypes } from "@digitalis/suite-base/util/loadBasicDatatypes";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -261,6 +261,9 @@ export default class UserScriptPlayer implements Player {
 
   // Datatypes and topics are derived from scriptRegistrations, but memoized so they only change when needed
   #memoizedScriptDatatypes: readonly RosDatatypes[] = [];
+
+  // Loaded before the first active state is handled, and nothing reads it earlier. Empty until then.
+  #basicDatatypes: RosDatatypes = new Map();
   #memoizedScriptTopics: readonly Topic[] = [];
 
   #subscriptions: SubscribePayload[] = [];
@@ -386,7 +389,7 @@ export default class UserScriptPlayer implements Player {
     this.#typesLibGenerator = new MemoizedLibGenerator(async (args) => {
       const lib = generateTypesLib({
         topics: args.topics,
-        datatypes: new Map([...basicDatatypes, ...args.datatypes]),
+        datatypes: new Map([...this.#basicDatatypes, ...args.datatypes]),
       });
 
       // Do not prettify the types library as it can cause severe performance
@@ -403,7 +406,7 @@ export default class UserScriptPlayer implements Player {
         topics: args.topics,
         // Include basic datatypes along with any custom datatypes.
         // Custom datatypes appear as the second array items to override any basicDatatype items
-        datatypes: new Map([...basicDatatypes, ...args.datatypes]),
+        datatypes: new Map([...this.#basicDatatypes, ...args.datatypes]),
       });
     });
   }
@@ -417,7 +420,7 @@ export default class UserScriptPlayer implements Player {
     (datatypes: RosDatatypes, scriptDatatypes: readonly RosDatatypes[]): RosDatatypes => {
       return scriptDatatypes.reduce(
         (allDatatypes, userScriptDatatypes) => new Map([...allDatatypes, ...userScriptDatatypes]),
-        new Map([...basicDatatypes, ...datatypes]),
+        new Map([...this.#basicDatatypes, ...datatypes]),
       );
     },
   );
@@ -545,7 +548,7 @@ export default class UserScriptPlayer implements Player {
     // Pass all the scripts a set of basic datatypes that we know how to render.
     // These could be overwritten later by bag datatypes, but these datatype definitions should be very stable.
     const { topics = [], datatypes = new Map() } = state.lastPlayerStateActiveData ?? {};
-    const scriptDatatypes: RosDatatypes = new Map([...basicDatatypes, ...datatypes]);
+    const scriptDatatypes: RosDatatypes = new Map([...this.#basicDatatypes, ...datatypes]);
 
     const { name, sourceCode } = userScript;
     const transformMessage: TransformArgs = {
@@ -1170,6 +1173,10 @@ export default class UserScriptPlayer implements Player {
         this.#playerState = playerState;
         await this.#queueEmitState();
         return;
+      }
+
+      if (this.#basicDatatypes.size === 0) {
+        this.#basicDatatypes = await loadBasicDatatypes();
       }
 
       const { messages, topics, datatypes } = activeData;
