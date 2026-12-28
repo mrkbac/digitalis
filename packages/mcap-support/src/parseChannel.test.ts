@@ -81,6 +81,73 @@ describe("parseChannel", () => {
     ).toThrow(/not supported/);
   });
 
+  describe("bounds expansion of small untrusted schemaless messages", () => {
+    // Each level references the previous one twice, so the decoded size doubles per level while
+    // the input grows by a few bytes. Older cbor-x/msgpackr expanded these without limit (a ~300
+    // byte message became a 150 MB string); 16 levels keep the old failure cheap (~1 MB).
+    const LEVELS = 16;
+    const xs = [...new TextEncoder().encode("xxxxxxxx")];
+
+    /**
+     * Length of all strings plus count of distinct objects reachable from `value`. Shared
+     * references count once: they cost no extra memory, only materialized copies do.
+     */
+    function decodedSize(value: unknown, seen = new Set<object>()): number {
+      if (typeof value === "string") {
+        return value.length;
+      }
+      if (value == undefined || typeof value !== "object" || seen.has(value)) {
+        return 1;
+      }
+      seen.add(value);
+      let size = 1;
+      for (const child of Object.values(value)) {
+        size += decodedSize(child, seen);
+      }
+      if (value instanceof Error) {
+        size += value.message.length;
+      }
+      return size;
+    }
+
+    function expectBounded(messageEncoding: string, data: Uint8Array) {
+      const channel = parseChannel({ messageEncoding, schema: undefined });
+      let decoded: unknown;
+      try {
+        decoded = channel.deserialize(data);
+      } catch {
+        return; // rejecting the message is fine
+      }
+      expect(decodedSize(decoded)).toBeLessThan(1e5);
+    }
+
+    it("cbor packed tags (51/28/29/225)", () => {
+      const tag = (n: number) => (n < 24 ? [0xc0 | n] : [0xd8, n]);
+      // Level 0 is 28(225(["xxxxxxxx", "xxxxxxxx"])), level k is 28(225([29(k-1), 29(k-1)])).
+      const level0 = [...tag(28), ...tag(225), 0x82, 0x68, ...xs, 0x68, ...xs];
+      const level = (k: number) => [...tag(28), ...tag(225), 0x82, ...tag(29), k, ...tag(29), k];
+      const levels = Array.from({ length: LEVELS }, (_, k) => level(k)).flat();
+      // 51([[0], ["", ""], [], [level0, ...levels]])
+      const header = [0xd8, 51, 0x84, 0x81, 0x00, 0x82, 0x60, 0x60, 0x80, 0x98, LEVELS + 1];
+      const data = new Uint8Array([...header, ...level0, ...levels]);
+      expect(data.length).toBeLessThan(300);
+      expectBounded("cbor", data);
+    });
+
+    it("msgpack structured-clone references into an Error extension", () => {
+      const id = (n: number) => [0xd6, 0x69, 0, 0, 0, n];
+      const ptr = (n: number) => [0xd6, 0x70, 0, 0, 0, n];
+      const level = (k: number) => [...id(k + 1), 0x92, ...ptr(k), ...ptr(k)];
+      const levels = Array.from({ length: LEVELS }, (_, k) => level(k)).flat();
+      const bytes = [0xdc, 0, LEVELS + 2, ...id(0), 0x92, 0xa8, ...xs, 0xa8, ...xs, ...levels];
+      // Error(name "Error", message ptr(LEVELS), stack nil)
+      const error = [0xd4, 0x65, 0x00, 0x93, 0xa5, ...new TextEncoder().encode("Error")];
+      const data = new Uint8Array([...bytes, ...error, ...ptr(LEVELS), 0xc0]);
+      expect(data.length).toBeLessThan(400);
+      expectBounded("msgpack", data);
+    });
+  });
+
   it("works with flatbuffer", () => {
     const reflectionSchema = fs.readFileSync(`${__dirname}/fixtures/reflection.bfbs`);
     const reflectionSchemaUint8 = new Uint8Array(
