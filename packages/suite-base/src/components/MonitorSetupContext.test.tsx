@@ -145,6 +145,46 @@ it("opens a blank window immediately and adds an empty persistent Tab container"
   // The new layout owns the panel; it is not a second app instance or a duplicated player.
 });
 
+it("shows a panel that mounts while its restored window is still opening", async () => {
+  localStorage.setItem(
+    `${LOCAL_STORAGE_MONITOR_SETUP}mock-layout`,
+    JSON.stringify([
+      {
+        panelId: "Tab!one",
+        bounds: { left: 30, top: 50, width: 800, height: 600 },
+        configs: { "Tab!one": { tabs: [], isWindow: true } },
+      },
+    ])!,
+  );
+  let setup: ReturnType<typeof useMonitorSetup>;
+  const Capture = () => {
+    setup = useMonitorSetup();
+    return undefined;
+  };
+  const target = makeChild();
+  // Firefox runs other tasks, React's included, before window.open returns
+  vi.spyOn(window, "open").mockImplementation(() => {
+    act(() => {
+      setup?.register("Tab!one", { open, getWindow: () => target, isOpen: false });
+    });
+    return target;
+  });
+  const onAction = vi.fn();
+  renderThemed(
+    <MockCurrentLayoutProvider onAction={onAction}>
+      <MonitorSetupProvider>
+        <Capture />
+        <MonitorSetupButtons disabled={false} />
+      </MonitorSetupProvider>
+    </MockCurrentLayoutProvider>,
+  );
+  await act(async () => {
+    fireEvent.click(screen.getByTestId("restore-monitor-setup"));
+  });
+  expect(open).toHaveBeenCalledWith(undefined, target);
+  expect(onAction).not.toHaveBeenCalled();
+});
+
 it("does not change the layout when the browser blocks the new window", () => {
   vi.spyOn(window, "open").mockReturnValue(null);
   const onAction = vi.fn();
