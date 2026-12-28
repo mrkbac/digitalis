@@ -128,4 +128,12 @@ describe("UserMenu sections", () => {
     expect(screen.getByText("source account")).toBeInTheDocument();
     expect(screen.queryByRole("separator")).not.toBeInTheDocument();
   });
+
+  it("mounts a source's account only while the menu is open", () => {
+    const props = { accountSources: [source], handleClose, anchorEl: document.body };
+    const { rerender } = render(<UserMenu {...props} open={false} />);
+    expect(screen.queryByText("source account")).not.toBeInTheDocument();
+    rerender(<UserMenu {...props} open />);
+    expect(screen.getByText("source account")).toBeInTheDocument();
+  });
 });

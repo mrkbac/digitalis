@@ -28,6 +28,7 @@ import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePo
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { colorHasTransparency } from "./colorMode";
+import { LAYER_DEFAULT } from "../layers";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
 import type { LayerSettingsPointExtension } from "../settingsNodes/topics";
@@ -78,6 +79,28 @@ export function pointStyle<T extends LayerSettingsPointExtension>(settings: T): 
   };
 }
 
+/** The arrays of a {@link PointsRenderable} and what draws them, with their GPU buffers and shaders */
+export type PointBuffers = { geometry: DynamicBufferGeometry; points: RasterPoints };
+
+export function createPointBuffers(topic: string, geometry: DynamicBufferGeometry): PointBuffers {
+  const points = new RasterPoints(`${topic}:PointCloud:points`);
+  points.userData.computeBounds = (box: THREE.Box3) => {
+    const positions = points.positionAttribute().array as Float32Array;
+    for (let i = 0; i < points.drawCount * 3; i += 3) {
+      tempPoint.fromArray(positions, i);
+      if (Number.isFinite(tempPoint.x + tempPoint.y + tempPoint.z)) {
+        box.expandByPoint(tempPoint);
+      }
+    }
+  };
+  return { geometry, points };
+}
+
+export function disposePointBuffers({ geometry, points }: PointBuffers): void {
+  points.dispose();
+  geometry.dispose();
+}
+
 /**
  * Points decoded into a geometry's position/color arrays (CPU), drawn by a {@link RasterPoints}
  * that reads those same arrays. Picking reports the point index as the instance.
@@ -86,31 +109,39 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
   TUserData,
   /*TRenderer=*/ undefined
 > {
-  public readonly geometry: DynamicBufferGeometry;
+  public geometry: DynamicBufferGeometry;
   public override pickableInstances = true;
-  readonly #points: RasterPoints;
+  #points: RasterPoints;
   /** Attribute versions last uploaded */
   #uploaded = { position: -1, color: -1 };
 
-  public constructor(name: string, userData: TUserData, geometry: DynamicBufferGeometry) {
+  public constructor(name: string, userData: TUserData, buffers: PointBuffers) {
     super(name, undefined, userData);
-    this.geometry = geometry;
-    this.#points = new RasterPoints(`${userData.topic}:PointCloud:points`);
+    this.geometry = buffers.geometry;
+    this.#points = buffers.points;
     this.add(this.#points);
-    this.#points.userData.computeBounds = (box: THREE.Box3) => {
-      const positions = this.#points.positionAttribute().array as Float32Array;
-      for (let i = 0; i < this.#points.drawCount * 3; i += 3) {
-        tempPoint.fromArray(positions, i);
-        if (Number.isFinite(tempPoint.x + tempPoint.y + tempPoint.z)) {
-          box.expandByPoint(tempPoint);
-        }
-      }
-    };
   }
 
   public override dispose(): void {
-    this.#points.dispose();
-    this.geometry.dispose();
+    disposePointBuffers({ geometry: this.geometry, points: this.#points });
+  }
+
+  /**
+   * Hands the buffers over to another renderable, emptied but with their GPU buffers and shaders.
+   * This renderable must not be drawn anymore; disposing it leaves the buffers alone.
+   */
+  public takeBuffers(): PointBuffers {
+    const { geometry } = this;
+    const points = this.#points;
+    points.removeFromParent();
+    // A selected scan is highlighted by its layer
+    points.traverse((object) => {
+      object.layers.set(LAYER_DEFAULT);
+    });
+    points.drawCount = 0;
+    this.geometry = new DynamicBufferGeometry();
+    this.#points = new RasterPoints(points.name);
+    return { geometry, points };
   }
 
   public override partPose(instanceId: number | undefined): Pose | "gone" | undefined {

@@ -208,22 +208,17 @@ const tempTransform = Transform.Identity();
 export function stopThreeAnimationLoop(gl: THREE.WebGPURenderer): () => void {
   const internals = gl as unknown as {
     _animation?: { start?: () => void; stop?: () => void } | null;
-    _nodes?: { nodeFrame?: { update?: () => void; frameId?: number } } | null;
   };
-  const { _animation: animation, _nodes: nodes } = internals;
-  const nodeFrame = nodes?.nodeFrame;
+  const { _animation: animation } = internals;
   // Private three API: if a three upgrade renames it, keep rendering with the loop running
-  if (animation?.stop == undefined || nodeFrame?.update == undefined) {
+  if (animation?.stop == undefined) {
     log.warn("three.js internals changed; its idle animation loop keeps running");
     return () => {};
   }
   animation.stop();
   animation.start = () => {};
   return () => {
-    nodeFrame.update?.();
-    // GPU timestamp queries are keyed by frame, as three's loop did
-    // Read-only in three's types; three's own loop writes it the same way
-    (gl.info as { frame: number }).frame = nodeFrame.frameId ?? gl.info.frame;
+    gl.updateFrame();
   };
 }
 
@@ -282,7 +277,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
   /** GPU milliseconds of the last measured frame (render + compute), when stats are enabled */
   public gpuTimeMs: number | undefined;
   #measuringGpu = false;
-  #framesSinceGpuMeasure = 0;
   /** Resolves once the GPU is ready to draw (or failed to start; see gpuError) */
   public readonly ready: Promise<void>;
   /** Why WebGPU could not start, if it couldn't (also emitted as `gpuUnsupported`) */
@@ -469,8 +463,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
       stencil: true,
       // Fixed at creation; the panel recreates the renderer when this setting changes
       logarithmicDepthBuffer: config.scene.logDepth === true,
-      // GPU time per frame for the stats overlay; fixed at creation like logDepth
-      trackTimestamp: config.scene.enableStats === true,
     });
     this.ready = this.#initGpu();
     this.gl.autoClear = false;
@@ -730,21 +722,27 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   /**
-   * Reads back the GPU time of the frames drawn since the last readback (timestamps resolve a few
-   * frames late and cover every frame since) and averages it per frame.
+   * Draws a frame and measures its GPU time, unless the last measurement is still on its way: three
+   * reads it back when the next frame is drawn.
    */
-  async #measureGpuTime(): Promise<void> {
-    this.#measuringGpu = true;
-    const frames = this.#framesSinceGpuMeasure;
-    this.#framesSinceGpuMeasure = 0;
+  #drawTimed(draw: () => void): void {
+    if (this.#measuringGpu) {
+      draw();
+      return;
+    }
+    const timer = new THREE.GPUTimer(this.gl);
+    timer.begin();
     try {
-      const [render, compute] = await Promise.all([
-        this.gl.resolveTimestampsAsync("render"),
-        this.gl.resolveTimestampsAsync("compute"),
-      ]);
-      if (frames > 0 && (render != undefined || compute != undefined)) {
-        this.gpuTimeMs = ((render ?? 0) + (compute ?? 0)) / frames;
-      }
+      draw();
+    } finally {
+      void this.#readGpuTime(timer);
+    }
+  }
+
+  async #readGpuTime(timer: THREE.GPUTimer): Promise<void> {
+    this.#measuringGpu = true;
+    try {
+      this.gpuTimeMs = (await timer.end())?.delta ?? this.gpuTimeMs;
     } finally {
       this.#measuringGpu = false;
     }
@@ -2344,23 +2342,23 @@ export class Renderer extends EventEmitter<RendererEvents> {
     if (draw) {
       // Only the draw's own cost shrinks with the resolution, not the scene updates before it
       this.#sceneDrawStart = performance.now();
-      if (this.sharedMap) {
-        this.sharedMap.render(renderFrameId, fixedFrameId);
+      const drawFrameScene = () => {
+        if (this.sharedMap) {
+          this.sharedMap.render(renderFrameId, fixedFrameId);
+        } else {
+          this.#drawScene();
+        }
+      };
+      if (this.config.scene.enableStats === true) {
+        this.#drawTimed(drawFrameScene);
       } else {
-        this.#drawScene();
+        drawFrameScene();
       }
     }
 
     this.#disposeReplaced();
 
     this.emit("endFrame", currentTime, this);
-    if (draw && this.config.scene.enableStats === true) {
-      this.#framesSinceGpuMeasure++;
-      if (!this.#measuringGpu) {
-        void this.#measureGpuTime();
-      }
-    }
-
     this.gl.info.reset();
     return draw;
   };

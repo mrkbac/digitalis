@@ -73,10 +73,10 @@ export function UserMenu({
       >
         {organizationItems}
         {organizationItems.length > 0 && accountSources.length > 0 && <Divider />}
-        {open &&
-          accountSources.map(({ id, AccountMenuItems }) =>
-            AccountMenuItems ? <AccountMenuItems key={id} onClose={handleClose} /> : undefined,
-          )}
+        {/* Also while it closes: without them the menu would shrink before it fades out */}
+        {accountSources.map(({ id, AccountMenuItems }) =>
+          AccountMenuItems ? <AccountMenuItems key={id} onClose={handleClose} /> : undefined,
+        )}
       </Menu>
     </>
   );
