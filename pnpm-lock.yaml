@@ -418,11 +418,11 @@ importers:
         specifier: 1.0.1
         version: 1.0.1
       '@foxglove/embed':
-        specifier: 0.111.0
-        version: 0.111.0
+        specifier: 0.123.0
+        version: 0.123.0
       '@foxglove/extension':
-        specifier: 3.6.0
-        version: 3.6.0
+        specifier: 3.8.2
+        version: 3.8.2
       '@foxglove/message-definition':
         specifier: 0.5.0
         version: 0.5.0
@@ -466,8 +466,8 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       '@lichtblick/suite-upstream':
-        specifier: npm:@lichtblick/suite@1.31.0
-        version: '@lichtblick/suite@1.31.0'
+        specifier: npm:@lichtblick/suite@1.32.1
+        version: '@lichtblick/suite@1.32.1'
       '@lichtblick/test-builders':
         specifier: 1.0.1
         version: 1.0.1(lodash-es@4.18.1)
@@ -1678,11 +1678,11 @@ packages:
   '@foxglove/crc@1.0.1':
     resolution: {integrity: sha512-8XeHQma6qxTcVNEnEl433hhdfTUhp4tj3sN+0bIL5+YKpBghQxp3f/sgKQpo4PNMnVB13SliC4wtT9ecNqECjQ==}
 
-  '@foxglove/embed@0.111.0':
-    resolution: {integrity: sha512-lYIN+O4cVRq6Q5CLHFm0dTfZW+YW50NHDhp1uZLotvN1UHNE9qcDZs8MCRqSl4yTZ7UjH/kou8atNHIElLoZpw==}
+  '@foxglove/embed@0.123.0':
+    resolution: {integrity: sha512-QS7N5h3b1c5GNTDeUsyxXaJS1u4061tMBYCcHp883NrxwxlCPjzjgjkM+WMn2WLcXcPsk1lBRJ+oeb14o/NyVw==}
 
-  '@foxglove/extension@3.6.0':
-    resolution: {integrity: sha512-/Ct124FICMRZtjR3hFMxZRCl0cQxZfAEXAW8vdx28zRS14YMZ6SHLN2wVxWvs5GM3XTGsDV4Q4wjmC3xkljI1g==}
+  '@foxglove/extension@3.8.2':
+    resolution: {integrity: sha512-DodP/S05ReYab59VzzM96mEiwOg1tHk37hnqkW2D8L4nX8epSTj61Mtl4SLt+bHiRX4NGZQjj9whRnmznm1TsQ==}
 
   '@foxglove/message-definition@0.5.0':
     resolution: {integrity: sha512-B/2GvWn4wRSsPDywcmy6uNXgAfZRhiOAnmy3qAaS6MHVqiHQqs/RoDsoW6Gw9sXSweJpeH5qAqAihvm1pR9Thg==}
@@ -1916,8 +1916,8 @@ packages:
   '@lichtblick/message-definition@1.0.0':
     resolution: {integrity: sha512-7/PLENDjYSmZuGp79Cis2tOCrqTGtUTrNtObycqEZKB87OBekSxTGdO5uA6KLNHxKcRftbtXAX+YF5xa/RaxLA==}
 
-  '@lichtblick/suite@1.31.0':
-    resolution: {integrity: sha512-ddT+xKmGZ50dfJujm6aGh+uBYg0TCsI7JkXI6z9sf4MgWwnIxcmkD9p1grfnw5V92ZIkaSdUe+TuTwW1uIzotg==}
+  '@lichtblick/suite@1.32.1':
+    resolution: {integrity: sha512-kDqMvIeOniUJ/ASnSeNTY2kmk0nNZ5RLKkUqAYQfDa7CoJ8vWvUfdXiaCIrrby5fXOgHyHu136LyPD4nsMd5kg==}
 
   '@lichtblick/test-builders@1.0.1':
     resolution: {integrity: sha512-Ujdv82EAOqmccljqx6/Z2i4MO9XZwGiTVCTzV/RfsQb0CgJ4SmH6YZim+WtL4FINtvwNY9VKQYRBQKVftCIUag==}
@@ -7763,9 +7763,9 @@ snapshots:
 
   '@foxglove/crc@1.0.1': {}
 
-  '@foxglove/embed@0.111.0': {}
+  '@foxglove/embed@0.123.0': {}
 
-  '@foxglove/extension@3.6.0': {}
+  '@foxglove/extension@3.8.2': {}
 
   '@foxglove/message-definition@0.5.0': {}
 
@@ -8023,7 +8023,7 @@ snapshots:
 
   '@lichtblick/message-definition@1.0.0': {}
 
-  '@lichtblick/suite@1.31.0':
+  '@lichtblick/suite@1.32.1':
     dependencies:
       '@lichtblick/message-definition': 1.0.0
 
