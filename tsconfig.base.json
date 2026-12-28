@@ -1,12 +1,25 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": "@lichtblick/tsconfig/base",
+  // Type checking only (`pnpm typecheck`): Rspack, Vitest and Node transpile the code themselves
   "compilerOptions": {
-    // Stricter than the shared Lichtblick config
-    "allowUnusedLabels": false,
-    "noUncheckedSideEffectImports": true,
+    "noEmit": true,
+    "target": "es2022",
+    "lib": ["es2022"],
+    "module": "preserve",
+    "isolatedModules": true,
+    "resolveJsonModule": true,
     // Build scripts and Rspack configs run under Node's native type stripping
     "allowImportingTsExtensions": true,
-    "rewriteRelativeImportExtensions": true
+    "skipLibCheck": true,
+
+    "strict": true,
+    "allowUnusedLabels": false,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noUncheckedIndexedAccess": true,
+    "noUncheckedSideEffectImports": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   }
 }

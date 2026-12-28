@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import * as _ from "lodash-es";
 import { useEffect, useRef } from "react";
 import { useDebouncedCallback } from "use-debounce";
 
@@ -16,6 +17,7 @@ import {
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 
 export function selectLayoutData(state: LayoutState): LayoutData | undefined {
   return state.selectedLayout?.data;
@@ -33,10 +35,20 @@ function selectFilledDefaults(state: LayoutState): LayoutData["configById"] | un
   return state.selectedLayout?.filledDefaults;
 }
 
+function selectIsAutomatic(state: LayoutState): boolean {
+  return state.selectedLayout?.isAutomatic === true;
+}
+
+function selectStoredDefault(state: LayoutState): LayoutData | undefined {
+  return state.selectedLayout?.storedDefault;
+}
+
 type OwnedLayout = {
   id: LayoutID;
   data: LayoutData;
-  filledDefaults: LayoutData["configById"] | undefined;
+  filledDefaults?: LayoutData["configById"];
+  isAutomatic: boolean;
+  storedDefault?: LayoutData;
 };
 
 const log = Log.getLogger(__filename);
@@ -60,6 +72,8 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   const currentLayoutId = useCurrentLayoutSelector(selectLayoutId);
   const loading = useCurrentLayoutSelector(selectLayoutLoading);
   const filledDefaults = useCurrentLayoutSelector(selectFilledDefaults);
+  const isAutomatic = useCurrentLayoutSelector(selectIsAutomatic);
+  const storedDefault = useCurrentLayoutSelector(selectStoredDefault);
 
   const layoutManager = useLayoutManager();
 
@@ -68,17 +82,25 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   const owned = useRef<OwnedLayout | undefined>(undefined);
   if (
     loading !== true &&
-    (owned.current?.id !== currentLayoutId || owned.current?.data !== currentLayoutData)
+    (owned.current?.id !== currentLayoutId ||
+      owned.current?.data !== currentLayoutData ||
+      owned.current?.isAutomatic !== isAutomatic)
   ) {
     owned.current =
       currentLayoutId != undefined && currentLayoutData != undefined
-        ? { id: currentLayoutId, data: currentLayoutData, filledDefaults }
+        ? {
+            id: currentLayoutId,
+            data: currentLayoutData,
+            filledDefaults,
+            isAutomatic,
+            storedDefault,
+          }
         : undefined;
   }
   const layout = owned.current;
 
   const save = useDebouncedCallback(
-    async (edited: OwnedLayout) => {
+    async (edited: Omit<OwnedLayout, "isAutomatic" | "storedDefault">) => {
       // Callers fire and forget (`void save(...)`), so nothing may reject.
       try {
         // Only the data (panel configuration), saved to the 'working' copy so the layout shows
@@ -112,6 +134,8 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
     };
   }, [layoutManager, save]);
 
+  /** An automatic layout is made anew for each recording: only its playback speed is stored. */
+  const storedSpeed = useRef<LayoutData["playbackConfig"] | undefined>(undefined);
   const prevId = useRef<LayoutID | undefined>(undefined);
   const mounted = useRef(false);
   useEffect(() => {
@@ -119,17 +143,30 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
       // The layout present on mount is already stored.
       mounted.current = true;
       prevId.current = layout?.id;
+      storedSpeed.current = layout?.isAutomatic === true ? layout.data.playbackConfig : undefined;
       return;
     }
     if (layout?.id !== prevId.current) {
       // Save the previous layout's pending edit to that layout before switching.
       void save.flush();
       prevId.current = layout?.id;
+      storedSpeed.current = layout?.isAutomatic === true ? layout.data.playbackConfig : undefined;
       // What was just loaded is already stored. Any later change is saved, however soon it comes.
       return;
     }
-    if (layout) {
-      void save(layout);
+    if (layout?.isAutomatic === true) {
+      const { playbackConfig } = layout.data;
+      // Also after undoing the edits that were stored
+      if (!_.isEqual(playbackConfig, storedSpeed.current)) {
+        storedSpeed.current = playbackConfig;
+        void save({
+          id: layout.id,
+          data: { ...(layout.storedDefault ?? defaultLayout), playbackConfig },
+        });
+      }
+    } else if (layout) {
+      storedSpeed.current = undefined;
+      void save(_.omit(layout, "isAutomatic", "storedDefault"));
     }
   }, [layout, save]);
 

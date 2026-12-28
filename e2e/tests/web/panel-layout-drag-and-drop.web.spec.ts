@@ -350,6 +350,8 @@ test.describe("panel layout drag and drop", { tag: "@smoke" }, () => {
   });
 
   test("keeps the Plot canvas and cursor working after a hidden-tab resize", async ({ page }) => {
+    await loadFiles({ mainWindow: page, filenames: "three-panels-layout.json" });
+    await expect(page.locator('[data-panel-id="3D!a"]')).toBeVisible();
     await loadFiles({ mainWindow: page, filenames: "example-2.mcap" });
     await page.getByTestId("AddPanelButton").click();
     await page.getByTestId("panel-menu-item Plot").click();

@@ -14,7 +14,6 @@
       "webworker",
       "ESNext.Disposable"
     ],
-    "noEmit": true,
     "types": ["node", "vitest/globals"],
     "paths": {
       "@digitalis/suite-base/*": ["../suite-base/src/*"]

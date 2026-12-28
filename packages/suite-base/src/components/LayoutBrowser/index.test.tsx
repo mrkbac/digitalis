@@ -10,6 +10,7 @@ import type { Mock } from "vitest";
 
 import { LayoutSelectionState } from "@digitalis/suite-base/components/LayoutBrowser/types";
 import {
+  LayoutState,
   LayoutID,
   useCurrentLayoutSelector,
   useCurrentLayoutActions,
@@ -97,11 +98,17 @@ describe("LayoutBrowser", () => {
 
   const ids = [BasicBuilder.string(), BasicBuilder.string()];
 
+  let currentLayout: LayoutState;
+
   beforeEach(() => {
+    currentLayout = { selectedLayout: undefined };
     dispatchMock = vi.fn();
     (useLayoutManager as Mock).mockReturnValue(mockLayoutManager);
     (useCurrentLayoutSelector as Mock).mockReturnValue(undefined);
-    (useCurrentLayoutActions as Mock).mockReturnValue({ setSelectedLayoutId: vi.fn() });
+    (useCurrentLayoutActions as Mock).mockReturnValue({
+      setSelectedLayoutId: vi.fn(),
+      getCurrentLayoutState: () => currentLayout,
+    });
     (useConfirm as Mock).mockReturnValue([vi.fn(), undefined]);
     (usePrompt as Mock).mockReturnValue([vi.fn(), undefined]);
     (useWorkspaceStore as Mock).mockReturnValue({ personal: true, shared: true });
@@ -540,6 +547,28 @@ describe("LayoutBrowser", () => {
       // THEN
       await waitFor(() => {
         expect(mockLayoutManager.setFavorite).toHaveBeenCalledWith(newLayout, { favorite: true });
+      });
+    });
+
+    it("shares what an automatic layout shows", async () => {
+      const layout = LayoutBuilder.layout({ permission: "CREATOR_WRITE" });
+      const data = LayoutBuilder.data();
+      currentLayout = { selectedLayout: { id: layout.id, data, isAutomatic: true } };
+      (usePrompt as Mock).mockReturnValue([vi.fn().mockResolvedValue("Shared Layout"), undefined]);
+      mockLayoutManager.saveNewLayout = vi.fn().mockResolvedValue(layout);
+      let share: ((item: Layout) => void) | undefined;
+      vi.mocked(LayoutSection).mockImplementation((props: { onShare: (item: Layout) => void }) => {
+        share = props.onShare;
+        return <div data-testid="layout-section" />;
+      });
+      render(<LayoutBrowser />);
+
+      share!(layout);
+
+      await waitFor(() => {
+        expect(mockLayoutManager.saveNewLayout).toHaveBeenCalledWith(
+          expect.objectContaining({ data }),
+        );
       });
     });
 

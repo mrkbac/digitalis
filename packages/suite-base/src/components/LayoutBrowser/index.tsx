@@ -17,6 +17,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutID,
   LayoutState,
+  useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
@@ -36,6 +37,7 @@ import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager"
 import {
   Layout,
   layoutIsShared,
+  layoutDataToCopy,
   personalLayoutCopy,
 } from "@digitalis/suite-base/services/ILayoutStorage";
 import { Alert, Button, Divider, IconButton, MenuItem } from "@digitalis/suite-base/ui";
@@ -61,6 +63,7 @@ export default function LayoutBrowser({
 }>): React.JSX.Element {
   const { t } = useTranslation("layoutTemplates");
   const layoutManager = useLayoutManager();
+  const { getCurrentLayoutState } = useCurrentLayoutActions();
   const [prompt, promptModal] = usePrompt();
   const organization = useOrganization();
   const organizations =
@@ -168,7 +171,13 @@ export default function LayoutBrowser({
           case "duplicate": {
             const layout = await layoutManager.getLayout(id as LayoutID);
             if (layout) {
-              await layoutManager.saveNewLayout(personalLayoutCopy(layout, `${layout.name} copy`));
+              await layoutManager.saveNewLayout(
+                personalLayoutCopy(
+                  layout,
+                  `${layout.name} copy`,
+                  getCurrentLayoutState().selectedLayout,
+                ),
+              );
             }
             break;
           }
@@ -191,7 +200,7 @@ export default function LayoutBrowser({
     processAction().catch((err: unknown) => {
       log.error(err);
     });
-  }, [dispatch, layoutManager, state.multiAction]);
+  }, [dispatch, getCurrentLayoutState, layoutManager, state.multiAction]);
 
   useEffect(() => {
     const listener = () => void reloadLayouts();
@@ -251,11 +260,13 @@ export default function LayoutBrowser({
 
   const onShareLayout = useCallbackWithToast(
     async (item: Layout) => {
+      // What shows now: a sync may select another layout while the dialog is open
+      const data = layoutDataToCopy(item, getCurrentLayoutState().selectedLayout);
       const target = await askShareTarget(item);
       if (target != undefined) {
         const newLayout = await layoutManager.saveNewLayout({
           name: target.name,
-          data: item.working?.data ?? item.baseline.data,
+          data,
           permission: "ORG_WRITE",
           organizationId: target.organizationId,
           ...(item.untrusted && { untrusted: true }),
@@ -270,7 +281,14 @@ export default function LayoutBrowser({
         await onSelectLayout(newLayout);
       }
     },
-    [askShareTarget, isFavorite, layoutManager, onSelectLayout, setSharedSectionExpanded],
+    [
+      askShareTarget,
+      getCurrentLayoutState,
+      isFavorite,
+      layoutManager,
+      onSelectLayout,
+      setSharedSectionExpanded,
+    ],
   );
 
   const onMakePersonalCopy = useCallbackWithToast(

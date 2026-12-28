@@ -5,14 +5,35 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import * as _ from "lodash-es";
+
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
+import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
+import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
 /**
  * Overridden default layout that may have been provided when self-hosting via Docker
  * */
 const staticDefaultLayout = (globalThis as { LICHTBLICK_SUITE_DEFAULT_LAYOUT?: LayoutData })
   .LICHTBLICK_SUITE_DEFAULT_LAYOUT;
+
+export const DEFAULT_GRID_LAYERS = {
+  "845139cb-26bc-40b3-8161-8ab60af4baf5": {
+    visible: true,
+    frameLocked: true,
+    label: "Grid",
+    instanceId: "845139cb-26bc-40b3-8161-8ab60af4baf5",
+    layerId: "foxglove.Grid",
+    size: 100,
+    divisions: 100,
+    lineWidth: 1,
+    fadeOut: true,
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+    order: 1,
+  },
+};
 
 /**
  * This is loaded when the user has no layout selected on application launch
@@ -23,22 +44,7 @@ export const defaultLayout: LayoutData =
   ({
     configById: {
       "3D!18i6zy7": {
-        layers: {
-          "845139cb-26bc-40b3-8161-8ab60af4baf5": {
-            visible: true,
-            frameLocked: true,
-            label: "Grid",
-            instanceId: "845139cb-26bc-40b3-8161-8ab60af4baf5",
-            layerId: "foxglove.Grid",
-            size: 100,
-            divisions: 100,
-            lineWidth: 1,
-            fadeOut: true,
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            order: 1,
-          },
-        },
+        layers: DEFAULT_GRID_LAYERS,
       },
       "RawMessages!os6rgs": {},
       "Image!3mnp456": {},
@@ -60,3 +66,45 @@ export const defaultLayout: LayoutData =
     },
     version: 2,
   } satisfies LayoutData);
+
+/** The 3D panel of the built-in default before its grid changed, still stored for most people. */
+const EARLIER_DEFAULT_3D = {
+  layers: _.mapValues(DEFAULT_GRID_LAYERS, ({ fadeOut: _fadeOut, ...grid }) => ({
+    ...grid,
+    size: 10,
+    divisions: 10,
+    color: "#248eff",
+  })),
+};
+
+/** Whether two layouts show the same panels; the playback speed is no part of that. */
+export function hasSamePanels(a: LayoutData, b: LayoutData): boolean {
+  return _.isEqual(
+    omitUndefined(_.omit(a, "playbackConfig")),
+    omitUndefined(_.omit(b, "playbackConfig")),
+  );
+}
+
+/** Whether these are the panels of the built-in default, or of the one before its grid changed. */
+export function hasDefaultPanels(data: LayoutData): boolean {
+  return (
+    hasSamePanels(data, defaultLayout) ||
+    hasSamePanels(data, {
+      ...defaultLayout,
+      configById: { ...defaultLayout.configById, "3D!18i6zy7": EARLIER_DEFAULT_3D },
+    })
+  );
+}
+
+/**
+ * Whether nobody made anything of this layout yet: it is the built-in default, without a single
+ * edit but the playback speed. Its panels may then follow what the open recording holds (see useAutomaticLayout).
+ */
+export function isUntouchedDefault(layout: Layout): boolean {
+  return (
+    staticDefaultLayout == undefined &&
+    !layoutIsShared(layout) &&
+    hasDefaultPanels(layout.baseline.data) &&
+    (layout.working == undefined || hasDefaultPanels(layout.working.data))
+  );
+}

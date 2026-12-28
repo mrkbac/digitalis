@@ -466,7 +466,13 @@ export function useAppCommands({ confirm }: { confirm: Confirm }): {
                   const copyName = `${name} copy`;
                   const copy = isShared
                     ? await layoutManager.makePersonalCopy({ id, name: copyName })
-                    : await layoutManager.saveNewLayout(personalLayoutCopy(layout, copyName));
+                    : await layoutManager.saveNewLayout(
+                        personalLayoutCopy(
+                          layout,
+                          copyName,
+                          layoutActions.getCurrentLayoutState().selectedLayout,
+                        ),
+                      );
                   setSelectedLayoutId(copy.id);
                 }),
               },

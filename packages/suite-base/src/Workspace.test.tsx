@@ -174,6 +174,10 @@ vi.mock("@digitalis/suite-base/hooks/useAlertCount", () => ({
   __esModule: true,
   default: vi.fn(),
 }));
+vi.mock("@digitalis/suite-base/hooks/useAutomaticLayout", () => ({
+  useAutomaticLayout: () => false,
+}));
+vi.mock("@digitalis/suite-base/hooks/useOfferOverview", () => ({ useOfferOverview: vi.fn() }));
 vi.mock("@digitalis/suite-base/hooks/useHandleFiles", () => ({
   useHandleFiles: vi.fn(),
 }));

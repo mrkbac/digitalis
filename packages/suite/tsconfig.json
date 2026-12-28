@@ -2,11 +2,6 @@
   "extends": "../../tsconfig.base.json",
   "include": ["./**/*"],
   "compilerOptions": {
-    "composite": true,
-    "incremental": true,
-    "rootDir": "./src",
-    "outDir": "./dist",
-    "noEmit": true,
     "lib": ["dom", "es2025", "esnext.typedarrays"]
   }
 }

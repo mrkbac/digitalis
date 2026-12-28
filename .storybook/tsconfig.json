@@ -1,8 +1,7 @@
 {
   "extends": "../tsconfig.base.json",
-  "include": ["./**/*", "../**/*.stories.*"],
+  "include": ["./**/*", "../packages/suite-base/src/typings/*.d.ts"],
   "compilerOptions": {
-    "noEmit": true,
     "jsx": "react-jsx",
     "lib": [
       "dom",
