@@ -8,6 +8,7 @@ import { PropsWithChildren } from "react";
 
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
@@ -27,17 +28,19 @@ const message = (mode: number, sec: number): MessageEvent => ({
   message: { mode },
 });
 
-function setup(historySize: number, path = "/state.mode") {
+function setup(historySize: number, path = "/state.mode", capabilities: string[] = []) {
   let messages: MessageEvent[] = [];
   const setSubscriptions = vi.fn();
   let lastSeekTime = 1;
+  let endTime = { sec: 0, nsec: 0 };
   const wrapper = ({ children }: PropsWithChildren) => (
     <MockCurrentLayoutProvider>
       <MockMessagePipelineProvider
         topics={topics}
         datatypes={datatypes}
         messages={messages}
-        activeData={{ lastSeekTime }}
+        activeData={{ lastSeekTime, endTime }}
+        capabilities={capabilities}
         setSubscriptions={setSubscriptions}
       >
         {children}
@@ -58,11 +61,13 @@ function setup(historySize: number, path = "/state.mode") {
     setSubscriptions,
     send: (...next: MessageEvent[]) => {
       messages = next;
+      endTime = next.at(-1)!.receiveTime;
       hook.rerender();
     },
-    seek: () => {
+    seek: (replayed: MessageEvent[] = [], end = endTime) => {
       lastSeekTime++;
-      messages = [];
+      messages = replayed;
+      endTime = end;
       hook.rerender();
     },
   };
@@ -102,6 +107,23 @@ describe("usePathSampleHistory", () => {
     send(message(1, 1));
     seek();
     expect(values()).toEqual([]);
+  });
+
+  it("keeps what a live source sent when it is scrolled back and played again", () => {
+    const { send, seek, values } = setup(10, undefined, [
+      PLAYER_CAPABILITIES.playbackControl,
+      PLAYER_CAPABILITIES.liveHistory,
+    ]);
+    send(message(1, 1), message(2, 2), message(3, 3));
+
+    seek([message(1, 1)]);
+    expect(values()).toEqual([1, 2, 3]);
+    send(message(2, 2), message(3, 3), message(4, 4));
+    expect(values()).toEqual([1, 2, 3, 4]);
+
+    // The source's clock starts over: the old samples are from another run
+    seek([message(9, 0)], { sec: 0, nsec: 0 });
+    expect(values()).toEqual([9]);
   });
 
   it("keeps the header of field-projected messages for header stamps", () => {

@@ -11,9 +11,12 @@ import {
   fillInGlobalVariablesInPath,
   useCachedGetMessagePathDataItems,
 } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { LiveReplayFilter } from "@digitalis/suite-base/players/liveHistory/LiveReplayFilter";
 import {
   subscribePayloadFromMessagePath,
   topicArgSubscribePayloads,
@@ -40,7 +43,8 @@ export type PathSampleHistoryByPath = Readonly<Record<string, PathSampleColumns>
  * PathSampleColumns). Each message is decoded once when it arrives and then dropped.
  *
  * The columns are appended in place; the returned record is a new object whenever any path got a
- * sample. After a seek the history starts over.
+ * sample. After a seek the history starts over, except on a live source that can be scrolled back:
+ * it sends its history only once more from there on, so what is kept stays.
  */
 export function usePathSampleHistory(
   paths: readonly string[],
@@ -90,8 +94,22 @@ export function usePathSampleHistory(
   const { globalVariables } = useGlobalVariables();
   const bufferKeysRef = useRef(new Map<string, string>());
 
+  const getPipeline = useMessagePipelineGetter();
+  const [replayFilter] = useState(() => new LiveReplayFilter());
+  const latestRef = useRef<Record<string, PathSampleColumns>>(undefined);
+
   const restore = useCallback(
-    (prev?: Record<string, PathSampleColumns>) => {
+    (reduced?: Record<string, PathSampleColumns>) => {
+      let prev = reduced;
+      if (!prev) {
+        // A seek (or the start, with nothing to keep)
+        const { activeData, capabilities } = getPipeline().playerState;
+        const isKept =
+          activeData != undefined &&
+          capabilities.includes(PLAYER_CAPABILITIES.liveHistory) &&
+          replayFilter.seek(activeData.endTime);
+        prev = isKept ? latestRef.current : undefined;
+      }
       const next: Record<string, PathSampleColumns> = {};
       const keys = bufferKeysRef.current;
       for (const path of topicByPath.keys()) {
@@ -100,13 +118,15 @@ export function usePathSampleHistory(
         keys.set(path, key);
         next[path] = prevBuffer ?? new PathSampleColumns(maxSamples);
       }
+      latestRef.current = next;
       return next;
     },
-    [topicByPath, maxSamples, globalVariables],
+    [getPipeline, globalVariables, maxSamples, replayFilter, topicByPath],
   );
 
   const addMessages = useCallback(
-    (prev: Record<string, PathSampleColumns>, messages: readonly MessageEvent[]) => {
+    (prev: Record<string, PathSampleColumns>, received: readonly MessageEvent[]) => {
+      const messages = replayFilter.takeNew(received);
       topicArgs.addFrame(messages);
       let changed = false;
       for (const [path, topic] of topicByPath) {
@@ -133,7 +153,7 @@ export function usePathSampleHistory(
       }
       return changed ? { ...prev } : prev;
     },
-    [changesPathsRef, decodeRef, itemsPathsRef, topicArgs, topicByPath],
+    [changesPathsRef, decodeRef, itemsPathsRef, replayFilter, topicArgs, topicByPath],
   );
 
   return useMessageReducer({ topics: subscribeTopics, restore, addMessages });

@@ -14,6 +14,7 @@ import { Immutable, MessageEvent, Time } from "@digitalis/suite";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import { LiveReplayFilter } from "@digitalis/suite-base/players/liveHistory/LiveReplayFilter";
 import { PlayerState } from "@digitalis/suite-base/players/types";
 import { getTimestampForMessage } from "@digitalis/suite-base/util/time";
 
@@ -45,8 +46,6 @@ const registry = new FinalizationRegistry<() => void>((dispose) => {
   dispose();
 });
 
-type ReceiveMark = { time: Immutable<Time>; count: number };
-
 type TimestampSeriesItem = {
   config: Immutable<SeriesItem>;
 };
@@ -69,13 +68,8 @@ export class TimestampDatasetsBuilder implements IDatasetsBuilder {
 
   #startTime: Immutable<Time> | undefined;
 
-  /**
-   * Receive time of the newest message seen per topic and how many arrived at exactly that time
-   * (a coarse server clock gives many messages the same time). Live sources only.
-   */
-  #lastReceiveByTopic = new Map<string, ReceiveMark>();
-  /** After a seek: messages up to these marks are replays of stored points */
-  #replayUntilByTopic = new Map<string, ReceiveMark>();
+  /** Live sources only */
+  #replayFilter = new LiveReplayFilter();
 
   #series: Immutable<TimestampSeriesItem[]> = [];
   // True once handleMessageRange has been called — indicates a range-capable source (file/bag).
@@ -138,10 +132,12 @@ export class TimestampDatasetsBuilder implements IDatasetsBuilder {
     this.#lastMessages = activeData.messages;
     let datasetsChanged = false;
     if (!this.#hasRangeSource) {
-      if (didSeek) {
-        this.#handleLiveSeek(activeData.endTime);
+      if (didSeek && !this.#replayFilter.seek(activeData.endTime)) {
+        for (const { config } of this.#series) {
+          this.#pendingDispatch.push({ type: "reset-current", series: config.key });
+        }
       }
-      msgEvents = this.#dropReplayed(msgEvents);
+      msgEvents = this.#replayFilter.takeNew(msgEvents);
     }
     if (!this.#hasRangeSource) {
       // Without a range the frames are the only source of other topics' values
@@ -161,60 +157,6 @@ export class TimestampDatasetsBuilder implements IDatasetsBuilder {
       range: { min: 0, max: toSec(subtractTime(activeData.endTime, activeData.startTime)) },
       datasetsChanged,
     };
-  }
-
-  /**
-   * Live sources replay what they already sent when seeking inside their history (e.g. clicking the
-   * plot). Those points are stored already; appending them again draws the line back in time.
-   */
-  #handleLiveSeek(endTime: Immutable<Time>): void {
-    let newest: Immutable<Time> | undefined;
-    for (const { time } of this.#lastReceiveByTopic.values()) {
-      if (!newest || compare(time, newest) > 0) {
-        newest = time;
-      }
-    }
-    if (newest && compare(endTime, newest) < 0) {
-      // The source clock went back (e.g. a simulation restarted): the stored points are from the
-      // old timeline
-      this.#lastReceiveByTopic.clear();
-      for (const { config } of this.#series) {
-        this.#pendingDispatch.push({ type: "reset-current", series: config.key });
-      }
-    }
-    this.#replayUntilByTopic = new Map(
-      [...this.#lastReceiveByTopic].map(([topic, mark]) => [topic, { ...mark }]),
-    );
-  }
-
-  /** Drops replayed messages after a seek and records the newest receive time per topic */
-  #dropReplayed(events: Immutable<MessageEvent[]>): Immutable<MessageEvent[]> {
-    const replayUntil = this.#replayUntilByTopic;
-    const out =
-      replayUntil.size === 0
-        ? events
-        : events.filter((event) => {
-            const until = replayUntil.get(event.topic);
-            if (!until) {
-              return true;
-            }
-            const order = compare(event.receiveTime, until.time);
-            if (order < 0 || (order === 0 && until.count > 0)) {
-              until.count -= order === 0 ? 1 : 0;
-              return false;
-            }
-            replayUntil.delete(event.topic);
-            return true;
-          });
-    for (const event of out) {
-      const last = this.#lastReceiveByTopic.get(event.topic);
-      if (last && compare(last.time, event.receiveTime) === 0) {
-        last.count += 1;
-      } else {
-        this.#lastReceiveByTopic.set(event.topic, { time: event.receiveTime, count: 1 });
-      }
-    }
-    return out;
   }
 
   public handleMessageRange(
