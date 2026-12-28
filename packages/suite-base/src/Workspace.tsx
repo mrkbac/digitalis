@@ -91,7 +91,10 @@ import VariablesList from "@digitalis/suite-base/components/VariablesList";
 import { WorkspaceDialogs } from "@digitalis/suite-base/components/WorkspaceDialogs";
 import { useAnyPanelWindowOpen } from "@digitalis/suite-base/components/panelWindowStore";
 import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
-import { SESSION_STORAGE_NARROW_SIDEBAR } from "@digitalis/suite-base/constants/browserStorageKeys";
+import {
+  SESSION_STORAGE_LAYOUT_LINK,
+  SESSION_STORAGE_NARROW_SIDEBAR,
+} from "@digitalis/suite-base/constants/browserStorageKeys";
 import { EventsStore, useEvents } from "@digitalis/suite-base/context/EventsContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
@@ -203,6 +206,26 @@ function writeNarrowSidebar(page: "left" | "right" | "" | undefined): void {
     }
   } catch {
     // Blocked storage: a reload starts on the panels
+  }
+}
+
+/** The layout link this tab installed last, and the layout made from it */
+type InstalledLayoutLink = { url: string; id: string };
+
+function readInstalledLayoutLink(): InstalledLayoutLink | undefined {
+  try {
+    const stored = sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK);
+    return stored != undefined ? (JSON.parse(stored) as InstalledLayoutLink) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeInstalledLayoutLink(link: InstalledLayoutLink): void {
+  try {
+    sessionStorage.setItem(SESSION_STORAGE_LAYOUT_LINK, JSON.stringify(link) ?? "");
+  } catch {
+    // Blocked storage: a reload installs the link's layout again
   }
 }
 
@@ -719,28 +742,21 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const selectEvent = useEvents(selectSelectEvent);
 
   /**
-   * Earlier copies of a link's layout (marked from a link, personal). Imported, shared or other
-   * layouts that happen to share the name don't count.
-   */
-  const findLayoutsFromLink = useCallback(
-    async (filename: string) => {
-      const layoutName = basename(filename, extname(filename));
-      return (await layoutManager.getLayouts()).filter(
-        (layout) =>
-          layout.name === layoutName && layout.from === LAYOUT_FROM_LINK && !layoutIsShared(layout),
-      );
-    },
-    [layoutManager],
-  );
-
-  /**
    * Saves and selects a layout opened from a link, replacing earlier copies with the same name so
    * reopening links doesn't pile up layouts. Anyone can make such a link, so the layout is marked
    * untrusted: its user scripts wait for the user's approval.
    */
   const installLayoutText = useCallback(
     async (text: string, filename: string, signal: AbortSignal) => {
-      const matchingLayouts = await findLayoutsFromLink(filename);
+      const layoutName = basename(filename, extname(filename));
+
+      // Only earlier copies this installed (marked from a link, personal). Imported, shared or
+      // other layouts that happen to share the name stay.
+      const existingLayouts = await layoutManager.getLayouts();
+      const matchingLayouts = existingLayouts.filter(
+        (layout) =>
+          layout.name === layoutName && layout.from === LAYOUT_FROM_LINK && !layoutIsShared(layout),
+      );
 
       // Delegate JSON parsing, saving, and selection to parseAndInstallLayout
       const file = new File([text], filename, { type: "application/json" });
@@ -758,7 +774,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       }
       return newLayout;
     },
-    [findLayoutsFromLink, layoutManager, parseAndInstallLayout],
+    [layoutManager, parseAndInstallLayout],
   );
 
   /**
@@ -801,8 +817,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** After a reload, the layout link still in the address: its layout is already here. */
-  const reloadedLayoutUrl = useRef(isPageReload() ? targetUrlState?.layoutUrl : undefined);
+  /** After a reload the layout link still in the address: its layout may be here, with edits. */
+  const layoutLinkBeforeReload = useRef(isPageReload() ? readInstalledLayoutLink() : undefined);
 
   /** Only the current launch may install a downloaded layout or replace saved copies. */
   const fetchLayoutFromUrl = useCallback(
@@ -832,14 +848,13 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       const controller = new AbortController();
       layoutRequest.current = controller;
       const { signal } = controller;
-      const isReload = layoutUrl === reloadedLayoutUrl.current;
-      reloadedLayoutUrl.current = undefined;
-      // Derive filename from sanitized pathname (no credentials in name)
-      const rawFilename = parsedUrl.pathname.split("/").pop();
-      const filename = rawFilename != undefined && rawFilename !== "" ? rawFilename : "layout.json";
+      const installed = layoutLinkBeforeReload.current;
+      layoutLinkBeforeReload.current = undefined;
       try {
-        // The copy from before the reload may have edits, so it stays
-        if (isReload && (await findLayoutsFromLink(filename)).length > 0) {
+        if (
+          installed?.url === layoutUrl &&
+          (await layoutManager.getLayouts()).some((layout) => layout.id === installed.id)
+        ) {
           return;
         }
         const response = await proxiedFetch(layoutUrl, { signal });
@@ -850,9 +865,16 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           return;
         }
 
+        // Derive filename from sanitized pathname (no credentials in name)
+        const rawFilename = parsedUrl.pathname.split("/").pop();
+        const filename =
+          rawFilename != undefined && rawFilename !== "" ? rawFilename : "layout.json";
         const text = await response.text();
         signal.throwIfAborted();
-        await installLayoutText(text, filename, signal);
+        const layout = await installLayoutText(text, filename, signal);
+        if (layout) {
+          writeInstalledLayoutLink({ url: layoutUrl, id: layout.id });
+        }
       } catch (error) {
         if (signal.aborted) {
           return;
@@ -861,7 +883,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         showToast("Failed to load layout from URL", { variant: "error" });
       }
     },
-    [findLayoutsFromLink, installLayoutText],
+    [installLayoutText, layoutManager],
   );
 
   // Load data source from URL.

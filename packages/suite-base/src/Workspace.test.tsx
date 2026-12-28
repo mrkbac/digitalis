@@ -15,6 +15,7 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
+import { SESSION_STORAGE_LAYOUT_LINK } from "@digitalis/suite-base/constants/browserStorageKeys";
 import { useEvents } from "@digitalis/suite-base/context/EventsContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
@@ -1076,33 +1077,42 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     expect(mockDeleteLayout).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps an earlier copy, which may have edits, when the page is reloaded", async () => {
-    // Given
-    mockGetLayouts.mockResolvedValue([
-      { id: "edited-id", name: "my-layout", permission: "CREATOR_WRITE", from: "link" },
-    ]);
-    global.fetch = vi.fn();
-    (parseAppURLState as Mock).mockReturnValue({
-      layoutUrl: "https://example.com/my-layout.json",
-    });
-    vi.mocked(isPageReload).mockReturnValue(true);
+  it.each([
+    { installed: "https://example.com/my-layout.json", isFetched: false },
+    // e.g. the page was reloaded before this link's layout was here
+    { installed: "https://example.org/my-layout.json", isFetched: true },
+  ])(
+    "keeps the link's layout, which may have edits, on a reload (installed: $installed)",
+    async ({ installed, isFetched }) => {
+      // Given
+      mockGetLayouts.mockResolvedValue([
+        { id: "edited-id", name: "my-layout", permission: "CREATOR_WRITE", from: "link" },
+      ]);
+      sessionStorage.setItem(
+        SESSION_STORAGE_LAYOUT_LINK,
+        JSON.stringify({ url: installed, id: "edited-id" }) ?? "",
+      );
+      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+      (parseAppURLState as Mock).mockReturnValue({
+        layoutUrl: "https://example.com/my-layout.json",
+      });
+      vi.mocked(isPageReload).mockReturnValue(true);
 
-    // When
-    render(
-      <Workspace
-        deepLinks={["https://app.example.com/?layoutUrl=https://example.com/my-layout.json"]}
-      />,
-    );
-    await waitFor(() => {
-      expect(mockGetLayouts).toHaveBeenCalled();
-    });
-    await act(async () => {});
+      // When
+      render(
+        <Workspace
+          deepLinks={["https://app.example.com/?layoutUrl=https://example.com/my-layout.json"]}
+        />,
+      );
+      await act(async () => {});
 
-    // Then
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(mockDeleteLayout).not.toHaveBeenCalled();
-    vi.mocked(isPageReload).mockReturnValue(false);
-  });
+      // Then
+      expect(global.fetch).toHaveBeenCalledTimes(isFetched ? 1 : 0);
+      expect(mockDeleteLayout).not.toHaveBeenCalled();
+      vi.mocked(isPageReload).mockReturnValue(false);
+      sessionStorage.clear();
+    },
+  );
 
   it("should not delete existing layouts if parseAndInstallLayout returns undefined", async () => {
     // Given
