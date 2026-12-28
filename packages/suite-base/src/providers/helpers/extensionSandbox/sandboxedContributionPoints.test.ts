@@ -10,6 +10,7 @@ import { LARGE_BUFFER_BYTES } from "./bufferCourier";
 import { installFrameHarness } from "./frameTestHarness";
 import { disposeUnusedSandboxes, runningSandboxes } from "./runningSandboxes";
 import { buildSandboxedContributionPoints } from "./sandboxedContributionPoints";
+import { hasUnanswered } from "./unansweredSettings";
 
 const extension = ExtensionBuilder.extensionInfo({ id: "acme.test", qualifiedName: "acme.test" });
 
@@ -544,6 +545,63 @@ describe("buildSandboxedContributionPoints", () => {
         },
         { timeout: 3000 },
       );
+    });
+
+    it("tells the panel's own settings from values it hasn't answered", async () => {
+      const { context, panelElement } = await setupPanel(
+        `
+        if (!context.initialState) {
+          const input = "string";
+          context.updatePanelSettingsEditor({
+            nodes: {
+              "a\\nb": { visible: true, fields: { c: { input, label: "1", value: "" } } },
+              a: { fields: { "b\\nc": { input, label: "2", value: "" } } },
+            },
+            actionHandler: () => {},
+          });
+          context.saveState({ isStarted: true });
+        }`,
+        { initialState: undefined },
+      );
+      const update = vi.mocked(context.updatePanelSettingsEditor);
+      await vi.waitFor(() => {
+        expect(context.saveState).toHaveBeenCalled();
+      });
+      const last = () => update.mock.lastCall![0];
+      const shown = () => [
+        last().nodes["a\nb"]?.fields?.c?.value,
+        last().nodes.a?.fields?.["b\nc"]?.value,
+      ];
+      const change = (path: string[], value: string) => {
+        last().actionHandler({ action: "update", payload: { path, input: "string", value } });
+      };
+
+      // A row's visibility shows nothing until the panel answers
+      last().actionHandler({
+        action: "update",
+        payload: { path: ["a\nb", "visible"], input: "boolean", value: false },
+      });
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(hasUnanswered(last())).toBe(false);
+
+      // The value the field already has
+      change(["a", "b\nc"], "");
+      expect(hasUnanswered(last())).toBe(true);
+
+      // Keys that only differ in where they are split
+      change(["a\nb", "c"], "first");
+      change(["a", "b\nc"], "second");
+      expect(shown()).toEqual(["first", "second"]);
+
+      // jsdom restarts a frame that is moved: nobody answers the old frame's values anymore
+      const parent = document.createElement("div");
+      document.body.append(parent);
+      parent.append(panelElement.querySelector("iframe")!);
+      await vi.waitFor(() => {
+        expect(hasUnanswered(last())).toBe(false);
+      });
+      expect(shown()).toEqual(["", ""]);
+      parent.remove();
     });
 
     it("lets the extension abort an asset request", async () => {

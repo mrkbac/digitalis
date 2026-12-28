@@ -169,19 +169,21 @@ export function initSandboxedPanel(
           }
         }
       });
-      // Unchanged nodes are the panel's own answer
-      if (nodes !== settings.nodes) {
-        markUnanswered(nodes);
+      // The panel's own nodes stay unmarked, also when it already shows the entered value
+      if (nodes === settings.nodes) {
+        nodes = { ...nodes };
       }
+      markUnanswered(nodes);
     }
     context.updatePanelSettingsEditor({
       ...settings,
       nodes,
       actionHandler: (action: SettingsTreeAction) => {
         frame.post({ type: "settingsAction", action });
-        if (action.action === "update") {
+        // Only a field has text to keep: a row's visibility changes when the panel answers
+        if (action.action === "update" && findField(settings!.nodes, action.payload.path)) {
           const { path, value } = action.payload;
-          const key = path.join("\n");
+          const key = JSON.stringify(path)!;
           const earlier = entered.get(key);
           clearTimeout(earlier?.timer);
           entered.set(key, {
@@ -243,7 +245,12 @@ export function initSandboxedPanel(
       if (hasStarted) {
         context.onRender = undefined;
         finishRenders();
+        const hasEntered = entered.size > 0;
         cancelOpenWork();
+        if (hasEntered) {
+          // The frame that would have answered is gone
+          showSettings();
+        }
         context.unsubscribeAll();
       }
       hasStarted = true;

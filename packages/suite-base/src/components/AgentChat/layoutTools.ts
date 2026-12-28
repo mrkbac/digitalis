@@ -22,6 +22,7 @@ import { WorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWor
 import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
+import { hasUnanswered } from "@digitalis/suite-base/providers/helpers/extensionSandbox/unansweredSettings";
 import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 import {
@@ -805,6 +806,10 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
           "Not changed: the config holds values get_layout cut (…). Send whole values, or change them with change_settings.",
         );
       }
+      if (isUnanswered(id)) {
+        await waitForAnswer(id, signal);
+      }
+      const tree = deps.getSettingsTree(id);
       const current = layoutData().configById[id] ?? {};
       if (isContainerPanel(id) && "tabs" in config) {
         checkTabs(current, config.tabs);
@@ -815,7 +820,6 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       }
       const fresh = Object.entries(config).filter(([key]) => added.includes(key));
       const known = Object.entries(config).filter(([key]) => !added.includes(key));
-      const tree = deps.getSettingsTree(id);
       // Known keys go first and only once: a key that only shows with one of them (a sliding
       // window's width) can show, and nothing written over them while waiting is undone.
       if (known.length > 0 || tree == undefined) {
@@ -1128,6 +1132,17 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
   };
 
+  /** Whether the settings show something the person entered that the panel may still refuse */
+  const isUnanswered = (id: string) => {
+    const tree = deps.getSettingsTree(id);
+    return tree != undefined && hasUnanswered(tree);
+  };
+  /** What a tool changed can only be told from settings that are the panel's own */
+  const waitForAnswer = async (id: string, signal: AbortSignal) => {
+    await settledTree(() => deps.getSettingsTree(id), deps.getSettingsTree(id), signal);
+    signal.throwIfAborted();
+  };
+
   /** The panel's settings tree, or why there is none to change */
   const treeOf = (id: string): Immutable<SettingsTree> => {
     const tree = deps.getSettingsTree(id);
@@ -1190,6 +1205,9 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       if (!Array.isArray(changes) || changes.length === 0) {
         throw new Error("changes must list at least one { path, value }");
       }
+      if (isUnanswered(id)) {
+        await waitForAnswer(id, signal);
+      }
       const tree = treeOf(id);
       const before = settingsTreeLines(tree.nodes);
       // Every change is checked before any is made, so a bad one leaves the panel as it was.
@@ -1238,6 +1256,8 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         const name = JSON.stringify(payload.path);
         if (row == undefined) {
           ignored.push(`${name} is gone from the settings`);
+        } else if (after != undefined && hasUnanswered(after)) {
+          ignored.push(`${name} got no answer from the panel yet`);
         } else if (
           // A cleared field may show its default afterwards: only a value sent can be checked
           payload.value != undefined &&
@@ -1318,6 +1338,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       };
     },
     run: async (input, signal) => {
+      const panelId = panelArg(input, "panel_id");
+      if (isUnanswered(panelId)) {
+        await waitForAnswer(panelId, signal);
+      }
       const { id, path, tree, action } = settingButton(input);
       const before = settingsTreeLines(tree.nodes);
       tree.actionHandler({ action: "perform-node-action", payload: { id: action.id, path } });

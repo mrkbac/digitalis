@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { Immutable, SettingsTree } from "@digitalis/suite";
+import type { SettingsTree } from "@digitalis/suite";
 
 /**
  * The `nodes` of settings that show a value the panel hasn't answered with yet. It may still refuse
@@ -12,6 +12,6 @@ export function markUnanswered(nodes: SettingsTree["nodes"]): void {
   unanswered.add(nodes);
 }
 
-export function hasUnanswered(tree: Immutable<Pick<SettingsTree, "nodes">>): boolean {
+export function hasUnanswered(tree: { nodes: object }): boolean {
   return unanswered.has(tree.nodes);
 }
