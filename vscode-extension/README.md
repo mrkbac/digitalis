@@ -10,9 +10,9 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
   Digitalis side panel.
 - **Large files:** the app reads only the parts it needs, never the whole file into memory.
 - **Over SSH:** in a Remote - SSH, container or WSL window the recording is read on that machine. For
-  `.mcap` files only the topics on screen are sent to you. `localhost` is the robot you are logged in to,
+  an `.mcap` file only the topics on screen are sent to you. `localhost` is the robot you are logged in to,
   with no ports to set up.
-- **Compare:** select two or more recordings in the side panel and open them side by side, or as one.
+- **Compare:** select two or more `.mcap` files in the side panel and open them side by side, or as one.
 - **Offline:** the extension contains the whole app. Only map backgrounds need the internet.
 - **Private:** your recordings are never uploaded.
 

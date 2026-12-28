@@ -16,14 +16,30 @@ function parseRobotAddress({ url: typed, protocol }) {
   }
   // foxglove_bridge and rosbridge listen on these ports unless told otherwise
   const isRosbridge = protocol == undefined ? url.port === "9090" : protocol === "rosbridge";
-  if (url.port === "" && url.protocol === "ws:" && !/:80(\/|$)/.test(withScheme)) {
-    url.port = isRosbridge ? "9090" : "8765";
+  let { host } = url;
+  if (url.port === "" && url.protocol === "ws:") {
+    // Port 80 is only used when typed. URL drops it, so the address says it itself
+    host += /^ws:\/\/[^/?]*:80(?![^/?])/i.test(withScheme)
+      ? ":80"
+      : isRosbridge
+        ? ":9090"
+        : ":8765";
   }
   return {
-    url: url.href,
-    host: url.host,
+    url: `${url.protocol}//${host}${url.pathname}${url.search}`,
+    host,
     dataSource: isRosbridge ? "rosbridge-websocket" : "foxglove-websocket",
   };
 }
 
-module.exports = { parseRobotAddress };
+/** Whether a saved robot has an address that can be opened. */
+function isValidRobot(robot) {
+  try {
+    parseRobotAddress(robot);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+module.exports = { isValidRobot, parseRobotAddress };

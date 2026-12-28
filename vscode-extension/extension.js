@@ -2,8 +2,9 @@
 
 const vscode = require("vscode");
 
-const { App, uniqueNames } = require("./app");
-const { parseRobotAddress } = require("./robots");
+const { App } = require("./app");
+const { uniqueNames } = require("./names");
+const { isValidRobot, parseRobotAddress } = require("./robots");
 const { registerRecordings, registerRobots, savedRobots, updateRobots } = require("./sidePanel");
 
 const TAB = "digitalis.app";
@@ -40,7 +41,9 @@ async function addRobot() {
     return undefined;
   }
   const { url, host } = parseRobotAddress({ url: typed });
-  const known = savedRobots().find((robot) => parseRobotAddress(robot).url === url);
+  const known = savedRobots()
+    .filter(isValidRobot)
+    .find((robot) => parseRobotAddress(robot).url === url);
   if (known) {
     return known;
   }
@@ -51,7 +54,7 @@ async function addRobot() {
 
 /** Lets the user pick a saved robot or add one. */
 async function pickRobot() {
-  const robots = savedRobots();
+  const robots = savedRobots().filter(isValidRobot);
   if (robots.length === 0) {
     return await addRobot();
   }
@@ -80,14 +83,19 @@ exports.activate = (context) => {
       TAB_OPTIONS,
     );
     panel.iconPath = vscode.Uri.joinPath(context.extensionUri, "app/trace-icon-192.png");
-    await app.show(panel, source);
+    try {
+      await app.show(panel, source);
+    } catch (error) {
+      panel.dispose();
+      throw error;
+    }
   };
 
   /** Opens the recordings selected in the file list or the side panel in one tab. */
   const openSelected = async (clicked, selected, isCompared) => {
     const files = (selected ?? [clicked]).filter(Boolean).map((item) => filePath(item.uri ?? item));
-    if (files.length < 2) {
-      throw new Error("Select two or more recordings first.");
+    if (files.length < 2 || !files.every((file) => /\.mcap$/i.test(file))) {
+      throw new Error("Select two or more MCAP recordings. ROS bags open one at a time.");
     }
     await openTab(uniqueNames(files).join(isCompared ? " vs " : ", "), { files, isCompared });
   };
@@ -141,9 +149,13 @@ exports.activate = (context) => {
       );
     }),
     vscode.commands.registerCommand("digitalis.editRobots", async () => {
-      await vscode.commands.executeCommand("workbench.action.openSettingsJson", {
-        revealSetting: { key: "digitalis.robots", edit: true },
-      });
+      const { workspaceValue } = vscode.workspace.getConfiguration("digitalis").inspect("robots");
+      await vscode.commands.executeCommand(
+        workspaceValue == undefined
+          ? "workbench.action.openSettingsJson"
+          : "workbench.action.openWorkspaceSettingsFile",
+        { revealSetting: { key: "digitalis.robots", edit: true } },
+      );
     }),
     vscode.commands.registerCommand("digitalis.openInBrowser", async (clicked) => {
       const uri =

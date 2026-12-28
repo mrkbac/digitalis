@@ -40,6 +40,9 @@
     "theme": "dark"
   },
   "main": "./extension.js",
+  "activationEvents": [
+    "onWebviewPanel:digitalis.app"
+  ],
   "extensionKind": [
     "workspace"
   ],
@@ -155,12 +158,12 @@
       "explorer/context": [
         {
           "command": "digitalis.openTogether",
-          "when": "listMultiSelection && resourceExtname =~ /^\\.(mcap|bag)$/i",
+          "when": "listMultiSelection && resourceExtname =~ /^\\.mcap$/i",
           "group": "navigation@90"
         },
         {
           "command": "digitalis.compare",
-          "when": "listMultiSelection && resourceExtname =~ /^\\.(mcap|bag)$/i",
+          "when": "listMultiSelection && resourceExtname =~ /^\\.mcap$/i",
           "group": "navigation@91"
         },
         {
@@ -201,17 +204,17 @@
         },
         {
           "command": "digitalis.openTogether",
-          "when": "viewItem == recording && listMultiSelection",
+          "when": "viewItem == recording.mcap && listMultiSelection",
           "group": "navigation@1"
         },
         {
           "command": "digitalis.compare",
-          "when": "viewItem == recording && listMultiSelection",
+          "when": "viewItem == recording.mcap && listMultiSelection",
           "group": "navigation@2"
         },
         {
           "command": "digitalis.openInBrowser",
-          "when": "viewItem == recording && !listMultiSelection",
+          "when": "viewItem =~ /^recording/ && !listMultiSelection",
           "group": "navigation@3"
         }
       ],
@@ -279,7 +282,7 @@
         "digitalis.robots": {
           "type": "array",
           "default": [],
-          "markdownDescription": "Robots in the Digitalis side panel. In a remote window, addresses are as seen from that machine.",
+          "markdownDescription": "Robots in the Digitalis side panel. In a remote window, `ws://` addresses are as seen from that machine.",
           "items": {
             "type": "object",
             "required": [

@@ -6,12 +6,16 @@ const vscode = require("vscode");
 
 const { openMessages } = require("./dist/messages");
 const { forwardTo } = require("./forward");
+const { uniqueNames } = require("./names");
 const { parseRobotAddress } = require("./robots");
 const { Server } = require("./server");
 
 const PORT_KEY = "port";
 /** Layouts and settings belong to the server's address, so the first window keeps its port. */
 const FIRST_PORT = 47616;
+
+/** As in SampleBoreasDataSourceFactory.ts */
+const SAMPLE_URL = "https://pub-28ff7cafca60457aa0fb10e79c70ff4b.r2.dev/boreas-showcase-v2.mcap";
 
 async function loadLz4() {
   const decompress = require("./dist/lz4");
@@ -27,7 +31,7 @@ const toScript = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
  *
  * - `{ files, isCompared }`: recordings on the disk of this machine
  * - `{ robot: { name, url, protocol } }`: a live connection, see robots.js
- * - `{ sample: true }`: the sample recording on the website
+ * - `{ sample: true }`: the website's sample recording
  * - `{}`: the app's own start page
  */
 class App {
@@ -49,9 +53,10 @@ class App {
     ).toString(true);
     const url = new URL(base);
     const { searchParams: params } = url;
-    const files = source.files ?? [];
+    // The sample's host only answers the website, so this machine passes it on
+    const files = source.sample ? [SAMPLE_URL] : (source.files ?? []);
     const routes = files.map((file) => server.add(file));
-    const names = uniqueNames(files);
+    const names = source.sample ? ["Sample: a drive in Toronto"] : uniqueNames(files);
     for (const route of routes) {
       params.append("ds.url", new URL(route.slice(1), base).href);
     }
@@ -62,7 +67,12 @@ class App {
     if (files.length > 1 && source.isCompared) {
       params.set("ds.compareNames", names.map((name) => encodeURIComponent(name)).join(","));
     }
-    if (files.length === 1 && vscode.env.remoteName != undefined && /\.mcap$/i.test(files[0])) {
+    if (
+      files.length === 1 &&
+      !source.sample &&
+      vscode.env.remoteName != undefined &&
+      /\.mcap$/i.test(files[0])
+    ) {
       // The network is slower than this machine's disk: send only what the panels show
       params.set("ds.messagePages", "true");
     }
@@ -70,9 +80,6 @@ class App {
       const { url: robotUrl, dataSource } = parseRobotAddress(source.robot);
       params.set("ds", dataSource);
       params.set("ds.url", await this.#reachable(robotUrl));
-    }
-    if (source.sample) {
-      params.set("ds", "sample-boreas");
     }
     return {
       url: url.href,
@@ -160,16 +167,6 @@ class App {
   }
 }
 
-/** The files' names, with their folder where two are the same */
-function uniqueNames(files) {
-  const names = files.map((file) => path.basename(file));
-  return names.map((name, index) =>
-    names.indexOf(name) === names.lastIndexOf(name)
-      ? name
-      : path.join(path.basename(path.dirname(files[index])), name),
-  );
-}
-
 function tabHtml(url, source) {
   const { origin } = new URL(url);
   const src = url.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
@@ -203,4 +200,4 @@ function tabHtml(url, source) {
 </html>`;
 }
 
-module.exports = { App, uniqueNames };
+module.exports = { App };

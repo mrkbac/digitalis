@@ -3,7 +3,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Server } from "./server";
 
@@ -69,6 +69,28 @@ describe("Server", () => {
     const route = server.add(path.join(folder, "example.mcap"));
     const response = await fetch(`${base}${route}`, { headers: { Origin: "https://example.com" } });
     expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("passes a recording on a website on in parts", async () => {
+    const { fetch: realFetch } = globalThis;
+    const website = vi.fn<typeof fetch>(
+      async () =>
+        new Response("234", {
+          status: 206,
+          headers: { "Content-Range": "bytes 2-4/10", "Content-Length": "3" },
+        }),
+    );
+    vi.stubGlobal("fetch", website);
+    const route = server.add("https://example.com/drive.mcap");
+    const response = await realFetch(`${base}${route}`, { headers: { Range: "bytes=2-4" } });
+    vi.unstubAllGlobals();
+    expect(website).toHaveBeenCalledWith(
+      "https://example.com/drive.mcap",
+      expect.objectContaining({ headers: { Range: "bytes=2-4" } }),
+    );
+    expect(response.status).toBe(206);
+    expect(response.headers.get("content-range")).toBe("bytes 2-4/10");
+    expect(await response.text()).toBe("234");
   });
 
   it("serves the app and nothing outside its folder", async () => {
