@@ -241,6 +241,7 @@ describe("migrateSettingNames", () => {
         layers: {
           map: { layerId: "lichtblick.Map", locationTopic: "/gps", enuFrame: "map", zOffset: 1 },
           other: { layerId: "lichtblick.Map", locationTopic: "/gps2" },
+          hidden: { layerId: "lichtblick.Map", visible: false },
         },
       }),
     ).toEqual({
@@ -249,7 +250,48 @@ describe("migrateSettingNames", () => {
       layers: {
         map: { layerId: "lichtblick.Map", zOffset: 1 },
         other: { layerId: "lichtblick.Map" },
+        hidden: { layerId: "lichtblick.Map", visible: false },
       },
+    });
+  });
+
+  it("ignores where a hidden 3D map was, as only the first visible one was shown", () => {
+    expect(
+      migrate("3D", {
+        layers: {
+          old: { layerId: "lichtblick.Map", visible: false, locationTopic: "/old", enuFrame: "a" },
+          used: { layerId: "lichtblick.Map", visible: true, locationTopic: "/used" },
+        },
+      }),
+    ).toMatchObject({ locationFixTopic: "/used" });
+    expect(
+      migrate("3D", {
+        layers: {
+          used: { layerId: "lichtblick.Map" },
+          old: { layerId: "lichtblick.Map", visible: false, locationTopic: "/old" },
+        },
+      }),
+    ).not.toHaveProperty("locationFixTopic");
+  });
+
+  it("prefers the 3D and Image settings in use over ones imported from Foxglove earlier", () => {
+    expect(
+      migrate("3D", {
+        cameraState: { logDepth: false },
+        scene: { logDepth: true },
+        locationFixTopic: "/imported",
+        layers: { map: { layerId: "lichtblick.Map", locationTopic: "/used" } },
+        topics: { "/a": { colorGradient: ["#000", "#111"], gradient: ["#fff", "#eee"] } },
+      }),
+    ).toEqual({
+      cameraState: {},
+      scene: { logDepth: true },
+      locationFixTopic: "/used",
+      layers: { map: { layerId: "lichtblick.Map" } },
+      topics: { "/a": { gradient: ["#fff", "#eee"] } },
+    });
+    expect(migrate("Image", { synchronize: false, imageMode: { synchronize: true } })).toEqual({
+      imageMode: { synchronize: true },
     });
   });
 

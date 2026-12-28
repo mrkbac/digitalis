@@ -188,7 +188,12 @@ function migrateSceneTopic(config: PanelConfig, name: string, topic: PanelConfig
   if (topic.colorMode === "colorMap") {
     topic.colorMode = "colormap";
   }
-  rename(topic, "colorGradient", "gradient");
+  // `gradient` is what was in use, e.g. in a layout imported and edited before
+  topic.gradient ??= topic.colorGradient;
+  if (topic.gradient == undefined) {
+    delete topic.gradient;
+  }
+  delete topic.colorGradient;
   // Here a grid map without an elevation layer is flat
   if (topic.elevationMode === "flat") {
     topic.elevationLayer = "";
@@ -208,6 +213,7 @@ const TILED_MAP_SOURCES: Readonly<Record<string, string>> = {
 function migrateSceneMaps(config: PanelConfig): void {
   const layers = _.isPlainObject(config.layers) ? (config.layers as PanelConfig) : {};
   const tiledMaps: [string, PanelConfig][] = [];
+  const ownMaps: PanelConfig[] = [];
   for (const [id, value] of Object.entries(layers)) {
     if (!_.isPlainObject(value)) {
       continue;
@@ -216,16 +222,21 @@ function migrateSceneMaps(config: PanelConfig): void {
     if (layer.layerId === "foxglove.TiledMap") {
       tiledMaps.push([id, layer]);
     } else if (layer.layerId === "lichtblick.Map") {
-      for (const [from, to] of [
-        ["locationTopic", "locationFixTopic"],
-        ["enuFrame", "enuFrameId"],
-      ] as const) {
-        // Only one map was shown: the first one's setting is the one that was in use
-        if (layer[from] != undefined) {
-          config[to] ??= layer[from];
-        }
-        delete layer[from];
-      }
+      ownMaps.push(layer);
+    }
+  }
+
+  // Only the first visible map was shown, so its settings are the ones that were in use
+  const shownMap = ownMaps.find((layer) => layer.visible !== false) ?? ownMaps[0];
+  for (const [from, to] of [
+    ["locationTopic", "locationFixTopic"],
+    ["enuFrame", "enuFrameId"],
+  ] as const) {
+    if (shownMap?.[from] != undefined) {
+      config[to] = shownMap[from];
+    }
+    for (const layer of ownMaps) {
+      delete layer[from];
     }
   }
 
@@ -284,7 +295,7 @@ function migrateThreeDee(config: PanelConfig): void {
   if (_.isPlainObject(config.cameraState) && "logDepth" in (config.cameraState as PanelConfig)) {
     const { logDepth, ...cameraState } = config.cameraState as PanelConfig;
     config.cameraState = cameraState;
-    config.scene = { ...(config.scene as PanelConfig), logDepth };
+    config.scene = { logDepth, ...(config.scene as PanelConfig) };
   }
 }
 
@@ -293,8 +304,8 @@ function migrateImage(config: PanelConfig): void {
   // In an Image panel this app only syncs what is drawn on the image, a setting of `imageMode`
   if (config.synchronize != undefined) {
     config.imageMode = {
-      ...(config.imageMode as PanelConfig),
       synchronize: config.synchronize,
+      ...(config.imageMode as PanelConfig),
     };
     delete config.synchronize;
   }
@@ -314,6 +325,9 @@ function migrateImage(config: PanelConfig): void {
     }));
   }
   delete imageMode.overlays;
+  if (_.some(imageMode.overlayTopics as unknown[], (overlay) => !_.isPlainObject(overlay))) {
+    imageMode.overlayTopics = objectsIn(imageMode.overlayTopics);
+  }
   for (const overlay of objectsIn(imageMode.overlayTopics)) {
     rename(overlay, "alphaMode", "pixelAlphaMode", { white: "white-transparent", alpha: "none" });
     if (overlay.blendMode === "normal") {

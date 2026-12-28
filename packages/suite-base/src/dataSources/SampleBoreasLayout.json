@@ -267,11 +267,11 @@
           "visible": true
         }
       },
+      "locationFixTopic": "/boreas/gps",
       "layers": {
         "map": {
           "layerId": "lichtblick.Map",
           "visible": true,
-          "locationTopic": "/boreas/gps",
           "layers": [
             {
               "id": "labels",
