@@ -5,12 +5,17 @@
 // by a relative path, which breaks under /<org>/. Redirect them to the app root with the same
 // query before workbox serves the app shell. packages/suite-web/.cloudflare/_redirects does the same on the
 // server for visits without an installed service worker.
+// A frame that asks for the app root goes to the embed page, as functions/index.ts does.
 self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate") {
     return;
   }
   const scope = new URL(self.registration.scope);
   const url = new URL(event.request.url);
+  if (event.request.destination === "iframe" && url.href.split(/[?#]/)[0] === scope.href) {
+    event.respondWith(Response.redirect(`${scope.href}embed${url.search}`, 302));
+    return;
+  }
   if (
     url.origin === scope.origin &&
     url.pathname.startsWith(scope.pathname) &&
