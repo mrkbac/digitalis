@@ -23,6 +23,15 @@ body {
   font-size: var(--font-base);
 }
 
+/* What the browser draws, e.g. the arrows of number fields */
+[data-color-mode="dark"] {
+  color-scheme: dark;
+}
+
+[data-color-mode="light"] {
+  color-scheme: light;
+}
+
 /* In a layer, so that the components' own box-sizing wins */
 @layer ui {
   *,
@@ -46,4 +55,14 @@ body {
 ::-webkit-scrollbar-thumb {
   border-radius: var(--radius-item);
   background: var(--action-focus);
+}
+
+/* Where the system picks the colors, a background no longer tells what is selected */
+@media (forced-colors: active) {
+  .ui-selected,
+  .ui-MenuItem[data-selected],
+  [role="option"][aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

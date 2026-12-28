@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
-import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 
 import { getPanelTypeFromId, PANEL_TITLE_CONFIG_KEY, validateLayoutData } from "./layout";
 import {
@@ -13,15 +12,17 @@ import {
   TemplateTopic,
   topicsWithMessages,
 } from "./layoutTemplates";
+import { getAllPanelIds, getLeafPanelIds, normalizeTabs } from "./tabLayout";
 
 function build(id: LayoutTemplateId, topics: TemplateTopic[], datatypes: RosDatatypes = new Map()) {
   const template = LAYOUT_TEMPLATES.find((tmpl) => tmpl.id === id)!;
   const result = template.build(topics, datatypes);
   validateLayoutData(result.data);
-  const ids = getPanelIds(result.data.layout);
   // Every panel in the tree has a config and vice versa.
-  expect(Object.keys(result.data.configById).sort()).toEqual([...ids].sort());
-  const panels = ids.map((panelId) => ({
+  expect(Object.keys(result.data.configById).sort()).toEqual(getAllPanelIds(result.data).sort());
+  // Shown the same right away as after it was stored
+  expect(getAllPanelIds(normalizeTabs(result.data))).toEqual(getAllPanelIds(result.data));
+  const panels = getLeafPanelIds(result.data).map((panelId) => ({
     type: getPanelTypeFromId(panelId),
     config: result.data.configById[panelId] as Record<string, unknown>,
   }));
@@ -282,9 +283,10 @@ describe("overview template", () => {
 
   it("has the same panel ids every time as an automatic layout", () => {
     const layout = () => automaticLayout([IMAGE, TF, ODOM], DATATYPES, { isLive: false });
-    expect(getPanelIds(layout().layout)).toEqual([
+    expect(getAllPanelIds(layout())).toEqual([
       "3D!auto1",
       "Image!auto1",
+      "Tab!auto1",
       "Plot!auto1",
       "Plot!auto2",
     ]);

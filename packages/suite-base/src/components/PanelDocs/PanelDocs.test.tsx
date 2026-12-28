@@ -22,7 +22,7 @@ import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 // The demo's workspace, reduced to the panel configs it would start with.
 vi.mock("@digitalis/suite-base/components/Embed/EmbeddedWorkspace", () => ({
   default: (props: EmbeddedWorkspaceProps) => (
-    <pre data-testid="demo-config">{JSON.stringify(props.layout.configById)}</pre>
+    <pre data-testid="demo-config">{JSON.stringify(props.layout!.configById)}</pre>
   ),
 }));
 

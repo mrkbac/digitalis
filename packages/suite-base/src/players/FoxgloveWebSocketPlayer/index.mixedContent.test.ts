@@ -55,4 +55,36 @@ describe("FoxgloveWebSocketPlayer from an https page", () => {
     });
     consoleError.mockRestore(); // the socket and player log the failure
   });
+
+  it("names the extension when a WebTransport link can't fall back to ws://", async () => {
+    vi.useFakeTimers();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    (global as { WebSocket?: unknown }).WebSocket = MockWebSocket;
+    vi.stubGlobal(
+      "WebTransport",
+      class {
+        public ready = Promise.reject(new Error("blocked"));
+        public close = vi.fn();
+      },
+    );
+    const states: PlayerState[] = [];
+    const player = new FoxgloveWebSocketPlayer({
+      url: `https://robot.example:8766/#sha256=${"ab".repeat(32)}`,
+      sourceId: "foxglove-websocket",
+    });
+    player.setListener(async (state) => {
+      states.push(state);
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    MockWebSocket.lastInstance!.onclose?.({ code: 1006, reason: "", wasClean: false });
+    await vi.advanceTimersByTimeAsync(0);
+    player.close();
+
+    const alert = states.at(-1)?.alerts?.[0];
+    expect(alert?.tip).toContain("https://robot.example:8766/ ");
+    expect(alert?.tip).toContain("proxy extension");
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    consoleError.mockRestore(); // the player logs the failures
+  });
 });

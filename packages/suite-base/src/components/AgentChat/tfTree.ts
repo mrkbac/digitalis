@@ -39,7 +39,7 @@ import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
-import { capText, optionalString, round, stringArg, stringList } from "./tools";
+import { capText, noDataError, optionalString, round, stringArg, stringList } from "./tools";
 
 /** Dynamic transforms are read this far back from the playhead, enough for their rate and age. */
 const DYNAMIC_WINDOW_S = 10;
@@ -273,7 +273,7 @@ export async function readTfTree(
   const liveHistory = !isRecordingSource(playerState.capabilities);
   const data = playerState.activeData;
   if (!data) {
-    throw new Error("No data source is open");
+    throw noDataError(playerState.presence);
   }
   const tfTopics = sortedTopics
     .filter((topic) => isTransformSchema(topic.schemaName))

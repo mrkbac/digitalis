@@ -29,6 +29,7 @@ import {
   useCurrentLayoutActions,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { useTimelineInteractionState } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
@@ -1082,6 +1083,51 @@ describe("Panel", () => {
       expect(screen.getByTestId("panel-id")).toBeInTheDocument();
       expect(screen.getByTestId("config-value")).toBeInTheDocument();
     });
+  });
+
+  it("keeps a pressed panel in a Tab focused when the browser then focuses the container around it", () => {
+    const Inner = Panel(
+      Object.assign(() => <canvas data-testid="canvas" />, {
+        panelType: "Inner",
+        defaultConfig: {},
+      }),
+    );
+    const Outer = Panel(
+      Object.assign(
+        () => (
+          <>
+            <button data-testid="tab" />
+            <div data-testid="container" tabIndex={-1}>
+              <Inner childId="Inner!a" />
+            </div>
+          </>
+        ),
+        { panelType: "Outer", defaultConfig: {} },
+      ),
+    );
+    let focused: string | undefined;
+    function FocusedPanel() {
+      focused = useTimelineInteractionState((store) => store.focusedPanelId);
+      return null;
+    }
+    render(
+      <PanelSetup>
+        <FocusedPanel />
+        <Outer childId="Outer!a" />
+      </PanelSetup>,
+    );
+
+    fireEvent.pointerDown(screen.getByTestId("canvas"));
+    act(() => {
+      screen.getByTestId("container").focus();
+    });
+    expect(focused).toBe("Inner!a");
+
+    // What belongs to the Tab itself still focuses it
+    act(() => {
+      screen.getByTestId("tab").focus();
+    });
+    expect(focused).toBe("Outer!a");
   });
 
   describe("Given a panel with selection functionality", () => {

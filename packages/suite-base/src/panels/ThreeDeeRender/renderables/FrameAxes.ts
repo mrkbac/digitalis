@@ -768,7 +768,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   /** Recorded transform (parent_T_child) at the current time, without any offset */
   #recorded(frame: CoordinateFrame | undefined): { position: Vec3; rotation: Quat } | undefined {
     const currentTime = this.renderer.currentTime;
-    if (!frame || !frame.findClosestTransforms(tempLower, tempUpper, currentTime, MAX_DURATION)) {
+    if (!(frame?.findClosestTransforms(tempLower, tempUpper, currentTime, MAX_DURATION) ?? false)) {
       return undefined;
     }
     // A preloaded history can hold transforms after currentTime too, so interpolate

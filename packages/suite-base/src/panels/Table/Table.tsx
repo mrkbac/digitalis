@@ -97,6 +97,8 @@ function Expander(info: Readonly<CellContext<TableFeatures, CellValue>>) {
 
 /** The most characters a double takes, such as -0.17388064033303088 */
 const MAX_NUMBER_LENGTH = 22;
+/** From this length on it is a measured value: the next one can take the most characters */
+const FULL_PRECISION_LENGTH = 15;
 
 /**
  * The length of the longest number each column has shown. A column keeps room for it: digits come
@@ -110,7 +112,9 @@ function growNumberLengths(
     for (const cell of row.getAllCells()) {
       const value: unknown = cell.getValue();
       if (typeof value === "number" || typeof value === "bigint") {
-        const length = Math.min(String(value).length, MAX_NUMBER_LENGTH);
+        const shown = String(value).length;
+        const isMeasured = shown >= FULL_PRECISION_LENGTH && !Number.isInteger(Number(value));
+        const length = isMeasured ? MAX_NUMBER_LENGTH : Math.min(shown, MAX_NUMBER_LENGTH);
         if (length > (lengths.get(cell.column.id) ?? 0)) {
           lengths.set(cell.column.id, length);
         }

@@ -120,7 +120,7 @@ export const THREE_DEE_SHORTCUTS = [
   },
 ] as const satisfies readonly KeyboardShortcut[];
 
-/** Display only: pan and zoom are handled by ImageMode, pixels by PixelReadout, the menu by PanelContextMenu. */
+/** Display only: pan and zoom (ImageMode) and the menu (PanelContextMenu). PixelReadout binds Escape. */
 export const IMAGE_SHORTCUTS = [
   {
     id: "image.pan",
@@ -140,13 +140,7 @@ export const IMAGE_SHORTCUTS = [
     keys: [],
     mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
   },
-  {
-    id: "image.readPixel",
-    titleKey: "imageReadPixel",
-    keys: [],
-    mouse: [{ action: "hover" }],
-  },
-  { id: "image.pinPixel", titleKey: "imagePinPixel", keys: [], mouse: [{ action: "click" }] },
+  { id: "image.stopReadingPixel", titleKey: "imageStopReadingPixel", keys: [{ key: "Escape" }] },
   { id: "image.dropTopic", titleKey: "imageDropTopic", keys: [], mouse: [{ action: "drop" }] },
   ...INSPECT_SHORTCUTS,
 ] as const satisfies readonly KeyboardShortcut[];

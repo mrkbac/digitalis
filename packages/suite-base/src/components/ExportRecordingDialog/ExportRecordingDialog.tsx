@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toNanoSec } from "@foxglove/rostime";
+import cx from "clsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -368,7 +369,7 @@ function ExportForm({
       <DialogContent className={classes.content}>
         <Stack className={classes.fill} gap={2}>
           {/* Aligned to the inputs' bottom edge, since this theme draws labels above them. */}
-          <Stack direction="row" gap={1.5} alignItems="flex-end">
+          <Stack direction="row" gap={1.5} alignItems="flex-end" flexWrap="wrap">
             {(["start", "end"] as const).map((which) => (
               <Tooltip key={which} title={t("timeInputHelp")} placement="top" enterDelay={600}>
                 <TextField
@@ -473,7 +474,7 @@ function ExportForm({
             </Typography>
           </Stack>
 
-          <TableContainer className={classes.fill}>
+          <TableContainer className={cx(classes.fill, classes.topics)}>
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>

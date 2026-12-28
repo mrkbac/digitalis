@@ -2,6 +2,8 @@
 
 import { Time } from "@foxglove/rostime";
 
+import type { EmbedKeybindings } from "@digitalis/suite-base/components/Embed/embedKeybindings";
+
 /**
  * The /embed page's side of the embed postMessage protocol. The host page drives it through the
  * published embed SDK (see embedProtocol.test.ts), so the message names and shapes are that SDK's.
@@ -11,9 +13,18 @@ type PlaybackOptions = { autoplay?: boolean; startTime?: Time | number };
 
 /** The sources this page opens; hosts may send other types, which it reports as unsupported. */
 export type EmbedDataSource =
-  | ({ type: "file"; file: File | File[] } & PlaybackOptions)
+  | ({ type: "file"; file: File | File[]; compare?: boolean } & PlaybackOptions)
   | ({ type: "remote-file"; urls: string[] } & PlaybackOptions)
-  | { type: "live"; protocol: string; url: string; transport?: string };
+  | {
+      type: "live";
+      protocol: string;
+      url: string;
+      /** "parent": the host page owns the connection and passes its frames through a port. */
+      transport?: string;
+    };
+
+/** The port to a connection the host page owns, sent next to the source it belongs to. */
+type EmbedParentTransport = { id: string; port: MessagePort };
 
 export type EmbedSidebars = { left?: "open" | "closed"; right?: "open" | "closed" };
 
@@ -31,25 +42,34 @@ export type EmbedCommand =
       type: "handshake-ack";
       payload: {
         initialDataSource?: EmbedDataSource;
+        initialParentTransport?: EmbedParentTransport;
         initialLayoutParams?: EmbedLayoutParams;
         initialSidebars?: EmbedSidebars;
+        initialKeybindingsConfig?: EmbedKeybindings;
       };
     }
-  | { type: "set-data-source"; payload: EmbedDataSource }
+  | {
+      type: "set-data-source";
+      payload: EmbedDataSource;
+      parentTransport?: EmbedParentTransport;
+    }
   | { type: "select-layout"; payload: EmbedLayoutParams }
   | { type: "set-layout"; payload: unknown }
   | { type: "get-layout" }
-  | { type: "set-keybinding-config" }
+  | { type: "set-keybinding-config"; payload: EmbedKeybindings }
   | { type: "seek-playback"; payload: Time }
   | { type: "start-playback" }
   | { type: "pause-playback" }
   | { type: "play-until"; payload: { time: Time } };
 
 export type EmbedHandlers = {
-  setDataSource: (source: EmbedDataSource) => void;
+  /** `parentPort` carries the connection of a live source with transport "parent". */
+  setDataSource: (source: EmbedDataSource, parentPort: MessagePort | undefined) => void;
   /** `origin` is the host page's, so hosts never share stored layouts. */
   selectLayout: (params: EmbedLayoutParams, origin: string) => void;
   setSidebars: (sidebars: EmbedSidebars) => void;
+  /** Replaces the host's earlier keys. */
+  setKeybindings: (keybindings: EmbedKeybindings) => void;
   getLayout: () => unknown;
   seek: (time: Time) => void;
   play: () => void;
@@ -58,7 +78,7 @@ export type EmbedHandlers = {
 };
 
 /** What the host's SDK may use: only features this page has. */
-const CAPABILITIES = ["initial-sidebars"];
+const CAPABILITIES = ["initial-sidebars", "parent-owned-live-transport"];
 
 /**
  * Talks to the host page: asks for its origin, then for the initial state, then answers commands.
@@ -84,6 +104,11 @@ export class EmbedChannel {
     this.#post({ type: "foxglove-error", payload: message });
   }
 
+  /** The user pressed a key that belongs to the host. */
+  public keybindingTriggered(keybindingId: string): void {
+    this.#post({ type: "foxglove-keybinding-triggered", payload: { keybindingId } });
+  }
+
   public handle = (event: MessageEvent<EmbedCommand>): void => {
     if (event.source !== this.#parent) {
       return;
@@ -102,7 +127,16 @@ export class EmbedChannel {
     const handlers = this.#handlers;
     switch (command.type) {
       case "handshake-ack": {
-        const { initialDataSource, initialLayoutParams, initialSidebars } = command.payload;
+        const {
+          initialDataSource,
+          initialParentTransport,
+          initialLayoutParams,
+          initialSidebars,
+          initialKeybindingsConfig,
+        } = command.payload;
+        if (initialKeybindingsConfig) {
+          handlers.setKeybindings(initialKeybindingsConfig);
+        }
         if (initialSidebars) {
           handlers.setSidebars(initialSidebars);
         }
@@ -110,13 +144,13 @@ export class EmbedChannel {
           handlers.selectLayout(initialLayoutParams, this.#origin);
         }
         if (initialDataSource) {
-          handlers.setDataSource(initialDataSource);
+          handlers.setDataSource(initialDataSource, initialParentTransport?.port);
         }
         this.#post({ type: "foxglove-handshake-complete" });
         break;
       }
       case "set-data-source":
-        handlers.setDataSource(command.payload);
+        handlers.setDataSource(command.payload, command.parentTransport?.port);
         break;
       case "select-layout":
         handlers.selectLayout(command.payload, this.#origin);
@@ -144,7 +178,7 @@ export class EmbedChannel {
         );
         break;
       case "set-keybinding-config":
-        this.error("Keybinding overrides are not supported");
+        handlers.setKeybindings(command.payload);
         break;
       // ponytail: other (experimental) commands are ignored; add them when a host needs one.
     }

@@ -9,6 +9,7 @@
 import { fromNanoSec } from "@foxglove/rostime";
 import { FrameTransform, FrameTransforms } from "@foxglove/schemas";
 import { BasicBuilder } from "@lichtblick/test-builders";
+import { produce } from "immer";
 import * as THREE from "three";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
@@ -281,6 +282,67 @@ describe("3D Renderer", () => {
     expect(renderer.getCameraState()!.distance).toBeCloseTo(55);
     renderer.dispose();
     vi.unstubAllGlobals();
+  });
+
+  it("marks the colors it picks for a scan as its own choice, not as an edit", async () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    await renderer.ready;
+    const configChange = vi.fn();
+    renderer.on("configChange", configChange);
+    const header = { seq: 0, stamp: { sec: 0, nsec: 0 }, frame_id: "lidar" };
+    const cloud = {
+      header,
+      height: 1,
+      width: 1,
+      is_bigendian: false,
+      point_step: 16,
+      row_step: 16,
+      is_dense: true,
+      fields: ["x", "y", "z", "intensity"].map((name, i) => ({
+        name,
+        offset: i * 4,
+        datatype: 7,
+        count: 1,
+      })),
+      data: new Uint8Array(16),
+    };
+    const scan = {
+      header,
+      angle_min: 0,
+      angle_max: 1,
+      angle_increment: 1,
+      time_increment: 0,
+      scan_time: 0,
+      range_min: 0,
+      range_max: 10,
+      ranges: [1, 2],
+      intensities: [1, 2],
+    };
+    for (const [topic, schemaName, message] of [
+      ["/cloud", "sensor_msgs/PointCloud2", cloud],
+      ["/scan", "sensor_msgs/LaserScan", scan],
+    ] as const) {
+      renderer.config = produce(renderer.config, (draft) => {
+        draft.topics[topic] = { visible: true };
+      });
+      configChange.mockClear();
+      for (const extension of renderer.sceneExtensions.values()) {
+        for (const entry of extension.getSubscriptions()) {
+          if (entry.type === "schema" && entry.schemaNames.has(schemaName)) {
+            entry.subscription.handler({
+              topic,
+              schemaName,
+              message,
+              receiveTime: { sec: 0, nsec: 0 },
+              sizeInBytes: 0,
+            } as never);
+          }
+        }
+      }
+      expect(renderer.config.topics[topic]).toMatchObject({ colorField: "intensity" });
+      expect(configChange.mock.calls).toEqual([[renderer, { isAutomatic: true }]]);
+    }
+    renderer.dispose();
   });
 
   describe("first view", () => {

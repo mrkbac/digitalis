@@ -11,3 +11,5 @@ cp index.html embed.html
 # Pages answers an unknown address with this page and status 404. Without it a file that is gone, e.g.
 # of an older build, gets index.html with status 200, which browsers and Cloudflare keep as the file.
 cp index.html 404.html
+# An unknown guide page shows the guide's overview
+cp docs/index.html docs/404.html
