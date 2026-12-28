@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  STEADY_DIGITS,
+  SteadyText,
+  steadyReading,
+} from "@digitalis/suite-base/panels/shared/steadyReading";
 import { useTheme } from "@digitalis/theme";
 
 import { getColorStops } from "./buildConicGradient";
-import { formatReading, toNumber, validLimits } from "./limits";
+import { gaugeReading, toNumber, validLimits } from "./limits";
 import { GaugeConfig } from "./types";
 
 const X0 = 20;
@@ -22,6 +27,7 @@ export function Slider({
   config: GaugeConfig;
   value: unknown;
 }): React.JSX.Element {
+  const [widest] = useState(() => ({ width: 0 }));
   const theme = useTheme();
   const { t } = useTranslation("gauge");
   const gradientId = useId();
@@ -38,13 +44,11 @@ export function Slider({
     : below || above
       ? theme.palette.error.main
       : theme.palette.text.primary;
-  const status = below
-    ? t("belowLimit")
-    : above
-      ? t("aboveLimit")
-      : `${(fraction * 100).toFixed(0)}%`;
+  const percent = steadyReading(fraction * 100, { min: 0, max: 100, decimals: 0, suffix: "%" });
+  const status = below ? t("belowLimit") : above ? t("aboveLimit") : percent.text;
   // The reading stays visible without valid limits; only the marker and status need them.
-  const readout = Number.isFinite(numericValue) ? formatReading(numericValue) : "—";
+  const { reading, scale } = gaugeReading(numericValue, limits, { maxWidth: 17, widest });
+  const readout = Number.isFinite(numericValue) ? reading.text : "—";
 
   return (
     <svg
@@ -67,12 +71,12 @@ export function Slider({
         y="32"
         textAnchor="middle"
         fill={color}
-        fontSize="28"
+        fontSize={28 * scale}
         fontWeight="600"
         letterSpacing="-0.5"
-        style={{ fontVariantNumeric: "tabular-nums" }}
+        style={STEADY_DIGITS}
       >
-        {readout}
+        {Number.isFinite(numericValue) ? <SteadyText as="tspan" reading={reading} /> : readout}
       </text>
       {hasValue && (
         <text
@@ -81,8 +85,9 @@ export function Slider({
           textAnchor="middle"
           fill={below || above ? color : theme.palette.text.secondary}
           fontSize="13"
+          style={STEADY_DIGITS}
         >
-          {status}
+          {below || above ? status : <SteadyText as="tspan" reading={percent} />}
         </text>
       )}
       <rect

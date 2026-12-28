@@ -15,7 +15,7 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
   }
   const extensions = (await list.json()) as { id: string; foxe?: string }[];
   const url = extensions.find((extension) => extension.id === id)?.foxe;
-  if (url == undefined || !url.startsWith("https://")) {
+  if (url?.startsWith("https://") !== true) {
     return new Response("Not in the marketplace", { status: 404 });
   }
   const file = await fetch(url);

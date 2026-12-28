@@ -99,6 +99,13 @@ export function formatBitRate(bitsPerSec: number): string {
   return `${(bitsPerSec / 1e3).toFixed(0)} kbps`;
 }
 
+function canMeasurePageMemory(): boolean {
+  return (
+    (performance as PerformanceWithMemory).measureUserAgentSpecificMemory != undefined &&
+    window.crossOriginIsolated
+  );
+}
+
 /**
  * Samples the message pipeline, the browser frame loop and memory every TICK_MS and returns the
  * accumulated stats. Re-renders the caller once per tick while it is shown.
@@ -177,7 +184,7 @@ function usePerformanceStats(): Stats {
     let pageMemoryTimer: ReturnType<typeof setTimeout> | undefined;
     // Needs cross-origin isolation; unavailable outside Chromium. A measurement can take longer
     // than the interval, so the next one is scheduled only after the previous one settles.
-    if (perf.measureUserAgentSpecificMemory && window.crossOriginIsolated) {
+    if (canMeasurePageMemory()) {
       const measure = () => {
         perf
           .measureUserAgentSpecificMemory?.()
@@ -407,8 +414,12 @@ function PlaybackPerformance(): ReactElement {
           ) : (
             <Row label="JS heap" values={["Not reported by this browser"]} />
           )}
-          {pageBytes != undefined && (
-            <Row label="Page and workers" values={[formatByteSize(pageBytes)]} />
+          {/* The first measurement takes seconds: the row is there from the start */}
+          {canMeasurePageMemory() && (
+            <Row
+              label="Page and workers"
+              values={[pageBytes != undefined ? formatByteSize(pageBytes) : DASH]}
+            />
           )}
         </Section>
 

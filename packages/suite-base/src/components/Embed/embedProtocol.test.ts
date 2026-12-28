@@ -4,7 +4,9 @@
 
 // The contract: the published embed SDK, unchanged, drives this page's side of the protocol.
 // Bump the pinned SDK version to check a new release.
-import { FoxgloveViewer } from "@foxglove/embed";
+import { FoxgloveViewer, type ParentTransportFactory } from "@foxglove/embed";
+
+import { createParentTransportBackend } from "@digitalis/suite-base/players/parentTransportBackend";
 
 import { EmbedChannel, EmbedCommand, EmbedHandlers } from "./embedProtocol";
 
@@ -93,12 +95,15 @@ describe("EmbedChannel with the embed SDK", () => {
 
     expect(viewer.getCapabilities()).toEqual({
       initialSidebars: "available",
-      parentOwnedLiveTransport: "unavailable",
+      parentOwnedLiveTransport: "available",
     });
-    expect(page.setDataSource).toHaveBeenCalledWith({
-      type: "remote-file",
-      urls: ["https://example.com/example.mcap"],
-    });
+    expect(page.setDataSource).toHaveBeenCalledWith(
+      {
+        type: "remote-file",
+        urls: ["https://example.com/example.mcap"],
+      },
+      undefined,
+    );
     expect(page.selectLayout).toHaveBeenCalledWith(
       { storageKey: "main", opaqueLayout: layout },
       HOST_ORIGIN,
@@ -126,15 +131,48 @@ describe("EmbedChannel with the embed SDK", () => {
     expect(page.play).toHaveBeenCalledTimes(1);
     expect(page.pause).toHaveBeenCalledTimes(1);
     expect(page.playUntil).toHaveBeenCalledWith({ sec: 7, nsec: 0 });
-    expect(page.setDataSource).toHaveBeenCalledWith({
-      type: "live",
-      protocol: "foxglove-websocket",
-      url: "ws://localhost:8765",
-    });
+    expect(page.setDataSource).toHaveBeenCalledWith(
+      {
+        type: "live",
+        protocol: "foxglove-websocket",
+        url: "ws://localhost:8765",
+      },
+      undefined,
+    );
     expect(page.selectLayout).toHaveBeenCalledWith(
       { storageKey: "main", opaqueLayout: { configById: {} }, force: true },
       HOST_ORIGIN,
     );
+  });
+
+  it("hands over the port of a connection the host owns", async () => {
+    const transport = vi.fn<ParentTransportFactory>(({ onOpen }) => {
+      onOpen("foxglove.sdk.v1");
+      return { send: vi.fn(), close: vi.fn() };
+    });
+    const source = { type: "live", protocol: "foxglove-websocket", url: "robot://demo" } as const;
+    const { viewer, page, start } = connect({ initialDataSource: { ...source, transport } });
+    await start();
+    viewer.setDataSource({ ...source, transport });
+    await settle();
+
+    expect(page.setDataSource).toHaveBeenCalledTimes(2);
+    for (const [given, port] of vi.mocked(page.setDataSource).mock.calls) {
+      expect(given).toEqual({ ...source, transport: "parent" });
+      expect(port).toBeInstanceOf(MessagePort);
+    }
+
+    // The SDK answers the port the way the player expects: the newest one connects
+    const port = vi.mocked(page.setDataSource).mock.lastCall![1]!;
+    const socket = createParentTransportBackend(port).open(source.url, ["foxglove.sdk.v1"]);
+    await new Promise<unknown>((resolve) => {
+      socket.onopen = resolve;
+    });
+    expect(socket.protocol).toBe("foxglove.sdk.v1");
+    expect(transport).toHaveBeenCalledWith(
+      expect.objectContaining({ url: source.url, protocols: ["foxglove.sdk.v1"] }),
+    );
+    viewer.destroy();
   });
 
   it("answers the host's layout request", async () => {
