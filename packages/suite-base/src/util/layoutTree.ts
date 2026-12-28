@@ -334,39 +334,24 @@ export function layoutsEqual(
   );
 }
 
-/**
- * `order` with `id` moved to `targetId`'s place, the movable entries in between moving over by one.
- * Entries `movable` rejects keep their places.
- */
-export function moveInOrder(
-  order: readonly string[],
-  id: string,
-  targetId: string,
-  movable: (id: string) => boolean = () => true,
-): string[] {
-  const slots = order.filter((other) => other === id || other === targetId || movable(other));
-  const moved = slots.filter((other) => other !== id);
-  moved.splice(slots.indexOf(targetId), 0, id);
-  let next = 0;
-  return order.map((other) => (slots.includes(other) ? moved[next++]! : other));
+/** `order` with `id` moved to `targetId`'s place, the entries in between moving over by one. */
+export function moveInOrder(order: readonly string[], id: string, targetId: string): string[] {
+  const moved = order.filter((other) => other !== id);
+  moved.splice(order.indexOf(targetId), 0, id);
+  return moved;
 }
 
 /**
- * `node` with `panelId` moved to `targetId`'s place in layout order, the movable panels in between
- * moving over by one (others, like a Tab panel among tiles, keep their places). Every group keeps
- * its place, size and number of panels; a group's shown tab stays the one at the same position.
+ * `node` with `panelId` moved to `targetId`'s place in layout order, the panels in between moving
+ * over by one. Every group keeps its place, size and number of panels; a group's shown tab stays
+ * the one at the same position.
  */
-export function movePanelInOrder(
-  node: LayoutNode,
-  panelId: string,
-  targetId: string,
-  movable?: (id: string) => boolean,
-): LayoutNode {
+export function movePanelInOrder(node: LayoutNode, panelId: string, targetId: string): LayoutNode {
   const ids = getPanelIds(node);
   if (!ids.includes(panelId) || !ids.includes(targetId) || panelId === targetId) {
     return node;
   }
-  const order = moveInOrder(ids, panelId, targetId, movable);
+  const order = moveInOrder(ids, panelId, targetId);
   let next = 0;
   return (
     mapGroups(node, (group) => {
