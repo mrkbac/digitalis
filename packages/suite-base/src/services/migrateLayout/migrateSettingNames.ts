@@ -189,9 +189,8 @@ function migrateSceneTopic(config: PanelConfig, name: string, topic: PanelConfig
     topic.colorMode = "colormap";
   }
   // `gradient` is what was in use, e.g. in a layout imported and edited before
-  topic.gradient ??= topic.colorGradient;
-  if (topic.gradient == undefined) {
-    delete topic.gradient;
+  if (topic.colorGradient != undefined) {
+    topic.gradient ??= topic.colorGradient;
   }
   delete topic.colorGradient;
   // Here a grid map without an elevation layer is flat
