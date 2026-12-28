@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import Logger from "@digitalis/log";
+import { base64Url } from "@digitalis/suite-base/util/base64Url";
 
 import {
   COMPACT_AT,
@@ -243,13 +244,6 @@ export async function getSpendable(apiKey: string): Promise<number | undefined> 
   return Math.min(total - used, typeof remaining === "number" ? remaining : Infinity);
 }
 
-function base64Url(bytes: ArrayBuffer | Uint8Array): string {
-  return btoa(String.fromCharCode(...new Uint8Array(bytes)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
 /**
  * Log in to OpenRouter in a popup (OAuth PKCE) and return a key for this user. The page and its
  * open recording stay as they are; nothing but the key comes back.
@@ -257,9 +251,8 @@ function base64Url(bytes: ArrayBuffer | Uint8Array): string {
 export async function login(): Promise<string> {
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const state = base64Url(crypto.getRandomValues(new Uint8Array(16)));
-  const challenge = base64Url(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
-  );
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const challenge = base64Url(new Uint8Array(digest));
   const callback = new URL(CALLBACK_PATH, document.baseURI);
   callback.searchParams.set("state", state);
   const authUrl = new URL("https://openrouter.ai/auth");

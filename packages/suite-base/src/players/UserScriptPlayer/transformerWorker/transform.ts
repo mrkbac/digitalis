@@ -39,15 +39,13 @@ import {
   ScriptData,
   ScriptDataTransformer,
 } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { hasTransformerErrors } from "@digitalis/suite-base/players/UserScriptPlayer/utils";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { TransformArgs } from "./types";
 import generatedTypesLibSrc from "./typescript/userUtils/generatedTypes.ts?raw";
-
-export const hasTransformerErrors = (scriptData: ScriptData): boolean =>
-  scriptData.diagnostics.some(({ severity }) => severity === DIAGNOSTIC_SEVERITY.Error);
 
 export const getInputTopics = (scriptData: ScriptData): ScriptData => {
   const { sourceFile, typeChecker } = scriptData;

@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, toNanoSec } from "@foxglove/rostime";
-import { NumericType, PackedElementField, PointCloud } from "@foxglove/schemas";
+import { NumericType, PointCloud } from "@foxglove/schemas";
 import * as THREE from "three/webgpu";
 
 import { SettingsTreeAction } from "@digitalis/suite";
@@ -27,7 +27,10 @@ import {
   updateDecayRing,
   isSameRecord,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointExtensionUtils";
-import { colorFieldComputedPrefix } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
+import {
+  colorFieldComputedPrefix,
+  isIntensityField,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 import {
   DEFAULT_DECAY_MAX_POINTS_MILLIONS,
   DEFAULT_POINT_SETTINGS,
@@ -61,6 +64,7 @@ import {
 } from "../ros";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose, Pose } from "../transforms";
+import { normalizePackedElementField } from "./FoxgloveGrid";
 import { ALL_SUPPORTED_IMAGE_SCHEMAS } from "./ImageMode/schemas";
 import { Images } from "./Images";
 import {
@@ -68,6 +72,7 @@ import {
   ColorConverter,
   colorHasTransparency,
   getColorConverter,
+  typicalRange,
 } from "./colorMode";
 import { DecayPointRing, type RingScanInfo } from "./pointClouds/DecayPointRing";
 import {
@@ -1178,6 +1183,18 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
           }
         }
       }
+      // With one end set, the typical range could lie on the wrong side of it
+      if (
+        settings.minValue == undefined &&
+        settings.maxValue == undefined &&
+        settings.colorField != undefined &&
+        isIntensityField(settings.colorField)
+      ) {
+        [minColorValue, maxColorValue] = typicalRange(values.subarray(0, pointCount)) ?? [
+          minColorValue,
+          maxColorValue,
+        ];
+      }
       minColorValue = settings.minValue ?? minColorValue;
       maxColorValue = settings.maxValue ?? maxColorValue;
 
@@ -1746,16 +1763,6 @@ function normalizePointField(field: PartialMessage<PointField> | undefined): Poi
     offset: field.offset ?? 0,
     datatype: field.datatype ?? PointFieldType.UNKNOWN,
     count: field.count ?? 0,
-  };
-}
-
-function normalizePackedElementField(
-  field: PartialMessage<PackedElementField> | undefined,
-): PackedElementField {
-  return {
-    name: field?.name ?? "",
-    offset: field?.offset ?? 0,
-    type: field?.type ?? 0,
   };
 }
 

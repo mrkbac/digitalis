@@ -55,10 +55,7 @@ export type PaletteOptions = {
     paper: string;
     menu: string;
   };
-  grey: Record<
-    50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | "A100" | "A200" | "A400" | "A700",
-    string
-  >;
+  grey: Record<50 | 200 | 300 | 400 | 700 | 800, string>;
 };
 
 /** Brand accent (buttons, links, focus, logo). Change this to rebrand. */
@@ -109,19 +106,11 @@ export const dark: PaletteOptions = {
   },
   grey: {
     50: "#0f0f11",
-    100: "#131315",
     200: "#171719",
     300: "#1d1d20",
     400: "#222225",
-    500: "#27272b",
-    600: "#2d2d32",
     700: "#35353b",
     800: "#3e3e45",
-    900: "#494951",
-    A100: "#2b2b30",
-    A200: "#5e606b",
-    A400: "#aeb0ba",
-    A700: "#d6d8e0",
   },
 };
 
@@ -165,18 +154,10 @@ export const light: PaletteOptions = {
   divider: "#dde0e6",
   grey: {
     50: "#fafafa",
-    100: "#f5f5f5",
     200: "#eeeeee",
     300: "#e0e0e0",
     400: "#bdbdbd",
-    500: "#9e9e9e",
-    600: "#757575",
     700: "#616161",
     800: "#424242",
-    900: "#212121",
-    A100: "#d5d5d5",
-    A200: "#aaaaaa",
-    A400: "#616161",
-    A700: "#303030",
   },
 };

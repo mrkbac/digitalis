@@ -4,6 +4,7 @@
 import { promiseTimeout } from "@digitalis/den/async";
 import { pushAll } from "@digitalis/den/collection";
 import { listLiveRecordings } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+import { entryToFile, readDirectoryEntries } from "@digitalis/suite-base/util/fileSystemEntries";
 import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 
 import type { PreviewFrame, Previews } from "./preview";
@@ -61,29 +62,14 @@ export async function listDirectory(
  * directory handle (e.g. some embedded ones) still allow this.
  */
 export async function listEntry(dir: FileSystemDirectoryEntry, prefix = ""): Promise<FolderFile[]> {
-  const reader = dir.createReader();
-  const entries: FileSystemEntry[] = [];
-  // readEntries returns the entries in batches, then an empty one.
-  for (;;) {
-    const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
-      reader.readEntries(resolve, reject);
-    });
-    if (batch.length === 0) {
-      break;
-    }
-    pushAll(entries, batch);
-  }
   const files: FolderFile[] = [];
-  for (const entry of entries) {
+  for (const entry of await readDirectoryEntries(dir)) {
     if (entry.isDirectory) {
       pushAll(files, await listEntry(entry as FileSystemDirectoryEntry, `${prefix}${entry.name}/`));
     } else if (isMcap(entry.name)) {
       files.push({
         path: `${prefix}${entry.name}`,
-        getFile: async () =>
-          await new Promise<File>((resolve, reject) => {
-            (entry as FileSystemFileEntry).file(resolve, reject);
-          }),
+        getFile: async () => await entryToFile(entry as FileSystemFileEntry),
       });
     }
   }

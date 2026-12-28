@@ -51,7 +51,7 @@
 }
 
 .helpTooltip {
-  max-width: 420px;
+  max-width: min(420px, var(--available-width));
 }
 
 .code {

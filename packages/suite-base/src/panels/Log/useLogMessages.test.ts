@@ -208,6 +208,28 @@ describe("useLogMessages", () => {
     ]);
   });
 
+  it("loads the other recording when the panel switches sides in a comparison", async () => {
+    withRange();
+    const { result, rerender } = renderHook(() => useLogMessages(SINGLE_TOPIC));
+    await act(async () => {
+      rangeIterators.get("/a")!([event(1, "/a"), event(2, "/a")]);
+      rangeIterators.get("/a")!("done");
+      await vi.runAllTimersAsync();
+    });
+
+    // Each side has its own reader; the player stays
+    const otherSide = withRange();
+    rerender();
+    expect(otherSide).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      rangeIterators.get("/a")!([event(7, "/a")]);
+      rangeIterators.get("/a")!("done");
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.items.map((m) => m.message)).toEqual(["/a@7"]);
+  });
+
   it("stops loading and reports the error when reading fails, and can retry", async () => {
     const subscribe = withRange();
     const { result } = renderHook(() => useLogMessages(SINGLE_TOPIC));

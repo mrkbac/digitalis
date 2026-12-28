@@ -690,9 +690,6 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.4)
-      '@types/stats.js':
-        specifier: 0.17.4
-        version: 0.17.4
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
@@ -807,9 +804,6 @@ importers:
       remark-gfm:
         specifier: 4.0.1
         version: 4.0.1(supports-color@10.2.2)
-      stats.js:
-        specifier: 0.17.0
-        version: 0.17.0
       storybook:
         specifier: 11.1.0
         version: 11.1.0(@types/react@19.3.4)(prettier@3.10.3)(react@19.3.1)
@@ -6003,9 +5997,6 @@ packages:
 
   spdx-satisfies@6.0.1:
     resolution: {integrity: sha512-j1+sFBqFNeTp6E0PP7EFGMguo63B0IY4kkK0YQ4RnFwGQ8/+mIctCZQmHc0swRN04WUpq3gfzP/pWp4EsCNnRQ==}
-
-  stats.js@0.17.0:
-    resolution: {integrity: sha512-hNKz8phvYLPEcRkeG1rsGmV5ChMjKDAWU7/OJJdDErPBNChQXxCo3WZurGpnWc6gZhAzEPFad1aVgyOANH1sMw==}
 
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
@@ -11894,8 +11885,6 @@ snapshots:
       spdx-compare: 1.0.0
       spdx-expression-parse: 3.0.1
       spdx-ranges: 2.1.1
-
-  stats.js@0.17.0: {}
 
   std-env@4.3.0: {}
 

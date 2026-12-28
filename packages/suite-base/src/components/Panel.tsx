@@ -81,7 +81,7 @@ import {
   isContainerPanel,
   isTabPanel,
 } from "@digitalis/suite-base/util/tabLayout";
-import { useTheme } from "@digitalis/theme";
+import { duration } from "@digitalis/theme";
 import { DeleteIcon, SplitColumnsIcon, SplitRowsIcon, TabIcon } from "@digitalis/theme/src/icons";
 
 const MAX_PANEL_LOGS = 1000;
@@ -165,7 +165,6 @@ export default function Panel<
       [addLog],
     );
     const { childId = FALLBACK_PANEL_ID, overrideConfig, ...otherProps } = props;
-    const theme = useTheme();
     const isMounted = useMountedState();
 
     const {
@@ -441,7 +440,7 @@ export default function Panel<
       isFullscreen: fullscreen,
       root: panelRootRef,
       // As long as the transition in PanelRoot
-      exitDuration: theme.transitions.duration.shorter,
+      exitDuration: duration.quick,
       onExited: () => {
         setHasFullscreenDescendant(false);
       },

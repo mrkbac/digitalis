@@ -3,7 +3,6 @@
 import { SvgIcon, type SvgIconProps } from "./SvgIcon";
 import {
   Activity,
-  AlarmClock,
   AlignEndVertical,
   AlignLeft,
   AlignStartVertical,
@@ -16,7 +15,6 @@ import {
   ArrowUpDown,
   ArrowUpLeft,
   ArrowUpToLine,
-  Bell,
   Bold,
   Bookmark,
   BookmarkPlus,
@@ -70,7 +68,6 @@ import {
   FileMusic,
   FileText,
   Film,
-  Fingerprint,
   Flag,
   Folder,
   FolderOpen,
@@ -83,7 +80,6 @@ import {
   Grip,
   GripVertical,
   Hash,
-  Heart,
   Hexagon,
   History,
   Image,
@@ -150,7 +146,6 @@ import {
   Server,
   Shapes,
   Share2,
-  ShoppingBag,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
@@ -208,7 +203,6 @@ export const AddImageIcon = /* @__PURE__ */ createIcon("AddImage", ImagePlus);
 export const AddPanelIcon = /* @__PURE__ */ createIcon("AddPanel", SquarePlus);
 export const AddPlaceIcon = /* @__PURE__ */ createIcon("AddPlace", MapPinPlus);
 export const AddToLibraryIcon = /* @__PURE__ */ createIcon("AddToLibrary", CopyPlus);
-export const AlarmIcon = /* @__PURE__ */ createIcon("Alarm", AlarmClock);
 export const AlignLeftIcon = /* @__PURE__ */ createIcon("AlignLeft", AlignStartVertical);
 export const AlignRightIcon = /* @__PURE__ */ createIcon("AlignRight", AlignEndVertical);
 export const AltitudeIcon = /* @__PURE__ */ createIcon("Altitude", MoveVertical);
@@ -260,7 +254,6 @@ export const ExpandMoreIcon = /* @__PURE__ */ createIcon("ExpandMore", ChevronDo
 export const ExtensionIcon = /* @__PURE__ */ createIcon("Extension", Puzzle);
 export const FileIcon = /* @__PURE__ */ createIcon("File", File);
 export const FilterIcon = /* @__PURE__ */ createIcon("Filter", ListFilter);
-export const FingerprintIcon = /* @__PURE__ */ createIcon("Fingerprint", Fingerprint);
 export const FitViewIcon = /* @__PURE__ */ createIcon("FitView", Scan);
 export const FlagIcon = /* @__PURE__ */ createIcon("Flag", Flag);
 export const FolderIcon = /* @__PURE__ */ createIcon("Folder", Folder);
@@ -270,7 +263,6 @@ export const FullscreenExitIcon = /* @__PURE__ */ createIcon("FullscreenExit", M
 export const GamepadIcon = /* @__PURE__ */ createIcon("Gamepad", Gamepad2);
 export const GridIcon = /* @__PURE__ */ createIcon("Grid", Grid3x3);
 export const HealthIcon = /* @__PURE__ */ createIcon("Health", Activity);
-export const HeartIcon = /* @__PURE__ */ createIcon("Heart", Heart);
 export const HelpIcon = /* @__PURE__ */ createIcon("Help", CircleQuestionMark);
 export const HexagonsIcon = /* @__PURE__ */ createIcon("Hexagons", Hexagon);
 export const HiddenIcon = /* @__PURE__ */ createIcon("Hidden", EyeOff);
@@ -293,7 +285,6 @@ export const LinkIcon = /* @__PURE__ */ createIcon("Link", Link);
 export const ListIcon = /* @__PURE__ */ createIcon("List", List);
 export const LogsIcon = /* @__PURE__ */ createIcon("Logs", ScrollText);
 export const MapIcon = /* @__PURE__ */ createIcon("Map", Map);
-export const MarketplaceIcon = /* @__PURE__ */ createIcon("Marketplace", ShoppingBag);
 export const MeasureIcon = /* @__PURE__ */ createIcon("Measure", Ruler);
 export const MedicalIcon = /* @__PURE__ */ createIcon("Medical", BriefcaseMedical);
 export const MenuIcon = /* @__PURE__ */ createIcon("Menu", Menu);
@@ -311,7 +302,6 @@ export const NetworkIcon = /* @__PURE__ */ createIcon("Network", Network);
 export const NorthWestIcon = /* @__PURE__ */ createIcon("NorthWest", ArrowUpLeft);
 export const NoteIcon = /* @__PURE__ */ createIcon("Note", StickyNote);
 export const NotesIcon = /* @__PURE__ */ createIcon("Notes", AlignLeft);
-export const NotificationsIcon = /* @__PURE__ */ createIcon("Notifications", Bell);
 export const NumberedListIcon = /* @__PURE__ */ createIcon("NumberedList", ListOrdered);
 export const OpenInBrowserIcon = /* @__PURE__ */ createIcon("OpenInBrowser", AppWindow);
 export const OpenInNewIcon = /* @__PURE__ */ createIcon("OpenInNew", SquareArrowOutUpRight);

@@ -954,7 +954,7 @@ export function RecordingInspector({
                       return (
                         <Fragment key={topic.name}>
                           <tr
-                            data-selected={selected === topic.name}
+                            data-expanded={selected === topic.name}
                             onContextMenu={(event) => {
                               event.preventDefault();
                               setTopicMenu({

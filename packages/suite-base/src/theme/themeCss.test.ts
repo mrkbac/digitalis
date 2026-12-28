@@ -62,7 +62,19 @@ function colors(mode: PaletteMode): string {
       : lighten(alpha(palette.divider, 1), 0.88),
     switchThumb: isDark ? grey[300] : "#fff",
   };
-  return [`  --mode: ${mode};`, ...variables(palette), ...variables(mixed)].join("\n");
+  // Only for the mixtures above
+  const {
+    hoverOpacity: _hover,
+    selectedOpacity: _selected,
+    focusOpacity: _focus,
+    activatedOpacity: _activated,
+    ...actionVariables
+  } = action;
+  return [
+    `  --mode: ${mode};`,
+    ...variables({ ...palette, action: actionVariables }),
+    ...variables(mixed),
+  ].join("\n");
 }
 
 const px = (values: Record<string, number>) =>
@@ -92,8 +104,6 @@ ${variables({ font: { ...fontSize, sans: fontSansSerif, mono: fontMonospace }, w
   --transition-hover: ${HOVER};
   /* Menus and popovers grow out of the control that opened them */
   --animation-pop-in: ui-pop-in var(--duration-base) var(--ease-out);
-  /* Dialogs have no control to grow from: they rise into place */
-  --animation-rise-in: ui-rise-in var(--duration-slow) var(--ease-out);
   /* An icon that takes the place of another, such as pause after play or the tick after a copy */
   --animation-swap-in: ui-swap-in var(--duration-base) var(--ease-out);
 }
@@ -101,7 +111,6 @@ ${variables({ font: { ...fontSize, sans: fontSansSerif, mono: fontMonospace }, w
 @media (prefers-reduced-motion: reduce) {
   :root {
     --animation-pop-in: none;
-    --animation-rise-in: none;
     --animation-swap-in: none;
   }
 }
@@ -110,13 +119,6 @@ ${variables({ font: { ...fontSize, sans: fontSansSerif, mono: fontMonospace }, w
 @keyframes ui-pop-in {
   from {
     scale: 0.96;
-  }
-}
-
-@keyframes ui-rise-in {
-  from {
-    scale: 0.97;
-    translate: 0 6px;
   }
 }
 
