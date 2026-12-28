@@ -13,24 +13,25 @@
  * Returns `data.length` if no start code is found.
  */
 export function findNextStartCode(data: Uint8Array, start: number): number {
-  let i = start;
-  while (i < data.length - 3) {
-    const isStartCode3Bytes = data[i + 0] === 0 && data[i + 1] === 0 && data[i + 2] === 1;
-    if (isStartCode3Bytes) {
-      return i;
+  const { length } = data;
+  // Look only at bytes that can be the final 1 of a start code: anything above 1 rules out the next
+  // two positions as well, so most of the frame is never read.
+  let i = start + 2;
+  while (i < length - 1) {
+    const byte = data[i]!;
+    if (byte === 0) {
+      i++;
+      continue;
     }
-    const isStartCode4Bytes =
-      i + 3 < data.length &&
-      data[i + 0] === 0 &&
-      data[i + 1] === 0 &&
-      data[i + 2] === 0 &&
-      data[i + 3] === 1;
-    if (isStartCode4Bytes) {
-      return i;
+    if (byte === 1 && data[i - 1] === 0 && data[i - 2] === 0) {
+      return i - 2 > start && data[i - 3] === 0 ? i - 3 : i - 2;
     }
-    i++;
+    i += 3;
   }
-  return data.length;
+  // A 4-byte start code at the very end still counts, a 3-byte one does not
+  return length - start >= 4 && annexBBoxSize(data.subarray(length - 4)) === 4
+    ? length - 4
+    : length;
 }
 
 /**

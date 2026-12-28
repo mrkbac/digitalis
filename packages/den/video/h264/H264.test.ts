@@ -42,6 +42,31 @@ describe("H264", () => {
     expect(findNextStartCode(NALU2, 15)).toBe(14);
   });
 
+  it("findNextStartCode agrees with a byte-by-byte search for every short input", () => {
+    const naiveSearch = (data: number[], start: number) => {
+      for (let i = start; i < data.length - 3; i++) {
+        const [a, b, c, d] = data.slice(i, i + 4);
+        if (a === 0 && b === 0 && (c === 1 || (c === 0 && d === 1))) {
+          return i;
+        }
+      }
+      return data.length;
+    };
+    // Bytes 0, 1 and 2 stand for every case the search tells apart
+    const mismatches: unknown[] = [];
+    for (let length = 0; length <= 8; length++) {
+      for (let n = 0; n < 3 ** length; n++) {
+        const data = Array.from({ length }, (_v, i) => Math.floor(n / 3 ** i) % 3);
+        for (let start = 0; start <= length + 1; start++) {
+          if (findNextStartCode(new Uint8Array(data), start) !== naiveSearch(data, start)) {
+            mismatches.push({ data, start });
+          }
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
   it("findNextStartCodeEnd", () => {
     const NALU1 = new Uint8Array([0x00, 0x00, 0x00, 0x01, 0x02, 0x03]);
 
