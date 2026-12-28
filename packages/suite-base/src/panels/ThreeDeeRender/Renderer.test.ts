@@ -12,6 +12,7 @@ import { BasicBuilder } from "@lichtblick/test-builders";
 import * as THREE from "three";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
+import * as THREE_WEBGPU from "three/webgpu";
 import type { Mock, MockInstance } from "vitest";
 import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
@@ -720,14 +721,9 @@ describe("3D Renderer", () => {
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
     const gl = renderer.gl as unknown as {
       _animation: { start(): void; stop: Mock };
-      _nodes: { nodeFrame: { update: Mock; frameId: number } };
-      info: { frame: number };
+      updateFrame: Mock;
     };
-    const { _animation: animation, _nodes: nodes } = gl;
-    const { nodeFrame } = nodes;
-    nodeFrame.update.mockImplementation(() => {
-      nodeFrame.frameId++;
-    });
+    const { _animation: animation, updateFrame } = gl;
     await renderer.ready;
     expect(animation.stop).toHaveBeenCalled();
 
@@ -735,14 +731,46 @@ describe("3D Renderer", () => {
     animation.start();
     animation.start();
     // Then: they reuse the current frame
-    expect(nodeFrame.update).not.toHaveBeenCalled();
+    expect(updateFrame).not.toHaveBeenCalled();
 
     // When: a frame is drawn
     renderer.animationFrame();
-    // Then: the node frame advances once, and GPU timings are keyed by it
-    expect(nodeFrame.update).toHaveBeenCalledTimes(1);
-    expect(gl.info.frame).toBe(nodeFrame.frameId);
+    // Then: the node frame advances once
+    expect(updateFrame).toHaveBeenCalledTimes(1);
     renderer.dispose();
+    visible.mockRestore();
+  });
+
+  it("measures the GPU time of one frame at a time while stats are shown", async () => {
+    // Given
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const begin = vi.spyOn(THREE_WEBGPU.GPUTimer.prototype, "begin").mockReturnValue(undefined);
+    const result = Promise.withResolvers<{ start: number; end: number; delta: number } | null>();
+    const end = vi.spyOn(THREE_WEBGPU.GPUTimer.prototype, "end").mockReturnValue(result.promise);
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    await renderer.ready;
+    renderer.animationFrame();
+    expect(begin).not.toHaveBeenCalled();
+
+    // When: stats are turned on and two frames are drawn before the first time is read back
+    renderer.updateConfig((draft) => {
+      draft.scene.enableStats = true;
+    });
+    renderer.animationFrame();
+    renderer.animationFrame();
+
+    // Then
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(renderer.gpuTimeMs).toBeUndefined();
+    result.resolve({ start: 1, end: 3.5, delta: 2.5 });
+    await vi.waitFor(() => {
+      expect(renderer.gpuTimeMs).toBe(2.5);
+    });
+    renderer.animationFrame();
+    expect(begin).toHaveBeenCalledTimes(2);
+    renderer.dispose();
+    vi.restoreAllMocks();
     visible.mockRestore();
   });
 
@@ -777,15 +805,11 @@ describe("3D Renderer", () => {
     const actual = await vi.importActual<typeof import("three/webgpu")>("three/webgpu");
     const proto = actual.WebGPURenderer.prototype;
     // Then: render() and compute() advance frames only through _animation.start(), which
-    // stopThreeAnimationLoop replaces; init() creates the animation and the node frame
+    // stopThreeAnimationLoop replaces; init() creates the animation
     expect(proto.render.toString()).toContain("this._animation.start()");
     expect(proto.compute.toString()).toContain("this._animation.start()");
     expect(proto.init.toString()).toContain("new Animation(");
-    // And: the frame advance we call instead moves the frame id
-    const nodeFrame = new actual.NodeFrame();
-    const before = nodeFrame.frameId;
-    nodeFrame.update();
-    expect(nodeFrame.frameId).toBe(before + 1);
+    expect(proto.updateFrame.toString()).toContain("this._animation.updateFrame(");
   });
 
   it("keeps rendering when three's animation internals are missing", () => {

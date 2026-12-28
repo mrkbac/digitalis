@@ -396,9 +396,8 @@ export class PointRaster {
     const splatRadius = passes?.splatRadius ?? uniform(0, "int");
     const splatR2 = passes?.splatR2 ?? uniform(0, "float");
     const square = passes?.square ?? uniform(0, "uint");
-    const capacity = points.capacity();
-    const positions = storage(points.positionAttribute(), "float", capacity * 3).toReadOnly();
-    const colors = storage(points.colorAttribute(), "uint", capacity).toReadOnly();
+    const positions = storage(points.positionAttribute(), "float").toReadOnly();
+    const colors = storage(points.colorAttribute(), "uint").toReadOnly();
     /** Point `i` in the set's space and its packed RGBA8 color */
     const fetch: PointSource =
       points.source() ??
@@ -415,12 +414,8 @@ export class PointRaster {
       });
     const slotAttribute = points.slotAttribute();
     const poseAttribute = points.poseAttribute();
-    const slots = slotAttribute
-      ? storage(slotAttribute, "uint", slotAttribute.count).toReadOnly()
-      : undefined;
-    const poses = poseAttribute
-      ? storage(poseAttribute, "vec4", poseAttribute.count).toReadOnly()
-      : undefined;
+    const slots = slotAttribute ? storage(slotAttribute, "uint").toReadOnly() : undefined;
+    const poses = poseAttribute ? storage(poseAttribute, "vec4").toReadOnly() : undefined;
     const { keys, colors: pixelColors, ids } = this.#screen;
     const projection = this.#projection;
     const width = this.#width;
@@ -588,7 +583,7 @@ export class PointRaster {
     index: Uint;
   } {
     const { keys, ids, colors: pixelColors } = this.#screen;
-    const info = storage(this.#setInfo, "uvec4", MAX_POINT_SETS).toReadOnly();
+    const info = storage(this.#setInfo, "uvec4").toReadOnly();
     const width = int(this.#width);
     const height = int(this.#height);
     const radius = this.#radius;
