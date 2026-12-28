@@ -21,6 +21,7 @@ import {
   ChangePanelLayoutPayload,
   ConfigsPayload,
   LayoutData,
+  MovePanelPayload,
   PanelsActions,
   SaveConfigsPayload,
   SaveFullConfigPayload,
@@ -29,12 +30,19 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { PanelConfig, PlaybackConfig } from "@digitalis/suite-base/types/panels";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
-import { getPanelIds, insertPanel, replacePanel } from "@digitalis/suite-base/util/layoutTree";
+import {
+  getPanelIds,
+  insertPanel,
+  movePanelInOrder,
+  replacePanel,
+} from "@digitalis/suite-base/util/layoutTree";
 import {
   collapseLeftTabPanels,
   findActiveTabTree,
   findLayoutTree,
+  getActiveTabIndex,
   getAllPanelIds,
+  getLeafPanelIds,
   getLayoutTree,
   getTabs,
   isContainerPanel,
@@ -273,6 +281,53 @@ function addPanel(
   return finish(setLayoutTree(removed, location, tree));
 }
 
+/**
+ * Move panel `id` to the place `targetId` has in the order of `getLeafPanelIds`, where a Tab or
+ * Stack panel can't be seen. Only `id` changes tabs, the panels in between stay in theirs.
+ */
+function movePanel(state: LayoutData, { id, targetId }: MovePanelPayload): LayoutData {
+  const source = findLayoutTree(state, id);
+  const target = findLayoutTree(state, targetId);
+  if (!source || !target || id === targetId) {
+    return state;
+  }
+  const from = source.location;
+  const to = target.location;
+  if (from.tabPanelId === to.tabPanelId) {
+    if (
+      from.tabPanelId == undefined ||
+      to.tabPanelId == undefined ||
+      from.tabIndex === to.tabIndex
+    ) {
+      const ids = getPanelIds(source.tree);
+      const [first, last] = [ids.indexOf(id), ids.indexOf(targetId)].sort((a, b) => a - b);
+      if (!ids.slice(first, last).some(isContainerPanel)) {
+        // The splits keep their places and sizes
+        return finish(setLayoutTree(state, from, movePanelInOrder(source.tree, id, targetId)));
+      }
+    } else if (getPanelIds(source.tree).length === 1 && getPanelIds(target.tree).length === 1) {
+      // Each fills its tab: move the tab, with its title
+      const config = state.configById[from.tabPanelId];
+      const tabs = getTabs(config);
+      const shown = tabs[getActiveTabIndex(config)]!;
+      tabs.splice(to.tabIndex, 0, ...tabs.splice(from.tabIndex, 1));
+      return {
+        ...state,
+        configById: {
+          ...state.configById,
+          [from.tabPanelId]: { ...config, tabs, activeTabIdx: tabs.indexOf(shown) },
+        },
+      };
+    }
+  }
+  const order = getLeafPanelIds(state);
+  return addPanel(state, {
+    id,
+    position: order.indexOf(id) < order.indexOf(targetId) ? "right" : "left",
+    targetPanelId: targetId,
+  });
+}
+
 /** Move `panelIds` into the group holding `targetPanelId` as tabs. */
 function groupPanels(
   panelsState: LayoutData,
@@ -296,7 +351,11 @@ function groupPanels(
 export default function (panelsState: Readonly<LayoutData>, action: PanelsActions): LayoutData {
   const result = reduce(panelsState, action);
   // Moving or closing panels collapses a Tab panel left with one tab; editing its tabs doesn't.
-  if (action.type !== "CLOSE_PANEL" && action.type !== "ADD_PANEL") {
+  if (
+    action.type !== "CLOSE_PANEL" &&
+    action.type !== "ADD_PANEL" &&
+    action.type !== "MOVE_PANEL"
+  ) {
     return result;
   }
   const collapsed = collapseLeftTabPanels(panelsState, result);
@@ -380,6 +439,9 @@ function reduce(panelsState: Readonly<LayoutData>, action: PanelsActions): Layou
 
     case "ADD_PANEL":
       return addPanel(panelsState, action.payload);
+
+    case "MOVE_PANEL":
+      return movePanel(panelsState, action.payload);
 
     case "GROUP_PANELS":
       return groupPanels(panelsState, action.payload.targetPanelId, action.payload.panelIds);

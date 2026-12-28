@@ -18,7 +18,7 @@ import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/a
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
-import { getTabs } from "@digitalis/suite-base/util/tabLayout";
+import { getAllPanelIds, getLeafPanelIds, getTabs } from "@digitalis/suite-base/util/tabLayout";
 
 import panelsReducer, { defaultPlaybackConfig } from "./reducers";
 
@@ -647,5 +647,111 @@ describe("Stack panel", () => {
     expect(result.layout).toEqual({ panels: ["Stack!s"] });
     const [item] = getTabs(result.configById["Stack!s"]);
     expect(getPanelIds(item?.layout).map(getPanelTypeFromId)).toEqual(["Tab"]);
+  });
+});
+
+describe("moving a panel in the order of all panels", () => {
+  const group = (id: string): LayoutNode => ({ panels: [id] });
+  const row = (...ids: string[]): LayoutNode => ({ direction: "row", children: ids.map(group) });
+  const state: LayoutData = {
+    ...emptyLayout,
+    layout: {
+      direction: "column",
+      children: [row("Plot!a", "Tab!t", "Plot!b"), row("Stack!s", "Plot!c")],
+      sizes: [30, 70],
+    },
+    configById: {
+      "Tab!t": {
+        activeTabIdx: 1,
+        tabs: [
+          { title: "One", layout: group("Map!1") },
+          { title: "Two", layout: group("Map!2") },
+          { title: "Empty" },
+          { title: "Pair", layout: row("Map!3", "Tab!inner") },
+        ],
+      },
+      "Tab!inner": {
+        activeTabIdx: 0,
+        tabs: [
+          { title: "In", layout: group("Image!1") },
+          { title: "Out", layout: group("Image!2") },
+        ],
+      },
+      "Stack!s": {
+        tabs: [
+          { title: "", layout: group("Gauge!1"), size: 200 },
+          { title: "", layout: group("Gauge!2") },
+        ],
+      },
+    },
+  };
+  const move = (from: LayoutData, id: string, targetId: string) =>
+    panelsReducer(from, { type: "MOVE_PANEL", payload: { id, targetId } });
+
+  it("puts any panel in the place of any other, losing none", () => {
+    const ids = getLeafPanelIds(state);
+    expect(ids).toHaveLength(10);
+    for (const [from, id] of ids.entries()) {
+      for (const [to, targetId] of ids.entries()) {
+        const expected = ids.filter((other) => other !== id);
+        expected.splice(to, 0, id);
+        expect(getLeafPanelIds(move(state, id, targetId)), `${from} to ${to}`).toEqual(expected);
+      }
+    }
+  });
+
+  it("takes only the moved panel into the other tab", () => {
+    const moved = move(state, "Plot!a", "Map!3");
+    expect(getPanelIds(moved.layout)).toEqual(["Tab!t", "Plot!b", "Stack!s", "Plot!c"]);
+    expect(
+      getTabs(moved.configById["Tab!t"]).map((tab) => [tab.title, getPanelIds(tab.layout)]),
+    ).toEqual([
+      ["One", ["Map!1"]],
+      ["Two", ["Map!2"]],
+      ["Empty", []],
+      ["Pair", ["Map!3", "Plot!a", "Tab!inner"]],
+    ]);
+  });
+
+  it("moves the whole tab, title and all, among tabs of one panel, and keeps the shown one", () => {
+    const moved = move(state, "Map!1", "Map!2");
+    const config = moved.configById["Tab!t"];
+    expect(getTabs(config).map((tab) => tab.title)).toEqual(["Two", "One", "Empty", "Pair"]);
+    expect(config?.activeTabIdx).toBe(0);
+    expect(getAllPanelIds(moved)).toHaveLength(getAllPanelIds(state).length);
+
+    const stack = move(state, "Gauge!2", "Gauge!1").configById["Stack!s"];
+    expect(getTabs(stack).map((tab) => [getPanelIds(tab.layout), tab.size])).toEqual([
+      [["Gauge!2"], undefined],
+      [["Gauge!1"], 200],
+    ]);
+  });
+
+  it("keeps the splits when no tabs are in between", () => {
+    const from: LayoutData = { ...emptyLayout, layout: fourPanels };
+    expect(move(from, "SecondPanel!2wydzut", "FourthPanel!abc").layout).toEqual({
+      ...fourPanels,
+      children: [
+        { panels: ["FirstPanel!34otwwt"] },
+        {
+          direction: "column",
+          children: [
+            {
+              direction: "row",
+              children: [{ panels: ["SecondPanel!2wydzut"] }, { panels: ["FourthPanel!abc"] }],
+              sizes: [50, 50],
+            },
+            { panels: ["ThirdPanel!ye6m1m"] },
+          ],
+          sizes: [50, 50],
+        },
+      ],
+    });
+  });
+
+  it("changes nothing for a panel that isn't in the layout, or moved onto itself", () => {
+    expect(move(state, "Plot!x", "Plot!a")).toBe(state);
+    expect(move(state, "Plot!a", "Plot!x")).toBe(state);
+    expect(move(state, "Plot!a", "Plot!a")).toBe(state);
   });
 });

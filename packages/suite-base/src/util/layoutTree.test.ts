@@ -197,17 +197,8 @@ describe("movePanelInOrder", () => {
 });
 
 describe("moveInOrder", () => {
-  it("moves over only the movable entries in between", () => {
-    expect(moveInOrder(["A!1", "Tab!t", "A!2"], "A!1", "A!2", (id) => id !== "Tab!t")).toEqual([
-      "A!2",
-      "Tab!t",
-      "A!1",
-    ]);
-    expect(moveInOrder(["A!1", "B!1", "A!2", "A!3"], "A!3", "A!1", (id) => id !== "B!1")).toEqual([
-      "A!3",
-      "B!1",
-      "A!1",
-      "A!2",
-    ]);
+  it("moves the entries in between over by one", () => {
+    expect(moveInOrder(["A", "B", "C", "D"], "A", "C")).toEqual(["B", "C", "A", "D"]);
+    expect(moveInOrder(["A", "B", "C", "D"], "D", "B")).toEqual(["A", "D", "B", "C"]);
   });
 });

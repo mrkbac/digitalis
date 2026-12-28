@@ -48,10 +48,18 @@ export const GRID_DEFAULTS: LayerSettingsGrid = {
   size: 10,
   divisions: 10,
   lineWidth: 1,
-  color: "#248eff",
+  color: undefined,
+  fadeOut: false,
   position: [0, 0, 0],
   rotation: [0, 0, 0],
 };
+
+/** What a grid added from now on starts with. Saved grids lack `fadeOut` and stay as they were. */
+export const NEW_GRID_SETTINGS = {
+  size: 100,
+  divisions: 100,
+  fadeOut: true,
+} satisfies Partial<LayerSettingsGrid>;
 
 export function gridSettingsNode(
   config: Partial<LayerSettingsGrid>,
@@ -103,7 +111,14 @@ export function gridSettingsNode(
         label: t("threeDee:color"),
         help: t("threeDee:gridColorHelp"),
         input: "rgba",
-        value: config.color ?? GRID_DEFAULTS.color,
+        value: config.color,
+        placeholder: t("threeDee:gridColorAuto"),
+      },
+      fadeOut: {
+        label: t("threeDee:gridFadeOut"),
+        help: t("threeDee:gridFadeOutHelp"),
+        input: "boolean",
+        value: config.fadeOut ?? GRID_DEFAULTS.fadeOut,
       },
       position: {
         label: t("threeDee:position"),
@@ -136,7 +151,7 @@ const URDF_DEFAULT_COLOR_STR = "#ffffff";
 const URDF_ROBOT_DEFAULTS = {
   controlMode: "transforms",
   opacity: 1,
-  showOutlines: true,
+  showOutlines: false,
   showAxis: false,
   axisScale: 1,
 } as const;

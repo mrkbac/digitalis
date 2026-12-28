@@ -564,32 +564,24 @@ describe("SinglePanelLayout", () => {
       expect(getPanelIds(savedLayout as never)).toEqual(["A!1", "A!2", "Tab!t"]);
     });
 
-    it("keeps the order over a tile of another container, and dims that tile", async () => {
-      await openOverview();
-      drag(0, 1, { release: false });
-      expect(ids()).toEqual(["A!2", "A!1", "B!1"]);
-      fireEvent.pointerMove(tiles()[1]!, { ...mouse, buttons: 1, ...at(2) });
-      expect(ids()).toEqual(["A!2", "A!1", "B!1"]);
-      expect(tiles()[2]!.className).toMatch(/tileUnavailable/);
-      expect(tiles()[0]!.className).not.toMatch(/tileUnavailable/);
-
-      fireEvent.pointerUp(tiles()[2]!, { ...mouse, ...at(2) });
-      expect(getPanelIds(savedLayout as never)).toEqual(["A!2", "A!1", "Tab!t"]);
-    });
-
-    it("keeps a tile of another container in place when dragging past it", async () => {
-      await openOverview(["A!1", "Tab!t", "A!2"]);
-      drag(0, 2, { release: false });
-      expect(ids()).toEqual(["A!2", "B!1", "A!1"]);
-      fireEvent.pointerUp(tiles()[2]!, { ...mouse, ...at(2) });
-      expect(getPanelIds(savedLayout as never)).toEqual(["A!2", "Tab!t", "A!1"]);
-      expect(ids()).toEqual(["A!2", "B!1", "A!1"]);
-    });
-
-    it("doesn't move a panel into another container", async () => {
+    it("moves a panel into and out of a tab", async () => {
       await openOverview();
       drag(0, 2); // A!1 onto B!1, which is inside the Tab panel
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!2", "Tab!t"]);
+      expect(ids()).toEqual(["A!2", "B!1", "A!1"]);
+
+      drag(2, 0);
       expect(getPanelIds(savedLayout as never)).toEqual(["A!1", "A!2", "Tab!t"]);
+      expect(ids()).toEqual(["A!1", "A!2", "B!1"]);
+    });
+
+    it("shifts a tile inside a tab when dragging past it", async () => {
+      await openOverview(["A!1", "Tab!t", "A!2"]);
+      drag(0, 2, { release: false });
+      expect(ids()).toEqual(["B!1", "A!2", "A!1"]);
+      fireEvent.pointerUp(tiles()[2]!, { ...mouse, ...at(2) });
+      expect(getPanelIds(savedLayout as never)).toEqual(["Tab!t", "A!2", "A!1"]);
+      expect(ids()).toEqual(["B!1", "A!2", "A!1"]);
     });
 
     it("drops nothing for a drag released outside, and the next click opens a tile", async () => {

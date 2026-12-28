@@ -9,7 +9,7 @@ import {
 } from "./layers";
 
 describe("URDF settings", () => {
-  it("gives a layout saved before the robot options the previous behavior", () => {
+  it("gives a layout saved without the robot options the defaults", () => {
     // Given a custom layer from an older layout
     const saved = { sourceType: "url" as const, url: "package://robot.urdf", label: "Robot" };
     // When
@@ -18,7 +18,7 @@ describe("URDF settings", () => {
     expect(fields.controlMode?.value).toBe("transforms");
     expect(fields.jointStatesTopic).toBeUndefined();
     expect(fields.opacity?.value).toBe(1);
-    expect(fields.showOutlines?.value).toBe(true);
+    expect(fields.showOutlines?.value).toBe(false);
     expect(fields.showAxis?.value).toBe(false);
     expect(fields.axisScale).toBeUndefined();
   });
