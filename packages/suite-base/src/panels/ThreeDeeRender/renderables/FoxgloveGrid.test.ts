@@ -218,6 +218,14 @@ describe("FoxgloveGrid", () => {
     expect([uniforms.minValue.value, uniforms.maxValue.value]).toEqual([min, max]);
   });
 
+  it("clears the error of a broken grid once a valid one arrives", () => {
+    const errorAt = () => renderer.settings.errors.errors.errorAtPath(["topics", TOPIC]);
+    receive({ ...makeGrid([0, 1, 2]), fields: [] });
+    expect(errorAt()).toMatch(/no fields/);
+    receive(makeGrid([0, 1, 2]));
+    expect(errorAt()).toBeUndefined();
+  });
+
   it("hides a grid wider than the GPU's texture limit with an error until the limit allows it", () => {
     const wide = makeGrid([]);
     wide.column_count = 9000;

@@ -678,6 +678,7 @@ export class FoxgloveGrid extends SceneExtension<FoxgloveGridRenderable> {
       return false;
     }
 
+    this.renderer.settings.errors.removeFromTopic(topic, INVALID_LICHTBLICK_GRID);
     return true;
   }
 
