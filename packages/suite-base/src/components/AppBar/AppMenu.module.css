@@ -11,7 +11,7 @@
 
   & kbd {
     font: inherit;
-    color: var(--text-disabled);
+    color: var(--text-secondary);
   }
 }
 

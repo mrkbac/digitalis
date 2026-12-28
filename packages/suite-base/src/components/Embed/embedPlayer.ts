@@ -11,7 +11,9 @@ import RemoteDataSourceFactory from "@digitalis/suite-base/dataSources/RemoteDat
 import Ros1LocalBagDataSourceFactory from "@digitalis/suite-base/dataSources/Ros1LocalBagDataSourceFactory";
 import Ros2LocalBagDataSourceFactory from "@digitalis/suite-base/dataSources/Ros2LocalBagDataSourceFactory";
 import RosbridgeDataSourceFactory from "@digitalis/suite-base/dataSources/RosbridgeDataSourceFactory";
+import { createParentTransportBackend } from "@digitalis/suite-base/players/parentTransportBackend";
 import { Player } from "@digitalis/suite-base/players/types";
+import { defaultCompareSides } from "@digitalis/suite-base/util/compareSides";
 import { extname } from "@digitalis/suite-base/util/path";
 
 const FILE_SOURCES: IDataSourceFactory[] = [
@@ -30,8 +32,14 @@ export function playbackOf(source: EmbedDataSource): { startTime?: Time; autopla
   return { startTime: typeof startTime === "number" ? fromSec(startTime) : startTime, autoplay };
 }
 
-/** The player for a host's data source, made by the app's own data sources. */
-export async function createEmbedPlayer(source: EmbedDataSource): Promise<Player | undefined> {
+/**
+ * The player for a host's data source, made by the app's own data sources. `parentPort` is the
+ * connection of a live source that the host page owns.
+ */
+export async function createEmbedPlayer(
+  source: EmbedDataSource,
+  parentPort?: MessagePort,
+): Promise<Player | undefined> {
   switch (source.type) {
     case "file": {
       const files = Array.isArray(source.file) ? source.file : [source.file];
@@ -43,13 +51,27 @@ export async function createEmbedPlayer(source: EmbedDataSource): Promise<Player
       if (files.length > 1 && factory.supportsMultiFile !== true) {
         throw new Error(`Only one "${extension}" file can be opened at a time`);
       }
-      return await factory.initialize({ files });
+      if (source.compare !== true) {
+        return await factory.initialize({ files });
+      }
+      if (files.length < 2 || factory.supportsCompare !== true) {
+        throw new Error("Comparing needs at least two files of a type that supports it");
+      }
+      return await factory.initialize({ files, compare: defaultCompareSides(files) });
     }
     case "remote-file":
       return await new RemoteDataSourceFactory().initialize({ urls: source.urls });
     case "live": {
       if (source.transport === "parent") {
-        throw new Error("Connections that the host page transports are not supported");
+        if (source.protocol !== "foxglove-websocket" || !parentPort) {
+          throw new Error(
+            "A connection owned by the host page needs the foxglove-websocket protocol and a transport",
+          );
+        }
+        return await new FoxgloveWebSocketDataSourceFactory().initialize({
+          params: { url: source.url },
+          transport: createParentTransportBackend(parentPort),
+        });
       }
       const factory =
         source.protocol === "rosbridge-websocket"

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ReactNode, useCallback, useMemo, useState } from "react";
+import { ReactNode, useCallback, useMemo } from "react";
 
 import { MessagePathStructureItem } from "@digitalis/message-path";
 import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
@@ -11,6 +11,7 @@ import ObjectSummary from "./ObjectSummary";
 import Value from "./Value";
 import { getStructureItemForPath, getValueActionForValue } from "./getValueActionForValue";
 import { UseValueRendererProps, ValueAction, ValueRendererFunction } from "./types";
+import { useHoverOrTap } from "./useHoverOrTap";
 import { getConstantNameByKeyPath, getValueLabels } from "./utils";
 
 function HoverArea({
@@ -18,20 +19,12 @@ function HoverArea({
   children,
 }: {
   className?: string;
-  children: (state: { isHovering: boolean }) => ReactNode;
+  children: (state: { isActive: boolean }) => ReactNode;
 }): React.JSX.Element {
-  const [isHovering, setIsHovering] = useState(false);
+  const { isActive, props } = useHoverOrTap();
   return (
-    <div
-      className={className}
-      onPointerEnter={() => {
-        setIsHovering(true);
-      }}
-      onPointerLeave={() => {
-        setIsHovering(false);
-      }}
-    >
-      {children({ isHovering })}
+    <div className={className} {...props}>
+      {children({ isActive })}
     </div>
   );
 }
@@ -58,10 +51,10 @@ export function useValueRenderer({
       ...keyPath: (number | string)[]
     ) => (
       <HoverArea className={hoverObserverClassName}>
-        {({ isHovering }) => {
+        {({ isActive }) => {
           const lastKeyPath = keyPath.at(-1) as number;
           let valueAction: ValueAction | undefined;
-          if (isHovering) {
+          if (isActive) {
             valueAction = getValueActionForValue(
               data[lastKeyPath],
               structureItem,

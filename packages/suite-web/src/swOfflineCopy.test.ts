@@ -6,6 +6,7 @@
 
 import { OFFLINE_COPY_CACHE_NAME, RUNTIME_CACHE_NAME } from "./assetCache";
 
+const BUILD_FILES = ["a.js", "b.js", "c.js"];
 const file = (name: string) => `https://example.com/${name}`;
 
 let isDiskFull: boolean;
@@ -47,7 +48,7 @@ describe("sw-offline-copy.js", () => {
       },
     });
     vi.stubGlobal("fetch", fetchMock);
-    Object.assign(self, { digitalisBuildFiles: ["a.js", "b.js", "c.js"] });
+    Object.assign(self, { digitalisBuildFiles: BUILD_FILES });
     // @ts-expect-error plain script without types
     await import("../public/sw-offline-copy.js");
   });
@@ -106,6 +107,20 @@ describe("sw-offline-copy.js", () => {
     await install();
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("downloads the new versions of the files in use without a full copy", async () => {
+    const [before, after] = ["0123456789abcdef", "fedcba9876543210"];
+    Object.assign(self, {
+      digitalisBuildFiles: ["12", "34", "56", "78"].map((id) => `${id}.${after}.js`),
+    });
+    stores.delete(OFFLINE_COPY_CACHE_NAME);
+    stores.set(RUNTIME_CACHE_NAME, new Set([file(`12.${before}.js`), file(`90.${before}.js`)]));
+
+    await install();
+
+    expect(fetchMock.mock.calls).toEqual([[file(`12.${after}.js`)]]);
+    Object.assign(self, { digitalisBuildFiles: BUILD_FILES });
   });
 
   it("fails the install when the connection is lost", async () => {

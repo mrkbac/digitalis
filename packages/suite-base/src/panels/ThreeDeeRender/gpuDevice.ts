@@ -39,8 +39,47 @@ async function requestDevice(): Promise<GPUDevice | undefined> {
       maxTextureDimension2D: adapter.limits.maxTextureDimension2D,
     },
   });
-  void device.lost.then(() => {
+  onGpuDeviceLost(device, () => {
     sharedDevice = undefined;
   });
   return device;
+}
+
+type Loss = { info?: GPUDeviceLostInfo; listeners: Set<(info: GPUDeviceLostInfo) => void> };
+
+const lossByDevice = new WeakMap<GPUDevice, Loss>();
+
+/**
+ * Calls `listener` when the device is lost, at once if it already is.
+ * @returns the function that stops listening
+ */
+export function onGpuDeviceLost(
+  device: GPUDevice,
+  listener: (info: GPUDeviceLostInfo) => void,
+): () => void {
+  let loss = lossByDevice.get(device);
+  if (!loss) {
+    const created: Loss = { listeners: new Set() };
+    loss = created;
+    lossByDevice.set(device, created);
+    void device.lost.then((info) => {
+      created.info = info;
+      for (const notify of created.listeners) {
+        notify(info);
+      }
+    });
+    // Every three.js renderer waits on the device's `lost`, and nothing can take that back: the
+    // shared device would keep each closed panel's renderer and page elements. It gets one that
+    // forgets who waits; its loss is reported through here instead.
+    Object.defineProperty(device, "lost", { value: { then: () => {} } });
+  }
+  const { info, listeners } = loss;
+  if (info) {
+    listener(info);
+    return () => {};
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }

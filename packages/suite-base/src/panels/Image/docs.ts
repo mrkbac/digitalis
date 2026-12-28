@@ -60,7 +60,7 @@ const docs: PanelDocs = {
       title: "Read a pixel's color or depth",
       intro: "One-channel images show the original number, not the color it is drawn with.",
       steps: [
-        "Pick a pixel in the image.",
+        "Open the menu on a pixel and choose **Read this pixel**.",
         "Play the recording to watch its value change.",
         "Close the readout to stop.",
       ],

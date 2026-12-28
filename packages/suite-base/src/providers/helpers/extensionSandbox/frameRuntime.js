@@ -730,7 +730,8 @@
   window.addEventListener(
     "message",
     (event) => {
-      if (event.source !== window.parent) {
+      // Not by its source: that stays the app's first window when the panel is in one of its own
+      if (event.origin !== document.body.dataset.appOrigin) {
         return;
       }
       event.stopImmediatePropagation();
