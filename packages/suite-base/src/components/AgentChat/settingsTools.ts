@@ -8,6 +8,7 @@ import {
   SettingsTreeNodeActionItem,
   SettingsTreeNodes,
 } from "@digitalis/suite";
+import { hasUnanswered } from "@digitalis/suite-base/providers/helpers/extensionSandbox/unansweredSettings";
 import delay from "@digitalis/suite-base/util/delay";
 
 /*
@@ -253,14 +254,18 @@ export function checkConfigChange(
   return { errors, added };
 }
 
-/** Waits until the panel redraws its settings after a change, or SETTLE_MS passes */
+/** Waits until the panel answers a change with new settings, or SETTLE_MS passes */
 export async function settledTree(
   getTree: () => Immutable<SettingsTree> | undefined,
   before: Immutable<SettingsTree> | undefined,
   signal?: AbortSignal,
 ): Promise<Immutable<SettingsTree> | undefined> {
   const deadline = Date.now() + SETTLE_MS;
-  while (getTree() === before && Date.now() < deadline && signal?.aborted !== true) {
+  const isWaiting = () => {
+    const tree = getTree();
+    return tree === before || (tree != undefined && hasUnanswered(tree));
+  };
+  while (isWaiting() && Date.now() < deadline && signal?.aborted !== true) {
     await delay(POLL_MS);
   }
   return getTree();

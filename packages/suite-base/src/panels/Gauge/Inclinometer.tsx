@@ -7,6 +7,11 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  STEADY_DIGITS,
+  SteadyText,
+  steadyReading,
+} from "@digitalis/suite-base/panels/shared/steadyReading";
 import { useTheme } from "@digitalis/theme";
 
 import { toNumber, validAngles } from "./limits";
@@ -43,6 +48,7 @@ export function Inclinometer({
   const degrees = angleUnit === "radians" ? (numericValue * 180) / Math.PI : numericValue;
   const hasValue = Number.isFinite(degrees) && validRange;
   const angle = hasValue ? Math.max(-range, Math.min(range, degrees)) : 0;
+  const reading = steadyReading(degrees, { min: -range, max: range, decimals: 1, suffix: "°" });
   const color = !hasValue
     ? theme.palette.text.disabled
     : Math.abs(degrees) >= criticalAngle
@@ -91,7 +97,7 @@ export function Inclinometer({
       width="100%"
       height="100%"
       role="img"
-      aria-label={`${label}: ${hasValue ? `${degrees.toFixed(1)}°` : "—"}${validRange ? "" : ` ${t("invalidAngles")}`}`}
+      aria-label={`${label}: ${hasValue ? reading.text : "—"}${validRange ? "" : ` ${t("invalidAngles")}`}`}
       style={{ color: theme.palette.text.primary, fontFamily: theme.typography.fontFamily }}
     >
       <defs>
@@ -107,9 +113,9 @@ export function Inclinometer({
         fontSize="30"
         fontWeight="600"
         letterSpacing="-0.5"
-        style={{ fontVariantNumeric: "tabular-nums" }}
+        style={STEADY_DIGITS}
       >
-        {hasValue ? `${degrees.toFixed(1)}°` : "—"}
+        {hasValue ? <SteadyText as="tspan" reading={reading} /> : "—"}
       </text>
       <g opacity={hasValue ? 1 : 0.4}>
         <circle cx="160" cy="150" r="99" fill={theme.palette.action.hover} />

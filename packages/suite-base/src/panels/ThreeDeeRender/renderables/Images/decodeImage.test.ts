@@ -382,7 +382,7 @@ describe("decodeRawImage", () => {
     const decode = (data: Uint8Array | Int8Array) => {
       const output = new Uint8ClampedArray(2 * 4);
       decodeRawImage(
-        createMockROSImage({ encoding, width: 2, height: 1, step: 4, data: data as Int8Array }),
+        createMockROSImage({ encoding, width: 2, height: 1, step: 4, data }),
         {},
         output,
       );

@@ -74,12 +74,15 @@ export function Gauge({ context }: GaugeProps): React.JSX.Element {
     onRender,
   });
 
+  // Another path or other limits start with a new text size
+  const key = `${config.path} ${config.minValue} ${config.maxValue}`;
+
   return (
     <ThemeProvider isDark={colorScheme === "dark"}>
       {config.style === "bar" ? (
-        <Slider config={config} value={state.latestMatchingQueriedData} />
+        <Slider key={key} config={config} value={state.latestMatchingQueriedData} />
       ) : config.style === "dial" ? (
-        <ArcGauge config={config} value={state.latestMatchingQueriedData} />
+        <ArcGauge key={key} config={config} value={state.latestMatchingQueriedData} />
       ) : (
         <Inclinometer config={config} value={state.latestMatchingQueriedData} />
       )}

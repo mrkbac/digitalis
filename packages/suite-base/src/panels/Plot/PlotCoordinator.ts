@@ -923,7 +923,10 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
     // Both fingers report their moves right before the next frame, one after the other. Waiting
     // for the frame draws them together.
-    this.pinchFrame ??= requestAnimationFrame(() => {
+    if (this.pinchFrame != undefined) {
+      return;
+    }
+    this.pinchFrame = requestAnimationFrame(() => {
       this.pinchFrame = undefined;
       // Another update may have taken them along
       if (this.updateAction.interactionEvents) {
