@@ -421,8 +421,8 @@ importers:
         specifier: 0.111.0
         version: 0.111.0
       '@foxglove/extension':
-        specifier: 3.6.0
-        version: 3.6.0
+        specifier: 3.8.2
+        version: 3.8.2
       '@foxglove/message-definition':
         specifier: 0.5.0
         version: 0.5.0
@@ -1687,8 +1687,8 @@ packages:
   '@foxglove/embed@0.111.0':
     resolution: {integrity: sha512-lYIN+O4cVRq6Q5CLHFm0dTfZW+YW50NHDhp1uZLotvN1UHNE9qcDZs8MCRqSl4yTZ7UjH/kou8atNHIElLoZpw==}
 
-  '@foxglove/extension@3.6.0':
-    resolution: {integrity: sha512-/Ct124FICMRZtjR3hFMxZRCl0cQxZfAEXAW8vdx28zRS14YMZ6SHLN2wVxWvs5GM3XTGsDV4Q4wjmC3xkljI1g==}
+  '@foxglove/extension@3.8.2':
+    resolution: {integrity: sha512-DodP/S05ReYab59VzzM96mEiwOg1tHk37hnqkW2D8L4nX8epSTj61Mtl4SLt+bHiRX4NGZQjj9whRnmznm1TsQ==}
 
   '@foxglove/message-definition@0.5.0':
     resolution: {integrity: sha512-B/2GvWn4wRSsPDywcmy6uNXgAfZRhiOAnmy3qAaS6MHVqiHQqs/RoDsoW6Gw9sXSweJpeH5qAqAihvm1pR9Thg==}
@@ -7772,7 +7772,7 @@ snapshots:
 
   '@foxglove/embed@0.111.0': {}
 
-  '@foxglove/extension@3.6.0': {}
+  '@foxglove/extension@3.8.2': {}
 
   '@foxglove/message-definition@0.5.0': {}
 
