@@ -39,6 +39,7 @@ import { UserScript } from "@digitalis/suite-base/types/panels";
 import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 import delay from "@digitalis/suite-base/util/delay";
+import { loadBasicDatatypes } from "@digitalis/suite-base/util/loadBasicDatatypes";
 
 import UserScriptPlayer from ".";
 import { DIAGNOSTIC_SEVERITY, ERROR_CODES, SOURCES } from "./constants";
@@ -49,6 +50,8 @@ vi.mock("./constants", async () => ({
   MAX_GLOBAL_BUFFER_SIZE: 5,
   TRANSFORM_BATCH_SIZE: 2,
 }));
+
+vi.mock("@digitalis/suite-base/util/loadBasicDatatypes", { spy: true });
 
 const nodeId = "nodeId";
 
@@ -174,6 +177,74 @@ UserScriptPlayer.CreateTransformWorker = () => {
 };
 
 describe("UserScriptPlayer", () => {
+  describe("basic datatypes", () => {
+    const listen = () => {
+      const fakePlayer = new FakePlayer();
+      const player = new UserScriptPlayer(fakePlayer, defaultUserScriptActions);
+      const states: PlayerState[] = [];
+      player.setListener(async (state) => {
+        states.push(state);
+      });
+      return { fakePlayer, states };
+    };
+
+    it("are in the first active state, however long they take to load", async () => {
+      const loading = Promise.withResolvers<RosDatatypes>();
+      vi.mocked(loadBasicDatatypes)
+        .mockReturnValueOnce(loading.promise)
+        .mockReturnValueOnce(loading.promise);
+      const { fakePlayer, states } = listen();
+
+      const emits = [
+        fakePlayer.emit({ activeData: { ...basicPlayerState, currentTime: { sec: 1, nsec: 0 } } }),
+        fakePlayer.emit({ activeData: { ...basicPlayerState, currentTime: { sec: 2, nsec: 0 } } }),
+      ];
+      await delay(0);
+      expect(states).toEqual([]);
+
+      loading.resolve(basicDatatypes);
+      await Promise.all(emits);
+      expect(states.map(({ activeData }) => activeData?.currentTime.sec)).toEqual([1, 2]);
+      expect(states[0]?.activeData?.datatypes).toEqual(basicDatatypes);
+    });
+
+    it("start no worker when the player is closed while they load", async () => {
+      const loading = Promise.withResolvers<RosDatatypes>();
+      vi.mocked(loadBasicDatatypes).mockReturnValueOnce(loading.promise);
+      const createWorker = vi.spyOn(UserScriptPlayer, "CreateTransformWorker");
+      const fakePlayer = new FakePlayer();
+      const player = new UserScriptPlayer(fakePlayer, defaultUserScriptActions);
+      const listener = vi.fn(async () => {});
+      player.setListener(listener);
+      void player.setUserScripts({
+        [nodeId]: { name: `${DEFAULT_STUDIO_SCRIPT_PREFIX}1`, sourceCode: nodeUserCode },
+      });
+
+      const emit = fakePlayer.emit({ activeData: basicPlayerState });
+      await delay(0);
+      player.close();
+      loading.resolve(basicDatatypes);
+      await emit;
+
+      expect(createWorker).not.toHaveBeenCalled();
+      expect(listener).not.toHaveBeenCalled();
+      createWorker.mockRestore();
+    });
+
+    it("show the data with an alert when they fail to load, and load with the next state", async () => {
+      vi.mocked(loadBasicDatatypes).mockRejectedValueOnce(new Error("Loading chunk failed"));
+      const { fakePlayer, states } = listen();
+
+      await fakePlayer.emit({ activeData: basicPlayerState });
+      expect(states[0]?.activeData).toEqual(basicPlayerState);
+      expect(states[0]?.alerts).toMatchObject([{ message: "Loading chunk failed" }]);
+
+      await fakePlayer.emit({ activeData: basicPlayerState });
+      expect(states[1]?.activeData?.datatypes).toEqual(basicDatatypes);
+      expect(states[1]?.alerts ?? []).toEqual([]);
+    });
+  });
+
   describe("default player behavior", () => {
     it("subscribes to underlying topics when node topics are subscribed", async () => {
       const fakePlayer = new FakePlayer();
