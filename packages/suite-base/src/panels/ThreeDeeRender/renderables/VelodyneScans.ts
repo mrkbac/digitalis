@@ -244,13 +244,16 @@ export class VelodyneScans extends SceneExtension<PointCloudHistoryRenderable> {
         autoSelectColorSettings(settings, fields, { supportsPackedRgbModes: false });
 
         // Update user settings with the newly selected color field
-        this.renderer.updateConfig((draft) => {
-          const updatedUserSettings = { ...userSettings };
-          updatedUserSettings.colorField = settings.colorField;
-          updatedUserSettings.colorMode = settings.colorMode;
-          updatedUserSettings.colorMap = settings.colorMap;
-          draft.topics[topic] = updatedUserSettings;
-        });
+        this.renderer.updateConfig(
+          (draft) => {
+            const updatedUserSettings = { ...userSettings };
+            updatedUserSettings.colorField = settings.colorField;
+            updatedUserSettings.colorMode = settings.colorMode;
+            updatedUserSettings.colorMap = settings.colorMap;
+            draft.topics[topic] = updatedUserSettings;
+          },
+          { isAutomatic: true },
+        );
       }
 
       const stixelMaterial = createStixelMaterial(settings);
