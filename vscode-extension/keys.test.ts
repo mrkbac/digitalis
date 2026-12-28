@@ -32,7 +32,7 @@ describe("keys handed to VS Code", () => {
     ["p", { ctrlKey: true }],
     ["w", { metaKey: true }],
     ["F1", {}],
-    ["z", { altKey: true }],
+    ["X", { ctrlKey: true, shiftKey: true }],
   ])("sends a shortcut the app doesn't use: %s %o", (key, options) => {
     press(key, options);
     expect(postMessage).toHaveBeenCalledExactlyOnceWith(
@@ -72,7 +72,16 @@ describe("keys handed to VS Code", () => {
     press("z", { altKey: true });
     release();
     release();
-    expect(postMessage).toHaveBeenCalledTimes(2);
+    const sent = postMessage.mock.calls.map(([{ unusedKey }]) => [
+      unusedKey.type,
+      unusedKey.init.key,
+    ]);
+    // Without its own press, VS Code would take the release for Alt alone and go to the menu bar
+    expect(sent.slice(0, 2)).toEqual([
+      ["keydown", "Alt"],
+      ["keydown", "z"],
+    ]);
+    expect(sent).toHaveLength(3);
     expect(postMessage).toHaveBeenLastCalledWith(
       { unusedKey: { type: "keyup", init: expect.objectContaining({ altKey: false }) } },
       "*",

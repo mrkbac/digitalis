@@ -6,7 +6,7 @@
 
 if (window.parent !== window) {
   // Select all, copy, paste, cut, undo and redo belong to the app
-  const EDITING = new Set(["a", "c", "v", "x", "y", "z"]);
+  const EDITING = /^([acvxyz]|shift\+[vz])$/;
   const MODIFIERS = new Set(["Alt", "Control", "Meta", "Shift"]);
   // Option types characters on a Mac
   const isMac = /mac/i.test(navigator.userAgent);
@@ -19,11 +19,10 @@ if (window.parent !== window) {
   };
 
   window.addEventListener("keydown", (event) => {
-    const { key, ctrlKey, metaKey, altKey } = event;
+    const { key, ctrlKey, metaKey, shiftKey, altKey } = event;
+    const isEditing = EDITING.test((shiftKey ? "shift+" : "") + key.toLowerCase());
     const isShortcut =
-      ((ctrlKey || metaKey) && !EDITING.has(key.toLowerCase())) ||
-      (altKey && !isMac) ||
-      /^F\d+$/.test(key);
+      ((ctrlKey || metaKey) && !isEditing) || (altKey && !isMac) || /^F\d+$/.test(key);
     // AltGr types characters, and is Ctrl+Alt on Windows
     if (!isShortcut || MODIFIERS.has(key) || event.getModifierState("AltGraph")) {
       return;
@@ -32,6 +31,11 @@ if (window.parent !== window) {
     setTimeout(() => {
       if (!event.defaultPrevented) {
         hasSentShortcut = true;
+        if (altKey) {
+          // Or VS Code takes the release for a press of Alt alone, which goes to the menu bar
+          const alt = { key: "Alt", code: "AltLeft", keyCode: 18 };
+          send("keydown", { ...alt, ctrlKey, metaKey, shiftKey, altKey });
+        }
         send("keydown", event);
       }
     });
