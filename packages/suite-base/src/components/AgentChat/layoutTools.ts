@@ -1139,8 +1139,15 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
   };
   /** What a tool changed can only be told from settings that are the panel's own */
   const waitForAnswer = async (id: string, signal: AbortSignal) => {
+    const layoutId = actions.getCurrentLayoutState().selectedLayout?.id;
     await settledTree(() => deps.getSettingsTree(id), deps.getSettingsTree(id), signal);
     signal.throwIfAborted();
+    if (
+      actions.getCurrentLayoutState().selectedLayout?.id !== layoutId ||
+      layoutData().configById[id] == undefined
+    ) {
+      throw new Error(`Nothing was changed: the layout changed while ${id} was being edited.`);
+    }
   };
 
   /** The panel's settings tree, or why there is none to change */

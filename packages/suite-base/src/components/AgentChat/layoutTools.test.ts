@@ -627,8 +627,12 @@ function fakePanel() {
     },
   });
   let tree = draw();
+  let layoutId = "l";
+  const openLayout = (id: string) => {
+    layoutId = id;
+  };
   const actions = {
-    getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
+    getCurrentLayoutState: () => ({ selectedLayout: { id: layoutId, data: layout } }),
     savePanelConfigs: vi.fn(
       ({ configs }: { configs: { config: Record<string, unknown>; override?: boolean }[] }) => {
         const [{ config: change, override = false }] = configs as [
@@ -674,7 +678,7 @@ function fakePanel() {
   const answer = () => {
     tree = draw();
   };
-  return { run, config, actions, tools, enterDistance, answer };
+  return { run, config, actions, tools, enterDistance, answer, openLayout };
 }
 
 describe("layouts", () => {
@@ -1011,7 +1015,7 @@ describe("changing panels through their settings", () => {
   it("tells the panel's answer from what the person is typing", async () => {
     vi.useFakeTimers();
     try {
-      const { run, config, enterDistance, answer } = fakePanel();
+      const { run, config, enterDistance, answer, openLayout } = fakePanel();
       // The distance goes back to the panel's own value while each tool waits
       enterDistance(21);
       const raw = run("update_panel_config", { panel_id: "3D!c", config: { unread: 1 } }).catch(
@@ -1033,6 +1037,29 @@ describe("changing panels through their settings", () => {
       answer();
       await vi.runAllTimersAsync();
       expect(await pressed).not.toContain("distance");
+
+      // The value to compare with is the panel's own, not the one being typed
+      enterDistance(99);
+      const refused = run("change_settings", {
+        panel_id: "3D!c",
+        changes: [{ path: ["view", "distance"], value: "99" }],
+      });
+      await vi.advanceTimersByTimeAsync(200);
+      answer();
+      await vi.runAllTimersAsync();
+      expect(await refused).toContain('["view","distance"] still shows 20');
+
+      // Another layout opens while the tool waits
+      enterDistance(21);
+      const late = run("update_panel_config", {
+        panel_id: "3D!c",
+        config: { distance: 40 },
+      }).catch((err: unknown) => err);
+      openLayout("other");
+      await vi.runAllTimersAsync();
+      expect(String(await late)).toContain("Nothing was changed");
+      expect(config().distance).toBe(20);
+      answer();
 
       // Typing goes on for longer than the tool waits
       const changed = run("change_settings", {
