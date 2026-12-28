@@ -388,14 +388,15 @@ export function decodeMono16(
   }
 }
 
-// Specialize the Bayer decode function to a certain encoding. For performance reasons, we use
-// new Function() -- this is about 20% faster than a switch statement and .bind().
-function makeSpecializedDecodeBayer(
-  tl: string,
-  tr: string,
-  bl: string,
-  br: string,
-): (
+/** A pixel of the 2x2 Bayer tile: top left, top right, bottom left or bottom right */
+type BayerTilePixel = "tl" | "tr" | "bl" | "br";
+
+function makeBayerDecoder(tile: {
+  r: BayerTilePixel;
+  g0: BayerTilePixel;
+  g1: BayerTilePixel;
+  b: BayerTilePixel;
+}): (
   data: Uint8Array,
   width: number,
   height: number,
@@ -416,59 +417,53 @@ function makeSpecializedDecodeBayer(
   //
   // We'll do something much simpler.  For each group of 2x2, we're replicate the R and B values for all pixels.
   // For the two row, we'll replicate G0 for the green channels, and replicate G1 for the bottom row.
-  // eslint-disable-next-line no-new-func, @typescript-eslint/no-implied-eval
-  return new Function(
-    "data",
-    "width",
-    "height",
-    "step",
-    "output",
-    /* js */ `
-  if (step < width) {
-    throw new Error(\`Bayer image row step (\${step}) must be at least width (\${width})\`);
-  }
-  for (let i = 0; i < height / 2; i++) {
-    let inIdx = i * 2 * step;
-    let outTopIdx = i * 2 * width * 4; // Addresses top row
-    let outBottomIdx = (i * 2 + 1) * width * 4; // Addresses bottom row
-    for (let j = 0; j < width / 2; j++) {
-      const tl = data[inIdx++];
-      const tr = data[inIdx++];
-      const bl = data[inIdx + step - 2];
-      const br = data[inIdx + step - 1];
-
-      const ${tl} = tl;
-      const ${tr} = tr;
-      const ${bl} = bl;
-      const ${br} = br;
-
-      // Top row
-      output[outTopIdx++] = r;
-      output[outTopIdx++] = g0;
-      output[outTopIdx++] = b;
-      output[outTopIdx++] = 255;
-
-      output[outTopIdx++] = r;
-      output[outTopIdx++] = g0;
-      output[outTopIdx++] = b;
-      output[outTopIdx++] = 255;
-
-      // Bottom row
-      output[outBottomIdx++] = r;
-      output[outBottomIdx++] = g1;
-      output[outBottomIdx++] = b;
-      output[outBottomIdx++] = 255;
-
-      output[outBottomIdx++] = r;
-      output[outBottomIdx++] = g1;
-      output[outBottomIdx++] = b;
-      output[outBottomIdx++] = 255;
+  return (data, width, height, step, output) => {
+    if (step < width) {
+      throw new Error(`Bayer image row step (${step}) must be at least width (${width})`);
     }
-  }`,
-  ) as ReturnType<typeof makeSpecializedDecodeBayer>;
+    const offsets = { tl: 0, tr: 1, bl: step, br: step + 1 };
+    const rOffset = offsets[tile.r];
+    const g0Offset = offsets[tile.g0];
+    const g1Offset = offsets[tile.g1];
+    const bOffset = offsets[tile.b];
+
+    for (let row = 0; row < height; row += 2) {
+      let inIdx = row * step;
+      let topIdx = row * width * 4;
+      let bottomIdx = topIdx + width * 4;
+      for (let col = 0; col < width; col += 2) {
+        const r = data[inIdx + rOffset]!;
+        const g0 = data[inIdx + g0Offset]!;
+        const g1 = data[inIdx + g1Offset]!;
+        const b = data[inIdx + bOffset]!;
+
+        output[topIdx] = r;
+        output[topIdx + 1] = g0;
+        output[topIdx + 2] = b;
+        output[topIdx + 3] = 255;
+        output[topIdx + 4] = r;
+        output[topIdx + 5] = g0;
+        output[topIdx + 6] = b;
+        output[topIdx + 7] = 255;
+
+        output[bottomIdx] = r;
+        output[bottomIdx + 1] = g1;
+        output[bottomIdx + 2] = b;
+        output[bottomIdx + 3] = 255;
+        output[bottomIdx + 4] = r;
+        output[bottomIdx + 5] = g1;
+        output[bottomIdx + 6] = b;
+        output[bottomIdx + 7] = 255;
+
+        inIdx += 2;
+        topIdx += 8;
+        bottomIdx += 8;
+      }
+    }
+  };
 }
 
-export const decodeBayerRGGB8 = makeSpecializedDecodeBayer("r", "g0", "g1", "b");
-export const decodeBayerBGGR8 = makeSpecializedDecodeBayer("b", "g0", "g1", "r");
-export const decodeBayerGBRG8 = makeSpecializedDecodeBayer("g0", "b", "r", "g1");
-export const decodeBayerGRBG8 = makeSpecializedDecodeBayer("g0", "r", "b", "g1");
+export const decodeBayerRGGB8 = makeBayerDecoder({ r: "tl", g0: "tr", g1: "bl", b: "br" });
+export const decodeBayerBGGR8 = makeBayerDecoder({ b: "tl", g0: "tr", g1: "bl", r: "br" });
+export const decodeBayerGBRG8 = makeBayerDecoder({ g0: "tl", b: "tr", r: "bl", g1: "br" });
+export const decodeBayerGRBG8 = makeBayerDecoder({ g0: "tl", r: "tr", b: "bl", g1: "br" });
