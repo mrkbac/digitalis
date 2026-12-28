@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useCreateFromTemplate } from "@digitalis/suite-base/components/LayoutTemplates";
+import { useShowOverview } from "@digitalis/suite-base/components/LayoutTemplates";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -40,7 +40,7 @@ export function useOfferOverview(): void {
   const { t } = useTranslation("layoutTemplates");
   const getPipeline = useMessagePipelineGetter();
   const { getCurrentLayoutState } = useCurrentLayoutActions();
-  const createFromTemplate = useCreateFromTemplate();
+  const showOverview = useShowOverview();
   const layoutId = useCurrentLayoutSelector(selectLoadedLayoutId);
   const playerId = useMessagePipeline(selectPlayerId);
   const isLive = useMessagePipeline(selectIsLive);
@@ -49,11 +49,11 @@ export function useOfferOverview(): void {
   const isOpen = hasTopics && (kind === "ready" || kind === "live");
 
   // A connection that comes back is not a new source
-  const offeredFor = useRef<string | undefined>(undefined);
+  const offeredFor = useRef(new Set<string>());
 
   useEffect(() => {
-    const key = JSON.stringify([playerId, layoutId]);
-    if (!isOpen || layoutId == undefined || offeredFor.current === key) {
+    const key = `${playerId} ${layoutId}`;
+    if (!isOpen || layoutId == undefined || offeredFor.current.has(key)) {
       return;
     }
     const timer = setTimeout(() => {
@@ -73,17 +73,17 @@ export function useOfferOverview(): void {
       ) {
         return;
       }
-      offeredFor.current = key;
+      const overview = OVERVIEW_TEMPLATE.build(topics, pipeline.datatypes, { isLive });
+      if (showsNothingFrom(overview.data, new Set(overview.topics), topics)) {
+        // It would show no more than this layout does
+        return;
+      }
+      offeredFor.current.add(key);
       offer(
         t("nothingShown"),
         t("showOverview"),
         () => {
-          void createFromTemplate({
-            template: OVERVIEW_TEMPLATE,
-            result: OVERVIEW_TEMPLATE.build(topics, pipeline.datatypes, {
-              isLive,
-            }),
-          });
+          void showOverview(overview);
         },
         OFFER_KEY,
       );
@@ -92,14 +92,5 @@ export function useOfferOverview(): void {
       clearTimeout(timer);
       closeToast(OFFER_KEY);
     };
-  }, [
-    createFromTemplate,
-    getCurrentLayoutState,
-    getPipeline,
-    isLive,
-    isOpen,
-    layoutId,
-    playerId,
-    t,
-  ]);
+  }, [getCurrentLayoutState, getPipeline, isLive, isOpen, layoutId, playerId, showOverview, t]);
 }
