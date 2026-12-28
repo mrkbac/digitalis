@@ -51,6 +51,14 @@ function readStored(key: string): LayoutData | undefined {
   }
 }
 
+function forget(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Storage is blocked: nothing was stored.
+  }
+}
+
 /**
  * The layout a host selects: the one it stored under `storageKey` before, unless forced. Undefined
  * without either, for panels that fit the data source.
@@ -243,7 +251,7 @@ export function EmbedPage(): React.JSX.Element {
           run: next,
           source,
           parentPort,
-          layout: layout ?? prev.layout,
+          layout: workspace ? layout : prev.layout,
         }));
       },
       selectLayout: (params, origin) => {
@@ -255,6 +263,9 @@ export function EmbedPage(): React.JSX.Element {
             workspace.setLayout(layout);
           } else {
             setShown((prev) => ({ ...prev, layout }));
+          }
+          if (!layout) {
+            forget(key); // forced, else there was nothing stored
           }
         } catch (error) {
           embed.error(error instanceof Error ? error.message : String(error));

@@ -56,6 +56,7 @@ describe("applyKeybindings", () => {
     const teleop = document.createElement("div");
     document.body.append(teleop);
     const keys: string[] = [];
+    teleop.dataset.panelId = "Teleop!a";
     teleop.addEventListener("keydown", (event) => keys.push(event.key));
     teleop.addEventListener("keyup", (event) => keys.push(`${event.key} up`));
     expect(press({ key: " ", code: "Space" }, teleop)).toBe(true);
@@ -64,6 +65,28 @@ describe("applyKeybindings", () => {
     press({ key: "p", code: "KeyP" }, teleop); // plays, and is no Space for the panel
     expect(keys).toEqual([" ", "w", "w up"]);
     expect(seen).toEqual(["w", " "]);
+  });
+
+  it("never takes a Teleop panel's stop keys, nor any key going up", () => {
+    const { actions } = setup({
+      custom: [
+        { id: "noop", binding: { key: " " } },
+        { id: "turbo", binding: { key: "w", modifiers: ["Shift"] } },
+      ],
+    });
+    const teleop = document.createElement("div");
+    teleop.dataset.panelId = "Teleop!a";
+    document.body.append(teleop);
+    const keys: string[] = [];
+    teleop.addEventListener("keydown", (event) => keys.push(event.key));
+    teleop.addEventListener("keyup", (event) => keys.push(`${event.key} up`));
+    press({ key: " ", code: "Space" }, teleop);
+    press({ key: "w", code: "KeyW" }, teleop);
+    press({ key: "W", code: "KeyW", shiftKey: true, repeat: true }, teleop);
+    teleop.dispatchEvent(new KeyboardEvent("keyup", { key: "W", code: "KeyW", bubbles: true }));
+    expect(keys).toEqual([" ", "w", "W up"]);
+    press({ key: " ", code: "Space" });
+    expect(actions.onCustom.mock.calls).toEqual([["noop"]]);
   });
 
   it("moves the 3D panel's keys inside it", () => {

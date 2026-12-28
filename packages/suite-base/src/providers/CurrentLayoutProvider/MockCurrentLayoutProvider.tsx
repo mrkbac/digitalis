@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import * as _ from "lodash-es";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { useShallowMemo } from "@digitalis/hooks";
@@ -107,17 +108,19 @@ export default function MockCurrentLayoutProvider({
       onAction?.(action);
       const { selectedLayout } = layoutStateRef.current;
       const data = selectedLayout?.data;
+      const next = data ? panelsReducer(data, action) : undefined;
       setLayoutState({
         ...layoutStateRef.current,
         selectedLayout: {
           ...selectedLayout,
           id: selectedLayout?.id ?? ("mock-id" as LayoutID),
-          data: data ? panelsReducer(data, action) : undefined,
+          data: next,
           // Until the first edit, like the real provider
           isAutomatic:
             selectedLayout?.isAutomatic === true &&
             (action.type === "SET_PLAYBACK_CONFIG" ||
-              (data != undefined && fillsDefaults(data, action))),
+              (data != undefined && fillsDefaults(data, action)) ||
+              _.isEqual(next, data)),
         },
       });
     },

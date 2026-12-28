@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { matchesCombo, type KeyCombo } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { TELEOP_SHORTCUTS } from "@digitalis/suite-base/panels/Teleop/shortcuts";
+import {
+  findShortcut,
+  matchesCombo,
+  type KeyCombo,
+} from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /** A key and the modifiers held with it, in the embed SDK's words. */
 type Binding = {
@@ -102,6 +107,12 @@ function isTyping(event: KeyboardEvent): boolean {
 const isInThreeDee = ({ target }: Event) =>
   target instanceof Element && target.closest('[data-panel-id^="3D!"]') != undefined;
 
+/** No host may take the keys that stop a robot from the Teleop panel that drives it. */
+const isEmergencyStop = (event: KeyboardEvent) =>
+  event.target instanceof Element &&
+  event.target.closest('[data-panel-id^="Teleop!"]') != undefined &&
+  findShortcut(TELEOP_SHORTCUTS, event)?.id === "teleop.stop";
+
 /** The press of a command's own key, as the viewer's shortcuts expect it. */
 function ownKeyPress(combo: KeyCombo, { repeat }: KeyboardEvent): KeyboardEvent {
   return new KeyboardEvent("keydown", {
@@ -125,8 +136,8 @@ export function unsupportedCommands({ overrides = [] }: EmbedKeybindings): strin
 /**
  * Applies a host's keys: its own keys are reported to it, and a command's new key is turned into the
  * key the viewer has for it. The command's old key then no longer reaches that command, but still
- * works for everything else, e.g. Space as the emergency stop of a Teleop panel. Returns a function
- * that ends it.
+ * works for everything else. Only presses are taken: a panel that acts while a key is held must always
+ * see it go up. Returns a function that ends it.
  */
 export function applyKeybindings(
   { overrides = [], custom = [] }: EmbedKeybindings,
@@ -137,8 +148,6 @@ export function applyKeybindings(
     return keys == undefined ? [] : [{ keys, binding, isThreeDee: isThreeDee(id) }];
   });
   const translated = new WeakSet<Event>();
-  /** The keys that are down and were taken from the page: it must not see them go up either. */
-  const taken = new Set<string>();
   let keyboard: KeyboardLayout | undefined;
   void (navigator as KeyboardNavigator).keyboard?.getLayoutMap?.().then(
     (layout) => {
@@ -150,7 +159,6 @@ export function applyKeybindings(
   const take = (event: KeyboardEvent) => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    taken.add(event.code);
   };
   const isOldKey = (event: KeyboardEvent, scope: "3d" | "document") =>
     remapped.some(
@@ -161,7 +169,7 @@ export function applyKeybindings(
     );
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (translated.has(event) || isTyping(event)) {
+    if (translated.has(event) || isTyping(event) || isEmergencyStop(event)) {
       return;
     }
     const own = custom.find(({ binding }) => matchesBinding(event, binding, keyboard));
@@ -192,12 +200,6 @@ export function applyKeybindings(
       take(event);
     }
   };
-  const onKeyUp = (event: KeyboardEvent) => {
-    if (taken.delete(event.code)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  };
   // Between the focused element, which may use the key itself, and the shortcuts on the document
   const onUnusedKeyDown = (event: KeyboardEvent) => {
     if (!translated.has(event) && isOldKey(event, "document")) {
@@ -205,11 +207,9 @@ export function applyKeybindings(
     }
   };
   window.addEventListener("keydown", onKeyDown, true);
-  window.addEventListener("keyup", onKeyUp, true);
   document.documentElement.addEventListener("keydown", onUnusedKeyDown);
   return () => {
     window.removeEventListener("keydown", onKeyDown, true);
-    window.removeEventListener("keyup", onKeyUp, true);
     document.documentElement.removeEventListener("keydown", onUnusedKeyDown);
   };
 }
