@@ -20,8 +20,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "clean": "node -e \"const fs = require('node:fs'); for (const p of fs.globSync(['.webpack', '*/.webpack', 'packages/*/.webpack', 'dist', 'packages/*/dist', 'packages/*/tsconfig.tsbuildinfo', 'storybook-screenshots', 'storybook-static', 'coverage'])) fs.rmSync(p, { recursive: true, force: true })\"",
-    "build:packages": "tsrs --build --builders 1 --verbose packages/*/tsconfig.json",
+    "clean": "node -e \"const fs = require('node:fs'); for (const p of fs.globSync(['.webpack', '*/.webpack', 'packages/*/.webpack', 'dist', 'packages/*/dist', '{.,.storybook,e2e,benchmark,benchmark/src,packages/*}/tsconfig.tsbuildinfo', 'storybook-screenshots', 'storybook-static', 'coverage'])) fs.rmSync(p, { recursive: true, force: true })\"",
     "web:build:dev": "rspack build --mode development --config packages/suite-web/rspack.config.ts",
     "web:build:prod": "rspack build --mode production --config packages/suite-web/rspack.config.ts && pnpm docs:build",
     "docs:build": "NODE_ENV=production DOCS_OUT=web/.webpack vitest run --project docs",
@@ -44,19 +43,19 @@
     "test:e2e:web": "playwright test --config=e2e/tests/web/playwright.config.ts --project=web-chromium",
     "test:e2e:web:browsers": "playwright test --config=e2e/tests/web/playwright.config.ts --project=web-firefox --project=web-webkit",
     "test:e2e:web:debug": "playwright test --config=e2e/tests/web/playwright.config.ts --project=web-chromium --debug",
-    "test:e2e:web:report": "playwright show-report e2e/tests/web/reports",
+    "test:e2e:web:report": "playwright show-report e2e/tests/reports/web",
     "test:e2e:web:smoke": "playwright test --config=e2e/tests/web/playwright.config.ts --project=web-chromium --grep @smoke",
     "test:e2e:summary": "node e2e/ci-helpers/generate-test-summary.ts",
     "perf:budget": "node --expose-gc ci/perf-budget.ts",
     "panel-thumbnails": "node ci/panel-thumbnails.ts",
     "storybook": "storybook dev --port 9009 --config-dir .storybook",
     "storybook:build": "storybook build --config-dir .storybook --stats-json",
-    "typecheck": "tsrs --build --builders 1 tsconfig.json benchmark/tsconfig.json benchmark/src/tsconfig.json"
+    "typecheck": "tsrs --build --builders 1 . .storybook benchmark benchmark/src e2e packages/*/tsconfig.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@digitalis/den": "workspace:*",
-    "@lichtblick/tsconfig": "1.1.2",
+    "@digitalis/mcap-core": "workspace:*",
     "@playwright/test": "1.65.2",
     "@rsbuild/core": "2.3.8",
     "@rspack/cli": "2.3.6",
@@ -65,6 +64,7 @@
     "@types/jsdom": "^30",
     "@types/node": "26.6.11",
     "@types/spdx-satisfies": "6.0.0",
+    "@types/wicg-file-system-access": "2023.10.7",
     "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "9.39.5",
@@ -79,7 +79,6 @@
     "spdx-satisfies": "6.0.1",
     "storybook": "10.6.8",
     "storybook-react-rsbuild": "3.6.4",
-    "tslib": "2.9.1",
     "tsrs": "7.1.0-rc.4",
     "typescript": "6.0.3",
     "vite": "8.4.1",

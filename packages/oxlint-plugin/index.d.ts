@@ -14,7 +14,6 @@ type RuleName =
   | "no-getters-setters"
   | "no-object-url"
   | "no-push-spread"
-  | "no-return-promise-resolve"
   | "strict-equality";
 
 declare const plugin: { meta: { name: string }; rules: Record<RuleName, Rule> };

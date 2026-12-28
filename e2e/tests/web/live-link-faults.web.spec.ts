@@ -73,7 +73,7 @@ const TOGGLE_BUDGET_MS = 500;
  */
 async function togglePlaybackMs(page: Page): Promise<number> {
   return await page.getByTestId("play-button").evaluate(
-    async (button) =>
+    async (button: HTMLElement) =>
       await new Promise<number>((resolve) => {
         const before = button.title;
         const start = performance.now();
