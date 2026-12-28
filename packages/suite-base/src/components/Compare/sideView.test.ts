@@ -54,6 +54,7 @@ function context(overrides: Partial<MessagePipelineContext> = {}): MessagePipeli
     fetchAsset: vi.fn(),
     pauseFrame: vi.fn(),
     getBatchIterator: vi.fn(),
+    getLastMessages: vi.fn(),
     getMessageAtTime: vi.fn(),
     ...overrides,
   };
@@ -145,6 +146,14 @@ describe("SideView", () => {
     expect(next.sortedTopics).toBe(first.sortedTopics);
     expect(next.setSubscriptions).toBe(first.setSubscriptions);
     expect(next.playerState).toBe(first.playerState);
+  });
+
+  it("hands out its side's last messages without the prefix", () => {
+    const getLastMessages = vi.fn((_id: string) => [event("/b/odom")]);
+    const mapped = view.mapPublic(context({ getLastMessages }));
+    const messages = mapped.getLastMessages("panel");
+    expect(getLastMessages).toHaveBeenCalledWith("panel@compare/b");
+    expect(messages.map(({ topic }) => topic)).toEqual(["/odom"]);
   });
 
   it("reads messages of its side at a time", async () => {

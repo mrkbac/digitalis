@@ -68,6 +68,7 @@ function setup({ messages, at, isPlaying = false, capabilities = [], onRead }: S
     playerState: { playerId: "1", capabilities, activeData },
     getInspectionIterator: iterate,
     getBatchIterator: () => undefined,
+    getLastMessages: () => [],
     getMessageAtTime: async () => undefined,
   } as unknown as MessagePipelineContext;
   const moves: string[] = [];
