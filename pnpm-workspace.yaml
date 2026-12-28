@@ -6,10 +6,12 @@ packages:
 # Don't install missing peers: the default would pull in webpack (we build with rspack).
 autoInstallPeers: false
 
-# esbuild (only used by Storybook) works without its postinstall check; listing it silences the
-# "ignored build scripts" warning.
-ignoredBuiltDependencies:
-  - esbuild
+# None of these needs its install script: esbuild (only used by Storybook) only checks itself, and
+# cbor-x and msgpackr run without their native add-ons.
+allowBuilds:
+  cbor-extract: false
+  esbuild: false
+  msgpackr-extract: false
 
 overrides:
   # Bundle one copy of each instead of two (both copies shipped in the web build):
@@ -33,3 +35,8 @@ minimumReleaseAge: 4320
 
 # Dependencies are pinned to exact versions; `pnpm add` should keep doing that.
 savePrefix: ""
+
+# Its agent skills would be copied into the repository
+permissions:
+  "@tanstack/react-table":
+    skills: false
