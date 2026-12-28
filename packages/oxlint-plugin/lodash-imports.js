@@ -7,6 +7,7 @@
 
 /**
  * Support renamed imports, e.g. return `"get"` for `import { get as lodashGet } from "lodash";`.
+ * @param {import("eslint").Scope.Variable} variable
  */
 function getImportedName(variable) {
   for (const def of variable.defs) {
@@ -23,6 +24,7 @@ const NAMESPACE = "_";
 
 /**
  * Replace `import { x } from "lodash";` with `import * as _ from "lodash-es";` and usage sites with `_.x`.
+ * @type {import("eslint").Rule.RuleModule}
  */
 module.exports = {
   meta: {

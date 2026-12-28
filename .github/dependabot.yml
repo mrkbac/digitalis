@@ -6,7 +6,8 @@ updates:
       # We found daily updates to be too noisy. They consumed too much CI time and engineer review
       # time relative to the benefit of being on such a bleeding edge.
       interval: monthly
-    # Same as minimumReleaseAge in pnpm-workspace.yaml. Security updates don't wait.
+    # Same as minimumReleaseAge in pnpm-workspace.yaml. Security updates come at once, but install
+    # only after an entry under minimumReleaseAgeExclude there.
     cooldown:
       default-days: 3
     open-pull-requests-limit: 10
