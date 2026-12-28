@@ -78,7 +78,10 @@ import {
   getPanelTypeFromId,
 } from "@digitalis/suite-base/util/layout";
 import { layoutsEqual } from "@digitalis/suite-base/util/layoutTree";
-import { observeContainerSize } from "@digitalis/suite-base/util/observeContainerSize";
+import {
+  layOutToContainer,
+  observeContainerSize,
+} from "@digitalis/suite-base/util/observeContainerSize";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 import ErrorBoundary from "./ErrorBoundary";
@@ -439,6 +442,11 @@ export function UnconnectedPanelLayout(props: Readonly<Props>): React.ReactEleme
 
   const showLayout = useCallback(
     (api: DockviewApi, newLayout: LayoutNode | undefined) => {
+      const element = rootRef.current?.querySelector<HTMLElement>(":scope > *");
+      if (element) {
+        // Before the new layout counts as shown: dockview reports this as a change of the old one
+        layOutToContainer(element, api);
+      }
       shownLayoutRef.current = newLayout;
       reapplyWhenSizedRef.current = api.width === 0 || api.height === 0;
       if (newLayout == undefined) {

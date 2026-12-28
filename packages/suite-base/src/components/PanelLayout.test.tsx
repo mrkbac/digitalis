@@ -77,6 +77,65 @@ describe("UnconnectedPanelLayout", () => {
     (console.error as Mock).mockRestore();
   });
 
+  it("has its size before its panels are drawn, also when it was empty before", async () => {
+    // A window of 800 by 600; the layout is hidden while it is empty, and sizes its grid by style
+    const isHidden = (element: HTMLElement) =>
+      element.closest('[style*="display: none"]') != undefined;
+    const sizeOf = (element: HTMLElement, style: "width" | "height", size: number) =>
+      isHidden(element)
+        ? 0
+        : element.classList.contains("dv-grid-view")
+          ? Number.parseInt(`0${element.style[style]}`, 10)
+          : size;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return sizeOf(this, "width", 800);
+    });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return sizeOf(this, "height", 600);
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return isHidden(this) ? null : document.body;
+    });
+    const onChange = vi.fn();
+    // Reports a size only later, maybe after the first paint
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        public observe() {}
+        public unobserve() {}
+        public disconnect() {}
+      },
+    );
+    const catalog = new MockPanelCatalog([
+      {
+        type: "sized",
+        title: "Sized",
+        module: async () => ({
+          default: Panel(
+            Object.assign(() => <div>Sized panel</div>, { panelType: "sized", defaultConfig: {} }),
+          ),
+        }),
+      },
+    ]);
+    const { container, rerender } = render(
+      <UnconnectedPanelLayout layout={undefined} onChange={onChange} />,
+      { wrapper: wrapperFor(catalog) },
+    );
+    rerender(<UnconnectedPanelLayout layout={{ panels: ["sized"] }} onChange={onChange} />);
+    await screen.findByText("Sized panel");
+    const { width, height } = container.querySelector<HTMLElement>(".dv-dockview")!.style;
+    expect([width, height]).toEqual(["800px", "600px"]);
+    expect(onChange).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it("observes the replacement Dockview after dismissing a layout error", async () => {
     // Given
     const cleanup = vi.fn();
