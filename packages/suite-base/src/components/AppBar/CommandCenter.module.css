@@ -6,7 +6,10 @@
   display: flex;
   align-items: center;
   height: 28px;
-  width: min(520px, 38vw);
+  /* Grows a little for a long name, such as a robot's address */
+  width: fit-content;
+  min-width: min(520px, 38vw);
+  max-width: min(620px, 44vw);
   margin: 1px;
   border-radius: var(--radius-sheet);
   background-color: var(--background-strip);

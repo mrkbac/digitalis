@@ -4,10 +4,16 @@
 // lists this build's lazy files. An update is applied when all windows are closed, which can be
 // while offline: a browser that has a full offline copy (src/offlineCopy.ts) gets the new build's
 // lazy files before the update counts as installed. Without that, the new version would start
-// offline but could not open a panel or a file.
+// offline but could not open a panel or a file. A browser without a full copy gets the new versions
+// of the scripts and styles it has used (other files have only a hash for a name).
 const FILES_CACHE = "lichtblick-assets"; // RUNTIME_CACHE_NAME in src/assetCache.ts
 const OFFLINE_COPY_CACHE = "digitalis-offline-copy"; // same name in src/assetCache.ts
 const PARALLEL_DOWNLOADS = 4;
+
+/** The URL without the content hash, which stays the same from build to build. */
+function withoutHash(url) {
+  return url.replace(/\.[0-9a-f]{16}(?=\.\w+$)/, "");
+}
 
 async function completeOfflineCopy() {
   // no active version: the first install, which must not download the whole app up front
@@ -20,11 +26,12 @@ async function completeOfflineCopy() {
   const cache = await caches.open(FILES_CACHE);
   const cached = new Set((await cache.keys()).map((request) => request.url));
   const files = self.digitalisBuildFiles.map((file) => new URL(file, self.registration.scope).href);
-  const missing = files.filter((url) => !cached.has(url));
+  let missing = files.filter((url) => !cached.has(url));
   // Versions before the mark have full copies without it, and a window may be about to set it.
   // Builds share most files, while a browser that only cached what it used has few of them.
   if (!(await caches.has(OFFLINE_COPY_CACHE)) && missing.length > files.length / 2) {
-    return;
+    const used = new Set([...cached].map(withoutHash));
+    missing = missing.filter((url) => used.has(withoutHash(url)));
   }
   const download = async () => {
     let url;

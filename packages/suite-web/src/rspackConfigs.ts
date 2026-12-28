@@ -127,8 +127,16 @@ function docsShell(productName: string) {
     <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
     <script>
       global = globalThis;
+      // The colors before the first paint, as PanelGuideSite picks them
+      let scheme;
+      try {
+        scheme = localStorage.getItem("panelGuide.colorScheme");
+      } catch {}
+      if (scheme !== "light" && (scheme === "dark" || matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.dataset.colorMode = "dark";
+      }
     </script>
-    <style>body { margin: 0; background: ${palette.light.background.default}; }</style>
+    <style>body { margin: 0; background: var(--background-default); }</style>
   </head>
   <body>
     <div id="root"><!--APP--></div>
