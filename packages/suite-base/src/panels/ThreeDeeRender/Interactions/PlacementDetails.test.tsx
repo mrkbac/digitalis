@@ -170,6 +170,50 @@ describe("<PlacementDetails />", () => {
     expect(screen.getByTestId("placement")).toHaveTextContent("Drawn in base_linkxyz-4.000");
   });
 
+  it("highlights what a step changed, but nothing during playback", () => {
+    const { drawFrame, renderer } = setup();
+    renderer.transformTree.addTransform(
+      "base_link",
+      "map",
+      1200n * MS,
+      new Transform([20.5, 0, 0], [0, 0, 0, 1]),
+    );
+    let now = 10_000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const moveTo = (time: bigint, restedMs: number) => {
+      now += restedMs;
+      renderer.currentTime = time * MS;
+      drawFrame();
+    };
+    drawFrame();
+    expect(screen.queryByTestId("placement-step")).toBeNull();
+
+    // The car moved on by 0.5 m, the object stayed where it was in the map
+    // A step forward may be played in several frames
+    moveTo(1150n, 1000);
+    moveTo(1200n, 16);
+    const step = screen.getByTestId("placement-step");
+    expect(step).toHaveTextContent(
+      "Compared with 100 ms earlier: moved 0.500 m, turned 0.00° Still the same message.",
+    );
+    const links = screen.getAllByRole("button", { name: "Samples of base_link in map" });
+    expect(links[0]).toHaveTextContent("no new sample");
+    expect(links[1]).toHaveTextContent("moved 0.500 m");
+    // Another frame at the same time, e.g. for a camera move, keeps the comparison
+    drawFrame();
+    expect(step).toHaveTextContent("100 ms earlier");
+
+    moveTo(1100n, 1000);
+    expect(screen.getByTestId("placement-step")).toHaveTextContent("100 ms later: moved 0.500 m");
+
+    moveTo(1150n, 1000);
+    moveTo(1900n, 16);
+    expect(screen.getByTestId("placement-step")).toHaveTextContent("800 ms earlier");
+    moveTo(2150n, 16);
+    expect(screen.queryByTestId("placement-step")).toBeNull();
+    clock.mockRestore();
+  });
+
   it("shows no message age for objects without a message", () => {
     const { drawFrame } = setup({ messageTime: -1n });
     drawFrame();
