@@ -822,6 +822,17 @@ describe("3D Renderer", () => {
     warn.mockRestore();
   });
 
+  it("leaves nothing of its panel on three's renderer, which outlives it", () => {
+    // Given
+    const [first, second] = [1, 2].map(() => ({ start: () => {}, stop: () => {} }));
+    // When
+    for (const animation of [first, second]) {
+      stopThreeAnimationLoop({ _animation: animation } as unknown as THREE_WEBGPU.WebGPURenderer);
+    }
+    // Then: the replacement is shared, so it can't reach the renderer that installed it
+    expect(first!.start).toBe(second!.start);
+  });
+
   it("draws when the panel document is visible while the opener is hidden", async () => {
     // Given
     const iframe = document.createElement("iframe");
