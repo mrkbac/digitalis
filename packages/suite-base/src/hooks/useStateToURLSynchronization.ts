@@ -30,6 +30,9 @@ import {
 
 const selectCanSeek = (ctx: MessagePipelineContext) =>
   isRecordingSource(ctx.playerState.capabilities);
+/** Live sources don't put their time in the URL: undefined for them, so it doesn't change. */
+const selectSeekableTime = (ctx: MessagePipelineContext) =>
+  selectCanSeek(ctx) ? selectCurrentTime(ctx) : undefined;
 const selectUrlState = (ctx: MessagePipelineContext) => ctx.playerState.urlState;
 const selectCompareSides = (ctx: MessagePipelineContext) =>
   ctx.playerState.activeData?.compareSides;
@@ -81,7 +84,7 @@ export function useStateToURLSynchronization(): void {
   const stablePlayerUrlState = useDeepMemo(playerUrlState);
   const compareSides = useMessagePipeline(selectCompareSides);
   const canSeek = useMessagePipeline(selectCanSeek);
-  const currentTime = useMessagePipeline(selectCurrentTime);
+  const currentTime = useMessagePipeline(selectSeekableTime);
   const [debouncedCurrentTime] = useDebounce(currentTime, 500, {
     maxWait: 500,
   });

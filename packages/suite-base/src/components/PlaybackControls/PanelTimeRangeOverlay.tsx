@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { subtract, toSec } from "@foxglove/rostime";
 import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
+import {
+  MessagePipelineContext,
+  useMessagePipeline,
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   LayoutState,
   useCurrentLayoutSelector,
@@ -27,14 +32,13 @@ const useStyles = makeStyles()((theme) => ({
 const selectFocusedPanelId = (store: TimelineInteractionStateStore) => store.focusedPanelId;
 const selectFocusedRange = (store: TimelineInteractionStateStore) =>
   store.focusedPanelId == undefined ? undefined : store.panelTimeRanges.get(store.focusedPanelId);
+const selectDuration = ({ playerState: { activeData } }: MessagePipelineContext) =>
+  activeData ? toSec(subtract(activeData.endTime, activeData.startTime)) : 0;
 const selectLayoutData = (state: LayoutState) => state.selectedLayout?.data;
 
-export function PanelTimeRangeOverlay({
-  duration,
-}: {
-  duration: number;
-}): React.JSX.Element | null {
+export function PanelTimeRangeOverlay(): React.JSX.Element | null {
   const { classes } = useStyles();
+  const duration = useMessagePipeline(selectDuration);
   const focusedPanelId = useTimelineInteractionState(selectFocusedPanelId);
   const range = useTimelineInteractionState(selectFocusedRange);
   const layoutData = useCurrentLayoutSelector(selectLayoutData);

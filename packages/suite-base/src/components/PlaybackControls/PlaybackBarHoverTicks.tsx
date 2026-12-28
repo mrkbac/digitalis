@@ -96,24 +96,32 @@ export default function PlaybackBarHoverTicks(props: Props): React.JSX.Element {
   // Hover time is only displayed when the hover value originates from other components
   const displayHoverTime = hoverValue != undefined && hoverValue.componentId !== componentId;
 
+  // The same element between live updates, which change the bounds: the tooltip doesn't render again
+  const tick = useMemo(
+    () => (
+      <Tooltip
+        arrow
+        classes={{ popper: classes.tooltip }}
+        placement="top"
+        disableFocusListener
+        disableHoverListener
+        disableTouchListener
+        disableInteractive
+        slotProps={{ transition: { timeout: 0 } }}
+        open={displayHoverTime}
+        title={<div className={classes.time}>{hoverTimeDisplay}</div>}
+      >
+        <div className={classes.tick} />
+      </Tooltip>
+    ),
+    [classes, displayHoverTime, hoverTimeDisplay],
+  );
+
   return (
     <Stack ref={ref} flex="auto">
       {scaleBounds && (
         <HoverBar componentId={componentId} scales={scaleBounds} isPlaybackSeconds>
-          <Tooltip
-            arrow
-            classes={{ popper: classes.tooltip }}
-            placement="top"
-            disableFocusListener
-            disableHoverListener
-            disableTouchListener
-            disableInteractive
-            slotProps={{ transition: { timeout: 0 } }}
-            open={displayHoverTime}
-            title={<div className={classes.time}>{hoverTimeDisplay}</div>}
-          >
-            <div className={classes.tick} />
-          </Tooltip>
+          {tick}
         </HoverBar>
       )}
     </Stack>
