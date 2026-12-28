@@ -8,7 +8,10 @@ import { useContext } from "react";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
-import { TimelineInteractionStateContext } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import {
+  EVENTS_STEP_ID,
+  TimelineInteractionStateContext,
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
@@ -92,7 +95,7 @@ describe("useStepTopic", () => {
 
   it("steps by a panel's own moments before its topic, and keeps a pinned panel's", () => {
     const result = setup();
-    const moments = { label: "/robot.mode", find: async () => undefined };
+    const moments = { kind: "changes" as const, label: "/robot.mode", find: async () => undefined };
     act(() => {
       result.current.store.setPanelStepMoments("Image!a", moments);
       result.current.store.setFocusedPanel("Image!a");
@@ -119,6 +122,35 @@ describe("useStepTopic", () => {
     expect(result.current.step).toEqual({ topic: "/camera", isPinned: true });
   });
 
+  it("steps by events after a click on one, until a panel is clicked", () => {
+    const result = setup();
+    const moments = { kind: "events" as const, label: undefined, find: async () => undefined };
+    act(() => {
+      result.current.store.setFocusedPanel("Image!a");
+      result.current.store.setPanelStepMoments(EVENTS_STEP_ID, moments);
+    });
+    expect(result.current.step.topic).toBe("/camera");
+    act(() => {
+      result.current.store.focusEvents();
+    });
+    expect(result.current.step).toEqual({
+      moments,
+      momentsPanelId: EVENTS_STEP_ID,
+      isPinned: false,
+    });
+    act(() => {
+      result.current.store.setFocusedPanel("Image!a");
+    });
+    expect(result.current.step.topic).toBe("/camera");
+
+    // Another recording without events
+    act(() => {
+      result.current.store.focusEvents();
+      result.current.store.setPanelStepMoments(EVENTS_STEP_ID, undefined);
+    });
+    expect(result.current.step.topic).toBe("/camera");
+  });
+
   it("follows the one panel a phone shows without a tap", () => {
     const result = setup();
     act(() => {
@@ -132,6 +164,7 @@ describe("useStepTopic", () => {
     act(() => {
       result.current.store.setFocusedPanel("Image!a");
       result.current.store.setPanelStepMoments("Image!a", {
+        kind: "changes",
         label: "",
         find: async () => undefined,
       });

@@ -52,6 +52,8 @@ export class Renderable<
    * instanceId can be passed to `instanceDetails()` to get more information about the instance.
    */
   public readonly pickableInstances: boolean = false;
+  /** Whether `name` tells it from all others of its kind, so that it is found again after a seek */
+  public readonly hasOwnName: boolean = true;
   /** A reference to the parent `Renderer` that owns the scene graph containing this object */
   protected readonly renderer: TRenderer;
   /** Additional data associated with this entity */

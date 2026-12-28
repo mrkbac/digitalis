@@ -99,6 +99,14 @@ export const DEFAULT_POINT_SIZE = 3;
 const FOLLOW_MOVE = "lichtblickFollowMove";
 export const FOLLOW_MOVE_EVENT = { [FOLLOW_MOVE]: true };
 
+/** Like FOLLOW_MOVE, for framing the first data and for resizing: views the user didn't pick. */
+const AUTOMATIC_MOVE = "digitalisAutomaticMove";
+export const AUTOMATIC_MOVE_EVENT = { [AUTOMATIC_MOVE]: true };
+
+export function isAutomaticMove(event: object): boolean {
+  return AUTOMATIC_MOVE in event;
+}
+
 export function isFollowMove(event: object): boolean {
   return FOLLOW_MOVE in event;
 }

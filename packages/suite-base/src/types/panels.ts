@@ -31,6 +31,8 @@ export type UserScripts = {
 
 export type SaveConfig<Config> = (
   newConfig: Partial<Config> | ((oldConfig: Config) => Partial<Config>),
+  /** See SaveConfigsPayload.fillsDefaults */
+  options?: { fillsDefaults?: boolean },
 ) => void;
 
 export type SavedProps = {

@@ -39,6 +39,8 @@ const FALLBACK_COLOR: Color = { r: 0, g: 0, b: 0, a: 0 };
  * Handles rendering of 2D annotations (line list, line strip, and line loop/polygon).
  */
 export class RenderableLineAnnotation extends Renderable<BaseUserData, /*TRenderer=*/ undefined> {
+  /** All of a topic have its name */
+  public override readonly hasOwnName = false;
   #geometry?: LineSegmentsGeometry;
   readonly #linePrepass: LineSegments2;
   readonly #linePrepassMaterial: LineMaterialWithAlphaVertex;

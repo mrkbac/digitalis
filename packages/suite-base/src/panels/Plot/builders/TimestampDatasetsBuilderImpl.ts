@@ -29,7 +29,7 @@ import { Dataset, ShadeSpan } from "../types";
 import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
 import type { RollingFunction } from "../utils/config";
 import { Datum, OriginalValue } from "../utils/datum";
-import { computeRangeStats, RangeStat } from "../utils/rangeStats";
+import { computeSeriesStats, RangeStat } from "../utils/rangeStats";
 import { buildShadeSpans } from "../utils/shading";
 
 const EMPTY_PATHS: ReadonlySet<string> = new Set();
@@ -258,7 +258,8 @@ function medianDeviation(sorted: Float64Array, count: number, median: number): n
 
 /**
  * Compute derived y for rows [from, to): a time-series modifier like `.@delta` followed by the
- * scalar modifiers after it, then a function of a trailing window (a NaN sample restarts it).
+ * scalar modifiers after it, then a function of a trailing window (a NaN sample restarts it, and
+ * for all but outliers an infinite one).
  */
 function deriveRows(
   points: PointColumns,
@@ -294,8 +295,8 @@ function deriveRows(
             result = state.hasPrev ? x - state.prevX : Number.NaN;
             break;
           case "integral":
-            // Trapezoidal rule. Gaps (NaN values) contribute nothing.
-            if (state.hasPrev) {
+            // Trapezoidal rule. Gaps (NaN) and infinite values contribute nothing.
+            if (state.hasPrev && Number.isFinite(y) && Number.isFinite(state.prevY)) {
               state.integral += ((y + state.prevY) / 2) * (x - state.prevX);
             }
             result = state.integral;
@@ -315,7 +316,9 @@ function deriveRows(
       y = result;
     }
     if (windowSize > 1) {
-      if (Number.isNaN(y)) {
+      // An infinite value would stay in the running sums forever. The median drops it by itself.
+      if (rollingFunction === "outliers" ? Number.isNaN(y) : !Number.isFinite(y)) {
+        y = Number.NaN;
         state.ringSum = 0;
         state.ringCount = 0;
         state.mean = 0;
@@ -677,7 +680,21 @@ export class TimestampDatasetsBuilderImpl {
   }
 
   public getRangeStats(xRange: Immutable<Bounds1D>): RangeStat[] {
-    return computeRangeStats(this.getCsvData(xRange), xRange);
+    const stats: RangeStat[] = [];
+    for (const series of this.#seriesByKey.values()) {
+      if (!series.config.enabled) {
+        continue;
+      }
+      const { x: xs, length } = series.points;
+      const start = lowerBound(xs, 0, length, xRange.min);
+      const end = upperBound(xs, start, length, xRange.max);
+      const ys = this.#getY(series);
+      const stat = computeSeriesStats(series.config.configIndex, xs, ys, start, end, xRange);
+      if (stat) {
+        stats.push(stat);
+      }
+    }
+    return stats;
   }
 
   public getCsvData(xRange?: Immutable<Bounds1D>): CsvDataset[] {

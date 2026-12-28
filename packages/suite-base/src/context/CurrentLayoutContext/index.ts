@@ -58,6 +58,8 @@ export type LayoutState = Readonly<{
         data: LayoutData | undefined;
         name?: string;
         edited?: boolean;
+        /** What panels filled in since the layout was loaded, see addFilledDefaults. */
+        filledDefaults?: LayoutData["configById"];
         /**
          * Set when `data` didn't come from the panels' own edits (undo, redo, a layout load or
          * revert): panels whose config it changed are remounted to pick that config up.

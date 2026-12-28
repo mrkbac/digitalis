@@ -17,6 +17,7 @@ import {
   TimelinePositionedEvent,
   useEvents,
 } from "@digitalis/suite-base/context/EventsContext";
+import { useEventSteps } from "@digitalis/suite-base/hooks/useEventSteps";
 import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 export const EVENT_SCHEMAS = addFoxgloveSchema(new Set<string>(), "foxglove.Event");
@@ -129,6 +130,8 @@ export function TopicEventsSync(): null {
         : [],
     [endTime, eventsByTopic, startTime],
   );
+
+  useEventSteps(positioned);
 
   useEffect(() => {
     setEventsSupported(eventTopicsKey !== "");

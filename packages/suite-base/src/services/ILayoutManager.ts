@@ -131,7 +131,13 @@ export interface ILayoutManager {
    * @note If the layout has not been edited before, the returned layout's id may be different from
    * the input id.
    */
-  updateLayout(params: { id: LayoutID; name?: string; data?: LayoutData }): Promise<Layout>;
+  updateLayout(params: {
+    id: LayoutID;
+    name?: string;
+    data?: LayoutData;
+    /** Config values in `data` that panels filled in themselves, which are no edit. */
+    filledDefaults?: LayoutData["configById"];
+  }): Promise<Layout>;
 
   deleteLayout(params: { id: LayoutID }): Promise<void>;
 

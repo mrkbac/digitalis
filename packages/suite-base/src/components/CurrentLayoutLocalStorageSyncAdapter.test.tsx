@@ -107,10 +107,9 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     });
 
     expect(pending).toBe(true);
-    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith({
-      id: mockLayoutId,
-      data: modifiedData,
-    });
+    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ id: mockLayoutId, data: modifiedData }),
+    );
     expect(flushPendingLayoutSave()).toBe(false); // nothing left
   });
 
@@ -129,10 +128,9 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
       window.dispatchEvent(new Event("pagehide"));
     });
 
-    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith({
-      id: mockLayoutId,
-      data: modifiedData,
-    });
+    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ id: mockLayoutId, data: modifiedData }),
+    );
   });
 
   it("writes a pending edit when a sync is about to replace layouts", async () => {
@@ -148,10 +146,9 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
 
     const [, saveEdits] = mockLayoutManager.on.mock.calls.find(([name]) => name === "saveedits")!;
     saveEdits();
-    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith({
-      id: mockLayoutId,
-      data: modifiedData,
-    });
+    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ id: mockLayoutId, data: modifiedData }),
+    );
   });
 
   it("saves the edit even when localStorage is full", async () => {
@@ -170,10 +167,9 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
       flushPendingLayoutSave();
     });
 
-    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith({
-      id: mockLayoutId,
-      data: modifiedData,
-    });
+    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ id: mockLayoutId, data: modifiedData }),
+    );
   });
 
   it("sends new layout data to layoutManager after initial load", async () => {
@@ -211,10 +207,9 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     });
 
     // Then - should be called on the second execution
-    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith({
-      id: mockLayoutId,
-      data: modifiedData,
-    });
+    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ id: mockLayoutId, data: modifiedData }),
+    );
   });
 
   it("saves an edit made just before switching layouts to the layout it was made in", async () => {
@@ -241,9 +236,8 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
 
     // The edit lands on the first layout; loading the second is not an edit
     expect(mockLayoutManager.updateLayout).toHaveBeenCalledTimes(1);
-    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith({
-      id: mockLayoutId,
-      data: editedData,
-    });
+    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ id: mockLayoutId, data: editedData }),
+    );
   });
 });
