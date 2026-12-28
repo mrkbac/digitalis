@@ -589,13 +589,18 @@ export class McapIndexedReader<TReadOptions = unknown> {
     }
 
     let chunksOrdered = true;
-    let prevChunkEndTime: bigint | undefined;
+    let prevChunk: ChunkIndex | undefined;
     const chunksInRange = this.chunksInTimeRange(startingAt, endingAt);
     for (const chunkIndex of chunksInRange) {
-      if (chunksOrdered && prevChunkEndTime != undefined) {
-        chunksOrdered = chunkIndex.messageStartTime >= prevChunkEndTime;
+      if (chunksOrdered && prevChunk) {
+        // The heap orders messages of the same time by file offset, so a chunk can also get ahead
+        // of one that ends where it starts
+        chunksOrdered =
+          chunkIndex.messageStartTime > prevChunk.messageEndTime ||
+          (chunkIndex.messageStartTime === prevChunk.messageEndTime &&
+            chunkIndex.chunkStartOffset > prevChunk.chunkStartOffset);
       }
-      prevChunkEndTime = chunkIndex.messageEndTime;
+      prevChunk = chunkIndex;
     }
     // In the order the read reaches them, so cursors join the heap only once they can hold the
     // next message: a long read of a file with many chunks (playback from the start, every seek)
