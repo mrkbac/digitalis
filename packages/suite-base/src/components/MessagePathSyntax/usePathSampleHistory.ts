@@ -19,15 +19,12 @@ import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { PathSampleColumns } from "./PathSampleColumns";
 import { TopicArgIndex } from "./TopicArgIndex";
+import { stringifyMessagePath } from "./stringifyRosPath";
 
 /** The path with its `$variables` filled in: changes only when a variable the path uses does */
 function variablesKeyOf(path: string, variables: GlobalVariables): string {
   const parsed = path.includes("$") ? parseMessagePath(path) : undefined;
-  return parsed
-    ? (JSON.stringify(fillInGlobalVariablesInPath(parsed, variables), (_key, value: unknown) =>
-        typeof value === "bigint" ? value.toString() : value,
-      ) ?? "")
-    : "";
+  return parsed ? stringifyMessagePath(fillInGlobalVariablesInPath(parsed, variables)) : "";
 }
 
 export type PathSampleHistoryByPath = Readonly<Record<string, PathSampleColumns>>;

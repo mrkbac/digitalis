@@ -3,7 +3,7 @@
 
 import {
   filterComparisons,
-  mapExpressionPaths,
+  mapExpression,
   mapFilterComparisons,
   MessagePath,
   MessagePathFilter,
@@ -46,8 +46,8 @@ export function resolveEnumNamesInPath(
   const expressionPart = path.messagePath[0];
   if (expressionPart?.type === "expression") {
     // Filters of operands on the path's own topic, like `/a.items[:]{kind==CAR}.v * 2`
-    const expression = mapExpressionPaths(expressionPart.expression, (operand) =>
-      operand.topicName === path.topicName
+    const expression = mapExpression(expressionPart.expression, (operand) =>
+      operand.kind === "path" && operand.topicName === path.topicName
         ? { ...operand, ...resolveEnumNamesInPath(operand, structures, enumValues, schemaName) }
         : operand,
     );

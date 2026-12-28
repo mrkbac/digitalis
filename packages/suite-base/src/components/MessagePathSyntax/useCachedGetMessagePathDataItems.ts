@@ -25,6 +25,7 @@ import {
   filterMatches,
   isArrayLike,
   isFilterVariable,
+  mapExpression,
   mapFilterComparisons,
   sliceIndexRange,
   quoteTopicNameIfNeeded,
@@ -35,6 +36,7 @@ import {
   MessagePathExpression,
   MessagePathModifier,
   MessagePathPart,
+  MessagePathVariable,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
@@ -198,94 +200,53 @@ export function fillInGlobalVariablesInPath(
   rosPath: MessagePath,
   globalVariables: GlobalVariables,
 ): MessagePath {
+  const scalarOf = (name: string): number | string | boolean | undefined => {
+    const value = globalVariables[name];
+    return typeof value === "object" ? undefined : value;
+  };
+  // An unset or non-numeric variable is `unset`
+  const boundOf = (bound: number | MessagePathVariable, unset: number): number => {
+    const value = typeof bound === "object" ? Number(globalVariables[bound.variableName]) : bound;
+    return isNaN(value) ? unset : value;
+  };
   const fillInModifier = (modifier: MessagePathModifier): MessagePathModifier => ({
     ...modifier,
-    args: modifier.args.map((arg) => {
-      if (typeof arg !== "object" || !("variableName" in arg)) {
-        return arg;
-      }
-      // An unset or non-numeric variable becomes NaN
-      return Number(globalVariables[arg.variableName]);
-    }),
+    args: modifier.args.map((arg) =>
+      typeof arg === "object" && "variableName" in arg ? boundOf(arg, NaN) : arg,
+    ),
   });
-  const fillInExpression = (expression: MessagePathExpression): MessagePathExpression => {
-    switch (expression.kind) {
-      case "variable": {
-        const variable = globalVariables[expression.variableName];
-        const value =
-          typeof variable === "number" ||
-          typeof variable === "string" ||
-          typeof variable === "boolean"
-            ? variable
-            : undefined;
-        return { kind: "literal", value };
-      }
+  const fillInNode = (node: MessagePathExpression): MessagePathExpression => {
+    switch (node.kind) {
+      case "variable":
+        return { kind: "literal", value: scalarOf(node.variableName) };
       case "path":
-        return {
-          ...expression,
-          messagePath: expression.messagePath.map(fillInPart),
-        };
-      case "unary":
-        return { ...expression, operand: fillInExpression(expression.operand) };
-      case "binary":
-        return {
-          ...expression,
-          left: fillInExpression(expression.left),
-          right: fillInExpression(expression.right),
-        };
+        return { ...node, messagePath: node.messagePath.map(fillInPart) };
       case "modified":
-        return {
-          ...expression,
-          expression: fillInExpression(expression.expression),
-          modifiers: expression.modifiers.map(fillInModifier),
-        };
+        return { ...node, modifiers: node.modifiers.map(fillInModifier) };
+      case "unary":
+      case "binary":
       case "literal":
-        return expression;
+        return node;
     }
   };
-  function fillInPart(messagePathPart: MessagePathPart): MessagePathPart {
-    if (messagePathPart.type === "slice") {
-      const start =
-        typeof messagePathPart.start === "object"
-          ? Number(globalVariables[messagePathPart.start.variableName])
-          : messagePathPart.start;
-      const end =
-        typeof messagePathPart.end === "object"
-          ? Number(globalVariables[messagePathPart.end.variableName])
-          : messagePathPart.end;
-
-      return {
-        ...messagePathPart,
-        start: isNaN(start) ? 0 : start,
-        end: isNaN(end) ? Infinity : end,
-      };
-    } else if (messagePathPart.type === "filter") {
-      return mapFilterComparisons(messagePathPart, (comparison) => {
-        if (!isFilterVariable(comparison.value)) {
-          return comparison;
-        }
-        let value;
-        const variable = globalVariables[comparison.value.variableName];
-        if (
-          typeof variable === "number" ||
-          typeof variable === "string" ||
-          typeof variable === "boolean"
-        ) {
-          value = variable;
-        }
-        return { ...comparison, value };
-      });
-    } else if (messagePathPart.type === "modifier") {
-      return fillInModifier(messagePathPart);
-    } else if (messagePathPart.type === "expression") {
-      return {
-        ...messagePathPart,
-        expression: fillInExpression(messagePathPart.expression),
-      };
+  const fillInPart = (part: MessagePathPart): MessagePathPart => {
+    switch (part.type) {
+      case "name":
+        return part;
+      case "slice":
+        return { ...part, start: boundOf(part.start, 0), end: boundOf(part.end, Infinity) };
+      case "filter":
+        return mapFilterComparisons(part, (comparison) =>
+          isFilterVariable(comparison.value)
+            ? { ...comparison, value: scalarOf(comparison.value.variableName) }
+            : comparison,
+        );
+      case "modifier":
+        return fillInModifier(part);
+      case "expression":
+        return { ...part, expression: mapExpression(part.expression, fillInNode) };
     }
-
-    return messagePathPart;
-  }
+  };
   return {
     ...rosPath,
     messagePath: rosPath.messagePath.map(fillInPart),

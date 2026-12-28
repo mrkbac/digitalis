@@ -134,29 +134,26 @@ export function hasVariables(path: Pick<MessagePath, "messagePath" | "modifiersA
   );
 }
 
-/** A copy of `expression` with each path replaced by `fn(path)` */
-export function mapExpressionPaths(
+/** A copy of `expression` with each node replaced by `fn(node)`, operands before their operators */
+export function mapExpression(
   expression: MessagePathExpression,
-  fn: (
-    path: Extract<MessagePathExpression, { kind: "path" }>,
-  ) => Extract<MessagePathExpression, { kind: "path" }>,
+  fn: (node: MessagePathExpression) => MessagePathExpression,
 ): MessagePathExpression {
   switch (expression.kind) {
-    case "path":
-      return fn(expression);
     case "unary":
-      return { ...expression, operand: mapExpressionPaths(expression.operand, fn) };
+      return fn({ ...expression, operand: mapExpression(expression.operand, fn) });
     case "binary":
-      return {
+      return fn({
         ...expression,
-        left: mapExpressionPaths(expression.left, fn),
-        right: mapExpressionPaths(expression.right, fn),
-      };
+        left: mapExpression(expression.left, fn),
+        right: mapExpression(expression.right, fn),
+      });
     case "modified":
-      return { ...expression, expression: mapExpressionPaths(expression.expression, fn) };
+      return fn({ ...expression, expression: mapExpression(expression.expression, fn) });
+    case "path":
     case "literal":
     case "variable":
-      return expression;
+      return fn(expression);
   }
 }
 

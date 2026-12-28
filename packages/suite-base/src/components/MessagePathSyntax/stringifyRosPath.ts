@@ -9,6 +9,8 @@ import {
   isFilterVariable,
   MessagePathExpression,
   MessagePathFilter,
+  MessagePathModifier,
+  MessagePathModifierArg,
   MessagePathPart,
   MessagePath,
 } from "@digitalis/message-path";
@@ -49,11 +51,26 @@ function stringifyMessagePathPart(part: MessagePathPart): string {
     case "slice":
       return sliceToString(part);
     case "modifier":
-      return `.@${part.repr}`;
+      return modifierToString(part);
     case "expression":
       return expressionToString(part.expression);
   }
   return "";
+}
+
+function modifierToString({ name, args, repr }: MessagePathModifier): string {
+  // Filled-in variables must change the string, else it stays as written
+  return repr.includes("$") ? `.@${name}(${args.map(argToString).join(", ")})` : `.@${repr}`;
+}
+
+function argToString(arg: MessagePathModifierArg): string {
+  if (typeof arg === "number") {
+    return String(arg);
+  }
+  if ("variableName" in arg) {
+    return `$${arg.variableName}`;
+  }
+  return "topicName" in arg ? [arg.topicName, ...arg.path].join(".") : arg.join(".");
 }
 
 function sliceToString(slice: Slice): string {
