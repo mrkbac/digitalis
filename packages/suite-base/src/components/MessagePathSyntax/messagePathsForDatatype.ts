@@ -398,7 +398,7 @@ export function traversalProblem(
   { messagePath, topicLoc }: Pick<MessagePath, "messagePath" | "topicLoc">,
   { msgPathPart, structureItem }: StructureTraversalResult,
   structure: MessagePathStructureItem | undefined,
-  options: { streamModifiers: boolean },
+  options: { streamModifiers: boolean; isInFilter?: boolean },
 ): Partial<MessagePathProblem> {
   const partIndex = msgPathPart ? messagePath.indexOf(msgPathPart) : messagePath.length;
   // An unknown field is only noticed at the part after it
@@ -414,7 +414,10 @@ export function traversalProblem(
       });
       const result = traverseStructure(structureItem, fields);
       if (!result.valid || result.structureItem == undefined) {
-        return traversalProblem({ messagePath: fields, topicLoc }, result, structureItem, options);
+        return traversalProblem({ messagePath: fields, topicLoc }, result, structureItem, {
+          ...options,
+          isInFilter: true,
+        });
       }
     }
   }
@@ -427,9 +430,10 @@ export function traversalProblem(
     return { loc };
   }
   const names = Object.keys(container.nextByName);
-  // `/a.x-2` reads as a field `x-2`
+  // `/a.x-2` reads as a field `x-2`. Filters have no arithmetic
   const [, field, number] = /^(.*\w)-(\d*)$/.exec(part.name) ?? [];
   if (
+    options.isInFilter !== true &&
     part.loc &&
     part.repr === part.name &&
     field != undefined &&

@@ -24,6 +24,8 @@ function editDistance(a: string, b: string): number {
   return previous[b.length]!;
 }
 
+const MAX_TYPOS = 2;
+
 const words = (name: string) =>
   name
     .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -33,9 +35,36 @@ const words = (name: string) =>
 
 const digits = (text: string) => text.replace(/\D/g, "");
 
-/** Typos between two names, or undefined if they are more likely different names. */
-function typoCount(name: string, candidate: string): number | undefined {
-  const [a, b] = [words(name), words(candidate)];
+const isDigit = (code: number) => code >= 48 && code <= 57;
+const isLetter = (code: number) =>
+  (code >= 97 && code <= 122) || (code >= 65 && code <= 90) || code > 127;
+
+const letterCount = (name: string) =>
+  Array.from(name, (char) => char.charCodeAt(0)).filter(isLetter).length;
+
+/**
+ * Whether `candidate` has the digits in `nameDigits` and about as many letters. Rejects most names
+ * without splitting them into words, as there can be thousands at each key press.
+ */
+function mayBeTypo(nameDigits: string, nameLetters: number, candidate: string): boolean {
+  let digitCount = 0;
+  let letters = 0;
+  for (let i = 0; i < candidate.length; i++) {
+    const code = candidate.charCodeAt(i);
+    if (isDigit(code)) {
+      if (code !== nameDigits.charCodeAt(digitCount++)) {
+        return false;
+      }
+    } else if (isLetter(code)) {
+      letters++;
+    }
+  }
+  return digitCount === nameDigits.length && Math.abs(letters - nameLetters) <= MAX_TYPOS;
+}
+
+/** Typos between the words of a name and `candidate`, or undefined if they are more likely different names. */
+function typoCount(a: readonly string[], candidate: string): number | undefined {
+  const b = words(candidate);
   if (a.join("") === b.join("")) {
     return 0;
   }
@@ -59,7 +88,7 @@ function typoCount(name: string, candidate: string): number | undefined {
     }
     total += distance;
   }
-  return total <= 2 ? total : undefined;
+  return total <= MAX_TYPOS ? total : undefined;
 }
 
 /**
@@ -69,11 +98,16 @@ function typoCount(name: string, candidate: string): number | undefined {
 export function closestName(name: string, candidates: Iterable<string>): string | undefined {
   let best: string | undefined;
   let bestCount = Infinity;
+  const nameWords = words(name);
+  const nameDigits = digits(name);
+  const nameLetters = letterCount(name);
   for (const candidate of candidates) {
     if (candidate === name) {
       return undefined;
     }
-    const count = typoCount(name, candidate);
+    const count = mayBeTypo(nameDigits, nameLetters, candidate)
+      ? typoCount(nameWords, candidate)
+      : undefined;
     if (count != undefined && count <= bestCount) {
       best = count < bestCount ? candidate : undefined;
       bestCount = count;

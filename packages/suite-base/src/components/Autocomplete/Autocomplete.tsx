@@ -72,6 +72,7 @@ export function Autocomplete(
     items,
     onChange: onChangeCallback,
     onSelect: onSelectCallback,
+    onSelectCorrection,
     placeholder,
     readOnly,
     renderItem,
@@ -96,15 +97,22 @@ export function Autocomplete(
   }, [filterText, fzf, fzfUnfiltered]);
 
   const correctedValue = correction?.value;
+  const correctedItem = correction?.item;
+  const isCertain = correction?.isCertain === true;
+  const correctionOption = useMemo(
+    () =>
+      correctedValue == undefined ||
+      (!isCertain && matches.some(({ item }) => item === correctedItem))
+        ? undefined
+        : itemToFzfResult(correctedValue),
+    [correctedValue, correctedItem, isCertain, matches],
+  );
   const autocompleteItems = useMemo(
     () =>
-      correctedValue == undefined
-        ? matches
-        : [
-            itemToFzfResult(correctedValue),
-            ...matches.filter(({ item }) => item !== correctedValue),
-          ],
-    [correctedValue, matches],
+      correctionOption
+        ? [correctionOption, ...matches.filter(({ item }) => item !== correctedItem)]
+        : matches,
+    [correctionOption, correctedItem, matches],
   );
 
   const hasError = props.hasError ?? (matches.length === 0 && value?.length !== 0);
@@ -148,17 +156,22 @@ export function Autocomplete(
     (_event: SyntheticEvent, selectedValue: null | string | FzfResultItem): void => {
       if (selectedValue != undefined && typeof selectedValue !== "string") {
         setValue(undefined);
-        onSelectCallback(selectedValue.item, { setSelectionRange, focus, blur });
+        const autocomplete = { setSelectionRange, focus, blur };
+        if (selectedValue === correctionOption) {
+          onSelectCorrection?.(autocomplete);
+        } else {
+          onSelectCallback(selectedValue.item, autocomplete);
+        }
       }
     },
-    [onSelectCallback, blur, focus, setSelectionRange],
+    [onSelectCallback, onSelectCorrection, correctionOption, blur, focus, setSelectionRange],
   );
 
   return (
     <UiAutocomplete
       className={cx(className, classes.root)}
       getOptionLabel={getOptionLabel}
-      autoHighlight={correction?.isCertain}
+      autoHighlight={isCertain}
       disableCloseOnSelect
       disabled={disabled}
       freeSolo
@@ -218,7 +231,7 @@ export function Autocomplete(
           option,
           state,
           renderItem,
-          option.item === correctedValue ? correction?.label : undefined,
+          option === correctionOption ? correction?.label : undefined,
         ] satisfies ListboxAdapterChild as React.ReactNode;
       }}
       size="small"

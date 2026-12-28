@@ -52,6 +52,7 @@ export function VirtualListboxAdapter(
     getScrollElement: () => scrollRef.current,
     estimateSize: () => Constants.ROW_HEIGHT,
     paddingStart: Constants.LISTBOX_PADDING,
+    paddingEnd: Constants.LISTBOX_PADDING,
     overscan: 3,
   });
 
@@ -97,7 +98,13 @@ export function VirtualListboxAdapter(
       <div
         ref={scrollRef}
         className={className}
-        style={{ position: "relative", height: totalHeight, width: "100%", overflowY: "auto" }}
+        style={{
+          position: "relative",
+          height: totalHeight,
+          width: "100%",
+          padding: 0, // the virtualizer adds it
+          overflowY: "auto",
+        }}
       >
         <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
           {virtualizer.getVirtualItems().map((virtualRow) => {

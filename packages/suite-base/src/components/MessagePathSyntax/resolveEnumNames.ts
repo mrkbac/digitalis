@@ -13,7 +13,7 @@ import {
   MessagePathStructureItemMessage,
 } from "@digitalis/message-path";
 import { closestName } from "@digitalis/suite-base/util/closestName";
-import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
+import { enumValuesByDatatypeAndField, SHARED_VALUE } from "@digitalis/suite-base/util/enums";
 
 import { traverseStructure } from "./messagePathsForDatatype";
 
@@ -70,7 +70,13 @@ export function enumNameProblem(
       if (constants) {
         const names = Object.values(constants);
         if (!names.includes(value)) {
-          return { message: `Unknown constant ${value}`, loc, fix: closestName(value, names) };
+          const fix = closestName(value, names);
+          return fix == undefined && names.includes(SHARED_VALUE)
+            ? {
+                message: `${value} is unknown or shares its value with another constant. Use the number`,
+                loc,
+              }
+            : { message: `Unknown constant ${value}`, loc, fix };
         }
       } else if (item?.structureType === "primitive" && item.primitiveType === "string") {
         return { message: "Text needs quotes", loc, fix: `"${value}"` };

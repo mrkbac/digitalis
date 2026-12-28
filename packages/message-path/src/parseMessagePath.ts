@@ -331,30 +331,39 @@ function findUnspacedOperator(path: string): MessagePathProblem | undefined {
   return undefined;
 }
 
+const OPERATORS = ["==", "!=", ">=", "<=", ">", "<"];
 const OPERATORS_ELSEWHERE: Record<string, string> = {
   "&&": "and",
   "||": "or",
   "^": "**",
   "=": "==",
+  "===": "==",
+  "!==": "!=",
+  "<>": "!=",
+  "=!": "!=",
+  "=>": ">=",
+  "=<": "<=",
 };
 
-/** An operator of other languages, like `&&`. Not a `=` at the end: another may follow. */
+/** An operator of other languages, like `&&`. Not a `=` or `!` at the end: another may follow. */
 function findForeignOperator(path: string): MessagePathProblem | undefined {
   const unquoted = path.replace(QUOTED, mask);
-  const match = /&&|\|\||\^|(?<![=!<>])=(?=[^=])/.exec(unquoted);
-  if (!match) {
-    return undefined;
+  for (const { 0: foreign, index: start } of unquoted.matchAll(/&&|\|\||\^|[=!<>~]+/g)) {
+    const loc = { start, end: start + foreign.length };
+    if (OPERATORS.includes(foreign) || (loc.end === path.length && /^[=!]$/.test(foreign))) {
+      continue;
+    }
+    const operator = OPERATORS_ELSEWHERE[foreign];
+    // Comparisons in a filter need no spaces: `{id==1}`
+    const isInFilter = unquoted.replace(FILTER_OR_ARGUMENTS, mask)[start] !== foreign[0];
+    const isCompact = isInFilter && operator != undefined && OPERATORS.includes(operator);
+    return {
+      message: `${foreign} is not an operator here`,
+      loc,
+      fix: isCompact || operator == undefined ? operator : spacedOperator(path, loc, operator),
+    };
   }
-  const { 0: foreign, index: start } = match;
-  const operator = OPERATORS_ELSEWHERE[foreign]!;
-  const loc = { start, end: start + foreign.length };
-  // Comparisons in a filter need no spaces: `{id==1}`
-  const isInFilter = unquoted.replace(FILTER_OR_ARGUMENTS, mask)[start] !== foreign[0];
-  return {
-    message: `${foreign} is not an operator here`,
-    loc,
-    fix: foreign === "=" && isInFilter ? operator : spacedOperator(path, loc, operator),
-  };
+  return undefined;
 }
 
 /** `abs(` before the value it applies to, which ends reading at the bracket */
@@ -369,11 +378,36 @@ function functionCallProblem(path: string, offset: number): MessagePathProblem |
   );
 }
 
+const MAX_FIXES = 20;
+
+/**
+ * `problem` without its fix if that would not lead to a path that parses, also after the fixes
+ * offered next.
+ */
+export function withWorkingFix(path: string, problem: MessagePathProblem): MessagePathProblem {
+  let fixed = path;
+  let next = problem;
+  for (let i = 0; i < MAX_FIXES && next.loc && next.fix != undefined; i++) {
+    fixed = fixed.slice(0, next.loc.start) + next.fix + fixed.slice(next.loc.end);
+    const left = findSyntaxProblem(fixed);
+    if (left == undefined) {
+      return problem;
+    }
+    next = left;
+  }
+  return { ...problem, fix: undefined };
+}
+
 /**
  * Why and where `path` does not parse, for showing in the input; undefined if it parses. Only the
  * parsed path is cached, so this parses again.
  */
 export function messagePathSyntaxError(path: string): MessagePathProblem | undefined {
+  const problem = findSyntaxProblem(path);
+  return problem && withWorkingFix(path, problem);
+}
+
+function findSyntaxProblem(path: string): MessagePathProblem | undefined {
   if (parseMessagePath(path) != undefined) {
     return undefined;
   }

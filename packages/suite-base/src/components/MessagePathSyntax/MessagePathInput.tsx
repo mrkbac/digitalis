@@ -36,6 +36,7 @@ import {
   modifierSuggestions,
   PrimitiveType,
   STREAM_MODIFIERS,
+  withWorkingFix,
 } from "@digitalis/message-path";
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { Autocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
@@ -559,6 +560,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     }
     const check = checkExpressionPath(wholePath, topicsByName, structures, {
       streamModifiers: supportsStreamModifiers,
+      validTopics,
     });
     if (check == undefined) {
       return undefined;
@@ -572,7 +574,15 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       };
     }
     return check.unchecked && { warning: check.unchecked };
-  }, [wholePath, isExpression, topicsByName, structures, validTypes, supportsStreamModifiers]);
+  }, [
+    wholePath,
+    isExpression,
+    topicsByName,
+    structures,
+    validTypes,
+    validTopics,
+    supportsStreamModifiers,
+  ]);
 
   const topicNamesAutocompleteItems = useMemo(
     () =>
@@ -829,7 +839,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     [datatypes, hasFilter],
   );
 
-  const issue = useMemo((): PathIssue | undefined => {
+  const foundIssue = useMemo((): PathIssue | undefined => {
     if (path.length === 0 || (supportsNumbers && isNumber(path))) {
       return undefined;
     }
@@ -858,8 +868,6 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     // Not `topic`: that is the topic of the operand being typed, unknown in `(/a.x)`
     const structureOf = ({ topicName }: { topicName: string }) =>
       structures[topicsByName.get(topicName)?.schemaName ?? ""];
-    const missing =
-      topics.length > 0 ? missingData(wholePath, topicsByName, structures) : undefined;
     if (!isExpression) {
       const structure = structureOf(wholePath);
       const options = { streamModifiers: supportsStreamModifiers };
@@ -894,7 +902,9 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     if (isExpression) {
       return expressionWarning;
     }
-    return missing != undefined ? { warning: missing } : undefined;
+    const missing =
+      topics.length > 0 ? missingData(wholePath, topicsByName, structures, validTopics) : undefined;
+    return missing && { warning: missing };
   }, [
     path,
     supportsNumbers,
@@ -908,10 +918,18 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     topicsByName,
     structures,
     validTypes,
+    validTopics,
     invalidGlobalVariablesVariable,
     globalVariables,
     enumValues,
   ]);
+  const issue = useMemo(
+    (): PathIssue | undefined =>
+      foundIssue?.error
+        ? { error: withWorkingFix(path, foundIssue.error) }
+        : foundIssue && { warning: withWorkingFix(path, foundIssue.warning) },
+    [foundIssue, path],
+  );
 
   const correction = useMemo(() => {
     const found = issue?.error ?? issue?.warning;
@@ -919,14 +937,25 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       return undefined;
     }
     const { start, end } = found.loc;
+    const typed = path.slice(start, end);
+    const isAtEnd = end === path.length;
     // The list completes a name that is only unfinished
-    const typed = path.slice(start, end).toLowerCase();
-    if (end === path.length && found.fix.toLowerCase().startsWith(typed)) {
+    if (isAtEnd && found.fix.startsWith(typed)) {
       return undefined;
     }
     const meant = meantText(path, found);
+    const value = path.slice(0, start) + found.fix + path.slice(end);
+    const [before, after] = [
+      path.slice(0, autocompleteRange.start),
+      path.slice(autocompleteRange.end),
+    ];
     return {
-      value: path.slice(0, start) + found.fix + path.slice(end),
+      value,
+      item:
+        value.startsWith(before) && value.endsWith(after)
+          ? value.slice(before.length, value.length - after.length)
+          : undefined,
+      cursor: start + found.fix.length,
       label:
         meant != undefined ? (
           <span>
@@ -935,10 +964,11 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         ) : (
           "Add spaces around the operator"
         ),
-      // A topic that is not in the data now may still be right
-      isCertain: issue?.error != undefined,
+      // A topic that is not in the data now may still be right, and a word at the end may become
+      // a topic or `true`
+      isCertain: issue?.error != undefined && !(isAtEnd && found.fix === JSON.stringify(typed)),
     };
-  }, [disableAutocomplete, issue, path]);
+  }, [disableAutocomplete, issue, path, autocompleteRange]);
 
   const problem = issue?.error;
   const renderPath = useCallback(
@@ -972,9 +1002,15 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       onBeforeInput={typeOverClosingBrace}
       onChange={onChange}
       onSelect={(value, autocomplete) => {
-        // A correction is in the input already. There may be more to fix or add, so the cursor stays
-        if (value !== correction?.value) {
-          onSelect(value, autocomplete, autocompleteType, autocompleteRange);
+        onSelect(value, autocomplete, autocompleteType, autocompleteRange);
+      }}
+      onSelectCorrection={(autocomplete) => {
+        // The correction is in the input already. There may be more to fix or add after it
+        const cursor = correction?.cursor;
+        if (cursor != undefined) {
+          setTimeout(() => {
+            autocomplete.setSelectionRange(cursor, cursor);
+          }, 0);
         }
       }}
       hasError={problem != undefined}

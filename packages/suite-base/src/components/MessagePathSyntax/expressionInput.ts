@@ -116,10 +116,14 @@ export function missingData(
   { topicName, topicNameRepr, topicLoc }: Omit<MessagePath, "modifier">,
   topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItem>,
+  validTopics?: readonly string[],
 ): MessagePathProblem | undefined {
   const topic = topicsByName.get(topicName);
   if (!topic) {
-    const closest = closestName(topicName, topicsByName.keys());
+    const closest = closestName(
+      topicName,
+      validTopics?.filter((name) => topicsByName.has(name)) ?? topicsByName.keys(),
+    );
     return {
       message: `Topic ${topicNameRepr} is not in the current data`,
       loc: topicLoc,
@@ -224,7 +228,7 @@ export function checkExpressionPath(
   path: MessagePath,
   topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItemMessage>,
-  options: { streamModifiers: boolean } = NO_STREAM,
+  options: { streamModifiers: boolean; validTopics?: readonly string[] } = NO_STREAM,
 ):
   | { problem: MessagePathProblem }
   | { structure: MessagePathStructureItem; unchecked?: MessagePathProblem }
@@ -244,7 +248,7 @@ export function checkExpressionPath(
       if (problem != undefined) {
         return { problem };
       }
-      unchecked ??= missingData(operand, topicsByName, structures);
+      unchecked ??= missingData(operand, topicsByName, structures, options.validTopics);
       // Fields of other topics are always single values
       if (operand.topicName === path.topicName && mayGiveArray(operand.messagePath)) {
         maybeArrays.add(operand);
