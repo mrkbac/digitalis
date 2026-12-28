@@ -232,9 +232,10 @@ export default function Panel<
 
     // PanelSettings needs useConfigById to return a complete config. If there is no saved config
     // (or it is an empty object), or if keys have been added to the default config since it was
-    // previously saved, or a saved value has the wrong type, we save the default config provided by the panel. This typically happens
-    // when a new panel is added and the layout does not yet have a config. Even if this effect gets
-    // run more than once, we only need to save the default config once.
+    // previously saved, or a saved value has the wrong type, we save the default config provided
+    // by the panel. This typically happens when a new panel is added and the layout does not yet
+    // have a config. Even if this effect gets run more than once, we only need to save the default
+    // config once.
     //
     // An empty object can occur when swapping a panel
     const savedDefaultConfig = useRef(false);
