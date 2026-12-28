@@ -46,6 +46,7 @@ describe("keys handed to VS Code", () => {
     ["Escape", {}],
     ["Alt", { altKey: true }],
     ["c", { ctrlKey: true }],
+    ["k", { ctrlKey: true }],
     ["Z", { metaKey: true, shiftKey: true }],
     ["@", { ctrlKey: true, altKey: true, modifierAltGraph: true }],
   ])("keeps typing and editing in the app: %s %o", (key, options) => {
@@ -58,7 +59,7 @@ describe("keys handed to VS Code", () => {
       event.preventDefault();
     };
     window.addEventListener("keydown", use);
-    press("k", { ctrlKey: true });
+    press("o", { ctrlKey: true });
     window.removeEventListener("keydown", use);
     expect(postMessage).not.toHaveBeenCalled();
   });

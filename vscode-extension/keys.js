@@ -5,8 +5,8 @@
 // app has no use for.
 
 if (window.parent !== window) {
-  // Select all, copy, paste, cut, undo and redo belong to the app
-  const EDITING = /^([acvxyz]|shift\+[vz])$/;
+  // Select all, copy, paste, cut, undo, redo and the command palette always belong to the app
+  const OF_APP = /^([ackvxyz]|shift\+[vz])$/;
   const MODIFIERS = new Set(["Alt", "Control", "Meta", "Shift"]);
   // Option types characters on a Mac
   const isMac = /mac/i.test(navigator.userAgent);
@@ -20,9 +20,9 @@ if (window.parent !== window) {
 
   window.addEventListener("keydown", (event) => {
     const { key, ctrlKey, metaKey, shiftKey, altKey } = event;
-    const isEditing = EDITING.test((shiftKey ? "shift+" : "") + key.toLowerCase());
+    const isOfApp = OF_APP.test((shiftKey ? "shift+" : "") + key.toLowerCase());
     const isShortcut =
-      ((ctrlKey || metaKey) && !isEditing) || (altKey && !isMac) || /^F\d+$/.test(key);
+      ((ctrlKey || metaKey) && !isOfApp) || (altKey && !isMac) || /^F\d+$/.test(key);
     // AltGr types characters, and is Ctrl+Alt on Windows
     if (!isShortcut || MODIFIERS.has(key) || event.getModifierState("AltGraph")) {
       return;
