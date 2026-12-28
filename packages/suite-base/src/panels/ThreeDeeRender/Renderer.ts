@@ -399,6 +399,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     nextCheck: number;
   };
   #stopWatchingDevice?: () => void;
+  #forgetDeviceErrors?: () => void;
   /** Advances three's node frame; once per drawn frame (see stopThreeAnimationLoop) */
   #advanceNodeFrame = (): void => {};
   #historyRepaintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -685,6 +686,18 @@ export class Renderer extends EventEmitter<RendererEvents> {
         this.gl.onDeviceLost({ api: "WebGPU", message, reason, originalEvent: info });
       });
       await this.gl.init();
+      // three put a handler on the shared device that holds its renderer. Another panel's may have
+      // replaced it by the time this one closes.
+      const onError = device.onuncapturederror;
+      this.#forgetDeviceErrors = () => {
+        if (device.onuncapturederror === onError) {
+          device.onuncapturederror = null;
+        }
+      };
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set while awaiting init
+      if (this.#disposed) {
+        this.#forgetDeviceErrors();
+      }
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- set while awaiting init
       if (this.#disposed || this.gpuLost) {
         return;
@@ -821,6 +834,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.pointRaster.dispose();
     this.input.dispose();
     this.#stopWatchingDevice?.();
+    this.#forgetDeviceErrors?.();
+    // three may still hold its renderer, which must not hold this one
+    this.gl.onDeviceLost = () => {};
     // Rejects when startup failed, which was already reported
     this.gl.dispose().catch((error: unknown) => {
       log.debug(error);
