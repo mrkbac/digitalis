@@ -1483,10 +1483,14 @@ describe("CurrentLayoutProvider", () => {
 
     // The provider, storage and saving together, since each decides a part of what is kept
     describe("with stored layouts", () => {
-      const start = async () => {
+      const start = async (stockDefault = defaultLayout) => {
         const layoutManager = new LayoutManager({
           local: new MockLayoutStorage(LayoutManager.LOCAL_STORAGE_NAMESPACE, [
-            { ...untouched(), id: "default" as LayoutID },
+            {
+              ...untouched(),
+              id: "default" as LayoutID,
+              baseline: { data: stockDefault, savedAt: undefined },
+            },
             {
               ...untouched(),
               id: "own" as LayoutID,
@@ -1612,6 +1616,46 @@ describe("CurrentLayoutProvider", () => {
           finishLoad(undefined);
         });
         expect(selected()).toMatchObject({ loading: false, isAutomatic: true });
+      });
+
+      it("treats a Default stored with the earlier grid as untouched", async () => {
+        const earlier: LayoutData = {
+          ...defaultLayout,
+          configById: {
+            ...defaultLayout.configById,
+            "3D!18i6zy7": {
+              layers: {
+                "845139cb-26bc-40b3-8161-8ab60af4baf5": {
+                  visible: true,
+                  frameLocked: true,
+                  label: "Grid",
+                  instanceId: "845139cb-26bc-40b3-8161-8ab60af4baf5",
+                  layerId: "foxglove.Grid",
+                  size: 10,
+                  divisions: 10,
+                  lineWidth: 1,
+                  color: "#248eff",
+                  position: [0, 0, 0],
+                  rotation: [0, 0, 0],
+                  order: 1,
+                },
+              },
+            },
+          },
+        };
+        const { actions, selected, stored } = await start(earlier);
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        expect((await stored())?.working).toBeDefined();
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        expect(selected()?.isAutomatic).toBe(true);
+        // Not shown as edited either
+        const layout = await stored();
+        expect(layout?.working).toBeUndefined();
+        expect(layout?.baseline.data).toEqual(earlier);
       });
 
       it("brings edits back when a revert is undone", async () => {

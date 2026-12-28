@@ -39,11 +39,16 @@ function selectIsAutomatic(state: LayoutState): boolean {
   return state.selectedLayout?.isAutomatic === true;
 }
 
+function selectStoredDefault(state: LayoutState): LayoutData | undefined {
+  return state.selectedLayout?.storedDefault;
+}
+
 type OwnedLayout = {
   id: LayoutID;
   data: LayoutData;
   filledDefaults?: LayoutData["configById"];
   isAutomatic: boolean;
+  storedDefault?: LayoutData;
 };
 
 const log = Log.getLogger(__filename);
@@ -68,6 +73,7 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   const loading = useCurrentLayoutSelector(selectLayoutLoading);
   const filledDefaults = useCurrentLayoutSelector(selectFilledDefaults);
   const isAutomatic = useCurrentLayoutSelector(selectIsAutomatic);
+  const storedDefault = useCurrentLayoutSelector(selectStoredDefault);
 
   const layoutManager = useLayoutManager();
 
@@ -82,13 +88,19 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   ) {
     owned.current =
       currentLayoutId != undefined && currentLayoutData != undefined
-        ? { id: currentLayoutId, data: currentLayoutData, filledDefaults, isAutomatic }
+        ? {
+            id: currentLayoutId,
+            data: currentLayoutData,
+            filledDefaults,
+            isAutomatic,
+            storedDefault,
+          }
         : undefined;
   }
   const layout = owned.current;
 
   const save = useDebouncedCallback(
-    async (edited: Omit<OwnedLayout, "isAutomatic">) => {
+    async (edited: Omit<OwnedLayout, "isAutomatic" | "storedDefault">) => {
       // Callers fire and forget (`void save(...)`), so nothing may reject.
       try {
         // Only the data (panel configuration), saved to the 'working' copy so the layout shows
@@ -147,11 +159,14 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
       // Also after undoing the edits that were stored
       if (!_.isEqual(playbackConfig, storedSpeed.current)) {
         storedSpeed.current = playbackConfig;
-        void save({ id: layout.id, data: { ...defaultLayout, playbackConfig } });
+        void save({
+          id: layout.id,
+          data: { ...(layout.storedDefault ?? defaultLayout), playbackConfig },
+        });
       }
     } else if (layout) {
       storedSpeed.current = undefined;
-      void save(_.omit(layout, "isAutomatic"));
+      void save(_.omit(layout, "isAutomatic", "storedDefault"));
     }
   }, [layout, save]);
 

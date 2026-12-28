@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import PanelCatalogContext, {
@@ -112,5 +112,16 @@ describe("PanelCatalog suggestions", () => {
     await userEvent.type(search, "{Enter}");
 
     expect(onPanelSelect).toHaveBeenCalledWith(expect.objectContaining({ type: "Audio" }));
+  });
+
+  it("keeps Enter from pressing the button that gets the focus back", async () => {
+    const onPanelSelect = vi.fn();
+    renderCatalog([], onPanelSelect);
+    const search = screen.getByPlaceholderText("Search panels");
+    await userEvent.type(search, "Plot");
+
+    // False: the browser's own action for the key was prevented
+    expect(fireEvent.keyDown(search, { key: "Enter" })).toBe(false);
+    expect(onPanelSelect).toHaveBeenCalledWith(expect.objectContaining({ type: "Plot" }));
   });
 });

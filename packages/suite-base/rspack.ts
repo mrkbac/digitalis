@@ -186,6 +186,9 @@ export function makeConfig(
       },
     },
     module: {
+      // Already bundled. Its socket worker is made from the bundle's own source text, which must not
+      // refer to our bundle's `require`: that worker would fail to start.
+      noParse: /@foxglove[\\/]roslibjs[\\/]build[\\/]roslib\.js$/,
       rules: [
         {
           test: /\.wasm$/,

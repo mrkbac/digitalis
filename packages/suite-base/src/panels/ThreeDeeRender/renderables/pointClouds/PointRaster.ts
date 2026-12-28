@@ -20,6 +20,7 @@ import {
   instancedArray,
   int,
   ivec2,
+  log2,
   positionGeometry,
   screenCoordinate,
   max,
@@ -49,6 +50,22 @@ const SET_SHIFT = 26;
 export const MAX_SET_POINTS = 1 << SET_SHIFT;
 /** Largest point footprint radius in device pixels the resolve pass searches */
 const MAX_RADIUS = 8;
+
+// Depth shading, see PointRaster.#depthShade
+const SHADE_RADIUS = 1.5;
+const SHADE_CAP = 0.25;
+const SHADE_STRENGTH = 8;
+const MAX_SHADE = 0.55;
+const SHADE_DIRECTIONS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+] as const;
 
 /** No point here */
 const EMPTY = 0;
@@ -106,6 +123,8 @@ export class PointRaster {
   readonly #height = uniform(1, "uint");
   readonly #radius = uniform(0, "int");
   readonly #isOrthographic = uniform(0, "uint");
+  /** Device pixels to the points compared for depth shading */
+  readonly #shadeRadius = uniform(1, "int");
   #screen: ScreenBuffers;
   #screenVersion = 0;
   #drawnSets = 0;
@@ -200,6 +219,7 @@ export class PointRaster {
       (camera as Partial<THREE.OrthographicCamera>).isOrthographicCamera === true ? 1 : 0;
 
     const pixelRatio = renderer.getPixelRatio();
+    this.#shadeRadius.value = Math.max(1, Math.round(SHADE_RADIUS * pixelRatio));
     const info = this.#setInfo.array as Uint32Array;
     const infoFloats = this.#infoFloats;
     const drawn = this.#drawn;
@@ -350,7 +370,7 @@ export class PointRaster {
 
     const material = new THREE.MeshBasicNodeMaterial();
     material.vertexNode = vertexNode;
-    material.colorNode = resolved.color;
+    material.colorNode = vec4(resolved.color.rgb.mul(resolved.shade), 1);
     material.depthNode = depthOf(resolved.viewDistance);
     this.#quad.material = material;
 
@@ -520,11 +540,49 @@ export class PointRaster {
   }
 
   /**
+   * Eye-dome lighting: how bright a pixel at distance key `key` stays when points around it are
+   * nearer. It sets edges of things apart from what is behind them, without normals. It only
+   * darkens, and by at most {@link MAX_SHADE}, so that a color still reads as its value.
+   */
+  #depthShade(pixel: THREE.Node<"ivec2">, key: Uint): THREE.Node<"float"> {
+    const { keys } = this.#screen;
+    const width = int(this.#width);
+    const height = int(this.#height);
+    return Fn(() => {
+      const distance = floatOf(uint(0xffffffff).sub(key)).toVar();
+      const occlusion = float(0).toVar();
+      for (const [dx, dy] of SHADE_DIRECTIONS) {
+        const x = pixel.x.add(this.#shadeRadius.mul(dx));
+        const y = pixel.y.add(this.#shadeRadius.mul(dy));
+        If(
+          x
+            .greaterThanEqual(0)
+            .and(x.lessThan(width))
+            .and(y.greaterThanEqual(0))
+            .and(y.lessThan(height)),
+          () => {
+            const near = uint(atomicLoad(keys.element(uint(y.mul(width).add(x))))).toVar();
+            If(near.greaterThan(key), () => {
+              const ratio = distance.div(floatOf(uint(0xffffffff).sub(near)));
+              occlusion.addAssign(min(log2(ratio), SHADE_CAP));
+            });
+          },
+        );
+      }
+      return max(
+        float(1).sub(occlusion.mul(SHADE_STRENGTH / SHADE_DIRECTIONS.length)),
+        1 - MAX_SHADE,
+      );
+    })();
+  }
+
+  /**
    * The nearest point covering `pixel`: searches the largest footprint radius and accepts a
    * candidate only within its own set's radius. Discards when there is none.
    */
   #resolve(pixel: THREE.Node<"ivec2">): {
     color: THREE.Node<"vec4">;
+    shade: THREE.Node<"float">;
     viewDistance: THREE.Node<"float">;
     objectId: Uint;
     index: Uint;
@@ -534,10 +592,10 @@ export class PointRaster {
     const width = int(this.#width);
     const height = int(this.#height);
     const radius = this.#radius;
+    const center = ivec2(pixel);
     const result = Fn(() => {
       const best = uint(EMPTY).toVar();
       const bestPixel = uint(0).toVar();
-      const center = ivec2(pixel).toVar();
       // One shader for all radii: loop over the largest footprint square
       const range = { start: radius.negate(), end: radius, condition: "<=" };
       Loop(range, range, ({ i: oy, j: ox }) => {
@@ -582,6 +640,7 @@ export class PointRaster {
       float(c.shiftRight(16).bitAnd(255)),
     ).div(255);
     return {
+      shade: this.#depthShade(center, result.x),
       color: vec4(select(setInfo.y.equal(1), sRGBTransferEOTF(rgb), rgb) as THREE.Node<"vec3">, 1),
       viewDistance: floatOf(uint(0xffffffff).sub(result.x)),
       objectId: setInfo.z,

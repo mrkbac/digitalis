@@ -17,10 +17,15 @@ import { SceneExtension } from "../SceneExtension";
 import { SettingsTreeEntry } from "../SettingsManager";
 import { stringToRgba } from "../color";
 import { vec3TupleApproxEquals } from "../math";
-import { Marker, MarkerType, Vector3 } from "../ros";
+import { ColorRGBA, Marker, MarkerType, Vector3 } from "../ros";
 import { CustomLayerSettings } from "../settings";
 import { normalizeMarker } from "./Markers";
-import { GRID_DEFAULTS, GRID_LAYER_ID, gridSettingsNode } from "../settingsNodes/layers";
+import {
+  GRID_DEFAULTS,
+  GRID_LAYER_ID,
+  gridSettingsNode,
+  NEW_GRID_SETTINGS,
+} from "../settingsNodes/layers";
 import { makePose, xyzrpyToPose } from "../transforms";
 import { RenderableLineList } from "./markers/RenderableLineList";
 
@@ -32,7 +37,10 @@ export type LayerSettingsGrid = CustomLayerSettings & {
   size: number;
   divisions: number;
   lineWidth: number;
-  color: string;
+  /** Unset: a neutral gray that follows the color scheme */
+  color: string | undefined;
+  /** The grid thins out toward its edges, with every 10th line reaching farther */
+  fadeOut: boolean;
   position: [number, number, number];
   rotation: [number, number, number];
 };
@@ -41,6 +49,10 @@ const LAYER_ID = GRID_LAYER_ID;
 const LINE_OPTIONS = { worldUnits: false };
 
 const DEFAULT_SETTINGS = GRID_DEFAULTS;
+
+const NEUTRAL_COLOR = { dark: "rgba(255, 255, 255, 0.2)", light: "rgba(0, 0, 0, 0.45)" };
+/** Opacity of minor lines relative to the major ones */
+const MINOR_OPACITY = 0.6;
 
 export type GridUserData = BaseUserData & {
   settings: LayerSettingsGrid;
@@ -83,6 +95,14 @@ export class Grids extends SceneExtension<GridRenderable> {
 
   public override removeAllRenderables(): void {
     // no-op
+  }
+
+  public override setColorScheme(colorScheme: "dark" | "light"): void {
+    for (const { userData } of this.renderables.values()) {
+      if (userData.settings.color == undefined) {
+        userData.lineList.update(createMarker(userData.settings, colorScheme), undefined);
+      }
+    }
   }
 
   public override settingsNodes(): SettingsTreeEntry[] {
@@ -161,7 +181,7 @@ export class Grids extends SceneExtension<GridRenderable> {
   #handleAddGrid = (instanceId: string): void => {
     log.info(`Creating ${LAYER_ID} layer ${instanceId}`);
 
-    const config: LayerSettingsGrid = { ...DEFAULT_SETTINGS, instanceId };
+    const config: LayerSettingsGrid = { ...DEFAULT_SETTINGS, ...NEW_GRID_SETTINGS, instanceId };
 
     // Add this instance to the config
     this.renderer.updateConfig((draft) => {
@@ -206,14 +226,16 @@ export class Grids extends SceneExtension<GridRenderable> {
       newSettings.divisions === prevSettings.divisions &&
       newSettings.frameId === prevSettings.frameId &&
       newSettings.lineWidth === prevSettings.lineWidth &&
-      newSettings.color === prevSettings.color;
+      newSettings.color === prevSettings.color &&
+      newSettings.fadeOut === prevSettings.fadeOut;
 
     renderable.userData.settings = newSettings;
 
     // If the marker settings changed, generate a new marker and update the renderable
     if (!markersEqual) {
-      const marker = createMarker(newSettings);
+      const marker = createMarker(newSettings, this.renderer.colorScheme);
       renderable.userData.lineList.update(marker, undefined);
+      setLinePasses(renderable.userData.lineList, newSettings);
     }
 
     // Update the pose if it changed
@@ -226,7 +248,7 @@ export class Grids extends SceneExtension<GridRenderable> {
   }
 
   #createRenderable(instanceId: string, settings: LayerSettingsGrid): GridRenderable {
-    const marker = createMarker(settings);
+    const marker = createMarker(settings, this.renderer.colorScheme);
     const lineListId = `${instanceId}:LINE_LIST`;
     const lineList = new RenderableLineList(
       lineListId,
@@ -235,6 +257,7 @@ export class Grids extends SceneExtension<GridRenderable> {
       this.renderer,
       LINE_OPTIONS,
     );
+    setLinePasses(lineList, settings);
     const renderable = new GridRenderable(instanceId, this.renderer, {
       receiveTime: 0n,
       messageTime: 0n,
@@ -252,28 +275,70 @@ export class Grids extends SceneExtension<GridRenderable> {
   }
 }
 
-function createMarker(settings: LayerSettingsGrid): Marker {
-  const { size, divisions, color: colorStr } = settings;
+/**
+ * The prepass keeps the overlapping corners of transparent lines from blending twice. That can't be
+ * seen on faint straight lines, which cover much of the screen, so they are drawn once.
+ */
+function setLinePasses(lineList: RenderableLineList, { fadeOut }: LayerSettingsGrid): void {
+  lineList.linePrepass.visible = !fadeOut;
+  lineList.line.material.stencilWrite = !fadeOut;
+}
+
+const MAJOR_LINE_EVERY = 10;
+/** How far lines that aren't major reach, as a share of the grid's half size */
+const MINOR_REACH = 0.35;
+/** Even, so that a line is strongest where it passes the center */
+const FADE_SEGMENTS = 8;
+
+function createMarker(settings: LayerSettingsGrid, colorScheme: "dark" | "light"): Marker {
+  const { size, divisions } = settings;
+  // A single cell has no line inside it that could fade
+  const fadeOut = settings.fadeOut && divisions > 1;
   const step = size / divisions;
   const halfSize = size / 2;
   const points: Vector3[] = [];
+  const colors: ColorRGBA[] = [];
+  const color = { r: 1, g: 1, b: 1, a: 1 };
+  stringToRgba(color, settings.color ?? NEUTRAL_COLOR[colorScheme]);
+
+  /** One line along x or y at `offset`, drawn from -reach to reach */
+  const addLine = (axis: "x" | "y", offset: number, reach: number, segments: number) => {
+    for (let i = 0; i < segments * 2; i++) {
+      const along = -reach + (2 * reach * ((i + 1) >> 1)) / segments;
+      points.push(axis === "x" ? { x: along, y: offset, z: 0 } : { x: offset, y: along, z: 0 });
+    }
+  };
+
   // Create a grid of line segments centered around <0, 0>
   for (let i = 0; i <= divisions; i++) {
-    const x = -halfSize + i * step;
-    points.push({ x, y: -halfSize, z: 0 });
-    points.push({ x, y: halfSize, z: 0 });
-    points.push({ x: -halfSize, y: x, z: 0 });
-    points.push({ x: halfSize, y: x, z: 0 });
+    const offset = -halfSize + i * step;
+    if (!fadeOut) {
+      addLine("y", offset, halfSize, 1);
+      addLine("x", offset, halfSize, 1);
+      continue;
+    }
+    // Counted from the center to both sides
+    const isMajor = Math.floor(Math.abs(i - divisions / 2)) % MAJOR_LINE_EVERY === 0;
+    const radius = isMajor ? halfSize : halfSize * MINOR_REACH;
+    if (Math.abs(offset) >= radius) {
+      continue;
+    }
+    const first = points.length;
+    const reach = Math.sqrt(radius * radius - offset * offset);
+    addLine("y", offset, reach, FADE_SEGMENTS);
+    addLine("x", offset, reach, FADE_SEGMENTS);
+    for (const point of points.slice(first)) {
+      const fade = 1 - Math.hypot(point.x, point.y) / radius;
+      colors.push({ ...color, a: color.a * Math.max(0, fade) * (isMajor ? 1 : MINOR_OPACITY) });
+    }
   }
-
-  const color = { r: 1, g: 1, b: 1, a: 1 };
-  stringToRgba(color, colorStr);
 
   // header.frame_id is unused, settings.frameId is used instead
   return normalizeMarker({
     type: MarkerType.LINE_LIST,
     scale: { x: settings.lineWidth, y: 1, z: 1 },
     color,
+    colors,
     frame_locked: true,
     points,
   });

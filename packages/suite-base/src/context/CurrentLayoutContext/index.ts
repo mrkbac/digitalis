@@ -64,6 +64,8 @@ export type LayoutState = Readonly<{
          * never saved; the first edit makes it a layout like any other.
          */
         isAutomatic?: boolean;
+        /** An automatic layout as it is stored: the built-in default, or an earlier one. */
+        storedDefault?: LayoutData;
         /** What panels filled in since the layout was loaded, see addFilledDefaults. */
         filledDefaults?: LayoutData["configById"];
         /**

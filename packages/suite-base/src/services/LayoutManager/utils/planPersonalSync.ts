@@ -4,10 +4,12 @@ import * as _ from "lodash-es";
 
 import { cleanText } from "@digitalis/suite-base/api/organization/client";
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
-import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
+import {
+  defaultLayout,
+  hasDefaultPanels,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import { RemoteLayout } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
-import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 
 export type PersonalSyncOperation =
   /** Take over the server's version. `local` is the copy it replaces, if there is one. */
@@ -161,7 +163,9 @@ function planMissing(
   }
   // Every new device starts with its own Default layout, and samples add the same ones everywhere.
   // Any difference counts here, also the ones that are not shown as an edit.
-  const isPristineDefault = isSameData(migratePanelsState(defaultLayout), local.baseline.data);
+  const isPristineDefault =
+    hasDefaultPanels(local.baseline.data) &&
+    isSameData(defaultLayout.playbackConfig, local.baseline.data.playbackConfig);
   const twin =
     local.working == undefined
       ? replacements.find(

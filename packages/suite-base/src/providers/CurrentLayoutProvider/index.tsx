@@ -42,7 +42,7 @@ import {
   ORG_PERMISSION_PREFIX,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
 import {
-  defaultLayout,
+  hasDefaultPanels,
   hasSamePanels,
   isUntouchedDefault,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
@@ -253,6 +253,7 @@ export default function CurrentLayoutProvider({
               // A rename while the history loaded is newer than the name read before it.
               name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
               isAutomatic,
+              storedDefault: isAutomatic ? layout.baseline.data : undefined,
               filledDefaults: layout.working?.filledDefaults,
               externalEdit: true,
             },
@@ -312,6 +313,7 @@ export default function CurrentLayoutProvider({
           name: selected.name,
           edited: true,
           isAutomatic,
+          storedDefault: selected.storedDefault,
           filledDefaults:
             updateFilled?.(selected.data)(selected.filledDefaults ?? {}, {
               baseline: baselineConfigs.current,
@@ -350,8 +352,8 @@ export default function CurrentLayoutProvider({
       // Undo never leads to a layout made for another recording, but it still brings back the edits
       // a revert just removed
       const { entries, index } = history.current.snapshot();
-      const edits = hasSamePanels(selectedLayout.data, defaultLayout)
-        ? entries.slice(0, index).filter((entry) => !hasSamePanels(entry.data, defaultLayout))
+      const edits = hasDefaultPanels(selectedLayout.data)
+        ? entries.slice(0, index).filter((entry) => !hasDefaultPanels(entry.data))
         : [];
       history.current.load({ entries: edits, index: edits.length - 1 }, data);
       automaticData.current = data;
@@ -365,6 +367,7 @@ export default function CurrentLayoutProvider({
           data,
           name: selectedLayout.name,
           isAutomatic: true,
+          storedDefault: selectedLayout.storedDefault,
           externalEdit: true,
         },
       });
@@ -466,6 +469,7 @@ export default function CurrentLayoutProvider({
             data,
             name: updatedLayout.name,
             isAutomatic,
+            storedDefault: isAutomatic ? updatedLayout.baseline.data : undefined,
             filledDefaults: selected?.filledDefaults,
             externalEdit: true,
           },

@@ -25,10 +25,10 @@ export const DEFAULT_GRID_LAYERS = {
     label: "Grid",
     instanceId: "845139cb-26bc-40b3-8161-8ab60af4baf5",
     layerId: "foxglove.Grid",
-    size: 10,
-    divisions: 10,
+    size: 100,
+    divisions: 100,
     lineWidth: 1,
-    color: "#248eff",
+    fadeOut: true,
     position: [0, 0, 0],
     rotation: [0, 0, 0],
     order: 1,
@@ -67,11 +67,32 @@ export const defaultLayout: LayoutData =
     version: 2,
   } satisfies LayoutData);
 
+/** The 3D panel of the built-in default before its grid changed, still stored for most people. */
+const EARLIER_DEFAULT_3D = {
+  layers: _.mapValues(DEFAULT_GRID_LAYERS, ({ fadeOut: _fadeOut, ...grid }) => ({
+    ...grid,
+    size: 10,
+    divisions: 10,
+    color: "#248eff",
+  })),
+};
+
 /** Whether two layouts show the same panels; the playback speed is no part of that. */
 export function hasSamePanels(a: LayoutData, b: LayoutData): boolean {
   return _.isEqual(
     omitUndefined(_.omit(a, "playbackConfig")),
     omitUndefined(_.omit(b, "playbackConfig")),
+  );
+}
+
+/** Whether these are the panels of the built-in default, or of the one before its grid changed. */
+export function hasDefaultPanels(data: LayoutData): boolean {
+  return (
+    hasSamePanels(data, defaultLayout) ||
+    hasSamePanels(data, {
+      ...defaultLayout,
+      configById: { ...defaultLayout.configById, "3D!18i6zy7": EARLIER_DEFAULT_3D },
+    })
   );
 }
 
@@ -83,7 +104,7 @@ export function isUntouchedDefault(layout: Layout): boolean {
   return (
     staticDefaultLayout == undefined &&
     !layoutIsShared(layout) &&
-    hasSamePanels(layout.baseline.data, defaultLayout) &&
-    (layout.working == undefined || hasSamePanels(layout.working.data, defaultLayout))
+    hasDefaultPanels(layout.baseline.data) &&
+    (layout.working == undefined || hasDefaultPanels(layout.working.data))
   );
 }
