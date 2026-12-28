@@ -28,6 +28,7 @@ export const MAP_BUTTONS = {
   zoomIn: { id: "mapZoomIn", icon: AddIcon, placement: "overlay" },
   zoomOut: { id: "mapZoomOut", icon: RemoveIcon, placement: "overlay" },
   compass: { id: "mapCompass", icon: CompassIcon, placement: "overlay" },
+  recenter: { id: "mapRecenter", icon: MyLocationIcon, placement: "overlay" },
   zoomToData: { id: "mapZoomToData", icon: FitViewIcon, placement: "overlay" },
   measuringTools: { id: "mapMeasuringTools", icon: MeasureIcon, placement: "overlay" },
   // In the menu of the measuring tools
@@ -36,7 +37,6 @@ export const MAP_BUTTONS = {
   angle: { id: "mapMeasureAngle", icon: DeltaIcon, placement: "overlay" },
   point: { id: "mapPinPoints", icon: AddPlaceIcon, placement: "overlay" },
   clearAll: { id: "mapClearMeasurements", icon: DeleteIcon, placement: "overlay" },
-  recenter: { id: "mapRecenter", icon: MyLocationIcon, placement: "overlay" },
   goTo: { id: "mapGoTo", icon: PlaceIcon, placement: "menu" },
   openFile: { id: "mapOpenFile", icon: FolderOpenIcon, placement: "menu" },
   copyImage: { id: "mapCopyImage", icon: CopyIcon, placement: "menu" },

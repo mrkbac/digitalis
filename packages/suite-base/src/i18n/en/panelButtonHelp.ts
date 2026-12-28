@@ -14,7 +14,7 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
     "Shows how the map is turned. Click for north up without tilt, drag to turn and tilt.",
   mapZoomToData: "Fits the map to all shown topics.",
   mapRecenter:
-    "Shown after you moved the map away from the followed topic: goes back and follows it again.",
+    "Goes back to the followed topic after you moved the map away, and follows it again.",
   mapMeasuringTools: "Opens the tools below. Shows the active one.",
   mapMeasureDistance:
     "Measures a path; close it on its first point to measure an area. Shows the length over terrain with 3D terrain.",

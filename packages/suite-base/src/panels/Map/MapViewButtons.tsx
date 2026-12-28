@@ -78,13 +78,18 @@ function zoomLimits(map: MapLibreMap): "min" | "max" | undefined {
   return zoom >= map.getMaxZoom() ? "max" : zoom <= map.getMinZoom() ? "min" : undefined;
 }
 
-/** Zoom, compass and zoom to data: the part of the Map's bar that moves the view. */
+/** Goes back to the followed topic, once the user has moved the map away from it. */
+export type Recenter = { isPaused: boolean; onClick: () => void };
+
+/** Zoom, compass, re-center and zoom to data: the part of the Map's bar that moves the view. */
 export function MapViewButtons(props: {
   map: MapLibreMap;
   showZoom: boolean;
+  showCompass: boolean;
+  recenter: Recenter | undefined;
   onFitToData: (() => void) | undefined;
 }): React.JSX.Element {
-  const { map, showZoom, onFitToData } = props;
+  const { map, showZoom, showCompass, recenter, onFitToData } = props;
   const [limit, setLimit] = useState(() => zoomLimits(map));
   useEffect(() => {
     const update = () => {
@@ -115,7 +120,14 @@ export function MapViewButtons(props: {
           />
         </>
       )}
-      <Compass map={map} />
+      {showCompass && <Compass map={map} />}
+      {recenter && (
+        <ViewButton
+          button={MAP_BUTTONS.recenter}
+          disabled={!recenter.isPaused}
+          onClick={recenter.onClick}
+        />
+      )}
       <ViewButton
         button={MAP_BUTTONS.zoomToData}
         disabled={!onFitToData}

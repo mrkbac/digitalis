@@ -36,7 +36,12 @@ it("rebinds resizing and canvas density when a paused grid moves to another wind
     });
     renderer.attach(
       "/image",
-      { canvas, timestamp: doc.createElement("span"), status: doc.createElement("span") },
+      {
+        canvas,
+        timestamp: doc.createElement("span"),
+        timeDifference: doc.createElement("span"),
+        status: doc.createElement("span"),
+      },
       makeTile("/image"),
     );
     expect(notify).toBeDefined();
