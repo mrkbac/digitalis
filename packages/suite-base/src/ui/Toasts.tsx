@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Toast } from "@base-ui/react/toast";
+import { useEffect } from "react";
 
 import {
   CloseIcon,
@@ -20,9 +21,13 @@ const ICONS: { [variant: string]: typeof InfoIcon } = {
   warning: WarningIcon,
 };
 
+/** An older one closes when another comes, so that many errors don't cover the page. */
+const MAX_TOASTS = 5;
+
 /** Where the messages of `showToast` appear. Once per page. */
 export function Toasts(): React.JSX.Element {
   return (
+    // Base UI's own limit only hides the older ones, and brings them back later
     <Toast.Provider toastManager={toastManager} limit={Infinity}>
       <Toast.Portal>
         <Toast.Viewport className="ui-Toasts">
@@ -35,6 +40,13 @@ export function Toasts(): React.JSX.Element {
 
 function ToastList() {
   const { toasts, close } = Toast.useToastManager<ToastData>();
+  useEffect(() => {
+    // The newest comes first
+    const open = toasts.filter((toast) => toast.transitionStatus !== "ending");
+    for (const toast of open.slice(MAX_TOASTS)) {
+      close(toast.id);
+    }
+  }, [close, toasts]);
   return toasts.map((toast) => {
     const Icon = ICONS[toast.type ?? ""] ?? InfoIcon;
     return (

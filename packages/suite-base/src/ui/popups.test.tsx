@@ -577,16 +577,23 @@ describe("Toasts", () => {
     expect(screen.getByText("Installing 2 of 2")).toBeInTheDocument();
   });
 
-  it("shows all that wait to be closed, not only the newest", () => {
-    const keys = [1, 2, 3, 4, 5, 6, 7].map((n) => show(`Failed ${n}`, { persist: true }));
-    for (const toast of screen.getAllByText(/^Failed \d$/)) {
+  it("keeps the newest five, so that many errors don't cover the page", () => {
+    for (let n = 1; n <= 20; n++) {
+      show(`Failed ${n}`, { persist: true });
+    }
+    wait(1000);
+    const shown = screen.getAllByText(/^Failed \d+$/);
+    expect(shown.map((toast) => toast.textContent)).toEqual(
+      [20, 19, 18, 17, 16].map((n) => `Failed ${n}`),
+    );
+    for (const toast of shown) {
       expect(toast.closest("[data-limited]")).toBeNull();
     }
-    expect(screen.getAllByText(/^Failed \d$/)).toHaveLength(7);
     act(() => {
-      keys.forEach(closeToast);
+      closeToast("Failed 20");
     });
     wait(1000);
+    expect(screen.getAllByText(/^Failed \d+$/)).toHaveLength(4);
   });
 
   it("closes by its key, its button or its own action", () => {

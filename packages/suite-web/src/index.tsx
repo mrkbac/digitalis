@@ -83,6 +83,16 @@ function ownFileUrl(element: EventTarget | null): string | undefined {
   return url !== "" && new URL(url).origin === location.origin ? url : undefined;
 }
 
+/** Browsers keep a sheet also for a file that is missing, or that is no CSS. */
+function isEmpty(sheet: CSSStyleSheet | null): boolean {
+  try {
+    return (sheet?.cssRules.length ?? 0) === 0;
+  } catch {
+    // Its rules can't be read when it was refused for its type
+    return true;
+  }
+}
+
 export async function main(): Promise<void> {
   log.debug("initializing");
 
@@ -106,7 +116,7 @@ export async function main(): Promise<void> {
   );
   // The page's own style sheets loaded, or failed to, before this ran
   for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
-    if (!link.sheet) {
+    if (isEmpty(link.sheet)) {
       void reloadToLatestVersion(link.href);
     }
   }

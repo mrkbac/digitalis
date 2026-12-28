@@ -95,6 +95,10 @@ export function Menu({
         <BaseMenu.Backdrop
           className={cx("ui-Popup-shield", isInvisible && "ui-invisible")}
           onContextMenu={rest.onContextMenu}
+          // It would take the focus from where the closing menu has just returned it to
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
         />
         <BaseMenu.Positioner
           {...position}

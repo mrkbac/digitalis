@@ -45,6 +45,8 @@ export default function SendNotificationToastAdapter(): React.JSX.Element {
         _type: NotificationType,
         severity: NotificationSeverity,
       ): void => {
+        const reason =
+          details instanceof Error ? details.message : typeof details === "string" ? details : "";
         showToast(
           <div>
             {message}{" "}
@@ -63,6 +65,8 @@ export default function SendNotificationToastAdapter(): React.JSX.Element {
           {
             variant: severityToToastAppearance(severity),
             persist: severity === "error",
+            // The same problem can come back with every frame
+            key: `${severity} ${message} ${reason}`,
           },
         );
       },

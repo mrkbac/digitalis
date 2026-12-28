@@ -9,7 +9,7 @@
     left: 16px;
     /* Room for the shadow */
     padding-bottom: 32px;
-    /* Scrolls when many wait to be closed */
+    /* Scrolls when long ones don't fit */
     max-height: calc(100vh - 82px);
     overflow-y: auto;
     scrollbar-width: none;

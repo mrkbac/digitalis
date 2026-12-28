@@ -111,6 +111,18 @@ test("a context menu fades out where it was", { tag: "@regression" }, async ({ p
   expect(places).toHaveLength(1);
 });
 
+test("a click next to a menu leaves the focus on its button", {
+  tag: "@regression",
+}, async ({ page }) => {
+  await openWithLayout(page, { "Notes!a": {} });
+  const button = page.getByTestId("panel-menu");
+  await button.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.mouse.click(300, 700);
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(button).toBeFocused();
+});
+
 test("Tab leaves a field with an open list for the next one", {
   tag: "@regression",
 }, async ({ page }) => {
