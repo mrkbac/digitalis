@@ -13,7 +13,6 @@
 //   This source code is licensed under the Apache License, Version 2.0,
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
-import { complement, intersect, isBefore, isDuring } from "intervals-fn";
 
 export type Range = {
   /** inclusive */
@@ -27,19 +26,51 @@ export function isRangeCoveredByRanges(
   nonOverlappingMergedAndSortedRanges: Range[],
 ): boolean {
   for (const range of nonOverlappingMergedAndSortedRanges) {
-    if (isBefore(queryRange, range)) {
+    if (queryRange.end <= range.start) {
       return false;
     }
-    if (isDuring(queryRange, range)) {
+    if (queryRange.start >= range.start && queryRange.end <= range.end) {
       return true;
     }
   }
   return false;
 }
 
-// Get the ranges in `bounds` that are NOT covered by `ranges`.
+/** Whether two ranges share more than an edge. */
+export function isOverlapping(a: Range, b: Range): boolean {
+  return a.start < b.end && b.start < a.end;
+}
+
+/** Merge ranges that overlap or touch. `ranges` must be sorted by `start`. */
+export function mergeRanges(ranges: readonly Range[]): Range[] {
+  const merged: Range[] = [];
+  let last: Range | undefined;
+  for (const { start, end } of ranges) {
+    if (last && start <= last.end) {
+      last.end = Math.max(last.end, end);
+    } else {
+      last = { start, end };
+      merged.push(last);
+    }
+  }
+  return merged;
+}
+
+/** Get the parts of `bounds` that are NOT covered by `ranges`, which must be sorted by `start`. */
 export function missingRanges(bounds: Range, ranges: readonly Range[]): Range[] {
-  // `complement` works in unexpected ways when `ranges` has a range that exceeds `bounds`,
-  // so we first clip `ranges` to `bounds`.
-  return complement(bounds, intersect([bounds], ranges));
+  const missing: Range[] = [];
+  let { start } = bounds;
+  for (const range of ranges) {
+    if (range.start === range.end || !isOverlapping(range, bounds)) {
+      continue;
+    }
+    if (range.start > start) {
+      missing.push({ start, end: range.start });
+    }
+    start = Math.max(start, range.end);
+  }
+  if (start < bounds.end) {
+    missing.push({ start, end: bounds.end });
+  }
+  return missing;
 }

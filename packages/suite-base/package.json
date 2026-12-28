@@ -111,7 +111,6 @@
     "i18next": "27.2.11",
     "idb": "8.0.4",
     "immer": "11.2.14",
-    "intervals-fn": "3.0.3",
     "jszip": "3.10.2",
     "lodash-es": "4.18.1",
     "memoize-weak": "1.0.2",

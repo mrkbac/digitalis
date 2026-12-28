@@ -14,9 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { simplify, substract, unify } from "intervals-fn";
-
-import { isRangeCoveredByRanges, Range } from "./ranges";
+import { isRangeCoveredByRanges, mergeRanges, missingRanges, Range } from "./ranges";
 
 // VirtualLRUBuffer works similarly to a regular Node.js `Buffer`, but it has some additional features:
 // 1. It can span buffers larger than `buffer.kMaxLength` (typically 2GiB).
@@ -97,7 +95,9 @@ export default class VirtualLRUBuffer {
       position += remainingBytesInBlock;
     }
 
-    this.#rangesWithData = simplify(unify([range], this.#rangesWithData));
+    this.#rangesWithData = mergeRanges(
+      [range, ...this.#rangesWithData].sort((a, b) => a.start - b.start),
+    );
   }
 
   // Get a slice of data. Throws if `VirtualLRUBuffer#hasData(start, end)` is false, so be sure to check
@@ -163,10 +163,12 @@ export default class VirtualLRUBuffer {
         // eslint-disable-next-line @typescript-eslint/no-array-delete
         delete this.#blocks[deleteIndex];
         // Remove the range that we evicted from `_rangesWithData`, since the range doesn't have data now.
-        this.#rangesWithData = simplify(
-          substract(this.#rangesWithData, [
-            { start: deleteIndex * this.#blockSize, end: (deleteIndex + 1) * this.#blockSize },
-          ]),
+        const evicted = {
+          start: deleteIndex * this.#blockSize,
+          end: (deleteIndex + 1) * this.#blockSize,
+        };
+        this.#rangesWithData = this.#rangesWithData.flatMap((range) =>
+          missingRanges(range, [evicted]),
         );
       }
     }
