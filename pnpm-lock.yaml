@@ -483,9 +483,6 @@ importers:
       '@maplibre/maplibre-gl-style-spec':
         specifier: 27.1.0
         version: 27.1.0
-      '@mui/icons-material':
-        specifier: 9.6.0
-        version: 9.6.0(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
       '@mui/material':
         specifier: 9.6.0
         version: 9.6.0(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -705,9 +702,6 @@ importers:
       '@digitalis/suite-base':
         specifier: workspace:*
         version: link:../suite-base
-      '@mui/icons-material':
-        specifier: 9.6.0
-        version: 9.6.0(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
       idb:
         specifier: 8.0.4
         version: 8.0.4
@@ -769,15 +763,15 @@ importers:
       '@emotion/styled':
         specifier: 11.14.1
         version: 11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
-      '@mui/icons-material':
-        specifier: 9.6.0
-        version: 9.6.0(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
       '@mui/material':
         specifier: 9.6.0
         version: 9.6.0(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
+      lucide-react:
+        specifier: 1.90.0
+        version: 1.90.0(@types/react@19.3.3)(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -2070,16 +2064,6 @@ packages:
 
   '@mui/core-downloads-tracker@9.6.0':
     resolution: {integrity: sha512-hClkK55kDHHGisQKypIzY78F8HtXkb75/Pr3PSTI/tEEj63ZovLFCXfG6+MxVCliVRiEnd/xTf73ZXTNXTMH+g==}
-
-  '@mui/icons-material@9.6.0':
-    resolution: {integrity: sha512-AIpyiLQyY5f6kcb52C/2bGY0+wk0T3kRfNkPcb2oFYofh5aqIoyy3X+iqpMuSdZmS4LG5ZAkH8MtcmJ4a8FyGA==}
-    peerDependencies:
-      '@mui/material': ^9.6.0
-      '@types/react': ^17.0.0 || ^18.0.0 || ^19.0.0
-      react: ^17.0.0 || ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   '@mui/material@9.6.0':
     resolution: {integrity: sha512-9nWGE9z2fqHBbf66jrC++VyoK74Hpts7g1k95yCOTHhY6mib4YnYYX74vILoJEapCpfZ6gNNa8EE5jLF9Xhefg==}
@@ -5305,6 +5289,15 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
+  lucide-react@1.90.0:
+    resolution: {integrity: sha512-XI8n7p0/a/mayznuOyYTGudRESzIJcjJfQkZw7/leue3gAjr7wQYcSNnrI1ZY05avg9c1mbyOm+JobTKmfq5nw==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
@@ -8418,14 +8411,6 @@ snapshots:
 
   '@mui/core-downloads-tracker@9.6.0': {}
 
-  '@mui/icons-material@9.6.0(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)':
-    dependencies:
-      '@babel/runtime': 8.1.5
-      '@mui/material': 9.6.0(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react: 19.3.1
-    optionalDependencies:
-      '@types/react': 19.3.3
-
   '@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@babel/runtime': 8.1.5
@@ -11318,6 +11303,12 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
+
+  lucide-react@1.90.0(@types/react@19.3.3)(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   lz-string@1.5.0: {}
 

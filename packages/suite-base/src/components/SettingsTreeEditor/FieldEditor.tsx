@@ -5,13 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CancelIcon from "@mui/icons-material/Cancel";
-import ErrorIcon from "@mui/icons-material/Error";
-import SearchIcon from "@mui/icons-material/Search";
-import WarningIcon from "@mui/icons-material/Warning";
 import {
   Autocomplete,
-  InputAdornment,
+  InputBase,
   ListSubheader,
   MenuItem,
   Select,
@@ -42,6 +38,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { CloseIcon, ErrorIcon, SearchIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
 import {
@@ -201,7 +198,7 @@ function CustomValueSelect({
           ],
         },
       }}
-      clearIcon={<CancelIcon fontSize="small" />}
+      clearIcon={<CloseIcon fontSize="small" />}
       renderInput={(params) => (
         <TextField
           {...params}
@@ -355,8 +352,8 @@ function SelectField({
     >
       {searchable && (
         <SelectSearchHeader className={classes.selectSearch}>
-          <TextField
-            size="small"
+          <SearchIcon fontSize="small" />
+          <InputBase
             fullWidth
             autoFocus={!coarse}
             placeholder={t("searchOptions")}
@@ -381,15 +378,6 @@ function SelectField({
                 // The list would jump to an option starting with the typed letter
                 event.stopPropagation();
               }
-            }}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon fontSize="small" />
-                  </InputAdornment>
-                ),
-              },
             }}
           />
         </SelectSearchHeader>
@@ -452,7 +440,7 @@ function FieldInput({
               className: classes.clearIndicator,
             },
           }}
-          clearIcon={<CancelIcon fontSize="small" />}
+          clearIcon={<CloseIcon fontSize="small" />}
           renderInput={(params) => (
             <TextField
               {...params}

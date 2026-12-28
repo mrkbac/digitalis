@@ -5,8 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { ButtonBase, IconButton, MenuItem, Tooltip } from "@mui/material";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,7 +12,6 @@ import { makeStyles } from "tss-react/mui";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
-import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -34,6 +31,8 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { recordingName } from "@digitalis/suite-base/util/compareSides";
+import { fontWeight, iconSize } from "@digitalis/theme";
+import { CloseIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { EndTimestamp } from "./EndTimestamp";
 
@@ -44,8 +43,10 @@ const useStyles = makeStyles()((theme) => ({
     display: "flex",
     alignItems: "center",
     gap: theme.spacing(0.5),
+    flex: "auto",
+    justifyContent: "center",
     // No vertical padding: the app bar centers this, and padding would make it taller than the bar
-    padding: theme.spacing(0, 0.75, 0, 1.5),
+    padding: theme.spacing(0, 0.5),
     whiteSpace: "nowrap",
     minWidth: 0,
     // What a finger hits is larger than what is drawn
@@ -53,14 +54,10 @@ const useStyles = makeStyles()((theme) => ({
       ".MuiIconButton-root::after": { content: '""', position: "absolute", inset: -8 },
     },
   },
-  logo: {
-    display: "block",
-    width: 112,
-    height: 28,
-  },
   textTruncate: {
     font: "inherit",
-    maxWidth: "30vw",
+    fontWeight: fontWeight.medium,
+    minWidth: 0,
     overflow: "hidden",
     borderRadius: theme.shape.borderRadius,
     padding: theme.spacing(0.25, 0.5),
@@ -82,7 +79,7 @@ function remoteFileUrls(
     .filter((url) => /^https?:\/\//.test(url));
 }
 
-export function DataSource(): React.JSX.Element {
+export function DataSource(): React.JSX.Element | undefined {
   const { t } = useTranslation("appBar");
   const { t: tCommands } = useTranslation("commandPalette");
   const { classes } = useStyles();
@@ -147,7 +144,7 @@ export function DataSource(): React.JSX.Element {
   const playerDisplayName = initializing && playerName == undefined ? "Initializing…" : playerName;
 
   if (playerPresence === PlayerPresence.NOT_PRESENT) {
-    return <LichtblickLogoText titleAccess={t("noDataSource")} className={classes.logo} />;
+    return undefined;
   }
 
   return (
@@ -182,7 +179,7 @@ export function DataSource(): React.JSX.Element {
               setMenuOpen(true);
             }}
           >
-            <ExpandMoreIcon style={{ fontSize: 16 }} />
+            <ExpandMoreIcon style={{ fontSize: iconSize.base }} />
           </IconButton>
         </div>
         <Menu
@@ -227,7 +224,7 @@ export function DataSource(): React.JSX.Element {
             aria-label={isLiveConnection ? t("disconnect") : t("closeDataSource")}
             onClick={closeSource}
           >
-            <CloseIcon style={{ fontSize: 16 }} />
+            <CloseIcon style={{ fontSize: iconSize.base }} />
           </IconButton>
         </Tooltip>
       </Stack>

@@ -4,7 +4,8 @@
 import { accordionSummaryClasses } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@digitalis/theme";
+import { rowHighlight } from "@digitalis/suite-base/components/rowActions";
+import { customTypography, fontSize, fontWeight, radius } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   accordion: {
@@ -23,8 +24,8 @@ export const useStyles = makeStyles()((theme) => ({
     display: "flex",
     flexDirection: "column",
     fontFamily: customTypography.fontMonospace,
-    fontSize: "0.6875rem",
-    padding: theme.spacing(1.125),
+    fontSize: fontSize.small,
+    padding: theme.spacing(1),
     gap: theme.spacing(1),
   },
   accordionSummary: {
@@ -33,11 +34,9 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "1 1 auto",
     minWidth: 0,
     padding: theme.spacing(0, 0.5, 0, 0.75),
-    fontWeight: 500,
+    fontWeight: fontWeight.medium,
 
-    "&:hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
+    "&:hover": rowHighlight(theme, theme.palette.action.hover),
     "&.Mui-expanded": {
       minHeight: "auto",
     },
@@ -81,7 +80,7 @@ export const useStyles = makeStyles()((theme) => ({
   countBadge: {
     flex: "none",
     backgroundColor: theme.palette.action.selected,
-    borderRadius: 8,
+    borderRadius: radius.sheet,
     padding: theme.spacing(0, 0.75),
     lineHeight: 1.6,
     marginLeft: theme.spacing(0.5),

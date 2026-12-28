@@ -5,10 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import HorizontalSplitOutlinedIcon from "@mui/icons-material/HorizontalSplitOutlined";
-import TabOutlinedIcon from "@mui/icons-material/TabOutlined";
-import VerticalSplitOutlinedIcon from "@mui/icons-material/VerticalSplitOutlined";
 import React, {
   ComponentType,
   MouseEventHandler,
@@ -84,6 +80,7 @@ import {
   isContainerPanel,
   isTabPanel,
 } from "@digitalis/suite-base/util/tabLayout";
+import { DeleteIcon, SplitColumnsIcon, SplitRowsIcon, TabIcon } from "@digitalis/theme/src/icons";
 
 const MAX_PANEL_LOGS = 1000;
 const LOG_SEVERITY: Record<PanelLogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
@@ -599,7 +596,7 @@ export default function Panel<
           {
             key: "group",
             text: "Group as tabs",
-            icon: <TabOutlinedIcon fontSize="small" />,
+            icon: <TabIcon fontSize="small" />,
             onClick: groupSelectedPanels,
           },
         ];
@@ -613,7 +610,7 @@ export default function Panel<
           {
             key: "splitDown",
             text: "Split down",
-            icon: <HorizontalSplitOutlinedIcon fontSize="small" />,
+            icon: <SplitRowsIcon fontSize="small" />,
             onClick: () => {
               split(childId, "column");
             },
@@ -621,7 +618,7 @@ export default function Panel<
           {
             key: "splitRight",
             text: "Split right",
-            icon: <VerticalSplitOutlinedIcon fontSize="small" />,
+            icon: <SplitColumnsIcon fontSize="small" />,
             onClick: () => {
               split(childId, "row");
             },
@@ -629,7 +626,7 @@ export default function Panel<
           {
             key: "remove",
             text: "Remove",
-            icon: <DeleteOutlinedIcon fontSize="small" />,
+            icon: <DeleteIcon fontSize="small" />,
             color: "error",
             onClick: removePanel,
           },

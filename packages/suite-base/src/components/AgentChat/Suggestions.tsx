@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import CloseIcon from "@mui/icons-material/Close";
-import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
-import TopicOutlinedIcon from "@mui/icons-material/TopicOutlined";
 import { IconButton, Paper, Typography } from "@mui/material";
 import { ReactElement, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,6 +17,8 @@ import {
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { getPanelTypeFromId, PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
+import { iconSize } from "@digitalis/theme";
+import { CloseIcon, LayoutIcon, TopicIcon } from "@digitalis/theme/src/icons";
 
 /** Rows shown at once; typing narrows them down. */
 const LIMIT = 8;
@@ -167,8 +166,8 @@ const useStyles = makeStyles()((theme) => ({
     cursor: "pointer",
     fontSize: theme.typography.body2.fontSize,
   },
-  deleteIcon: { fontSize: 14 },
-  kindIcon: { fontSize: 16, color: theme.palette.text.secondary, flex: "none" },
+  deleteIcon: { fontSize: iconSize.small },
+  kindIcon: { fontSize: iconSize.base, color: theme.palette.text.secondary, flex: "none" },
   active: { backgroundColor: theme.palette.action.selected },
   label: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 1 },
   detail: {
@@ -221,8 +220,8 @@ export function SuggestionList({
               onPick(item);
             }}
           >
-            {item.kind === "panel" && <SpaceDashboardOutlinedIcon className={classes.kindIcon} />}
-            {item.kind === "topic" && <TopicOutlinedIcon className={classes.kindIcon} />}
+            {item.kind === "panel" && <LayoutIcon className={classes.kindIcon} />}
+            {item.kind === "topic" && <TopicIcon className={classes.kindIcon} />}
             <span className={classes.label} title={item.label}>
               {item.kind === "topic" ? <TopicName name={item.label} /> : item.label}
             </span>

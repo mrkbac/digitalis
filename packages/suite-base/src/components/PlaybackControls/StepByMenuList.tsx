@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import CheckIcon from "@mui/icons-material/Check";
 import { ListItemIcon, ListItemText, ListSubheader, MenuItem } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -12,6 +11,7 @@ import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { CheckIcon } from "@digitalis/theme/src/icons";
 
 import { type StepSource, pinnableStep } from "./useStepTopic";
 

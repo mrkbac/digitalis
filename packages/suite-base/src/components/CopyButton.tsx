@@ -5,12 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CheckIcon from "@mui/icons-material/Check";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { Button, ButtonProps, IconButton, IconButtonProps, Tooltip, useTheme } from "@mui/material";
 import React, { useCallback, useState, PropsWithChildren } from "react";
+import { makeStyles } from "tss-react/mui";
 
 import clipboard from "@digitalis/suite-base/util/clipboard";
+import { iconSize, swapInStyle } from "@digitalis/theme";
+import { CheckIcon, CopyIcon } from "@digitalis/theme/src/icons";
+
+const useStyles = makeStyles()({ swapIn: swapInStyle });
 
 function CopyButtonComponent(
   props: PropsWithChildren<{
@@ -21,30 +24,31 @@ function CopyButtonComponent(
     className?: string;
     edge?: IconButtonProps["edge"];
     "aria-label"?: string;
-    /** Tooltip (and default accessible name) of the icon button. Defaults to "Copy to clipboard". */
+    /** Tooltip (and default accessible name) of the icon button. Defaults to "Copy value". */
     title?: string;
   }>,
 ): React.JSX.Element {
   const {
     children,
     className,
-    color = "primary",
+    color,
     edge,
     size = "medium",
-    iconSize = "medium",
+    iconSize: glyphSize = "medium",
     getText,
     "aria-label": ariaLabel,
-    title = "Copy to clipboard",
+    title = "Copy value",
   } = props;
   const theme = useTheme();
+  const { classes } = useStyles();
   const [copied, setCopied] = useState(false);
 
   const iconProps =
-    iconSize === "small" ? { style: { fontSize: 16 } } : { fontSize: "small" as const };
+    glyphSize === "small" ? { style: { fontSize: iconSize.base } } : { fontSize: "small" as const };
   const icon = copied ? (
-    <CheckIcon {...iconProps} htmlColor={theme.palette.success.main} />
+    <CheckIcon {...iconProps} htmlColor={theme.palette.success.main} className={classes.swapIn} />
   ) : (
-    <ContentCopyIcon {...iconProps} />
+    <CopyIcon {...iconProps} />
   );
 
   const handleCopy = useCallback(() => {
@@ -69,7 +73,7 @@ function CopyButtonComponent(
           className={className}
           size={size}
           onClick={handleCopy}
-          color={copied ? "success" : color}
+          color={copied ? "success" : (color ?? "default")}
           aria-label={ariaLabel ?? title}
         >
           {icon}

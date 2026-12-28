@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import MoreVertIcon from "@mui/icons-material/MoreVert";
 import {
   Avatar,
   Button,
@@ -18,6 +17,8 @@ import {
   Typography,
 } from "@mui/material";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+
+import { MoreIcon } from "../icons";
 
 export default {
   title: "Theme/Data Display/Card",
@@ -34,7 +35,7 @@ export const BasicCard: StoryObj = {
         }
         action={
           <IconButton>
-            <MoreVertIcon />
+            <MoreIcon />
           </IconButton>
         }
         title="Word of the day"

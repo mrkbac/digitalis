@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { Theme, useTheme } from "@mui/material";
 import Cytoscape from "cytoscape";
 import CytoscapeDagre from "cytoscape-dagre";
 import { RefObject, useEffect, useRef } from "react";
@@ -15,8 +16,9 @@ Cytoscape.warnings(false);
 const DAG_LAYOUT = {
   name: "dagre",
   fit: false,
-  nodesep: 20,
-  rankDir: "TB",
+  nodesep: 12,
+  ranksep: 64,
+  rankDir: "LR",
   ranker: "longest-path",
 };
 
@@ -26,54 +28,58 @@ const IMAGE_SCALE = 3;
 const MAX_IMAGE_PX = 4096;
 
 export const LABEL_MAX_WIDTH = 200;
+/** Topics get more room, since the end of a path tells them apart. */
+export const TOPIC_MAX_WIDTH = 320;
 
-const LABELED_BOX: Cytoscape.Css.Node = {
-  content: "data(label)",
-  shape: "round-rectangle",
-  height: "20px",
-  "background-color": "#000",
-  "border-width": "1px",
-  padding: "4px",
-  "font-size": "16px",
-  "text-max-width": `${LABEL_MAX_WIDTH}px`,
-  "text-wrap": "ellipsis",
-  "text-valign": "center",
-  "text-halign": "center",
-};
+/** The kinds of nodes are data, so they have the same hue in both themes. */
+const KIND_COLOR = { node: "#3f94e8", topic: "#a98bc4", service: "#e5637c" };
 
-const STYLESHEET: Cytoscape.StylesheetStyle[] = [
-  {
-    selector: "edge",
-    style: {
-      "target-arrow-shape": "triangle",
-      "line-color": "rgb(190, 190, 187)",
-      "target-arrow-color": "rgb(190, 190, 187)",
-      "curve-style": "bezier",
+function createStylesheet(theme: Theme): Cytoscape.StylesheetStyle[] {
+  const label: Cytoscape.Css.Node = {
+    content: "data(label)",
+    "font-family": theme.typography.fontFamily,
+    "font-size": "16px",
+    color: theme.palette.text.primary,
+  };
+  const box: Cytoscape.Css.Node = {
+    ...label,
+    shape: "round-rectangle",
+    height: "20px",
+    "background-color": theme.palette.background.paper,
+    "border-width": "1.5px",
+    padding: "6px",
+    "text-max-width": `${LABEL_MAX_WIDTH}px`,
+    "text-wrap": "ellipsis",
+    "text-valign": "center",
+    "text-halign": "center",
+  };
+  return [
+    {
+      selector: "edge",
+      style: {
+        "target-arrow-shape": "triangle",
+        "line-color": theme.palette.text.disabled,
+        "target-arrow-color": theme.palette.text.disabled,
+        "curve-style": "bezier",
+        width: 1.5,
+      },
     },
-  },
-  {
-    selector: 'node[type="node"]',
-    style: { ...LABELED_BOX, "border-color": "rgb(69, 165, 255)", color: "rgb(69, 165, 255)" },
-  },
-  {
-    selector: 'node[type="topic"]',
-    style: {
-      content: "data(label)",
-      shape: "diamond",
-      width: "40px",
-      height: "40px",
-      "background-color": "rgb(183, 157, 202)",
-      "font-size": "16px",
-      "text-outline-color": "#000",
-      "text-outline-width": "2px",
-      color: "#fff",
+    { selector: 'node[type="node"]', style: { ...box, "border-color": KIND_COLOR.node } },
+    {
+      selector: 'node[type="topic"]',
+      style: {
+        ...box,
+        // Fully round and tinted, so that topics stand out from the square nodes and services
+        "corner-radius": "16px",
+        "background-color": KIND_COLOR.topic,
+        "background-opacity": 0.18,
+        "border-color": KIND_COLOR.topic,
+        "text-max-width": `${TOPIC_MAX_WIDTH}px`,
+      },
     },
-  },
-  {
-    selector: 'node[type="service"]',
-    style: { ...LABELED_BOX, "border-color": "rgb(255, 107, 130)", color: "rgb(255, 107, 130)" },
-  },
-];
+    { selector: 'node[type="service"]', style: { ...box, "border-color": KIND_COLOR.service } },
+  ];
+}
 
 export interface GraphMutation {
   fit: () => void;
@@ -89,6 +95,15 @@ type Props = {
   rankDir: string;
   graphRef: RefObject<GraphMutation | undefined>;
 };
+
+/** Shows the whole graph, but never larger than its labels are meant to be. */
+function fitGraph(cy: Cytoscape.Core): void {
+  cy.fit(undefined, 16);
+  if (cy.zoom() > 1) {
+    cy.zoom(1);
+    cy.center();
+  }
+}
 
 export default function Graph(props: Props): React.JSX.Element {
   const cy = useRef<Cytoscape.Core>(undefined);
@@ -106,7 +121,6 @@ export default function Graph(props: Props): React.JSX.Element {
 
     const core = Cytoscape({
       container,
-      style: STYLESHEET,
       zoom: 0.7,
     });
     cy.current = core;
@@ -117,8 +131,10 @@ export default function Graph(props: Props): React.JSX.Element {
 
     props.graphRef.current = {
       fit: () => {
+        if (cy.current) {
+          fitGraph(cy.current);
+        }
         userPanZoom.current = false;
-        cy.current?.fit();
       },
       resetUserPanZoom: () => {
         userPanZoom.current = false;
@@ -152,6 +168,11 @@ export default function Graph(props: Props): React.JSX.Element {
     };
   }, [props.graphRef]);
 
+  const theme = useTheme();
+  useEffect(() => {
+    cy.current?.style(createStylesheet(theme));
+  }, [theme]);
+
   const { elements, rankDir } = props;
   useEffect(() => {
     if (!cy.current) {
@@ -168,7 +189,8 @@ export default function Graph(props: Props): React.JSX.Element {
     });
 
     if (!userPanZoom.current) {
-      cy.current.fit();
+      fitGraph(cy.current);
+      userPanZoom.current = false;
     }
   }, [elements, rankDir]);
 

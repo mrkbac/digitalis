@@ -20,6 +20,7 @@ import { makeStyles } from "tss-react/mui";
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { iconSize } from "@digitalis/theme";
 
 const useStyles = makeStyles<void, "buttonGroup">()((theme, _params, classes) => {
   const transparentBackground = parseColor(theme.palette.background.default).alpha(0).toRgbString();
@@ -93,7 +94,7 @@ const useStyles = makeStyles<void, "buttonGroup">()((theme, _params, classes) =>
         svg: {
           height: "1em",
           width: "1em",
-          fontSize: 32,
+          fontSize: iconSize.hero,
         },
       },
     },

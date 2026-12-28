@@ -22,7 +22,7 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 const useStyles = makeStyles()((theme) => ({
   paper: {
     backgroundColor: theme.palette.background.menu,
-    maxHeight: `calc(100vh - ${theme.spacing(12)})`,
+    maxHeight: `calc(100vh - ${theme.spacing(4)})`,
     overflow: "auto",
 
     // Add iOS momentum scrolling for iOS < 13.0

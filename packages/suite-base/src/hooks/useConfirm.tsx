@@ -66,7 +66,6 @@ function ConfirmModal(props: ConfirmModalProps) {
     props.cancel !== false && (
       <Button
         variant="outlined"
-        color="inherit"
         key="cancel"
         onClick={() => {
           onComplete("cancel");
@@ -85,9 +84,6 @@ function ConfirmModal(props: ConfirmModalProps) {
       {props.ok ?? "OK"}
     </Button>,
   ];
-  if (props.variant === "danger") {
-    buttons.reverse();
-  }
 
   return (
     <Dialog

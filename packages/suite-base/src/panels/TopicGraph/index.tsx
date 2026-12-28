@@ -40,7 +40,7 @@ import clipboard from "@digitalis/suite-base/util/clipboard";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { measureTextWidth } from "@digitalis/suite-base/util/measureTextWidth";
 
-import Graph, { GraphMutation, LABEL_MAX_WIDTH } from "./Graph";
+import Graph, { GraphMutation, LABEL_MAX_WIDTH, TOPIC_MAX_WIDTH } from "./Graph";
 import { TOPIC_GRAPH_BUTTONS } from "./buttons";
 
 const useStyles = makeStyles()((theme) => ({
@@ -82,7 +82,7 @@ const topicVisibilityToLabelMap: Record<TopicVisibility, string> = {
 
 /** Displays publisher/subscriber relationships with floating graph and visibility controls. */
 function TopicGraph() {
-  const { classes } = useStyles();
+  const { classes, theme } = useStyles();
   const [expanded, setExpanded] = useState(false);
 
   const publishedTopics = useMessagePipeline(
@@ -97,10 +97,11 @@ function TopicGraph() {
     useCallback((ctx) => ctx.playerState.activeData?.services, []),
   );
 
-  const [lrOrientation, setLROrientation] = useState<boolean>(false);
+  const [lrOrientation, setLROrientation] = useState<boolean>(true);
   const [showServices, setShowServices] = useState<boolean>(true);
   const [topicVisibility, setTopicVisibility] = useState<TopicVisibility>("all");
 
+  const labelFont = `16px ${theme.typography.fontFamily}`;
   const elements = useMemo<cytoscape.ElementDefinition[]>(() => {
     const output: cytoscape.ElementDefinition[] = [];
     const nodeIds = new Set(
@@ -127,7 +128,7 @@ function TopicGraph() {
     };
 
     for (const node of nodeIds) {
-      const widthPx = Math.min(LABEL_MAX_WIDTH, measureTextWidth(node, "16px Arial"));
+      const widthPx = Math.min(LABEL_MAX_WIDTH, measureTextWidth(node, labelFont));
       output.push({
         style: { width: `${widthPx}px` },
         data: { id: `n:${node}`, label: node, type: "node" },
@@ -138,14 +139,16 @@ function TopicGraph() {
         if (!topicPassesConditions(topic)) {
           continue;
         }
+        const widthPx = Math.min(TOPIC_MAX_WIDTH, measureTextWidth(topic, labelFont));
         output.push({
+          style: { width: `${widthPx}px` },
           data: { id: `t:${topic}`, label: topic, type: "topic" },
         });
       }
     }
     if (showServices) {
       for (const service of serviceIds) {
-        const widthPx = Math.min(LABEL_MAX_WIDTH, measureTextWidth(service, "16px Arial"));
+        const widthPx = Math.min(LABEL_MAX_WIDTH, measureTextWidth(service, labelFont));
         output.push({
           style: { width: `${widthPx}px` },
           data: { id: `s:${service}`, label: service, type: "service" },
@@ -210,7 +213,7 @@ function TopicGraph() {
     }
 
     return output;
-  }, [publishedTopics, subscribedTopics, services, topicVisibility, showServices]);
+  }, [labelFont, publishedTopics, subscribedTopics, services, topicVisibility, showServices]);
 
   const graph = useRef<GraphMutation>(undefined);
 
@@ -302,7 +305,6 @@ function TopicGraph() {
       <PanelContextMenu getItems={getContextMenuItems} />
       <div className={classes.root}>
         <ExpandingToolbar
-          checked={topicVisibility !== "none"}
           dataTest="set-topic-visibility"
           tooltip={topicVisibilityTooltip}
           icon={<TOPIC_GRAPH_BUTTONS.topics.icon fontSize="small" />}
@@ -324,7 +326,8 @@ function TopicGraph() {
               <Tooltip placement="left" title={servicesTitle}>
                 <IconButton
                   size="small"
-                  aria-pressed={showServices}
+                  role="switch"
+                  aria-checked={showServices}
                   aria-label={servicesTitle}
                   onClick={toggleShowServices}
                 >

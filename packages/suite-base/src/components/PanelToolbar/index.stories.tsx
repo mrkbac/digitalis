@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import StorageIcon from "@mui/icons-material/Storage";
 import { useTheme } from "@mui/material";
 import { PropsWithChildren } from "react";
 import { fireEvent, screen } from "storybook/test";
@@ -25,6 +24,7 @@ import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/Too
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { DatabaseIcon } from "@digitalis/theme/src/icons";
 
 import PanelToolbar from "./index";
 
@@ -104,7 +104,7 @@ export const OneAdditionalIcon: PanelToolbarStoryObj = {
   render: (args) => {
     const additionalIcons = (
       <ToolbarIconButton title="database icon">
-        <StorageIcon fontSize="small" />
+        <DatabaseIcon fontSize="small" />
       </ToolbarIconButton>
     );
     return (

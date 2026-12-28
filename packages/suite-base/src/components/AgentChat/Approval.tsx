@@ -7,7 +7,7 @@ import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppConfiguration } from "@digitalis/suite-base/context/AppConfigurationContext";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, fontWeight } from "@digitalis/theme";
 
 import { ALWAYS_ALLOW_SETTING, parseStringList } from "./settingKeys";
 import { AgentTool } from "./tools";
@@ -116,12 +116,12 @@ const useStyles = makeStyles()((theme) => ({
   card: {
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
-    padding: theme.spacing(1.25),
+    padding: theme.spacing(1),
     display: "flex",
     flexDirection: "column",
     gap: theme.spacing(1),
   },
-  summary: { fontWeight: 600 },
+  summary: { fontWeight: fontWeight.strong },
   detail: {
     margin: 0,
     maxHeight: 180,

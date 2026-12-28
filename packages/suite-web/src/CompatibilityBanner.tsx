@@ -5,8 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
-import WarningIcon from "@mui/icons-material/Warning";
 import {
   Button,
   IconButton,
@@ -20,6 +18,7 @@ import { makeStyles } from "tss-react/mui";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { createMuiTheme } from "@digitalis/theme";
+import { CloseIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 // First Chrome with every Baseline API we use (e.g. Uint8Array.fromBase64)
 const MINIMUM_CHROME_VERSION = 140;

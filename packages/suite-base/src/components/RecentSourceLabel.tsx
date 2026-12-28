@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import PushPinIcon from "@mui/icons-material/PushPin";
 import { Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
@@ -12,6 +11,8 @@ import {
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import ICONS from "@digitalis/suite-base/theme/icons";
 import { formatTimeAgo, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
+import { iconSize } from "@digitalis/theme";
+import { PinIcon } from "@digitalis/theme/src/icons";
 
 type Props = {
   recent: RecentSource;
@@ -56,7 +57,7 @@ export function RecentSourceLabel({ recent, hidePinIndicator = false }: Props): 
           )}
         </div>
         {recent.pinned === true && !hidePinIndicator && (
-          <PushPinIcon style={{ fontSize: 16 }} className={classes.pin} />
+          <PinIcon style={{ fontSize: iconSize.base }} className={classes.pin} />
         )}
       </div>
     </Tooltip>

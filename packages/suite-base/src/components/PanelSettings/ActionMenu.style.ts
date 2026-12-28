@@ -5,7 +5,7 @@ import { makeStyles } from "tss-react/mui";
 
 export const useStyles = makeStyles()((theme) => ({
   iconButtonSmall: {
-    padding: theme.spacing(0.91125), // round out the overall height to 30px
+    padding: theme.spacing(1), // round out the overall height to 30px
     borderRadius: 0,
   },
 }));

@@ -3,11 +3,13 @@
 
 import { makeStyles } from "tss-react/mui";
 
+import { fontSize, fontWeight } from "@digitalis/theme";
+
 export const useStyles = makeStyles()((theme) => ({
   speedText: {
-    fontSize: "0.8rem",
-    fontWeight: 400,
-    marginRight: 2,
+    fontSize: fontSize.base,
+    fontWeight: fontWeight.regular,
+    marginRight: theme.spacing(0.25),
     fontVariantNumeric: "tabular-nums",
     // As wide as the longest speed ("0.01×"), so that changing it moves nothing beside it
     minWidth: "4.75ch",
@@ -31,13 +33,13 @@ export const useStyles = makeStyles()((theme) => ({
     letterSpacing: "0.08em",
   },
   value: {
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
     lineHeight: 1,
     fontVariantNumeric: "tabular-nums",
   },
   stepButton: {
     border: `1px solid ${theme.palette.divider}`,
-    marginBottom: theme.spacing(2.5), // align with the track, above the mark labels
+    marginBottom: theme.spacing(2), // align with the track, above the mark labels
   },
   slider: {
     // Keep the thumb and the edge labels clear of the −/+ buttons.
@@ -53,7 +55,7 @@ export const useStyles = makeStyles()((theme) => ({
       height: 14,
     },
     "& .MuiSlider-markLabel": {
-      fontSize: "0.65rem",
+      fontSize: fontSize.small,
       color: theme.palette.text.secondary,
       top: 26,
     },
@@ -65,7 +67,7 @@ export const useStyles = makeStyles()((theme) => ({
   },
   preset: {
     padding: theme.spacing(0.25, 0),
-    fontSize: "0.75rem",
+    fontSize: fontSize.base,
     fontVariantNumeric: "tabular-nums",
     textTransform: "none",
   },

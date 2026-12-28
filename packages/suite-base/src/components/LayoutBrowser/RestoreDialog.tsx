@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import {
   Alert,
   Button,
@@ -31,6 +30,7 @@ import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerCon
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { DeleteIcon } from "@digitalis/theme/src/icons";
 
 const log = Logger.getLogger(__filename);
 
@@ -171,7 +171,7 @@ function RestoreDialog({
                         void erase(row.key, eraseRow);
                       }}
                     >
-                      <DeleteOutlinedIcon fontSize="small" />
+                      <DeleteIcon fontSize="small" />
                     </IconButton>
                   )}
                 </ListItem>

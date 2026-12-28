@@ -7,7 +7,7 @@ import { colord, extend } from "colord";
 import a11yPlugin from "colord/plugins/a11y";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
-import { createMuiTheme } from "@digitalis/theme";
+import { createMuiTheme, overlay } from "@digitalis/theme";
 
 import { TopicName } from "./TopicName";
 import { TOPIC_SEGMENT_COLORS } from "./topicSegmentColor";
@@ -106,7 +106,7 @@ describe("TopicName", () => {
   });
 
   it("keeps 4.5:1 contrast on the Camera Grid label over a white image", () => {
-    const label = over("rgba(0, 0, 0, 0.75)", "#ffffff");
+    const label = over(overlay.background, "#ffffff");
     for (const color of TOPIC_SEGMENT_COLORS.dark) {
       expect(colord(color).contrast(label)).toBeGreaterThanOrEqual(4.5);
     }

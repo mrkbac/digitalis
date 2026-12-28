@@ -767,7 +767,7 @@ describe("PanelToolbarControls", () => {
       });
 
       // Then
-      const icon = container.querySelector('[data-testid="ListAltIcon"]');
+      const icon = container.querySelector('[data-testid="LogsIcon"]');
       expect(icon).toBeInTheDocument();
     });
   });

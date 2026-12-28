@@ -17,18 +17,20 @@ export const useStyles = makeStyles()((theme) => ({
     zIndex: theme.zIndex.appBar,
     padding: theme.spacing(0.5),
     position: "sticky",
-    backgroundColor: theme.palette.background.paper,
+    backgroundColor: theme.palette.background.side,
   },
   searchRow: {
     display: "flex",
     alignItems: "center",
     paddingRight: theme.spacing(0.5),
-    "& > :first-of-type": { flex: "1 1 auto", minWidth: 0 },
+    "& > div": { flex: "1 1 auto", minWidth: 0 },
   },
   namespaceLabel: {
     flex: "auto",
   },
   treeToggle: {
+    flex: "none",
+    border: "none",
     padding: theme.spacing(0.5),
   },
   skeletonText: {

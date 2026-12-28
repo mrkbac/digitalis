@@ -40,11 +40,11 @@ export const useTopicListStyles = makeStyles<void, TreeClasses>()((theme, _, cla
     boxSizing: "border-box",
     position: "relative",
     height: "100%",
-    backgroundColor: theme.palette.background.paper,
+    backgroundColor: theme.palette.background.side,
     gap: theme.spacing(0.5),
     paddingInline: theme.spacing(1, 0.75),
-    borderTop: `1px solid ${theme.palette.action.selected}`,
-    boxShadow: `0 1px 0 0 ${theme.palette.action.selected}`,
+    borderTop: `1px solid ${theme.palette.action.hover}`,
+    boxShadow: `0 1px 0 0 ${theme.palette.action.hover}`,
     userSelect: "none",
 
     // Transparent rather than hidden so keyboard users can still tab to it. Touch can't hover,
@@ -60,7 +60,7 @@ export const useTopicListStyles = makeStyles<void, TreeClasses>()((theme, _, cla
     [`&.${classes.selected}, &.${classes.isDragging}:active`]: {
       // use opaque color for better drag preview
       backgroundColor: mixRgb(
-        theme.palette.background.paper,
+        theme.palette.background.side!,
         theme.palette.primary.main,
         theme.palette.action.selectedOpacity,
       ),
@@ -96,7 +96,7 @@ export const useTopicListStyles = makeStyles<void, TreeClasses>()((theme, _, cla
   // are used in other files.
   /* eslint-disable tss-unused-classes/unused-classes */
   fieldRow: {
-    borderTop: `1px solid ${theme.palette.background.paper}`,
+    borderTop: `1px solid ${theme.palette.background.side}`,
     backgroundColor: theme.palette.action.hover,
   },
   countBadge: {

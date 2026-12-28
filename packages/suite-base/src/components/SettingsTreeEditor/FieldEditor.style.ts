@@ -7,7 +7,7 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
   autocomplete: {
     ".MuiInputBase-root.MuiInputBase-sizeSmall": {
       paddingInline: 0,
-      paddingBlock: theme.spacing(0.3125),
+      paddingBlock: theme.spacing(0.25),
     },
   },
   clearIndicator: {
@@ -23,9 +23,21 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
     maxWidth: "calc(100vw - 32px)",
   },
   selectSearch: {
-    paddingBlock: theme.spacing(0.5),
+    // The top of the menu rather than a box in it, as in the command palette
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(1),
+    position: "sticky",
+    top: 0,
+    zIndex: 1,
+    margin: theme.spacing(-0.5, -0.5, 0.5),
+    padding: theme.spacing(0.5, 1.5),
     lineHeight: "normal",
-    backgroundColor: theme.palette.background.paper,
+    letterSpacing: "normal",
+    borderBottom: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.menu,
+    // Takes the width of the options rather than widening the menu
+    "& input": { width: 0, flex: "auto" },
   },
   // Topic names are long: wrap them instead of cutting them off on a narrow screen
   selectOption: {
@@ -124,7 +136,7 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
     overflowX: "auto",
 
     "& .MuiToggleButtonGroup-grouped": {
-      margin: theme.spacing(0.55),
+      margin: theme.spacing(0.5),
       borderRadius: theme.shape.borderRadius,
       paddingTop: 0,
       paddingBottom: 0,

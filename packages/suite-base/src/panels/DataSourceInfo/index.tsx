@@ -6,17 +6,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, subtract, toMillis, toSec } from "@foxglove/rostime";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
-import SearchIcon from "@mui/icons-material/Search";
-import WarningIcon from "@mui/icons-material/Warning";
 import {
   Alert,
   Button,
   Chip,
-  InputAdornment,
   LinearProgress,
   MenuItem,
   PopoverPosition,
@@ -38,6 +31,7 @@ import { quoteTopicNameIfNeeded } from "@digitalis/message-path";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { FilterField } from "@digitalis/suite-base/components/FilterBar";
 import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import {
   MessagePipelineContext,
@@ -76,6 +70,14 @@ import {
 import { formatDuration } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronRightIcon,
+  ExpandMoreIcon,
+  SearchIcon,
+  WarningIcon,
+} from "@digitalis/theme/src/icons";
 
 import { CompareView } from "./CompareView";
 import {
@@ -587,9 +589,12 @@ export function RecordingInspector({
       <PanelToolbar />
       <div className={classes.root}>
         <header className={classes.heading}>
-          <Typography variant="subtitle1" noWrap title={name}>
-            {displayName}
-          </Typography>
+          {/* The toolbar already names the panel. */}
+          {filename != undefined && filename !== "" && (
+            <Typography variant="subtitle1" noWrap title={name}>
+              {filename}
+            </Typography>
+          )}
           <div className={classes.actions}>
             <span
               className={classes.status}
@@ -684,9 +689,11 @@ export function RecordingInspector({
               : []),
           ]}
         />
-        <SourceActions comparing={comparing} />
+        <div className={classes.sourceActions}>
+          <SourceActions comparing={comparing} />
+        </div>
         {!isRecording && (
-          <Alert severity="info">
+          <Alert severity="info" className={classes.notice}>
             Live source: counts are observed messages. Recording scans
             {capabilities.includes(PLAYER_CAPABILITIES.liveHistory)
               ? " are unavailable; seeking is limited to the recent history kept while connected."
@@ -695,6 +702,7 @@ export function RecordingInspector({
         )}
         {error && (
           <Alert
+            className={classes.notice}
             severity="error"
             onClose={() => {
               setError(undefined);
@@ -714,9 +722,9 @@ export function RecordingInspector({
               }}
             >
               {showActivity ? (
-                <KeyboardArrowDownIcon fontSize="small" />
+                <ExpandMoreIcon fontSize="small" />
               ) : (
-                <KeyboardArrowRightIcon fontSize="small" />
+                <ChevronRightIcon fontSize="small" />
               )}
               Message activity
             </button>
@@ -760,25 +768,15 @@ export function RecordingInspector({
         {tab === "topics" && (
           <>
             <div className={classes.controls}>
-              <TextField
-                className={classes.search}
-                size="small"
-                placeholder="Search topics or schemas…"
-                slotProps={{
-                  htmlInput: { "aria-label": "Search topics or schemas" },
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon fontSize="small" />
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-                value={query}
-                onChange={(event) => {
-                  saveConfig({ query: event.target.value });
-                }}
-              />
+              <div className={classes.search}>
+                <FilterField
+                  label="Filter topics or schemas"
+                  value={query}
+                  onChange={(value) => {
+                    saveConfig({ query: value });
+                  }}
+                />
+              </div>
               <div className={classes.actions}>
                 <ToggleButtonGroup
                   size="small"
@@ -826,9 +824,9 @@ export function RecordingInspector({
                   }}
                 >
                   {ascending ? (
-                    <ArrowUpwardIcon fontSize="small" />
+                    <ArrowUpIcon fontSize="small" />
                   ) : (
-                    <ArrowDownwardIcon fontSize="small" />
+                    <ArrowDownIcon fontSize="small" />
                   )}
                 </PanelIconButton>
                 <TextField
@@ -880,9 +878,9 @@ export function RecordingInspector({
                                 }}
                               >
                                 {collapsed.has(row.path) ? (
-                                  <KeyboardArrowRightIcon fontSize="small" />
+                                  <ChevronRightIcon fontSize="small" />
                                 ) : (
-                                  <KeyboardArrowDownIcon fontSize="small" />
+                                  <ExpandMoreIcon fontSize="small" />
                                 )}
                                 <TopicName name={row.path} />{" "}
                                 <Typography variant="caption" color="textSecondary">
@@ -984,14 +982,14 @@ export function RecordingInspector({
                                 <CopyButton
                                   size="small"
                                   iconSize="small"
-                                  className={classes.topicCopy}
+                                  className="row-action"
                                   title={copyTopicTitle}
                                   getText={() => topic.name}
                                 />
                                 {/* The context menu's actions, for touch, which has no right-click */}
                                 <PanelIconButton
                                   button={SOURCE_INFO_BUTTONS.topicActions}
-                                  className={classes.topicCopy}
+                                  className="row-action"
                                   onClick={(event) => {
                                     const rect = event.currentTarget.getBoundingClientRect();
                                     setTopicMenu({

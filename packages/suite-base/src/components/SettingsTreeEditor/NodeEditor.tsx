@@ -10,20 +10,9 @@ import {
   draggable,
   dropTargetForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import AccountTreeIcon from "@mui/icons-material/AccountTree";
-import ArrowDownIcon from "@mui/icons-material/ArrowDropDown";
-import ArrowRightIcon from "@mui/icons-material/ArrowRight";
-import CheckIcon from "@mui/icons-material/Check";
-import EditIcon from "@mui/icons-material/Edit";
-import ErrorIcon from "@mui/icons-material/Error";
-import ViewListIcon from "@mui/icons-material/ViewList";
-import VisibilityOffIcon from "@mui/icons-material/VisibilityOffOutlined";
-import VisibilityIcon from "@mui/icons-material/VisibilityOutlined";
-import WarningIcon from "@mui/icons-material/Warning";
 import {
   Button,
   Chip,
-  Divider,
   IconButton,
   TextField,
   ToggleButton,
@@ -77,6 +66,17 @@ import {
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  EditIcon,
+  ErrorIcon,
+  HiddenIcon,
+  ListIcon,
+  TreeIcon,
+  VisibleIcon,
+  WarningIcon,
+} from "@digitalis/theme/src/icons";
 
 import { FieldEditor } from "./FieldEditor";
 import { NodeActionsMenu } from "./NodeActionsMenu";
@@ -91,12 +91,14 @@ import { buildTopicNameTree, TopicNameTreeEntry } from "./topicNameTree";
 import { filterTreeNodes, prepareSettingsNodes } from "./utils";
 
 function ExpansionArrow({ expanded }: Readonly<{ expanded: boolean }>): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
 
-  const Component = expanded ? ArrowDownIcon : ArrowRightIcon;
   return (
     <div className={classes.iconWrapper}>
-      <Component />
+      <ChevronRightIcon
+        fontSize="small"
+        className={cx(classes.chevron, { [classes.chevronOpen]: expanded })}
+      />
     </div>
   );
 }
@@ -1055,17 +1057,17 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
             >
               <Tooltip title={t("topicVisibilityAll")}>
                 <ToggleButton value="all" aria-label={t("topicVisibilityAll")}>
-                  <ViewListIcon className={classes.topicFilterIcon} />
+                  <ListIcon className={classes.topicFilterIcon} />
                 </ToggleButton>
               </Tooltip>
               <Tooltip title={t("topicVisibilityShown")}>
                 <ToggleButton value="visible" aria-label={t("topicVisibilityShown")}>
-                  <VisibilityIcon className={classes.topicFilterIcon} />
+                  <VisibleIcon className={classes.topicFilterIcon} />
                 </ToggleButton>
               </Tooltip>
               <Tooltip title={t("topicVisibilityHidden")}>
                 <ToggleButton value="invisible" aria-label={t("topicVisibilityHidden")}>
-                  <VisibilityOffIcon className={classes.topicFilterIcon} />
+                  <HiddenIcon className={classes.topicFilterIcon} />
                 </ToggleButton>
               </Tooltip>
             </ToggleButtonGroup>
@@ -1084,7 +1086,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
                   );
                 }}
               >
-                <AccountTreeIcon className={classes.topicFilterIcon} />
+                <TreeIcon className={classes.topicFilterIcon} />
               </ToggleButton>
             </Tooltip>
           </div>
@@ -1141,7 +1143,6 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
         </>
       )}
       {state.open && (topicNamespace?.children ?? childNodes)}
-      {indent === 1 && <Divider style={{ gridColumn: "span 2" }} />}
     </>
   );
 }

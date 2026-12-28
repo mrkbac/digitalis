@@ -5,10 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
-import ListAltIcon from "@mui/icons-material/ListAlt";
-import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
-import SettingsIcon from "@mui/icons-material/Settings";
 import { Badge } from "@mui/material";
 import React, { Ref, useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,6 +24,7 @@ import {
   usePanelStateStore,
 } from "@digitalis/suite-base/context/PanelStateContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { CloseIcon, LogsIcon, PinIcon, SettingsIcon } from "@digitalis/theme/src/icons";
 
 import { PanelActionsDropdown } from "./PanelActionsDropdown";
 
@@ -82,7 +79,14 @@ function PanelToolbarControlsComponent(
     panelInfo?.hasCustomToolbar !== true || hasSettings || panelInfo.docs != undefined;
 
   return (
-    <Stack direction="row" alignItems="center" paddingLeft={1} ref={ref} fullHeight={true}>
+    <Stack
+      direction="row"
+      alignItems="center"
+      paddingLeft={1}
+      ref={ref}
+      fullHeight={true}
+      className={classes.controls}
+    >
       <CompareSidePicker />
       {additionalIcons}
       {(!inBottomBar || (logCount ?? 0) > 0) && (
@@ -93,6 +97,7 @@ function PanelToolbarControlsComponent(
           className={classes.logsBadge}
         >
           <ToolbarIconButton
+            data-has-state={(logCount ?? 0) > 0 ? "" : undefined}
             disabled={(logCount ?? 0) === 0}
             title={
               showLogs === true
@@ -101,7 +106,7 @@ function PanelToolbarControlsComponent(
             }
             onClick={toggleLogs}
           >
-            <ListAltIcon color={showLogs === true ? "primary" : undefined} />
+            <LogsIcon color={showLogs === true ? "primary" : undefined} />
           </ToolbarIconButton>
         </Badge>
       )}
@@ -115,7 +120,7 @@ function PanelToolbarControlsComponent(
         // Not in the layout: no layout actions, but a way into it and out.
         <>
           <ToolbarIconButton title={t("pinToLayout")} onClick={oneOff.pin}>
-            <PushPinOutlinedIcon />
+            <PinIcon />
           </ToolbarIconButton>
           <ToolbarIconButton title={t("close")} onClick={oneOff.close}>
             <CloseIcon />

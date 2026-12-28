@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import CloseIcon from "@mui/icons-material/Close";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import SwapVertIcon from "@mui/icons-material/SwapVert";
 import {
   Autocomplete,
   IconButton,
@@ -18,7 +15,8 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import clipboard from "@digitalis/suite-base/util/clipboard";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, iconSize } from "@digitalis/theme";
+import { CloseIcon, CopyIcon, SwapIcon } from "@digitalis/theme/src/icons";
 
 import {
   DEFAULT_MEASURE_CONVENTION,
@@ -55,7 +53,7 @@ const useStyles = makeStyles()((theme) => ({
     display: "grid",
     gridTemplateColumns: "auto repeat(4, 1fr)",
     columnGap: theme.spacing(1),
-    rowGap: 2,
+    rowGap: theme.spacing(0.25),
     fontFamily: fontMonospace,
     fontSize: theme.typography.caption.fontSize,
     alignItems: "baseline",
@@ -176,13 +174,13 @@ export function FrameMeasureCard({
                 }
               }}
             >
-              <ContentCopyIcon style={{ fontSize: 16 }} />
+              <CopyIcon style={{ fontSize: iconSize.base }} />
             </IconButton>
           </span>
         </Tooltip>
         <Tooltip title={t("frameMeasureClose")}>
           <IconButton size="small" aria-label={t("frameMeasureClose")} onClick={onClose}>
-            <CloseIcon style={{ fontSize: 16 }} />
+            <CloseIcon style={{ fontSize: iconSize.base }} />
           </IconButton>
         </Tooltip>
       </div>
@@ -199,7 +197,7 @@ export function FrameMeasureCard({
               onChange(swapFrames(measurement));
             }}
           >
-            <SwapVertIcon style={{ fontSize: 16 }} />
+            <SwapIcon style={{ fontSize: iconSize.base }} />
           </IconButton>
         </Tooltip>
       </div>

@@ -109,8 +109,14 @@ export default function Metadata({
               getText={copyDiffData}
             />
           </Stack>
-          <CopyButton size="small" iconSize="small" className={classes.button} getText={copyDiff}>
-            Copy diff of msgs
+          <CopyButton
+            size="small"
+            iconSize="small"
+            color="inherit"
+            className={classes.button}
+            getText={copyDiff}
+          >
+            Copy difference
           </CopyButton>
         </>
       )}

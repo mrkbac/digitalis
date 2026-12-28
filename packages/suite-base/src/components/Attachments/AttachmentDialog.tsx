@@ -159,7 +159,11 @@ export function AttachmentDialog({
         {value?.kind === "text" && value.text != undefined && (
           <CopyButton getText={() => value.text ?? ""}>{t("copy")}</CopyButton>
         )}
+        <Button variant="outlined" onClick={onClose}>
+          {t("close")}
+        </Button>
         <Button
+          variant="contained"
           disabled={!value}
           onClick={() => {
             if (value) {
@@ -170,9 +174,6 @@ export function AttachmentDialog({
           }}
         >
           {t("download")}
-        </Button>
-        <Button variant="contained" onClick={onClose}>
-          {t("close")}
         </Button>
       </DialogActions>
     </Dialog>

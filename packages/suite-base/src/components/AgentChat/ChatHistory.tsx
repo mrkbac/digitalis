@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { add, fromSec } from "@foxglove/rostime";
-import CheckIcon from "@mui/icons-material/Check";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
-import ReplayIcon from "@mui/icons-material/Replay";
-import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import {
   alpha,
   ButtonBase,
@@ -58,7 +48,19 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { getAllPanelIds, showPanel } from "@digitalis/suite-base/util/tabLayout";
-import { fontMonospace } from "@digitalis/theme";
+import { duration, fontMonospace, fontSize, iconSize, radius } from "@digitalis/theme";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  EditIcon,
+  ErrorIcon,
+  ExpandMoreIcon,
+  LayoutIcon,
+  PlayIcon,
+  RestoreIcon,
+} from "@digitalis/theme/src/icons";
 
 import { Clip } from "./Clip";
 import { useAgentStatus } from "./agentStatus";
@@ -73,8 +75,8 @@ const useStyles = makeStyles()((theme) => ({
   user: {
     alignSelf: "flex-end",
     maxWidth: "85%",
-    padding: theme.spacing(0.75, 1.25),
-    borderRadius: theme.spacing(1.5),
+    padding: theme.spacing(0.75, 1),
+    borderRadius: radius.dialog,
     backgroundColor: theme.palette.action.selected,
     fontSize: theme.typography.body2.fontSize,
     whiteSpace: "pre-wrap",
@@ -93,7 +95,7 @@ const useStyles = makeStyles()((theme) => ({
   versions: {
     display: "flex",
     alignItems: "center",
-    fontSize: 11,
+    fontSize: fontSize.small,
     fontVariantNumeric: "tabular-nums",
   },
   answer: {
@@ -103,18 +105,18 @@ const useStyles = makeStyles()((theme) => ({
     "& > :first-of-type": { marginTop: 0 },
     "& > :last-child": { marginBottom: 0 },
     "& p": { margin: theme.spacing(0.75, 0) },
-    "& ul, & ol": { margin: theme.spacing(0.75, 0), paddingLeft: theme.spacing(2.5) },
+    "& ul, & ol": { margin: theme.spacing(0.75, 0), paddingLeft: theme.spacing(2) },
     "& li": { margin: theme.spacing(0.25, 0) },
     "& h1, & h2, & h3, & h4": {
       fontSize: theme.typography.subtitle2.fontSize,
       fontWeight: theme.typography.fontWeightBold,
-      margin: theme.spacing(1.25, 0, 0.5),
+      margin: theme.spacing(1, 0, 0.5),
     },
     "& code": {
       fontFamily: fontMonospace,
-      fontSize: "0.9em",
-      padding: "0 3px",
-      borderRadius: 3,
+      fontSize: fontSize.base,
+      padding: theme.spacing(0, 0.5),
+      borderRadius: radius.item,
       backgroundColor: theme.palette.action.hover,
     },
     "& pre code": { padding: 0, backgroundColor: "transparent" },
@@ -135,7 +137,7 @@ const useStyles = makeStyles()((theme) => ({
   },
   // Words fade in as they arrive; a caret marks where the answer is still being written.
   word: {
-    animation: `${fadeIn} 150ms ease-out`,
+    animation: `${fadeIn} ${duration.base}ms ease-out`,
     "@media (prefers-reduced-motion: reduce)": { animation: "none" },
   },
   streaming: {
@@ -144,7 +146,7 @@ const useStyles = makeStyles()((theme) => ({
       display: "inline-block",
       width: "0.45em",
       height: "1em",
-      marginLeft: 2,
+      marginLeft: theme.spacing(0.25),
       verticalAlign: "text-bottom",
       backgroundColor: "currentColor",
       opacity: 0.7,
@@ -174,7 +176,7 @@ const useStyles = makeStyles()((theme) => ({
     borderBottom: `1px solid ${theme.palette.divider}`,
     color: theme.palette.text.secondary,
     fontFamily: fontMonospace,
-    fontSize: 11,
+    fontSize: fontSize.small,
   },
   summary: {
     alignSelf: "flex-start",
@@ -189,7 +191,7 @@ const useStyles = makeStyles()((theme) => ({
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
   summaryIcon: {
-    fontSize: 16,
+    fontSize: iconSize.base,
     flex: "none",
     transition: theme.transitions.create("transform", {
       duration: theme.transitions.duration.shortest,
@@ -199,7 +201,7 @@ const useStyles = makeStyles()((theme) => ({
   work: {
     gap: theme.spacing(0.5),
     margin: theme.spacing(0.5, 0, 0, 0.75),
-    paddingLeft: theme.spacing(1.25),
+    paddingLeft: theme.spacing(1),
     borderLeft: `1px solid ${theme.palette.divider}`,
   },
   reasoning: {
@@ -237,7 +239,7 @@ const useStyles = makeStyles()((theme) => ({
     display: "flex",
     flexDirection: "column",
     gap: theme.spacing(0.25),
-    paddingLeft: theme.spacing(2.25),
+    paddingLeft: theme.spacing(2),
     color: theme.palette.text.secondary,
     fontSize: theme.typography.caption.fontSize,
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
@@ -288,7 +290,7 @@ const useStyles = makeStyles()((theme) => ({
   // or keyboard focus. Invisible, it still takes focus, which shows it.
   actions: {
     position: "absolute",
-    bottom: theme.spacing(-1.75),
+    bottom: theme.spacing(-1.5),
     // The right end, where an answer's last line usually leaves room
     right: 0,
     zIndex: 1,
@@ -322,18 +324,18 @@ const useStyles = makeStyles()((theme) => ({
   },
   // Under a question, below the bubble so it hides none of a short question
   questionActions: { bottom: "auto", top: `calc(100% - ${theme.spacing(0.5)})` },
-  actionIcon: { fontSize: 16 },
-  usage: { fontSize: 11, cursor: "default", fontVariantNumeric: "tabular-nums" },
-  stepIcon: { fontSize: 14, flex: "none" },
+  actionIcon: { fontSize: iconSize.base },
+  usage: { fontSize: fontSize.small, cursor: "default", fontVariantNumeric: "tabular-nums" },
+  stepIcon: { fontSize: iconSize.small, flex: "none" },
   // Times and panels in answers: small pills that read as "click to go there".
   pill: {
     display: "inline-flex",
     alignItems: "center",
-    gap: 2,
-    padding: "0 6px 0 3px",
-    borderRadius: 10,
+    gap: theme.spacing(0.25),
+    padding: theme.spacing(0, 0.75, 0, 0.25),
+    borderRadius: radius.round,
     font: "inherit",
-    fontSize: "0.92em",
+    fontSize: fontSize.base,
     lineHeight: 1.5,
     fontVariantNumeric: "tabular-nums",
     verticalAlign: "baseline",
@@ -351,7 +353,7 @@ const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.action.selected,
     "&:hover": { backgroundColor: theme.palette.action.focus },
   },
-  pillIcon: { fontSize: "1.1em" },
+  pillIcon: { fontSize: iconSize.base },
   ask: { margin: theme.spacing(0.25, 0.5, 0.25, 0) },
   attachments: {
     alignSelf: "flex-end",
@@ -427,7 +429,7 @@ function CopyButton({
           {copied ? (
             <CheckIcon className={classes.actionIcon} />
           ) : (
-            <ContentCopyIcon className={classes.actionIcon} />
+            <CopyIcon className={classes.actionIcon} />
           )}
         </IconButton>
       </span>
@@ -525,7 +527,7 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
                 setSelectedPanelIds([id]);
               }}
             >
-              <SpaceDashboardOutlinedIcon className={classes.pillIcon} />
+              <LayoutIcon className={classes.pillIcon} />
               {children}
             </ButtonBase>
           );
@@ -544,7 +546,7 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
                 seekPlayback(add(startTime, fromSec(seconds)));
               }}
             >
-              <PlayArrowRoundedIcon className={classes.pillIcon} />
+              <PlayIcon className={classes.pillIcon} />
               {children}
             </ButtonBase>
           );
@@ -676,7 +678,7 @@ export function ToolStep({
         {result == undefined ? (
           <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
         ) : failed ? (
-          <ErrorOutlineOutlinedIcon color="error" className={classes.stepIcon} />
+          <ErrorIcon color="error" className={classes.stepIcon} />
         ) : (
           <CheckIcon className={classes.stepIcon} />
         )}
@@ -1045,7 +1047,7 @@ export function ChatScroller({
               });
             }}
           >
-            <KeyboardArrowDownIcon fontSize="small" />
+            <ExpandMoreIcon fontSize="small" />
           </IconButton>
         </Tooltip>
       )}
@@ -1209,7 +1211,7 @@ export function ChatHistory({
                       onAskAgain(k, question);
                     }}
                   >
-                    <ReplayIcon className={classes.actionIcon} />
+                    <RestoreIcon className={classes.actionIcon} />
                   </IconButton>
                 </span>
               </Tooltip>
@@ -1342,7 +1344,7 @@ export function ChatHistory({
                   setEdit({ turn, text });
                 }}
               >
-                <EditOutlinedIcon className={classes.actionIcon} />
+                <EditIcon className={classes.actionIcon} />
               </IconButton>
             </Tooltip>
           )}

@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toNanoSec } from "@foxglove/rostime";
-import MyLocationIcon from "@mui/icons-material/MyLocation";
 import {
   Alert,
   Button,
@@ -53,6 +52,7 @@ import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipe
 import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { MyLocationIcon } from "@digitalis/theme/src/icons";
 
 import { useStyles } from "./ExportRecordingDialog.style";
 import {
@@ -163,7 +163,9 @@ export function ExportRecordingDialog({ source, onClose }: Props): React.JSX.Ele
       )}
       {!value && (
         <DialogActions>
-          <Button onClick={onClose}>{t("close")}</Button>
+          <Button variant="outlined" onClick={onClose}>
+            {t("close")}
+          </Button>
         </DialogActions>
       )}
     </Dialog>
@@ -623,7 +625,9 @@ function ExportForm({
           label={t("includeMetadata")}
         />
         <div className={classes.grow} />
-        <Button onClick={handleClose}>{exporting ? t("cancel") : t("close")}</Button>
+        <Button variant="outlined" onClick={handleClose}>
+          {exporting ? t("cancel") : t("close")}
+        </Button>
         <Button
           variant="contained"
           disabled={!canExport}

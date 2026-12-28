@@ -139,7 +139,9 @@ async function catalogItem(page: Page, title: string): Promise<Point> {
   const item = page.getByTestId(`panel-menu-item ${title}`);
   // The menu grows while it opens, which moves its items.
   await item.evaluate(async () => {
-    await Promise.all(document.getAnimations().map(async (animation) => await animation.finished));
+    await Promise.allSettled(
+      document.getAnimations().map(async (animation) => await animation.finished),
+    );
   });
   return await centerOf(item)();
 }

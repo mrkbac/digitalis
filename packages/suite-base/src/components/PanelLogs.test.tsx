@@ -536,7 +536,7 @@ describe("PanelLogs", () => {
 
       // Then
       const clearButton = screen.getByRole("button", { name: "Clear logs" });
-      const icon = clearButton.querySelector('[data-testid="DeleteSweepIcon"]');
+      const icon = clearButton.querySelector('[data-testid="ClearAllIcon"]');
       expect(icon).toBeInTheDocument();
     });
 

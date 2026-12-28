@@ -39,8 +39,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   mapDownloadGpx: "The same for GPS apps, with the time of every fix. Areas become outlines.",
   mapDownloadKml:
     "The same for Google Earth, on the ground and in the colors of the map. Only GPX and GeoJSON have the time of every fix.",
-  plotResetView: "Shown after zooming or panning: returns to the default view.",
-  plotFitToData:
+  plotResetView: "After zooming or panning: returns to the default view.",
+  plotZoomToData:
     "Zooms the time axis to the span of the plotted data, e.g. after subscribing late.",
   plotLegend: "Shows or hides the legend.",
   plotBoxZoom: "Zooms to a box drawn over the plot, on both axes or on one.",
@@ -55,7 +55,7 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   plotDownloadCsv: "Saves all data of the plotted series as a CSV file.",
   plotDownloadVisibleCsv: "Saves only the values in the current view as a CSV file.",
   plotCopyImage: "Copies the plot with its legend to the clipboard as an image.",
-  plotSavePng: "Saves the plot with its legend as a PNG file.",
+  plotDownloadImage: "Saves the plot with its legend as a PNG file.",
   publishRepeat: "Publishes continuously at the repeat rate until stopped.",
   rawMessagesDiff:
     "Compares against the previous message or another path, with changes highlighted.",
@@ -84,7 +84,7 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   parametersRegex: "Treats the filter as a regular expression.",
   parametersFlatList: "Lists parameters by full name instead of a namespace tree.",
   parametersGroupByNamespace: "Shows parameters as a tree of namespaces.",
-  parametersExpandAll: "Opens every namespace in the tree.",
+  parametersExpandAll: "Shown while a namespace is closed: opens every namespace in the tree.",
   parametersCollapseAll: "Closes every namespace in the tree.",
   parametersSnapshots:
     "Saves, imports or exports parameters as YAML, and picks a snapshot to compare with.",
@@ -129,6 +129,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
     "Shown when a series has a condition: seeks to the previous time it became true.",
   stateTransitionsNextMatch:
     "Shown when a series has a condition: seeks to the next time it became true.",
+  stateTransitionsResetView:
+    "Returns to the default view after zooming or panning. A double-click does the same.",
   stateTransitionsMeasure:
     "Toggles measure mode, which places P1 and P2 markers and shows the time between them.",
   tableExpandRow: "In rows with nested messages or arrays: opens or closes a sub-table.",
@@ -172,7 +174,7 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
     "Saves the current image as a PNG, rotated and flipped like the view, without annotations.",
   imageCopyImage:
     "Copies the current image to the clipboard, rotated and flipped like the view, without annotations.",
-  imageResetView: "Shown after zooming or panning: fits the whole image again.",
+  imageResetView: "After zooming or panning: fits the whole image again.",
   cameraGridDownloadImage:
     "Saves a camera as a PNG: the maximized or only camera, else the last one selected.",
   cameraGridCopyImage: "Copies the camera that Download image saves to the clipboard.",

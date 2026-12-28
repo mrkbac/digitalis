@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Tab, Tabs, Typography } from "@mui/material";
+import { Tab, Tabs, Typography, tabClasses } from "@mui/material";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -107,7 +107,7 @@ const SelectedObjectPane = React.memo<SelectedObjectPaneProps>(function Selected
 const useStyles = makeStyles()((theme) => ({
   tabs: {
     minHeight: 0,
-    "& .MuiTab-root": { minHeight: 0, minWidth: 0, padding: theme.spacing(0.875, 1.5, 1) },
+    [`& .${tabClasses.root}`]: { minHeight: 0, minWidth: 0, padding: theme.spacing(0.75, 1.5) },
   },
 }));
 

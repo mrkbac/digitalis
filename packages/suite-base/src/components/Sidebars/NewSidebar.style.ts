@@ -1,11 +1,35 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { tabsClasses } from "@mui/material";
+import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
+
+import { SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { connectedTab, restingTab } from "@digitalis/suite-base/components/connectedTab";
+import {
+  EASE_OUT,
+  NO_MOTION,
+  duration,
+  fontSize,
+  fontWeight,
+  iconSize,
+  radius,
+} from "@digitalis/theme";
+
+const slideIn = keyframes({ from: { opacity: 0, translate: "var(--slide-from) 0" } });
+const fadeIn = keyframes({ from: { opacity: 0 } });
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
-    backgroundColor: theme.palette.background.paper,
+    backgroundColor: theme.palette.background.side,
+    borderRadius: SHEET_RADIUS,
+    margin: 1,
+    boxShadow: theme.palette.elevation.sheet,
+    [theme.breakpoints.down("sm")]: { borderRadius: 0, margin: 0, boxShadow: "none" },
+    // Only the content moves: the panels take their new size once, not on every frame.
+    animation: `${slideIn} ${duration.slow}ms ${EASE_OUT}`,
+    [NO_MOTION]: { animation: "none" },
   },
   badgeRoot: {
     display: "flex",
@@ -15,7 +39,7 @@ export const useStyles = makeStyles()((theme) => ({
   badge: {
     fontSize: theme.typography.caption.fontSize,
     lineHeight: 0,
-    borderRadius: 8,
+    borderRadius: radius.sheet,
     transform: "none",
     position: "relative",
   },
@@ -30,52 +54,56 @@ export const useStyles = makeStyles()((theme) => ({
     width: 6,
     height: 6,
     minWidth: 6,
-    borderRadius: 3,
+    borderRadius: radius.item,
   },
-  anchorRight: {
-    borderLeft: `1px solid ${theme.palette.divider}`,
-  },
-  anchorLeft: {
-    borderRight: `1px solid ${theme.palette.divider}`,
+  anchorRight: { "--slide-from": "16px" },
+  anchorLeft: { "--slide-from": "-16px" },
+  header: {
+    flex: "none",
+    display: "flex",
+    alignItems: "center",
+    height: 34,
+    backgroundColor: theme.palette.background.well,
+    paddingRight: theme.spacing(0.5),
   },
   tabs: {
     minHeight: "auto",
+    height: "100%",
     flex: "1 1 auto",
     overflow: "hidden",
-    paddingLeft: theme.spacing(0.25),
 
-    // Panel tabs as in VS Code's modern UI: small uppercase labels; the active tab is a rounded,
-    // bordered pill instead of an underline.
-    ".MuiTabs-indicator": {
-      display: "none",
+    [`.${tabsClasses.list}`]: {
+      height: "100%",
+      alignItems: "center",
+      paddingInline: theme.spacing(0.75),
     },
+    [`.${tabsClasses.indicator}`]: { display: "none" },
     ".MuiTab-root": {
-      minHeight: 22,
+      minHeight: 24,
+      height: 24,
       minWidth: theme.spacing(4),
-      margin: theme.spacing(0.5, 0.25),
-      padding: theme.spacing(0, 0.75),
-      color: theme.palette.text.secondary,
-      fontSize: "0.6875rem",
-      fontWeight: 500,
-      textTransform: "uppercase",
-      letterSpacing: "0.02em",
-      border: "1px solid transparent",
-      borderRadius: 4,
+      // The same for the shown tab: choosing one must not push the others
+      padding: theme.spacing(0, 1.5),
+      fontSize: fontSize.base,
+      fontWeight: fontWeight.medium,
+      opacity: 1,
+      overflow: "visible",
 
-      "&:hover": {
-        backgroundColor: theme.palette.action.hover,
-      },
+      "&:not(.Mui-selected)": restingTab(theme, theme.palette.background.side!),
       "&.Mui-selected": {
         color: theme.palette.text.primary,
-        backgroundColor: theme.palette.background.default,
-        borderColor: theme.palette.divider,
+        height: 30,
+        alignSelf: "flex-end",
+        ...connectedTab(theme.palette.background.side!),
       },
     },
   },
   iconButton: {
-    padding: theme.spacing(0.91125), // round out the overall height to 30px
+    flex: "none",
+    padding: theme.spacing(0.5),
+    fontSize: iconSize.base,
     color: theme.palette.text.secondary,
-    borderRadius: theme.shape.borderRadius,
+    borderRadius: radius.control,
 
     ":hover": {
       color: theme.palette.text.primary,
@@ -85,5 +113,7 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "auto",
     overflow: "auto",
     // The pages scroll themselves and keep the space for their scrollbar
+    // Runs again whenever a tab shows
+    animation: `${fadeIn} ${duration.base}ms ease`,
   },
 }));

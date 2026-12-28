@@ -147,7 +147,7 @@ describe("ask the agent", () => {
 
 describe("panel actions", () => {
   const button = {
-    id: "plotSavePng",
+    id: "plotDownloadImage",
     icon: () => <svg />,
     placement: "menu",
   } as const satisfies PanelButton;
@@ -170,7 +170,7 @@ describe("panel actions", () => {
 
     // When the menu opens and the action is clicked
     await user.click(screen.getByTestId("panel-menu"));
-    await user.click(screen.getByRole("menuitem", { name: "Save as PNG" }));
+    await user.click(screen.getByRole("menuitem", { name: "Download image" }));
 
     // Then the action runs and the menu closes
     expect(onClick).toHaveBeenCalledTimes(1);
@@ -190,7 +190,7 @@ describe("panel actions", () => {
     await user.click(screen.getByTestId("panel-menu"));
 
     // Then the action is listed but disabled
-    expect(screen.getByRole("menuitem", { name: "Save as PNG" })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: "Download image" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -224,7 +224,7 @@ describe("panel actions", () => {
 
     const items = screen.getAllByRole("menuitem").map((element) => element.textContent);
     const commands = contributedCommands("Tab!a").map(({ title }) => title.replace("…", ""));
-    expect(items).toContain("Save as PNG");
+    expect(items).toContain("Download image");
     expect(commands).toEqual(items);
   });
 });

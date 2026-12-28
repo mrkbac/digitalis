@@ -40,4 +40,6 @@ export type SidebarProps<LeftKey, RightKey> = PropsWithChildren<{
   onSelectRightKey: (item: RightKey | undefined) => void;
   rightSidebarSize: number | undefined;
   setRightSidebarSize: (size: number | undefined) => void;
+  /** Space at the window's edges, so that sidebars and panels look like sheets on the canvas. */
+  hasGutter?: boolean;
 }>;

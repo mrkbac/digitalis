@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import CloseIcon from "@mui/icons-material/Close";
 import {
   Button,
   Chip,
@@ -36,7 +34,8 @@ import {
 import { panelButtonHelp } from "@digitalis/suite-base/i18n/en/panelButtonHelp";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontSize, fontWeight } from "@digitalis/theme";
+import { BackIcon, CloseIcon } from "@digitalis/theme/src/icons";
 
 import { usePanelGuideStore } from "./PanelGuide";
 import type { DemoData } from "./demoPlayer";
@@ -404,7 +403,11 @@ const useStyles = makeStyles()((theme) => ({
   },
   // Clears the sticky jump bar when jumped to.
   sectionTitle: { gridColumn: "1 / -1", marginTop: theme.spacing(2), scrollMarginTop: 48 },
-  groupTitle: { gridColumn: "2 / -1", marginTop: theme.spacing(1.5), fontWeight: 600 },
+  groupTitle: {
+    gridColumn: "2 / -1",
+    marginTop: theme.spacing(1.5),
+    fontWeight: fontWeight.strong,
+  },
   fullRow: { gridColumn: "1 / -1" },
   // Stays visible while scrolling, so long pages (e.g. 3D settings) stay navigable.
   rowAnchor: { scrollMarginTop: 64 },
@@ -412,7 +415,7 @@ const useStyles = makeStyles()((theme) => ({
   mark: {
     backgroundColor: "transparent",
     color: theme.palette.primary.main,
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
   },
   jump: {
     position: "sticky",
@@ -433,7 +436,7 @@ const useStyles = makeStyles()((theme) => ({
   jumpPage: { backgroundColor: theme.palette.background.default, backgroundImage: "none" },
   chips: { display: "flex", flexWrap: "wrap", gap: theme.spacing(0.5) },
   chip: { fontFamily: customTypography.fontMonospace },
-  term: { fontWeight: 600 },
+  term: { fontWeight: fontWeight.strong },
   taskTitle: { alignSelf: "start" },
   activeStep: { color: theme.palette.primary.main },
   task: { marginBottom: theme.spacing(1) },
@@ -464,8 +467,8 @@ const useStyles = makeStyles()((theme) => ({
     "--demo-height": "max(540px, calc(100dvh - 130px))",
     [theme.breakpoints.down("lg")]: { position: "static", "--demo-height": "540px" },
   },
-  steps: { margin: 0, paddingLeft: theme.spacing(2.5) },
-  code: { fontFamily: customTypography.fontMonospace, fontSize: "0.9em" },
+  steps: { margin: 0, paddingLeft: theme.spacing(2) },
+  code: { fontFamily: customTypography.fontMonospace, fontSize: fontSize.base },
   kbd: {
     // Firefox and Safari don't wrap between inline boxes without a space
     display: "inline-block",
@@ -1122,7 +1125,7 @@ export function PanelGuideDialog(): React.JSX.Element {
                 }}
                 aria-label={t("panelGuide")}
               >
-                <ArrowBackIcon />
+                <BackIcon />
               </IconButton>
               <IconButton onClick={hide} aria-label={t("close")}>
                 <CloseIcon />

@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { Divider, Typography } from "@mui/material";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -58,6 +57,7 @@ import {
   getVisiblePanelIds,
   isTabPanel,
 } from "@digitalis/suite-base/util/tabLayout";
+import { InfoIcon } from "@digitalis/theme/src/icons";
 
 const selectLayoutData = (state: LayoutState) => state.selectedLayout?.data;
 const EMPTY_IDS: readonly string[] = [];
@@ -339,7 +339,7 @@ export default function PanelSettings({
                         showPanelGuide(panelType);
                       }}
                     >
-                      <InfoOutlinedIcon />
+                      <InfoIcon />
                     </ToolbarIconButton>
                   )}
                   <ActionMenu

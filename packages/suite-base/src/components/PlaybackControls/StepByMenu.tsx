@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import PushPinIcon from "@mui/icons-material/PushPin";
 import { ButtonBase } from "@mui/material";
 import { Suspense, lazy, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +13,8 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import { controlHeight, fontSize, iconSize, radius } from "@digitalis/theme";
+import { ExpandMoreIcon, PinIcon } from "@digitalis/theme/src/icons";
 
 import { stepSizeMs } from "./sharedHelpers";
 import { type StepSource, pinnableStep } from "./useStepTopic";
@@ -23,12 +23,12 @@ const useStyles = makeStyles()((theme) => ({
   button: {
     minWidth: 0,
     maxWidth: "100%",
-    height: 28,
+    height: controlHeight.base,
     gap: theme.spacing(0.5),
     padding: theme.spacing(0, 0.5, 0, 1),
-    borderRadius: theme.shape.borderRadius,
+    borderRadius: radius.control,
     fontFamily: "inherit",
-    fontSize: theme.typography.body2.fontSize,
+    fontSize: fontSize.base,
     color: theme.palette.text.secondary,
     "&:focus-visible": { backgroundColor: theme.palette.action.hover },
     // Not on a touch screen, where it stays after a tap
@@ -37,7 +37,7 @@ const useStyles = makeStyles()((theme) => ({
     },
     "& svg": { flexShrink: 0 },
   },
-  pin: { fontSize: "1.2em" },
+  pin: { fontSize: iconSize.small },
   label: {
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -110,11 +110,11 @@ export function StepByMenu({ source, disabled }: StepByMenuProps): React.JSX.Ele
           setAnchorEl(event.currentTarget);
         }}
       >
-        {isPinned && <PushPinIcon color="primary" className={classes.pin} />}
+        {isPinned && <PinIcon color="primary" className={classes.pin} />}
         <span className={classes.label}>
           {changes ?? (topic == undefined ? time : <TopicName name={topic} />)}
         </span>
-        <ArrowDropDownIcon fontSize="small" />
+        <ExpandMoreIcon fontSize="small" />
       </ButtonBase>
       {anchorEl && (
         <Suspense>

@@ -5,6 +5,7 @@ import type { RuleTester } from "oxlint/plugins-dev";
 type Rule = Parameters<RuleTester["run"]>[1];
 
 type RuleName =
+  | "design-tokens"
   | "heavy-imports"
   | "license-header"
   | "link-target"

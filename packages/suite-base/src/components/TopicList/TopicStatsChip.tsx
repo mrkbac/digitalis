@@ -8,13 +8,13 @@
 import { Divider, Paper } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@digitalis/theme";
+import { customTypography, radius } from "@digitalis/theme";
 
 const useStyles = makeStyles<void, "selected">()((theme, _props, classes) => ({
   selected: {},
   root: {
     display: "flex",
-    borderRadius: "1em",
+    borderRadius: radius.round,
     color: theme.palette.action.selected,
     borderColor: "currentColor",
     backgroundColor: theme.palette.background.paper,

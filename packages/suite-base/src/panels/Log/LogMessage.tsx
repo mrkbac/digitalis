@@ -14,14 +14,14 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { alpha } from "@mui/material";
 import React from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import useLogStyles from "@digitalis/suite-base/panels/Log/useLogStyles";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontSize, iconSize, radius } from "@digitalis/theme";
 
 import LevelToString from "./LevelToString";
 import Stamp from "./Stamp";
@@ -30,7 +30,7 @@ import { NormalizedLogMessage } from "./types";
 
 const COPY_WIDTH = 20;
 /** Fits the longest count, such as "1.2K" or "123K", so a growing count moves nothing. */
-const REPEATS_WIDTH = 32;
+const REPEATS_WIDTH = 40;
 
 const countFormat = new Intl.NumberFormat("en", { notation: "compact" });
 
@@ -40,12 +40,12 @@ const useStyles = makeStyles()((theme) => ({
     // Subsequent lines are indented bu using left padding, so we undo the padding for the first line
     // with textIndent
     textIndent: -20,
-    paddingLeft: 20,
+    paddingLeft: theme.spacing(3),
     paddingRight: COPY_WIDTH,
     whiteSpace: "pre-wrap",
-    paddingTop: 1,
-    paddingBottom: 1,
-    lineHeight: 1,
+    paddingBlock: theme.spacing(0.25),
+    lineHeight: "16px",
+    color: theme.palette.text.primary,
     fontFamily: customTypography.fontMonospace,
     wordBreak: "break-word",
     borderLeft: "2px solid transparent",
@@ -53,9 +53,10 @@ const useStyles = makeStyles()((theme) => ({
     "&:hover": {
       backgroundColor: theme.palette.action.hover,
     },
-    "&:hover .copy-button": {
-      visibility: "visible",
-    },
+    ...rowActionsOnHover(".copy-button"),
+  },
+  meta: {
+    color: theme.palette.text.secondary,
   },
   withRepeats: {
     paddingRight: COPY_WIDTH + REPEATS_WIDTH,
@@ -65,17 +66,18 @@ const useStyles = makeStyles()((theme) => ({
   },
   current: {
     backgroundColor: theme.palette.action.selected,
-    borderLeftColor: theme.palette.primary.main,
+    borderLeftColor: theme.palette.time.now,
   },
+  // Steps back by color rather than opacity, which would leave too little contrast to read
   future: {
-    opacity: 0.5,
+    color: theme.palette.text.secondary,
   },
   // Matches the hover bar color of Plot and the timelines; shown at full strength even after the
   // playhead (declared after `future` so it wins)
   hovered: {
-    backgroundColor: alpha(theme.palette.warning.main, 0.2),
-    borderLeftColor: theme.palette.warning.main,
-    opacity: 1,
+    backgroundColor: theme.palette.action.hover,
+    borderLeftColor: theme.palette.time.hover,
+    color: theme.palette.text.primary,
   },
   // As tall as the row, so that it is easier to hit on a touch screen
   repeatsButton: {
@@ -88,7 +90,7 @@ const useStyles = makeStyles()((theme) => ({
     alignItems: "flex-start",
     justifyContent: "flex-end",
     textIndent: 0,
-    padding: "1px 0",
+    padding: theme.spacing(0.25, 0),
     border: "none",
     background: "none",
     color: theme.palette.text.secondary,
@@ -100,17 +102,17 @@ const useStyles = makeStyles()((theme) => ({
   },
   repeatsCount: {
     minWidth: 16,
-    padding: "0 3px",
-    borderRadius: 6,
+    padding: theme.spacing(0, 0.5),
+    borderRadius: radius.item,
     backgroundColor: theme.palette.action.focus,
-    font: `10px/12px ${customTypography.fontMonospace}`,
+    fontFamily: customTypography.fontMonospace,
+    fontSize: fontSize.small,
+    lineHeight: "16px",
     textAlign: "center",
   },
   copyButton: {
-    visibility: "hidden",
-    "@media (hover: none)": { visibility: "visible" },
     position: "absolute",
-    top: 0,
+    top: theme.spacing(0.25),
     right: 2,
     textIndent: 0,
     padding: 0,
@@ -185,11 +187,6 @@ export default React.memo(function LogMessage(props: {
   return (
     <div
       className={cx(classes.root, {
-        [logClasses.fatal]: strLevel === "FATAL",
-        [logClasses.error]: strLevel === "ERROR",
-        [logClasses.warn]: strLevel === "WARN",
-        [logClasses.info]: strLevel === "INFO",
-        [logClasses.debug]: strLevel === "DEBUG",
         [classes.withRepeats]: reserveRepeats === true,
         [classes.seekable]: onClick != undefined,
         [classes.current]: current === true,
@@ -215,13 +212,21 @@ export default React.memo(function LogMessage(props: {
       }
     >
       <div>
-        <span>[{strLevel.padStart(5, " ")}]</span>
-        <span>
-          [
-          <Stamp stamp={stamp} timestampFormat={timestampFormat} timeZone={timeZone} />]
-        </span>
-        {msg.name != undefined && <span>[{msg.name}]:</span>}
-        <span>&nbsp;</span>
+        <span
+          className={cx({
+            [logClasses.fatal]: strLevel === "FATAL",
+            [logClasses.error]: strLevel === "ERROR",
+            [logClasses.warn]: strLevel === "WARN",
+            [logClasses.info]: strLevel === "INFO",
+            [logClasses.debug]: strLevel === "DEBUG",
+          })}
+        >
+          {strLevel.padEnd(5, " ")}
+        </span>{" "}
+        <span className={classes.meta}>
+          <Stamp stamp={stamp} timestampFormat={timestampFormat} timeZone={timeZone} />
+          {msg.name != undefined && ` ${msg.name}`}
+        </span>{" "}
         <span>{lines[0]}</span>
       </div>
       {/* extra lines */}
@@ -251,7 +256,7 @@ export default React.memo(function LogMessage(props: {
           {isFirstRepeat ? (
             <span className={classes.repeatsCount}>{countFormat.format(repeatCount)}</span>
           ) : (
-            <LOG_BUTTONS.collapseRepeats.icon style={{ fontSize: 12 }} />
+            <LOG_BUTTONS.collapseRepeats.icon style={{ fontSize: iconSize.base }} />
           )}
         </button>
       )}
@@ -266,7 +271,7 @@ export default React.memo(function LogMessage(props: {
             onCopy(msg);
           }}
         >
-          <LOG_BUTTONS.copyMessage.icon style={{ fontSize: 16 }} />
+          <LOG_BUTTONS.copyMessage.icon style={{ fontSize: fontSize.title }} />
         </button>
       )}
     </div>

@@ -8,10 +8,14 @@
 import { IconButton, IconButtonProps } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
+import { iconSize } from "@digitalis/theme";
+
 const useStyles = makeStyles()((theme) => ({
   root: {
-    padding: theme.spacing(0.375),
-    fontSize: "0.985rem",
+    // 24px to press, but the toolbar stays as high as with 20px
+    padding: theme.spacing(0.5),
+    margin: theme.spacing(-0.25, 0),
+    fontSize: iconSize.base,
 
     ".MuiSvgIcon-root, svg:not(.MuiSvgIcon-root)": {
       height: "1em",
@@ -24,11 +28,23 @@ const useStyles = makeStyles()((theme) => ({
       "&::after": { content: '""', position: "absolute", inset: -6 },
     },
   },
+  // Every panel repeats these: they step back until pointed at, so the data stands out.
+  quiet: {
+    "&:not(.Mui-disabled)": {
+      color: theme.palette.text.secondary,
+      "&:hover": { color: theme.palette.text.primary },
+    },
+  },
 }));
 
 export default function ToolbarIconButton(props: IconButtonProps): React.ReactElement {
   const { className, ...rest } = props;
   const { classes, cx } = useStyles();
 
-  return <IconButton className={cx(classes.root, className)} {...rest} />;
+  return (
+    <IconButton
+      className={cx(classes.root, { [classes.quiet]: rest.color == undefined }, className)}
+      {...rest}
+    />
+  );
 }

@@ -5,10 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ErrorIcon from "@mui/icons-material/Error";
-import HelpIcon from "@mui/icons-material/Help";
-import InfoIcon from "@mui/icons-material/Info";
-import WarningIcon from "@mui/icons-material/Warning";
 import { List, ListItem, ListItemIcon, ListItemText, Typography } from "@mui/material";
 import { ReactElement } from "react";
 import { makeStyles } from "tss-react/mui";
@@ -16,6 +12,7 @@ import { makeStyles } from "tss-react/mui";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { DIAGNOSTIC_SEVERITY } from "@digitalis/suite-base/players/UserScriptPlayer/constants";
 import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { ErrorIcon, HelpIcon, InfoIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 const severityIcons = {
   Hint: <HelpIcon fontSize="small" />,

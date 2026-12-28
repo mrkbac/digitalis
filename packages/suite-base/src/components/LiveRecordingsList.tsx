@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import { IconButton, TextField, Tooltip, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +27,7 @@ import {
   supportsRecordingFolder,
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
+import { DeleteIcon, DownloadIcon } from "@digitalis/theme/src/icons";
 
 const NO_LAST_OPENED: ReadonlyMap<string, number> = new Map();
 
@@ -113,7 +112,7 @@ export function LiveRecordingsList({
                   });
               }}
             >
-              <FileDownloadOutlinedIcon fontSize="small" />
+              <DownloadIcon fontSize="small" />
             </IconButton>
           </Tooltip>
           <Tooltip title={t("delete")}>
@@ -123,7 +122,7 @@ export function LiveRecordingsList({
                 run(rec.remove);
               }}
             >
-              <DeleteOutlinedIcon fontSize="small" />
+              <DeleteIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         </>

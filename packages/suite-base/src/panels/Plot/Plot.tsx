@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { Tooltip, Fade, useTheme } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,6 +60,8 @@ import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { iconSize } from "@digitalis/theme";
+import { WarningIcon } from "@digitalis/theme/src/icons";
 
 import { BoxZoomOverlay } from "./BoxZoomOverlay";
 import { PlayheadDots } from "./PlayheadDots";
@@ -419,8 +420,8 @@ const Plot = (props: PlotProps): React.JSX.Element => {
             {approximateWarning && (
               <Tooltip title={approximateWarning}>
                 <Stack alignItems="center" justifyContent="center" padding={0.5}>
-                  <WarningAmberIcon
-                    style={{ fontSize: 16 }}
+                  <WarningIcon
+                    style={{ fontSize: iconSize.base }}
                     aria-hidden={false}
                     aria-label={approximateWarning}
                     role="img"
@@ -429,27 +430,17 @@ const Plot = (props: PlotProps): React.JSX.Element => {
                 </Stack>
               </Tooltip>
             )}
-            {canReset && (
-              <PanelIconButton
-                button={PLOT_BUTTONS.resetView}
-                onClick={onResetView}
-                data-testid="plot-reset-view-button"
-              />
-            )}
+            <PanelIconButton
+              button={PLOT_BUTTONS.resetView}
+              disabled={!canReset}
+              onClick={onResetView}
+              data-testid="plot-reset-view-button"
+            />
             {xAxisIsPlaybackTime && (
               <PanelIconButton
-                button={PLOT_BUTTONS.fitToData}
+                button={PLOT_BUTTONS.zoomToData}
                 onClick={onFitToData}
                 data-testid="plot-fit-to-data-button"
-              />
-            )}
-            {legendDisplay !== "none" && (
-              <PanelIconButton
-                button={PLOT_BUTTONS.legend}
-                aria-pressed={showLegend}
-                color={showLegend ? "primary" : "default"}
-                onClick={toggleLegend}
-                data-testid="plot-legend-toggle"
               />
             )}
             <PanelIconButton
@@ -466,6 +457,14 @@ const Plot = (props: PlotProps): React.JSX.Element => {
               onClick={deltaMeasureMode.toggleActive}
               data-testid="plot-measure-mode-toggle"
             />
+            {legendDisplay !== "none" && (
+              <PanelIconButton
+                button={PLOT_BUTTONS.legend}
+                aria-pressed={showLegend}
+                onClick={toggleLegend}
+                data-testid="plot-legend-toggle"
+              />
+            )}
           </>
         }
       />

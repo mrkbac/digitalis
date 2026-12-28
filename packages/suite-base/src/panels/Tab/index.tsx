@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ButtonBase } from "@mui/material";
+import { ButtonBase, alpha } from "@mui/material";
 import { DragEvent, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -18,7 +18,16 @@ import {
   useDragHoverActivation,
 } from "@digitalis/suite-base/components/PanelTab";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { TabOverflowMenu } from "@digitalis/suite-base/components/TabOverflowMenu";
+import {
+  SHOULDER,
+  TAB_INSET,
+  connectedTab,
+  restingTab,
+  tabHighlight,
+} from "@digitalis/suite-base/components/connectedTab";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import {
   LayoutState,
   useCurrentLayoutActions,
@@ -36,6 +45,7 @@ import {
   getActiveTabIndex,
   getTabs,
 } from "@digitalis/suite-base/util/tabLayout";
+import { fontWeight } from "@digitalis/theme";
 
 import { TAB_BUTTONS } from "./buttons";
 import { TAB_SHORTCUTS } from "./shortcuts";
@@ -54,8 +64,8 @@ export const HIDDEN_TAB_STYLE = {
   "& *": { visibility: "hidden !important" as "hidden" },
 } as const;
 
-/** Corner radius of the connected tabs, as VS Code's (medium radius plus the 1 px border). */
-const TAB_RADIUS = 7;
+/** Room for the title beside the close button, so clicking a short tab doesn't close it. */
+const MIN_TAB_WIDTH = 56;
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -72,90 +82,74 @@ const useStyles = makeStyles()((theme) => ({
     minWidth: 0,
     overflowX: "auto",
     scrollbarWidth: "none",
+    paddingInline: SHOULDER,
+    gap: theme.spacing(0.25),
   },
-  // Connected tabs as in VS Code's modern UI: the strip has a thin line along its bottom, and
-  // the active tab is a rounded cap in the toolbar color of the panels below whose border flows
-  // into that line through two curved shoulders.
-  toolbar: {
-    backgroundColor: "transparent",
-    paddingBlock: 0,
-    boxShadow: `inset 0 -1px 0 ${theme.palette.divider}`,
-  },
+  toolbar: { backgroundColor: theme.palette.background.well },
+  toolbarOverTabs: { backgroundColor: theme.palette.background.deepWell },
   tab: {
     position: "relative",
     display: "flex",
     alignItems: "center",
+    alignSelf: "center",
+    height: 22,
     gap: theme.spacing(0.5),
-    marginTop: theme.spacing(0.5),
-    padding: theme.spacing(0, 1.5),
+    // The same for the shown tab: choosing one must not push the others
+    padding: theme.spacing(0, 0.75, 0, 1.5),
     flex: "none",
-    // Room for the title beside the close button, so clicking a short tab doesn't close it.
-    minWidth: theme.spacing(8),
+    minWidth: MIN_TAB_WIDTH,
     maxWidth: 200,
     fontSize: theme.typography.body2.fontSize,
-    color: theme.palette.text.secondary,
-    border: "1px solid transparent",
-    borderBottom: 0,
-    borderRadius: `${TAB_RADIUS}px ${TAB_RADIUS}px 0 0`,
+    fontWeight: fontWeight.medium,
     whiteSpace: "nowrap",
     cursor: "pointer",
     userSelect: "none",
-
-    "&:hover": { color: theme.palette.text.primary, backgroundColor: theme.palette.action.hover },
-    "&:hover .close, &:focus-within .close": { visibility: "visible" },
+    // The shown tab always has its close button; the space for it would look like a mistake
+    "&:not([aria-selected=true])": rowActionsOnHover(".close"),
   },
+  resting: restingTab(theme, theme.palette.background.strip!),
+  // Joined to the title bars of the panels below it
   active: {
-    zIndex: 1,
-    color: theme.palette.text.primary,
-    backgroundColor: theme.palette.background.paper,
-    borderColor: theme.palette.divider,
-    "&:hover": { backgroundColor: theme.palette.background.paper },
-
-    // The shoulders: a quarter curve on each side from the tab's border into the strip's line.
-    "&::before, &::after": {
-      content: '""',
-      position: "absolute",
-      bottom: 0,
-      width: TAB_RADIUS,
-      height: TAB_RADIUS,
-      borderBottom: `1px solid ${theme.palette.divider}`,
-      pointerEvents: "none",
+    alignSelf: "flex-end",
+    height: `calc(${PANEL_TOOLBAR_HEIGHT} - ${TAB_INSET}px)`,
+    ...connectedTab(theme.palette.background.strip!),
+    "&, &:hover": {
+      color: theme.palette.text.primary,
+      backgroundColor: theme.palette.background.strip,
     },
-    "&::before": {
-      right: "100%",
-      borderRight: `1px solid ${theme.palette.divider}`,
-      borderBottomRightRadius: TAB_RADIUS,
-      boxShadow: `${TAB_RADIUS / 2}px ${TAB_RADIUS / 2}px 0 ${TAB_RADIUS / 2}px ${theme.palette.background.paper}`,
-    },
-    "&::after": {
-      left: "100%",
-      borderLeft: `1px solid ${theme.palette.divider}`,
-      borderBottomLeftRadius: TAB_RADIUS,
-      boxShadow: `-${TAB_RADIUS / 2}px ${TAB_RADIUS / 2}px 0 ${TAB_RADIUS / 2}px ${theme.palette.background.paper}`,
+  },
+  // Joined to the well that another Tab panel's tabs stand on right below it
+  activeOverTabs: {
+    ...connectedTab(theme.palette.background.well!),
+    "&, &:hover": {
+      color: theme.palette.text.primary,
+      backgroundColor: theme.palette.background.well,
     },
   },
   dropOver: {
     backgroundColor: theme.palette.action.hover,
   },
+  dropOverResting: { "&::before": tabHighlight(theme.palette.background.strip!) },
   title: {
     flex: "auto",
     overflow: "hidden",
     textOverflow: "ellipsis",
   },
   replaced: { visibility: "hidden" },
-  // The title stays where it was: this inset and padding add up to the tab's own
+  // The title turns into text to edit, in the same place: this inset and padding add up to the
+  // tab's own. The tab itself looks like the field; the caret and the selection mark it.
   titleInput: {
     position: "absolute",
     insetInline: theme.spacing(0.5),
     width: `calc(100% - ${theme.spacing(1)})`,
-    margin: 0,
     paddingInline: theme.spacing(1),
+    paddingBlock: 0,
     border: "none",
-    outline: `1px solid ${theme.palette.primary.main}`,
+    outline: "none",
+    backgroundColor: "transparent",
+    "&::selection": { backgroundColor: alpha(theme.palette.primary.main, 0.35) },
   },
   close: {
-    visibility: "hidden",
-    "@media (hover: none)": { visibility: "visible" },
     borderRadius: theme.shape.borderRadius,
     fontSize: theme.typography.body2.fontSize,
 
@@ -166,6 +160,14 @@ const useStyles = makeStyles()((theme) => ({
     flex: "auto",
     minHeight: 0,
     display: "flex",
+    // The tabs and the panels below them lie on one well, which also shows in the panels' corners.
+    "&& .dockview-theme-lichtblick": {
+      "--dv-group-view-background-color": theme.palette.background.well,
+      // A panel's title bar goes on into the tab above it, without a line in between
+      ".dv-view.visible > .dv-groupview:not(:has([data-selected]))": {
+        borderTopColor: theme.palette.background.strip,
+      },
+    },
   },
   tabContent: {
     position: "absolute",
@@ -181,6 +183,8 @@ type TabButtonProps = {
   /** Id of the tab panel content the tab controls. */
   contentId: string;
   isActive: boolean;
+  /** The tab shows another Tab panel at its top. */
+  isOverTabs: boolean;
   onSelect: () => void;
   onRename: (title: string) => void;
   onClose: () => void;
@@ -192,7 +196,8 @@ type TabButtonProps = {
  * shows it, so the panel can be dropped into its layout; dropping on the tab itself adds the panel.
  */
 function TabButton(props: TabButtonProps): React.JSX.Element {
-  const { title, contentId, isActive, onSelect, onRename, onClose, onDropPanel } = props;
+  const { title, contentId, isActive, isOverTabs, onSelect, onRename, onClose, onDropPanel } =
+    props;
   const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const [editing, setEditing] = useState(false);
@@ -204,7 +209,13 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
   if (editing) {
     return (
       // Over the tab, which keeps its size, so that the tabs after it stay where they are
-      <div className={cx(classes.tab, { [classes.active]: isActive })}>
+      <div
+        className={cx(classes.tab, {
+          [classes.active]: isActive,
+          [classes.activeOverTabs]: isActive && isOverTabs,
+          [classes.resting]: !isActive,
+        })}
+      >
         <span className={cx(classes.title, classes.replaced)}>{title}</span>
         <CloseIcon fontSize="inherit" className={classes.replaced} />
         <TabTitleInput
@@ -228,7 +239,13 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
       // Read as the tab's description, after its name
       title={t("doubleClickToRename")}
       data-testid="tab-panel-tab"
-      className={cx(classes.tab, { [classes.active]: isActive, [classes.dropOver]: isOver })}
+      className={cx(classes.tab, {
+        [classes.active]: isActive,
+        [classes.activeOverTabs]: isActive && isOverTabs,
+        [classes.resting]: !isActive,
+        [classes.dropOver]: isOver && isActive,
+        [classes.dropOverResting]: isOver && !isActive,
+      })}
       onClick={onSelect}
       onKeyDown={(event) => {
         // Keys on the close button are the button's own.
@@ -337,6 +354,9 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
     [panelCatalog, tabs],
   );
   const contentTitles = useCurrentLayoutSelector(contentTitlesSelector).split("\n");
+  const tabsOverTabs = tabs.map(
+    (tab) => getPanelTypeFromId(getPanelIds(tab.layout)[0] ?? "") === TAB_PANEL_TYPE,
+  );
   const activeIdx = getActiveTabIndex(config);
   const visible = useContext(PanelVisibleContext);
   const contentId = `${panelId}-tabpanel`;
@@ -417,7 +437,8 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
   return (
     <div className={classes.root}>
       <PanelToolbar
-        className={classes.toolbar}
+        className={cx(classes.toolbar, { [classes.toolbarOverTabs]: tabsOverTabs.includes(true) })}
+        hasName={false}
         additionalIcons={
           <PanelIconButton button={TAB_BUTTONS.add} data-testid="add-tab" onClick={addNewTab} />
         }
@@ -442,6 +463,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
               title={tabTitle(tab.title, contentTitles[index])}
               contentId={contentId}
               isActive={index === activeIdx}
+              isOverTabs={tabsOverTabs[index] === true}
               onSelect={() => {
                 select(index);
               }}

@@ -44,6 +44,7 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
 
 import { EventsOverlay } from "./EventsOverlay";
 import { PanelTimeRangeOverlay } from "./PanelTimeRangeOverlay";
@@ -63,22 +64,51 @@ const StateTrack = lazy(async () => ({
 
 type PopperInstance = PopperProps["popperRef"] extends React.Ref<infer T> | undefined ? T : never;
 
+const TRACK_HEIGHT = 6;
+
 const useStyles = makeStyles()((theme) => ({
   marker: {
     backgroundColor: theme.palette.text.primary,
     position: "absolute",
-    top: "calc(50% - 8px)",
+    top: "calc(50% - 9px)",
     left: "100%",
-    height: 16,
-    borderRadius: 1,
-    width: 2,
+    height: 18,
+    borderRadius: 2,
+    width: 4,
     transform: "translate(-50%, 0)",
+    // Keeps the playhead apart from the played part beside it
+    boxShadow: `0 0 0 2px ${theme.palette.background.side}`,
+    transition: `scale ${duration.base}ms ${EASE_OUT}`,
+    "*:hover > * > &": { scale: "1.25" },
+    [NO_MOTION]: { transition: "none" },
+  },
+  // Rounds the start of the played part, which a scaled box can't do itself
+  playedClip: {
+    position: "absolute",
+    width: "100%",
+    height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT / 2,
+    overflow: "hidden",
+    pointerEvents: "none",
+  },
+  // Scales rather than resizes: a tick changes no layout.
+  played: {
+    height: "100%",
+    transformOrigin: "left",
+    willChange: "transform",
+    backgroundColor: theme.palette.time.now,
+  },
+  loaded: {
+    height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT / 2,
+    overflow: "hidden",
   },
   track: {
     position: "absolute",
     left: 0,
     right: 0,
-    height: 6,
+    height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT / 2,
     backgroundColor: theme.palette.action.focus,
   },
   trackDisabled: {
@@ -99,6 +129,8 @@ type PlayheadSliderProps = {
   onHoverOver: (event: HoverOverEvent) => void;
   onHoverOut: () => void;
   onChange: (fraction: number) => void;
+  /** Fills the track up to the playhead; it would cover the colors of a pinned state */
+  hasPlayedFill: boolean;
 };
 
 /**
@@ -107,6 +139,7 @@ type PlayheadSliderProps = {
  */
 function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
   const { classes } = useStyles();
+  const { hasPlayedFill } = props;
 
   const startTime = useMessagePipeline(selectStartTime);
   const currentTime = useMessagePipeline(selectCurrentTime);
@@ -118,18 +151,25 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
         return undefined;
       }
       return (
-        <PlayheadRail fraction={val}>
-          <div className={classes.marker} />
-        </PlayheadRail>
+        <>
+          {hasPlayedFill && (
+            <div className={classes.playedClip} data-testid="played">
+              <div className={classes.played} style={{ transform: `scaleX(${val})` }} />
+            </div>
+          )}
+          <PlayheadRail fraction={val}>
+            <div className={classes.marker} />
+          </PlayheadRail>
+        </>
       );
     },
-    [classes.marker],
+    [classes.marker, classes.played, classes.playedClip, hasPlayedFill],
   );
 
-  const duration = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
+  const durationSec = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
   const fraction =
-    currentTime && startTime && duration > 0
-      ? toSec(subtractTimes(currentTime, startTime)) / duration
+    currentTime && startTime && durationSec > 0
+      ? toSec(subtractTimes(currentTime, startTime)) / durationSec
       : undefined;
 
   return (
@@ -183,6 +223,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
   const pinnedState = usePinnedState();
   const isComparing = useCompare() != undefined;
   const narrow = useNarrowWindow();
+  const shownState = isComparing || narrow ? undefined : pinnedState;
   const findStateRef = useRef<FindState>(undefined);
 
   const trim = useTrimStoreApi();
@@ -212,8 +253,8 @@ export default function Scrubber(props: Props): React.JSX.Element {
       if (!startTime || !endTime) {
         return;
       }
-      const duration = toSec(subtractTimes(endTime, startTime));
-      const timeFromStart = fromSec(fraction * duration);
+      const durationSec = toSec(subtractTimes(endTime, startTime));
+      const timeFromStart = fromSec(fraction * durationSec);
       const stamp = addTimes(startTime, timeFromStart);
       setHoverInfo({ stamp, clientX, clientY, state: findStateRef.current?.(fraction) });
       setHoverValue({
@@ -303,11 +344,11 @@ export default function Scrubber(props: Props): React.JSX.Element {
         style={{ height: 32 }}
       >
         <div className={cx(classes.track, { [classes.trackDisabled]: !hasStartTime })} />
-        <Stack position="absolute" flex="auto" fullWidth style={{ height: 6 }}>
+        <Stack position="absolute" flex="auto" fullWidth className={classes.loaded}>
           <LoadedRanges />
-          {pinnedState && !isComparing && !narrow && (
+          {shownState && (
             <Suspense>
-              <StateTrack path={pinnedState} findStateRef={findStateRef} />
+              <StateTrack path={shownState} findStateRef={findStateRef} />
             </Suspense>
           )}
         </Stack>
@@ -319,7 +360,12 @@ export default function Scrubber(props: Props): React.JSX.Element {
           flex={1}
           data-testid="playback-slider"
         >
-          <PlayheadSlider onHoverOver={onHoverOver} onHoverOut={onHoverOut} onChange={onChange} />
+          <PlayheadSlider
+            onHoverOver={onHoverOver}
+            onHoverOut={onHoverOut}
+            onChange={onChange}
+            hasPlayedFill={!shownState}
+          />
         </Stack>
         <PanelTimeRangeOverlay />
         <CompareTimelineOverlay />

@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 export const stateTransitions = {
-  addSeriesButton: "Click to add a series",
+  addSeriesButton: "Add series",
   dragSeriesHint: "Drag onto another panel to add this series",
   conditionErrorMessage: 'Use one comparison, e.g. > 2 or == "ERROR"',
   delta: "Delta",

@@ -5,10 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddToQueueIcon from "@mui/icons-material/AddToQueue";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import ViewSidebarIcon from "@mui/icons-material/ViewSidebar";
-import ViewSidebarOutlinedIcon from "@mui/icons-material/ViewSidebarOutlined";
 import { Avatar, IconButton, Tooltip } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -37,12 +33,14 @@ import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontSize, iconSize, radius } from "@digitalis/theme";
+import { AddPanelIcon, ExpandMoreIcon, SidebarIcon } from "@digitalis/theme/src/icons";
 
 import { AddPanelMenu } from "./AddPanelMenu";
 import { AppBarContainer } from "./AppBarContainer";
 import { AppBarIconButton } from "./AppBarIconButton";
 import { AppMenu } from "./AppMenu";
+import { CommandCenter } from "./CommandCenter";
 import { DataSource } from "./DataSource";
 import { MonitorSetupButtons } from "./MonitorSetupButtons";
 import { OneOffPanelMenu } from "./OneOffPanelMenu";
@@ -66,9 +64,9 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
     logo: {
       padding: theme.spacing(0.25, 0.25),
       margin: theme.spacing(0.5),
-      fontSize: "2rem",
+      fontSize: fontSize.display,
       color: theme.palette.appBar.text,
-      borderRadius: 8,
+      borderRadius: radius.sheet,
 
       "svg:not(.MuiSvgIcon-root)": {
         fontSize: "1em",
@@ -78,7 +76,6 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
       },
       "&.Mui-selected": {
         backgroundColor: theme.palette.appBar.primary,
-        color: theme.palette.appBar.text,
       },
       "&.Mui-disabled": {
         color: "currentColor",
@@ -126,9 +123,9 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
     },
     keyEquivalent: {
       fontFamily: customTypography.fontMonospace,
-      background: parseColor(theme.palette.appBar.text).darken(0.45).toHex(),
-      padding: theme.spacing(0, 0.5),
-      aspectRatio: 1,
+      fontSize: fontSize.small,
+      border: "1px solid currentColor",
+      padding: theme.spacing(0.25, 0.5),
       borderRadius: theme.shape.borderRadius,
       marginLeft: theme.spacing(1),
     },
@@ -138,13 +135,13 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
     avatar: {
       color: theme.palette.appBar.text,
       backgroundColor: parseColor(theme.palette.appBar.main).lighten().toHex(),
-      height: theme.spacing(3.5),
-      width: theme.spacing(3.5),
+      height: theme.spacing(3),
+      width: theme.spacing(3),
     },
     iconButton: {
       padding: theme.spacing(0.5),
       margin: theme.spacing(0.5),
-      borderRadius: 8,
+      borderRadius: radius.sheet,
 
       "&:hover": {
         backgroundColor: parseColor(theme.palette.appBar.text).alpha(0.08).toRgbString(),
@@ -175,8 +172,6 @@ export function AppBar(): React.JSX.Element {
   // A narrow window shows one panel at a time: no arranging panels or windows there.
   const narrow = useNarrowWindow();
   const hasSource = useMessagePipeline(selectPlayerPresence) !== PlayerPresence.NOT_PRESENT;
-  // One logo in a narrow bar: the menu button carries the name until a source needs the room.
-  const mergeLogos = narrow && !hasSource;
   // The Open screen has no panels: the layout tools wait for the workspace.
   const openScreen = useWorkspaceStore(selectOpenScreen);
 
@@ -226,7 +221,8 @@ export function AppBar(): React.JSX.Element {
                   setAppMenuEl(event.currentTarget);
                 }}
               >
-                {mergeLogos ? (
+                {/* Only on the Open screen: elsewhere the name would leave again once a source has loaded */}
+                {openScreen && !hasSource ? (
                   <LichtblickLogoText
                     className={classes.logoText}
                     fontSize="inherit"
@@ -236,7 +232,7 @@ export function AppBar(): React.JSX.Element {
                   <LichtblickLogo fontSize="inherit" color="inherit" />
                 )}
                 <ExpandMoreIcon
-                  style={{ fontSize: 12 }}
+                  style={{ fontSize: iconSize.small }}
                   className={classes.dropDownIcon}
                   htmlColor={theme.palette.appBar.text}
                 />
@@ -266,7 +262,7 @@ export function AppBar(): React.JSX.Element {
                       setPanelAnchorEl(event.currentTarget);
                     }}
                   >
-                    <AddToQueueIcon />
+                    <AddPanelIcon />
                   </AppBarIconButton>
                   <OneOffPanelMenu disabled={!hasCurrentLayout} />
                   <MonitorSetupButtons disabled={!hasCurrentLayout} />
@@ -276,7 +272,7 @@ export function AppBar(): React.JSX.Element {
             </div>
           </div>
 
-          <div className={classes.middle}>{!mergeLogos && <DataSource />}</div>
+          <div className={classes.middle}>{narrow ? <DataSource /> : <CommandCenter />}</div>
 
           <div className={classes.end}>
             <div className={classes.endInner}>
@@ -285,6 +281,7 @@ export function AppBar(): React.JSX.Element {
               <Stack direction="row" alignItems="center" data-tourid="sidebar-button-group">
                 {!openScreen && (
                   <AppBarIconButton
+                    className={cx({ "Mui-selected": leftSidebarOpen })}
                     title={
                       <>
                         {leftSidebarOpen ? t("hideLeftSidebar") : t("showLeftSidebar")}{" "}
@@ -298,14 +295,11 @@ export function AppBar(): React.JSX.Element {
                     data-tourid="left-sidebar-button"
                     data-testid="left-sidebar-button"
                   >
-                    {leftSidebarOpen ? (
-                      <ViewSidebarIcon className={classes.flipped} />
-                    ) : (
-                      <ViewSidebarOutlinedIcon className={classes.flipped} />
-                    )}
+                    <SidebarIcon className={classes.flipped} />
                   </AppBarIconButton>
                 )}
                 <AppBarIconButton
+                  className={cx({ "Mui-selected": rightSidebarOpen })}
                   title={
                     <>
                       {rightSidebarOpen ? t("hideRightSidebar") : t("showRightSidebar")}{" "}
@@ -319,7 +313,7 @@ export function AppBar(): React.JSX.Element {
                   data-tourid="right-sidebar-button"
                   data-testid="right-sidebar-button"
                 >
-                  {rightSidebarOpen ? <ViewSidebarIcon /> : <ViewSidebarOutlinedIcon />}
+                  <SidebarIcon />
                 </AppBarIconButton>
               </Stack>
               {showUserMenu && (

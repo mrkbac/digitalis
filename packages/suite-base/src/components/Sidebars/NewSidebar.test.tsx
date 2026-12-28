@@ -3,11 +3,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { render, screen } from "@testing-library/react";
+import { render as renderWithoutTheme, screen } from "@testing-library/react";
 import { useEffect } from "react";
 
 import { NewSidebar } from "@digitalis/suite-base/components/Sidebars/NewSidebar";
 import { NewSidebarProps, SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+
+/** The app's theme has colors that MUI's own does not. */
+const render = (ui: React.ReactElement) =>
+  renderWithoutTheme(ui, {
+    wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,
+  });
 
 describe("NewSidebar", () => {
   function buildSidebarItem(props: Partial<SidebarItem> = {}): SidebarItem {

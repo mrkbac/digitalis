@@ -92,7 +92,10 @@ async function openMap(page: Page, config: object = {}): Promise<void> {
     buffer: await createRecording(),
   });
   await expect(page.locator(".maplibregl-canvas")).toBeVisible();
-  await expect.poll(async () => (await markers(page)).robot).toBeDefined();
+  // The canvas can be replaced while the map starts, which fails that one screenshot
+  await expect(async () => {
+    expect((await markers(page)).robot).toBeDefined();
+  }).toPass({ timeout: 15_000 });
 }
 
 /** Where the robot and the base station are drawn, in CSS pixels from the middle of the map. */

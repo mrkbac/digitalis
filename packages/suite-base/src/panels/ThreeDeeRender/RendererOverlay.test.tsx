@@ -466,8 +466,11 @@ describe("<RendererOverlay /> hover wiring", () => {
   });
 });
 
-describe("<RendererOverlay /> download image button", () => {
-  function renderOverlay(interfaceMode: "3d" | "image", canvas: HTMLCanvasElement | null = null) {
+describe("<RendererOverlay /> image actions in the More menu", () => {
+  function renderOverlay(interfaceMode: "3d" | "image") {
+    const panel = document.createElement("div");
+    panel.dataset.panelId = "image-panel";
+    const canvas = panel.appendChild(document.createElement("canvas"));
     return render(
       <ThemeProvider isDark={false}>
         <RendererOverlay
@@ -492,71 +495,38 @@ describe("<RendererOverlay /> download image button", () => {
     );
   }
 
-  it("triggers the Download image context menu action in image mode", () => {
-    const onClick = vi.fn();
-    mockRenderer.getMenuItems.mockReturnValue([{ button: IMAGE_BUTTONS.download, onClick }]);
-
-    const { getByTestId } = renderOverlay("image");
-    fireEvent.click(getByTestId("download-image-button"));
-
-    expect(onClick).toHaveBeenCalledTimes(1);
-  });
-
-  it("triggers the Copy image context menu action in image mode", () => {
-    // Given an image with both export actions
-    const download = vi.fn();
+  it("lists copy and download in image mode, disabled like the context menu", () => {
+    // Given an image that can be copied but not downloaded
     const copy = vi.fn();
     mockRenderer.getMenuItems.mockReturnValue([
-      { button: IMAGE_BUTTONS.download, onClick: download },
       { button: IMAGE_BUTTONS.copyImage, onClick: copy },
+      { button: IMAGE_BUTTONS.download, onClick: vi.fn(), disabled: true },
     ]);
 
-    // When the copy button is clicked
-    const { getByTestId } = renderOverlay("image");
-    fireEvent.click(getByTestId("copy-image-button"));
+    // When the panel's More menu asks for its items
+    renderOverlay("image");
+    const items = panelMenuItems("image-panel");
 
-    // Then only the copy action runs
+    // Then both are listed and act on the image
+    expect(items.map(({ button, disabled }) => [button.id, disabled ?? false])).toEqual([
+      ["imageCopyImage", false],
+      ["imageDownload", true],
+    ]);
+    items[0]!.onClick();
     expect(copy).toHaveBeenCalledTimes(1);
-    expect(download).not.toHaveBeenCalled();
   });
 
-  it("does nothing when the action is disabled", () => {
-    const onClick = vi.fn();
+  it("lists nothing in 3d mode", () => {
     mockRenderer.getMenuItems.mockReturnValue([
-      { button: IMAGE_BUTTONS.download, onClick, disabled: true },
-    ]);
-
-    const { getByTestId } = renderOverlay("image");
-    fireEvent.click(getByTestId("download-image-button"));
-
-    expect(onClick).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["image", ["imageDownload", "imageCopyImage"]],
-    ["3d", []],
-  ] as const)("lists the image actions in the More menu in %s mode", (interfaceMode, ids) => {
-    // Given a canvas inside a panel
-    const panel = document.createElement("div");
-    panel.dataset.panelId = "Image!a";
-    const canvas = document.createElement("canvas");
-    panel.append(canvas);
-    mockRenderer.getMenuItems.mockReturnValue([
-      { button: IMAGE_BUTTONS.download, onClick: vi.fn() },
       { button: IMAGE_BUTTONS.copyImage, onClick: vi.fn() },
     ]);
-
-    // When the overlay is shown
-    renderOverlay(interfaceMode, canvas);
-
-    // Then More has the actions of the image, which touch can't reach by right-click
-    expect(panelMenuItems("Image!a").map(({ button }) => button.id)).toEqual(ids);
+    renderOverlay("3d");
+    expect(panelMenuItems("image-panel")).toEqual([]);
   });
 
-  it("is not shown in 3d mode", () => {
-    const { queryByTestId } = renderOverlay("3d");
-    expect(queryByTestId("download-image-button")).toBeNull();
-    expect(queryByTestId("copy-image-button")).toBeNull();
+  it("offers reset view in image mode only while there is something to reset", () => {
+    const { getByTestId } = renderOverlay("image");
+    expect(getByTestId("reset-view")).toBeDisabled();
   });
 });
 

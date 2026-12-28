@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import AddIcon from "@mui/icons-material/Add";
-import AppsIcon from "@mui/icons-material/Apps";
 import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@mui/material";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -31,6 +29,8 @@ import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds, movePanelInOrder } from "@digitalis/suite-base/util/layoutTree";
 import { getLayoutTrees, getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
+import { duration } from "@digitalis/theme";
+import { AddIcon, AppsIcon } from "@digitalis/theme/src/icons";
 
 /** Tiles that can trade places with the lifted one wobble a little, inviting the drop. */
 const wobble = keyframes({
@@ -123,7 +123,10 @@ const useStyles = makeStyles()((theme) => ({
   },
   tileWobbling: {
     animation: `${wobble} 0.28s ease-in-out infinite alternate`,
-    "&:nth-of-type(2n)": { animationDelay: "-0.14s", animationDirection: "alternate-reverse" },
+    "&:nth-of-type(2n)": {
+      animationDelay: `-${duration.base}ms`,
+      animationDirection: "alternate-reverse",
+    },
     "@media (prefers-reduced-motion: reduce)": { animation: "none" },
   },
   // It can't go there (another container)

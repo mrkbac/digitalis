@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toNanoSec } from "@foxglove/rostime";
-import CloseIcon from "@mui/icons-material/Close";
 import { Button, IconButton, Tooltip, Typography } from "@mui/material";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,6 +27,8 @@ import {
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { iconSize, radius } from "@digitalis/theme";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 const HANDLE_WIDTH = 8;
 /** Half height of the strip around the track that keeps scrubbing; the band above and below it moves the cut. */
@@ -92,10 +93,10 @@ const useStyles = makeStyles()((theme) => ({
   },
   // Both handles sit inside the range, so they stay visible at the timeline's edges.
   handleStart: {
-    borderRadius: "4px 0 0 4px",
+    borderRadius: `${radius.item}px 0 0 ${radius.item}px`,
   },
   handleEnd: {
-    borderRadius: "0 4px 4px 0",
+    borderRadius: `0 ${radius.item}px ${radius.item}px 0`,
     transform: "translateX(-100%)",
   },
   bar: {
@@ -425,7 +426,7 @@ export function TrimBar(): React.JSX.Element | null {
         {t("exportEllipsis")}
       </Button>
       <IconButton size="small" aria-label={t("removeCut")} title={t("removeCut")} onClick={clear}>
-        <CloseIcon style={{ fontSize: 16 }} />
+        <CloseIcon style={{ fontSize: iconSize.base }} />
       </IconButton>
     </Stack>
   );

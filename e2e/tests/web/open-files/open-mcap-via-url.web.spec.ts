@@ -37,7 +37,7 @@ test("explains which CORS headers a remote file server is missing", { tag: "@reg
   // reproduce a CORS rejection.)
   const url = encodeURIComponent("http://127.0.0.1:8080/a.mcap");
 
-  const alerts = page.getByRole("tab", { name: /Alerts/ });
+  const alerts = page.getByTestId("alerts-left");
   await page.goto(`/?ds=remote-file&ds.url=${url}`);
   await alerts.click();
   await expect(

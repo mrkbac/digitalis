@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import SearchIcon from "@mui/icons-material/Search";
 import { Divider, IconButton, InputBase, List, ListItemButton, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +10,7 @@ import Logger from "@digitalis/log";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
 import { customTypography } from "@digitalis/theme";
+import { BackIcon, ChevronRightIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 import {
   Command,
@@ -41,6 +39,8 @@ const useStyles = makeStyles()((theme) => ({
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
+    // Opened by keyboard many times a day: it is just there.
+    animation: "none",
   },
   header: {
     display: "flex",
@@ -212,6 +212,7 @@ export function CommandPalette({
   return (
     <Dialog
       open
+      transitionDuration={0}
       onClose={onClose}
       fullWidth
       maxWidth="sm"
@@ -231,7 +232,7 @@ export function CommandPalette({
                 dispatch({ type: "pop" });
               }}
             >
-              <ArrowBackIcon fontSize="small" />
+              <BackIcon fontSize="small" />
             </IconButton>
             {state.stack.slice(1).map((crumb) => (
               <Typography key={crumb.parent?.id} variant="body2" className={classes.crumb}>

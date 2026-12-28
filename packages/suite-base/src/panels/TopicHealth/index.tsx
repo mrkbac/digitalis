@@ -6,9 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, subtract, toSec } from "@foxglove/rostime";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
-import SearchIcon from "@mui/icons-material/Search";
 import { IconButton, InputBase, Tooltip } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { produce } from "immer";
@@ -22,6 +19,7 @@ import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import { CopyNameMenu } from "@digitalis/suite-base/components/CopyNameMenu";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { FilterBar, FilterCount, FilterField } from "@digitalis/suite-base/components/FilterBar";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
@@ -58,6 +56,7 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
 import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { TOPIC_HEALTH_BUTTONS } from "./buttons";
 import {
@@ -596,20 +595,16 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
 
   return (
     <>
-      <PanelToolbar>
-        <div className={classes.toolbar}>
-          <SearchIcon fontSize="small" className={classes.muted} />
-          <InputBase
-            className={classes.search}
-            value={query}
-            placeholder="Filter topics or schemas"
-            inputProps={{ "aria-label": "Filter topics" }}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-          />
-        </div>
-      </PanelToolbar>
+      <PanelToolbar />
+      <FilterBar>
+        <FilterField
+          label="Filter topics"
+          placeholder="Filter topics or schemas"
+          value={query}
+          onChange={setQuery}
+        />
+        <FilterCount shown={visibleTopics.length} total={topics.length} />
+      </FilterBar>
       <CopyNameMenu label={t("copyTopicName")} />
       <div className={classes.summary}>
         {STATUSES.filter(
@@ -691,9 +686,9 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                           }}
                         >
                           {isCollapsed ? (
-                            <KeyboardArrowRightIcon fontSize="inherit" />
+                            <ChevronRightIcon fontSize="inherit" />
                           ) : (
-                            <KeyboardArrowDownIcon fontSize="inherit" />
+                            <ExpandMoreIcon fontSize="inherit" />
                           )}
                           <TopicName name={treeRow.path} />
                           <span className={classes.muted}>
@@ -810,6 +805,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                       >
                         <IconButton
                           size="small"
+                          className="row-action"
                           color={deep ? "primary" : "default"}
                           aria-pressed={deep}
                           aria-label={`${detailedStatsTitle} for ${row.topic.name}`}
@@ -825,6 +821,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                       <Tooltip title={openInRawMessagesTitle}>
                         <IconButton
                           size="small"
+                          className="row-action"
                           aria-label={`Open ${row.topic.name} in Raw Messages`}
                           onClick={() => {
                             openTopic(row.topic.name);

@@ -163,6 +163,7 @@ describe("Scrubber playhead", () => {
     const { rerender } = render(<Playback currentSec={1025} />);
     const playhead = () => screen.getByTestId("playhead").style.getPropertyValue("--playhead");
     expect(playhead()).toBe("0.25");
+    expect(screen.getByTestId("played")).toBeInTheDocument();
 
     const rendersBefore = eventsOverlayRenders.count;
     rerender(<Playback currentSec={1050} />);
@@ -215,6 +216,8 @@ describe("Scrubber playhead", () => {
     pinnedState.current = { value: "/state.mode", timestampMethod: "receiveTime" };
     render(<Playback currentSec={1025} />);
     await screen.findByTestId("state-track");
+    // It would cover the colors of the states
+    expect(screen.queryByTestId("played")).not.toBeInTheDocument();
 
     const slider = screen.getByTestId("playback-slider").firstElementChild!;
     for (const [clientX, label] of [

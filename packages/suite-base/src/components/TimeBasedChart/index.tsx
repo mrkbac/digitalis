@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Button, Fade, Tooltip, buttonClasses } from "@mui/material";
+import { Fade, Tooltip } from "@mui/material";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
 import * as _ from "lodash-es";
 import React, {
@@ -61,21 +61,6 @@ const useStyles = makeStyles()((theme) => ({
   root: {
     position: "relative",
   },
-  resetZoomButton: {
-    pointerEvents: "none",
-    position: "sticky",
-    display: "flex",
-    justifyContent: "flex-end",
-    paddingInline: theme.spacing(1),
-    right: 0,
-    left: 0,
-    bottom: 0,
-    width: "100%",
-
-    [`.${buttonClasses.root}`]: {
-      pointerEvents: "auto",
-    },
-  },
   tooltip: {
     maxWidth: "none",
   },
@@ -88,7 +73,7 @@ const useStyles = makeStyles()((theme) => ({
     display: "block",
   },
   playbackBar: {
-    backgroundColor: "#aaa",
+    backgroundColor: theme.palette.time.now,
   },
   chart: {
     position: "relative",
@@ -109,7 +94,8 @@ export type Props = {
   maxY?: number;
   xAxisLabel?: string;
   annotations?: AnnotationOptions[];
-  resetButtonPaddingBottom?: number;
+  /** Gets the function that resets the view while there is something to reset, else undefined. */
+  onResetChange?: (reset: (() => void) | undefined) => void;
   isSynced?: boolean;
   /** `x` is the clicked time in seconds since the start */
   onClick?: (x: number) => void;
@@ -138,10 +124,10 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     datasets: sourceDatasets,
     height,
     isSynced = false,
+    onResetChange,
     maxY,
     minY,
     onClick,
-    resetButtonPaddingBottom = 4,
     width,
     xAxisLabel = "",
   } = props;
@@ -487,6 +473,10 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     return isSynced ? syncedGlobalBounds?.userInteraction === true : hasUserPannedOrZoomed;
   }, [syncedGlobalBounds?.userInteraction, hasUserPannedOrZoomed, isSynced]);
 
+  useEffect(() => {
+    onResetChange?.(showReset ? onResetZoom : undefined);
+  }, [onResetChange, onResetZoom, showReset]);
+
   const isTooltipShown = activeTooltip != undefined;
   const playbackBarClass = cx(classes.bar, classes.playbackBar);
   // A playback tick moves only the playback bar, which reads the time from context. Everything
@@ -513,7 +503,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
               <HoverBar componentId={componentId} isPlaybackSeconds scales={scales}>
                 <div
                   className={classes.bar}
-                  style={{ backgroundColor: theme.palette.warning.main }}
+                  style={{ backgroundColor: theme.palette.time.hover }}
                 />
               </HoverBar>
               <PlaybackBar scales={scales} className={playbackBarClass} />
@@ -527,22 +517,6 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
                 onMouseOut={onMouseOut}
                 onWheel={onWheel}
               />
-
-              {showReset && (
-                <div
-                  className={classes.resetZoomButton}
-                  style={{ paddingBottom: theme.spacing(resetButtonPaddingBottom) }}
-                >
-                  <Button
-                    variant="contained"
-                    color="inherit"
-                    title="(shortcut: double-click)"
-                    onClick={onResetZoom}
-                  >
-                    Reset view
-                  </Button>
-                </div>
-              )}
             </div>
           </Stack>
         </Tooltip>
@@ -551,7 +525,6 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     [
       classes.bar,
       classes.chart,
-      classes.resetZoomButton,
       classes.root,
       classes.tooltip,
       componentId,
@@ -563,9 +536,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
       onResetZoom,
       onWheel,
       playbackBarClass,
-      resetButtonPaddingBottom,
       scales,
-      showReset,
       theme,
       tooltipContent,
       width,

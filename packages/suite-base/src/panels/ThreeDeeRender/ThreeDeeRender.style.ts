@@ -7,7 +7,7 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, fontSize, overlay, radius } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   scene: {
@@ -25,13 +25,13 @@ export const useStyles = makeStyles()((theme) => ({
   },
   loadingTransforms: {
     position: "absolute",
-    bottom: "10px",
-    left: "10px",
-    padding: "8px 12px",
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
-    color: "white",
-    borderRadius: "4px",
-    fontSize: "12px",
+    bottom: theme.spacing(1),
+    left: theme.spacing(1),
+    padding: theme.spacing(1, 1.5),
+    backgroundColor: overlay.background,
+    color: overlay.text,
+    borderRadius: radius.item,
+    fontSize: fontSize.base,
     fontFamily: fontMonospace,
     zIndex: 1000,
   },
@@ -44,18 +44,18 @@ export const useStyles = makeStyles()((theme) => ({
     flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
-    gap: "8px",
+    gap: theme.spacing(1),
     // Long messages (a GPU error) wrap inside a narrow panel instead of running past its edges.
     width: "max-content",
     maxWidth: "min(480px, calc(100% - 32px))",
     boxSizing: "border-box",
     textAlign: "center",
     overflowWrap: "anywhere",
-    padding: "8px 12px",
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
-    color: "white",
-    borderRadius: "4px",
-    fontSize: "12px",
+    padding: theme.spacing(1, 1.5),
+    backgroundColor: overlay.background,
+    color: overlay.text,
+    borderRadius: radius.item,
+    fontSize: fontSize.base,
     zIndex: 1000,
   },
 }));

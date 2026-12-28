@@ -11,6 +11,12 @@ import { TransitionStatus } from "react-transition-group";
 import { makeStyles } from "tss-react/mui";
 
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
+import {
+  SELECTED_EDGE_TRANSITION,
+  SELECTED_EDGE_VAR,
+  SHEET_RADIUS,
+} from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { duration } from "@digitalis/theme";
 
 export const PANEL_ROOT_CLASS_NAME = "LichtblickPanelRoot-root";
 
@@ -25,7 +31,7 @@ const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected"
   (theme, props) => {
     const { palette, transitions } = theme;
     const { sourceRect, hasFullscreenDescendant } = props;
-    const duration = transitions.duration.shorter;
+    const fullscreenDuration = transitions.duration.shorter;
 
     return {
       root: {
@@ -36,28 +42,26 @@ const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected"
         backgroundColor: palette.background.default,
         border: `0px solid ${alpha(palette.primary.main, 0.67)}`,
         transition: transitions.create("border-width", {
-          duration, // match to timeout duration inside Panel component
+          duration: fullscreenDuration, // match to timeout duration inside Panel component
         }),
 
         "::after": {
           content: "''",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          inset: 1,
+          // Reaches under the border of a panel in the layout (CssBaseline)
+          inset: "var(--panel-outline-inset, 0)",
           opacity: 0,
-          border: `1px solid ${palette.primary.main}`,
+          border: `1.5px solid var(${SELECTED_EDGE_VAR}, ${palette.accent.edge})`,
+          borderRadius: SHEET_RADIUS,
           position: "absolute",
           pointerEvents: "none",
-          transition: "opacity 0.05s ease-out",
+          transition: `opacity ${duration.quick}ms ease`,
           zIndex: 10000 + 1,
         },
       },
       rootSelected: {
         "::after": {
           opacity: 1,
-          transition: "opacity 0.125s ease-out",
+          transition: `opacity ${duration.base}ms ease, ${SELECTED_EDGE_TRANSITION}`,
         },
       },
       entering: {
@@ -77,7 +81,7 @@ const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected"
         bottom: 77, // match PlaybackBar height
         zIndex: 10000,
         transition: transitions.create(["border-width", "top", "right", "bottom", "left"], {
-          duration, // match to timeout duration inside Panel component
+          duration: fullscreenDuration, // match to timeout duration inside Panel component
         }),
       },
       exiting: {
@@ -88,7 +92,7 @@ const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected"
         bottom: sourceRect ? window.innerHeight - sourceRect.bottom : 0,
         zIndex: 10000,
         transition: transitions.create(["border-width", "top", "right", "bottom", "left"], {
-          duration, // match to timeout duration inside Panel component
+          duration: fullscreenDuration, // match to timeout duration inside Panel component
         }),
       },
       exited: {
@@ -130,7 +134,7 @@ export function PanelRoot(
   });
 
   return (
-    <div ref={ref} className={classNames} {...rest}>
+    <div ref={ref} className={classNames} data-selected={selected ? "" : undefined} {...rest}>
       {props.children}
     </div>
   );

@@ -13,6 +13,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { AutocompleteItemRenderer } from "@digitalis/suite-base/components/Autocomplete/types";
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
+import { fontWeight } from "@digitalis/theme";
 
 const Constants = Object.freeze({
   LISTBOX_PADDING: 8,
@@ -32,7 +33,7 @@ const useStyles = makeStyles()((theme) => ({
     boxSizing: "border-box",
     whiteSpace: "nowrap",
     userSelect: "none",
-    padding: 6,
+    padding: theme.spacing(0.75),
     cursor: "pointer",
     minHeight: "100%",
     lineHeight: "calc(100% - 10px)",
@@ -51,7 +52,7 @@ const useStyles = makeStyles()((theme) => ({
     mark: {
       backgroundColor: "transparent",
       color: theme.palette.info.main,
-      fontWeight: 700,
+      fontWeight: fontWeight.strong,
     },
   },
   itemHighlighted: {

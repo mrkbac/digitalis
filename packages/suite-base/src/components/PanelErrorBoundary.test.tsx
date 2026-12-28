@@ -116,8 +116,8 @@ describe("PanelErrorBoundary", () => {
 
       // Then
       expect(screen.getByText("Dismiss")).toBeTruthy();
-      expect(screen.getByText("Reset Panel")).toBeTruthy();
-      expect(screen.getByText("Remove Panel")).toBeTruthy();
+      expect(screen.getByText("Reset panel")).toBeTruthy();
+      expect(screen.getByText("Remove panel")).toBeTruthy();
     });
 
     it("When error is thrown Then calls onLogError with error details", () => {
@@ -191,7 +191,7 @@ describe("PanelErrorBoundary", () => {
       expect(screen.getByText("This panel encountered an unexpected error")).toBeTruthy();
 
       // When
-      const resetButton = screen.getByText("Reset Panel");
+      const resetButton = screen.getByText("Reset panel");
       fireEvent.click(resetButton);
 
       // Then
@@ -208,7 +208,7 @@ describe("PanelErrorBoundary", () => {
       expect(screen.getByText("This panel encountered an unexpected error")).toBeTruthy();
 
       // When
-      const removeButton = screen.getByText("Remove Panel");
+      const removeButton = screen.getByText("Remove panel");
       fireEvent.click(removeButton);
 
       // Then

@@ -5,11 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
-import CloseIcon from "@mui/icons-material/Close";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { Grow, IconButton } from "@mui/material";
 import {
   SnackbarProvider,
@@ -22,14 +17,22 @@ import { PropsWithChildren, Ref } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
+import { fontSize, iconSize, radius } from "@digitalis/theme";
+import {
+  CloseIcon,
+  ErrorIcon,
+  InfoIcon,
+  SuccessIcon,
+  WarningIcon,
+} from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles<void, "icon" | "dismissButton">()((theme, _params, classes) => ({
   icon: {},
   dismissButton: {
-    color: theme.palette.common.white,
+    color: theme.palette.text.secondary,
 
     "svg:not(.MuiSvgIcon-root)": {
-      fontSize: 16,
+      fontSize: fontSize.title,
     },
   },
   root: {
@@ -40,25 +43,26 @@ const useStyles = makeStyles<void, "icon" | "dismissButton">()((theme, _params, 
     "&.notistack-MuiContent": {
       padding: theme.spacing(0.5, 1.5, 0.5, 1),
       fontSize: theme.typography.body2.fontSize,
-    },
-    "&.notistack-MuiContent-default": {
-      backgroundColor: theme.palette.background.paper,
+      backgroundColor: theme.palette.background.menu,
       color: theme.palette.text.primary,
-
-      [`.${classes.icon}`]: { color: theme.palette.primary.main },
-      [`.${classes.dismissButton}`]: { color: theme.palette.text.primary },
+      borderRadius: radius.sheet,
+      boxShadow: theme.palette.elevation.float,
+    },
+    // A sheet like every other one; only the icon has the color of the kind of message.
+    "&.notistack-MuiContent-default": {
+      [`.${classes.icon}`]: { color: theme.palette.text.secondary },
     },
     "&.notistack-MuiContent-success": {
-      backgroundColor: theme.palette.success.main,
+      [`.${classes.icon}`]: { color: theme.palette.success.main },
     },
     "&.notistack-MuiContent-error": {
-      backgroundColor: theme.palette.error.main,
+      [`.${classes.icon}`]: { color: theme.palette.error.main },
     },
     "&.notistack-MuiContent-info": {
-      backgroundColor: theme.palette.info.main,
+      [`.${classes.icon}`]: { color: theme.palette.info.main },
     },
     "&.notistack-MuiContent-warning": {
-      backgroundColor: theme.palette.warning.main,
+      [`.${classes.icon}`]: { color: theme.palette.warning.main },
     },
   },
 }));
@@ -81,7 +85,7 @@ const CloseSnackbarAction = ({ id }: { id: SnackbarKey }) => {
         closeSnackbar(id);
       }}
     >
-      <CloseIcon style={{ fontSize: 16 }} />
+      <CloseIcon style={{ fontSize: iconSize.base }} />
     </IconButton>
   );
 };
@@ -106,11 +110,11 @@ export default function StudioToastProvider({ children }: PropsWithChildren): Re
       }}
       action={(id) => <CloseSnackbarAction id={id} />}
       iconVariant={{
-        default: <InfoOutlinedIcon fontSize="small" className={classes.icon} />,
-        info: <InfoOutlinedIcon fontSize="small" className={classes.icon} />,
-        error: <ErrorOutlineOutlinedIcon fontSize="small" className={classes.icon} />,
-        warning: <WarningAmberIcon fontSize="small" className={classes.icon} />,
-        success: <CheckCircleOutlineOutlinedIcon fontSize="small" className={classes.icon} />,
+        default: <InfoIcon fontSize="small" className={classes.icon} />,
+        info: <InfoIcon fontSize="small" className={classes.icon} />,
+        error: <ErrorIcon fontSize="small" className={classes.icon} />,
+        warning: <WarningIcon fontSize="small" className={classes.icon} />,
+        success: <SuccessIcon fontSize="small" className={classes.icon} />,
       }}
       anchorOrigin={{
         vertical: "top",

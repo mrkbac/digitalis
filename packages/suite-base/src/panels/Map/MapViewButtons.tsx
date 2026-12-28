@@ -7,6 +7,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@digitalis/suite-base/components/OverlayToolbar";
 import { PanelButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { radius } from "@digitalis/theme";
 
 import { MAP_BUTTONS } from "./buttons";
 
@@ -22,7 +23,7 @@ const useStyles = makeStyles()((theme) => ({
     "&& button": {
       width: OVERLAY_TOOLBAR_BUTTON_SIZE,
       height: OVERLAY_TOOLBAR_BUTTON_SIZE,
-      borderRadius: "50%",
+      borderRadius: radius.control,
       "&:not(:disabled):hover": { backgroundColor: theme.palette.action.hover },
       "&:focus-visible": { outline: "1px solid currentColor", outlineOffset: -1 },
     },

@@ -19,18 +19,19 @@ import { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
+import { fontWeight, radius } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   outer: {
     background: alpha(theme.palette.background.paper, 0.84),
     backgroundImage: `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})`,
     pointerEvents: "none",
-    padding: theme.spacing(5),
+    padding: theme.spacing(4),
     boxShadow: "none",
     maxHeight: "none", // override inset for titlebar area in the installed app
   },
   inner: {
-    borderRadius: 16,
+    borderRadius: radius.dialog,
     height: "100%",
     border: `2px dashed ${theme.palette.text.primary}`,
     display: "flex",
@@ -38,8 +39,8 @@ const useStyles = makeStyles()((theme) => ({
     textAlign: "center",
     alignItems: "center",
     justifyContent: "center",
-    fontWeight: 800,
-    padding: theme.spacing(5),
+    fontWeight: fontWeight.strong,
+    padding: theme.spacing(4),
     lineHeight: "normal",
   },
 }));

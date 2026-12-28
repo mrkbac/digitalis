@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import ErrorIcon from "@mui/icons-material/Error";
 import { InputBase, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { useState, useCallback, useRef, useLayoutEffect, useEffect } from "react";
@@ -23,6 +22,7 @@ import { makeStyles } from "tss-react/mui";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { customTypography } from "@digitalis/theme";
+import { ErrorIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   editor: {

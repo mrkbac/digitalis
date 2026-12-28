@@ -45,7 +45,9 @@ export function LiveRecordingsDialog(): React.JSX.Element | null {
         <LiveRecordingsList onOpened={hide} />
       </DialogContent>
       <DialogActions>
-        <Button onClick={hide}>{t("close")}</Button>
+        <Button variant="outlined" onClick={hide}>
+          {t("close")}
+        </Button>
       </DialogActions>
     </Dialog>
   );

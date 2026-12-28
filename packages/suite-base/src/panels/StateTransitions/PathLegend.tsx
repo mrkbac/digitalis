@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddIcon from "@mui/icons-material/Add";
 import { Button, ButtonGroup, Stack } from "@mui/material";
 import React, { MouseEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,6 +31,8 @@ import {
   StateTransitionPath,
 } from "@digitalis/suite-base/panels/StateTransitions/types";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { iconSize } from "@digitalis/theme";
+import { AddIcon } from "@digitalis/theme/src/icons";
 
 /** The series label; dragging it copies the series onto another panel. */
 function SeriesButton({
@@ -55,7 +56,7 @@ function SeriesButton({
       title={dragRef ? t("dragSeriesHint") : undefined}
       className={cx({ [classes.dragging]: isDragging })}
       data-testid={`edit-topic-button-${index}`}
-      endIcon={path == undefined && <AddIcon style={{ fontSize: 16 }} />}
+      startIcon={path == undefined && <AddIcon style={{ fontSize: iconSize.base }} />}
       onClick={() => {
         onClick(index);
       }}
@@ -130,7 +131,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
             <ButtonGroup
               size="small"
               color="inherit"
-              variant="contained"
+              variant="text"
               className={classes.buttonGroup}
             >
               <SeriesButton
@@ -164,7 +165,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                 >
                   <PlaybackBarIcon
                     color={path.onPlaybackBar === true ? "primary" : "inherit"}
-                    style={{ fontSize: 12 }}
+                    style={{ fontSize: iconSize.small }}
                   />
                 </Button>
               )}
@@ -179,7 +180,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                     handleDeletePath(event, index);
                   }}
                 >
-                  <DeleteIcon style={{ fontSize: 12 }} />
+                  <DeleteIcon style={{ fontSize: iconSize.small }} />
                 </Button>
               )}
             </ButtonGroup>

@@ -1,12 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import AddIcon from "@mui/icons-material/Add";
-import ViewAgendaOutlinedIcon from "@mui/icons-material/ViewAgendaOutlined";
-import ViewColumnOutlinedIcon from "@mui/icons-material/ViewColumnOutlined";
-import ViewModuleOutlinedIcon from "@mui/icons-material/ViewModuleOutlined";
-import WebAssetIcon from "@mui/icons-material/WebAsset";
-import WebAssetOffIcon from "@mui/icons-material/WebAssetOff";
 import { Button, Typography } from "@mui/material";
 import {
   CSSProperties,
@@ -45,6 +39,14 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 import { STACK_PANEL_TYPE, TabConfig, getTabs } from "@digitalis/suite-base/util/tabLayout";
+import {
+  AddIcon,
+  CellsIcon,
+  SplitColumnsIcon,
+  SplitRowsIcon,
+  WindowIcon,
+  WindowOffIcon,
+} from "@digitalis/theme/src/icons";
 
 import { ScrollRail, STACK_ITEM_ATTRIBUTE } from "./ScrollRail";
 import { STACK_BUTTONS } from "./buttons";
@@ -59,9 +61,9 @@ import {
 } from "./settings";
 
 const ARRANGEMENT_ICONS = {
-  vertical: ViewAgendaOutlinedIcon,
-  horizontal: ViewColumnOutlinedIcon,
-  grid: ViewModuleOutlinedIcon,
+  vertical: SplitRowsIcon,
+  horizontal: SplitColumnsIcon,
+  grid: CellsIcon,
 } as const;
 
 const useStyles = makeStyles()((theme) => ({
@@ -91,7 +93,7 @@ const useStyles = makeStyles()((theme) => ({
   // The gaps show the divider color between items, like the splits of a layout.
   track: {
     display: "flex",
-    gap: 2,
+    gap: theme.spacing(0.25),
     backgroundColor: theme.palette.divider,
     minWidth: "100%",
     minHeight: "100%",
@@ -105,7 +107,7 @@ const useStyles = makeStyles()((theme) => ({
   grid: {
     display: "grid",
     flex: "1 0 auto",
-    gap: 2,
+    gap: theme.spacing(0.25),
   },
   item: {
     position: "relative",
@@ -467,7 +469,7 @@ function StackPanel({ config, saveConfig }: Props): React.JSX.Element {
                 saveConfig({ titleBars: !titleBars });
               }}
             >
-              {titleBars ? <WebAssetIcon /> : <WebAssetOffIcon />}
+              {titleBars ? <WindowIcon /> : <WindowOffIcon />}
             </PanelIconButton>
             <PanelIconButton
               button={STACK_BUTTONS.add}

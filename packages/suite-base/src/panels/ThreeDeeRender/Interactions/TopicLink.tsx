@@ -14,14 +14,13 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import SettingsIcon from "@mui/icons-material/Settings";
 import { IconButton, Typography } from "@mui/material";
 import React from "react";
 
 import type { LayoutActions } from "@digitalis/suite";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { OpenInNewIcon, SettingsIcon } from "@digitalis/theme/src/icons";
 
 type Props = {
   topic: string;

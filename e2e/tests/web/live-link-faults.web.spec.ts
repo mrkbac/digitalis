@@ -82,7 +82,7 @@ async function togglePlaybackMs(page: Page): Promise<number> {
 }
 
 async function expectNoAlerts(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: "Alerts" }).click();
+  await page.getByTestId("alerts-left").click();
   await expect(page.getByText("No alerts found")).toBeVisible();
 }
 

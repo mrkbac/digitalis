@@ -3,6 +3,8 @@
 
 import { makeStyles } from "tss-react/mui";
 
+import { fontWeight } from "@digitalis/theme";
+
 export const useStyles = makeStyles()((theme) => ({
   root: {
     alignItems: "center",
@@ -11,7 +13,7 @@ export const useStyles = makeStyles()((theme) => ({
     height: "100%",
     width: "100%",
     overflow: "hidden",
-    padding: 8,
+    padding: theme.spacing(1),
     // The gauge fits the panel in both directions.
     containerType: "size",
   },
@@ -36,14 +38,14 @@ export const useStyles = makeStyles()((theme) => ({
     borderRadius: "50%",
     transform: "translate(-50%, -50%)",
     backgroundColor: theme.palette.background.default,
-    boxShadow: `0 0 0 0.6cqw ${theme.palette.text.primary}, 0 0.4cqw 1.6cqw rgb(0 0 0 / 0.35)`,
+    boxShadow: `0 0 0 0.6cqw ${theme.palette.text.primary}`,
   },
   value: {
     position: "absolute",
     left: "50%",
     transform: "translate(-50%, -75%)",
     fontSize: "16cqw",
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
     letterSpacing: "-0.02em",
     lineHeight: 1,
     fontVariantNumeric: "tabular-nums",

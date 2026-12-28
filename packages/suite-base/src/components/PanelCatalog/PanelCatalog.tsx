@@ -5,8 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CancelIcon from "@mui/icons-material/Cancel";
-import SearchIcon from "@mui/icons-material/Search";
 import { IconButton, InputAdornment, TextField } from "@mui/material";
 import { Fzf } from "fzf";
 import * as _ from "lodash-es";
@@ -20,6 +18,7 @@ import { loadOpenInSchemas } from "@digitalis/suite-base/components/TopicList/us
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
+import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 import { PanelGrid } from "./PanelGrid";
 import { PanelList } from "./PanelList";
@@ -327,7 +326,7 @@ export function PanelCatalog(props: Props): React.JSX.Element {
                     setSearchQuery("");
                   }}
                 >
-                  <CancelIcon fontSize="small" />
+                  <CloseIcon fontSize="small" />
                 </IconButton>
               ),
             },

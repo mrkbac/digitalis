@@ -28,7 +28,7 @@ const useStyles = makeStyles()((theme) => ({
     [`.${tabClasses.root}`]: {
       minWidth: "auto",
       minHeight: 44,
-      padding: theme.spacing(1, 1.25),
+      padding: theme.spacing(1, 1),
     },
     [`.${tabsClasses.indicator}`]: {
       backgroundColor: parseColor(theme.palette.primary.main)

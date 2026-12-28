@@ -73,7 +73,7 @@ export default class PanelErrorBoundary extends Component<
                     this.props.onResetPanel();
                   }}
                 >
-                  Reset Panel
+                  Reset panel
                 </Button>
                 <Button
                   variant="text"
@@ -81,7 +81,7 @@ export default class PanelErrorBoundary extends Component<
                   color="error"
                   onClick={this.props.onRemovePanel}
                 >
-                  Remove Panel
+                  Remove panel
                 </Button>
               </Stack>
             </>

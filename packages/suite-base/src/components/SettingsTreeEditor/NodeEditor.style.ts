@@ -1,11 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { iconButtonClasses } from "@mui/material";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import { NODE_HEADER_MIN_HEIGHT } from "@digitalis/suite-base/components/SettingsTreeEditor/constants";
+import { rowHighlight } from "@digitalis/suite-base/components/rowActions";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { EASE_OUT, NO_MOTION, duration, fontSize, iconSize } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   actionButton: {
@@ -17,7 +20,7 @@ export const useStyles = makeStyles()((theme) => ({
     width: "100%",
 
     ".MuiInputBase-input": {
-      fontSize: "0.75rem",
+      fontSize: fontSize.base,
       padding: theme.spacing(0.75, 1),
     },
   },
@@ -30,7 +33,7 @@ export const useStyles = makeStyles()((theme) => ({
       to {
         background-color: transparent;
       }`}
-      0.5s ease-in-out
+      ${duration.slow * 2}ms ease-in-out
     `,
   },
   fieldPadding: {
@@ -42,6 +45,13 @@ export const useStyles = makeStyles()((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
+  chevron: {
+    marginInline: theme.spacing(0.25),
+    color: theme.palette.text.secondary,
+    transition: `rotate ${duration.base}ms ${EASE_OUT}`,
+    [NO_MOTION]: { transition: "none" },
+  },
+  chevronOpen: { rotate: "90deg" },
   topicFilterRow: {
     gridColumn: "span 2",
     display: "flex",
@@ -64,14 +74,15 @@ export const useStyles = makeStyles()((theme) => ({
   },
   topicVisibilityFilter: {
     "& .MuiToggleButton-root": {
-      padding: theme.spacing(0.375),
+      padding: theme.spacing(0.25),
+      minWidth: 24,
     },
   },
   topicFilterIcon: {
-    fontSize: theme.spacing(2),
+    fontSize: iconSize.base,
   },
   topicTreeToggle: {
-    padding: theme.spacing(0.375),
+    padding: theme.spacing(0.25),
   },
   topicTypeFilters: {
     gridColumn: "span 2",
@@ -86,6 +97,7 @@ export const useStyles = makeStyles()((theme) => ({
     gridColumn: "span 2",
     paddingRight: theme.spacing(0.5),
     minHeight: NODE_HEADER_MIN_HEIGHT,
+    [`.${iconButtonClasses.root}:not(:hover)`]: { color: theme.palette.text.secondary },
 
     "@media (pointer: fine)": {
       ".MuiCheckbox-root": {
@@ -97,7 +109,7 @@ export const useStyles = makeStyles()((theme) => ({
       },
 
       "&:hover": {
-        backgroundColor: theme.palette.action.hover,
+        ...rowHighlight(theme, theme.palette.action.hover),
 
         ".MuiCheckbox-root": {
           visibility: "visible",

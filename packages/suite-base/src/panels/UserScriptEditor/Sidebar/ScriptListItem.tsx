@@ -22,10 +22,14 @@ import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { USER_SCRIPTS_BUTTONS } from "../buttons";
 import { USER_SCRIPTS_SHORTCUTS } from "../shortcuts";
 
+/** Room for the rename and delete buttons. */
+const ACTIONS_WIDTH = 56;
+
 const useStyles = makeStyles()((theme) => ({
   input: {
     font: "inherit",
-    padding: theme.spacing(1, 6, 1, 2),
+    padding: theme.spacing(1, 2),
+    paddingRight: ACTIONS_WIDTH,
     flexGrow: 1,
     overflow: "hidden",
 

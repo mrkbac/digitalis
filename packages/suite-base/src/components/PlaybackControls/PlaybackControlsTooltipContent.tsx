@@ -23,7 +23,7 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontSize } from "@digitalis/theme";
 
 import type { PinnedStateInfo } from "./PinnedState/types";
 import { THUMBNAIL_WIDTH } from "./scrubPreview";
@@ -59,7 +59,7 @@ const useStyles = makeStyles()((theme) => ({
     borderRadius: theme.shape.borderRadius,
   },
   itemKey: {
-    fontSize: "0.7rem",
+    fontSize: fontSize.small,
     opacity: 0.7,
     textAlign: "end",
     textTransform: "lowercase",

@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { alpha } from "@mui/material";
 import React, { Fragment } from "react";
 import { makeStyles } from "tss-react/mui";
 
@@ -30,22 +29,19 @@ const useStyles = makeStyles<void, "eventMetadata" | "eventSelected">()(
       cursor: "pointer",
       "&:hover": {
         [`.${classes.eventMetadata}`]: {
-          backgroundColor: alpha(theme.palette.info.main, theme.palette.action.hoverOpacity),
-          borderColor: theme.palette.info.main,
+          backgroundColor: theme.palette.action.hover,
         },
       },
     },
     eventSelected: {
       [`.${classes.eventMetadata}`]: {
-        backgroundColor: alpha(theme.palette.info.main, theme.palette.action.activatedOpacity),
-        borderColor: theme.palette.info.main,
-        boxShadow: `0 0 0 1px ${theme.palette.info.main}`,
+        backgroundColor: theme.palette.action.selected,
+        borderColor: theme.palette.primary.main,
       },
     },
     eventHovered: {
       [`.${classes.eventMetadata}`]: {
-        backgroundColor: alpha(theme.palette.info.main, theme.palette.action.hoverOpacity),
-        borderColor: theme.palette.info.main,
+        backgroundColor: theme.palette.action.hover,
       },
     },
     eventMetadata: {

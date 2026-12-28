@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontSize, fontWeight } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   perfInfo: {
@@ -10,7 +10,7 @@ export const useStyles = makeStyles()((theme) => ({
     bottom: 2,
     left: 3,
     whiteSpace: "pre-line",
-    fontSize: "0.75em",
+    fontSize: fontSize.small,
     fontFeatureSettings: `${customTypography.fontFeatureSettings}, 'zero'`,
     opacity: 0.7,
     userSelect: "none",
@@ -26,9 +26,9 @@ export const useStyles = makeStyles()((theme) => ({
     letterSpacing: "-0.125em",
     // Totally random numbers here to get the text to fit inside the icon
     paddingTop: 1,
-    paddingLeft: 5,
-    paddingRight: 11,
+    paddingLeft: theme.spacing(0.5),
+    paddingRight: theme.spacing(1.5),
     fontSize: `${theme.typography.subtitle2.fontSize} !important`,
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
   },
 }));

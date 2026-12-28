@@ -20,6 +20,7 @@ vi.mock("./index.style", () => ({
     classes: {
       root: "mock-root-class",
       integer: "mock-integer",
+      changed: "mock-changed",
     },
     cx: (...names: unknown[]) => names.filter(Boolean).join(" "),
   }),
@@ -111,10 +112,7 @@ describe("HighlightedValue", () => {
 
       // THEN
       const span = container.querySelector("span");
-      expect(span).toHaveAttribute("style");
-      expect(span?.getAttribute("style")).toContain("color");
-      // Color is converted to rgb format
-      expect(span?.getAttribute("style")).toContain("rgb(235, 168, 0)");
+      expect(span).toHaveClass("mock-changed");
     });
 
     it("renders change from empty to value", () => {

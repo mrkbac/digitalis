@@ -52,12 +52,12 @@ describe("SidebarHeader", () => {
     expect(screen.getByText(subheader)).toBeInTheDocument();
   });
 
-  it("should call onClose when the collapse button is clicked", () => {
+  it("should call onClose when the close button is clicked", () => {
     // Given
     const { onClose } = renderSidebarHeader();
 
     // When
-    fireEvent.click(screen.getByTitle("Collapse"));
+    fireEvent.click(screen.getByTitle("Close"));
 
     // Then
     expect(onClose).toHaveBeenCalledTimes(1);

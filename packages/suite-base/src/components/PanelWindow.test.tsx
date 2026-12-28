@@ -3,7 +3,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Dialog, Menu, MenuItem, Popper } from "@mui/material";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render as renderWithoutTheme,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { createDockview } from "dockview-react";
 import { createContext, useContext, useEffect, useState } from "react";
 
@@ -18,6 +25,12 @@ import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { DockPanelContext } from "./DockPanelContext";
 import ToolbarIconButton from "./PanelToolbar/ToolbarIconButton";
 import { PanelWindow, PanelWindowContext } from "./PanelWindow";
+
+/** The app's theme has colors that MUI's own does not. */
+const render = (ui: React.ReactElement) =>
+  renderWithoutTheme(ui, {
+    wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,
+  });
 
 const SharedContext = createContext("shared player");
 const mounted = vi.fn();

@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import RefreshIcon from "@mui/icons-material/Refresh";
 import { Button, Link, Typography } from "@mui/material";
 import { Trans, useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -10,7 +8,8 @@ import { makeStyles } from "tss-react/mui";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PROXY_EXTENSION_URL, PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, fontSize, fontWeight, iconSize } from "@digitalis/theme";
+import { OpenInNewIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -22,11 +21,11 @@ const useStyles = makeStyles()((theme) => ({
     maxWidth: 560,
   },
   heading: {
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
   },
   code: {
     fontFamily: fontMonospace,
-    fontSize: "0.9em",
+    fontSize: fontSize.base,
     padding: theme.spacing(0, 0.5),
     borderRadius: theme.shape.borderRadius,
     backgroundColor: theme.palette.action.hover,
@@ -105,7 +104,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
             <Button
               size="small"
               variant="outlined"
-              startIcon={<OpenInNewIcon style={{ fontSize: 16 }} />}
+              startIcon={<OpenInNewIcon style={{ fontSize: iconSize.base }} />}
               href={PROXY_EXTENSION_URL}
               target="_blank"
               rel="noreferrer"
@@ -181,7 +180,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
         <Button
           size="small"
           variant="contained"
-          startIcon={<RefreshIcon style={{ fontSize: 16 }} />}
+          startIcon={<SyncIcon style={{ fontSize: iconSize.base }} />}
           onClick={() => {
             window.location.reload();
           }}

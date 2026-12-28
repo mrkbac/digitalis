@@ -3,6 +3,9 @@
 
 import { makeStyles } from "tss-react/mui";
 
+import { rowHighlight } from "@digitalis/suite-base/components/rowActions";
+import { fontSize } from "@digitalis/theme";
+
 export const useLayoutSectionStyles = makeStyles()((theme) => ({
   sectionHeader: {
     display: "flex",
@@ -14,12 +17,10 @@ export const useLayoutSectionStyles = makeStyles()((theme) => ({
     paddingBottom: theme.spacing(0.5),
     justifyContent: "flex-start",
     gap: theme.spacing(0.5),
-    "&:hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
+    "&:hover, &.Mui-focusVisible": rowHighlight(theme, theme.palette.action.hover),
   },
   arrow: {
-    fontSize: "1.25rem",
+    fontSize: fontSize.title,
     color: theme.palette.text.secondary,
     transition: theme.transitions.create("transform", {
       duration: theme.transitions.duration.shortest,

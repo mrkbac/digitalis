@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import { Chip, alpha } from "@mui/material";
+import { Chip, alpha, chipClasses } from "@mui/material";
 import type { FeatureCollection } from "geojson";
 import * as _ from "lodash-es";
 import {
@@ -59,6 +59,7 @@ import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { fontWeight, overlay, radius } from "@digitalis/theme";
 
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
 import { FollowCamera } from "./FollowCamera";
@@ -295,6 +296,9 @@ function extendWithCoordinates(bounds: LngLatBounds, coords: unknown): void {
   }
 }
 
+/** Keeps fitted data clear of the buttons over the map. */
+const FIT_PADDING_PX = 48;
+
 const useStyles = makeStyles()((theme) => ({
   root: {
     position: "relative",
@@ -311,7 +315,10 @@ const useStyles = makeStyles()((theme) => ({
     },
     "& .maplibregl-popup-tip": { display: "none" },
     // The list of a stack under the cursor: rows become clickable once a click pins it.
-    "& .maplibregl-popup .hit-topic": { fontWeight: 600, marginTop: 2 },
+    "& .maplibregl-popup .hit-topic": {
+      fontWeight: fontWeight.strong,
+      marginTop: theme.spacing(0.25),
+    },
     "& .maplibregl-popup .topic-segment": { color: `var(--topic-${theme.palette.mode})` },
     "& .maplibregl-popup .topic-separator": { color: theme.palette.text.secondary },
     "& .maplibregl-popup .hit-more": { color: theme.palette.text.secondary },
@@ -383,7 +390,14 @@ const useStyles = makeStyles()((theme) => ({
     maxWidth: `calc(100% - ${2 * (10 + OVERLAY_TOOLBAR_BUTTON_SIZE + 10)}px)`,
     // Wrap instead of truncating, so the whole notice stays readable in a narrow panel.
     height: "auto",
-    "& .MuiChip-label": { whiteSpace: "normal", textAlign: "center", paddingBlock: 2 },
+    borderRadius: radius.control,
+    backgroundColor: overlay.background,
+    color: overlay.text,
+    [`& .${chipClasses.label}`]: {
+      whiteSpace: "normal",
+      textAlign: "center",
+      paddingBlock: theme.spacing(0.25),
+    },
   },
 }));
 
@@ -1910,7 +1924,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       // Fit as if looking straight down, then keep the user's tilt: fitting at a steep pitch
       // zooms in far too much.
       const camera = map?.cameraForBounds(bounds, {
-        padding: 48,
+        padding: FIT_PADDING_PX,
         maxZoom: 18,
         bearing: map.getBearing(),
         pitch: 0,

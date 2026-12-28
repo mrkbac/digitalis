@@ -1,7 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { lighten } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
+
+import { SHEET_GAP, SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { swapInStyle } from "@digitalis/theme";
 
 /** Playback bar content widths (px, inside its padding) below which the speed and then the step buttons give way to the time. */
 const HIDE_SPEED_BELOW = 406;
@@ -11,16 +15,32 @@ export const useStyles = makeStyles()((theme) => ({
   root: {
     display: "flex",
     flexDirection: "column",
-    padding: theme.spacing(0.5, 1, 1, 1),
+    padding: theme.spacing(0.25, 1, 0.75, 1),
+    margin: SHEET_GAP,
+    borderRadius: SHEET_RADIUS,
+    boxShadow: theme.palette.elevation.sheet,
+    [theme.breakpoints.down("sm")]: { margin: 0, borderRadius: 0 },
     // Keeps its height in a flex column of panels.
     flexShrink: 0,
     position: "relative",
-    backgroundColor: theme.palette.background.paper,
-    borderTop: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.side,
     zIndex: 100000,
     overflowX: "auto",
     // The controls below drop out by the bar's own width, also where it is narrow in a wide window.
     containerType: "inline-size",
+  },
+  cutAnchor: { position: "relative", height: 0, zIndex: 100001 },
+  cutCard: {
+    position: "absolute",
+    bottom: theme.spacing(0.5),
+    left: "50%",
+    transform: "translateX(-50%)",
+    width: "min(560px, 100% - 16px)",
+    padding: theme.spacing(0.5, 1, 0.5, 1.5),
+    borderRadius: SHEET_RADIUS,
+    backgroundColor: theme.palette.background.menu,
+    boxShadow: theme.palette.elevation.float,
+    "&:empty": { display: "none" },
   },
   // A narrow window keeps one row: the time field gives up width (ending in "…") before buttons do.
   // A thumb-sized target each, so reaching for pause doesn't seek
@@ -45,6 +65,16 @@ export const useStyles = makeStyles()((theme) => ({
   },
   step: {
     [`@container (max-width: ${HIDE_STEP_BELOW - 0.05}px)`]: { display: "none" },
+  },
+  playButton: {
+    borderRadius: "50%",
+    width: 32,
+    height: 32,
+    color: theme.palette.accent.onFill,
+    backgroundColor: theme.palette.accent.fill,
+    "&:hover": { backgroundColor: lighten(theme.palette.accent.fill, 0.15) },
+    "&.Mui-disabled": { backgroundColor: theme.palette.action.selected },
+    svg: swapInStyle,
   },
   tools: { minWidth: 0 },
   // Next to the step buttons, taking the room the other tools leave

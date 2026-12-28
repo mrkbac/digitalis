@@ -14,14 +14,14 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import SquareIcon from "@mui/icons-material/Square";
 import * as _ from "lodash-es";
 import { Fragment, PropsWithChildren, useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontWeight, iconSize } from "@digitalis/theme";
+import { SwatchIcon } from "@digitalis/theme/src/icons";
 
 export type TimeBasedChartTooltipData = {
   configIndex: number;
@@ -78,13 +78,13 @@ const useStyles = makeStyles()((theme) => ({
     whiteSpace: "nowrap",
   },
   value: {
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
     paddingLeft: theme.spacing(2),
   },
   stale: {
     // the tooltip is dark gray in both themes: text.secondary is unreadable on it in light mode
     opacity: 0.7,
-    fontWeight: 400,
+    fontWeight: fontWeight.regular,
   },
   header: {
     gridColumn: "1/4",
@@ -200,7 +200,11 @@ export default function TimeBasedChartTooltipContent(
         return (
           <Fragment key={idx}>
             {color ? (
-              <SquareIcon style={{ fontSize: 12 }} className={classes.icon} htmlColor={color} />
+              <SwatchIcon
+                style={{ fontSize: iconSize.small }}
+                className={classes.icon}
+                htmlColor={color}
+              />
             ) : (
               <span className={classes.colorIconReplacement} />
             )}

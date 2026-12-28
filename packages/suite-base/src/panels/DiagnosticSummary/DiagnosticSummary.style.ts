@@ -9,6 +9,8 @@ import {
 } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
+
 export const useStyles = makeStyles()((theme) => ({
   listItemButton: {
     padding: 0,
@@ -16,8 +18,6 @@ export const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(1),
 
     [`.${iconButtonClasses.root}`]: {
-      visibility: "hidden",
-
       "&:hover": {
         backgroundColor: "transparent",
       },
@@ -26,12 +26,7 @@ export const useStyles = makeStyles()((theme) => ({
       gap: theme.spacing(1),
       display: "flex",
     },
-    [`&:hover .${iconButtonClasses.root}`]: {
-      visibility: "visible",
-    },
-    "@media (hover: none)": {
-      [`.${iconButtonClasses.root}`]: { visibility: "visible" },
-    },
+    ...rowActionsOnHover(`.${iconButtonClasses.root}`),
   },
   levelSince: {
     flex: "none",

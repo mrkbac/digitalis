@@ -5,6 +5,9 @@ import { alpha, iconButtonClasses } from "@mui/material";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
+import { fontWeight } from "@digitalis/theme";
+
 export const VALUE_FLASH_MS = 2000;
 
 export const useStyles = makeStyles()((theme) => {
@@ -29,7 +32,7 @@ export const useStyles = makeStyles()((theme) => {
       top: 0,
       bottom: 0,
       width: 12,
-      marginLeft: -6,
+      marginLeft: theme.spacing(-0.75),
       cursor: "col-resize",
       touchAction: "none",
       zIndex: 1,
@@ -43,7 +46,7 @@ export const useStyles = makeStyles()((theme) => {
           top: 0,
           bottom: 0,
           left: 6,
-          marginLeft: -2,
+          marginLeft: theme.spacing(-0.25),
           width: 4,
           backgroundColor: theme.palette.action.focus,
         },
@@ -59,10 +62,7 @@ export const useStyles = makeStyles()((theme) => {
       lineHeight: theme.typography.body2.lineHeight,
 
       "&:hover": { backgroundColor: theme.palette.action.hover },
-      "@media (pointer: fine)": {
-        [`.${iconButtonClasses.root}`]: { visibility: "hidden" },
-        [`&:hover .${iconButtonClasses.root}`]: { visibility: "visible" },
-      },
+      ...rowActionsOnHover(`.${iconButtonClasses.root}`),
     },
     headerRow: {
       backgroundColor: theme.palette.background.paper,
@@ -77,6 +77,14 @@ export const useStyles = makeStyles()((theme) => {
     },
     fullWidth: { gridColumn: "1 / -1" },
     keyCell: { borderRight: `1px solid ${theme.palette.divider}` },
+    /** A dot in the level's color. */
+    level: {
+      flex: "none",
+      width: 8,
+      height: 8,
+      borderRadius: "50%",
+      backgroundColor: "currentColor",
+    },
     valueText: { flex: "auto", minWidth: 0 },
     flash: { animation: `${flash} ${VALUE_FLASH_MS}ms ease-out` },
     htmlCell: {
@@ -85,12 +93,12 @@ export const useStyles = makeStyles()((theme) => {
         fontSize: theme.typography.subtitle2.fontSize,
         lineHeight: theme.typography.subtitle2.lineHeight,
         letterSpacing: theme.typography.subtitle2.letterSpacing,
-        fontWeight: 800,
+        fontWeight: fontWeight.strong,
         margin: 0,
       },
     },
     iconButton: {
-      padding: 2,
+      padding: theme.spacing(0.25),
       "&:hover, &:active, &:focus": {
         backgroundColor: "transparent",
       },

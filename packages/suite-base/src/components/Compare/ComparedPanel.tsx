@@ -6,6 +6,7 @@ import { createContext, useCallback, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { fontWeight } from "@digitalis/theme";
 
 import { CompareSideInfo, CompareState, SideScope, useCompare } from "./CompareContext";
 import {
@@ -33,7 +34,7 @@ const useStyles = makeStyles()((theme) => ({
     display: "flex",
     flex: "1 1 auto",
     minHeight: 0,
-    gap: 2,
+    gap: theme.spacing(0.25),
     backgroundColor: theme.palette.divider,
   },
   layer: {
@@ -49,9 +50,9 @@ const useStyles = makeStyles()((theme) => ({
     zIndex: 2,
     padding: theme.spacing(0, 0.75),
     borderRadius: theme.shape.borderRadius,
-    color: "#000",
+    color: theme.palette.common.black,
     fontSize: theme.typography.caption.fontSize,
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
     lineHeight: 1.6,
     maxWidth: "45%",
     whiteSpace: "nowrap",
@@ -65,7 +66,7 @@ const useStyles = makeStyles()((theme) => ({
     top: PANEL_TOOLBAR_HEIGHT,
     bottom: 0,
     width: 16,
-    marginLeft: -8,
+    marginLeft: theme.spacing(-1),
     zIndex: 3,
     cursor: "ew-resize",
     touchAction: "none",
@@ -77,7 +78,7 @@ const useStyles = makeStyles()((theme) => ({
       left: 7,
       width: 2,
       backgroundColor: theme.palette.common.white,
-      boxShadow: "0 0 3px rgba(0,0,0,0.6)",
+      boxShadow: theme.palette.elevation.raised,
     },
   },
   mix: {

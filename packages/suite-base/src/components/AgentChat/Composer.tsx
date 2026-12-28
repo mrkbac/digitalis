@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import AddPhotoAlternateOutlinedIcon from "@mui/icons-material/AddPhotoAlternateOutlined";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import BookmarkAddOutlinedIcon from "@mui/icons-material/BookmarkAddOutlined";
-import CloseIcon from "@mui/icons-material/Close";
-import MicIcon from "@mui/icons-material/Mic";
-import MicNoneOutlinedIcon from "@mui/icons-material/MicNoneOutlined";
-import StopIcon from "@mui/icons-material/Stop";
 import { ButtonBase, IconButton, InputBase, Tooltip, Typography } from "@mui/material";
 import { useForkRef } from "@mui/material/utils";
 import { useSnackbar } from "notistack";
@@ -25,6 +18,15 @@ import { makeStyles } from "tss-react/mui";
 
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { fontSize } from "@digitalis/theme";
+import {
+  AddBookmarkIcon,
+  AddImageIcon,
+  ArrowUpIcon,
+  CloseIcon,
+  MicrophoneIcon,
+  StopIcon,
+} from "@digitalis/theme/src/icons";
 
 import { ContextMeter } from "./ContextMeter";
 import {
@@ -57,7 +59,12 @@ const useStyles = makeStyles()((theme) => ({
   dragging: { borderColor: theme.palette.primary.main, borderStyle: "dashed" },
   // One row: the text grows upwards, the buttons stay on its last line.
   input: { flex: 1, padding: theme.spacing(0.5, 0.75), fontSize: theme.typography.body2.fontSize },
-  row: { display: "flex", alignItems: "flex-end", gap: 2, padding: theme.spacing(0.25, 0.5) },
+  row: {
+    display: "flex",
+    alignItems: "flex-end",
+    gap: theme.spacing(0.25),
+    padding: theme.spacing(0.25, 0.5),
+  },
   images: {
     display: "flex",
     flexWrap: "wrap",
@@ -81,7 +88,7 @@ const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.background.paper,
     "&:hover": { backgroundColor: theme.palette.background.paper },
   },
-  removeIcon: { fontSize: 12 },
+  removeIcon: { fontSize: fontSize.base },
   listening: { color: theme.palette.error.main },
   queued: {
     display: "flex",
@@ -374,7 +381,7 @@ export function Composer({
                 onSendNow(message);
               }}
             >
-              <ArrowUpwardIcon fontSize="inherit" />
+              <ArrowUpIcon fontSize="inherit" />
             </IconButton>
           </Tooltip>
           <Tooltip title={t("removeQueued")}>
@@ -433,7 +440,7 @@ export function Composer({
           {onImagesChange && (
             <Tooltip title={t("attachImage")}>
               <IconButton size="small" component="label" aria-label={t("attachImage")}>
-                <AddPhotoAlternateOutlinedIcon fontSize="small" />
+                <AddImageIcon fontSize="small" />
                 <input
                   type="file"
                   accept="image/*"
@@ -542,11 +549,10 @@ export function Composer({
                 className={cx({ [classes.listening]: dictation.listening })}
                 onClick={dictation.toggle}
               >
-                {dictation.listening ? (
-                  <MicIcon fontSize="small" />
-                ) : (
-                  <MicNoneOutlinedIcon fontSize="small" />
-                )}
+                <MicrophoneIcon
+                  fontSize="small"
+                  color={dictation.listening ? "primary" : undefined}
+                />
               </IconButton>
             </Tooltip>
           )}
@@ -568,7 +574,7 @@ export function Composer({
                     onSavePrompt(text);
                   }}
                 >
-                  <BookmarkAddOutlinedIcon fontSize="small" />
+                  <AddBookmarkIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
             )
@@ -582,7 +588,7 @@ export function Composer({
               send();
             }}
           >
-            <ArrowUpwardIcon fontSize="small" />
+            <ArrowUpIcon fontSize="small" />
           </IconButton>
         </div>
       </div>

@@ -165,7 +165,7 @@ describe("VirtualizedTree", () => {
   });
 
   describe("when rendering expandable nodes", () => {
-    it("should show expand button (▶) for collapsed expandable nodes", () => {
+    it("should show an expand button for collapsed expandable nodes", () => {
       // Given
       const data = { nested: { value: BasicBuilder.string() } };
       const expandedNodes = new Set<string>();
@@ -178,17 +178,17 @@ describe("VirtualizedTree", () => {
       });
 
       // When
-      const { container } = renderVirtualizedTree({
+      renderVirtualizedTree({
         data,
         expandedNodes,
         onToggleExpand: mockOnToggleExpand,
       });
 
       // Then
-      expect(container.textContent).toContain("▶");
+      expect(screen.getByRole("button", { name: "Expand nested" })).toBeInTheDocument();
     });
 
-    it("should show collapse button (▼) for expanded nodes", () => {
+    it("should show a collapse button for expanded nodes", () => {
       // Given
       const data = { nested: { value: BasicBuilder.string() } };
       const expandedNodes = new Set<string>(["nested"]);
@@ -204,14 +204,14 @@ describe("VirtualizedTree", () => {
       });
 
       // When
-      const { container } = renderVirtualizedTree({
+      renderVirtualizedTree({
         data,
         expandedNodes,
         onToggleExpand: mockOnToggleExpand,
       });
 
       // Then
-      expect(container.textContent).toContain("▼");
+      expect(screen.getByRole("button", { name: "Collapse nested" })).toBeInTheDocument();
     });
 
     it("should leave Left/Right and Space to playback and expand with Enter", () => {
@@ -303,7 +303,7 @@ describe("VirtualizedTree", () => {
       // When
       renderVirtualizedTree({ data, expandedNodes, onToggleExpand: mockOnToggleExpand });
 
-      const expandButton = screen.getByText("▶");
+      const expandButton = screen.getByRole("button", { name: "Expand nested" });
       fireEvent.click(expandButton);
 
       // Then
@@ -333,8 +333,7 @@ describe("VirtualizedTree", () => {
       // Then
       const row = container.querySelector("[data-index]");
       expect(row).toBeInTheDocument();
-      expect(row?.textContent).not.toMatch(/▶/);
-      expect(row?.textContent).not.toMatch(/▼/);
+      expect(screen.queryByRole("button", { name: /^(Expand|Collapse) / })).toBeNull();
     });
   });
 

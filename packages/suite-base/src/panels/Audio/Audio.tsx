@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract, toSec } from "@foxglove/rostime";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import VolumeOffOutlinedIcon from "@mui/icons-material/VolumeOffOutlined";
 import { Button, Slider, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -32,6 +30,8 @@ import {
 } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { duration } from "@digitalis/theme";
+import { ErrorIcon, MuteIcon } from "@digitalis/theme/src/icons";
 
 import { AudioPlayer } from "./AudioPlayer";
 import { Waveform } from "./Waveform";
@@ -54,7 +54,7 @@ const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.background.paper,
     opacity: 0,
     // Playing resumes the audio clock within a few ms; only show this when the browser blocks it
-    animation: `${fadeIn} 0.15s ease 0.4s forwards`,
+    animation: `${fadeIn} ${duration.base}ms ease ${duration.slow}ms forwards`,
   },
   status: {
     display: "flex",
@@ -258,13 +258,13 @@ export function Audio({ config, saveConfig }: Props): React.JSX.Element {
     <Stack fullHeight>
       <PanelToolbar />
       {body}
-      <Stack direction="row" alignItems="center" gap={1} paddingX={1} paddingY={0.5}>
+      <Stack direction="row" alignItems="center" gap={1.5} paddingX={1} paddingY={0.5}>
         <PanelIconButton
           button={AUDIO_BUTTONS.mute}
           aria-pressed={config.muted}
           onClick={toggleMute}
         >
-          {config.muted ? <VolumeOffOutlinedIcon fontSize="small" /> : undefined}
+          {config.muted ? <MuteIcon fontSize="small" /> : undefined}
         </PanelIconButton>
         <Slider
           size="small"
@@ -286,9 +286,7 @@ export function Audio({ config, saveConfig }: Props): React.JSX.Element {
           title={error ?? info}
           className={classes.status}
         >
-          {error != undefined && (
-            <ErrorOutlineOutlinedIcon fontSize="small" style={{ flexShrink: 0 }} />
-          )}
+          {error != undefined && <ErrorIcon fontSize="small" style={{ flexShrink: 0 }} />}
           {error ?? [schemaName, info].filter(Boolean).join(" · ")}
         </Typography>
       </Stack>

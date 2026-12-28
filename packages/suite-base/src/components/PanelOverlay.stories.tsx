@@ -5,13 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import FilterNoneIcon from "@mui/icons-material/FilterNone";
-import GridOnOutlinedIcon from "@mui/icons-material/GridOnOutlined";
-import TabOutlinedIcon from "@mui/icons-material/TabOutlined";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { CopyIcon, DeleteIcon, GridIcon, TabIcon } from "@digitalis/theme/src/icons";
 
 import { PanelOverlay } from "./PanelOverlay";
 
@@ -60,8 +57,8 @@ export const SelectedPanelActions: Story = {
     open: true,
     variant: "selected",
     actions: [
-      { key: "group", text: "Group in tab", icon: <TabOutlinedIcon fontSize="small" /> },
-      { key: "create-tabs", text: "Create tabs", icon: <FilterNoneIcon fontSize="small" /> },
+      { key: "group", text: "Group in tab", icon: <TabIcon fontSize="small" /> },
+      { key: "create-tabs", text: "Create tabs", icon: <CopyIcon fontSize="small" /> },
     ],
   },
   parameters: {
@@ -93,11 +90,11 @@ export const QuickActions: Story = {
     open: true,
     variant: "selected",
     actions: [
-      { key: "split", text: "Split panel", icon: <GridOnOutlinedIcon fontSize="small" /> },
+      { key: "split", text: "Split panel", icon: <GridIcon fontSize="small" /> },
       {
         key: "remove",
         text: "Remove panel",
-        icon: <DeleteOutlinedIcon fontSize="small" />,
+        icon: <DeleteIcon fontSize="small" />,
         color: "error",
       },
     ],

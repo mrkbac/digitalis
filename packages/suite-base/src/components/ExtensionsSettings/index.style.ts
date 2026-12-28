@@ -3,13 +3,13 @@
 
 import { makeStyles } from "tss-react/mui";
 
-export const useStyles = makeStyles()(() => ({
+export const useStyles = makeStyles()((theme) => ({
   searchBarDiv: {
     position: "sticky",
     top: 0,
     zIndex: 1,
   },
   searchBarPadding: {
-    paddingBottom: 13,
+    paddingBottom: theme.spacing(1.5),
   },
 }));

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import CloseIcon from "@mui/icons-material/Close";
 import { IconButton, Paper } from "@mui/material";
 import * as _ from "lodash-es";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, fontSize, iconSize, overlay, radius } from "@digitalis/theme";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import type { InputEvents } from "./Input";
 import type { Renderer } from "./Renderer";
@@ -25,15 +25,14 @@ const MIN_MARKER_PX = 11;
 
 const useStyles = makeStyles()((theme) => ({
   root: { position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" },
-  // Sized by the panel, so the readout can make room for the reset view button
   container: { position: "absolute", inset: 0, containerType: "inline-size" },
   marker: {
     position: "absolute",
     top: 0,
     left: 0,
     boxSizing: "border-box",
-    border: "1px solid #fff",
-    outline: "1px solid #000",
+    border: `1px solid ${overlay.text}`,
+    outline: `1px solid ${overlay.background}`,
   },
   readout: {
     position: "absolute",
@@ -41,11 +40,9 @@ const useStyles = makeStyles()((theme) => ({
     bottom: theme.spacing(1),
     padding: theme.spacing(0.5, 1),
     fontFamily: fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
+    fontSize: fontSize.small,
     lineHeight: 1.5,
     whiteSpace: "pre",
-    ...(theme.palette.mode === "dark" && { border: `1px solid ${theme.palette.divider}` }),
-    "@container (max-width: 320px)": { bottom: theme.spacing(6) },
   },
   header: { display: "flex", alignItems: "center", justifyContent: "space-between" },
   row: { display: "flex", alignItems: "center", gap: "1ch" },
@@ -53,7 +50,7 @@ const useStyles = makeStyles()((theme) => ({
   swatch: {
     width: 12,
     height: 12,
-    borderRadius: 2,
+    borderRadius: radius.item,
     border: `1px solid ${theme.palette.divider}`,
     "@container (max-width: 200px)": { display: "none" },
   },
@@ -300,7 +297,7 @@ export function PixelReadout({
                 style={{ visibility: reading.isPinned ? undefined : "hidden" }}
                 onClick={() => unpinRef.current?.()}
               >
-                <CloseIcon style={{ fontSize: 16 }} />
+                <CloseIcon style={{ fontSize: iconSize.base }} />
               </IconButton>
             </div>
             <PixelValueRow value={reading.value} isCurrent={reading.isCurrent} />

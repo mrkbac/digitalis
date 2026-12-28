@@ -1,10 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import CheckIcon from "@mui/icons-material/Check";
-import HideImageOutlinedIcon from "@mui/icons-material/HideImageOutlined";
-import ImageIcon from "@mui/icons-material/Image";
-import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import { Divider, ListItemIcon, ListItemText, ListSubheader, MenuItem } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +9,7 @@ import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { CheckIcon, ImageIcon, ImageOffIcon } from "@digitalis/theme/src/icons";
 
 import { PREVIEW_TOPIC_OFF } from "./scrubPreview";
 import { usePreviewTopic } from "./useScrubPreview";
@@ -89,16 +86,7 @@ export function ScrubPreviewMenu(): null | React.JSX.Element {
         size="small"
         title={topic ? `Timeline preview: ${topic}` : "Timeline preview: off"}
         color={topic ? "primary" : "inherit"}
-        icon={
-          topic ? (
-            <ImageOutlinedIcon fontSize="small" />
-          ) : (
-            <HideImageOutlinedIcon fontSize="small" />
-          )
-        }
-        activeIcon={
-          topic ? <ImageIcon fontSize="small" /> : <HideImageOutlinedIcon fontSize="small" />
-        }
+        icon={topic ? <ImageIcon fontSize="small" /> : <ImageOffIcon fontSize="small" />}
         aria-haspopup="true"
         onClick={(event) => {
           setAnchorEl(event.currentTarget);

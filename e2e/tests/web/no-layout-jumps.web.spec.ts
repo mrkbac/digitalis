@@ -61,4 +61,21 @@ for (const { name, width } of [
       });
     }
   });
+
+  test(`the title and the search box stay when the Open screen changes its view on ${name}`, {
+    tag: "@regression",
+  }, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const title = page.getByRole("heading", { level: 1 });
+    await expect(title).toBeVisible();
+    const views = page.getByRole("group", { name: "View" });
+    for (const view of ["Catalog", "Recent", "Live", "Overview"]) {
+      await expectNoJump([title, views], async () => {
+        const button = views.getByRole("button", { name: view, exact: true });
+        await button.click();
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+      });
+    }
+  });
 }

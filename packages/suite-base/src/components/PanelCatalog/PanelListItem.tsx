@@ -5,8 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import ExtensionOutlinedIcon from "@mui/icons-material/ExtensionOutlined";
 import {
   Fade,
   ListItem,
@@ -24,6 +22,8 @@ import { fuzzyPositions, HighlightChars } from "@digitalis/suite-base/components
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { fontWeight, iconSize } from "@digitalis/theme";
+import { DragIcon, ExtensionIcon } from "@digitalis/theme/src/icons";
 
 import { setPanelDragData } from "./panelDrag";
 
@@ -43,7 +43,7 @@ const useStyles = makeStyles<void, "dragIcon">()((theme, _params, classes) => {
       color: theme.palette.text.disabled,
     },
     icon: {
-      minWidth: theme.spacing(3.5),
+      minWidth: theme.spacing(3),
       color: theme.palette.text.secondary,
     },
     topicCount: {
@@ -53,7 +53,7 @@ const useStyles = makeStyles<void, "dragIcon">()((theme, _params, classes) => {
     highlight: {
       backgroundColor: "transparent",
       color: theme.palette.primary.main,
-      fontWeight: "bold",
+      fontWeight: fontWeight.strong,
     },
   };
 });
@@ -114,7 +114,7 @@ export function PanelListItem(props: Props): React.JSX.Element {
     }
   }, [highlighted]);
 
-  const Icon = panel.icon ?? ExtensionOutlinedIcon;
+  const Icon = panel.icon ?? ExtensionIcon;
   const targetString = panel.extensionNamespace
     ? `${panel.title} [${panel.extensionNamespace}]`
     : panel.title;
@@ -141,7 +141,7 @@ export function PanelListItem(props: Props): React.JSX.Element {
           <Stack paddingTop={0.25} style={{ width: 200 }}>
             {panel.thumbnail != undefined && <img src={panel.thumbnail} alt={panel.title} />}
             <Stack padding={1} gap={0.5}>
-              <Typography variant="body2" style={{ fontWeight: "bold" }}>
+              <Typography variant="body2" style={{ fontWeight: fontWeight.strong }}>
                 {panel.title}
               </Typography>
               <Typography variant="body2" style={{ opacity: 0.6 }}>
@@ -180,7 +180,7 @@ export function PanelListItem(props: Props): React.JSX.Element {
             </Typography>
           )}
 
-          {!narrow && <DragIndicatorIcon style={{ fontSize: 16 }} className={classes.dragIcon} />}
+          {!narrow && <DragIcon style={{ fontSize: iconSize.base }} className={classes.dragIcon} />}
         </ListItemButton>
       </ListItem>
     </Tooltip>

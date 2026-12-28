@@ -14,6 +14,7 @@ import type { Mock } from "vitest";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import type { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegend } from "./PlotLegend";
@@ -45,9 +46,11 @@ const getContextValue = () => ({
 const TestWrapper = ({ children }: { children: React.ReactNode }) => {
   const contextValue = useMemo(getContextValue, []);
   return (
-    <PanelContext.Provider value={contextValue}>
-      <div>{children}</div>
-    </PanelContext.Provider>
+    <ThemeProvider isDark>
+      <PanelContext.Provider value={contextValue}>
+        <div>{children}</div>
+      </PanelContext.Provider>
+    </ThemeProvider>
   );
 };
 

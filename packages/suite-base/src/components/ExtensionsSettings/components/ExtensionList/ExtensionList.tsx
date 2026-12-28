@@ -51,6 +51,7 @@ import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCata
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { findInstalledExtension } from "@digitalis/suite-base/util/extensionMarketplace";
+import { fontWeight } from "@digitalis/theme";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -255,7 +256,7 @@ export default function ExtensionList({
                       openDetails(extension);
                     }}
                   >
-                    <Typography variant="subtitle1" style={{ fontWeight: 500 }}>
+                    <Typography variant="subtitle1" style={{ fontWeight: fontWeight.medium }}>
                       {extension.name}
                     </Typography>
                     {extension.version && (
@@ -298,7 +299,6 @@ export default function ExtensionList({
           {selectedInstalled.length > 0 && (
             <Button
               size="small"
-              color="inherit"
               variant="outlined"
               onClick={handleBulkUninstall}
               disabled={isBulkOperating}

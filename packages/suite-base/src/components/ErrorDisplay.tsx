@@ -10,6 +10,7 @@ import { ErrorInfo, useMemo, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { fontWeight } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   grid: {
@@ -28,7 +29,7 @@ const useStyles = makeStyles()((theme) => ({
     overflowY: "auto",
     background: theme.palette.background.paper,
     padding: theme.spacing(1),
-    minHeight: theme.spacing(10),
+    minHeight: theme.spacing(4),
   },
   actions: {
     flex: "auto",
@@ -105,14 +106,14 @@ function ErrorDisplay(props: ErrorDisplayProps): React.JSX.Element {
 
     return (
       <div>
-        <Typography style={{ fontWeight: "bold" }}>Error stack:</Typography>
+        <Typography style={{ fontWeight: fontWeight.strong }}>Error stack:</Typography>
         <ErrorStacktrace
           stack={stackWithoutMessage}
           hideSourceLocations={hideErrorSourceLocations}
         />
         {errorInfo && (
           <>
-            <Typography style={{ fontWeight: "bold" }}>Component stack:</Typography>
+            <Typography style={{ fontWeight: fontWeight.strong }}>Component stack:</Typography>
             <ErrorStacktrace
               stack={`${errorInfo.componentStack}`}
               hideSourceLocations={hideErrorSourceLocations}
@@ -133,7 +134,7 @@ function ErrorDisplay(props: ErrorDisplayProps): React.JSX.Element {
           <Typography variant="body1">{props.content}</Typography>
         </Stack>
         <Divider />
-        <Typography variant="subtitle2" component="code" style={{ fontWeight: "bold" }}>
+        <Typography variant="subtitle2" component="code" style={{ fontWeight: fontWeight.strong }}>
           {error?.message}
         </Typography>
         <Link

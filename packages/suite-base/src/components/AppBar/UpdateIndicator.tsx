@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import AutorenewIcon from "@mui/icons-material/Autorenew";
-import RefreshIcon from "@mui/icons-material/Refresh";
 import { useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
 import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import { useServiceWorkerUpdate } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import { RefreshIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 import { AppBarIconButton } from "./AppBarIconButton";
 
@@ -41,7 +40,7 @@ export function UpdateIndicator(): React.JSX.Element | undefined {
   const stale = available.kind === "activated";
   const title = stale ? t("staleVersion") : t("updateAvailable");
   // the accent color: the muted app bar color is nearly invisible on the dark bar
-  const Icon = stale ? RefreshIcon : AutorenewIcon;
+  const Icon = stale ? RefreshIcon : SyncIcon;
 
   return (
     <AppBarIconButton

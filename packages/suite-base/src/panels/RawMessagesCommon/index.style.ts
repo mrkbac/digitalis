@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@digitalis/theme";
+import { customTypography, iconSize } from "@digitalis/theme";
 
 export const useStylesRawMessagesVirtual = makeStyles()((theme) => ({
   root: {
@@ -37,6 +37,7 @@ export const useStylesDiffSpan = makeStyles()((theme) => ({
   integer: { textAlign: "right" },
   whole: { gridColumn: "1 / -1" },
   before: { color: theme.palette.text.secondary },
+  changed: { color: theme.palette.warning.main },
 }));
 
 export const useStylesDiffStats = makeStyles()((theme) => ({
@@ -99,7 +100,7 @@ export const useStylesToolbar = makeStyles()((theme) => ({
     borderTop: `1px solid ${theme.palette.background.default}`,
     backgroundColor: theme.palette.background.paper,
     padding: theme.spacing(0.25, 0.75),
-    paddingInlineEnd: theme.spacing(6.75),
+    paddingInlineEnd: theme.spacing(4),
     gap: theme.spacing(0.25),
     display: "flex",
     alignItems: "center",
@@ -112,7 +113,7 @@ export const useStylesToolbar = makeStyles()((theme) => ({
   },
 }));
 
-export const useStylesValue = makeStyles()({
+export const useStylesValue = makeStyles()((theme) => ({
   root: { position: "relative" },
   // Just after the value, out of the layout: a fixed-height tree row must not wrap on hover
   hoverActions: {
@@ -122,9 +123,9 @@ export const useStylesValue = makeStyles()({
     bottom: 0,
     display: "flex",
     alignItems: "center",
-    gap: 2,
-    paddingLeft: 4,
+    gap: theme.spacing(0.25),
+    paddingLeft: theme.spacing(0.5),
     whiteSpace: "nowrap",
   },
-  dragHandle: { display: "inline-flex", cursor: "grab", opacity: 0.6, fontSize: 16 },
-});
+  dragHandle: { display: "inline-flex", cursor: "grab", opacity: 0.6, fontSize: iconSize.base },
+}));

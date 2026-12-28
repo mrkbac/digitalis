@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
 import {
   Button,
   Checkbox,
@@ -24,7 +23,6 @@ import { lazy, MouseEvent, Suspense, SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import { AgentSettings } from "@digitalis/suite-base/components/AgentChat/AgentSettings";
 import { useStyles } from "@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog.style";
 import { APP_SETTINGS_ABOUT_ITEMS } from "@digitalis/suite-base/components/AppSettingsDialog/constants";
 import { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
@@ -40,6 +38,7 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";
 import {
@@ -59,6 +58,9 @@ const ExtensionsSettings = lazy(
   async () => await import("@digitalis/suite-base/components/ExtensionsSettings"),
 );
 // Lazy so the changelog text and markdown renderer load only when the tab opens.
+const AgentSettings = lazy(async () => ({
+  default: (await import("@digitalis/suite-base/components/AgentChat/AgentSettings")).AgentSettings,
+}));
 const Changelog = lazy(async () => await import("@digitalis/suite-base/components/Changelog"));
 
 function SettingsSyncHint(): React.JSX.Element | undefined {
@@ -156,7 +158,11 @@ export function AppSettingsDialog(
           <section
             className={cx(classes.tabPanel, { [classes.tabPanelActive]: activeTab === "agent" })}
           >
-            <AgentSettings />
+            {activeTab === "agent" && (
+              <Suspense fallback={undefined}>
+                <AgentSettings />
+              </Suspense>
+            )}
           </section>
 
           <section
@@ -250,7 +256,6 @@ export function AppSettingsDialog(
                     {item.links.map((link) => (
                       <Link
                         variant="body2"
-                        underline="hover"
                         key={link.title}
                         data-testid={link.title}
                         href={link.url}
@@ -267,7 +272,9 @@ export function AppSettingsDialog(
         </Stack>
       </div>
       <DialogActions className={classes.dialogActions}>
-        <Button onClick={handleClose}>Done</Button>
+        <Button variant="outlined" onClick={handleClose}>
+          Done
+        </Button>
       </DialogActions>
     </Dialog>
   );

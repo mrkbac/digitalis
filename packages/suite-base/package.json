@@ -78,7 +78,6 @@
     "@lichtblick/suite-upstream": "npm:@lichtblick/suite@1.31.0",
     "@lichtblick/test-builders": "1.0.1",
     "@maplibre/maplibre-gl-style-spec": "27.1.0",
-    "@mui/icons-material": "9.6.0",
     "@mui/material": "9.6.0",
     "@mui/system": "9.6.0",
     "@rspack/core": "2.3.6",

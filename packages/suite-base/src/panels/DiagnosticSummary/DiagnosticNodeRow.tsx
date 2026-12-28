@@ -101,7 +101,7 @@ function DiagnosticNodeRow(props: Readonly<NodeRowProps>) {
             handleClickPin();
             event.stopPropagation();
           }}
-          style={isPinned ? { visibility: "visible" } : undefined}
+          style={isPinned ? { opacity: 1 } : undefined}
           data-testid="diagnostic-row-icon"
         >
           <PublishPointIcon fontSize="small" color={isPinned ? "inherit" : "disabled"} />

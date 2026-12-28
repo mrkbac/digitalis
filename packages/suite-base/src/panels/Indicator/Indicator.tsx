@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import VolumeOffIcon from "@mui/icons-material/VolumeOff";
 import { Typography } from "@mui/material";
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
@@ -26,6 +25,7 @@ import { useReplacePathDrop } from "@digitalis/suite-base/panels/shared/pathDrop
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { MuteIcon } from "@digitalis/theme/src/icons";
 
 import {
   AlertSnapshot,
@@ -227,7 +227,7 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
             onClick={toggleMuted}
             aria-pressed={alertsMuted}
           >
-            {alertsMuted ? <VolumeOffIcon fontSize="small" /> : undefined}
+            {alertsMuted ? <MuteIcon fontSize="small" /> : undefined}
           </PanelIconButton>
         )}
       </Stack>

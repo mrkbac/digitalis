@@ -5,13 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseFullscreenIcon from "@mui/icons-material/CloseFullscreen";
 import { Divider, Paper, IconButton, Tooltip, Typography } from "@mui/material";
 import React, { ReactNode } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import OverlayToolbar from "@digitalis/suite-base/components/OverlayToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { CollapseAllIcon } from "@digitalis/theme/src/icons";
 
 const PANE_HEIGHT = 240;
 
@@ -28,7 +28,7 @@ const useStyles = makeStyles()((theme) => ({
   title: {
     lineHeight: 1.25,
     position: "relative",
-    padding: theme.spacing(0.875, 1.5, 1),
+    padding: theme.spacing(0.75, 1.5, 1),
     color: theme.palette.text.primary,
 
     "&::after": {
@@ -62,7 +62,6 @@ export function ToolGroupFixedSizePane({
 }
 
 type Props = {
-  checked?: boolean;
   children: ReactNode;
   icon: ReactNode;
   /** Header of the expanded pane: its name, or tabs. */
@@ -78,7 +77,6 @@ type Props = {
 /** Expands a floating control into a pane while leaving the surrounding canvas interactive. */
 export default function ExpandingToolbar({
   children,
-  checked,
   icon,
   expanded,
   onToggle,
@@ -94,7 +92,7 @@ export default function ExpandingToolbar({
       <Tooltip placement="left" title={tooltip}>
         <IconButton
           size="small"
-          aria-pressed={expanded || checked === true}
+          aria-pressed={expanded}
           aria-label={tooltip}
           data-testid={`ExpandingToolbar-${tooltip}`}
           onClick={onToggle}
@@ -127,7 +125,7 @@ export default function ExpandingToolbar({
               title
             )}
             <IconButton size="small" className={classes.minimizeButton} onClick={onToggle}>
-              <CloseFullscreenIcon fontSize="small" />
+              <CollapseAllIcon fontSize="small" />
             </IconButton>
           </Stack>
         </Paper>

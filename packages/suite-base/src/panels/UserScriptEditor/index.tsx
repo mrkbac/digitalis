@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import AddIcon from "@mui/icons-material/Add";
 import { Button, CircularProgress, Container, Divider, Link, Typography } from "@mui/material";
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -46,6 +45,7 @@ import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/Pane
 import { SaveConfig, UserScripts } from "@digitalis/suite-base/types/panels";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { AddIcon } from "@digitalis/theme/src/icons";
 
 import Config from "./Config";
 import { USER_SCRIPTS_BUTTONS } from "./buttons";
@@ -104,7 +104,7 @@ const useStyles = makeStyles()((theme) => ({
   resizeHandle: {
     position: "relative",
     height: 10,
-    marginTop: -10,
+    marginTop: theme.spacing(-1),
 
     ":hover": {
       backgroundPosition: "50% 0",
@@ -134,12 +134,7 @@ const WelcomeScreen = ({ addNewNode }: { addNewNode: (code?: string) => void }) 
             Welcome to User Scripts!
             <br />
             Get started by reading the{" "}
-            <Link
-              color="primary"
-              underline="hover"
-              href="https://foxglove.dev/docs/studio/panels/user-scripts"
-              target="_blank"
-            >
+            <Link href="https://foxglove.dev/docs/studio/panels/user-scripts" target="_blank">
               docs
             </Link>
             , or just create a new script.

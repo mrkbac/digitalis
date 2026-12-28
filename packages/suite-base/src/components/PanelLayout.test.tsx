@@ -22,6 +22,7 @@ import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLa
 import ExtensionCatalogProvider from "@digitalis/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
@@ -45,21 +46,23 @@ function wrapperFor(panelCatalog: PanelCatalog, initialState?: Partial<LayoutDat
     const [config] = useState(() => makeMockAppConfiguration());
 
     return (
-      <WorkspaceContextProvider>
-        <AppConfigurationContext.Provider value={config}>
-          <MockCurrentLayoutProvider initialState={initialState}>
-            <MessagePipelineProvider>
-              <PanelStateContextProvider>
-                <ExtensionCatalogProvider loaders={[]}>
-                  <PanelCatalogContext.Provider value={panelCatalog}>
-                    {children}
-                  </PanelCatalogContext.Provider>
-                </ExtensionCatalogProvider>
-              </PanelStateContextProvider>
-            </MessagePipelineProvider>
-          </MockCurrentLayoutProvider>
-        </AppConfigurationContext.Provider>
-      </WorkspaceContextProvider>
+      <ThemeProvider isDark>
+        <WorkspaceContextProvider>
+          <AppConfigurationContext.Provider value={config}>
+            <MockCurrentLayoutProvider initialState={initialState}>
+              <MessagePipelineProvider>
+                <PanelStateContextProvider>
+                  <ExtensionCatalogProvider loaders={[]}>
+                    <PanelCatalogContext.Provider value={panelCatalog}>
+                      {children}
+                    </PanelCatalogContext.Provider>
+                  </ExtensionCatalogProvider>
+                </PanelStateContextProvider>
+              </MessagePipelineProvider>
+            </MockCurrentLayoutProvider>
+          </AppConfigurationContext.Provider>
+        </WorkspaceContextProvider>
+      </ThemeProvider>
     );
   };
 }

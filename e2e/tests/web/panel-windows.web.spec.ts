@@ -47,8 +47,9 @@ test("opens independent panel windows and returns their panels on close", {
     .first()
     .boundingBox();
   const workspace = await page.locator(".dockview-theme-lichtblick").first().boundingBox();
-  expect(remaining!.x).toBeCloseTo(workspace!.x, 0);
-  expect(remaining!.width).toBeCloseTo(workspace!.width, 0);
+  // Inside the panel's 1px border
+  expect(remaining!.x).toBeCloseTo(workspace!.x + 1, 0);
+  expect(remaining!.width).toBeCloseTo(workspace!.width - 2, 0);
 
   // When
   await page.getByTestId("panel-menu").first().click();

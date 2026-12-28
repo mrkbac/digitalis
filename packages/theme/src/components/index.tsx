@@ -5,11 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CancelIcon from "@mui/icons-material/Cancel";
-import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import {
   alertClasses,
   alpha,
@@ -17,15 +12,18 @@ import {
   buttonClasses,
   Components,
   dialogActionsClasses,
+  dialogClasses,
   Fade,
   filledInputClasses,
   inputAdornmentClasses,
   inputBaseClasses,
   inputClasses,
+  lighten,
   listSubheaderClasses,
   outlinedInputClasses,
   selectClasses,
   tableCellClasses,
+  toggleButtonGroupClasses,
   Theme,
 } from "@mui/material";
 import { dividerClasses } from "@mui/material/Divider";
@@ -33,34 +31,50 @@ import { listClasses } from "@mui/material/List";
 import { listItemClasses } from "@mui/material/ListItem";
 import { tabsClasses } from "@mui/material/Tabs";
 
+import { CloseIcon, ErrorIcon, InfoIcon, SuccessIcon, WarningIcon } from "../icons";
+import { EASE_OUT, hoverTransition, NO_MOTION, popInStyle, riseInStyle } from "../motion";
+import { controlHeight, duration, fontSize, fontWeight, iconSize, radius } from "../tokens";
 import { customTypography } from "../typography";
+
+const raisedPill = (theme: Theme) => ({
+  backgroundColor:
+    theme.palette.mode === "dark" ? theme.palette.grey[700] : theme.palette.background.paper,
+  boxShadow: theme.palette.elevation.raised,
+});
 
 export const components: Components<Theme> = {
   MuiAlert: {
     defaultProps: {
       iconMapping: {
-        error: <ErrorOutlineOutlinedIcon fontSize="small" />,
-        info: <InfoOutlinedIcon fontSize="small" />,
-        success: <CheckCircleOutlineOutlinedIcon fontSize="small" />,
-        warning: <WarningAmberIcon fontSize="small" />,
+        error: <ErrorIcon fontSize="small" />,
+        info: <InfoIcon fontSize="small" />,
+        success: <SuccessIcon fontSize="small" />,
+        warning: <WarningIcon fontSize="small" />,
       },
     },
     styleOverrides: {
       message: {
         lineHeight: "1.5",
       },
-      standard: ({ theme }) => ({
-        border: "1px solid",
-        [`&.${alertClasses.colorWarning}`]: { borderColor: theme.palette.warning.main },
-        [`&.${alertClasses.colorError}`]: { borderColor: theme.palette.error.main },
-        [`&.${alertClasses.colorInfo}`]: { borderColor: theme.palette.info.main },
-        [`&.${alertClasses.colorSuccess}`]: { borderColor: theme.palette.success.main },
-      }),
+      root: ({ theme }) => ({ padding: theme.spacing(0.5, 1.5) }),
+      // The tint and the icon carry the status; the text stays as readable as any other.
+      standard: ({ theme }) => {
+        const tint = (color: string) => ({
+          color: theme.palette.text.primary,
+          backgroundColor: alpha(color, 0.12),
+        });
+        return {
+          [`&.${alertClasses.colorWarning}`]: tint(theme.palette.warning.main),
+          [`&.${alertClasses.colorError}`]: tint(theme.palette.error.main),
+          [`&.${alertClasses.colorInfo}`]: tint(theme.palette.info.main),
+          [`&.${alertClasses.colorSuccess}`]: tint(theme.palette.success.main),
+        };
+      },
     },
   },
   MuiAutocomplete: {
     defaultProps: {
-      clearIcon: <CancelIcon fontSize="inherit" />,
+      clearIcon: <CloseIcon fontSize="inherit" />,
       slotProps: {
         clearIndicator: {
           size: "small",
@@ -134,33 +148,62 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       root: {
-        transition: "background-color 120ms ease, border-color 120ms ease, color 120ms ease",
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+        transition: `${hoverTransition}, scale ${duration.quick}ms ${EASE_OUT}`,
+        "&:active": { scale: "0.97", [NO_MOTION]: { scale: "none" } },
+        [`& .${buttonClasses.icon} > *:nth-of-type(1)`]: { fontSize: iconSize.base },
       },
-      contained: ({ theme }) => ({
+      // Secondary actions stay neutral, so that the accent marks the one main action.
+      outlined: ({ theme }) => ({
+        [`&.${buttonClasses.colorPrimary}`]: {
+          color: theme.palette.text.primary,
+          borderColor: theme.palette.divider,
+          "&:hover": {
+            backgroundColor: theme.palette.action.hover,
+            borderColor: theme.palette.text.disabled,
+          },
+          [`&.${buttonClasses.disabled}`]: { color: theme.palette.text.disabled },
+        },
+      }),
+      text: ({ theme }) => ({
+        [`&.${buttonClasses.colorPrimary}`]: {
+          color: theme.palette.text.primary,
+          "&:hover": { backgroundColor: theme.palette.action.hover },
+          [`&.${buttonClasses.disabled}`]: { color: theme.palette.text.disabled },
+        },
+      }),
+      contained: ({ theme, ownerState }) => ({
+        // No selector for the color, so that a class with a color of its own still wins
+        ...(ownerState.color === "primary" && {
+          color: theme.palette.accent.onFill,
+          backgroundColor: theme.palette.accent.fill,
+          "&:hover": { backgroundColor: lighten(theme.palette.accent.fill, 0.15) },
+        }),
         [`&.${buttonClasses.colorInherit}`]: {
           backgroundColor: theme.palette.action.focus,
         },
       }),
       sizeSmall: {
         [`&.${buttonClasses.text}`]: {
-          fontSize: "0.625rem",
+          fontSize: fontSize.base,
         },
         [`&.${buttonClasses.contained}`]: {
-          fontSize: "0.625rem",
+          fontSize: fontSize.base,
         },
         [`&.${buttonClasses.outlined}`]: {
-          fontSize: "0.625rem",
+          fontSize: fontSize.base,
         },
       },
       sizeLarge: {
         [`&.${buttonClasses.text}`]: {
-          fontSize: "0.875rem",
+          fontSize: fontSize.reading,
         },
         [`&.${buttonClasses.contained}`]: {
-          fontSize: "0.875rem",
+          fontSize: fontSize.reading,
         },
         [`&.${buttonClasses.outlined}`]: {
-          fontSize: "0.875rem",
+          fontSize: fontSize.reading,
         },
       },
     },
@@ -230,6 +273,7 @@ export const components: Components<Theme> = {
   },
   MuiChip: {
     styleOverrides: {
+      outlined: ({ theme }) => ({ borderColor: theme.palette.divider }),
       sizeSmall: {
         height: 22,
       },
@@ -267,8 +311,10 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       paper: ({ theme }) => ({
-        borderRadius: 12,
+        borderRadius: radius.dialog,
         border: `1px solid ${theme.palette.divider}`,
+        ...riseInStyle,
+        [`&.${dialogClasses.paperFullScreen}`]: { animation: "none" },
         // Prevent dialog from going underneath window title bar controls on Windows
         maxHeight: `calc(100% - 2 * (env(titlebar-area-height, ${theme.spacing(2)}) + ${theme.spacing(
           2,
@@ -310,7 +356,7 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       root: ({ theme }) => ({
-        boxShadow: theme.shadows[2],
+        boxShadow: theme.palette.elevation.float,
       }),
       colorInherit: ({ theme }) => ({
         backgroundColor: theme.palette.background.paper,
@@ -373,7 +419,7 @@ export const components: Components<Theme> = {
     styleOverrides: {
       root: ({ theme }) => ({
         marginBottom: theme.spacing(0.5),
-        fontSize: "0.75rem",
+        fontSize: fontSize.base,
         padding: theme.spacing(0.325, 0),
 
         [`& + .${inputBaseClasses.root}.${inputClasses.root}`]: {
@@ -390,14 +436,15 @@ export const components: Components<Theme> = {
     styleOverrides: {
       root: ({ theme }) => ({
         borderRadius: theme.shape.borderRadius,
-        transition: "background-color 120ms ease, color 120ms ease",
+        transition: `${hoverTransition}, scale ${duration.quick}ms ${EASE_OUT}`,
+        "&:active": { scale: "0.92", [NO_MOTION]: { scale: "none" } },
 
         "&:hover": {
           backgroundColor: theme.palette.action.hover,
         },
         "&:focus-visible": {
-          outline: "1px solid currentColor",
-          outlineOffset: -1,
+          outline: `2px solid ${theme.palette.primary.main}`,
+          outlineOffset: -2,
         },
       }),
     },
@@ -473,6 +520,10 @@ export const components: Components<Theme> = {
       sizeSmall: ({ theme }) => ({
         [`& > .${inputBaseClasses.input}`]: {
           fontSize: theme.typography.body2.fontSize,
+          // With the padding of a small input: controlHeight.base
+          height: theme.typography.body2.lineHeight,
+          minHeight: theme.typography.body2.lineHeight,
+          lineHeight: theme.typography.body2.lineHeight,
         },
         [`&.${inputBaseClasses.adornedStart}`]: {
           paddingInlineStart: theme.spacing(1),
@@ -505,7 +556,7 @@ export const components: Components<Theme> = {
       standard: ({ theme }) => ({
         position: "relative",
         transform: "none",
-        fontSize: "0.75rem",
+        fontSize: fontSize.base,
         padding: theme.spacing(0.325, 0),
 
         [`& + .${inputBaseClasses.root}.${inputClasses.root}`]: {
@@ -514,9 +565,10 @@ export const components: Components<Theme> = {
       }),
     },
   },
+  // Underlined instead of orange, which marks the time, the main action and the selection.
   MuiLink: {
     defaultProps: {
-      color: "primary",
+      color: "inherit",
     },
     styleOverrides: {
       root: {
@@ -535,9 +587,12 @@ export const components: Components<Theme> = {
       disableRipple: true,
     },
     styleOverrides: {
-      root: {
+      // Rows are rounded and keep a little distance from the edges of their list, as in menus.
+      root: ({ theme }) => ({
         transition: "none",
-      },
+        marginInline: theme.spacing(0.5),
+        borderRadius: radius.control,
+      }),
     },
   },
   MuiListItemText: {
@@ -555,11 +610,10 @@ export const components: Components<Theme> = {
     styleOverrides: {
       root: ({ theme }) => ({
         fontFamily: theme.typography.overline.fontFamily,
-        fontWeight: 400,
+        fontWeight: fontWeight.medium,
         fontSize: theme.typography.overline.fontSize,
         lineHeight: 3,
         letterSpacing: theme.typography.overline.letterSpacing,
-        textTransform: "uppercase",
       }),
       sticky: ({ theme }) => ({
         backgroundColor: theme.palette.background.paper,
@@ -572,20 +626,17 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       paper: ({ theme }) => ({
-        borderRadius: 8,
+        borderRadius: radius.sheet,
         backgroundColor: theme.palette.background.menu,
         border: `1px solid ${theme.palette.divider}`,
-        boxShadow:
-          theme.palette.mode === "dark"
-            ? "0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3)"
-            : "0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06)",
+        boxShadow: theme.palette.elevation.float,
       }),
       list: ({ theme }) => ({
         ...theme.typography.body1,
         padding: theme.spacing(0.5),
 
         [`.${listItemClasses.root}, .MuiMenuItem-root`]: {
-          borderRadius: theme.shape.borderRadius,
+          borderRadius: radius.item,
         },
 
         [`&.${listClasses.dense}`]: {
@@ -607,7 +658,7 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       root: {
-        minHeight: 32,
+        minHeight: controlHeight.base,
       },
     },
   },
@@ -616,6 +667,16 @@ export const components: Components<Theme> = {
       notched: false,
     },
     styleOverrides: {
+      // Focus is a thin line with a soft halo, which shows without a heavy frame.
+      root: ({ theme }) => ({
+        transition: `box-shadow ${duration.quick}ms ease`,
+        [`&.${inputBaseClasses.focused}:has(> .${outlinedInputClasses.notchedOutline})`]: {
+          boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.22)}`,
+        },
+        [`&.${inputBaseClasses.focused} .${outlinedInputClasses.notchedOutline}`]: {
+          borderWidth: 1,
+        },
+      }),
       input: ({ theme }) => ({
         boxSizing: "content-box",
         padding: theme.spacing(1, 1.25),
@@ -640,6 +701,10 @@ export const components: Components<Theme> = {
   MuiPopover: {
     defaultProps: {
       marginThreshold: 8,
+      slots: { transition: Fade },
+    },
+    styleOverrides: {
+      paper: popInStyle,
     },
   },
   MuiRadio: {
@@ -667,11 +732,20 @@ export const components: Components<Theme> = {
   // colour as the sidebar background. Invert text/background so it reads in both themes.
   MuiSlider: {
     styleOverrides: {
+      // Only the part up to the thumb is in the accent color
+      rail: ({ theme }) => ({ backgroundColor: theme.palette.text.disabled, opacity: 0.6 }),
       valueLabel: ({ theme }) => ({
         backgroundColor: theme.palette.text.primary,
         color: theme.palette.background.paper,
         fontSize: theme.typography.caption.fontSize,
       }),
+    },
+  },
+  MuiSvgIcon: {
+    styleOverrides: {
+      fontSizeSmall: { fontSize: iconSize.base },
+      fontSizeMedium: { fontSize: iconSize.large },
+      fontSizeLarge: { fontSize: iconSize.hero },
     },
   },
   MuiTab: {
@@ -687,7 +761,7 @@ export const components: Components<Theme> = {
   MuiTableCell: {
     styleOverrides: {
       head: {
-        fontWeight: 700,
+        fontWeight: fontWeight.medium,
       },
       stickyHeader: ({ theme }) => ({
         backgroundColor: theme.palette.background.paper,
@@ -724,6 +798,54 @@ export const components: Components<Theme> = {
       },
     },
   },
+  // A segmented control: one track, and a raised pill that slides to the selected button.
+  MuiToggleButtonGroup: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        position: "relative",
+        padding: 2,
+        gap: 2,
+        borderRadius: radius.control,
+        backgroundColor: theme.palette.action.hover,
+        anchorScope: "--selected-segment",
+
+        // Anchored to the selected button: no script, and no layout work while nothing changes.
+        "@supports (anchor-scope: --a)": {
+          "&:has(> .Mui-selected)::before": {
+            content: "''",
+            position: "absolute",
+            positionAnchor: "--selected-segment",
+            top: "anchor(top)",
+            left: "anchor(left)",
+            width: "anchor-size(width)",
+            height: "anchor-size(height)",
+            borderRadius: radius.item,
+            ...raisedPill(theme),
+            transition: `left ${duration.base}ms ${EASE_OUT}, width ${duration.base}ms ${EASE_OUT}`,
+            [NO_MOTION]: { transition: "none" },
+          },
+        },
+      }),
+      grouped: ({ theme }) => ({
+        [`&.${toggleButtonGroupClasses.grouped}`]: {
+          margin: 0,
+          border: 0,
+          borderRadius: radius.item,
+          color: theme.palette.text.secondary,
+          paddingBlock: theme.spacing(0.5),
+          zIndex: 1,
+          transition: hoverTransition,
+
+          "&.Mui-selected, &.Mui-selected:hover": {
+            anchorName: "--selected-segment",
+            color: theme.palette.text.primary,
+            ...raisedPill(theme),
+            "@supports (anchor-scope: --a)": { background: "none", boxShadow: "none" },
+          },
+        },
+      }),
+    },
+  },
   MuiToggleButton: {
     defaultProps: {
       disableRipple: true,
@@ -757,16 +879,14 @@ export const components: Components<Theme> = {
     styleOverrides: {
       arrow: ({ theme }) => ({
         color: alpha(theme.palette.grey[700], 0.92),
-        backdropFilter: "blur(3px)",
       }),
       tooltip: ({ theme }) => ({
         backgroundColor: alpha(theme.palette.grey[700], 0.92),
-        backdropFilter: "blur(3px)",
-        fontWeight: "normal",
+        fontWeight: fontWeight.regular,
         fontSize: theme.typography.caption.fontSize,
         borderRadius: theme.shape.borderRadius,
         padding: theme.spacing(0.5, 1),
-        boxShadow: "0 4px 12px rgb(0 0 0 / 0.25)",
+        boxShadow: theme.palette.elevation.float,
       }),
     },
   },

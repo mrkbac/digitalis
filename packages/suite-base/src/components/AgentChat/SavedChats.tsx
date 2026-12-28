@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
-import DriveFileRenameOutlineIcon from "@mui/icons-material/DriveFileRenameOutline";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-import PushPinIcon from "@mui/icons-material/PushPin";
-import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
-import SearchIcon from "@mui/icons-material/Search";
 import {
   Button,
   IconButton,
@@ -30,6 +23,14 @@ import Logger from "@digitalis/log";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
+import {
+  DeleteIcon,
+  DownloadIcon,
+  MoreHorizontalIcon,
+  PinIcon,
+  RenameIcon,
+  SearchIcon,
+} from "@digitalis/theme/src/icons";
 
 import {
   chatFile,
@@ -242,7 +243,7 @@ export function SavedChats({
                           setMenu({ anchor: event.currentTarget, chat });
                         }}
                       >
-                        <MoreHorizIcon fontSize="small" />
+                        <MoreHorizontalIcon fontSize="small" />
                       </IconButton>
                     }
                   >
@@ -291,7 +292,7 @@ export function SavedChats({
           }}
         >
           <ListItemIcon>
-            <DriveFileRenameOutlineIcon fontSize="small" />
+            <RenameIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary={t("renameChat")} />
         </MenuItem>
@@ -304,11 +305,7 @@ export function SavedChats({
           }}
         >
           <ListItemIcon>
-            {menu?.chat.pinned === true ? (
-              <PushPinIcon fontSize="small" />
-            ) : (
-              <PushPinOutlinedIcon fontSize="small" />
-            )}
+            <PinIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary={menu?.chat.pinned === true ? t("unpinChat") : t("pinChat")} />
         </MenuItem>
@@ -322,7 +319,7 @@ export function SavedChats({
           }}
         >
           <ListItemIcon>
-            <FileDownloadOutlinedIcon fontSize="small" />
+            <DownloadIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary={t("exportChat")} />
         </MenuItem>
@@ -336,7 +333,7 @@ export function SavedChats({
           className={classes.danger}
         >
           <ListItemIcon>
-            <DeleteOutlineIcon fontSize="small" />
+            <DeleteIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary={t("deleteChat")} />
         </MenuItem>

@@ -481,7 +481,13 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   const leftSidebarItems = useMemo(() => {
     const items = new Map<LeftSidebarItemKey, SidebarItem>([
-      ["panel-settings", { title: "Panel", component: PanelSettingsSidebar }],
+      [
+        "panel-settings",
+        {
+          title: t("workspace:panel"),
+          component: PanelSettingsSidebar,
+        },
+      ],
       ["topics", { title: "Topics", component: TopicList }],
       [
         "alerts",
@@ -498,7 +504,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     ]);
     if (hasAttachments) {
       // Like the events tab, shown only when there is something to show.
-      items.set("attachments", { title: t("workspace:attachments"), component: AttachmentList });
+      items.set("attachments", {
+        title: t("workspace:attachments"),
+        component: AttachmentList,
+      });
     }
     return items;
   }, [PanelSettingsSidebar, alertCount, highestSeverity, hasAttachments]);
@@ -1008,6 +1017,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       >
         {appBar}
         <Sidebars
+          hasGutter
           leftItems={leftSidebarItems}
           // The start page has no panels to set up: only the right sidebar (the agent) shows.
           selectedLeftKey={leftSidebarOpen && !dataSourceDialog.open ? leftSidebarItem : undefined}

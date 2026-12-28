@@ -41,6 +41,7 @@ import { HistoryById } from "@digitalis/suite-base/panels/DiagnosticSummary/util
 import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel";
 import { openSiblingStateTransitionsPanel } from "@digitalis/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel";
 import { OpenSiblingPanel } from "@digitalis/suite-base/types/panels";
+import { fontWeight } from "@digitalis/theme";
 
 import { DIAGNOSTIC_STATUS_BUTTONS } from "./buttons";
 
@@ -179,12 +180,7 @@ export default function DiagnosticTable(props: DiagnosticTableProps): React.JSX.
       case "message":
         return (
           <div className={cx(classes.cell, classes.fullWidth)}>
-            <Typography
-              className={classes.valueText}
-              color={color}
-              variant="inherit"
-              style={{ fontWeight: 800 }}
-            >
+            <Typography className={classes.valueText} color={color} variant="inherit">
               {info.status.message || "\xa0"}
             </Typography>
             <PanelIconButton
@@ -318,6 +314,11 @@ function HeaderCell(props: {
 
   return (
     <div className={cx(classes.cell, classes.fullWidth)} data-testid="DiagnosticTable-header">
+      <Typography
+        component="span"
+        className={classes.level}
+        color={MESSAGE_COLORS[info.status.level]}
+      />
       <Tooltip
         arrow
         title={
@@ -333,11 +334,11 @@ function HeaderCell(props: {
       >
         <Typography
           className={classes.valueText}
-          color={MESSAGE_COLORS[info.status.level]}
+          color="textPrimary"
           variant="subtitle1"
           noWrap
           data-testid="DiagnosticTable-display-name"
-          style={{ fontWeight: 800 }}
+          style={{ fontWeight: fontWeight.strong }}
         >
           {info.displayName}
         </Typography>

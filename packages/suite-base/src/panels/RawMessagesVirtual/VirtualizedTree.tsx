@@ -16,9 +16,7 @@ import {
 } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import { parseRangeKey } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
 import {
-  COLLAPSED_ICON,
   DEFAULT_FONT_SIZE,
-  EXPANDED_ICON,
   SCROLLL_OVERSCAN,
   MAX_KEY_COLUMN_CH,
   TREE_NODE_INDENTATION,
@@ -26,6 +24,15 @@ import {
 
 import { useStyles } from "./VirtualizedTree.style";
 import { flattenTreeData, searchTreeData } from "./flattenTreeData";
+
+const chevron = (points: string) => (
+  <svg width={12} height={12} viewBox="0 0 12 12" fill="none" stroke="currentColor">
+    <polyline points={points} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+// Made once: the rows render with every message, and React skips an element it has seen.
+const COLLAPSED_CHEVRON = chevron("4.5,3 7.5,6 4.5,9");
+const EXPANDED_CHEVRON = chevron("3,4.5 6,7.5 9,4.5");
 
 /** Whether a leaf value differs from the value at the same path in the previous message. */
 function hasChanged(node: TreeNode, previousData: unknown): boolean {
@@ -325,7 +332,7 @@ export const VirtualizedTree = memo(function VirtualizedTree({
                       aria-label={`${expanded ? "Collapse" : "Expand"} ${node.label}`}
                       className={classes.spanButton}
                     >
-                      {expanded ? COLLAPSED_ICON : EXPANDED_ICON}
+                      {expanded ? EXPANDED_CHEVRON : COLLAPSED_CHEVRON}
                     </button>
                   )}
                 </span>

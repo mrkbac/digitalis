@@ -90,7 +90,7 @@ describe("PathLegend Component", () => {
   it("should render default text when paths array is empty", () => {
     renderComponent({ paths: [] });
 
-    expect(screen.getByText("Click to add a series")).toBeTruthy();
+    expect(screen.getByText("Add series")).toBeTruthy();
   });
 
   it("should call setFocusedPath and openPanelSettings when edit button is clicked", async () => {

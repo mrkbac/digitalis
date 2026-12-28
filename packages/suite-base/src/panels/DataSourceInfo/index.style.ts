@@ -5,10 +5,17 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import {
+  buttonClasses,
+  iconButtonClasses,
+  outlinedInputClasses,
+  toggleButtonClasses,
+} from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { makeStyles } from "tss-react/mui";
 
-import { fontMonospace } from "@digitalis/theme";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
+import { controlHeight, fontMonospace, fontSize, fontWeight, radius } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
@@ -30,17 +37,22 @@ export const useStyles = makeStyles()((theme) => ({
   },
   actions: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: theme.spacing(1),
-    "& .MuiButton-root": { height: 36, whiteSpace: "nowrap" },
-    "& .MuiToggleButton-root": { height: 36, padding: "0 12px", fontSize: 11 },
-    "& .MuiIconButton-root": { height: 36, width: 36 },
+    [`& .${buttonClasses.root}`]: { height: controlHeight.base, whiteSpace: "nowrap" },
+    [`& .${toggleButtonClasses.root}`]: {
+      height: controlHeight.base,
+      padding: theme.spacing(0, 1.5),
+      fontSize: fontSize.small,
+    },
+    [`& .${iconButtonClasses.root}`]: { height: controlHeight.base, width: controlHeight.base },
   },
   status: {
     display: "inline-flex",
     alignItems: "center",
-    gap: 6,
-    fontSize: 11,
+    gap: theme.spacing(0.75),
+    fontSize: fontSize.small,
     color: theme.palette.text.secondary,
     whiteSpace: "nowrap",
     "&::before": {
@@ -51,6 +63,8 @@ export const useStyles = makeStyles()((theme) => ({
       background: theme.palette.info.main,
     },
   },
+  sourceActions: { "&:not(:empty)": { marginBottom: theme.spacing(1.5) } },
+  notice: { marginBottom: theme.spacing(1.5) },
   overview: {
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
@@ -61,16 +75,15 @@ export const useStyles = makeStyles()((theme) => ({
   chartTitle: {
     display: "flex",
     alignItems: "center",
-    gap: 4,
+    gap: theme.spacing(0.5),
     border: 0,
     padding: 0,
     background: "transparent",
     color: theme.palette.text.secondary,
-    fontSize: 10,
-    fontWeight: 600,
-    textTransform: "uppercase",
-    letterSpacing: "0.12em",
+    fontSize: fontSize.small,
+    fontWeight: fontWeight.strong,
     cursor: "pointer",
+    whiteSpace: "nowrap",
   },
   chartHeading: {
     display: "flex",
@@ -83,7 +96,7 @@ export const useStyles = makeStyles()((theme) => ({
     position: "relative",
     display: "flex",
     alignItems: "end",
-    gap: 2,
+    gap: theme.spacing(0.25),
     height: 36,
     minWidth: 180,
     "& button": {
@@ -92,7 +105,7 @@ export const useStyles = makeStyles()((theme) => ({
       minWidth: 0,
       border: 0,
       padding: 0,
-      borderRadius: "2px 2px 0 0",
+      borderRadius: 2,
       cursor: "pointer",
       background: theme.palette.info.main,
       "&:hover, &:focus-visible": {
@@ -130,9 +143,9 @@ export const useStyles = makeStyles()((theme) => ({
   axis: {
     display: "flex",
     justifyContent: "space-between",
-    marginTop: 6,
+    marginTop: theme.spacing(0.75),
     color: theme.palette.text.secondary,
-    fontSize: 10,
+    fontSize: fontSize.small,
     fontFamily: fontMonospace,
   },
   attachmentName: {
@@ -151,8 +164,8 @@ export const useStyles = makeStyles()((theme) => ({
       minWidth: 0,
       marginRight: theme.spacing(2),
       paddingInline: 0,
-      fontWeight: 600,
-      fontSize: 12,
+      fontWeight: fontWeight.strong,
+      fontSize: fontSize.base,
     },
   },
   controls: {
@@ -162,10 +175,10 @@ export const useStyles = makeStyles()((theme) => ({
     alignItems: "center",
     gap: theme.spacing(1),
     marginBlock: theme.spacing(1.5),
-    "& .MuiOutlinedInput-root": { height: 36, fontSize: 12 },
-    "& .MuiButton-root": { height: 36 },
+    [`& .${outlinedInputClasses.root}`]: { height: controlHeight.base, fontSize: fontSize.base },
+    [`& .${buttonClasses.root}`]: { height: controlHeight.base },
   },
-  search: { minWidth: 240, flex: "0 1 340px" },
+  search: { display: "flex", minWidth: 240, flex: "0 1 340px" },
   // Two boxes: a scrolling box with rounded corners is masked again in every frame of playback
   tableFrame: {
     border: `1px solid ${theme.palette.divider}`,
@@ -181,29 +194,26 @@ export const useStyles = makeStyles()((theme) => ({
       textAlign: "left",
       color: theme.palette.text.secondary,
       background: alpha(theme.palette.text.primary, 0.025),
-      fontSize: 10,
-      textTransform: "uppercase",
-      letterSpacing: "0.04em",
-      fontWeight: 600,
+      fontSize: fontSize.small,
+      fontWeight: fontWeight.strong,
       whiteSpace: "nowrap",
     },
     "& td, & th": {
-      padding: theme.spacing(1.25, 1.5),
+      padding: theme.spacing(1, 1.5),
       borderBottom: `1px solid ${theme.palette.divider}`,
     },
     "& tbody tr:last-child td": { borderBottom: 0 },
     "& tbody tr:hover": { background: theme.palette.action.hover },
     "& tr[data-selected=true]": { background: alpha(theme.palette.info.main, 0.06) },
-    "& code": { fontFamily: fontMonospace, fontSize: 12 },
-    "& td": { fontSize: 12 },
+    "& code": { fontFamily: fontMonospace, fontSize: fontSize.base },
+    "& td": { fontSize: fontSize.base },
   },
   topic: {
     minWidth: 220,
     maxWidth: 300,
-    "& > div": { display: "flex", alignItems: "center", gap: 4 },
-    "&:hover button": { opacity: 1 },
+    "& > div": { display: "flex", alignItems: "center", gap: theme.spacing(0.5) },
+    ...rowActionsOnHover(".row-action"),
   },
-  topicCopy: { opacity: 0.35 },
   topicButton: {
     textAlign: "left",
     display: "block",
@@ -213,8 +223,8 @@ export const useStyles = makeStyles()((theme) => ({
     cursor: "pointer",
     color: theme.palette.text.primary,
     fontFamily: fontMonospace,
-    fontWeight: 600,
-    fontSize: 12,
+    fontWeight: fontWeight.strong,
+    fontSize: fontSize.base,
     whiteSpace: "nowrap",
     maxWidth: 320,
     overflow: "hidden",
@@ -225,12 +235,12 @@ export const useStyles = makeStyles()((theme) => ({
   schemaLabel: {
     display: "block",
     color: theme.palette.text.secondary,
-    fontSize: 10,
-    marginTop: 3,
+    fontSize: fontSize.small,
+    marginTop: theme.spacing(0.25),
     overflowWrap: "anywhere",
   },
-  numeric: { whiteSpace: "nowrap", fontFamily: fontMonospace, fontSize: 12 },
-  count: { color: theme.palette.success.main, fontWeight: 600 },
+  numeric: { whiteSpace: "nowrap", fontFamily: fontMonospace, fontSize: fontSize.base },
+  count: { color: theme.palette.success.main, fontWeight: fontWeight.strong },
   rate: { color: theme.palette.warning.main },
   // A live topic whose publisher stopped
   stale: { color: theme.palette.error.main },
@@ -241,7 +251,7 @@ export const useStyles = makeStyles()((theme) => ({
     height: 3,
     borderRadius: 2,
     background: alpha(theme.palette.success.main, 0.08),
-    marginTop: 5,
+    marginTop: theme.spacing(0.5),
     overflow: "hidden",
     "& > div": { height: "100%", background: alpha(theme.palette.success.main, 0.6) },
   },
@@ -249,27 +259,27 @@ export const useStyles = makeStyles()((theme) => ({
     background: alpha(theme.palette.info.main, 0.08),
     "& > div": { height: "100%", background: alpha(theme.palette.info.main, 0.6) },
   },
-  gaps: { display: "flex", flexWrap: "wrap", gap: 6 },
+  gaps: { display: "flex", flexWrap: "wrap", gap: theme.spacing(0.75) },
   unknown: {
     minWidth: 180,
     height: 36,
     display: "flex",
     alignItems: "center",
     color: theme.palette.text.disabled,
-    fontSize: 11,
+    fontSize: fontSize.small,
   },
   interval: {
     display: "inline-flex",
     alignItems: "center",
-    gap: 5,
-    padding: "4px 6px",
+    gap: theme.spacing(0.5),
+    padding: theme.spacing(0.5, 0.75),
     border: 0,
-    borderRadius: 4,
+    borderRadius: radius.item,
     cursor: "pointer",
     background: alpha(theme.palette.warning.main, 0.08),
     color: theme.palette.warning.main,
     fontFamily: fontMonospace,
-    fontSize: 11,
+    fontSize: fontSize.small,
     "&:hover, &:focus-visible": { background: alpha(theme.palette.warning.main, 0.18) },
     "&:disabled": { cursor: "default" },
   },
@@ -282,9 +292,9 @@ export const useStyles = makeStyles()((theme) => ({
     "& summary": {
       cursor: "pointer",
       padding: theme.spacing(0.5),
-      fontWeight: 600,
+      fontWeight: fontWeight.strong,
       fontFamily: fontMonospace,
-      fontSize: 12,
+      fontSize: fontSize.base,
     },
   },
   detailMetrics: {
@@ -302,7 +312,7 @@ export const useStyles = makeStyles()((theme) => ({
       margin: 0,
       padding: theme.spacing(1),
       borderBottom: `1px solid ${theme.palette.divider}`,
-      fontSize: 12,
+      fontSize: fontSize.base,
       overflowWrap: "anywhere",
     },
     "& dt": { color: theme.palette.text.secondary },
@@ -314,16 +324,16 @@ export const useStyles = makeStyles()((theme) => ({
     "& th, & td": {
       padding: theme.spacing(0.5, 1.5, 0.5, 0),
       borderBottom: `1px solid ${theme.palette.divider}`,
-      fontSize: 12,
+      fontSize: fontSize.base,
       textAlign: "left",
       whiteSpace: "nowrap",
     },
-    "& th": { color: theme.palette.text.secondary, fontWeight: 400 },
-    "& thead th": { fontWeight: 600 },
+    "& th": { color: theme.palette.text.secondary, fontWeight: fontWeight.regular },
+    "& thead th": { fontWeight: fontWeight.strong },
   },
   qosWarning: { color: theme.palette.warning.main },
-  qosIcon: { fontSize: 11, marginRight: 2, verticalAlign: "-0.15em" },
-  qosDiffers: { "& td": { color: theme.palette.warning.main, fontWeight: 600 } },
+  qosIcon: { fontSize: fontSize.small, marginRight: theme.spacing(0.25), verticalAlign: "-0.15em" },
+  qosDiffers: { "& td": { color: theme.palette.warning.main, fontWeight: fontWeight.strong } },
   namespace: {
     background: alpha(theme.palette.text.primary, 0.025),
     "& > td:first-of-type > button": {
@@ -331,12 +341,12 @@ export const useStyles = makeStyles()((theme) => ({
       background: "transparent",
       display: "flex",
       alignItems: "center",
-      gap: 6,
+      gap: theme.spacing(0.75),
       color: theme.palette.text.secondary,
       cursor: "pointer",
       padding: 0,
-      fontSize: 11,
-      fontWeight: 600,
+      fontSize: fontSize.small,
+      fontWeight: fontWeight.strong,
     },
   },
   emptyNote: { padding: theme.spacing(2) },
@@ -350,7 +360,7 @@ export const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(1),
     marginTop: theme.spacing(1),
     color: theme.palette.text.secondary,
-    fontSize: 10,
+    fontSize: fontSize.small,
   },
   // Below the heading without taking room there
   progress: {
@@ -358,6 +368,6 @@ export const useStyles = makeStyles()((theme) => ({
     insetInline: 0,
     bottom: theme.spacing(-0.75),
     height: 3,
-    borderRadius: 3,
+    borderRadius: radius.item,
   },
 }));

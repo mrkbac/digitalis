@@ -11,7 +11,7 @@ import { makeStyles } from "tss-react/mui";
 import { formatSeconds } from "@digitalis/suite-base/panels/TopicHealth/health";
 import { formatTime } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, fontWeight } from "@digitalis/theme";
 
 import type { PickedRenderable } from "../Picker";
 import { useRenderer, useRendererEvent } from "../RendererContext";
@@ -58,7 +58,7 @@ const useStyles = makeStyles()((theme) => ({
     textAlign: "right",
     whiteSpace: "nowrap",
   },
-  changed: { color: theme.palette.primary.main, fontWeight: 700 },
+  changed: { color: theme.palette.primary.main, fontWeight: fontWeight.strong },
   axis: { color: theme.palette.text.secondary },
   frame: {
     display: "flex",

@@ -9,27 +9,35 @@ import {
   FLOATING_TOOLBARS_ATTRIBUTE,
   PANEL_TOOLBAR_HEIGHT,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { duration, fontWeight, iconSize } from "@digitalis/theme";
 
 const COMPACT = `[${COMPACT_PANELS_ATTRIBUTE}]`;
 const FLOATING = `[${FLOATING_TOOLBARS_ATTRIBUTE}]`;
 const PANEL = `.${PANEL_ROOT_CLASS_NAME}`;
 /** The hovered panel itself, not a Tab panel around it. */
 const HOVERED_PANEL = `${PANEL}:hover:not(:has(${PANEL}:hover))`;
+const SELECTED_PANEL = `${PANEL}[data-selected]`;
+
+export const ICON_CLASS = "PanelToolbar-icon";
+export const GRIP_CLASS = "PanelToolbar-grip";
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
-    transition: "transform 80ms ease-in-out, opacity 80ms ease-in-out",
+    transition: `transform ${duration.quick}ms ease-in-out, opacity ${duration.quick}ms ease-in-out`,
     cursor: "auto",
     flex: "0 0 auto",
     alignItems: "center",
     justifyContent: "flex-end",
-    padding: theme.spacing(0.25, 0.75),
+    gap: theme.spacing(0.5),
+    padding: theme.spacing(0, 0.75),
     display: "flex",
     minHeight: PANEL_TOOLBAR_HEIGHT,
-    backgroundColor: theme.palette.background.paper,
+    backgroundColor: theme.palette.background.strip,
     width: "100%",
     left: 0,
     zIndex: theme.zIndex.appBar,
+    // A layer of its own, so that data changing below it every frame does not redraw its icons
+    willChange: "transform",
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     position: "relative !important" as any,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -61,7 +69,7 @@ export const useStyles = makeStyles()((theme) => ({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       top: "0 !important" as any,
       opacity: 0,
-      transition: "opacity 80ms ease-in-out",
+      transition: `opacity ${duration.quick}ms ease-in-out`,
     },
     // Only the hovered panel's own toolbar: pointing at a Tab panel's strip shows none of the
     // toolbars of the panels in its tabs.
@@ -79,16 +87,44 @@ export const useStyles = makeStyles()((theme) => ({
     // Like the toolbar: content sits next to the controls, but when it overflows its start stays.
     justifyContent: "safe flex-end",
   },
+  // What the panel is: its icon and title. An input that picks what it shows stands beside it.
+  // No tab shape: tabs are for what can be switched (sidebars, the Tab panel).
+  name: {
+    alignSelf: "stretch",
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.75),
+    flex: "0 1 auto",
+    minWidth: iconSize.base,
+    paddingLeft: theme.spacing(0.5),
+    color: theme.palette.text.secondary,
+
+    [`${SELECTED_PANEL} &:not(${SELECTED_PANEL} ${PANEL} *)`]: {
+      color: theme.palette.text.primary,
+      [`.${ICON_CLASS}`]: { color: theme.palette.primary.main },
+    },
+  },
+  iconOnly: { flex: "none" },
+  title: {
+    fontWeight: fontWeight.medium,
+    minWidth: 0,
+  },
+  spacer: { flex: "auto" },
+  // The panel's icon turns into the grip under the pointer, in the same place.
   grip: {
+    position: "relative",
     display: "flex",
     alignItems: "center",
     flex: "none",
     alignSelf: "stretch",
-    marginLeft: theme.spacing(-0.5),
-    fontSize: theme.typography.body1.fontSize,
-    color: theme.palette.text.disabled,
-    cursor: "grab",
+    fontSize: iconSize.base,
 
-    "&:hover": { color: theme.palette.text.secondary },
+    "& > *": { transition: `opacity ${duration.quick}ms ease` },
+  },
+  draggable: {
+    cursor: "grab",
+    [`& > .${GRIP_CLASS}:not(:only-child)`]: { position: "absolute", opacity: 0 },
+    [`header:hover & > .${GRIP_CLASS}`]: { opacity: 1 },
+    [`header:hover & > .${ICON_CLASS}`]: { opacity: 0 },
   },
 }));

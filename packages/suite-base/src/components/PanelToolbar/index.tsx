@@ -14,9 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import FullscreenIcon from "@mui/icons-material/Fullscreen";
-import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
 import { Typography } from "@mui/material";
 import React, { useContext, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -25,14 +22,25 @@ import { useTranslation } from "react-i18next";
 import { CompareCopyContext } from "@digitalis/suite-base/components/Compare/ComparedPanel";
 import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
-import { useStyles } from "@digitalis/suite-base/components/PanelToolbar/PanelToolbar.style";
+import {
+  GRIP_CLASS,
+  ICON_CLASS,
+  useStyles,
+} from "@digitalis/suite-base/components/PanelToolbar/PanelToolbar.style";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelToolbarProps } from "@digitalis/suite-base/components/PanelToolbar/types";
 import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
+import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import {
+  DragIcon,
+  ExtensionIcon,
+  FullscreenExitIcon,
+  FullscreenIcon,
+} from "@digitalis/theme/src/icons";
 
 import { PanelTitle } from "./PanelTitle";
 import { PanelToolbarControls } from "./PanelToolbarControls";
@@ -45,6 +53,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   children,
   className,
   isUnknownPanel = false,
+  hasName = true,
 }: PanelToolbarProps) {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
@@ -60,8 +69,13 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   // A one-off panel, or the one panel of a narrow window, has no room to grow into: no fullscreen
   const narrow = useNarrowWindow();
   const fixedSize = panelWindow?.isOpen === true || oneOff != undefined || narrow;
-  // A narrow window shows one panel at a time: nowhere to drag a panel to
-  const canDrag = !isUnknownPanel && panelWindow?.isOpen !== true && !narrow;
+  // A narrow window shows one panel at a time, and a one-off panel is outside the layout: nowhere
+  // to drag them to
+  const canDrag =
+    !isUnknownPanel &&
+    panelWindow?.isOpen !== true &&
+    !narrow &&
+    panelContext?.connectToolbarDragHandle != undefined;
   // The extra copies of a panel showing every compared recording keep their toolbar's space only
   const { secondary } = useContext(CompareCopyContext);
 
@@ -89,10 +103,10 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   // If we have children then we limit the drag area to the controls. Otherwise the entire
   // toolbar is draggable.
   const rootDragRef =
-    !canDrag || children != undefined ? undefined : panelContext?.connectToolbarDragHandle;
+    !canDrag || children != undefined ? undefined : panelContext.connectToolbarDragHandle;
 
   const controlsDragRef =
-    !canDrag || children == undefined ? undefined : panelContext?.connectToolbarDragHandle;
+    !canDrag || children == undefined ? undefined : panelContext.connectToolbarDragHandle;
 
   const [defaultPanelTitle] = useDefaultPanelTitle();
   const customPanelTitle =
@@ -100,6 +114,9 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       ? customTitle
       : defaultPanelTitle;
 
+  const Icon =
+    useContext(PanelCatalogContext)?.getPanelByType(panelContext?.type ?? "")?.icon ??
+    ExtensionIcon;
   const title = customPanelTitle ?? panelContext?.title;
   const bar = useContext(NarrowToolbarSlotContext);
   if (bar) {
@@ -121,6 +138,18 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       </>
     );
   }
+  const grip = (hasName || canDrag) && (
+    // Every panel gets a visible grip, even when its toolbar is full of controls.
+    <span
+      className={cx(classes.grip, { [classes.draggable]: canDrag })}
+      ref={canDrag ? panelContext.connectToolbarDragHandle : undefined}
+      title={canDrag ? t("dragToMovePanel") : undefined}
+      data-testid={canDrag ? "panel-drag-grip" : undefined}
+    >
+      {hasName && <Icon className={ICON_CLASS} fontSize="inherit" />}
+      {canDrag && <DragIcon className={GRIP_CLASS} fontSize="inherit" />}
+    </span>
+  );
   return (
     <header
       className={cx(classes.root, { [classes.floating]: children == undefined }, className)}
@@ -131,26 +160,23 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
         visibility: secondary ? "hidden" : undefined,
       }}
     >
-      {canDrag && panelContext?.connectToolbarDragHandle != undefined && (
-        // Every panel gets a visible grip, even when its toolbar is full of controls.
-        <span
-          className={classes.grip}
-          ref={panelContext.connectToolbarDragHandle}
-          title={t("dragToMovePanel")}
-          data-testid="panel-drag-grip"
-        >
-          <DragIndicatorIcon fontSize="inherit" />
-        </span>
+      {hasName ? (
+        <div className={cx(classes.name, { [classes.iconOnly]: children != undefined || !title })}>
+          {grip}
+          {children == undefined && title && (
+            <Typography noWrap variant="body2" color="inherit" className={classes.title}>
+              <PanelTitle title={title} />
+            </Typography>
+          )}
+        </div>
+      ) : (
+        grip
       )}
       {children != undefined ? (
         // Custom toolbar content shrinks (and clips) instead of pushing the grip out of the panel.
         <div className={classes.content}>{children}</div>
       ) : (
-        title && (
-          <Typography noWrap variant="body2" color="textSecondary" style={{ flex: "auto" }}>
-            <PanelTitle title={title} />
-          </Typography>
-        )
+        <div className={classes.spacer} />
       )}
       <PanelToolbarControls
         additionalIcons={additionalIconsWithHelp}

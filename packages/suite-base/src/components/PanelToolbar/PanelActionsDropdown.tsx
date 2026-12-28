@@ -14,8 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Divider, ListItemIcon, ListItemText, MenuItem } from "@mui/material";
 import React, { MouseEvent, useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,6 +30,7 @@ import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLa
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import { ChevronRightIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
 import { panelMenuItems, type PanelMenuItem } from "./panelMenuItems";
 
@@ -235,7 +234,7 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
         data-testid="panel-menu"
         title={t("more")}
       >
-        <MoreVertIcon />
+        <MoreIcon />
       </ToolbarIconButton>
       <Menu
         id="panel-menu"
