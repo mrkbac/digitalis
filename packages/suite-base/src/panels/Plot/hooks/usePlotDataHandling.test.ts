@@ -74,6 +74,24 @@ describe("usePlotDataHandling hook", () => {
     expect(result.current.datasetsBuilder).toBeInstanceOf(CurrentCustomDatasetsBuilder);
   });
 
+  it.each(["timestamp", "custom"] as const)(
+    "creates a new builder when switching back to '%s', as the old one is destroyed",
+    (xAxisVal) => {
+      const { result, rerender, unmount } = renderHook(
+        (config) => usePlotDataHandling(config, globalVariables),
+        { initialProps: PlotBuilder.config({ xAxisVal }) },
+      );
+      const first = result.current.datasetsBuilder;
+
+      rerender(PlotBuilder.config({ xAxisVal: "index" }));
+      rerender(PlotBuilder.config({ xAxisVal }));
+
+      expect(result.current.datasetsBuilder).toBeInstanceOf(first.constructor);
+      expect(result.current.datasetsBuilder).not.toBe(first);
+      expect(unmount).not.toThrow();
+    },
+  );
+
   it("should create a CustomDatasetsBuilder for 'custom' xAxisVal", () => {
     const config = PlotBuilder.config({
       xAxisVal: "custom",

@@ -20,6 +20,9 @@ const usePlotDataHandling = (
   config: PlotConfig,
   globalVariables: GlobalVariables,
 ): UsePlotDataHandling => {
+  // React Compiler would keep one builder per mode and hand back a destroyed one when switching back
+  "use no memo";
+
   const { xAxisVal, xAxisPath } = config;
 
   const datasetsBuilder = useMemo(() => {
