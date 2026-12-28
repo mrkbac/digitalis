@@ -4,7 +4,7 @@
   "private": true,
   "main": "./src/index.tsx",
   "dependencies": {
-    "@ai-ecoverse/wasm-tailscale": "1.104.1-13",
+    "@ai-ecoverse/wasm-tailscale": "1.106.7-1",
     "@digitalis/suite-base": "workspace:*",
     "idb": "8.0.4"
   },

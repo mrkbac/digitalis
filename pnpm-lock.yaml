@@ -670,8 +670,8 @@ importers:
   packages/suite-web:
     dependencies:
       '@ai-ecoverse/wasm-tailscale':
-        specifier: 1.104.1-13
-        version: 1.104.1-13
+        specifier: 1.106.7-1
+        version: 1.106.7-1
       '@digitalis/suite-base':
         specifier: workspace:*
         version: link:../suite-base
@@ -771,8 +771,9 @@ packages:
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
 
-  '@ai-ecoverse/wasm-tailscale@1.104.1-13':
-    resolution: {integrity: sha512-+rFjdgBWVaPaCjSStZb+gFEgxFJehdzQAwICLTSj36Kmq0a4RZKSwFkD7U/eq13zkAP7jQFTkcZU9qYo1LbWSw==}
+  '@ai-ecoverse/wasm-tailscale@1.106.7-1':
+    resolution: {integrity: sha512-XDzbDWp68d1mAbCFQCQqgso14ox6TIzy3qaG/owwnqT15FV2FvB542cEHMmfvpvJZSM5omqpNrG0SlQ8lTWAeQ==}
+    hasBin: true
 
   '@apideck/better-ajv-errors@0.3.7':
     resolution: {integrity: sha512-TajUJwGWbDwkCx/CZi7tRE8PVB7simCvKJfHUsSdvps+aTM/PDPP4gkLmKnc+x3CE//y9i/nj74GqdL/hwk7Iw==}
@@ -6795,7 +6796,7 @@ snapshots:
 
   '@adobe/css-tools@4.5.0': {}
 
-  '@ai-ecoverse/wasm-tailscale@1.104.1-13': {}
+  '@ai-ecoverse/wasm-tailscale@1.106.7-1': {}
 
   '@apideck/better-ajv-errors@0.3.7(ajv@8.20.0)':
     dependencies:
