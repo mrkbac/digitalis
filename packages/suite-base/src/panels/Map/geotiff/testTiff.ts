@@ -122,7 +122,9 @@ export function writeTiff(
           ]
         : []),
       { id: 284, type: 3, values: [isPlanar ? 2 : 1] },
-      ...(image.predictor != undefined ? [{ id: 317, type: 3 as const, values: [image.predictor] }] : []),
+      ...(image.predictor != undefined
+        ? [{ id: 317, type: 3 as const, values: [image.predictor] }]
+        : []),
       ...(image.colorMap ? [{ id: 320, type: 3 as const, values: image.colorMap }] : []),
       ...(tileSize == undefined
         ? []
