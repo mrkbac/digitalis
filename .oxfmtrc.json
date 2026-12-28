@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "sortImports": {
+    "internalPattern": ["@digitalis/"],
+    "ignoreCase": false,
+    "groups": [
+      ["builtin", "external", "type-builtin", "type-external"],
+      ["internal", "type-internal"],
+      ["parent", "sibling", "index", "type-parent", "type-sibling", "type-index"]
+    ]
+  },
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "packages/**/wasm/*.js",
+    // Compared line by line with the upstream release (extensionApiCompatibility.test.ts)
+    "packages/suite/src/**",
+    "**/*.css",
+    "**/*.md",
+    "**/*.yml",
+    "**/*.yaml"
+  ]
+}

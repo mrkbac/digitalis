@@ -3,6 +3,7 @@
 
 // SPDX-FileCopyrightText: Copyright (C) 2025 Takayuki Honda <takayuki.honda@tier4.jp>
 // SPDX-License-Identifier: MPL-2.0
+
 import { useMemo } from "react";
 
 import { expandedLineColors } from "@digitalis/suite-base/util/plotColors";

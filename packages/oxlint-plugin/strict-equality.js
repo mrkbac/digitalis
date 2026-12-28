@@ -3,6 +3,7 @@
 // Vendored from @lichtblick/eslint-plugin (MPL-2.0).
 
 // https://github.com/eslint/eslint/blob/dd58cd4afa6ced9016c091fc99a702c97a3e44f0/lib/rules/utils/ast-utils.js#L155
+
 function isNullLiteral(node) {
   return (
     node.type === "Literal" &&
