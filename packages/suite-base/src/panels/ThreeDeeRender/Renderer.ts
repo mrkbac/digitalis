@@ -1073,7 +1073,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   /**
-   * Disposes `object`, already out of the scene, once the next frame is drawn. three frees a shader
+   * Disposes `object`, already out of the scene, at the end of the next frame. three frees a shader
    * with the last object that uses it. After a seek the next frame draws the same kind of objects
    * again, so disposing the old ones first would build and compile the same shaders on every seek.
    */
