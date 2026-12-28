@@ -31,7 +31,7 @@ export type Service<T> = {
   init(args: ChartRendererProps): Promise<T>;
 };
 
-// Immediately start font loading in the Worker thread. Each ChartJSManager we instantiate will
+// Immediately start font loading in the Worker thread. Each ChartRenderer we instantiate will
 // wait on this promise before instantiating a new Chart instance, which kicks off rendering
 const fontLoaded = loadDefaultFont();
 
