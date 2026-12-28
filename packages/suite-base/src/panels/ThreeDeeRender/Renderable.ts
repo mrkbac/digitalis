@@ -52,6 +52,8 @@ export class Renderable<
    * instanceId can be passed to `instanceDetails()` to get more information about the instance.
    */
   public readonly pickableInstances: boolean = false;
+  /** Whether `name` tells it from all others of its kind, so that it is found again after a seek */
+  public readonly hasOwnName: boolean = true;
   /** A reference to the parent `Renderer` that owns the scene graph containing this object */
   protected readonly renderer: TRenderer;
   /** Additional data associated with this entity */
@@ -113,6 +115,15 @@ export class Renderable<
    * visual instance rendered by this Renderable.
    */
   public instanceDetails(_instanceId: number): Record<string, RosValue> | undefined {
+    return undefined;
+  }
+
+  /**
+   * Pose within this object of the part the user selected, e.g. one point of a cloud or the only
+   * cube of an entity. "origin" if only the object's origin is known, not where the selected part
+   * is; "gone" if the object no longer has that part.
+   */
+  public partPose(_instanceId: number | undefined): Pose | "origin" | "gone" | undefined {
     return undefined;
   }
 }

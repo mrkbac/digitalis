@@ -85,4 +85,9 @@ describe("settingsReducer", () => {
       settingsReducer(next, update(["general", "syncAnnotations"], true), []).syncAnnotations,
     ).toBe(true);
   });
+
+  it("toggles time differences", () => {
+    const path = ["general", "showTimeDifferences"];
+    expect(settingsReducer(config, update(path, true), []).showTimeDifferences).toBe(true);
+  });
 });

@@ -146,6 +146,10 @@ export class GridMapRenderable extends Renderable<GridMapUserData> {
     const { data: _data, ...rest } = this.userData.gridMap;
     return rest;
   }
+
+  public override partPose(): "origin" {
+    return "origin";
+  }
 }
 
 export class GridMaps extends SceneExtension<GridMapRenderable> {

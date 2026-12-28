@@ -10,18 +10,18 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 
-import type { Presses, StepControls } from "./stepToMessage";
+import type { Presses, StepBy, StepControls } from "./stepToMessage";
 
 const log = Logger.getLogger(__filename);
 
 export type StepByMessage = (
-  topic: string,
+  by: StepBy,
   direction: "forward" | "backward",
   event?: Pick<KeyboardEvent, "repeat">,
 ) => void;
 
 /**
- * Moves the playhead to the next or previous message on a topic. Steps run one after the other,
+ * Moves the playhead to the next or previous message on a topic, or moment of a panel. Steps run one after the other,
  * each from where the last one arrived: quick presses all count, while a held key goes as fast as
  * panels can show the messages and stops when it is let go.
  */
@@ -45,7 +45,7 @@ export function useMessageStep({
   );
 
   return useCallback(
-    (topic, direction, event) => {
+    (by, direction, event) => {
       let presses = latestPresses.current;
       if (presses && presses.count > 0 && !presses.abort.signal.aborted) {
         if (event?.repeat === true) {
@@ -77,10 +77,10 @@ export function useMessageStep({
             subscribePipeline,
             getCut: trim.getState,
           };
-          await stepToMessage(controls, topic, direction, running);
+          await stepToMessage(controls, by, direction, running);
         })
         .catch((error: unknown) => {
-          log.warn(`Could not step on ${topic}`, error);
+          log.warn(`Could not step on ${typeof by === "string" ? by : by.label}`, error);
         })
         .finally(() => {
           running.count--;

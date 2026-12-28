@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import { parseMessagePath } from "@digitalis/message-path";
@@ -38,6 +38,8 @@ export function useDecodedMessageRange(
   changesPaths: readonly string[] = NO_PATHS,
   /** Paths whose every match is kept when they match several values (see keepItems). */
   itemsPaths: readonly string[] = NO_PATHS,
+  /** Set to the paths that are read to the end; the others may still get earlier and later samples. */
+  loadedPathsRef?: RefObject<Set<string>>,
 ): PathSamplesByPath[] {
   const subscribeMessageRange = useSubscribeMessageRange();
   const changesPathsRef = useLatest(changesPaths);
@@ -122,6 +124,7 @@ export function useDecodedMessageRange(
         subs.delete(topic);
         for (const path of sub.paths) {
           delete acc[path];
+          loadedPathsRef?.current.delete(path);
         }
         removed = true;
       }
@@ -139,6 +142,7 @@ export function useDecodedMessageRange(
           // A new iterator replaces the topic's data (e.g. an edited user script).
           for (const path of request.paths) {
             acc[path] = new PathSampleColumns(MAX_SAMPLES_PER_PATH);
+            loadedPathsRef?.current.delete(path);
           }
           publish();
           // History before what `acc` has (read around the playhead first) is collected per window
@@ -184,6 +188,9 @@ export function useDecodedMessageRange(
             },
           );
           if (done) {
+            for (const path of request.paths) {
+              loadedPathsRef?.current.add(path);
+            }
             publish();
           }
         },
@@ -204,6 +211,7 @@ export function useDecodedMessageRange(
     changesPathsRef,
     decodeRef,
     itemsPathsRef,
+    loadedPathsRef,
     pathsRef,
     requestByTopic,
     subscribeMessageRange,

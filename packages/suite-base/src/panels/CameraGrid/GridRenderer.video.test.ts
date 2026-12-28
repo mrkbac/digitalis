@@ -89,6 +89,7 @@ it("keeps decoding a hidden video tile, so a stream without new keyframes isn't 
   const elements = {
     canvas,
     timestamp: document.createElement("div"),
+    timeDifference: document.createElement("div"),
     status: document.createElement("div"),
   };
   renderer.attach("/video", elements, makeTile("/video"));

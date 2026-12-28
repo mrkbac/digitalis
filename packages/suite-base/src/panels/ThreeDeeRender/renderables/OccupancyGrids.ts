@@ -70,6 +70,11 @@ export class OccupancyGridRenderable extends Renderable<OccupancyGridUserData> {
   public override details(): Record<string, RosValue> {
     return this.userData.occupancyGrid;
   }
+
+  /** A corner of the grid */
+  public override partPose(): "origin" {
+    return "origin";
+  }
 }
 
 export class OccupancyGrids extends SceneExtension<OccupancyGridRenderable> {

@@ -102,6 +102,16 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Find out why an object is in the wrong place",
+      intro: "See every transform and recorded sample behind its position.",
+      steps: [
+        "Click **Inspect objects**.",
+        "Select the object in the scene.",
+        "Open **Placement**.",
+        "Open a transform to see its samples and their times.",
+      ],
+    },
+    {
       title: "Measure a distance",
       intro: "Check how far apart two things are in the scene.",
       steps: [

@@ -7,6 +7,7 @@
 
 import * as THREE from "three";
 
+import { recordLookup } from "./placement";
 import { TransformTree, makePose, Pose, AnyFrameId } from "./transforms";
 
 const tempPose = makePose();
@@ -27,6 +28,7 @@ export function updatePose(
   const poseApplied = Boolean(
     transformTree.apply(tempPose, pose, renderFrameId, fixedFrameId, srcFrameId, dstTime, srcTime),
   );
+  recordLookup(renderable, pose, renderFrameId, fixedFrameId, srcFrameId, dstTime, srcTime);
   renderable.visible = poseApplied;
   if (poseApplied) {
     const p = tempPose.position;
