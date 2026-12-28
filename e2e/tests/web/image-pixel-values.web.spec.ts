@@ -135,7 +135,8 @@ test.describe("on a desktop", { tag: "@smoke" }, () => {
     expect((await readDepth(page)) % 10_000).toBe(depthAt(70, 50, 0));
     expect(await page.getByTestId("pixel-readout").boundingBox()).toEqual(before);
 
-    // And Escape closes it
+    // And Escape over the image closes it
+    await page.mouse.move(at(20, 10).x, at(20, 10).y);
     await page.keyboard.press("Escape");
     await expect(readout).toBeHidden();
   });
@@ -192,8 +193,11 @@ test.describe("on a phone", { tag: "@smoke" }, () => {
     await expect(async () => {
       await page.keyboard.press("Escape"); // the menu of an image that was still loading
       await touch(at(30, 40), [{ type: "touchStart" }]);
-      await expect(item).toBeVisible({ timeout: 2000 });
-      await touch(at(30, 40), [{ type: "touchEnd" }]);
+      try {
+        await expect(item).toBeVisible({ timeout: 2000 });
+      } finally {
+        await touch(at(30, 40), [{ type: "touchEnd" }]);
+      }
       await item.tap({ timeout: 1000 });
       await expect(position).toHaveText("x 30 y 40", { timeout: 500 });
     }).toPass({ intervals: [1000] });

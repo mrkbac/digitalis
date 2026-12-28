@@ -130,7 +130,15 @@ export function PixelReadout({
       );
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (findShortcut(IMAGE_SHORTCUTS, event)?.id === "image.stopReadingPixel") {
+      const target = event.target as HTMLElement | null;
+      if (
+        // Only the panel under the pointer reacts, and not while typing somewhere
+        renderer.gl.domElement.parentElement?.matches(":hover") === true &&
+        target?.tagName !== "INPUT" &&
+        target?.tagName !== "TEXTAREA" &&
+        target?.isContentEditable !== true &&
+        findShortcut(IMAGE_SHORTCUTS, event)?.id === "image.stopReadingPixel"
+      ) {
         onClose();
       }
     };

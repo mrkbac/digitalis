@@ -31,6 +31,11 @@ function setup(value: PixelValue = { type: "number", value: 1234, encoding: "16U
     getImageMode: () => imageMode,
     ownerWindow: window,
   }) as unknown as Renderer;
+  const panel = document.createElement("div");
+  const isHovered = vi.spyOn(panel, "matches").mockReturnValue(true);
+  Object.assign(renderer, {
+    gl: { domElement: panel.appendChild(document.createElement("canvas")) },
+  });
   const onClose = vi.fn();
   render(
     <ThemeProvider isDark>
@@ -41,6 +46,7 @@ function setup(value: PixelValue = { type: "number", value: 1234, encoding: "16U
     state,
     imageMode,
     onClose,
+    isHovered,
     frame: () => {
       act(() => {
         events.emit("endFrame", 0n, renderer);
@@ -85,11 +91,19 @@ describe("<PixelReadout />", () => {
     expect(value()).toBe("59   ");
   });
 
-  it("closes with its button and with Escape only", () => {
-    const { onClose } = setup();
-    fireEvent.keyDown(window, { key: "a" });
+  it("closes with its button and with Escape over its panel", () => {
+    const { onClose, isHovered } = setup();
+    const input = document.body.appendChild(document.createElement("input"));
+    onTestFinished(() => {
+      input.remove();
+    });
+    fireEvent.keyDown(document.body, { key: "a" });
+    fireEvent.keyDown(input, { key: "Escape" });
+    isHovered.mockReturnValueOnce(false);
+    fireEvent.keyDown(document.body, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.keyDown(window, { key: "Escape" });
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Stop reading this pixel" }));
     expect(onClose).toHaveBeenCalledTimes(2);
