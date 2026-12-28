@@ -15,28 +15,53 @@
 //   You may not use this file except in compliance with the License.
 
 /**
+ * What a chroma sample (0..255, centered on 128) adds to or subtracts from the luma value.
  * Adapted from:
  * https://github.com/ros2/rviz/blob/e8838720e57b56cc0d50e05b00b28bee3c5dc9ee/rviz_default_plugins/src/rviz_default_plugins/displays/image/ros_image_texture.cpp#L332
  */
-function yuvToRGBA8(
-  y1: number,
-  u: number,
-  y2: number,
-  v: number,
-  c: number,
+const chromaTable = (factor: number) =>
+  Int16Array.from({ length: 256 }, (_v, i) => Math.trunc((factor * (i - 128)) / 1000));
+const V_TO_RED = chromaTable(1403);
+const U_TO_GREEN = chromaTable(344);
+const V_TO_GREEN = chromaTable(714);
+const U_TO_BLUE = chromaTable(1770);
+
+/** Decodes 4:2:2 images: 4 bytes hold 2 pixels, `offsets` tells where each sample sits in them. */
+function decodeYUV422(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  step: number,
+  offsets: { y1: number; u: number; y2: number; v: number },
   output: Uint8ClampedArray,
 ): void {
-  // rgba
-  output[c] = y1 + Math.trunc((1403 * v) / 1000);
-  output[c + 1] = y1 - Math.trunc((344 * u) / 1000) - Math.trunc((714 * v) / 1000);
-  output[c + 2] = y1 + Math.trunc((1770 * u) / 1000);
-  output[c + 3] = 255;
+  const { y1: y1Offset, u: uOffset, y2: y2Offset, v: vOffset } = offsets;
+  for (let row = 0; row < height; row++) {
+    let inIdx = row * step;
+    let outIdx = row * width * 4;
+    for (let col = 0; col < width; col += 2) {
+      const y1 = data[inIdx + y1Offset]!;
+      const u = data[inIdx + uOffset]!;
+      const y2 = data[inIdx + y2Offset]!;
+      const v = data[inIdx + vOffset]!;
+      const red = V_TO_RED[v]!;
+      const green = U_TO_GREEN[u]! + V_TO_GREEN[v]!;
+      const blue = U_TO_BLUE[u]!;
 
-  // rgba
-  output[c + 4] = y2 + Math.trunc((1403 * v) / 1000);
-  output[c + 5] = y2 - Math.trunc((344 * u) / 1000) - Math.trunc((714 * v) / 1000);
-  output[c + 6] = y2 + Math.trunc((1770 * u) / 1000);
-  output[c + 7] = 255;
+      output[outIdx] = y1 + red;
+      output[outIdx + 1] = y1 - green;
+      output[outIdx + 2] = y1 + blue;
+      output[outIdx + 3] = 255;
+
+      output[outIdx + 4] = y2 + red;
+      output[outIdx + 5] = y2 - green;
+      output[outIdx + 6] = y2 + blue;
+      output[outIdx + 7] = 255;
+
+      inIdx += 4;
+      outIdx += 8;
+    }
+  }
 }
 
 export function decodeUYVY(
@@ -49,21 +74,7 @@ export function decodeUYVY(
   if (step < width * 2) {
     throw new Error(`UYVY image row step (${step}) must be at least 2*width (${width * 2})`);
   }
-  let outIdx = 0;
-
-  // populate 2 pixels at a time
-  for (let row = 0; row < height; row++) {
-    const rowStart = row * step;
-    for (let col = 0; col < width; col += 2) {
-      const off = rowStart + col * 2;
-      const u = uyvy[off]! - 128;
-      const y1 = uyvy[off + 1]!;
-      const v = uyvy[off + 2]! - 128;
-      const y2 = uyvy[off + 3]!;
-      yuvToRGBA8(y1, u, y2, v, outIdx, output);
-      outIdx += 8;
-    }
-  }
+  decodeYUV422(uyvy, width, height, step, { u: 0, y1: 1, v: 2, y2: 3 }, output);
 }
 
 export function decodeYUYV(
@@ -76,21 +87,7 @@ export function decodeYUYV(
   if (step < width * 2) {
     throw new Error(`YUYV image row step (${step}) must be at least 2*width (${width * 2})`);
   }
-  let outIdx = 0;
-
-  // populate 2 pixels at a time
-  for (let row = 0; row < height; row++) {
-    const rowStart = row * step;
-    for (let col = 0; col < width; col += 2) {
-      const off = rowStart + col * 2;
-      const y1 = yuyv[off]!;
-      const u = yuyv[off + 1]! - 128;
-      const y2 = yuyv[off + 2]!;
-      const v = yuyv[off + 3]! - 128;
-      yuvToRGBA8(y1, u, y2, v, outIdx, output);
-      outIdx += 8;
-    }
-  }
+  decodeYUV422(yuyv, width, height, step, { y1: 0, u: 1, y2: 2, v: 3 }, output);
 }
 
 /**
@@ -136,11 +133,11 @@ export function decodeYUV420(
     for (let col = 0; col < width; col++) {
       const chromaOff = chromaRow + (col >> 1) * chromaPixelStride;
       const y = data[yRow + col]!;
-      const u = data[uStart + chromaOff]! - 128;
-      const v = data[vStart + chromaOff]! - 128;
-      output[outIdx++] = y + Math.trunc((1403 * v) / 1000);
-      output[outIdx++] = y - Math.trunc((344 * u) / 1000) - Math.trunc((714 * v) / 1000);
-      output[outIdx++] = y + Math.trunc((1770 * u) / 1000);
+      const u = data[uStart + chromaOff]!;
+      const v = data[vStart + chromaOff]!;
+      output[outIdx++] = y + V_TO_RED[v]!;
+      output[outIdx++] = y - U_TO_GREEN[u]! - V_TO_GREEN[v]!;
+      output[outIdx++] = y + U_TO_BLUE[u]!;
       output[outIdx++] = 255;
     }
   }
@@ -184,22 +181,13 @@ export function decodeRGBA8(
   if (step < width * 4) {
     throw new Error(`RGBA8 image row step (${step}) must be at least 4*width (${width * 4})`);
   }
-  let outIdx = 0;
-
-  for (let row = 0; row < height; row++) {
-    const rowStart = row * step;
-    for (let col = 0; col < width; col++) {
-      const inIdx = rowStart + col * 4;
-      const r = rgba[inIdx]!;
-      const g = rgba[inIdx + 1]!;
-      const b = rgba[inIdx + 2]!;
-      const a = rgba[inIdx + 3]!;
-
-      output[outIdx++] = r;
-      output[outIdx++] = g;
-      output[outIdx++] = b;
-      output[outIdx++] = a;
-    }
+  // Rows missing from `rgba` stay blank and rows beyond `output` are dropped: set() would throw
+  const rowBytes = width * 4;
+  for (let row = 0; row < height && row * rowBytes < output.length; row++) {
+    const inStart = row * step;
+    const outStart = row * rowBytes;
+    const count = Math.min(rowBytes, output.length - outStart);
+    output.set(rgba.subarray(inStart, inStart + count), outStart);
   }
 }
 
@@ -368,30 +356,34 @@ export function decodeMono16(
   if (maxValue === minValue) {
     maxValue = minValue + 1;
   }
-  const converter = options?.colorConverter;
+  const converter =
+    options?.colorConverter ??
+    ((value: number) => {
+      const level = (value - minValue) / (maxValue - minValue);
+      return { r: level, g: level, b: level };
+    });
+
+  // Convert each distinct value once instead of per pixel. A color is never 0 here (alpha is 255),
+  // so 0 marks the values not seen yet.
+  const colors = new Uint32Array(65536);
+  const rgba = new Uint8ClampedArray([0, 0, 0, 255]);
+  const packedRgba = new Uint32Array(rgba.buffer);
+  const pixels = new Uint32Array(output.buffer, output.byteOffset, output.length >> 2);
 
   let outIdx = 0;
   for (let row = 0; row < height; row++) {
     const rowStart = row * step;
     for (let col = 0; col < width; col++) {
-      let val = view.getUint16(rowStart + col * 2, !is_bigendian);
-
-      if (converter) {
-        const { r, g, b } = converter(val);
-
-        output[outIdx++] = r * 255;
-        output[outIdx++] = g * 255;
-        output[outIdx++] = b * 255;
-      } else {
-        // 0 - 1.0
-        val = (val - minValue) / (maxValue - minValue);
-        val *= 255;
-
-        output[outIdx++] = val;
-        output[outIdx++] = val;
-        output[outIdx++] = val;
+      const value = view.getUint16(rowStart + col * 2, !is_bigendian);
+      let color = colors[value]!;
+      if (color === 0) {
+        const { r, g, b } = converter(value);
+        rgba[0] = r * 255;
+        rgba[1] = g * 255;
+        rgba[2] = b * 255;
+        color = colors[value] = packedRgba[0]!;
       }
-      output[outIdx++] = 255;
+      pixels[outIdx++] = color;
     }
   }
 }

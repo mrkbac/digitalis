@@ -395,6 +395,30 @@ describe("decodeMono16", () => {
   });
 });
 
+describe("decodeMono16 with a color converter", () => {
+  it("colors every pixel but converts each distinct value only once", () => {
+    const colorConverter = vi.fn((value: number) => ({ r: value / 1000, g: 0.2, b: 2, a: 0 }));
+    const output = new Uint8ClampedArray(4 * 4);
+    decodeMono16(
+      // Big endian: 1000, 0, 1000, 200
+      new Uint8Array([0x03, 0xe8, 0, 0, 0x03, 0xe8, 0, 200]),
+      2,
+      2,
+      4,
+      /*is_bigendian=*/ true,
+      output,
+      { colorConverter },
+    );
+    expect(output).toEqual(
+      new Uint8ClampedArray([
+        ...[255, 51, 255, 255, 0, 51, 255, 255],
+        ...[255, 51, 255, 255, 51, 51, 255, 255],
+      ]),
+    );
+    expect(colorConverter.mock.calls).toEqual([[1000], [0], [200]]);
+  });
+});
+
 describe("decodeFloat1c", () => {
   it("supports row step", () => {
     const width = 4;
@@ -496,6 +520,36 @@ describe("decodeUYVY", () => {
     expect(() => {
       decodeUYVY(new Uint8Array([]), width, height, step + 1, new Uint8ClampedArray([]));
     }).not.toThrow();
+  });
+});
+
+describe("YUV conversion", () => {
+  it("matches the rviz formula for every chroma pair", () => {
+    // rviz ros_image_texture.cpp, integer math that truncates towards zero
+    const y = 120;
+    const data = new Uint8Array(256 * 256 * 4);
+    const expected = new Uint8ClampedArray(256 * 256 * 8);
+    for (let i = 0; i < 256 * 256; i++) {
+      const [u, v] = [i & 255, i >> 8];
+      data.set([u, y, v, y], i * 4);
+      const red = y + Math.trunc((1403 * (v - 128)) / 1000);
+      const green = y - Math.trunc((344 * (u - 128)) / 1000) - Math.trunc((714 * (v - 128)) / 1000);
+      const blue = y + Math.trunc((1770 * (u - 128)) / 1000);
+      expected.set([red, green, blue, 255, red, green, blue, 255], i * 8);
+    }
+    const output = new Uint8ClampedArray(expected.length);
+    decodeUYVY(data, 512, 256, 1024, output);
+    expect(output.findIndex((value, i) => value !== expected[i])).toBe(-1);
+  });
+
+  it("keeps rows aligned for an odd width", () => {
+    // The fourth pixel of each row is padding; neutral chroma makes every pixel gray
+    const output = new Uint8ClampedArray(3 * 2 * 4);
+    const rows = [...[128, 1, 128, 2, 128, 3, 128, 0], ...[128, 4, 128, 5, 128, 6, 128, 0]];
+    decodeUYVY(new Uint8Array(rows), 3, 2, 8, output);
+    expect(output.filter((_v, i) => i % 4 === 0)).toEqual(
+      new Uint8ClampedArray([1, 2, 3, 4, 5, 6]),
+    );
   });
 });
 
