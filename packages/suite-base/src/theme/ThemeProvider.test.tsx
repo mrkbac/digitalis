@@ -165,3 +165,21 @@ it("gives a separate root its own theme inside its owning document", () => {
   unmount();
   iframe.remove();
 });
+
+// Panels get the color scheme after their first render, and may have filled the DOM by then
+it("ThemeProvider keeps the elements inside when a nested theme changes", () => {
+  const content = (scheme: "light" | "dark") => (
+    <ThemeProvider isDark>
+      <ThemeProvider isDark={scheme === "dark"}>
+        <div data-testid="content" />
+      </ThemeProvider>
+    </ThemeProvider>
+  );
+  const { getByTestId, rerender } = render(content("light"));
+  const element = getByTestId("content");
+  expect(element.closest("[data-color-mode]")?.getAttribute("data-color-mode")).toBe("light");
+
+  rerender(content("dark"));
+  expect(getByTestId("content")).toBe(element);
+  expect(element.closest("[data-color-mode]")?.getAttribute("data-color-mode")).toBe("dark");
+});

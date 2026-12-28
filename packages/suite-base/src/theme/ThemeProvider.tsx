@@ -127,12 +127,14 @@ export default function ThemeProvider({
     <ThemeDocumentContext.Provider value={ownerDocument}>
       <ThemeContextProvider value={theme}>
         <PopupPlaceProvider value={popupPlace}>
-          {isNested ? (
+          {ownsDocument ? (
+            children
+          ) : (
+            // Also where the theme is the outer one: a wrapper that comes and goes with the theme
+            // would throw away the elements inside
             <div data-color-mode={theme.name} style={{ display: "contents" }}>
               {children}
             </div>
-          ) : (
-            children
           )}
         </PopupPlaceProvider>
       </ThemeContextProvider>

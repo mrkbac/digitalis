@@ -28,7 +28,7 @@ export const OneError: StoryObj = {
       showToast("Something bad happened", { variant: "error", persist: true });
     }, []);
 
-    return <Toasts />;
+    return <></>;
   },
 };
 
@@ -38,7 +38,7 @@ export const OneWarning: StoryObj = {
       showToast("This is the final countdown", { variant: "warning", persist: true });
     }, []);
 
-    return <Toasts />;
+    return <></>;
   },
 };
 
@@ -48,7 +48,7 @@ export const OneInfo: StoryObj = {
       showToast("This is the final countdown", { variant: "info", persist: true });
     }, []);
 
-    return <Toasts />;
+    return <></>;
   },
 };
 
@@ -62,7 +62,7 @@ export const MultipleMessages: StoryObj = {
       showToast("Something happened 2", { variant: "info", persist: true });
     }, []);
 
-    return <Toasts />;
+    return <></>;
   },
 };
 

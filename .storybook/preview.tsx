@@ -12,12 +12,12 @@ import { Condvar } from "@digitalis/den/async";
 import CssBaseline from "@digitalis/suite-base/components/CssBaseline";
 import GlobalCss from "@digitalis/suite-base/components/GlobalCss";
 import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
-import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import { initI18n } from "@digitalis/suite-base/i18n";
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
 import ReadySignalContext from "@digitalis/suite-base/stories/ReadySignalContext";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Toasts } from "@digitalis/suite-base/ui/Toasts";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
 
@@ -79,7 +79,6 @@ function StudioContextProviders({
     /* eslint-disable react/jsx-key */
     <AppConfigurationContext.Provider value={appConfiguration} />,
     <ReadySignalContext.Provider value={readySignal} />,
-    <StudioToastProvider />,
     <TimelineInteractionStateProvider />,
     /* eslint-enable react/jsx-key */
   ];
@@ -99,6 +98,7 @@ function StudioContextProviders({
         // per color scheme.
         <ThemeProvider isDark={colorScheme === "dark" || colorScheme.startsWith("both")}>
           <GlobalCss />
+          <Toasts />
         </ThemeProvider>
       }
 
