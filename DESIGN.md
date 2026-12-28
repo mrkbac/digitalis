@@ -137,6 +137,14 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 - What moves with playback moves by `translate` in a layer of its own (`PlayheadRail`), never by `left` or `width`.
 - A box that scrolls has no rounded corners of its own: round the box around it. Otherwise it is masked again in every frame.
 
+## The 3D scene
+
+- What the panel adds itself (grid, frame lines, names) is gray and thin. Color belongs to the data.
+- Intensity colors span the typical values, so that a few bright reflectors don't darken the rest. Other fields show their full range.
+- Depth comes from shading along edges between points, never from changing a point's position or size.
+- Names keep one size on screen. A name that would cover another is hidden.
+- A new default applies only where a layout holds no value of its own.
+
 ## Which component
 
 | To                                       | Use                                         | Not                         |
