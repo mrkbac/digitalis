@@ -244,6 +244,8 @@ describe("prepareVideoFrame", () => {
     // THEN it is a delta frame whose parameter sets have been stripped, leaving only the slice
     expect(preparedFrame.type).toBe("delta");
     expect(preparedFrame.data).toEqual(new Uint8Array(H265FrameBuilder.slice(1, H265SliceType.P)));
+    // AND it brings no decoder config that could replace the keyframe's
+    expect(preparedFrame.decoderConfig).toBeUndefined();
   });
 
   it("should return detailed diagnostics for unsupported h265 bitstreams", () => {
@@ -373,6 +375,20 @@ describe("decodeRawImage", () => {
     expect(output[4]).toBeGreaterThan(0);
     expect(output[6]).toBeGreaterThan(0);
     expect(Array.from(output.slice(8, 12))).toEqual([0, 0, 255, 255]);
+  });
+
+  it.each(["yuyv", "mono8"])("reads signed bytes as unsigned for %s images", (encoding) => {
+    const bytes = new Uint8Array([200, 200, 100, 220]);
+    const decode = (data: Uint8Array | Int8Array) => {
+      const output = new Uint8ClampedArray(2 * 4);
+      decodeRawImage(
+        createMockROSImage({ encoding, width: 2, height: 1, step: 4, data: data as Int8Array }),
+        {},
+        output,
+      );
+      return Array.from(output);
+    };
+    expect(decode(new Int8Array(bytes.buffer))).toEqual(decode(bytes));
   });
 
   it.each(["flat", "rgba-fields"] as const)(
