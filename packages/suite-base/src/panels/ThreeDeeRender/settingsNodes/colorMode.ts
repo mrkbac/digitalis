@@ -13,12 +13,22 @@ export const NEEDS_MIN_MAX = ["gradient", "colormap"];
 
 export const colorFieldComputedPrefix = "_auto_";
 
+const COLOR_MAP_OPTIONS = [
+  { label: "Turbo", value: "turbo" },
+  { label: "Viridis", value: "viridis" },
+  { label: "Plasma", value: "plasma" },
+  { label: "Gray", value: "gray" },
+  { label: "Rainbow", value: "rainbow" },
+] as const;
+
+export type ColorMap = (typeof COLOR_MAP_OPTIONS)[number]["value"];
+
 export interface ColorModeSettings {
   colorMode: "flat" | "gradient" | "colormap" | "rgb" | "rgba" | "rgba-fields";
   flatColor: string;
   colorField?: string;
   gradient: [string, string];
-  colorMap: "turbo" | "rainbow";
+  colorMap: ColorMap;
   explicitAlpha: number;
   minValue?: number;
   maxValue?: number;
@@ -175,10 +185,7 @@ export function colorModeSettingsFields<Settings extends ColorModeSettings & Bas
           label: t("threeDee:colorModeColorMap"),
           help: t("threeDee:colorMapHelp"),
           input: "select",
-          options: [
-            { label: "Turbo", value: "turbo" },
-            { label: "Rainbow", value: "rainbow" },
-          ],
+          options: [...COLOR_MAP_OPTIONS],
           value: colorMap,
         };
         break;

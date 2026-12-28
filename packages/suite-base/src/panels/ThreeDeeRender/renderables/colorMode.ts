@@ -9,10 +9,12 @@ import * as THREE from "three";
 
 import { rgbaGradient, rgbaToLinear, SRGBToLinear, stringToRgba } from "../color";
 import type { ColorRGBA } from "../ros";
+import { COLOR_MAP_POLYNOMIALS } from "./colorMapPolynomials";
 import {
   bestColorByField,
   type ColorModeSettings,
   hasSeparateRgbaFields,
+  type ColorMap,
 } from "../settingsNodes/colorMode";
 
 export type ColorConverter = (output: ColorRGBA, colorValue: number) => void;
@@ -79,21 +81,15 @@ export function getColorConverter<
     }
     case "colormap": {
       const valueDelta = Math.max(maxValue - minValue, Number.EPSILON);
-      switch (settings.colorMap) {
-        case "turbo":
-          return (output: ColorRGBA, colorValue: number) => {
-            const frac = Math.max(0, Math.min((colorValue - minValue) / valueDelta, 1));
-            turboLinearCached(output, frac);
-            output.a = settings.explicitAlpha;
-          };
-        case "rainbow":
-          return (output: ColorRGBA, colorValue: number) => {
-            const frac = Math.max(0, Math.min((colorValue - minValue) / valueDelta, 1));
-            rainbowLinear(output, frac);
-            output.a = settings.explicitAlpha;
-          };
-      }
-      throw new Error(`Unrecognized color map: ${settings.colorMap}`);
+      const lookup = colorMapLookup(settings.colorMap);
+      return (output: ColorRGBA, colorValue: number) => {
+        const frac = Math.max(0, Math.min((colorValue - minValue) / valueDelta, 1));
+        const offset = Math.trunc(frac * (COLOR_MAP_LOOKUP_SIZE - 1)) * 3;
+        output.r = lookup[offset]!;
+        output.g = lookup[offset + 1]!;
+        output.b = lookup[offset + 2]!;
+        output.a = settings.explicitAlpha;
+      };
     }
     case "rgb":
       return (output: ColorRGBA, colorValue: number) => {
@@ -173,30 +169,60 @@ function turboLinear(output: ColorRGBA, pct: number): void {
   output.a = 1;
 }
 
-// A lookup table for the turbo() function
-let TurboLookup: Float32Array | undefined;
-const TURBO_LOOKUP_SIZE = 65535;
-
-// Builds a one-time lookup table for the turbo() function then uses it to
-// convert `pct` to a color
-function turboLinearCached(output: ColorRGBA, pct: number): void {
-  if (!TurboLookup) {
-    TurboLookup = new Float32Array(TURBO_LOOKUP_SIZE * 3);
-    const tempColor = { r: 0, g: 0, b: 0, a: 0 };
-    for (let i = 0; i < TURBO_LOOKUP_SIZE; i++) {
-      turboLinear(tempColor, i / (TURBO_LOOKUP_SIZE - 1));
-      const offset = i * 3;
-      TurboLookup[offset + 0] = tempColor.r;
-      TurboLookup[offset + 1] = tempColor.g;
-      TurboLookup[offset + 2] = tempColor.b;
-    }
+function polynomialLinear(output: ColorRGBA, pct: number, map: "viridis" | "plasma"): void {
+  output.r = output.g = output.b = 0;
+  const terms = COLOR_MAP_POLYNOMIALS[map];
+  for (let i = terms.length - 1; i >= 0; i--) {
+    const [r, g, b] = terms[i]!;
+    output.r = output.r * pct + r;
+    output.g = output.g * pct + g;
+    output.b = output.b * pct + b;
   }
-
-  const offset = Math.trunc(pct * (TURBO_LOOKUP_SIZE - 1)) * 3;
-  output.r = TurboLookup[offset + 0]!;
-  output.g = TurboLookup[offset + 1]!;
-  output.b = TurboLookup[offset + 2]!;
+  output.r = SRGBToLinear(THREE.MathUtils.clamp(output.r, 0, 1));
+  output.g = SRGBToLinear(THREE.MathUtils.clamp(output.g, 0, 1));
+  output.b = SRGBToLinear(THREE.MathUtils.clamp(output.b, 0, 1));
   output.a = 1;
+}
+
+/** Writes the linear color at `pct` (0 to 1) of a color map */
+function colorMapLinear(output: ColorRGBA, pct: number, map: ColorMap): void {
+  switch (map) {
+    case "turbo":
+      turboLinear(output, pct);
+      return;
+    case "rainbow":
+      rainbowLinear(output, pct);
+      return;
+    case "viridis":
+    case "plasma":
+      polynomialLinear(output, pct, map);
+      return;
+    case "gray":
+      output.r = output.g = output.b = SRGBToLinear(pct);
+      output.a = 1;
+      return;
+  }
+  throw new Error(`Unrecognized color map: ${map as string}`);
+}
+
+const COLOR_MAP_LOOKUP_SIZE = 65535;
+const colorMapLookups = new Map<ColorMap, Float32Array>();
+
+/** The linear RGB colors of a map from its start to its end, computed once */
+function colorMapLookup(map: ColorMap): Float32Array {
+  let lookup = colorMapLookups.get(map);
+  if (!lookup) {
+    lookup = new Float32Array(COLOR_MAP_LOOKUP_SIZE * 3);
+    const color = { r: 0, g: 0, b: 0, a: 0 };
+    for (let i = 0; i < COLOR_MAP_LOOKUP_SIZE; i++) {
+      colorMapLinear(color, i / (COLOR_MAP_LOOKUP_SIZE - 1), map);
+      lookup[i * 3] = color.r;
+      lookup[i * 3 + 1] = color.g;
+      lookup[i * 3 + 2] = color.b;
+    }
+    colorMapLookups.set(map, lookup);
+  }
+  return lookup;
 }
 
 /**

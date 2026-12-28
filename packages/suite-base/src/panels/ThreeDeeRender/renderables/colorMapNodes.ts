@@ -19,6 +19,8 @@ import {
 } from "three/tsl";
 import type * as THREE from "three/webgpu";
 
+import { COLOR_MAP_POLYNOMIALS } from "./colorMapPolynomials";
+
 /** Turbo color map, linear RGB; matches `turboLinear` in colorMode.ts */
 export const turboLinear = Fn(([pct]: [THREE.Node<"float">]) => {
   // adapted from https://gist.github.com/mikhailov-work/0d177465a8151eb6ede1768d51d476c7
@@ -58,3 +60,22 @@ export const rainbowLinear = Fn(([pct]: [THREE.Node<"float">]) => {
     ),
   ) as THREE.Node<"vec3">;
 });
+
+function polynomialLinear(map: keyof typeof COLOR_MAP_POLYNOMIALS) {
+  return Fn(([pct]: [THREE.Node<"float">]) => {
+    const srgb = COLOR_MAP_POLYNOMIALS[map].reduceRight<THREE.Node<"vec3">>(
+      (sum, [r, g, b]) => sum.mul(pct).add(vec3(r, g, b)),
+      vec3(0),
+    );
+    return sRGBTransferEOTF(clamp(srgb, 0, 1)) as THREE.Node<"vec3">;
+  });
+}
+
+/** Linear RGB; match `polynomialLinear` in colorMode.ts */
+export const viridisLinear = polynomialLinear("viridis");
+export const plasmaLinear = polynomialLinear("plasma");
+
+/** Black to white in even sRGB steps, linear RGB */
+export const grayLinear = Fn(
+  ([pct]: [THREE.Node<"float">]) => sRGBTransferEOTF(vec3(pct)) as THREE.Node<"vec3">,
+);

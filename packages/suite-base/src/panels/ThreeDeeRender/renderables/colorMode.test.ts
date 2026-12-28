@@ -1,7 +1,41 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { typicalRange } from "./colorMode";
+import * as THREE from "three";
+
+import { getColorConverter, typicalRange } from "./colorMode";
+
+describe("color maps", () => {
+  // The first, middle and last color in Matplotlib
+  it.each([
+    ["viridis", ["#440154", "#21918c", "#fde725"]],
+    ["plasma", ["#0d0887", "#cc4778", "#f0f921"]],
+    ["gray", ["#000000", "#808080", "#ffffff"]],
+  ] as const)("draws %s", (colorMap, expected) => {
+    const convert = getColorConverter(
+      {
+        colorMode: "colormap",
+        colorMap,
+        explicitAlpha: 0.5,
+        flatColor: "",
+        gradient: ["", ""],
+      },
+      10,
+      30,
+    );
+    expected.forEach((hex, i) => {
+      const color = { r: 0, g: 0, b: 0, a: 0 };
+      convert(color, 10 + i * 10);
+      expect(color.a).toBe(0.5);
+      const drawn = new THREE.Color(color.r, color.g, color.b).convertLinearToSRGB();
+      const wanted = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
+      for (const channel of ["r", "g", "b"] as const) {
+        // The maps are fits, within 5 of 255 steps
+        expect(Math.abs(drawn[channel] - wanted[channel])).toBeLessThan(5 / 255);
+      }
+    });
+  });
+});
 
 describe("typicalRange", () => {
   it("ignores a few extreme values", () => {
