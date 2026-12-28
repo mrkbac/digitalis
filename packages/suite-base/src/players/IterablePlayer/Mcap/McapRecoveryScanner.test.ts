@@ -218,6 +218,30 @@ describe("McapRecoveryScanner", () => {
     expect(recoveryAlert(scanner).tip).toMatch(/1 corrupt record/);
   });
 
+  it("reads a chunk that has bytes after its records", async () => {
+    // Given
+    const full = await makeMcap({ finish: false });
+    const { chunkStartOffset, chunkLength } = (
+      await chunkIndexes(await makeMcap({ finish: true }))
+    )[0]!;
+    const end = Number(chunkStartOffset + chunkLength);
+    const bytes = new Uint8Array([...full.slice(0, end), 0, 0, 0, ...full.slice(end)]);
+    // The record's length, after its opcode
+    new DataView(bytes.buffer).setBigUint64(
+      Number(chunkStartOffset) + 1,
+      chunkLength - 9n + 3n,
+      true,
+    );
+
+    // When
+    const scanner = await scan(bytes);
+
+    // Then
+    expect(await readValues(scanner.toReadable(readableOf(bytes), new ChunkCache()))).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+  });
+
   it("stops at garbage after the last valid record", async () => {
     // Given
     const valid = await makeMcap({ finish: false });

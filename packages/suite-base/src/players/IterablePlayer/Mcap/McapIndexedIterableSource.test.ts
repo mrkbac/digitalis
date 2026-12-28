@@ -158,6 +158,38 @@ describe("McapIndexedIterableSource", () => {
     ]);
   });
 
+  it("opens a recording with a damaged metadata record and skips only that record", async () => {
+    // Given three metadata records, one with a broken string length and one indexed past the end
+    const tempBuffer = new TempBuffer();
+    const writer = new McapWriter({ writable: tempBuffer });
+    await writer.start({ library: "", profile: "" });
+    for (const name of ["good", "broken", "outside"]) {
+      await writer.addMetadata({ name, metadata: new Map([["key", "value"]]) });
+    }
+    await writer.end();
+    const bytes = tempBuffer.get().slice();
+    const reader = await McapIndexedReader.Initialize({
+      readable: new BlobReadable(new Blob([bytes])),
+    });
+    const broken = reader.metadataIndexes[1];
+    // After the opcode and the record length comes the length of the name
+    new DataView(bytes.buffer).setUint32(Number(broken!.offset) + 9, 0xffff, true);
+    const damaged = await McapIndexedReader.Initialize({
+      readable: new BlobReadable(new Blob([bytes])),
+    });
+    damaged.metadataIndexes[2]!.offset = BigInt(bytes.byteLength);
+
+    // When
+    const { metadata, alerts } = await new McapIndexedIterableSource(damaged).initialize();
+
+    // Then
+    expect(metadata).toEqual([{ name: "good", metadata: { key: "value" } }]);
+    expect(alerts.map((alert) => alert.message)).toEqual([
+      'Metadata "broken" of this file is damaged and was skipped.',
+      'Metadata "outside" of this file is damaged and was skipped.',
+    ]);
+  });
+
   it("returns an empty array when no metadata is on the file", async () => {
     const tempBuffer = new TempBuffer();
 

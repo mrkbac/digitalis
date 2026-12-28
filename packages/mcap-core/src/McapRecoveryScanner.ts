@@ -342,13 +342,17 @@ export class McapRecoveryScanner {
     if (
       compressionLength < 0 ||
       chunkView.getUint8(0) !== Opcode.CHUNK ||
-      recordsAt > bytes.byteLength ||
-      BigInt(recordsAt) + chunkView.getBigUint64(recordsAt - 8, true) !== chunkIndex.chunkLength
+      recordsAt > bytes.byteLength
     ) {
       throw changed();
     }
+    const recordsEnd = recordsAt + Number(chunkView.getBigUint64(recordsAt - 8, true));
+    // A record may have bytes after its last field; the scan accepts them too (see parseRecord)
+    if (recordsEnd > bytes.byteLength) {
+      throw changed();
+    }
     const compression = new TextDecoder().decode(bytes.subarray(41, 41 + compressionLength));
-    const compressed = bytes.subarray(recordsAt);
+    const compressed = bytes.subarray(recordsAt, recordsEnd);
     const records = decompress(
       this.#decompressHandlers,
       compression,

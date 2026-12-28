@@ -111,6 +111,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     alerts: [] as PlayerAlert[],
     metadataCount: 0,
     metadata: [] as Metadata[],
+    metadataAlerts: [] as PlayerAlert[],
   };
 
   public readonly sourceType = "serialized";
@@ -383,10 +384,19 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     if (index.metadataCount !== metadataCount) {
       // Committed only once every record was read, so a failed read is retried next time
       const metadata: Metadata[] = [];
-      for await (const record of reader.readMetadata()) {
+      const metadataAlerts: PlayerAlert[] = [];
+      const onCorrupt = ({ name }: McapTypes.MetadataIndex, error: unknown) => {
+        metadataAlerts.push({
+          severity: "warn",
+          message: `Metadata "${name}" of this file is damaged and was skipped.`,
+          error: toError(error),
+        });
+      };
+      for await (const record of reader.readMetadata({ onCorrupt })) {
         metadata.push({ name: record.name, metadata: Object.fromEntries(record.metadata) });
       }
       index.metadata = metadata;
+      index.metadataAlerts = metadataAlerts;
       index.metadataCount = metadataCount;
     }
 
@@ -433,7 +443,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
       topics: [...index.topicsByName.values()],
       datatypes: new Map(index.datatypes),
       profile: reader.header.profile,
-      alerts: [...index.alerts, ...missingSchemaAlerts],
+      alerts: [...index.alerts, ...missingSchemaAlerts, ...index.metadataAlerts],
       metadata: index.metadata,
       publishersByTopic: new Map(
         [...index.publishersByTopic].map(([topic, publishers]) => [topic, new Set(publishers)]),
