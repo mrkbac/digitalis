@@ -66,9 +66,11 @@ import { type MapExportSource, MapToolbar } from "./MapToolbar";
 import { sampleAt, speedUnitLabel, speedValues, valueRange } from "./colorBy";
 import {
   applySettingsAction,
+  AUTOMATIC_MOVE_EVENT,
   buildSettingsTree,
   Config,
   DEFAULT_POINT_SIZE,
+  isAutomaticMove,
   isTopicShown,
   normalizeConfig,
   shouldSaveView,
@@ -1418,7 +1420,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         pitch: instance.getPitch(),
       };
       if (shouldSaveView(event, configRef.current)) {
-        context.saveState(viewRef.current);
+        const { saveState, unstable_saveDefaults: saveDefaults = saveState } = context;
+        (isAutomaticMove(event) ? saveDefaults : saveState)(viewRef.current);
       }
     });
 
@@ -1427,7 +1430,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     // observer (disabled via trackResize), so the map follows a panel drag every frame.
     const Observer = container.ownerDocument.defaultView?.ResizeObserver ?? ResizeObserver;
     const observer = new Observer(() => {
-      instance.resize().redraw();
+      instance.resize(AUTOMATIC_MOVE_EVENT).redraw();
     });
     observer.observe(container);
     const follow = new FollowCamera(instance, {
@@ -1903,7 +1906,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   }, [currentRef, shownFilesRef, visibleTracksRef]);
 
   const fitTo = useCallback(
-    (bounds: LngLatBounds, duration: number) => {
+    (bounds: LngLatBounds, duration: number, eventData?: object) => {
       // Fit as if looking straight down, then keep the user's tilt: fitting at a steep pitch
       // zooms in far too much.
       const camera = map?.cameraForBounds(bounds, {
@@ -1913,17 +1916,17 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         pitch: 0,
       });
       if (camera) {
-        map?.easeTo({ ...camera, pitch: map.getPitch(), duration });
+        map?.easeTo({ ...camera, pitch: map.getPitch(), duration }, eventData);
       }
     },
     [map],
   );
 
   const fitToData = useCallback(
-    (duration = 600) => {
+    (duration = 600, eventData?: object) => {
       const bounds = dataBounds();
       if (bounds) {
-        fitTo(bounds, duration);
+        fitTo(bounds, duration, eventData);
       }
     },
     [dataBounds, fitTo],
@@ -1997,7 +2000,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     }
     const timer = setTimeout(() => {
       if (!didInitialFitRef.current) {
-        fitToData(0);
+        fitToData(0, AUTOMATIC_MOVE_EVENT);
       }
     }, 150);
     return () => {

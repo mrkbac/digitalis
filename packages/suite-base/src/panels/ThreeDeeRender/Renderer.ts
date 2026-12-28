@@ -1173,9 +1173,12 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#scene.add(extension);
   }
 
-  public updateConfig(updateHandler: (draft: RendererConfig) => void): void {
+  public updateConfig(
+    updateHandler: (draft: RendererConfig) => void,
+    options?: { isAutomatic?: boolean },
+  ): void {
     this.config = produce(this.config, updateHandler);
-    this.emit("configChange", this);
+    this.emit("configChange", this, options);
   }
 
   #addTransformSubscriptions(): void {

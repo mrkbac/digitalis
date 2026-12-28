@@ -454,6 +454,33 @@ describe("ThreeDeeRender", () => {
     expect(props.context.saveState).toHaveBeenCalledWith(movedConfig);
   });
 
+  it("saves what the renderer picked by itself apart from the user's pending edit", () => {
+    const props = setup();
+    const saves: Array<[string, unknown]> = [];
+    props.context.saveState = (state) => saves.push(["edit", state]);
+    props.context.unstable_saveDefaults = (state) => saves.push(["defaults", state]);
+    render(<ThreeDeeRender {...props} />);
+    // The initial config is saved at once, before the first render
+    expect(saves).toHaveLength(1);
+    const renderer = mockedRenderer.mock.results.at(-1)!.value as ReturnType<
+      typeof createMockRenderer
+    >;
+    const edited = { ...renderer.config, followMode: "follow-none" };
+    const picked = { ...edited, imageMode: { imageTopic: "/image" } };
+
+    act(() => {
+      renderer.config = edited;
+      renderer.emit("configChange", renderer);
+      renderer.config = picked;
+      renderer.emit("configChange", renderer, { isAutomatic: true });
+    });
+
+    expect(saves.slice(1)).toEqual([
+      ["edit", edited],
+      ["defaults", picked],
+    ]);
+  });
+
   it("does not save when a renderer is replaced without writing a camera move", () => {
     const props = setup();
     render(<ThreeDeeRender {...props} />);
