@@ -472,6 +472,8 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     latestStixelEntry.recordId = this.userData.recordId;
     latestStixelEntry.renderable.userData.pose = latestPointsEntry.renderable.userData.pose;
     latestStixelEntry.frameId = this.userData.frameId;
+    // An empty object still gets a shader and a draw
+    latestStixelEntry.renderable.visible = settings.stixelsEnabled;
     if (settings.stixelsEnabled) {
       latestStixelEntry.renderable.geometry.resize(pointCount * 2);
     } else {

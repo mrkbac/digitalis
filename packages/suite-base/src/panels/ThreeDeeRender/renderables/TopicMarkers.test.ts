@@ -352,4 +352,27 @@ describe("TopicMarkers.startFrame", () => {
     const parts = [...topic.namespaces.get("ns")!.markersById.values()].map((m) => m.partPose());
     expect(parts).toEqual([undefined, "origin", "origin"]);
   });
+
+  it("frees its batches only once the next frame is drawn, so a seek reuses their shaders", async () => {
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    await renderer.ready;
+    const topic = makeTopic();
+    topic.addMarkerMessage(cube(1, "map", 0), 0n);
+    topic.startFrame(0n, "map", "map");
+    const calls: string[] = [];
+    topic.traverse((object) => {
+      if (object instanceof THREE.InstancedMesh) {
+        object.addEventListener("dispose", () => calls.push("dispose"));
+      }
+    });
+    vi.spyOn(renderer.gl, "render").mockImplementation(() => {
+      calls.push("draw");
+    });
+
+    topic.dispose();
+    expect(calls).toEqual([]);
+    renderer.animationFrame();
+    expect(calls).toEqual(["draw", "dispose"]);
+    visible.mockRestore();
+  });
 });
