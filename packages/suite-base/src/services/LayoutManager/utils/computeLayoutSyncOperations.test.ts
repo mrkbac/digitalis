@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ISO8601Timestamp, LayoutPermission } from "@digitalis/suite-base/services/ILayoutStorage";
+import { ISO8601Timestamp } from "@digitalis/suite-base/services/ILayoutStorage";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 import computeLayoutSyncOperations from "./computeLayoutSyncOperations";
@@ -23,7 +23,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "CREATOR_WRITE" as LayoutPermission,
+        permission: "CREATOR_WRITE",
       });
       localLayout.syncInfo = undefined;
       const remoteLayout = LayoutBuilder.remoteLayout({ id: layoutId });
@@ -44,7 +44,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "ORG_WRITE" as LayoutPermission,
+        permission: "ORG_WRITE",
       });
       localLayout.syncInfo = undefined;
       const remoteLayout = LayoutBuilder.remoteLayout({ id: layoutId });
@@ -60,7 +60,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "CREATOR_WRITE" as LayoutPermission,
+        permission: "CREATOR_WRITE",
         syncInfo: { status: "new", lastRemoteSavedAt: undefined },
       });
       const remoteLayout = LayoutBuilder.remoteLayout({ id: layoutId });
@@ -184,7 +184,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "CREATOR_WRITE" as LayoutPermission,
+        permission: "CREATOR_WRITE",
         syncInfo: { status: "locally-deleted", lastRemoteSavedAt: savedAt },
       });
       const remoteLayout = LayoutBuilder.remoteLayout({ id: layoutId });
@@ -207,7 +207,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "CREATOR_WRITE" as LayoutPermission,
+        permission: "CREATOR_WRITE",
       });
       localLayout.syncInfo = undefined;
 
@@ -222,7 +222,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "ORG_WRITE" as LayoutPermission,
+        permission: "ORG_WRITE",
       });
       localLayout.syncInfo = undefined;
 
@@ -237,7 +237,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "CREATOR_WRITE" as LayoutPermission,
+        permission: "CREATOR_WRITE",
         syncInfo: { status: "new", lastRemoteSavedAt: undefined },
       });
 
@@ -252,7 +252,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "CREATOR_WRITE" as LayoutPermission,
+        permission: "CREATOR_WRITE",
         syncInfo: { status: "updated", lastRemoteSavedAt: savedAt },
       });
 
@@ -272,7 +272,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "ORG_WRITE" as LayoutPermission,
+        permission: "ORG_WRITE",
         syncInfo: { status: "updated", lastRemoteSavedAt: savedAt },
       });
 
@@ -292,7 +292,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "CREATOR_WRITE" as LayoutPermission,
+        permission: "CREATOR_WRITE",
         working: undefined,
         syncInfo: { status: "tracked", lastRemoteSavedAt: savedAt },
       });
@@ -313,7 +313,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "ORG_WRITE" as LayoutPermission,
+        permission: "ORG_WRITE",
         working: LayoutBuilder.baseline(),
         syncInfo: { status: "tracked", lastRemoteSavedAt: savedAt },
       });
@@ -334,7 +334,7 @@ describe("computeLayoutSyncOperations", () => {
       // Given
       const localLayout = LayoutBuilder.layout({
         id: layoutId,
-        permission: "CREATOR_WRITE" as LayoutPermission,
+        permission: "CREATOR_WRITE",
         syncInfo: { status: "locally-deleted", lastRemoteSavedAt: savedAt },
       });
 

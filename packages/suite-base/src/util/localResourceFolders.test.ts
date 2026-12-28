@@ -13,6 +13,7 @@ function directory(name: string, tree: Tree): FileSystemDirectoryHandle {
       ? {
           kind: "file",
           name: key,
+          // oxlint-disable-next-line typescript/no-deprecated -- a file handle's method, not the old one on folders
           getFile: async () => ({
             text: async () => value,
             arrayBuffer: async () => new TextEncoder().encode(value).buffer,
