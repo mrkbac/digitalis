@@ -5,27 +5,29 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectPlayerName } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 
 /**
- * DocumentTitleAdapter sets the document title based on the currently selected player
+ * DocumentTitleAdapter sets the document title based on the currently selected player.
+ * Without one the page keeps its own title, which search engines show.
  */
 export default function DocumentTitleAdapter(): React.JSX.Element {
   const playerName = useMessagePipeline(selectPlayerName);
+  const [pageTitle] = useState(() => window.document.title);
 
   useEffect(() => {
     if (!playerName) {
-      window.document.title = APP_CONFIG.productName;
+      window.document.title = pageTitle;
       return;
     }
     window.document.title = navigator.userAgent.includes("Mac")
       ? playerName
       : `${playerName} – ${APP_CONFIG.productName}`;
-  }, [playerName]);
+  }, [pageTitle, playerName]);
 
   return <></>;
 }
