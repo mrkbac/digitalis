@@ -172,7 +172,10 @@ for (const kind of ["raster", "vector"] as const) {
       await openMap(page, kind, port, "secret");
       await expect.poll(color, { timeout: 20_000 }).toBe("green");
       // The middle can be green before the tiles at the edges have arrived
-      const unsaved = async () => new Set(storable(requests)).size - (await savedCount(page));
+      const unsaved = async () => {
+        const saved = await savedCount(page);
+        return new Set(storable(requests)).size - saved;
+      };
       await expect.poll(unsaved).toBe(0);
       const seen = requests.length;
 
