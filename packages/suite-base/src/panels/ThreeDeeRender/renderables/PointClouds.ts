@@ -1180,7 +1180,13 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
           }
         }
       }
-      if (settings.colorField != undefined && isIntensityField(settings.colorField)) {
+      // With one end set, the typical range could lie on the wrong side of it
+      if (
+        settings.minValue == undefined &&
+        settings.maxValue == undefined &&
+        settings.colorField != undefined &&
+        isIntensityField(settings.colorField)
+      ) {
         [minColorValue, maxColorValue] = typicalRange(values.subarray(0, pointCount)) ?? [
           minColorValue,
           maxColorValue,

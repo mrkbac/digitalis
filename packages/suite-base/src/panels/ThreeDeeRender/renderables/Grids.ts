@@ -291,7 +291,9 @@ const MINOR_REACH = 0.35;
 const FADE_SEGMENTS = 8;
 
 function createMarker(settings: LayerSettingsGrid, colorScheme: "dark" | "light"): Marker {
-  const { size, divisions, fadeOut } = settings;
+  const { size, divisions } = settings;
+  // A single cell has no line inside it that could fade
+  const fadeOut = settings.fadeOut && divisions > 1;
   const step = size / divisions;
   const halfSize = size / 2;
   const points: Vector3[] = [];
@@ -315,8 +317,8 @@ function createMarker(settings: LayerSettingsGrid, colorScheme: "dark" | "light"
       addLine("x", offset, halfSize, 1);
       continue;
     }
-    // Counted from the center, so that a major line runs through the origin
-    const isMajor = (i - Math.floor(divisions / 2)) % MAJOR_LINE_EVERY === 0;
+    // Counted from the center to both sides
+    const isMajor = Math.floor(Math.abs(i - divisions / 2)) % MAJOR_LINE_EVERY === 0;
     const radius = isMajor ? halfSize : halfSize * MINOR_REACH;
     if (Math.abs(offset) >= radius) {
       continue;

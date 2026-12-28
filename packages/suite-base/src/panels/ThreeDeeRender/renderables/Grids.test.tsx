@@ -330,5 +330,21 @@ describe("Grids", () => {
       expect(alphaAt(50, 0)).toBeCloseTo(0);
       expect(Math.max(...points.map(({ x, y }) => Math.hypot(x, y)))).toBeCloseTo(50);
     });
+
+    it.each([1, 2, 5, 11])("is symmetric and visible with %i divisions", (divisions) => {
+      const { marker } = addGrid({ size: 10, divisions, fadeOut: true });
+      const { points } = marker();
+      expect(points.length).toBeGreaterThan(0);
+      const keys = (sign: number) =>
+        points
+          .map(({ x, y }) =>
+            `${(sign * x + 0).toFixed(6)},${(sign * y + 0).toFixed(6)}`.replaceAll(
+              "-0.000000",
+              "0.000000",
+            ),
+          )
+          .sort();
+      expect(keys(-1)).toEqual(keys(1));
+    });
   });
 });

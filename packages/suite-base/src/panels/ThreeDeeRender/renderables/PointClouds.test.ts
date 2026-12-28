@@ -172,6 +172,21 @@ describe("PointCloudHistoryRenderable buffers", () => {
     expectClose(colors, expectedColors({ ...settings, colorMode }, INTENSITIES, -14, 200));
   });
 
+  it.each([
+    [{ minValue: 150 }, 150, 200],
+    [{ maxValue: 10 }, 0, 10],
+  ])("keeps the full range at the open end with %o", (range, min, max) => {
+    const { colors, settings } = decode(makeIntensityCloud(), {
+      colorMode: "gradient",
+      colorField: "intensity",
+      ...range,
+    });
+    expectClose(
+      colors,
+      expectedColors({ ...settings, colorMode: "gradient" }, INTENSITIES, min, max),
+    );
+  });
+
   it("keeps the full range for fields that aren't an intensity", () => {
     const cloud = makeIntensityCloud();
     cloud.fields[3]!.name = "class_id";

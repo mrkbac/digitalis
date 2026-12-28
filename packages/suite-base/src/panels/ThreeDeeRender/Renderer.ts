@@ -134,12 +134,12 @@ const MAX_SELECTIONS = 10;
 /** Longest wait between repaints while transform history batches arrive */
 const HISTORY_REPAINT_MS = 250;
 
-// NOTE: These do not use .convertSRGBToLinear() since background color is not
-// affected by gamma correction
 /** Faces turned away from the main light are shaded by how much of the ground they see */
 const SKY_LIGHT = 0xffffff;
 const GROUND_LIGHT = 0x6b7280;
 
+// NOTE: These do not use .convertSRGBToLinear() since background color is not
+// affected by gamma correction
 const LIGHT_BACKDROP = new THREE.Color(palette.light.background.default);
 const DARK_BACKDROP = new THREE.Color(palette.dark.background.default);
 

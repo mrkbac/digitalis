@@ -559,7 +559,12 @@ function decodeLaserScan(
         maxColorValue = Math.max(maxColorValue, colorValue!);
       }
     }
-    if (colorField === "intensity") {
+    // With one end set, the typical range could lie on the wrong side of it
+    if (
+      colorField === "intensity" &&
+      settings.minValue == undefined &&
+      settings.maxValue == undefined
+    ) {
       [minColorValue, maxColorValue] = typicalRange(intensities) ?? [minColorValue, maxColorValue];
     }
     minColorValue = settings.minValue ?? minColorValue;

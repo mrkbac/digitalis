@@ -140,18 +140,21 @@ const CHARACTER_ASPECT = 0.5;
 
 type ScreenBox = { x: number; y: number; width: number; height: number };
 
-/** How many CSS pixels a meter at `position` covers on a canvas of this height */
+/**
+ * How many CSS pixels a meter at `position` covers on a canvas of this height. Undefined behind the
+ * camera.
+ */
 function pixelsPerMeter(
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
   position: THREE.Vector3,
   canvasHeight: number,
-): number {
+): number | undefined {
   const scale = (camera.projectionMatrix.elements[5] * canvasHeight) / 2;
   if (camera instanceof THREE.OrthographicCamera) {
     return scale;
   }
   const depth = -tempViewPosition.copy(position).applyMatrix4(camera.matrixWorldInverse).z;
-  return scale / Math.max(depth, camera.near);
+  return depth > camera.near ? scale / depth : undefined;
 }
 
 /** The box a label covers in CSS pixels, by its center. Changes `position`. */
@@ -388,6 +391,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     const showLabels = this.renderer.config.scene.transforms?.showLabel ?? true;
     const camera = this.renderer.cameraHandler.getActiveCamera();
     const canvasSize = this.renderer.input.canvasSize;
+    // The camera may have moved since the last draw
+    camera.updateWorldMatrix(true, false);
     const placedLabels = this.#placedLabels;
     placedLabels.length = 0;
 
@@ -426,21 +431,25 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       if (fixedLabelSize == undefined && showLabels && canvasSize.height > 0) {
         // The same size on screen from anywhere, without the names that would cover others
         const pixels = pixelsPerMeter(camera, worldPosition, canvasSize.height);
-        labelSize = LABEL_PX / pixels;
-        const height = LABEL_PX * labelScale;
-        const box = screenBox(
-          tempVec.copy(worldPosition),
-          camera,
-          canvasSize,
-          (childFrame?.displayName().length ?? 0) * height * CHARACTER_ASPECT,
-          height,
-        );
-        const isHighlighted = this.#labelHighlights.has(renderable.userData.frameId);
-        label.visible = isHighlighted || !placedLabels.some((other) => boxesOverlap(box, other));
-        if (label.visible) {
-          placedLabels.push(box);
+        if (pixels == undefined) {
+          label.visible = false;
+        } else {
+          labelSize = LABEL_PX / pixels;
+          const height = LABEL_PX * labelScale;
+          const box = screenBox(
+            tempVec.copy(worldPosition),
+            camera,
+            canvasSize,
+            (childFrame?.displayName().length ?? 0) * height * CHARACTER_ASPECT,
+            height,
+          );
+          const isHighlighted = this.#labelHighlights.has(renderable.userData.frameId);
+          label.visible = isHighlighted || !placedLabels.some((other) => boxesOverlap(box, other));
+          if (label.visible) {
+            placedLabels.push(box);
+          }
+          label.setLineHeight(labelSize);
         }
-        label.setLineHeight(labelSize);
       }
       const labelOffsetZ = axisLength + labelSize * labelScale * 1.5;
       // Add the label offset in "world" coordinates (in the render frame)

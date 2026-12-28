@@ -35,6 +35,6 @@ export const DEFAULT_MESH_UP_AXIS: MeshUpAxis = "y_up";
 
 export const DEFAULT_LABEL_SCALE_FACTOR = 1;
 
-/** Together they light a face turned to the light just up to its own color, not past it */
+/** Together they light a face turned to the light a little brighter than its own color */
 export const DEFAULT_DIRECTIONAL_LIGHT_INTENSITY = 0.7 * Math.PI;
 export const DEFAULT_HEMISPHERE_LIGHT_INTENSITY = 0.5 * Math.PI;
