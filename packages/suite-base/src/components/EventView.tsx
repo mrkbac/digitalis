@@ -5,9 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { alpha } from "@mui/material";
+import cx from "clsx";
 import React, { Fragment } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import {
   HighlightChars,
@@ -18,62 +17,7 @@ import {
   DataSourceEvent,
 } from "@digitalis/suite-base/context/EventsContext";
 
-const useStyles = makeStyles<void, "eventMetadata" | "eventSelected">()(
-  (theme, _params, classes) => ({
-    spacer: {
-      cursor: "default",
-      height: theme.spacing(1),
-      gridColumn: "span 2",
-    },
-    event: {
-      display: "contents",
-      cursor: "pointer",
-      "&:hover": {
-        [`.${classes.eventMetadata}`]: {
-          backgroundColor: alpha(theme.palette.info.main, theme.palette.action.hoverOpacity),
-          borderColor: theme.palette.info.main,
-        },
-      },
-    },
-    eventSelected: {
-      [`.${classes.eventMetadata}`]: {
-        backgroundColor: alpha(theme.palette.info.main, theme.palette.action.activatedOpacity),
-        borderColor: theme.palette.info.main,
-        boxShadow: `0 0 0 1px ${theme.palette.info.main}`,
-      },
-    },
-    eventHovered: {
-      [`.${classes.eventMetadata}`]: {
-        backgroundColor: alpha(theme.palette.info.main, theme.palette.action.hoverOpacity),
-        borderColor: theme.palette.info.main,
-      },
-    },
-    eventMetadata: {
-      padding: theme.spacing(1),
-      backgroundColor: theme.palette.background.default,
-      borderRight: `1px solid ${theme.palette.divider}`,
-      borderBottom: `1px solid ${theme.palette.divider}`,
-
-      "&:nth-of-type(odd)": {
-        borderLeft: `1px solid ${theme.palette.divider}`,
-      },
-      "&:first-of-type": {
-        borderTop: `1px solid ${theme.palette.divider}`,
-        borderTopLeftRadius: theme.shape.borderRadius,
-      },
-      "&:nth-of-type(2)": {
-        borderTop: `1px solid ${theme.palette.divider}`,
-        borderTopRightRadius: theme.shape.borderRadius,
-      },
-      "&:nth-last-of-type(2)": {
-        borderBottomRightRadius: theme.shape.borderRadius,
-      },
-      "&:nth-last-of-type(3)": {
-        borderBottomLeftRadius: theme.shape.borderRadius,
-      },
-    },
-  }),
-);
+import classes from "./EventView.module.css";
 
 function formatEventDuration(event: DataSourceEvent) {
   if (event.durationNanos === "0") {
@@ -114,7 +58,6 @@ function EventViewComponent(params: {
 }): React.JSX.Element {
   const { event, filter, formattedTime, isHovered, isSelected, onClick, onHoverStart, onHoverEnd } =
     params;
-  const { classes, cx } = useStyles();
 
   const fields = [
     ["start", formattedTime],
@@ -125,10 +68,11 @@ function EventViewComponent(params: {
   return (
     <div
       data-testid="sidebar-event"
-      className={cx(classes.event, {
-        [classes.eventSelected]: isSelected,
-        [classes.eventHovered]: isHovered,
-      })}
+      className={cx(
+        classes.event,
+        isSelected && classes.eventSelected,
+        isHovered && classes.eventHovered,
+      )}
       onClick={() => {
         onClick(event);
       }}

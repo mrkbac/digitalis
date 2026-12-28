@@ -163,11 +163,50 @@ describe("Scrubber playhead", () => {
     const { rerender } = render(<Playback currentSec={1025} />);
     const playhead = () => screen.getByTestId("playhead").style.getPropertyValue("--playhead");
     expect(playhead()).toBe("0.25");
+    expect(screen.getByTestId("played")).toBeInTheDocument();
 
     const rendersBefore = eventsOverlayRenders.count;
     rerender(<Playback currentSec={1050} />);
     expect(playhead()).toBe("0.5");
     expect(eventsOverlayRenders.count).toBe(rendersBefore);
+  });
+
+  it("follows live data, whose time range moves, without rendering the rest of the scrubber", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 100, 20),
+    );
+    const onSeek = vi.fn();
+    const liveScrubber = (
+      <EventsProvider>
+        <Scrubber onSeek={onSeek} />
+      </EventsProvider>
+    );
+    const live = (startSec: number, currentSec: number) => (
+      <PanelSetup
+        fixture={{
+          topics: TOPICS,
+          activeData: {
+            startTime: { sec: startSec, nsec: 0 },
+            currentTime: { sec: currentSec, nsec: 0 },
+            endTime: { sec: startSec + 100, nsec: 0 },
+          },
+        }}
+      >
+        {liveScrubber}
+      </PanelSetup>
+    );
+    const { rerender } = render(live(1000, 1100));
+
+    const rendersBefore = eventsOverlayRenders.count;
+    rerender(live(1020, 1070));
+    expect(screen.getByTestId("playhead").style.getPropertyValue("--playhead")).toBe("0.5");
+    expect(eventsOverlayRenders.count).toBe(rendersBefore);
+
+    // Seeks within the newest range
+    const slider = screen.getByTestId("playback-slider").firstElementChild!;
+    fireEvent.pointerDown(slider, { clientX: 25 });
+    expect(onSeek).toHaveBeenCalledExactlyOnceWith({ sec: 1045, nsec: 0 });
+    vi.restoreAllMocks();
   });
 
   it("names the pinned state under the pointer", async () => {
@@ -177,6 +216,8 @@ describe("Scrubber playhead", () => {
     pinnedState.current = { value: "/state.mode", timestampMethod: "receiveTime" };
     render(<Playback currentSec={1025} />);
     await screen.findByTestId("state-track");
+    // It would cover the colors of the states
+    expect(screen.queryByTestId("played")).not.toBeInTheDocument();
 
     const slider = screen.getByTestId("playback-slider").firstElementChild!;
     for (const [clientX, label] of [

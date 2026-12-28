@@ -6,12 +6,9 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import ErrorIcon from "@mui/icons-material/Error";
-import SquareIcon from "@mui/icons-material/Square";
-import { ButtonBase, Checkbox, Tooltip, Typography, buttonBaseClasses } from "@mui/material";
+import cx from "clsx";
 import { MouseEventHandler } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
@@ -19,10 +16,13 @@ import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { ButtonBase, Checkbox, Tooltip, Typography } from "@digitalis/suite-base/ui";
 import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { stampToTime } from "@digitalis/suite-base/util/time";
-import { customTypography } from "@digitalis/theme";
+import { fontSize, iconSize } from "@digitalis/theme";
+import { ErrorIcon, SwatchIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./PlotLegendRow.module.css";
 import { PlotPathEditor } from "./PlotPathEditor";
 import { formatStat } from "./RangeStats";
 import { PLOT_BUTTONS } from "./buttons";
@@ -49,110 +49,6 @@ type PlotLegendRowProps = Immutable<{
   onEndEdit: () => void;
   supportsStreamModifiers: boolean;
 }>;
-
-export const ROW_HEIGHT = 30;
-
-const useStyles = makeStyles<void, "plotName" | "actionButton">()((theme, _params, classes) => ({
-  root: {
-    display: "contents",
-    cursor: "pointer",
-
-    "&:hover": {
-      "& > *": {
-        backgroundColor: theme.palette.background.paper,
-        backgroundImage: `linear-gradient(${[
-          "0deg",
-          theme.palette.action.hover,
-          theme.palette.action.hover,
-        ].join(" ,")})`,
-      },
-    },
-    ":not(:hover)": {
-      [`& .${classes.actionButton}`]: {
-        opacity: 0,
-      },
-    },
-  },
-  showPlotValue: {
-    [`.${classes.plotName}`]: {
-      gridColumn: "span 1",
-      padding: theme.spacing(0, 1.5, 0, 0.5),
-    },
-  },
-  listIcon: {
-    display: "flex",
-    alignItems: "center",
-    position: "sticky",
-    height: ROW_HEIGHT,
-    left: 0,
-  },
-  checkbox: {
-    height: ROW_HEIGHT,
-    width: ROW_HEIGHT,
-    borderRadius: 0,
-
-    ":hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
-  },
-  disabledPathLabel: {
-    opacity: 0.5,
-  },
-  draggable: {
-    cursor: "grab",
-  },
-  dragging: {
-    opacity: 0.5,
-  },
-  plotName: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    justifySelf: "stretch",
-    gap: theme.spacing(0.5),
-    height: ROW_HEIGHT,
-    paddingInline: theme.spacing(0.75, 2.5),
-    gridColumn: "span 2",
-    fontFeatureSettings: `${customTypography.fontFeatureSettings}, "zero"`,
-
-    ".MuiTypography-root": {
-      whiteSpace: "nowrap",
-    },
-  },
-  plotValue: {
-    display: "flex",
-    alignItems: "center",
-    justifySelf: "stretch",
-    height: ROW_HEIGHT,
-    padding: theme.spacing(0.25, 1, 0.25, 0.25),
-    // Fixed-width digits and a fixed column width keep the legend from resizing as values change
-    // (e.g. between whole and fractional values); longer values are clipped with the full value in
-    // the title.
-    fontVariantNumeric: "tabular-nums",
-    width: "16ch",
-    minWidth: 0,
-    justifyContent: "flex-end",
-  },
-  errorIcon: {
-    color: theme.palette.error.main,
-  },
-  actionButton: {
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    position: "sticky",
-    right: 0,
-
-    [`.${buttonBaseClasses.root}`]: {
-      height: ROW_HEIGHT,
-      width: 24,
-
-      ":hover": {
-        backgroundColor: theme.palette.action.hover,
-      },
-    },
-  },
-}));
 
 /**
  * Integers (counters, seconds timestamps) show exactly. Fractions keep four decimals for a steady
@@ -200,7 +96,6 @@ export function PlotLegendRow({
   const { openPanelSettings } = useWorkspaceActions();
   const { id: panelId } = usePanelContext();
   const { setSelectedPanelIds } = useSelectedPanels();
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("plot");
   const toggleTitle = usePanelButtonTitle(ToggleButton);
   const settingsTitle = usePanelButtonTitle(SettingsButton);
@@ -254,9 +149,7 @@ export function PlotLegendRow({
 
   return (
     <div
-      className={cx(classes.root, {
-        [classes.showPlotValue]: showPlotValuesInLegend,
-      })}
+      className={cx(classes.root, showPlotValuesInLegend && classes.showPlotValue)}
       onClick={openSettings}
     >
       <div className={classes.listIcon}>
@@ -267,8 +160,8 @@ export function PlotLegendRow({
           title={toggleTitle}
           slotProps={{ input: { "aria-label": toggleTitle } }}
           style={{ color: getLineColor(path.color, index) }}
-          icon={<ToggleButton.icon style={{ fontSize: 12 }} />}
-          checkedIcon={<SquareIcon style={{ fontSize: 12 }} />}
+          icon={<ToggleButton.icon style={{ fontSize: fontSize.base }} />}
+          checkedIcon={<SwatchIcon style={{ fontSize: iconSize.small }} />}
           onClick={(event) => {
             event.stopPropagation();
           }} // prevent toggling from opening settings
@@ -286,10 +179,11 @@ export function PlotLegendRow({
       <div
         ref={dragRef}
         title={dragRef ? t("dragSeriesHint") : undefined}
-        className={cx(classes.plotName, {
-          [classes.draggable]: dragRef != undefined,
-          [classes.dragging]: isDragging,
-        })}
+        className={cx(
+          classes.plotName,
+          dragRef != undefined && classes.draggable,
+          isDragging && classes.dragging,
+        )}
         style={{ gridColumn: !showPlotValuesInLegend ? "span 2" : undefined }}
       >
         {editing ? (
@@ -304,7 +198,7 @@ export function PlotLegendRow({
           <Typography
             noWrap={showPlotValuesInLegend}
             variant="body2"
-            className={cx({ [classes.disabledPathLabel]: !path.enabled })}
+            className={cx(!path.enabled && classes.disabledPathLabel)}
             data-testid="plot-legend-row-path-label"
             style={{ flex: "auto" }}
             title={t("editSeriesHint")}
@@ -321,7 +215,7 @@ export function PlotLegendRow({
             placement="top"
             title="Mismatch in the number of elements in x-axis and y-axis messages"
           >
-            <ErrorIcon style={{ fontSize: 16 }} className={classes.errorIcon} />
+            <ErrorIcon style={{ fontSize: iconSize.base }} className={classes.errorIcon} />
           </Tooltip>
         )}
       </div>
@@ -348,7 +242,7 @@ export function PlotLegendRow({
           }}
           data-testid="series-settings"
         >
-          <SettingsButton.icon style={{ fontSize: 16 }} />
+          <SettingsButton.icon style={{ fontSize: fontSize.title }} />
         </ButtonBase>
         <ButtonBase
           title={deleteTitle}
@@ -356,7 +250,7 @@ export function PlotLegendRow({
           onClick={handleDeletePath}
           data-testid="delete-series"
         >
-          <DeleteButton.icon style={{ fontSize: 12 }} />
+          <DeleteButton.icon style={{ fontSize: fontSize.title }} />
         </ButtonBase>
       </div>
     </div>
@@ -380,7 +274,6 @@ export function PlotLegendAddRow({
   onAdd: (values: string[]) => void;
   supportsStreamModifiers: boolean;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("plot");
   const addTitle = usePanelButtonTitle(AddButton);
   return (
@@ -392,7 +285,7 @@ export function PlotLegendAddRow({
           aria-label={addTitle}
           data-testid="add-series"
         >
-          <AddButton.icon style={{ fontSize: 12 }} />
+          <AddButton.icon style={{ fontSize: fontSize.base }} />
         </ButtonBase>
       </div>
       <div className={classes.plotName}>

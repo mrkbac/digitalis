@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { useTheme } from "@mui/material";
 import type { Mock } from "vitest";
+
+import { useTheme } from "@digitalis/theme";
 
 import { getValueColor, useJsonTreeTheme } from "./globalConstants";
 
-vi.mock("@mui/material", () => ({
+vi.mock("@digitalis/theme", () => ({
   useTheme: vi.fn(),
 }));
 

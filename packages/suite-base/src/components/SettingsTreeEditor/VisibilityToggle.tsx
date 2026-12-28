@@ -5,22 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Checkbox, CheckboxProps, SvgIcon, IconButtonProps } from "@mui/material";
-import { makeStyles } from "tss-react/mui";
+import cx from "clsx";
 
-const useStyles = makeStyles()((theme) => ({
-  checkbox: {
-    borderRadius: theme.shape.borderRadius,
-    padding: theme.spacing(1),
+import { Checkbox, CheckboxProps, IconButtonProps } from "@digitalis/suite-base/ui";
+import { SvgIcon } from "@digitalis/theme";
 
-    "&:hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
-  },
-  checkboxSizeSmall: {
-    padding: theme.spacing(0.625),
-  },
-}));
+import classes from "./VisibilityToggle.module.css";
 
 export function VisibilityToggle(
   props: Omit<CheckboxProps, "slotProps"> & {
@@ -29,7 +19,6 @@ export function VisibilityToggle(
   },
 ): React.JSX.Element {
   const { className, onChange, title = "Toggle visibility", inputProps, ...rest } = props;
-  const { classes, cx } = useStyles();
 
   const handleChange: CheckboxProps["onChange"] = (event, checked) => {
     onChange?.(event, checked);
@@ -38,9 +27,11 @@ export function VisibilityToggle(
 
   return (
     <Checkbox
-      className={cx(className, classes.checkbox, {
-        [classes.checkboxSizeSmall]: props.size === "small",
-      })}
+      className={cx(
+        className,
+        classes.checkbox,
+        props.size === "small" && classes.checkboxSizeSmall,
+      )}
       data-testid="VisibilityToggle"
       onChange={handleChange}
       {...rest}

@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.checkbox {
+  &:global(.ui-Checkbox) {
+    padding-top: 0;
+  }
+}
+
+.formControlLabel {
+  &:global(.ui-FormControlLabel) {
+    align-items: start;
+  }
+}
+
+.toggleButton {
+  display: flex !important;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1 !important;
+}
+
+.noSpinButtons {
+  & input {
+    appearance: textfield;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      display: none;
+    }
+  }
+}

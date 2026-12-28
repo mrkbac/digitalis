@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button } from "@mui/material";
-
 import {
   ExtensionActionButtonProps,
   ExtensionActionsLabel,
   ExtensionOperationStatusLabel,
 } from "@digitalis/suite-base/components/ExtensionsSettings/types";
 import { OperationStatus } from "@digitalis/suite-base/components/types";
+import { Button } from "@digitalis/suite-base/ui";
 import { canInstallExtension } from "@digitalis/suite-base/util/canInstallExtension";
 
 /**

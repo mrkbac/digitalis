@@ -21,6 +21,8 @@
 # Unhashed files keep Cloudflare's default (revalidate on every load).
 /*.js
     Cache-Control: public, max-age=31536000, immutable
+/*.css
+    Cache-Control: public, max-age=31536000, immutable
 /*.mjs
     Cache-Control: public, max-age=31536000, immutable
 /*.wasm

@@ -1,16 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import createCache from "@emotion/cache";
-import BrightnessAutoIcon from "@mui/icons-material/BrightnessAuto";
-import DarkModeIcon from "@mui/icons-material/DarkMode";
-import LightModeIcon from "@mui/icons-material/LightMode";
-import MenuIcon from "@mui/icons-material/Menu";
-import OpenInBrowserIcon from "@mui/icons-material/OpenInBrowser";
-import { Link, Typography, useMediaQuery, useTheme } from "@mui/material";
+import cx from "clsx";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TssCacheProvider } from "tss-react";
-import { makeStyles } from "tss-react/mui";
 
 import { AppBarContainer } from "@digitalis/suite-base/components/AppBar/AppBarContainer";
 import { AppBarIconButton } from "@digitalis/suite-base/components/AppBar/AppBarIconButton";
@@ -20,6 +12,15 @@ import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 import { getBuiltin } from "@digitalis/suite-base/panels";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Link, Typography, useMediaQuery } from "@digitalis/suite-base/ui";
+import { useTheme } from "@digitalis/theme";
+import {
+  DarkModeIcon,
+  LightModeIcon,
+  MenuIcon,
+  OpenInBrowserIcon,
+  SystemModeIcon,
+} from "@digitalis/theme/src/icons";
 
 import {
   loadPanelDocs,
@@ -33,6 +34,7 @@ import {
   type LoadedDocs,
   type RowRef,
 } from "./PanelDocs";
+import classes from "./PanelGuideSite.module.css";
 import { GUIDE_PAGES } from "./guides";
 
 /** A page name from the panel's title: `Raw Messages` → `raw-messages`, `3D` → `3d`. */
@@ -75,84 +77,15 @@ export async function loadSiteEntries(): Promise<LoadedDocs[]> {
   });
 }
 
-/** Exported for pre-rendering, which collects the styles a page used. */
-export const tssCache = createCache({ key: "tss" });
-
 type ColorScheme = "system" | "light" | "dark";
 const COLOR_SCHEMES: readonly ColorScheme[] = ["system", "light", "dark"];
 /** Read by the page shell's inline script too (docsShell in rspackConfigs.ts). */
 const COLOR_SCHEME_KEY = "panelGuide.colorScheme";
 
-const useStyles = makeStyles()((theme) => ({
-  page: { height: "100vh", display: "flex", flexDirection: "column" },
-  // Laid out like the app's bar: start, a centered middle, end.
-  bar: {
-    display: "grid",
-    gridTemplateColumns: "1fr auto 1fr",
-    alignItems: "center",
-    height: "100%",
-    padding: theme.spacing(0, 0.5),
-  },
-  start: { display: "flex", alignItems: "center", minWidth: 0 },
-  end: { display: "flex", alignItems: "center", justifyContent: "flex-end" },
-  brand: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(1),
-    padding: theme.spacing(0.25, 0.75),
-    borderRadius: 8,
-    color: "inherit",
-    fontSize: "1.75rem",
-    whiteSpace: "nowrap",
-    "&:hover": { backgroundColor: "rgba(255, 255, 255, 0.08)" },
-  },
-  brandText: { [theme.breakpoints.down("sm")]: { display: "none" } },
-  search: {
-    width: "min(560px, 45vw)",
-    "& .MuiInputBase-root": { backgroundColor: theme.palette.background.paper },
-  },
-  layout: { flex: 1, display: "flex", minHeight: 0, position: "relative" },
-  nav: {
-    width: 260,
-    flexShrink: 0,
-    overflowY: "auto",
-    borderRight: `1px solid ${theme.palette.divider}`,
-    backgroundColor: theme.palette.background.default,
-    [theme.breakpoints.down("md")]: {
-      display: "none",
-      position: "absolute",
-      zIndex: theme.zIndex.drawer,
-      top: 0,
-      bottom: 0,
-      left: 0,
-      boxShadow: theme.shadows[8],
-    },
-  },
-  // Wide windows show the list unless hidden; narrow ones show it over the page when opened.
-  navHidden: { [theme.breakpoints.up("md")]: { display: "none" } },
-  navOpen: { [theme.breakpoints.down("md")]: { display: "block" } },
-  main: { flex: 1, minWidth: 0, overflowY: "auto", padding: theme.spacing(2, 4, 8) },
-  cards: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-    gap: theme.spacing(1.5),
-  },
-  group: { display: "block", marginTop: theme.spacing(2) },
-  card: {
-    display: "block",
-    padding: theme.spacing(1.5, 2),
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-    color: "inherit",
-    "&:hover": { borderColor: theme.palette.primary.main },
-  },
-}));
-
 function GuideSite(
   props: GuideSiteProps & { scheme: ColorScheme; onScheme: (scheme: ColorScheme) => void },
 ): React.JSX.Element {
   const { entries, scheme, onScheme } = props;
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const [slug, setSlug] = useState(props.slug);
   const theme = useTheme();
@@ -191,9 +124,7 @@ function GuideSite(
   }, [selected]);
 
   const schemeIndex = COLOR_SCHEMES.indexOf(scheme);
-  const SchemeIcon = { system: BrightnessAutoIcon, light: LightModeIcon, dark: DarkModeIcon }[
-    scheme
-  ];
+  const SchemeIcon = { system: SystemModeIcon, light: LightModeIcon, dark: DarkModeIcon }[scheme];
   const schemeName = {
     system: t("colorSchemeSystem"),
     light: t("colorSchemeLight"),
@@ -251,8 +182,8 @@ function GuideSite(
       <div className={classes.layout}>
         <nav
           className={cx(classes.nav, {
-            [classes.navHidden]: listHidden,
-            [classes.navOpen]: listOpen,
+            [classes.navHidden!]: listHidden,
+            [classes.navOpen!]: listOpen,
           })}
           aria-label={t("panelGuide")}
         >
@@ -350,27 +281,25 @@ export function PanelGuideSite(props: GuideSiteProps): React.JSX.Element {
   }, []);
   const isDark = scheme === "system" ? systemDark : scheme === "dark";
   return (
-    <TssCacheProvider value={tssCache}>
-      <ThemeProvider isDark={isDark}>
-        <CssBaseline>
-          <GuideSite
-            {...props}
-            scheme={scheme}
-            onScheme={(next) => {
-              setScheme(next);
-              try {
-                if (next === "system") {
-                  localStorage.removeItem(COLOR_SCHEME_KEY);
-                } else {
-                  localStorage.setItem(COLOR_SCHEME_KEY, next);
-                }
-              } catch {
-                // Storage is blocked: the choice lasts until the page closes.
+    <ThemeProvider isDark={isDark}>
+      <CssBaseline>
+        <GuideSite
+          {...props}
+          scheme={scheme}
+          onScheme={(next) => {
+            setScheme(next);
+            try {
+              if (next === "system") {
+                localStorage.removeItem(COLOR_SCHEME_KEY);
+              } else {
+                localStorage.setItem(COLOR_SCHEME_KEY, next);
               }
-            }}
-          />
-        </CssBaseline>
-      </ThemeProvider>
-    </TssCacheProvider>
+            } catch {
+              // Storage is blocked: the choice lasts until the page closes.
+            }
+          }}
+        />
+      </CssBaseline>
+    </ThemeProvider>
   );
 }

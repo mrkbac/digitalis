@@ -5,10 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { ClickAwayListener, Grow, Paper, Popper } from "@mui/material";
 import { useCallback, useContext } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import {
   PanelCatalog,
@@ -18,17 +16,9 @@ import {
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { Paper, Popper, useClickAway } from "@digitalis/suite-base/ui";
 
-const useStyles = makeStyles()((theme) => ({
-  paper: {
-    backgroundColor: theme.palette.background.menu,
-    maxHeight: `calc(100vh - ${theme.spacing(12)})`,
-    overflow: "auto",
-
-    // Add iOS momentum scrolling for iOS < 13.0
-    WebkitOverflowScrolling: "touch",
-  },
-}));
+import classes from "./ChangePanelMenu.module.css";
 
 /** Panel catalog submenu that swaps the current panel for the selected type. */
 export default function ChangePanelMenu({
@@ -38,7 +28,6 @@ export default function ChangePanelMenu({
   anchorEl?: HTMLElement;
   onClose: () => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const panelContext = useContext(PanelContext);
   const { swapPanel } = useCurrentLayoutActions();
   const open = Boolean(anchorEl);
@@ -59,6 +48,18 @@ export default function ChangePanelMenu({
     [onClose, panelContext?.type, swapPanel],
   );
 
+  const clickAway = useClickAway<HTMLDivElement>(
+    open && !narrow
+      ? (event) => {
+          // Clicking the menu item that opened this submenu keeps it open. No `instanceof
+          // Node`: a panel in its own window has nodes of another class.
+          if (anchorEl?.contains(event.target as Node) !== true) {
+            onClose();
+          }
+        }
+      : undefined,
+  );
+
   if (narrow) {
     return (
       <PanelCatalogDialog open={open} title={t("changePanel")} onClose={onClose}>
@@ -74,46 +75,19 @@ export default function ChangePanelMenu({
     <Popper
       id="change-panel-menu"
       open={open}
-      role={undefined}
+      onClose={onClose}
       anchorEl={anchorEl}
-      transition
       placement="right-start"
       style={{ zIndex: 10000 }}
-      popperOptions={{
-        modifiers: [
-          {
-            name: "flip",
-            options: { fallbackPlacements: ["right-start", "left-start"] },
-          },
-        ],
-      }}
     >
-      {({ TransitionProps, placement }) => (
-        <Grow
-          {...TransitionProps}
-          style={{
-            transformOrigin: placement === "right-start" ? "top left" : "top right",
-          }}
-        >
-          <Paper elevation={8} className={classes.paper}>
-            <ClickAwayListener
-              onClickAway={(event) => {
-                // Clicking the menu item that opened this submenu keeps it open.
-                if (!(event.target instanceof Node && anchorEl?.contains(event.target) === true)) {
-                  onClose();
-                }
-              }}
-            >
-              <PanelCatalog
-                mode="list"
-                isMenu
-                selectedPanelType={panelContext?.type}
-                onPanelSelect={handleSwap(panelContext?.id)}
-              />
-            </ClickAwayListener>
-          </Paper>
-        </Grow>
-      )}
+      <Paper elevation={8} className={classes.paper} {...clickAway}>
+        <PanelCatalog
+          mode="list"
+          isMenu
+          selectedPanelType={panelContext?.type}
+          onPanelSelect={handleSwap(panelContext?.id)}
+        />
+      </Paper>
     </Popper>
   );
 }

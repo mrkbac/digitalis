@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton } from "@mui/material";
 import { memo } from "react";
 
 import { PanelButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
-import { useStylesMetadata } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import classes from "@digitalis/suite-base/panels/RawMessagesCommon/index.StylesMetadata.module.css";
 import { MessageStepping } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
+import { IconButton } from "@digitalis/suite-base/ui";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { RAW_MESSAGES_BUTTONS } from "./buttons";
@@ -18,7 +18,6 @@ function StepButton(props: {
   disabled: boolean;
   onClick: () => void;
 }): React.JSX.Element {
-  const { classes } = useStylesMetadata();
   const title = usePanelButtonTitle(props.button);
   const key = shortcutLabel(RAW_MESSAGES_SHORTCUTS, props.shortcut);
   const Icon = props.button.icon;

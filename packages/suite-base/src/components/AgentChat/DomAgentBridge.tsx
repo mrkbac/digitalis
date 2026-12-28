@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, Paper, Portal } from "@mui/material";
 import { KeyboardEvent, ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
-import { fontMonospace } from "@digitalis/theme";
+import { Button, Paper, Portal } from "@digitalis/suite-base/ui";
 
+import classes from "./DomAgentBridge.module.css";
 import { BrowserAgentApi, cutText } from "./WebMcp";
 
 /**
@@ -198,57 +197,6 @@ export async function runDomRequest(
   };
 }
 
-const useStyles = makeStyles()((theme) => ({
-  // Transparent in the corner and under the app, so a click there never opens it by accident;
-  // focusing it (Tab, or an agent's focus or press) brings it up, visible and clickable.
-  open: {
-    position: "fixed",
-    left: 0,
-    bottom: 0,
-    width: 4,
-    height: 4,
-    padding: 0,
-    border: 0,
-    overflow: "hidden",
-    opacity: 0,
-    zIndex: -1,
-    "&:focus": {
-      width: "auto",
-      height: "auto",
-      padding: theme.spacing(0.5),
-      opacity: 1,
-      zIndex: theme.zIndex.drawer,
-    },
-  },
-  // Fixed: over the app, taking no layout space; below dialogs, so approvals stay on top
-  panel: {
-    position: "fixed",
-    left: theme.spacing(1),
-    bottom: theme.spacing(1),
-    zIndex: theme.zIndex.drawer,
-    width: 420,
-    maxWidth: `calc(100vw - ${theme.spacing(2)})`,
-    padding: theme.spacing(1),
-    fontSize: theme.typography.caption.fontSize,
-  },
-  request: {
-    font: "inherit",
-    fontFamily: fontMonospace,
-    color: "inherit",
-    background: "transparent",
-    resize: "vertical",
-  },
-  response: {
-    margin: 0,
-    maxHeight: "30vh",
-    overflow: "auto",
-    whiteSpace: "pre-wrap",
-    wordBreak: "break-all",
-    fontFamily: fontMonospace,
-  },
-  image: { maxWidth: "100%" },
-}));
-
 type Status = "idle" | "running" | "awaiting_approval" | "done" | "error";
 
 /** How often a running request checks whether it waits on the user's approval */
@@ -256,7 +204,6 @@ const APPROVAL_POLL_MS = 200;
 
 export default function DomAgentBridge({ api }: { api: BrowserAgentApi }): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes } = useStyles();
   const [open, setOpen] = useState(false);
   const [response, setResponse] = useState<
     { id?: string; status: Status } & Omit<DomResponse, "status">

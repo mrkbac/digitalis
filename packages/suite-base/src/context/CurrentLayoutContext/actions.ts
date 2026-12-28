@@ -128,6 +128,10 @@ export type AddPanelPayload = {
 };
 export type ADD_PANEL = { type: "ADD_PANEL"; payload: AddPanelPayload };
 
+/** Move panel `id` to the place `targetId` has in the order of `getLeafPanelIds`. */
+export type MovePanelPayload = { id: string; targetId: string };
+export type MOVE_PANEL = { type: "MOVE_PANEL"; payload: MovePanelPayload };
+
 /** Stack panels as tabs into the group of `targetPanelId`. */
 export type GroupPanelsPayload = { targetPanelId: string; panelIds: readonly string[] };
 export type GROUP_PANELS = { type: "GROUP_PANELS"; payload: GroupPanelsPayload };
@@ -144,4 +148,5 @@ export type PanelsActions =
   | SPLIT_PANEL
   | SWAP_PANEL
   | ADD_PANEL
+  | MOVE_PANEL
   | GROUP_PANELS;

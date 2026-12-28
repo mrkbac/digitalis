@@ -245,9 +245,9 @@ describe("PanelToolbarControls", () => {
     });
 
     it.each([
-      ["error", "Error"],
-      ["warn", "Warning"],
-      ["info", "Info"],
+      ["error", "error"],
+      ["warn", "warning"],
+      ["info", "info"],
     ] as const)(
       "When the worst log level is %s Then the badge uses the %s color",
       (level, color) => {
@@ -260,7 +260,7 @@ describe("PanelToolbarControls", () => {
         });
 
         // Then
-        expect(container.querySelector(`.MuiBadge-color${color}`)).toBeInTheDocument();
+        expect(container.querySelector(`.ui-Badge-${color}`)).toBeInTheDocument();
       },
     );
 
@@ -273,7 +273,7 @@ describe("PanelToolbarControls", () => {
       });
 
       // Then
-      const badge = container.querySelector(".MuiBadge-invisible");
+      const badge = container.querySelector(".ui-Badge-invisible");
       expect(badge).toBeInTheDocument();
     });
   });
@@ -584,7 +584,7 @@ describe("PanelToolbarControls", () => {
       });
 
       // Verify initial state - badge should be invisible
-      let badge = document.querySelector(".MuiBadge-invisible");
+      let badge = document.querySelector(".ui-Badge-invisible");
       expect(badge).toBeInTheDocument();
 
       // When - update to have logs
@@ -631,7 +631,7 @@ describe("PanelToolbarControls", () => {
       );
 
       // Then - badge should be visible
-      badge = document.querySelector(".MuiBadge-colorError");
+      badge = document.querySelector(".ui-Badge-error");
       expect(badge).toBeInTheDocument();
     });
   });
@@ -767,7 +767,7 @@ describe("PanelToolbarControls", () => {
       });
 
       // Then
-      const icon = container.querySelector('[data-testid="ListAltIcon"]');
+      const icon = container.querySelector('[data-testid="LogsIcon"]');
       expect(icon).toBeInTheDocument();
     });
   });

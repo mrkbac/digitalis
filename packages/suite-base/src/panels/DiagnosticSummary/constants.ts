@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { DiagnosticSummaryConfig } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
+import type { TextColor } from "@digitalis/suite-base/ui";
 
 // Trim the message if it's too long. We sometimes get crazy massive messages here that can
 // otherwise crash our entire UI. I looked at a bunch of messages manually and they are typically
@@ -33,7 +34,7 @@ export const ALLOWED_DATATYPES: string[] = [
   "ros.diagnostic_msgs.DiagnosticArray",
 ];
 
-export const MESSAGE_COLORS: Record<number, string> = {
+export const MESSAGE_COLORS: Record<number, TextColor> = {
   [LEVELS.OK]: "success",
   [LEVELS.ERROR]: "error",
   [LEVELS.WARN]: "warning",

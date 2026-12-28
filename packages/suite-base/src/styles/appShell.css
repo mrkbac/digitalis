@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.app-shell,
+.app-shell body {
+  width: 100%;
+  height: 100%;
+}
+
+.app-shell body {
+  /*
+   * Prevent scroll "bouncing" since the app workspace is not scrollable. Allows individual
+   * scrollable elements to be scrolled without the whole page moving (even if they don't
+   * preventDefault on scroll events).
+   */
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.app-shell #root {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  position: relative;
+  z-index: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  /* Keep clear of the notch and home indicator (the page draws under them: viewport-fit=cover) */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  overflow: hidden;
+  outline: none;
+}

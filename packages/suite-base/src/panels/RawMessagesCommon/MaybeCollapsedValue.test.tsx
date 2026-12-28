@@ -119,12 +119,12 @@ describe("MaybeCollapsedValue", () => {
       expect(button.style.cursor).toBe("inherit");
     });
 
-    it("should have tooltip configured when collapsed", () => {
-      const { container } = render(<MaybeCollapsedValue itemLabel={longText} />);
+    it("should say what a click does when collapsed", async () => {
+      render(<MaybeCollapsedValue itemLabel={longText} />);
 
-      // Check that Tooltip is wrapping the button (MUI Tooltip creates a wrapper)
-      const tooltipWrapper = container.querySelector('[class*="MuiTooltip"]');
-      expect(tooltipWrapper ?? container.firstChild).toBeInTheDocument();
+      await userEvent.setup().hover(screen.getByRole("button"));
+
+      expect(await screen.findByText("Text was truncated, click to see all")).toBeInTheDocument();
     });
 
     it("should truncate at exactly COLLAPSE_TEXT_OVER_LENGTH characters", () => {

@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Select {
+    cursor: pointer;
+  }
+
+  .ui-Select-select {
+    min-width: 16px;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+
+    .ui-InputBase.ui-Select > & {
+      height: auto;
+      min-height: 1.4375em;
+      padding-right: 32px;
+    }
+
+    .ui-disabled > & {
+      cursor: default;
+    }
+  }
+
+  .ui-Select-icon {
+    position: absolute;
+    top: calc(50% - 0.5em);
+    right: 7px;
+    width: 1em;
+    height: 1em;
+    fill: currentcolor;
+    color: var(--action-active);
+    font-size: var(--icon-large);
+    pointer-events: none;
+
+    .ui-Input > & {
+      right: 6px;
+    }
+
+    [data-popup-open] ~ & {
+      rotate: 180deg;
+    }
+
+    .ui-disabled > & {
+      color: var(--action-disabled);
+    }
+  }
+
+  /* The top of the menu rather than a box in it, as in the command palette */
+  .ui-Select-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: sticky;
+    top: -4px;
+    z-index: 1;
+    margin: -4px -4px 4px;
+    padding: 4px 12px;
+    border-bottom: 1px solid var(--divider);
+    background-color: var(--background-menu);
+  }
+
+  .ui-Select-searchInput {
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+
+  .ui-Select-list {
+    outline: 0;
+  }
+
+  .ui-Select-empty:not(:empty) {
+    padding: 6px 16px;
+    color: var(--text-secondary);
+  }
+
+  .ui-Select-menu {
+    min-width: var(--anchor-width);
+
+    &.ui-Popover-paper {
+      max-height: min(calc(100vh - 96px), var(--available-height));
+    }
+  }
+}

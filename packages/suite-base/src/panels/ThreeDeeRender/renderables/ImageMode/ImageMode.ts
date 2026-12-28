@@ -1291,8 +1291,8 @@ export class ImageMode
   public override getMenuItems(): PanelMenuItem[] {
     const disabled = this.imageRenderable?.getDecodedImage() == undefined;
     return [
-      { button: IMAGE_BUTTONS.download, onClick: this.#downloadImage, disabled },
       { button: IMAGE_BUTTONS.copyImage, onClick: this.#copyImage, disabled },
+      { button: IMAGE_BUTTONS.download, onClick: this.#downloadImage, disabled },
     ];
   }
 

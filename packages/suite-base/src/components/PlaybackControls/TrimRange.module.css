@@ -1,0 +1,76 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-color: var(--background-paper);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.band {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  border-top: 2px solid var(--primary);
+  border-bottom: 2px solid var(--primary);
+  pointer-events: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-dark);
+    outline-offset: 2px;
+  }
+}
+
+.grab {
+  &,
+  & * {
+    cursor: grab !important;
+  }
+}
+
+.grabbing {
+  &,
+  & * {
+    cursor: grabbing !important;
+  }
+}
+
+.handle {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 8px;
+  background-color: var(--primary);
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 1;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--primary-dark);
+    outline: none;
+  }
+}
+
+/* Both handles sit inside the range, so they stay visible at the timeline's edges. */
+.handleStart {
+  border-radius: var(--radius-item) 0 0 var(--radius-item);
+}
+
+.handleEnd {
+  border-radius: 0 var(--radius-item) var(--radius-item) 0;
+  transform: translateX(-100%);
+}
+
+.bar {
+  padding: 2px 0px;
+}

@@ -5,8 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { IconButton, IconButtonProps } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
+
+import { IconButton, IconButtonProps } from "@digitalis/suite-base/ui";
 
 export type HoverableIconButtonProps = {
   icon: React.ReactNode;

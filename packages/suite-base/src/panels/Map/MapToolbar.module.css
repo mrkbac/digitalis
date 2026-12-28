@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.topLeft {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  pointer-events: none;
+}
+
+.bottomLeft {
+  position: absolute;
+  bottom: 36px;
+  left: 10px;
+  /* Stay below the panel toolbar; the legends scroll when they don't fit. */
+  max-height: calc(100% - 46px - var(--panel-floating-toolbar-height, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.result {
+  padding: 6px 8px;
+  pointer-events: auto;
+  max-width: 280px;
+}
+
+.resultHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-right: -6px;
+}
+
+.resultActions {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  margin-left: -6px;
+}
+
+.coordinates {
+  padding: 2px 8px;
+  pointer-events: auto;
+  cursor: copy;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+  }
+}

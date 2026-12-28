@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.elapsed {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  @media (max-width:899.95px) {
+    display: none;
+  }
+}

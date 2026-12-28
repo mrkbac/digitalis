@@ -5,6 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import * as _ from "lodash-es";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import Log from "@digitalis/log";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { anyPanelAccepts } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import {
   Divider,
   ListItemIcon,
@@ -14,20 +24,10 @@ import {
   MenuItemProps,
   MenuProps,
   Typography,
-} from "@mui/material";
-import * as _ from "lodash-es";
-import { useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
-
-import Log from "@digitalis/log";
-import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
-import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
-import { anyPanelAccepts } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
+} from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 
+import classes from "./ContextMenu.module.css";
 import {
   getDefaultPanelType,
   getOpenInPanels,
@@ -36,11 +36,6 @@ import {
 } from "./useOpenMessagePathsInPanel";
 
 const log = Log.getLogger(__filename);
-
-const useStyles = makeStyles()((theme) => ({
-  subheader: { lineHeight: 2.5, backgroundColor: "transparent" },
-  hint: { marginLeft: theme.spacing(2) },
-}));
 
 export function ContextMenu(props: {
   messagePaths: DraggedMessagePath[];
@@ -51,7 +46,6 @@ export function ContextMenu(props: {
 }): React.JSX.Element {
   const { messagePaths, anchorPosition, onClose, doubleClickOpens = false } = props;
   const { t } = useTranslation("topicList");
-  const { classes } = useStyles();
   const panelCatalog = usePanelCatalog();
   // Undefined until loaded; the menu opens then so focus starts on its first item
   const [openIn, setOpenIn] = useState<{ panels: readonly PanelInfo[]; defaultType: string }>();
@@ -125,16 +119,15 @@ export function ContextMenu(props: {
       onClose={onClose}
       onContextMenu={(event) => {
         event.preventDefault();
-        const root = event.currentTarget;
-        const paper = root.querySelector(".MuiPaper-root");
-        if (paper?.contains(event.target as Node) === true) {
+        // Of the menu itself or of the layer around it
+        if (event.currentTarget.matches(".ui-Paper")) {
           return;
         }
-        // The backdrop covers the page: close, then hand the right-click to what is under it
+        // That layer covers the page: close, then hand the right-click to what is under it
         onClose();
         const target = document
           .elementsFromPoint(event.clientX, event.clientY)
-          .find((element) => !root.contains(element));
+          .find((element) => element.closest("[data-base-ui-portal]") == undefined);
         target?.dispatchEvent(
           new MouseEvent("contextmenu", {
             bubbles: true,

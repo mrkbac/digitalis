@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  position: absolute;
+  top: calc(var(--panel-toolbar-height, 30px) + 8px);
+  right: 8px;
+  z-index: 101;
+  gap: 8px;
+  /* allow mouse events to pass through the empty space in this container element */
+  pointer-events: none;
+}
+
+.toolbarContent {
+  padding: 8px;
+}

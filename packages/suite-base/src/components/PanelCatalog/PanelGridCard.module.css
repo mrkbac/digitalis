@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.fullHeight {
+  height: 100%;
+}
+
+.imagePlaceholder {
+  padding-bottom: 71.42857142857143%;
+  background-color: var(--background-default);
+}
+
+.cardContent {
+  flex: auto;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.highlight {
+  background-color: transparent;
+  color: var(--primary);
+  font-weight: var(--weight-strong);
+}

@@ -180,7 +180,7 @@ function setup({
 it("filters topics by schema and preserves summary counts", () => {
   setup();
   expect(screen.getByText("14")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Search topics or schemas"), {
+  fireEvent.change(screen.getByLabelText("Filter topics or schemas"), {
     target: { value: "Image" },
   });
   expect(screen.getByRole("button", { name: "/camera" })).toBeInTheDocument();
@@ -344,7 +344,7 @@ it("shows a scan in every Source info panel of the source", async () => {
 
 it("opens with its saved view settings", () => {
   setup({ initial: { query: "Imu", sort: "messages", ascending: false } });
-  expect(screen.getByLabelText("Search topics or schemas")).toHaveValue("Imu");
+  expect(screen.getByLabelText("Filter topics or schemas")).toHaveValue("Imu");
   expect(screen.queryByRole("button", { name: "/camera" })).not.toBeInTheDocument();
   expect(screen.getByRole("columnheader", { name: "Messages" })).toHaveAttribute(
     "aria-sort",

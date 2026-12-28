@@ -16,40 +16,11 @@
 
 import { useState } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 
 import Slider from "./Slider";
-
-const useStyles = makeStyles()((theme) => ({
-  customMarker: {
-    backgroundColor: theme.palette.background.paper,
-    border: "1px solid",
-    borderColor: theme.palette.text.primary,
-    height: "150%",
-    position: "absolute",
-    top: "-25%",
-    width: 6,
-  },
-  customRange: {
-    backgroundColor: theme.palette.info.dark,
-    borderRadius: theme.shape.borderRadius,
-    height: "20%",
-    left: 0,
-    position: "absolute",
-  },
-  errorTrack: {
-    backgroundColor: theme.palette.error.light,
-    height: 30,
-    width: 300,
-  },
-  infoTrack: {
-    backgroundColor: theme.palette.info.main,
-    height: 20,
-    width: 500,
-  },
-}));
+import classes from "./Slider.stories.module.css";
 
 export default {
   title: "components/PlaybackControls/Slider",
@@ -57,7 +28,6 @@ export default {
 
 export const Examples: StoryObj = {
   render: function Story() {
-    const { classes } = useStyles();
     const [value, setValue] = useState(0.5);
     const [draggableValue, setDraggableValue] = useState(0.25);
 
@@ -107,7 +77,6 @@ export const Examples: StoryObj = {
 
 export const CustomRenderer: StoryObj = {
   render: function Story() {
-    const { classes } = useStyles();
     const [draggableValue, setDraggableValue] = useState(0.25);
 
     return (

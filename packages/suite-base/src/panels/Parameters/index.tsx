@@ -14,50 +14,49 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import FileUploadOutlinedIcon from "@mui/icons-material/FileUploadOutlined";
-import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
-import SearchIcon from "@mui/icons-material/Search";
-import {
-  Alert,
-  Button,
-  Divider,
-  FormControlLabel,
-  InputAdornment,
-  InputBase,
-  ListItemIcon,
-  ListItemText,
-  MenuItem,
-  Switch,
-  ToggleButton,
-  Typography,
-} from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { ReactElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { ParameterValue } from "@digitalis/suite";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import {
+  FilterBar,
+  FilterCount,
+  FilterField,
+  FilterToggle,
+} from "@digitalis/suite-base/components/FilterBar";
 import {
   MessagePipelineContext,
   useMessagePipeline,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectPlayerCapabilities } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Panel from "@digitalis/suite-base/components/Panel";
-import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import {
+  Alert,
+  Button,
+  Divider,
+  FormControlLabel,
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  Switch,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
-import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { CameraIcon, DownloadIcon, UploadIcon } from "@digitalis/theme/src/icons";
 
 import { ParameterRow } from "./ParameterRow";
 import { PARAMETERS_BUTTONS } from "./buttons";
-import { PARAMETERS_SHORTCUT } from "./shortcuts";
+import classes from "./index.module.css";
 import {
   allGroupKeys,
   buildRows,
@@ -101,31 +100,6 @@ function selectParameters(ctx: MessagePipelineContext): ReadonlyMap<string, Para
   );
 }
 
-const useStyles = makeStyles()((theme) => ({
-  bar: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(0.5, 0.75),
-    borderBottom: `1px solid ${theme.palette.divider}`,
-  },
-  search: {
-    flex: 1,
-    fontSize: theme.typography.body2.fontSize,
-    padding: theme.spacing(0, 0.75),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.action.hover,
-  },
-  regex: {
-    padding: theme.spacing(0, 0.5),
-    border: "none",
-    fontFamily: "monospace",
-  },
-  list: { flex: 1, overflow: "auto", contain: "strict" },
-  summary: { flex: "1 1 200px" },
-  wrap: { flexWrap: "wrap" },
-}));
-
 /** Highlights parameters whose value changed since the previous update, after the first load. */
 function useChangedParameters(
   parameters: ReadonlyMap<string, ParameterValue>,
@@ -168,7 +142,6 @@ function useChangedParameters(
 }
 
 function Parameters({ config, saveConfig }: Props): ReactElement {
-  const { classes, cx } = useStyles();
   const capabilities = useMessagePipeline(selectPlayerCapabilities);
   const setParameter = useMessagePipeline(selectSetParameter);
   const parameters = useMessagePipeline(selectParameters);
@@ -190,7 +163,6 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
   const listRef = useRef<HTMLDivElement>(null);
 
   const changed = useChangedParameters(parameters);
-  const regexTitle = usePanelButtonTitle(PARAMETERS_BUTTONS.regex);
 
   const snapshot = compareTo != undefined ? snapshots[compareTo] : undefined;
   const snapshotValues = useMemo(() => {
@@ -326,80 +298,50 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
     );
   }
 
+  const hasCollapsed = collapsed.size > 0;
   const counts = _.countBy([...(diff?.values() ?? [])]);
 
   return (
     <Stack fullHeight>
-      <PanelToolbar />
-      <div className={classes.bar}>
-        <InputBase
-          className={classes.search}
-          placeholder={regex ? "Filter by regex" : "Filter parameters"}
-          value={query}
-          error={matcher instanceof Error}
-          inputProps={{ "aria-label": "Filter parameters", spellCheck: false }}
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (findShortcut([PARAMETERS_SHORTCUT.clearFilter], event)) {
-              setQuery("");
-            }
-          }}
-          startAdornment={
-            <InputAdornment position="start">
-              <SearchIcon fontSize="small" />
-            </InputAdornment>
-          }
-          endAdornment={
-            <>
-              {query !== "" && (
-                <Typography variant="caption" noWrap color="textSecondary">
-                  {visibleNames.length} / {allNames.length}
-                </Typography>
-              )}
-              <ToggleButton
-                className={classes.regex}
-                value="regex"
-                size="small"
-                title={regexTitle}
-                aria-label={regexTitle}
-                selected={regex}
-                onChange={() => {
-                  setRegex(!regex);
-                }}
-              >
-                <PARAMETERS_BUTTONS.regex.icon />
-              </ToggleButton>
-            </>
-          }
-        />
-        <PanelIconButton
-          button={tree ? PARAMETERS_BUTTONS.flatList : PARAMETERS_BUTTONS.groupByNamespace}
-          onClick={() => {
-            saveConfig({ flat: tree });
-          }}
-        />
-        {tree && (
+      <PanelToolbar
+        additionalIcons={
           <>
             <PanelIconButton
-              button={PARAMETERS_BUTTONS.expandAll}
+              button={tree ? PARAMETERS_BUTTONS.flatList : PARAMETERS_BUTTONS.groupByNamespace}
               onClick={() => {
-                saveConfig({ collapsed: [] });
+                saveConfig({ flat: tree });
               }}
             />
             <PanelIconButton
-              button={PARAMETERS_BUTTONS.collapseAll}
+              button={hasCollapsed ? PARAMETERS_BUTTONS.expandAll : PARAMETERS_BUTTONS.collapseAll}
+              disabled={!tree}
               onClick={() => {
-                saveConfig({ collapsed: allGroupKeys(allNames) });
+                saveConfig({ collapsed: hasCollapsed ? [] : allGroupKeys(allNames) });
+              }}
+            />
+            <PanelIconButton
+              button={PARAMETERS_BUTTONS.snapshots}
+              onClick={(event) => {
+                setMenuAnchor(event.currentTarget);
               }}
             />
           </>
-        )}
-        <PanelIconButton
-          button={PARAMETERS_BUTTONS.snapshots}
-          onClick={(event) => {
-            setMenuAnchor(event.currentTarget);
+        }
+      />
+      <FilterBar>
+        <FilterField
+          label="Filter parameters"
+          placeholder={regex ? "Filter by regex" : undefined}
+          value={query}
+          onChange={setQuery}
+          error={matcher instanceof Error ? matcher.message : undefined}
+        />
+        <FilterCount shown={visibleNames.length} total={allNames.length} />
+        <FilterToggle
+          button={PARAMETERS_BUTTONS.regex}
+          active={regex}
+          onToggle={() => {
+            setRegex(!regex);
           }}
         />
         <input
@@ -416,7 +358,7 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
             }
           }}
         />
-      </div>
+      </FilterBar>
       <Menu
         anchorEl={menuAnchor}
         open={menuAnchor != undefined}
@@ -427,7 +369,7 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
       >
         <MenuItem onClick={saveSnapshot}>
           <ListItemIcon>
-            <PhotoCameraOutlinedIcon fontSize="small" />
+            <CameraIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText>Save snapshot</ListItemText>
         </MenuItem>
@@ -438,9 +380,9 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
           }}
         >
           <ListItemIcon>
-            <FileDownloadOutlinedIcon fontSize="small" />
+            <DownloadIcon fontSize="small" />
           </ListItemIcon>
-          <ListItemText>Export current as YAML</ListItemText>
+          <ListItemText>Download current as YAML</ListItemText>
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -449,7 +391,7 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
           }}
         >
           <ListItemIcon>
-            <FileUploadOutlinedIcon fontSize="small" />
+            <UploadIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText>Import YAML snapshot…</ListItemText>
         </MenuItem>
@@ -493,7 +435,7 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
         </Alert>
       )}
       {snapshot && (
-        <div className={cx(classes.bar, classes.wrap)}>
+        <div className={cx(classes.compare, classes.wrap)}>
           <Typography variant="body2" className={classes.summary} title={snapshot.name}>
             vs <b>{snapshot.name}</b>: {counts.changed ?? 0} changed, {counts.added ?? 0} added,{" "}
             {counts.removed ?? 0} removed

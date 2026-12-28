@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.emptyState {
+  background-color: var(--background-default);
+}
+
+.resizeHandle {
+  position: relative;
+  height: 10px;
+  margin-top: -8px;
+
+  &:hover {
+    background-position: 50% 0;
+    background-size: 100% 50px;
+    background-image: radial-gradient(at center center,var(--action-focus) 0%,transparent 70%,transparent 100%);
+    box-shadow: 0 2px 0 0 hsl(from var(--divider) h s calc(l + 10) / alpha);
+
+    :global(:where([data-color-mode="light"])) & {
+      box-shadow: 0 2px 0 0 hsl(from var(--divider) h s calc(l - 10) / alpha);
+    }
+  }
+}
+
+.welcome {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 444px;
+  margin-inline: auto;
+  padding-inline: 24px;
+}

@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.popover {
+  width: 640px;
+  height: 70vh;
+  max-width: calc(100vw - 32px);
+  display: flex;
+}
+
+/* A phone shows it as a page, not a popover a few pixels short of the edges */
+.fullScreen {
+  border: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  /* The panel (and its settings sidebar) fill all of it */
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}

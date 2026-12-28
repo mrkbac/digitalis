@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import ExpandLessIcon from "@mui/icons-material/ExpandLess";
-import DoubleArrowDownIcon from "@mui/icons-material/KeyboardDoubleArrowDown";
-import TitleIcon from "@mui/icons-material/Title";
-import { Typography } from "@mui/material";
-
 import { type PanelButton, RegexLabel } from "@digitalis/suite-base/components/PanelButton";
+import { Typography } from "@digitalis/suite-base/ui";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
+  ExpandLessIcon,
+  JumpToEndIcon,
+  TextIcon,
+} from "@digitalis/theme/src/icons";
 
 /** An example count, as the icon of the button that shows a message's repeats. */
 function RepeatCountLabel(): React.JSX.Element {
@@ -20,13 +21,13 @@ function RepeatCountLabel(): React.JSX.Element {
 }
 
 export const LOG_BUTTONS = {
-  copy: { id: "logCopy", icon: ContentCopyIcon, placement: "toolbar" },
-  matchCase: { id: "logMatchCase", icon: TitleIcon, placement: "inline" },
+  matchCase: { id: "logMatchCase", icon: TextIcon, placement: "inline" },
   regex: { id: "logRegex", icon: RegexLabel, placement: "inline" },
-  previousProblem: { id: "logPreviousProblem", icon: ArrowUpwardIcon, placement: "inline" },
-  nextProblem: { id: "logNextProblem", icon: ArrowDownwardIcon, placement: "inline" },
-  copyMessage: { id: "logCopyMessage", icon: ContentCopyIcon, placement: "inline" },
+  previousProblem: { id: "logPreviousProblem", icon: ArrowUpIcon, placement: "inline" },
+  nextProblem: { id: "logNextProblem", icon: ArrowDownIcon, placement: "inline" },
+  copy: { id: "logCopy", icon: CopyIcon, placement: "menu" },
+  copyMessage: { id: "logCopyMessage", icon: CopyIcon, placement: "inline" },
   expandRepeats: { id: "logExpandRepeats", icon: RepeatCountLabel, placement: "inline" },
   collapseRepeats: { id: "logCollapseRepeats", icon: ExpandLessIcon, placement: "inline" },
-  followPlayhead: { id: "logFollowPlayhead", icon: DoubleArrowDownIcon, placement: "inline" },
+  followPlayhead: { id: "logFollowPlayhead", icon: JumpToEndIcon, placement: "inline" },
 } as const satisfies Record<string, PanelButton>;

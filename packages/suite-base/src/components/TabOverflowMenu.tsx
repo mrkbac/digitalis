@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import ChevronDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import { IconButton, MenuItem } from "@mui/material";
 import { RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { IconButton, MenuItem } from "@digitalis/suite-base/ui";
+import { ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 /** The `[role=tab]` elements in `strip` that are cut off by its visible area. */
 export function hiddenTabs(strip: HTMLElement): HTMLElement[] {
@@ -34,7 +34,7 @@ export function tabsOverflow(strip: HTMLElement, reservedPx: number): boolean {
  * For a tab strip that scrolls sideways when its tabs don't fit: a button listing the tabs that are
  * out of view, which scrolls to and selects the picked one. It renders nothing while every tab fits.
  * The vertical mouse wheel also scrolls the strip. Works with any tabs that have `role="tab"` and
- * select on click (MUI Tabs, the Tab panel).
+ * select on click (our Tabs, the Tab panel).
  */
 export function TabOverflowMenu({
   stripRef,
@@ -114,7 +114,7 @@ export function TabOverflowMenu({
           }
         }}
       >
-        <ChevronDownIcon fontSize="inherit" />
+        <ExpandMoreIcon fontSize="inherit" />
       </IconButton>
       <Menu
         anchorEl={menu?.anchor}

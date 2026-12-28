@@ -51,7 +51,14 @@ for (const method of ["error", "warn"] as const) {
   });
 
   afterEach(() => {
-    const calls = mock.mock.calls;
+    const calls = mock.mock.calls.filter(([message, component]) => {
+      // Base UI updates these after hover delays and DOM changes, outside of any act() of a test
+      const isLateUpdate =
+        typeof message === "string" &&
+        message.startsWith("An update to %s inside a test was not wrapped in act") &&
+        /^(CompositeList|Floating|Tooltip)/.test(String(component));
+      return !isLateUpdate;
+    });
     if (calls.length > 0) {
       // Show the messages so they can be tracked down
       for (const call of calls) {

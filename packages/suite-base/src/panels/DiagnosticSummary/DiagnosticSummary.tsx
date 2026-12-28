@@ -14,19 +14,19 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { InputBase, MenuItem, Select, Typography } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { filterMap } from "@digitalis/den/collection";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { FilterBar, FilterField } from "@digitalis/suite-base/components/FilterBar";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
 import DiagnosticNodeRow from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
-import { useStyles } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
+import classes from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.module.css";
 import {
   KNOWN_LEVELS,
   LEVEL_NAMES,
@@ -38,6 +38,7 @@ import {
   useDiagnosticsPanelSettings,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
 import { DiagnosticSummaryProps } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
+import { MenuItem, Select, Typography } from "@digitalis/suite-base/ui";
 import toggle from "@digitalis/suite-base/util/toggle";
 
 import { buildSettingsTree } from "./utils/buildSettingsTree";
@@ -47,7 +48,6 @@ const ROW_HEIGHT = 30;
 
 const DiagnosticSummary = (props: DiagnosticSummaryProps): React.JSX.Element => {
   const { config, saveConfig } = props;
-  const { classes } = useStyles();
   const { t } = useTranslation("diagnostics");
   const { minLevel, pinnedIds, hardwareIdFilter, sortByLevel = true, showHistory = true } = config;
   const { openSiblingPanel } = usePanelContext();
@@ -155,39 +155,36 @@ const DiagnosticSummary = (props: DiagnosticSummaryProps): React.JSX.Element => 
 
   return (
     <Stack flex="auto" overflow="hidden">
-      <PanelToolbar>
-        <Stack flex="auto" direction="row" gap={1}>
-          <Select
-            className={classes.select}
-            value={minLevel}
-            id="status-filter-menu"
-            SelectDisplayProps={{ "aria-label": t("minLevel") }}
-            color="secondary"
-            size="small"
-            onChange={(event) => {
-              saveConfig({ minLevel: event.target.value });
-            }}
-            MenuProps={{ slotProps: { list: { dense: true } } }}
-          >
-            {KNOWN_LEVELS.map((level) => (
-              <MenuItem key={level} value={level}>
-                <Typography variant="inherit" color={MESSAGE_COLORS[level]}>
-                  {LEVEL_NAMES[level]?.toUpperCase()}
-                </Typography>
-              </MenuItem>
-            ))}
-          </Select>
-          <InputBase
-            value={hardwareIdFilter}
-            placeholder={t("filter")}
-            inputProps={{ "aria-label": t("filter") }}
-            onChange={(e) => {
-              saveConfig({ hardwareIdFilter: e.target.value });
-            }}
-            style={{ flex: "auto", font: "inherit" }}
-          />
-        </Stack>
-      </PanelToolbar>
+      <PanelToolbar />
+      <FilterBar>
+        <FilterField
+          label={t("filter")}
+          value={hardwareIdFilter}
+          onChange={(value) => {
+            saveConfig({ hardwareIdFilter: value });
+          }}
+        />
+        <Select
+          className={classes.select}
+          value={minLevel}
+          id="status-filter-menu"
+          SelectDisplayProps={{ "aria-label": t("minLevel") }}
+          color="secondary"
+          size="small"
+          onChange={(event) => {
+            saveConfig({ minLevel: event.target.value });
+          }}
+          MenuProps={{ slotProps: { list: { dense: true } } }}
+        >
+          {KNOWN_LEVELS.map((level) => (
+            <MenuItem key={level} value={level}>
+              <Typography variant="inherit" color={MESSAGE_COLORS[level]}>
+                {LEVEL_NAMES[level]?.toUpperCase()}
+              </Typography>
+            </MenuItem>
+          ))}
+        </Select>
+      </FilterBar>
       <Stack flex="auto" overflow="hidden">
         {summary}
       </Stack>

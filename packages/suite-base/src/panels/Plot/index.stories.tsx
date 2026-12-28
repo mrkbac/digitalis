@@ -18,13 +18,13 @@ import { produce } from "immer";
 import { useEffect, useState } from "react";
 import { fireEvent, screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
-import { makeStyles } from "tss-react/mui";
 
 import PanelSetup, { Fixture, triggerWheel } from "@digitalis/suite-base/stories/PanelSetup";
 import { fixture } from "@digitalis/suite-base/test/mocks/mockPlot";
 import delay from "@digitalis/suite-base/util/delay";
 
 import Plot from "./index";
+import classes from "./index.stories.module.css";
 import { PlotConfig } from "./utils/config";
 
 const withEndTime = (testFixture: Fixture, endTime: any) => ({
@@ -212,20 +212,8 @@ export const LineGraphWithLegendsHidden: StoryObj = {
   },
 };
 
-const useStyles = makeStyles()(() => ({
-  PanelSetup: {
-    flexDirection: "column",
-    "& > *": {
-      // minHeight necessary to get around otherwise flaky test because of layout
-      minHeight: "50%",
-    },
-  },
-}));
-
 export const InALineGraphWithMultiplePlotsXAxesAreSynced: StoryObj = {
   render: function Story() {
-    const { classes } = useStyles();
-
     return (
       <PanelSetup fixture={fixture} className={classes.PanelSetup}>
         <Plot

@@ -387,7 +387,7 @@ describe("Panel", () => {
       return screen.queryByText((_content, element) => {
         return (
           element?.textContent === `Logs (${count})` &&
-          element.className.includes("MuiTypography-subtitle2")
+          element.className.includes("ui-Typography-subtitle2")
         );
       });
     }
@@ -494,7 +494,7 @@ describe("Panel", () => {
         const logsPanel = screen.queryByText((_content, element) => {
           return (
             element?.textContent === "Logs (1)" &&
-            element.className.includes("MuiTypography-subtitle2")
+            element.className.includes("ui-Typography-subtitle2")
           );
         });
         expect(logsPanel).toBeInTheDocument();
@@ -508,7 +508,7 @@ describe("Panel", () => {
         const logsPanel = screen.queryByText((_content, element) => {
           return (
             element?.textContent === "Logs (1)" &&
-            element.className.includes("MuiTypography-subtitle2")
+            element.className.includes("ui-Typography-subtitle2")
           );
         });
         expect(logsPanel).not.toBeInTheDocument();
@@ -783,7 +783,7 @@ describe("Panel", () => {
       const logsPanelTitle = screen.queryByText((_content, element) => {
         return (
           element?.textContent === "Logs (1)" &&
-          element.className.includes("MuiTypography-subtitle2")
+          element.className.includes("ui-Typography-subtitle2")
         );
       });
       expect(logsPanelTitle).not.toBeInTheDocument();
@@ -810,7 +810,7 @@ describe("Panel", () => {
         const logsPanel = screen.queryByText((_content, element) => {
           return (
             element?.textContent === "Logs (1)" &&
-            element.className.includes("MuiTypography-subtitle2")
+            element.className.includes("ui-Typography-subtitle2")
           );
         });
         expect(logsPanel).toBeInTheDocument();
@@ -822,7 +822,7 @@ describe("Panel", () => {
         const logsPanel = screen.queryByText((_content, element) => {
           return (
             element?.textContent === "Logs (1)" &&
-            element.className.includes("MuiTypography-subtitle2")
+            element.className.includes("ui-Typography-subtitle2")
           );
         });
         expect(logsPanel).not.toBeInTheDocument();
@@ -834,7 +834,7 @@ describe("Panel", () => {
         const logsPanel = screen.queryByText((_content, element) => {
           return (
             element?.textContent === "Logs (1)" &&
-            element.className.includes("MuiTypography-subtitle2")
+            element.className.includes("ui-Typography-subtitle2")
           );
         });
         expect(logsPanel).toBeInTheDocument();

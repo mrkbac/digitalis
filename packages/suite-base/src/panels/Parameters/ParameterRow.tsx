@@ -1,106 +1,23 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { Checkbox, Typography } from "@mui/material";
+import cx from "clsx";
 import { memo, ReactElement } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { ParameterValue } from "@digitalis/suite";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { Checkbox, Typography } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@digitalis/theme";
+import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { ParameterEditor } from "./ParameterEditor";
+import classes from "./ParameterRow.module.css";
 import { PARAMETERS_BUTTONS } from "./buttons";
 import { PARAMETERS_SHORTCUT } from "./shortcuts";
 import { DiffStatus, formatValue, parameterType, Row } from "./utils";
 
 const INDENT_PX = 14;
-
-const useStyles = makeStyles<void, "actions">()((theme, _params, classes) => ({
-  row: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    minHeight: 28,
-    paddingRight: theme.spacing(0.5),
-    borderBottom: `1px solid ${theme.palette.divider}`,
-    borderLeft: "3px solid transparent",
-    transition: "background-color 0.6s",
-    [`&:hover .${classes.actions}, &:focus-within .${classes.actions}`]: {
-      visibility: "visible",
-    },
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-  },
-  groupRow: {
-    cursor: "pointer",
-    fontWeight: theme.typography.fontWeightMedium,
-    userSelect: "none",
-  },
-  changed: {
-    backgroundColor: theme.palette.action.selected,
-    transition: "none",
-  },
-  diff_added: { borderLeftColor: theme.palette.success.main },
-  diff_removed: { borderLeftColor: theme.palette.error.main, opacity: 0.7 },
-  diff_changed: { borderLeftColor: theme.palette.warning.main },
-  name: {
-    display: "flex",
-    alignItems: "center",
-    flex: "0 0 var(--parameters-name-width, 40%)",
-    minWidth: 0,
-  },
-  chevron: {
-    flex: "none",
-    width: 20,
-    height: 20,
-    color: theme.palette.text.secondary,
-  },
-  label: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  count: { marginLeft: theme.spacing(1), color: theme.palette.text.secondary },
-  badge: {
-    flex: "none",
-    width: 44,
-    textAlign: "center",
-    fontFamily: customTypography.fontMonospace,
-    fontSize: "0.7rem",
-    color: theme.palette.text.secondary,
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-  },
-  value: {
-    flex: 1,
-    minWidth: 0,
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-  },
-  readonly: {
-    fontFamily: customTypography.fontMonospace,
-    padding: theme.spacing(0, 0.5),
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  previous: {
-    fontFamily: customTypography.fontMonospace,
-    color: theme.palette.text.secondary,
-    textDecoration: "line-through",
-    maxWidth: "35%",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  actions: {
-    visibility: "hidden",
-    display: "flex",
-    alignItems: "center",
-    "@media (hover: none)": { visibility: "visible" },
-  },
-}));
 
 export type ParameterRowProps = {
   row: Row;
@@ -120,7 +37,6 @@ export type ParameterRowProps = {
 
 export const ParameterRow = memo(function ParameterRowImpl(props: ParameterRowProps): ReactElement {
   const { row, collapsed, onToggle } = props;
-  const { classes, cx } = useStyles();
   const indent = { paddingLeft: row.depth * INDENT_PX };
 
   if (row.kind === "group") {
@@ -167,12 +83,13 @@ export const ParameterRow = memo(function ParameterRowImpl(props: ParameterRowPr
   return (
     <div
       role="treeitem"
-      className={cx(classes.row, {
-        [classes.changed]: highlighted,
-        [classes.diff_added]: diff === "added",
-        [classes.diff_removed]: removed,
-        [classes.diff_changed]: diff === "changed",
-      })}
+      className={cx(
+        classes.row,
+        highlighted && classes.changed,
+        diff === "added" && classes.diff_added,
+        removed && classes.diff_removed,
+        diff === "changed" && classes.diff_changed,
+      )}
     >
       <div className={classes.name} style={indent}>
         <span className={classes.chevron} />

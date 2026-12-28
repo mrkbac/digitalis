@@ -14,8 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Tooltip } from "@mui/material";
 import { StoryObj } from "storybook-react-rsbuild";
+
+import { Tooltip } from "@digitalis/suite-base/ui";
 
 import TimeBasedChartTooltipContent, {
   TimeBasedChartTooltipData,
@@ -39,13 +40,9 @@ export const SingleItemSingleDataset: StoryObj = {
         title={<TimeBasedChartTooltipContent multiDataset={false} content={[data]} />}
         placement="top"
         arrow
-        slotProps={{
-          popper: {
-            anchorEl: {
-              getBoundingClientRect: () => {
-                return new DOMRect(200, 100, 0, 0);
-              },
-            },
+        anchorEl={{
+          getBoundingClientRect: () => {
+            return new DOMRect(200, 100, 0, 0);
           },
         }}
       >
@@ -81,13 +78,9 @@ export const SingleItemMultiDataset: StoryObj = {
         }
         placement="top"
         arrow
-        slotProps={{
-          popper: {
-            anchorEl: {
-              getBoundingClientRect: () => {
-                return new DOMRect(200, 100, 0, 0);
-              },
-            },
+        anchorEl={{
+          getBoundingClientRect: () => {
+            return new DOMRect(200, 100, 0, 0);
           },
         }}
       >
@@ -117,13 +110,9 @@ export const MultipleItemsSingleDataset: StoryObj = {
         title={<TimeBasedChartTooltipContent multiDataset={false} content={[data, data]} />}
         placement="top"
         arrow
-        slotProps={{
-          popper: {
-            anchorEl: {
-              getBoundingClientRect: () => {
-                return new DOMRect(200, 100, 0, 0);
-              },
-            },
+        anchorEl={{
+          getBoundingClientRect: () => {
+            return new DOMRect(200, 100, 0, 0);
           },
         }}
       >
@@ -167,13 +156,9 @@ export const MultipleItemsMultipleDataset: StoryObj = {
         }
         placement="top"
         arrow
-        slotProps={{
-          popper: {
-            anchorEl: {
-              getBoundingClientRect: () => {
-                return new DOMRect(200, 100, 0, 0);
-              },
-            },
+        anchorEl={{
+          getBoundingClientRect: () => {
+            return new DOMRect(200, 100, 0, 0);
           },
         }}
       >

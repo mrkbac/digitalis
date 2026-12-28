@@ -5,29 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
-import { TextField, inputBaseClasses } from "@mui/material";
-import Autocomplete, { autocompleteClasses } from "@mui/material/Autocomplete";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
-const useStyles = makeStyles()((theme) => ({
-  input: {
-    [`.${inputBaseClasses.root}.${inputBaseClasses.sizeSmall}.${inputBaseClasses.adornedStart}`]: {
-      padding: theme.spacing(0.375, 0.5),
-      gap: theme.spacing(0.375),
+import { Autocomplete, TextField } from "@digitalis/suite-base/ui";
+import { iconSize } from "@digitalis/theme";
+import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
-      [`.${inputBaseClasses.root}.${inputBaseClasses.sizeSmall} .MuiInputBase-input`]: {
-        padding: theme.spacing(0.425, 0.5),
-      },
-    },
-  },
-  chip: {
-    [`&.${autocompleteClasses.tag}`]: {
-      margin: 0,
-    },
-  },
-}));
+import classes from "./FilterTagInput.module.css";
 
 export function FilterTagInput({
   items,
@@ -41,7 +25,6 @@ export function FilterTagInput({
   /** Shown as a tooltip and error outline, e.g. for invalid regular expressions */
   error?: string;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("log");
 
   return (
@@ -60,17 +43,30 @@ export function FilterTagInput({
           className: classes.chip,
           variant: "filled",
           size: "small",
-          deleteIcon: <CloseIcon style={{ fontSize: 12 }} />,
+          deleteIcon: <CloseIcon style={{ fontSize: iconSize.small }} />,
         },
       }}
       renderInput={(params) => (
         <TextField
           {...params}
           size="small"
+          variant="standard"
           className={classes.input}
           placeholder={t("searchPlaceholder")}
           error={error != undefined}
           title={error}
+          slotProps={{
+            ...params.slotProps,
+            input: {
+              ...params.slotProps.input,
+              startAdornment: (
+                <>
+                  <SearchIcon fontSize="small" className={classes.icon} />
+                  {params.slotProps.input.startAdornment}
+                </>
+              ),
+            },
+          }}
         />
       )}
     />

@@ -1,8 +1,20 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import cx from "clsx";
+import { useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
+import { FormField } from "@digitalis/suite-base/components/DataSourceDialog/FormField";
+import classes from "@digitalis/suite-base/components/DataSourceDialog/OpenUrlInput.module.css";
+import Stack from "@digitalis/suite-base/components/Stack";
+import {
+  IDataSourceFactory,
+  usePlayerSelection,
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   Button,
   IconButton,
@@ -11,20 +23,7 @@ import {
   TextField,
   Tooltip,
   Typography,
-} from "@mui/material";
-import { useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-
-import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
-import { FormField } from "@digitalis/suite-base/components/DataSourceDialog/FormField";
-import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/OpenUrlInput.style";
-import Stack from "@digitalis/suite-base/components/Stack";
-import {
-  IDataSourceFactory,
-  usePlayerSelection,
-} from "@digitalis/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+} from "@digitalis/suite-base/ui";
 import {
   detectConnection,
   linkedConnection,
@@ -33,6 +32,7 @@ import {
   splitRemoteRecordingUrlList,
 } from "@digitalis/suite-base/util/recentSources";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
+import { InfoIcon, MoreHorizontalIcon } from "@digitalis/theme/src/icons";
 
 /** id of the address bar, so the open-connection shortcut can focus it while the page is open. */
 export const START_ADDRESS_INPUT_ID = "start-address-input";
@@ -46,6 +46,8 @@ type Props = {
   topMatch?: string;
   onOpenTopMatch: () => void;
   onOpenCatalog: (url: string) => void;
+  /** The main thing on a page that offers its other actions elsewhere. */
+  isLarge?: boolean;
 };
 
 /**
@@ -60,8 +62,8 @@ export function OpenUrlInput({
   topMatch,
   onOpenTopMatch,
   onOpenCatalog,
+  isLarge = false,
 }: Props): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
   const { availableSources, recentSources, selectRecent, selectSource } = usePlayerSelection();
   const { dialogActions } = useWorkspaceActions();
@@ -221,7 +223,12 @@ export function OpenUrlInput({
   return (
     <Stack gap={0.5}>
       {/* Buttons stretch to the box's height so the row lines up. */}
-      <Stack direction="row" gap={1} alignItems="stretch" className={classes.row}>
+      <Stack
+        direction="row"
+        gap={1}
+        alignItems="stretch"
+        className={cx(classes.row, isLarge && classes.large)}
+      >
         <TextField
           autoFocus
           inputRef={inputRef}
@@ -243,7 +250,7 @@ export function OpenUrlInput({
                     classes={{ tooltip: classes.helpTooltip }}
                   >
                     <IconButton size="small" edge="end" aria-label={t("searchHelp")}>
-                      <InfoOutlinedIcon fontSize="small" />
+                      <InfoIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
                 </InputAdornment>
@@ -275,18 +282,20 @@ export function OpenUrlInput({
         >
           {t("open")}
         </Button>
-        <Button
-          className={classes.button}
-          variant="outlined"
-          size="small"
-          onClick={() => {
-            dialogActions.dataSource.open("file");
-          }}
-        >
-          {t("openLocalFiles")}
-        </Button>
+        {!isLarge && (
+          <Button
+            className={classes.button}
+            variant="outlined"
+            size="small"
+            onClick={() => {
+              dialogActions.dataSource.open("file");
+            }}
+          >
+            {t("openLocalFiles")}
+          </Button>
+        )}
         {/* Already picking a recording for a comparison: starting another would drop its rows */}
-        {!picking && (
+        {!picking && !isLarge && (
           <Button className={classes.button} variant="outlined" size="small" onClick={showCompare}>
             {t("compareRecordings")}
           </Button>
@@ -299,7 +308,7 @@ export function OpenUrlInput({
               setMenuAnchor(event.currentTarget);
             }}
           >
-            <MoreHorizIcon />
+            <MoreHorizontalIcon />
           </IconButton>
         </Tooltip>
         <Menu

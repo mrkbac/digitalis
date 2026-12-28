@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { DialogContent, DialogTitle, TextField, Typography } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 import { create } from "zustand";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
@@ -16,6 +14,7 @@ import {
   useSelectedPanels,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { DialogContent, DialogTitle, TextField, Typography } from "@digitalis/suite-base/ui";
 import {
   filterShortcutGroups,
   KeyboardShortcutTitleKey,
@@ -25,8 +24,8 @@ import {
   shortcutRows,
 } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
-import { customTypography } from "@digitalis/theme";
 
+import classes from "./KeyboardShortcuts.module.css";
 import { APP_SHORTCUTS, PLAYBACK_SHORTCUTS } from "./appShortcuts";
 
 /** Whether the shortcut overlay is open, so menus and the command palette can open it too. */
@@ -45,33 +44,6 @@ export const useKeyboardShortcutsStore = create<{
   },
   toggle: () => {
     set((state) => ({ open: !state.open }));
-  },
-}));
-
-const useStyles = makeStyles()((theme) => ({
-  paper: { alignSelf: "flex-start", marginTop: "10vh", maxHeight: "80vh" },
-  groups: {
-    columnWidth: 320,
-    columnGap: theme.spacing(4),
-    paddingTop: theme.spacing(1),
-  },
-  group: { breakInside: "avoid", marginBottom: theme.spacing(2) },
-  empty: { paddingTop: theme.spacing(2) },
-  row: {
-    display: "flex",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: theme.spacing(2),
-    padding: theme.spacing(0.25, 0),
-  },
-  keys: { display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: theme.spacing(0.5) },
-  kbd: {
-    fontFamily: customTypography.fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    whiteSpace: "nowrap",
-    padding: theme.spacing(0, 0.75),
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
   },
 }));
 
@@ -95,7 +67,6 @@ export function KeyboardShortcuts(): React.JSX.Element {
 }
 
 function KeyboardShortcutsDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("keyboardShortcuts");
   const { t: tCommands } = useTranslation("commandPalette");
   const [query, setQuery] = useState("");

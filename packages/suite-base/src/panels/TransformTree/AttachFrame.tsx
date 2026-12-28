@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Autocomplete, Button, TextField } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Popover } from "@digitalis/suite-base/components/BackClosable";
+import { Autocomplete, Button, TextField } from "@digitalis/suite-base/ui";
 
-import { useStyles } from "./TransformTree.style";
+import classes from "./TransformTree.module.css";
 
 type Props = {
   /** Frames to suggest as the frame to attach, e.g. roots of disconnected trees */
@@ -32,7 +32,6 @@ export function AttachFrame({
   onAttach,
   frame: fixedFrame,
 }: Props): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("transformTree");
   const [anchor, setAnchor] = useState<HTMLElement | undefined>();
   const [typedFrame, setFrame] = useState("");

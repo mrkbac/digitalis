@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: relative;
+  height: 8px;
+  flex: none;
+  background-color: var(--action-hover);
+}
+
+.seekable {
+  cursor: pointer;
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 2px;
+  margin-left: -1px;
+  background-color: var(--time-now);
+}

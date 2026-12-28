@@ -3,8 +3,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Menu } from "@mui/material";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { useCallback } from "react";
@@ -26,6 +25,7 @@ import PanelCatalogContext, {
 } from "@digitalis/suite-base/context/PanelCatalogContext";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { Menu } from "@digitalis/suite-base/ui";
 
 vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: () => ({
@@ -123,6 +123,46 @@ describe("panel catalog search focus", () => {
     // Then the submenu closes
     expect(screen.queryByPlaceholderText("Search panels")).not.toBeInTheDocument();
   });
+
+  it("closes the Change panel submenu on Escape in its search", async () => {
+    // Given an open Change panel submenu with the focus in its search
+    const user = userEvent.setup();
+    render(
+      <Providers>
+        <PanelActionsDropdown isUnknownPanel={false} />
+      </Providers>,
+    );
+    await user.click(screen.getByTestId("panel-menu"));
+    await user.click(screen.getByRole("menuitem", { name: "Change panel" }));
+    expect(searchField()).toHaveFocus();
+
+    // When Escape is pressed
+    await user.keyboard("{Escape}");
+
+    // Then the submenu closes
+    expect(screen.queryByPlaceholderText("Search panels")).not.toBeInTheDocument();
+  });
+});
+
+describe("opening the menu from the keyboard", () => {
+  it("starts at the first item", async () => {
+    // Given the focused menu button
+    const user = userEvent.setup();
+    render(
+      <Providers>
+        <PanelActionsDropdown isUnknownPanel={false} />
+      </Providers>,
+    );
+    await user.tab();
+
+    // When it is pressed
+    await user.keyboard("{Enter}");
+
+    // Then the first item has the focus
+    await waitFor(() => {
+      expect(screen.getAllByRole("menuitem")[0]).toHaveFocus();
+    });
+  });
 });
 
 describe("ask the agent", () => {
@@ -147,7 +187,7 @@ describe("ask the agent", () => {
 
 describe("panel actions", () => {
   const button = {
-    id: "plotSavePng",
+    id: "plotDownloadImage",
     icon: () => <svg />,
     placement: "menu",
   } as const satisfies PanelButton;
@@ -170,7 +210,7 @@ describe("panel actions", () => {
 
     // When the menu opens and the action is clicked
     await user.click(screen.getByTestId("panel-menu"));
-    await user.click(screen.getByRole("menuitem", { name: "Save as PNG" }));
+    await user.click(screen.getByRole("menuitem", { name: "Download image" }));
 
     // Then the action runs and the menu closes
     expect(onClick).toHaveBeenCalledTimes(1);
@@ -190,7 +230,7 @@ describe("panel actions", () => {
     await user.click(screen.getByTestId("panel-menu"));
 
     // Then the action is listed but disabled
-    expect(screen.getByRole("menuitem", { name: "Save as PNG" })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: "Download image" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -224,7 +264,7 @@ describe("panel actions", () => {
 
     const items = screen.getAllByRole("menuitem").map((element) => element.textContent);
     const commands = contributedCommands("Tab!a").map(({ title }) => title.replace("…", ""));
-    expect(items).toContain("Save as PNG");
+    expect(items).toContain("Download image");
     expect(commands).toEqual(items);
   });
 });

@@ -119,7 +119,7 @@ describe("AgentSettings", () => {
     const { unmount } = await renderSettings();
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Answer with" }));
     expect(
-      within(screen.getByRole("listbox"))
+      within(await screen.findByRole("listbox"))
         .getAllByRole("option")
         .map((option) => option.textContent),
     ).toEqual(["OpenRouter", "Local", "Remote"]);
@@ -129,7 +129,7 @@ describe("AgentSettings", () => {
     await renderSettings();
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Answer with" }));
     expect(
-      within(screen.getByRole("listbox"))
+      within(await screen.findByRole("listbox"))
         .getAllByRole("option")
         .map((option) => option.textContent),
     ).toEqual(["OpenRouter", "Local"]);

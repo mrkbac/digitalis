@@ -14,8 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import AddIcon from "@mui/icons-material/Add";
-import { Button, CircularProgress, Container, Divider, Link, Typography } from "@mui/material";
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Group as PanelGroup,
@@ -23,7 +21,6 @@ import {
   Separator as PanelResizeHandle,
   Panel as ResizablePanel,
 } from "react-resizable-panels";
-import { makeStyles } from "tss-react/mui";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
@@ -44,11 +41,14 @@ import BottomBar from "@digitalis/suite-base/panels/UserScriptEditor/BottomBar";
 import { Sidebar } from "@digitalis/suite-base/panels/UserScriptEditor/Sidebar";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig, UserScripts } from "@digitalis/suite-base/types/panels";
-import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { Button, CircularProgress, Divider, Link, Typography } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { useTheme } from "@digitalis/theme";
+import { AddIcon } from "@digitalis/theme/src/icons";
 
 import Config from "./Config";
 import { USER_SCRIPTS_BUTTONS } from "./buttons";
+import classes from "./index.module.css";
 import { Script } from "./script";
 import { buildSettingsTree, defaultConfig } from "./settings";
 
@@ -97,49 +97,16 @@ type Props = {
   saveConfig: SaveConfig<Config>;
 };
 
-const useStyles = makeStyles()((theme) => ({
-  emptyState: {
-    backgroundColor: theme.palette.background.default,
-  },
-  resizeHandle: {
-    position: "relative",
-    height: 10,
-    marginTop: -10,
-
-    ":hover": {
-      backgroundPosition: "50% 0",
-      backgroundSize: "100% 50px",
-      backgroundImage: `radial-gradient(${[
-        "at center center",
-        `${theme.palette.action.focus} 0%`,
-        "transparent 70%",
-        "transparent 100%",
-      ].join(",")})`,
-      boxShadow: `0 2px 0 0 ${
-        theme.palette.mode === "dark"
-          ? parseColor(theme.palette.divider).lighten().toHex()
-          : parseColor(theme.palette.divider).darken().toHex()
-      }`,
-    },
-  },
-}));
-
 const WelcomeScreen = ({ addNewNode }: { addNewNode: (code?: string) => void }) => {
-  const { classes } = useStyles();
   return (
     <EmptyState className={classes.emptyState}>
-      <Container maxWidth="xs">
+      <div className={classes.welcome}>
         <Stack justifyContent="center" alignItems="center" gap={1} fullHeight>
           <Typography variant="inherit" gutterBottom>
             Welcome to User Scripts!
             <br />
             Get started by reading the{" "}
-            <Link
-              color="primary"
-              underline="hover"
-              href="https://foxglove.dev/docs/studio/panels/user-scripts"
-              target="_blank"
-            >
+            <Link href="https://foxglove.dev/docs/studio/panels/user-scripts" target="_blank">
               docs
             </Link>
             , or just create a new script.
@@ -155,7 +122,7 @@ const WelcomeScreen = ({ addNewNode }: { addNewNode: (code?: string) => void }) 
             New script
           </Button>
         </Stack>
-      </Container>
+      </div>
     </EmptyState>
   );
 };
@@ -169,7 +136,7 @@ const selectState = (store: UserScriptStore) => store.state;
 
 function UserScriptEditor(props: Props) {
   const { config, saveConfig } = props;
-  const { classes, theme } = useStyles();
+  const theme = useTheme();
   const { autoFormatOnSave = false, selectedNodeId, editorForStorybook } = config;
   const updatePanelSettingsTree = usePanelSettingsTreeUpdate();
 

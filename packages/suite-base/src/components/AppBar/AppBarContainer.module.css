@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  grid-area: appbar;
+  box-shadow: none;
+  background-color: var(--app-bar);
+  border-bottom: none;
+  color: var(--app-bar-text);
+  height: 44px;
+  /* Installed PWA with window controls overlay: keep clear of the OS window controls. */
+  padding-left: env(titlebar-area-x, 0);
+  padding-right: calc(100% - env(titlebar-area-x) - env(titlebar-area-width));
+  -webkit-app-region: drag;
+}

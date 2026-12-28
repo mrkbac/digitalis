@@ -6,11 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, subtract, toSec } from "@foxglove/rostime";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
-import SearchIcon from "@mui/icons-material/Search";
-import { IconButton, InputBase, Tooltip } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import cx from "clsx";
 import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -22,6 +19,7 @@ import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import { CopyNameMenu } from "@digitalis/suite-base/components/CopyNameMenu";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { FilterBar, FilterCount, FilterField } from "@digitalis/suite-base/components/FilterBar";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
@@ -55,9 +53,11 @@ import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { IconButton, InputBase, Tooltip } from "@digitalis/suite-base/ui";
 import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
 import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { TOPIC_HEALTH_BUTTONS } from "./buttons";
 import {
@@ -79,7 +79,7 @@ import {
   staleAfterSec,
   topicStatus,
 } from "./health";
-import { useStyles } from "./index.style";
+import classes from "./index.module.css";
 import { buildSettingsTree } from "./settings";
 
 const SAMPLE_INTERVAL_MS = 1000;
@@ -121,7 +121,6 @@ function formatHz(hz: number | undefined): string {
 }
 
 function Sparkline({ values, label }: { values: readonly number[]; label: string }) {
-  const { classes } = useStyles();
   if (values.length < 2) {
     return <span className={classes.muted}>—</span>;
   }
@@ -144,7 +143,6 @@ function ExpectedInput({
   row: Row;
   onChange: (value: number | undefined) => void;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const [draft, setDraft] = useState<string>();
   const shown = row.autoExpected ? "" : String(row.expectedHz ?? "");
   const commit = () => {
@@ -182,7 +180,6 @@ function ExpectedInput({
 }
 
 function DelayTableCell({ text, help, isLate }: DelayCell): React.JSX.Element {
-  const { classes, cx } = useStyles();
   return (
     <td
       className={cx(
@@ -203,7 +200,6 @@ type Props = {
 };
 
 function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelContextMenu");
   const detailedStatsTitle = usePanelButtonTitle(TOPIC_HEALTH_BUTTONS.detailedStats);
   const openInRawMessagesTitle = usePanelButtonTitle(TOPIC_HEALTH_BUTTONS.openInRawMessages);
@@ -596,20 +592,16 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
 
   return (
     <>
-      <PanelToolbar>
-        <div className={classes.toolbar}>
-          <SearchIcon fontSize="small" className={classes.muted} />
-          <InputBase
-            className={classes.search}
-            value={query}
-            placeholder="Filter topics or schemas"
-            inputProps={{ "aria-label": "Filter topics" }}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-          />
-        </div>
-      </PanelToolbar>
+      <PanelToolbar />
+      <FilterBar>
+        <FilterField
+          label="Filter topics"
+          placeholder="Filter topics or schemas"
+          value={query}
+          onChange={setQuery}
+        />
+        <FilterCount shown={visibleTopics.length} total={topics.length} />
+      </FilterBar>
       <CopyNameMenu label={t("copyTopicName")} />
       <div className={classes.summary}>
         {STATUSES.filter(
@@ -691,9 +683,9 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                           }}
                         >
                           {isCollapsed ? (
-                            <KeyboardArrowRightIcon fontSize="inherit" />
+                            <ChevronRightIcon fontSize="inherit" />
                           ) : (
-                            <KeyboardArrowDownIcon fontSize="inherit" />
+                            <ExpandMoreIcon fontSize="inherit" />
                           )}
                           <TopicName name={treeRow.path} />
                           <span className={classes.muted}>
@@ -810,6 +802,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                       >
                         <IconButton
                           size="small"
+                          className="row-action"
                           color={deep ? "primary" : "default"}
                           aria-pressed={deep}
                           aria-label={`${detailedStatsTitle} for ${row.topic.name}`}
@@ -825,6 +818,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                       <Tooltip title={openInRawMessagesTitle}>
                         <IconButton
                           size="small"
+                          className="row-action"
                           aria-label={`Open ${row.topic.name} in Raw Messages`}
                           onClick={() => {
                             openTopic(row.topic.name);

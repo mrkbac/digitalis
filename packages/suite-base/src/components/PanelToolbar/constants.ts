@@ -4,7 +4,6 @@
 import { createContext } from "react";
 
 const PANEL_TOOLBAR_MIN_HEIGHT = 30;
-const COMPACT_PANEL_TOOLBAR_HEIGHT = 24;
 
 /** Set on the workspace while the compact panels app setting is on. */
 export const COMPACT_PANELS_ATTRIBUTE = "data-compact-panels";
@@ -24,23 +23,8 @@ export const PANEL_TITLE_TOOLBAR_SPACE = `var(--panel-title-toolbar-space, ${PAN
  */
 export const PANEL_FLOATING_TOOLBAR_HEIGHT = "var(--panel-floating-toolbar-height, 0px)";
 
-/** Workspace styles that turn compact panels on. */
-export const COMPACT_PANELS_STYLE = {
-  [`&[${COMPACT_PANELS_ATTRIBUTE}]`]: {
-    "--panel-toolbar-height": `${COMPACT_PANEL_TOOLBAR_HEIGHT}px`,
-    "--panel-title-toolbar-space": "0px",
-    "--panel-floating-toolbar-height": `${COMPACT_PANEL_TOOLBAR_HEIGHT}px`,
-  },
-};
-
 /** Set on a container (e.g. the Stack panel) whose panels' toolbars all float and show on hover. */
 export const FLOATING_TOOLBARS_ATTRIBUTE = "data-floating-toolbars";
-
-/** Container styles for {@link FLOATING_TOOLBARS_ATTRIBUTE}: panels give their toolbars no space. */
-export const FLOATING_TOOLBARS_STYLE = {
-  "--panel-title-toolbar-space": "0px",
-  "--panel-floating-toolbar-height": `var(--panel-toolbar-height, ${PANEL_TOOLBAR_MIN_HEIGHT}px)`,
-};
 
 /**
  * Where a panel's controls go instead of its toolbar: the narrow window's bottom bar. The panel's
@@ -50,3 +34,6 @@ export const FLOATING_TOOLBARS_STYLE = {
 export const NarrowToolbarSlotContext = createContext<
   { slot: HTMLElement | null; shownId: string | undefined } | undefined
 >(undefined);
+
+/** Space between the sheets (panels, sidebars) of the workspace, in px. */
+export const SHEET_GAP = 3;

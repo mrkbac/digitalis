@@ -24,7 +24,6 @@ export const Default: StoryObj = {
           open
           anchorReference="anchorPosition"
           anchorPosition={{ left: 0, top: 0 }}
-          disablePortal
           handleClose={() => {
             // no-op
           }}

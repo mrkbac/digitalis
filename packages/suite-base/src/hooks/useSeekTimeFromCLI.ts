@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { enqueueSnackbar } from "notistack";
 import { useEffect } from "react";
 
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import { useAppParameters } from "@digitalis/suite-base/context/AppParametersContext";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { parseTimestampStr } from "@digitalis/suite-base/util/parseMultipleTimes";
 
 const useSeekTimeFromCLI = (): void => {
@@ -31,10 +31,9 @@ const useSeekTimeFromCLI = (): void => {
 
     if (parsedTime == undefined) {
       // Show an error message to the user indicating that the time format is invalid
-      enqueueSnackbar(
-        "Invalid time format using 'time' parameter on CLI. Please check and try again.",
-        { variant: "warning" },
-      );
+      showToast("Invalid time format using 'time' parameter on CLI. Please check and try again.", {
+        variant: "warning",
+      });
       return;
     }
 

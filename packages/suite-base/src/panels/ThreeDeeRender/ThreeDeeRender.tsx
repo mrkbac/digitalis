@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { fromNanoSec, Time, toNanoSec } from "@foxglove/rostime";
-import { Button } from "@mui/material";
 import * as _ from "lodash-es";
 import React, {
   useCallback,
@@ -45,6 +44,8 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/constants";
 import { SELECTED_ID_VARIABLE } from "@digitalis/suite-base/panels/ThreeDeeRender/settings";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Button } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
@@ -56,7 +57,7 @@ import { RendererContext, useRendererEvent, useRendererProperty } from "./Render
 import { RendererOverlay } from "./RendererOverlay";
 import { onlyLastByTopicMessage } from "./SceneExtension";
 import type { SharedMap } from "./SharedMap";
-import { useStyles } from "./ThreeDeeRender.style";
+import classes from "./ThreeDeeRender.module.css";
 import { CameraState, DEFAULT_CAMERA_STATE } from "./camera";
 import { prepareCameraModels } from "./prepareCameraModels";
 import {
@@ -116,14 +117,7 @@ function placedFrameIds(renderer: Renderer): string[] {
  * A panel that renders a 3D scene. This is a thin wrapper around a `Renderer` instance.
  */
 export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.Element {
-  const {
-    context,
-    interfaceMode,
-    testOptions,
-    customCameraModels,
-    enqueueSnackbarFromParent,
-    logError,
-  } = props;
+  const { context, interfaceMode, testOptions, customCameraModels, logError } = props;
   const {
     initialState,
     saveState,
@@ -132,7 +126,6 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     unstable_setAlert: setPanelAlert,
     unstable_saveDefaults: saveDefaults = saveState,
   } = context;
-  const { classes } = useStyles();
   const { t, i18n } = useTranslation("threeDee");
 
   // Load and save the persisted panel configuration
@@ -231,14 +224,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   const rendererRef = useRef<Renderer | undefined>(undefined);
   const { canvasKey, status: contextStatus, recreate } = useGpuRecovery(renderer);
 
-  const displayTemporaryError = useCallback(
-    (errorString: string) => {
-      if (enqueueSnackbarFromParent) {
-        enqueueSnackbarFromParent(errorString, "error");
-      }
-    },
-    [enqueueSnackbarFromParent],
-  );
+  const displayTemporaryError = useCallback((errorString: string) => {
+    showToast(errorString, { variant: "error" });
+  }, []);
 
   useEffect(() => {
     if (!mapContainer || !sharedMapLayerId) {
@@ -1442,12 +1430,17 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         case "3d.togglePerspective":
           onTogglePerspective();
           break;
-        case "3d.recenter":
+        case "3d.recenter": {
+          const before = renderer?.getCameraState();
           actionHandler({
             action: "update",
             payload: { input: "vec3", path: ["cameraState", "targetOffset"], value: [0, 0, 0] },
           });
+          if (before) {
+            renderer?.glideCameraFrom(before);
+          }
           break;
+        }
         case "3d.toggleInspector":
           setHoverInspector((on) => !on);
           break;
@@ -1457,7 +1450,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       event.stopPropagation();
       event.preventDefault();
     },
-    [actionHandler, onTogglePerspective],
+    [actionHandler, onTogglePerspective, renderer],
   );
 
   // The 3d panel only supports publishing to ros1 and ros2 data sources

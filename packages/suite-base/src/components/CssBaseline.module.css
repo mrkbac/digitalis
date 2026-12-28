@@ -1,0 +1,233 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  /* container styling */
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  flex: 1 1 100%;
+  overflow: hidden;
+  background: var(--background-default);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-base);
+  font-feature-settings: 'tnum','calt' 0;
+  font-family: var(--font-sans);
+  font-weight: var(--weight-regular);
+  z-index: 0;
+  /*
+   * Prevent scroll "bouncing" since the app workspace is not scrollable. Allows individual
+   * scrollable elements to be scrolled without the whole page moving (even if they don't
+   * preventDefault on scroll events).
+   */
+  overscroll-behavior: none;
+  /* https://github.com/necolas/normalize.css/blob/master/normalize.css#L12 */
+  line-height: 1.15;
+
+  /* --- child and element styling follows --- */
+  & code,
+  & pre,
+  & tt {
+    font-family: var(--font-mono);
+    overflow-wrap: break-word;
+  }
+
+  & mark {
+    color: var(--info);
+    font-weight: var(--weight-strong);
+    background-color: transparent;
+  }
+
+  /* The browser draws this × in blue */
+  & input::-webkit-search-cancel-button {
+    filter: grayscale(1);
+  }
+
+  & div {
+    &::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    &::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--action-focus);
+      border-radius: var(--radius-item);
+    }
+  }
+
+  & p:not([class^="ui-"]) {
+    margin: 1em 0;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  & b,
+  & strong {
+    font-weight: var(--weight-strong);
+  }
+
+  & canvas {
+    outline: none;
+  }
+
+  & th {
+    text-align: inherit;
+  }
+
+  /*
+   * Panel layout (dockview). The tab strip only shows for groups with several panels; panels
+   * draw their own toolbar.
+   */
+  & :global(.dockview-theme-lichtblick) {
+    color-scheme: dark;
+    --dv-group-view-background-color: var(--background-canvas);
+    --dv-tabs-and-actions-container-background-color: var(--background-well);
+    --dv-tabs-and-actions-container-height: 28px;
+    --dv-tabs-and-actions-container-font-size: 12px;
+    --dv-tab-font-size: 12px;
+    --dv-tab-margin: 0;
+    --dv-tab-divider-color: var(--divider);
+    --dv-activegroup-visiblepanel-tab-background-color: var(--background-default);
+    --dv-activegroup-hiddenpanel-tab-background-color: var(--background-well);
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(--background-default);
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(--background-well);
+    --dv-activegroup-visiblepanel-tab-color: var(--text-primary);
+    --dv-activegroup-hiddenpanel-tab-color: var(--text-secondary);
+    --dv-inactivegroup-visiblepanel-tab-color: var(--text-primary);
+    --dv-inactivegroup-hiddenpanel-tab-color: var(--text-secondary);
+    --dv-separator-border: transparent;
+    --dv-paneview-header-border-color: var(--divider);
+    --dv-sash-color: transparent;
+    --dv-active-sash-color: transparent;
+    --dv-drag-over-background-color: color-mix(in srgb, var(--primary) 20%, transparent);
+    --dv-drag-over-border-color: var(--primary);
+    --dv-edge-dock-indicator-color: var(--primary);
+    --dv-icon-hover-background-color: var(--action-hover);
+    --dv-tabs-container-scrollbar-color: var(--action-disabled);
+    --dv-scrollbar-background-color: var(--action-disabled);
+    --dv-overlay-z-index: 999;
+    --dv-border-radius: 0px;
+    --dv-tab-border-radius: 0px;
+    --dv-sash-border-radius: 2px;
+    --dv-dropdown-border-radius: var(--radius-control);
+    --dv-spacing-padding: 0px;
+    --dv-floating-border: 1px solid var(--divider);
+    --dv-floating-group-border: none;
+    --dv-drag-over-border: none;
+    --dv-transition-duration: 0.1s;
+
+    :global(:where([data-color-mode="light"])) & {
+      color-scheme: light;
+    }
+
+    /* A sash hovered or dragged along with another at a junction shows as active, like the pressed one. */
+    & :global(.dv-horizontal) > :global(.dv-sash-container) > :global(.dv-sash)::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      translate: -50% -50%;
+      width: 3px;
+      height: calc(100% - calc(2 * var(--radius-sheet)));
+      border-radius: var(--radius-round);
+      background-color: var(--accent-edge);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--duration-quick) ease;
+    }
+
+    & :global(.dv-vertical) > :global(.dv-sash-container) > :global(.dv-sash)::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      translate: -50% -50%;
+      width: calc(100% - calc(2 * var(--radius-sheet)));
+      height: 3px;
+      border-radius: var(--radius-round);
+      background-color: var(--accent-edge);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--duration-quick) ease;
+    }
+
+    & :global(.dv-sash-container) > :global(.dv-sash):not(:global(.dv-disabled)):is(:hover, :active, :global(.lb-sash-junction-active))::after {
+      opacity: 1;
+      transition-delay: var(--duration-quick);
+    }
+
+    /* While a split is dragged, its cursor shows wherever the pointer goes. */
+    &[data-sash-drag] * {
+      cursor: inherit !important;
+    }
+
+    & :global(.dv-groupview) {
+      border-radius: var(--radius-sheet);
+      background-color: var(--background-default);
+      background-clip: padding-box;
+    }
+
+    /*
+     * A border rather than `elevation.sheet`: the layout clips whatever is drawn outside a
+     * group, and an overlay inside it slows down every frame of the panel below. Only shown
+     * groups have one: the place kept for a panel in another window has no size to put it on.
+     */
+    & :global(.dv-view):global(.visible) > :global(.dv-groupview) {
+      border: 1px solid var(--elevation-edge);
+    }
+
+    /* The selected panel's border and its outline (PanelRoot) are one line. */
+    & :global(.dv-view):global(.visible) > :global(.dv-groupview):has([data-selected]) {
+      border-color: var(--selected-panel-edge, var(--accent-edge));
+      transition: border-color var(--duration-quick) ease var(--duration-quick);
+      /* Behind the smoothed edge between the two in the corners */
+      background: var(--selected-panel-edge, var(--accent-edge));
+      --panel-outline-inset: -1px;
+    }
+
+    /* One orange line at a time: while a divider shows its own, the selected panel goes without. */
+    &:has(:global(.dv-sash):not(:global(.dv-disabled)):is(:hover, :active)) {
+      --selected-panel-edge: color-mix(in srgb, var(--text-primary) 10%, var(--background-default));
+    }
+
+    /* The panels in the tabs of a Tab panel have borders of their own. */
+    & :global(.dv-view):global(.visible) > :global(.dv-groupview):has([data-tab-strip]) {
+      border: none;
+      background-color: var(--background-well);
+      --panel-outline-inset: 0px;
+    }
+
+    /* One Tab panel in another lies on the same well: it has no edge to round. */
+    & :global(.dv-groupview) :global(.dv-groupview):has([data-tab-strip]) {
+      border-radius: 0;
+    }
+
+    /* A narrow window has no gaps between its parts, so nothing to round there. */
+    @media (max-width:599.95px) {
+      & :global(.dv-groupview),
+      & :global(.dv-view):global(.visible) > :global(.dv-groupview) {
+        border-radius: 0;
+        border: none;
+      }
+    }
+
+    /* Panels fill their group, like they did in the mosaic window body. */
+    & :global(.dv-react-part) {
+      display: flex;
+      width: 100%;
+      height: 100%;
+    }
+  }
+}

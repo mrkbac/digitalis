@@ -1,18 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import CloseIcon from "@mui/icons-material/Close";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import DeleteSweep from "@mui/icons-material/DeleteSweep";
-import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import { Chip, IconButton, Typography } from "@mui/material";
-import { useSnackbar } from "notistack";
+import cx from "clsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useStylesPanelLogs } from "@digitalis/suite-base/components/PanelLogs.style";
+import classes from "@digitalis/suite-base/components/PanelLogs.module.css";
 import { PanelLog, PanelLogLevel, PanelLogsProps } from "@digitalis/suite-base/components/types";
 import { MAX_HEIGHT, MIN_HEIGHT } from "@digitalis/suite-base/constants/panelLogs";
+import { Chip, IconButton, Typography } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
+import { ClearAllIcon, CloseIcon, CopyIcon, DragIcon } from "@digitalis/theme/src/icons";
 
 /** Most severe first, the order the filter chips are shown in. */
 const LEVELS: readonly PanelLogLevel[] = ["error", "warn", "info", "debug"];
@@ -33,9 +31,7 @@ export default function PanelLogs({
   initialHeight = MAX_HEIGHT,
   onHeightChange,
 }: PanelLogsProps): React.ReactElement {
-  const { classes, cx } = useStylesPanelLogs();
   const { t } = useTranslation("panelLogs");
-  const { enqueueSnackbar } = useSnackbar();
   const [height, setHeight] = useState(initialHeight);
   const [isDragging, setIsDragging] = useState(false);
   const [hiddenLevels, setHiddenLevels] = useState<ReadonlySet<PanelLogLevel>>(new Set());
@@ -119,9 +115,9 @@ export default function PanelLogs({
 
   const copyLogs = useCallback(() => {
     navigator.clipboard.writeText(visibleLogs.map(formatLog).join("\n")).catch(() => {
-      enqueueSnackbar(t("copyFailed"), { variant: "error" });
+      showToast(t("copyFailed"), { variant: "error" });
     });
-  }, [enqueueSnackbar, t, visibleLogs]);
+  }, [t, visibleLogs]);
 
   // Keep the newest entry in view unless the user scrolled up to read older ones.
   useLayoutEffect(() => {
@@ -142,7 +138,7 @@ export default function PanelLogs({
   return (
     <div className={classes.root} style={{ height: `${height}px`, maxHeight: "none" }}>
       <div className={classes.resizeHandle} onPointerDown={handlePointerDown} title={t("resize")}>
-        <DragIndicatorIcon className={classes.resizeIcon} />
+        <DragIcon className={classes.resizeIcon} />
       </div>
 
       <div className={classes.header}>
@@ -179,7 +175,7 @@ export default function PanelLogs({
             title={t("copy")}
             disabled={visibleLogs.length === 0}
           >
-            <ContentCopyIcon fontSize="small" />
+            <CopyIcon fontSize="small" />
           </IconButton>
           <IconButton
             size="small"
@@ -187,7 +183,7 @@ export default function PanelLogs({
             title={t("clear")}
             disabled={logs.length === 0}
           >
-            <DeleteSweep fontSize="small" />
+            <ClearAllIcon fontSize="small" />
           </IconButton>
           <IconButton size="small" onClick={onClose} title={t("close")}>
             <CloseIcon fontSize="small" />

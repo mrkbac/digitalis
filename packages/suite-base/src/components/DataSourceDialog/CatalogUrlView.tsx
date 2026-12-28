@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, LinearProgress, TextField } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
 import { useCatalogUrl } from "@digitalis/suite-base/components/Catalog/useCatalogUrl";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Button, LinearProgress, TextField } from "@digitalis/suite-base/ui";
 
-import { useStyles } from "./index.style";
+import classes from "./index.module.css";
 
 const NO_LAST_OPENED: ReadonlyMap<string, number> = new Map();
 
@@ -22,7 +22,6 @@ export function CatalogUrlView({
   onBack: () => void;
   onOpened: () => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
   const catalog = useCatalogUrl(url);
   const [query, setQuery] = useState("");

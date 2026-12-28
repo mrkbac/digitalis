@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import classes from "@digitalis/suite-base/components/DataSourceDialog/index.module.css";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   Button,
   List,
@@ -8,13 +14,7 @@ import {
   ListItemText,
   TextField,
   Typography,
-} from "@mui/material";
-import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-
-import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
-import Stack from "@digitalis/suite-base/components/Stack";
-import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/ui";
 
 import { useTailscaleAccount } from "./TailscaleAccount";
 
@@ -39,7 +39,6 @@ function customBridgeUrl(address: string): string | undefined {
 
 export default function TailscaleDevices({ query }: { query: string }): React.JSX.Element {
   const { t } = useTranslation("openDialog");
-  const { classes } = useStyles();
   const { status, server, start } = useTailscaleAccount({ watchPeers: true });
   const context = server ? "headscale" : undefined;
   const { selectSource } = usePlayerSelection();

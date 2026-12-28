@@ -14,10 +14,10 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { DialogContent, DialogTitle, DialogActions, Button } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
+import { Button, DialogActions, DialogContent, DialogTitle } from "@digitalis/suite-base/ui";
 
 type ConfirmVariant = "danger" | "primary";
 type ConfirmAction = "ok" | "cancel";
@@ -66,7 +66,6 @@ function ConfirmModal(props: ConfirmModalProps) {
     props.cancel !== false && (
       <Button
         variant="outlined"
-        color="inherit"
         key="cancel"
         onClick={() => {
           onComplete("cancel");
@@ -85,9 +84,6 @@ function ConfirmModal(props: ConfirmModalProps) {
       {props.ok ?? "OK"}
     </Button>,
   ];
-  if (props.variant === "danger") {
-    buttons.reverse();
-  }
 
   return (
     <Dialog

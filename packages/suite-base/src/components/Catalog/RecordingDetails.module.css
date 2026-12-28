@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  width: 440px;
+  flex-shrink: 0;
+  min-height: 0;
+  border-left: 1px solid var(--divider);
+  padding: 0px 0px 0px 16px;
+  gap: 12px;
+  /* In a short window the preview leaves little room; scroll the pane rather than overflow it. */
+  overflow-y: auto;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+.topics {
+  flex: 1;
+  overflow: auto;
+  min-height: 160px;
+}
+
+.topic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  padding: 6px 0px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.numeric {
+  text-align: right;
+  font-feature-settings: "tnum";
+}

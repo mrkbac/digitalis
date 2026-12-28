@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 import { BasicBuilder } from "@lichtblick/test-builders";
-import type { Theme } from "@mui/material";
 import { EventEmitter } from "eventemitter3";
 import * as _ from "lodash-es";
 import type { Mock, Mocked } from "vitest";
@@ -20,6 +19,7 @@ import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
 import { PlotCoordinatorBuilder } from "@digitalis/suite-base/testing/builders/PlotCoordinatorBuilder";
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 import { Bounds } from "@digitalis/suite-base/types/Bounds";
+import { Theme } from "@digitalis/theme";
 
 import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
 import { PlotCoordinator } from "./PlotCoordinator";
@@ -707,9 +707,10 @@ describe("PlotCoordinator", () => {
         },
       ] as SeriesItem[];
 
+      (simpleGetMessagePathDataItems as Mock).mockReturnValue([10]);
+
       plotCoordinator.handlePlayerState(state);
 
-      expect(simpleGetMessagePathDataItems).not.toHaveBeenCalled();
       expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([]);
     });
   });
@@ -1715,7 +1716,7 @@ describe("PlotCoordinator", () => {
     it("should correctly process paths and generate series", () => {
       const config = PlotBuilder.config();
       (parseMessagePath as Mock).mockReturnValue(BasicBuilder.string());
-      (fillInGlobalVariablesInPath as Mock).mockReturnValue(undefined);
+      (fillInGlobalVariablesInPath as Mock).mockReturnValue({ topicName: "/topic" });
       (stringifyMessagePath as Mock).mockReturnValue("");
 
       plotCoordinator.handleConfig(config, "light", {});

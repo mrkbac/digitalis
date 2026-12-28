@@ -6,13 +6,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MenuItem } from "@mui/material";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPaletteHost";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
-import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
 import {
@@ -32,6 +31,7 @@ import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/Ti
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { MenuItem } from "@digitalis/suite-base/ui";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import { AppBar } from ".";
@@ -44,18 +44,28 @@ vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", async (importOriginal) =>
 function Wrapper({
   children,
   presence,
-}: React.PropsWithChildren<{ presence?: PlayerPresence }>): React.JSX.Element {
+  openScreen = false,
+}: React.PropsWithChildren<{
+  presence?: PlayerPresence;
+  openScreen?: boolean;
+}>): React.JSX.Element {
   const appConfiguration = makeMockAppConfiguration();
   const providers = [
     /* eslint-disable react/jsx-key */
-    <WorkspaceContextProvider />,
+    <ThemeProvider isDark />,
+    <WorkspaceContextProvider
+      initialState={{
+        dialogs: {
+          dataSource: { activeDataSource: undefined, item: "start", open: openScreen },
+          preferences: { initialTab: undefined, open: false },
+        },
+      }}
+    />,
     <AppConfigurationContext.Provider value={appConfiguration} />,
-    <StudioToastProvider />,
     <TimelineInteractionStateProvider />,
     <MockMessagePipelineProvider name="example.mcap" presence={presence} />,
     <MockCurrentLayoutProvider />,
     <EventsProvider />,
-    <ThemeProvider isDark />,
     <LayoutManagerContext.Provider value={new MockLayoutManager()} />,
     /* eslint-enable react/jsx-key */
   ];
@@ -143,14 +153,29 @@ describe("<AppBar />", () => {
     expect(login).toHaveBeenCalledOnce();
   });
 
+  it("opens the command palette from the middle of the bar", async () => {
+    render(
+      <Wrapper presence={PlayerPresence.NOT_PRESENT}>
+        <OrganizationProvider value={{ status: "disabled" }}>
+          <AppBar />
+        </OrganizationProvider>
+      </Wrapper>,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Search or run a command/ }));
+    expect(useCommandPaletteStore.getState().open).toBe(true);
+    useCommandPaletteStore.getState().hide();
+  });
+
   describe("logo", () => {
     afterEach(() => {
       vi.mocked(useNarrowWindow).mockReturnValue(false);
     });
 
     it.each([
-      { size: "narrow", source: "no source", narrow: true, inMenuButton: true, logos: 1 },
-      { size: "wide", source: "no source", narrow: false, inMenuButton: false, logos: 1 },
+      { size: "narrow", source: "the Open screen", narrow: true, inMenuButton: true, logos: 1 },
+      { size: "wide", source: "the Open screen", narrow: false, inMenuButton: true, logos: 1 },
+      // As at the start with a link, whose source is still to come: a name would push the buttons
+      { size: "wide", source: "no source yet", narrow: false, inMenuButton: false, logos: 0 },
       { size: "narrow", source: "a source", narrow: true, inMenuButton: false, logos: 0 },
     ])(
       "shows the name $logos time(s) in a $size window with $source",
@@ -159,6 +184,7 @@ describe("<AppBar />", () => {
         render(
           <Wrapper
             presence={source === "a source" ? PlayerPresence.PRESENT : PlayerPresence.NOT_PRESENT}
+            openScreen={source === "the Open screen"}
           >
             <OrganizationProvider value={{ status: "disabled" }}>
               <AppBar />

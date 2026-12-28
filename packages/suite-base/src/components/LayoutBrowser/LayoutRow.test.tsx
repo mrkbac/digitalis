@@ -29,25 +29,6 @@ vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
 vi.mock("@digitalis/suite-base/hooks/useConfirm", () => ({
   useConfirm: vi.fn(),
 }));
-vi.mock("./LayoutRow.style", () => ({
-  StyledListItem: ({ children, secondaryAction }: any) => (
-    <div data-testid="styled-list-item">
-      {children}
-      {secondaryAction}
-    </div>
-  ),
-  StyledMenuItem: ({ children, disabled, ...props }: any) =>
-    disabled === true ? (
-      <button data-testid={props["data-testid"] ?? "styled-menu-item"} disabled>
-        {children}
-      </button>
-    ) : (
-      <button data-testid={props["data-testid"] ?? "styled-menu-item"} {...props}>
-        {children}
-      </button>
-    ),
-}));
-
 const noFavorites: LayoutFavorites = { personal: new Set(), shared: new Set() };
 const mockLayoutManager = {
   isOnline: true,
@@ -113,7 +94,7 @@ describe("LayoutRow rendering", () => {
     renderComponent({ selected: true });
 
     // THEN
-    expect(screen.getByTestId("layout-list-item")).toHaveClass("Mui-selected");
+    expect(screen.getByTestId("layout-list-item")).toHaveClass("ui-selected");
   });
 
   it("Given a layout with a different name, when rendered, then displays that name", () => {
@@ -129,13 +110,13 @@ describe("LayoutRow rendering", () => {
     renderComponent({ multiSelectedIds: [layoutId] });
 
     // THEN
-    expect(screen.getByTestId("layout-list-item")).toHaveClass("Mui-selected");
+    expect(screen.getByTestId("layout-list-item")).toHaveClass("ui-selected");
   });
 
   it("Given the current layout is toggled out of a multi-selection, then it is not marked as selected", () => {
     renderComponent({ selected: true, multiSelectedIds: ["a", "b"] });
 
-    expect(screen.getByTestId("layout-list-item")).not.toHaveClass("Mui-selected");
+    expect(screen.getByTestId("layout-list-item")).not.toHaveClass("ui-selected");
   });
 
   it("when menu button is clicked then menu opens and menu items are rendered", () => {
@@ -239,9 +220,9 @@ describe("LayoutRow rendering", () => {
     fireEvent.click(screen.getByTestId("layout-actions"));
 
     // THEN
-    expect(screen.getByTestId("rename-layout")).toBeDisabled();
-    expect(screen.getByTestId("export-layout")).toBeDisabled();
-    expect(screen.getByTestId("delete-layout")).toBeEnabled();
+    expect(screen.getByTestId("rename-layout")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("export-layout")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("delete-layout")).not.toHaveAttribute("aria-disabled");
   });
 
   it("Given a layout with modifications, when Revert is clicked and confirmed, then onRevert is called", async () => {

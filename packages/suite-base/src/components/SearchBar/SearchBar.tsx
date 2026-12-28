@@ -1,13 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ClearIcon from "@mui/icons-material/Clear";
-import SearchIcon from "@mui/icons-material/Search";
-import { IconButton, TextField, InputAdornment } from "@mui/material";
-import { TextFieldProps } from "@mui/material/TextField";
 import { PropsWithChildren } from "react";
 
-import { useStyles } from "@digitalis/suite-base/components/SearchBar/SearchBar.style";
+import classes from "@digitalis/suite-base/components/SearchBar/SearchBar.module.css";
+import { IconButton, InputAdornment, TextField, TextFieldProps } from "@digitalis/suite-base/ui";
+import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 function SearchBar(
   props: PropsWithChildren<
@@ -27,8 +25,6 @@ function SearchBar(
     showClearIcon = false,
     ...rest
   } = props;
-
-  const { classes } = useStyles();
 
   return (
     <div className={classes.filterSearchBar}>
@@ -51,7 +47,7 @@ function SearchBar(
             endAdornment: showClearIcon && (
               <InputAdornment position="end">
                 <IconButton size="small" title="Clear" onClick={onClear} edge="end">
-                  <ClearIcon fontSize="small" data-testid="ClearIcon" />
+                  <CloseIcon fontSize="small" data-testid="CloseIcon" />
                 </IconButton>
               </InputAdornment>
             ),

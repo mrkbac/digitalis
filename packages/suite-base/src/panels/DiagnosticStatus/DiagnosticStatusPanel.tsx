@@ -14,22 +14,23 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Autocomplete, TextField } from "@mui/material";
 import * as _ from "lodash-es";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useDeepMemo } from "@digitalis/hooks";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { useStyles } from "@digitalis/suite-base/panels/DiagnosticStatus/DiagnosticStatusPanel.style";
+import classes from "@digitalis/suite-base/panels/DiagnosticStatus/DiagnosticStatusPanel.module.css";
 import { DiagnosticStatusPanelProps } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
 import { getDisplayName } from "@digitalis/suite-base/panels/DiagnosticStatus/utils/getDisplayName";
 import {
   useDiagnosticsPanelData,
   useDiagnosticsPanelSettings,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
+import { Autocomplete, TextField } from "@digitalis/suite-base/ui";
 
 import DiagnosticTable from "./DiagnosticTable";
 import { buildStatusPanelSettingsTree } from "./utils/buildStatusPanelSettingsTree";
@@ -41,12 +42,11 @@ const DiagnosticStatusPanel = (props: DiagnosticStatusPanelProps): React.JSX.Ele
   const { saveConfig, config } = props;
   const { openSiblingPanel } = usePanelContext();
   const { selectedHardwareId, selectedName, splitFraction, numericPrecision } = config;
-  const { classes } = useStyles();
   const { t } = useTranslation("diagnostics");
   const { topics, diagnostics, history, staleSec, range, seek } = useDiagnosticsPanelData(config);
 
   // Autocomplete entries: each hardware id (all its checks) and each single check.
-  const autocompleteOptions = useMemo(() => {
+  const currentOptions = useMemo(() => {
     const items: Option[] = [];
     const seenHardwareIds = new Set<string>();
     for (const { status } of diagnostics.values()) {
@@ -65,6 +65,8 @@ const DiagnosticStatusPanel = (props: DiagnosticStatusPanelProps): React.JSX.Ele
     }
     return _.sortBy(items, (item) => item.label.toLowerCase());
   }, [diagnostics]);
+  // The same list while only the statuses change, or each update would reset the highlighted entry
+  const autocompleteOptions = useDeepMemo(currentOptions);
 
   const selectedDisplayName = useMemo(() => {
     return selectedHardwareId != undefined
@@ -128,7 +130,6 @@ const DiagnosticStatusPanel = (props: DiagnosticStatusPanelProps): React.JSX.Ele
     <Stack flex="auto" overflow="hidden">
       <PanelToolbar className={classes.toolbar}>
         <Autocomplete
-          disablePortal
           blurOnSelect={true}
           disabled={autocompleteOptions.length === 0}
           options={autocompleteOptions}
@@ -147,10 +148,6 @@ const DiagnosticStatusPanel = (props: DiagnosticStatusPanelProps): React.JSX.Ele
             <TextField
               variant="standard"
               {...params}
-              slotProps={{
-                ...params.slotProps,
-                input: { ...params.slotProps.input, disableUnderline: true },
-              }}
               placeholder={selectedDisplayName ?? t("filter")}
             />
           )}

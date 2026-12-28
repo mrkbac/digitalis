@@ -90,9 +90,9 @@ describe("Utilities", () => {
     renderUtilities({ script });
 
     // Then
-    expect(
-      screen.getByText(utilityFiles[0]!.fileName).closest(".MuiListItemButton-root"),
-    ).toHaveClass("Mui-selected");
+    expect(screen.getByText(utilityFiles[0]!.fileName).closest(".ui-ListItemButton")).toHaveClass(
+      "ui-selected",
+    );
   });
 
   it("should mark the generated types entry as selected when the script matches it", () => {
@@ -103,17 +103,17 @@ describe("Utilities", () => {
     renderUtilities({ script });
 
     // Then
-    expect(screen.getByText("generatedTypes.ts").closest(".MuiListItemButton-root")).toHaveClass(
-      "Mui-selected",
+    expect(screen.getByText("generatedTypes.ts").closest(".ui-ListItemButton")).toHaveClass(
+      "ui-selected",
     );
   });
 
-  it("should call onClose when the collapse button is clicked", () => {
+  it("should call onClose when the close button is clicked", () => {
     // Given
     const { onClose } = renderUtilities();
 
     // When
-    fireEvent.click(screen.getByTitle("Collapse"));
+    fireEvent.click(screen.getByTitle("Close"));
 
     // Then
     expect(onClose).toHaveBeenCalledTimes(1);

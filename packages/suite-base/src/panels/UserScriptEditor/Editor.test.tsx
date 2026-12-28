@@ -162,7 +162,8 @@ vi.mock("./MonacoEditor", async () => {
   };
 });
 
-vi.mock("@mui/material", () => ({
+vi.mock("@digitalis/theme", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useTheme: () => ({ palette: { mode: "dark" } }),
 }));
 

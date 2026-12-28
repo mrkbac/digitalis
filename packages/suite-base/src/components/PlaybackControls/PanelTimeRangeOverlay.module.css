@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.range {
+  position: absolute;
+  top: calc(50% + 5px);
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--text-secondary);
+  pointer-events: none;
+}

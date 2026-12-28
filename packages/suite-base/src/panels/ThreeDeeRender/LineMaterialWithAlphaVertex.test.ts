@@ -37,8 +37,28 @@ describe("LineMaterialWithAlphaVertex", () => {
       expect(material.transparent).toBe(transparent);
       expect(material.blending).toBe(THREE.NormalBlending);
       expect(material.opacity).toBe(opacity);
-      expect(material.alphaToCoverage).toBe(!transparent);
       spy.mockRestore();
     },
   );
+
+  it("decides on alpha to coverage before it is built, so a reused shader draws the same", () => {
+    const spy = vi
+      .spyOn(THREE.Line2NodeMaterial.prototype, "setupDiffuseColor")
+      .mockImplementation(() => {});
+    for (const transparent of [true, false]) {
+      const material = new LineMaterialWithAlphaVertex({ transparent });
+      expect(material.alphaToCoverage).toBe(!transparent);
+      const { version } = material;
+      material.setupDiffuseColor({
+        geometry: new THREE.BufferGeometry(),
+      } as unknown as THREE.NodeBuilder);
+      expect(material.alphaToCoverage).toBe(!transparent);
+      // A change while building would build it a second time
+      expect(material.version).toBe(version);
+      material.setTransparent({ transparent: !transparent });
+      expect(material.alphaToCoverage).toBe(transparent);
+      expect(material.version).toBeGreaterThan(version);
+    }
+    spy.mockRestore();
+  });
 });

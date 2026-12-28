@@ -4,7 +4,7 @@ import { isEmptyMcap } from "@digitalis/mcap-core";
 import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 
 /** Folder in the origin private file system (browser storage) that holds live recordings. */
-export const LIVE_RECORDINGS_DIR = "live-recordings";
+const LIVE_RECORDINGS_DIR = "live-recordings";
 
 /** Web lock held while a recording is written, so moving and evicting skip it. */
 export const liveRecordingLockName = (name: string): string => `lichtblick.live-recording:${name}`;
@@ -98,8 +98,22 @@ export function supportsRecordingFolder(): boolean {
   return typeof window !== "undefined" && "showDirectoryPicker" in window;
 }
 
-async function browserDirectory(): Promise<FileSystemDirectoryHandle> {
-  const root = await navigator.storage.getDirectory();
+/** `name` of the error when the browser has file storage but doesn't let this window use it. */
+export const STORAGE_UNAVAILABLE_ERROR = "StorageUnavailableError";
+
+/**
+ * Browser storage's folder of live recordings. Private windows of Safari and some others have the
+ * API but refuse to open the storage, which only shows here.
+ */
+export async function browserDirectory(): Promise<FileSystemDirectoryHandle> {
+  const root = await navigator.storage.getDirectory().catch((cause: unknown) => {
+    // Matched by name: a worker's errors lose their class on the way to the page
+    const error = new Error(`Browser storage can't be used in this window (${String(cause)})`, {
+      cause,
+    });
+    error.name = STORAGE_UNAVAILABLE_ERROR;
+    throw error;
+  });
   return await root.getDirectoryHandle(LIVE_RECORDINGS_DIR, { create: true });
 }
 

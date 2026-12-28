@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { act, render, waitFor } from "@testing-library/react";
-import { SnackbarProvider } from "notistack";
 
 import { CurrentLayoutLocalStorageSyncAdapter } from "@digitalis/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
 import {
@@ -49,20 +48,18 @@ async function setup() {
       <SharedRootContext.Provider
         value={{ deepLinks: [], dataSources: [], extensionLoaders: [], appParameters: {} }}
       >
-        <SnackbarProvider>
-          <LayoutManagerContext.Provider value={layoutManager}>
-            <UserProfileStorageContext.Provider
-              value={{
-                getUserProfile: async () => ({ currentLayoutId: ids[0] }),
-                setUserProfile: async () => {},
-              }}
-            >
-              <CurrentLayoutProvider>
-                <Child />
-              </CurrentLayoutProvider>
-            </UserProfileStorageContext.Provider>
-          </LayoutManagerContext.Provider>
-        </SnackbarProvider>
+        <LayoutManagerContext.Provider value={layoutManager}>
+          <UserProfileStorageContext.Provider
+            value={{
+              getUserProfile: async () => ({ currentLayoutId: ids[0] }),
+              setUserProfile: async () => {},
+            }}
+          >
+            <CurrentLayoutProvider>
+              <Child />
+            </CurrentLayoutProvider>
+          </UserProfileStorageContext.Provider>
+        </LayoutManagerContext.Provider>
       </SharedRootContext.Provider>,
     );
   });

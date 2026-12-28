@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Checkbox, FormControlLabel } from "@mui/material";
 import { ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import Logger from "@digitalis/log";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { Checkbox, FormControlLabel } from "@digitalis/suite-base/ui";
 import delay from "@digitalis/suite-base/util/delay";
 
 import DomAgentBridge from "./DomAgentBridge";

@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.isDragging {
+}
+
+.selected {
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+  position: relative;
+  height: 100%;
+  background-color: var(--background-side);
+  gap: 4px;
+  padding-inline: 8px 6px;
+  border-top: 1px solid var(--action-hover);
+  box-shadow: 0 1px 0 0 var(--action-hover);
+  user-select: none;
+
+  /*
+   * Transparent rather than hidden so keyboard users can still tab to it. Touch can't hover,
+   * so there it stays visible: it is touch's only way to the row's context menu.
+   */
+  @media (hover: hover) {
+    &:not(:hover, :focus-within) .hoverButton {
+      opacity: 0;
+    }
+  }
+
+  &:not(:hover) .dragHandle {
+    visibility: hidden;
+  }
+
+  &.selected,
+  &.isDragging:active {
+    /* use opaque color for better drag preview */
+    background-color: color-mix(in srgb, var(--primary) 8%, var(--background-side));
+
+    :global(:where([data-color-mode="dark"])) & {
+      background-color: color-mix(in srgb, var(--primary) 16%, var(--background-side));
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -1px 0;
+        border: 1px solid var(--primary);
+        pointer-events: none;
+      }
+
+      & + .row {
+        border-top: 1px solid var(--primary);
+      }
+    }
+  }
+}
+
+.hoverButton {
+}
+
+.dragHandle {
+  opacity: 0.6;
+  display: flex;
+
+  .selected & {
+    color: var(--primary);
+    opacity: 1;
+  }
+
+  @container (max-width: 280px) {
+    display: none;
+  }
+}
+
+/*
+ * are used in other files.
+ */
+.fieldRow {
+  border-top: 1px solid var(--background-side);
+  background-color: var(--action-hover);
+}
+
+.countBadge {
+  margin-left: -4px;
+
+  & :global(.ui-Badge-badge) {
+    position: relative;
+    transform: none;
+  }
+}
+
+.textContent {
+  max-width: 100%;
+}
+
+.aliasedTopicName {
+  color: var(--primary);
+  display: block;
+  text-align: start;
+}
+
+.navIconButton {
+  padding: 2px;
+}

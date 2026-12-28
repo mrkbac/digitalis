@@ -1,15 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import HeightIcon from "@mui/icons-material/Height";
-import PentagonOutlinedIcon from "@mui/icons-material/PentagonOutlined";
-import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
-import PolylineIcon from "@mui/icons-material/Polyline";
-import ShowChartIcon from "@mui/icons-material/ShowChart";
-import StraightenIcon from "@mui/icons-material/Straighten";
+import cx from "clsx";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
 import {
   Button,
   IconButton,
@@ -20,65 +15,40 @@ import {
   ToggleButtonGroup,
   Tooltip,
   Typography,
-} from "@mui/material";
-import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
-
+} from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
-import { fontMonospace } from "@digitalis/theme";
+import { iconSize, useTheme } from "@digitalis/theme";
+import {
+  AltitudeIcon,
+  ChartIcon,
+  CopyIcon,
+  DeleteIcon,
+  DeltaIcon,
+  MeasureIcon,
+  PlaceIcon,
+  PolygonIcon,
+  PolylineIcon,
+} from "@digitalis/theme/src/icons";
 
+import classes from "./MeasurePanel.module.css";
 import type { Renderer } from "./Renderer";
 import { measureKindLabel, MeasureKind, MeasurementInfo } from "./renderables/MeasurementTool";
 import type { ProfileSeries } from "./renderables/measure/geometry";
 
 const KIND_ICONS: Record<MeasureKind, React.JSX.Element> = {
-  point: <PlaceOutlinedIcon fontSize="small" />,
-  distance: <StraightenIcon fontSize="small" />,
+  point: <PlaceIcon fontSize="small" />,
+  distance: <MeasureIcon fontSize="small" />,
   polyline: <PolylineIcon fontSize="small" />,
-  angle: <ChangeHistoryIcon fontSize="small" />,
-  area: <PentagonOutlinedIcon fontSize="small" />,
-  height: <HeightIcon fontSize="small" />,
-  profile: <ShowChartIcon fontSize="small" />,
+  angle: <DeltaIcon fontSize="small" />,
+  area: <PolygonIcon fontSize="small" />,
+  height: <AltitudeIcon fontSize="small" />,
+  profile: <ChartIcon fontSize="small" />,
 };
 
 const DISPLAY_FRAME = "";
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "absolute",
-    left: theme.spacing(1),
-    bottom: theme.spacing(1),
-    width: 280,
-    maxHeight: "calc(100% - 16px)",
-    display: "flex",
-    flexDirection: "column",
-    gap: theme.spacing(0.75),
-    padding: theme.spacing(1),
-    pointerEvents: "auto",
-    overflow: "hidden",
-  },
-  row: { display: "flex", alignItems: "center", gap: theme.spacing(0.5) },
-  list: { overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 },
-  item: {
-    padding: theme.spacing(0.5),
-    borderRadius: theme.shape.borderRadius,
-    cursor: "pointer",
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-  },
-  selected: { backgroundColor: theme.palette.action.selected },
-  value: { fontFamily: fontMonospace, flex: 1, overflow: "hidden" },
-  details: {
-    fontFamily: fontMonospace,
-    color: theme.palette.text.secondary,
-    whiteSpace: "pre",
-    overflowX: "auto",
-  },
-  chart: { width: "100%", height: 64, display: "block" },
-}));
-
 function ProfileChart({ profile }: { profile: ProfileSeries }): React.JSX.Element {
-  const { classes, theme } = useStyles();
+  const theme = useTheme();
   const width = 260;
   const height = 64;
   const maxX = profile.x.at(-1) ?? 0;
@@ -115,7 +85,6 @@ function ProfileChart({ profile }: { profile: ProfileSeries }): React.JSX.Elemen
 export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.Element {
   // Renders what `tool` holds, which changes in place: React Compiler would keep the first list.
   "use no memo";
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("threeDee");
   const tool = renderer.measurementTool;
   const [, setVersion] = useState(0);
@@ -144,7 +113,6 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
     <Paper className={classes.root} elevation={4} data-testid="measure-panel">
       <ToggleButtonGroup
         size="small"
-        exclusive
         value={tool.kind}
         onChange={(_event, kind: MeasureKind | null) => {
           if (kind) {
@@ -171,7 +139,6 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
           size="small"
           variant="standard"
           fullWidth
-          displayEmpty
           value={tool.resultFrameId ?? DISPLAY_FRAME}
           onChange={(event) => {
             const value = event.target.value;
@@ -192,7 +159,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
           return (
             <div
               key={info.id}
-              className={cx(classes.item, { [classes.selected]: selected })}
+              className={cx(classes.item, selected && classes.selected)}
               onClick={() => {
                 tool.select(selected ? undefined : info.id);
               }}
@@ -214,7 +181,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
                         copy(info.id);
                       }}
                     >
-                      <ContentCopyIcon style={{ fontSize: 16 }} />
+                      <CopyIcon style={{ fontSize: iconSize.base }} />
                     </IconButton>
                   </span>
                 </Tooltip>
@@ -226,7 +193,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
                       tool.removeMeasurement(info.id);
                     }}
                   >
-                    <DeleteOutlinedIcon style={{ fontSize: 16 }} />
+                    <DeleteIcon style={{ fontSize: iconSize.base }} />
                   </IconButton>
                 </Tooltip>
               </div>
@@ -244,7 +211,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
         <div className={classes.row}>
           <Button
             size="small"
-            startIcon={<ContentCopyIcon style={{ fontSize: 16 }} />}
+            startIcon={<CopyIcon style={{ fontSize: iconSize.base }} />}
             disabled={tool.measurements.every((info) => info.unavailable)}
             onClick={() => {
               copy();
@@ -255,7 +222,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
           <Button
             size="small"
             color="error"
-            startIcon={<DeleteOutlinedIcon style={{ fontSize: 16 }} />}
+            startIcon={<DeleteIcon style={{ fontSize: iconSize.base }} />}
             onClick={() => {
               tool.clearAll();
             }}

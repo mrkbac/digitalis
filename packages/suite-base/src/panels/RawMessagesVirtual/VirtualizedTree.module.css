@@ -1,0 +1,143 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.wrapper {
+  position: relative;
+  flex: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.container {
+  overflow: auto;
+  contain: strict;
+  height: 100%;
+  width: 100%;
+  outline: none;
+}
+
+.breadcrumb {
+  /* Over the list instead of above it, so it never shifts the rows and is gone when empty. */
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  min-height: 1.6em;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 2px 4px;
+  background-color: var(--background-paper);
+  border-bottom: 1px solid var(--divider);
+  color: #79c0ff;
+  font-family: var(--font-sans);
+
+  :global(:where([data-color-mode="light"])) & {
+    color: #0550ae;
+  }
+}
+
+.breadcrumbSeparator {
+  color: var(--text-disabled);
+}
+
+.activeRow {
+  [role=tree]:focus-visible & {
+    outline: 1px solid var(--primary);
+    outline-offset: -1px;
+  }
+}
+
+.added {
+  background-color: color-mix(in srgb, var(--success) 16%, transparent);
+}
+
+.deleted {
+  background-color: color-mix(in srgb, var(--error) 16%, transparent);
+  text-decoration: line-through;
+}
+
+.changedValue {
+  /* The value itself, not the rest of the row, so no empty bar trails it. */
+  & > :last-child > * {
+    background-color: var(--action-selected);
+    border-radius: var(--radius-control);
+  }
+}
+
+.searchMatch {
+  & > span:nth-of-type(2) {
+    background-color: var(--warning);
+    color: var(--warning-contrast-text);
+    border-radius: var(--radius-control);
+  }
+}
+
+.innerWrapper {
+  width: 100%;
+  position: relative;
+}
+
+.row {
+  display: flex;
+  /* Values never wrap under their key, so a value that grows doesn't move the rows below. */
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  padding: 2px 0px;
+  font-family: var(--font-sans);
+  font-feature-settings: 'tnum','calt' 0, "zero";
+  font-size: inherit;
+  line-height: 1.4;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.expandButton {
+  cursor: pointer;
+  user-select: none;
+  min-width: 12px;
+  margin-right: 4px;
+  color: #79c0ff;
+  font-size: 0.5892857142857143rem;
+  align-self: center;
+
+  :global(:where([data-color-mode="light"])) & {
+    color: #0550ae;
+  }
+}
+
+.spanButton {
+  cursor: pointer;
+  user-select: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+
+.key {
+  color: #79c0ff;
+  margin-right: 4px;
+  flex: none;
+  max-width: 50%;
+  overflow-wrap: anywhere;
+
+  :global(:where([data-color-mode="light"])) & {
+    color: #0550ae;
+  }
+}
+
+.valueContainer {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: visible;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}

@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
-import { IconButton, Tooltip } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,8 +8,10 @@ import { quoteFieldNameIfNeeded } from "@digitalis/message-path";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
 import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
+import { IconButton, Tooltip } from "@digitalis/suite-base/ui";
+import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
-import { useStyles } from "./Watch.style";
+import classes from "./Watch.module.css";
 import { WATCH_BUTTONS } from "./buttons";
 import { formatValue, isExpandable } from "./format";
 
@@ -53,7 +52,6 @@ type NodeProps = {
 
 function TreeNode({ name, value, path, depth, onAddPath }: NodeProps): React.JSX.Element {
   const { t } = useTranslation("watch");
-  const { classes } = useStyles();
   const addAsRowTitle = usePanelButtonTitle(WATCH_BUTTONS.addAsRow);
   const [open, setOpen] = useState(false);
   const expandable = isExpandable(value);
@@ -72,11 +70,7 @@ function TreeNode({ name, value, path, depth, onAddPath }: NodeProps): React.JSX
               setOpen((prev) => !prev);
             }}
           >
-            {open ? (
-              <KeyboardArrowDownIcon fontSize="inherit" />
-            ) : (
-              <KeyboardArrowRightIcon fontSize="inherit" />
-            )}
+            {open ? <ExpandMoreIcon fontSize="inherit" /> : <ChevronRightIcon fontSize="inherit" />}
           </IconButton>
         ) : (
           <span className={classes.treeSpacer} />
@@ -120,7 +114,6 @@ export function WatchTree({
   fallbackText: string;
   onAddPath: NodeProps["onAddPath"];
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const children = treeChildren(value, path);
   return (
     <div className={classes.expanded} data-testid="watch-tree">

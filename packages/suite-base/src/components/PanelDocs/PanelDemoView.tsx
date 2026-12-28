@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, Link, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useAsync } from "@digitalis/hooks";
 import EmbeddedWorkspace, {
@@ -11,32 +9,11 @@ import EmbeddedWorkspace, {
 } from "@digitalis/suite-base/components/Embed/EmbeddedWorkspace";
 import { SettingsHighlightPickerContext } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import type { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { Button, Link, Typography } from "@digitalis/suite-base/ui";
 
+import classes from "./PanelDemoView.module.css";
 import { stepSettingsPaths, type DemoTask, type PanelDemo } from "./PanelDocs";
 import { createDemoPlayer } from "./demoPlayer";
-
-const useStyles = makeStyles()((theme) => ({
-  figure: { margin: 0 },
-  frame: {
-    display: "flex",
-    overflow: "hidden",
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-  },
-  failed: {
-    padding: theme.spacing(2),
-  },
-  caption: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: theme.spacing(1),
-    minHeight: 30,
-  },
-  credit: {
-    marginLeft: "auto",
-  },
-}));
 
 /** The demo's layout: its panel, with any panels it shows beside it to the right. */
 function demoLayout(
@@ -74,7 +51,6 @@ export default function PanelDemoView(props: {
   onReady: () => void;
 }): React.JSX.Element {
   const { type, module, load, shown, height, onReset, onReady, hasSettings } = props;
-  const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   // The panel's own module too, so a task's steps don't run while the panel is still loading.
   const loaded = useAsync(async () => {

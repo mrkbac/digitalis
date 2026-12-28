@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.accordion {
+  background: none;
+  box-shadow: none;
+  border-bottom: 1px solid var(--divider);
+}
+
+.accordionDetails {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  padding: 8px;
+  gap: 8px;
+}
+
+.accordionSummary {
+  height: 30px;
+  min-height: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0px 4px 0px 6px;
+  font-weight: var(--weight-medium);
+
+  &:hover {
+    position: relative;
+    isolation: isolate;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0px 4px;
+      z-index: -1;
+      border-radius: var(--radius-control);
+      background-color: var(--action-hover);
+      pointer-events: none;
+    }
+  }
+
+  & :global(.ui-AccordionSummary-content) {
+    gap: 4px;
+    overflow: hidden;
+    align-items: center;
+    margin: 0 !important;
+  }
+
+  & :global(.ui-AccordionSummary-expandIconWrapper) {
+    transform: rotate(-90deg);
+  }
+
+  &[data-panel-open] :global(.ui-AccordionSummary-expandIconWrapper) {
+    transform: rotate(0deg);
+  }
+}
+
+.detailsText {
+  color: var(--text-primary);
+  font-size: var(--font-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  max-height: 30vh;
+  overflow: auto;
+  flex: 1;
+  background-color: var(--action-hover);
+  padding: 8px;
+}
+
+.icon {
+  flex: none;
+}
+
+.rowHeader {
+  display: flex;
+  align-items: center;
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-right: 4px;
+}
+
+.countBadge {
+  flex: none;
+  background-color: var(--action-selected);
+  border-radius: var(--radius-sheet);
+  padding: 0px 6px;
+  line-height: 1.6;
+  margin-left: 4px;
+}

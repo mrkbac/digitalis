@@ -2,11 +2,11 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import AddIcon from "@mui/icons-material/Add";
 import { render } from "@testing-library/react";
 import { useTranslation } from "react-i18next";
 
 import { PanelButton, PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { AddIcon } from "@digitalis/theme/src/icons";
 
 import type { Command } from "./commands";
 import { panelButtonCommands } from "./panelButtonCommands";

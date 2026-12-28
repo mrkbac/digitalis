@@ -1,0 +1,71 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.chartOverlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding-top: 4px;
+  pointer-events: none;
+}
+
+.row {
+  position: relative;
+  padding-inline: 8px 4px;
+  pointer-events: none;
+}
+
+.laneLabel {
+  position: absolute;
+  right: 8px;
+  max-width: 30%;
+  padding-inline: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--background-paper) 67%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.dragging {
+  opacity: 0.5;
+}
+
+.dismissIcon {
+  min-width: auto !important;
+  padding-inline: 4px;
+}
+
+.buttonGroup {
+  min-width: auto;
+  max-width: 100%;
+  font-weight: var(--weight-regular);
+  text-align: left;
+  pointer-events: auto;
+
+  @media (hover: hover) {
+    &:not(:hover, :focus-within) .dismissIcon {
+      opacity: 0;
+    }
+  }
+
+  & :global(.ui-Button) {
+    padding-block: 2px;
+    border: none;
+    background-color: color-mix(in srgb, var(--background-paper) 67%, transparent);
+
+    &:hover {
+      background-image: linear-gradient(to right, var(--action-hover), var(--action-hover));
+    }
+  }
+
+  & :global(.ui-Button-startIcon) {
+    margin-right: 4px;
+    margin-left: 0;
+    opacity: 0.8;
+  }
+}

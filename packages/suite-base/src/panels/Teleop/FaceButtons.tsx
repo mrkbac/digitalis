@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { useTheme } from "@mui/material";
-
 import { ButtonName } from "@digitalis/suite-base/panels/Teleop/types";
+import { useTheme } from "@digitalis/theme";
 
 // diamond layout of a standard gamepad
 const BUTTONS: { name: ButtonName; label: string; cx: number; cy: number }[] = [

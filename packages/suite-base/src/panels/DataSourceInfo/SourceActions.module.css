@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.numeric {
+  font-feature-settings: 'tnum','calt' 0, "zero";
+}
+
+.progress {
+  margin-top: 4px;
+}

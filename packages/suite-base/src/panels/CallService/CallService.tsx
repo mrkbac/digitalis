@@ -5,17 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  Button,
-  MenuItem,
-  Select,
-  TextField,
-  Tooltip,
-  Typography,
-  inputBaseClasses,
-} from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { MessageEditor } from "@digitalis/suite-base/components/MessageEditor/MessageEditor";
@@ -33,17 +23,16 @@ import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
-import {
-  formatTime,
-  useActionButtonStyles,
-} from "@digitalis/suite-base/panels/shared/actionButton";
+import { formatTime, actionButtonStyle } from "@digitalis/suite-base/panels/shared/actionButton";
+import actionClasses from "@digitalis/suite-base/panels/shared/actionButton.module.css";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { Button, MenuItem, Select, TextField, Tooltip, Typography } from "@digitalis/suite-base/ui";
 import { findShortcut, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { toError } from "@digitalis/suite-base/util/toError";
-import { customTypography } from "@digitalis/theme";
 
+import classes from "./CallService.module.css";
 import { CALL_SERVICE_BUTTONS } from "./buttons";
 import { CALL_SERVICE_SHORTCUTS } from "./shortcuts";
 import { Config } from "./types";
@@ -67,34 +56,6 @@ type CallRecord = {
   response?: string;
 };
 
-const useStyles = makeStyles()((theme) => {
-  return {
-    history: {
-      minWidth: 0,
-      fontSize: theme.typography.caption.fontSize,
-    },
-    response: {
-      flex: "auto",
-      minHeight: 0,
-
-      [`.${inputBaseClasses.root}`]: {
-        height: "100%",
-        alignItems: "stretch",
-        backgroundColor: theme.palette.background.paper,
-        padding: theme.spacing(1, 0.5),
-
-        [`.${inputBaseClasses.input}`]: {
-          height: "100% !important",
-          lineHeight: 1.4,
-          fontFamily: customTypography.fontMonospace,
-          overflow: "auto !important",
-          resize: "none",
-        },
-      },
-    },
-  };
-});
-
 const selectCallService = (ctx: MessagePipelineContext) => ctx.callService;
 const selectServices = (ctx: MessagePipelineContext) => ctx.playerState.activeData?.services;
 const selectServiceTypes = (ctx: MessagePipelineContext) =>
@@ -111,8 +72,7 @@ function recordLabel(record: CallRecord): string {
 }
 
 export function CallService({ config, saveConfig }: Props): React.JSX.Element {
-  const { classes } = useStyles();
-  const { classes: buttonClasses } = useActionButtonStyles({ buttonColor: config.buttonColor });
+  const buttonStyle = actionButtonStyle(config.buttonColor);
   const { datatypes, capabilities } = useDataSourceInfo();
   const callService = useMessagePipeline(selectCallService);
   const servicesWithProviders = useMessagePipeline(selectServices);
@@ -291,7 +251,6 @@ export function CallService({ config, saveConfig }: Props): React.JSX.Element {
             <Select
               size="small"
               variant="standard"
-              disableUnderline
               SelectDisplayProps={{ "aria-label": "Call history" }}
               value={selected.id}
               className={classes.history}
@@ -347,7 +306,7 @@ export function CallService({ config, saveConfig }: Props): React.JSX.Element {
   return (
     // `display: contents` keeps the layout while catching the call shortcut from any input
     <div
-      className={buttonClasses.wrapper}
+      className={actionClasses.wrapper}
       onKeyDown={(event) => {
         if (findShortcut(CALL_SERVICE_SHORTCUTS, event)?.id === "callService.call") {
           event.preventDefault();
@@ -384,7 +343,8 @@ export function CallService({ config, saveConfig }: Props): React.JSX.Element {
             >
               <span>
                 <Button
-                  className={buttonClasses.button}
+                  className={buttonStyle && actionClasses.colored}
+                  style={buttonStyle}
                   variant="contained"
                   disabled={!canSend}
                   onClick={send}

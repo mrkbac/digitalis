@@ -140,7 +140,7 @@ To ensure consistency, scalability, and a clear separation of concerns, all Reac
 | `index.tsx`              | Entry point — manages exports and provides a simplified integration interface                                                                     |
 | `ComponentName.tsx`      | Primary logic and rendering of the component                                                                                                      |
 | `ComponentName.test.tsx` | Unit tests for the component                                                                                                                      |
-| `ComponentName.style.ts` | Styles specific to the component (using [tss-react](https://www.tss-react.dev/))                                                                  |
+| `ComponentName.module.css` | Styles specific to the component (a CSS Module) |
 | `<name>.types.ts`        | Type definitions scoped exclusively to a single file — applicable to components, hooks, utils, etc (e.g. `Plot.types.ts`, `usePlotData.types.ts`) |
 | `types.ts`               | TypeScript type definitions, interfaces, and enums shared across the component and its sub-files                                                  |
 | `constants.ts`           | Constants specific to the component (avoids magic numbers and scattered hardcoded values)                                                         |
@@ -283,7 +283,7 @@ Code quality is enforced through automated tooling. All checks run in CI and mus
 - Prefer `undefined` over `null`. Use `null` only where React APIs require it (refs, render return).
 - Do not use property getters or setters — use function syntax instead.
 - Unused variables must have a `_` prefix (e.g., `_unusedParam`).
-- Avoid `@emotion/styled` and MUI's `styled`/`sx`/`Box` — use **tss-react/mui** for styling instead.
+- Style with **CSS Modules** and the variables of `packages/theme/src/theme.css`; use inline styles only for values that change at runtime.
 - Use `@digitalis/den/async` `race` instead of `Promise.race` (see [V8 bug](https://bugs.chromium.org/p/v8/issues/detail?id=9858)).
 - Allowed console methods: `console.warn`, `console.error`, `console.debug`, `console.assert`.
 
@@ -299,8 +299,7 @@ Existing files keep their upstream copyright line above it; never remove or edit
 
 ### File Organization
 
-- Keep constants in `constants.ts`, types in `types.ts`, and styles in `*.style.ts` files.
-- Organize styles using [tss-react](https://www.tss-react.dev/).
+- Keep constants in `constants.ts`, types in `types.ts`, and styles in `*.module.css` files.
 - See the [Component Structure](#component-structure) section for a complete reference.
 
 ---

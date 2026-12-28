@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { BadgeProps } from "@mui/material";
 import { PropsWithChildren } from "react";
+
+import { BadgeProps } from "@digitalis/suite-base/ui";
 
 export type SidebarItemBadge = {
   color?: BadgeProps["color"];
@@ -40,4 +41,6 @@ export type SidebarProps<LeftKey, RightKey> = PropsWithChildren<{
   onSelectRightKey: (item: RightKey | undefined) => void;
   rightSidebarSize: number | undefined;
   setRightSidebarSize: (size: number | undefined) => void;
+  /** Space at the window's edges, so that sidebars and panels look like sheets on the canvas. */
+  hasGutter?: boolean;
 }>;

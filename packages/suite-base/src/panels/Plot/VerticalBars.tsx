@@ -6,13 +6,15 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { subtract, toSec } from "@foxglove/rostime";
+import cx from "clsx";
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import { useMessagePipelineSubscribe } from "@digitalis/suite-base/components/MessagePipeline";
 import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { getPixelForXValue } from "@digitalis/suite-base/panels/Plot/utils/getPixelForXValue";
-import { useStyles } from "@digitalis/suite-base/panels/Plot/verticalbars.style";
+import classes from "@digitalis/suite-base/panels/Plot/verticalbars.module.css";
+import { useTheme } from "@digitalis/theme";
 
 import type { VerticalBarsProps, Scale } from "./types";
 
@@ -26,7 +28,7 @@ export const VerticalBars = React.memo(function VerticalBars({
   hoverComponentId,
   xAxisIsPlaybackTime,
 }: VerticalBarsProps): React.JSX.Element {
-  const { classes, cx, theme } = useStyles();
+  const theme = useTheme();
 
   const messagePipelineSubscribe = useMessagePipelineSubscribe();
 
@@ -134,9 +136,7 @@ export const VerticalBars = React.memo(function VerticalBars({
         ref={hoverBarRef}
         className={cx(classes.verticalBar)}
         style={{
-          backgroundColor: xAxisIsPlaybackTime
-            ? theme.palette.warning.main
-            : theme.palette.info.main,
+          backgroundColor: xAxisIsPlaybackTime ? theme.palette.time.hover : theme.palette.info.main,
         }}
       />
     </>

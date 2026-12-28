@@ -15,16 +15,15 @@
 //   You may not use this file except in compliance with the License.
 
 import { add as addTimes, fromSec, subtract as subtractTimes, toSec } from "@foxglove/rostime";
-import { Alert, Button, Divider, LinearProgress, Typography } from "@mui/material";
 import { produce } from "immer";
 import * as _ from "lodash-es";
-import { useSnackbar } from "notistack";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useDeepMemo } from "@digitalis/hooks";
 import { SettingsTreeAction, Time } from "@digitalis/suite";
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import { FilterBar, FilterCount, FilterToggle } from "@digitalis/suite-base/components/FilterBar";
 import {
   useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
@@ -37,8 +36,9 @@ import {
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Panel from "@digitalis/suite-base/components/Panel";
-import { PanelButton, PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { usePanelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { usePublishPlaybackHover } from "@digitalis/suite-base/components/TimelineHoverCursor";
 import {
@@ -50,6 +50,8 @@ import { FilterTagInput } from "@digitalis/suite-base/panels/Log/FilterTagInput"
 import formatMessage from "@digitalis/suite-base/panels/Log/formatMessages";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { Alert, Button, Divider, LinearProgress } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 
 import LogList, { LogListApi, LogListProps } from "./LogList";
@@ -175,23 +177,7 @@ export function PlayheadLogList(
   );
 }
 
-function ToggleButton(props: {
-  button: PanelButton;
-  active: boolean;
-  onClick: () => void;
-}): React.JSX.Element {
-  return (
-    <PanelIconButton
-      button={props.button}
-      color={props.active ? "primary" : "default"}
-      aria-pressed={props.active}
-      onClick={props.onClick}
-    />
-  );
-}
-
 const LogPanel = React.memo(({ config, saveConfig }: Props) => {
-  const { enqueueSnackbar } = useSnackbar();
   const { topics } = useDataSourceInfo();
   const {
     minLogLevel,
@@ -280,17 +266,17 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
   const copy = useCallback(
     async (lines: string[]) => {
       if (lines.length === 0) {
-        enqueueSnackbar(t("nothingToCopy"), { variant: "warning" });
+        showToast(t("nothingToCopy"), { variant: "warning" });
         return;
       }
       try {
         await clipboard.copy(lines.join("\n"));
-        enqueueSnackbar(t("logsCopied"), { variant: "success" });
+        showToast(t("logsCopied"), { variant: "success" });
       } catch (error) {
         console.warn(error);
       }
     },
-    [enqueueSnackbar, t],
+    [t],
   );
 
   const copyRow = useCallback(
@@ -355,6 +341,18 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
     [saveConfig],
   );
 
+  const getPanelMenuItems = useCallback(
+    () => [
+      {
+        button: LOG_BUTTONS.copy,
+        disabled: filteredItems.length === 0,
+        onClick: () => void copy(filteredItems.map((item) => formatMessage(item, timeZone))),
+      },
+    ],
+    [copy, filteredItems, timeZone],
+  );
+  usePanelMenuItems(getPanelMenuItems);
+
   const searchError =
     search.invalidTerms.length > 0
       ? t("invalidRegex", { terms: search.invalidTerms.join(", ") })
@@ -362,32 +360,26 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
 
   return (
     <Stack fullHeight data-testid="log-panel-root">
-      <PanelToolbar
-        additionalIcons={
-          <PanelIconButton
-            button={LOG_BUTTONS.copy}
-            onClick={() => void copy(filteredItems.map((item) => formatMessage(item, timeZone)))}
-          />
-        }
-      />
-      <Stack direction="row" flexGrow={0} padding={0.5} gap={0.25} alignItems="center">
+      <PanelToolbar />
+      <FilterBar>
         <FilterTagInput
           items={searchTerms}
           suggestions={sortedNodeNames}
           onChange={onFilterChange}
           error={searchError}
         />
-        <ToggleButton
+        <FilterCount shown={filteredItems.length} total={items.length} />
+        <FilterToggle
           button={LOG_BUTTONS.matchCase}
           active={caseSensitive}
-          onClick={() => {
+          onToggle={() => {
             saveConfig({ caseSensitive: !caseSensitive });
           }}
         />
-        <ToggleButton
+        <FilterToggle
           button={LOG_BUTTONS.regex}
           active={regex}
-          onClick={() => {
+          onToggle={() => {
             saveConfig({ regex: !regex });
           }}
         />
@@ -405,18 +397,7 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
             jump(1);
           }}
         />
-        <Typography
-          variant="caption"
-          noWrap
-          data-testid="log-count"
-          color="textSecondary"
-          style={{ flex: "none" }}
-        >
-          {filteredItems.length === items.length
-            ? items.length.toLocaleString()
-            : `${filteredItems.length.toLocaleString()} / ${items.length.toLocaleString()}`}
-        </Typography>
-      </Stack>
+      </FilterBar>
       <SeverityTimeline items={filteredItems} onSeek={goTo} />
       {loading ? <LinearProgress style={{ height: 2 }} /> : <Divider />}
       {loadError != undefined && (

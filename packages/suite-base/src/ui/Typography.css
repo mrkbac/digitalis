@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Typography {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum", "calt" 0;
+    font-weight: var(--weight-regular);
+    font-size: var(--font-reading);
+    line-height: 20px;
+    letter-spacing: 0;
+  }
+
+  .ui-Typography-inherit {
+    font: inherit;
+    font-feature-settings: inherit;
+    letter-spacing: inherit;
+  }
+
+  .ui-Typography-body2,
+  .ui-Typography-subtitle2,
+  .ui-Typography-button {
+    font-size: var(--font-base);
+    line-height: 16px;
+  }
+
+  .ui-Typography-caption,
+  .ui-Typography-overline {
+    font-size: var(--font-small);
+    line-height: 16px;
+  }
+
+  .ui-Typography-subtitle1,
+  .ui-Typography-subtitle2,
+  .ui-Typography-button,
+  /* Section labels: quiet, in sentence case */
+  .ui-Typography-overline {
+    font-weight: var(--weight-medium);
+  }
+
+  .ui-Typography-h5,
+  .ui-Typography-h6 {
+    font-weight: var(--weight-strong);
+  }
+
+  .ui-Typography-h3,
+  .ui-Typography-h4 {
+    font-weight: var(--weight-strong);
+    font-size: var(--font-title);
+    line-height: 24px;
+    letter-spacing: -0.01em;
+  }
+
+  .ui-Typography-h1,
+  .ui-Typography-h2 {
+    font-weight: var(--weight-strong);
+    font-size: var(--font-display);
+    line-height: 32px;
+    letter-spacing: -0.02em;
+  }
+
+  .ui-Typography-left {
+    text-align: left;
+  }
+
+  .ui-Typography-center {
+    text-align: center;
+  }
+
+  .ui-Typography-right {
+    text-align: right;
+  }
+
+  .ui-Typography-noWrap {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ui-Typography-gutterBottom {
+    margin-bottom: 0.35em;
+  }
+
+  .ui-Link {
+    cursor: pointer;
+    text-decoration: none;
+
+    &:focus-visible {
+      outline: auto;
+    }
+  }
+
+  .ui-Link-always {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
+
+    &:hover {
+      text-decoration-color: inherit;
+    }
+  }
+
+  .ui-Link-hover:hover {
+    text-decoration: underline;
+  }
+
+  .ui-fullWidth {
+    width: 100%;
+  }
+}
+
+/* After the components, whose own color it replaces */
+@layer ui-colors {
+  .ui-color-inherit {
+    color: inherit;
+  }
+
+  .ui-color-text-primary {
+    color: var(--text-primary);
+  }
+
+  .ui-color-text-secondary {
+    color: var(--text-secondary);
+  }
+
+  .ui-color-text-disabled {
+    color: var(--text-disabled);
+  }
+
+  .ui-color-primary {
+    color: var(--primary);
+  }
+
+  .ui-color-secondary {
+    color: var(--secondary);
+  }
+
+  .ui-color-error {
+    color: var(--error);
+  }
+
+  .ui-color-warning {
+    color: var(--warning);
+  }
+
+  .ui-color-info {
+    color: var(--info);
+  }
+
+  .ui-color-success {
+    color: var(--success);
+  }
+}

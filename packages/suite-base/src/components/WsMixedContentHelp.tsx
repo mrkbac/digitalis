@@ -1,38 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import RefreshIcon from "@mui/icons-material/Refresh";
-import { Button, Link, Typography } from "@mui/material";
 import { Trans, useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PROXY_EXTENSION_URL, PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
-import { fontMonospace } from "@digitalis/theme";
+import { Button, Link, Typography } from "@digitalis/suite-base/ui";
+import { iconSize } from "@digitalis/theme";
+import { OpenInNewIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    fontFamily: theme.typography.fontFamily,
-    fontSize: theme.typography.body2.fontSize,
-    lineHeight: 1.5,
-    color: theme.palette.text.primary,
-    whiteSpace: "normal",
-    maxWidth: 560,
-  },
-  heading: {
-    fontWeight: 600,
-  },
-  code: {
-    fontFamily: fontMonospace,
-    fontSize: "0.9em",
-    padding: theme.spacing(0, 0.5),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.action.hover,
-    wordBreak: "break-all",
-  },
-}));
+import classes from "./WsMixedContentHelp.module.css";
 
 type Browser = "chromium" | "edge" | "firefox" | "safari" | "other";
 
@@ -54,7 +32,6 @@ function detectBrowser(): Browser {
 }
 
 function Code({ text, copy = false }: { text: string; copy?: boolean }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("wsMixedContent");
   return (
     <>
@@ -77,7 +54,6 @@ function Code({ text, copy = false }: { text: string; copy?: boolean }): React.J
  * extension (preferred), the per-browser "insecure content" setting, or wss://, and a reload.
  */
 export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("wsMixedContent");
   const browser = detectBrowser();
   const origin = window.location.origin;
@@ -105,7 +81,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
             <Button
               size="small"
               variant="outlined"
-              startIcon={<OpenInNewIcon style={{ fontSize: 16 }} />}
+              startIcon={<OpenInNewIcon style={{ fontSize: iconSize.base }} />}
               href={PROXY_EXTENSION_URL}
               target="_blank"
               rel="noreferrer"
@@ -181,7 +157,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
         <Button
           size="small"
           variant="contained"
-          startIcon={<RefreshIcon style={{ fontSize: 16 }} />}
+          startIcon={<SyncIcon style={{ fontSize: iconSize.base }} />}
           onClick={() => {
             window.location.reload();
           }}

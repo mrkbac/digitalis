@@ -6,7 +6,6 @@
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { useSnackbar } from "notistack";
 import type { Mock } from "vitest";
 
 import { LayoutSelectionState } from "@digitalis/suite-base/components/LayoutBrowser/types";
@@ -25,13 +24,12 @@ import { LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
 import LayoutSection from "./LayoutSection";
 import LayoutBrowser from "./index";
 
-vi.mock("notistack", () => ({
-  useSnackbar: vi.fn().mockReturnValue({ enqueueSnackbar: vi.fn() }),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: vi.fn(),
@@ -147,8 +145,6 @@ describe("LayoutBrowser", () => {
   });
 
   describe("processAction useEffect", () => {
-    let enqueueSnackbarMock: Mock;
-
     const renderWithMultiAction = (multiAction: LayoutSelectionState["multiAction"]) => {
       (useLayoutNavigation as Mock).mockReturnValue({
         onSelectLayout: vi.fn(),
@@ -166,10 +162,6 @@ describe("LayoutBrowser", () => {
     };
 
     beforeEach(() => {
-      enqueueSnackbarMock = vi.fn();
-      vi.mocked(useSnackbar).mockReturnValue({
-        enqueueSnackbar: enqueueSnackbarMock,
-      } as unknown as ReturnType<typeof useSnackbar>);
       mockLayoutManager.deleteLayout = vi.fn().mockResolvedValue(undefined);
       mockLayoutManager.revertLayout = vi.fn().mockResolvedValue(undefined);
       mockLayoutManager.overwriteLayout = vi.fn().mockResolvedValue(undefined);
@@ -261,7 +253,7 @@ describe("LayoutBrowser", () => {
       });
     });
 
-    it("shows error snackbar and dispatches clear-multi-action on failure", async () => {
+    it("shows error toast and dispatches clear-multi-action on failure", async () => {
       // GIVEN
       const errorMessage = "Something went wrong";
       mockLayoutManager.revertLayout = vi.fn().mockRejectedValue(new Error(errorMessage));
@@ -271,10 +263,9 @@ describe("LayoutBrowser", () => {
 
       // THEN
       await waitFor(() => {
-        expect(enqueueSnackbarMock).toHaveBeenCalledWith(
-          `Error processing layouts: ${errorMessage}`,
-          { variant: "error" },
-        );
+        expect(showToast).toHaveBeenCalledWith(`Error processing layouts: ${errorMessage}`, {
+          variant: "error",
+        });
       });
       expect(dispatchMock).toHaveBeenCalledWith({ type: "clear-multi-action" });
     });

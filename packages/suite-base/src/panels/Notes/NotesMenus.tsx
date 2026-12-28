@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import Code from "@mui/icons-material/Code";
-import FormatBold from "@mui/icons-material/FormatBold";
-import FormatItalic from "@mui/icons-material/FormatItalic";
-import StrikethroughS from "@mui/icons-material/StrikethroughS";
-import TableChart from "@mui/icons-material/TableChart";
+import { ChainedCommands, Editor, isTextSelection } from "@tiptap/core";
+import { useEditorState } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
+import type { SuggestionOptions } from "@tiptap/suggestion";
+import { useCallback, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import {
+  Divider,
   IconButton,
   ListItemIcon,
-  Divider,
   ListItemText,
   MenuItem,
   MenuList,
@@ -16,25 +19,17 @@ import {
   Popper,
   Tooltip,
   Typography,
-} from "@mui/material";
-import { ChainedCommands, Editor, isTextSelection } from "@tiptap/core";
-import { useEditorState } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
-import type { SuggestionOptions } from "@tiptap/suggestion";
-import { useCallback, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
+} from "@digitalis/suite-base/ui";
+import {
+  BoldIcon,
+  CodeIcon,
+  ItalicIcon,
+  StrikethroughIcon,
+  TableIcon,
+} from "@digitalis/theme/src/icons";
 
-import { Menu } from "@digitalis/suite-base/components/BackClosable";
-
+import classes from "./NotesMenus.module.css";
 import type { SlashCommand } from "./slashCommands";
-
-const useStyles = makeStyles()(({ spacing, zIndex }) => ({
-  popper: { zIndex: zIndex.modal },
-  slashMenu: { maxHeight: 320, overflowY: "auto", minWidth: 200 },
-  noMatch: { padding: spacing(1, 2) },
-  toolbar: { display: "flex", padding: spacing(0.25) },
-}));
 
 type SlashState = {
   items: SlashCommand[];
@@ -107,7 +102,6 @@ export function useSlashMenu(): {
 /** The `/` block menu, anchored at the typed command. */
 export function SlashMenu({ state }: { state: SlashState | undefined }): React.JSX.Element | null {
   const { t } = useTranslation("notes");
-  const { classes } = useStyles();
   if (!state) {
     return null;
   }
@@ -161,25 +155,25 @@ const MARKS = [
   {
     mark: "bold",
     titleKey: "formatBold",
-    Icon: FormatBold,
+    Icon: BoldIcon,
     toggle: (editor: Editor) => editor.chain().focus().toggleBold().run(),
   },
   {
     mark: "italic",
     titleKey: "formatItalic",
-    Icon: FormatItalic,
+    Icon: ItalicIcon,
     toggle: (editor: Editor) => editor.chain().focus().toggleItalic().run(),
   },
   {
     mark: "strike",
     titleKey: "formatStrike",
-    Icon: StrikethroughS,
+    Icon: StrikethroughIcon,
     toggle: (editor: Editor) => editor.chain().focus().toggleStrike().run(),
   },
   {
     mark: "code",
     titleKey: "formatCode",
-    Icon: Code,
+    Icon: CodeIcon,
     toggle: (editor: Editor) => editor.chain().focus().toggleCode().run(),
   },
 ] as const;
@@ -187,7 +181,6 @@ const MARKS = [
 /** Formatting toolbar over selected text. */
 export function FormatMenu({ editor }: { editor: Editor }): React.JSX.Element {
   const { t } = useTranslation("notes");
-  const { classes } = useStyles();
   const active = useEditorState({
     editor,
     selector: ({ editor: instance }) => MARKS.map(({ mark }) => instance.isActive(mark)),
@@ -250,7 +243,6 @@ function cursorTable(editor: Editor): HTMLTableElement | null {
 /** A button on the cursor's table that adds and deletes rows and columns. */
 export function TableMenu({ editor }: { editor: Editor }): React.JSX.Element {
   const { t } = useTranslation("notes");
-  const { classes } = useStyles();
   const [position, setPosition] = useState<{ top: number; left: number }>();
   return (
     <>
@@ -277,7 +269,7 @@ export function TableMenu({ editor }: { editor: Editor }): React.JSX.Element {
                 setPosition({ top: rect.bottom, left: rect.left });
               }}
             >
-              <TableChart fontSize="small" />
+              <TableIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         </Paper>

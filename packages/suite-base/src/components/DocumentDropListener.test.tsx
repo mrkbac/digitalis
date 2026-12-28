@@ -15,13 +15,27 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { SnackbarProvider } from "notistack";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import type { Mock } from "vitest";
 
 import DocumentDropListener from "@digitalis/suite-base/components/DocumentDropListener";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+
+const roots: Root[] = [];
+
+function createTestRoot(element: HTMLElement): Root {
+  const root = createRoot(element);
+  roots.push(root);
+  return root;
+}
+
+// A dialog still fading out would set state after the test environment is gone
+afterEach(() => {
+  for (const root of roots.splice(0)) {
+    root.unmount();
+  }
+});
 
 describe("<DocumentDropListener>", () => {
   let wrapper: HTMLDivElement;
@@ -34,16 +48,14 @@ describe("<DocumentDropListener>", () => {
     wrapper = document.createElement("div");
     document.body.appendChild(wrapper);
 
-    const root = createRoot(wrapper);
+    const root = createTestRoot(wrapper);
     // act flushes the effect that registers the document listeners
     act(() => {
       root.render(
         <div>
-          <SnackbarProvider>
-            <ThemeProvider isDark={false}>
-              <DocumentDropListener allowedExtensions={[]} />
-            </ThemeProvider>
-          </SnackbarProvider>
+          <ThemeProvider isDark={false}>
+            <DocumentDropListener allowedExtensions={[]} />
+          </ThemeProvider>
         </div>,
       );
     });
@@ -95,17 +107,12 @@ describe("<DocumentDropListener> enhanced functionality", () => {
     document.body.appendChild(wrapper);
 
     expect(() => {
-      const root = createRoot(wrapper);
+      const root = createTestRoot(wrapper);
       root.render(
         <div>
-          <SnackbarProvider>
-            <ThemeProvider isDark={false}>
-              <DocumentDropListener
-                allowedExtensions={[".json", ".foxe", ".mcap"]}
-                onDrop={onDrop}
-              />
-            </ThemeProvider>
-          </SnackbarProvider>
+          <ThemeProvider isDark={false}>
+            <DocumentDropListener allowedExtensions={[".json", ".foxe", ".mcap"]} onDrop={onDrop} />
+          </ThemeProvider>
         </div>,
       );
     }).not.toThrow();
@@ -131,13 +138,11 @@ describe("<DocumentDropListener> onDrop useCallback", () => {
 
   it("should not call onDrop when no dataTransfer is present", async () => {
     // Given
-    const root = createRoot(wrapper);
+    const root = createTestRoot(wrapper);
     root.render(
-      <SnackbarProvider>
-        <ThemeProvider isDark={false}>
-          <DocumentDropListener allowedExtensions={[".json"]} onDrop={onDropSpy} />
-        </ThemeProvider>
-      </SnackbarProvider>,
+      <ThemeProvider isDark={false}>
+        <DocumentDropListener allowedExtensions={[".json"]} onDrop={onDropSpy} />
+      </ThemeProvider>,
     );
 
     // When - drop event without dataTransfer
@@ -153,13 +158,11 @@ describe("<DocumentDropListener> onDrop useCallback", () => {
 
   it("should not call onDrop when no allowedExtensions are provided", async () => {
     // Given
-    const root = createRoot(wrapper);
+    const root = createTestRoot(wrapper);
     root.render(
-      <SnackbarProvider>
-        <ThemeProvider isDark={false}>
-          <DocumentDropListener onDrop={onDropSpy} />
-        </ThemeProvider>
-      </SnackbarProvider>,
+      <ThemeProvider isDark={false}>
+        <DocumentDropListener onDrop={onDropSpy} />
+      </ThemeProvider>,
     );
 
     // When - drop event with dataTransfer but no allowed extensions

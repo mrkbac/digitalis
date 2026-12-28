@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
-import DriveFileRenameOutlineIcon from "@mui/icons-material/DriveFileRenameOutline";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-import PushPinIcon from "@mui/icons-material/PushPin";
-import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
-import SearchIcon from "@mui/icons-material/Search";
+import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import Logger from "@digitalis/log";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import {
   Button,
   IconButton,
@@ -21,16 +20,18 @@ import {
   MenuItem,
   TextField,
   Typography,
-} from "@mui/material";
-import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
-
-import Logger from "@digitalis/log";
-import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+} from "@digitalis/suite-base/ui";
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
+import {
+  DeleteIcon,
+  DownloadIcon,
+  MoreHorizontalIcon,
+  PinIcon,
+  RenameIcon,
+  SearchIcon,
+} from "@digitalis/theme/src/icons";
 
+import classes from "./SavedChats.module.css";
 import {
   chatFile,
   chatMatches,
@@ -55,36 +56,6 @@ const GROUP_LABELS = {
   older: "chatsOlder",
 } as const satisfies Record<ChatGroup, string>;
 
-const useStyles = makeStyles()((theme) => ({
-  search: {
-    padding: theme.spacing(0.25, 1),
-    marginBottom: theme.spacing(0.5),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.action.hover,
-    fontSize: theme.typography.body2.fontSize,
-  },
-  subheader: {
-    lineHeight: 2.5,
-    backgroundColor: theme.palette.background.paper,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.caption.fontSize,
-    fontWeight: theme.typography.fontWeightBold,
-  },
-  // The ⋯ button shows on hover and focus, and always on the open row and on touch screens.
-  row: {
-    "& .chat-actions": { opacity: 0 },
-    "&:hover .chat-actions, &:focus-within .chat-actions, & .chat-actions[aria-expanded='true']": {
-      opacity: 1,
-    },
-    "@media (hover: none)": { "& .chat-actions": { opacity: 1 } },
-  },
-  rename: { padding: theme.spacing(0.5, 1) },
-  danger: {
-    color: theme.palette.error.main,
-    "& .MuiListItemIcon-root": { color: "inherit" },
-  },
-}));
-
 /** Earlier chats, pinned first, then by date: search, open, rename, pin, export or delete them. */
 export function SavedChats({
   currentId,
@@ -97,11 +68,11 @@ export function SavedChats({
   onDeleted: (id?: string) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation("agentChat");
-  const { classes } = useStyles();
   const [chats, setChats] = useState<SavedChat[]>();
   const [search, setSearch] = useState("");
   const [menu, setMenu] = useState<{ anchor: HTMLElement; chat: SavedChat }>();
   const [renaming, setRenaming] = useState<string>();
+  const renameNext = useRef<string>(undefined);
   const [confirm, confirmModal] = useConfirm();
 
   useEffect(() => {
@@ -237,10 +208,11 @@ export function SavedChats({
                         aria-haspopup="menu"
                         aria-expanded={menu?.chat.id === chat.id}
                         onClick={(event) => {
+                          renameNext.current = undefined;
                           setMenu({ anchor: event.currentTarget, chat });
                         }}
                       >
-                        <MoreHorizIcon fontSize="small" />
+                        <MoreHorizontalIcon fontSize="small" />
                       </IconButton>
                     }
                   >
@@ -268,15 +240,28 @@ export function SavedChats({
           </li>
         ))}
       </List>
-      <Menu anchorEl={menu?.anchor} open={menu != undefined} onClose={closeMenu}>
+      <Menu
+        anchorEl={menu?.anchor}
+        open={menu != undefined}
+        onClose={closeMenu}
+        slotProps={{
+          transition: {
+            // Only now: the closing menu takes the focus back, which would end the renaming
+            onExited: () => {
+              setRenaming(renameNext.current);
+              renameNext.current = undefined;
+            },
+          },
+        }}
+      >
         <MenuItem
           onClick={() => {
-            setRenaming(menu?.chat.id);
+            renameNext.current = menu?.chat.id;
             closeMenu();
           }}
         >
           <ListItemIcon>
-            <DriveFileRenameOutlineIcon fontSize="small" />
+            <RenameIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary={t("renameChat")} />
         </MenuItem>
@@ -289,11 +274,7 @@ export function SavedChats({
           }}
         >
           <ListItemIcon>
-            {menu?.chat.pinned === true ? (
-              <PushPinIcon fontSize="small" />
-            ) : (
-              <PushPinOutlinedIcon fontSize="small" />
-            )}
+            <PinIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary={menu?.chat.pinned === true ? t("unpinChat") : t("pinChat")} />
         </MenuItem>
@@ -307,7 +288,7 @@ export function SavedChats({
           }}
         >
           <ListItemIcon>
-            <FileDownloadOutlinedIcon fontSize="small" />
+            <DownloadIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary={t("exportChat")} />
         </MenuItem>
@@ -321,7 +302,7 @@ export function SavedChats({
           className={classes.danger}
         >
           <ListItemIcon>
-            <DeleteOutlineIcon fontSize="small" />
+            <DeleteIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary={t("deleteChat")} />
         </MenuItem>

@@ -1,13 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import AddIcon from "@mui/icons-material/Add";
-import ViewAgendaOutlinedIcon from "@mui/icons-material/ViewAgendaOutlined";
-import ViewColumnOutlinedIcon from "@mui/icons-material/ViewColumnOutlined";
-import ViewModuleOutlinedIcon from "@mui/icons-material/ViewModuleOutlined";
-import WebAssetIcon from "@mui/icons-material/WebAsset";
-import WebAssetOffIcon from "@mui/icons-material/WebAssetOff";
-import { Button, Typography } from "@mui/material";
+import cx from "clsx";
 import {
   CSSProperties,
   DragEvent,
@@ -20,7 +14,6 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 import { Popover } from "@digitalis/suite-base/components/BackClosable";
@@ -33,21 +26,28 @@ import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import { UnconnectedPanelLayout } from "@digitalis/suite-base/components/PanelLayout";
 import { isPanelBeingDragged } from "@digitalis/suite-base/components/PanelTab";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
-import {
-  FLOATING_TOOLBARS_ATTRIBUTE,
-  FLOATING_TOOLBARS_STYLE,
-} from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { FLOATING_TOOLBARS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { Button, Typography } from "@digitalis/suite-base/ui";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 import { STACK_PANEL_TYPE, TabConfig, getTabs } from "@digitalis/suite-base/util/tabLayout";
+import {
+  AddIcon,
+  CellsIcon,
+  SplitColumnsIcon,
+  SplitRowsIcon,
+  WindowIcon,
+  WindowOffIcon,
+} from "@digitalis/theme/src/icons";
 
 import { ScrollRail, STACK_ITEM_ATTRIBUTE } from "./ScrollRail";
 import { STACK_BUTTONS } from "./buttons";
+import classes from "./index.module.css";
 import {
   ARRANGEMENTS,
   Arrangement,
@@ -59,108 +59,10 @@ import {
 } from "./settings";
 
 const ARRANGEMENT_ICONS = {
-  vertical: ViewAgendaOutlinedIcon,
-  horizontal: ViewColumnOutlinedIcon,
-  grid: ViewModuleOutlinedIcon,
+  vertical: SplitRowsIcon,
+  horizontal: SplitColumnsIcon,
+  grid: CellsIcon,
 } as const;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "flex",
-    flexDirection: "column",
-    flex: "auto",
-    overflow: "hidden",
-  },
-  body: {
-    position: "relative",
-    display: "flex",
-    flex: "auto",
-    minHeight: 0,
-  },
-  bodyX: { flexDirection: "column" },
-  hideTitleBars: FLOATING_TOOLBARS_STYLE,
-  scroller: {
-    position: "relative",
-    flex: "auto",
-    minHeight: 0,
-    minWidth: 0,
-    overflow: "auto",
-    // The rail beside it scrolls instead.
-    scrollbarWidth: "none",
-  },
-  // The gaps show the divider color between items, like the splits of a layout.
-  track: {
-    display: "flex",
-    gap: 2,
-    backgroundColor: theme.palette.divider,
-    minWidth: "100%",
-    minHeight: "100%",
-  },
-  horizontal: {
-    flexDirection: "row",
-    height: "100%",
-    minHeight: 0,
-  },
-  vertical: { flexDirection: "column" },
-  grid: {
-    display: "grid",
-    flex: "1 0 auto",
-    gap: 2,
-  },
-  item: {
-    position: "relative",
-    display: "flex",
-    minWidth: 0,
-    minHeight: 0,
-    overflow: "hidden",
-  },
-  handle: {
-    position: "absolute",
-    zIndex: 1,
-    touchAction: "none",
-    "&:hover, &:active": { backgroundColor: theme.palette.primary.main },
-  },
-  handleY: { left: 0, right: 0, bottom: 0, height: 5, cursor: "row-resize" },
-  handleX: { top: 0, bottom: 0, right: 0, width: 5, cursor: "col-resize" },
-  // Shown over the end of the stack while a panel is dragged over it.
-  dropBar: {
-    position: "absolute",
-    zIndex: 2,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: theme.spacing(1),
-    border: `1px dashed ${theme.palette.primary.main}`,
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.background.paper,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.body2.fontSize,
-    textAlign: "center",
-    boxShadow: theme.shadows[4],
-  },
-  dropBarY: {
-    left: theme.spacing(1),
-    right: theme.spacing(2),
-    bottom: theme.spacing(1),
-    height: 40,
-  },
-  dropBarX: { top: theme.spacing(1), bottom: theme.spacing(2), right: theme.spacing(1), width: 96 },
-  dropOver: {
-    color: theme.palette.text.primary,
-    backgroundColor: theme.palette.action.selected,
-  },
-  empty: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: theme.spacing(1),
-    flex: "auto",
-    padding: theme.spacing(2),
-    color: theme.palette.text.secondary,
-    textAlign: "center",
-  },
-}));
 
 /** Whether `element` is scrolled into view of `root`; true until known. */
 function useInView(element: HTMLElement | null, root: HTMLElement | null): boolean {
@@ -200,7 +102,6 @@ type ItemProps = {
 /** One item: a layout of its own, saved to its entry in the Stack panel's config. */
 function StackItem(props: ItemProps): React.JSX.Element {
   const { stackId, index, layout, style, scroller, axis, onResizing, onResized } = props;
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("stack");
   const { changePanelLayout } = useCurrentLayoutActions();
   const [element, setElement] = useState<HTMLDivElement | null>(null);
@@ -273,7 +174,6 @@ type Props = { config: StackPanelConfig; saveConfig: SaveConfig<StackPanelConfig
  * or hold tabs. Items are at least the configured size and grow to fill the panel when they fit.
  */
 function StackPanel({ config, saveConfig }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("stack");
   const { id: panelId } = usePanelContext();
   const { addPanel } = useCurrentLayoutActions();
@@ -467,7 +367,7 @@ function StackPanel({ config, saveConfig }: Props): React.JSX.Element {
                 saveConfig({ titleBars: !titleBars });
               }}
             >
-              {titleBars ? <WebAssetIcon /> : <WebAssetOffIcon />}
+              {titleBars ? <WindowIcon /> : <WindowOffIcon />}
             </PanelIconButton>
             <PanelIconButton
               button={STACK_BUTTONS.add}
@@ -491,7 +391,7 @@ function StackPanel({ config, saveConfig }: Props): React.JSX.Element {
         <PanelCatalog mode="list" isMenu onPanelSelect={addFromCatalog} />
       </Popover>
       <div
-        className={cx(classes.body, { [classes.bodyX]: horizontal })}
+        className={cx(classes.body, horizontal && classes.bodyX)}
         onDragEnterCapture={(event) => {
           if (isPanelBeingDragged(event.dataTransfer)) {
             setDragging(true);
@@ -506,12 +406,12 @@ function StackPanel({ config, saveConfig }: Props): React.JSX.Element {
       >
         <div
           ref={setScroller}
-          className={cx(classes.scroller, { [classes.hideTitleBars]: !titleBars })}
+          className={cx(classes.scroller, !titleBars && classes.hideTitleBars)}
           {...(titleBars ? {} : { [FLOATING_TOOLBARS_ATTRIBUTE]: "" })}
         >
           {tabs.length === 0 ? (
             <div
-              className={cx(classes.empty, { [classes.dropOver]: isOver })}
+              className={cx(classes.empty, isOver && classes.dropOver)}
               style={{ height: "100%" }}
               // The layouts leave drags over this to it.
               data-drop-target
@@ -554,9 +454,11 @@ function StackPanel({ config, saveConfig }: Props): React.JSX.Element {
             // The layouts leave drags over this to it.
             data-drop-target
             data-testid="stack-drop-bar"
-            className={cx(classes.dropBar, horizontal ? classes.dropBarX : classes.dropBarY, {
-              [classes.dropOver]: isOver,
-            })}
+            className={cx(
+              classes.dropBar,
+              horizontal ? classes.dropBarX : classes.dropBarY,
+              isOver && classes.dropOver,
+            )}
             {...dropTarget}
           >
             {t("dropToAppend")}

@@ -69,7 +69,8 @@ const AutoSizingCanvas = ({
       ref={canvasRef}
       width={actualWidth}
       height={actualHeight}
-      style={{ width: "100%", height: "100%" }}
+      // Not inline, which would set it below the top of a box as low as a line of text
+      style={{ display: "block", width: "100%", height: "100%" }}
     />
   );
 };

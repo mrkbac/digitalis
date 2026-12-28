@@ -331,7 +331,7 @@ export const ImageOnlyModeOffWithAutoSelectedCalibration: StoryObj<typeof ImageW
   args: { imageTopic: "abc", calibrationTopic: undefined },
   play: async () => {
     const { click } = userEvent.setup();
-    await click(await screen.findByText("abc", { selector: ".MuiSelect-select" }));
+    await click(await screen.findByText("abc", { selector: ".ui-Select-select" }));
     await click(await screen.findByText("camera/img"));
   },
 };

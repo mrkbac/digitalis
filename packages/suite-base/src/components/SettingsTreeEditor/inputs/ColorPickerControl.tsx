@@ -5,45 +5,17 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import TagIcon from "@mui/icons-material/Tag";
-import { TextField } from "@mui/material";
 import { useCallback, useState, useMemo } from "react";
 import { HexAlphaColorPicker, HexColorPicker } from "react-colorful";
-import { makeStyles } from "tss-react/mui";
 import { useDebouncedCallback } from "use-debounce";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TextField } from "@digitalis/suite-base/ui";
 import { parseColor, toHex6, toHex8 } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
+import { TagIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()((theme) => ({
-  picker: {
-    "&.react-colorful": {
-      width: "100%",
-      gap: theme.spacing(0.25),
-    },
-    ".react-colorful__saturation": {
-      borderBottom: 0,
-    },
-    ".react-colorful__saturation, .react-colorful__hue, .react-colorful__alpha": {
-      borderRadius: theme.shape.borderRadius,
-    },
-    ".react-colorful__hue": {
-      order: -1,
-    },
-    ".react-colorful__hue-pointer, .react-colorful__alpha-pointer": {
-      width: theme.spacing(1),
-      borderRadius: theme.shape.borderRadius,
-    },
-    ".react-colorful__hue-pointer": {
-      zIndex: 4,
-    },
-    ".react-colorful__saturation-pointer": {
-      width: theme.spacing(2),
-      height: theme.spacing(2),
-    },
-  },
-}));
+import classes from "./ColorPickerControl.module.css";
 
 type ColorPickerProps = {
   value: undefined | string;
@@ -73,8 +45,6 @@ export function ColorPickerControl(props: ColorPickerInputProps): React.JSX.Elem
     updateEditedValue,
     onInputBlur,
   } = props;
-
-  const { classes } = useStyles();
 
   return (
     <Stack padding={1.5} gap={1}>

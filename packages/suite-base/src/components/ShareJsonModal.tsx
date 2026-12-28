@@ -5,29 +5,26 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import FileDownloadIcon from "@mui/icons-material/FileDownload";
-import {
-  Button,
-  IconButton,
-  DialogContent,
-  DialogActions,
-  DialogTitle,
-  TextField,
-  outlinedInputClasses,
-} from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import Stack from "@digitalis/suite-base/components/Stack";
+import {
+  Button,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  TextField,
+} from "@digitalis/suite-base/ui";
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
 import { isPlainObject } from "@digitalis/suite-base/util/layout";
 import { toError } from "@digitalis/suite-base/util/toError";
-import { customTypography } from "@digitalis/theme";
+import { CloseIcon, DeleteIcon, DownloadIcon } from "@digitalis/theme/src/icons";
+
+import classes from "./ShareJsonModal.module.css";
 
 export type ShareJsonModalProps = {
   onRequestClose: () => void;
@@ -36,30 +33,12 @@ export type ShareJsonModalProps = {
   title: string;
 };
 
-const useStyles = makeStyles()((theme) => ({
-  textarea: {
-    [`.${outlinedInputClasses.root}`]: {
-      backgroundColor: theme.palette.action.hover,
-      fontFamily: customTypography.fontMonospace,
-      maxHeight: "60vh",
-      overflowY: "auto",
-      padding: theme.spacing(0.25),
-    },
-  },
-  dialogTitle: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-}));
-
 export function ShareJsonModal({
   initialValue = {},
   onChange,
   onRequestClose,
   title,
 }: ShareJsonModalProps): React.JSX.Element {
-  const { classes } = useStyles();
   const [value, setValue] = useState(JSON.stringify(initialValue, undefined, 2) ?? "");
 
   const { decodedValue, error } = useMemo(() => {
@@ -112,7 +91,6 @@ export function ShareJsonModal({
           }
           slotProps={{
             htmlInput: { "data-testid": "share-json-input" },
-            formHelperText: { variant: "standard" },
           }}
           spellCheck={false}
         />
@@ -120,7 +98,7 @@ export function ShareJsonModal({
       <DialogActions>
         <Stack direction="row" gap={1}>
           <IconButton onClick={handleDownload} title="Download" aria-label="Download">
-            <FileDownloadIcon fontSize="small" />
+            <DownloadIcon fontSize="small" />
           </IconButton>
           <CopyButton color="inherit" getText={getText} />
           <HoverableIconButton
@@ -130,7 +108,7 @@ export function ShareJsonModal({
             }}
             title="Clear"
             aria-label="Clear"
-            icon={<DeleteOutlinedIcon fontSize="small" />}
+            icon={<DeleteIcon fontSize="small" />}
           />
         </Stack>
 

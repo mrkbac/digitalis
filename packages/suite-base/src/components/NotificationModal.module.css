@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.container {
+  align-items: stretch;
+  display: flex;
+  flex-direction: column;
+  max-height: 50vw;
+  margin-block-end: 24px;
+  margin-inline: 24px;
+}
+
+.paper {
+  max-width: 700px;
+  width: 70%;
+}
+
+.text {
+  background-color: var(--background-default);
+  color: var(--text-primary);
+  font-size: var(--font-reading);
+  flex: 1;
+  padding: 8px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.iconButton {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+}

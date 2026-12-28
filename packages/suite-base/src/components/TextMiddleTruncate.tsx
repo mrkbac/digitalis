@@ -14,34 +14,12 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import cx from "clsx";
 import { CSSProperties, ClipboardEvent, useCallback } from "react";
-import { makeStyles } from "tss-react/mui";
+
+import classes from "./TextMiddleTruncate.module.css";
 
 const END_TEXT_LENGTH = 16;
-
-const useStyles = makeStyles()(() => ({
-  root: {
-    display: "flex",
-    justifyContent: "flex-start",
-    overflow: "hidden",
-    userSelect: "all",
-  },
-  start: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    flexShrink: 1,
-  },
-  end: {
-    whiteSpace: "nowrap",
-    flexBasis: "content",
-    flexGrow: 0,
-    flexShrink: 0,
-    maxWidth: "100%",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  },
-}));
 
 type Props = {
   text: string;
@@ -50,7 +28,6 @@ type Props = {
 };
 
 export default function TextMiddleTruncate({ text, className, style }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   let startTextLen = Math.max(0, text.length - END_TEXT_LENGTH);
   // Don't split at or immediately after whitespace.
   while (startTextLen < text.length && text.charAt(startTextLen).match(/\s/)) {

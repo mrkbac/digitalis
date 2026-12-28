@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
-import { act, render, screen, fireEvent } from "@testing-library/react";
+import { act, render as renderWithoutTheme, screen, fireEvent } from "@testing-library/react";
 import { createRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Mock } from "vitest";
@@ -18,9 +18,16 @@ import {
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import Start, { type StartHandle } from "./Start";
+
+/** The app's colors and window. */
+const render = (ui: React.ReactElement) =>
+  renderWithoutTheme(ui, {
+    wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,
+  });
 
 vi.mock("react-i18next", () => ({
   useTranslation: vi.fn(),
@@ -57,6 +64,11 @@ vi.mock("@digitalis/suite-base/components/Catalog/Catalog", () => ({
       <button onClick={() => onSortChange?.({ key: "name", desc: true })}>sortByNameDesc</button>
     </div>
   ),
+}));
+
+// It lists the browser's recordings, which can finish after the test
+vi.mock("@digitalis/suite-base/components/LiveRecordingsList", () => ({
+  LiveRecordingsList: () => <div data-testid="live-recordings" />,
 }));
 
 vi.mock("@digitalis/suite-base/components/Catalog/useCatalogUrl", () => ({
@@ -469,7 +481,7 @@ describe("Start Component", () => {
     expect(screen.getByRole("switch", { name: "showCatalogNamed" })).not.toBeChecked();
   });
 
-  it("keeps additional local catalogs in separate slots and restores them after reopening", () => {
+  it("keeps additional local catalogs in separate slots and restores them after reopening", async () => {
     const dialog = setup();
     fireEvent.click(screen.getByText("tabCatalog"));
     fireEvent.click(screen.getByRole("button", { name: "addLocalCatalog" }));
@@ -484,7 +496,7 @@ describe("Start Component", () => {
     setup();
     fireEvent.click(screen.getByText("tabCatalog"));
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "catalogSource" }));
-    expect(screen.getAllByRole("option", { name: "newLocalFolder" })).toHaveLength(2);
+    expect(await screen.findAllByRole("option", { name: "newLocalFolder" })).toHaveLength(2);
   });
 
   it("opens the top search match on Enter, a recent before a catalog recording", () => {
@@ -606,12 +618,19 @@ describe("Start Component", () => {
     expect(screen.queryByTestId("catalog")).not.toBeInTheDocument();
   });
 
-  it("opens sample data from the footer", () => {
+  it("keeps the first steps in place while typing, and offers sample data on every tab", () => {
     setup();
+    expect(screen.getByText("openLocalFilesHint")).toBeInTheDocument();
+    typeUrl("drive");
+    expect(screen.getByText("openLocalFilesHint")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("exploreSampleData"));
-
-    expect(mockOpenDialog).toHaveBeenCalledWith("demo");
+    for (const tab of ["tabAll", "tabCatalog", "tabRecent", "tabRecordings", "tabLive"]) {
+      fireEvent.click(screen.getByText(tab));
+      fireEvent.click(screen.getByText("exploreSampleData"));
+      expect(mockOpenDialog).toHaveBeenLastCalledWith("demo");
+      expect(screen.getByText("openPanelGuide")).toBeInTheDocument();
+    }
+    expect(mockOpenDialog).toHaveBeenCalledTimes(5);
   });
 
   it("does not render recent sources section if there are no recent sources", () => {

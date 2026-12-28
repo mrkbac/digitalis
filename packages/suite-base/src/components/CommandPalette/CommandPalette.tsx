@@ -1,19 +1,24 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import SearchIcon from "@mui/icons-material/Search";
-import { Divider, IconButton, InputBase, List, ListItemButton, Typography } from "@mui/material";
+import cx from "clsx";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import Logger from "@digitalis/log";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
-import { customTypography } from "@digitalis/theme";
+import {
+  Divider,
+  IconButton,
+  InputBase,
+  List,
+  ListItemButton,
+  Typography,
+} from "@digitalis/suite-base/ui";
+import { BackIcon, ChevronRightIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./CommandPalette.module.css";
 import {
   Command,
   RankedCommand,
@@ -30,61 +35,6 @@ const log = Logger.getLogger(__filename);
 const LISTBOX_ID = "command-palette-listbox";
 const optionId = (index: number) => `command-palette-option-${index}`;
 
-// A touch screen with no mouse, so most likely no keyboard either
-const TOUCH_ONLY_QUERY = "@media (hover: none) and (pointer: coarse)";
-
-const useStyles = makeStyles()((theme) => ({
-  paper: {
-    alignSelf: "flex-start",
-    marginTop: "12vh",
-    maxHeight: "70vh",
-    display: "flex",
-    flexDirection: "column",
-    overflow: "hidden",
-  },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(1),
-    padding: theme.spacing(1, 1.5),
-  },
-  crumb: {
-    whiteSpace: "nowrap",
-    padding: theme.spacing(0.25, 1),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.action.selected,
-  },
-  input: { flex: 1, fontSize: theme.typography.body1.fontSize },
-  list: { overflowY: "auto", padding: theme.spacing(0.5, 0) },
-  item: { gap: theme.spacing(1.5), paddingBlock: theme.spacing(0.5) },
-  text: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column" },
-  side: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(1),
-    flexShrink: 0,
-    color: theme.palette.text.secondary,
-  },
-  kbd: {
-    fontFamily: customTypography.fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    padding: theme.spacing(0, 0.75),
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-  },
-  footer: {
-    display: "flex",
-    gap: theme.spacing(2),
-    padding: theme.spacing(0.75, 1.5),
-    color: theme.palette.text.secondary,
-  },
-  // Key hints mean nothing on a touch screen without a keyboard.
-  keyboardOnly: {
-    [TOUCH_ONLY_QUERY]: { display: "none" },
-  },
-  empty: { padding: theme.spacing(2), color: theme.palette.text.secondary },
-}));
-
 /** The open palette: search input, ranked results and sub-menu breadcrumbs. */
 export function CommandPalette({
   onClose,
@@ -93,7 +43,6 @@ export function CommandPalette({
   onClose: () => void;
   confirm: Confirm;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("commandPalette");
   const { commands: appCommands, queryCommands } = useAppCommands({ confirm });
   const [recentIds, setRecentIds] = useState(loadRecentCommandIds);
@@ -212,6 +161,7 @@ export function CommandPalette({
   return (
     <Dialog
       open
+      transitionDuration={0}
       onClose={onClose}
       fullWidth
       maxWidth="sm"
@@ -231,7 +181,7 @@ export function CommandPalette({
                 dispatch({ type: "pop" });
               }}
             >
-              <ArrowBackIcon fontSize="small" />
+              <BackIcon fontSize="small" />
             </IconButton>
             {state.stack.slice(1).map((crumb) => (
               <Typography key={crumb.parent?.id} variant="body2" className={classes.crumb}>
@@ -313,9 +263,7 @@ export function CommandPalette({
                 )}
                 {(command.shortcut ?? command.prefix) != undefined && (
                   <kbd
-                    className={cx(classes.kbd, {
-                      [classes.keyboardOnly]: command.prefix == undefined,
-                    })}
+                    className={cx(classes.kbd, command.prefix == undefined && classes.keyboardOnly)}
                   >
                     {command.shortcut ?? command.prefix}
                   </kbd>

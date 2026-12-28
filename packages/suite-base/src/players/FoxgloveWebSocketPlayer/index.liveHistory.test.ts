@@ -18,6 +18,7 @@ const recorder = vi.hoisted(() => ({
   record: vi.fn(),
   /** What the fake recorder wrote, for its reads. */
   recorded: [] as Recorded[],
+  failure: new Error("Workers are blocked"),
 }));
 vi.mock("@digitalis/suite-base/players/liveHistory/LiveRecorder", () => {
   type T = { sec: number; nsec: number };
@@ -43,7 +44,7 @@ vi.mock("@digitalis/suite-base/players/liveHistory/LiveRecorder", () => {
       public constructor() {
         if (recorder.failNext > 0) {
           recorder.failNext--;
-          throw new Error("Workers are blocked");
+          throw recorder.failure;
         }
       }
       public record(channel: { topic: string }, receiveTime: T, data: Uint8Array, publishTime?: T) {
@@ -544,6 +545,24 @@ describe("FoxgloveWebSocketPlayer live history", () => {
     } finally {
       recorder.enabled = false;
       recorder.record.mockClear();
+      delete (global as { Worker?: unknown }).Worker;
+    }
+  });
+
+  it("says that a window without browser storage doesn't record", async () => {
+    recorder.enabled = true;
+    recorder.failNext = 1;
+    const { failure } = recorder;
+    recorder.failure = Object.assign(new Error("no storage"), { name: "StorageUnavailableError" });
+    (global as { Worker?: unknown }).Worker = vi.fn();
+    try {
+      await tick(13, 13);
+      expect(states.at(-1)!.alerts).toEqual([
+        expect.objectContaining({ severity: "info", message: "This connection isn't recorded" }),
+      ]);
+    } finally {
+      recorder.enabled = false;
+      recorder.failure = failure;
       delete (global as { Worker?: unknown }).Worker;
     }
   });

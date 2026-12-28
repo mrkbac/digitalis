@@ -5,42 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
-import { DialogTitle, IconButton, Typography } from "@mui/material";
 import { useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
+import { DialogTitle, IconButton, Typography } from "@digitalis/suite-base/ui";
 import { NotificationMessage } from "@digitalis/suite-base/util/sendNotification";
+import { useTheme } from "@digitalis/theme";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()((theme) => ({
-  container: {
-    alignItems: "stretch",
-    display: "flex",
-    flexDirection: "column",
-    maxHeight: "50vw",
-    marginBlockEnd: theme.spacing(3),
-    marginInline: theme.spacing(3),
-  },
-  paper: {
-    maxWidth: 700,
-    width: "70%",
-  },
-  text: {
-    backgroundColor: theme.palette.background.default,
-    color: theme.palette.text.primary,
-    fontSize: theme.typography.body1.fontSize,
-    flex: 1,
-    padding: theme.spacing(1),
-    overflowY: "auto",
-    whiteSpace: "pre-wrap",
-  },
-  iconButton: {
-    position: "absolute",
-    right: theme.spacing(1),
-    top: theme.spacing(1),
-  },
-}));
+import classes from "./NotificationModal.module.css";
 
 export default function NotificationModal({
   notification: { details, message, severity, subText },
@@ -49,7 +22,7 @@ export default function NotificationModal({
   notification: NotificationMessage;
   onRequestClose?: () => void;
 }): React.ReactElement {
-  const { classes, theme } = useStyles();
+  const theme = useTheme();
 
   const displayPropsBySeverity = {
     error: theme.palette.error.main,
@@ -71,11 +44,11 @@ export default function NotificationModal({
     }
 
     return "No details provided";
-  }, [classes, details, subText]);
+  }, [details, subText]);
 
   return (
     <Dialog classes={{ paper: classes.paper }} fullWidth open onClose={() => onRequestClose?.()}>
-      <DialogTitle color={displayPropsBySeverity[severity]}>{message}</DialogTitle>
+      <DialogTitle style={{ color: displayPropsBySeverity[severity] }}>{message}</DialogTitle>
       <div className={classes.container}>
         {subText && <Typography style={{ marginBottom: theme.spacing(3) }}>{subText}</Typography>}
         {detailsElement}

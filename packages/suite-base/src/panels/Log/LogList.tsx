@@ -15,7 +15,6 @@
 //   You may not use this file except in compliance with the License.
 
 import { compare } from "@foxglove/rostime";
-import { Fab } from "@mui/material";
 import { Range, elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 
@@ -24,8 +23,9 @@ import { Time } from "@digitalis/suite";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { NormalizedLogMessage } from "@digitalis/suite-base/panels/Log/types";
+import { Fab } from "@digitalis/suite-base/ui";
 
-import { useStyles } from "./LogList.style";
+import classes from "./LogList.module.css";
 import LogMessage from "./LogMessage";
 import { LOG_BUTTONS } from "./buttons";
 import { LogRows } from "./groupRepeats";
@@ -105,7 +105,6 @@ function LogList({
   onHover,
   apiRef,
 }: LogListProps): React.JSX.Element {
-  const { classes } = useStyles();
   const followTitle = usePanelButtonTitle(LOG_BUTTONS.followPlayhead);
   const { timeFormat, timeZone } = useAppTimeFormat();
   const scrollRef = useRef<HTMLDivElement>(null);

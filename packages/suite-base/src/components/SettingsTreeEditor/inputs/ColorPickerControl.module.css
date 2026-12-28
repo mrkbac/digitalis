@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.picker {
+  &:global(.react-colorful) {
+    width: 100%;
+    gap: 2px;
+  }
+
+  & :global(.react-colorful__saturation) {
+    border-bottom: 0;
+  }
+
+  & :global(.react-colorful__saturation),
+  & :global(.react-colorful__hue),
+  & :global(.react-colorful__alpha) {
+    border-radius: var(--radius-control);
+  }
+
+  & :global(.react-colorful__hue) {
+    order: -1;
+  }
+
+  & :global(.react-colorful__hue-pointer),
+  & :global(.react-colorful__alpha-pointer) {
+    width: 8px;
+    border-radius: var(--radius-control);
+  }
+
+  & :global(.react-colorful__hue-pointer) {
+    z-index: 4;
+  }
+
+  & :global(.react-colorful__saturation-pointer) {
+    width: 16px;
+    height: 16px;
+  }
+}

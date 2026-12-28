@@ -14,12 +14,12 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Autocomplete as MuiAutocomplete, Popper, PopperProps, TextField } from "@mui/material";
+import cx from "clsx";
 import { Fzf, FzfResultItem } from "fzf";
 import * as React from "react";
 import { SyntheticEvent, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 
-import { useStyles } from "@digitalis/suite-base/components/Autocomplete/Autocomplete.style";
+import classes from "@digitalis/suite-base/components/Autocomplete/Autocomplete.module.css";
 import {
   EMPTY_SET,
   FAST_FIND_ITEM_CUTOFF,
@@ -29,6 +29,7 @@ import {
   AutocompleteProps,
   IAutocomplete,
 } from "@digitalis/suite-base/components/Autocomplete/types";
+import { Autocomplete as UiAutocomplete, TextField } from "@digitalis/suite-base/ui";
 
 import { HighlightedInput } from "./HighlightedInput";
 import { ListboxAdapterChild, VirtualListboxAdapter } from "./VirtualListboxAdapter";
@@ -43,26 +44,14 @@ function itemToFzfResult<T>(item: T): FzfResultItem<T> {
   };
 }
 
-// We use fzf to filter the input items to make autocompleteItems so we don't need the
-// MuiAutocomplete to also filter the items. Using a passthrough function for filterOptions
-// disables the internal filtering of MuiAutocomplete
-//
-// https://mui.com/material-ui/react-autocomplete/#search-as-you-type
+// The items are filtered by fzf already.
 const filterOptions = (options: FzfResultItem[]) => options;
 
 const getOptionLabel = (item: string | FzfResultItem) =>
   typeof item === "string" ? item : item.item;
 
-// The builtin Popper in MuiAutocomplete uses the width hint from the parent Autocomplete to set
-// the width. We want to set the minWidth to allow the popper to grow wider than the input field width,
-// so we can show long topic paths and autocomplete entries.
-const CustomPopper = function (props: PopperProps) {
-  const width = props.style?.width ?? 0;
-  return <Popper {...props} style={{ minWidth: width }} placement="bottom-start" />;
-};
-
 /**
- * <Autocomplete> is a Studio-specific wrapper of MUI autocomplete with support
+ * <Autocomplete> is our Autocomplete component with support
  * for things like multiple autocompletes that seamlessly transition into each
  * other, e.g. when building more complex strings like in the Plot panel.
  */
@@ -71,8 +60,6 @@ export function Autocomplete(
 ): React.JSX.Element {
   const { ref } = props;
   const inputRef = useRef<HTMLInputElement>(null);
-
-  const { classes, cx } = useStyles();
 
   const [stateValue, setValue] = useState<string | undefined>(undefined);
 
@@ -155,7 +142,7 @@ export function Autocomplete(
   );
 
   return (
-    <MuiAutocomplete
+    <UiAutocomplete
       className={cx(className, classes.root)}
       getOptionLabel={getOptionLabel}
       disableCloseOnSelect
@@ -168,7 +155,8 @@ export function Autocomplete(
           component: VirtualListboxAdapter,
         },
       }}
-      slots={{ popper: CustomPopper }}
+      // Shows long topic paths, which don't fit in the field
+      wideList
       filterOptions={filterOptions}
       onChange={onSelect}
       onInputChange={onChange}
@@ -193,11 +181,11 @@ export function Autocomplete(
           inputRef={inputRef}
           data-testid="autocomplete-textfield"
           placeholder={placeholder}
-          className={cx({
+          className={cx(
             // `renderValue` marks the wrong part itself, but is not used while disabled
-            [classes.inputError]: hasError && (renderValue == undefined || disabled === true),
-            [classes.inputWarning]: !hasError && props.warningText != undefined,
-          })}
+            hasError && (renderValue == undefined || disabled === true) && classes.inputError,
+            !hasError && props.warningText != undefined && classes.inputWarning,
+          )}
           title={hasError ? props.errorText : props.warningText}
           size="small"
         />

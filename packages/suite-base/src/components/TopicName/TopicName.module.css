@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.separator {
+  color: var(--text-secondary);
+}
+
+/*
+ * Matches keep the segment's color, which already has AA contrast, instead of the global
+ * <mark> color, so search hits stay readable and still show which segment they are in.
+ * Doubled to win over the `.root mark` rules of the app and of autocomplete lists.
+ */
+.match {
+  && {
+    color: inherit;
+    background-color: transparent;
+    font-weight: var(--weight-strong);
+    text-decoration: underline;
+  }
+}

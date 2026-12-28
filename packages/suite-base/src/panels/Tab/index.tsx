@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ButtonBase } from "@mui/material";
+import cx from "clsx";
 import { DragEvent, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import Panel from "@digitalis/suite-base/components/Panel";
@@ -27,6 +26,7 @@ import {
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { ButtonBase } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
@@ -38,149 +38,16 @@ import {
 } from "@digitalis/suite-base/util/tabLayout";
 
 import { TAB_BUTTONS } from "./buttons";
+import classes from "./index.module.css";
 import { TAB_SHORTCUTS } from "./shortcuts";
-
-/**
- * Hidden tabs stay laid out under the shown one. `visibility` is inherited but descendants can
- * override it (e.g. a chart hover bar sets inline `visibility: visible`), which would draw them
- * over the shown tab, so force it on every descendant; `!important` beats inline styles.
- */
-export const HIDDEN_TAB_STYLE = {
-  // Skips style, layout and paint of the hidden panels (all on the main thread, every frame)
-  contentVisibility: "hidden",
-  visibility: "hidden",
-  pointerEvents: "none",
-  // csstype has no `!important` variants.
-  "& *": { visibility: "hidden !important" as "hidden" },
-} as const;
-
-/** Corner radius of the connected tabs, as VS Code's (medium radius plus the 1 px border). */
-const TAB_RADIUS = 7;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "flex",
-    flexDirection: "column",
-    flex: "auto",
-    overflow: "hidden",
-  },
-  strip: {
-    display: "flex",
-    alignItems: "stretch",
-    alignSelf: "stretch",
-    flex: "auto",
-    minWidth: 0,
-    overflowX: "auto",
-    scrollbarWidth: "none",
-  },
-  // Connected tabs as in VS Code's modern UI: the strip has a thin line along its bottom, and
-  // the active tab is a rounded cap in the toolbar color of the panels below whose border flows
-  // into that line through two curved shoulders.
-  toolbar: {
-    backgroundColor: "transparent",
-    paddingBlock: 0,
-    boxShadow: `inset 0 -1px 0 ${theme.palette.divider}`,
-  },
-  tab: {
-    position: "relative",
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    marginTop: theme.spacing(0.5),
-    padding: theme.spacing(0, 1.5),
-    flex: "none",
-    // Room for the title beside the close button, so clicking a short tab doesn't close it.
-    minWidth: theme.spacing(8),
-    maxWidth: 200,
-    fontSize: theme.typography.body2.fontSize,
-    color: theme.palette.text.secondary,
-    border: "1px solid transparent",
-    borderBottom: 0,
-    borderRadius: `${TAB_RADIUS}px ${TAB_RADIUS}px 0 0`,
-    whiteSpace: "nowrap",
-    cursor: "pointer",
-    userSelect: "none",
-
-    "&:hover": { color: theme.palette.text.primary, backgroundColor: theme.palette.action.hover },
-    "&:hover .close, &:focus-within .close": { visibility: "visible" },
-  },
-  active: {
-    zIndex: 1,
-    color: theme.palette.text.primary,
-    backgroundColor: theme.palette.background.paper,
-    borderColor: theme.palette.divider,
-    "&:hover": { backgroundColor: theme.palette.background.paper },
-
-    // The shoulders: a quarter curve on each side from the tab's border into the strip's line.
-    "&::before, &::after": {
-      content: '""',
-      position: "absolute",
-      bottom: 0,
-      width: TAB_RADIUS,
-      height: TAB_RADIUS,
-      borderBottom: `1px solid ${theme.palette.divider}`,
-      pointerEvents: "none",
-    },
-    "&::before": {
-      right: "100%",
-      borderRight: `1px solid ${theme.palette.divider}`,
-      borderBottomRightRadius: TAB_RADIUS,
-      boxShadow: `${TAB_RADIUS / 2}px ${TAB_RADIUS / 2}px 0 ${TAB_RADIUS / 2}px ${theme.palette.background.paper}`,
-    },
-    "&::after": {
-      left: "100%",
-      borderLeft: `1px solid ${theme.palette.divider}`,
-      borderBottomLeftRadius: TAB_RADIUS,
-      boxShadow: `-${TAB_RADIUS / 2}px ${TAB_RADIUS / 2}px 0 ${TAB_RADIUS / 2}px ${theme.palette.background.paper}`,
-    },
-  },
-  dropOver: {
-    backgroundColor: theme.palette.action.hover,
-  },
-  title: {
-    flex: "auto",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  },
-  replaced: { visibility: "hidden" },
-  // The title stays where it was: this inset and padding add up to the tab's own
-  titleInput: {
-    position: "absolute",
-    insetInline: theme.spacing(0.5),
-    width: `calc(100% - ${theme.spacing(1)})`,
-    margin: 0,
-    paddingInline: theme.spacing(1),
-    border: "none",
-    outline: `1px solid ${theme.palette.primary.main}`,
-  },
-  close: {
-    visibility: "hidden",
-    "@media (hover: none)": { visibility: "visible" },
-    borderRadius: theme.shape.borderRadius,
-    fontSize: theme.typography.body2.fontSize,
-
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-  },
-  content: {
-    position: "relative",
-    flex: "auto",
-    minHeight: 0,
-    display: "flex",
-  },
-  tabContent: {
-    position: "absolute",
-    inset: 0,
-    display: "flex",
-  },
-  // Hidden tabs keep their size, so they don't need laying out again when shown.
-  hiddenTab: HIDDEN_TAB_STYLE,
-}));
 
 type TabButtonProps = {
   title: string;
   /** Id of the tab panel content the tab controls. */
   contentId: string;
   isActive: boolean;
+  /** The tab shows another Tab panel at its top. */
+  isOverTabs: boolean;
   onSelect: () => void;
   onRename: (title: string) => void;
   onClose: () => void;
@@ -192,8 +59,8 @@ type TabButtonProps = {
  * shows it, so the panel can be dropped into its layout; dropping on the tab itself adds the panel.
  */
 function TabButton(props: TabButtonProps): React.JSX.Element {
-  const { title, contentId, isActive, onSelect, onRename, onClose, onDropPanel } = props;
-  const { classes, cx } = useStyles();
+  const { title, contentId, isActive, isOverTabs, onSelect, onRename, onClose, onDropPanel } =
+    props;
   const { t } = useTranslation("panelToolbar");
   const [editing, setEditing] = useState(false);
   const [isOver, setIsOver] = useState(false);
@@ -204,7 +71,14 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
   if (editing) {
     return (
       // Over the tab, which keeps its size, so that the tabs after it stay where they are
-      <div className={cx(classes.tab, { [classes.active]: isActive })}>
+      <div
+        className={cx(
+          classes.tab,
+          isActive && classes.active,
+          isActive && isOverTabs && classes.activeOverTabs,
+          !isActive && classes.resting,
+        )}
+      >
         <span className={cx(classes.title, classes.replaced)}>{title}</span>
         <CloseIcon fontSize="inherit" className={classes.replaced} />
         <TabTitleInput
@@ -228,7 +102,14 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
       // Read as the tab's description, after its name
       title={t("doubleClickToRename")}
       data-testid="tab-panel-tab"
-      className={cx(classes.tab, { [classes.active]: isActive, [classes.dropOver]: isOver })}
+      className={cx(
+        classes.tab,
+        isActive && classes.active,
+        isActive && isOverTabs && classes.activeOverTabs,
+        !isActive && classes.resting,
+        isOver && isActive && classes.dropOver,
+        isOver && !isActive && classes.dropOverResting,
+      )}
       onClick={onSelect}
       onKeyDown={(event) => {
         // Keys on the close button are the button's own.
@@ -308,7 +189,6 @@ type Props = { config: TabPanelConfig; saveConfig: SaveConfig<TabPanelConfig> };
  * by stacking panels onto each other. It keeps any number of tabs; closing its last tab closes it.
  */
 function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { id: panelId } = usePanelContext();
   const { t } = useTranslation("panelToolbar");
   const { addPanel, closePanel } = useCurrentLayoutActions();
@@ -337,6 +217,9 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
     [panelCatalog, tabs],
   );
   const contentTitles = useCurrentLayoutSelector(contentTitlesSelector).split("\n");
+  const tabsOverTabs = tabs.map(
+    (tab) => getPanelTypeFromId(getPanelIds(tab.layout)[0] ?? "") === TAB_PANEL_TYPE,
+  );
   const activeIdx = getActiveTabIndex(config);
   const visible = useContext(PanelVisibleContext);
   const contentId = `${panelId}-tabpanel`;
@@ -417,7 +300,8 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
   return (
     <div className={classes.root}>
       <PanelToolbar
-        className={classes.toolbar}
+        className={cx(classes.toolbar, tabsOverTabs.includes(true) && classes.toolbarOverTabs)}
+        hasName={false}
         additionalIcons={
           <PanelIconButton button={TAB_BUTTONS.add} data-testid="add-tab" onClick={addNewTab} />
         }
@@ -442,6 +326,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
               title={tabTitle(tab.title, contentTitles[index])}
               contentId={contentId}
               isActive={index === activeIdx}
+              isOverTabs={tabsOverTabs[index] === true}
               onSelect={() => {
                 select(index);
               }}
@@ -465,7 +350,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
           <div
             // Tabs have no ids; the index is their identity.
             key={index}
-            className={cx(classes.tabContent, { [classes.hiddenTab]: index !== activeIdx })}
+            className={cx(classes.tabContent, index !== activeIdx && classes.hiddenTab)}
           >
             <PanelVisibleContext.Provider value={visible && index === activeIdx}>
               <TabLayout tabPanelId={panelId} index={index} layout={tab.layout} />

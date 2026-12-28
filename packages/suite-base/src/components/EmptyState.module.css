@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  padding-inline: 8px;
+  white-space: pre-line;
+  /* Waits a moment, so a state that passes at once (loading a small file) does not flash. */
+  animation: fadeIn var(--duration-slow) ease var(--duration-quick) backwards;
+
+  & code {
+    color: var(--primary);
+    background: transparent;
+    padding: 0;
+  }
+}
+
+.icon {
+  /* Gives up its room first when the panel is low */
+  flex: 0 1 auto;
+  min-height: 0;
+  padding-bottom: 8px;
+  font-size: 32px;
+  line-height: 0;
+  color: var(--text-disabled);
+
+  & svg {
+    height: 100%;
+  }
+}
+
+.text {
+  flex-shrink: 0;
+  max-width: 44ch;
+  text-wrap: balance;
+}
+
+.action {
+  flex-shrink: 0;
+  margin-top: 12px;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}

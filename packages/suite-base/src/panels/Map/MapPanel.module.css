@@ -1,0 +1,167 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--background-default);
+
+  & :global(.maplibregl-ctrl-top-right) {
+    top: var(--panel-floating-toolbar-height, 0px);
+  }
+
+  & :global(.maplibregl-popup-content) {
+    background-color: var(--background-paper);
+    color: var(--text-primary);
+    box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+    padding: 6px 8px;
+
+    :global(:where([data-color-mode="light"])) & {
+      box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+    }
+  }
+
+  & :global(.maplibregl-popup-tip) {
+    display: none;
+  }
+
+  /* The list of a stack under the cursor: rows become clickable once a click pins it. */
+  & :global(.maplibregl-popup) :global(.hit-topic) {
+    font-weight: var(--weight-strong);
+    margin-top: 2px;
+  }
+
+  & :global(.maplibregl-popup) :global(.topic-segment) {
+    color: var(--topic-dark);
+
+    :global(:where([data-color-mode="light"])) & {
+      color: var(--topic-light);
+    }
+  }
+
+  & :global(.maplibregl-popup) :global(.topic-separator) {
+    color: var(--text-secondary);
+  }
+
+  & :global(.maplibregl-popup) :global(.hit-more) {
+    color: var(--text-secondary);
+  }
+
+  & :global(.maplibregl-popup) :global(.hit-row) {
+    display: block;
+    width: 100%;
+    padding: 0px 4px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
+  & :global(.maplibregl-popup):global(.pinned) :global(.hit-row) {
+    cursor: pointer;
+  }
+
+  & :global(.maplibregl-popup):global(.pinned) :global(.hit-row):hover {
+    background-color: var(--action-hover);
+  }
+
+  /* Above the panel's own overlays (legends, toolbar). */
+  & :global(.maplibregl-popup) {
+    z-index: 3;
+  }
+
+  /* Theme MapLibre's built-in controls. */
+  & :global(.maplibregl-ctrl-icon),
+  & :global(.maplibregl-ctrl-attrib-button) {
+    :global(:where([data-color-mode="dark"])) & {
+      filter: invert(1);
+    }
+  }
+
+  & :global(.maplibregl-ctrl-attrib),
+  & :global(.maplibregl-ctrl-attrib):global(.maplibregl-compact) {
+    background-color: color-mix(in srgb, var(--background-paper) 85%, transparent);
+    color: var(--text-secondary);
+
+    & a {
+      color: var(--text-secondary);
+    }
+  }
+
+  & :global(.maplibregl-ctrl-scale) {
+    background-color: color-mix(in srgb, var(--background-paper) 85%, transparent);
+    color: var(--text-primary);
+    border-color: var(--text-primary);
+  }
+}
+
+/* MapLibre adds `.maplibregl-map { position: relative }`, so size explicitly. */
+.map {
+  width: 100%;
+  height: 100%;
+}
+
+.legends {
+  min-height: 0;
+  overflow-y: auto;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.legend {
+  width: 180px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  background-color: color-mix(in srgb, var(--background-paper) 90%, transparent);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  font-size: var(--font-small);
+  color: var(--text-primary);
+
+  :global(:where([data-color-mode="light"])) & {
+    box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+  }
+}
+
+.legendTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legendBar {
+  height: 8px;
+  border-radius: 2px;
+  margin: 2px 0px;
+}
+
+.legendScale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.notice {
+  position: absolute;
+  top: calc(10px + var(--panel-floating-toolbar-height, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  /* Stay between the tool bar on the left and the zoom controls on the right (10px insets). */
+  max-width: calc(100% - 104px);
+  /* Wrap instead of truncating, so the whole notice stays readable in a narrow panel. */
+  height: auto;
+  border-radius: var(--radius-control);
+  background-color: rgb(16 16 20 / 0.82);
+  color: #ffffff;
+
+  & :global(.ui-Chip-label) {
+    white-space: normal;
+    text-align: center;
+    padding-block: 2px;
+  }
+}

@@ -4,19 +4,19 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
-import { enqueueSnackbar } from "notistack";
 import type { ComponentProps } from "react";
 import "@testing-library/jest-dom/vitest";
 
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import { panelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 
 import { CursorCoordinates, type MapExportSource, MapToolbar } from "./MapToolbar";
 import type { SavedMeasurement } from "./measure";
 
-vi.mock("notistack", () => ({ enqueueSnackbar: vi.fn() }));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 vi.mock("@digitalis/suite-base/util/download", () => ({ downloadFiles: vi.fn() }));
 vi.mock("maplibre-gl", () => ({
   NavigationControl: class {
@@ -447,10 +447,9 @@ describe("MapToolbar context menu", () => {
     read.mockRejectedValueOnce(new Error("The recording closed"));
     downloadGpx();
     await vi.waitFor(() => {
-      expect(enqueueSnackbar).toHaveBeenLastCalledWith(
-        "The download failed: The recording closed",
-        { variant: "error" },
-      );
+      expect(showToast).toHaveBeenLastCalledWith("The download failed: The recording closed", {
+        variant: "error",
+      });
     });
 
     const segments = [[{ position: [1, 2], time: undefined }]];
@@ -460,7 +459,7 @@ describe("MapToolbar context menu", () => {
     });
     downloadGpx();
     await vi.waitFor(() => {
-      expect(enqueueSnackbar).toHaveBeenLastCalledWith(expect.stringContaining("/gps/fix"), {
+      expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining("/gps/fix"), {
         variant: "warning",
       });
     });

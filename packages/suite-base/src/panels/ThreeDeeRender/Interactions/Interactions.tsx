@@ -14,17 +14,17 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Tab, Tabs, Typography } from "@mui/material";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import type { LayoutActions } from "@digitalis/suite";
 import ExpandingToolbar, {
   ToolGroupFixedSizePane,
 } from "@digitalis/suite-base/components/ExpandingToolbar";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { Tab, Tabs, Typography } from "@digitalis/suite-base/ui";
 
+import classes from "./Interactions.module.css";
 import ObjectDetails from "./ObjectDetails";
 import { PlacementDetails } from "./PlacementDetails";
 import TopicLink from "./TopicLink";
@@ -104,13 +104,6 @@ const SelectedObjectPane = React.memo<SelectedObjectPaneProps>(function Selected
   );
 });
 
-const useStyles = makeStyles()((theme) => ({
-  tabs: {
-    minHeight: 0,
-    "& .MuiTab-root": { minHeight: 0, minWidth: 0, padding: theme.spacing(0.875, 1.5, 1) },
-  },
-}));
-
 function InteractionsBaseComponent({
   addPanel,
   selectedObject,
@@ -124,7 +117,6 @@ function InteractionsBaseComponent({
 }: Props): React.JSX.Element {
   const title = usePanelButtonTitle(THREE_DEE_BUTTONS.inspect);
   const { t } = useTranslation("threeDee");
-  const { classes } = useStyles();
   const [tab, setTab] = useState<"message" | "placement">("message");
   const Icon = THREE_DEE_BUTTONS.inspect.icon;
   return (

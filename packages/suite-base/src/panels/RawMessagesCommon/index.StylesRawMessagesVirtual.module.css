@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: auto;
+  overflow: hidden;
+  position: relative;
+  outline: none;
+}
+
+.topic {
+  font-family: var(--font-sans);
+  font-feature-settings: 'tnum','calt' 0, "zero";
+}
+
+.hoverObserver {
+  display: inline-flex;
+  align-items: center;
+}

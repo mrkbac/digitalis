@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* Plain span with dense MenuItem look: a MenuItem only works inside a Menu. */
+.item {
+  font-family: var(--font-sans);
+  font-size: var(--font-base);
+  font-weight: var(--weight-regular);
+  letter-spacing: 0;
+  display: flex;
+  align-items: center;
+  position: relative;
+  box-sizing: border-box;
+  white-space: nowrap;
+  user-select: none;
+  padding: 6px;
+  cursor: pointer;
+  min-height: 100%;
+  line-height: calc(100% - 10px);
+  overflow-wrap: break-word;
+  color: var(--text-primary);
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+
+  /* re-establish the <mark /> styles because the autocomplete is in a Portal */
+  & mark {
+    background-color: transparent;
+    color: var(--info);
+    font-weight: var(--weight-strong);
+  }
+}
+
+/* The option the keyboard is on */
+.itemFocused {
+  background-color: var(--action-focus);
+}
+
+.itemHighlighted {
+  background-color: var(--action-hover);
+}

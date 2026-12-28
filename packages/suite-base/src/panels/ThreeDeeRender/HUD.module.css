@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  margin: 8px;
+  overflow: hidden;
+  max-height: 100%;
+  gap: 8px;
+}
+
+.chip {
+  background-color: color-mix(in srgb, var(--background-paper) 80%, transparent);
+}
+
+.attribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  max-width: 60%;
+  padding: 0px 4px;
+  pointer-events: none;
+  font-size: var(--font-small);
+  color: var(--text-secondary);
+  background-color: color-mix(in srgb, var(--background-paper) 60%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: hide 0s 5000ms forwards;
+}
+
+.empty {
+  background-color: var(--background-default);
+  position: absolute;
+  inset: 0;
+}
+
+@keyframes hide {
+  to { visibility: hidden; }
+}

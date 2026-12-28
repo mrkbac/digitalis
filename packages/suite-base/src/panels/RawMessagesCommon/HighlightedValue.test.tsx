@@ -14,16 +14,7 @@ import { render, screen } from "@testing-library/react";
 import { diffArrow } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 
 import HighlightedValue from "./HighlightedValue";
-
-vi.mock("./index.style", () => ({
-  useStylesDiffSpan: () => ({
-    classes: {
-      root: "mock-root-class",
-      integer: "mock-integer",
-    },
-    cx: (...names: unknown[]) => names.filter(Boolean).join(" "),
-  }),
-}));
+import classes from "./index.StylesDiffSpan.module.css";
 
 vi.mock("./MaybeCollapsedValue", () => ({
   __esModule: true,
@@ -98,7 +89,9 @@ describe("HighlightedValue", () => {
       const { container } = render(<HighlightedValue itemLabel={`-1.25 ${diffArrow} 10.5`} />);
 
       // THEN
-      const integers = [...container.querySelectorAll(".mock-integer")].map((el) => el.textContent);
+      const integers = [...container.querySelectorAll(`.${classes.integer}`)].map(
+        (el) => el.textContent,
+      );
       expect(integers).toEqual(["-1", "10"]);
       expect(container.textContent).toBe("-1.2510.5");
     });
@@ -111,10 +104,7 @@ describe("HighlightedValue", () => {
 
       // THEN
       const span = container.querySelector("span");
-      expect(span).toHaveAttribute("style");
-      expect(span?.getAttribute("style")).toContain("color");
-      // Color is converted to rgb format
-      expect(span?.getAttribute("style")).toContain("rgb(235, 168, 0)");
+      expect(span).toHaveClass(classes.changed!);
     });
 
     it("renders change from empty to value", () => {

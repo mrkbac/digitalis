@@ -16,8 +16,6 @@
 
 import { MessageDefinition } from "@foxglove/message-definition";
 import CommonRosTypes from "@foxglove/rosmsg-msgs-common";
-import StopIcon from "@mui/icons-material/Stop";
-import { Button, Tooltip, Typography } from "@mui/material";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
 
@@ -37,16 +35,16 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import usePublisher from "@digitalis/suite-base/hooks/usePublisher";
-import {
-  formatTime,
-  useActionButtonStyles,
-} from "@digitalis/suite-base/panels/shared/actionButton";
+import { formatTime, actionButtonStyle } from "@digitalis/suite-base/panels/shared/actionButton";
+import actionClasses from "@digitalis/suite-base/panels/shared/actionButton.module.css";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { Button, Tooltip, Typography } from "@digitalis/suite-base/ui";
 import { findShortcut, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
+import { StopIcon } from "@digitalis/theme/src/icons";
 
 import { PUBLISH_BUTTONS } from "./buttons";
 import { usePublishPanelSettings } from "./settings";
@@ -66,7 +64,7 @@ function selectDataSourceProfile(ctx: MessagePipelineContext) {
 function Publish(props: Props) {
   const { saveConfig, config } = props;
   const { topics, datatypes: dataSourceDatatypes, capabilities } = useDataSourceInfo();
-  const { classes } = useActionButtonStyles({ buttonColor: config.buttonColor });
+  const buttonStyle = actionButtonStyle(config.buttonColor);
   // Topic and schema change together: debouncing only the topic would advertise the new schema on
   // the old topic
   const target = useMemo(
@@ -210,7 +208,7 @@ function Publish(props: Props) {
   return (
     // `display: contents` keeps the layout while catching the publish shortcut from any input
     <div
-      className={classes.wrapper}
+      className={actionClasses.wrapper}
       onKeyDown={(event) => {
         if (findShortcut(PUBLISH_SHORTCUTS, event)?.id === "publish.publish") {
           event.preventDefault();
@@ -264,7 +262,7 @@ function Publish(props: Props) {
                 <span>
                   <Button
                     variant="outlined"
-                    color={repeating ? "error" : "inherit"}
+                    color={repeating ? "error" : "primary"}
                     disabled={!repeating && !canPublish}
                     startIcon={repeating ? <StopIcon /> : <PUBLISH_BUTTONS.repeat.icon />}
                     onClick={() => {
@@ -288,7 +286,8 @@ function Publish(props: Props) {
             >
               <span>
                 <Button
-                  className={classes.button}
+                  className={buttonStyle && actionClasses.colored}
+                  style={buttonStyle}
                   variant="contained"
                   disabled={!canPublish}
                   onClick={onPublishClicked}

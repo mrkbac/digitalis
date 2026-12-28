@@ -2,13 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract, toSec } from "@foxglove/rostime";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import VolumeOffOutlinedIcon from "@mui/icons-material/VolumeOffOutlined";
-import { Button, Slider, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { keyframes } from "tss-react";
-import { makeStyles } from "tss-react/mui";
 
 import { useShallowMemo } from "@digitalis/hooks";
 import { SettingsTreeAction } from "@digitalis/suite";
@@ -31,38 +26,17 @@ import {
   usePanelSettingsTreeUpdate,
 } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { Button, Slider, Typography } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { ErrorIcon, MuteIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./Audio.module.css";
 import { AudioPlayer } from "./AudioPlayer";
 import { Waveform } from "./Waveform";
 import { AUDIO_BUTTONS } from "./buttons";
 import { AUDIO_SCHEMAS, extractAudioChunk, FORMAT_LABELS } from "./decode";
 import { buildSettingsTree, settingsUpdate } from "./settings";
 import { AudioConfig } from "./types";
-
-const fadeIn = keyframes`from { opacity: 0; } to { opacity: 1; }`;
-
-const useStyles = makeStyles()((theme) => ({
-  overlay: {
-    position: "absolute",
-    inset: 0,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: theme.spacing(1),
-    backgroundColor: theme.palette.background.paper,
-    opacity: 0,
-    // Playing resumes the audio clock within a few ms; only show this when the browser blocks it
-    animation: `${fadeIn} 0.15s ease 0.4s forwards`,
-  },
-  status: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    minWidth: 0,
-  },
-}));
 
 const selectSetSubscriptions = (ctx: MessagePipelineContext) => ctx.setSubscriptions;
 
@@ -73,7 +47,6 @@ type Props = {
 
 export function Audio({ config, saveConfig }: Props): React.JSX.Element {
   const { t } = useTranslation("audio");
-  const { classes } = useStyles();
   const { topics } = useDataSourceInfo();
   const audioTopics = useMemo(
     () =>
@@ -258,13 +231,13 @@ export function Audio({ config, saveConfig }: Props): React.JSX.Element {
     <Stack fullHeight>
       <PanelToolbar />
       {body}
-      <Stack direction="row" alignItems="center" gap={1} paddingX={1} paddingY={0.5}>
+      <Stack direction="row" alignItems="center" gap={1.5} paddingX={1} paddingY={0.5}>
         <PanelIconButton
           button={AUDIO_BUTTONS.mute}
           aria-pressed={config.muted}
           onClick={toggleMute}
         >
-          {config.muted ? <VolumeOffOutlinedIcon fontSize="small" /> : undefined}
+          {config.muted ? <MuteIcon fontSize="small" /> : undefined}
         </PanelIconButton>
         <Slider
           size="small"
@@ -286,9 +259,7 @@ export function Audio({ config, saveConfig }: Props): React.JSX.Element {
           title={error ?? info}
           className={classes.status}
         >
-          {error != undefined && (
-            <ErrorOutlineOutlinedIcon fontSize="small" style={{ flexShrink: 0 }} />
-          )}
+          {error != undefined && <ErrorIcon fontSize="small" style={{ flexShrink: 0 }} />}
           {error ?? [schemaName, info].filter(Boolean).join(" · ")}
         </Typography>
       </Stack>

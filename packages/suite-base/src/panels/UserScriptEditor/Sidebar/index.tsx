@@ -5,48 +5,20 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Divider, Paper, Tab, Tabs, tabClasses, tabsClasses } from "@mui/material";
 import * as monacoApi from "monaco-editor/editor/editor.api.js";
 import { SyntheticEvent, useCallback, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
 import { UserScript, UserScripts } from "@digitalis/suite-base/types/panels";
-import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { Divider, Paper, Tab, Tabs } from "@digitalis/suite-base/ui";
 
 import { USER_SCRIPTS_BUTTONS } from "../buttons";
 import { ScriptsList } from "./ScriptsList";
 import { Templates } from "./Templates";
 import { Utilities } from "./Utilities";
-
-const useStyles = makeStyles()((theme) => ({
-  tabs: {
-    padding: theme.spacing(0.75),
-
-    [`.${tabClasses.root}`]: {
-      minWidth: "auto",
-      minHeight: 44,
-      padding: theme.spacing(1, 1.25),
-    },
-    [`.${tabsClasses.indicator}`]: {
-      backgroundColor: parseColor(theme.palette.primary.main)
-        .alpha(theme.palette.action.selectedOpacity)
-        .toRgbString(),
-      right: 0,
-      width: "100%",
-      borderRadius: theme.shape.borderRadius,
-      transition: "none",
-      pointerEvents: "none",
-    },
-  },
-  explorerWrapper: {
-    backgroundColor: theme.palette.background.paper,
-    width: 350,
-    overflow: "auto",
-  },
-}));
+import classes from "./index.module.css";
 
 type TabOption =
   | false // false means no tab is selected
@@ -77,7 +49,6 @@ export function Sidebar({
   script,
   addNewScript: addNewNode,
 }: SidebarProps): React.JSX.Element {
-  const { classes } = useStyles();
   const scriptsTitle = usePanelButtonTitle(USER_SCRIPTS_BUTTONS.scripts);
   const utilitiesTitle = usePanelButtonTitle(USER_SCRIPTS_BUTTONS.utilities);
   const templatesTitle = usePanelButtonTitle(USER_SCRIPTS_BUTTONS.templates);
@@ -142,7 +113,6 @@ export function Sidebar({
           {tabs.map((tab) => (
             <Tab
               key={tab.value}
-              disableRipple
               value={tab.value}
               title={tab.title}
               icon={<tab.button.icon />}

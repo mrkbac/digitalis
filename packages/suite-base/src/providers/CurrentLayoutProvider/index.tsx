@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import * as _ from "lodash-es";
-import { useSnackbar } from "notistack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { shallow } from "zustand/shallow";
@@ -25,6 +24,7 @@ import {
   ChangePanelLayoutPayload,
   ClosePanelPayload,
   GroupPanelsPayload,
+  MovePanelPayload,
   LayoutData,
   PanelsActions,
   SaveConfigsPayload,
@@ -63,6 +63,7 @@ import {
 } from "@digitalis/suite-base/services/layoutHistoryStorage";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import { PanelConfig, PlaybackConfig, UserScripts } from "@digitalis/suite-base/types/panels";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { windowAppURLState } from "@digitalis/suite-base/util/appURLState";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -89,7 +90,6 @@ function isPageReload(): boolean {
 export default function CurrentLayoutProvider({
   children,
 }: React.PropsWithChildren): React.JSX.Element {
-  const { enqueueSnackbar } = useSnackbar();
   const { getUserProfile, setUserProfile } = useUserProfileStorage();
   const layoutManager = useLayoutManager();
   const isMounted = useMountedState();
@@ -241,7 +241,7 @@ export default function CurrentLayoutProvider({
           if (saveToProfile) {
             setUserProfile({ currentLayoutId: id }).catch((error: unknown) => {
               console.error(error);
-              enqueueSnackbar(`The current layout could not be saved. ${String(error)}`, {
+              showToast(`The current layout could not be saved. ${String(error)}`, {
                 variant: "error",
               });
             });
@@ -252,14 +252,14 @@ export default function CurrentLayoutProvider({
           return;
         }
         console.error(error);
-        enqueueSnackbar(`The layout could not be loaded. ${toError(error).toString()}`, {
+        showToast(`The layout could not be loaded. ${toError(error).toString()}`, {
           variant: "error",
         });
         setIncompatibleLayoutVersionError(false);
         setLayoutState({ selectedLayout: undefined });
       }
     },
-    [enqueueSnackbar, isMounted, layoutManager, setLayoutState, setUserProfile],
+    [isMounted, layoutManager, setLayoutState, setUserProfile],
   );
 
   /** Every layout edit goes through here, so undo/redo sees all of them. */
@@ -412,7 +412,7 @@ export default function CurrentLayoutProvider({
     return () => {
       layoutManager.off("change", listener);
     };
-  }, [enqueueSnackbar, layoutManager, setSelectedLayoutId]);
+  }, [layoutManager, setSelectedLayoutId]);
 
   // Load initial state by re-selecting the last selected layout from the UserProfile.
   useAsync(async () => {
@@ -486,7 +486,7 @@ export default function CurrentLayoutProvider({
 
     // It there is a defaultLayout setted but didnt found a layout, show a error to the user
     if (appParameters.defaultLayout) {
-      enqueueSnackbar(t("noDefaultLayoutParameter", { layoutName: appParameters.defaultLayout }), {
+      showToast(t("noDefaultLayoutParameter", { layoutName: appParameters.defaultLayout }), {
         variant: "warning",
       });
     }
@@ -540,7 +540,7 @@ export default function CurrentLayoutProvider({
     await selectInitial(defaultLayout.id);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [getUserProfile, layoutManager, setSelectedLayoutId, enqueueSnackbar]);
+  }, [getUserProfile, layoutManager, setSelectedLayoutId]);
 
   const { updateSharedPanelState } = useUpdateSharedPanelState(layoutStateRef, setLayoutState);
 
@@ -601,6 +601,9 @@ export default function CurrentLayoutProvider({
       },
       addPanel: (payload: AddPanelPayload) => {
         performAction({ type: "ADD_PANEL", payload });
+      },
+      movePanel: (payload: MovePanelPayload) => {
+        performAction({ type: "MOVE_PANEL", payload });
       },
       groupPanels: (payload: GroupPanelsPayload) => {
         performAction({ type: "GROUP_PANELS", payload });

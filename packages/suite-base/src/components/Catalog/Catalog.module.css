@@ -1,0 +1,232 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.folderButton {
+  min-width: 0;
+  font-weight: var(--weight-strong);
+}
+
+.folderName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 210px 120px 100px 120px 80px;
+  align-items: center;
+  gap: 16px;
+  padding: 0px 12px;
+  width: 100%;
+  text-align: left;
+}
+
+.compactRow {
+  grid-template-columns: 72px minmax(0, 1fr) 190px 110px 90px;
+}
+
+/* Name on top, start · duration · size below. */
+.stackedRow {
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.stackedCaption {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+
+  & > :first-of-type {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & > :last-of-type {
+    flex-shrink: 0;
+  }
+}
+
+.stackedSort {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  min-width: 0;
+}
+
+.headRow {
+  border-bottom: 1px solid var(--divider);
+  padding-bottom: 8px;
+}
+
+.bodyRow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 52px;
+  border-bottom: 1px solid var(--divider);
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+}
+
+.selectedRow {
+  background-color: var(--action-selected);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 16px;
+}
+
+/* A narrow window has no room beside the details: they take the whole width, and Close goes back. */
+.detailsOnly {
+  & > :not(:last-child) {
+    display: none;
+  }
+
+  & > :last-child {
+    width: 100%;
+    border-left: none;
+    padding-left: 0;
+  }
+}
+
+.list {
+  flex: 1;
+  min-width: 0;
+}
+
+.scroller {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+
+.timelineRow {
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr);
+}
+
+.timelineTrack {
+  position: relative;
+  height: 12px;
+  background-color: var(--action-hover);
+}
+
+.timelineBar {
+  position: absolute;
+  height: 100%;
+  min-width: 2px;
+  border-radius: var(--radius-control);
+  background-color: var(--primary);
+}
+
+.numeric {
+  text-align: right;
+  font-feature-settings: "tnum";
+}
+
+.grid {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-content: start;
+  gap: 16px;
+  padding-right: 8px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1px solid var(--divider);
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+}
+
+.selectedCard {
+  border-color: var(--primary);
+  background-color: var(--action-selected);
+}
+
+.cardThumbnail {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.emptyIcon {
+  font-size: 32px;
+}
+
+.progress {
+  flex: 1;
+  min-width: 80px;
+}
+
+.message {
+  padding: 16px;
+}
+
+.dropZone {
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--radius-control);
+  outline: 2px dashed transparent;
+  outline-offset: 4px;
+}
+
+/* Says at rest already that something can be dropped here */
+.dropTarget {
+  min-height: 200px;
+  border-radius: var(--radius-sheet);
+  outline-color: var(--divider);
+  outline-offset: -2px;
+}
+
+.dragging {
+  outline-color: var(--primary);
+  background-color: var(--action-hover);
+}
+
+.empty {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 32px 0px;
+}
+
+.topicsTooltip {
+  white-space: pre-line;
+}

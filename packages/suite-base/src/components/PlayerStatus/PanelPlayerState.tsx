@@ -1,54 +1,17 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import PowerOffOutlinedIcon from "@mui/icons-material/PowerOffOutlined";
-import { Button, CircularProgress, Typography } from "@mui/material";
+import cx from "clsx";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
-import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { Button, CircularProgress, Typography } from "@digitalis/suite-base/ui";
+import { DisconnectedIcon, ErrorIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./PanelPlayerState.module.css";
 import { usePlayerStatus, useRetrySource } from "./usePlayerStatus";
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "absolute",
-    top: PANEL_TOOLBAR_HEIGHT,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 1,
-    backgroundColor: theme.palette.background.paper,
-    padding: theme.spacing(1.5),
-    overflow: "hidden",
-    textAlign: "center",
-    containerType: "size",
-  },
-  // Only in panels with room for it: small panels show the title and the main button.
-  extra: {
-    "@container (max-height: 220px) or (max-width: 220px)": {
-      display: "none",
-    },
-  },
-  errorIcon: {
-    color: theme.palette.error.main,
-    flex: "none",
-  },
-  // Very small panels keep only the title and the button.
-  tinyHidden: {
-    "@container (max-height: 130px)": {
-      display: "none",
-    },
-  },
-  detail: {
-    maxWidth: 360,
-    wordBreak: "break-word",
-  },
-}));
 
 /**
  * Covers a panel's content while its data source is connecting, loading or broken, so panels
@@ -57,7 +20,6 @@ const useStyles = makeStyles()((theme) => ({
  */
 export function PanelPlayerState(): React.ReactNode {
   const { t } = useTranslation("panelPlayerState");
-  const { classes, cx } = useStyles();
   const status = usePlayerStatus();
   const retry = useRetrySource();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
@@ -114,9 +76,9 @@ export function PanelPlayerState(): React.ReactNode {
         <>
           <span className={classes.tinyHidden}>
             {status.kind === "failed" ? (
-              <ErrorOutlineOutlinedIcon fontSize="small" className={classes.errorIcon} />
+              <ErrorIcon fontSize="small" className={classes.errorIcon} />
             ) : (
-              <PowerOffOutlinedIcon fontSize="small" />
+              <DisconnectedIcon fontSize="small" />
             )}
           </span>
           <Typography variant="body2">

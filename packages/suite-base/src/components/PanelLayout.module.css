@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.overlayStyle {
+  position: absolute;
+  z-index: 999;
+  background-color: var(--background-default);
+  width: 100%;
+  height: 100%;
+}

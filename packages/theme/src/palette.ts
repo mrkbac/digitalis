@@ -5,71 +5,120 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import type { PaletteOptions } from "@mui/material/styles";
-import type { CSSProperties } from "react";
+export type PaletteMode = "dark" | "light";
 
-declare module "@mui/material/styles" {
-  interface Palette {
-    name: string;
-    appBar: {
-      main: CSSProperties["color"];
-      primary: CSSProperties["color"];
-      text: CSSProperties["color"];
-    };
-  }
-  interface PaletteOptions {
-    name: string;
-    appBar: {
-      main: CSSProperties["color"];
-      primary: CSSProperties["color"];
-      text: CSSProperties["color"];
-    };
-  }
-  interface TypeBackground {
-    menu: CSSProperties["color"];
-  }
-}
+/** The colors the design language decides on. theme.ts derives the rest. */
+export type PaletteOptions = {
+  name: string;
+  mode: PaletteMode;
+  /** How far the lighter and darker shades of a color are from it. */
+  tonalOffset: number;
+  appBar: { main: string; primary: string; text: string };
+  primary: { main: string };
+  /**
+   * The accent as an area rather than as text: the main button, the played part, the edge of the
+   * selected panel. `primary.main` is for text and icons, which need more contrast on white.
+   */
+  accent: { fill: string; onFill: string; edge: string };
+  /** The same two marks wherever time is drawn: the timeline, plots, states and logs. */
+  time: { now: string; hover: string };
+  /** The only shadows. Everything else is separated by its background. */
+  elevation: {
+    /** The hairline around a sheet on the canvas. */
+    sheet: string;
+    /** The color of that hairline, for a border. */
+    edge: string;
+    /** The selected segment and other pieces that sit just above their track. */
+    raised: string;
+    /** Menus, popovers, dialogs: anything that covers other content. */
+    float: string;
+  };
+  secondary: { main: string };
+  error: { main: string };
+  warning: { main: string };
+  success: { main: string };
+  info: { main: string };
+  text: { primary: string; secondary: string };
+  divider: string;
+  background: {
+    /** The frame: behind the app bar and the sheets that float on it. */
+    canvas: string;
+    /** The title bar along the top of a panel, a step above the frame. */
+    strip: string;
+    /** What tabs stand on, a step below the frame, so that the shown one comes forward. */
+    well: string;
+    /** What tabs stand on that have another row of tabs on a well right below them. */
+    deepWell: string;
+    /** The tool views beside the data: sidebars and the playback bar. */
+    side: string;
+    default: string;
+    paper: string;
+    menu: string;
+  };
+  grey: Record<
+    50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | "A100" | "A200" | "A400" | "A700",
+    string
+  >;
+};
 
 /** Brand accent (buttons, links, focus, logo). Change this to rebrand. */
-export const ACCENT = "#EF833A";
+export const ACCENT = "#ff7a29";
+/** The accent on light surfaces, dark enough for text (4.5:1 on the canvas). */
+const ACCENT_ON_LIGHT = "#b34000";
+
+/** A label over a picture (camera image, map, 3D scene), the same in both themes. */
+export const overlay = { background: "rgb(16 16 20 / 0.82)", text: "#ffffff" };
 
 export const dark: PaletteOptions = {
   name: "dark",
   mode: "dark",
   tonalOffset: 0.15,
   appBar: {
-    main: "#121317",
-    primary: "#8b8c97",
-    text: "#f4f4f6",
+    main: "#1a1b1f",
+    primary: "#34363d",
+    text: "#ededf0",
   },
   primary: { main: ACCENT },
+  accent: { fill: ACCENT, onFill: "#1d0e03", edge: ACCENT },
+  time: { now: ACCENT, hover: "#9b9ba6" },
+  elevation: {
+    sheet: "0 0 0 1px rgb(255 255 255 / 0.09)",
+    edge: "rgb(255 255 255 / 0.09)",
+    raised: "0 1px 2px rgb(0 0 0 / 0.3)",
+    float: "0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3)",
+  },
   secondary: { main: "#b4b5bf" },
-  error: { main: "#f2556f" },
+  error: { main: "#f5637c" },
   warning: { main: "#f0b429" },
   success: { main: "#4ade80" },
   info: { main: "#38bdf8" },
   text: {
-    primary: "#ececf1",
-    secondary: "#9a9ba7",
+    primary: "#ededf0",
+    secondary: "#9b9ba6",
   },
-  divider: "#26272d",
+  divider: "#2c2e34",
   background: {
-    default: "#121317",
-    paper: "#18191e",
-    menu: "#1f2026",
+    canvas: "#1a1b1f",
+    strip: "#25272c",
+    well: "#16171a",
+    deepWell: "#0a0b0d",
+    side: "#1e2024",
+    default: "#0f1013",
+    paper: "#1e2024",
+    menu: "#26282e",
   },
   grey: {
-    50: "#0f1013",
-    100: "#121317",
-    200: "#16171b",
-    300: "#1c1d22",
-    400: "#212228",
-    500: "#26272d",
-    600: "#2c2d34",
-    700: "#33343c",
-    800: "#3c3d46",
-    900: "#474852",
-    A100: "#2a2b32",
+    50: "#0f0f11",
+    100: "#131315",
+    200: "#171719",
+    300: "#1d1d20",
+    400: "#222225",
+    500: "#27272b",
+    600: "#2d2d32",
+    700: "#35353b",
+    800: "#3e3e45",
+    900: "#494951",
+    A100: "#2b2b30",
     A200: "#5e606b",
     A400: "#aeb0ba",
     A700: "#d6d8e0",
@@ -81,28 +130,39 @@ export const light: PaletteOptions = {
   mode: "light",
   tonalOffset: 0.22,
   appBar: {
-    main: "#18191d",
-    primary: "#6b6c76",
-    text: "#ffffff",
+    main: "#e4e7ed",
+    primary: "#c9ced7",
+    text: "#1f2027",
   },
-  primary: { main: ACCENT },
+  primary: { main: ACCENT_ON_LIGHT },
+  accent: { fill: ACCENT, onFill: "#1d0e03", edge: "#e65a0a" },
+  time: { now: "#e65a0a", hover: "#5f606a" },
+  elevation: {
+    sheet: "0 0 0 1px rgb(16 24 40 / 0.1)",
+    edge: "rgb(16 24 40 / 0.1)",
+    raised: "0 1px 2px rgb(16 24 40 / 0.16)",
+    float: "0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06)",
+  },
   secondary: { main: "#404040" },
-  error: { main: "#db3553" },
-  warning: { main: "#d97706" },
+  error: { main: "#ce2543" },
+  warning: { main: "#a25904" },
   success: { main: "#107c10" },
-  info: { main: "#0284c7" },
+  info: { main: "#0271aa" },
   background: {
-    default: "#f7f8fa",
+    canvas: "#e4e7ed",
+    strip: "#edf0f4",
+    well: "#dadee6",
+    deepWell: "#cdd2db",
+    side: "#f8f9fb",
+    default: "#ffffff",
     paper: "#ffffff",
     menu: "#ffffff",
   },
   text: {
     primary: "#1f2027",
-    secondary: "#6b6c78",
+    secondary: "#575964",
   },
-  divider: "#e2e4e9",
-  // As light as a selected row, so that colored topic names stay readable on a focused one
-  action: { focus: "rgb(0 0 0 / 0.08)" },
+  divider: "#dde0e6",
   grey: {
     50: "#fafafa",
     100: "#f5f5f5",

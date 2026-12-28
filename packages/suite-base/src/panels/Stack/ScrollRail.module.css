@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.rail {
+  position: relative;
+  flex: none;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.railY {
+  width: 10px;
+  margin-left: 2px;
+}
+
+.railX {
+  height: 10px;
+  margin-top: 2px;
+}
+
+.segment {
+  position: absolute;
+  border-radius: 2px;
+  background-color: var(--action-selected);
+  transition: background-color var(--duration-quick);
+
+  &:hover {
+    background-color: var(--text-disabled);
+  }
+}
+
+.segmentY {
+  left: 2px;
+  right: 2px;
+}
+
+.segmentX {
+  top: 2px;
+  bottom: 2px;
+}
+
+.inView {
+  background-color: var(--text-disabled);
+}
+
+.thumb {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--text-secondary);
+  border-radius: var(--radius-item);
+  pointer-events: none;
+}

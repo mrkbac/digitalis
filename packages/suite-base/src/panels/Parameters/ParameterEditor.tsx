@@ -1,42 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { InputBase, Switch, Tooltip } from "@mui/material";
+import cx from "clsx";
 import { ReactElement, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { ParameterValue } from "@digitalis/suite";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { InputBase, Switch, Tooltip } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@digitalis/theme";
 
+import classes from "./ParameterEditor.module.css";
 import { PARAMETERS_BUTTONS } from "./buttons";
 import { PARAMETERS_SHORTCUT } from "./shortcuts";
 import { formatValue, hexToBytes, parameterType } from "./utils";
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "flex",
-    alignItems: "center",
-    flex: 1,
-    minWidth: 0,
-  },
-  input: {
-    flex: 1,
-    fontFamily: customTypography.fontMonospace,
-    fontSize: theme.typography.body2.fontSize,
-    padding: theme.spacing(0, 0.5),
-    borderRadius: theme.shape.borderRadius,
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-    "&.Mui-focused": { backgroundColor: theme.palette.action.selected },
-  },
-  dirty: {
-    boxShadow: `inset 0 0 0 1px ${theme.palette.warning.main}`,
-  },
-  error: {
-    boxShadow: `inset 0 0 0 1px ${theme.palette.error.main}`,
-  },
-}));
 
 type ParseResult = { value: ParameterValue } | { error: string };
 
@@ -90,7 +66,6 @@ export function ParameterEditor({
   value: ParameterValue;
   onSubmit: (name: string, value: ParameterValue) => void;
 }): ReactElement {
-  const { classes, cx } = useStyles();
   const [draft, setDraft] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
 
@@ -135,10 +110,7 @@ export function ParameterEditor({
     <div className={classes.root}>
       <Tooltip title={error ?? ""} open={error != undefined} placement="bottom-start" arrow>
         <InputBase
-          className={cx(classes.input, {
-            [classes.dirty]: dirty,
-            [classes.error]: error != undefined,
-          })}
+          className={cx(classes.input, dirty && classes.dirty, error != undefined && classes.error)}
           value={text}
           multiline={multiline}
           maxRows={8}

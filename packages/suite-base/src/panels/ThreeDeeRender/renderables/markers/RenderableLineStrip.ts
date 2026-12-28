@@ -16,6 +16,7 @@ import {
   makeLinePickingMaterial,
   markerHasTransparency,
 } from "./materials";
+import type { LineMaterialWithAlphaVertex } from "../../LineMaterialWithAlphaVertex";
 import type { Renderer } from "../../Renderer";
 import { Marker } from "../../ros";
 import { setLinePositions } from "../../setLinePositions";
@@ -24,6 +25,7 @@ const tempTuple4: THREE.Vector4Tuple = [0, 0, 0, 0];
 
 export class RenderableLineStrip extends RenderableMarker {
   #geometry: LineGeometry;
+  readonly #materials: readonly LineMaterialWithAlphaVertex[];
   public readonly linePrepass: Line2;
   public readonly line: Line2;
   #positionBuffer = new Float32Array();
@@ -61,6 +63,7 @@ export class RenderableLineStrip extends RenderableMarker {
     const pickingLineWidth = marker.scale.x * 1.2;
     this.line.userData.pickingMaterial = makeLinePickingMaterial(pickingLineWidth, options);
     this.add(this.line);
+    this.#materials = [matLinePrepass, matLine];
 
     this.update(marker, receiveTime);
   }
@@ -96,12 +99,10 @@ export class RenderableLineStrip extends RenderableMarker {
     }
 
     if (transparent !== this.line.material.transparent) {
-      this.linePrepass.material.transparent = transparent;
-      this.linePrepass.material.depthWrite = !transparent;
-      this.linePrepass.material.needsUpdate = true;
-      this.line.material.transparent = transparent;
-      this.line.material.depthWrite = !transparent;
-      this.line.material.needsUpdate = true;
+      for (const material of this.#materials) {
+        material.setTransparent({ transparent });
+        material.depthWrite = !transparent;
+      }
     }
 
     this.linePrepass.material.linewidth = lineWidth;

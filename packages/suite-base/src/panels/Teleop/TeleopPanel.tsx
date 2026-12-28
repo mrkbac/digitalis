@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 import { MessageDefinition } from "@foxglove/message-definition";
 import { ros1 } from "@foxglove/rosmsg-msgs-common";
-import { Button, Slider, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -55,8 +54,10 @@ import {
 } from "@digitalis/suite-base/panels/Teleop/types";
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Button, Slider, Typography } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
+import { GamepadIcon } from "@digitalis/theme/src/icons";
 
 const SCHEMAS = {
   Twist: "geometry_msgs/Twist",
@@ -647,13 +648,18 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
           justifyContent="center"
           alignItems="center"
           gap={0.5}
-          style={{ padding: "min(5%, 8px)", textAlign: "center" }}
+          padding={1}
+          style={{ textAlign: "center" }}
         >
           {!canPublish && (
-            <EmptyState>Connect to a data source that supports publishing</EmptyState>
+            <EmptyState icon={<GamepadIcon fontSize="inherit" />}>
+              Connect to a data source that supports publishing
+            </EmptyState>
           )}
           {canPublish && !hasTopic && (
-            <EmptyState>Select a publish topic in the panel settings</EmptyState>
+            <EmptyState icon={<GamepadIcon fontSize="inherit" />}>
+              Select a publish topic in the panel settings
+            </EmptyState>
           )}
           {enabled && (
             <>

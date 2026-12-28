@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { SnackbarKey, useSnackbar } from "notistack";
 import { useCallback, useEffect, useRef } from "react";
 
 import {
@@ -10,6 +9,7 @@ import {
   UseInstallingExtensionsState,
   UseInstallingExtensionsStateProps,
 } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { showToast, closeToast } from "@digitalis/suite-base/ui/toast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -28,25 +28,22 @@ export function useInstallingExtensionsState({
   );
   const progress = useInstallingExtensionsStore((state) => state.installingProgress);
 
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar();
-
-  const progressSnackbarKeyRef = useRef<SnackbarKey>(`installing-extensions-${randomUUID()}`);
-  const progressSnackbarKey = progressSnackbarKeyRef.current;
+  const progressstringRef = useRef<string>(`installing-extensions-${randomUUID()}`);
+  const progressstring = progressstringRef.current;
 
   useEffect(() => {
     const { installed, total } = progress;
     if (total === 0 || installed === total) {
-      closeSnackbar(progressSnackbarKey);
+      closeToast(progressstring);
       return;
     }
 
-    enqueueSnackbar(`Installing ${total} extensions...`, {
-      key: progressSnackbarKey,
+    showToast(`Installing ${total} extensions...`, {
+      key: progressstring,
       variant: "info",
       persist: true,
-      preventDuplicate: true,
     });
-  }, [progress, enqueueSnackbar, closeSnackbar, progressSnackbarKey]);
+  }, [progress, progressstring]);
 
   const installFoxeExtensions = useCallback(
     async (extensionsData: ExtensionData[]) => {
@@ -59,7 +56,7 @@ export function useInstallingExtensionsState({
         let installed = 0;
         const errors = new Set<string>();
 
-        // One at a time, so the progress snackbar advances per extension
+        // One at a time, so the progress toast advances per extension
         for (const extension of extensionsData) {
           for (const { success, error } of await installExtensions("local", [extension])) {
             if (success) {
@@ -72,31 +69,27 @@ export function useInstallingExtensionsState({
         }
 
         if (errors.size === 0) {
-          enqueueSnackbar(`Successfully installed all ${total} extensions.`, {
+          showToast(`Successfully installed all ${total} extensions.`, {
             variant: "success",
-            preventDuplicate: true,
           });
           return;
         }
         if (installed > 0) {
-          enqueueSnackbar(`Installed ${installed} of ${total} extensions successfully.`, {
+          showToast(`Installed ${installed} of ${total} extensions successfully.`, {
             variant: "warning",
-            preventDuplicate: true,
           });
         } else {
-          enqueueSnackbar(`Failed to install all ${total} extensions.`, {
+          showToast(`Failed to install all ${total} extensions.`, {
             variant: "error",
-            preventDuplicate: true,
           });
         }
-        enqueueSnackbar(`Details: ${[...errors].join(", ")}`, {
+        showToast(`Details: ${[...errors].join(", ")}`, {
           variant: "error",
-          preventDuplicate: true,
           persist: true,
         });
       } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : "Unknown error";
-        enqueueSnackbar(`An error occurred during extension installation: ${errorMessage}`, {
+        showToast(`An error occurred during extension installation: ${errorMessage}`, {
           variant: "error",
         });
       } finally {
@@ -106,7 +99,7 @@ export function useInstallingExtensionsState({
         setInstallingProgress(IDLE_INSTALLING_PROGRESS);
       }
     },
-    [setInstallingProgress, isPlaying, enqueueSnackbar, installExtensions, play],
+    [setInstallingProgress, isPlaying, installExtensions, play],
   );
 
   return { installFoxeExtensions };

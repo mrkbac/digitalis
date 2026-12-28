@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Popup {
+    z-index: 1300;
+    outline: 0;
+  }
+
+  /* Takes the click that closes a popup, so that it does nothing else */
+  .ui-Popup-shield {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .ui-visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ui-invisible {
+    visibility: hidden;
+  }
+
+  .ui-Popover-paper {
+    box-sizing: border-box;
+    position: relative;
+    min-width: 16px;
+    min-height: 16px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 32px);
+    overflow: hidden auto;
+    outline: 0;
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity var(--duration-base) var(--ease-in-out),
+      scale var(--duration-base) var(--ease-out);
+
+    &[data-starting-style] {
+      opacity: 0;
+      scale: 0.96;
+    }
+
+    &[data-ending-style] {
+      opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      scale: none;
+    }
+  }
+
+  .ui-Popper-popup {
+    outline: 0;
+  }
+}

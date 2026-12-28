@@ -5,31 +5,17 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import RouteIcon from "@mui/icons-material/Route";
-import {
-  Button,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  MenuItem,
-  Tooltip,
-  useTheme,
-} from "@mui/material";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useLongPress } from "@digitalis/hooks";
 import { LayoutActions } from "@digitalis/suite";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import OverlayToolbar, {
+import {
   OverlayToolGroup,
   useIsShorterThan,
 } from "@digitalis/suite-base/components/OverlayToolbar";
-import {
-  type PanelButton,
-  usePanelButtonTitle,
-} from "@digitalis/suite-base/components/PanelButton";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import {
   PanelContextMenu,
   type PanelContextMenuItem,
@@ -44,10 +30,17 @@ import PublishPointIcon from "@digitalis/suite-base/components/PublishPointIcon"
 import PublishPoseEstimateIcon from "@digitalis/suite-base/components/PublishPoseEstimateIcon";
 import { usePanelMousePresence } from "@digitalis/suite-base/hooks/usePanelMousePresence";
 import { HUD } from "@digitalis/suite-base/panels/ThreeDeeRender/HUD";
+import {
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  Tooltip,
+} from "@digitalis/suite-base/ui";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
-import { parseColor } from "@digitalis/suite-base/util/parseColor";
-import { customTypography } from "@digitalis/theme";
+import { useTheme } from "@digitalis/theme";
+import { RouteIcon } from "@digitalis/theme/src/icons";
 
 import { FrameMeasureOverlay } from "./FrameMeasureOverlay";
 import { InteractionContextMenu, Interactions, SelectionObject } from "./Interactions";
@@ -58,6 +51,7 @@ import type { PickedRenderable } from "./Picker";
 import { PixelReadout } from "./PixelReadout";
 import type { Renderer } from "./Renderer";
 import { useRenderer, useRendererEvent } from "./RendererContext";
+import classes from "./RendererOverlay.module.css";
 import { Stats } from "./Stats";
 import { IMAGE_BUTTONS, MeasureIcon, THREE_DEE_BUTTONS } from "./buttons";
 import { positionMenuItems } from "./positionMenuItems";
@@ -70,44 +64,6 @@ const PublishClickIcons: Record<PublishClickType, React.ReactNode> = {
   point: <PublishPointIcon fontSize="small" />,
   pose_estimate: <PublishPoseEstimateIcon fontSize="small" />,
 };
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "absolute",
-    top: `calc(10px + ${PANEL_FLOATING_TOOLBAR_HEIGHT})`,
-    right: 10,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    gap: 10,
-    pointerEvents: "none",
-  },
-  iconButton: {
-    position: "relative",
-    pointerEvents: "auto",
-  },
-  resetViewButton: {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    marginBottom: theme.spacing(1),
-    marginRight: theme.spacing(1),
-  },
-  kbd: {
-    fontFamily: customTypography.fontMonospace,
-    background: parseColor(theme.palette.common.white).darken(0.45).toHex(),
-    padding: theme.spacing(0, 0.5),
-    aspectRatio: 1,
-    borderRadius: theme.shape.borderRadius,
-    marginLeft: theme.spacing(1),
-  },
-  frameMeasure: {
-    position: "absolute",
-    left: theme.spacing(1),
-    bottom: theme.spacing(1),
-    pointerEvents: "none",
-  },
-}));
 
 type Props = {
   addPanel: LayoutActions["addPanel"];
@@ -257,7 +213,7 @@ function RendererHoverTooltip({ canvas }: { canvas: HTMLCanvasElement | null }):
  * Provides DOM overlay elements on top of the 3D scene (e.g. stats, debug GUI).
  *
  * Memoized: the panel re-renders on every frame, and the overlay's toolbars and hover tooltip
- * (MUI buttons and tooltips) change only with their own props and renderer events.
+ * (buttons and tooltips) change only with their own props and renderer events.
  */
 export const RendererOverlay = memo(function RendererOverlay(
   props: Readonly<Props>,
@@ -265,7 +221,6 @@ export const RendererOverlay = memo(function RendererOverlay(
   const { t } = useTranslation("threeDee");
   const { t: tButtons } = useTranslation("panelButtons");
   const { t: tMenu } = useTranslation("panelContextMenu");
-  const { classes } = useStyles();
   const [clickedPosition, setClickedPosition] = useState<{
     clientX: number;
     clientY: number;
@@ -413,15 +368,11 @@ export const RendererOverlay = memo(function RendererOverlay(
   const zoomToDataTitle = usePanelButtonTitle(THREE_DEE_BUTTONS.zoomToData);
   const measureTitle = usePanelButtonTitle(THREE_DEE_BUTTONS.measure);
   const measureFramesTitle = usePanelButtonTitle(THREE_DEE_BUTTONS.measureFrames);
-  const downloadTitle = usePanelButtonTitle(IMAGE_BUTTONS.download);
-  const copyImageTitle = usePanelButtonTitle(IMAGE_BUTTONS.copyImage);
   const resetViewTitle = usePanelButtonTitle(IMAGE_BUTTONS.resetView);
   const publishLabel = props.publishActive ? t("clickToCancel") : publishTitle;
   const perspectiveLabel = t(props.perspective ? "switchTo2DCamera" : "switchTo3DCamera");
   const perspectiveKey = shortcutLabel(THREE_DEE_SHORTCUTS, "3d.togglePerspective");
-  const ResetViewLabel = IMAGE_BUTTONS.resetView.icon;
-  const DownloadIcon = IMAGE_BUTTONS.download.icon;
-  const CopyImageIcon = IMAGE_BUTTONS.copyImage.icon;
+  const ResetViewIcon = IMAGE_BUTTONS.resetView.icon;
   const PerspectiveIcon = THREE_DEE_BUTTONS.perspective.icon;
   const ZoomToDataIcon = THREE_DEE_BUTTONS.zoomToData.icon;
   const MeasureFramesIcon = THREE_DEE_BUTTONS.measureFrames.icon;
@@ -501,20 +452,7 @@ export const RendererOverlay = memo(function RendererOverlay(
     </>
   );
 
-  const resetViewButton = showResetViewButton && (
-    <OverlayToolbar className={classes.resetViewButton}>
-      <Button
-        color="inherit"
-        onClick={onResetView}
-        data-testid="reset-view"
-        aria-label={resetViewTitle}
-      >
-        <ResetViewLabel />
-      </Button>
-    </OverlayToolbar>
-  );
-
-  // The image's actions, reached by right-click, the toolbar buttons and the More menu (touch)
+  // The image's actions, reached by right-click and the More menu, which touch opens too
   const getMenuItems = useCallback(
     () => (props.interfaceMode === "image" ? (renderer?.getMenuItems() ?? []) : []),
     [props.interfaceMode, renderer],
@@ -541,12 +479,6 @@ export const RendererOverlay = memo(function RendererOverlay(
       tMenu,
     ],
   );
-  const runMenuItem = (button: PanelButton) => {
-    const item = getMenuItems().find((menuItem) => menuItem.button.id === button.id);
-    if (item != undefined && item.disabled !== true) {
-      item.onClick();
-    }
-  };
 
   // The placement shares the canvas height with the toolbar below it
   const placementHeight = useIsShorterThan(props.canvas, 640) ? undefined : 400;
@@ -576,36 +508,32 @@ export const RendererOverlay = memo(function RendererOverlay(
               timezone={props.timezone}
               toolbarItems={
                 props.interfaceMode === "image" ? (
-                  <>
-                    <Tooltip placement="left" title={downloadTitle}>
+                  <Tooltip placement="left" title={resetViewTitle}>
+                    <span>
                       <IconButton
-                        data-testid="download-image-button"
-                        aria-label={downloadTitle}
+                        data-testid="reset-view"
+                        aria-label={resetViewTitle}
                         className={classes.iconButton}
                         size="small"
-                        onClick={() => {
-                          runMenuItem(IMAGE_BUTTONS.download);
-                        }}
+                        disabled={!showResetViewButton}
+                        onClick={onResetView}
                       >
-                        <DownloadIcon fontSize="small" />
+                        <ResetViewIcon fontSize="small" />
                       </IconButton>
-                    </Tooltip>
-                    <Tooltip placement="left" title={copyImageTitle}>
-                      <IconButton
-                        data-testid="copy-image-button"
-                        aria-label={copyImageTitle}
-                        className={classes.iconButton}
-                        size="small"
-                        onClick={() => {
-                          runMenuItem(IMAGE_BUTTONS.copyImage);
-                        }}
-                      >
-                        <CopyImageIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  </>
+                    </span>
+                  </Tooltip>
                 ) : (
                   <>
+                    <Tooltip placement="left" title={zoomToDataTitle}>
+                      <IconButton
+                        aria-label={zoomToDataTitle}
+                        className={classes.iconButton}
+                        size="small"
+                        onClick={() => renderer?.zoomToData()}
+                      >
+                        <ZoomToDataIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                     <Tooltip
                       placement="left"
                       describeChild
@@ -626,16 +554,6 @@ export const RendererOverlay = memo(function RendererOverlay(
                         onClick={props.onTogglePerspective}
                       >
                         <PerspectiveIcon />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip placement="left" title={zoomToDataTitle}>
-                      <IconButton
-                        aria-label={zoomToDataTitle}
-                        className={classes.iconButton}
-                        size="small"
-                        onClick={() => renderer?.zoomToData()}
-                      >
-                        <ZoomToDataIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
                     <OverlayToolGroup
@@ -737,7 +655,6 @@ export const RendererOverlay = memo(function RendererOverlay(
       <HUD renderer={renderer} />
       {props.hoverInspector && <RendererHoverTooltip canvas={props.canvas} />}
       {stats}
-      {resetViewButton}
     </>
   );
 });

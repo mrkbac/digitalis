@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.thumbnail {
+  flex-shrink: 0;
+  width: 72px;
+  height: 40.5px;
+  border-radius: var(--radius-control);
+  background-color: var(--action-hover);
+}
+
+.preview {
+  width: 480px;
+  aspect-ratio: 16 / 9;
+}
+
+.previewTooltip {
+  max-width: none;
+  padding: 4px;
+}

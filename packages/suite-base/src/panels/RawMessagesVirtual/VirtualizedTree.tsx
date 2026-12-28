@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { useVirtualizer } from "@tanstack/react-virtual";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { Fragment, memo, useCallback, useId, useMemo, useRef, useState } from "react";
 
@@ -16,16 +17,23 @@ import {
 } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import { parseRangeKey } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
 import {
-  COLLAPSED_ICON,
   DEFAULT_FONT_SIZE,
-  EXPANDED_ICON,
   SCROLLL_OVERSCAN,
   MAX_KEY_COLUMN_CH,
   TREE_NODE_INDENTATION,
 } from "@digitalis/suite-base/panels/RawMessagesVirtual/constants";
 
-import { useStyles } from "./VirtualizedTree.style";
+import classes from "./VirtualizedTree.module.css";
 import { flattenTreeData, searchTreeData } from "./flattenTreeData";
+
+const chevron = (points: string) => (
+  <svg width={12} height={12} viewBox="0 0 12 12" fill="none" stroke="currentColor">
+    <polyline points={points} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+// Made once: the rows render with every message, and React skips an element it has seen.
+const COLLAPSED_CHEVRON = chevron("4.5,3 7.5,6 4.5,9");
+const EXPANDED_CHEVRON = chevron("3,4.5 6,7.5 9,4.5");
 
 /** Whether a leaf value differs from the value at the same path in the previous message. */
 function hasChanged(node: TreeNode, previousData: unknown): boolean {
@@ -50,8 +58,6 @@ export const VirtualizedTree = memo(function VirtualizedTree({
   search = "",
   previousData,
 }: PropsVirtualizedTree) {
-  const { classes, cx } = useStyles();
-
   const parentRef = useRef<HTMLDivElement>(null);
   // Row ids must be unique across panels for aria-activedescendant.
   const rowIdPrefix = useId();
@@ -299,13 +305,14 @@ export const VirtualizedTree = memo(function VirtualizedTree({
                 aria-level={node.depth + 1}
                 aria-expanded={node.isExpandable ? expanded : undefined}
                 aria-selected={virtualRow.index === activeIndex}
-                className={cx(classes.row, {
-                  [classes.activeRow]: virtualRow.index === activeIndex,
-                  [classes.added]: node.diffStatus === "added",
-                  [classes.deleted]: node.diffStatus === "deleted",
-                  [classes.changedValue]: changed,
-                  [classes.searchMatch]: searchResult?.matches.has(node.key) === true,
-                })}
+                className={cx(
+                  classes.row,
+                  virtualRow.index === activeIndex && classes.activeRow,
+                  node.diffStatus === "added" && classes.added,
+                  node.diffStatus === "deleted" && classes.deleted,
+                  changed && classes.changedValue,
+                  searchResult?.matches.has(node.key) === true && classes.searchMatch,
+                )}
                 style={{
                   transform: `translateY(${virtualRow.start}px)`,
                   paddingLeft: node.depth * TREE_NODE_INDENTATION,
@@ -325,7 +332,7 @@ export const VirtualizedTree = memo(function VirtualizedTree({
                       aria-label={`${expanded ? "Collapse" : "Expand"} ${node.label}`}
                       className={classes.spanButton}
                     >
-                      {expanded ? COLLAPSED_ICON : EXPANDED_ICON}
+                      {expanded ? EXPANDED_CHEVRON : COLLAPSED_CHEVRON}
                     </button>
                   )}
                 </span>

@@ -5,48 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { IconButton, IconButtonProps, Tooltip } from "@mui/material";
-import { makeStyles } from "tss-react/mui";
+import cx from "clsx";
 
-import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { IconButton, IconButtonProps, Tooltip } from "@digitalis/suite-base/ui";
 
-const useStyles = makeStyles()((theme) => ({
-  tooltip: {
-    marginTop: `${theme.spacing(0.5)} !important`,
-  },
-  iconButton: {
-    WebkitAppRegion: "no-drag",
-    // A rounded hover inset from the bar's edges rather than a full-height square.
-    borderRadius: 8,
-    fontSize: 24,
-    padding: theme.spacing(0.75),
-    margin: theme.spacing(0.5, 0.25),
-    // What a finger hits is larger than what is drawn
-    "@media (pointer: coarse)": {
-      "&::after": { content: '""', position: "absolute", inset: -6 },
-    },
-
-    "svg:not(.MuiSvgIcon-root)": {
-      fontSize: "1em",
-    },
-    "&:hover": {
-      backgroundColor: parseColor(theme.palette.appBar.text).alpha(0.08).toRgbString(),
-    },
-    "&.Mui-selected": {
-      backgroundColor: theme.palette.appBar.primary,
-    },
-    "&.Mui-disabled": {
-      color: "currentColor",
-      opacity: theme.palette.action.disabledOpacity,
-    },
-  },
-}));
+import classes from "./AppBarIconButton.module.css";
 
 type AppBarIconButtonProps = Omit<IconButtonProps, "title"> & { title?: React.ReactNode };
 
 export function AppBarIconButton(props: AppBarIconButtonProps): React.JSX.Element {
   const { title, className, children, color = "inherit", ...rest } = props;
-  const { classes, cx } = useStyles();
 
   return (
     <Tooltip

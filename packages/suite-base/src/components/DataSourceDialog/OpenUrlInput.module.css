@@ -1,0 +1,59 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.row {
+  @media (max-width:599.95px) {
+    flex-wrap: wrap;
+  }
+}
+
+.large {
+  & :global(.ui-InputBase) {
+    font-size: var(--font-reading);
+    padding-inline: 12px;
+  }
+
+  @media (min-width:600px) {
+    min-height: 44px;
+  }
+}
+
+.input {
+  flex: auto;
+  min-width: 0;
+
+  /* On a phone the buttons leave no room for the box: they go below it */
+  @media (max-width:599.95px) {
+    flex-basis: 100%;
+  }
+
+  /* Match the buttons' height, which the row stretches to */
+  & :global(.ui-InputBase) {
+    height: 100%;
+  }
+}
+
+.adornment {
+  gap: 4px;
+  max-width: 60%;
+}
+
+.topMatch {
+  min-width: 0;
+}
+
+.button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.help {
+  padding: 4px;
+}
+
+.helpTooltip {
+  max-width: 420px;
+}
+
+.code {
+  font-family: var(--font-mono);
+}

@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.buttonRow {
+  background-color: var(--background-paper);
+  padding: 8px 8px;
+}

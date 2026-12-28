@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.listItemButton {
+  height: 32px;
+  cursor: grab;
+
+  &:not(:hover) .dragIcon {
+    visibility: hidden;
+  }
+}
+
+.dragIcon {
+  cursor: grab;
+  margin-right: -8px;
+  color: var(--text-disabled);
+}
+
+.icon {
+  min-width: 24px;
+  color: var(--text-secondary);
+}
+
+.topicCount {
+  margin-inline: 8px;
+  white-space: nowrap;
+}
+
+.highlight {
+  background-color: transparent;
+  color: var(--primary);
+  font-weight: var(--weight-strong);
+}

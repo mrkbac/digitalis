@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.input {
+  font: inherit;
+  padding: 8px 16px;
+  padding-right: 56px;
+  flex-grow: 1;
+  overflow: hidden;
+
+  & :global(.ui-InputBase-input) {
+    padding: 0;
+  }
+}
+
+.listItem {
+  &:not(:hover) :global(.ui-ListItemSecondaryAction) {
+    visibility: hidden;
+  }
+
+  &:focus-within {
+    background-color: var(--action-selected);
+  }
+}

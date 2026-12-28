@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  /* Below the app bar */
+  .ui-Toasts {
+    position: fixed;
+    top: 50px;
+    right: 16px;
+    left: 16px;
+    /* Room for the shadow */
+    padding-bottom: 32px;
+    /* Scrolls when long ones don't fit */
+    max-height: calc(100vh - 82px);
+    overflow-y: auto;
+    scrollbar-width: none;
+    z-index: 1400;
+    display: flex;
+    /* The newest comes last, so that it doesn't push the others */
+    flex-direction: column-reverse;
+    gap: 8px;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  /* A sheet like every other one; only the icon has the color of the kind of message. */
+  .ui-Toast {
+    display: flex;
+    flex-shrink: 0;
+    gap: 6px;
+    align-items: center;
+    max-width: min(600px, 100%);
+    min-height: 40px;
+    padding: 4px 12px 4px 8px;
+    background-color: var(--background-menu);
+    border-radius: var(--radius-sheet);
+    box-shadow: var(--elevation-float);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: var(--font-base);
+    line-height: 1.43;
+    pointer-events: auto;
+    translate: 0 var(--toast-swipe-movement-y, 0);
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      translate var(--duration-base) var(--ease-out);
+
+    &[data-swiping] {
+      transition: none;
+    }
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+  }
+
+  .ui-Toast-message {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ui-Toast-icon {
+    flex: none;
+    color: var(--info);
+  }
+
+  .ui-Toast-default {
+    color: var(--text-secondary);
+  }
+
+  .ui-Toast-error {
+    color: var(--error);
+  }
+
+  .ui-Toast-success {
+    color: var(--success);
+  }
+
+  .ui-Toast-warning {
+    color: var(--warning);
+  }
+
+  .ui-Toast-close {
+    color: var(--text-secondary);
+  }
+}

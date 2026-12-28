@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.listItem {
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-block: 4px;
+}
+
+.listItemText {
+  display: flex;
+  flex-direction: row;
+  margin: 0;
+  gap: 8px;
+}
+
+.listItemIcon {
+  align-self: flex-start;
+  min-width: 24px;
+}

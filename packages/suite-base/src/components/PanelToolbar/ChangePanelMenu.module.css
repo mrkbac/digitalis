@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.paper {
+  background-color: var(--background-menu);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  animation: var(--animation-pop-in);
+  transform-origin: var(--transform-origin);
+  /* Add iOS momentum scrolling for iOS < 13.0 */
+  -webkit-overflow-scrolling: touch;
+}

@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.sourceName {
+  font: inherit;
+  font-size: var(--font-base);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: auto;
+  justify-content: center;
+  /* No vertical padding: the app bar centers this, and padding would make it taller than the bar */
+  padding: 0px 4px;
+  white-space: nowrap;
+  min-width: 0;
+
+  /* What a finger hits is larger than what is drawn */
+  @media (pointer: coarse) {
+    & :global(.ui-IconButton)::after {
+      content: "";
+      position: absolute;
+      inset: -8px;
+    }
+  }
+}
+
+.textTruncate {
+  font: inherit;
+  font-weight: var(--weight-medium);
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  padding: 2px 4px;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--action-hover);
+  }
+}

@@ -5,15 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import VolumeOffIcon from "@mui/icons-material/VolumeOff";
-import { Typography } from "@mui/material";
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { Immutable, RenderState, SettingsTreeAction } from "@digitalis/suite";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import { useStyles } from "@digitalis/suite-base/panels/Indicator/Indicator.style";
+import classes from "@digitalis/suite-base/panels/Indicator/Indicator.module.css";
 import {
   DEFAULT_CONFIG,
   DEFAULT_FALLBACK_COLOR,
@@ -25,7 +23,10 @@ import {
 import { useReplacePathDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Typography } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { getContrastText } from "@digitalis/theme";
+import { MuteIcon } from "@digitalis/theme/src/icons";
 
 import {
   AlertSnapshot,
@@ -199,24 +200,18 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
   }, []);
 
   const bulbColor = matchingRule?.color ?? fallbackColor ?? DEFAULT_FALLBACK_COLOR;
-  const {
-    classes,
-    theme: {
-      palette: { augmentColor },
-    },
-  } = useStyles({ style, backgroundColor: bulbColor });
-
   const label = matchingRule?.label ?? fallbackLabel;
   const textColor = useMemo(() => {
-    return style === "background"
-      ? augmentColor({ color: { main: bulbColor } }).contrastText
-      : bulbColor;
-  }, [style, bulbColor, augmentColor]);
+    return style === "background" ? getContrastText(bulbColor) : bulbColor;
+  }, [style, bulbColor]);
 
   return (
     <ThemeProvider isDark={colorScheme === "dark"}>
       <Stack fullHeight position="relative">
-        <Stack className={classes.indicatorStack}>
+        <Stack
+          className={classes.indicatorStack}
+          style={style === "background" ? { backgroundColor: bulbColor } : undefined}
+        >
           {style === "bulb" && <Bulb label={label} bulbColor={bulbColor} />}
           {style === "background" && <Background label={label} textColor={textColor} />}
         </Stack>
@@ -227,7 +222,7 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
             onClick={toggleMuted}
             aria-pressed={alertsMuted}
           >
-            {alertsMuted ? <VolumeOffIcon fontSize="small" /> : undefined}
+            {alertsMuted ? <MuteIcon fontSize="small" /> : undefined}
           </PanelIconButton>
         )}
       </Stack>
@@ -236,11 +231,13 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
 }
 
 const Bulb = memo(({ label, bulbColor }: { label: string; bulbColor: string }) => {
-  const { classes } = useStyles({ backgroundColor: bulbColor });
-
   return (
     <Stack className={classes.stack}>
-      <div className={classes.bulb} data-testid="bulb-indicator" />
+      <div
+        className={classes.bulb}
+        style={{ backgroundColor: bulbColor, color: bulbColor }}
+        data-testid="bulb-indicator"
+      />
       <Typography className={classes.typography}>{label}</Typography>
     </Stack>
   );
@@ -248,8 +245,6 @@ const Bulb = memo(({ label, bulbColor }: { label: string; bulbColor: string }) =
 Bulb.displayName = "Bulb";
 
 const Background = memo(({ label, textColor }: { label: string; textColor: string }) => {
-  const { classes } = useStyles({});
-
   return (
     <Stack className={classes.stack} testId="background-indicator">
       <Typography className={classes.typography} style={{ color: textColor }}>

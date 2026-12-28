@@ -1,0 +1,180 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.editor {
+  /* The editable area fills the panel, so a click anywhere below the text focuses it. */
+  display: flex;
+  flex: auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  background-color: var(--background-default);
+
+  & :global(.ProseMirror) {
+    flex: 1 0 auto;
+    padding: 8px 12px;
+    outline: none;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    /* Picked in the settings */
+    font-size: var(--notes-font-size, var(--font-base));
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+
+    & > :first-of-type {
+      margin-top: 0;
+    }
+
+    & p {
+      margin: 4px 0;
+    }
+
+    & h1,
+    & h2,
+    & h3,
+    & h4,
+    & h5,
+    & h6 {
+      margin: 12px 0 4px;
+      font-weight: var(--weight-strong);
+      font-size: 1em;
+      line-height: 1.25;
+    }
+
+    & h1 {
+      font-size: 2em;
+    }
+
+    & h2 {
+      font-size: 1.6em;
+    }
+
+    & h3 {
+      font-size: 1.35em;
+    }
+
+    & h4 {
+      font-size: 1.15em;
+    }
+
+    & ul,
+    & ol {
+      margin: 4px 0;
+      padding-left: 1.5em;
+    }
+
+    & li > p {
+      margin: 0;
+    }
+
+    & ul[data-type="taskList"] {
+      padding-left: 0.25em;
+      list-style: none;
+    }
+
+    & ul[data-type="taskList"] > li {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5em;
+    }
+
+    & ul[data-type="taskList"] > li > label {
+      flex: none;
+      user-select: none;
+    }
+
+    & ul[data-type="taskList"] > li > label input {
+      height: 1.5em;
+      margin: 0;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    & ul[data-type="taskList"] > li > div {
+      flex: auto;
+      min-width: 0;
+    }
+
+    & ul[data-type="taskList"] > li[data-checked="true"] > div {
+      color: var(--text-secondary);
+      text-decoration: line-through;
+    }
+
+    & a {
+      color: inherit;
+    }
+
+    & a[href^="#t="] {
+      font-family: var(--font-mono);
+      text-decoration: none;
+    }
+
+    & code {
+      padding: 0.1em 0.3em;
+      border-radius: var(--radius-control);
+      background-color: var(--action-hover);
+      font-family: var(--font-mono);
+      font-size: 1em;
+    }
+
+    & pre {
+      margin: 8px 0;
+      padding: 8px;
+      overflow-x: auto;
+      border-radius: var(--radius-control);
+      background-color: var(--action-hover);
+
+      & code {
+        padding: 0;
+        background-color: transparent;
+      }
+    }
+
+    & blockquote {
+      margin: 8px 0;
+      padding-left: 12px;
+      border-left: 3px solid var(--divider);
+      color: var(--text-secondary);
+    }
+
+    & hr {
+      margin: 16px 0;
+      border: none;
+      border-top: 1px solid var(--divider);
+    }
+
+    & table {
+      width: 100%;
+      margin: 8px 0;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    & th,
+    & td {
+      padding: 4px 8px;
+      border: 1px solid var(--divider);
+      vertical-align: top;
+
+      & > p {
+        margin: 0;
+      }
+    }
+
+    & th {
+      background-color: var(--action-hover);
+      font-weight: var(--weight-strong);
+    }
+
+    & :global(.selectedCell) {
+      background-color: color-mix(in srgb, var(--primary) 15%, transparent);
+    }
+
+    & p:global(.is-editor-empty):first-of-type::before {
+      content: attr(data-placeholder);
+      float: left;
+      height: 0;
+      color: var(--text-disabled);
+      pointer-events: none;
+    }
+  }
+}

@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Container, MenuItem, Select, Typography } from "@mui/material";
 import {
   ExpandedState,
   PaginationState,
@@ -24,15 +23,17 @@ import {
   CellContext,
   Row,
 } from "@tanstack/react-table";
+import cx from "clsx";
 import memoizeWeak from "memoize-weak";
 import React from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { MenuItem, Select, Typography } from "@digitalis/suite-base/ui";
 
+import classes from "./Table.module.css";
 import TableCell from "./TableCell";
 import { TABLE_BUTTONS } from "./buttons";
 import { setTableRows } from "./pressedCell";
@@ -62,77 +63,6 @@ function isTypedArray(value: unknown): value is TypedArray {
     value instanceof Float64Array
   );
 }
-
-const useStyles = makeStyles<void, "tableData" | "tableHeader">()((theme, _params, classes) => ({
-  table: {
-    border: "none",
-    width: "100%",
-    borderCollapse: "collapse",
-    borderSpacing: 0,
-    fontVariantNumeric: "tabular-nums",
-  },
-  tableRow: {
-    svg: { opacity: 0.6 },
-
-    "&:nth-of-type(even)": {
-      backgroundColor: theme.palette.action.hover,
-    },
-    "&:hover": {
-      backgroundColor: theme.palette.action.focus,
-
-      [`.${classes.tableData}`]: {
-        backgroundColor: theme.palette.action.hover,
-        cursor: "pointer",
-      },
-      svg: { opacity: 0.8 },
-    },
-
-    [`.${classes.tableHeader}:first-of-type`]: {
-      paddingTop: theme.spacing(0.5),
-      paddingBottom: theme.spacing(0.5),
-    },
-  },
-  tableData: {
-    border: `1px solid ${theme.palette.divider}`,
-    lineHeight: "1.3em",
-    padding: `${theme.spacing(0.5)} !important`,
-    verticalAlign: "top",
-  },
-  tableHeader: {
-    color: theme.palette.text.primary,
-    verticalAlign: "top",
-    border: `1px solid ${theme.palette.divider}`,
-    lineHeight: "1.3em",
-    borderLeftColor: "transparent",
-    borderRightColor: "transparent",
-    padding: theme.spacing(0.5),
-    fontWeight: "bold !important",
-    cursor: "pointer",
-    width: "auto",
-    textAlign: "left",
-
-    "&#expander": { width: 28 },
-  },
-  sortAsc: {
-    borderBottomColor: theme.palette.primary.main,
-  },
-  sortDesc: {
-    borderTopColor: theme.palette.primary.main,
-  },
-  iconButton: {
-    margin: theme.spacing(-0.5),
-
-    "&:hover": {
-      backgroundColor: "transparent",
-    },
-  },
-  textContent: {
-    maxWidth: "75vw",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-}));
 
 const columnHelper = createColumnHelper<TableFeatures, CellValue>();
 
@@ -164,7 +94,6 @@ const ExpandButton = React.memo(function ExpandButton(props: {
   rowIndex: number;
   onClick: () => void;
 }) {
-  const { classes } = useStyles();
   const button = props.isExpanded ? TABLE_BUTTONS.collapseCell : TABLE_BUTTONS.expandRow;
   const Icon = button.icon;
   return (
@@ -230,7 +159,7 @@ const Pagination = React.memo(function Pagination(props: {
 }) {
   const { onPageSizeChange } = props;
   return (
-    <Container maxWidth="xs" disableGutters>
+    <div className={classes.pagination}>
       <Stack
         direction="row"
         flexWrap="wrap"
@@ -290,7 +219,7 @@ const Pagination = React.memo(function Pagination(props: {
           ))}
         </Select>
       </Stack>
-    </Container>
+    </div>
   );
 });
 
@@ -328,8 +257,6 @@ function getColumnsFromObject(val: CellValue, accessorPath: string) {
 }
 
 function TextCellContent(props: { value: string }): React.JSX.Element {
-  const { classes } = useStyles();
-
   return <div className={classes.textContent}>{props.value}</div>;
 }
 
@@ -341,7 +268,6 @@ export default function Table({
   accessorPath: string;
 }): React.JSX.Element {
   const isNested = accessorPath.length > 0;
-  const { classes, cx } = useStyles();
 
   const columns = React.useMemo(() => {
     if (
@@ -464,10 +390,11 @@ export default function Table({
                   const numberLength = numberLengths.get(column.id);
                   return (
                     <th
-                      className={cx(classes.tableHeader, {
-                        [classes.sortAsc]: column.getIsSorted() === "asc",
-                        [classes.sortDesc]: column.getIsSorted() === "desc",
-                      })}
+                      className={cx(
+                        classes.tableHeader,
+                        column.getIsSorted() === "asc" && classes.sortAsc,
+                        column.getIsSorted() === "desc" && classes.sortDesc,
+                      )}
                       id={column.id}
                       style={
                         numberLength != undefined
@@ -502,7 +429,7 @@ export default function Table({
           })}
         </tbody>
       </table>
-      {!isNested && (
+      {!isNested && rowCount > PAGE_SIZES[0]! && (
         <Pagination
           pageIndex={table.state.pagination.pageIndex}
           pageCount={table.getPageOptions().length}

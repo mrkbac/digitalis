@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  flex: none;
+  background-color: var(--grey-300);
+}

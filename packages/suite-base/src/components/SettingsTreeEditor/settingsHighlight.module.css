@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* Used by the field and node rows. */
+.highlighted {
+  border-radius: var(--radius-control);
+  animation: highlight calc(4 * var(--duration-slow)) ease-in-out 4;
+}
+
+@keyframes highlight {
+  0%, 100% { background-color: transparent; }
+      50% { background-color: color-mix(in srgb, var(--primary) 25%, transparent); box-shadow: inset 2px 0 var(--primary); }
+}

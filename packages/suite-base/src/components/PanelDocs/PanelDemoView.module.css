@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.figure {
+  margin: 0;
+}
+
+.frame {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-control);
+}
+
+.failed {
+  padding: 16px;
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.credit {
+  margin-left: auto;
+}

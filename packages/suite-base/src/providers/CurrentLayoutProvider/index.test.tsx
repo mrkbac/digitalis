@@ -9,7 +9,6 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { SnackbarProvider, useSnackbar } from "notistack";
 import { useEffect } from "react";
 import type { Mock } from "vitest";
 
@@ -45,6 +44,7 @@ import {
 } from "@digitalis/suite-base/services/layoutHistoryStorage";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
 // Each test starts without a saved layout history.
 vi.mock("@digitalis/suite-base/services/layoutHistoryStorage", () => ({
@@ -53,12 +53,7 @@ vi.mock("@digitalis/suite-base/services/layoutHistoryStorage", () => ({
   deleteLayoutHistory: vi.fn(async () => {}),
 }));
 
-vi.mock("notistack", async () => ({
-  ...(await vi.importActual("notistack")),
-  useSnackbar: vi.fn().mockReturnValue({
-    enqueueSnackbar: vi.fn(),
-  }),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 const TEST_LAYOUT: LayoutData = {
   layout: { panels: ["ExamplePanel!1"] },
@@ -154,16 +149,14 @@ function renderTest({
               appParameters: mockAppParameters,
             }}
           >
-            <SnackbarProvider>
-              <LayoutManagerContext.Provider value={mockLayoutManager}>
-                <UserProfileStorageContext.Provider value={mockUserProfile}>
-                  <CurrentLayoutProvider>
-                    {children}
-                    {siblings}
-                  </CurrentLayoutProvider>
-                </UserProfileStorageContext.Provider>
-              </LayoutManagerContext.Provider>
-            </SnackbarProvider>
+            <LayoutManagerContext.Provider value={mockLayoutManager}>
+              <UserProfileStorageContext.Provider value={mockUserProfile}>
+                <CurrentLayoutProvider>
+                  {children}
+                  {siblings}
+                </CurrentLayoutProvider>
+              </UserProfileStorageContext.Provider>
+            </LayoutManagerContext.Provider>
           </SharedRootContext.Provider>
         );
       },
@@ -1044,9 +1037,7 @@ describe("CurrentLayoutProvider", () => {
       await result.current.childMounted;
     });
 
-    const { enqueueSnackbar } = useSnackbar();
-
-    expect(enqueueSnackbar).toHaveBeenCalledWith(
+    expect(showToast).toHaveBeenCalledWith(
       `The layout '${mockAppParameters.defaultLayout}' specified in the app parameters does not exist.`,
       { variant: "warning" },
     );

@@ -5,17 +5,17 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddIcon from "@mui/icons-material/Add";
-import { Button, ButtonGroup, Stack } from "@mui/material";
+import cx from "clsx";
 import React, { MouseEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import Stack from "@digitalis/suite-base/components/Stack";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
-import useStyles from "@digitalis/suite-base/panels/StateTransitions/PathLegend.style";
+import classes from "@digitalis/suite-base/panels/StateTransitions/PathLegend.module.css";
 import { STATE_TRANSITIONS_BUTTONS } from "@digitalis/suite-base/panels/StateTransitions/buttons";
 import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
 import {
@@ -32,6 +32,9 @@ import {
   StateTransitionPath,
 } from "@digitalis/suite-base/panels/StateTransitions/types";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { Button, ButtonGroup } from "@digitalis/suite-base/ui";
+import { useTheme, iconSize } from "@digitalis/theme";
+import { AddIcon } from "@digitalis/theme/src/icons";
 
 /** The series label; dragging it copies the series onto another panel. */
 function SeriesButton({
@@ -45,7 +48,6 @@ function SeriesButton({
   onClick: (index: number) => void;
 }>): React.JSX.Element {
   const { t } = useTranslation("stateTransitions");
-  const { classes, cx } = useStyles();
   const { dragRef, isDragging } = useSeriesDrag(path?.value);
   return (
     <Button
@@ -53,9 +55,9 @@ function SeriesButton({
       component="div"
       ref={dragRef}
       title={dragRef ? t("dragSeriesHint") : undefined}
-      className={cx({ [classes.dragging]: isDragging })}
+      className={cx(isDragging && classes.dragging)}
       data-testid={`edit-topic-button-${index}`}
-      endIcon={path == undefined && <AddIcon style={{ fontSize: 16 }} />}
+      startIcon={path == undefined && <AddIcon style={{ fontSize: iconSize.base }} />}
       onClick={() => {
         onClick(index);
       }}
@@ -73,7 +75,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
   // A phone's playback bar doesn't show it
   const narrow = useNarrowWindow();
   const { openPanelSettings } = useWorkspaceActions();
-  const { classes, theme } = useStyles();
+  const theme = useTheme();
   const deleteTitle = usePanelButtonTitle(STATE_TRANSITIONS_BUTTONS.deleteSeries);
   const playbackBarTitle = usePanelButtonTitle(STATE_TRANSITIONS_BUTTONS.playbackBar);
   const PlaybackBarIcon = STATE_TRANSITIONS_BUTTONS.playbackBar.icon;
@@ -130,7 +132,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
             <ButtonGroup
               size="small"
               color="inherit"
-              variant="contained"
+              variant="text"
               className={classes.buttonGroup}
             >
               <SeriesButton
@@ -164,7 +166,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                 >
                   <PlaybackBarIcon
                     color={path.onPlaybackBar === true ? "primary" : "inherit"}
-                    style={{ fontSize: 12 }}
+                    style={{ fontSize: iconSize.small }}
                   />
                 </Button>
               )}
@@ -179,7 +181,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                     handleDeletePath(event, index);
                   }}
                 >
-                  <DeleteIcon style={{ fontSize: 12 }} />
+                  <DeleteIcon style={{ fontSize: iconSize.small }} />
                 </Button>
               )}
             </ButtonGroup>

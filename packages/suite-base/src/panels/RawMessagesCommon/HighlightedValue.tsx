@@ -14,15 +14,13 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import cx from "clsx";
 import { Fragment } from "react";
 
 import MaybeCollapsedValue from "@digitalis/suite-base/panels/RawMessagesCommon/MaybeCollapsedValue";
 import { diffArrow } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
-import { useStylesDiffSpan } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
-import {
-  diffLabels,
-  PropsHighlightedValue,
-} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import classes from "@digitalis/suite-base/panels/RawMessagesCommon/index.StylesDiffSpan.module.css";
+import { PropsHighlightedValue } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 
 /** Splits a number at its decimal point so stacked numbers line up on it; undefined otherwise. */
 function splitAtDecimal(text: string): [string, string] | undefined {
@@ -34,7 +32,6 @@ function splitAtDecimal(text: string): [string, string] | undefined {
 }
 
 export default function HighlightedValue({ itemLabel }: PropsHighlightedValue): React.JSX.Element {
-  const { classes, cx } = useStylesDiffSpan();
   // react-json-tree's valueRenderer only gets called for primitives, so diff before/after values must be at same level by the time it gets to the tree
   const splitItemLabel = itemLabel.length > 0 ? itemLabel.split(diffArrow) : [];
   const itemLabelContainsChange = splitItemLabel.length === 2;
@@ -47,7 +44,7 @@ export default function HighlightedValue({ itemLabel }: PropsHighlightedValue): 
     const aligned = numbers.every((parts) => parts != undefined);
 
     return (
-      <span className={classes.root} style={{ color: diffLabels.CHANGED.color }}>
+      <span className={cx(classes.root, classes.changed)}>
         <span className={classes.stacked}>
           {lines.map((text, index) => {
             const lineClass = index === 0 ? classes.before : undefined;

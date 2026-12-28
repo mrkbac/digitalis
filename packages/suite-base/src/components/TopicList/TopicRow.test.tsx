@@ -166,7 +166,9 @@ describe("TopicRow topic name", () => {
 
     // Then
     const name = screen.getByText(
-      (_content, element) => element?.tagName === "P" && element.textContent.startsWith("/camera"),
+      (_content, element) =>
+        element?.classList.contains("ui-Typography") === true &&
+        element.textContent.startsWith("/camera"),
     );
     expect(
       [...name.querySelectorAll<HTMLElement>("span[style]")].map((el) => el.textContent),

@@ -1,0 +1,330 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    padding: 9px;
+    border-radius: 50%;
+    color: var(--text-secondary);
+    vertical-align: middle;
+    user-select: none;
+
+    --toggle-color: var(--primary);
+
+    &.ui-disabled {
+      color: var(--action-disabled);
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--primary);
+      outline-offset: -4px;
+    }
+  }
+
+  .ui-Toggle-secondary {
+    --toggle-color: var(--secondary);
+  }
+
+  .ui-Toggle-error {
+    --toggle-color: var(--error);
+  }
+
+  .ui-Toggle-warning {
+    --toggle-color: var(--warning);
+  }
+
+  .ui-Toggle-info {
+    --toggle-color: var(--info);
+  }
+
+  .ui-Toggle-success {
+    --toggle-color: var(--success);
+  }
+
+  .ui-Toggle-input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: inherit;
+
+    .ui-Toggle:not(.ui-disabled) > & {
+      cursor: pointer;
+    }
+  }
+
+  .ui-Toggle-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    fill: currentcolor;
+    font-size: var(--icon-large);
+
+    .ui-Toggle-small & {
+      font-size: var(--icon-base);
+    }
+  }
+
+  .ui-Toggle-off,
+  .ui-Toggle-on {
+    display: inline-flex;
+  }
+
+  .ui-Toggle-on {
+    display: none;
+  }
+
+  .ui-Toggle:not(.ui-disabled):has(> :is(:checked, :indeterminate)) {
+    color: var(--toggle-color);
+  }
+
+  .ui-Toggle-input:is(:checked, :indeterminate) ~ .ui-Toggle-off {
+    display: none;
+  }
+
+  .ui-Toggle-input:is(:checked, :indeterminate) ~ .ui-Toggle-on {
+    display: inline-flex;
+  }
+
+  .ui-RadioGroup {
+    display: flex;
+    flex-flow: column wrap;
+  }
+
+  .ui-Radio-dot {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: currentcolor;
+    scale: 0;
+    transition: scale var(--duration-quick) var(--ease-out);
+
+    :checked ~ & {
+      scale: 1;
+    }
+  }
+
+  .ui-Switch {
+    z-index: 0;
+    width: 58px;
+    height: 38px;
+    padding: 12px;
+    border-radius: 0;
+  }
+
+  .ui-Switch-track {
+    width: 100%;
+    height: 100%;
+    border-radius: 7px;
+    background-color: var(--text-primary);
+    opacity: 0.34;
+    transition:
+      opacity var(--duration-quick) var(--ease-in-out),
+      background-color var(--duration-quick) var(--ease-in-out);
+
+    :checked ~ & {
+      background-color: var(--toggle-color);
+      opacity: 0.5;
+    }
+
+    .ui-disabled > & {
+      opacity: 0.16;
+    }
+  }
+
+  .ui-Switch-thumb {
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: var(--switch-thumb);
+    box-shadow: var(--elevation-raised);
+    transition: translate var(--duration-quick) var(--ease-in-out);
+
+    :checked ~ & {
+      background-color: var(--toggle-color);
+      translate: 20px 0;
+    }
+  }
+
+  .ui-Switch.ui-Toggle-small {
+    width: 40px;
+    height: 24px;
+    padding: 7px;
+
+    .ui-Switch-thumb {
+      top: 4px;
+      left: 4px;
+      width: 16px;
+      height: 16px;
+    }
+
+    :checked ~ .ui-Switch-thumb {
+      translate: 16px 0;
+    }
+  }
+
+  .ui-Slider {
+    display: inline-block;
+    position: relative;
+    box-sizing: content-box;
+    width: 100%;
+    color: var(--primary);
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &.ui-disabled {
+      color: var(--grey-400);
+      pointer-events: none;
+      cursor: default;
+    }
+  }
+
+  .ui-Slider-marked {
+    margin-bottom: 20px;
+  }
+
+  .ui-Slider-control {
+    user-select: none;
+    padding: 13px 0;
+
+    @media (pointer: coarse) {
+      padding: 20px 0;
+    }
+  }
+
+  .ui-Slider-rail {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    border-radius: 12px;
+
+    /* Only the part up to the thumb is in the accent color */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background-color: var(--text-disabled);
+      opacity: 0.6;
+    }
+
+    .ui-Slider-small & {
+      height: 2px;
+    }
+
+    /* Where the system picks the colors, only borders show */
+    @media (forced-colors: active) {
+      outline: 1px solid;
+    }
+  }
+
+  .ui-Slider-track {
+    border-radius: inherit;
+    background-color: currentcolor;
+  }
+
+  .ui-Slider-mark {
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 2px;
+    border-radius: 1px;
+    background-color: currentcolor;
+    transform: translate(-1px, -50%);
+
+    &.ui-active {
+      background-color: var(--background-paper);
+      opacity: 0.8;
+    }
+  }
+
+  .ui-Slider-markLabel {
+    position: absolute;
+    top: 17px;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum", "calt" 0;
+    font-size: var(--font-base);
+    line-height: 16px;
+    white-space: nowrap;
+    transform: translateX(-50%);
+
+    &.ui-active {
+      color: var(--text-primary);
+    }
+
+    @media (pointer: coarse) {
+      top: 20px;
+    }
+  }
+
+  .ui-Slider-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: currentcolor;
+    transition: box-shadow var(--duration-quick) var(--ease-in-out);
+
+    @media (forced-colors: active) {
+      border: 2px solid;
+    }
+
+    .ui-Slider-small & {
+      width: 12px;
+      height: 12px;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        box-shadow: 0 0 0 8px color-mix(in srgb, currentcolor 16%, transparent);
+      }
+    }
+
+    &:has(:focus-visible) {
+      box-shadow: 0 0 0 8px color-mix(in srgb, currentcolor 16%, transparent);
+    }
+
+    &[data-dragging] {
+      box-shadow: 0 0 0 14px color-mix(in srgb, currentcolor 16%, transparent);
+    }
+  }
+
+  .ui-Slider-valueLabel {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    padding: 4px 8px;
+    border-radius: 2px;
+    background-color: var(--text-primary);
+    color: var(--background-paper);
+    font-family: var(--font-sans);
+    font-weight: var(--weight-medium);
+    font-size: var(--font-small);
+    line-height: 16px;
+    white-space: nowrap;
+    pointer-events: none;
+    transform-origin: bottom center;
+    translate: -50% 0;
+    scale: 0;
+    transition: scale var(--duration-quick) var(--ease-in-out);
+
+    .ui-Slider-thumb:is(:hover, [data-dragging], :has(:focus-visible)) > & {
+      scale: 1;
+    }
+  }
+}

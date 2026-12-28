@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { enqueueSnackbar } from "notistack";
 import { useCallback } from "react";
 
 import { useMountedState } from "@digitalis/hooks";
@@ -14,6 +13,7 @@ import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToa
 import { useLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import { Namespace } from "@digitalis/suite-base/types";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
 import {
   decodeLayoutTrust,
@@ -69,14 +69,14 @@ export function useLayoutTransfer(): UseLayoutTransfer {
       try {
         parsedState = JSON.parse(content);
       } catch (err: unknown) {
-        enqueueSnackbar(`${file.name} is not a valid layout: ${toError(err).message}`, {
+        showToast(`${file.name} is not a valid layout: ${toError(err).message}`, {
           variant: "error",
         });
         return;
       }
 
       if (typeof parsedState !== "object" || !parsedState) {
-        enqueueSnackbar(`${file.name} is not a valid layout`, { variant: "error" });
+        showToast(`${file.name} is not a valid layout`, { variant: "error" });
         return;
       }
 
@@ -85,7 +85,7 @@ export function useLayoutTransfer(): UseLayoutTransfer {
         parsedLayout = validateLayoutData(parsedState);
       } catch (err: unknown) {
         const errorMessage = err instanceof Error ? err.message : String(err);
-        enqueueSnackbar(`${file.name} is not a valid layout: ${errorMessage}`, {
+        showToast(`${file.name} is not a valid layout: ${errorMessage}`, {
           variant: "error",
         });
         return;

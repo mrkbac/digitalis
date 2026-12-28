@@ -117,6 +117,7 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         pauseFrame: expect.any(Function),
         getBatchIterator: expect.any(Function),
         getInspectionIterator: expect.any(Function),
+        getLastMessages: expect.any(Function),
         getMessageAtTime: expect.any(Function),
       },
       {
@@ -148,6 +149,7 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         pauseFrame: expect.any(Function),
         getBatchIterator: expect.any(Function),
         getInspectionIterator: expect.any(Function),
+        getLastMessages: expect.any(Function),
         getMessageAtTime: expect.any(Function),
       },
     ]);

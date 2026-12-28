@@ -14,8 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Button, Fade, Tooltip, buttonClasses } from "@mui/material";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import React, {
   MouseEvent,
@@ -28,7 +28,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { debouncePromise } from "@digitalis/den/async";
 import { useLatest, useMountedState } from "@digitalis/hooks";
@@ -45,8 +44,10 @@ import usePanning from "@digitalis/suite-base/panels/Plot/hooks/usePanning";
 import useRenderer from "@digitalis/suite-base/panels/Plot/hooks/useRenderer";
 import type { ChartScales } from "@digitalis/suite-base/panels/Plot/types";
 import type { Bounds1D } from "@digitalis/suite-base/types/Bounds";
+import { Tooltip } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { useTheme } from "@digitalis/theme";
 
 import { ChartUpdater } from "./ChartUpdater";
 import HoverBar from "./HoverBar";
@@ -54,47 +55,9 @@ import TimeBasedChartTooltipContent, {
   TimeBasedChartTooltipData,
 } from "./TimeBasedChartTooltipContent";
 import { VerticalBarWrapper } from "./VerticalBarWrapper";
+import classes from "./index.module.css";
 import type { ChartDatasets } from "./types";
 import useDownsample from "./useDownsampler";
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "relative",
-  },
-  resetZoomButton: {
-    pointerEvents: "none",
-    position: "sticky",
-    display: "flex",
-    justifyContent: "flex-end",
-    paddingInline: theme.spacing(1),
-    right: 0,
-    left: 0,
-    bottom: 0,
-    width: "100%",
-
-    [`.${buttonClasses.root}`]: {
-      pointerEvents: "auto",
-    },
-  },
-  tooltip: {
-    maxWidth: "none",
-  },
-  bar: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 1,
-    marginLeft: -1,
-    display: "block",
-  },
-  playbackBar: {
-    backgroundColor: "#aaa",
-  },
-  chart: {
-    position: "relative",
-    cursor: "crosshair",
-  },
-}));
 
 const selectGlobalBounds = (store: TimelineInteractionStateStore) => store.globalBounds;
 const selectSetGlobalBounds = (store: TimelineInteractionStateStore) => store.setGlobalBounds;
@@ -109,7 +72,8 @@ export type Props = {
   maxY?: number;
   xAxisLabel?: string;
   annotations?: AnnotationOptions[];
-  resetButtonPaddingBottom?: number;
+  /** Gets the function that resets the view while there is something to reset, else undefined. */
+  onResetChange?: (reset: (() => void) | undefined) => void;
   isSynced?: boolean;
   /** `x` is the clicked time in seconds since the start */
   onClick?: (x: number) => void;
@@ -138,10 +102,10 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     datasets: sourceDatasets,
     height,
     isSynced = false,
+    onResetChange,
     maxY,
     minY,
     onClick,
-    resetButtonPaddingBottom = 4,
     width,
     xAxisLabel = "",
   } = props;
@@ -156,7 +120,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     view,
   );
 
-  const { classes, cx, theme } = useStyles();
+  const theme = useTheme();
   const componentId = useMemo(() => randomUUID(), []);
   const isMounted = useMountedState();
   const [canvasContainer, setCanvasContainer] = useState<HTMLDivElement | null>(null);
@@ -487,6 +451,10 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     return isSynced ? syncedGlobalBounds?.userInteraction === true : hasUserPannedOrZoomed;
   }, [syncedGlobalBounds?.userInteraction, hasUserPannedOrZoomed, isSynced]);
 
+  useEffect(() => {
+    onResetChange?.(showReset ? onResetZoom : undefined);
+  }, [onResetChange, onResetZoom, showReset]);
+
   const isTooltipShown = activeTooltip != undefined;
   const playbackBarClass = cx(classes.bar, classes.playbackBar);
   // A playback tick moves only the playback bar, which reads the time from context. Everything
@@ -503,8 +471,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
           title={tooltipContent ?? <></>}
           disableInteractive
           followCursor
-          slots={{ transition: Fade }}
-          slotProps={{ transition: { timeout: 0 } }}
+          instant
         >
           <Stack direction="row" style={{ width }}>
             {/* minHeight: the playback and hover bars span the whole chart when it's taller than the
@@ -513,7 +480,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
               <HoverBar componentId={componentId} isPlaybackSeconds scales={scales}>
                 <div
                   className={classes.bar}
-                  style={{ backgroundColor: theme.palette.warning.main }}
+                  style={{ backgroundColor: theme.palette.time.hover }}
                 />
               </HoverBar>
               <PlaybackBar scales={scales} className={playbackBarClass} />
@@ -527,33 +494,12 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
                 onMouseOut={onMouseOut}
                 onWheel={onWheel}
               />
-
-              {showReset && (
-                <div
-                  className={classes.resetZoomButton}
-                  style={{ paddingBottom: theme.spacing(resetButtonPaddingBottom) }}
-                >
-                  <Button
-                    variant="contained"
-                    color="inherit"
-                    title="(shortcut: double-click)"
-                    onClick={onResetZoom}
-                  >
-                    Reset view
-                  </Button>
-                </div>
-              )}
             </div>
           </Stack>
         </Tooltip>
       </Stack>
     ),
     [
-      classes.bar,
-      classes.chart,
-      classes.resetZoomButton,
-      classes.root,
-      classes.tooltip,
       componentId,
       height,
       isTooltipShown,
@@ -563,9 +509,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
       onResetZoom,
       onWheel,
       playbackBarClass,
-      resetButtonPaddingBottom,
       scales,
-      showReset,
       theme,
       tooltipContent,
       width,

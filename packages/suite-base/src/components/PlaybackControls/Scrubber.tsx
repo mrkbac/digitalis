@@ -12,11 +12,9 @@ import {
   fromSec,
   Time,
 } from "@foxglove/rostime";
-import { Fade, PopperProps, Tooltip } from "@mui/material";
+import cx from "clsx";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
-import { useLatest } from "@digitalis/hooks";
 import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
 import { CompareTimelineOverlay } from "@digitalis/suite-base/components/Compare/CompareTimelineOverlay";
 import {
@@ -26,6 +24,7 @@ import {
 import {
   MessagePipelineContext,
   useMessagePipeline,
+  useMessagePipelineGetter,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
@@ -41,6 +40,7 @@ import {
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { Tooltip } from "@digitalis/suite-base/ui";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
@@ -51,6 +51,7 @@ import { usePinnedState } from "./PinnedState/usePinnedState";
 import PlaybackBarHoverTicks from "./PlaybackBarHoverTicks";
 import { PlaybackControlsTooltipContent } from "./PlaybackControlsTooltipContent";
 import { ProgressPlot } from "./ProgressPlot";
+import classes from "./Scrubber.module.css";
 import Slider, { HoverOverEvent } from "./Slider";
 import { TrimRangeOverlay } from "./TrimRange";
 import { useScrubPreview } from "./useScrubPreview";
@@ -60,30 +61,7 @@ const StateTrack = lazy(async () => ({
   default: (await import("./PinnedState/StateTrack")).StateTrack,
 }));
 
-type PopperInstance = PopperProps["popperRef"] extends React.Ref<infer T> | undefined ? T : never;
-
-const useStyles = makeStyles()((theme) => ({
-  marker: {
-    backgroundColor: theme.palette.text.primary,
-    position: "absolute",
-    top: "calc(50% - 8px)",
-    left: "100%",
-    height: 16,
-    borderRadius: 1,
-    width: 2,
-    transform: "translate(-50%, 0)",
-  },
-  track: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 6,
-    backgroundColor: theme.palette.action.focus,
-  },
-  trackDisabled: {
-    opacity: theme.palette.action.disabledOpacity,
-  },
-}));
+const selectHasStartTime = (ctx: MessagePipelineContext) => selectStartTime(ctx) != undefined;
 
 const selectRanges = (ctx: MessagePipelineContext) =>
   ctx.playerState.progress.fullyLoadedFractionRanges;
@@ -96,6 +74,8 @@ type PlayheadSliderProps = {
   onHoverOver: (event: HoverOverEvent) => void;
   onHoverOut: () => void;
   onChange: (fraction: number) => void;
+  /** Fills the track up to the playhead; it would cover the colors of a pinned state */
+  hasPlayedFill: boolean;
 };
 
 /**
@@ -103,7 +83,7 @@ type PlayheadSliderProps = {
  * the playhead and not the whole scrubber with its tooltip and overlays.
  */
 function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
-  const { classes } = useStyles();
+  const { hasPlayedFill } = props;
 
   const startTime = useMessagePipeline(selectStartTime);
   const currentTime = useMessagePipeline(selectCurrentTime);
@@ -115,18 +95,25 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
         return undefined;
       }
       return (
-        <PlayheadRail fraction={val}>
-          <div className={classes.marker} />
-        </PlayheadRail>
+        <>
+          {hasPlayedFill && (
+            <div className={classes.playedClip} data-testid="played">
+              <div className={classes.played} style={{ transform: `scaleX(${val})` }} />
+            </div>
+          )}
+          <PlayheadRail fraction={val}>
+            <div className={classes.marker} />
+          </PlayheadRail>
+        </>
       );
     },
-    [classes.marker],
+    [hasPlayedFill],
   );
 
-  const duration = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
+  const durationSec = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
   const fraction =
-    currentTime && startTime && duration > 0
-      ? toSec(subtractTimes(currentTime, startTime)) / duration
+    currentTime && startTime && durationSec > 0
+      ? toSec(subtractTimes(currentTime, startTime)) / durationSec
       : undefined;
 
   return (
@@ -154,13 +141,14 @@ function LoadedRanges(): React.JSX.Element {
 
 export default function Scrubber(props: Props): React.JSX.Element {
   const { onSeek } = props;
-  const { classes, cx } = useStyles();
 
   const [hoverComponentId] = useState<string>(() => randomUUID());
   const postBroadcast = usePostBroadcast();
 
-  const startTime = useMessagePipeline(selectStartTime);
-  const endTime = useMessagePipeline(selectEndTime);
+  // On live data the time range changes with every update: read it only when needed, so that the
+  // scrubber and its tooltip don't render again each time.
+  const hasStartTime = useMessagePipeline(selectHasStartTime);
+  const getMessagePipeline = useMessagePipelineGetter();
 
   const setHoverValue = useSetHoverValue();
   const sliderRef = useRef<HTMLDivElement>(null);
@@ -172,28 +160,24 @@ export default function Scrubber(props: Props): React.JSX.Element {
     state: PinnedStateInfo | undefined;
   };
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | undefined>();
-  const latestHoverInfo = useLatest(hoverInfo);
   const thumbnail = useScrubPreview(hoverInfo?.stamp);
 
   const pinnedState = usePinnedState();
   const isComparing = useCompare() != undefined;
   const narrow = useNarrowWindow();
+  const shownState = isComparing || narrow ? undefined : pinnedState;
   const findStateRef = useRef<FindState>(undefined);
 
   const trim = useTrimStoreApi();
-  const latestStartTime = useLatest(startTime);
-  const latestEndTime = useLatest(endTime);
 
   const onChange = useCallback(
     (fraction: number) => {
-      if (!latestStartTime.current || !latestEndTime.current) {
+      const { startTime, endTime } = getMessagePipeline().playerState.activeData ?? {};
+      if (!startTime || !endTime) {
         return;
       }
       const timeToSeek = clampTimeToCut(
-        addTimes(
-          latestStartTime.current,
-          fromSec(fraction * toSec(subtractTimes(latestEndTime.current, latestStartTime.current))),
-        ),
+        addTimes(startTime, fromSec(fraction * toSec(subtractTimes(endTime, startTime)))),
         trim.getState(),
       );
       onSeek(timeToSeek);
@@ -202,17 +186,18 @@ export default function Scrubber(props: Props): React.JSX.Element {
         time: timeToSeek,
       });
     },
-    [onSeek, latestEndTime, latestStartTime, postBroadcast, trim],
+    [getMessagePipeline, onSeek, postBroadcast, trim],
   );
 
   const onHoverOver = useCallback(
     ({ fraction, clientX, clientY }: HoverOverEvent) => {
-      if (!latestStartTime.current || !latestEndTime.current) {
+      const { startTime, endTime } = getMessagePipeline().playerState.activeData ?? {};
+      if (!startTime || !endTime) {
         return;
       }
-      const duration = toSec(subtractTimes(latestEndTime.current, latestStartTime.current));
-      const timeFromStart = fromSec(fraction * duration);
-      const stamp = addTimes(latestStartTime.current, timeFromStart);
+      const durationSec = toSec(subtractTimes(endTime, startTime));
+      const timeFromStart = fromSec(fraction * durationSec);
+      const stamp = addTimes(startTime, timeFromStart);
       setHoverInfo({ stamp, clientX, clientY, state: findStateRef.current?.(fraction) });
       setHoverValue({
         componentId: hoverComponentId,
@@ -220,7 +205,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
         value: toSec(timeFromStart),
       });
     },
-    [hoverComponentId, latestEndTime, latestStartTime, setHoverValue],
+    [getMessagePipeline, hoverComponentId, setHoverValue],
   );
 
   const clearHoverValue = useClearHoverValue();
@@ -233,49 +218,15 @@ export default function Scrubber(props: Props): React.JSX.Element {
   // Clean up the hover value when we are unmounted -- important for storybook.
   useEffect(() => onHoverOut, [onHoverOut]);
 
-  const duration = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
-
-  const popperRef = React.useRef<PopperInstance>(null);
-
-  const isHovered = hoverInfo != undefined;
-  const popperProps: Partial<PopperProps> = useMemo(
+  // At the pointer. A new object for each move and preview, so that the tooltip follows.
+  const anchorEl = useMemo(
     () => ({
-      open: isHovered, // Keep the tooltip visible while dragging even when the mouse is outside the playback bar
-      popperRef,
-      modifiers: [
-        {
-          name: "computeStyles",
-          options: {
-            gpuAcceleration: false, // Fixes hairline seam on arrow in chrome.
-          },
-        },
-        {
-          name: "offset",
-          options: {
-            // Offset popper to hug the track better.
-            offset: [0, 4],
-          },
-        },
-      ],
-      anchorEl: {
-        getBoundingClientRect: () => {
-          return new DOMRect(
-            latestHoverInfo.current?.clientX ?? 0,
-            latestHoverInfo.current?.clientY ?? 0,
-            0,
-            0,
-          );
-        },
-      },
+      getBoundingClientRect: () =>
+        new DOMRect(hoverInfo?.clientX ?? 0, hoverInfo?.clientY ?? 0, 0, 0),
     }),
-    [isHovered, latestHoverInfo],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hoverInfo, thumbnail],
   );
-
-  useEffect(() => {
-    if (popperRef.current != undefined) {
-      void popperRef.current.update();
-    }
-  }, [hoverInfo, thumbnail]);
 
   return (
     <Tooltip
@@ -292,8 +243,12 @@ export default function Scrubber(props: Props): React.JSX.Element {
       }
       placement="top"
       disableInteractive
-      slots={{ transition: Fade }}
-      slotProps={{ transition: { timeout: 0 }, popper: popperProps }}
+      instant
+      anchorEl={anchorEl}
+      // Hugs the track
+      offset={4}
+      // Also while dragging outside of the playback bar
+      open={hoverInfo != undefined}
     >
       <Stack
         direction="row"
@@ -302,12 +257,12 @@ export default function Scrubber(props: Props): React.JSX.Element {
         position="relative"
         style={{ height: 32 }}
       >
-        <div className={cx(classes.track, { [classes.trackDisabled]: !startTime })} />
-        <Stack position="absolute" flex="auto" fullWidth style={{ height: 6 }}>
+        <div className={cx(classes.track, !hasStartTime && classes.trackDisabled)} />
+        <Stack position="absolute" flex="auto" fullWidth className={classes.loaded}>
           <LoadedRanges />
-          {pinnedState && !isComparing && !narrow && (
+          {shownState && (
             <Suspense>
-              <StateTrack path={pinnedState} findStateRef={findStateRef} />
+              <StateTrack path={shownState} findStateRef={findStateRef} />
             </Suspense>
           )}
         </Stack>
@@ -319,9 +274,14 @@ export default function Scrubber(props: Props): React.JSX.Element {
           flex={1}
           data-testid="playback-slider"
         >
-          <PlayheadSlider onHoverOver={onHoverOver} onHoverOut={onHoverOut} onChange={onChange} />
+          <PlayheadSlider
+            onHoverOver={onHoverOver}
+            onHoverOut={onHoverOut}
+            onChange={onChange}
+            hasPlayedFill={!shownState}
+          />
         </Stack>
-        <PanelTimeRangeOverlay duration={duration} />
+        <PanelTimeRangeOverlay />
         <CompareTimelineOverlay />
         <TrimRangeOverlay sliderRef={sliderRef} onSeek={onChange} />
         <EventsOverlay />

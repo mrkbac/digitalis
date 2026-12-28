@@ -6,11 +6,11 @@ import { render } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
-import { createMuiTheme } from "@digitalis/theme";
+import { themes } from "@digitalis/theme";
 
 import { AlertIcon } from "./AlertIcon";
 
-const lightPalette = createMuiTheme("light").palette;
+const lightPalette = themes.light.palette;
 
 function renderAlertIcon(severity: "error" | "warn" | "info") {
   return render(
@@ -28,7 +28,7 @@ describe("AlertIcon", () => {
     // Then
     const svg = container.querySelector("svg");
     expect(svg).toBeInTheDocument();
-    expect(svg).toHaveAttribute("color", lightPalette.error.main);
+    expect(svg).toHaveStyle({ color: lightPalette.error.main });
   });
 
   it("renders the warning icon with the warning palette color", () => {
@@ -38,7 +38,7 @@ describe("AlertIcon", () => {
     // Then
     const svg = container.querySelector("svg");
     expect(svg).toBeInTheDocument();
-    expect(svg).toHaveAttribute("color", lightPalette.warning.main);
+    expect(svg).toHaveStyle({ color: lightPalette.warning.main });
   });
 
   it("renders the info icon with the info palette color", () => {
@@ -48,7 +48,7 @@ describe("AlertIcon", () => {
     // Then
     const svg = container.querySelector("svg");
     expect(svg).toBeInTheDocument();
-    expect(svg).toHaveAttribute("color", lightPalette.info.main);
+    expect(svg).toHaveStyle({ color: lightPalette.info.main });
   });
 
   it("renders nothing for an unknown severity", () => {

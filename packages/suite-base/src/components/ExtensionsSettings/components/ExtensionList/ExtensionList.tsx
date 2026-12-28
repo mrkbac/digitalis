@@ -1,21 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 import {
-  Button,
-  Checkbox,
-  List,
-  ListItem,
-  ListItemButton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TablePagination,
-  TableRow,
-  TableSortLabel,
-  Typography,
-} from "@mui/material";
-import {
   RowSelectionState,
   createColumnHelper,
   createPaginatedRowModel,
@@ -29,10 +14,8 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { useSnackbar } from "notistack";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import { ExtensionActionButton } from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionActionButton/ExtensionActionButton";
@@ -50,7 +33,26 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import {
+  Button,
+  Checkbox,
+  List,
+  ListItem,
+  ListItemButton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TablePagination,
+  TableRow,
+  TableSortLabel,
+  Typography,
+} from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { findInstalledExtension } from "@digitalis/suite-base/util/extensionMarketplace";
+import { fontWeight } from "@digitalis/theme";
+
+import classes from "./ExtensionList.module.css";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -80,35 +82,6 @@ const COLUMN_WEIGHTS: Record<string, number> = {
   actions: 20,
 };
 
-const useStyles = makeStyles()((theme) => ({
-  selectedCount: { alignSelf: "center", paddingBlock: theme.spacing(1) },
-  table: {
-    tableLayout: "fixed",
-    "& td, & th": {
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap",
-    },
-  },
-  row: {
-    cursor: "pointer",
-  },
-  // Phone: one entry per row, every field on its own line, nothing cut off
-  narrowItem: { display: "block" },
-  narrowEntry: {
-    flexDirection: "column",
-    alignItems: "stretch",
-    gap: theme.spacing(0.25),
-    paddingBlock: theme.spacing(1.5),
-    overflowWrap: "anywhere",
-  },
-  narrowAction: {
-    paddingInline: theme.spacing(2),
-    paddingBottom: theme.spacing(1.5),
-    "&:empty": { display: "none" },
-  },
-}));
-
 export default function ExtensionList({
   namespace,
   entries,
@@ -116,11 +89,9 @@ export default function ExtensionList({
   selectExtension,
 }: Readonly<ExtensionListProps>): React.JSX.Element {
   const { t } = useTranslation("extensionsSettings");
-  const { classes } = useStyles();
   const narrow = useNarrowWindow();
   const installedExtensions = useExtensionCatalog((state) => state.installedExtensions);
   const uninstallExtension = useExtensionCatalog((state) => state.uninstallExtension);
-  const { enqueueSnackbar } = useSnackbar();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isBulkOperating, setIsBulkOperating] = useState(false);
 
@@ -139,7 +110,7 @@ export default function ExtensionList({
     const extensionsToUninstall = selectedExtensions.filter((ext) => isExtensionInstalled(ext));
 
     if (extensionsToUninstall.length === 0) {
-      enqueueSnackbar("No installed extensions to uninstall from selection", {
+      showToast("No installed extensions to uninstall from selection", {
         variant: "info",
       });
       return;
@@ -162,25 +133,19 @@ export default function ExtensionList({
     }
 
     if (successCount > 0) {
-      enqueueSnackbar(`${successCount} extension(s) uninstalled successfully`, {
+      showToast(`${successCount} extension(s) uninstalled successfully`, {
         variant: "success",
       });
     }
     if (failCount > 0) {
-      enqueueSnackbar(`${failCount} extension(s) failed to uninstall`, {
+      showToast(`${failCount} extension(s) failed to uninstall`, {
         variant: "error",
       });
     }
 
     setIsBulkOperating(false);
     setRowSelection({});
-  }, [
-    enqueueSnackbar,
-    installedExtensions,
-    isExtensionInstalled,
-    selectedExtensions,
-    uninstallExtension,
-  ]);
+  }, [installedExtensions, isExtensionInstalled, selectedExtensions, uninstallExtension]);
 
   // Rendered inline, not as a column `cell`: flexRender mounts `cell` as a component, so a new
   // closure (on every catalog or operation change) would remount the button and drop a click
@@ -215,17 +180,16 @@ export default function ExtensionList({
 
   const pagination = (
     <TablePagination
-      component="div"
       count={entries.length}
       page={table.state.pagination.pageIndex}
       rowsPerPage={table.state.pagination.pageSize}
       // The page-size picker pushes the page arrows off a phone's width
       rowsPerPageOptions={narrow ? [] : [5, 10, 20]}
-      onPageChange={(_event, page) => {
+      onPageChange={(page) => {
         table.setPageIndex(page);
       }}
-      onRowsPerPageChange={(event) => {
-        table.setPageSize(Number(event.target.value));
+      onRowsPerPageChange={(rowsPerPage) => {
+        table.setPageSize(rowsPerPage);
       }}
     />
   );
@@ -255,7 +219,7 @@ export default function ExtensionList({
                       openDetails(extension);
                     }}
                   >
-                    <Typography variant="subtitle1" style={{ fontWeight: 500 }}>
+                    <Typography variant="subtitle1" style={{ fontWeight: fontWeight.medium }}>
                       {extension.name}
                     </Typography>
                     {extension.version && (
@@ -298,7 +262,6 @@ export default function ExtensionList({
           {selectedInstalled.length > 0 && (
             <Button
               size="small"
-              color="inherit"
               variant="outlined"
               onClick={handleBulkUninstall}
               disabled={isBulkOperating}

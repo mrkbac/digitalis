@@ -5,31 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { createTheme, Theme } from "@mui/material/styles";
-
-import { components } from "./components";
-import * as palette from "./palette";
-import { typography } from "./typography";
-
 export * as palette from "./palette";
+export { overlay, type PaletteMode } from "./palette";
+export * from "./colorMath";
+export * from "./motion";
+export { SvgIcon, type SvgIconColor, type SvgIconProps } from "./SvgIcon";
+export * from "./theme";
+export * from "./ThemeContext";
+export * from "./tokens";
 export * from "./typography";
-
-type ThemePreference = "dark" | "light";
-
-declare module "@mui/material/styles" {
-  interface Theme {
-    name?: ThemePreference;
-  }
-  interface ThemeOptions {
-    name?: ThemePreference;
-  }
-}
-
-export const createMuiTheme = (themePreference: ThemePreference): Theme =>
-  createTheme({
-    name: themePreference,
-    palette: palette[themePreference],
-    shape: { borderRadius: 6 },
-    typography,
-    components,
-  });

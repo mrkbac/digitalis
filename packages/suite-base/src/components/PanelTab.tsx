@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
 import { getPanelData } from "dockview-react";
 import { DragEvent, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { isPanelDrag } from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
+
+import classes from "./PanelTab.module.css";
 
 /** How long a drag must rest on a background tab before the tab opens. */
 export const TAB_HOVER_ACTIVATE_MS = 500;
@@ -81,7 +83,6 @@ export function TabTitleInput({
   onSave: (title: string) => void;
   onDone: () => void;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const doneRef = useRef(false);
 
@@ -136,17 +137,3 @@ export function TabTitleInput({
     />
   );
 }
-
-const useStyles = makeStyles()((theme) => ({
-  titleInput: {
-    alignSelf: "center",
-    margin: theme.spacing(0, 1),
-    padding: theme.spacing(0, 0.5),
-    font: "inherit",
-    color: theme.palette.text.primary,
-    background: theme.palette.background.paper,
-    border: `1px solid ${theme.palette.primary.main}`,
-    borderRadius: theme.shape.borderRadius,
-    outline: "none",
-  },
-}));

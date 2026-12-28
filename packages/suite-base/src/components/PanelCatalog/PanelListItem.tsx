@@ -5,58 +5,26 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import ExtensionOutlinedIcon from "@mui/icons-material/ExtensionOutlined";
+import { useCallback, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+
+import { fuzzyPositions, HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import {
-  Fade,
   ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
   Tooltip,
   Typography,
-} from "@mui/material";
-import { useCallback, useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
+} from "@digitalis/suite-base/ui";
+import { fontWeight, iconSize } from "@digitalis/theme";
+import { DragIcon, ExtensionIcon } from "@digitalis/theme/src/icons";
 
-import { fuzzyPositions, HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
-import Stack from "@digitalis/suite-base/components/Stack";
-import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
-import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
-
+import classes from "./PanelListItem.module.css";
 import { setPanelDragData } from "./panelDrag";
-
-const useStyles = makeStyles<void, "dragIcon">()((theme, _params, classes) => {
-  return {
-    listItemButton: {
-      height: theme.spacing(4), // hard coded here because the parent element of this changes based on context
-      cursor: "grab",
-
-      [`&:not(:hover) .${classes.dragIcon}`]: {
-        visibility: "hidden",
-      },
-    },
-    dragIcon: {
-      cursor: "grab",
-      marginRight: theme.spacing(-1),
-      color: theme.palette.text.disabled,
-    },
-    icon: {
-      minWidth: theme.spacing(3.5),
-      color: theme.palette.text.secondary,
-    },
-    topicCount: {
-      marginInline: theme.spacing(1),
-      whiteSpace: "nowrap",
-    },
-    highlight: {
-      backgroundColor: "transparent",
-      color: theme.palette.primary.main,
-      fontWeight: "bold",
-    },
-  };
-});
 
 type Props = {
   panel: PanelInfo;
@@ -79,7 +47,6 @@ export function PanelListItem(props: Props): React.JSX.Element {
     highlighted = false,
     topicCount,
   } = props;
-  const { classes } = useStyles();
   const { t } = useTranslation("addPanel");
   const scrollRef = useRef<HTMLDivElement>(null);
   // No hover, no room beside the list and no layout to drag into: the description goes under the
@@ -114,7 +81,7 @@ export function PanelListItem(props: Props): React.JSX.Element {
     }
   }, [highlighted]);
 
-  const Icon = panel.icon ?? ExtensionOutlinedIcon;
+  const Icon = panel.icon ?? ExtensionIcon;
   const targetString = panel.extensionNamespace
     ? `${panel.title} [${panel.extensionNamespace}]`
     : panel.title;
@@ -131,9 +98,6 @@ export function PanelListItem(props: Props): React.JSX.Element {
     <Tooltip
       placement="right"
       enterDelay={250}
-      enterNextDelay={0}
-      leaveDelay={0}
-      slots={{ transition: Fade }}
       title={
         narrow ? (
           ""
@@ -141,7 +105,7 @@ export function PanelListItem(props: Props): React.JSX.Element {
           <Stack paddingTop={0.25} style={{ width: 200 }}>
             {panel.thumbnail != undefined && <img src={panel.thumbnail} alt={panel.title} />}
             <Stack padding={1} gap={0.5}>
-              <Typography variant="body2" style={{ fontWeight: "bold" }}>
+              <Typography variant="body2" style={{ fontWeight: fontWeight.strong }}>
                 {panel.title}
               </Typography>
               <Typography variant="body2" style={{ opacity: 0.6 }}>
@@ -180,7 +144,7 @@ export function PanelListItem(props: Props): React.JSX.Element {
             </Typography>
           )}
 
-          {!narrow && <DragIndicatorIcon style={{ fontSize: 16 }} className={classes.dragIcon} />}
+          {!narrow && <DragIcon style={{ fontSize: iconSize.base }} className={classes.dragIcon} />}
         </ListItemButton>
       </ListItem>
     </Tooltip>

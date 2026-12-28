@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: relative;
+}
+
+.tooltip {
+  max-width: none;
+}
+
+.bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  margin-left: -1px;
+  display: block;
+}
+
+.chart {
+  position: relative;
+  cursor: crosshair;
+}
+
+.playbackBar {
+  background-color: var(--time-now);
+}

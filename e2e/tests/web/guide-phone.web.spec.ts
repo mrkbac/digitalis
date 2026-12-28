@@ -14,9 +14,7 @@ test("on a phone, every guide page fits the window and keeps its buttons in reac
     .getByRole("button", { name: /^Guide/ })
     .tap();
   const guide = page.getByRole("dialog");
-  const entries = guide
-    .getByRole("navigation", { name: "Guide" })
-    .locator(".MuiListItemButton-root");
+  const entries = guide.getByRole("navigation", { name: "Guide" }).locator(".ui-ListItemButton");
   await expect(entries.filter({ hasText: "Message paths" })).toBeVisible();
   const titles = await entries.allTextContents();
   expect(titles.length).toBeGreaterThan(30);
@@ -48,7 +46,14 @@ test("on a phone, every guide page fits the window and keeps its buttons in reac
       return Math.max(
         0,
         ...[...el.querySelectorAll("*")]
-          .filter((child) => getComputedStyle(child).position === "sticky")
+          .filter((child) => {
+            // A demo clips its own sticky parts, so they scroll away with it
+            let scroller = child.parentElement;
+            while (scroller && getComputedStyle(scroller).overflowY === "visible") {
+              scroller = scroller.parentElement;
+            }
+            return getComputedStyle(child).position === "sticky" && scroller === el;
+          })
           .map((child) => child.getBoundingClientRect().bottom),
       );
     });

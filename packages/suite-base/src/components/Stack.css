@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Stack {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ui-Stack-inline {
+    display: inline-flex;
+  }
+}

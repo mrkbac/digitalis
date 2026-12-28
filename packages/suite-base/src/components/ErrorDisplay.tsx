@@ -5,37 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Typography, Link, Divider } from "@mui/material";
 import { ErrorInfo, useMemo, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Divider, Link, Typography } from "@digitalis/suite-base/ui";
+import { fontWeight } from "@digitalis/theme";
 
-const useStyles = makeStyles()((theme) => ({
-  grid: {
-    display: "grid",
-    gridTemplateRows: "auto 1fr auto",
-    height: "100%",
-    padding: theme.spacing(2),
-    overflowY: "auto",
-  },
-  errorDetailStack: {
-    fontSize: theme.typography.body2.fontSize,
-    lineHeight: "1.3em",
-    paddingLeft: theme.spacing(2),
-  },
-  errorDetailContainer: {
-    overflowY: "auto",
-    background: theme.palette.background.paper,
-    padding: theme.spacing(1),
-    minHeight: theme.spacing(10),
-  },
-  actions: {
-    flex: "auto",
-    paddingTop: theme.spacing(2),
-    textAlign: "right",
-  },
-}));
+import classes from "./ErrorDisplay.module.css";
+
 /**
  * Remove source locations (which often include file hashes) so storybook screenshots can be
  * deterministic.
@@ -51,7 +28,6 @@ function ErrorStacktrace({
   stack: string;
   hideSourceLocations: boolean;
 }) {
-  const { classes } = useStyles();
   const lines = (hideSourceLocations ? sanitizeStack(stack) : stack)
     .trim()
     .replace(/^\s*at /gm, "")
@@ -87,7 +63,6 @@ type ErrorDisplayProps = {
 };
 
 function ErrorDisplay(props: ErrorDisplayProps): React.JSX.Element {
-  const { classes } = useStyles();
   const { error, errorInfo, hideErrorSourceLocations = false } = props;
 
   const [showErrorDetails, setShowErrorDetails] = useState(props.showErrorDetails ?? false);
@@ -105,14 +80,14 @@ function ErrorDisplay(props: ErrorDisplayProps): React.JSX.Element {
 
     return (
       <div>
-        <Typography style={{ fontWeight: "bold" }}>Error stack:</Typography>
+        <Typography style={{ fontWeight: fontWeight.strong }}>Error stack:</Typography>
         <ErrorStacktrace
           stack={stackWithoutMessage}
           hideSourceLocations={hideErrorSourceLocations}
         />
         {errorInfo && (
           <>
-            <Typography style={{ fontWeight: "bold" }}>Component stack:</Typography>
+            <Typography style={{ fontWeight: fontWeight.strong }}>Component stack:</Typography>
             <ErrorStacktrace
               stack={`${errorInfo.componentStack}`}
               hideSourceLocations={hideErrorSourceLocations}
@@ -133,7 +108,7 @@ function ErrorDisplay(props: ErrorDisplayProps): React.JSX.Element {
           <Typography variant="body1">{props.content}</Typography>
         </Stack>
         <Divider />
-        <Typography variant="subtitle2" component="code" style={{ fontWeight: "bold" }}>
+        <Typography variant="subtitle2" component="code" style={{ fontWeight: fontWeight.strong }}>
           {error?.message}
         </Typography>
         <Link

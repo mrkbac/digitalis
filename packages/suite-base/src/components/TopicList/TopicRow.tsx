@@ -5,11 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import { Badge, IconButton, Tooltip, Typography } from "@mui/material";
+import cx from "clsx";
 import { FzfResultItem } from "fzf";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,11 +19,19 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
+import { Badge, IconButton, Tooltip, Typography } from "@digitalis/suite-base/ui";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { iconSize } from "@digitalis/theme";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DragIcon,
+  OpenInNewIcon,
+} from "@digitalis/theme/src/icons";
 
+import classes from "./TopicRow.module.css";
 import { TopicStatsChip } from "./TopicStatsChip";
 import { TOPIC_LIST_SHORTCUTS } from "./shortcuts";
-import { useTopicListStyles } from "./useTopicListStyles";
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";
 
 const selectSubscriptions = (ctx: MessagePipelineContext) => ctx.subscriptions;
@@ -53,7 +57,6 @@ export function TopicRow({
   /** Shows the "Open in" menu below the clicked button. */
   onOpenInPanelClick?: React.MouseEventHandler<HTMLButtonElement>;
 }): React.JSX.Element {
-  const { cx, classes } = useTopicListStyles();
   const { t } = useTranslation("topicList");
 
   const topic = topicResult.item;
@@ -130,10 +133,7 @@ export function TopicRow({
   return (
     <div
       ref={dragRef}
-      className={cx(classes.row, {
-        [classes.isDragging]: isDragging,
-        [classes.selected]: selected,
-      })}
+      className={cx(classes.row, isDragging && classes.isDragging, selected && classes.selected)}
       style={style}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
@@ -192,7 +192,7 @@ export function TopicRow({
                 disabled={isPreviousDisabled}
                 className={classes.navIconButton}
               >
-                <ChevronLeftIcon style={{ fontSize: 16 }} />
+                <ChevronLeftIcon style={{ fontSize: iconSize.base }} />
               </IconButton>
             </span>
           </Tooltip>
@@ -213,7 +213,7 @@ export function TopicRow({
                 disabled={isNextDisabled}
                 className={classes.navIconButton}
               >
-                <ChevronRightIcon style={{ fontSize: 16 }} />
+                <ChevronRightIcon style={{ fontSize: iconSize.base }} />
               </IconButton>
             </span>
           </Tooltip>
@@ -229,12 +229,12 @@ export function TopicRow({
             onDoubleClick={handleButtonMouseDown}
             className={cx(classes.navIconButton, classes.hoverButton)}
           >
-            <OpenInNewIcon style={{ fontSize: 16 }} />
+            <OpenInNewIcon style={{ fontSize: iconSize.base }} />
           </IconButton>
         </Tooltip>
       )}
       <div data-testid="TopicListDragHandle" className={classes.dragHandle}>
-        <DragIndicatorIcon style={{ fontSize: 16 }} />
+        <DragIcon style={{ fontSize: iconSize.base }} />
       </div>
     </div>
   );

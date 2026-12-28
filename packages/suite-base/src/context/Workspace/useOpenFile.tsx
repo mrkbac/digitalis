@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { enqueueSnackbar } from "notistack";
 import { useCallback, useMemo } from "react";
 
 import {
@@ -14,14 +13,15 @@ import {
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { FILE_ACCEPT_TYPE } from "@digitalis/suite-base/context/Workspace/constants";
 import { normalizeExtensions } from "@digitalis/suite-base/context/Workspace/utils";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { extname } from "@digitalis/suite-base/util/path";
 import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 
 export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promise<void> {
   const { selectSource } = usePlayerSelection();
 
-  const throwErrorAndSnackbar: (message: string) => never = (message) => {
-    enqueueSnackbar(message, { variant: "error" });
+  const throwErrorAndToast: (message: string) => never = (message) => {
+    showToast(message, { variant: "error" });
     throw new Error(message);
   };
 
@@ -63,7 +63,7 @@ export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promi
       uniqueExtensions.size > 1 &&
       ![...uniqueExtensions].every((ext) => source?.supportedFileTypes?.includes(ext) === true)
     ) {
-      throwErrorAndSnackbar(
+      throwErrorAndToast(
         `Multiple file extensions detected: ${[...uniqueExtensions].join(
           ", ",
         )}. All files must have the same extension.`,
@@ -71,11 +71,11 @@ export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promi
     }
 
     if (source == undefined) {
-      throwErrorAndSnackbar(`Cannot find a source to handle files with extension ${extension}`);
+      throwErrorAndToast(`Cannot find a source to handle files with extension ${extension}`);
     }
 
     if (source.supportsMultiFile !== true && processedFiles.length > 1) {
-      throwErrorAndSnackbar(`Opening multiple ${extension} files at once is not supported.`);
+      throwErrorAndToast(`Opening multiple ${extension} files at once is not supported.`);
     }
     // Handles let the recording reopen from recents; browsers without them give plain files
     const handles = picked.flatMap(({ handle }) => (handle ? [handle] : []));

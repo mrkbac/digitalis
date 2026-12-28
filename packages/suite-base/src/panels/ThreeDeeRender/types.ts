@@ -25,11 +25,6 @@ export type ThreeDeeRenderProps = {
   interfaceMode: InterfaceMode;
   testOptions: TestOptions;
   customCameraModels: CameraModelsMap;
-  /** Allow for accessing the parent toast snackbar from the new sync root */
-  enqueueSnackbarFromParent?: (
-    message: string,
-    variant?: "default" | "error" | "success" | "warning" | "info",
-  ) => void;
   /** Allow for logging errors to panel logs */
   logError?: (message: string, error?: Error, time?: Time) => void;
 };
@@ -39,9 +34,5 @@ export type InitPanelArgs = {
   interfaceMode: InterfaceMode;
   testOptions: TestOptions;
   customCameraModels: CameraModelsMap;
-  enqueueSnackbarFromParent?: (
-    message: string,
-    variant?: "default" | "error" | "success" | "warning" | "info",
-  ) => void;
   logError?: (message: string, error?: Error, time?: Time) => void;
 };

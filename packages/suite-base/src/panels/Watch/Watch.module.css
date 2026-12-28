@@ -1,0 +1,265 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: auto;
+  min-height: 0;
+  position: relative;
+  container-type: inline-size;
+}
+
+.list {
+  flex: auto;
+  overflow: auto;
+  min-height: 0;
+}
+
+.row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 0px 4px 0px 8px;
+  border-bottom: 1px solid var(--divider);
+  font-size: var(--font-base);
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+
+  @media (hover: hover) {
+    &:not(:hover, :focus-within) [data-actions] {
+      opacity: 0;
+    }
+  }
+
+  /*
+   * The expand toggle only applies to arrays and objects; set while painting values
+   * Stays visible while expanded, so a value that turned scalar can still be collapsed
+   */
+  &[data-expandable='false'][data-expanded='false'] [data-expand] {
+    visibility: hidden;
+  }
+
+  &[data-error='true'] [data-value] {
+    color: var(--error);
+  }
+
+  /* Frozen values: dim the value, highlight the age */
+  &[data-stale='true'][data-error='false'] [data-value] {
+    color: var(--text-disabled);
+  }
+
+  &[data-stale='true'] [data-age] {
+    color: var(--warning);
+  }
+
+  /* The editor needs the whole row; the hover actions would cover it */
+  &[data-editing='true'] [data-actions] {
+    display: none;
+  }
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  background-color: color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.dropTarget {
+  box-shadow: inset 0 2px 0 var(--primary);
+}
+
+.expandButton {
+  padding: 0;
+  margin: 0px -4px;
+}
+
+/* The name takes the free space; the value is only as wide as its text */
+.name {
+  flex: 1 1 auto;
+  min-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--primary);
+    text-decoration: underline;
+  }
+}
+
+/* Over the name, which keeps its place, so that editing moves nothing in the row */
+.nameEditing {
+  position: relative;
+  overflow: visible;
+  cursor: auto;
+}
+
+.hiddenName {
+  visibility: hidden;
+}
+
+.nameEditor {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 0;
+  min-width: max(100%, 120px);
+  transform: translateY(-50%);
+  background-color: var(--background-paper);
+}
+
+.invalid {
+  color: var(--error);
+}
+
+.value {
+  flex: 0 1 auto;
+  min-width: min(10ch, 40%);
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.age {
+  flex: none;
+  min-width: 44px;
+  text-align: right;
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  @container (max-width: 220px) {
+    display: none;
+  }
+}
+
+/* Grows with the panel: the trend is often what the row is watched for */
+.sparkline {
+  width: clamp(64px, 30cqi, 240px);
+  min-width: 40px;
+  height: 22px;
+  flex: 0 1 auto;
+
+  @container (max-width: 280px) {
+    display: none;
+  }
+}
+
+/* Overlays the end of the row on hover, so it takes no space from values */
+.actions {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 4px;
+  background-color: var(--background-paper);
+
+  & button {
+    padding: 2px;
+  }
+}
+
+.expanded {
+  padding: 2px 4px 2px 24px;
+  max-height: 400px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  border-bottom: 1px solid var(--divider);
+  background-color: var(--background-default);
+}
+
+.treeRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+  white-space: nowrap;
+  cursor: grab;
+
+  &:hover {
+    position: relative;
+    isolation: isolate;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0px 4px;
+      z-index: -1;
+      border-radius: var(--radius-control);
+      background-color: var(--action-hover);
+      pointer-events: none;
+    }
+  }
+
+  @media (hover: hover) {
+    &:not(:hover, :focus-within) [data-actions] {
+      opacity: 0;
+    }
+  }
+}
+
+.treeSpacer {
+  width: 16px;
+  flex: none;
+}
+
+.treeName {
+  color: var(--text-secondary);
+  flex: none;
+}
+
+.treeValue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.treeActions {
+  position: absolute;
+  right: 0;
+  display: flex;
+  background-color: var(--background-default);
+
+  & button {
+    padding: 1px;
+  }
+}
+
+.addRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--divider);
+}
+
+.addInput {
+  flex: auto;
+  min-width: 0;
+}

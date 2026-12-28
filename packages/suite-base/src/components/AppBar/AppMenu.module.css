@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.menuList {
+  min-width: 242px;
+  max-width: 302px;
+}
+
+.menuItem {
+  justify-content: space-between;
+  gap: 16px;
+
+  & kbd {
+    font: inherit;
+    color: var(--text-disabled);
+  }
+}
+
+.subheader {
+  line-height: 2.5;
+  background-color: transparent;
+}

@@ -1,32 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { add, fromSec } from "@foxglove/rostime";
-import CheckIcon from "@mui/icons-material/Check";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
-import ReplayIcon from "@mui/icons-material/Replay";
-import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
-import {
-  alpha,
-  ButtonBase,
-  Chip,
-  CircularProgress,
-  Button,
-  Collapse,
-  IconButton,
-  LinearProgress,
-  Link,
-  TextField,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import cx from "clsx";
 import { TFunction } from "i18next";
-import { useSnackbar } from "notistack";
 import {
   ComponentProps,
   createContext,
@@ -43,8 +19,6 @@ import {
 import { useTranslation } from "react-i18next";
 import Markdown, { Components, ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { keyframes } from "tss-react";
-import { makeStyles } from "tss-react/mui";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import {
@@ -56,328 +30,41 @@ import {
   useCurrentLayoutActions,
   useSelectedPanels,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import {
+  Button,
+  ButtonBase,
+  Chip,
+  CircularProgress,
+  Collapse,
+  IconButton,
+  LinearProgress,
+  Link,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { getAllPanelIds, showPanel } from "@digitalis/suite-base/util/tabLayout";
-import { fontMonospace } from "@digitalis/theme";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  EditIcon,
+  ErrorIcon,
+  ExpandMoreIcon,
+  LayoutIcon,
+  PlayIcon,
+  RestoreIcon,
+} from "@digitalis/theme/src/icons";
 
+import classes from "./ChatHistory.module.css";
 import { Clip } from "./Clip";
 import { useAgentStatus } from "./agentStatus";
 import { Summary } from "./compaction";
 import { formatContext } from "./models";
 import { ChatMessage, isQuestion, ToolCall, Usage } from "./openrouter";
-
-const fadeIn = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
-const blink = keyframes({ "50%": { opacity: 0 } });
-
-const useStyles = makeStyles()((theme) => ({
-  user: {
-    alignSelf: "flex-end",
-    maxWidth: "85%",
-    padding: theme.spacing(0.75, 1.25),
-    borderRadius: theme.spacing(1.5),
-    backgroundColor: theme.palette.action.selected,
-    fontSize: theme.typography.body2.fontSize,
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-  },
-  question: {
-    position: "relative",
-    display: "flex",
-    justifyContent: "flex-end",
-    "&:hover [data-question-actions], &:focus-within [data-question-actions]": {
-      opacity: 1,
-      pointerEvents: "auto",
-    },
-  },
-  editor: { alignSelf: "flex-end", width: "85%", gap: theme.spacing(0.5) },
-  versions: {
-    display: "flex",
-    alignItems: "center",
-    fontSize: 11,
-    fontVariantNumeric: "tabular-nums",
-  },
-  answer: {
-    fontSize: theme.typography.body2.fontSize,
-    lineHeight: theme.typography.body2.lineHeight,
-    overflowWrap: "anywhere",
-    "& > :first-of-type": { marginTop: 0 },
-    "& > :last-child": { marginBottom: 0 },
-    "& p": { margin: theme.spacing(0.75, 0) },
-    "& ul, & ol": { margin: theme.spacing(0.75, 0), paddingLeft: theme.spacing(2.5) },
-    "& li": { margin: theme.spacing(0.25, 0) },
-    "& h1, & h2, & h3, & h4": {
-      fontSize: theme.typography.subtitle2.fontSize,
-      fontWeight: theme.typography.fontWeightBold,
-      margin: theme.spacing(1.25, 0, 0.5),
-    },
-    "& code": {
-      fontFamily: fontMonospace,
-      fontSize: "0.9em",
-      padding: "0 3px",
-      borderRadius: 3,
-      backgroundColor: theme.palette.action.hover,
-    },
-    "& pre code": { padding: 0, backgroundColor: "transparent" },
-    // Tables scroll on their own in a narrow sidebar instead of widening it.
-    "& table": {
-      display: "block",
-      overflowX: "auto",
-      borderCollapse: "collapse",
-      fontSize: theme.typography.caption.fontSize,
-      margin: theme.spacing(0.75, 0),
-    },
-    "& td, & th": {
-      border: `1px solid ${theme.palette.divider}`,
-      padding: theme.spacing(0.25, 0.75),
-      textAlign: "left",
-      whiteSpace: "nowrap",
-    },
-  },
-  // Words fade in as they arrive; a caret marks where the answer is still being written.
-  word: {
-    animation: `${fadeIn} 150ms ease-out`,
-    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-  },
-  streaming: {
-    "& > :last-child::after": {
-      content: '""',
-      display: "inline-block",
-      width: "0.45em",
-      height: "1em",
-      marginLeft: 2,
-      verticalAlign: "text-bottom",
-      backgroundColor: "currentColor",
-      opacity: 0.7,
-      animation: `${blink} 1s steps(1) infinite`,
-      "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-    },
-  },
-  codeBlock: {
-    margin: theme.spacing(0.75, 0),
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-    overflow: "hidden",
-    "& pre": {
-      margin: 0,
-      padding: theme.spacing(0.75, 1),
-      maxHeight: 300,
-      overflow: "auto",
-      fontSize: theme.typography.caption.fontSize,
-    },
-  },
-  codeHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: theme.spacing(0, 0.25, 0, 1),
-    backgroundColor: theme.palette.action.hover,
-    borderBottom: `1px solid ${theme.palette.divider}`,
-    color: theme.palette.text.secondary,
-    fontFamily: fontMonospace,
-    fontSize: 11,
-  },
-  summary: {
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(0.25, 0.75, 0.25, 0.25),
-    marginLeft: theme.spacing(-0.25),
-    borderRadius: theme.shape.borderRadius,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.caption.fontSize,
-    "&:hover": { color: theme.palette.text.primary, backgroundColor: theme.palette.action.hover },
-    "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  },
-  summaryIcon: {
-    fontSize: 16,
-    flex: "none",
-    transition: theme.transitions.create("transform", {
-      duration: theme.transitions.duration.shortest,
-    }),
-  },
-  summaryOpen: { transform: "rotate(90deg)" },
-  work: {
-    gap: theme.spacing(0.5),
-    margin: theme.spacing(0.5, 0, 0, 0.75),
-    paddingLeft: theme.spacing(1.25),
-    borderLeft: `1px solid ${theme.palette.divider}`,
-  },
-  reasoning: {
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.caption.fontSize,
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-    maxHeight: 200,
-    overflowY: "auto",
-  },
-  steps: { gap: theme.spacing(0.25) },
-  scrollerRoot: {
-    position: "relative",
-    flex: 1,
-    minHeight: 0,
-    display: "flex",
-    flexDirection: "column",
-  },
-  jump: {
-    position: "absolute",
-    bottom: theme.spacing(1),
-    left: "50%",
-    transform: "translateX(-50%)",
-    width: 32,
-    height: 32,
-    backgroundColor: theme.palette.background.paper,
-    border: `1px solid ${theme.palette.divider}`,
-    boxShadow: theme.shadows[2],
-    "&:hover": {
-      backgroundColor: theme.palette.background.paper,
-      color: theme.palette.text.primary,
-    },
-  },
-  progress: {
-    display: "flex",
-    flexDirection: "column",
-    gap: theme.spacing(0.25),
-    paddingLeft: theme.spacing(2.25),
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.caption.fontSize,
-    "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  },
-  step: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.75),
-    minWidth: 0,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.caption.fontSize,
-    "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  },
-  summaryDivider: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(1),
-    width: "100%",
-    padding: theme.spacing(0.25, 0),
-    borderRadius: theme.shape.borderRadius,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.caption.fontSize,
-    whiteSpace: "nowrap",
-    "&:hover": { color: theme.palette.text.primary },
-    "&::before, &::after": {
-      content: '""',
-      flex: 1,
-      minWidth: theme.spacing(1),
-      borderTop: `1px dashed ${theme.palette.text.disabled}`,
-    },
-  },
-  summaryText: {
-    padding: theme.spacing(1, 1.5),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.action.hover,
-    fontSize: theme.typography.body2.fontSize,
-    "& > :first-of-type": { marginTop: 0 },
-    "& > :last-of-type": { marginBottom: 0 },
-  },
-  turn: {
-    position: "relative",
-    "&:hover [data-answer-actions], &:focus-within [data-answer-actions]": {
-      opacity: 1,
-      pointerEvents: "auto",
-    },
-  },
-  // Under older answers the row takes no space: it floats over the answer's bottom edge on hover
-  // or keyboard focus. Invisible, it still takes focus, which shows it.
-  actions: {
-    position: "absolute",
-    bottom: theme.spacing(-1.75),
-    // The right end, where an answer's last line usually leaves room
-    right: 0,
-    zIndex: 1,
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(0, 0.75, 0, 0.25),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.background.paper,
-    border: `1px solid ${theme.palette.divider}`,
-    boxShadow: theme.shadows[2],
-    "& .MuiIconButton-root": { width: 28, height: 28 },
-    color: theme.palette.text.secondary,
-    opacity: 0,
-    pointerEvents: "none",
-    transition: theme.transitions.create("opacity", {
-      duration: theme.transitions.duration.shortest,
-    }),
-  },
-  // Under the last answer it stays in place and always shows.
-  actionsShown: {
-    position: "static",
-    marginTop: theme.spacing(-1),
-    marginLeft: theme.spacing(-0.75),
-    padding: 0,
-    border: "none",
-    boxShadow: "none",
-    backgroundColor: "transparent",
-    opacity: 1,
-    pointerEvents: "auto",
-  },
-  // Under a question, below the bubble so it hides none of a short question
-  questionActions: { bottom: "auto", top: `calc(100% - ${theme.spacing(0.5)})` },
-  actionIcon: { fontSize: 16 },
-  usage: { fontSize: 11, cursor: "default", fontVariantNumeric: "tabular-nums" },
-  stepIcon: { fontSize: 14, flex: "none" },
-  // Times and panels in answers: small pills that read as "click to go there".
-  pill: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 2,
-    padding: "0 6px 0 3px",
-    borderRadius: 10,
-    font: "inherit",
-    fontSize: "0.92em",
-    lineHeight: 1.5,
-    fontVariantNumeric: "tabular-nums",
-    verticalAlign: "baseline",
-    transition: theme.transitions.create("background-color", {
-      duration: theme.transitions.duration.shortest,
-    }),
-  },
-  timePill: {
-    color: theme.palette.primary.main,
-    backgroundColor: alpha(theme.palette.primary.main, 0.12),
-    "&:hover": { backgroundColor: alpha(theme.palette.primary.main, 0.22) },
-  },
-  panelPill: {
-    color: theme.palette.text.primary,
-    backgroundColor: theme.palette.action.selected,
-    "&:hover": { backgroundColor: theme.palette.action.focus },
-  },
-  pillIcon: { fontSize: "1.1em" },
-  ask: { margin: theme.spacing(0.25, 0.5, 0.25, 0) },
-  attachments: {
-    alignSelf: "flex-end",
-    display: "flex",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    gap: theme.spacing(0.5),
-    maxWidth: "85%",
-    marginTop: theme.spacing(-1),
-  },
-  thumbnail: {
-    borderRadius: theme.shape.borderRadius,
-    overflow: "hidden",
-    border: `1px solid ${theme.palette.divider}`,
-    "& img": { display: "block", height: 72, maxWidth: 96, objectFit: "cover" },
-  },
-  zoomed: { display: "block", maxWidth: "100%", maxHeight: "85vh" },
-  screenshot: {
-    maxWidth: "100%",
-    maxHeight: 240,
-    alignSelf: "flex-start",
-    borderRadius: theme.shape.borderRadius,
-    border: `1px solid ${theme.palette.divider}`,
-  },
-  toolInput: { margin: 0, whiteSpace: "pre-wrap", maxHeight: 300, overflow: "auto" },
-}));
 
 /** Set inside an answer whose last code fence is still being written: nothing to copy yet. */
 const OpenFence = createContext(false);
@@ -393,9 +80,7 @@ function CopyButton({
   text: () => string;
   disabled?: boolean;
 }): ReactElement {
-  const { classes } = useStyles();
   const { t } = useTranslation("agentChat");
-  const { enqueueSnackbar } = useSnackbar();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) {
@@ -421,13 +106,13 @@ function CopyButton({
               .then(() => {
                 setCopied(true);
               })
-              .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
+              .catch(() => showToast(t("copyFailed"), { variant: "error" }));
           }}
         >
           {copied ? (
             <CheckIcon className={classes.actionIcon} />
           ) : (
-            <ContentCopyIcon className={classes.actionIcon} />
+            <CopyIcon className={classes.actionIcon} />
           )}
         </IconButton>
       </span>
@@ -437,7 +122,6 @@ function CopyButton({
 
 /** A fenced code block: its language and a copy button over the code, which scrolls on its own. */
 function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): ReactElement {
-  const { classes } = useStyles();
   const { t } = useTranslation("agentChat");
   const open = useContext(OpenFence);
   const ref = useRef<HTMLPreElement>(null);
@@ -466,9 +150,7 @@ function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): Reac
  * and selects that panel, and "#ask" sends the link's text as the user's next question.
  */
 export function useMarkdownComponents(onAsk: ((text: string) => void) | undefined): Components {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
-  const { enqueueSnackbar } = useSnackbar();
   const { getCurrentLayoutState, changePanelLayout, savePanelConfigs } = useCurrentLayoutActions();
   const { setSelectedPanelIds } = useSelectedPanels();
   const seekPlayback = useMessagePipeline((ctx: MessagePipelineContext) => ctx.seekPlayback);
@@ -508,7 +190,7 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
               onClick={() => {
                 const data = getCurrentLayoutState().selectedLayout?.data;
                 if (!data || !getAllPanelIds(data).includes(id)) {
-                  enqueueSnackbar(t("panelGone"), { variant: "info" });
+                  showToast(t("panelGone"), { variant: "info" });
                   return;
                 }
                 // Brings its tab, and every tab it is nested in, to the front.
@@ -525,7 +207,7 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
                 setSelectedPanelIds([id]);
               }}
             >
-              <SpaceDashboardOutlinedIcon className={classes.pillIcon} />
+              <LayoutIcon className={classes.pillIcon} />
               {children}
             </ButtonBase>
           );
@@ -544,7 +226,7 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
                 seekPlayback(add(startTime, fromSec(seconds)));
               }}
             >
-              <PlayArrowRoundedIcon className={classes.pillIcon} />
+              <PlayIcon className={classes.pillIcon} />
               {children}
             </ButtonBase>
           );
@@ -558,13 +240,6 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
     }),
     [
       changePanelLayout,
-      classes.ask,
-      classes.panelPill,
-      classes.pill,
-      classes.pillIcon,
-      classes.timePill,
-      cx,
-      enqueueSnackbar,
       getCurrentLayoutState,
       onAsk,
       savePanelConfigs,
@@ -654,7 +329,6 @@ export function ToolStep({
   result: string | undefined;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes } = useStyles();
   const failed = result?.startsWith("Error: ") === true;
   // Tools in a round run one at a time, so a running step of the reporting tool is the one.
   const progress = useAgentStatus((state) =>
@@ -676,7 +350,7 @@ export function ToolStep({
         {result == undefined ? (
           <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
         ) : failed ? (
-          <ErrorOutlineOutlinedIcon color="error" className={classes.stepIcon} />
+          <ErrorIcon color="error" className={classes.stepIcon} />
         ) : (
           <CheckIcon className={classes.stepIcon} />
         )}
@@ -825,7 +499,6 @@ function AnswerText({
   components: Components;
   streaming: boolean;
 }): ReactElement {
-  const { classes, cx } = useStyles();
   const { blocks, open } = useMemo(() => splitBlocks(content), [content]);
   return (
     <div className={cx(classes.answer, streaming && classes.streaming)}>
@@ -879,7 +552,6 @@ function WorkSummary({
   /** The agent is working on this turn now */
   active: boolean;
 }): ReactElement | ReactNode {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
   const [toggled, setToggled] = useState<boolean | undefined>();
   const rounds = messages.flatMap((message) =>
@@ -933,7 +605,7 @@ function WorkSummary({
         )}
         <span>{label}</span>
       </ButtonBase>
-      <Collapse in={open} unmountOnExit>
+      <Collapse in={open}>
         <Stack className={classes.work}>
           {rounds.map((round, i) => (
             <Stack key={i} className={classes.steps}>
@@ -983,7 +655,6 @@ export function ChatScroller({
   busy: boolean;
   children: ReactNode;
 }): ReactElement {
-  const { classes } = useStyles();
   const { t } = useTranslation("agentChat");
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -1045,7 +716,7 @@ export function ChatScroller({
               });
             }}
           >
-            <KeyboardArrowDownIcon fontSize="small" />
+            <ExpandMoreIcon fontSize="small" />
           </IconButton>
         </Tooltip>
       )}
@@ -1076,7 +747,6 @@ function SummaryDivider({
   summary: Summary;
   components: Components;
 }): ReactElement {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
   const [open, setOpen] = useState(false);
   return (
@@ -1099,7 +769,7 @@ function SummaryDivider({
           <ChevronRightIcon className={cx(classes.summaryIcon, open && classes.summaryOpen)} />
         </ButtonBase>
       </Tooltip>
-      <Collapse in={open} unmountOnExit>
+      <Collapse in={open}>
         <div className={classes.summaryText}>
           <MarkdownBlock markdown={summary.text} components={components} />
         </div>
@@ -1131,7 +801,6 @@ export function ChatHistory({
   onAskAgain: (turn: number, text: string) => void;
   onShowVersion: (turn: number, version: number) => void;
 }): ReactElement[] {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
   /** The question being edited, by its turn */
   const [edit, setEdit] = useState<{ turn: number; text: string } | undefined>();
@@ -1209,7 +878,7 @@ export function ChatHistory({
                       onAskAgain(k, question);
                     }}
                   >
-                    <ReplayIcon className={classes.actionIcon} />
+                    <RestoreIcon className={classes.actionIcon} />
                   </IconButton>
                 </span>
               </Tooltip>
@@ -1342,7 +1011,7 @@ export function ChatHistory({
                   setEdit({ turn, text });
                 }}
               >
-                <EditOutlinedIcon className={classes.actionIcon} />
+                <EditIcon className={classes.actionIcon} />
               </IconButton>
             </Tooltip>
           )}

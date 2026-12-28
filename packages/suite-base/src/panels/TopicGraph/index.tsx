@@ -14,10 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { FormControlLabel, IconButton, Radio, RadioGroup, Tooltip, useTheme } from "@mui/material";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import ExpandingToolbar from "@digitalis/suite-base/components/ExpandingToolbar";
@@ -29,37 +27,21 @@ import {
   type PanelContextMenuItem,
 } from "@digitalis/suite-base/components/PanelContextMenu";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
-import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   type PanelMenuItem,
   toContextMenuItems,
   usePanelMenuItems,
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
+import { FormControlLabel, IconButton, Radio, RadioGroup, Tooltip } from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { measureTextWidth } from "@digitalis/suite-base/util/measureTextWidth";
+import { useTheme } from "@digitalis/theme";
 
-import Graph, { GraphMutation, LABEL_MAX_WIDTH } from "./Graph";
+import Graph, { GraphMutation, LABEL_MAX_WIDTH, TOPIC_MAX_WIDTH } from "./Graph";
 import { TOPIC_GRAPH_BUTTONS } from "./buttons";
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    position: "absolute",
-    top: `calc(${PANEL_TOOLBAR_HEIGHT} + ${theme.spacing(1)})`,
-    right: theme.spacing(1),
-    zIndex: 101,
-    gap: theme.spacing(1),
-    // allow mouse events to pass through the empty space in this container element
-    pointerEvents: "none",
-  },
-  toolbarContent: {
-    padding: theme.spacing(1),
-  },
-}));
+import classes from "./index.module.css";
 
 export type TopicVisibility =
   | "all"
@@ -82,7 +64,7 @@ const topicVisibilityToLabelMap: Record<TopicVisibility, string> = {
 
 /** Displays publisher/subscriber relationships with floating graph and visibility controls. */
 function TopicGraph() {
-  const { classes } = useStyles();
+  const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
 
   const publishedTopics = useMessagePipeline(
@@ -97,10 +79,11 @@ function TopicGraph() {
     useCallback((ctx) => ctx.playerState.activeData?.services, []),
   );
 
-  const [lrOrientation, setLROrientation] = useState<boolean>(false);
+  const [lrOrientation, setLROrientation] = useState<boolean>(true);
   const [showServices, setShowServices] = useState<boolean>(true);
   const [topicVisibility, setTopicVisibility] = useState<TopicVisibility>("all");
 
+  const labelFont = `16px ${theme.typography.fontFamily}`;
   const elements = useMemo<cytoscape.ElementDefinition[]>(() => {
     const output: cytoscape.ElementDefinition[] = [];
     const nodeIds = new Set(
@@ -127,7 +110,7 @@ function TopicGraph() {
     };
 
     for (const node of nodeIds) {
-      const widthPx = Math.min(LABEL_MAX_WIDTH, measureTextWidth(node, "16px Arial"));
+      const widthPx = Math.min(LABEL_MAX_WIDTH, measureTextWidth(node, labelFont));
       output.push({
         style: { width: `${widthPx}px` },
         data: { id: `n:${node}`, label: node, type: "node" },
@@ -138,14 +121,16 @@ function TopicGraph() {
         if (!topicPassesConditions(topic)) {
           continue;
         }
+        const widthPx = Math.min(TOPIC_MAX_WIDTH, measureTextWidth(topic, labelFont));
         output.push({
+          style: { width: `${widthPx}px` },
           data: { id: `t:${topic}`, label: topic, type: "topic" },
         });
       }
     }
     if (showServices) {
       for (const service of serviceIds) {
-        const widthPx = Math.min(LABEL_MAX_WIDTH, measureTextWidth(service, "16px Arial"));
+        const widthPx = Math.min(LABEL_MAX_WIDTH, measureTextWidth(service, labelFont));
         output.push({
           style: { width: `${widthPx}px` },
           data: { id: `s:${service}`, label: service, type: "service" },
@@ -210,7 +195,7 @@ function TopicGraph() {
     }
 
     return output;
-  }, [publishedTopics, subscribedTopics, services, topicVisibility, showServices]);
+  }, [labelFont, publishedTopics, subscribedTopics, services, topicVisibility, showServices]);
 
   const graph = useRef<GraphMutation>(undefined);
 
@@ -302,7 +287,6 @@ function TopicGraph() {
       <PanelContextMenu getItems={getContextMenuItems} />
       <div className={classes.root}>
         <ExpandingToolbar
-          checked={topicVisibility !== "none"}
           dataTest="set-topic-visibility"
           tooltip={topicVisibilityTooltip}
           icon={<TOPIC_GRAPH_BUTTONS.topics.icon fontSize="small" />}
@@ -324,7 +308,8 @@ function TopicGraph() {
               <Tooltip placement="left" title={servicesTitle}>
                 <IconButton
                   size="small"
-                  aria-pressed={showServices}
+                  role="switch"
+                  aria-checked={showServices}
                   aria-label={servicesTitle}
                   onClick={toggleShowServices}
                 >

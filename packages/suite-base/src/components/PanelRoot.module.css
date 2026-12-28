@@ -1,0 +1,69 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  overflow: hidden;
+  border: 0 solid color-mix(in srgb, var(--primary) 67%, transparent);
+  background-color: var(--background-default);
+  /* As long as the timeout in Panel */
+  transition: border-width var(--duration-quick) var(--ease-in-out);
+
+  &::after {
+    content: "";
+    position: absolute;
+    /* Reaches under the border of a panel in the layout (CssBaseline) */
+    inset: var(--panel-outline-inset, 0);
+    z-index: 10001;
+    border: 1.5px solid var(--selected-panel-edge, var(--accent-edge));
+    border-radius: var(--radius-sheet);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-quick) ease;
+  }
+}
+
+.rootSelected::after {
+  opacity: 1;
+  /* The edge changes along with the divider's line, so that crossing a divider changes nothing */
+  transition:
+    opacity var(--duration-base) ease,
+    border-color var(--duration-quick) ease var(--duration-quick);
+}
+
+/* From or to its place in the layout, which PanelRoot sets */
+.moving {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+}
+
+.exiting,
+.entered {
+  transition:
+    border-width var(--duration-quick) var(--ease-in-out),
+    inset var(--duration-quick) var(--ease-in-out);
+}
+
+.entered {
+  position: fixed;
+  /* Between the app bar and the playback bar */
+  inset: 44px 0 77px;
+  z-index: 10000;
+  border-width: 4px;
+}
+
+.exited {
+  position: relative;
+  inset: 0;
+  /*
+   * Makes dragging panels work more reliably. Not with a fullscreen panel inside, which other parts
+   * of the layout would then cover.
+   */
+  z-index: 1;
+
+  &.hasFullscreenDescendant {
+    z-index: auto;
+  }
+}

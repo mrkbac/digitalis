@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, subtract, toSec } from "@foxglove/rostime";
-import { Button, Chip, Typography } from "@mui/material";
+import cx from "clsx";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -21,13 +21,13 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { RecordingFileInfo } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { Button, Chip, Typography } from "@digitalis/suite-base/ui";
 
-import { useStyles } from "./index.style";
+import classes from "./index.module.css";
 import { bucketTime } from "./inspection";
 import { differingPolicies, QOS_LABELS, QosProfile } from "./qos";
 
 function PlaybackMarker({ start, end }: { start: Time; end: Time }): React.JSX.Element | undefined {
-  const { classes } = useStyles();
   const current = useMessagePipelineBatchedWhenHidden(selectCurrentTime, {
     flushKey: selectLastSeekTime,
   });
@@ -61,7 +61,6 @@ export function ActivityChart({
   variant?: "topic" | "overview";
   onSeek?: (time: Time) => void;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const max = Math.max(1, ...buckets);
   const duration = toSec(subtract(end, start));
   return (
@@ -104,7 +103,6 @@ export function KeyValueTable({
 }: {
   values: Readonly<Record<string, string>>;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <dl className={classes.properties}>
       {Object.entries(values).map(([key, value]) => (
@@ -119,7 +117,6 @@ export function KeyValueTable({
 
 /** Offered QoS per publisher; rows where publishers disagree are highlighted. */
 export function QosTable({ profiles }: { profiles: readonly QosProfile[] }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const differing = new Set(differingPolicies(profiles));
   return (
     <table className={classes.qos}>
@@ -135,7 +132,7 @@ export function QosTable({ profiles }: { profiles: readonly QosProfile[] }): Rea
       )}
       <tbody>
         {(Object.keys(QOS_LABELS) as (keyof QosProfile)[]).map((key) => (
-          <tr key={key} className={cx({ [classes.qosDiffers]: differing.has(key) })}>
+          <tr key={key} className={cx(differing.has(key) && classes.qosDiffers)}>
             <th scope="row">{QOS_LABELS[key]}</th>
             {profiles.map((profile, index) => (
               <td key={index}>{profile[key]}</td>
@@ -154,7 +151,6 @@ export function SchemaFields({
   schemaName: string;
   datatypes: Immutable<RosDatatypes>;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const [activeSchema, setActiveSchema] = useState(schemaName);
   const fields = datatypes.get(activeSchema)?.definitions;
   if (!fields) {
@@ -240,7 +236,6 @@ export function ContainerDetails({
 }: {
   files: readonly Immutable<RecordingFileInfo>[];
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("attachments");
   // Attachment bytes are read from the local file; remote and compared files only list them.
   const localFile = useExportableFile();

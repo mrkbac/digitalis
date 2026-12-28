@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Slider } from "@mui/material";
 import { createContext, useCallback, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { Slider } from "@digitalis/suite-base/ui";
 
 import { CompareSideInfo, CompareState, SideScope, useCompare } from "./CompareContext";
+import classes from "./ComparedPanel.module.css";
 import {
   COMPARE_VIEW_CONFIG_KEY,
   CompareSupport,
@@ -19,83 +19,7 @@ import {
 /** Set for the extra copies of a panel showing every side: they hide their toolbar */
 export const CompareCopyContext = createContext<{ secondary: boolean }>({ secondary: false });
 
-const useStyles = makeStyles()((theme) => ({
-  fill: {
-    position: "relative",
-    display: "flex",
-    flexDirection: "column",
-    flex: "1 1 auto",
-    minWidth: 0,
-    minHeight: 0,
-    overflow: "hidden",
-  },
-  split: {
-    display: "flex",
-    flex: "1 1 auto",
-    minHeight: 0,
-    gap: 2,
-    backgroundColor: theme.palette.divider,
-  },
-  layer: {
-    position: "absolute",
-    inset: 0,
-    display: "flex",
-    flexDirection: "column",
-    pointerEvents: "none",
-  },
-  badge: {
-    position: "absolute",
-    bottom: theme.spacing(0.75),
-    zIndex: 2,
-    padding: theme.spacing(0, 0.75),
-    borderRadius: theme.shape.borderRadius,
-    color: "#000",
-    fontSize: theme.typography.caption.fontSize,
-    fontWeight: 600,
-    lineHeight: 1.6,
-    maxWidth: "45%",
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    pointerEvents: "none",
-    opacity: 0.9,
-  },
-  handle: {
-    position: "absolute",
-    top: PANEL_TOOLBAR_HEIGHT,
-    bottom: 0,
-    width: 16,
-    marginLeft: -8,
-    zIndex: 3,
-    cursor: "ew-resize",
-    touchAction: "none",
-    "&::after": {
-      content: '""',
-      position: "absolute",
-      top: 0,
-      bottom: 0,
-      left: 7,
-      width: 2,
-      backgroundColor: theme.palette.common.white,
-      boxShadow: "0 0 3px rgba(0,0,0,0.6)",
-    },
-  },
-  mix: {
-    position: "absolute",
-    bottom: theme.spacing(0.5),
-    left: "50%",
-    transform: "translateX(-50%)",
-    width: 160,
-    zIndex: 3,
-    padding: theme.spacing(0, 1.5),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.background.paper,
-    opacity: 0.85,
-  },
-}));
-
 function SideBadge({ side, align }: { side: CompareSideInfo; align: "left" | "right" }) {
-  const { classes } = useStyles();
   return (
     <div
       className={classes.badge}
@@ -119,7 +43,6 @@ type Props = {
 
 /** A panel while recordings are compared: one side, or every side next to or over each other */
 export function ComparedPanel({ compare, support, view, panel, copy }: Props): React.JSX.Element {
-  const { classes } = useStyles();
   const resolved = resolveCompareView(view, support, compare);
   const [mix, setMix] = useState(0.5);
   const containerRef = useRef<HTMLDivElement>(null);

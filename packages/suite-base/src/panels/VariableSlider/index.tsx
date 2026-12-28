@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Slider, Typography, useTheme } from "@mui/material";
 import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useState } from "react";
@@ -27,6 +26,8 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { Slider, Typography } from "@digitalis/suite-base/ui";
+import { useTheme } from "@digitalis/theme";
 
 import { buildSettingsTree, defaultConfig } from "./settings";
 import { VariableSliderConfig } from "./types";
@@ -100,7 +101,7 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
   );
   const updateVariableDebounced = useDebouncedCallback(updateVariable, 250);
   const sliderOnChange = useCallback(
-    (_event: Event, value: number | number[]) => {
+    (_event: Event, value: number) => {
       setSliderValue(value);
       updateVariableDebounced(value);
     },
@@ -130,10 +131,10 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
           max={max}
           step={step}
           marks={marks}
-          value={sliderValue}
+          value={sliderValue as number}
           onChange={sliderOnChange}
         />
-        <Typography variant="h5" style={{ marginTop: theme.spacing(-2.5) }}>
+        <Typography variant="h5" style={{ marginTop: theme.spacing(-2) }}>
           {sliderValue}
         </Typography>
       </Stack>

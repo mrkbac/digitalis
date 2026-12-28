@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import CloseIcon from "@mui/icons-material/Close";
-import { IconButton, Paper } from "@mui/material";
 import * as _ from "lodash-es";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
-import { fontMonospace } from "@digitalis/theme";
+import { IconButton, Paper } from "@digitalis/suite-base/ui";
+import { iconSize } from "@digitalis/theme";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import type { InputEvents } from "./Input";
+import classes from "./PixelReadout.module.css";
 import type { Renderer } from "./Renderer";
 import type { ImagePixel } from "./renderables/ImageMode/types";
 import type { PixelValue } from "./renderables/Images/pixelValue";
@@ -22,44 +22,6 @@ const LONG_PRESS_MS = 500;
 /** Clicking this close to the marker removes it */
 const UNPIN_PX = { mouse: 6, touch: 16 };
 const MIN_MARKER_PX = 11;
-
-const useStyles = makeStyles()((theme) => ({
-  root: { position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" },
-  // Sized by the panel, so the readout can make room for the reset view button
-  container: { position: "absolute", inset: 0, containerType: "inline-size" },
-  marker: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    boxSizing: "border-box",
-    border: "1px solid #fff",
-    outline: "1px solid #000",
-  },
-  readout: {
-    position: "absolute",
-    left: theme.spacing(1),
-    bottom: theme.spacing(1),
-    padding: theme.spacing(0.5, 1),
-    fontFamily: fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    lineHeight: 1.5,
-    whiteSpace: "pre",
-    ...(theme.palette.mode === "dark" && { border: `1px solid ${theme.palette.divider}` }),
-    "@container (max-width: 320px)": { bottom: theme.spacing(6) },
-  },
-  header: { display: "flex", alignItems: "center", justifyContent: "space-between" },
-  row: { display: "flex", alignItems: "center", gap: "1ch" },
-  name: { color: theme.palette.text.secondary },
-  swatch: {
-    width: 12,
-    height: 12,
-    borderRadius: 2,
-    border: `1px solid ${theme.palette.divider}`,
-    "@container (max-width: 200px)": { display: "none" },
-  },
-  // A finger-sized button that doesn't make its row taller
-  close: { pointerEvents: "auto", padding: theme.spacing(1), margin: theme.spacing(-1) },
-}));
 
 type Reading = {
   pixel: ImagePixel;
@@ -80,7 +42,6 @@ function formatNumberValue({ value, encoding }: Extract<PixelValue, { type: "num
 }
 
 function PixelValueRow({ value, isCurrent }: Pick<Reading, "value" | "isCurrent">) {
-  const { classes } = useStyles();
   if (!value) {
     return <div className={classes.row}>–</div>;
   }
@@ -127,7 +88,6 @@ export function PixelReadout({
   /** Clicks select objects instead */
   isInspecting: boolean;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("threeDee");
   const [reading, setReading] = useState<Reading>();
   const markerRef = useRef<HTMLDivElement>(null);
@@ -300,7 +260,7 @@ export function PixelReadout({
                 style={{ visibility: reading.isPinned ? undefined : "hidden" }}
                 onClick={() => unpinRef.current?.()}
               >
-                <CloseIcon style={{ fontSize: 16 }} />
+                <CloseIcon style={{ fontSize: iconSize.base }} />
               </IconButton>
             </div>
             <PixelValueRow value={reading.value} isCurrent={reading.isCurrent} />

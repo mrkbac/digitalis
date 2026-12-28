@@ -5,66 +5,21 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Chip } from "@mui/material";
 import * as React from "react";
-import { keyframes } from "tss-react";
-import { makeStyles } from "tss-react/mui";
 
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
-import { ATTRIBUTION_AUTO_HIDE_MS } from "@digitalis/suite-base/panels/Map/layers";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
-import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { Chip } from "@digitalis/suite-base/ui";
 
+import classes from "./HUD.module.css";
 import { HUDItem } from "./HUDItemManager";
 import { useRendererProperty } from "./RendererContext";
-
-const hide = keyframes`to { visibility: hidden; }`;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "absolute",
-    top: 0,
-    left: "50%",
-    transform: "translateX(-50%)",
-    pointerEvents: "none",
-    display: "flex",
-    flexDirection: "column",
-    margin: theme.spacing(1),
-    overflow: "hidden",
-    maxHeight: "100%",
-    gap: theme.spacing(1),
-  },
-  chip: {
-    backgroundColor: parseColor(theme.palette.background.paper).alpha(0.8).toRgbString(),
-  },
-  attribution: {
-    position: "absolute",
-    right: 0,
-    bottom: 0,
-    maxWidth: "60%",
-    padding: theme.spacing(0, 0.5),
-    pointerEvents: "none",
-    fontSize: theme.typography.caption.fontSize,
-    color: theme.palette.text.secondary,
-    backgroundColor: parseColor(theme.palette.background.paper).alpha(0.6).toRgbString(),
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    animation: `${hide} 0s ${ATTRIBUTION_AUTO_HIDE_MS}ms forwards`,
-  },
-  empty: {
-    backgroundColor: theme.palette.background.default,
-    position: "absolute",
-    inset: 0,
-  },
-}));
 
 type HUDProps = {
   renderer?: Renderer;
 };
 
 export function HUD(props: HUDProps): React.ReactElement {
-  const { classes } = useStyles();
   const hudItems: HUDItem[] = useRendererProperty(
     "hudItems",
     "hudItemsChanged",

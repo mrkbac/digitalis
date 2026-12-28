@@ -2,49 +2,25 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract, toSec } from "@foxglove/rostime";
-import AlignHorizontalLeftIcon from "@mui/icons-material/AlignHorizontalLeft";
-import AlignHorizontalRightIcon from "@mui/icons-material/AlignHorizontalRight";
-import RestartAltIcon from "@mui/icons-material/RestartAlt";
-import { Button, IconButton, InputAdornment, TextField, Tooltip, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Stack from "@digitalis/suite-base/components/Stack";
+import {
+  Button,
+  IconButton,
+  InputAdornment,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { formatDuration } from "@digitalis/suite-base/util/formatTime";
+import { AlignLeftIcon, AlignRightIcon, RestoreIcon } from "@digitalis/theme/src/icons";
 
 import { CompareSideInfo, sideSharedEnd, useCompare } from "./CompareContext";
-
-const useStyles = makeStyles()((theme) => ({
-  side: {
-    display: "grid",
-    gridTemplateColumns: "auto 1fr",
-    columnGap: theme.spacing(1),
-    rowGap: theme.spacing(0.5),
-    alignItems: "center",
-  },
-  swatch: {
-    width: 18,
-    height: 18,
-    borderRadius: 4,
-    color: "#000",
-    fontSize: 11,
-    fontWeight: 700,
-    lineHeight: "18px",
-    textAlign: "center",
-  },
-  controls: {
-    gridColumn: 2,
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.25),
-    flexWrap: "wrap",
-  },
-  offset: { width: 120 },
-  nudge: { minWidth: 0, padding: theme.spacing(0, 0.5) },
-}));
+import classes from "./CompareSidesEditor.module.css";
 
 const NUDGES = [-1, -0.1, 0.1, 1];
 
@@ -61,7 +37,6 @@ function SideOffset({
   /** The new offset, or how to get it from the latest one asked for */
   onOffset: (offsetSec: number | ((current: number) => number)) => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("compare");
   const currentTime = useMessagePipeline(selectCurrentTime);
   const [draft, setDraft] = useState(String(side.offsetSec));
@@ -141,7 +116,7 @@ function SideOffset({
               snap("start");
             }}
           >
-            <AlignHorizontalLeftIcon fontSize="small" />
+            <AlignLeftIcon fontSize="small" />
           </IconButton>
         </Tooltip>
         <Tooltip title={t("endAtPlayhead")}>
@@ -152,7 +127,7 @@ function SideOffset({
               snap("end");
             }}
           >
-            <AlignHorizontalRightIcon fontSize="small" />
+            <AlignRightIcon fontSize="small" />
           </IconButton>
         </Tooltip>
         <Tooltip title={t("resetOffset")}>
@@ -165,7 +140,7 @@ function SideOffset({
                 onOffset(0);
               }}
             >
-              <RestartAltIcon fontSize="small" />
+              <RestoreIcon fontSize="small" />
             </IconButton>
           </span>
         </Tooltip>

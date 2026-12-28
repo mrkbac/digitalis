@@ -174,9 +174,13 @@ for (const width of [360, 1280]) {
   test(`the bottom row of the Open screen fits on one line at ${width} px`, {
     tag: "@regression",
   }, async ({ page }) => {
-    await page.setViewportSize({ width, height: 740 });
     await page.goto("/");
-    const footer = page.getByTestId("DataSourceDialog").locator("footer");
+    const openScreen = page.getByTestId("DataSourceDialog");
+    // On the overview, cards offer the sample data and the guide
+    await openScreen.getByRole("button", { name: "Catalog", exact: true }).click();
+    await page.setViewportSize({ width, height: 740 });
+    const footer = openScreen.locator("footer");
+    await expect(footer.getByRole("button")).toHaveCount(3);
 
     // Every button is there, on the same line
     const boxes = [];
@@ -195,7 +199,7 @@ test("on a phone, the agent opens over the Open screen and closes back to it", {
   await page.goto("/");
   const openScreen = page.getByTestId("DataSourceDialog");
   const sidebar = page.getByTestId("sidebar-right");
-  const askAgent = openScreen.getByText("Ask the agent");
+  const askAgent = openScreen.getByRole("button", { name: "Ask the agent" });
 
   // When the agent is asked, Then its sidebar can be used: clicks fail on a covered element
   await askAgent.click();

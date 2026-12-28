@@ -5,23 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
-import CloseIcon from "@mui/icons-material/Close";
-import PushPinIcon from "@mui/icons-material/PushPin";
-import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
-import {
-  Button,
-  CircularProgress,
-  IconButton,
-  List,
-  ListItem,
-  ListItemButton,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import cx from "clsx";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -47,7 +31,8 @@ import {
   SavedCatalogs,
   useSavedCatalogs,
 } from "@digitalis/suite-base/components/DataSourceDialog/SavedCatalogs";
-import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
+import { StartCards } from "@digitalis/suite-base/components/DataSourceDialog/StartCards";
+import classes from "@digitalis/suite-base/components/DataSourceDialog/index.module.css";
 import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipeline/selectors";
@@ -61,8 +46,23 @@ import {
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import {
+  Button,
+  CircularProgress,
+  IconButton,
+  List,
+  ListItem,
+  ListItemButton,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { RECENTS_PREVIEW_COUNT, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
+import { iconSize } from "@digitalis/theme";
+import { CloseIcon, PinIcon, SparklesIcon } from "@digitalis/theme/src/icons";
 
 export type StartHandle = { focusAddress: () => void };
 
@@ -101,7 +101,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     clearRecents,
   } = usePlayerSelection();
   const hasPlayer = useMessagePipeline(selectHasPlayer);
-  const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
   const { timeZone } = useAppTimeFormat();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
@@ -215,6 +214,10 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     return byKind.filter((recent) => matches.has(recent.id));
   }, [recentSources, kind, query, catalogByName, view, timeZone]);
 
+  // The title and the large box stay for every view, until an opened folder needs the room.
+  const isWelcome = folder.name == undefined;
+  const showCards = isWelcome && view === "all";
+
   const searching = query.trim() !== "" || kind !== "all";
   const visibleRecents =
     view === "recent" || searching
@@ -254,11 +257,17 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       : [];
 
   return (
-    <Stack className={classes.page}>
+    <Stack className={cx(classes.page, isWelcome && classes.welcome)}>
+      {isWelcome && (
+        <Typography variant="h1" component="h1" className={classes.hero}>
+          {t("startTitle")}
+        </Typography>
+      )}
       {view === "live" ? (
         <TextField
           type="search"
           size="small"
+          className={classes.liveSearch}
           placeholder={t("searchLiveDevices")}
           slotProps={{ htmlInput: { "aria-label": t("searchLiveDevices") } }}
           value={query}
@@ -273,13 +282,13 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           topMatch={topMatch}
           onOpenTopMatch={openTopMatch}
           onOpenCatalog={openCatalog}
+          isLarge={isWelcome}
         />
       )}
 
       {/* What to show on the left; the controls for that view on the right. */}
       <div className={classes.tabRow}>
         <ToggleButtonGroup
-          exclusive
           size="small"
           value={view}
           onChange={(_event, value: View | null) => {
@@ -298,7 +307,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
         <div className={classes.spacer} />
         {view === "recent" && (
           <ToggleButtonGroup
-            exclusive
             size="small"
             value={kind}
             onChange={(_event, value: Kind | null) => {
@@ -316,7 +324,8 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           <Tooltip title={t("askAgentHint")} describeChild>
             <Button
               size="small"
-              startIcon={<AutoAwesomeOutlinedIcon fontSize="small" />}
+              aria-label={t("askAgent")}
+              startIcon={<SparklesIcon fontSize="small" />}
               onClick={() => {
                 sidebarActions.right.selectItem("agent");
                 // A search typed here is the question; else just focus the agent's input.
@@ -328,11 +337,15 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                 );
               }}
             >
-              {t("askAgent")}
+              {/* Next to the tabs, a phone has room for the icon only */}
+              <span className={classes.askAgentLabel}>{t("askAgent")}</span>
             </Button>
           </Tooltip>
         )}
       </div>
+
+      {/* Stays while typing, so that the results do not jump */}
+      {showCards && <StartCards />}
 
       {view === "recent" && recentSources.length === 0 && (
         <Typography variant="body2" color="textSecondary">
@@ -385,11 +398,10 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                             togglePinRecent(recent.id);
                           }}
                         >
-                          {pinned ? (
-                            <PushPinIcon style={{ fontSize: 16 }} />
-                          ) : (
-                            <PushPinOutlinedIcon style={{ fontSize: 16 }} />
-                          )}
+                          <PinIcon
+                            style={{ fontSize: iconSize.base }}
+                            color={pinned ? "primary" : undefined}
+                          />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title={t("removeRecent")}>
@@ -402,7 +414,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                             removeRecent(recent.id);
                           }}
                         >
-                          <CloseIcon style={{ fontSize: 16 }} />
+                          <CloseIcon style={{ fontSize: iconSize.base }} />
                         </IconButton>
                       </Tooltip>
                     </>
@@ -497,22 +509,26 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       )}
 
       <footer className={classes.footer}>
-        <Button
-          size="small"
-          onClick={() => {
-            dialogActions.dataSource.open("demo");
-          }}
-        >
-          {t("exploreSampleData")}
-        </Button>
-        <Button
-          size="small"
-          onClick={() => {
-            usePanelGuideStore.getState().show();
-          }}
-        >
-          {t("openPanelGuide")}
-        </Button>
+        {!showCards && (
+          <>
+            <Button
+              size="small"
+              onClick={() => {
+                dialogActions.dataSource.open("demo");
+              }}
+            >
+              {t("exploreSampleData")}
+            </Button>
+            <Button
+              size="small"
+              onClick={() => {
+                usePanelGuideStore.getState().show();
+              }}
+            >
+              {t("openPanelGuide")}
+            </Button>
+          </>
+        )}
         <div className={classes.spacer} />
         {/* The workspace is a separate step: enter it without data to set up layouts. */}
         <Button

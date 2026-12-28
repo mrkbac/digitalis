@@ -1,13 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import {
-  Button,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-} from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -21,6 +14,13 @@ import {
 } from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 import { UserScripts } from "@digitalis/suite-base/types/panels";
+import {
+  Button,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+} from "@digitalis/suite-base/ui";
 
 const log = Logger.getLogger(__filename);
 
@@ -262,7 +262,7 @@ export function useTrustedUserScripts({
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button variant="outlined" color="inherit" onClick={decline}>
+        <Button variant="outlined" onClick={decline}>
           {t("declineUserScripts")}
         </Button>
         <Button

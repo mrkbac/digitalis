@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import ExpandIcon from "@mui/icons-material/ChevronRight";
-import CollapseIcon from "@mui/icons-material/ExpandMore";
-import KeyboardArrowLeftIcon from "@mui/icons-material/KeyboardArrowLeft";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
-import KeyboardDoubleArrowLeftIcon from "@mui/icons-material/KeyboardDoubleArrowLeft";
-import KeyboardDoubleArrowRightIcon from "@mui/icons-material/KeyboardDoubleArrowRight";
-
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ExpandMoreIcon,
+  JumpToFirstIcon,
+  JumpToLastIcon,
+} from "@digitalis/theme/src/icons";
 
 export const TABLE_BUTTONS = {
-  expandRow: { id: "tableExpandRow", icon: ExpandIcon, placement: "inline" },
-  collapseCell: { id: "tableCollapseCell", icon: CollapseIcon, placement: "inline" },
-  firstPage: { id: "tableFirstPage", icon: KeyboardDoubleArrowLeftIcon, placement: "inline" },
-  previousPage: { id: "tablePreviousPage", icon: KeyboardArrowLeftIcon, placement: "inline" },
-  nextPage: { id: "tableNextPage", icon: KeyboardArrowRightIcon, placement: "inline" },
-  lastPage: { id: "tableLastPage", icon: KeyboardDoubleArrowRightIcon, placement: "inline" },
+  expandRow: { id: "tableExpandRow", icon: ChevronRightIcon, placement: "inline" },
+  collapseCell: { id: "tableCollapseCell", icon: ExpandMoreIcon, placement: "inline" },
+  firstPage: { id: "tableFirstPage", icon: JumpToFirstIcon, placement: "inline" },
+  previousPage: { id: "tablePreviousPage", icon: ChevronLeftIcon, placement: "inline" },
+  nextPage: { id: "tableNextPage", icon: ChevronRightIcon, placement: "inline" },
+  lastPage: { id: "tableLastPage", icon: JumpToLastIcon, placement: "inline" },
 } as const satisfies Record<string, PanelButton>;

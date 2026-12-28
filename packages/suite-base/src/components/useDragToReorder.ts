@@ -30,8 +30,6 @@ export type DragState = {
   id: string;
   /** Tile ids in the order to draw them: the dragged tile already sits where it would land. */
   order: readonly string[];
-  /** Tiles the dragged one can move among (itself included). */
-  allowed: ReadonlySet<string>;
 };
 
 type Point = { x: number; y: number };
@@ -41,7 +39,6 @@ type Active = {
   id: string;
   order0: readonly string[];
   order: readonly string[];
-  allowed: ReadonlySet<string>;
   /** Where in its tile the pointer grabbed it. */
   grab: Point;
   pointer: Point;
@@ -89,20 +86,13 @@ function vibrate(ms: number) {
 /**
  * Drag a tile (`data-tile-id`) of the returned ref's element to reorder: by touch after a long
  * press, so a swipe still scrolls; by mouse right away. The lifted tile follows the pointer, the
- * tiles it can move among slide out of its way, and on release it settles into its new place. A
+ * others slide out of its way, and on release it settles into its new place. A
  * release outside the list puts everything back. The click that ends a drag is swallowed, so
  * dropping doesn't also open the tile.
  *
- * `onMove(id, targetId)` moves `id` to the place `targetId` had; `canMove` limits which tiles a
- * dragged one can trade places with.
+ * `onMove(id, targetId)` moves `id` to the place `targetId` had.
  */
-export function useDragToReorder({
-  canMove,
-  onMove,
-}: {
-  canMove: (id: string, targetId: string) => boolean;
-  onMove: (id: string, targetId: string) => void;
-}): {
+export function useDragToReorder({ onMove }: { onMove: (id: string, targetId: string) => void }): {
   ref: (container: HTMLElement | null) => (() => void) | undefined;
   drag: DragState | undefined;
   /** The tile a finger rests on, before the long press lifts it. */
@@ -110,7 +100,7 @@ export function useDragToReorder({
 } {
   const [drag, setDrag] = useState<DragState>();
   const [pressingId, setPressingId] = useState<string>();
-  const callbacks = useLatest({ canMove, onMove });
+  const callbacks = useLatest({ onMove });
   const containerRef = useRef<HTMLElement>(undefined);
   const activeRef = useRef<Active>(undefined);
   /** Where each tile was drawn before the next render moves it. */
@@ -187,7 +177,7 @@ export function useDragToReorder({
       const tileAt = (point: Point) =>
         tilesOf(container).find((el) => contains(layoutBox(container, el), point))?.dataset.tileId;
       const publish = (active: Active) => {
-        setDrag({ id: active.id, order: active.order, allowed: active.allowed });
+        setDrag({ id: active.id, order: active.order });
       };
 
       const stopScrolling = (active: Active) => {
@@ -232,9 +222,6 @@ export function useDragToReorder({
           id,
           order0,
           order: order0,
-          allowed: new Set(
-            order0.filter((other) => other === id || callbacks.current.canMove(id, other)),
-          ),
           grab: { x: at.x - box.left, y: at.y - box.top },
           pointer: at,
         };
@@ -252,12 +239,10 @@ export function useDragToReorder({
         active.pointer = point;
         positionDragged();
         const overId = tileAt(point);
-        // Gaps and tiles of other containers keep the order it has
-        if (overId != undefined && overId !== active.id && active.allowed.has(overId)) {
+        // Gaps keep the order it has
+        if (overId != undefined && overId !== active.id) {
           snapshot();
-          active.order = moveInOrder(active.order, active.id, overId, (other) =>
-            active.allowed.has(other),
-          );
+          active.order = moveInOrder(active.order, active.id, overId);
           publish(active);
           vibrate(HAPTIC_STEP_MS);
         }
@@ -283,10 +268,8 @@ export function useDragToReorder({
           el.style.transform = "";
         }
         if (inside) {
-          // The place it took among the tiles it could move among
-          const allowed0 = active.order0.filter((id) => active.allowed.has(id));
-          const allowedNow = active.order.filter((id) => active.allowed.has(id));
-          const targetId = allowed0[allowedNow.indexOf(active.id)];
+          // The tile whose place it took
+          const targetId = active.order0[active.order.indexOf(active.id)];
           if (targetId != undefined && targetId !== active.id) {
             callbacks.current.onMove(active.id, targetId);
           }

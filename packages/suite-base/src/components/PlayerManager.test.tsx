@@ -13,6 +13,7 @@ import {
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import type { RecentRecord } from "@digitalis/suite-base/hooks/useIndexedDbRecents";
 import { Player } from "@digitalis/suite-base/players/types";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import PlayerManager from "./PlayerManager";
@@ -22,13 +23,7 @@ const storedRecents = vi.hoisted(() => ({
   recentsLoaded: false,
 }));
 
-const enqueueSnackbar = vi.hoisted(() => vi.fn());
-vi.mock("notistack", () => ({
-  useSnackbar: () => ({ enqueueSnackbar, closeSnackbar: vi.fn() }),
-  // The Reopen prompt is shared with the agent, outside any component.
-  enqueueSnackbar,
-  closeSnackbar: vi.fn(),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutSelector: () => undefined,
   useCurrentLayoutActions: () => ({ setSelectedLayoutId: vi.fn() }),
@@ -102,7 +97,7 @@ describe("PlayerManager", () => {
       await act(async () => {
         void selection!.selectSource("ok", { type: "connection", params: { name: "gone.mcap" } });
       });
-      expect(enqueueSnackbar).toHaveBeenLastCalledWith(
+      expect(showToast).toHaveBeenLastCalledWith(
         expect.stringContaining("gone.mcap isn't a live session"),
         { variant: "error" },
       );
@@ -295,9 +290,9 @@ describe("PlayerManager", () => {
         </PlayerManager>,
       );
       await act(async () => {});
-      const [, options] = enqueueSnackbar.mock.lastCall as [
+      const [, options] = vi.mocked(showToast).mock.lastCall as unknown as [
         string,
-        { action: (key: number) => ReactElement },
+        { action: (key: string) => ReactElement },
       ];
 
       // When - the extensions load, then the user clicks Reopen
@@ -306,7 +301,7 @@ describe("PlayerManager", () => {
           <Probe />
         </PlayerManager>,
       );
-      render(options.action(1));
+      render(options.action("reopen"));
       await act(async () => {
         fireEvent.click(screen.getByText("Reopen"));
       });
@@ -314,7 +309,7 @@ describe("PlayerManager", () => {
       // Then
       expect(selection!.selectedSource).toBe(loader);
     } finally {
-      enqueueSnackbar.mockClear();
+      vi.mocked(showToast).mockClear();
       storedRecents.recents = [];
       storedRecents.recentsLoaded = false;
       sessionStorage.clear();

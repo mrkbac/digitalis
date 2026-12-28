@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Button, Link } from "@mui/material";
 import { Component, ErrorInfo, PropsWithChildren, ReactNode } from "react";
 
 import ErrorDisplay from "@digitalis/suite-base/components/ErrorDisplay";
@@ -14,6 +13,7 @@ import {
   PanelErrorBoundaryProps,
   PanelErrorBoundaryState,
 } from "@digitalis/suite-base/components/types";
+import { Button, Link } from "@digitalis/suite-base/ui";
 
 export default class PanelErrorBoundary extends Component<
   PropsWithChildren<PanelErrorBoundaryProps>,
@@ -73,7 +73,7 @@ export default class PanelErrorBoundary extends Component<
                     this.props.onResetPanel();
                   }}
                 >
-                  Reset Panel
+                  Reset panel
                 </Button>
                 <Button
                   variant="text"
@@ -81,7 +81,7 @@ export default class PanelErrorBoundary extends Component<
                   color="error"
                   onClick={this.props.onRemovePanel}
                 >
-                  Remove Panel
+                  Remove panel
                 </Button>
               </Stack>
             </>

@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.tooltip {
+  max-width: none;
+}
+
+.canvasDiv {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+.canvasDivPointer {
+  cursor: pointer;
+}
+
+.verticalBarWrapper {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+}

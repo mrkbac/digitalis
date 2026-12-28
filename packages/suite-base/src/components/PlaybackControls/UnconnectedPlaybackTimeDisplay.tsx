@@ -11,21 +11,7 @@ import {
   subtract as subtractTimes,
   toNanoSec,
 } from "@foxglove/rostime";
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import CheckIcon from "@mui/icons-material/Check";
-import LinkIcon from "@mui/icons-material/Link";
-import WarningIcon from "@mui/icons-material/Warning";
-import {
-  TextField,
-  IconButton,
-  MenuItem,
-  ListItemIcon,
-  ListItemText,
-  Divider,
-  filledInputClasses,
-  iconButtonClasses,
-  inputBaseClasses,
-} from "@mui/material";
+import cx from "clsx";
 import {
   useState,
   useCallback,
@@ -36,7 +22,6 @@ import {
   useRef,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
@@ -47,6 +32,14 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { ShareLinkAvailability } from "@digitalis/suite-base/hooks/useShareLink";
 import { playbackTime } from "@digitalis/suite-base/i18n/en/playbackTime";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
+import {
+  Divider,
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  TextField,
+} from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import {
   format,
@@ -56,7 +49,9 @@ import {
 } from "@digitalis/suite-base/util/formatTime";
 import { matchesCombo } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
-import { customTypography } from "@digitalis/theme";
+import { CheckIcon, ExpandMoreIcon, LinkIcon, WarningIcon } from "@digitalis/theme/src/icons";
+
+import classes from "./UnconnectedPlaybackTimeDisplay.module.css";
 
 type PlaybackTimeDisplayMethodProps = {
   appTimeFormat: IAppTimeFormat;
@@ -71,75 +66,6 @@ type PlaybackTimeDisplayMethodProps = {
   shareLink?: ShareLinkAvailability;
   copyLink?: () => Promise<void>;
 };
-
-const useStyles = makeStyles()((theme) => ({
-  textField: {
-    borderRadius: theme.shape.borderRadius,
-
-    "&.Mui-disabled": {
-      [`.${filledInputClasses.root}`]: {
-        backgroundColor: "transparent",
-      },
-    },
-    "&:not(.Mui-disabled):hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
-    // Opacity rather than visibility, so the buttons stay reachable with Tab.
-    "&:not(.Mui-disabled):hover, &:focus-within": {
-      [`.${iconButtonClasses.root}`]: {
-        opacity: 1,
-      },
-    },
-    [`.${filledInputClasses.root}`]: {
-      backgroundColor: "transparent",
-
-      ":hover": {
-        backgroundColor: "transparent",
-      },
-    },
-    [`.${inputBaseClasses.input}`]: {
-      fontFeatureSettings: `${customTypography.fontFeatureSettings}, 'zero' !important`,
-      fontVariantNumeric: "tabular-nums", // Example of a valid property
-      // Fit the displayed time exactly so long timezone names aren't cut off.
-      fieldSizing: "content",
-    },
-    [`.${iconButtonClasses.root}`]: {
-      borderTopLeftRadius: 0,
-      borderBottomLeftRadius: 0,
-      borderLeft: `1px solid ${theme.palette.background.paper}`,
-      opacity: 0,
-
-      // Only the last button reaches into the field's padding; the copy button sits beside it.
-      "&:last-child": {
-        marginRight: theme.spacing(-1),
-      },
-    },
-    // A touch screen has no hover to reveal them (after the rule above, to win over it)
-    "@media (hover: none)": {
-      [`.${iconButtonClasses.root}`]: {
-        opacity: 1,
-      },
-    },
-  },
-  warning: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 27,
-  },
-  rowValue: {
-    fontVariantNumeric: "tabular-nums",
-  },
-  textFieldError: {
-    outline: `1px solid ${theme.palette.error.main}`,
-    outlineOffset: -1,
-
-    [`.${inputBaseClasses.root}`]: {
-      color: theme.palette.error.main,
-      borderLeftColor: theme.palette.error.main,
-    },
-  },
-}));
 
 /** UTC ISO 8601 with full nanosecond precision, e.g. "2025-06-12T08:50:40.599000000Z". */
 export function formatIsoUtc(time: Time): string {
@@ -204,7 +130,6 @@ function PlaybackTimeMethodMenu({
   /** Called once the menu has finished closing */
   onHidden: () => void;
 } & Pick<PlaybackTimeDisplayMethodProps, "shareLink" | "copyLink">): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("playbackTime");
   const [anchorEl, setAnchorEl] = useState<undefined | HTMLElement>(undefined);
   const open = Boolean(anchorEl);
@@ -255,7 +180,7 @@ function PlaybackTimeMethodMenu({
         onClick={handleClick}
         size="small"
       >
-        <ArrowDropDownIcon fontSize="small" />
+        <ExpandMoreIcon fontSize="small" />
       </IconButton>
       <Menu
         id="playback-time-display-toggle-menu"
@@ -370,7 +295,6 @@ export function UnconnectedPlaybackTimeDisplay({
   shareLink,
   copyLink,
 }: PlaybackTimeDisplayMethodProps): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("playbackTime");
   // Whether the user typed since focusing; the current time may change meanwhile.
   const edited = useRef(false);
@@ -444,9 +368,7 @@ export function UnconnectedPlaybackTimeDisplay({
       </>
     ),
     [
-      classes.warning,
       copyLink,
-      cx,
       getCurrentTimeString,
       hasError,
       hideMenu,
@@ -554,7 +476,7 @@ export function UnconnectedPlaybackTimeDisplay({
         style={{ width: "100%" }}
       >
         <TextField
-          className={cx(classes.textField, { [classes.textFieldError]: hasError })}
+          className={cx(classes.textField, hasError && classes.textFieldError)}
           aria-label="Playback Time Method"
           data-testid="PlaybackTime-text"
           inputRef={inputRef}
@@ -601,16 +523,16 @@ export function UnconnectedPlaybackTimeDisplay({
         />
       </form>
     ),
-    [classes.textField, classes.textFieldError, cx, endAdornment, hasError, latest, t],
+    [endAdornment, hasError, latest, t],
   );
 
   return (
-    <Stack direction="row" alignItems="center" flexGrow={0} gap={0.5}>
+    <Stack direction="row" alignItems="center" gap={0.5}>
       {currentTime ? (
         field
       ) : (
         <TextField
-          className={cx(classes.textField, "Mui-disabled")}
+          className={cx(classes.textField, "ui-disabled")}
           disabled
           variant="filled"
           size="small"
@@ -621,7 +543,7 @@ export function UnconnectedPlaybackTimeDisplay({
             input: {
               endAdornment: (
                 <IconButton edge="end" size="small" disabled>
-                  <ArrowDropDownIcon fontSize="small" />
+                  <ExpandMoreIcon fontSize="small" />
                 </IconButton>
               ),
             },

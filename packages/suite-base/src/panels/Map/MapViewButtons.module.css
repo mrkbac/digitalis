@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* MapLibre's compass button, drawn like the bar's other buttons */
+.compass {
+  /* MapLibre's own rules for its corners are as specific as one class more */
+  && :global(.maplibregl-ctrl):global(.maplibregl-ctrl-group) {
+    margin: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  && button {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-control);
+
+    &:not(:disabled):hover {
+      background-color: var(--action-hover);
+    }
+
+    &:focus-visible {
+      outline: 1px solid currentColor;
+      outline-offset: -1px;
+    }
+  }
+}

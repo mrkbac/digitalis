@@ -94,7 +94,7 @@ describe("handleDropNode", () => {
 const headingLabel =
   (text: string) =>
   (_content: string, element: Element | null): boolean =>
-    element?.tagName === "H6" && element.textContent === text;
+    element?.classList.contains("ui-Typography") === true && element.textContent === text;
 
 describe("topic name tree", () => {
   it("compacts single-child paths and keeps filters when switching between tree and list", async () => {
@@ -520,7 +520,7 @@ describe("NodeEditor childNodes filtering", () => {
     });
 
     // Then: Icon should be rendered
-    expect(screen.getByTestId("ClearIcon")).toBeInTheDocument();
+    expect(screen.getByTestId("CloseIcon")).toBeInTheDocument();
   });
 
   it("renders drag handle icon for reorderable nodes", async () => {
@@ -536,7 +536,7 @@ describe("NodeEditor childNodes filtering", () => {
     });
 
     // Drag handle icon is rendered as part of the component
-    expect(screen.getByTestId("DragIndicatorIcon")).toBeInTheDocument();
+    expect(screen.getByTestId("DragIcon")).toBeInTheDocument();
   });
 
   it("toggles node open state when not editing", async () => {

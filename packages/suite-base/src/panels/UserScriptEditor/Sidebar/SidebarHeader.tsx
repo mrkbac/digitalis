@@ -5,9 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { CardHeader, CardHeaderProps } from "@mui/material";
+import type { ReactNode } from "react";
 
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { CardHeader } from "@digitalis/suite-base/ui";
 
 import { USER_SCRIPTS_BUTTONS } from "../buttons";
 
@@ -17,20 +18,11 @@ export const SidebarHeader = ({
   onClose,
 }: {
   title: string;
-  subheader?: CardHeaderProps["subheader"];
+  subheader?: ReactNode;
   onClose: () => void;
 }): React.JSX.Element => (
   <CardHeader
     title={title}
-    slotProps={{
-      title: {
-        variant: "h6",
-      },
-      subheader: {
-        variant: "body2",
-        color: "textSecondary",
-      },
-    }}
     subheader={subheader}
     action={<PanelIconButton button={USER_SCRIPTS_BUTTONS.collapseSidebar} onClick={onClose} />}
   />

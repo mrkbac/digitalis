@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  border: 1px solid var(--divider);
+}
+
+/* MapLibre adds `.maplibregl-map { position: relative }`, so size explicitly. */
+.map {
+  width: 100%;
+  height: 100%;
+}
+
+.overlay {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint {
+  background-color: var(--background-paper);
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+}

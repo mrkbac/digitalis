@@ -5,22 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddIcon from "@mui/icons-material/Add";
-import { Button, List } from "@mui/material";
-import { makeStyles } from "tss-react/mui";
-
 import Stack from "@digitalis/suite-base/components/Stack";
 import { UserScript, UserScripts } from "@digitalis/suite-base/types/panels";
+import { Button, List } from "@digitalis/suite-base/ui";
+import { AddIcon } from "@digitalis/theme/src/icons";
 
 import { ScriptListItem } from "./ScriptListItem";
+import classes from "./ScriptsList.module.css";
 import { SidebarHeader } from "./SidebarHeader";
-
-const useStyles = makeStyles()((theme) => ({
-  buttonRow: {
-    backgroundColor: theme.palette.background.paper,
-    padding: theme.spacing(1, 1.125),
-  },
-}));
 
 type ScriptsListProps = {
   scripts: UserScripts;
@@ -43,8 +35,6 @@ export function ScriptsList({
   selectedScript,
   setUserScripts,
 }: ScriptsListProps): React.JSX.Element {
-  const { classes } = useStyles();
-
   return (
     <Stack flex="auto">
       <SidebarHeader title="Scripts" onClose={onClose} />

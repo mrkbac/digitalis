@@ -83,7 +83,7 @@ describe("<HoverTooltip />", () => {
       canvas: makeCanvas(),
     });
 
-    expect(container.querySelector(".MuiPaper-root")).toBeNull();
+    expect(container.querySelector(".ui-Paper")).toBeNull();
   });
 
   it("renders topic, entityId, and metadata rows", () => {
@@ -136,7 +136,7 @@ describe("<HoverTooltip />", () => {
       canvas: makeCanvas(),
     });
 
-    expect(view.container.querySelector(".MuiPaper-root")).not.toBeNull();
+    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
 
     view.rerender(
       <ThemeProvider isDark={false}>
@@ -149,19 +149,19 @@ describe("<HoverTooltip />", () => {
     );
 
     // Still visible during grace.
-    expect(view.container.querySelector(".MuiPaper-root")).not.toBeNull();
+    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(349);
     });
-    expect(view.container.querySelector(".MuiPaper-root")).not.toBeNull();
+    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(1);
     });
 
     await waitFor(() => {
-      expect(view.container.querySelector(".MuiPaper-root")).toBeNull();
+      expect(view.container.querySelector(".ui-Paper")).toBeNull();
     });
   });
 
@@ -188,7 +188,7 @@ describe("<HoverTooltip />", () => {
       </ThemeProvider>,
     );
 
-    const paper = view.container.querySelector(".MuiPaper-root")!;
+    const paper = view.container.querySelector(".ui-Paper")!;
     expect(paper).toBeTruthy();
 
     fireEvent.mouseEnter(paper);
@@ -197,21 +197,21 @@ describe("<HoverTooltip />", () => {
     act(() => {
       vi.advanceTimersByTime(1000);
     });
-    expect(view.container.querySelector(".MuiPaper-root")).not.toBeNull();
+    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
 
     fireEvent.mouseLeave(paper);
 
     act(() => {
       vi.advanceTimersByTime(299);
     });
-    expect(view.container.querySelector(".MuiPaper-root")).not.toBeNull();
+    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(1);
     });
 
     await waitFor(() => {
-      expect(view.container.querySelector(".MuiPaper-root")).toBeNull();
+      expect(view.container.querySelector(".ui-Paper")).toBeNull();
     });
   });
 
@@ -246,7 +246,7 @@ describe("<HoverTooltip />", () => {
       </ThemeProvider>,
     );
 
-    const paper = view.container.querySelector(".MuiPaper-root")!;
+    const paper = view.container.querySelector(".ui-Paper")!;
     fireEvent.click(paper);
 
     // Providing new entities while click-pinned must NOT update the displayed content.
@@ -289,7 +289,7 @@ describe("<HoverTooltip />", () => {
         <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
       </ThemeProvider>,
     );
-    const paper = view.container.querySelector(".MuiPaper-root")!;
+    const paper = view.container.querySelector(".ui-Paper")!;
     fireEvent.click(paper);
 
     // Leaving should not hide when click-pinned.
@@ -297,7 +297,7 @@ describe("<HoverTooltip />", () => {
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(view.container.querySelector(".MuiPaper-root")).not.toBeNull();
+    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
   });
 
   it("dismisses click-pinned tooltip on outside click", async () => {
@@ -322,14 +322,14 @@ describe("<HoverTooltip />", () => {
         <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
       </ThemeProvider>,
     );
-    const paper = view.container.querySelector(".MuiPaper-root")!;
+    const paper = view.container.querySelector(".ui-Paper")!;
     fireEvent.click(paper);
-    expect(view.container.querySelector(".MuiPaper-root")).not.toBeNull();
+    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
 
     // Outside click dismisses.
     fireEvent.pointerDown(document.body);
     await waitFor(() => {
-      expect(view.container.querySelector(".MuiPaper-root")).toBeNull();
+      expect(view.container.querySelector(".ui-Paper")).toBeNull();
     });
   });
 
@@ -355,13 +355,13 @@ describe("<HoverTooltip />", () => {
         <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
       </ThemeProvider>,
     );
-    const paper = view.container.querySelector(".MuiPaper-root")!;
+    const paper = view.container.querySelector(".ui-Paper")!;
     fireEvent.click(paper);
-    expect(view.container.querySelector(".MuiPaper-root")).not.toBeNull();
+    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
 
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => {
-      expect(view.container.querySelector(".MuiPaper-root")).toBeNull();
+      expect(view.container.querySelector(".ui-Paper")).toBeNull();
     });
   });
 
@@ -455,7 +455,7 @@ describe("<HoverTooltip />", () => {
         <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
       </ThemeProvider>,
     );
-    const paper = view.container.querySelector(".MuiPaper-root")!;
+    const paper = view.container.querySelector(".ui-Paper")!;
     fireEvent.mouseEnter(paper);
 
     // Provide different entities while hover-pinned – content must stay frozen.
@@ -520,7 +520,7 @@ describe("<HoverTooltip />", () => {
       </ThemeProvider>,
     );
 
-    const paper = view.container.querySelector(".MuiPaper-root")!;
+    const paper = view.container.querySelector(".ui-Paper")!;
     fireEvent.mouseEnter(paper);
 
     // In hover-pinned mode, hint should be visible.
@@ -570,7 +570,7 @@ describe("<HoverTooltip />", () => {
       </ThemeProvider>,
     );
 
-    const paper = await waitFor(() => view.container.querySelector<HTMLElement>(".MuiPaper-root")!);
+    const paper = await waitFor(() => view.container.querySelector<HTMLElement>(".ui-Paper")!);
 
     // Measured tooltip size is 200×200, offset is 6.
     // At (290, 290) in 300×300 bounds there isn't space right/below so it flips:

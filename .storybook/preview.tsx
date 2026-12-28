@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { GlobalStyles } from "@mui/material";
 import { StoryContext } from "storybook-react-rsbuild";
 import { useMemo, useRef } from "react";
 
@@ -13,12 +12,12 @@ import { Condvar } from "@digitalis/den/async";
 import CssBaseline from "@digitalis/suite-base/components/CssBaseline";
 import GlobalCss from "@digitalis/suite-base/components/GlobalCss";
 import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
-import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import { initI18n } from "@digitalis/suite-base/i18n";
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
 import ReadySignalContext from "@digitalis/suite-base/stories/ReadySignalContext";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Toasts } from "@digitalis/suite-base/ui/Toasts";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
 
@@ -80,7 +79,6 @@ function StudioContextProviders({
     /* eslint-disable react/jsx-key */
     <AppConfigurationContext.Provider value={appConfiguration} />,
     <ReadySignalContext.Provider value={readySignal} />,
-    <StudioToastProvider />,
     <TimelineInteractionStateProvider />,
     /* eslint-enable react/jsx-key */
   ];
@@ -93,22 +91,6 @@ function StudioContextProviders({
         width: "100%",
       }}
     >
-      <GlobalStyles
-        styles={{
-          /* Help stories that don't have an intrinsic height to display correctly and consistently */
-          "#storybook-root": {
-            height: "100%",
-            width: "100%",
-            display: "flex",
-            flexDirection: "column",
-            position: "relative",
-            flex: "1 1 100%",
-            outline: "none",
-            overflow: "hidden",
-            zIndex: "0",
-          },
-        }}
-      />
       {
         // We need to render exactly 1 copy of GlobalCss, so the body background and font color may
         // not match the theme when rendering both color schemes in one story. If this is a problem
@@ -116,6 +98,7 @@ function StudioContextProviders({
         // per color scheme.
         <ThemeProvider isDark={colorScheme === "dark" || colorScheme.startsWith("both")}>
           <GlobalCss />
+          <Toasts />
         </ThemeProvider>
       }
 

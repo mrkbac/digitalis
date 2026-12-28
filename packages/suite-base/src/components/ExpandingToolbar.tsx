@@ -5,47 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseFullscreenIcon from "@mui/icons-material/CloseFullscreen";
-import { Divider, Paper, IconButton, Tooltip, Typography } from "@mui/material";
 import React, { ReactNode } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import OverlayToolbar from "@digitalis/suite-base/components/OverlayToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Divider, IconButton, Paper, Tooltip, Typography } from "@digitalis/suite-base/ui";
+import { CollapseAllIcon } from "@digitalis/theme/src/icons";
+
+import classes from "./ExpandingToolbar.module.css";
 
 const PANE_HEIGHT = 240;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    pointerEvents: "auto",
-    backgroundColor: theme.palette.background.default,
-    width: 280,
-  },
-  content: {
-    position: "relative",
-  },
-  // Looks like the selected MUI Tab this header used to be.
-  title: {
-    lineHeight: 1.25,
-    position: "relative",
-    padding: theme.spacing(0.875, 1.5, 1),
-    color: theme.palette.text.primary,
-
-    "&::after": {
-      content: '""',
-      position: "absolute",
-      left: "12.5%",
-      right: "12.5%",
-      bottom: 0,
-      height: 2,
-      backgroundColor: theme.palette.primary.main,
-    },
-  },
-  minimizeButton: {
-    borderRadius: 0,
-    borderTopRightRadius: theme.shape.borderRadius,
-  },
-}));
 
 export function ToolGroupFixedSizePane({
   children,
@@ -62,7 +31,6 @@ export function ToolGroupFixedSizePane({
 }
 
 type Props = {
-  checked?: boolean;
   children: ReactNode;
   icon: ReactNode;
   /** Header of the expanded pane: its name, or tabs. */
@@ -78,7 +46,6 @@ type Props = {
 /** Expands a floating control into a pane while leaving the surrounding canvas interactive. */
 export default function ExpandingToolbar({
   children,
-  checked,
   icon,
   expanded,
   onToggle,
@@ -87,14 +54,12 @@ export default function ExpandingToolbar({
   dataTest,
   toolbarItems,
 }: Props): React.JSX.Element {
-  const { classes } = useStyles();
-
   const toolbar = (
     <OverlayToolbar>
       <Tooltip placement="left" title={tooltip}>
         <IconButton
           size="small"
-          aria-pressed={expanded || checked === true}
+          aria-pressed={expanded}
           aria-label={tooltip}
           data-testid={`ExpandingToolbar-${tooltip}`}
           onClick={onToggle}
@@ -127,7 +92,7 @@ export default function ExpandingToolbar({
               title
             )}
             <IconButton size="small" className={classes.minimizeButton} onClick={onToggle}>
-              <CloseFullscreenIcon fontSize="small" />
+              <CollapseAllIcon fontSize="small" />
             </IconButton>
           </Stack>
         </Paper>

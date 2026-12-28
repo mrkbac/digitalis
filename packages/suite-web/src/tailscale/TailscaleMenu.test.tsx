@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // @vitest-environment jsdom
 
-import { Menu, MenuList } from "@mui/material";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { openDialog } from "@digitalis/suite-base/i18n/en/openDialog";
+import { Menu, MenuList } from "@digitalis/suite-base/ui";
 
 import TailscaleMenu from "./TailscaleMenu";
 import type { SessionStatus } from "./worker";

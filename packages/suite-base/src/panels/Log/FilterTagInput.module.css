@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* The same field as FilterField, which can't hold tags */
+.input {
+  & :global(.ui-InputBase) {
+    min-height: 24px;
+    border-radius: var(--radius-control);
+    background-color: var(--action-hover);
+
+    &:focus-within {
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+
+    &:global(.ui-error) {
+      box-shadow: inset 0 0 0 1px var(--error);
+    }
+
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+
+  & :global(.ui-InputBase):global(.ui-InputBase-sizeSmall):global(.ui-InputBase-adornedStart) {
+    padding: 2px 4px;
+    gap: 2px;
+
+    & :global(.ui-InputBase):global(.ui-InputBase-sizeSmall) :global(.ui-InputBase-input) {
+      padding: 4px 4px;
+    }
+  }
+}
+
+.icon {
+  color: var(--text-secondary);
+  margin-left: 2px;
+}
+
+.chip {
+  &:global(.ui-Autocomplete-tag) {
+    margin: 0;
+  }
+}

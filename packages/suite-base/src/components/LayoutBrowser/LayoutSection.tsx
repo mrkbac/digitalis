@@ -5,15 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import { ButtonBase, Collapse, Typography, List } from "@mui/material";
+import cx from "clsx";
 import { MouseEvent } from "react";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import { ButtonBase, Collapse, List, Typography } from "@digitalis/suite-base/ui";
+import { ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import LayoutRow from "./LayoutRow";
-import { useLayoutSectionStyles } from "./LayoutSection.style";
+import classes from "./LayoutSection.module.css";
 
 export default function LayoutSection({
   title,
@@ -54,8 +55,6 @@ export default function LayoutSection({
   onRevert: (item: Layout) => void;
   onMakePersonalCopy: (item: Layout) => void;
 }>): React.JSX.Element {
-  const { classes, cx } = useLayoutSectionStyles();
-
   const isCollapsible = title != undefined;
 
   return (
@@ -64,18 +63,15 @@ export default function LayoutSection({
         <ButtonBase
           className={classes.sectionHeader}
           onClick={onToggleExpanded}
-          disableRipple
           data-testid={`layout-section-header-${title}`}
         >
-          <ArrowDropDownIcon
-            className={cx(classes.arrow, { [classes.arrowCollapsed]: !expanded })}
-          />
+          <ExpandMoreIcon className={cx(classes.arrow, !expanded && classes.arrowCollapsed)} />
           <Typography variant="overline" color="textSecondary">
             {title}
           </Typography>
         </ButtonBase>
       )}
-      <Collapse in={!isCollapsible || expanded} unmountOnExit>
+      <Collapse in={!isCollapsible || expanded}>
         <List disablePadding={disablePadding}>
           {items?.length === 0 && (
             <Stack paddingX={2}>

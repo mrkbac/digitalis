@@ -4,7 +4,7 @@
 
 import "@testing-library/jest-dom";
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 
 import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
@@ -92,5 +92,46 @@ describe("DiagnosticStatusPanel", () => {
     expect(screen.getByText(a.status.message)).toBeInTheDocument();
     expect(screen.getByText(b.status.message)).toBeInTheDocument();
     expect(screen.queryByText(other.status.message)).not.toBeInTheDocument();
+  });
+
+  it("keeps the entry the arrow keys are on while new statuses arrive", () => {
+    const infos = ["a", "b", "c"].map((name) =>
+      DiagnosticsBuilder.info({
+        status: DiagnosticsBuilder.statusMessage({ hardware_id: "hw", name }),
+      }),
+    );
+    const update = () => {
+      mockData(
+        new Map(
+          infos.map((info) => [info.id, { ...info, status: { ...info.status, message: "new" } }]),
+        ),
+      );
+    };
+    const panel = () => (
+      <MockPanelContextProvider>
+        <PanelSetup>
+          <DiagnosticStatusPanel
+            config={{ selectedHardwareId: "hw", selectedName: "a" }}
+            saveConfig={vi.fn()}
+          />
+        </PanelSetup>
+      </MockPanelContextProvider>
+    );
+    const highlighted = () =>
+      document.getElementById(input.getAttribute("aria-activedescendant") ?? "")?.textContent;
+    update();
+    const { rerender } = render(panel());
+    const input = screen.getByRole("combobox");
+    fireEvent.mouseDown(input);
+    update();
+    rerender(panel());
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const before = highlighted();
+    expect(before).toMatch(/hw: [bc]/);
+
+    update();
+    rerender(panel());
+    expect(highlighted()).toBe(before);
   });
 });

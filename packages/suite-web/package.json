@@ -6,24 +6,22 @@
   "dependencies": {
     "@ai-ecoverse/wasm-tailscale": "1.104.1-13",
     "@digitalis/suite-base": "workspace:*",
-    "@mui/icons-material": "9.6.0",
     "idb": "8.0.4"
   },
   "devDependencies": {
     "@digitalis/log": "workspace:*",
     "@digitalis/theme": "workspace:*",
     "@lichtblick/test-builders": "1.0.1",
-    "@mui/material": "9.6.0",
     "@rspack/core": "2.3.6",
     "@rspack/plugin-react-refresh": "2.0.4",
     "@testing-library/react": "16.3.3",
+    "clsx": "2.1.1",
     "fake-indexeddb": "6.2.9",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",
     "react-refresh": "0.19.0",
     "storybook-react-rsbuild": "3.6.4",
-    "tss-react": "4.9.21",
     "typescript": "6.0.3",
     "workbox-build": "7.4.1"
   }

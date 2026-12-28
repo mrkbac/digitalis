@@ -49,9 +49,9 @@ reviews:
         Avoid mocking internals — prefer testing behavior over implementation.
         Ensure tests follow the GWT pattern and use descriptive test names.
 
-    - path: "**/*.style.ts"
+    - path: "**/*.module.css"
       instructions: |
-        Style files using MUI/emotion. Verify no hardcoded colors that bypass the theme system.
+        CSS Modules. Verify no hardcoded colors that bypass the theme system.
 
     - path: "**/*.constants.ts"
       instructions: |

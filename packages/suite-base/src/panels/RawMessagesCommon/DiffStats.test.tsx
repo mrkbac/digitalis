@@ -14,17 +14,8 @@ import { render, screen } from "@testing-library/react";
 import { diffLabels, DiffObject } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 
 import DiffStats from "./DiffStats";
+import classes from "./index.StylesDiffStats.module.css";
 import { getChangeCounts } from "./utils";
-
-vi.mock("./index.style", () => ({
-  useStylesDiffStats: () => ({
-    classes: {
-      diff: "mock-diff-class",
-      badge: "mock-badge-class",
-      changeIndicator: "mock-change-indicator-class",
-    },
-  }),
-}));
 
 vi.mock("./utils", () => ({
   getChangeCounts: vi.fn(),
@@ -111,7 +102,7 @@ describe("DiffStats", () => {
       const { container } = render(<DiffStats data={data} />);
 
       // THEN
-      const changeIndicator = container.querySelector(".mock-change-indicator-class");
+      const changeIndicator = container.querySelector(`.${classes.changeIndicator}`);
       expect(changeIndicator).toBeInTheDocument();
     });
 
@@ -128,7 +119,7 @@ describe("DiffStats", () => {
       const { container } = render(<DiffStats data={data} />);
 
       // THEN
-      const badge = container.querySelector(".mock-badge-class");
+      const badge = container.querySelector(`.${classes.badge}`);
       expect(badge).not.toBeInTheDocument();
     });
 
@@ -145,7 +136,7 @@ describe("DiffStats", () => {
       const { container } = render(<DiffStats data={data} />);
 
       // THEN
-      const changeIndicator = container.querySelector(".mock-change-indicator-class");
+      const changeIndicator = container.querySelector(`.${classes.changeIndicator}`);
       expect(changeIndicator).not.toBeInTheDocument();
     });
   });
@@ -217,7 +208,7 @@ describe("DiffStats", () => {
       expect(container.textContent).toContain(`uuid: ${uuidValue}`);
       expect(screen.getByText("+5")).toBeInTheDocument();
       expect(screen.getByText("-3")).toBeInTheDocument();
-      const changeIndicator = container.querySelector(".mock-change-indicator-class");
+      const changeIndicator = container.querySelector(`.${classes.changeIndicator}`);
       expect(changeIndicator).toBeInTheDocument();
     });
 
@@ -274,7 +265,7 @@ describe("DiffStats", () => {
       const { container } = render(<DiffStats data={data} />);
 
       // THEN
-      const diffDiv = container.querySelector(".mock-diff-class");
+      const diffDiv = container.querySelector(`.${classes.diff}`);
       expect(diffDiv).toBeInTheDocument();
       expect(diffDiv).toBeEmptyDOMElement();
     });

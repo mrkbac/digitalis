@@ -16,7 +16,6 @@
 
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { parseMessagePath, MessagePath } from "@digitalis/message-path";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
@@ -35,32 +34,16 @@ import { copyText } from "@digitalis/suite-base/panels/Watch/format";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
-import { customTypography } from "@digitalis/theme";
 
 import Table from "./Table";
+import classes from "./index.module.css";
 import { pressedCell } from "./pressedCell";
 
 export type TableConfig = { topicPath: string };
 type Props = { config: TableConfig; saveConfig: SaveConfig<TableConfig> };
 
-const useStyles = makeStyles()(() => ({
-  toolbar: {
-    paddingBlock: 0,
-  },
-  content: {
-    fontFamily: customTypography.fontMonospace,
-
-    // A long press opens the menu, which copies; iOS would select text as well
-    "@media (pointer: coarse)": {
-      WebkitTouchCallout: "none",
-      userSelect: "none",
-    },
-  },
-}));
-
 function TablePanel({ config, saveConfig }: Props) {
   const { topicPath } = config;
-  const { classes } = useStyles();
   const onTopicPathChange = React.useCallback(
     (newTopicPath: string) => {
       saveConfig({ topicPath: newTopicPath });
@@ -134,7 +117,7 @@ function TablePanel({ config, saveConfig }: Props) {
         />
       </PanelToolbar>
     ),
-    [classes.toolbar, onTopicPathChange, topicPath],
+    [onTopicPathChange, topicPath],
   );
 
   return (

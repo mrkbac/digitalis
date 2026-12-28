@@ -1,0 +1,177 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  background-color: var(--background-side);
+  border-radius: var(--radius-sheet);
+  margin: 1px;
+  box-shadow: var(--elevation-sheet);
+  /* Only the content moves: the panels take their new size once, not on every frame. */
+  animation: slideIn var(--duration-slow) var(--ease-out);
+
+  @media (max-width:599.95px) {
+    border-radius: 0;
+    margin: 0;
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.badgeRoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge {
+  font-size: var(--font-small);
+  line-height: 0;
+  border-radius: var(--radius-sheet);
+  transform: none;
+  position: relative;
+}
+
+.badgeInvisible {
+  display: none;
+}
+
+/* A status dot sits in the tab's corner, out of the flow: showing or hiding it moves nothing. */
+.dot {
+  position: absolute;
+  top: 0;
+  right: -7px;
+  width: 6px;
+  height: 6px;
+  min-width: 6px;
+  border-radius: var(--radius-item);
+}
+
+.anchorRight {
+  --slide-from: 16px;
+}
+
+.anchorLeft {
+  --slide-from: -16px;
+}
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  background-color: var(--background-well);
+  padding-right: 4px;
+}
+
+.tabs {
+  min-height: auto;
+  height: 100%;
+  flex: 1 1 auto;
+  overflow: hidden;
+
+  & :global(.ui-Tabs-list) {
+    height: 100%;
+    align-items: center;
+    padding-inline: 6px;
+  }
+
+  & :global(.ui-Tab) {
+    min-height: 24px;
+    height: 24px;
+    min-width: 32px;
+    /* The same for the shown tab: choosing one must not push the others */
+    padding: 0px 12px;
+    font-size: var(--font-base);
+    font-weight: var(--weight-medium);
+    opacity: 1;
+    overflow: visible;
+
+    &:not(:global(.ui-selected)) {
+      position: relative;
+      isolation: isolate;
+      color: var(--text-secondary);
+      border-radius: var(--radius-control);
+
+      &:hover {
+        color: var(--text-primary);
+      }
+
+      &:hover::before {
+        content: "";
+        position: absolute;
+        inset: 0 var(--radius-control);
+        z-index: -1;
+        border-radius: var(--radius-control);
+        background-color: color-mix(in srgb, var(--background-side) 60%, transparent);
+        pointer-events: none;
+      }
+    }
+
+    &:global(.ui-selected) {
+      color: var(--text-primary);
+      height: 30px;
+      align-self: flex-end;
+      position: relative;
+      background: var(--background-side);
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      padding-bottom: 4px;
+
+      &::before,
+      &::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        width: var(--radius-control);
+        height: var(--radius-control);
+        pointer-events: none;
+      }
+
+      &::before {
+        right: 100%;
+        background-image: radial-gradient(circle at 0 0, transparent 5.501px, var(--background-side) var(--radius-control));
+      }
+
+      &::after {
+        left: 100%;
+        background-image: radial-gradient(circle at 100% 0, transparent 5.501px, var(--background-side) var(--radius-control));
+      }
+    }
+  }
+}
+
+.iconButton {
+  flex: none;
+  padding: 4px;
+  font-size: 16px;
+  color: var(--text-secondary);
+  border-radius: var(--radius-control);
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.tabContent {
+  flex: auto;
+  overflow: auto;
+  /*
+   * The pages scroll themselves and keep the space for their scrollbar
+   * Runs again whenever a tab shows
+   */
+  animation: fadeIn var(--duration-base) ease;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    translate: var(--slide-from) 0;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}

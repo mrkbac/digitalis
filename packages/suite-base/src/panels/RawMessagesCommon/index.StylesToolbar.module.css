@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.toolbar {
+  padding-block: 0;
+  gap: 2px;
+}
+
+.diffOptions {
+  border-top: 1px solid var(--background-default);
+  background-color: var(--background-paper);
+  padding: 2px 6px;
+  padding-inline-end: 32px;
+  gap: 2px;
+  display: flex;
+  align-items: center;
+}
+
+.fullMessage {
+  margin-left: auto;
+  margin-right: 0;
+  flex: none;
+  white-space: nowrap;
+}

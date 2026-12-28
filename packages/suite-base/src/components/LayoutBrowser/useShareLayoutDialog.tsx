@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { useCallback, useRef, useState } from "react";
+
+import { Schemas, cleanText } from "@digitalis/suite-base/api/organization/client";
+import { Dialog, useBackClosesSelect } from "@digitalis/suite-base/components/BackClosable";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   Button,
   DialogActions,
@@ -7,12 +12,7 @@ import {
   DialogTitle,
   MenuItem,
   TextField,
-} from "@mui/material";
-import { useCallback, useRef, useState } from "react";
-
-import { Schemas, cleanText } from "@digitalis/suite-base/api/organization/client";
-import { Dialog, useBackClosesSelect } from "@digitalis/suite-base/components/BackClosable";
-import Stack from "@digitalis/suite-base/components/Stack";
+} from "@digitalis/suite-base/ui";
 
 const MAX_NAME_LENGTH = 200;
 
@@ -106,7 +106,6 @@ export function useShareLayoutDialog(): [
         <DialogActions>
           <Button
             variant="outlined"
-            color="inherit"
             onClick={() => {
               close(undefined);
             }}

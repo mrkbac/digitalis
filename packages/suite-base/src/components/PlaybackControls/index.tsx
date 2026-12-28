@@ -15,17 +15,6 @@
 //   You may not use this file except in compliance with the License.
 
 import { Time, compare, fromNanoSec, toNanoSec } from "@foxglove/rostime";
-import ContentCutIcon from "@mui/icons-material/ContentCut";
-import PauseIcon from "@mui/icons-material/Pause";
-import PauseOutlinedIcon from "@mui/icons-material/PauseOutlined";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import PlayArrowOutlinedIcon from "@mui/icons-material/PlayArrowOutlined";
-import RepeatIcon from "@mui/icons-material/Repeat";
-import RepeatOnIcon from "@mui/icons-material/RepeatOn";
-import SkipNextIcon from "@mui/icons-material/SkipNext";
-import SkipNextOutlinedIcon from "@mui/icons-material/SkipNextOutlined";
-import SkipPreviousIcon from "@mui/icons-material/SkipPrevious";
-import SkipPreviousOutlinedIcon from "@mui/icons-material/SkipPreviousOutlined";
 import { Suspense, lazy, useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -44,7 +33,7 @@ import {
   selectPlayerPresence,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import SyncInstanceToggle from "@digitalis/suite-base/components/PlaybackControls/SwitchSyncInstances/SyncInstanceToggle";
-import { useStyles } from "@digitalis/suite-base/components/PlaybackControls/index.style";
+import classes from "@digitalis/suite-base/components/PlaybackControls/index.module.css";
 import { useDirectionalSeek } from "@digitalis/suite-base/components/PlaybackControls/useDirectionalSeek";
 import { useMessageStep } from "@digitalis/suite-base/components/PlaybackControls/useMessageStep";
 import { useStepTopic } from "@digitalis/suite-base/components/PlaybackControls/useStepTopic";
@@ -59,6 +48,14 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { shortcutKeyHandlers, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import {
+  CutIcon,
+  PauseIcon,
+  PlayIcon,
+  RepeatIcon,
+  SkipNextIcon,
+  SkipPreviousIcon,
+} from "@digitalis/theme/src/icons";
 
 import { DataSourceInfoButton } from "./DataSourceInfoButton";
 import { LiveHistoryControls } from "./LiveHistoryControls";
@@ -107,7 +104,6 @@ export default function PlaybackControls({
   const { t: tStep } = useTranslation("playbackStep");
   const { t: tCommands } = useTranslation("commandPalette");
 
-  const { classes } = useStyles();
   const repeat = useWorkspaceStore(selectPlaybackRepeat);
   const exportSource = useExportSource();
   const useTrimStore = useTrimStoreApi();
@@ -374,11 +370,19 @@ export default function PlaybackControls({
         repeatEnabled={repeat && !hasLiveHistory}
       />
       <KeyListener global={keyboardScope === "page"} keyDownHandlers={keyDownHandlers} />
+      {/* Floats above the bar: in it, starting a cut would resize every panel */}
+      {exportSource && !narrow && (
+        <div className={classes.cutAnchor}>
+          <div className={classes.cutCard}>
+            <TrimBar />
+          </div>
+        </div>
+      )}
       <div className={classes.root}>
         <div className={classes.scrubberWrapper}>
           <Scrubber onSeek={seekInCut} />
         </div>
-        {exportSource && (!narrow || cutActive) && <TrimBar />}
+        {exportSource && narrow && cutActive && <TrimBar />}
         <Stack direction="row" alignItems="center" flex={1} gap={narrow ? 0.5 : 1}>
           <Stack
             direction="row"
@@ -396,8 +400,7 @@ export default function PlaybackControls({
                 size="small"
                 title={editingCut ? t("hideCutHandles") : t("cutRecording")}
                 color={cutActive ? "primary" : "inherit"}
-                icon={<ContentCutIcon fontSize="small" />}
-                activeIcon={<ContentCutIcon fontSize="small" />}
+                icon={<CutIcon fontSize="small" />}
                 onClick={toggleCutEditing}
                 data-testid="trim-button"
               />
@@ -414,8 +417,7 @@ export default function PlaybackControls({
               disabled={disableControls}
               size="small"
               title={previousTitle}
-              icon={<SkipPreviousOutlinedIcon fontSize="small" />}
-              activeIcon={<SkipPreviousIcon fontSize="small" />}
+              icon={<SkipPreviousIcon fontSize="small" />}
               onClick={() => {
                 step("backward");
               }}
@@ -427,24 +429,15 @@ export default function PlaybackControls({
               size="small"
               title={isPlaying ? "Pause" : "Play"}
               onClick={togglePlayPause}
-              icon={
-                isPlaying ? (
-                  <PauseOutlinedIcon fontSize="small" />
-                ) : (
-                  <PlayArrowOutlinedIcon fontSize="small" />
-                )
-              }
-              activeIcon={
-                isPlaying ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />
-              }
+              icon={isPlaying ? <PauseIcon fontSize="small" /> : <PlayIcon fontSize="small" />}
               data-testid="play-button"
+              className={classes.playButton}
             />
             <HoverableIconButton
               disabled={disableControls}
               size="small"
               title={nextTitle}
-              icon={<SkipNextOutlinedIcon fontSize="small" />}
-              activeIcon={<SkipNextIcon fontSize="small" />}
+              icon={<SkipNextIcon fontSize="small" />}
               onClick={() => {
                 step("forward");
               }}
@@ -474,9 +467,7 @@ export default function PlaybackControls({
                     title="Loop playback"
                     color={repeat ? "primary" : "inherit"}
                     onClick={toggleRepeat}
-                    icon={
-                      repeat ? <RepeatOnIcon fontSize="small" /> : <RepeatIcon fontSize="small" />
-                    }
+                    icon={<RepeatIcon fontSize="small" />}
                   />
                 )}
               </>

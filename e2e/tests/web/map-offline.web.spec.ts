@@ -113,7 +113,10 @@ async function openMap(page: Page, kind: "raster" | "vector", port: number, key:
 /** The color in the middle of the map. */
 async function mapColor(page: Page): Promise<string> {
   const box = (await page.locator("canvas.maplibregl-canvas").boundingBox())!;
-  const clip = { x: box.x + box.width / 2, y: box.y + box.height / 2, width: 4, height: 4 };
+  // Whole pixels: WebKit blends the edge of a clip between two pixels with transparency
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height / 2);
+  const clip = { x, y, width: 4, height: 4 };
   const data = (await page.screenshot({ clip })).toString("base64");
   return await page.evaluate(async (base64) => {
     const image = new Image();

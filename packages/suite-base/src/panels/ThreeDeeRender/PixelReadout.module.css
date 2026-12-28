@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.container {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+
+.marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid #ffffff;
+  outline: 1px solid rgb(16 16 20 / 0.82);
+}
+
+.readout {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+}
+
+.name {
+  color: var(--text-secondary);
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-item);
+  border: 1px solid var(--divider);
+
+  @container (max-width: 200px) {
+    display: none;
+  }
+}
+
+/* A finger-sized button that doesn't make its row taller */
+.close {
+  pointer-events: auto;
+  padding: 8px;
+  margin: -8px;
+}

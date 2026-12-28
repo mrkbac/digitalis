@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.tooltip {
+  margin-top: 4px !important;
+}
+
+.iconButton {
+  -webkit-app-region: no-drag;
+  /* A rounded hover inset from the bar's edges rather than a full-height square. */
+  border-radius: var(--radius-sheet);
+  font-size: 20px;
+  color: color-mix(in srgb, var(--app-bar-text) 72%, transparent);
+  padding: 6px;
+  margin: 4px 2px;
+
+  & :global(.ui-SvgIcon) {
+    font-size: 1em;
+  }
+
+  /* What a finger hits is larger than what is drawn */
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+    }
+  }
+
+  & svg:not(:global(.ui-SvgIcon)) {
+    font-size: 1em;
+  }
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--app-bar-text) 8%, transparent);
+    color: var(--app-bar-text);
+  }
+
+  &:global(.ui-selected) {
+    background-color: var(--app-bar-primary);
+    color: var(--app-bar-text);
+  }
+
+  &:global(.ui-disabled) {
+    color: currentColor;
+    opacity: 0.38;
+  }
+}

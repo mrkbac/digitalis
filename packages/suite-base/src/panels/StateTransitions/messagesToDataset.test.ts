@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { darken } from "@mui/material";
 
 import { MessageEvent } from "@digitalis/suite";
 import {
@@ -14,6 +13,7 @@ import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePat
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 import { TimestampMethod } from "@digitalis/suite-base/util/time";
+import { darken } from "@digitalis/theme";
 
 import {
   isValidValue,

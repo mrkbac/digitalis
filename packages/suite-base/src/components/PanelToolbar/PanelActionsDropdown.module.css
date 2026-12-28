@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.error {
+  color: var(--error);
+}
+
+.icon {
+  margin-right: -8px;
+}
+
+.menuItem {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+
+  &:global(.ui-selected) {
+    background-color: var(--action-hover);
+
+    &:hover {
+      background-color: var(--action-hover);
+    }
+  }
+}

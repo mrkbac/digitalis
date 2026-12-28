@@ -5,17 +5,18 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Divider, MenuItem, Typography } from "@mui/material";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
+import { Divider, MenuItem, Typography } from "@digitalis/suite-base/ui";
 import {
   type ContextPress,
   listenForContextPress,
 } from "@digitalis/suite-base/util/listenForContextPress";
+
+import classes from "./PanelContextMenu.module.css";
 
 /**
  * Types of items that can be included in a context menu. Either a clickable item
@@ -43,13 +44,6 @@ export type PanelContextMenuItem =
       type: "divider";
     };
 
-const useStyles = makeStyles()({
-  item: {
-    flexDirection: "column",
-    alignItems: "flex-start",
-  },
-});
-
 type PanelContextMenuProps = {
   /**
    * @param press Where the menu was asked for, for actions on that spot
@@ -64,7 +58,6 @@ type PanelContextMenuProps = {
  */
 function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Element {
   const { getItems } = props;
-  const { classes } = useStyles();
 
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -103,6 +96,8 @@ function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Elem
       <Menu
         open={position != undefined}
         onClose={handleClose}
+        // Only for its window, which a panel can have of its own
+        anchorEl={rootRef.current}
         anchorReference="anchorPosition"
         anchorPosition={position ? { top: position.y, left: position.x } : undefined}
         slotProps={{

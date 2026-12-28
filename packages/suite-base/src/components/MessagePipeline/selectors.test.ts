@@ -36,6 +36,7 @@ it("map schema names by topic name", () => {
     subscriptions: [],
     getMetadata: vi.fn(),
     getBatchIterator: () => undefined,
+    getLastMessages: vi.fn(),
     getMessageAtTime: vi.fn(),
   };
   const result = getTopicToSchemaNameMap(state);

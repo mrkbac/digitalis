@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.titleInput {
+  align-self: center;
+  margin: 0px 8px;
+  padding: 0px 4px;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--background-paper);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-control);
+  outline: none;
+}

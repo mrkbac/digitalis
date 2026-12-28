@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { CircularProgress } from "@mui/material";
 import {
   DockviewApi,
   DockviewDidDropEvent,
@@ -53,6 +52,7 @@ import {
   PanelHostContext,
   PanelSlot,
 } from "@digitalis/suite-base/components/PanelHostContext";
+import { SHEET_GAP } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
@@ -66,6 +66,7 @@ import {
   usePanelCatalog,
 } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { CircularProgress } from "@digitalis/suite-base/ui";
 import {
   PANEL_COMPONENT,
   dockviewToLayout,
@@ -77,11 +78,14 @@ import {
   getPanelTypeFromId,
 } from "@digitalis/suite-base/util/layout";
 import { layoutsEqual } from "@digitalis/suite-base/util/layoutTree";
-import { observeContainerSize } from "@digitalis/suite-base/util/observeContainerSize";
+import {
+  layOutToContainer,
+  observeContainerSize,
+} from "@digitalis/suite-base/util/observeContainerSize";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 import ErrorBoundary from "./ErrorBoundary";
-import { useStyles } from "./PanelLayout.style";
+import classes from "./PanelLayout.module.css";
 import { PanelRemounter } from "./PanelRemounter";
 import { getForeignPanelId } from "./PanelTab";
 import { PanelWindow, PanelWindowContext } from "./PanelWindow";
@@ -110,7 +114,7 @@ export function lazyPanel(module: PanelInfo["module"]): React.ComponentType<{ ch
 const DOCKVIEW_THEME: DockviewTheme = {
   name: "lichtblick",
   className: "dockview-theme-lichtblick",
-  gap: 0,
+  gap: SHEET_GAP,
 };
 
 /** The tab title of a panel: its custom title, else the title of its panel type. */
@@ -438,6 +442,11 @@ export function UnconnectedPanelLayout(props: Readonly<Props>): React.ReactEleme
 
   const showLayout = useCallback(
     (api: DockviewApi, newLayout: LayoutNode | undefined) => {
+      const element = rootRef.current?.querySelector<HTMLElement>(":scope > *");
+      if (element) {
+        // It had no size while it was empty and hidden; its first panel would be drawn tiny
+        layOutToContainer(element, api);
+      }
       shownLayoutRef.current = newLayout;
       reapplyWhenSizedRef.current = api.width === 0 || api.height === 0;
       if (newLayout == undefined) {
@@ -610,7 +619,6 @@ function ignoreLayoutChange() {}
 
 /** The current layout; with `onlyPanelId`, just that panel, never writing the saved layout. */
 export default function PanelLayout({ onlyPanelId }: { onlyPanelId?: string }): React.JSX.Element {
-  const { classes } = useStyles();
   const { changePanelLayout } = useCurrentLayoutActions();
   const layoutExists = useCurrentLayoutSelector(selectedLayoutExistsSelector);
   const savedLayout = useCurrentLayoutSelector(selectedLayoutTreeSelector);

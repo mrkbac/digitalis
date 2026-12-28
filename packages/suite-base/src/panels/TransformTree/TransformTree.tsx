@@ -2,10 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { toSec } from "@foxglove/rostime";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import WarningFilledIcon from "@mui/icons-material/Warning";
-import { Tooltip } from "@mui/material";
+import cx from "clsx";
 import { TFunction } from "i18next";
 import * as _ from "lodash-es";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -62,11 +59,14 @@ import { formatSeconds } from "@digitalis/suite-base/panels/TopicHealth/health";
 import { SubscribePayload } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { Tooltip } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { iconSize } from "@digitalis/theme";
+import { ChevronRightIcon, ExpandMoreIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { AttachFrame } from "./AttachFrame";
 import { OffsetEditor, RotationConventionInfo } from "./OffsetEditor";
-import { useStyles } from "./TransformTree.style";
+import classes from "./TransformTree.module.css";
 import { TRANSFORM_TREE_BUTTONS } from "./buttons";
 import {
   buildSettingsTree,
@@ -154,12 +154,11 @@ function displayedTransform(
 }
 
 /** Warning icon whose tooltip lists the problems */
-function WarningIcon({ text }: { text: string }): React.JSX.Element {
-  const { classes } = useStyles();
+function FrameWarnings({ text }: { text: string }): React.JSX.Element {
   return (
     <Tooltip title={<span className={classes.multiline}>{text}</span>}>
       <span className={classes.warningIcon} role="img" aria-label={text} tabIndex={0}>
-        <WarningFilledIcon style={{ fontSize: 16 }} />
+        <WarningIcon style={{ fontSize: iconSize.base }} />
       </span>
     </Tooltip>
   );
@@ -184,7 +183,6 @@ function warningMessage(
 }
 
 export function TransformTree({ config, saveConfig }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("transformTree");
   const { t: tMenu } = useTranslation("panelContextMenu");
   const { topics, playerId } = useDataSourceInfo();
@@ -499,7 +497,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
                 aria-label={t("multipleRoots", { count: rootCount })}
                 tabIndex={0}
               >
-                <WarningFilledIcon style={{ fontSize: 16 }} />{" "}
+                <WarningIcon style={{ fontSize: iconSize.base }} />{" "}
                 {t("multipleRoots", { count: rootCount })}
               </span>
             </Tooltip>
@@ -515,7 +513,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
                 aria-label={t("warningCount", { count: warningCount })}
                 tabIndex={0}
               >
-                <WarningFilledIcon style={{ fontSize: 16 }} />{" "}
+                <WarningIcon style={{ fontSize: iconSize.base }} />{" "}
                 {t("warningCount", { count: warningCount })}
               </span>
             </Tooltip>
@@ -555,7 +553,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
               <tr>
                 <th>{t("columns.frame")}</th>
                 {VALUE_COLUMNS.map((column) => (
-                  <th key={column.key} className={cx({ [classes.groupStart]: column.groupStart })}>
+                  <th key={column.key} className={cx(column.groupStart && classes.groupStart)}>
                     {column.key === "roll" && (
                       <RotationConventionInfo text={t(`rotationConvention.${convention}`)} />
                     )}
@@ -586,7 +584,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
                         : undefined
                   }
                   onMeasure={setMeasureEnd}
-                  className={cx({ [classes.warningRow]: row.warnings.length > 0 })}
+                  className={cx(row.warnings.length > 0 && classes.warningRow)}
                 />
               ))}
             </tbody>
@@ -669,7 +667,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
       {unattached.length > 0 && (
         <div className={classes.unattached} title={t("attach.unattachedHelp")}>
           <span className={classes.warningText}>
-            <WarningFilledIcon style={{ fontSize: 16 }} />
+            <WarningIcon style={{ fontSize: iconSize.base }} />
             {t("attach.unattachedCount", { count: unattached.length })}
           </span>
           {unattached.map((frame) => (
@@ -721,7 +719,6 @@ const FrameTableRow = memo(function FrameTableRowImpl({
   onMeasure: (frame: string, end: "from" | "to") => void;
   className?: string;
 }) {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("transformTree");
   const { t: tThreeDee } = useTranslation("threeDee");
   const measureFromButton = {
@@ -773,21 +770,22 @@ const FrameTableRow = memo(function FrameTableRowImpl({
         convention,
       )
     : undefined;
-  const valueClass = cx({
-    [classes.muted]: !hasData,
-    [classes.adjusted]: hasData && offset != undefined,
-  });
+  const valueClass = cx(
+    !hasData && classes.muted,
+    hasData && offset != undefined && classes.adjusted,
+  );
   const ageText = !row.isStatic && age != undefined ? formatFixed(age, 3) : undefined;
   const rateText = !row.isStatic && rate != undefined ? formatFixed(rate, 1) : undefined;
 
   return (
     <tr
       data-copy-name={row.frame}
-      className={cx(className, {
-        [classes.selectableRow]: entry != undefined,
-        [classes.selectedRow]: selected,
-        [classes.measureRow]: measureEnd != undefined,
-      })}
+      className={cx(
+        className,
+        entry != undefined && classes.selectableRow,
+        selected && classes.selectedRow,
+        measureEnd != undefined && classes.measureRow,
+      )}
       style={
         measureEnd
           ? { boxShadow: `inset 3px 0 ${measureEnd === "from" ? FROM_COLOR : TO_COLOR}` }
@@ -841,9 +839,9 @@ const FrameTableRow = memo(function FrameTableRowImpl({
                 }}
               >
                 {collapsed ? (
-                  <ChevronRightIcon style={{ fontSize: 12 }} />
+                  <ChevronRightIcon style={{ fontSize: iconSize.small }} />
                 ) : (
-                  <ExpandMoreIcon style={{ fontSize: 12 }} />
+                  <ExpandMoreIcon style={{ fontSize: iconSize.small }} />
                 )}
               </button>
             ) : (
@@ -851,10 +849,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
             )}
             <Tooltip title={<span className={classes.multiline}>{details}</span>} placement="right">
               <span
-                className={cx(classes.frameName, {
-                  [classes.root]: !entry,
-                  [classes.muted]: !hasData,
-                })}
+                className={cx(classes.frameName, !entry && classes.root, !hasData && classes.muted)}
               >
                 {row.frame}
               </span>
@@ -869,7 +864,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
             )}
             {adjusted && <span className={classes.adjustedBadge}>{t("adjusted")}</span>}
             {row.warnings.length > 0 && (
-              <WarningIcon
+              <FrameWarnings
                 text={row.warnings.map((warning) => warningMessage(t, row, warning)).join("\n")}
               />
             )}
@@ -900,11 +895,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
       {[entry?.translation.x, entry?.translation.y, entry?.translation.z].map((value, i) => {
         const text = value != undefined ? formatFixed(value, 3) : undefined;
         return (
-          <td
-            key={`t${i}`}
-            title={text}
-            className={cx(valueClass, { [classes.groupStart]: i === 0 })}
-          >
+          <td key={`t${i}`} title={text} className={cx(valueClass, i === 0 && classes.groupStart)}>
             {text}
           </td>
         );
@@ -912,11 +903,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
       {[rpy?.[0], rpy?.[1], rpy?.[2]].map((value, i) => {
         const text = value != undefined ? formatFixed(value, 1) : undefined;
         return (
-          <td
-            key={`r${i}`}
-            title={text}
-            className={cx(valueClass, { [classes.groupStart]: i === 0 })}
-          >
+          <td key={`r${i}`} title={text} className={cx(valueClass, i === 0 && classes.groupStart)}>
             {text}
           </td>
         );

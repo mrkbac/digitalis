@@ -5,8 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import { Tooltip, Fade, useTheme } from "@mui/material";
+import cx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -57,14 +56,17 @@ import {
 import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/shared/measureModeEscapeHandler";
 import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import useAppendOnlyKey from "@digitalis/suite-base/panels/shared/useAppendOnlyKey";
+import { Tooltip } from "@digitalis/suite-base/ui";
 import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { iconSize, useTheme } from "@digitalis/theme";
+import { WarningIcon } from "@digitalis/theme/src/icons";
 
 import { BoxZoomOverlay } from "./BoxZoomOverlay";
 import { PlayheadDots } from "./PlayheadDots";
-import { useStyles } from "./Plot.style";
+import classes from "./Plot.module.css";
 import { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegend, sameValues } from "./PlotLegend";
 import { RangeStatsTable } from "./RangeStats";
@@ -116,7 +118,6 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     sidebarDimension,
   } = config;
 
-  const { classes, cx } = useStyles();
   const theme = useTheme();
   const { t } = useTranslation("plot");
 
@@ -298,7 +299,8 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     // When config changes (e.g., series reordering) and the player is paused,
     // we need to re-process the current player state to update the rendered data
     if (coordinator) {
-      coordinator.handlePlayerState(getMessagePipelineState().playerState);
+      const { playerState, getLastMessages } = getMessagePipelineState();
+      coordinator.handlePlayerState(playerState, getLastMessages(subscriberId));
     }
   }, [
     coordinator,
@@ -307,6 +309,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     resolveEnumNames,
     theme.palette.mode,
     getMessagePipelineState,
+    subscriberId,
   ]);
 
   // This effect must come after the one above it so the coordinator gets the latest config before
@@ -417,8 +420,8 @@ const Plot = (props: PlotProps): React.JSX.Element => {
             {approximateWarning && (
               <Tooltip title={approximateWarning}>
                 <Stack alignItems="center" justifyContent="center" padding={0.5}>
-                  <WarningAmberIcon
-                    style={{ fontSize: 16 }}
+                  <WarningIcon
+                    style={{ fontSize: iconSize.base }}
                     aria-hidden={false}
                     aria-label={approximateWarning}
                     role="img"
@@ -427,27 +430,17 @@ const Plot = (props: PlotProps): React.JSX.Element => {
                 </Stack>
               </Tooltip>
             )}
-            {canReset && (
-              <PanelIconButton
-                button={PLOT_BUTTONS.resetView}
-                onClick={onResetView}
-                data-testid="plot-reset-view-button"
-              />
-            )}
+            <PanelIconButton
+              button={PLOT_BUTTONS.resetView}
+              disabled={!canReset}
+              onClick={onResetView}
+              data-testid="plot-reset-view-button"
+            />
             {xAxisIsPlaybackTime && (
               <PanelIconButton
-                button={PLOT_BUTTONS.fitToData}
+                button={PLOT_BUTTONS.zoomToData}
                 onClick={onFitToData}
                 data-testid="plot-fit-to-data-button"
-              />
-            )}
-            {legendDisplay !== "none" && (
-              <PanelIconButton
-                button={PLOT_BUTTONS.legend}
-                aria-pressed={showLegend}
-                color={showLegend ? "primary" : "default"}
-                onClick={toggleLegend}
-                data-testid="plot-legend-toggle"
               />
             )}
             <PanelIconButton
@@ -464,6 +457,14 @@ const Plot = (props: PlotProps): React.JSX.Element => {
               onClick={deltaMeasureMode.toggleActive}
               data-testid="plot-measure-mode-toggle"
             />
+            {legendDisplay !== "none" && (
+              <PanelIconButton
+                button={PLOT_BUTTONS.legend}
+                aria-pressed={showLegend}
+                onClick={toggleLegend}
+                data-testid="plot-legend-toggle"
+              />
+            )}
           </>
         }
       />
@@ -496,8 +497,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
           title={tooltipContent ?? <></>}
           disableInteractive
           followCursor
-          slots={{ transition: Fade }}
-          slotProps={{ transition: { timeout: 0 } }}
+          instant
         >
           <div className={classes.verticalBarWrapper} data-testid="vertical-bar-wrapper">
             <div

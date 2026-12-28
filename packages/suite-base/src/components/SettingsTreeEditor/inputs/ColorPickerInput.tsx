@@ -5,55 +5,17 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CancelIcon from "@mui/icons-material/Cancel";
-import { TextField, IconButton, inputBaseClasses, Tooltip } from "@mui/material";
+import cx from "clsx";
 import { useCallback, MouseEvent, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { customTypography } from "@digitalis/theme";
+import { IconButton, TextField, Tooltip } from "@digitalis/suite-base/ui";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { ColorPickerControl, useColorPickerControl } from "./ColorPickerControl";
+import classes from "./ColorPickerInput.module.css";
 import { ColorSwatch } from "./ColorSwatch";
-
-const useStyles = makeStyles<void, "iconButton">()((theme, _params, classes) => ({
-  root: {
-    position: "relative",
-  },
-  rootDisabled: {
-    pointerEvents: "none",
-  },
-  textField: {
-    [`.${inputBaseClasses.formControl}.${inputBaseClasses.root}`]: {
-      padding: 0,
-    },
-    [`.${inputBaseClasses.root}`]: {
-      fontFamily: customTypography.fontMonospace,
-      cursor: "pointer",
-
-      [`:not(:hover) .${classes.iconButton}`]: {
-        visibility: "hidden",
-      },
-    },
-    [`.${inputBaseClasses.input}`]: {
-      alignItems: "center",
-      fontFeatureSettings: `${customTypography.fontFeatureSettings}, "zero"`,
-    },
-  },
-  iconButton: {
-    marginRight: theme.spacing(0.25),
-    opacity: theme.palette.action.disabledOpacity,
-
-    ":hover": {
-      background: "transparent",
-      opacity: 1,
-    },
-  },
-  colorSwatch: {
-    marginLeft: theme.spacing(0.75),
-  },
-}));
 
 type ColorPickerInputProps = {
   alphaType: "none" | "alpha";
@@ -69,7 +31,6 @@ type ColorPickerInputProps = {
 
 export function ColorPickerInput(props: ColorPickerInputProps): React.JSX.Element {
   const { alphaType, disabled, onChange, readOnly, hideClearButton, value } = props;
-  const { classes, cx } = useStyles();
 
   const {
     swatchColor,
@@ -104,9 +65,7 @@ export function ColorPickerInput(props: ColorPickerInputProps): React.JSX.Elemen
   const shouldHideClearButton = (displayValue ?? "") === "" || (hideClearButton ?? false);
   return (
     <Stack
-      className={cx(classes.root, {
-        [classes.rootDisabled]: disabled === true || readOnly === true,
-      })}
+      className={cx(classes.root, (disabled === true || readOnly === true) && classes.rootDisabled)}
     >
       <TextField
         data-testid="ColorPickerInput"
@@ -145,7 +104,7 @@ export function ColorPickerInput(props: ColorPickerInputProps): React.JSX.Elemen
                   onClick={clearValue}
                   disabled={disabled}
                 >
-                  <CancelIcon fontSize="inherit" />
+                  <CloseIcon fontSize="inherit" />
                 </IconButton>
               </Tooltip>
             ),

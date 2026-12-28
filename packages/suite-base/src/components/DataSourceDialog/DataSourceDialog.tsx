@@ -5,13 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Alert, Button } from "@mui/material";
+import cx from "clsx";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useMountedState } from "@digitalis/hooks";
-import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipeline/selectors";
@@ -23,28 +21,14 @@ import {
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { SAMPLES_CATALOG_URL } from "@digitalis/suite-base/dataSources/constants";
 import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { Alert, Button } from "@digitalis/suite-base/ui";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import { CatalogUrlView } from "./CatalogUrlView";
+import classes from "./DataSourceDialog.module.css";
 import Start, { type StartHandle } from "./Start";
 
 export type DataSourceDialogItem = "start" | "file" | "demo" | "remote";
-
-const useStyles = makeStyles()(() => ({
-  fullScreenPaper: {
-    // The theme caps dialog height; a full-screen page should fill the window.
-    maxHeight: "none",
-  },
-  // Keep the app bar visible above a full-screen page: it holds the window controls and is the
-  // drag region of an installed app's title bar.
-  belowAppBar: {
-    top: APP_BAR_HEIGHT,
-  },
-  // Covers its container (the panels' area) instead of the window, beside the sidebars.
-  contained: {
-    position: "absolute",
-  },
-}));
 
 const selectDataSourceDialog = (store: WorkspaceContextStore) => store.dialogs.dataSource;
 
@@ -56,7 +40,6 @@ export function DataSourceDialog({
   /** Where the page goes: it covers this element, and focus may leave it (e.g. for the agent). */
   container?: HTMLElement;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { dialogActions } = useWorkspaceActions();
   const { item: activeView, catalogUrl } = useWorkspaceStore(selectDataSourceDialog);
 
@@ -113,19 +96,18 @@ export function DataSourceDialog({
       className={container ? classes.contained : classes.belowAppBar}
       container={container}
       disableEnforceFocus={container != undefined}
-      disableScrollLock={container != undefined}
       // Beside the sidebars it isn't modal: the agent next to it must stay reachable.
       aria-modal={container == undefined}
       maxWidth="lg"
       slotProps={{
         backdrop: {
-          className: container ? classes.contained : classes.belowAppBar,
+          className: cx(classes.backdrop, container ? classes.contained : classes.belowAppBar),
         },
         paper: {
           "aria-label": t("startScreen", { ns: "appBar" }),
           square: false,
           elevation: 4,
-          className: classes.fullScreenPaper,
+          className: cx(classes.fullScreenPaper, classes.sheet),
         },
       }}
     >

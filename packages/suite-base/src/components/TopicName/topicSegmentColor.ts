@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PaletteMode } from "@mui/material";
+import { PaletteMode } from "@digitalis/theme";
 
 /**
  * Text colors for topic name segments, one set per theme. Each keeps at least 4.5:1 contrast
@@ -8,7 +8,7 @@ import type { PaletteMode } from "@mui/material";
  * light ones are no darker than that takes: darker text loses its hue and looks black.
  */
 export const TOPIC_SEGMENT_COLORS: Record<PaletteMode, readonly string[]> = {
-  dark: ["#6cb6ff", "#7ee787", "#ffa657", "#d2a8ff", "#ff8e86", "#56d4dd", "#f2cc60", "#ff9bce"],
+  dark: ["#6cb6ff", "#7ee787", "#ffa657", "#d2a8ff", "#ff958e", "#56d4dd", "#f2cc60", "#ff9bce"],
   light: ["#0067c9", "#017a1e", "#b14801", "#8545d5", "#cf1928", "#037482", "#856403", "#be248c"],
 };
 

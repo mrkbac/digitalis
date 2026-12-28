@@ -1,0 +1,111 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.layoutGrid {
+  display: grid;
+  gap: 16px;
+  height: 70vh;
+  padding-left: 8px;
+  overflow-y: hidden;
+  /* Tabs above the content: the tab row keeps its height, however short the content is */
+  grid-template-rows: auto minmax(0, 1fr);
+
+  @media (min-width:600px) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+/* A narrow window shows the dialog full screen: the grid takes the room between title and Done */
+.narrowPaper {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+}
+
+.narrowGrid {
+  flex: 1;
+  height: auto;
+  padding-left: 0;
+
+  /* A phone has no room to spare for the desktop's wide side margins */
+  & > div > section {
+    padding-inline: 16px;
+  }
+}
+
+.logo {
+  width: 212px;
+  height: auto;
+  margin-left: -8px;
+}
+
+.tabPanel {
+  display: none;
+  margin-right: -100%;
+  width: 100%;
+  padding: 0px 32px 32px;
+}
+
+.tabPanelActive {
+  display: block;
+}
+
+.checkbox {
+  &:global(.ui-Checkbox) {
+    padding-top: 0;
+  }
+}
+
+.dialogActions {
+  position: sticky;
+  background-color: var(--background-paper);
+  border-top: var(--divider) 1px solid;
+  padding: 8px;
+  bottom: 0;
+}
+
+.formControlLabel {
+  &:global(.ui-FormControlLabel) {
+    align-items: start;
+  }
+}
+
+.tab {
+  & svg {
+    font-size: inherit;
+  }
+
+  & > span,
+  & > :global(.ui-SvgIcon) {
+    display: flex;
+    color: var(--primary);
+    margin-right: 12px;
+    height: 1.125rem;
+    width: 1.125rem;
+  }
+
+  @media (min-width:600px) {
+    text-align: right;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    min-height: auto;
+    padding-top: 12px;
+    padding-bottom: 12px;
+
+    &:global(.ui-selected) {
+      background: var(--action-hover);
+      border-radius: var(--radius-control);
+    }
+  }
+}
+
+.dialogTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--font-title);
+}

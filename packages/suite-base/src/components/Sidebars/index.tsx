@@ -5,10 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useCallback, useRef, useState } from "react";
+import cx from "clsx";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
-import { useStyles } from "@digitalis/suite-base/components/Sidebars/index.style";
+import classes from "@digitalis/suite-base/components/Sidebars/index.module.css";
 import { SidebarProps } from "@digitalis/suite-base/components/Sidebars/types";
 import {
   availableKey,
@@ -16,9 +17,12 @@ import {
 } from "@digitalis/suite-base/components/Sidebars/utils";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { duration } from "@digitalis/theme";
 
 import { NewSidebar } from "./NewSidebar";
 
+/** How long a closed sidebar stays to move out, in ms. */
+const LEAVE_MS = duration.base;
 const DEFAULT_SIDEBAR_WIDTH_PX = 320;
 /** Neither sidebar may push the panel area below this share of the window. */
 const MIN_CHILDREN_PERCENTAGE = 10;
@@ -33,7 +37,6 @@ function ResizeHandle({
   onResize: (percentage: number) => void;
   onResizeEnd: () => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <div
       className={classes.resizeHandle}
@@ -56,6 +59,37 @@ function ResizeHandle({
   );
 }
 
+/** A share of the window's width, on whole pixels so the edges beside it stay sharp. */
+function wholePixels(percentage: number): string {
+  return `round(${percentage}%, 1px)`;
+}
+
+/**
+ * The sidebar to draw: the selected one, or the one just closed while it moves out. A closed one
+ * is on its way: it takes no input and no room.
+ */
+function useShownSidebar<K extends string>(
+  selectedKey: K | undefined,
+): { key: K | undefined; isLeaving: boolean } {
+  const [last, setLast] = useState(selectedKey);
+  if (selectedKey != undefined && selectedKey !== last) {
+    setLast(selectedKey);
+  }
+  const isLeaving = selectedKey == undefined && last != undefined;
+  useEffect(() => {
+    if (!isLeaving) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setLast(undefined);
+    }, LEAVE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isLeaving]);
+  return { key: selectedKey ?? last, isLeaving };
+}
+
 export default function Sidebars<LeftKey extends string, RightKey extends string>(
   props: SidebarProps<LeftKey, RightKey>,
 ): React.JSX.Element {
@@ -71,11 +105,10 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
     onSelectRightKey,
     rightSidebarSize,
     setRightSidebarSize,
+    hasGutter = false,
   } = props;
-  const { classes, cx } = useStyles();
   // A narrow window shows a sidebar as a page over the panels, which keep running under it.
   const narrow = useNarrowWindow();
-  const sidebarClass = cx(classes.sidebar, { [classes.narrowSidebar]: narrow });
 
   // A selected tab can disappear (e.g. Attachments when the next recording has none). The
   // sidebar then shows its first tab instead of closing in a state the toggle can't reopen.
@@ -83,6 +116,18 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   const selectedRightKey = availableKey(requestedRightKey, rightItems);
   const leftSidebarOpen = selectedLeftKey != undefined;
   const rightSidebarOpen = selectedRightKey != undefined;
+  const left = useShownSidebar(selectedLeftKey);
+  const right = useShownSidebar(selectedRightKey);
+  const sidebarClass = (anchor: "left" | "right", { isLeaving }: { isLeaving: boolean }) =>
+    cx(
+      classes.sidebar,
+      classes[anchor],
+      narrow && classes.narrowSidebar,
+      isLeaving && !narrow && classes.leaving,
+      isLeaving && !narrow && hasGutter && anchor === "left" && classes.leavingLeft,
+      isLeaving && !narrow && hasGutter && anchor === "right" && classes.leavingRight,
+      isLeaving && narrow && classes.narrowLeaving,
+    );
   useBackCloses({
     open: leftSidebarOpen,
     onClose: () => {
@@ -126,16 +171,18 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   return (
     <Stack
       direction="row"
+      className={hasGutter && !narrow ? classes.workspace : undefined}
       fullHeight
       overflow="hidden"
       position="relative"
       data-testid="sidebars-wrapper"
     >
-      {leftSidebarOpen && [
+      {left.key != undefined && [
         <div
           key="leftbar"
-          className={sidebarClass}
-          style={narrow ? undefined : { width: `${leftWidth}%` }}
+          className={sidebarClass("left", left)}
+          inert={left.isLeaving}
+          style={narrow ? undefined : { width: wholePixels(leftWidth) }}
         >
           <ErrorBoundary>
             <NewSidebar<LeftKey>
@@ -144,12 +191,12 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
                 onSelectLeftKey(undefined);
               }}
               items={leftItems}
-              activeTab={selectedLeftKey}
+              activeTab={left.key}
               setActiveTab={onSelectLeftKey}
             />
           </ErrorBoundary>
         </div>,
-        !narrow && (
+        !narrow && leftSidebarOpen && (
           <ResizeHandle
             key="lefthandle"
             onResize={resizeLeft}
@@ -166,14 +213,15 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
       <div
         key="children"
         role="main"
-        className={cx(classes.children, {
-          [classes.coveredChildren]: narrow && (leftSidebarOpen || rightSidebarOpen),
-        })}
+        className={cx(
+          classes.children,
+          narrow && (left.key != undefined || right.key != undefined) && classes.coveredChildren,
+        )}
       >
         <ErrorBoundary>{children as React.JSX.Element}</ErrorBoundary>
       </div>
-      {rightSidebarOpen && [
-        !narrow && (
+      {right.key != undefined && [
+        !narrow && rightSidebarOpen && (
           <ResizeHandle
             key="righthandle"
             onResize={resizeRight}
@@ -187,8 +235,9 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
         ),
         <div
           key="rightbar"
-          className={sidebarClass}
-          style={narrow ? undefined : { width: `${rightWidth}%` }}
+          className={sidebarClass("right", right)}
+          inert={right.isLeaving}
+          style={narrow ? undefined : { width: wholePixels(rightWidth) }}
         >
           <ErrorBoundary>
             <NewSidebar<RightKey>
@@ -197,7 +246,7 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
                 onSelectRightKey(undefined);
               }}
               items={rightItems}
-              activeTab={selectedRightKey}
+              activeTab={right.key}
               setActiveTab={onSelectRightKey}
             />
           </ErrorBoundary>

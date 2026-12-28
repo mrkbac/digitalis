@@ -5,6 +5,7 @@ import type { GeoTIFFImage } from "geotiff";
 
 import type { ByteReader } from "./ByteReader";
 import type { Block, ChunkFormat, ColorModel, DecodeJob } from "./decodeChunk";
+import { fixBigEndian } from "./decoders";
 
 /** Strips are read and decoded in runs of at least this many rows. */
 const STRIP_CHUNK_ROWS = 32;
@@ -258,6 +259,7 @@ export async function openTiff(
   // Not in the types: read the header in blocks, which are cached
   const options = { blockSize: 64 * 1024 } as Parameters<typeof fromCustomClient>[1];
   const tiff = await fromCustomClient(client, options);
+  fixBigEndian(tiff);
   const count = await tiff.getImageCount();
   const first = await tiff.getImage(0);
   const { level, color } = await createLevel(first, first, reader, tiff);

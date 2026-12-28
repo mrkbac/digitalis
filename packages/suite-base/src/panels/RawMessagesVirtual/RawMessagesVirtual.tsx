@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
-import { InputBase, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { FilterBar, FilterField } from "@digitalis/suite-base/components/FilterBar";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectIsPlaying } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
@@ -20,10 +20,7 @@ import { Toolbar } from "@digitalis/suite-base/panels/RawMessagesCommon/Toolbar"
 import Value from "@digitalis/suite-base/panels/RawMessagesCommon/Value";
 import { CUSTOM_METHOD } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 import getDiff from "@digitalis/suite-base/panels/RawMessagesCommon/getDiff";
-import {
-  useStylesRawMessagesVirtual,
-  useStylesToolbar,
-} from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import classes from "@digitalis/suite-base/panels/RawMessagesCommon/index.StylesRawMessagesVirtual.module.css";
 import { buildSettingsTree } from "@digitalis/suite-base/panels/RawMessagesCommon/settings";
 import {
   diffLabels,
@@ -44,11 +41,10 @@ import {
 import { VirtualizedTree } from "@digitalis/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
 import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { Typography } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element => {
-  const { classes } = useStylesRawMessagesVirtual();
-  const { classes: toolbarClasses } = useStylesToolbar();
   const { config, saveConfig } = props;
   const { openSiblingPanel } = usePanelContext();
   const { topicPath, diffMethod, diffTopicPath, diffEnabled, showFullMessageForDiff, fontSize } =
@@ -90,7 +86,7 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
 
   const valueRenderer = useValueRenderer({
     datatypes,
-    hoverObserverClassName: classes.hoverObserver,
+    hoverObserverClassName: classes.hoverObserver!,
     onTopicPathChange,
     openSiblingPanel,
   });
@@ -321,24 +317,15 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
         onToggleSearch={onToggleSearch}
       />
       {search != undefined && (
-        <div className={toolbarClasses.diffOptions}>
-          <InputBase
+        <FilterBar>
+          <FilterField
             autoFocus
-            fullWidth
-            size="small"
-            placeholder="Search fields and values"
+            label="Search fields and values"
             value={search}
-            inputProps={{ "aria-label": "Search fields and values" }}
-            onChange={(event) => {
-              setSearch(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (findShortcut(RAW_MESSAGES_SHORTCUTS, event)?.id === "rawMessages.closeSearch") {
-                setSearch(undefined);
-              }
-            }}
+            onChange={setSearch}
+            onClose={onToggleSearch}
           />
-        </div>
+        </FilterBar>
       )}
       {renderOutput()}
     </div>

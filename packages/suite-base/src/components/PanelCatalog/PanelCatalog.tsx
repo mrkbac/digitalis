@@ -5,50 +5,25 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CancelIcon from "@mui/icons-material/Cancel";
-import SearchIcon from "@mui/icons-material/Search";
-import { IconButton, InputAdornment, TextField } from "@mui/material";
+import cx from "clsx";
 import { Fzf } from "fzf";
 import * as _ from "lodash-es";
 import { Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { loadOpenInSchemas } from "@digitalis/suite-base/components/TopicList/useOpenMessagePathsInPanel";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { Topic } from "@digitalis/suite-base/players/types";
+import { IconButton, InputAdornment, TextField } from "@digitalis/suite-base/ui";
 import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
+import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./PanelCatalog.module.css";
 import { PanelGrid } from "./PanelGrid";
 import { PanelList } from "./PanelList";
 import { PanelSelection } from "./types";
-
-const useStyles = makeStyles()((theme) => {
-  const { spacing, palette } = theme;
-  return {
-    toolbar: {
-      position: "sticky",
-      top: -0.5, // yep that's a half pixel to avoid a gap between the appbar and panel top
-      zIndex: 100,
-      display: "flex",
-      justifyContent: "stretch",
-      padding: theme.spacing(1.5),
-      backgroundImage: `linear-gradient(to top, transparent, ${palette.background.paper} ${spacing(
-        1.5,
-      )}) !important`,
-    },
-    toolbarMenu: {
-      backgroundImage: `linear-gradient(to top, transparent, ${palette.background.menu} ${spacing(
-        1.5,
-      )}) !important`,
-    },
-    toolbarGrid: {
-      padding: theme.spacing(2),
-    },
-  };
-});
 
 // sanity checks to help panel authors debug issues
 function verifyPanels(panels: readonly PanelInfo[]): void {
@@ -133,14 +108,13 @@ export function PanelCatalog(props: Props): React.JSX.Element {
     ref,
     topics,
   } = props;
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("addPanel");
 
   const [searchQuery, setSearchQuery] = useState("");
   // The panel itself, not its index: suggestions load later and move panels around
   const [highlight, setHighlight] = useState<PanelInfo | "first" | undefined>();
 
-  // Not `autoFocus`: a surrounding MUI Menu focuses its list in a layout effect right after mount,
+  // Not `autoFocus`: a surrounding Menu focuses its list in a layout effect right after mount,
   // which takes focus back from the field. A passive effect runs after that.
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Not on a touch screen: its keyboard would cover half the list before anyone asked to search.
@@ -298,10 +272,11 @@ export function PanelCatalog(props: Props): React.JSX.Element {
   return (
     <Stack fullHeight ref={ref}>
       <div
-        className={cx(classes.toolbar, {
-          [classes.toolbarMenu]: isMenu,
-          [classes.toolbarGrid]: mode === "grid",
-        })}
+        className={cx(
+          classes.toolbar,
+          isMenu && classes.toolbarMenu,
+          mode === "grid" && classes.toolbarGrid,
+        )}
       >
         <TextField
           fullWidth
@@ -327,7 +302,7 @@ export function PanelCatalog(props: Props): React.JSX.Element {
                     setSearchQuery("");
                   }}
                 >
-                  <CancelIcon fontSize="small" />
+                  <CloseIcon fontSize="small" />
                 </IconButton>
               ),
             },

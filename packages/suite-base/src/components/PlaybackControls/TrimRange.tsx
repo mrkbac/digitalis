@@ -6,11 +6,9 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toNanoSec } from "@foxglove/rostime";
-import CloseIcon from "@mui/icons-material/Close";
-import { Button, IconButton, Tooltip, Typography } from "@mui/material";
+import cx from "clsx";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
 import {
@@ -28,8 +26,12 @@ import {
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Button, IconButton, Tooltip, Typography } from "@digitalis/suite-base/ui";
+import { iconSize } from "@digitalis/theme";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
-const HANDLE_WIDTH = 8;
+import classes from "./TrimRange.module.css";
+
 /** Half height of the strip around the track that keeps scrubbing; the band above and below it moves the cut. */
 const SCRUB_HALF_HEIGHT = 5;
 /** Matches the handles' 4px inset from the scrubber's top and bottom. */
@@ -42,66 +44,6 @@ function fractionAt(el: HTMLElement, clientX: number): number {
   const rect = el.getBoundingClientRect();
   return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
 }
-
-const useStyles = makeStyles()((theme) => ({
-  overlay: {
-    position: "absolute",
-    inset: 0,
-    pointerEvents: "none",
-  },
-  dim: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    backgroundColor: theme.palette.background.paper,
-    opacity: 0.7,
-    pointerEvents: "none",
-  },
-  band: {
-    position: "absolute",
-    top: 8,
-    bottom: 8,
-    borderTop: `2px solid ${theme.palette.primary.main}`,
-    borderBottom: `2px solid ${theme.palette.primary.main}`,
-    pointerEvents: "none",
-    "&:focus-visible": {
-      outline: `2px solid ${theme.palette.primary.dark}`,
-      outlineOffset: 2,
-    },
-  },
-  grab: {
-    "&, & *": { cursor: "grab !important" },
-  },
-  grabbing: {
-    "&, & *": { cursor: "grabbing !important" },
-  },
-  handle: {
-    position: "absolute",
-    top: 4,
-    bottom: 4,
-    width: HANDLE_WIDTH,
-    backgroundColor: theme.palette.primary.main,
-    cursor: "ew-resize",
-    pointerEvents: "auto",
-    touchAction: "none",
-    zIndex: 1,
-    "&:hover, &:focus-visible": {
-      backgroundColor: theme.palette.primary.dark,
-      outline: "none",
-    },
-  },
-  // Both handles sit inside the range, so they stay visible at the timeline's edges.
-  handleStart: {
-    borderRadius: "4px 0 0 4px",
-  },
-  handleEnd: {
-    borderRadius: "0 4px 4px 0",
-    transform: "translateX(-100%)",
-  },
-  bar: {
-    padding: theme.spacing(0.25, 0),
-  },
-}));
 
 const NO_KEY_HANDLERS = {};
 
@@ -150,7 +92,6 @@ type OverlayProps = {
  * editing, dragging the band above or below the track moves both ends at a fixed length.
  */
 export function TrimRangeOverlay({ sliderRef, onSeek }: OverlayProps): React.JSX.Element | null {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("exportRecording");
   const useTrimStore = useTrimStoreApi();
   const editing = useTrimStore((state) => state.editing);
@@ -190,11 +131,11 @@ export function TrimRangeOverlay({ sliderRef, onSeek }: OverlayProps): React.JSX
     let dragging = false;
     const onHover = (ev: PointerEvent) => {
       if (!dragging) {
-        slider.classList.toggle(classes.grab, onBand(ev));
+        slider.classList.toggle(classes.grab!, onBand(ev));
       }
     };
     const onLeave = () => {
-      slider.classList.remove(classes.grab);
+      slider.classList.remove(classes.grab!);
     };
     const onDown = (ev: PointerEvent) => {
       const b = latestBounds.current;
@@ -206,7 +147,7 @@ export function TrimRangeOverlay({ sliderRef, onSeek }: OverlayProps): React.JSX
       ev.stopPropagation();
       ev.preventDefault();
       dragging = true;
-      slider.classList.add(classes.grabbing);
+      slider.classList.add(classes.grabbing!);
       const x0 = ev.clientX;
       const anchor = timeAtX(x0, b);
       let moved = false;
@@ -224,7 +165,7 @@ export function TrimRangeOverlay({ sliderRef, onSeek }: OverlayProps): React.JSX
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
         dragging = false;
-        slider.classList.remove(classes.grabbing);
+        slider.classList.remove(classes.grabbing!);
         if (!moved && up.type === "pointerup") {
           latestOnSeek.current(fractionAt(slider, up.clientX));
         }
@@ -240,17 +181,9 @@ export function TrimRangeOverlay({ sliderRef, onSeek }: OverlayProps): React.JSX
       slider.removeEventListener("pointerdown", onDown, { capture: true });
       slider.removeEventListener("pointermove", onHover);
       slider.removeEventListener("pointerleave", onLeave);
-      slider.classList.remove(classes.grab, classes.grabbing);
+      slider.classList.remove(classes.grab!, classes.grabbing!);
     };
-  }, [
-    editing,
-    sliderRef,
-    latestBounds,
-    latestOnSeek,
-    classes.grab,
-    classes.grabbing,
-    useTrimStore,
-  ]);
+  }, [editing, sliderRef, latestBounds, latestOnSeek, useTrimStore]);
 
   if (!bounds || start == undefined || end == undefined) {
     return null;
@@ -358,7 +291,6 @@ export function TrimRangeOverlay({ sliderRef, onSeek }: OverlayProps): React.JSX
 
 /** Row under the scrubber while trimming: range readout, set in/out, export, close. */
 export function TrimBar(): React.JSX.Element | null {
-  const { classes } = useStyles();
   const { t } = useTranslation("exportRecording");
   const useTrimStore = useTrimStoreApi();
   const editing = useTrimStore((state) => state.editing);
@@ -425,7 +357,7 @@ export function TrimBar(): React.JSX.Element | null {
         {t("exportEllipsis")}
       </Button>
       <IconButton size="small" aria-label={t("removeCut")} title={t("removeCut")} onClick={clear}>
-        <CloseIcon style={{ fontSize: 16 }} />
+        <CloseIcon style={{ fontSize: iconSize.base }} />
       </IconButton>
     </Stack>
   );

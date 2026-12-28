@@ -5,11 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import cx from "clsx";
+
 import Stack from "@digitalis/suite-base/components/Stack";
 import { svgPathsDisabled, svgPathsEnabled } from "@digitalis/suite-base/panels/Teleop/constants";
 import { DirectionalPadProps, TeleopVector } from "@digitalis/suite-base/panels/Teleop/types";
 
-import { useStyles } from "./DirectionalPad.style";
+import classes from "./DirectionalPad.module.css";
 
 const BUTTONS: { vector: TeleopVector; path: string; icon: string }[] = [
   { vector: { x: 0, y: 1 }, path: svgPathsEnabled.up, icon: svgPathsDisabled.up },
@@ -20,8 +22,6 @@ const BUTTONS: { vector: TeleopVector; path: string; icon: string }[] = [
 
 function DirectionalPad(props: Readonly<DirectionalPadProps>): React.JSX.Element {
   const { onAction, vector = { x: 0, y: 0 } } = props;
-
-  const { classes, cx } = useStyles();
 
   const release = () => {
     onAction?.();

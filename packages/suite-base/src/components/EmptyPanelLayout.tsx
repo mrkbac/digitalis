@@ -14,11 +14,10 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Typography } from "@mui/material";
+import cx from "clsx";
 import { getPanelData } from "dockview-react";
 import { useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { LayoutTabContext } from "@digitalis/suite-base/components/LayoutTabContext";
 import { PanelCatalog, PanelSelection } from "@digitalis/suite-base/components/PanelCatalog";
@@ -28,38 +27,12 @@ import {
 } from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { Typography } from "@digitalis/suite-base/ui";
 import { getPanelIdForType } from "@digitalis/suite-base/util/layout";
 
-const useStyles = makeStyles()((theme) => ({
-  hint: { padding: theme.spacing(2, 2, 0) },
-  root: {
-    backgroundColor: theme.palette.background.paper,
-    width: "100%",
-    height: "100%",
-    overflowY: "auto",
-  },
-  dropTarget: {
-    width: "100%",
-    height: "100%",
-    minHeight: 0,
-  },
-  isOver: {
-    "&:after": {
-      content: "''",
-      borderColor: `1px solid ${theme.palette.action.selected}`,
-      backgroundColor: theme.palette.action.focus,
-      position: "absolute",
-      top: 0,
-      right: 0,
-      left: 0,
-      bottom: 0,
-      zIndex: theme.zIndex.appBar,
-    },
-  },
-}));
+import classes from "./EmptyPanelLayout.module.css";
 
 export const EmptyPanelLayout = (): React.JSX.Element => {
-  const { classes, cx } = useStyles();
   const { addPanel } = useCurrentLayoutActions();
   const { t } = useTranslation("addPanel");
   const [isOver, setIsOver] = useState(false);
@@ -110,7 +83,7 @@ export const EmptyPanelLayout = (): React.JSX.Element => {
       data-testid="empty-drop-target"
       // Marks this as its own layout, so an outer layout leaves drags over it alone.
       data-panel-layout
-      className={cx(classes.dropTarget, { [classes.isOver]: isOver })}
+      className={cx(classes.dropTarget, isOver && classes.isOver)}
     >
       <div className={classes.root}>
         <Stack paddingBottom={2}>

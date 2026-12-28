@@ -14,18 +14,15 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Tooltip, Typography } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
-import {
-  useStyles,
-  VALUE_FLASH_MS,
-} from "@digitalis/suite-base/panels/DiagnosticStatus/DiagnosticTable.style";
+import classes from "@digitalis/suite-base/panels/DiagnosticStatus/DiagnosticTable.module.css";
 import { MIN_SPLIT_FRACTION } from "@digitalis/suite-base/panels/DiagnosticStatus/constants";
 import {
   DiagnosticInfo,
@@ -41,6 +38,8 @@ import { HistoryById } from "@digitalis/suite-base/panels/DiagnosticSummary/util
 import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel";
 import { openSiblingStateTransitionsPanel } from "@digitalis/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel";
 import { OpenSiblingPanel } from "@digitalis/suite-base/types/panels";
+import { Tooltip, Typography } from "@digitalis/suite-base/ui";
+import { fontWeight } from "@digitalis/theme";
 
 import { DIAGNOSTIC_STATUS_BUTTONS } from "./buttons";
 
@@ -64,6 +63,9 @@ export type DiagnosticTableProps = {
   openSiblingPanel: OpenSiblingPanel;
 };
 
+/** As long as the animation of .flash */
+const VALUE_FLASH_MS = 2000;
+
 const statusPath = (info: DiagnosticInfo) =>
   `${info.topic}.status[:]{hardware_id=="${info.status.hardware_id}"}{name=="${info.status.name}"}`;
 
@@ -86,7 +88,6 @@ export default function DiagnosticTable(props: DiagnosticTableProps): React.JSX.
     onChangeSplitFraction,
     openSiblingPanel,
   } = props;
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("diagnostics");
   const copyValueTitle = usePanelButtonTitle(DIAGNOSTIC_STATUS_BUTTONS.copyValue);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -179,12 +180,7 @@ export default function DiagnosticTable(props: DiagnosticTableProps): React.JSX.
       case "message":
         return (
           <div className={cx(classes.cell, classes.fullWidth)}>
-            <Typography
-              className={classes.valueText}
-              color={color}
-              variant="inherit"
-              style={{ fontWeight: 800 }}
-            >
+            <Typography className={classes.valueText} color={color} variant="inherit">
               {info.status.message || "\xa0"}
             </Typography>
             <PanelIconButton
@@ -213,7 +209,7 @@ export default function DiagnosticTable(props: DiagnosticTableProps): React.JSX.
               <div className={cx(classes.cell, classes.keyCell)}>{key || "\xa0"}</div>
             )}
             <div
-              className={cx(classes.cell, { [classes.flash]: age < VALUE_FLASH_MS })}
+              className={cx(classes.cell, age < VALUE_FLASH_MS && classes.flash)}
               // Resume the fade where it was if the row re-mounts (e.g. while scrolling).
               style={age < VALUE_FLASH_MS ? { animationDelay: `-${age}ms` } : undefined}
               title={
@@ -289,7 +285,7 @@ export default function DiagnosticTable(props: DiagnosticTableProps): React.JSX.
                 key={item.key}
                 data-index={item.index}
                 ref={virtualizer.measureElement}
-                className={cx(classes.row, { [classes.headerRow]: row.kind === "header" })}
+                className={cx(classes.row, row.kind === "header" && classes.headerRow)}
                 style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns }}
               >
                 {renderRow(row)}
@@ -310,7 +306,6 @@ function HeaderCell(props: {
   onSeek?: (seconds: number) => void;
 }): React.JSX.Element {
   const { info, history, range, staleSec, onSeek } = props;
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("diagnostics");
   const copyStatusTitle = usePanelButtonTitle(DIAGNOSTIC_STATUS_BUTTONS.copyStatus);
   const checkHistory = history.get(info.id);
@@ -318,6 +313,11 @@ function HeaderCell(props: {
 
   return (
     <div className={cx(classes.cell, classes.fullWidth)} data-testid="DiagnosticTable-header">
+      <Typography
+        component="span"
+        className={classes.level}
+        color={MESSAGE_COLORS[info.status.level]}
+      />
       <Tooltip
         arrow
         title={
@@ -333,11 +333,11 @@ function HeaderCell(props: {
       >
         <Typography
           className={classes.valueText}
-          color={MESSAGE_COLORS[info.status.level]}
+          color="textPrimary"
           variant="subtitle1"
           noWrap
           data-testid="DiagnosticTable-display-name"
-          style={{ fontWeight: 800 }}
+          style={{ fontWeight: fontWeight.strong }}
         >
           {info.displayName}
         </Typography>

@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* Installed app with window controls overlay: the OS title bar overlays the page. */
+.titleBar {
+  flex: none;
+  height: env(titlebar-area-height, 0px);
+  -webkit-app-region: drag;
+}
+
+/* Row flex keeps the workspace's full height; its child grows to the full width. */
+.contents {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+
+  & > * {
+    flex: 1;
+    min-width: 0;
+  }
+}

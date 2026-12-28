@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { enqueueSnackbar } from "notistack";
 import { useEffect } from "react";
 import { create } from "zustand";
+
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
 export type ToolProgress = {
   tool: string;
@@ -128,7 +129,7 @@ export function alertUser({
   }
   useAgentStatus.setState({ unread: true });
   if (!document.hidden) {
-    enqueueSnackbar(`${title}: ${body}`, { variant: "info" });
+    showToast(`${title}: ${body}`, { variant: "info" });
   } else if (notify) {
     showNotification(title, body, "agent-alert");
   }

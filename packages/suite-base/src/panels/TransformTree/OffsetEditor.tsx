@@ -1,15 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import {
-  Button,
-  Checkbox,
-  FormControlLabel,
-  MenuItem,
-  ToggleButton,
-  ToggleButtonGroup,
-} from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -32,10 +23,20 @@ import {
   RotationConvention,
   Vec3,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+import {
+  Button,
+  Checkbox,
+  FormControlLabel,
+  MenuItem,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { iconSize } from "@digitalis/theme";
+import { InfoIcon } from "@digitalis/theme/src/icons";
 
-import { useStyles } from "./TransformTree.style";
+import classes from "./TransformTree.module.css";
 import { TRANSFORM_TREE_BUTTONS } from "./buttons";
 import { TRANSFORM_TREE_SHORTCUTS } from "./shortcuts";
 
@@ -53,14 +54,13 @@ const roundTo = (values: Readonly<Vec3>, digits: number): Vec3 =>
 
 /** ⓘ that explains which roll/pitch/yaw convention a set of angles uses */
 export function RotationConventionInfo({ text }: { text: string }): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <InfoTooltip
       title={<span className={classes.multiline}>{text}</span>}
       className={classes.infoIcon}
       aria-label={text}
     >
-      <InfoOutlinedIcon style={{ fontSize: 16 }} />
+      <InfoIcon style={{ fontSize: iconSize.base }} />
     </InfoTooltip>
   );
 }
@@ -102,7 +102,6 @@ export function OffsetEditor({
   onClose,
   onDetach,
 }: Props): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("transformTree");
   const [copyAnchor, setCopyAnchor] = useState<HTMLElement | undefined>();
 
@@ -221,7 +220,6 @@ export function OffsetEditor({
         </span>
         <ToggleButtonGroup
           size="small"
-          exclusive
           value={step}
           aria-label={t("editor.stepLabel")}
           onChange={(_event, value: AdjustStep | null) => {

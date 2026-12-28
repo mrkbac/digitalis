@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { SnackbarProvider } from "notistack";
 import type { ReactElement } from "react";
 
 import "@testing-library/jest-dom/vitest";
@@ -16,6 +15,7 @@ import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerCon
 import { ISO8601Timestamp } from "@digitalis/suite-base/services/ILayoutStorage";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
+import { Toasts } from "@digitalis/suite-base/ui";
 
 import { OlderVersionsDialog, RecentlyDeletedDialog } from "./RestoreDialog";
 
@@ -48,9 +48,10 @@ describe("RestoreDialog", () => {
 
   const show = (dialog: ReactElement) =>
     render(
-      <SnackbarProvider>
-        <LayoutManagerContext.Provider value={manager}>{dialog}</LayoutManagerContext.Provider>
-      </SnackbarProvider>,
+      <LayoutManagerContext.Provider value={manager}>
+        <Toasts />
+        {dialog}
+      </LayoutManagerContext.Provider>,
     );
 
   afterEach(() => {

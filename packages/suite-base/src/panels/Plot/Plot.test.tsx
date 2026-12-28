@@ -28,6 +28,7 @@ vi.mock("@digitalis/suite-base/components/PanelContext", () => ({
 
 const mockGetMessagePipelineState = vi.fn();
 const mockSubscribeMessagePipeline = vi.fn();
+const lastMessages = [{ topic: "/topic" }];
 const mockSubscribeMessageRange = vi.fn();
 vi.mock("@digitalis/suite-base/components/PanelExtensionAdapter", () => ({
   useSubscribeMessageRange: () => mockSubscribeMessageRange,
@@ -200,6 +201,7 @@ describe("Plot Component", () => {
     mockSetCanReset = undefined;
     mockGetMessagePipelineState.mockReturnValue({
       playerState: { source: "getter" },
+      getLastMessages: () => lastMessages,
     });
     mockSubscribeMessagePipeline.mockImplementation(function (callback) {
       callback({ playerState: { source: "subscriber" } });
@@ -299,10 +301,10 @@ describe("Plot Component", () => {
     expect(screen.queryByRole("img", { name: "approximateLiveSeries" })).toBeNull();
   });
 
-  it("Given no zoom When rendering Then the toolbar has no reset button", () => {
+  it("Given no zoom When rendering Then the reset button is disabled", () => {
     renderPlot(new PlotConfigBuilder().build());
 
-    expect(screen.queryByTestId("plot-reset-view-button")).toBeNull();
+    expect(screen.getByTestId<HTMLButtonElement>("plot-reset-view-button").disabled).toBe(true);
   });
 
   it("Given a shown legend When clicking the toolbar legend toggle Then the legend is hidden", async () => {
@@ -439,9 +441,10 @@ describe("Plot Component", () => {
     expect(mockCoordinatorInstance.handlePlayerState).toHaveBeenCalledWith({
       source: "subscriber",
     });
-    expect(mockCoordinatorInstance.handlePlayerState).toHaveBeenCalledWith({
-      source: "getter",
-    });
+    expect(mockCoordinatorInstance.handlePlayerState).toHaveBeenCalledWith(
+      { source: "getter" },
+      lastMessages,
+    );
     expect(mockCoordinatorInstance.setShouldSync).toHaveBeenCalledWith({
       shouldSync: true,
     });

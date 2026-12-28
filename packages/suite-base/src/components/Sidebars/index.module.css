@@ -1,0 +1,156 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.children {
+  flex: 1 1 0;
+  min-width: 0;
+  /* One grid cell stretches the content to the full width and height. */
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+}
+
+/* Keeps z-indexes in the content (the Open screen is a modal) under a narrow window's sidebar. */
+.coveredChildren {
+  isolation: isolate;
+}
+
+.sidebar {
+  flex: none;
+  min-width: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.narrowSidebar {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-color: var(--background-side);
+  /* A whole page: it comes in from its edge, and leaves the same way */
+  animation: pageIn var(--duration-slow) var(--ease-out);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: fadeIn var(--duration-base) ease;
+  }
+
+  && > * {
+    animation: none;
+  }
+}
+
+.left {
+  --slide-from: -100%;
+  --slide-to: -16px;
+}
+
+.right {
+  --slide-from: 100%;
+  --slide-to: 16px;
+}
+
+/* Over the panels, which have their new size already */
+.leaving {
+  position: absolute;
+  inset-block: 0;
+  z-index: 2;
+  pointer-events: none;
+  animation: slideOut var(--duration-quick) ease forwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: fadeOut var(--duration-quick) ease forwards;
+  }
+}
+
+.leavingLeft {
+  left: 3px;
+}
+
+.leavingRight {
+  right: 3px;
+}
+
+.narrowLeaving {
+  pointer-events: none;
+  animation: pageOut var(--duration-base) var(--ease-out) forwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: fadeOut var(--duration-quick) ease forwards;
+  }
+}
+
+.workspace {
+  padding: 0 3px;
+
+  &:has(> [role=separator]:is(:hover, :active)) {
+    --selected-panel-edge: color-mix(in srgb, var(--text-primary) 10%, var(--background-default));
+  }
+}
+
+.resizeHandle {
+  flex: none;
+  width: 3px;
+  cursor: col-resize;
+  position: relative;
+  z-index: 1;
+  touch-action: none;
+
+  /* A wider invisible hit area around the line */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 -3px;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: 3px;
+    height: calc(100% - calc(2 * var(--radius-sheet)));
+    border-radius: var(--radius-round);
+    background-color: var(--accent-edge);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--duration-quick) ease;
+  }
+
+  &:hover::after,
+  &:active::after {
+    opacity: 1;
+    transition-delay: var(--duration-quick);
+  }
+}
+
+@keyframes pageIn {
+  from {
+    translate: var(--slide-from) 0;
+  }
+}
+
+@keyframes pageOut {
+  to {
+    translate: var(--slide-from) 0;
+  }
+}
+
+@keyframes slideOut {
+  to {
+    opacity: 0;
+    translate: var(--slide-to) 0;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}

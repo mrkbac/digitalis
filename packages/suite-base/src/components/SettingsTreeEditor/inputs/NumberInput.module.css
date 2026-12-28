@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.iconButton {
+  &:global(.ui-IconButton-edgeStart) {
+    margin-left: -6px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  &:global(.ui-IconButton-edgeEnd) {
+    margin-right: -6px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+}
+
+.textField {
+  & :global(.ui-InputBase-formControl):global(.ui-InputBase) {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  & :global(.ui-InputBase-input) {
+    text-align: center;
+    font-family: var(--font-mono);
+    cursor: ew-resize;
+    /* A sideways drag scrubs the value; a vertical one still scrolls the settings */
+    touch-action: pan-y;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+  }
+
+  @media (pointer: fine) {
+    & :global(.ui-IconButton) {
+      visibility: hidden;
+    }
+
+    &:hover :global(.ui-IconButton) {
+      visibility: visible;
+    }
+  }
+}
+
+.textFieldReadonly {
+  & :global(.ui-InputBase-input) {
+    cursor: auto;
+  }
+}

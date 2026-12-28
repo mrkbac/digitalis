@@ -5,112 +5,19 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import cx from "clsx";
+import { ReactElement, Ref } from "react";
+
 import {
-  Backdrop,
   Button,
   ButtonProps,
   Chip,
-  ClickAwayListener,
   Paper,
-  buttonClasses,
-} from "@mui/material";
-import { ReactElement, Ref } from "react";
-import { makeStyles } from "tss-react/mui";
+  useClickAway,
+  useForkRef,
+} from "@digitalis/suite-base/ui";
 
-import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
-import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
-import { parseColor } from "@digitalis/suite-base/util/parseColor";
-
-const useStyles = makeStyles<void, "buttonGroup">()((theme, _params, classes) => {
-  const transparentBackground = parseColor(theme.palette.background.default).alpha(0).toRgbString();
-  const hoverBackground = parseColor(theme.palette.background.default)
-    .alpha(1 - theme.palette.action.disabledOpacity)
-    .toRgbString();
-  const hoverPrimary = parseColor(theme.palette.primary.main)
-    .alpha(theme.palette.action.hoverOpacity)
-    .toRgbString();
-
-  return {
-    backdrop: {
-      position: "absolute",
-      zIndex: theme.zIndex.modal - 1,
-      padding: theme.spacing(2),
-      container: "backdrop / size",
-      backgroundColor: transparentBackground,
-    },
-    invalidTarget: {
-      backgroundColor: hoverBackground,
-    },
-    validTarget: {
-      alignItems: "flex-end",
-      backgroundColor: hoverPrimary,
-    },
-    selected: {
-      backgroundImage: `linear-gradient(to bottom, ${hoverPrimary}, ${hoverPrimary})`,
-      backgroundColor: hoverBackground,
-    },
-    highlightActive: {
-      [`.${PANEL_ROOT_CLASS_NAME}:not(:hover) &`]: {
-        visibility: "hidden",
-      },
-    },
-    highlightAll: {
-      [`.${PANEL_ROOT_CLASS_NAME}:not(:hover) &`]: {
-        [`.${classes.buttonGroup}`]: { visibility: "hidden" },
-      },
-    },
-    buttonGroup: {
-      display: "flex",
-      flexDirection: "column",
-      justifyContent: "center",
-      gap: theme.spacing(1),
-
-      "@container backdrop (max-height: 80px)": {
-        flexDirection: "row",
-      },
-      "@container backdrop (min-height: 120px)": {
-        marginTop: PANEL_TOOLBAR_HEIGHT,
-      },
-      "@container backdrop (min-width: 240px)": {
-        flexDirection: "row",
-      },
-    },
-    buttonPaper: {
-      flex: "0 0 50%",
-      minWidth: "50%",
-    },
-    button: {
-      display: "flex",
-      flexDirection: "column",
-      justifyContent: "center",
-      whiteSpace: "nowrap",
-      textAlign: "left",
-
-      [`.${buttonClasses.startIcon}`]: {
-        position: "relative",
-        margin: 0,
-
-        svg: {
-          height: "1em",
-          width: "1em",
-          fontSize: 32,
-        },
-      },
-    },
-    buttonText: {
-      "@container backdrop (max-width: 120px)": {
-        display: "none",
-      },
-      "@container backdrop (max-height: 80px)": {
-        display: "none",
-      },
-    },
-    chip: {
-      boxShadow: theme.shadows[2],
-      paddingInline: theme.spacing(2),
-    },
-  };
-});
+import classes from "./PanelOverlay.module.css";
 
 export type PanelOverlayProps = {
   actions?: {
@@ -130,51 +37,47 @@ export type PanelOverlayProps = {
 
 export function PanelOverlay(props: PanelOverlayProps): React.JSX.Element | null {
   const { actions, variant, highlightMode, dropMessage, open, onClickAway, ref } = props;
-  const { classes, cx } = useStyles();
+  const clickAway = useClickAway<HTMLDivElement>(open ? onClickAway : undefined);
+  const rootRef = useForkRef(ref, clickAway.ref);
+  if (!open) {
+    return null;
+  }
 
   return (
-    <ClickAwayListener onClickAway={onClickAway ?? (() => {})}>
-      <Backdrop
-        transitionDuration={0}
-        unmountOnExit
-        ref={ref}
-        open={open}
-        className={cx(classes.backdrop, {
-          [classes.invalidTarget]: variant === "invalidDropTarget",
-          [classes.validTarget]: variant === "validDropTarget",
-          [classes.selected]: variant === "selected",
-          [classes.highlightActive]: highlightMode === "active",
-          [classes.highlightAll]: highlightMode === "all",
-        })}
-      >
-        {dropMessage && variant === "validDropTarget" ? (
-          <Chip size="small" color="primary" label={dropMessage} className={classes.chip} />
-        ) : (
-          actions && (
-            <div className={classes.buttonGroup}>
-              {actions.map((action) => (
-                <Paper
-                  square={false}
-                  key={action.key}
-                  elevation={0}
-                  className={classes.buttonPaper}
+    <div
+      ref={rootRef}
+      onClick={clickAway.onClick}
+      className={cx(
+        classes.backdrop,
+        variant === "invalidDropTarget" && classes.invalidTarget,
+        variant === "validDropTarget" && classes.validTarget,
+        variant === "selected" && classes.selected,
+        highlightMode === "active" && classes.highlightActive,
+        highlightMode === "all" && classes.highlightAll,
+      )}
+    >
+      {dropMessage && variant === "validDropTarget" ? (
+        <Chip size="small" color="primary" label={dropMessage} className={classes.chip} />
+      ) : (
+        actions && (
+          <div className={classes.buttonGroup}>
+            {actions.map((action) => (
+              <Paper key={action.key} elevation={0} className={classes.buttonPaper}>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  className={classes.button}
+                  onClick={action.onClick}
+                  startIcon={action.icon}
+                  color={action.color}
                 >
-                  <Button
-                    fullWidth
-                    variant="outlined"
-                    className={classes.button}
-                    onClick={action.onClick}
-                    startIcon={action.icon}
-                    color={action.color}
-                  >
-                    <div className={classes.buttonText}>{action.text}</div>
-                  </Button>
-                </Paper>
-              ))}
-            </div>
-          )
-        )}
-      </Backdrop>
-    </ClickAwayListener>
+                  <div className={classes.buttonText}>{action.text}</div>
+                </Button>
+              </Paper>
+            ))}
+          </div>
+        )
+      )}
+    </div>
   );
 }

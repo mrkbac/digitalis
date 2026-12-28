@@ -41,8 +41,8 @@ describe("PieChart", () => {
   it("renders the PieChart component with default configuration", () => {
     render(<PieChart context={mockContext as BuiltinPanelExtensionContext} />);
 
-    expect(screen.getByText("Pie Chart")).toBeInTheDocument();
-    expect(screen.getByText("No data available")).toBeInTheDocument();
+    expect(screen.getByText("Pick a message path in the panel settings")).toBeInTheDocument();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("updates the settings editor on render", () => {

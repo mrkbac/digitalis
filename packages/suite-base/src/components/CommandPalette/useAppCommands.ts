@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time, subtract, toSec } from "@foxglove/rostime";
-import { enqueueSnackbar } from "notistack";
 import { useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -79,6 +78,7 @@ import {
   personalLayoutCopy,
 } from "@digitalis/suite-base/services/ILayoutStorage";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import {
@@ -261,7 +261,7 @@ function showErrors(action: () => Promise<unknown>): () => void {
   return () => {
     action().catch((err: unknown) => {
       log.error(err);
-      enqueueSnackbar(toError(err).message, { variant: "error" });
+      showToast(toError(err).message, { variant: "error" });
     });
   };
 }

@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.PanelSetup {
+  flex-direction: column;
+
+  /* min-height necessary to get around otherwise flaky test because of layout */
+  & > * {
+    min-height: 50%;
+  }
+}

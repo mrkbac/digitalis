@@ -106,7 +106,7 @@ describe("ExtensionsSettings", () => {
     setUpHook({ debouncedFilterText: BasicBuilder.string() });
     render(<ExtensionsSettings />);
 
-    const clearSearchButton = screen.getByTestId("ClearIcon");
+    const clearSearchButton = screen.getByTestId("CloseIcon");
     await userEvent.click(clearSearchButton);
 
     expect(mockSetUndebouncedFilterText).toHaveBeenCalledWith("");

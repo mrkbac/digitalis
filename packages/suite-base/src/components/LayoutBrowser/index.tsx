@@ -5,11 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddIcon from "@mui/icons-material/Add";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { Alert, Button, Divider, IconButton, MenuItem } from "@mui/material";
 import * as _ from "lodash-es";
-import { useSnackbar } from "notistack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -42,12 +38,15 @@ import {
   layoutIsShared,
   personalLayoutCopy,
 } from "@digitalis/suite-base/services/ILayoutStorage";
+import { Alert, Button, Divider, IconButton, MenuItem } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { AddIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
 import LayoutSection from "./LayoutSection";
 import { RecentlyDeletedDialog } from "./RestoreDialog";
 import { createEmptyLayout } from "./emptyLayout";
-import { useStyles } from "./index.style";
+import classes from "./index.module.css";
 import { useShareLayoutDialog } from "./useShareLayoutDialog";
 
 const log = Logger.getLogger(__filename);
@@ -60,9 +59,7 @@ export default function LayoutBrowser({
   menuClose?: () => void;
   currentDateForStorybook?: Date;
 }>): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("layoutTemplates");
-  const { enqueueSnackbar } = useSnackbar();
   const layoutManager = useLayoutManager();
   const [prompt, promptModal] = usePrompt();
   const organization = useOrganization();
@@ -185,7 +182,7 @@ export default function LayoutBrowser({
         }
         dispatch({ type: "shift-multi-action" });
       } catch (err: unknown) {
-        enqueueSnackbar(`Error processing layouts: ${toError(err).message}`, {
+        showToast(`Error processing layouts: ${toError(err).message}`, {
           variant: "error",
         });
         dispatch({ type: "clear-multi-action" });
@@ -195,7 +192,7 @@ export default function LayoutBrowser({
     processAction().catch((err: unknown) => {
       log.error(err);
     });
-  }, [dispatch, enqueueSnackbar, layoutManager, state.multiAction]);
+  }, [dispatch, layoutManager, state.multiAction]);
 
   useEffect(() => {
     const listener = () => void reloadLayouts();
@@ -334,13 +331,14 @@ export default function LayoutBrowser({
         />
       )}
       {state.error != undefined && (
-        <Alert severity="error" data-testid="layout-sync-error">
+        <Alert className={classes.alert} severity="error" data-testid="layout-sync-error">
           Layouts are not synced: {state.error.message}. Shared layouts may not be saved on the
           server; don’t rely on them surviving a reload until this is resolved.
         </Alert>
       )}
       {organization.status === "unauthenticated" && (
         <Alert
+          className={classes.alert}
           severity="warning"
           data-testid="layout-logged-out"
           action={
@@ -355,7 +353,7 @@ export default function LayoutBrowser({
         </Alert>
       )}
       {organization.status === "unavailable" && (
-        <Alert severity="warning" data-testid="layout-server-unavailable">
+        <Alert className={classes.alert} severity="warning" data-testid="layout-server-unavailable">
           The organization server can’t be reached: {organization.error.message}. Your
           organizations’ layouts are hidden until it is back.
         </Alert>
@@ -385,7 +383,7 @@ export default function LayoutBrowser({
               setIsMoreOpen(true);
             }}
           >
-            <MoreVertIcon fontSize="small" />
+            <MoreIcon fontSize="small" />
           </IconButton>
           <Menu
             open={isMoreOpen}

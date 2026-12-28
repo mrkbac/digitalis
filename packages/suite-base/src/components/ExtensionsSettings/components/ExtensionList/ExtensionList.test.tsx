@@ -15,6 +15,7 @@ import { generatePlaceholderList } from "@digitalis/suite-base/components/Extens
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
 const narrowWindow = vi.hoisted(() => ({ value: false }));
 vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", () => ({
@@ -25,13 +26,7 @@ vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", () => ({
   useExtensionCatalog: vi.fn(),
 }));
 
-const mockEnqueueSnackbar = vi.fn();
-vi.mock("notistack", async () => ({
-  ...(await vi.importActual("notistack")),
-  useSnackbar: () => ({
-    enqueueSnackbar: mockEnqueueSnackbar,
-  }),
-}));
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn(), closeToast: vi.fn() }));
 
 describe("ExtensionList utility functions", () => {
   describe("generatePlaceholderList", () => {
@@ -78,7 +73,7 @@ describe("ExtensionList Component", () => {
     });
 
     // Clear mock call history
-    mockEnqueueSnackbar.mockClear();
+    vi.mocked(showToast).mockClear();
   });
 
   it("renders the list of extensions correctly", () => {
@@ -254,10 +249,9 @@ describe("ExtensionList Component", () => {
           mockEntries[1]!.namespace,
           mockEntries[1]!.id,
         );
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-          "2 extension(s) uninstalled successfully",
-          { variant: "success" },
-        );
+        expect(showToast).toHaveBeenCalledWith("2 extension(s) uninstalled successfully", {
+          variant: "success",
+        });
       });
     });
 
@@ -292,7 +286,7 @@ describe("ExtensionList Component", () => {
       expect(screen.queryByRole("button", { name: /uninstall/i })).not.toBeInTheDocument();
     });
 
-    it("shows snackbar when only some selected extensions are installed", async () => {
+    it("shows toast when only some selected extensions are installed", async () => {
       // Given
       (useExtensionCatalog as Mock).mockImplementation((selector) => {
         const mockState = {
@@ -334,14 +328,13 @@ describe("ExtensionList Component", () => {
           mockEntries[0]!.namespace,
           mockEntries[0]!.id,
         );
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-          "1 extension(s) uninstalled successfully",
-          { variant: "success" },
-        );
+        expect(showToast).toHaveBeenCalledWith("1 extension(s) uninstalled successfully", {
+          variant: "success",
+        });
       });
     });
 
-    it("shows both success and error snackbars when some uninstalls fail", async () => {
+    it("shows both success and error toasts when some uninstalls fail", async () => {
       // Given
       mockUninstallExtension
         .mockResolvedValueOnce(undefined) // First call succeeds
@@ -374,11 +367,10 @@ describe("ExtensionList Component", () => {
       // Then
       await waitFor(() => {
         expect(mockUninstallExtension).toHaveBeenCalledTimes(2);
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-          "1 extension(s) uninstalled successfully",
-          { variant: "success" },
-        );
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith("1 extension(s) failed to uninstall", {
+        expect(showToast).toHaveBeenCalledWith("1 extension(s) uninstalled successfully", {
+          variant: "success",
+        });
+        expect(showToast).toHaveBeenCalledWith("1 extension(s) failed to uninstall", {
           variant: "error",
         });
       });
@@ -596,7 +588,7 @@ describe("ExtensionList Component", () => {
       for (const text of ["Narrow", "v1.2.3", "Publisher", "A long description"]) {
         expect(screen.getByText(text)).toBeInTheDocument();
       }
-      expect(screen.getByRole("button", { name: "Uninstall" })).toHaveClass("MuiButton-sizeLarge");
+      expect(screen.getByRole("button", { name: "Uninstall" })).toHaveClass("ui-Button-large");
 
       fireEvent.click(screen.getByText("Narrow"));
       expect(mockSelectExtension).toHaveBeenCalledWith({ installed: true, entry });

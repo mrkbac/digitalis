@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.svg {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.button {
+  cursor: pointer;
+  fill: var(--action-hover);
+  stroke: var(--divider);
+  stroke-width: 0.5;
+
+  &:hover {
+    fill: color-mix(in srgb, var(--primary) 24%, transparent);
+    stroke: var(--primary);
+
+    :global(:where([data-color-mode="light"])) & {
+      fill: color-mix(in srgb, var(--primary) 12%, transparent);
+    }
+
+    & + .buttonIcon {
+      fill: var(--primary);
+    }
+  }
+
+  &:global(.active) {
+    fill: var(--primary) !important;
+    stroke: var(--primary-dark) !important;
+
+    &:hover {
+      & + .buttonIcon {
+        fill: white;
+      }
+    }
+  }
+}
+
+.buttonIcon {
+  pointer-events: none;
+  fill: var(--text-primary);
+}

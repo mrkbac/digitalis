@@ -20,14 +20,17 @@ import { useCallback, useEffect, useReducer, useRef, useState, useMemo } from "r
 
 import { parseMessagePath } from "@digitalis/message-path";
 import { SettingsTreeAction } from "@digitalis/suite";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { useLegendCount } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/useLegendCount";
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
-import { createMuiTheme, fontSansSerif } from "@digitalis/theme";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { fontSansSerif, themes } from "@digitalis/theme";
+import { PieChartIcon } from "@digitalis/theme/src/icons";
 
-import { useStyles } from "./PieChart.style";
+import classes from "./PieChart.module.css";
 import { DEFAULT_CONFIG } from "./constants";
 import { isNumericArrayPath } from "./isNumericArrayPath";
 import { buildSettingsTree } from "./settings";
@@ -89,7 +92,7 @@ export function buildChartConfig(
       cutout: "62%",
       radius: "85%",
       // Room around the ring for the value labels.
-      layout: { padding: 20 },
+      layout: { padding: 16 },
       animation: { duration: 300, easing: "easeOutQuad" },
       plugins: {
         legend: {
@@ -138,7 +141,6 @@ export function buildChartConfig(
 }
 
 export function PieChart({ context }: PieChartProps): React.JSX.Element {
-  const { classes } = useStyles();
   const { legendCount } = useLegendCount();
 
   const [config, setConfig] = useState<PieChartConfig>(() => ({
@@ -183,7 +185,7 @@ export function PieChart({ context }: PieChartProps): React.JSX.Element {
     nodes: settingsTree,
   });
   const chartTheme = useMemo((): ChartTheme => {
-    const { palette } = createMuiTheme(colorScheme);
+    const { palette } = themes[colorScheme];
     return {
       text: palette.text.primary,
       mutedText: palette.text.secondary,
@@ -246,11 +248,13 @@ export function PieChart({ context }: PieChartProps): React.JSX.Element {
 
   return (
     <div className={classes.root} style={{ color: chartTheme.text }}>
-      {config.title !== "" && <h1 className={classes.title}>{config.title}</h1>}
+      {config.title && <h1 className={classes.title}>{config.title}</h1>}
       {chartData.length === 0 ? (
-        <div className={classes.empty} style={{ color: chartTheme.mutedText }}>
-          {state.error?.message ?? "No data available"}
-        </div>
+        <ThemeProvider isDark={colorScheme === "dark"}>
+          <EmptyState icon={<PieChartIcon fontSize="inherit" />}>
+            {state.error?.message ?? "Pick a message path in the panel settings"}
+          </EmptyState>
+        </ThemeProvider>
       ) : (
         <div className={classes.chart}>
           <canvas ref={canvasRef} />

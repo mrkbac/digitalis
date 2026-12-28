@@ -5,10 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Link, Button, Typography } from "@mui/material";
 import { Component, ErrorInfo, PropsWithChildren, ReactNode } from "react";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Button, Link, Typography } from "@digitalis/suite-base/ui";
 
 import ErrorDisplay from "./ErrorDisplay";
 

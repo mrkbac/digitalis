@@ -74,7 +74,7 @@ test("on a phone, repeated log messages are one line that expands into each of t
   // Then it is one line with its count, and the count of messages is still that of all
   const rows = page.getByTestId("scrollable-list").getByRole("listitem");
   await expect(rows).toHaveCount(3);
-  await expect(page.getByTestId("log-count")).toHaveText((REPEATS + 2).toLocaleString("en-US"));
+  await expect(page.getByTestId("filter-count")).toHaveText((REPEATS + 2).toLocaleString("en-US"));
   const repeated = rows.filter({ hasText: LONG });
   const collapsedBox = (await repeated.boundingBox())!;
 

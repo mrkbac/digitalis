@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.button {
+  /* At least 24px to press, without making the line of text higher */
+  padding: 6px;
+  margin: -6px 0px;
+
+  & :global(.ui-SvgIcon) {
+    font-size: 0.8571428571428571rem !important;
+  }
+
+  & :global(.ui-Button-startIcon) {
+    margin-right: 4px;
+  }
+
+  &:hover {
+    background-color: transparent;
+  }
+}

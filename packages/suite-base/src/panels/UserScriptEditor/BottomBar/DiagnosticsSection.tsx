@@ -5,17 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ErrorIcon from "@mui/icons-material/Error";
-import HelpIcon from "@mui/icons-material/Help";
-import InfoIcon from "@mui/icons-material/Info";
-import WarningIcon from "@mui/icons-material/Warning";
-import { List, ListItem, ListItemIcon, ListItemText, Typography } from "@mui/material";
 import { ReactElement } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { DIAGNOSTIC_SEVERITY } from "@digitalis/suite-base/players/UserScriptPlayer/constants";
 import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { List, ListItem, ListItemIcon, ListItemText, Typography } from "@digitalis/suite-base/ui";
+import { ErrorIcon, HelpIcon, InfoIcon, WarningIcon } from "@digitalis/theme/src/icons";
+
+import classes from "./DiagnosticsSection.module.css";
 
 const severityIcons = {
   Hint: <HelpIcon fontSize="small" />,
@@ -28,27 +26,7 @@ type Props = {
   diagnostics: readonly Diagnostic[];
 };
 
-const useStyles = makeStyles()((theme) => ({
-  listItem: {
-    paddingTop: 0,
-    paddingBottom: 0,
-    marginBlock: theme.spacing(0.5),
-  },
-  listItemText: {
-    display: "flex",
-    flexDirection: "row",
-    margin: 0,
-    gap: theme.spacing(1),
-  },
-  listItemIcon: {
-    alignSelf: "flex-start",
-    minWidth: theme.spacing(3),
-  },
-}));
-
 const DiagnosticsSection = ({ diagnostics }: Props): ReactElement => {
-  const { classes } = useStyles();
-
   if (diagnostics.length === 0) {
     return (
       <Stack gap={0.5} padding={2}>

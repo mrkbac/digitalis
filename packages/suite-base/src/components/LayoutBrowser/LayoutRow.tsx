@@ -5,20 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ErrorIcon from "@mui/icons-material/Error";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import StarIcon from "@mui/icons-material/Star";
-import StarBorderIcon from "@mui/icons-material/StarBorder";
-import {
-  Divider,
-  IconButton,
-  ListItemButton,
-  ListItemText,
-  MenuItem,
-  SvgIcon,
-  TextField,
-  Typography,
-} from "@mui/material";
+import cx from "clsx";
 import React, {
   MouseEvent,
   useCallback,
@@ -39,8 +26,20 @@ import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { useLayoutFavorites } from "@digitalis/suite-base/hooks/useLayoutFavorites";
 import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
+import {
+  Divider,
+  IconButton,
+  ListItem,
+  ListItemButton,
+  ListItemText,
+  MenuItem,
+  TextField,
+  Typography,
+} from "@digitalis/suite-base/ui";
+import { SvgIcon } from "@digitalis/theme";
+import { ErrorIcon, MoreIcon, StarIcon } from "@digitalis/theme/src/icons";
 
-import { StyledListItem, StyledMenuItem } from "./LayoutRow.style";
+import classes from "./LayoutRow.module.css";
 import { OlderVersionsDialog } from "./RestoreDialog";
 import { ADD_TO_FAVORITES_LABEL, OFFLINE_LABEL, REMOVE_FROM_FAVORITES_LABEL } from "./constants";
 import { LayoutActionMenuItem } from "./types";
@@ -349,7 +348,7 @@ export default React.memo(function LayoutRow({
         </SvgIcon>
       );
     } else {
-      icon = <MoreVertIcon fontSize="small" />;
+      icon = <MoreIcon fontSize="small" />;
     }
     return icon;
   }, [deletedOnServer, hasModifications]);
@@ -362,11 +361,13 @@ export default React.memo(function LayoutRow({
   }, [editingName]);
 
   return (
-    <StyledListItem
-      editingName={editingName}
-      hasModifications={hasModifications}
-      deletedOnServer={deletedOnServer}
-      hasFavoriteAction={canFavorite}
+    <ListItem
+      className={cx(
+        classes.row,
+        editingName && classes.editing,
+        canFavorite && classes.hasFavorite,
+        !hasModifications && !deletedOnServer && classes.quiet,
+      )}
       disablePadding
       secondaryAction={
         <>
@@ -380,11 +381,7 @@ export default React.memo(function LayoutRow({
               disabled={favoriteDisabled}
               onClick={toggleFavorite}
             >
-              {favorite ? (
-                <StarIcon fontSize="small" color="action" />
-              ) : (
-                <StarBorderIcon fontSize="small" />
-              )}
+              <StarIcon fontSize="small" color={favorite ? "primary" : "action"} />
             </IconButton>
           )}
           <IconButton
@@ -456,7 +453,6 @@ export default React.memo(function LayoutRow({
       <Menu
         id="layout-action-menu"
         open={contextMenuTarget != undefined}
-        disableAutoFocus
         disableRestoreFocus
         anchorReference={contextMenuTarget?.type === "position" ? "anchorPosition" : "anchorEl"}
         anchorPosition={
@@ -479,8 +475,8 @@ export default React.memo(function LayoutRow({
               return <Divider key={item.key} variant="middle" />;
             case "item":
               return (
-                <StyledMenuItem
-                  debug={item.debug}
+                <MenuItem
+                  className={item.debug === true ? classes.debug : undefined}
                   disabled={item.disabled}
                   key={item.key}
                   data-testid={item["data-testid"]}
@@ -492,7 +488,7 @@ export default React.memo(function LayoutRow({
                   <Typography variant="inherit" color={item.key === "delete" ? "error" : undefined}>
                     {item.text}
                   </Typography>
-                </StyledMenuItem>
+                </MenuItem>
               );
             case "header":
               return (
@@ -505,6 +501,6 @@ export default React.memo(function LayoutRow({
           }
         })}
       </Menu>
-    </StyledListItem>
+    </ListItem>
   );
 });

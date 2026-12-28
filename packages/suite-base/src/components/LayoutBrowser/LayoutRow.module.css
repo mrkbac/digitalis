@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.row {
+  & :global(.ui-ListItemSecondaryAction) {
+    display: flex;
+    align-items: center;
+    right: 2px;
+  }
+
+  & :global(.ui-ListItemButton) {
+    max-width: 100%;
+  }
+
+  /* Room for the star and the More button, which always show on touch screens */
+  &.hasFavorite :global(.ui-ListItemButton) {
+    padding-right: 80px;
+  }
+
+  @media (pointer: fine) {
+    & :global(.ui-ListItemButton) {
+      padding-right: 36px;
+    }
+
+    &.hasFavorite :global(.ui-ListItemButton) {
+      padding-right: 68px;
+    }
+
+    &.quiet:not(:hover) :global(.ui-ListItemSecondaryAction) {
+      visibility: hidden;
+    }
+  }
+
+  /* A favorite's star stays visible even while the other row actions are hidden */
+  & :global(.layout-favorite-active) {
+    visibility: visible;
+  }
+}
+
+.editing {
+  & :global(.ui-ListItemButton) {
+    padding-block: 4px;
+    padding-left: 8px;
+  }
+
+  & :global(.ui-ListItemText) {
+    margin: 0;
+  }
+}
+
+.debug::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background-color: var(--warning);
+  background-image: repeating-linear-gradient(
+    -35deg,
+    transparent,
+    transparent 6px,
+    #000 6px,
+    #000 12px
+  );
+}

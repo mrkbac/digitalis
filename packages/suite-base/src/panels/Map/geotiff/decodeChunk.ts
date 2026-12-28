@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { getDecoder } from "geotiff";
+import type { getDecoder } from "geotiff";
 
-import { decodeJpegNatively, JPEG } from "./decoders";
+import { decodeJpegNatively, JPEG, swapBytes, tiffDecoder } from "./decoders";
 
 /** Pixels ready to draw: colors, or single-band values (elevation, ...) with NaN for "no data". */
 export type Raster = { width: number; height: number } & (
@@ -79,17 +79,6 @@ export function firstCell(pixel: number, factor: number): number {
 }
 
 type Samples = ArrayLike<number>;
-
-function swapBytes(buffer: ArrayBuffer, bytesPerSample: number): void {
-  const bytes = new Uint8Array(buffer);
-  for (let i = 0; i + bytesPerSample <= bytes.length; i += bytesPerSample) {
-    for (let left = i, right = i + bytesPerSample - 1; left < right; left++, right--) {
-      const byte = bytes[left]!;
-      bytes[left] = bytes[right]!;
-      bytes[right] = byte;
-    }
-  }
-}
 
 /** Expand samples that aren't whole bytes (1, 2, 4, 12 bits, ...); rows start at a byte. */
 function unpackBits(buffer: ArrayBuffer, bits: number, samplesPerRow: number): Uint32Array {
@@ -215,7 +204,11 @@ export async function decodeChunk(compressedJob: DecodeJob): Promise<DecodedChun
     values.fill(NaN);
   }
 
-  const decoder = await getDecoder(format.compression, format.decoderParameters);
+  const decoder = await tiffDecoder({
+    compression: format.compression,
+    parameters: format.decoderParameters,
+    littleEndian: format.littleEndian,
+  });
   for (const block of job.blocks) {
     const planes: Samples[] = [];
     for (const plane of block.planes) {

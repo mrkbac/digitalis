@@ -39,7 +39,7 @@ import {
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { Autocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
 import { IAutocomplete } from "@digitalis/suite-base/components/Autocomplete/types";
-import { useStyles } from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput.style";
+import classes from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput.module.css";
 import {
   checkExpressionPath,
   firstOperandTopic,
@@ -380,7 +380,6 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     disableAutocomplete = false,
     variant = "standard",
   } = props;
-  const { classes } = useStyles();
 
   const structures = useMemo(() => messagePathStructures(datatypes), [datatypes]);
 

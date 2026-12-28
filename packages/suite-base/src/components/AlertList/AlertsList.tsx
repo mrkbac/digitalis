@@ -5,16 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import CloseIcon from "@mui/icons-material/Close";
-import {
-  Accordion,
-  AccordionSummary,
-  Divider,
-  IconButton,
-  Tooltip,
-  Typography,
-} from "@mui/material";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,11 +14,21 @@ import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipe
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAlertsActions, useAlertsStore } from "@digitalis/suite-base/context/AlertsContext";
 import { PlayerAlertGuide } from "@digitalis/suite-base/players/types";
+import {
+  Accordion,
+  AccordionSummary,
+  Divider,
+  IconButton,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { DetailsType, NotificationSeverity } from "@digitalis/suite-base/util/sendNotification";
+import { iconSize } from "@digitalis/theme";
+import { CloseIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { AlertDetails } from "./AlertDetails";
 import { AlertIcon } from "./AlertIcon";
-import { useStyles } from "./AlertsList.style";
+import classes from "./AlertsList.module.css";
 import { selectAlerts, selectDismissedPlayerAlertKeys, selectPlayerAlerts } from "./constants";
 import { buildGroupedAlerts, getAlertCopyText } from "./utils";
 
@@ -56,7 +56,6 @@ export type GroupedAlert = ListAlert & {
 
 export function AlertsList(): React.JSX.Element {
   const { t } = useTranslation("alertsList");
-  const { classes } = useStyles();
   const playerAlerts = useMessagePipeline(selectPlayerAlerts);
   const sessionAlerts = useAlertsStore(selectAlerts);
   const dismissedPlayerAlertKeys: ReadonlySet<string> = useAlertsStore(
@@ -88,16 +87,11 @@ export function AlertsList(): React.JSX.Element {
   return (
     <Stack fullHeight flex="auto" overflow="auto" style={{ scrollbarGutter: "stable" }}>
       {groupedAlerts.map((alert) => (
-        <Accordion
-          className={classes.accordion}
-          key={alert.key}
-          slotProps={{ transition: { unmountOnExit: true } }}
-          defaultExpanded
-        >
+        <Accordion className={classes.accordion} key={alert.key} defaultExpanded>
           <div className={classes.rowHeader}>
             <AccordionSummary
               className={classes.accordionSummary}
-              expandIcon={<ArrowDropDownIcon />}
+              expandIcon={<ExpandMoreIcon />}
               title={alert.message}
             >
               <AlertIcon severity={alert.severity} />
@@ -127,7 +121,7 @@ export function AlertsList(): React.JSX.Element {
                     handleDismiss(alert);
                   }}
                 >
-                  <CloseIcon style={{ fontSize: 16 }} />
+                  <CloseIcon style={{ fontSize: iconSize.base }} />
                 </IconButton>
               </Tooltip>
             </div>

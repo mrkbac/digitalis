@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Tooltip {
+    z-index: 1500;
+  }
+
+  .ui-Tooltip-tooltip {
+    box-sizing: border-box;
+    max-width: 300px;
+    padding: 4px 8px;
+    border-radius: var(--radius-control);
+    background-color: var(--tooltip);
+    box-shadow: var(--elevation-float);
+    color: #fff;
+    font-family: var(--font-sans);
+    font-weight: var(--weight-regular);
+    font-size: var(--font-small);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    transition: opacity var(--duration-base) var(--ease-in-out);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+    }
+
+    &[data-instant],
+    &.ui-Tooltip-instant {
+      transition: none;
+    }
+  }
+
+  .ui-Tooltip-arrow {
+    --size: 0.71em;
+
+    width: 1em;
+    height: var(--size);
+    background-color: var(--tooltip);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+
+    &[data-side="bottom"] {
+      top: calc(-1 * var(--size));
+    }
+
+    &[data-side="top"] {
+      bottom: calc(-1 * var(--size));
+      rotate: 180deg;
+    }
+
+    &[data-side="left"] {
+      right: calc((var(--size) + 1em) / -2);
+      rotate: 90deg;
+    }
+
+    &[data-side="right"] {
+      left: calc((var(--size) + 1em) / -2);
+      rotate: -90deg;
+    }
+  }
+}

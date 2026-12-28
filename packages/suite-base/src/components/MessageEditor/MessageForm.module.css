@@ -1,0 +1,50 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(80px, max-content) minmax(120px, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.type {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  line-height: 1.2;
+}
+
+.group {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -6px;
+}
+
+.groupBody {
+  margin-left: 6px;
+  padding-left: 8px;
+  padding-top: 4px;
+  border-left: 1px solid var(--divider);
+}
+
+.checkbox {
+  justify-self: start;
+  padding: 4px;
+}
+
+.monospace {
+  font-family: var(--font-mono);
+}

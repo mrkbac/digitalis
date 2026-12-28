@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { enqueueSnackbar } from "notistack";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -19,6 +18,7 @@ import {
   sourceURLState,
 } from "@digitalis/suite-base/hooks/useStateToURLSynchronization";
 import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { buildShareLink, encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
 
@@ -55,7 +55,7 @@ export function useShareLink(): {
 
   const copyLink = useCallback(async () => {
     if (availability === "local") {
-      enqueueSnackbar(t("shareLinkLocalFiles"), { variant: "info" });
+      showToast(t("shareLinkLocalFiles"), { variant: "info" });
       return;
     }
     if (availability === "none") {
@@ -92,10 +92,10 @@ export function useShareLink(): {
       await clipboard.copy(link);
     } catch (err: unknown) {
       log.error(err);
-      enqueueSnackbar(t("shareLinkCopyFailed"), { variant: "error" });
+      showToast(t("shareLinkCopyFailed"), { variant: "error" });
       return;
     }
-    enqueueSnackbar(
+    showToast(
       layoutIncluded || !layoutData ? t("shareLinkCopied") : t("shareLinkCopiedWithoutLayout"),
       { variant: layoutIncluded || !layoutData ? "success" : "warning" },
     );

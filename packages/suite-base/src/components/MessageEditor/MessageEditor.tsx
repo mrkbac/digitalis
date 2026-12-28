@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import DeleteIcon from "@mui/icons-material/DeleteOutlined";
+import { useMemo, useState } from "react";
+
+import { Immutable } from "@digitalis/suite";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import {
   Button,
   Divider,
@@ -13,19 +20,10 @@ import {
   ToggleButtonGroup,
   Tooltip,
   Typography,
-  inputBaseClasses,
-} from "@mui/material";
-import { useMemo, useState } from "react";
-import { makeStyles } from "tss-react/mui";
+} from "@digitalis/suite-base/ui";
+import { DeleteIcon } from "@digitalis/theme/src/icons";
 
-import { Immutable } from "@digitalis/suite";
-import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
-import Stack from "@digitalis/suite-base/components/Stack";
-import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";
-import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
-import { customTypography } from "@digitalis/theme";
-
+import classes from "./MessageEditor.module.css";
 import { MessageForm, canShowForm } from "./MessageForm";
 import { MESSAGE_EDITOR_BUTTONS } from "./buttons";
 import { ParsedMessage, sampleMessageJson, stringifyMessage } from "./messageJson";
@@ -51,46 +49,12 @@ type Props = {
   onInvalidFieldsChange?: (count: number) => void;
 };
 
-const useStyles = makeStyles()((theme) => ({
-  toggle: {
-    paddingTop: theme.spacing(0.25),
-    paddingBottom: theme.spacing(0.25),
-  },
-  deletePreset: {
-    marginLeft: theme.spacing(2),
-  },
-  body: {
-    flex: "auto",
-    minHeight: 0,
-    overflow: "auto",
-  },
-  textarea: {
-    height: "100%",
-
-    [`.${inputBaseClasses.root}`]: {
-      height: "100%",
-      alignItems: "stretch",
-      backgroundColor: theme.palette.background.paper,
-      padding: theme.spacing(1, 0.5),
-
-      [`.${inputBaseClasses.input}`]: {
-        height: "100% !important",
-        lineHeight: 1.4,
-        fontFamily: customTypography.fontMonospace,
-        overflow: "auto !important",
-        resize: "none",
-      },
-    },
-  },
-}));
-
 /**
  * Editor for a message or service request: a form generated from the message definition, with a
  * raw JSON mode, presets and a reset-to-template action.
  */
 export function MessageEditor(props: Props): React.JSX.Element {
   const { datatypes, schemaName, value, parsed, onChange, mode, onModeChange } = props;
-  const { classes } = useStyles();
   const formAvailable = canShowForm(datatypes, schemaName);
   const showForm = mode === "form" && formAvailable && parsed.value != undefined;
   const template = useMemo(() => sampleMessageJson(datatypes, schemaName), [datatypes, schemaName]);
@@ -150,7 +114,6 @@ export function MessageEditor(props: Props): React.JSX.Element {
         <Tooltip title={formAvailable ? "" : "No message definition available for a form"}>
           <ToggleButtonGroup
             size="small"
-            exclusive
             value={formAvailable ? mode : "json"}
             disabled={!formAvailable}
             onChange={(_event, newMode: MessageEditorMode | null) => {
@@ -159,12 +122,8 @@ export function MessageEditor(props: Props): React.JSX.Element {
               }
             }}
           >
-            <ToggleButton value="form" className={classes.toggle}>
-              Form
-            </ToggleButton>
-            <ToggleButton value="json" className={classes.toggle}>
-              JSON
-            </ToggleButton>
+            <ToggleButton value="form">Form</ToggleButton>
+            <ToggleButton value="json">JSON</ToggleButton>
           </ToggleButtonGroup>
         </Tooltip>
         <Stack flex="auto" />
@@ -197,7 +156,6 @@ function PresetMenu(
 ): React.JSX.Element {
   const { presets, onPresetsChange, value, parsed, onChange } = props;
   const [anchor, setAnchor] = useState<HTMLElement>();
-  const { classes } = useStyles();
   const [prompt, promptModal] = usePrompt();
 
   const savePreset = async () => {

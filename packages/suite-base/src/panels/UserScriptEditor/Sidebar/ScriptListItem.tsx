@@ -5,43 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  InputBase,
-  ListItem,
-  ListItemButton,
-  ListItemText,
-  inputBaseClasses,
-  listItemSecondaryActionClasses,
-} from "@mui/material";
 import { ChangeEventHandler, FocusEventHandler, KeyboardEvent, useCallback, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { InputBase, ListItem, ListItemButton, ListItemText } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { USER_SCRIPTS_BUTTONS } from "../buttons";
 import { USER_SCRIPTS_SHORTCUTS } from "../shortcuts";
-
-const useStyles = makeStyles()((theme) => ({
-  input: {
-    font: "inherit",
-    padding: theme.spacing(1, 6, 1, 2),
-    flexGrow: 1,
-    overflow: "hidden",
-
-    [`.${inputBaseClasses.input}`]: {
-      padding: 0,
-    },
-  },
-  listItem: {
-    [`:not(:hover) .${listItemSecondaryActionClasses.root}`]: {
-      visibility: "hidden",
-    },
-    [`:focus-within`]: {
-      backgroundColor: theme.palette.action.selected,
-    },
-  },
-}));
+import classes from "./ScriptListItem.module.css";
 
 export function ScriptListItem({
   onClick,
@@ -56,7 +28,6 @@ export function ScriptListItem({
   title: string;
   selected?: boolean;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const [label, setLabel] = useState(title);
   const [editMode, setEditMode] = useState(false);
 

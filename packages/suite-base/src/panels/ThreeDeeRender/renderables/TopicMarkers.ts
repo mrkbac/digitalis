@@ -109,8 +109,8 @@ export class TopicMarkers extends Renderable<MarkerTopicUserData> {
         this.renderer.markerPool.release(marker);
       }
     }
-    this.#batches.dispose();
-    this.#textBatches.dispose();
+    this.renderer.disposeAfterDraw(this.#batches);
+    this.renderer.disposeAfterDraw(this.#textBatches);
     this.children.length = 0;
     this.namespaces.clear();
   }

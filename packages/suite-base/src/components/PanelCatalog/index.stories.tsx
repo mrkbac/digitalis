@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useTheme } from "@mui/material";
 import { userEvent } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
@@ -16,6 +15,7 @@ import PanelCatalogContext, {
   PanelInfo,
 } from "@digitalis/suite-base/context/PanelCatalogContext";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import { useTheme } from "@digitalis/theme";
 
 const SamplePanel1 = () => <div />;
 SamplePanel1.panelType = "sample";

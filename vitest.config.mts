@@ -3,9 +3,11 @@
 import { rspack } from "@rspack/core";
 import fs from "node:fs";
 import path from "node:path";
-import { Plugin } from "vite";
+import { CSSOptions, Plugin } from "vite";
 import { defineConfig, defineProject } from "vitest/config";
 import type { InlineConfig } from "vitest/node";
+
+import { cssModuleName } from "./packages/suite-base/cssModuleName.mts";
 
 const root = import.meta.dirname;
 const suiteBaseSrc = path.join(root, "packages/suite-base/src");
@@ -69,9 +71,10 @@ const suiteBaseAlias = [
   { find: /^@digitalis\/suite-base\/(?:src\/)?(.*)$/, replacement: `${suiteBaseSrc}/$1` },
 ];
 
-const project = (name: string, test: InlineConfig) =>
+const project = (name: string, test: InlineConfig, css?: CSSOptions) =>
   defineProject({
     plugins: [testAssets(), reactCompiler()],
+    css,
     resolve: { alias: suiteBaseAlias },
     test: {
       name,
@@ -111,12 +114,22 @@ export default defineConfig({
         restoreMocks: true,
       }),
       // Pre-renders the panel guide (`pnpm docs:build`), see staticDocs.build.tsx
-      project("docs", {
-        root: "packages/suite-base",
-        include: ["src/**/*.build.tsx"],
-        // After the test globals, which set the tests' product name
-        setupFiles: [path.join(suiteBaseSrc, "components/PanelDocs/staticDocs.setup.ts")],
-      }),
+      project(
+        "docs",
+        {
+          root: "packages/suite-base",
+          include: ["src/**/*.build.tsx"],
+          // After the test globals, which set the tests' product name
+          setupFiles: [path.join(suiteBaseSrc, "components/PanelDocs/staticDocs.setup.ts")],
+          // The pages ship their styles, with the class names of the app's build
+          css: { include: /.+/, modules: { classNameStrategy: "scoped" } },
+        },
+        {
+          modules: {
+            generateScopedName: (local, file) => cssModuleName(file.replace(/\?.*$/, ""), local),
+          },
+        },
+      ),
       project("suite-web", {
         root: "packages/suite-web",
         include: ["src/**/*.test.{ts,tsx}"],

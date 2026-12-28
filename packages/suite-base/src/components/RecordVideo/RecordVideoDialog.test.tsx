@@ -140,7 +140,7 @@ describe("RecordVideoDialog", () => {
     expect(pausePlayback).toHaveBeenCalledOnce();
 
     // A stray click beside the dialog keeps the video.
-    await user.click(document.querySelector(".MuiDialog-container")!);
+    await user.click(document.querySelector(".ui-Backdrop")!);
     expect(screen.getByRole("button", { name: "Download video" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => {

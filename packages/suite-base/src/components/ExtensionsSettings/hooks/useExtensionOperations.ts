@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { useSnackbar } from "notistack";
 import { useCallback, useState } from "react";
 
 import { Immutable } from "@digitalis/suite";
@@ -12,6 +11,7 @@ import {
 import { OperationStatus } from "@digitalis/suite-base/components/types";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import {
   downloadMarketplaceExtension,
   findInstalledExtension,
@@ -31,7 +31,6 @@ export function useExtensionOperations(
   const installExtensions = useExtensionCatalog((state) => state.installExtensions);
   const uninstallExtension = useExtensionCatalog((state) => state.uninstallExtension);
   const installedExtensions = useExtensionCatalog((state) => state.installedExtensions);
-  const { enqueueSnackbar } = useSnackbar();
   // Each pending install or uninstall, by marketplace ID: several can run at once
   const [operations, setOperations] = useState<ReadonlyMap<string, OperationStatus>>(new Map());
 
@@ -68,25 +67,17 @@ export function useExtensionOperations(
             `The download for ${extension.name} is a different extension (${installedId}). It was not installed.`,
           );
         }
-        enqueueSnackbar(`${extension.name} installed successfully`, { variant: "success" });
+        showToast(`${extension.name} installed successfully`, { variant: "success" });
         onInstallSuccess?.(installedId ?? extension.id);
       } catch (error) {
-        enqueueSnackbar(error instanceof Error ? error.message : "Failed to install extension", {
+        showToast(error instanceof Error ? error.message : "Failed to install extension", {
           variant: "error",
         });
       } finally {
         end(extension.id);
       }
     },
-    [
-      begin,
-      end,
-      enqueueSnackbar,
-      installExtensions,
-      onInstallSuccess,
-      operations,
-      uninstallExtension,
-    ],
+    [begin, end, installExtensions, onInstallSuccess, operations, uninstallExtension],
   );
 
   const handleUninstall = useCallback(
@@ -101,25 +92,17 @@ export function useExtensionOperations(
 
       try {
         await uninstallExtension(namespace, installed?.id ?? extension.id);
-        enqueueSnackbar(`${extension.name} uninstalled successfully`, { variant: "success" });
+        showToast(`${extension.name} uninstalled successfully`, { variant: "success" });
         onUninstallSuccess?.(installed?.id ?? extension.id);
       } catch (error) {
-        enqueueSnackbar(error instanceof Error ? error.message : "Failed to uninstall extension", {
+        showToast(error instanceof Error ? error.message : "Failed to uninstall extension", {
           variant: "error",
         });
       } finally {
         end(extension.id);
       }
     },
-    [
-      begin,
-      end,
-      enqueueSnackbar,
-      installedExtensions,
-      onUninstallSuccess,
-      operations,
-      uninstallExtension,
-    ],
+    [begin, end, installedExtensions, onUninstallSuccess, operations, uninstallExtension],
   );
 
   const isOperating = useCallback(
