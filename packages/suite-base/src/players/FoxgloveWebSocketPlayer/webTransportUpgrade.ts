@@ -21,14 +21,20 @@ import { WebTransportSocket } from "./webTransportBackend";
 //    was a copy of what the WebSocket got; on the WebSocket nothing follows it. Messages from
 //    WebTransport wait until then, so none is lost, repeated or out of order.
 //
-// Until step 2 any failure just leaves the WebSocket in use.
+// Until step 2 any failure just leaves the WebSocket in use. If either side breaks between steps 2 and
+// 3, messages may be missing, so the socket closes and the player reconnects.
 
 const log = Log.getLogger(__filename);
 
 /** How long the server may take to confirm the move; client messages wait for it. */
 export const MOVE_TIMEOUT_MS = 10_000;
-/** After the move, a WebSocket silent for this long is taken to have nothing more to deliver. */
-export const DRAIN_SILENCE_MS = 10_000;
+/**
+ * After the move, a WebSocket silent for this long is dead. Long, as a large message on a slow link
+ * looks silent until all of it arrived.
+ */
+export const DRAIN_SILENCE_MS = 30_000;
+/** Closing a session that went silent for this long counts as a drop: the player gave up on it. */
+const DEAD_SILENCE_MS = 10_000;
 /** An address stays on WebSocket once WebTransport broke soon after the move this often in a row. */
 export const MAX_EARLY_DROPS = 2;
 
@@ -91,6 +97,10 @@ function binaryOpcode(data: unknown): number | undefined {
   return data instanceof ArrayBuffer ? new Uint8Array(data)[0] : undefined;
 }
 
+function serverTime(data: ArrayBuffer): bigint {
+  return data.byteLength >= 9 ? new DataView(data).getBigUint64(1, true) : 0n;
+}
+
 /** The player's socket: `webSocket`, and later the WebTransport session it moved to. */
 export class UpgradingSocket implements IWebSocket {
   /** Both sides deliver array buffers; not to be changed */
@@ -116,8 +126,12 @@ export class UpgradingSocket implements IWebSocket {
   #drained = false;
   /** Received over WebTransport while the WebSocket still delivers */
   #held: unknown[] = [];
-  /** The newest server time held back: older ones, or one before the WebSocket's, go backwards */
-  #heldTime: unknown;
+  /** The newest server time held back */
+  #heldTime: ArrayBuffer | undefined;
+  /** The WebSocket's newest server time: an older one held back would turn the clock back */
+  #webSocketTime = 0n;
+  /** When WebTransport last delivered something */
+  #receivedAtMs = 0;
   #timeout: ReturnType<typeof setTimeout> | undefined;
 
   public constructor(url: string, webSocket: IWebSocket) {
@@ -135,11 +149,9 @@ export class UpgradingSocket implements IWebSocket {
     };
     webSocket.onclose = (event) => {
       if (this.#movedAtMs != undefined) {
-        this.#drained = true;
-        this.#finishMove();
-      } else {
-        this.#finish(event);
+        this.#countDrop();
       }
+      this.#finish(event);
     };
     webSocket.onmessage = ({ data }) => {
       this.#onWebSocketMessage(data);
@@ -156,6 +168,9 @@ export class UpgradingSocket implements IWebSocket {
 
   public close(): void {
     if (this.#movedAtMs != undefined) {
+      if (Date.now() - this.#receivedAtMs >= DEAD_SILENCE_MS) {
+        this.#countDrop();
+      }
       this.#finish({ code: 1000, reason: "", wasClean: true });
       return;
     }
@@ -172,6 +187,9 @@ export class UpgradingSocket implements IWebSocket {
     }
     if (this.#movedAtMs != undefined) {
       this.#awaitDrain();
+    }
+    if (binaryOpcode(data) === BinaryOpcode.TIME) {
+      this.#webSocketTime = serverTime(data as ArrayBuffer);
     }
     this.onmessage?.({ data });
     if (!this.#hasServerInfo && !this.#closed) {
@@ -207,12 +225,18 @@ export class UpgradingSocket implements IWebSocket {
         this.#dropWebTransport();
         return;
       }
-      countDrop(this.#url, this.#movedAtMs != undefined ? Date.now() - this.#movedAtMs : 0);
+      this.#countDrop();
       this.#finish(event);
     };
   }
 
+  /** Lasting until the last message, not until the browser noticed: that can take long */
+  #countDrop(): void {
+    countDrop(this.#url, this.#receivedAtMs - (this.#movedAtMs ?? this.#receivedAtMs));
+  }
+
   #onWebTransportMessage(data: unknown): void {
+    this.#receivedAtMs = Date.now();
     if (this.#movedAtMs != undefined && this.#webSocket == undefined) {
       this.onmessage?.({ data });
     } else if (typeof data !== "string") {
@@ -220,7 +244,7 @@ export class UpgradingSocket implements IWebSocket {
       // Those of subscriptions only start with the move.
       const opcode = binaryOpcode(data);
       if (opcode === BinaryOpcode.TIME) {
-        this.#heldTime = data;
+        this.#heldTime = data as ArrayBuffer;
       } else if (opcode === BinaryOpcode.MESSAGE_DATA || this.#movedAtMs != undefined) {
         this.#held.push(data);
       }
@@ -245,7 +269,7 @@ export class UpgradingSocket implements IWebSocket {
     this.#webSocket?.send(JSON.stringify({ op: "moveConnection", token }) ?? "");
     this.#outgoing = [];
     this.#timeout = setTimeout(() => {
-      countDrop(this.#url, 0);
+      this.#countDrop();
       this.#finish({ code: 1006, reason: "The server did not move the session", wasClean: false });
     }, MOVE_TIMEOUT_MS);
   }
@@ -265,8 +289,8 @@ export class UpgradingSocket implements IWebSocket {
   #awaitDrain(): void {
     clearTimeout(this.#timeout);
     this.#timeout = setTimeout(() => {
-      this.#drained = true;
-      this.#finishMove();
+      this.#countDrop();
+      this.#finish({ code: 1006, reason: "The WebSocket went silent", wasClean: false });
     }, DRAIN_SILENCE_MS);
   }
 
@@ -277,7 +301,11 @@ export class UpgradingSocket implements IWebSocket {
     }
     clearTimeout(this.#timeout);
     this.#dropWebSocket();
-    const held = this.#heldTime != undefined ? [this.#heldTime, ...this.#held] : this.#held;
+    const time = this.#heldTime;
+    const held =
+      time != undefined && serverTime(time) >= this.#webSocketTime
+        ? [time, ...this.#held]
+        : this.#held;
     this.#held = [];
     this.#heldTime = undefined;
     for (const data of held) {

@@ -46,7 +46,7 @@ const TOKEN = serverInfo({ "webtransport.token": "secret" });
 
 const frame = (opcode: number, value: number) => new Uint8Array([opcode, value]).buffer;
 const data = (value: number) => frame(1, value);
-const time = (value: number) => frame(2, value);
+const time = (value: number) => new Uint8Array([2, value, 0, 0, 0, 0, 0, 0, 0]).buffer;
 
 let nextHost = 1;
 
@@ -137,18 +137,23 @@ describe("UpgradingSocket", () => {
     expect(ws.close).toHaveBeenCalled();
   });
 
-  it("never lets the server's clock go backwards", () => {
-    const { ws, wt, received } = setupMoving();
-    message(wt, time(1));
-    message(ws, time(2));
-    message(wt, time(3));
-    message(wt, MOVED);
-    message(ws, MOVED);
-    expect(received).toEqual([
-      [2, 2],
-      [2, 3],
-    ]);
-  });
+  it.each([
+    [1, 2, 3, [2, 3]],
+    [undefined, 2, 1, [2]], // the newer one is still on its own stream
+  ])(
+    "never lets the server's clock go backwards (%s, %s, %s)",
+    (first, second, third, expected) => {
+      const { ws, wt, received } = setupMoving();
+      if (first != undefined) {
+        message(wt, time(first));
+      }
+      message(ws, time(second));
+      message(wt, time(third));
+      message(wt, MOVED);
+      message(ws, MOVED);
+      expect(received.map((bytes) => (bytes as number[])[1])).toEqual(expected);
+    },
+  );
 
   it.each([
     ["no offer", serverInfo({ proxy: "true" })],
@@ -186,30 +191,27 @@ describe("UpgradingSocket", () => {
     expect(onclose).not.toHaveBeenCalled();
   });
 
-  it("goes on over WebTransport when the WebSocket breaks after the move", () => {
-    const { ws, wt, received, onclose, onerror } = setupMoving();
+  it("reports a close when the WebSocket breaks before its last message", () => {
+    const { ws, wt, received, onclose } = setupMoving();
     message(wt, MOVED);
     message(wt, data(1));
-    ws.onerror?.({});
-    ws.onclose?.({ code: 1006 });
-    expect(received).toEqual([[1, 1]]);
-    expect(onclose).not.toHaveBeenCalled();
-    expect(onerror).not.toHaveBeenCalled();
+    const event = { code: 1006 };
+    ws.onclose?.(event);
+    expect(received).toEqual([]);
+    expect(onclose).toHaveBeenCalledExactlyOnceWith(event);
+    expect(wt.close).toHaveBeenCalled();
   });
 
-  it("stops waiting for a WebSocket that went silent after the move", () => {
-    const { ws, wt, received } = setupMoving();
+  it("reports a close when the WebSocket goes silent before its last message", () => {
+    const { ws, wt, received, onclose } = setupMoving();
     message(wt, MOVED);
-    message(wt, data(2));
     vi.advanceTimersByTime(DRAIN_SILENCE_MS - 1);
     message(ws, data(1));
     vi.advanceTimersByTime(DRAIN_SILENCE_MS - 1);
     expect(received).toEqual([[1, 1]]);
+    expect(onclose).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(received).toEqual([
-      [1, 1],
-      [1, 2],
-    ]);
+    expect(onclose).toHaveBeenCalledTimes(1);
   });
 
   it("reports a close when the server doesn't confirm the move", () => {
@@ -269,28 +271,47 @@ describe("canUpgradeToWebTransport", () => {
     expect(canUpgradeToWebTransport("ws://192.0.2.100:8766")).toBe(false);
   });
 
+  function moved(url: string) {
+    opened.sockets = [];
+    const ws = new FakeSocket(url);
+    const socket = new UpgradingSocket(url, ws);
+    message(ws, OFFER);
+    const wt = opened.sockets[0] as FakeSocket;
+    message(wt, TOKEN);
+    message(wt, MOVED);
+    message(ws, MOVED);
+    return { socket, wt };
+  }
+
   it("gives up on an address whose WebTransport keeps breaking soon after the move", () => {
     const { url } = setup();
     const dropAfter = (ms: number) => {
-      opened.sockets = [];
-      const ws = new FakeSocket(url);
-      const socket = new UpgradingSocket(url, ws);
-      const onclose = vi.fn();
-      socket.onclose = onclose;
-      message(ws, OFFER);
-      const wt = opened.sockets[0] as FakeSocket;
-      message(wt, TOKEN);
-      message(wt, MOVED);
-      message(ws, MOVED);
+      const { wt } = moved(url);
       vi.advanceTimersByTime(ms);
+      message(wt, data(1));
+      vi.advanceTimersByTime(STABLE_CONNECTION_MS); // until the browser notices
       wt.onclose?.({ code: 1006 });
-      expect(onclose).toHaveBeenCalledTimes(1);
     };
     dropAfter(1000);
     dropAfter(STABLE_CONNECTION_MS); // it works after all
     dropAfter(1000);
     expect(canUpgradeToWebTransport(url)).toBe(true);
     dropAfter(1000);
+    expect(canUpgradeToWebTransport(url)).toBe(false);
+  });
+
+  it("counts a silent session that the player closes, but not one in use", () => {
+    const { url } = setup();
+    const closeAfterSilence = (ms: number) => {
+      const { socket } = moved(url);
+      vi.advanceTimersByTime(ms);
+      socket.close();
+    };
+    closeAfterSilence(1000);
+    closeAfterSilence(1000);
+    expect(canUpgradeToWebTransport(url)).toBe(true);
+    closeAfterSilence(20_000);
+    closeAfterSilence(20_000);
     expect(canUpgradeToWebTransport(url)).toBe(false);
   });
 });
