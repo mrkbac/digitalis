@@ -244,6 +244,9 @@ describe("prepareVideoFrame", () => {
     // THEN it is a delta frame whose parameter sets have been stripped, leaving only the slice
     expect(preparedFrame.type).toBe("delta");
     expect(preparedFrame.data).toEqual(new Uint8Array(H265FrameBuilder.slice(1, H265SliceType.P)));
+    // AND it brings no decoder config that could replace the keyframe's
+    expect(preparedFrame.type).toBe("delta");
+    expect(preparedFrame.decoderConfig).toBeUndefined();
   });
 
   it("should return detailed diagnostics for unsupported h265 bitstreams", () => {

@@ -93,7 +93,10 @@ export function prepareVideoFrame(
           type === "key"
             ? frameInfo.normalizedData
             : (frameInfo.strippedData ?? frameInfo.normalizedData),
-        decoderConfig: H265Parser.ParseDecoderConfig(frameInfo.normalizedData),
+        // The parser falls back to a generic config when it finds no SPS. On a delta frame that would
+        // replace the real config of the last keyframe.
+        decoderConfig:
+          type === "key" ? H265Parser.ParseDecoderConfig(frameInfo.normalizedData) : undefined,
         status: PreparedVideoFrameStatus.Ok,
         type,
       };
