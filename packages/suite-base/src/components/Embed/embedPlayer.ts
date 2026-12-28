@@ -13,6 +13,7 @@ import Ros2LocalBagDataSourceFactory from "@digitalis/suite-base/dataSources/Ros
 import RosbridgeDataSourceFactory from "@digitalis/suite-base/dataSources/RosbridgeDataSourceFactory";
 import { createParentTransportBackend } from "@digitalis/suite-base/players/parentTransportBackend";
 import { Player } from "@digitalis/suite-base/players/types";
+import { defaultCompareSides } from "@digitalis/suite-base/util/compareSides";
 import { extname } from "@digitalis/suite-base/util/path";
 
 const FILE_SOURCES: IDataSourceFactory[] = [
@@ -50,7 +51,13 @@ export async function createEmbedPlayer(
       if (files.length > 1 && factory.supportsMultiFile !== true) {
         throw new Error(`Only one "${extension}" file can be opened at a time`);
       }
-      return await factory.initialize({ files });
+      if (source.compare !== true) {
+        return await factory.initialize({ files });
+      }
+      if (files.length < 2 || factory.supportsCompare !== true) {
+        throw new Error("Comparing needs at least two files of a type that supports it");
+      }
+      return await factory.initialize({ files, compare: defaultCompareSides(files) });
     }
     case "remote-file":
       return await new RemoteDataSourceFactory().initialize({ urls: source.urls });
