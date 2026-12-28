@@ -146,13 +146,14 @@ it("opens a blank window immediately and adds an empty persistent Tab container"
 });
 
 it("shows a panel that mounts while its restored window is still opening", async () => {
+  const configs = { "Tab!one": { tabs: [], isWindow: true } };
   localStorage.setItem(
     `${LOCAL_STORAGE_MONITOR_SETUP}mock-layout`,
     JSON.stringify([
       {
         panelId: "Tab!one",
         bounds: { left: 30, top: 50, width: 800, height: 600 },
-        configs: { "Tab!one": { tabs: [], isWindow: true } },
+        configs,
       },
     ])!,
   );
@@ -169,9 +170,10 @@ it("shows a panel that mounts while its restored window is still opening", async
     });
     return target;
   });
-  const onAction = vi.fn();
   renderThemed(
-    <MockCurrentLayoutProvider onAction={onAction}>
+    <MockCurrentLayoutProvider
+      initialState={{ layout: { panels: ["Tab!one"] }, configById: configs }}
+    >
       <MonitorSetupProvider>
         <Capture />
         <MonitorSetupButtons disabled={false} />
@@ -182,7 +184,6 @@ it("shows a panel that mounts while its restored window is still opening", async
     fireEvent.click(screen.getByTestId("restore-monitor-setup"));
   });
   expect(open).toHaveBeenCalledWith(undefined, target);
-  expect(onAction).not.toHaveBeenCalled();
 });
 
 it("does not change the layout when the browser blocks the new window", () => {

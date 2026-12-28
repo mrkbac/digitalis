@@ -163,7 +163,7 @@ describe("get_overview", () => {
 
 describe("get_overview without data", () => {
   it.each([
-    [PlayerPresence.INITIALIZING, "try again in a few seconds"],
+    [PlayerPresence.INITIALIZING, "Try again in a few seconds"],
     [PlayerPresence.NOT_PRESENT, "No data source is open"],
     [PlayerPresence.ERROR, "No data source is open"],
   ])("says what to do when the source is %s", async (presence, message) => {
