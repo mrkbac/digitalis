@@ -24,6 +24,7 @@ import { useReplacePathDrop } from "@digitalis/suite-base/panels/shared/pathDrop
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { Typography } from "@digitalis/suite-base/ui";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { getContrastText } from "@digitalis/theme";
 import { MuteIcon } from "@digitalis/theme/src/icons";
@@ -41,13 +42,12 @@ import {
 import { INDICATOR_BUTTONS } from "./buttons";
 import { getMatchingRule } from "./getMatchingRule";
 import { buildSettingsTree, settingsActionReducer } from "./settings";
-import { IndicatorAlertSound, IndicatorConfig, IndicatorProps, RawValueIndicator } from "./types";
+import { IndicatorAlertSound, IndicatorProps, RawValueIndicator } from "./types";
 
 export function Indicator({ context }: IndicatorProps): React.JSX.Element {
-  const [config, setConfig] = useState(() => ({
-    ...DEFAULT_CONFIG,
-    ...(context.initialState as Partial<IndicatorConfig>),
-  }));
+  const [config, setConfig] = useState(() =>
+    configWithDefaults(DEFAULT_CONFIG, context.initialState),
+  );
 
   const { style, rules, fallbackColor, fallbackLabel, alertsMuted = false } = config;
   const [seekCount, setSeekCount] = useState(0);
