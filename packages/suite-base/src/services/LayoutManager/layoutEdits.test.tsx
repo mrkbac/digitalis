@@ -78,6 +78,7 @@ async function setup() {
   return {
     ids,
     select,
+    layoutManager,
     actions: actions!,
     saveConfig: (config: Record<string, unknown>, options?: { fillsDefaults: boolean }) => {
       act(() => {
@@ -120,6 +121,48 @@ describe("saving layout edits", () => {
       actions.undoLayoutChange();
     });
     expect(await saved(ids[0]!)).toBeUndefined();
+  });
+
+  it("saves a panel's own value once the user picks it or saved another one", async () => {
+    const { ids, saveConfig, saved, layoutManager, actions } = await setup();
+    const id = ids[0]!;
+    saveConfig({ topicPath: "/saved" });
+    await saved(id);
+    await act(async () => {
+      await layoutManager.overwriteLayout({ id });
+    });
+    saveConfig({ topicPath: "/auto" }, { fillsDefaults: true });
+    expect(await saved(id)).toBeUndefined();
+    saveConfig({ topicPath: "/other" });
+    saveConfig({ topicPath: "/auto" });
+    expect((await saved(id))?.configById[PANEL]).toEqual({ topicPath: "/auto" });
+
+    // Undo goes back to the panel's value, which is no longer the saved one
+    act(() => {
+      actions.undoLayoutChange();
+    });
+    saveConfig({ topicPath: "/other" });
+    await saved(id);
+    await act(async () => {
+      await layoutManager.overwriteLayout({ id });
+    });
+    saveConfig({ topicPath: "/auto" });
+    expect((await saved(id))?.configById[PANEL]).toEqual({ topicPath: "/auto" });
+  });
+
+  it("saves undoing an edit that was saved over a panel's own value", async () => {
+    const { ids, saveConfig, saved, layoutManager, actions } = await setup();
+    const id = ids[0]!;
+    saveConfig({ request: "{}" }, { fillsDefaults: true });
+    saveConfig({ request: "mine" });
+    await saved(id);
+    await act(async () => {
+      await layoutManager.overwriteLayout({ id });
+    });
+    act(() => {
+      actions.undoLayoutChange();
+    });
+    expect((await saved(id))?.configById[PANEL]).toEqual({ request: "{}" });
   });
 
   it("saves an edit made right after switching layouts", async () => {

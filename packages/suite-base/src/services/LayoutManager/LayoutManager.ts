@@ -518,7 +518,7 @@ export default class LayoutManager implements ILayoutManager {
             ...(updatedBaseline.untrusted && { untrusted: true }),
             baseline: { data: updatedBaseline.data, savedAt: updatedBaseline.savedAt },
             working:
-              current.working == undefined || _.isEqual(current.working.data, uploaded)
+              current.working == undefined || isLayoutEqual(uploaded, current.working.data)
                 ? undefined
                 : current.working,
             syncInfo: { status: "tracked", lastRemoteSavedAt: updatedBaseline.savedAt },

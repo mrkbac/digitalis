@@ -35,3 +35,45 @@ export function addFilledDefaults(
   }
   return next;
 }
+
+/**
+ * Keeps only the values for which `isKept` is true. Others are edits from now on, also when they
+ * equal what the panel once filled in.
+ */
+function keepFilledDefaults(
+  filled: FilledDefaults,
+  isKept: (value: unknown, panelId: string, key: string) => boolean,
+): FilledDefaults {
+  return _.mapValues(filled, (values, panelId) =>
+    _.pickBy(values, (value, key) => isKept(value, panelId, key)),
+  );
+}
+
+/**
+ * Drops what the user just picked, going from `before` to `after`, over a different saved value.
+ * Without a saved value the panel fills in the same default again.
+ */
+export function dropPickedDefaults(
+  filled: FilledDefaults,
+  { baseline, before, after }: Record<"baseline" | "before" | "after", LayoutData["configById"]>,
+): FilledDefaults {
+  return keepFilledDefaults(filled, (value, panelId, key) => {
+    const saved = baseline[panelId]?.[key];
+    const isPicked =
+      after[panelId] !== before[panelId] &&
+      _.isEqual(after[panelId]?.[key], value) &&
+      !_.isEqual(before[panelId]?.[key], value);
+    return !isPicked || saved == undefined || _.isEqual(saved, value);
+  });
+}
+
+/** Drops values whose saved value changed: they were filled in over the old one. */
+export function rebaseFilledDefaults(
+  filled: FilledDefaults,
+  oldBaseline: LayoutData["configById"],
+  newBaseline: LayoutData["configById"],
+): FilledDefaults {
+  return keepFilledDefaults(filled, (_value, panelId, key) =>
+    _.isEqual(oldBaseline[panelId]?.[key], newBaseline[panelId]?.[key]),
+  );
+}

@@ -41,7 +41,11 @@ import {
   MAX_SUPPORTED_LAYOUT_VERSION,
   ORG_PERMISSION_PREFIX,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
-import { addFilledDefaults } from "@digitalis/suite-base/providers/CurrentLayoutProvider/filledDefaults";
+import {
+  addFilledDefaults,
+  dropPickedDefaults,
+  rebaseFilledDefaults,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/filledDefaults";
 import useUpdateSharedPanelState from "@digitalis/suite-base/providers/CurrentLayoutProvider/hooks/useUpdateSharedPanelState";
 import {
   fillsDefaults,
@@ -68,8 +72,8 @@ const log = Logger.getLogger(__filename);
 
 type CommitOptions = {
   externalEdit?: boolean;
-  /** Whether panels filled in values themselves, given the data before: see addFilledDefaults. */
-  isFill?: (data: LayoutData) => boolean;
+  /** How the edit changes which values count as filled in by panels. */
+  updateFilled?: (data: LayoutData) => typeof addFilledDefaults;
 };
 
 /** Whether this page load is a reload (browser reload, an update's reload) rather than a new start. */
@@ -262,7 +266,7 @@ export default function CurrentLayoutProvider({
   const commitLayoutData = useCallback(
     (
       edit: (history: LayoutHistory, data: LayoutData) => LayoutData | undefined,
-      { externalEdit = false, isFill }: CommitOptions = {},
+      { externalEdit = false, updateFilled }: CommitOptions = {},
     ) => {
       const selected = layoutStateRef.current.selectedLayout;
       if (selected?.data == undefined || selected.loading === true) {
@@ -284,13 +288,11 @@ export default function CurrentLayoutProvider({
           name: selected.name,
           edited: true,
           filledDefaults:
-            isFill?.(selected.data) === true
-              ? addFilledDefaults(selected.filledDefaults ?? {}, {
-                  baseline: baselineConfigs.current,
-                  before: selected.data.configById,
-                  after: newData.configById,
-                })
-              : selected.filledDefaults,
+            updateFilled?.(selected.data)(selected.filledDefaults ?? {}, {
+              baseline: baselineConfigs.current,
+              before: selected.data.configById,
+              after: newData.configById,
+            }) ?? selected.filledDefaults,
           externalEdit,
         },
       });
@@ -301,7 +303,8 @@ export default function CurrentLayoutProvider({
   const performAction = useCallback(
     (action: PanelsActions) => {
       commitLayoutData((h, data) => h.apply(data, action, performance.now()), {
-        isFill: (data) => fillsDefaults(data, action),
+        updateFilled: (data) =>
+          fillsDefaults(data, action) ? addFilledDefaults : dropPickedDefaults,
       });
     },
     [commitLayoutData],
@@ -315,6 +318,29 @@ export default function CurrentLayoutProvider({
   useEffect(() => {
     const listener: LayoutManagerEventTypes["change"] = (event) => {
       const { updatedLayout } = event;
+      if (
+        updatedLayout != undefined &&
+        updatedLayout.id === layoutStateRef.current.selectedLayout?.id &&
+        updatedLayout.id === historyLayoutId.current
+      ) {
+        const oldBaseline = baselineConfigs.current;
+        baselineConfigs.current = migratePanelsState(updatedLayout.baseline.data).configById;
+        const { selectedLayout } = layoutStateRef.current;
+        if (selectedLayout.filledDefaults) {
+          // No need to tell listeners: the next edit is saved with it
+          layoutStateRef.current = {
+            ...layoutStateRef.current,
+            selectedLayout: {
+              ...selectedLayout,
+              filledDefaults: rebaseFilledDefaults(
+                selectedLayout.filledDefaults,
+                oldBaseline,
+                baselineConfigs.current,
+              ),
+            },
+          };
+        }
+      }
       const selected = layoutStateRef.current.selectedLayout;
       if (
         event.type === "change" &&
@@ -340,7 +366,6 @@ export default function CurrentLayoutProvider({
           revertedWhileLoading.current = { id: updatedLayout.id, data };
           return;
         }
-        baselineConfigs.current = migratePanelsState(updatedLayout.baseline.data).configById;
         // A revert is a step of the layout's history, so it can be undone.
         history.current.sync(data);
         setLayoutState({

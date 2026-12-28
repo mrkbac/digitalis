@@ -241,7 +241,8 @@ function PanelExtensionAdapter(
   const isPanelInitializedRef = useRef(false);
   /**
    * Until its first render is done, what a panel saves is its initial state, not a user edit. Ends
-   * after a while too: some panels never render through `onRender`.
+   * once the user acts on the panel or its settings, and after a while too: some panels never
+   * render through `onRender`.
    */
   const initialStateUntilRef = useRef(0);
 
@@ -950,6 +951,7 @@ function PanelExtensionAdapter(
         // Lichtblick and Foxglove trees both go to the editor as-is; it renders either API.
         const settings = panelSettings as Immutable<EditorSettingsTree>;
         const actionHandler = (action: EditorSettingsTreeAction) => {
+          initialStateUntilRef.current = 0;
           settings.actionHandler(action);
           extensionSettingsActionHandler(action, updateTopicSettings);
         };
@@ -1123,6 +1125,16 @@ function PanelExtensionAdapter(
     // instance here (usePanelMenuItems reads it).
     panelElement.dataset.panelInstanceId = layoutPanelId;
     panelContainerRef.current.appendChild(panelElement);
+    // Sandboxed panels forward pointerdown and keydown from their frame
+    for (const type of ["pointerdown", "keydown", "wheel", "drop"]) {
+      panelElement.addEventListener(
+        type,
+        () => {
+          initialStateUntilRef.current = 0;
+        },
+        { capture: true, passive: true },
+      );
+    }
 
     // All instances share panelId, and a panel's own cleanup can run after the next instance has
     // initialized (createSyncRoot unmounts in a microtask; extension settings can load after the

@@ -2712,4 +2712,30 @@ describe("PanelExtensionAdapter", () => {
     nowSpy.mockRestore();
     expect(saveConfig.mock.lastCall).toEqual([{ value: "picked" }, undefined]);
   });
+
+  it("saves an edit the user makes before the first render", async () => {
+    const saveConfig = vi.fn();
+    let panel: PanelExtensionContext | undefined;
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup>
+            <PanelExtensionAdapter
+              config={{}}
+              saveConfig={saveConfig}
+              initPanel={(context: PanelExtensionContext) => {
+                panel = context;
+              }}
+            />
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    panel!.saveState({ value: "default" });
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "default" }, { fillsDefaults: true }]);
+    panel!.panelElement.dispatchEvent(new Event("pointerdown"));
+    panel!.saveState({ value: "picked" });
+    expect(saveConfig.mock.lastCall).toEqual([{ value: "picked" }, undefined]);
+  });
 });
