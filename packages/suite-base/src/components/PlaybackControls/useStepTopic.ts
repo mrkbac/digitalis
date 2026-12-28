@@ -18,6 +18,7 @@ import {
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
+  EVENTS_STEP_ID,
   type PanelStepMoments,
   TimelineInteractionStateStore,
   useTimelineInteractionState,
@@ -26,6 +27,8 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 const selectFocusedPanelId = (store: TimelineInteractionStateStore) => store.focusedPanelId;
+const selectEventsFocused = (store: TimelineInteractionStateStore) =>
+  store.areEventsFocused && store.panelStepMoments.has(EVENTS_STEP_ID);
 const selectPinned = (store: TimelineInteractionStateStore) => store.pinnedStep;
 const selectMomentsOf = (panelId: string | undefined) => (store: TimelineInteractionStateStore) =>
   panelId != undefined ? store.panelStepMoments.get(panelId) : undefined;
@@ -45,13 +48,15 @@ const BY_TIME: StepSource = Object.freeze({ isPinned: false });
 
 /**
  * What the playback bar steps by: the pinned topic or panel, or else what the focused panel is
- * about. Neither a topic nor moments: step by time.
+ * about, or the events after a click on one. Neither a topic nor moments: step by time.
  */
 export function useStepTopic(): StepSource {
   const lastTouched = useTimelineInteractionState(selectFocusedPanelId);
   // A phone shows one panel at a time: that is the focused one, touched or not
   const shownPanelId = useShownPanelStore((state) => state.shownPanelId);
-  const panelId = shownPanelId ?? lastTouched;
+  const narrow = useNarrowWindow();
+  const areEventsFocused = useTimelineInteractionState(selectEventsFocused) && !narrow;
+  const panelId = areEventsFocused ? EVENTS_STEP_ID : (shownPanelId ?? lastTouched);
   const pinnedStep = useTimelineInteractionState(selectPinned);
   const pinned = pinnedStep && "topic" in pinnedStep ? pinnedStep.topic : undefined;
   const pinnedPanelId = pinnedStep && "panelId" in pinnedStep ? pinnedStep.panelId : undefined;
@@ -65,13 +70,13 @@ export function useStepTopic(): StepSource {
   const layoutData = useCurrentLayoutSelector(selectLayoutData);
   const isVisible = useMemo(
     () =>
-      panelId != undefined &&
-      (!layoutData?.layout || getVisiblePanelIds(layoutData).includes(panelId)),
-    [layoutData, panelId],
+      areEventsFocused ||
+      (panelId != undefined &&
+        (!layoutData?.layout || getVisiblePanelIds(layoutData).includes(panelId))),
+    [areEventsFocused, layoutData, panelId],
   );
 
   const candidate = isVisible ? ofPanel : undefined;
-  const narrow = useNarrowWindow();
   // A pinned topic waits while the open recording doesn't have it, while no panel subscribes to it
   // on a live connection (its history doesn't grow then), and while a phone's bar can't show it
   const topic = useMessagePipeline(

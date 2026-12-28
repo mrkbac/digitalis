@@ -40,6 +40,7 @@ export type PanelTimeRange = { min: number; max: number };
 
 /** Moments a panel is about, such as the changes of a state, for the playback bar to step by. */
 export type PanelStepMoments = {
+  kind: "changes" | "events";
   /** Names them when they are about one thing, e.g. a message path. */
   label: string | undefined;
   /** The closest one after (or before) `from`; waits a moment for data still loading. */
@@ -49,6 +50,9 @@ export type PanelStepMoments = {
     signal: AbortSignal,
   ) => Promise<Time | undefined>;
 };
+
+/** Stands for the timeline's events where the panel to step by goes. */
+export const EVENTS_STEP_ID = "events";
 
 /** What the user pinned the steps to: a topic's messages, or the moments of a panel. */
 export type PinnedStep = { topic: string } | { panelId: string };
@@ -63,6 +67,9 @@ export type TimelineInteractionStateStore = Immutable<{
 
   /** Panel most recently interacted with in the workspace. */
   focusedPanelId: string | undefined;
+
+  /** An event of the timeline was clicked after any panel: the playback bar steps by events. */
+  areEventsFocused: boolean;
 
   /** Visible playback time ranges reported by mounted panels. */
   panelTimeRanges: ReadonlyMap<string, PanelTimeRange>;
@@ -81,6 +88,8 @@ export type TimelineInteractionStateStore = Immutable<{
   setPinnedStep: (step: PinnedStep | undefined) => void;
 
   setFocusedPanel: (panelId: string) => void;
+  focusEvents: () => void;
+  clearFocusedEvents: () => void;
   clearFocusedPanel: (panelId: string) => void;
   setPanelTimeRange: (panelId: string, range: PanelTimeRange | undefined) => void;
 

@@ -329,7 +329,9 @@ export default function PlaybackControls({
               size="small"
               title={tStep(
                 stepSource.moments
-                  ? "previousChange"
+                  ? stepSource.moments.kind === "events"
+                    ? "previousEvent"
+                    : "previousChange"
                   : stepSource.topic != undefined
                     ? "previousMessage"
                     : "seekBackward",
@@ -364,7 +366,9 @@ export default function PlaybackControls({
               size="small"
               title={tStep(
                 stepSource.moments
-                  ? "nextChange"
+                  ? stepSource.moments.kind === "events"
+                    ? "nextEvent"
+                    : "nextChange"
                   : stepSource.topic != undefined
                     ? "nextMessage"
                     : "seekForward",

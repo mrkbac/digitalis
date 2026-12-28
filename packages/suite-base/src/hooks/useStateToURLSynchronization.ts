@@ -85,7 +85,8 @@ export function useStateToURLSynchronization(): void {
   const [debouncedCurrentTime] = useDebounce(currentTime, 500, {
     maxWait: 500,
   });
-  const selectedEventId = useEvents(selectSelectedEventId);
+  // Fast steps from event to event select many: browsers throw on too many URL changes
+  const [selectedEventId] = useDebounce(useEvents(selectSelectedEventId), 500, { maxWait: 500 });
   const { availableSources } = usePlayerSelection();
 
   // Sync current time with the url. Until a player reports its time (no player yet on page load, or
