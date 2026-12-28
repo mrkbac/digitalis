@@ -128,6 +128,14 @@ describe("createCrashReport", () => {
     });
   });
 
+  it.each(["12345678:1", "1:123456789"])("drops a place no build file has: %s", (place) => {
+    const stack = `at a (${ORIGIN}/${FILE}:${place})\nat b (${ORIGIN}/${FILE}:5:6)`;
+
+    expect(createCrashReport("error", errorWith({ stack }), VERSION)?.frames).toEqual([
+      `${FILE}:5:6`,
+    ]);
+  });
+
   it("limits the number of frames", () => {
     const stack = Array.from({ length: 50 }, (_, i) => `at a (${ORIGIN}/${FILE}:1:${i})`).join(
       "\n",

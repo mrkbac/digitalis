@@ -105,6 +105,16 @@ describe("reportCrash", () => {
     });
   });
 
+  it("still says a crash was sent when it repeats after the user turned reports off", async () => {
+    localStorage.setItem(STORAGE_KEY, "true");
+    await reporter.reportCrash("error", crash(1));
+    localStorage.setItem(STORAGE_KEY, "false");
+    await reporter.reportCrash("error", crash(1));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(reporter.readLastCrash()).toMatchObject({ isSendAttempted: true });
+  });
+
   it("doesn't throw when the server can't be reached", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     localStorage.setItem(STORAGE_KEY, "true");

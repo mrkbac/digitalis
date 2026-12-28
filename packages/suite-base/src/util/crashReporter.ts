@@ -32,7 +32,7 @@ export async function reportCrash(source: CrashSource, error: unknown): Promise<
     const body = JSON.stringify(report) ?? "";
     const isRepeated = sent.has(body);
     const canSend = isTurnedOn() && (isRepeated || sent.size < MAX_REPORTS_PER_PAGE);
-    storeLastCrash({ report, isSendAttempted: canSend });
+    storeLastCrash({ report, isSendAttempted: isRepeated || canSend });
     if (!canSend || isRepeated) {
       return;
     }
