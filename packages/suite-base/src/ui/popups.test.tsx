@@ -357,6 +357,28 @@ describe("Select", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith(14);
   });
 
+  it("skips disabled choices with the arrow keys", async () => {
+    const user = userEvent.setup();
+    render(
+      <Select value={1}>
+        <MenuItem value={1}>One</MenuItem>
+        <MenuItem value={2} disabled>
+          Two
+        </MenuItem>
+        <MenuItem value={3}>Three</MenuItem>
+      </Select>,
+    );
+    await user.tab();
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(screen.getByRole("option", { name: "One" })).toHaveFocus();
+    });
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("option", { name: "Three" })).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("option", { name: "One" })).toHaveFocus();
+  });
+
   it("shows the picked choice's text and reports its value", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

@@ -265,7 +265,16 @@ export default function PlaybackControls({
       ...trimKeyHandlers,
     });
     if (keyboardScope === "page") {
-      return handlers;
+      return Object.fromEntries(
+        Object.entries(handlers).map(([key, handler]) => [
+          key,
+          (event: KeyboardEvent) =>
+            // The page behind an open dialog doesn't play or seek
+            event.target instanceof Element && event.target.closest(".ui-Modal")
+              ? false
+              : handler(event),
+        ]),
+      );
     }
     // A key this workspace handled stops here, so the page's own playback bar doesn't also act on it.
     return Object.fromEntries(
@@ -454,7 +463,7 @@ export default function PlaybackControls({
             className={classes.tools}
           >
             {!narrow && (
-              <>
+              <div className={classes.extraTools}>
                 <div className={classes.stepBy}>
                   <StepByMenu source={stepSource} disabled={disableControls} />
                 </div>
@@ -470,7 +479,7 @@ export default function PlaybackControls({
                     icon={<RepeatIcon fontSize="small" />}
                   />
                 )}
-              </>
+              </div>
             )}
             <div className={classes.speed}>
               <PlaybackSpeedControls />
