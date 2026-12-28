@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import Logger from "@digitalis/log";
+import { base64Url } from "@digitalis/suite-base/util/base64Url";
 
 import {
   COMPACT_AT,
@@ -241,10 +242,6 @@ export async function getSpendable(apiKey: string): Promise<number | undefined> 
   }
   const remaining = key.limit_remaining;
   return Math.min(total - used, typeof remaining === "number" ? remaining : Infinity);
-}
-
-function base64Url(bytes: Uint8Array): string {
-  return bytes.toBase64({ alphabet: "base64url", omitPadding: true });
 }
 
 /**
