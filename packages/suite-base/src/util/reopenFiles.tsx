@@ -28,7 +28,8 @@ export async function canReadHandles(
 /** Toast that offers the file open before a reload; opening any source removes it. */
 export const REOPEN_LAST_FILE_KEY = "reopen-last-file";
 
-function offer(message: string, button: string, onAccept: () => void, key?: string): void {
+/** Toast that stays until the user takes the offer or dismisses it. */
+export function offer(message: string, button: string, onAccept: () => void, key?: string): void {
   showToast(message, {
     key,
     variant: "info",

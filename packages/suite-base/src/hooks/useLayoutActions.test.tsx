@@ -70,6 +70,7 @@ describe("useLayoutActions", () => {
     (useLayoutManager as Mock).mockReturnValue(mockLayoutManager);
     (useCurrentLayoutActions as Mock).mockReturnValue({
       setSelectedLayoutId: setSelectedLayoutIdMock,
+      getCurrentLayoutState: () => ({}),
     });
     (useConfirm as Mock).mockReturnValue([confirmMock, undefined]);
   });

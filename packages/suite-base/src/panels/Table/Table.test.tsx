@@ -164,6 +164,13 @@ describe("Table", () => {
       expect(getColumnText(container, 0)).toEqual(["1.5", "2.5", "3.5"]);
     });
 
+    it("renders int64 arrays as a single column", () => {
+      const { container } = renderTable(new BigInt64Array([1n, -9007199254740993n]));
+
+      expect(screen.getByTestId("column-header-typedArray")).toBeInTheDocument();
+      expect(getColumnText(container, 0)).toEqual(["1", "-9007199254740993"]);
+    });
+
     it("converts only the shown page of a long typed array", () => {
       // Given
       const value = new Uint8Array(100_000).map((_, i) => i % 256);

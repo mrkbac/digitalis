@@ -120,6 +120,7 @@ export default function MockCurrentLayoutProvider({
       getCurrentLayoutState: () => layoutStateRef.current,
 
       setCurrentLayout,
+      showAutomaticLayout: () => {},
       updateSharedPanelState,
 
       savePanelConfigs: (payload) => {

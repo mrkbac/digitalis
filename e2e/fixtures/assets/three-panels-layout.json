@@ -1,0 +1,11 @@
+{
+  "configById": { "3D!a": {}, "Image!a": {}, "RawMessages!a": {} },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": { "speed": 1 },
+  "layout": {
+    "direction": "row",
+    "first": "3D!a",
+    "second": { "direction": "column", "first": "Image!a", "second": "RawMessages!a" }
+  }
+}

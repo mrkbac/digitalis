@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, toNanoSec } from "@foxglove/rostime";
-import { NumericType, PackedElementField, PointCloud } from "@foxglove/schemas";
+import { NumericType, PointCloud } from "@foxglove/schemas";
 import * as THREE from "three/webgpu";
 
 import { SettingsTreeAction } from "@digitalis/suite";
@@ -64,6 +64,7 @@ import {
 } from "../ros";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose, Pose } from "../transforms";
+import { normalizePackedElementField } from "./FoxgloveGrid";
 import { ALL_SUPPORTED_IMAGE_SCHEMAS } from "./ImageMode/schemas";
 import { Images } from "./Images";
 import {
@@ -1762,16 +1763,6 @@ function normalizePointField(field: PartialMessage<PointField> | undefined): Poi
     offset: field.offset ?? 0,
     datatype: field.datatype ?? PointFieldType.UNKNOWN,
     count: field.count ?? 0,
-  };
-}
-
-function normalizePackedElementField(
-  field: PartialMessage<PackedElementField> | undefined,
-): PackedElementField {
-  return {
-    name: field?.name ?? "",
-    offset: field?.offset ?? 0,
-    type: field?.type ?? 0,
   };
 }
 

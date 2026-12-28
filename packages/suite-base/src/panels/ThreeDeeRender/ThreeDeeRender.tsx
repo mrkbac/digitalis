@@ -88,6 +88,11 @@ const log = Logger.getLogger(__filename);
 /** Transforms are read back this far before a read-back scan's oldest header stamp */
 const STAMP_LOOKBACK_NS = 1_000_000_000n;
 
+type FirstViewConfig = DeepPartial<RendererConfig> & {
+  /** Set by layouts made for the open recording (see OVERVIEW_TEMPLATE). */
+  framesFirstData?: boolean;
+};
+
 /** Resolves after the renderer's next frame (or on abort) */
 async function nextFrame(renderer: Renderer, signal: AbortSignal): Promise<void> {
   await new Promise<void>((resolve) => {
@@ -162,6 +167,13 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       // which is incompatible with `Partial<ColorModeSettings>`
       imageMode: (partialConfig?.imageMode ?? {}) as Partial<ImageModeConfig>,
     };
+  });
+  /** The default camera of a panel made for the open recording, until it framed the first data. */
+  const [unsavedCamera] = useState(() => {
+    const saved = initialState as FirstViewConfig | undefined;
+    return saved?.framesFirstData === true && saved.cameraState == undefined
+      ? config.cameraState
+      : undefined;
   });
   const configRef = useLatest(config);
   const customCameraModelsRef = useLatest(customCameraModels);
@@ -287,6 +299,12 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
             displayTemporaryError,
             testOptions,
             customCameraModels,
+            framesFirstData:
+              interfaceMode === "3d" &&
+              sharedMapLayerId == undefined &&
+              // Not when a new renderer takes over a view that has moved since
+              _.isEqual(configRef.current.cameraState, unsavedCamera) &&
+              configRef.current.scene.syncCamera !== true,
           })
         : undefined;
     setRenderer(newRenderer);
@@ -314,6 +332,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     testOptions,
     displayTemporaryError,
     disposeRenderer,
+    unsavedCamera,
   ]);
 
   useEffect(() => {

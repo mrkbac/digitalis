@@ -6,6 +6,7 @@
 // organization API does that.
 
 import Logger from "@digitalis/log";
+import { base64Url } from "@digitalis/suite-base/util/base64Url";
 
 import { Schemas } from "./client";
 
@@ -316,10 +317,6 @@ function readJson<T>(storage: Storage, key: string): T | undefined {
   } catch {
     return undefined;
   }
-}
-
-function base64Url(bytes: Uint8Array): string {
-  return bytes.toBase64({ alphabet: "base64url", omitPadding: true });
 }
 
 function randomString(): string {

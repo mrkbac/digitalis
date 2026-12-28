@@ -481,6 +481,16 @@ describe("ThreeDeeRender", () => {
     ]);
   });
 
+  it.each([
+    ["a layout made for the recording", { framesFirstData: true }, true],
+    ["a layout someone made", {}, false],
+    ["a saved camera", { framesFirstData: true, cameraState: { distance: 5 } }, false],
+  ])("frames the first data of %s: %o", (_name, initialState, framesFirstData) => {
+    const props = setup();
+    render(<ThreeDeeRender {...props} context={{ ...props.context, initialState }} />);
+    expect(mockedRenderer.mock.calls.at(-1)![0]).toMatchObject({ framesFirstData });
+  });
+
   it("does not save when a renderer is replaced without writing a camera move", () => {
     const props = setup();
     render(<ThreeDeeRender {...props} />);

@@ -46,7 +46,7 @@ export function useLayoutActions({
 }: LayoutSetupOptions & Pick<UseLayoutNavigation, "onSelectLayout">): UseLayoutActions {
   const layoutManager = useLayoutManager();
   const currentLayoutId = useCurrentLayoutSelector(selectedLayoutIdSelector);
-  const { setSelectedLayoutId } = useCurrentLayoutActions();
+  const { getCurrentLayoutState, setSelectedLayoutId } = useCurrentLayoutActions();
   const [confirm, confirmModal] = useConfirm();
 
   const onRenameLayout = useCallbackWithToast(
@@ -65,11 +65,11 @@ export function useLayoutActions({
       }
 
       const newLayout = await layoutManager.saveNewLayout(
-        personalLayoutCopy(item, `${item.name} copy`),
+        personalLayoutCopy(item, `${item.name} copy`, getCurrentLayoutState().selectedLayout),
       );
       await onSelectLayout(newLayout);
     },
-    [dispatch, layoutManager, onSelectLayout, state.selectedIds.length],
+    [dispatch, getCurrentLayoutState, layoutManager, onSelectLayout, state.selectedIds.length],
   );
 
   const onDeleteLayout = useCallbackWithToast(

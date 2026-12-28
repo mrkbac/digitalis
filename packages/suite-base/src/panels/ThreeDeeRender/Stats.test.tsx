@@ -26,7 +26,7 @@ vi.mock("./RendererContext", () => ({
     mocks.listeners.push(listener);
   },
 }));
-vi.mock("stats.js", () => ({
+vi.mock("three/examples/jsm/libs/stats.module.js", () => ({
   default: class {
     public dom = document.createElement("div");
     public static Panel = class {

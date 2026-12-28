@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { httpErrors } from "@digitalis/suite-base/i18n/en/httpErrors";
+
 import BrowserHttpReader from "./BrowserHttpReader";
 
 const FILE_URL = "https://example.com/example.mcap";
@@ -329,6 +331,22 @@ describe("BrowserHttpReader open errors", () => {
     const reader = new BrowserHttpReader("https://example.com/a.mcap", { credentials: "include" });
 
     await expect(reader.open()).rejects.toThrow(/^Couldn't read from https:\/\/example\.com\./);
+  });
+
+  it("quotes the browser's error as it is", async () => {
+    globalThis.fetch = vi.fn().mockRejectedValue(new TypeError(`Can't load "a" & <b>`));
+    const reader = new BrowserHttpReader("https://example.com/a.mcap");
+
+    await expect(reader.open()).rejects.toThrow(
+      `Cross-Origin-Resource-Policy. (Can't load "a" & <b>)`,
+    );
+  });
+
+  it("fills in every placeholder of the texts", () => {
+    const names = Object.values(httpErrors).flatMap((text) =>
+      [...text.matchAll(/\{\{(.*?)\}\}/g)].map((match) => match[1]),
+    );
+    expect(new Set(names)).toEqual(new Set(["origin", "appOrigin", "error"]));
   });
 
   it("passes other errors through without probing", async () => {

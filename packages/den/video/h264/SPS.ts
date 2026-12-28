@@ -281,8 +281,10 @@ export class SPS {
       this.frame_cropping_rect_bottom_offset = bitstream.ue_v();
       const leftPixelCrop = this.frame_cropping_rect_left_offset * subWidthC;
       const rightPixelCrop = this.frame_cropping_rect_right_offset * subWidthC;
-      const topPixelCrop = this.frame_cropping_rect_top_offset * subHeightC;
-      const bottomPixelCrop = this.frame_cropping_rect_bottom_offset * subHeightC;
+      // Interlaced video crops in rows of a field, which are two rows of the frame
+      const cropUnitY = subHeightC * (2 - this.frame_mbs_only_flag);
+      const topPixelCrop = this.frame_cropping_rect_top_offset * cropUnitY;
+      const bottomPixelCrop = this.frame_cropping_rect_bottom_offset * cropUnitY;
       this.cropRect = {
         x: leftPixelCrop,
         y: topPixelCrop,

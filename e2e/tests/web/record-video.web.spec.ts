@@ -41,6 +41,7 @@ test("records the layout and a single panel as videos", { tag: "@regression" }, 
   // Two recordings, encoded in software
   test.setTimeout(60_000);
   await page.goto("/");
+  await loadFiles({ mainWindow: page, filenames: "three-panels-layout.json" });
   await loadFiles({ mainWindow: page, filenames: "example-2.mcap" });
   const button = page.getByTestId("record-video-button");
   await expect(button).toBeEnabled();

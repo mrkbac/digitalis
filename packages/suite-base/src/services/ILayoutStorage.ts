@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutID, LayoutState } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 
 // We use "brand" tags to prevent confusion between string types with distinct meanings
@@ -93,6 +93,16 @@ export function layoutPermissionIsShared(
   return permission !== "CREATOR_WRITE";
 }
 
+/** The data of `layout`: what an automatic layout shows is only in the selected layout's state. */
+export function layoutDataToCopy(
+  layout: Layout,
+  selected: LayoutState["selectedLayout"],
+): LayoutData {
+  const shown =
+    selected?.id === layout.id && selected.isAutomatic === true ? selected.data : undefined;
+  return shown ?? layout.working?.data ?? layout.baseline.data;
+}
+
 /**
  * What saveNewLayout needs to copy `layout` as a personal layout named `name`. Every copy goes
  * through here so a copy keeps a layout's script approval requirement (see Layout.untrusted).
@@ -100,10 +110,11 @@ export function layoutPermissionIsShared(
 export function personalLayoutCopy(
   layout: Layout,
   name: string,
+  selected?: LayoutState["selectedLayout"],
 ): { name: string; data: LayoutData; permission: "CREATOR_WRITE"; untrusted?: boolean } {
   return {
     name,
-    data: layout.working?.data ?? layout.baseline.data,
+    data: layoutDataToCopy(layout, selected),
     permission: "CREATOR_WRITE",
     ...(layout.untrusted && { untrusted: true }),
   };

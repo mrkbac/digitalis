@@ -44,11 +44,23 @@ async function readElapsed(page: Page): Promise<[number, number]> {
   return [current, duration];
 }
 
-/** Opens the connection and subscribes the Raw Messages panel to the test topic. */
+/** Opens the connection with a Raw Messages panel for the test topic. */
 async function connect(page: Page): Promise<void> {
-  await page.goto(`/?ds=foxglove-websocket&ds.url=${encodeURIComponent(proxy.url)}`);
+  await page.route("**/raw-layout.json", async (route) => {
+    await route.fulfill({
+      json: {
+        configById: { "RawMessages!a": { topicPath: TEST_TOPIC } },
+        layout: { panels: ["RawMessages!a"] },
+        globalVariables: {},
+        userNodes: {},
+        playbackConfig: { speed: 1 },
+      },
+    });
+  });
+  const layoutUrl = encodeURIComponent("http://localhost:8080/raw-layout.json");
+  const url = encodeURIComponent(proxy.url);
+  await page.goto(`/?layoutUrl=${layoutUrl}&ds=foxglove-websocket&ds.url=${url}`);
   await expect(statusPill(page)).toHaveAttribute("aria-label", "Live");
-  await page.getByPlaceholder("/some/topic.msgs[0].field").fill(TEST_TOPIC);
   await expect(page.getByText(/^test\.Counter @/)).toBeVisible();
 }
 
@@ -61,7 +73,7 @@ const TOGGLE_BUDGET_MS = 500;
  */
 async function togglePlaybackMs(page: Page): Promise<number> {
   return await page.getByTestId("play-button").evaluate(
-    async (button) =>
+    async (button: HTMLElement) =>
       await new Promise<number>((resolve) => {
         const before = button.title;
         const start = performance.now();
