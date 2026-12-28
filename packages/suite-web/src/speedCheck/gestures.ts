@@ -4,7 +4,8 @@ import { SCRIPTED_POINTER_ID } from "./measure";
 import { Gesture } from "./steps";
 
 const TARGETS: Record<Exclude<Gesture, "scrub">, string> = {
-  orbit: "canvas",
+  // The scene, not the map underneath
+  orbit: "canvas:not(.maplibregl-canvas)",
   "plot-drag": '[data-testid="vertical-bar-wrapper"] canvas',
   "map-drag": "canvas.maplibregl-canvas",
 };

@@ -70,6 +70,11 @@ function buildName(): string {
   return src.slice(src.lastIndexOf("/") + 1);
 }
 
+function stepsToRun(): Step[] {
+  const only = new URLSearchParams(window.location.search).get("speed-check-steps")?.split(",");
+  return STEPS.filter((step) => only?.includes(step.id) ?? true);
+}
+
 /** The display's refresh rate, from the step that reached the highest one. */
 function displayHz(report: Report): number {
   return Math.max(...report.steps.map((step) => step.frames?.hz ?? 0));
@@ -79,6 +84,7 @@ function displayHz(report: Report): number {
 function SpeedCheck(): React.JSX.Element {
   const [phase, setPhase] = useState<Phase>({ kind: "start" });
   const [isCopied, setIsCopied] = useState(false);
+  const [stepCount] = useState(() => stepsToRun().length);
   // Opening the recording replaces the pipeline while run() waits for it
   const latestGetPipeline = useLatest(useMessagePipelineGetter());
   const getPipeline = () => latestGetPipeline.current();
@@ -151,6 +157,9 @@ function SpeedCheck(): React.JSX.Element {
         }
       });
       drag?.end();
+      if (step.gesture === "orbit" && result.gpu.drawnPerSec === 0) {
+        throw new Error("The view did not turn");
+      }
       const timeAfter = activeData()?.currentTime;
       const seconds = (performance.now() - startedAt) / 1000;
       return {
@@ -196,8 +205,7 @@ function SpeedCheck(): React.JSX.Element {
       sidebarActions.left.setOpen(false);
       sidebarActions.right.setOpen(false);
 
-      const only = new URLSearchParams(window.location.search).get("speed-check-steps")?.split(",");
-      const steps = STEPS.filter((step) => only?.includes(step.id) ?? true);
+      const steps = stepsToRun();
       const reports: StepReport[] = [];
       for (const [i, step] of steps.entries()) {
         setPhase({ kind: "running", text: `${i + 1} of ${steps.length}: ${step.label}` });
@@ -232,9 +240,9 @@ function SpeedCheck(): React.JSX.Element {
         {phase.kind === "start" && (
           <>
             <Typography>
-              Plays a sample recording in {STEPS.length} short steps and measures how smoothly this
-              device draws them. It takes about three minutes. Leave the screen on and do not touch
-              it until it is done.
+              Plays a sample recording in {stepCount} short steps and measures how smoothly this
+              device draws them. It takes about {stepCount > 5 ? "three minutes" : "one minute"}.
+              Leave the screen on and do not touch it until it is done.
             </Typography>
             <Typography>
               The recording is 309 MB: use Wi-Fi. A second run does not download it again.

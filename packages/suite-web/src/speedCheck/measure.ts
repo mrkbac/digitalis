@@ -223,13 +223,14 @@ export function installCounters(): void {
   watchWorkerCalls(MessagePort.prototype);
 
   // The steps send their own pointer events, and the browser knows no such pointer to capture
-  // oxlint-disable-next-line typescript/unbound-method -- called with its element below
-  const setPointerCapture = Element.prototype.setPointerCapture;
-  Element.prototype.setPointerCapture = function (pointerId) {
-    if (pointerId !== SCRIPTED_POINTER_ID) {
-      setPointerCapture.call(this, pointerId);
-    }
-  };
+  for (const name of ["setPointerCapture", "releasePointerCapture"] as const) {
+    const original = Element.prototype[name];
+    Element.prototype[name] = function (pointerId) {
+      if (pointerId !== SCRIPTED_POINTER_ID) {
+        original.call(this, pointerId);
+      }
+    };
+  }
 }
 
 export const SCRIPTED_POINTER_ID = 9001;
