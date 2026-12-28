@@ -84,13 +84,18 @@ export function DirectTopicStatsUpdater({
     });
   }, [latestFrequenciesByTopic, latestIsStaticSource, latestStats]);
 
-  // Update when new "data-topic" nodes are added, to support virtualized lists and filtering.
+  // Update when "data-topic" nodes are added, or rows are reused for another topic, to support
+  // virtualized lists and filtering.
   useEffect(() => {
     if (!rootRef.current?.parentElement) {
       return;
     }
     const observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
+        if (mutation.type === "attributes") {
+          updateStats();
+          return;
+        }
         for (const node of mutation.addedNodes) {
           // updateStats() triggers mutations of text nodes, so only update if HTMLElements are added to avoid infinite loops
           if (node instanceof HTMLElement && node.querySelector("[data-topic]")) {
@@ -101,6 +106,7 @@ export function DirectTopicStatsUpdater({
       }
     });
     observer.observe(rootRef.current.parentElement, {
+      attributeFilter: ["data-topic"],
       childList: true,
       subtree: true,
     });

@@ -81,15 +81,14 @@ export class H264 {
       codedHeight: sps.picHeight,
     };
 
-    // If the aspect ratio is specified, use it to calculate the display aspect ratio
-    const aspectWidth = sps.sar_width ?? 0;
-    const aspectHeight = sps.sar_height ?? 0;
-    if (aspectWidth > 1 || aspectHeight > 1) {
-      // The Sample Aspect Ratio (SAR) is the ratio of the width to the height of an individual
-      // pixel. Display Aspect Ratio (DAR) is the ratio of the width to the height of the video as
-      // it should be displayed
-      config.displayAspectWidth = Math.round(sps.picWidth * (aspectWidth / aspectHeight));
-      config.displayAspectHeight = sps.picHeight;
+    // Display size of non-square pixels. It describes the visible picture, so the padding that
+    // rounds the coded size up to whole macroblocks (1080 -> 1088 rows) must not count. A zero
+    // width or height means the aspect ratio is unspecified.
+    const { cropRect, sar_width: sarWidth = 0, sar_height: sarHeight = 0 } = sps;
+    if (sarWidth > 0 && sarHeight > 0 && sarWidth !== sarHeight) {
+      // The decoder rejects a size of 0
+      config.displayAspectWidth = Math.max(1, Math.round(cropRect.width * (sarWidth / sarHeight)));
+      config.displayAspectHeight = cropRect.height;
     }
 
     return config;

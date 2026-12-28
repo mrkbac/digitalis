@@ -269,7 +269,7 @@ export function useLogMessages(topics: readonly string[]): {
   // Bumped by retry() to resubscribe the failed topics
   const [retryCount, setRetryCount] = useState(0);
 
-  // Active range subscriptions, keyed by topic. Reset when the player changes.
+  // Active range subscriptions, keyed by topic. Reset when the player or the compared side changes.
   const subsRef = useRef(new Map<string, () => void>());
   const accumulatedRef = useRef(new RangeAccumulator());
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -357,7 +357,8 @@ export function useLogMessages(topics: readonly string[]): {
     // playerId: resubscribe after the reset effect below cleared everything
   }, [topics, ready, subscribeMessageRange, playerId, retryCount]);
 
-  // A new player invalidates everything loaded so far
+  // A new player, or the other side of a comparison (which has its own subscribeMessageRange),
+  // invalidates everything loaded so far
   useEffect(() => {
     const subs = subsRef.current;
     const acc = accumulatedRef.current;
@@ -376,7 +377,7 @@ export function useLogMessages(topics: readonly string[]): {
       setLoadingTopics(new Set());
       setErrorByTopic({});
     };
-  }, [playerId]);
+  }, [playerId, subscribeMessageRange]);
 
   const retry = useCallback(() => {
     const subs = subsRef.current;

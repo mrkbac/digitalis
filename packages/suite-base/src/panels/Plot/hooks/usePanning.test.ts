@@ -29,6 +29,10 @@ function pointer(
 describe("usePanning", () => {
   function setup({ withCanvas = true, withCoordinator = true } = {}) {
     const canvasDiv = withCanvas ? document.createElement("div") : null;
+    if (canvasDiv) {
+      // Only an element in the document can capture the pointer
+      document.body.append(canvasDiv);
+    }
     const addInteractionEvent = vi.fn();
     const pinch = vi.fn();
     const coordinator = withCoordinator

@@ -12,6 +12,7 @@ import * as THREE from "three/webgpu";
 import { SettingsTreeAction } from "@digitalis/suite";
 import {
   createGeometry,
+  createPointBuffers,
   PointsRenderable,
   DECAY_HISTORY_LIMITS,
   DECAY_LIMITED,
@@ -30,7 +31,7 @@ import {
 import type { MessageEvent, RosObject, RosValue } from "@digitalis/suite-base/players/types";
 import { emptyPose } from "@digitalis/suite-base/util/Pose";
 
-import { getColorConverter } from "./colorMode";
+import { getColorConverter, typicalRange } from "./colorMode";
 import type { DynamicBufferGeometry } from "../DynamicBufferGeometry";
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, ChildUserData, Renderable } from "../Renderable";
@@ -129,7 +130,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
         laserScan: userData.latestLaserScan,
         originalMessage: userData.latestOriginalMessage,
       },
-      geometry,
+      createPointBuffers(topic, geometry),
     );
 
     this.#latest = {
@@ -558,6 +559,14 @@ function decodeLaserScan(
         minColorValue = Math.min(minColorValue, colorValue!);
         maxColorValue = Math.max(maxColorValue, colorValue!);
       }
+    }
+    // With one end set, the typical range could lie on the wrong side of it
+    if (
+      colorField === "intensity" &&
+      settings.minValue == undefined &&
+      settings.maxValue == undefined
+    ) {
+      [minColorValue, maxColorValue] = typicalRange(intensities) ?? [minColorValue, maxColorValue];
     }
     minColorValue = settings.minValue ?? minColorValue;
     maxColorValue = settings.maxValue ?? maxColorValue;

@@ -1,8 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Vitest reads `@jest-environment jsdom` docblocks; knip maps them to this package
-  // tslib: helpers for `importHelpers` in @lichtblick/tsconfig
-  "ignoreDependencies": ["jest-environment-jsdom", "tslib"],
+  "ignoreDependencies": ["jest-environment-jsdom"],
   // Exports only used in their own file are fine
   "ignoreExportsUsedInFile": true,
   "ignoreIssues": {
@@ -55,7 +54,7 @@
         // The vitest "docs" project: pre-renders the panel guide (pnpm docs:build)
         "src/**/*.build.tsx",
         "src/components/PanelDocs/staticDocs.setup.ts",
-        "src/test/mocks/{MockSvg.tsx,fileMock.ts}",
+        "src/test/mocks/fileMock.ts",
         // Monaco's TypeScript modules, aliased in rspack.ts
         "src/panels/UserScriptEditor/monacoTypescript{,Libs}.ts"
       ],
@@ -63,7 +62,6 @@
       "ignoreDependencies": [
         // ProvidePlugin
         "buffer",
-        "@svgr/webpack",
         "css-loader",
         "style-loader",
         // Loaded by `@tiptap/react/menus`; @tiptap/react lists it only as optional

@@ -255,7 +255,7 @@
     background: var(--action-hover);
   }
 
-  & tr[data-selected=true] {
+  & tr[data-expanded=true] {
     background: color-mix(in srgb, var(--info) 6%, transparent);
   }
 

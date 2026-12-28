@@ -254,7 +254,7 @@ test.describe("panel layout drag and drop", { tag: "@smoke" }, () => {
     await stackImageOn3D(page);
   });
 
-  /** Pixels of the default layout's blue grid in the 3D canvas, so frames are being drawn */
+  /** Pixels of the default layout's grid in the 3D canvas, so frames are being drawn */
   async function gridPixels(canvas: Locator): Promise<number> {
     const screenshot = await canvas.screenshot();
     return await canvas.page().evaluate(async (base64) => {
@@ -266,14 +266,23 @@ test.describe("panel layout drag and drop", { tag: "@smoke" }, () => {
       output.height = image.height;
       const context = output.getContext("2d")!;
       context.drawImage(image, 0, 0);
-      const { data } = context.getImageData(0, 0, output.width, output.height);
-      let blue = 0;
+      // The middle of the left half, clear of the buttons over the canvas
+      const { data } = context.getImageData(
+        Math.round(image.width * 0.1),
+        Math.round(image.height * 0.4),
+        Math.round(image.width * 0.4),
+        Math.round(image.height * 0.4),
+      );
+      const counts = new Array<number>(256).fill(0);
       for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 2] > 120 && data[i + 2] > data[i] + 60) {
-          blue++;
-        }
+        counts[data[i]]++;
       }
-      return blue;
+      // Whatever isn't the background, which covers the most
+      const background = counts.indexOf(Math.max(...counts));
+      return counts.reduce(
+        (sum, count, value) => (Math.abs(value - background) > 15 ? sum + count : sum),
+        0,
+      );
     }, screenshot.toString("base64"));
   }
 
@@ -341,6 +350,8 @@ test.describe("panel layout drag and drop", { tag: "@smoke" }, () => {
   });
 
   test("keeps the Plot canvas and cursor working after a hidden-tab resize", async ({ page }) => {
+    await loadFiles({ mainWindow: page, filenames: "three-panels-layout.json" });
+    await expect(page.locator('[data-panel-id="3D!a"]')).toBeVisible();
     await loadFiles({ mainWindow: page, filenames: "example-2.mcap" });
     await page.getByTestId("AddPanelButton").click();
     await page.getByTestId("panel-menu-item Plot").click();

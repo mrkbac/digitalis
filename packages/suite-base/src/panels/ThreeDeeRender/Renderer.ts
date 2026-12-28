@@ -40,7 +40,11 @@ import {
   HUDItem,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
 import { LayerErrors, Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
-import { DEFAULT_MESH_UP_AXIS } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
+import {
+  DEFAULT_DIRECTIONAL_LIGHT_INTENSITY,
+  DEFAULT_HEMISPHERE_LIGHT_INTENSITY,
+  DEFAULT_MESH_UP_AXIS,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
 import { ICameraHandler } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ICameraHandler";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { showHideAllValue } from "@digitalis/suite-base/panels/shared/topicList";
@@ -84,6 +88,7 @@ import {
 } from "./normalizeMessages";
 import { PlacementRecording, recordPlacement } from "./placement";
 import { CameraStateSettings } from "./renderables/CameraStateSettings";
+import type { FrameAxes } from "./renderables/FrameAxes";
 import { ImageMode } from "./renderables/ImageMode/ImageMode";
 import { MeasurementTool } from "./renderables/MeasurementTool";
 import { PublishClickTool } from "./renderables/PublishClickTool";
@@ -129,6 +134,10 @@ export type CustomLayerAction = {
 const MAX_SELECTIONS = 10;
 /** Longest wait between repaints while transform history batches arrive */
 const HISTORY_REPAINT_MS = 250;
+
+/** Faces turned away from the main light are shaded by how much of the ground they see */
+const SKY_LIGHT = 0xffffff;
+const GROUND_LIGHT = 0x6b7280;
 
 // NOTE: These do not use .convertSRGBToLinear() since background color is not
 // affected by gamma correction
@@ -199,22 +208,17 @@ const tempTransform = Transform.Identity();
 export function stopThreeAnimationLoop(gl: THREE.WebGPURenderer): () => void {
   const internals = gl as unknown as {
     _animation?: { start?: () => void; stop?: () => void } | null;
-    _nodes?: { nodeFrame?: { update?: () => void; frameId?: number } } | null;
   };
-  const { _animation: animation, _nodes: nodes } = internals;
-  const nodeFrame = nodes?.nodeFrame;
+  const { _animation: animation } = internals;
   // Private three API: if a three upgrade renames it, keep rendering with the loop running
-  if (animation?.stop == undefined || nodeFrame?.update == undefined) {
+  if (animation?.stop == undefined) {
     log.warn("three.js internals changed; its idle animation loop keeps running");
     return () => {};
   }
   animation.stop();
   animation.start = () => {};
   return () => {
-    nodeFrame.update?.();
-    // GPU timestamp queries are keyed by frame, as three's loop did
-    // Read-only in three's types; three's own loop writes it the same way
-    (gl.info as { frame: number }).frame = nodeFrame.frameId ?? gl.info.frame;
+    gl.updateFrame();
   };
 }
 
@@ -252,6 +256,9 @@ function settingsPathOf(object: THREE.Object3D): Path | undefined {
  */
 const FRAME_DRAW_BUDGET_MS = 4;
 const drawFrame = { time: -1, spentMs: 0 };
+/** The first view follows the topics that arrive this long after the first one, then stays. */
+const FIRST_VIEW_SETTLE_MS = 1000;
+const FIRST_VIEW_CHECK_MS = 100;
 /** The camera is at rest once it hasn't moved for this long: draw at full resolution again */
 const CAMERA_REST_MS = 150;
 
@@ -270,7 +277,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
   /** GPU milliseconds of the last measured frame (render + compute), when stats are enabled */
   public gpuTimeMs: number | undefined;
   #measuringGpu = false;
-  #framesSinceGpuMeasure = 0;
   /** Resolves once the GPU is ready to draw (or failed to start; see gpuError) */
   public readonly ready: Promise<void>;
   /** Why WebGPU could not start, if it couldn't (also emitted as `gpuUnsupported`) */
@@ -377,6 +383,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #animationFrame?: number;
   /** The view travels to a new place: what is drawn meanwhile. The config holds `to` already. */
   #cameraGlide?: { from: CameraState; to: CameraState; startTime: number | undefined };
+  /** Set while the camera may still move to fit the first data, see #frameFirstView. */
+  #firstView?: {
+    initial: CameraState;
+    state: CameraState;
+    /** The axis scale the view set last; another one is the user's. */
+    axisScale: number | undefined;
+    until: number;
+    nextCheck: number;
+  };
   /** Advances three's node frame; once per drawn frame (see stopThreeAnimationLoop) */
   #advanceNodeFrame = (): void => {};
   #historyRepaintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -408,6 +423,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     fetchAsset: BuiltinPanelExtensionContext["unstable_fetchAsset"];
     displayTemporaryError?: (message: string) => void;
     testOptions: TestOptions;
+    /** Nobody picked a camera view yet: choose one that fits the first data. */
+    framesFirstData?: boolean;
   }) {
     super();
     this.customCameraModels = args.customCameraModels;
@@ -446,8 +463,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
       stencil: true,
       // Fixed at creation; the panel recreates the renderer when this setting changes
       logarithmicDepthBuffer: config.scene.logDepth === true,
-      // GPU time per frame for the stats overlay; fixed at creation like logDepth
-      trackTimestamp: config.scene.enableStats === true,
     });
     this.ready = this.#initGpu();
     this.gl.autoClear = false;
@@ -480,14 +495,19 @@ export class Renderer extends EventEmitter<RendererEvents> {
     // them before render()); render() would walk the whole graph a second time
     this.#scene.matrixWorldAutoUpdate = false;
 
-    this.#dirLight = new THREE.DirectionalLight(0xffffff, Math.PI);
-    this.#dirLight.position.set(1, 1, 1);
+    this.#dirLight = new THREE.DirectionalLight(SKY_LIGHT, DEFAULT_DIRECTIONAL_LIGHT_INTENSITY);
+    // Mostly from above, so that the top, the lit and the shaded sides of a box all differ
+    this.#dirLight.position.set(0.6, 1, 1.8);
     this.#dirLight.layers.enableAll();
 
-    this.#headLight = new THREE.DirectionalLight(0xffffff, Math.PI);
+    this.#headLight = new THREE.DirectionalLight(SKY_LIGHT, DEFAULT_DIRECTIONAL_LIGHT_INTENSITY);
     this.#headLight.layers.enableAll();
 
-    this.#hemiLight = new THREE.HemisphereLight(0xffffff, 0xffffff, 0.5 * Math.PI);
+    this.#hemiLight = new THREE.HemisphereLight(
+      SKY_LIGHT,
+      GROUND_LIGHT,
+      DEFAULT_HEMISPHERE_LIGHT_INTENSITY,
+    );
     this.#hemiLight.layers.enableAll();
 
     this.#scene.add(this.#dirLight);
@@ -599,6 +619,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#canvas.ownerDocument.addEventListener("visibilitychange", this.#onVisibilityChange);
 
     this.setCameraState(config.cameraState);
+    if (args.framesFirstData === true) {
+      this.#firstView = {
+        initial: config.cameraState,
+        state: config.cameraState,
+        axisScale: undefined,
+        until: Infinity,
+        nextCheck: 0,
+      };
+    }
     this.sharedMap?.attach(this, this.#drawScene);
     this.animationFrame();
   }
@@ -693,21 +722,27 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   /**
-   * Reads back the GPU time of the frames drawn since the last readback (timestamps resolve a few
-   * frames late and cover every frame since) and averages it per frame.
+   * Draws a frame and measures its GPU time, unless the last measurement is still on its way: three
+   * reads it back when the next frame is drawn.
    */
-  async #measureGpuTime(): Promise<void> {
-    this.#measuringGpu = true;
-    const frames = this.#framesSinceGpuMeasure;
-    this.#framesSinceGpuMeasure = 0;
+  #drawTimed(draw: () => void): void {
+    if (this.#measuringGpu) {
+      draw();
+      return;
+    }
+    const timer = new THREE.GPUTimer(this.gl);
+    timer.begin();
     try {
-      const [render, compute] = await Promise.all([
-        this.gl.resolveTimestampsAsync("render"),
-        this.gl.resolveTimestampsAsync("compute"),
-      ]);
-      if (frames > 0 && (render != undefined || compute != undefined)) {
-        this.gpuTimeMs = ((render ?? 0) + (compute ?? 0)) / frames;
-      }
+      draw();
+    } finally {
+      void this.#readGpuTime(timer);
+    }
+  }
+
+  async #readGpuTime(timer: THREE.GPUTimer): Promise<void> {
+    this.#measuringGpu = true;
+    try {
+      this.gpuTimeMs = (await timer.end())?.delta ?? this.gpuTimeMs;
     } finally {
       this.#measuringGpu = false;
     }
@@ -1457,7 +1492,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   public updateSceneRenderSettings(): void {
     const mainLightMode = this.config.scene.mainLightMode ?? "fixed";
-    const dirIntensity = this.config.scene.directionalLightIntensity ?? Math.PI;
+    const dirIntensity =
+      this.config.scene.directionalLightIntensity ?? DEFAULT_DIRECTIONAL_LIGHT_INTENSITY;
 
     if (mainLightMode === "headlight") {
       if (this.#dirLight.parent != undefined) {
@@ -1476,7 +1512,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
       this.#dirLight.intensity = dirIntensity;
     }
 
-    this.#hemiLight.intensity = this.config.scene.hemisphereLightIntensity ?? 0.5 * Math.PI;
+    this.#hemiLight.intensity =
+      this.config.scene.hemisphereLightIntensity ?? DEFAULT_HEMISPHERE_LIGHT_INTENSITY;
   }
 
   /** Attach the headlight to the active camera each frame (Perspective vs Orthographic can swap). */
@@ -1547,12 +1584,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     return this.cameraHandler.getCameraDistance();
   }
 
-  /** Fit visible topic geometry, excluding map tiles, grids, and transform helpers. */
-  public zoomToData(): void {
-    const state = this.getCameraState();
-    if (!state) {
-      return;
-    }
+  /** Bounds of the visible topic geometry, excluding map tiles, grids, and transform helpers. */
+  #visibleDataBounds(): THREE.Box3 {
     const bounds = new THREE.Box3();
     const box = new THREE.Box3();
     const point = new THREE.Vector3();
@@ -1624,8 +1657,13 @@ export class Renderer extends EventEmitter<RendererEvents> {
         });
       }
     }
+    return bounds;
+  }
+
+  /** `state` moved and pointed so that the camera sees all of `bounds`. */
+  #cameraStateFor(bounds: THREE.Box3, state: CameraState): CameraState | undefined {
     if (bounds.isEmpty()) {
-      return;
+      return undefined;
     }
     const sphere = bounds.getBoundingSphere(new THREE.Sphere());
     const camera = this.cameraHandler.getActiveCamera();
@@ -1639,9 +1677,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
       ? radius / Math.sin(angle)
       : (2 * radius) / Math.min(1, aspect);
     if (!Number.isFinite(distance) || distance <= 0) {
-      return;
+      return undefined;
     }
-    const cameraState: CameraState = {
+    return {
       ...state,
       targetOffset: sphere.center.toArray(),
       distance,
@@ -1654,6 +1692,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
           : 2 * (state.near + Math.abs(sphere.center.z) + radius),
       ),
     };
+  }
+
+  /** Fit the data on screen (see #visibleDataBounds). */
+  public zoomToData(): void {
+    const state = this.getCameraState();
+    const cameraState = state && this.#cameraStateFor(this.#visibleDataBounds(), state);
+    if (!cameraState) {
+      return;
+    }
     this.updateConfig((draft) => {
       draft.cameraState = cameraState;
     });
@@ -1663,6 +1710,83 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.cameraHandler.commitPendingCameraState();
     this.glideCameraFrom(state);
     this.queueAnimationFrame();
+  }
+
+  /**
+   * The default view suits a vehicle in the open. While a view nobody picked yet shows its first
+   * data, move closer to something small, such as a robot arm. Never away: far points of a scan
+   * would make the robot tiny. The frame axes shrink with it, or they would cover what is small.
+   */
+  #frameFirstView(): void {
+    const view = this.#firstView;
+    if (!view) {
+      return;
+    }
+    const now = performance.now();
+    if (
+      now > view.until ||
+      // A synced camera belongs to other panels too
+      this.config.scene.syncCamera === true ||
+      !_.isEqual(this.config.cameraState, view.state)
+    ) {
+      this.#firstView = undefined;
+      return;
+    }
+    if (now < view.nextCheck) {
+      return;
+    }
+    let bounds = this.#visibleDataBounds();
+    if (bounds.isEmpty()) {
+      bounds = this.#frameBounds();
+    }
+    if (bounds.isEmpty()) {
+      return;
+    }
+    if (view.until === Infinity) {
+      view.until = now + FIRST_VIEW_SETTLE_MS;
+    }
+    view.nextCheck = now + FIRST_VIEW_CHECK_MS;
+    const fitted = this.#cameraStateFor(bounds, view.initial);
+    const cameraState = fitted && fitted.distance < view.initial.distance ? fitted : view.initial;
+    if (_.isEqual(cameraState, view.state)) {
+      return;
+    }
+    view.state = cameraState;
+    // Less than the view, to stay visible next to something small
+    const scalesAxes = this.config.scene.transforms?.axisScale === view.axisScale;
+    const axisScale = _.round(Math.sqrt(cameraState.distance / view.initial.distance), 2);
+    this.updateConfig(
+      (draft) => {
+        draft.cameraState = cameraState;
+        if (scalesAxes) {
+          (draft.scene.transforms ??= {}).axisScale = axisScale;
+        }
+      },
+      { isAutomatic: true },
+    );
+    if (scalesAxes) {
+      view.axisScale = axisScale;
+      this.#frameAxes()?.setAxisScale(axisScale);
+    }
+    this.setCameraState(cameraState);
+    this.queueAnimationFrame();
+  }
+
+  #frameAxes(): FrameAxes | undefined {
+    // FrameAxes.extensionId; a type-only import keeps the scene extensions out of this module
+    return this.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes | undefined;
+  }
+
+  /** Bounds of the origins of the visible frames. */
+  #frameBounds(): THREE.Box3 {
+    const bounds = new THREE.Box3();
+    for (const axis of this.#frameAxes()?.renderables.values() ?? []) {
+      if (axis.visible) {
+        axis.updateWorldMatrix(true, false);
+        bounds.expandByPoint(new THREE.Vector3().setFromMatrixPosition(axis.matrixWorld));
+      }
+    }
+    return bounds;
   }
 
   /**
@@ -2134,6 +2258,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       try {
         this.#stepCameraGlide(time ?? performance.now());
         if (this.#frameHandler(this.currentTime)) {
+          this.#frameFirstView();
           this.#measureMotionFrame(interval);
         }
       } finally {
@@ -2217,23 +2342,23 @@ export class Renderer extends EventEmitter<RendererEvents> {
     if (draw) {
       // Only the draw's own cost shrinks with the resolution, not the scene updates before it
       this.#sceneDrawStart = performance.now();
-      if (this.sharedMap) {
-        this.sharedMap.render(renderFrameId, fixedFrameId);
+      const drawFrameScene = () => {
+        if (this.sharedMap) {
+          this.sharedMap.render(renderFrameId, fixedFrameId);
+        } else {
+          this.#drawScene();
+        }
+      };
+      if (this.config.scene.enableStats === true) {
+        this.#drawTimed(drawFrameScene);
       } else {
-        this.#drawScene();
+        drawFrameScene();
       }
     }
 
     this.#disposeReplaced();
 
     this.emit("endFrame", currentTime, this);
-    if (draw && this.config.scene.enableStats === true) {
-      this.#framesSinceGpuMeasure++;
-      if (!this.#measuringGpu) {
-        void this.#measureGpuTime();
-      }
-    }
-
     this.gl.info.reset();
     return draw;
   };
@@ -2361,6 +2486,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   #onCameraMove = (): void => {
+    this.#firstView = undefined;
     this.#cameraGlide = undefined;
     if (this.#motionResolution.move()) {
       this.#applyPixelRatio();

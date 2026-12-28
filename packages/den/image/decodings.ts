@@ -15,28 +15,53 @@
 //   You may not use this file except in compliance with the License.
 
 /**
+ * What a chroma sample (0..255, centered on 128) adds to or subtracts from the luma value.
  * Adapted from:
  * https://github.com/ros2/rviz/blob/e8838720e57b56cc0d50e05b00b28bee3c5dc9ee/rviz_default_plugins/src/rviz_default_plugins/displays/image/ros_image_texture.cpp#L332
  */
-function yuvToRGBA8(
-  y1: number,
-  u: number,
-  y2: number,
-  v: number,
-  c: number,
+const chromaTable = (factor: number) =>
+  Int16Array.from({ length: 256 }, (_v, i) => Math.trunc((factor * (i - 128)) / 1000));
+const V_TO_RED = chromaTable(1403);
+const U_TO_GREEN = chromaTable(344);
+const V_TO_GREEN = chromaTable(714);
+const U_TO_BLUE = chromaTable(1770);
+
+/** Decodes 4:2:2 images: 4 bytes hold 2 pixels, `offsets` tells where each sample sits in them. */
+function decodeYUV422(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  step: number,
+  offsets: { y1: number; u: number; y2: number; v: number },
   output: Uint8ClampedArray,
 ): void {
-  // rgba
-  output[c] = y1 + Math.trunc((1403 * v) / 1000);
-  output[c + 1] = y1 - Math.trunc((344 * u) / 1000) - Math.trunc((714 * v) / 1000);
-  output[c + 2] = y1 + Math.trunc((1770 * u) / 1000);
-  output[c + 3] = 255;
+  const { y1: y1Offset, u: uOffset, y2: y2Offset, v: vOffset } = offsets;
+  for (let row = 0; row < height; row++) {
+    let inIdx = row * step;
+    let outIdx = row * width * 4;
+    for (let col = 0; col < width; col += 2) {
+      const y1 = data[inIdx + y1Offset]!;
+      const u = data[inIdx + uOffset]!;
+      const y2 = data[inIdx + y2Offset]!;
+      const v = data[inIdx + vOffset]!;
+      const red = V_TO_RED[v]!;
+      const green = U_TO_GREEN[u]! + V_TO_GREEN[v]!;
+      const blue = U_TO_BLUE[u]!;
 
-  // rgba
-  output[c + 4] = y2 + Math.trunc((1403 * v) / 1000);
-  output[c + 5] = y2 - Math.trunc((344 * u) / 1000) - Math.trunc((714 * v) / 1000);
-  output[c + 6] = y2 + Math.trunc((1770 * u) / 1000);
-  output[c + 7] = 255;
+      output[outIdx] = y1 + red;
+      output[outIdx + 1] = y1 - green;
+      output[outIdx + 2] = y1 + blue;
+      output[outIdx + 3] = 255;
+
+      output[outIdx + 4] = y2 + red;
+      output[outIdx + 5] = y2 - green;
+      output[outIdx + 6] = y2 + blue;
+      output[outIdx + 7] = 255;
+
+      inIdx += 4;
+      outIdx += 8;
+    }
+  }
 }
 
 export function decodeUYVY(
@@ -49,21 +74,7 @@ export function decodeUYVY(
   if (step < width * 2) {
     throw new Error(`UYVY image row step (${step}) must be at least 2*width (${width * 2})`);
   }
-  let outIdx = 0;
-
-  // populate 2 pixels at a time
-  for (let row = 0; row < height; row++) {
-    const rowStart = row * step;
-    for (let col = 0; col < width; col += 2) {
-      const off = rowStart + col * 2;
-      const u = uyvy[off]! - 128;
-      const y1 = uyvy[off + 1]!;
-      const v = uyvy[off + 2]! - 128;
-      const y2 = uyvy[off + 3]!;
-      yuvToRGBA8(y1, u, y2, v, outIdx, output);
-      outIdx += 8;
-    }
-  }
+  decodeYUV422(uyvy, width, height, step, { u: 0, y1: 1, v: 2, y2: 3 }, output);
 }
 
 export function decodeYUYV(
@@ -76,21 +87,7 @@ export function decodeYUYV(
   if (step < width * 2) {
     throw new Error(`YUYV image row step (${step}) must be at least 2*width (${width * 2})`);
   }
-  let outIdx = 0;
-
-  // populate 2 pixels at a time
-  for (let row = 0; row < height; row++) {
-    const rowStart = row * step;
-    for (let col = 0; col < width; col += 2) {
-      const off = rowStart + col * 2;
-      const y1 = yuyv[off]!;
-      const u = yuyv[off + 1]! - 128;
-      const y2 = yuyv[off + 2]!;
-      const v = yuyv[off + 3]! - 128;
-      yuvToRGBA8(y1, u, y2, v, outIdx, output);
-      outIdx += 8;
-    }
-  }
+  decodeYUV422(yuyv, width, height, step, { y1: 0, u: 1, y2: 2, v: 3 }, output);
 }
 
 /**
@@ -136,11 +133,11 @@ export function decodeYUV420(
     for (let col = 0; col < width; col++) {
       const chromaOff = chromaRow + (col >> 1) * chromaPixelStride;
       const y = data[yRow + col]!;
-      const u = data[uStart + chromaOff]! - 128;
-      const v = data[vStart + chromaOff]! - 128;
-      output[outIdx++] = y + Math.trunc((1403 * v) / 1000);
-      output[outIdx++] = y - Math.trunc((344 * u) / 1000) - Math.trunc((714 * v) / 1000);
-      output[outIdx++] = y + Math.trunc((1770 * u) / 1000);
+      const u = data[uStart + chromaOff]!;
+      const v = data[vStart + chromaOff]!;
+      output[outIdx++] = y + V_TO_RED[v]!;
+      output[outIdx++] = y - U_TO_GREEN[u]! - V_TO_GREEN[v]!;
+      output[outIdx++] = y + U_TO_BLUE[u]!;
       output[outIdx++] = 255;
     }
   }
@@ -184,22 +181,13 @@ export function decodeRGBA8(
   if (step < width * 4) {
     throw new Error(`RGBA8 image row step (${step}) must be at least 4*width (${width * 4})`);
   }
-  let outIdx = 0;
-
-  for (let row = 0; row < height; row++) {
-    const rowStart = row * step;
-    for (let col = 0; col < width; col++) {
-      const inIdx = rowStart + col * 4;
-      const r = rgba[inIdx]!;
-      const g = rgba[inIdx + 1]!;
-      const b = rgba[inIdx + 2]!;
-      const a = rgba[inIdx + 3]!;
-
-      output[outIdx++] = r;
-      output[outIdx++] = g;
-      output[outIdx++] = b;
-      output[outIdx++] = a;
-    }
+  // Rows missing from `rgba` stay blank and rows beyond `output` are dropped: set() would throw
+  const rowBytes = width * 4;
+  for (let row = 0; row < height && row * rowBytes < output.length; row++) {
+    const inStart = row * step;
+    const outStart = row * rowBytes;
+    const count = Math.min(rowBytes, output.length - outStart);
+    output.set(rgba.subarray(inStart, inStart + count), outStart);
   }
 }
 
@@ -368,42 +356,47 @@ export function decodeMono16(
   if (maxValue === minValue) {
     maxValue = minValue + 1;
   }
-  const converter = options?.colorConverter;
+  const converter =
+    options?.colorConverter ??
+    ((value: number) => {
+      const level = (value - minValue) / (maxValue - minValue);
+      return { r: level, g: level, b: level };
+    });
+
+  // Convert each distinct value once instead of per pixel. A color is never 0 here (alpha is 255),
+  // so 0 marks the values not seen yet.
+  const colors = new Uint32Array(65536);
+  const rgba = new Uint8ClampedArray([0, 0, 0, 255]);
+  const packedRgba = new Uint32Array(rgba.buffer);
+  const pixels = new Uint32Array(output.buffer, output.byteOffset, output.length >> 2);
 
   let outIdx = 0;
   for (let row = 0; row < height; row++) {
     const rowStart = row * step;
     for (let col = 0; col < width; col++) {
-      let val = view.getUint16(rowStart + col * 2, !is_bigendian);
-
-      if (converter) {
-        const { r, g, b } = converter(val);
-
-        output[outIdx++] = r * 255;
-        output[outIdx++] = g * 255;
-        output[outIdx++] = b * 255;
-      } else {
-        // 0 - 1.0
-        val = (val - minValue) / (maxValue - minValue);
-        val *= 255;
-
-        output[outIdx++] = val;
-        output[outIdx++] = val;
-        output[outIdx++] = val;
+      const value = view.getUint16(rowStart + col * 2, !is_bigendian);
+      let color = colors[value]!;
+      if (color === 0) {
+        const { r, g, b } = converter(value);
+        rgba[0] = r * 255;
+        rgba[1] = g * 255;
+        rgba[2] = b * 255;
+        color = colors[value] = packedRgba[0]!;
       }
-      output[outIdx++] = 255;
+      pixels[outIdx++] = color;
     }
   }
 }
 
-// Specialize the Bayer decode function to a certain encoding. For performance reasons, we use
-// new Function() -- this is about 20% faster than a switch statement and .bind().
-function makeSpecializedDecodeBayer(
-  tl: string,
-  tr: string,
-  bl: string,
-  br: string,
-): (
+/** A pixel of the 2x2 Bayer tile: top left, top right, bottom left or bottom right */
+type BayerTilePixel = "tl" | "tr" | "bl" | "br";
+
+function makeBayerDecoder(tile: {
+  r: BayerTilePixel;
+  g0: BayerTilePixel;
+  g1: BayerTilePixel;
+  b: BayerTilePixel;
+}): (
   data: Uint8Array,
   width: number,
   height: number,
@@ -424,59 +417,53 @@ function makeSpecializedDecodeBayer(
   //
   // We'll do something much simpler.  For each group of 2x2, we're replicate the R and B values for all pixels.
   // For the two row, we'll replicate G0 for the green channels, and replicate G1 for the bottom row.
-  // eslint-disable-next-line no-new-func, @typescript-eslint/no-implied-eval
-  return new Function(
-    "data",
-    "width",
-    "height",
-    "step",
-    "output",
-    /* js */ `
-  if (step < width) {
-    throw new Error(\`Bayer image row step (\${step}) must be at least width (\${width})\`);
-  }
-  for (let i = 0; i < height / 2; i++) {
-    let inIdx = i * 2 * step;
-    let outTopIdx = i * 2 * width * 4; // Addresses top row
-    let outBottomIdx = (i * 2 + 1) * width * 4; // Addresses bottom row
-    for (let j = 0; j < width / 2; j++) {
-      const tl = data[inIdx++];
-      const tr = data[inIdx++];
-      const bl = data[inIdx + step - 2];
-      const br = data[inIdx + step - 1];
-
-      const ${tl} = tl;
-      const ${tr} = tr;
-      const ${bl} = bl;
-      const ${br} = br;
-
-      // Top row
-      output[outTopIdx++] = r;
-      output[outTopIdx++] = g0;
-      output[outTopIdx++] = b;
-      output[outTopIdx++] = 255;
-
-      output[outTopIdx++] = r;
-      output[outTopIdx++] = g0;
-      output[outTopIdx++] = b;
-      output[outTopIdx++] = 255;
-
-      // Bottom row
-      output[outBottomIdx++] = r;
-      output[outBottomIdx++] = g1;
-      output[outBottomIdx++] = b;
-      output[outBottomIdx++] = 255;
-
-      output[outBottomIdx++] = r;
-      output[outBottomIdx++] = g1;
-      output[outBottomIdx++] = b;
-      output[outBottomIdx++] = 255;
+  return (data, width, height, step, output) => {
+    if (step < width) {
+      throw new Error(`Bayer image row step (${step}) must be at least width (${width})`);
     }
-  }`,
-  ) as ReturnType<typeof makeSpecializedDecodeBayer>;
+    const offsets = { tl: 0, tr: 1, bl: step, br: step + 1 };
+    const rOffset = offsets[tile.r];
+    const g0Offset = offsets[tile.g0];
+    const g1Offset = offsets[tile.g1];
+    const bOffset = offsets[tile.b];
+
+    for (let row = 0; row < height; row += 2) {
+      let inIdx = row * step;
+      let topIdx = row * width * 4;
+      let bottomIdx = topIdx + width * 4;
+      for (let col = 0; col < width; col += 2) {
+        const r = data[inIdx + rOffset]!;
+        const g0 = data[inIdx + g0Offset]!;
+        const g1 = data[inIdx + g1Offset]!;
+        const b = data[inIdx + bOffset]!;
+
+        output[topIdx] = r;
+        output[topIdx + 1] = g0;
+        output[topIdx + 2] = b;
+        output[topIdx + 3] = 255;
+        output[topIdx + 4] = r;
+        output[topIdx + 5] = g0;
+        output[topIdx + 6] = b;
+        output[topIdx + 7] = 255;
+
+        output[bottomIdx] = r;
+        output[bottomIdx + 1] = g1;
+        output[bottomIdx + 2] = b;
+        output[bottomIdx + 3] = 255;
+        output[bottomIdx + 4] = r;
+        output[bottomIdx + 5] = g1;
+        output[bottomIdx + 6] = b;
+        output[bottomIdx + 7] = 255;
+
+        inIdx += 2;
+        topIdx += 8;
+        bottomIdx += 8;
+      }
+    }
+  };
 }
 
-export const decodeBayerRGGB8 = makeSpecializedDecodeBayer("r", "g0", "g1", "b");
-export const decodeBayerBGGR8 = makeSpecializedDecodeBayer("b", "g0", "g1", "r");
-export const decodeBayerGBRG8 = makeSpecializedDecodeBayer("g0", "b", "r", "g1");
-export const decodeBayerGRBG8 = makeSpecializedDecodeBayer("g0", "r", "b", "g1");
+export const decodeBayerRGGB8 = makeBayerDecoder({ r: "tl", g0: "tr", g1: "bl", b: "br" });
+export const decodeBayerBGGR8 = makeBayerDecoder({ b: "tl", g0: "tr", g1: "bl", r: "br" });
+export const decodeBayerGBRG8 = makeBayerDecoder({ g0: "tl", b: "tr", r: "bl", g1: "br" });
+export const decodeBayerGRBG8 = makeBayerDecoder({ g0: "tl", r: "tr", b: "bl", g1: "br" });

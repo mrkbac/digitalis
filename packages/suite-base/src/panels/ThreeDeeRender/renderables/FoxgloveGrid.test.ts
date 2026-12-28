@@ -255,6 +255,8 @@ describe("FoxgloveGrid", () => {
     expect(uniforms.colorSource.value).toBe(2); // turbo
     update("colorMap", "rainbow");
     expect(uniforms.colorSource.value).toBe(3);
+    update("colorMap", "viridis");
+    expect(uniforms.colorSource.value).toBe(4);
     update("colorMode", "gradient");
     expect(uniforms.colorSource.value).toBe(1);
     update("colorMode", "flat");

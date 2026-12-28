@@ -2,8 +2,6 @@
   "extends": "../tsconfig.base.json",
   "include": ["*.ts"],
   "compilerOptions": {
-    "module": "preserve",
-    "types": ["node"],
-    "noEmit": true
+    "types": ["node"]
   }
 }

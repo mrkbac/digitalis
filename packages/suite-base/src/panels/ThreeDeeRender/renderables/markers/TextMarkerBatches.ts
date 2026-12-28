@@ -6,7 +6,8 @@ import { attribute, context, highpModelViewMatrix, mat4, vec4 } from "three/tsl"
 
 import { cellKey, isFinitePosition, setPickOnly } from "./MarkerBatches";
 import { RenderableTextViewFacing } from "./RenderableTextViewFacing";
-import { getLuminance, SRGBToLinear } from "../../color";
+import { roundLabelCorners } from "../../PickableLabelPool";
+import { DARK_LABEL_BACKGROUND, getLuminance, SRGBToLinear } from "../../color";
 
 const GLYPH_ATTRIBUTES = [
   "instanceBoxPosition",
@@ -21,6 +22,8 @@ type Batch = {
   mesh: THREE.Mesh<THREE.InstancedBufferGeometry, LabelNodeMaterial>;
   glyphs: THREE.InstancedInterleavedBuffer;
   origins: THREE.InstancedBufferAttribute;
+  /** Width and height of each glyph's label */
+  sizes: THREE.InstancedBufferAttribute;
   atlasVersion: number;
   scaleFactor: number;
   /** The labels' texts the glyphs were last laid out for, in batch order */
@@ -109,7 +112,7 @@ export class TextMarkerBatches extends THREE.Object3D {
         );
         this.#batches.set(key, batch);
       }
-      const { glyphs, origins, mesh } = batch;
+      const { glyphs, origins, sizes, mesh } = batch;
       const { fontManager, scaleFactor, atlasTexture } = this.#pool;
       const atlasChanged = batch.atlasVersion !== atlasTexture.version;
       if (atlasChanged || batch.scaleFactor !== scaleFactor) {
@@ -125,8 +128,11 @@ export class TextMarkerBatches extends THREE.Object3D {
           SRGBToLinear(color.b),
           1,
         );
-        const bg = getLuminance(color.r, color.g, color.b) < 0.5 ? 1 : 0;
-        mesh.material.setBackgroundColor(bg, bg, bg, 1);
+        const { r, g, b } =
+          getLuminance(color.r, color.g, color.b) < 0.5
+            ? { r: 1, g: 1, b: 1 }
+            : DARK_LABEL_BACKGROUND;
+        mesh.material.setBackgroundColor(r, g, b, 1);
       }
       const texts = markers.map((marker) => marker.userData.marker.text);
       const relayout =
@@ -150,10 +156,12 @@ export class TextMarkerBatches extends THREE.Object3D {
             array[i + 1]! -= height / 2;
             array[i + 2]! -= width / 2;
             array[i + 3]! -= height / 2;
+            sizes.setXY(i / 10, width, height);
           }
           offset = end;
         }
         glyphs.needsUpdate = true;
+        sizes.needsUpdate = true;
         batch.texts = texts;
       }
       batch.atlasVersion = atlasTexture.version;
@@ -202,6 +210,9 @@ export class TextMarkerBatches extends THREE.Object3D {
     const origins = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     origins.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute("labelOrigin", origins);
+    const sizes = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+    sizes.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("labelSize", sizes);
 
     const material = new LabelNodeMaterial({ atlasTexture: this.#pool.atlasTexture });
     material.setBillboard(true);
@@ -218,11 +229,14 @@ export class TextMarkerBatches extends THREE.Object3D {
         modelViewMatrix: highpModelViewMatrix.mul(translation),
       });
     }
+    const labelSize = attribute<"vec2">("labelSize", "vec2");
+    // The glyphs are laid out around their label's center
+    roundLabelCorners(material, { size: labelSize, corner: labelSize.mul(-0.5) });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.userData.picking = false;
     mesh.frustumCulled = false;
     this.add(mesh);
-    return { mesh, glyphs, origins, atlasVersion: -1, scaleFactor: Number.NaN, texts: [] };
+    return { mesh, glyphs, origins, sizes, atlasVersion: -1, scaleFactor: Number.NaN, texts: [] };
   }
 
   #dispose({ mesh }: Batch): void {

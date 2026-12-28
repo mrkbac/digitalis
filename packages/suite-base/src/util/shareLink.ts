@@ -6,6 +6,7 @@ import {
   readableHref,
   updateAppURLState,
 } from "@digitalis/suite-base/util/appURLState";
+import { base64Url } from "@digitalis/suite-base/util/base64Url";
 
 /** Fragment key of a layout embedded in a share link: `#layout=<deflate-raw, base64url>` */
 const LAYOUT_HASH_PREFIX = "layout=";
@@ -26,7 +27,7 @@ export async function encodeSharedLayout(data: unknown): Promise<string> {
     JSON.stringify(data) ?? "null",
     new CompressionStream("deflate-raw"),
   ).arrayBuffer();
-  return new Uint8Array(compressed).toBase64({ alphabet: "base64url", omitPadding: true });
+  return base64Url(new Uint8Array(compressed));
 }
 
 /** Reverses encodeSharedLayout, returning the layout's JSON text. */
