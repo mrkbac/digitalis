@@ -156,7 +156,7 @@ export class DepthCloud extends RasterPoints {
     const colorTexture =
       (this.#useImageColors ? this.#imageColorTexture : this.#depthColorTexture) ?? this.#white;
     this.#sourceTextures = [depthTexture, colorTexture];
-    const rayNode = storage(rays, "float", rays.count).toReadOnly();
+    const rayNode = storage(rays, "float").toReadOnly();
     const width = this.#width;
     const depthTexel = this.#depthTexel;
     const euclidean = this.#euclidean;
