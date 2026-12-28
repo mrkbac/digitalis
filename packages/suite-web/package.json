@@ -5,7 +5,9 @@
   "main": "./src/index.tsx",
   "dependencies": {
     "@ai-ecoverse/wasm-tailscale": "1.104.1-13",
+    "@digitalis/hooks": "workspace:*",
     "@digitalis/suite-base": "workspace:*",
+    "@foxglove/rostime": "1.1.3",
     "idb": "8.0.4"
   },
   "devDependencies": {

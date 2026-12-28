@@ -32,6 +32,20 @@ import LocalStorageAppConfiguration from "./services/LocalStorageAppConfiguratio
 const TailscaleDevices = lazy(async () => await import("./tailscale/TailscaleDevices"));
 const TailscaleMenu = lazy(async () => await import("./tailscale/TailscaleMenu"));
 
+const SpeedCheckAppBar = lazy(async () => ({
+  default: (await import("./speedCheck/SpeedCheck")).SpeedCheckAppBar,
+}));
+
+/** The app's bar plus the speed check, which needs the app's player and layouts */
+const isSpeedCheck = new URLSearchParams(window.location.search).has("speed-check");
+function SpeedCheckBar(): React.JSX.Element {
+  return (
+    <Suspense fallback={null}>
+      <SpeedCheckAppBar />
+    </Suspense>
+  );
+}
+
 const isDevelopment = process.env.NODE_ENV === "development";
 
 /** Configures browser services and keeps protocol callbacks inside the installed web app. */
@@ -110,6 +124,7 @@ export function WebRoot(props: { children: React.JSX.Element }): React.JSX.Eleme
       extensionLoaders={extensionLoaders}
       organizationApiUrl={APP_CONFIG.apiUrl}
       enableGlobalCss
+      AppBarComponent={isSpeedCheck ? SpeedCheckBar : undefined}
     >
       {props.children}
     </SharedRoot>

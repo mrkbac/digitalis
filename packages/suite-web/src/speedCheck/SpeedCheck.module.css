@@ -1,0 +1,47 @@
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overflow: auto;
+  background: var(--background-default);
+  color: var(--text-primary);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 32px 20px;
+}
+
+.banner {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  z-index: 10000;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  background: var(--background-menu);
+  color: var(--text-primary);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.results {
+  border-collapse: collapse;
+}
+
+.results td,
+.results th {
+  padding: 4px 8px 4px 0;
+  text-align: left;
+}
+
+.raw {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

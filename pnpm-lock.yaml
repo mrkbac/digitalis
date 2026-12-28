@@ -672,9 +672,15 @@ importers:
       '@ai-ecoverse/wasm-tailscale':
         specifier: 1.104.1-13
         version: 1.104.1-13
+      '@digitalis/hooks':
+        specifier: workspace:*
+        version: link:../hooks
       '@digitalis/suite-base':
         specifier: workspace:*
         version: link:../suite-base
+      '@foxglove/rostime':
+        specifier: 1.1.3
+        version: 1.1.3
       idb:
         specifier: 8.0.4
         version: 8.0.4
