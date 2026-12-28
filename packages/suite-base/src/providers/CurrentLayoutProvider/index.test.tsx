@@ -13,6 +13,10 @@ import { useEffect } from "react";
 import type { Mock } from "vitest";
 
 import { Condvar } from "@digitalis/den/async";
+import {
+  CurrentLayoutLocalStorageSyncAdapter,
+  flushPendingLayoutSave,
+} from "@digitalis/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
 import { PanelRemounter } from "@digitalis/suite-base/components/PanelRemounter";
 import {
   CurrentLayoutActions,
@@ -35,8 +39,12 @@ import {
   FAVORITES_TIMEOUT_MS,
   MAX_SUPPORTED_LAYOUT_VERSION,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { ILayoutManager, LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
+import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
 import {
   deleteLayoutHistory,
   loadLayoutHistory,
@@ -231,6 +239,7 @@ describe("CurrentLayoutProvider", () => {
           id: "example",
           data: expectedState,
           name: "Example layout",
+          isAutomatic: false,
           externalEdit: true,
         },
       });
@@ -1376,6 +1385,370 @@ describe("CurrentLayoutProvider", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe("automatic layout", () => {
+    const AUTOMATIC: LayoutData = {
+      ...TEST_LAYOUT,
+      layout: { panels: ["map!auto1", "Plot!auto1"] },
+      configById: { "map!auto1": {}, "Plot!auto1": {} },
+    };
+
+    const load = async (layout: Layout) => {
+      mockLayoutManager.isBusy.mockReturnValue(false);
+      mockLayoutManager.getLayouts.mockResolvedValue([layout]);
+      mockLayoutManager.getLayout.mockResolvedValue(layout);
+      mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: layout.id });
+      const { result } = renderTest({ mockLayoutManager, mockUserProfile });
+      await waitFor(() => {
+        expect(result.current.layoutState.selectedLayout?.data).toBeDefined();
+      });
+      return result;
+    };
+    const untouched = () => ({
+      ...LayoutBuilder.layout({ permission: "CREATOR_WRITE" }),
+      working: undefined,
+      syncInfo: undefined,
+      baseline: { data: defaultLayout, savedAt: undefined },
+    });
+
+    it("follows the recording until the first edit", async () => {
+      const result = await load(untouched());
+      const { actions } = result.current;
+      const selected = () => result.current.layoutState.selectedLayout;
+      expect(selected()?.isAutomatic).toBe(true);
+
+      act(() => {
+        actions.showAutomaticLayout(AUTOMATIC);
+      });
+      expect(selected()?.data).toEqual({
+        ...AUTOMATIC,
+        playbackConfig: defaultLayout.playbackConfig,
+      });
+      expect(selected()?.edited).not.toBe(true);
+
+      // What a panel picks by itself is no edit
+      act(() => {
+        actions.savePanelConfigs({
+          configs: [{ id: "map!auto1", config: { zoom: 3 } }],
+          fillsDefaults: true,
+        });
+      });
+      expect(selected()?.data?.configById["map!auto1"]).toEqual({ zoom: 3 });
+      expect(selected()?.isAutomatic).toBe(true);
+
+      act(() => {
+        actions.savePanelConfigs({ configs: [{ id: "map!auto1", config: { zoom: 5 } }] });
+      });
+      expect(selected()?.isAutomatic).toBe(false);
+      const edited = selected()?.data;
+      act(() => {
+        actions.showAutomaticLayout({ ...AUTOMATIC, layout: { panels: ["Plot!auto1"] } });
+      });
+      expect(selected()?.data).toEqual(edited);
+    });
+
+    it("goes back to following recordings when the edits are undone", async () => {
+      const result = await load(untouched());
+      const { actions } = result.current;
+      const selected = () => result.current.layoutState.selectedLayout;
+      const other = { ...AUTOMATIC, layout: { panels: ["map!auto1"] } };
+      act(() => {
+        actions.showAutomaticLayout(other);
+        actions.setPlaybackConfig({ speed: 2 });
+        actions.showAutomaticLayout(AUTOMATIC);
+        // There is no way back to the panels of the recording before
+        actions.undoLayoutChange();
+      });
+      expect(selected()?.isAutomatic).toBe(true);
+      expect(selected()?.data).toEqual({
+        ...AUTOMATIC,
+        playbackConfig: { ...defaultLayout.playbackConfig, speed: 2 },
+      });
+
+      act(() => {
+        actions.closePanel({ id: "map!auto1" });
+      });
+      expect(selected()?.isAutomatic).toBe(false);
+      act(() => {
+        actions.undoLayoutChange();
+      });
+      expect(selected()?.isAutomatic).toBe(true);
+      act(() => {
+        actions.redoLayoutChange();
+      });
+      expect(selected()?.isAutomatic).toBe(false);
+    });
+
+    // The provider, storage and saving together, since each decides a part of what is kept
+    describe("with stored layouts", () => {
+      const start = async (stockDefault = defaultLayout) => {
+        const layoutManager = new LayoutManager({
+          local: new MockLayoutStorage(LayoutManager.LOCAL_STORAGE_NAMESPACE, [
+            {
+              ...untouched(),
+              id: "default" as LayoutID,
+              baseline: { data: stockDefault, savedAt: undefined },
+            },
+            {
+              ...untouched(),
+              id: "own" as LayoutID,
+              baseline: { data: TEST_LAYOUT, savedAt: undefined },
+            },
+          ]),
+          remote: undefined,
+        });
+        mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: "default" });
+        mockUserProfile.setUserProfile.mockResolvedValue(undefined);
+        const { result } = renderTest({
+          mockLayoutManager: layoutManager,
+          mockUserProfile,
+          siblings: <CurrentLayoutLocalStorageSyncAdapter />,
+        });
+        const selected = () => result.current.layoutState.selectedLayout;
+        await waitFor(() => {
+          expect(selected()?.isAutomatic).toBe(true);
+        });
+        const { actions } = result.current;
+        act(() => {
+          actions.showAutomaticLayout(AUTOMATIC);
+        });
+        const stored = async () => {
+          await act(async () => {
+            flushPendingLayoutSave();
+          });
+          await waitFor(() => {
+            expect(layoutManager.isBusy()).toBe(false);
+          });
+          return await layoutManager.getLayout("default" as LayoutID);
+        };
+        return { actions, layoutManager, selected, stored };
+      };
+
+      it("leaves the stored Default alone when another layout is selected", async () => {
+        const { actions, selected, stored } = await start();
+        await act(async () => {
+          actions.setSelectedLayoutId("own" as LayoutID);
+        });
+        await waitFor(() => {
+          expect(selected()).toMatchObject({ id: "own", loading: false });
+        });
+        expect((await stored())?.working).toBeUndefined();
+      });
+
+      it("stays someone's own after an explicit save, also when edits are undone", async () => {
+        const { actions, layoutManager, selected, stored } = await start();
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        const edited = selected()?.data;
+        expect((await stored())?.working?.data).toEqual(edited);
+        await act(async () => {
+          await layoutManager.overwriteLayout({ id: "default" as LayoutID });
+        });
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        expect(selected()?.isAutomatic).toBe(false);
+        expect(selected()?.data?.layout).toEqual(AUTOMATIC.layout);
+        const layout = await stored();
+        expect(layout?.baseline.data).toEqual(edited);
+        expect(layout?.working?.data.layout).toEqual(AUTOMATIC.layout);
+      });
+
+      it("shows what another tab saved instead of storing the automatic panels over it", async () => {
+        const { actions, layoutManager, selected, stored } = await start();
+        const saved = { ...TEST_LAYOUT, version: 2 };
+        await act(async () => {
+          await layoutManager.updateLayout({
+            id: "default" as LayoutID,
+            name: undefined,
+            data: saved,
+          });
+          await layoutManager.overwriteLayout({ id: "default" as LayoutID });
+        });
+        expect(selected()).toMatchObject({ data: saved, isAutomatic: false });
+        act(() => {
+          actions.showAutomaticLayout(AUTOMATIC);
+        });
+        expect(selected()?.data).toEqual(saved);
+        const layout = await stored();
+        expect(layout?.baseline.data).toEqual(saved);
+        expect(layout?.working).toBeUndefined();
+      });
+
+      it("shows another tab's unsaved edits instead of storing a speed change over them", async () => {
+        const { actions, layoutManager, selected, stored } = await start();
+        const edited = { ...TEST_LAYOUT, version: 2 };
+        await act(async () => {
+          await layoutManager.updateLayout({
+            id: "default" as LayoutID,
+            name: undefined,
+            data: edited,
+          });
+        });
+        expect(selected()).toMatchObject({ data: edited, isAutomatic: false });
+        act(() => {
+          actions.setPlaybackConfig({ speed: 3 });
+        });
+        expect((await stored())?.working?.data).toEqual({
+          ...edited,
+          playbackConfig: { speed: 3 },
+        });
+      });
+
+      it("stays automatic when its own edit is stored only after it was undone", async () => {
+        const { actions, layoutManager, selected } = await start();
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        const edited = selected()!.data!;
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        await act(async () => {
+          await layoutManager.updateLayout({
+            id: "default" as LayoutID,
+            name: undefined,
+            data: edited,
+          });
+        });
+        expect(selected()?.isAutomatic).toBe(true);
+        expect(selected()?.data?.layout).toEqual(AUTOMATIC.layout);
+      });
+
+      it("has no speed change to undo", async () => {
+        const { actions, selected } = await start();
+        act(() => {
+          actions.setPlaybackConfig({ speed: 3 });
+          actions.savePanelConfigs({
+            configs: [{ id: "map!auto1", config: { zoom: 3 } }],
+            fillsDefaults: true,
+          });
+          actions.undoLayoutChange();
+        });
+        expect(selected()).toMatchObject({
+          isAutomatic: true,
+          data: { playbackConfig: { speed: 3 } },
+        });
+      });
+
+      it("keeps an automatic layout out of the stored history until the first edit", async () => {
+        const { actions } = await start();
+        expect(saveLayoutHistory).not.toHaveBeenCalled();
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        expect(saveLayoutHistory).toHaveBeenCalled();
+      });
+
+      it("follows recordings again after a revert while the layout loads", async () => {
+        let finishLoad: (value: undefined) => void = () => {};
+        const { actions, layoutManager, selected } = await start();
+        await act(async () => {
+          await layoutManager.updateLayout({
+            id: "default" as LayoutID,
+            name: undefined,
+            data: TEST_LAYOUT,
+          });
+        });
+        vi.mocked(loadLayoutHistory).mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishLoad = resolve;
+          }),
+        );
+        vi.mocked(loadLayoutHistory).mockClear();
+        await act(async () => {
+          actions.setSelectedLayoutId("default" as LayoutID);
+        });
+        await waitFor(() => {
+          expect(loadLayoutHistory).toHaveBeenCalled();
+        });
+        await act(async () => {
+          await layoutManager.revertLayout({ id: "default" as LayoutID });
+        });
+        await act(async () => {
+          finishLoad(undefined);
+        });
+        expect(selected()).toMatchObject({ loading: false, isAutomatic: true });
+      });
+
+      it("treats a Default stored with the earlier grid as untouched", async () => {
+        const earlier: LayoutData = {
+          ...defaultLayout,
+          configById: {
+            ...defaultLayout.configById,
+            "3D!18i6zy7": {
+              layers: {
+                "845139cb-26bc-40b3-8161-8ab60af4baf5": {
+                  visible: true,
+                  frameLocked: true,
+                  label: "Grid",
+                  instanceId: "845139cb-26bc-40b3-8161-8ab60af4baf5",
+                  layerId: "foxglove.Grid",
+                  size: 10,
+                  divisions: 10,
+                  lineWidth: 1,
+                  color: "#248eff",
+                  position: [0, 0, 0],
+                  rotation: [0, 0, 0],
+                  order: 1,
+                },
+              },
+            },
+          },
+        };
+        const { actions, selected, stored } = await start(earlier);
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        expect((await stored())?.working).toBeDefined();
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        expect(selected()?.isAutomatic).toBe(true);
+        // Not shown as edited either
+        const layout = await stored();
+        expect(layout?.working).toBeUndefined();
+        expect(layout?.baseline.data).toEqual(earlier);
+      });
+
+      it("brings edits back when a revert is undone", async () => {
+        const { actions, layoutManager, selected, stored } = await start();
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        const edited = selected()?.data;
+        await stored();
+        await act(async () => {
+          await layoutManager.revertLayout({ id: "default" as LayoutID });
+        });
+        expect(selected()?.isAutomatic).toBe(true);
+        act(() => {
+          actions.showAutomaticLayout(AUTOMATIC);
+        });
+        expect(selected()?.data?.layout).toEqual(AUTOMATIC.layout);
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        expect(selected()?.data).toEqual(edited);
+        expect(selected()?.isAutomatic).toBe(false);
+      });
+    });
+
+    it.each([
+      ["edited", { working: { data: TEST_LAYOUT, savedAt: undefined } }],
+      ["shared", { permission: "ORG_WRITE" as const }],
+      ["someone's own", { baseline: { data: TEST_LAYOUT, savedAt: undefined } }],
+    ])("leaves an %s layout alone", async (_name, changes) => {
+      const result = await load({ ...untouched(), ...changes });
+      const before = result.current.layoutState.selectedLayout?.data;
+      act(() => {
+        result.current.actions.showAutomaticLayout(AUTOMATIC);
+      });
+      expect(result.current.layoutState.selectedLayout?.isAutomatic).toBe(false);
+      expect(result.current.layoutState.selectedLayout?.data).toEqual(before);
     });
   });
 });
