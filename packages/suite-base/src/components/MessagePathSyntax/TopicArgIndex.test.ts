@@ -37,6 +37,7 @@ describe("TopicArgIndex", () => {
     ["(/a.x - /req.data).@max_age(2.4)", undefined],
     ["(/a.x - /req.data).@max_age(2.4) + 1", undefined],
     ["/a.x.@sub(/req.data).@max_age(2.4).@abs", undefined],
+    ["/a.x.@sub(/req.data).@max_age(2.4) * 1", undefined],
     ["/a.x.@sub(/req.data).@delta.@max_age(2.4)", undefined],
     ["(/a.x - /req.data).@max_age(9).@max_age(2.4)", undefined],
     // An unset variable is no number

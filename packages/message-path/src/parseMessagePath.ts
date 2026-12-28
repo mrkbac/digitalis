@@ -14,6 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import { filterComparisons, isFilterVariable } from "./filterMatches";
 import { STREAM_MODIFIERS } from "./modifiers";
 import { parsePath } from "./parser";
 import {
@@ -93,6 +94,46 @@ export function* expressionPaths(
   }
 }
 
+/** The parts of each path an expression reads and the modifiers of its groups, in reading order */
+export function expressionParts(expression: MessagePathExpression): MessagePathPart[] {
+  return [...expressionNodes(expression)].flatMap((node) =>
+    node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [],
+  );
+}
+
+/** All parts of `path`, with those inside an expression instead of the expression itself */
+export function flatParts(
+  path: Pick<MessagePath, "messagePath" | "modifiersAfter">,
+): MessagePathPart[] {
+  return [...path.messagePath, ...(path.modifiersAfter ?? [])].flatMap((part) =>
+    part.type === "expression" ? expressionParts(part.expression) : [part],
+  );
+}
+
+/** Whether `path` reads global variables, which must be filled in before it is evaluated */
+export function hasVariables(path: Pick<MessagePath, "messagePath" | "modifiersAfter">): boolean {
+  return (
+    path.messagePath.some(
+      (part) =>
+        part.type === "expression" &&
+        [...expressionNodes(part.expression)].some((node) => node.kind === "variable"),
+    ) ||
+    flatParts(path).some((part) => {
+      switch (part.type) {
+        case "filter":
+          return filterComparisons(part).some(({ value }) => isFilterVariable(value));
+        case "slice":
+          return typeof part.start === "object" || typeof part.end === "object";
+        case "modifier":
+          return part.args.some((arg) => typeof arg === "object" && "variableName" in arg);
+        case "name":
+        case "expression":
+          return false;
+      }
+    })
+  );
+}
+
 /** A copy of `expression` with each path replaced by `fn(path)` */
 export function mapExpressionPaths(
   expression: MessagePathExpression,
@@ -128,18 +169,6 @@ export function pathRange(path: {
   return start && { start: start.start, end: (path.messagePath.at(-1)?.loc ?? start).end };
 }
 
-function findStreamModifier(expression: MessagePathExpression): MessagePathPart | undefined {
-  for (const node of expressionNodes(expression)) {
-    const parts =
-      node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
-    const found = parts.find(isStreamModifier);
-    if (found) {
-      return found;
-    }
-  }
-  return undefined;
-}
-
 /**
  * Why `expression` is not a valid path, if it is not. Its first topic is the path's topic; other
  * topics may only be read as plain fields, like modifier arguments.
@@ -168,7 +197,7 @@ export function expressionProblem(
       return { message, loc: pathRange(path) };
     }
   }
-  const stream = findStreamModifier(expression);
+  const stream = expressionParts(expression).find(isStreamModifier);
   return (
     stream && {
       message:

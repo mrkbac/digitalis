@@ -5,12 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MessagePathFilter } from "./types";
-
-type FilterVariable = { variableName: string; startLoc: number };
+import { MessagePathFilter, MessagePathVariable } from "./types";
 
 /** Whether a filter value is a `$variable`, which is filled in before matching */
-export function isFilterVariable(value: MessagePathFilter["value"]): value is FilterVariable {
+export function isFilterVariable(value: MessagePathFilter["value"]): value is MessagePathVariable {
   // eslint-disable-next-line @digitalis/strict-equality
   return typeof value === "object" && value !== null;
 }

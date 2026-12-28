@@ -87,7 +87,7 @@ type MessagePathSlice = {
 
 // A parsed version of paths.
 /** A global variable reference, filled in before evaluation. */
-type MessagePathVariable = { variableName: string; startLoc: number };
+export type MessagePathVariable = { variableName: string; startLoc: number };
 
 /**
  * A field of another topic, e.g. `/other.data` in `/topic.data.@sub(/other.data)`. Evaluated with

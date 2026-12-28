@@ -13,7 +13,7 @@ import {
   ResolveTopicArg,
   MAX_AGE,
 } from "./modifiers";
-import { expressionNodes } from "./parseMessagePath";
+import { expressionParts, expressionPaths, flatParts } from "./parseMessagePath";
 import {
   MessagePath,
   MessagePathBinaryOperator,
@@ -224,25 +224,11 @@ export function expressionTopLevelFields(
 export function expressionTopicArgs(
   expression: MessagePathExpression,
   topicName: string,
-): MessagePathTopicArg[] {
-  const result: MessagePathTopicArg[] = [];
-  for (const node of expressionNodes(expression)) {
-    if (node.kind === "path" && node.topicName !== topicName) {
-      result.push({ topicName: node.topicName, path: topicArgPath(node.messagePath) });
-    }
-    const parts =
-      node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
-    for (const part of parts) {
-      if (part.type === "modifier") {
-        for (const arg of part.args) {
-          if (isTopicArg(arg)) {
-            result.push(arg);
-          }
-        }
-      }
-    }
-  }
-  return result;
+): Readonly<MessagePathTopicArg>[] {
+  const operands = [...expressionPaths(expression)]
+    .filter((path) => path.topicName !== topicName)
+    .map((path) => ({ topicName: path.topicName, path: topicArgPath(path.messagePath) }));
+  return [...operands, ...expressionParts(expression).flatMap(modifierTopicArgs)];
 }
 
 /**
@@ -254,12 +240,14 @@ export function topicArgsOf(
   path: Pick<MessagePath, "topicName" | "messagePath">,
 ): Readonly<MessagePathTopicArg>[] {
   return path.messagePath.flatMap((part) =>
-    part.type === "modifier"
-      ? part.args.filter(isTopicArg)
-      : part.type === "expression"
-        ? expressionTopicArgs(part.expression, path.topicName)
-        : [],
+    part.type === "expression"
+      ? expressionTopicArgs(part.expression, path.topicName)
+      : modifierTopicArgs(part),
   );
+}
+
+function modifierTopicArgs(part: MessagePathPart): Readonly<MessagePathTopicArg>[] {
+  return part.type === "modifier" ? part.args.filter(isTopicArg) : [];
 }
 
 /**
@@ -270,22 +258,11 @@ export function topicArgsOf(
 export function topicArgMaxAge(
   path: Pick<MessagePath, "messagePath" | "modifiersAfter">,
 ): number | undefined {
-  const parts = [...path.messagePath, ...(path.modifiersAfter ?? [])];
   let maxAge: number | undefined;
-  const readLimit = (part: MessagePathPart) => {
+  for (const part of flatParts(path)) {
     if (part.type === "modifier" && part.name === MAX_AGE && part.args.length === 1) {
       const limit = typeof part.args[0] === "number" ? part.args[0] : Number.NaN;
       maxAge = Math.min(maxAge ?? Infinity, limit);
-    }
-  };
-  for (const part of parts) {
-    readLimit(part);
-    if (part.type === "expression") {
-      for (const node of expressionNodes(part.expression)) {
-        if (node.kind === "modified") {
-          node.modifiers.forEach(readLimit);
-        }
-      }
     }
   }
   return maxAge;
