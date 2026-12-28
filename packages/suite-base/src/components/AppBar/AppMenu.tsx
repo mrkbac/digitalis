@@ -6,13 +6,12 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Divider, ListSubheader, MenuItem, PaperProps } from "@mui/material";
-import { useSnackbar } from "notistack";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useStyles } from "@digitalis/suite-base/components/AppBar/AppMenu.style";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPalette";
+import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPaletteHost";
 import { LAYOUT_SHORTCUTS } from "@digitalis/suite-base/components/CommandPalette/layoutShortcuts";
 import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
 import { useExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
@@ -25,9 +24,9 @@ import { RecentSourceLabel } from "@digitalis/suite-base/components/RecentSource
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useCheckForUpdates } from "@digitalis/suite-base/hooks/useCheckForUpdates";
 import { useInstallPrompt } from "@digitalis/suite-base/hooks/useInstallPrompt";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
-import { checkForServiceWorkerUpdate } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { AppMenuProps } from "./types";
@@ -40,7 +39,6 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
   const { open, handleClose, anchorEl } = props;
   const { classes } = useStyles();
   const { t } = useTranslation("appBar");
-  const { enqueueSnackbar } = useSnackbar();
 
   const { recentSources, selectRecent } = usePlayerSelection();
   const exportSource = useExportSource();
@@ -56,32 +54,7 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
   const { t: tCommands } = useTranslation("commandPalette");
   const layoutActions = useCurrentLayoutActions();
 
-  // Only production builds register a service worker (not the dev server). Check the
-  // registration, not `controller`: a hard reload or the very first load runs uncontrolled.
-  const [hasServiceWorker, setHasServiceWorker] = useState(false);
-  useEffect(() => {
-    (navigator.serviceWorker as ServiceWorkerContainer | undefined)
-      ?.getRegistration()
-      .then((registration) => {
-        setHasServiceWorker(registration != undefined);
-      })
-      .catch(() => {});
-  }, []);
-
-  const checkForUpdates = () => {
-    checkForServiceWorkerUpdate()
-      .then((found) => {
-        enqueueSnackbar(t(found ? "updateReady" : "noUpdateAvailable"), {
-          variant: found ? "info" : "success",
-          // only feedback that the manual check ran; the app bar button is the real signal
-          autoHideDuration: 3000,
-        });
-      })
-      .catch((error: unknown) => {
-        console.error(error);
-        enqueueSnackbar(t("updateCheckFailed"), { variant: "error" });
-      });
-  };
+  const checkForUpdates = useCheckForUpdates();
 
   /** A menu item that closes the menu, then runs its action. */
   const item = (
@@ -202,7 +175,7 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
       {item("about", t("about"), () => {
         dialogActions.preferences.open("about");
       })}
-      {hasServiceWorker && item("check-for-updates", t("checkForUpdates"), checkForUpdates)}
+      {checkForUpdates && item("check-for-updates", t("checkForUpdates"), checkForUpdates)}
       {installApp && item("install-app", t("installApp"), installApp)}
     </Menu>
   );

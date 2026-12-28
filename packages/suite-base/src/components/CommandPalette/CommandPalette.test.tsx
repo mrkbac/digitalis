@@ -5,7 +5,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { CommandPalette, useCommandPaletteStore } from "./CommandPalette";
+import { CommandPaletteHost, useCommandPaletteStore } from "./CommandPaletteHost";
 import { Command } from "./commands";
 import { useAppCommands } from "./useAppCommands";
 
@@ -26,9 +26,9 @@ const commands: Command[] = [
   { id: "help.panelGuide", title: "Open panel guide", run: vi.fn() },
 ];
 
-function openPalette() {
+async function openPalette() {
   fireEvent.keyDown(document, { key: "k", metaKey: true });
-  return screen.getByRole("combobox");
+  return await screen.findByRole("combobox");
 }
 
 // jsdom has no layout, so it lacks scrollIntoView.
@@ -48,11 +48,11 @@ describe("CommandPalette", () => {
 
   it("opens with Cmd+K and closes with Escape", async () => {
     // Given a closed palette
-    render(<CommandPalette />);
+    render(<CommandPaletteHost />);
     expect(screen.queryByRole("combobox")).toBeNull();
 
     // When opening it with Cmd+K, then pressing Escape
-    openPalette();
+    await openPalette();
     const dialog = screen.getByRole("dialog", { name: "Command palette" });
     await userEvent.keyboard("{Escape}");
 
@@ -63,9 +63,9 @@ describe("CommandPalette", () => {
     });
   });
 
-  it("opens from outside through the store", () => {
+  it("opens from outside through the store", async () => {
     // Given a closed palette
-    render(<CommandPalette />);
+    render(<CommandPaletteHost />);
 
     // When a menu opens it
     act(() => {
@@ -73,13 +73,13 @@ describe("CommandPalette", () => {
     });
 
     // Then it shows
-    expect(screen.getByRole("combobox")).toBeTruthy();
+    expect(await screen.findByRole("combobox")).toBeTruthy();
   });
 
   it("drills into a sub-menu and back with the keyboard", async () => {
     // Given the palette opened and filtered to a command with a sub-menu
-    render(<CommandPalette />);
-    await userEvent.type(openPalette(), "layout");
+    render(<CommandPaletteHost />);
+    await userEvent.type(await openPalette(), "layout");
 
     // When entering the sub-menu, then pressing Backspace on its empty query
     await userEvent.keyboard("{Enter}");
@@ -93,8 +93,8 @@ describe("CommandPalette", () => {
 
   it("runs a sub-menu item and ranks the used sub-menu first next time", async () => {
     // Given the palette inside a sub-menu
-    render(<CommandPalette />);
-    await userEvent.type(openPalette(), "layout{Enter}");
+    render(<CommandPaletteHost />);
+    await userEvent.type(await openPalette(), "layout{Enter}");
     await screen.findByRole("option", { name: "Beta" });
 
     // When choosing the second item, then reopening the palette
@@ -102,7 +102,7 @@ describe("CommandPalette", () => {
     await waitFor(() => {
       expect(screen.queryByRole("combobox")).toBeNull();
     });
-    openPalette();
+    await openPalette();
 
     // Then the item ran and its sub-menu ranks first
     expect(switchLayout).toHaveBeenCalledWith("b");
@@ -111,8 +111,8 @@ describe("CommandPalette", () => {
 
   it("offers seeking for time input", async () => {
     // Given an open palette
-    render(<CommandPalette />);
-    const input = openPalette();
+    render(<CommandPaletteHost />);
+    const input = await openPalette();
 
     // When typing a time and pressing Enter
     await userEvent.type(input, "12.5{Enter}");

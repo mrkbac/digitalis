@@ -6,6 +6,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import { useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import { useServiceWorkerUpdate } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 
 import { AppBarIconButton } from "./AppBarIconButton";
@@ -16,8 +17,22 @@ import { AppBarIconButton } from "./AppBarIconButton";
  */
 export function UpdateIndicator(): React.JSX.Element | undefined {
   const { t } = useTranslation("appBar");
+  const { t: tCommands } = useTranslation("commandPalette");
   const theme = useTheme();
   const available = useServiceWorkerUpdate();
+  useContributeCommands(() =>
+    available
+      ? [
+          {
+            id: "help.update",
+            title: tCommands("updateNow"),
+            group: tCommands("groupHelp"),
+            keywords: ["upgrade", "version", "reload"],
+            run: available.update,
+          },
+        ]
+      : [],
+  );
 
   if (!available) {
     return undefined;

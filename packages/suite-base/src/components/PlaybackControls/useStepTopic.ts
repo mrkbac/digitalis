@@ -19,6 +19,7 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   type PanelStepMoments,
+  type PinnedStep,
   TimelineInteractionStateStore,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
@@ -40,6 +41,14 @@ export type StepSource = {
   momentsPanelId?: string;
   isPinned: boolean;
 };
+
+/** What to pin to keep stepping by `source`; undefined when it steps by time. */
+export function pinnableStep({ topic, momentsPanelId }: StepSource): PinnedStep | undefined {
+  if (topic != undefined) {
+    return { topic };
+  }
+  return momentsPanelId != undefined ? { panelId: momentsPanelId } : undefined;
+}
 
 const BY_TIME: StepSource = Object.freeze({ isPinned: false });
 
