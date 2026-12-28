@@ -5,7 +5,7 @@
 // while offline: a browser that has a full offline copy (src/offlineCopy.ts) gets the new build's
 // lazy files before the update counts as installed. Without that, the new version would start
 // offline but could not open a panel or a file. A browser without a full copy gets the new versions
-// of the files it has used.
+// of the scripts and styles it has used (other files have only a hash for a name).
 const FILES_CACHE = "lichtblick-assets"; // RUNTIME_CACHE_NAME in src/assetCache.ts
 const OFFLINE_COPY_CACHE = "digitalis-offline-copy"; // same name in src/assetCache.ts
 const PARALLEL_DOWNLOADS = 4;
