@@ -279,7 +279,7 @@ class LinePrimitiveRenderable extends THREE.Object3D {
       return;
     }
     this.#material.linewidth = this.#primitive.thickness;
-    this.#material.transparent = this.#transparent;
+    this.#material.setTransparent({ transparent: this.#transparent });
     // worldUnits flags a shader rebuild itself when it changes; linewidth is a uniform
     this.#material.worldUnits = !this.#primitive.scale_invariant;
 

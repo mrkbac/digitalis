@@ -14,13 +14,24 @@ export class LineMaterialWithAlphaVertex extends THREE.Line2NodeMaterial {
     super(parameters);
     // Only blends while `transparent`, like the WebGL renderer's default
     this.blending = parameters?.blending ?? THREE.NormalBlending;
+    this.setTransparent({ transparent: this.transparent });
+  }
+
+  /**
+   * Use this instead of setting `transparent`. Blending already applies a transparent line's alpha;
+   * alpha to coverage would apply it again. Not decided while building: a line that reuses another
+   * one's shader is never built.
+   */
+  public setTransparent({ transparent }: { transparent: boolean }): void {
+    if (this.transparent !== transparent) {
+      this.transparent = transparent;
+      this.needsUpdate = true;
+    }
+    this.alphaToCoverage = !transparent;
   }
 
   public override setupDiffuseColor(builder: THREE.NodeBuilder): void {
     const { transparent, vertexColors, blending } = this;
-    // Blending already applies a transparent line's alpha; alpha to coverage would apply it again.
-    // Set while building, so it follows `transparent` (a change to it rebuilds the material).
-    this.alphaToCoverage = !transparent;
     // Not transparent skips the superclass's compositing over the opaque scene; not normal blending
     // keeps the builder from treating the line as opaque, which would drop its opacity
     this.transparent = false;

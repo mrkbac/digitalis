@@ -213,4 +213,24 @@ describe("TopicEntities batching", () => {
       expect(object.layers.mask).toBe(1 << LAYER_DEFAULT);
     }
   });
+
+  it("frees its batches only once the next frame is drawn, so a seek reuses their shaders", async () => {
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    await renderer.ready;
+    topic.addOrUpdateEntity(entity("a", 0), 0n);
+    topic.startFrame(0n, "map", "map");
+    const calls: string[] = [];
+    vi.spyOn(batches(), "dispose").mockImplementation(() => {
+      calls.push("dispose");
+    });
+    vi.spyOn(renderer.gl, "render").mockImplementation(() => {
+      calls.push("draw");
+    });
+
+    topic.dispose();
+    expect(calls).toEqual([]);
+    renderer.animationFrame();
+    expect(calls).toEqual(["draw", "dispose"]);
+    visible.mockRestore();
+  });
 });

@@ -381,6 +381,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #advanceNodeFrame = (): void => {};
   #historyRepaintTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #motionResolution = new MotionResolution();
+  readonly #disposeAfterDraw: { dispose: () => void }[] = [];
   #cameraRestTimer: ReturnType<typeof setTimeout> | undefined;
   /** Counts camera rests, so a frame of an earlier move doesn't count toward the next one */
   #cameraRests = 0;
@@ -765,6 +766,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       extension.dispose();
     }
     this.sceneExtensions.clear();
+    this.#disposeReplaced();
     this.sharedGeometry.dispose();
     this.modelCache.dispose();
 
@@ -1068,6 +1070,23 @@ export class Renderer extends EventEmitter<RendererEvents> {
     // Before the removed objects are used again
     this.#followSelection();
     this.queueAnimationFrame();
+  }
+
+  /**
+   * Disposes `object`, already out of the scene, once the next frame is drawn. three frees a shader
+   * with the last object that uses it. After a seek the next frame draws the same kind of objects
+   * again, so disposing the old ones first would build and compile the same shaders on every seek.
+   */
+  public disposeAfterDraw(object: { dispose: () => void }): void {
+    this.#disposeAfterDraw.push(object);
+    this.queueAnimationFrame();
+  }
+
+  #disposeReplaced(): void {
+    for (const object of this.#disposeAfterDraw) {
+      object.dispose();
+    }
+    this.#disposeAfterDraw.length = 0;
   }
 
   /**
@@ -2204,6 +2223,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
         this.#drawScene();
       }
     }
+
+    this.#disposeReplaced();
 
     this.emit("endFrame", currentTime, this);
     if (draw && this.config.scene.enableStats === true) {
