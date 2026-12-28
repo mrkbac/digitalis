@@ -2,8 +2,9 @@
   "name": "digitalis",
   "displayName": "Digitalis",
   "description": "Open MCAP and ROS bag recordings in VS Code with Digitalis",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "preview": true,
   "publisher": "mrkbac",
   "license": "MPL-2.0",
   "repository": {
@@ -12,7 +13,7 @@
     "directory": "vscode-extension"
   },
   "engines": {
-    "vscode": "^1.96.0"
+    "vscode": "^1.101.0"
   },
   "categories": [
     "Visualization"

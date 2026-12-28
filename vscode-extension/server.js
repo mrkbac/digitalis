@@ -5,7 +5,8 @@ const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
 const { pipeline } = require("node:stream/promises");
-const { createGzip } = require("node:zlib");
+const { promisify } = require("node:util");
+const { constants, createGzip, gzip, zstdCompress } = require("node:zlib");
 
 const MIME_TYPES = {
   ".css": "text/css",
@@ -21,6 +22,23 @@ const MIME_TYPES = {
   ".woff2": "font/woff2",
 };
 const COMPRESSED = new Set([".css", ".html", ".js", ".json", ".mjs", ".svg", ".ttf", ".wasm"]);
+
+// Fast rather than small: a page is read, packed and sent while the user waits
+const ZSTD_OPTIONS = { params: { [constants.ZSTD_c_compressionLevel]: 1 } };
+const MAX_REQUEST_BYTES = 1024 * 1024;
+
+async function readBody(req) {
+  const parts = [];
+  let size = 0;
+  for await (const part of req) {
+    size += part.length;
+    if (size > MAX_REQUEST_BYTES) {
+      throw new Error("The request is too large");
+    }
+    parts.push(part);
+  }
+  return Buffer.concat(parts);
+}
 
 /** First and last byte of a `Range` header, or undefined if the file has no such part. */
 function parseRange(header, size) {
@@ -40,6 +58,8 @@ function parseRange(header, size) {
  */
 class Server {
   #appRoot;
+  #openMessages;
+  /** By address: the file, and its messages once the app asked for some */
   #recordings = new Map();
   #http = http.createServer((req, res) => {
     this.#answer(req, res).catch((error) => {
@@ -52,8 +72,10 @@ class Server {
     });
   });
 
-  constructor(appRoot) {
+  /** `openMessages` reads a recording's messages, see messages.ts */
+  constructor(appRoot, openMessages) {
     this.#appRoot = appRoot;
+    this.#openMessages = openMessages;
   }
 
   /** Starts on `port`, or on a free one if it is taken. Returns the port. */
@@ -82,30 +104,57 @@ class Server {
   add(file) {
     // The app tells the file type from the ending
     const route = `/recordings/${randomBytes(24).toString("hex")}${path.extname(file)}`;
-    this.#recordings.set(route, file);
+    this.#recordings.set(route, { file });
     return route;
   }
 
   remove(route) {
+    const recording = this.#recordings.get(route);
     this.#recordings.delete(route);
+    // Failing to open was already answered
+    recording?.messages?.then(async (messages) => await messages.close()).catch(() => {});
   }
 
   close() {
+    for (const route of this.#recordings.keys()) {
+      this.remove(route);
+    }
     this.#http.close();
     this.#http.closeAllConnections();
   }
 
   async #answer(req, res) {
     res.setHeader("X-Content-Type-Options", "nosniff");
-    if (req.method !== "GET" && req.method !== "HEAD") {
-      res.writeHead(405).end();
-      return;
-    }
     const { pathname } = new URL(req.url, "http://localhost");
     const recording = this.#recordings.get(pathname);
-    await (recording == undefined
-      ? this.#sendAppFile(pathname, req, res)
-      : this.#sendRecording(recording, req, res));
+    if (recording && this.#openMessages && req.method === "POST") {
+      await this.#sendMessages(recording, req, res);
+    } else if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405).end();
+    } else {
+      await (recording == undefined
+        ? this.#sendAppFile(pathname, req, res)
+        : this.#sendRecording(recording.file, req, res));
+    }
+  }
+
+  /** Only the messages the app asks for, packed. Saves most of the traffic of a remote window. */
+  async #sendMessages(recording, req, res) {
+    const request = JSON.parse(await readBody(req));
+    const messages = await (recording.messages ??= this.#openMessages(recording.file));
+    let page = await messages.page(request);
+    const accepted = req.headers["accept-encoding"] ?? "";
+    if (/\bzstd\b/.test(accepted)) {
+      page = await promisify(zstdCompress)(page, ZSTD_OPTIONS);
+      res.setHeader("Content-Encoding", "zstd");
+    } else if (/\bgzip\b/.test(accepted)) {
+      page = await promisify(gzip)(page, { level: 1 });
+      res.setHeader("Content-Encoding", "gzip");
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Content-Length", page.byteLength);
+    res.end(page);
   }
 
   async #sendRecording(file, req, res) {

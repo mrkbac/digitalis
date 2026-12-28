@@ -29,7 +29,7 @@
         // Loaded by Chrome from chrome-extension/manifest.json
         "chrome-extension/*.js",
         // Loaded by VS Code, and run by `pnpm vscode:package`
-        "vscode-extension/*.{js,mjs,test.ts}",
+        "vscode-extension/{*.{js,mjs,test.ts},messages.ts}",
         "lint-test.ts",
         "vitest.config.mts",
         "e2e/**/*.spec.ts",

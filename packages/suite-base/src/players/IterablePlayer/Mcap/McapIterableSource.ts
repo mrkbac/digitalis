@@ -27,6 +27,7 @@ import { CheckChunk, McapIndexedIterableSource, RecoverReader } from "./McapInde
 import { McapUnindexedIterableSource } from "./McapUnindexedIterableSource";
 import { RemoteFileReadable, type RemoteFileReadableOptions } from "./RemoteFileReadable";
 import { scanWithIndexCache } from "./mcapIndexCache";
+import { readMessagePages } from "./messagePages";
 import {
   READER_BASE_BYTES,
   estimateAddedWeightBytes,
@@ -45,7 +46,12 @@ import { HydratedSourcePool, SourceHydrator } from "../shared/HydratedSourcePool
 export type McapSource =
   // `handle`: follow the file while it is still being written (see McapIterableSource)
   | { type: "file"; file: Blob; handle?: FileSystemFileHandle; pool?: HydratedSourcePool }
-  | ({ type: "url"; url: string; pool?: HydratedSourcePool } & RemoteFileReadableOptions);
+  | ({
+      type: "url";
+      url: string;
+      pool?: HydratedSourcePool;
+      messagePages?: boolean;
+    } & RemoteFileReadableOptions);
 
 type HydratedInner = {
   inner: ISerializedIterableSource;
@@ -229,7 +235,11 @@ export class McapIterableSource implements ISerializedIterableSource {
   ): Promise<OpenedInner> {
     let readable = this.#persistentReadable;
     if (!readable) {
-      readable = new RemoteFileReadable(source.url, source);
+      readable = new RemoteFileReadable(source.url, {
+        ...source,
+        // The server sends the messages, so only the index is read: the rest of the file isn't
+        readAheadEnabled: source.messagePages === true ? false : source.readAheadEnabled,
+      });
       await readable.open();
       this.#persistentReadable = readable;
     }
@@ -253,13 +263,24 @@ export class McapIterableSource implements ISerializedIterableSource {
         (min, chunk) => (min && min.messageStartTime <= chunk.messageStartTime ? min : chunk),
         undefined,
       );
-      this.#firstChunk = first && {
-        offset: first.chunkStartOffset,
-        length: first.chunkLength + first.messageIndexLength,
-      };
+      const usePages = source.messagePages === true;
+      this.#firstChunk =
+        !usePages && first
+          ? {
+              offset: first.chunkStartOffset,
+              length: first.chunkLength + first.messageIndexLength,
+            }
+          : undefined;
       return {
         inner: new McapIndexedIterableSource(result.reader, {
           recordIdPrefix: this.#recordIdPrefix,
+          readFromServer: usePages
+            ? (args) =>
+                readMessagePages(
+                  args,
+                  async (request) => await remote.fetchPage(request, args.abort),
+                )
+            : undefined,
           prefetch: (ranges, options) => {
             // A rebuilt index has its message indexes past the end of the real bytes
             const end = this.#recovery?.offset;

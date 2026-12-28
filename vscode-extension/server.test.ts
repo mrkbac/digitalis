@@ -9,7 +9,7 @@ import { Server } from "./server";
 
 describe("Server", () => {
   let folder: string;
-  let server: Server;
+  let server: InstanceType<typeof Server>;
   let base: string;
 
   beforeEach(async () => {

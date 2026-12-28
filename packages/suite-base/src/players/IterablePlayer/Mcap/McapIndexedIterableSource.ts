@@ -57,7 +57,7 @@ type LocatedMessage = McapTypes.Message & { recordOffset?: string };
 type ReadMessagesArgs = Omit<
   NonNullable<Parameters<McapIndexedReader["readMessages"]>[0]>,
   "validateCrcs" | "readOptions"
-> & { readOptions?: ReadOptions; abort?: AbortSignal };
+> & { readOptions?: ReadOptions; abort?: AbortSignal; single?: boolean };
 
 const FULL_READ_OPTIONS: ReadOptions = { background: true };
 
@@ -71,6 +71,11 @@ const MAX_CORRUPT_CHUNKS = 64;
 
 // Below this many chunks per window, skimming would re-decompress the same chunks; read linearly.
 const SKIM_MIN_CHUNKS_PER_WINDOW = 4n;
+
+/** Reads messages through a server that has the recording, see messagePages.ts */
+export type ReadFromServer = (
+  args: Omit<ReadMessagesArgs, "topics"> & { topics: readonly string[] },
+) => AsyncGenerator<LocatedMessage, void, void>;
 
 export class McapIndexedIterableSource implements ISerializedIterableSource {
   #reader: McapIndexedReader;
@@ -87,6 +92,8 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
   #end?: Time;
   #avgChunkDurationNs = 0n;
   #prefetch?: (ranges: ByteRange[], options?: PrefetchOptions) => void;
+  /** Until it fails once; then this reads the file's bytes itself */
+  #readFromServer?: ReadFromServer;
   #recover?: RecoverReader;
   #recovering?: Promise<void>;
   #checkChunk?: CheckChunk;
@@ -118,6 +125,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
   /**
    * @param options.prefetch Fetches byte ranges ahead of time so the reader later hits a local
    * copy. Remote sources pass it so skimming and backfill can fetch the chunks they need in parallel.
+   * @param options.readFromServer Reads messages instead of the reader, which only has the index.
    * @param options.checkChunk Checks the chunks around a read that keeps failing: a corrupt one
    * is dropped from the index (and added to `options.corruptChunks`) and reading resumes, without
    * scanning the file.
@@ -128,6 +136,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     reader: McapIndexedReader,
     options?: {
       prefetch?: (ranges: ByteRange[], options?: PrefetchOptions) => void;
+      readFromServer?: ReadFromServer;
       recover?: RecoverReader;
       checkChunk?: CheckChunk;
       corruptChunks?: Set<bigint>;
@@ -137,6 +146,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     this.#reader = reader;
     this.#recordIdPrefix = options?.recordIdPrefix;
     this.#prefetch = options?.prefetch;
+    this.#readFromServer = options?.readFromServer;
     this.#recover = options?.recover;
     this.#checkChunk = options?.checkChunk;
     this.#corruptChunks = options?.corruptChunks ?? new Set();
@@ -221,14 +231,19 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
       let skip = yieldedAtLastTime;
       const reader = this.#reader;
       const chunkIndexes = reader.chunkIndexes;
-      const messages = reader.readMessages({
-        ...resumeArgs,
-        validateCrcs: false,
-        readOptions: args.abort
-          ? { ...resumeArgs.readOptions, signal: args.abort }
-          : resumeArgs.readOptions,
-        includeRecordOffsets: this.#recordIdPrefix != undefined,
-      });
+      const readFromServer = this.#readFromServer;
+      const { topics } = resumeArgs;
+      const messages =
+        readFromServer && topics
+          ? readFromServer({ ...resumeArgs, topics })
+          : reader.readMessages({
+              ...resumeArgs,
+              validateCrcs: false,
+              readOptions: args.abort
+                ? { ...resumeArgs.readOptions, signal: args.abort }
+                : resumeArgs.readOptions,
+              includeRecordOffsets: this.#recordIdPrefix != undefined,
+            });
       try {
         for (;;) {
           let result;
@@ -237,6 +252,11 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
           } catch (err: unknown) {
             if (isAborted()) {
               return;
+            }
+            if (readFromServer) {
+              log.warn("Reading the recording's bytes, the server can't send its messages", err);
+              this.#readFromServer = undefined;
+              break;
             }
             // Retry once first: a transient error (e.g. the network) needs no scan. Then, unless
             // another read already dropped a chunk or swapped the reader meanwhile, look for the
@@ -562,7 +582,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
       }
       const { windowEnd, tailStart } = windowBounds(windowStart);
 
-      if (this.#prefetch) {
+      if (this.#prefetch && !this.#readFromServer) {
         prefetched.shift();
         const ranges: ByteRange[] = [];
         while (
@@ -771,7 +791,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     const end = toNanoSec(time);
     // The topics are read one after the other; fetch each one's latest chunks (and the chunks
     // spanning `time`, which every topic's reverse read looks at first) at once up front
-    if (this.#prefetch && abortSignal?.aborted !== true) {
+    if (this.#prefetch && !this.#readFromServer && abortSignal?.aborted !== true) {
       const topicNames = new Set(topics.keys());
       const channels = new Set<number>();
       for (const [id, { channel }] of this.#channelInfoById) {
@@ -786,10 +806,10 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     }
 
     const messages: MessageEvent<Uint8Array>[] = [];
-    for (const topic of topics.keys()) {
+    const findLatest = async (topic: string) => {
       // A newer seek replaced this one: its messages would be dropped anyway
       if (abortSignal?.aborted === true) {
-        break;
+        return;
       }
       // NOTE: An iterator is made for each topic to get the latest message on that topic.
       // An single iterator for all the topics could result in iterating through many
@@ -801,6 +821,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
         endingAt: end,
         topics: [topic],
         reverse: true,
+        single: true,
       })) {
         const result = this.#toResult(message);
         if (result.type !== "message-event") {
@@ -809,6 +830,14 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
         }
         messages.push(result.msgEvent);
         break;
+      }
+    };
+    if (this.#readFromServer) {
+      // Each is a round trip
+      await Promise.all([...topics.keys()].map(findLatest));
+    } else {
+      for (const topic of topics.keys()) {
+        await findLatest(topic);
       }
     }
     messages.sort((a, b) => compare(a.receiveTime, b.receiveTime));

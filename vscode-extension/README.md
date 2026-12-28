@@ -5,6 +5,8 @@ Opens `.mcap` and `.bag` recordings in a VS Code editor tab with the whole Digit
 - **Large files:** the app reads only the parts it needs, never the whole file into memory.
 - **Remote folders:** with Remote - SSH, a container or WSL, the recording is read on that machine.
   Install the extension there too (VS Code offers it as "Install in SSH: …").
+- **Over a network:** for `.mcap` files in a remote window, that machine unpacks the recording and sends
+  only the topics that the open panels show.
 - **Offline:** the extension contains the app. Only map backgrounds need the internet.
 - **Private:** recordings are served to this computer only and are never uploaded.
 
@@ -14,7 +16,8 @@ It works while the VS Code window stays open.
 ## How it works
 
 `server.js` serves the app and the open recordings on `127.0.0.1`, each recording at an address that
-can't be guessed. `extension.js` shows the app in a custom editor. VS Code forwards the server's port
+can't be guessed. In a remote window the app asks it for messages (`messages.ts`) instead of parts of
+the file; if that fails, the app reads the file itself. `extension.js` shows the app in a custom editor. VS Code forwards the server's port
 when the window is remote.
 
 ## Limits
@@ -22,7 +25,8 @@ when the window is remote.
 - Signing in doesn't work, so layouts stay on this computer.
 - Layouts belong to the server's port. The first window always gets the same one; a second window
   open at the same time has its own layouts.
-- A Plot loads its topics from the whole recording, which can be a lot of data over SSH.
+- Playing camera images and point clouds over SSH needs a connection as fast as their data. `.bag`
+  files are always sent with all their topics.
 - While the app has the keyboard, it gets the shortcuts, not VS Code.
 
 ## Build and install
@@ -32,3 +36,8 @@ pnpm web:build:prod
 pnpm vscode:package
 code --install-extension vscode-extension/digitalis.vsix
 ```
+
+## Release
+
+Raise `version` in `package.json`, merge, then run the workflow "Release VS Code extension". It publishes
+to Open VSX and the VS Code Marketplace, and skips a store whose secret (`OVSX_PAT`, `VSCE_PAT`) is empty.

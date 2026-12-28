@@ -3,17 +3,26 @@
 const path = require("node:path");
 const vscode = require("vscode");
 
+const { openMessages } = require("./dist/messages");
 const { Server } = require("./server");
 
 const PORT_KEY = "port";
 /** Layouts and settings belong to the server's address, so the first window keeps its port. */
 const FIRST_PORT = 47616;
 
+async function loadLz4() {
+  const decompress = require("./dist/lz4");
+  await decompress.isLoaded;
+  return decompress;
+}
+
 /** Starts the server with the first recording. */
 function createServerStarter(context) {
   let started;
   const start = async () => {
-    const server = new Server(path.join(context.extensionPath, "app"));
+    const server = new Server(path.join(context.extensionPath, "app"), async (file) =>
+      openMessages(file, loadLz4),
+    );
     context.subscriptions.push({
       dispose: () => {
         server.close();
@@ -43,6 +52,10 @@ async function openRecording(getServer, uri) {
   url.searchParams.set("ds", "remote-file");
   url.searchParams.set("ds.url", recordingUrl);
   url.searchParams.set("ds.name", path.basename(uri.fsPath));
+  if (vscode.env.remoteName != undefined && /\.mcap$/i.test(uri.fsPath)) {
+    // The network is slower than this machine's disk: send only what the panels show
+    url.searchParams.set("ds.messagePages", "true");
+  }
   return {
     url: url.href,
     dispose: () => {

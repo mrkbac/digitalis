@@ -51,7 +51,7 @@
     "panel-thumbnails": "node ci/panel-thumbnails.ts",
     "storybook": "storybook dev --port 9009 --config-dir .storybook",
     "storybook:build": "storybook build --config-dir .storybook --stats-json",
-    "typecheck": "tsrs --build --builders 1 . .storybook benchmark benchmark/src e2e packages/*/tsconfig.json"
+    "typecheck": "tsrs --build --builders 1 . .storybook benchmark benchmark/src e2e vscode-extension packages/*/tsconfig.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
