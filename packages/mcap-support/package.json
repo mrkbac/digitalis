@@ -4,6 +4,7 @@
   "license": "MPL-2.0",
   "private": true,
   "main": "./src/index.ts",
+  "sideEffects": false,
   "devDependencies": {
     "@foxglove/cdr": "3.5.1"
   },

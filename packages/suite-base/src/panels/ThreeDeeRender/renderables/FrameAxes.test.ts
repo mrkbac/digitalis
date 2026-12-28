@@ -15,7 +15,9 @@ import { SettingsTreeAction } from "@digitalis/suite";
 import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+import { DARK_LABEL_BACKGROUND } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import { palette } from "@digitalis/theme";
 
 import { RendererConfig } from "../IRenderer";
 import { Transform, TransformTree } from "../transforms";
@@ -160,9 +162,13 @@ describe("FrameAxes", () => {
       // When: Setting dark color scheme
       frameAxes.setColorScheme("dark", undefined);
 
-      // Then: Should set white text (1, 1, 1) on black background (0, 0, 0)
+      // Then: Should set white text on the dark theme's data background
       expect(setColorSpy).toHaveBeenCalledWith(1, 1, 1);
-      expect(setBackgroundSpy).toHaveBeenCalledWith(0, 0, 0);
+      const { r, g, b } = DARK_LABEL_BACKGROUND;
+      expect(setBackgroundSpy).toHaveBeenCalledWith(r, g, b);
+      // The label shader and the renderer each encode to sRGB
+      const drawn = DARK_LABEL_BACKGROUND.clone().convertLinearToSRGB();
+      expect(`#${drawn.getHexString()}`).toBe(palette.dark.background.default);
     });
 
     it("sets labels to black foreground on white background for light theme", () => {
@@ -202,6 +208,55 @@ describe("FrameAxes", () => {
 
       // Then: Should use white foreground for dark background
       expect(setColorSpy).toHaveBeenCalledWith(1, 1, 1);
+    });
+  });
+
+  describe("frame names without a set size", () => {
+    const visibleNames = (
+      labelSize?: number,
+      frames: [name: string, x: number, y: number][] = [
+        ["near_a", 0, 0],
+        ["near_b", 0, 0.001],
+        ["apart", 0, 5],
+      ],
+    ) => {
+      renderer.updateConfig((draft) => {
+        draft.scene.transforms = { labelSize };
+      });
+      renderer.input.canvasSize.set(800, 600);
+      for (const [name, x, y] of frames) {
+        renderer.addTransform("root", name, 0n, { x, y, z: 0 }, { x: 0, y: 0, z: 0, w: 1 });
+      }
+      renderer.emit("transformTreeUpdated", renderer);
+      const frameAxes = renderer.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes;
+      frameAxes.startFrame(0n, "root", "root");
+      const names = frames.map(([name]) => name);
+      return names.filter(
+        (name) => frameAxes.renderables.get(name)?.userData.label.visible === true,
+      );
+    };
+
+    it("hides a name that would cover another", () => {
+      const names = visibleNames();
+      expect(names).toContain("apart");
+      expect(names.filter((name) => name.startsWith("near"))).toHaveLength(1);
+    });
+
+    it("ignores frames behind the camera", () => {
+      // The camera looks at the root frame, onto which this position would be mirrored
+      const camera = renderer.cameraHandler.getActiveCamera();
+      camera.updateWorldMatrix(true, false);
+      const behind = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+      const { x, y, z } = behind.multiplyScalar(2);
+      renderer.addTransform("root", "behind", 0n, { x, y, z }, { x: 0, y: 0, z: 0, w: 1 });
+      visibleNames(undefined, []);
+      const { renderables } = renderer.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes;
+      expect(renderables.get("behind")?.userData.label.visible).toBe(false);
+      expect(renderables.get("root")?.userData.label.visible).toBe(true);
+    });
+
+    it("shows every name once a size is set", () => {
+      expect(visibleNames(0.2)).toEqual(["near_a", "near_b", "apart"]);
     });
   });
 

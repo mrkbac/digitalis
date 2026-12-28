@@ -13,7 +13,7 @@ import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRende
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
 
 import { RendererConfig } from "../IRenderer";
-import { Grids } from "./Grids";
+import { Grids, LayerSettingsGrid } from "./Grids";
 
 vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));
 
@@ -286,6 +286,65 @@ describe("Grids", () => {
       expect(renderer.config.layers[instanceId1]?.order).toBe(initialOrder1);
       expect(renderer.config.layers[instanceId2]?.order).toBe(initialOrder2);
       expect(renderer.config.layers[instanceId3]?.order).toBe(initialOrder3);
+    });
+  });
+
+  describe("look", () => {
+    const addGrid = (settings: Partial<LayerSettingsGrid>) => {
+      const grids = renderer.sceneExtensions.get("foxglove.Grids") as Grids;
+      renderer.updateConfig((draft) => {
+        draft.layers.grid = { layerId: "foxglove.Grid", instanceId: "grid", ...settings };
+      });
+      grids.updateSettingsTree();
+      const { lineList } = grids.renderables.get("grid")!.userData;
+      return { grids, marker: () => lineList.userData.marker };
+    };
+
+    it("keeps the color, size and plain lines of a saved grid in both color schemes", () => {
+      const { grids, marker } = addGrid({ size: 10, divisions: 10, color: "#ff0000" });
+      for (const scheme of ["dark", "light"] as const) {
+        grids.setColorScheme(scheme);
+        expect(marker().color).toEqual({ r: 1, g: 0, b: 0, a: 1 });
+        expect(marker().colors).toHaveLength(0);
+        // 11 lines each way, two ends each
+        expect(marker().points).toHaveLength(44);
+      }
+    });
+
+    it("follows the color scheme without a color", () => {
+      const { grids, marker } = addGrid({});
+      grids.setColorScheme("dark");
+      expect(marker().color.r).toBe(1);
+      grids.setColorScheme("light");
+      expect(marker().color.r).toBe(0);
+    });
+
+    it("fades out toward the edges", () => {
+      const { marker } = addGrid({ size: 100, divisions: 100, color: "#ffffff", fadeOut: true });
+      const { points, colors } = marker();
+      expect(colors).toHaveLength(points.length);
+      const alphaAt = (x: number, y: number) =>
+        colors[points.findIndex((point) => point.x === x && point.y === y)]?.a;
+      expect(alphaAt(0, 0)).toBe(1);
+      expect(alphaAt(25, 0)).toBeCloseTo(0.5);
+      expect(alphaAt(50, 0)).toBeCloseTo(0);
+      expect(Math.max(...points.map(({ x, y }) => Math.hypot(x, y)))).toBeCloseTo(50);
+    });
+
+    it.each([1, 2, 5, 11])("is symmetric and visible with %i divisions", (divisions) => {
+      const { marker } = addGrid({ size: 10, divisions, fadeOut: true });
+      const { points } = marker();
+      expect(points.length).toBeGreaterThan(0);
+      const keys = (sign: number) =>
+        points
+          .map(({ x, y }) =>
+            `${(sign * x + 0).toFixed(6)},${(sign * y + 0).toFixed(6)}`.replaceAll(
+              "-0.000000",
+              "0.000000",
+            ),
+          )
+          .sort();
+      expect(keys(-1)).toEqual(keys(1));
     });
   });
 });

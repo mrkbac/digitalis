@@ -39,8 +39,6 @@
   --transition-hover: background-color var(--duration-quick) ease, border-color var(--duration-quick) ease, color var(--duration-quick) ease, opacity var(--duration-quick) ease;
   /* Menus and popovers grow out of the control that opened them */
   --animation-pop-in: ui-pop-in var(--duration-base) var(--ease-out);
-  /* Dialogs have no control to grow from: they rise into place */
-  --animation-rise-in: ui-rise-in var(--duration-slow) var(--ease-out);
   /* An icon that takes the place of another, such as pause after play or the tick after a copy */
   --animation-swap-in: ui-swap-in var(--duration-base) var(--ease-out);
 }
@@ -48,7 +46,6 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --animation-pop-in: none;
-    --animation-rise-in: none;
     --animation-swap-in: none;
   }
 }
@@ -57,13 +54,6 @@
 @keyframes ui-pop-in {
   from {
     scale: 0.96;
-  }
-}
-
-@keyframes ui-rise-in {
-  from {
-    scale: 0.97;
-    translate: 0 6px;
   }
 }
 
@@ -126,30 +116,18 @@
   --text-disabled: rgba(0, 0, 0, 0.38);
   --divider: #dde0e6;
   --grey-50: #fafafa;
-  --grey-100: #f5f5f5;
   --grey-200: #eeeeee;
   --grey-300: #e0e0e0;
   --grey-400: #bdbdbd;
-  --grey-500: #9e9e9e;
-  --grey-600: #757575;
   --grey-700: #616161;
   --grey-800: #424242;
-  --grey-900: #212121;
-  --grey-a100: #d5d5d5;
-  --grey-a200: #aaaaaa;
-  --grey-a400: #616161;
-  --grey-a700: #303030;
   --action-active: rgba(0, 0, 0, 0.54);
   --action-hover: rgba(0, 0, 0, 0.04);
-  --action-hover-opacity: 0.04;
   --action-selected: rgba(0, 0, 0, 0.08);
-  --action-selected-opacity: 0.08;
   --action-disabled: rgba(0, 0, 0, 0.26);
   --action-disabled-background: rgba(0, 0, 0, 0.12);
   --action-disabled-opacity: 0.38;
   --action-focus: rgb(0 0 0 / 0.08);
-  --action-focus-opacity: 0.12;
-  --action-activated-opacity: 0.12;
   --selected: rgba(179, 64, 0, 0.08);
   --selected-hover: rgba(179, 64, 0, 0.12);
   --selected-focus: rgba(179, 64, 0, 0.2);
@@ -218,30 +196,18 @@
   --background-paper: #1e2024;
   --background-menu: #26282e;
   --grey-50: #0f0f11;
-  --grey-100: #131315;
   --grey-200: #171719;
   --grey-300: #1d1d20;
   --grey-400: #222225;
-  --grey-500: #27272b;
-  --grey-600: #2d2d32;
   --grey-700: #35353b;
   --grey-800: #3e3e45;
-  --grey-900: #494951;
-  --grey-a100: #2b2b30;
-  --grey-a200: #5e606b;
-  --grey-a400: #aeb0ba;
-  --grey-a700: #d6d8e0;
   --action-active: #fff;
   --action-hover: rgba(255, 255, 255, 0.08);
-  --action-hover-opacity: 0.08;
   --action-selected: rgba(255, 255, 255, 0.16);
-  --action-selected-opacity: 0.16;
   --action-disabled: rgba(255, 255, 255, 0.3);
   --action-disabled-background: rgba(255, 255, 255, 0.12);
   --action-disabled-opacity: 0.38;
   --action-focus: rgba(255, 255, 255, 0.12);
-  --action-focus-opacity: 0.12;
-  --action-activated-opacity: 0.24;
   --selected: rgba(255, 122, 41, 0.16);
   --selected-hover: rgba(255, 122, 41, 0.24);
   --selected-focus: rgba(255, 122, 41, 0.28);

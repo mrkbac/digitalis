@@ -52,18 +52,6 @@ export const iconSize = {
   hero: 32,
 } as const;
 
-/** Heights of anything that can be pressed. */
-export const controlHeight = {
-  /** Panel toolbars and tree rows. */
-  dense: 24,
-  /** Forms, sidebars, menus. */
-  base: 28,
-  /** Dialogs and the app bar. */
-  large: 32,
-  /** Every target on a touch screen. */
-  touch: 44,
-} as const;
-
 /** Milliseconds. */
 export const duration = {
   /** Hover, press, and anything that leaves. */

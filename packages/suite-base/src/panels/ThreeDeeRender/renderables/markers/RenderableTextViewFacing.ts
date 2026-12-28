@@ -9,7 +9,7 @@ import { Label } from "@foxglove/three-text/webgpu";
 
 import { RenderableMarker } from "./RenderableMarker";
 import type { Renderer } from "../../Renderer";
-import { getLuminance, SRGBToLinear } from "../../color";
+import { DARK_LABEL_BACKGROUND, getLuminance, SRGBToLinear } from "../../color";
 import { Marker } from "../../ros";
 
 export class RenderableTextViewFacing extends RenderableMarker {
@@ -53,7 +53,8 @@ export class RenderableTextViewFacing extends RenderableMarker {
     if (foregroundIsDark) {
       this.label.setBackgroundColor(1, 1, 1, alpha);
     } else {
-      this.label.setBackgroundColor(0, 0, 0, alpha);
+      const { r, g, b } = DARK_LABEL_BACKGROUND;
+      this.label.setBackgroundColor(r, g, b, alpha);
     }
     this.label.setLineHeight(marker.scale.z);
     this.label.userData.pose = marker.pose;

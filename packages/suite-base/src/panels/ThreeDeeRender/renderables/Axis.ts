@@ -17,9 +17,9 @@ const SHAFT_DIAMETER = 0.02;
 const HEAD_LENGTH = AXIS_LENGTH - SHAFT_LENGTH;
 const HEAD_DIAMETER = 0.05;
 
-const RED_COLOR = new THREE.Color(0x9c3948);
-const GREEN_COLOR = new THREE.Color(0x88dd04);
-const BLUE_COLOR = new THREE.Color(0x2b90fb);
+const RED_COLOR = new THREE.Color(0xf0484f);
+const GREEN_COLOR = new THREE.Color(0x55c43a);
+const BLUE_COLOR = new THREE.Color(0x3d8bff);
 
 const COLOR_WHITE = { r: 1, g: 1, b: 1, a: 1 };
 

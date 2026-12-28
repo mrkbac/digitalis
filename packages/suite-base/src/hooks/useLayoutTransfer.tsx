@@ -28,7 +28,8 @@ import { useLayoutManager } from "../context/LayoutManagerContext";
 
 type UseLayoutTransfer = {
   importLayout: () => Promise<void>;
-  exportLayout: () => Promise<void>;
+  /** Downloads a layout with its unsaved changes, by default the one in use. */
+  exportLayout: (item?: Layout) => Promise<void>;
   /**
    * Saves and selects a layout; rejects with AbortError if the optional signal is cancelled.
    * `untrusted` also marks linked layouts that contain no user scripts yet. `from` is stored as
@@ -130,19 +131,28 @@ export function useLayoutTransfer(): UseLayoutTransfer {
     await Promise.all(picked.map(async ({ file }) => await parseAndInstallLayout(file)));
   }, [parseAndInstallLayout]);
 
-  const exportLayout = useCallbackWithToast(async () => {
-    const selectedLayout = getCurrentLayoutState().selectedLayout;
-    if (!selectedLayout?.data) {
-      return;
-    }
+  const exportLayout = useCallbackWithToast(
+    async (item?: Layout) => {
+      const { selectedLayout } = getCurrentLayoutState();
+      const id = item?.id ?? selectedLayout?.id;
+      if (id == undefined) {
+        return;
+      }
 
-    const layout = await layoutManager.getLayout(selectedLayout.id);
-    const name = selectedLayout.name?.trim() ?? "";
-    const layoutName = name.length > 0 ? name : "lichtblick-layout";
-    const content =
-      JSON.stringify(encodeLayoutTrust(selectedLayout.data, layout ?? {}), undefined, 2) ?? "";
-    downloadTextFile(content, `${layoutName}.json`);
-  }, [getCurrentLayoutState, layoutManager]);
+      const layout = await layoutManager.getLayout(id);
+      // The newest edits of the layout in use may not be stored yet
+      const isSelected = id === selectedLayout?.id;
+      const data = isSelected ? selectedLayout.data : (layout?.working ?? layout?.baseline)?.data;
+      if (!data) {
+        return;
+      }
+      const name = (isSelected ? selectedLayout.name : layout?.name)?.trim() ?? "";
+      const layoutName = name.length > 0 ? name : "lichtblick-layout";
+      const content = JSON.stringify(encodeLayoutTrust(data, layout ?? {}), undefined, 2) ?? "";
+      downloadTextFile(content, `${layoutName}.json`);
+    },
+    [getCurrentLayoutState, layoutManager],
+  );
 
   return { importLayout, exportLayout, parseAndInstallLayout };
 }

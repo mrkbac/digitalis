@@ -168,8 +168,33 @@ describe("PointCloudHistoryRenderable buffers", () => {
       colorField: "intensity",
       ...extra,
     });
-    // auto range skips the NaN point: [0, 200]
-    expectClose(colors, expectedColors({ ...settings, colorMode }, INTENSITIES, 0, 200));
+    // auto range skips the NaN point: [0, 200], and starts 7 % lower for intensities
+    expectClose(colors, expectedColors({ ...settings, colorMode }, INTENSITIES, -14, 200));
+  });
+
+  it.each([
+    [{ minValue: 150 }, 150, 200],
+    [{ maxValue: 10 }, 0, 10],
+  ])("keeps the full range at the open end with %o", (range, min, max) => {
+    const { colors, settings } = decode(makeIntensityCloud(), {
+      colorMode: "gradient",
+      colorField: "intensity",
+      ...range,
+    });
+    expectClose(
+      colors,
+      expectedColors({ ...settings, colorMode: "gradient" }, INTENSITIES, min, max),
+    );
+  });
+
+  it("keeps the full range for fields that aren't an intensity", () => {
+    const cloud = makeIntensityCloud();
+    cloud.fields[3]!.name = "class_id";
+    const { colors, settings } = decode(cloud, { colorMode: "gradient", colorField: "class_id" });
+    expectClose(
+      colors,
+      expectedColors({ ...settings, colorMode: "gradient" }, INTENSITIES, 0, 200),
+    );
   });
 
   it("hides the stixels while they are off, so the empty object is not drawn", () => {

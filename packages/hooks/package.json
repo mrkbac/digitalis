@@ -3,6 +3,7 @@
   "license": "MPL-2.0",
   "private": true,
   "main": "./src/index.ts",
+  "sideEffects": false,
   "devDependencies": {
     "@testing-library/react": "16.3.3",
     "@types/lodash-es": "^4",
