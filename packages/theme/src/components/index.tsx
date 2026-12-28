@@ -173,12 +173,13 @@ export const components: Components<Theme> = {
           [`&.${buttonClasses.disabled}`]: { color: theme.palette.text.disabled },
         },
       }),
-      contained: ({ theme }) => ({
-        [`&.${buttonClasses.colorPrimary}:not(.${buttonClasses.disabled})`]: {
+      contained: ({ theme, ownerState }) => ({
+        // No selector for the color, so that a class with a color of its own still wins
+        ...(ownerState.color === "primary" && {
           color: theme.palette.accent.onFill,
           backgroundColor: theme.palette.accent.fill,
           "&:hover": { backgroundColor: lighten(theme.palette.accent.fill, 0.15) },
-        },
+        }),
         [`&.${buttonClasses.colorInherit}`]: {
           backgroundColor: theme.palette.action.focus,
         },

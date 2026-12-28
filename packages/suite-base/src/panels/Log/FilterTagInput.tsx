@@ -16,7 +16,6 @@ import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 const useStyles = makeStyles()((theme) => ({
   // The same field as FilterField, which can't hold tags
   input: {
-    "& fieldset": { border: "none" },
     [`.${inputBaseClasses.root}`]: {
       minHeight: controlHeight.dense,
       borderRadius: radius.control,
@@ -85,6 +84,7 @@ export function FilterTagInput({
         <TextField
           {...params}
           size="small"
+          variant="standard"
           className={classes.input}
           placeholder={t("searchPlaceholder")}
           error={error != undefined}
@@ -93,6 +93,7 @@ export function FilterTagInput({
             ...params.slotProps,
             input: {
               ...params.slotProps.input,
+              disableUnderline: true,
               startAdornment: (
                 <>
                   <SearchIcon fontSize="small" className={classes.icon} />

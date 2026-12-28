@@ -30,8 +30,10 @@ const useStyles = makeStyles()((theme) => ({
   },
   // Every panel repeats these: they step back until pointed at, so the data stands out.
   quiet: {
-    color: theme.palette.text.secondary,
-    "&:hover": { color: theme.palette.text.primary },
+    "&:not(.Mui-disabled)": {
+      color: theme.palette.text.secondary,
+      "&:hover": { color: theme.palette.text.primary },
+    },
   },
 }));
 
