@@ -15,11 +15,5 @@
   "files": [
     "dist",
     "src"
-  ],
-  "dependencies": {
-    "nearley": "2.20.1"
-  },
-  "devDependencies": {
-    "@types/nearley": "2.11.5"
-  }
+  ]
 }

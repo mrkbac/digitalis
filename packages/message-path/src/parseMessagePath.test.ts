@@ -14,18 +14,19 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Parser } from "nearley";
-
 import { topicArgsOf } from "./expression";
 import {
   expressionPaths,
   parseMessagePath as parseWithRanges,
   pathRange,
 } from "./parseMessagePath";
+import * as parser from "./parser";
 import { withoutRanges } from "./testing/withoutRanges";
 import { OperatorType } from "./types";
 
-// Nearley parser returns nulls
+vi.mock("./parser", { spy: true });
+
+// The parser returns null for a plain path without a time-series modifier
 
 const MISSING = null;
 
@@ -776,19 +777,20 @@ describe("parseRosPath", () => {
   });
 
   it("uses the cached value instead of parse the path again", () => {
-    const parserFeedSpy = vi.spyOn(Parser.prototype, "feed");
-
     const path = "/some/topic";
+    const invalidPath = "/some/topic[";
 
-    const firstResult = parseMessagePath(path);
-    const secondResult = parseMessagePath(path);
-    const thirdResult = parseMessagePath(path);
+    const parse = vi.mocked(parser.parsePlainPath).mockClear();
+    const firstResult = parseWithRanges(path);
 
-    expect(secondResult).toEqual(firstResult);
-    expect(thirdResult).toEqual(firstResult);
+    expect(firstResult).toBeDefined();
+    expect(parseWithRanges(path)).toBe(firstResult);
+    expect(parse).toHaveBeenCalledTimes(1);
 
-    // Verify that the Parser constructor was only called once
-    expect(parserFeedSpy).toHaveBeenCalledTimes(1);
+    // Invalid paths are cached too
+    expect(parseWithRanges(invalidPath)).toBeUndefined();
+    expect(parseWithRanges(invalidPath)).toBeUndefined();
+    expect(parse).toHaveBeenCalledTimes(2);
   });
 });
 

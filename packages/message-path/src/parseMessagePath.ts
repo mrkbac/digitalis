@@ -14,10 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Grammar, Parser } from "nearley";
-
-import grammar from "./grammar.gen";
 import { STREAM_MODIFIERS } from "./modifiers";
+import { parsePathExpression, parsePlainPath } from "./parser";
 import {
   MessagePath,
   MessagePathExpression,
@@ -27,18 +25,15 @@ import {
   SourceRange,
 } from "./types";
 
-const grammarObj = Grammar.fromCompiled(grammar);
-const expressionGrammar = Grammar.fromCompiled({ ...grammar, ParserStart: "expressionMain" });
-
 function quoteIfNeeded(name: string, pattern: RegExp): string {
   return pattern.test(name) ? name : `"${name.replace(/[\\"]/g, (char) => `\\${char}`)}"`;
 }
 
-/** Wrap topic name in double quotes if it contains special characters. Pattern matches `slashID` in grammar.ne */
+/** Wrap topic name in double quotes if it contains special characters. Pattern matches topics in parser.ts */
 export const quoteTopicNameIfNeeded = (name: string): string =>
   quoteIfNeeded(name, /^[a-zA-Z0-9_/-]+$/);
 
-/** Wrap field name in double quotes if it contains special characters. Pattern matches `id` in grammar.ne */
+/** Wrap field name in double quotes if it contains special characters. Pattern matches `#id` in parser.ts */
 export const quoteFieldNameIfNeeded = (name: string): string =>
   quoteIfNeeded(name, /^[a-zA-Z0-9_-]+$/);
 
@@ -185,7 +180,7 @@ export function expressionProblem(
 
 /** Parse `path` as an expression like `/a.x - /a.y`, once it failed to parse as a plain path. */
 function parseExpression(path: string): MessagePath | undefined {
-  const expression = feed<MessagePathExpression>(expressionGrammar, path);
+  const expression = parsePathExpression(path).result;
   if (!expression) {
     return undefined;
   }
@@ -220,15 +215,6 @@ function parseExpression(path: string): MessagePath | undefined {
   };
 }
 
-/** The first parse of `text`, or undefined if it does not parse (nearley throws then). */
-function feed<T>(grammarToUse: Grammar, text: string): T | undefined {
-  try {
-    return new Parser(grammarToUse).feed(text).results[0] as T | undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Index of the time-series modifier, skipping a leading `.@unwrap` that another one follows */
 function streamModifierIndex(parts: readonly MessagePathPart[]): {
   index: number;
@@ -256,7 +242,7 @@ function partAfterStreamProblem(parts: readonly MessagePathPart[]): MessagePathP
 
 function parseUncached(path: string): MessagePath | undefined {
   try {
-    const result = feed<MessagePath>(grammarObj, path) ?? parseExpression(path);
+    const result = parsePlainPath(path).result ?? parseExpression(path);
     // A time-series modifier like `.@derivative` is computed across messages. At most one is
     // allowed (two if the first is `.@unwrap`), and only modifiers may follow it. Inputs check that those are scalar.
     const parts = result?.messagePath ?? [];
@@ -301,60 +287,19 @@ function findUnspacedOperator(path: string): SourceRange | undefined {
   return undefined;
 }
 
-/** The parts of a nearley parser state read here; `Parser.save` types its result loosely. */
-type ParserState = {
-  rule: { symbols: readonly (string | { literal?: string })[] };
-  /** How many symbols of the rule were read */
-  dot: number;
-  isComplete: boolean;
-  /** Offset where the rule starts */
-  reference: number;
-};
-
-const OPENERS = new Set(["[", "{", "(", '"', "'", "`"]);
-
-/** Where the innermost bracket or quote still open at the end of the input was opened. */
-function findUnclosed(parser: Parser): number | undefined {
-  const { states } = parser.save() as unknown as { states: readonly ParserState[] };
-  let start: number | undefined;
-  for (const { rule, dot, isComplete, reference } of states) {
-    const first = rule.symbols[0];
-    const isOpen =
-      dot > 0 && !isComplete && typeof first === "object" && OPENERS.has(first.literal ?? "");
-    if (isOpen && (start == undefined || reference > start)) {
-      start = reference;
-    }
-  }
-  return start;
-}
-
-/** Feeds `text` and keeps how far the parser got: the offset of an error, or the end. */
-function tryParse(
-  grammarToUse: Grammar,
-  text: string,
-): { parser: Parser; offset: number; result: unknown } {
-  const parser = new Parser(grammarToUse);
-  try {
-    parser.feed(text);
-  } catch (err: unknown) {
-    return { parser, offset: (err as { offset?: number }).offset ?? 0, result: undefined };
-  }
-  return { parser, offset: text.length, result: parser.results[0] };
-}
-
 /**
- * Why and where `path` does not parse, for showing in the input; undefined if it parses. The parser
- * keeps no other error state, so this parses again.
+ * Why and where `path` does not parse, for showing in the input; undefined if it parses. Only the
+ * parsed path is cached, so this parses again.
  */
 export function messagePathSyntaxError(path: string): MessagePathProblem | undefined {
   if (parseMessagePath(path) != undefined) {
     return undefined;
   }
-  const plain = tryParse(grammarObj, path);
-  const whole = tryParse(expressionGrammar, path);
-  const expression = whole.result as MessagePathExpression | undefined;
+  const plain = parsePlainPath(path);
+  const whole = parsePathExpression(path);
+  const expression = whole.result;
   const parts =
-    (plain.result as MessagePath | undefined)?.messagePath ??
+    plain.result?.messagePath ??
     (expression?.kind === "path"
       ? expression.messagePath
       : expression?.kind === "modified"
@@ -385,8 +330,7 @@ export function messagePathSyntaxError(path: string): MessagePathProblem | undef
     };
   }
   const trimmedEnd = path.trimEnd().length;
-  for (const { parser, offset: reached } of [plain, whole]) {
-    const start = reached === path.length ? findUnclosed(parser) : undefined;
+  for (const { unclosed: start } of [plain, whole]) {
     if (start != undefined) {
       return { message: `"${path[start]}" is not closed`, loc: { start, end: trimmedEnd } };
     }
