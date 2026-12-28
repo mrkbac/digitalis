@@ -23,6 +23,8 @@ import { PointSprites } from "../../PointSprites";
 const tempVec3 = new THREE.Vector3();
 
 export class RenderablePointsAnnotation extends Renderable<BaseUserData, /*TRenderer=*/ undefined> {
+  /** All of a topic have its name */
+  public override readonly hasOwnName = false;
   #points = new PointSprites({
     worldSize: false,
     circle: false,

@@ -185,6 +185,9 @@ class PointCloudRenderable extends PointsRenderable<PointCloudUserData> {
     const stride = getStride(pointCloud);
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     const pointStep = getStride(pointCloud);
+    if ((instanceId + 1) * pointStep > data.byteLength) {
+      return undefined; // a later cloud with fewer points
+    }
     const details: Record<string, RosValue> = {};
 
     for (const field of pointCloud.fields) {

@@ -40,6 +40,7 @@ import { Picker } from "./Picker";
 import { Renderable } from "./Renderable";
 import { SceneExtension } from "./SceneExtension";
 import type { SharedMap } from "./SharedMap";
+import { LAYER_SELECTED } from "./layers";
 import { lookupOf, recordLookup } from "./placement";
 import { Urdfs } from "./renderables/Urdfs";
 
@@ -103,6 +104,20 @@ const makeTf = () => ({
   translation: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0, w: 1 },
 });
+
+/** Adds a renderable to the renderer's scene */
+function placeRenderable(renderer: Renderer, name: string): Renderable {
+  const renderable = new Renderable(name, renderer, {
+    receiveTime: 0n,
+    messageTime: 0n,
+    frameId: "map",
+    pose: makePose(),
+    settingsPath: [],
+    settings: { visible: true },
+  });
+  renderer.sceneExtensions.get("foxglove.Grids")!.parent!.add(renderable);
+  return renderable;
+}
 
 function createTFMessageEvent(
   parentId: string,
@@ -1304,21 +1319,11 @@ describe("3D Renderer", () => {
   });
 
   it("selects a renderable and emits event", () => {
-    // Given: A renderer instance and a mock renderable
+    // Given: A renderer instance and a renderable
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
-    const mockRenderable = {
-      id: "test-id",
-      name: "test-name",
-      layers: {
-        set: vi.fn(),
-      },
-      traverse: vi.fn(function (callback) {
-        // Simulate traversing children
-        callback(mockRenderable);
-      }),
-    };
+    const renderable = placeRenderable(renderer, "test-name");
     const selection = {
-      renderable: mockRenderable as any,
+      renderable,
       instanceIndex: 0,
     };
     const emitSpy = vi.spyOn(renderer, "emit");
@@ -1328,7 +1333,7 @@ describe("3D Renderer", () => {
     renderer.setSelectedRenderable(selection);
 
     // Then: Should set layers, emit event, and queue animation frame
-    expect(mockRenderable.layers.set).toHaveBeenCalled();
+    expect(renderable.layers.isEnabled(LAYER_SELECTED)).toBe(true);
     expect(emitSpy).toHaveBeenCalledWith("selectedRenderable", selection, renderer);
     expect(animationFrameSpy).toHaveBeenCalled();
 
@@ -1338,33 +1343,19 @@ describe("3D Renderer", () => {
   it("deselects previous renderable when selecting new one", () => {
     // Given: A renderer with a selected renderable
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
-    const firstRenderable = {
-      id: "first-id",
-      name: "first-name",
-      layers: { set: vi.fn() },
-      traverse: vi.fn(),
-    };
-    const secondRenderable = {
-      id: "second-id",
-      name: "second-name",
-      layers: { set: vi.fn() },
-      traverse: vi.fn(),
-    };
+    const firstRenderable = placeRenderable(renderer, "first-name");
+    const secondRenderable = placeRenderable(renderer, "second-name");
     const firstSelection = { renderable: firstRenderable, instanceIndex: 0 };
     const secondSelection = { renderable: secondRenderable, instanceIndex: 1 };
 
-    // @ts-expect-error - Partial mock for testing
     renderer.setSelectedRenderable(firstSelection);
-    firstRenderable.layers.set.mockClear();
-    secondRenderable.layers.set.mockClear();
 
     // When: Selecting a different renderable
-    // @ts-expect-error - Partial mock for testing
     renderer.setSelectedRenderable(secondSelection);
 
     // Then: Should deselect first and select second
-    expect(firstRenderable.layers.set).toHaveBeenCalled();
-    expect(secondRenderable.layers.set).toHaveBeenCalled();
+    expect(firstRenderable.layers.isEnabled(LAYER_SELECTED)).toBe(false);
+    expect(secondRenderable.layers.isEnabled(LAYER_SELECTED)).toBe(true);
 
     renderer.dispose();
   });
@@ -1372,23 +1363,16 @@ describe("3D Renderer", () => {
   it("deselects renderable when setting to undefined", () => {
     // Given: A renderer with a selected renderable
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
-    const mockRenderable = {
-      id: "test-id",
-      name: "test-name",
-      layers: { set: vi.fn() },
-      traverse: vi.fn(),
-    };
-    const selection = { renderable: mockRenderable, instanceIndex: 0 };
-    // @ts-expect-error - Partial mock for testing
+    const renderable = placeRenderable(renderer, "test-name");
+    const selection = { renderable, instanceIndex: 0 };
     renderer.setSelectedRenderable(selection);
-    mockRenderable.layers.set.mockClear();
     const emitSpy = vi.spyOn(renderer, "emit");
 
     // When: Clearing selection
     renderer.setSelectedRenderable(undefined);
 
     // Then: Should deselect and emit event
-    expect(mockRenderable.layers.set).toHaveBeenCalled();
+    expect(renderable.layers.isEnabled(LAYER_SELECTED)).toBe(false);
     expect(emitSpy).toHaveBeenCalledWith("selectedRenderable", undefined, renderer);
 
     renderer.dispose();
@@ -1401,17 +1385,11 @@ describe("3D Renderer", () => {
       canvas,
       testOptions: { debugPicking: true },
     });
-    const mockRenderable = {
-      id: "test-id",
-      name: "test-name",
-      layers: { set: vi.fn() },
-      traverse: vi.fn(),
-    };
-    const selection = { renderable: mockRenderable, instanceIndex: 0 };
+    const renderable = placeRenderable(renderer, "test-name");
+    const selection = { renderable, instanceIndex: 0 };
     const animationFrameSpy = vi.spyOn(renderer, "animationFrame");
 
     // When: Selecting a renderable
-    // @ts-expect-error - Partial mock for testing
     renderer.setSelectedRenderable(selection);
 
     // Then: Should not queue animation frame
@@ -3260,9 +3238,10 @@ describe("Renderer review fixes", () => {
 
   it("deselects a renderable that clear() removed from the scene", () => {
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
-    const detached = new THREE.Object3D();
-    // @ts-expect-error - a plain object stands in for a disposed renderable
-    renderer.setSelectedRenderable({ renderable: detached });
+    const renderable = placeRenderable(renderer, "annotation");
+    (renderable as { hasOwnName: boolean }).hasOwnName = false;
+    renderer.setSelectedRenderable({ renderable });
+    renderable.removeFromParent();
     const selected = vi.fn();
     renderer.on("selectedRenderable", selected);
 
@@ -3270,6 +3249,123 @@ describe("Renderer review fixes", () => {
 
     expect(selected).toHaveBeenCalledWith(undefined, renderer);
     renderer.dispose();
+  });
+
+  describe("following the selection", () => {
+    function setup(names: string[]) {
+      const renderer = new Renderer({ ...defaultRendererProps, canvas });
+      const extension = new SceneExtension("test", renderer);
+      renderer.sceneExtensions.set("test", extension);
+      // Any of its extensions leads to the scene
+      renderer.sceneExtensions.get("foxglove.Grids")!.parent!.add(extension);
+      const place = (name: string) => {
+        const renderable = placeRenderable(renderer, name);
+        extension.add(renderable);
+        extension.renderables.set(renderable.uuid, renderable);
+        return renderable;
+      };
+      const [renderable] = names.map(place);
+      renderer.setSelectedRenderable({ renderable: renderable!, instanceIndex: 4, name: "a" });
+      const selected = vi.fn();
+      renderer.on("selectedRenderable", selected);
+      return { renderer, place, renderable: renderable!, selected };
+    }
+    const isLit = (object: THREE.Object3D) => object.layers.isEnabled(LAYER_SELECTED);
+
+    it("selects the object that replaces the selected one after a seek", () => {
+      const { renderer, place, renderable, selected } = setup(["a", "b"]);
+      renderer.handleSeek(0n);
+      expect(isLit(renderable)).toBe(false);
+      place("b");
+      renderer.animationFrame();
+      // Still gone: nothing to select, but not forgotten
+      expect(selected).not.toHaveBeenCalled();
+
+      const next = place("a");
+      renderer.animationFrame();
+      expect(selected).toHaveBeenCalledTimes(1);
+      expect(selected.mock.calls[0]![0]).toMatchObject({ instanceIndex: 4, name: "a" });
+      expect(selected.mock.calls[0]![0].renderable).toBe(next);
+      expect(isLit(next)).toBe(true);
+      renderer.dispose();
+    });
+
+    it("moves on when a pooled object now shows something else", () => {
+      const { renderer, place, renderable, selected } = setup(["a"]);
+      renderable.name = "b";
+      const next = place("a");
+      renderer.animationFrame();
+      expect(selected.mock.calls[0]![0].renderable).toBe(next);
+      expect([isLit(renderable), isLit(next)]).toEqual([false, true]);
+      renderer.dispose();
+    });
+
+    it("lights a mesh that arrives after the seek, and doesn't dim the scene before", async () => {
+      const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      const { renderer, place } = setup(["a"]);
+      await renderer.ready;
+      renderer.addCoordinateFrame("map");
+      const draw = vi.spyOn(renderer.gl, "render");
+      const drawsOf = () => {
+        draw.mockClear();
+        renderer.animationFrame();
+        return draw.mock.calls.length;
+      };
+      renderer.setSelectedRenderable(undefined);
+      const plain = drawsOf();
+      const before = place("c");
+      before.add(new THREE.Mesh());
+      renderer.setSelectedRenderable({ renderable: before, name: "c" });
+      expect(drawsOf()).toBe(plain + 2);
+
+      renderer.handleSeek(0n);
+      const next = place("c");
+      expect(drawsOf()).toBe(plain);
+      expect(renderer.getSelectedRenderable()!.renderable).toBe(next);
+      const mesh = new THREE.Mesh();
+      next.add(mesh);
+      expect(drawsOf()).toBe(plain + 2);
+      expect(isLit(mesh)).toBe(true);
+      next.userData.settings.visible = false;
+      expect(drawsOf()).toBe(plain);
+      visible.mockRestore();
+      renderer.dispose();
+    });
+
+    it("doesn't keep the clicked mesh when its object now shows something else", () => {
+      const { renderer, place, renderable } = setup(["a"]);
+      const mesh = new THREE.Mesh();
+      renderable.add(mesh);
+      renderer.setSelectedRenderable({ renderable, object: mesh, name: "a" });
+      renderable.name = "b";
+      const next = place("a");
+      renderer.animationFrame();
+      expect(renderer.getSelectedRenderable()!.object).toBe(next);
+      renderer.dispose();
+    });
+
+    it("finds the object when the click reports one that was replaced meanwhile", () => {
+      const { renderer, place, renderable } = setup(["a"]);
+      renderer.setSelectedRenderable(undefined);
+      renderable.removeFromParent();
+      const next = place("a");
+      renderer.setSelectedRenderable({ renderable, name: "a" });
+      renderer.animationFrame();
+      expect(renderer.getSelectedRenderable()!.renderable).toBe(next);
+      expect([isLit(renderable), isLit(next)]).toEqual([false, true]);
+      renderer.dispose();
+    });
+
+    it("forgets a removed object without a name of its own, like image annotations", () => {
+      const { renderer, place, renderable, selected } = setup(["a"]);
+      (renderable as { hasOwnName: boolean }).hasOwnName = false;
+      renderer.handleSeek(0n);
+      expect(selected).toHaveBeenLastCalledWith(undefined, renderer);
+      const next = place("a");
+      renderer.animationFrame();
+      expect(isLit(next)).toBe(false);
+      renderer.dispose();
+    });
   });
 
   it("keeps rendering after a frame throws", () => {

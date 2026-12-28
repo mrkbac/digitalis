@@ -504,7 +504,7 @@ export const threeDee = {
   placementAfterPlayback: "Placed where it was at its message time, {{age}} after playback.",
   placementAtPlaybackTime: "Placed with the transforms at the playback time.",
   placementMessageAge: "Its message is {{age}} older.",
-  placementReplaced: "This object was updated or removed. Select it again.",
+  placementReplaced: "This object is gone or was replaced. If you see it, select it again.",
   placementNotTransformed: "This isn't placed with transforms.",
   placementInstance: "Number {{index}} in the current message.",
   placementVoxel: "Number {{index}} of the voxels drawn now.",
