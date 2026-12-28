@@ -14,7 +14,6 @@ import {
   subtract as subtractTimes,
   toNanoSec,
 } from "@foxglove/rostime";
-import { simplify } from "intervals-fn";
 import * as _ from "lodash-es";
 
 import { Condvar } from "@digitalis/den/async";
@@ -34,6 +33,7 @@ import {
   SubscribePayload,
   TopicSelection,
 } from "@digitalis/suite-base/players/types";
+import { mergeRanges } from "@digitalis/suite-base/util/ranges";
 
 import { IDeserializedIterableSource, MessageIteratorArgs } from "./IIterableSource";
 import { selectPreloadTopics } from "./selectPreloadTopics";
@@ -818,7 +818,7 @@ export class BlockLoader {
   }
 
   #calculateProgress(topics: TopicSelection, currentCacheSize: number): Progress {
-    const fullyLoadedFractionRanges = simplify(
+    const fullyLoadedFractionRanges = mergeRanges(
       filterMap(this.#blocks, (thisBlock, blockIndex) => {
         if (!thisBlock) {
           return;
