@@ -110,6 +110,10 @@ describe("decodeTiff", () => {
       [0, 0, 0, 0],
     ];
     expect(await decodeRow(pixels, { extraSamples: [1] })).toEqual([100, 199, 0, 128, 0, 0, 0, 0]);
+    // Inverted gray, where the ink was multiplied
+    expect(await decodeRow([[128, 128]], { photometric: 0, extraSamples: [1] })).toEqual([
+      127, 127, 127, 128,
+    ]);
     // Separate alpha, and files that don't say what the band is
     for (const extraSamples of [[2], [0]]) {
       expect(await decodeRow(pixels, { extraSamples })).toEqual(pixels.flat());
@@ -177,6 +181,14 @@ describe("decodeTiff", () => {
   it("reports compressions and color spaces it can't read", async () => {
     await expect(decodeRow([[1]], { compression: 4 })).rejects.toThrow("compression");
     await expect(decodeRow([[1, 2, 3]], { photometric: 8 })).rejects.toThrow("color space 8");
+
+    const packed = writeTiff([{ width: 3, height: 1, bands: 3, sample: () => 0 }], GEO);
+    const view = new DataView(packed);
+    const bitsPerSample = view.getUint32(view.getUint32(4, true) + 2 + 3 * 12 + 8, true);
+    for (let band = 0; band < 3; band++) {
+      view.setUint16(bitsPerSample + band * 2, 12, true);
+    }
+    await expect(decodeTiff(new Uint8Array(packed))).rejects.toThrow("3 interleaved bands of 12");
   });
 
   it("doesn't follow a list of images that points back to itself", async () => {

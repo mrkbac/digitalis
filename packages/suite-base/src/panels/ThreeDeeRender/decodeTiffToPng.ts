@@ -52,6 +52,11 @@ export async function decodeTiff(data: Uint8Array): Promise<RgbaImage> {
   const width = image.getWidth();
   const height = image.getHeight();
   const channels = image.getSamplesPerPixel();
+  const bits = image.getBitsPerSample(0);
+  if (bits % 8 !== 0 && channels > 1 && image.planarConfiguration !== 2) {
+    // geotiff looks for them in the wrong places
+    throw new Error(`Unsupported TIFF with ${channels} interleaved bands of ${bits} bits`);
+  }
   // The "pool" is geotiff's way to pass our own decoder
   const pool: Pick<Pool, "bindParameters"> = {
     bindParameters: (compression, parameters) => {
@@ -65,7 +70,6 @@ export async function decodeTiff(data: Uint8Array): Promise<RgbaImage> {
     },
   };
   const samples = await image.readRasters({ interleave: true, pool: pool as Pool });
-  const bits = image.getBitsPerSample(0);
   if (!tiff.littleEndian && bits > 8 && bits % 8 !== 0) {
     // geotiff unpacks these in the byte order of the computer, then reads them in that of the file
     swapBytes(samples.buffer as ArrayBuffer, samples.BYTES_PER_ELEMENT);
@@ -130,7 +134,9 @@ export async function decodeTiff(data: Uint8Array): Promise<RgbaImage> {
     default:
       throw new Error(`Unsupported TIFF color space ${photometric}`);
   }
-  if (directory.getValue("ExtraSamples")?.[0] === PREMULTIPLIED_ALPHA) {
+  // Not for ink (inverted gray, CMYK): there the ink was multiplied, not the light
+  const isLight = photometric === RGB || photometric === BLACK_IS_ZERO;
+  if (isLight && directory.getValue("ExtraSamples")?.[0] === PREMULTIPLIED_ALPHA) {
     for (let i = 0; i < rgba.length; i += 4) {
       const alpha = rgba[i + 3]!;
       if (alpha > 0) {
