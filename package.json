@@ -21,6 +21,7 @@
   },
   "scripts": {
     "clean": "node -e \"const fs = require('node:fs'); for (const p of fs.globSync(['.webpack', '*/.webpack', 'packages/*/.webpack', 'dist', 'packages/*/dist', '{.,.storybook,e2e,benchmark,benchmark/src,packages/*}/tsconfig.tsbuildinfo', 'storybook-screenshots', 'storybook-static', 'coverage'])) fs.rmSync(p, { recursive: true, force: true })\"",
+    "vscode:package": "node vscode-extension/build.mjs && cd vscode-extension && pnpm dlx @vscode/vsce@4.1.1 package --no-dependencies --out digitalis.vsix",
     "web:build:dev": "rspack build --mode development --config packages/suite-web/rspack.config.ts",
     "web:build:prod": "rspack build --mode production --config packages/suite-web/rspack.config.ts && pnpm docs:build",
     "docs:build": "NODE_ENV=production DOCS_OUT=web/.webpack vitest run --project docs",
