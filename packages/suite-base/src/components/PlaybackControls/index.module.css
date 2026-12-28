@@ -128,6 +128,20 @@
   min-width: 0;
 }
 
+/* Without the room for all of them these would lie over the transport buttons */
+.extraTools {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+
+  @container (max-width: 659.95px) {
+    display: none;
+  }
+}
+
 /* Next to the step buttons, taking the room the other tools leave */
 .stepBy {
   flex: 1;

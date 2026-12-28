@@ -16,6 +16,13 @@
 /* Tall dialog whose topic table takes the remaining height, so only the table scrolls. */
 .paper {
   height: 100%;
+
+  @media (max-width:599.95px) {
+    width: calc(100% - 16px);
+    max-width: none;
+    max-height: calc(100% - 16px);
+    margin: 8px;
+  }
 }
 
 .content {
@@ -26,6 +33,26 @@
 .fill {
   flex: 1;
   min-height: 0;
+}
+
+/* On a phone the dialog scrolls, and the topics' names get the room of their schemas */
+.topics {
+  @media (max-width:599.95px) {
+    flex-shrink: 0;
+    min-height: 260px;
+
+    & :global(.ui-TableCell) {
+      padding-inline: 6px;
+    }
+
+    & :global(.ui-TableCell):nth-child(2) {
+      min-width: 150px;
+    }
+
+    & :global(.ui-TableCell):nth-child(3) {
+      display: none;
+    }
+  }
 }
 
 /* Vertically centered on the 29px inputs next to it. */
@@ -47,6 +74,11 @@
 
 .timeField {
   width: 190px;
+
+  @media (max-width:599.95px) {
+    flex: 1 1 120px;
+    width: auto;
+  }
 }
 
 .count {

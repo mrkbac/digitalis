@@ -47,3 +47,13 @@ body {
   border-radius: var(--radius-item);
   background: var(--action-focus);
 }
+
+/* Where the system picks the colors, a background no longer tells what is selected */
+@media (forced-colors: active) {
+  .ui-selected,
+  .ui-MenuItem[data-selected],
+  [role="option"][aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

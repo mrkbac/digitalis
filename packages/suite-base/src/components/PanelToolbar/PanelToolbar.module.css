@@ -18,6 +18,8 @@
   will-change: transform;
   position: relative !important;
   top: auto !important;
+  /* A narrow panel's header text takes the room of hidden buttons (PanelToolbarControls) */
+  container-type: inline-size;
 
   [data-compact-panels] & {
     padding-block: 0;
