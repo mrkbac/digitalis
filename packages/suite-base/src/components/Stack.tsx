@@ -192,4 +192,5 @@ export type StackProps = {
   /** Standard pointer events. */
   onPointerEnter?: React.DOMAttributes<HTMLDivElement>["onPointerEnter"];
   onPointerLeave?: React.DOMAttributes<HTMLDivElement>["onPointerLeave"];
+  onPointerUp?: React.DOMAttributes<HTMLDivElement>["onPointerUp"];
 };
