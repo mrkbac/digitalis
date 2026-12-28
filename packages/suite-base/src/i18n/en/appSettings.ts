@@ -13,16 +13,6 @@ export const appSettings = {
   compactPanels: "Compact panels",
   compactPanelsDescription:
     "Panel toolbars that only show a title are hidden until you point at the panel, and the others are smaller, so panels get more room.",
-  crashReports: "Send crash reports",
-  crashReportsDescription:
-    "When {{appName}} crashes, tell its developers the type of error, where in the code it happened, the app version, your browser and your system. Reports never hold your data, topic names, file names or addresses.",
-  crashReportsExample: "Nothing has crashed in this tab. A report looks like this:",
-  crashReportsHide: "Hide report",
-  crashReportsIpAddress:
-    "As with any request, the server can log your IP address and browser details. {{appName}}'s own server keeps them for up to 7 days.",
-  crashReportsNotSent: "The last crash in this tab. It was not sent:",
-  crashReportsSent: "The last crash in this tab. {{appName}} tried to send it:",
-  crashReportsShow: "Show what is sent",
   dark: "Dark",
   debugModeDescription: "Enable panels and features for debugging {{appName}}",
   displayTimestampsIn: "Display timestamps in",

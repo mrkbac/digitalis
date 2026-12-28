@@ -2,13 +2,13 @@
 
 import { Checkbox, FormControlLabel, Link, Typography } from "@mui/material";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import { crashReports } from "@digitalis/suite-base/i18n/en/crashReports";
 import { CrashReport, describeApp } from "@digitalis/suite-base/util/crashReport";
 import { readLastCrash } from "@digitalis/suite-base/util/crashReporter";
 import { customTypography } from "@digitalis/theme";
@@ -43,7 +43,6 @@ function createExample(): CrashReport {
 }
 
 export default function CrashReportSettings(): React.JSX.Element {
-  const { t } = useTranslation("appSettings");
   const { classes: dialogClasses } = useDialogStyles();
   const { classes } = useStyles();
   const [isOn = false, setIsOn] = useAppConfigurationValue<boolean>(AppSetting.CRASH_REPORTS);
@@ -63,11 +62,11 @@ export default function CrashReportSettings(): React.JSX.Element {
             }}
           />
         }
-        label={t("crashReports")}
+        label={crashReports.label}
       />
       <Stack gap={1} alignItems="flex-start" className={classes.details}>
         <Typography variant="body2" color="text.secondary">
-          {t("crashReportsDescription", { appName: APP_CONFIG.productName })}
+          {crashReports.description}
         </Typography>
         <Link
           component="button"
@@ -77,25 +76,22 @@ export default function CrashReportSettings(): React.JSX.Element {
             setIsShown(!isShown);
           }}
         >
-          {t(isShown ? "crashReportsHide" : "crashReportsShow")}
+          {isShown ? crashReports.hide : crashReports.show}
         </Link>
         {isShown && (
           <>
             <Typography variant="body2">
-              {t(
-                lastCrash == undefined
-                  ? "crashReportsExample"
-                  : lastCrash.isSendAttempted
-                    ? "crashReportsSent"
-                    : "crashReportsNotSent",
-                { appName: APP_CONFIG.productName },
-              )}
+              {lastCrash == undefined
+                ? crashReports.example
+                : lastCrash.isSendAttempted
+                  ? crashReports.sendAttempted
+                  : crashReports.notSent}
             </Typography>
             <pre className={classes.report}>
               {JSON.stringify(lastCrash?.report ?? createExample(), undefined, 2)}
             </pre>
             <Typography variant="body2" color="text.secondary">
-              {t("crashReportsIpAddress", { appName: APP_CONFIG.productName })}
+              {crashReports.requestLog}
             </Typography>
           </>
         )}
