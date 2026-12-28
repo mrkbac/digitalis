@@ -224,9 +224,12 @@ describe("<PlacementDetails />", () => {
     expect(screen.getByTestId("placement-step")).toHaveTextContent("100 ms later: moved 0.500 m");
 
     moveTo(1150n, 1000);
-    moveTo(1900n, 16);
+    moveTo(1900n, 200);
     expect(screen.getByTestId("placement-step")).toHaveTextContent("800 ms earlier");
-    moveTo(2150n, 16);
+    // Playback goes on
+    for (let ms = 1950n; ms < 2950n; ms += 200n) {
+      moveTo(ms, 200);
+    }
     expect(screen.queryByTestId("placement-step")).toBeNull();
     clock.mockRestore();
   });
@@ -262,7 +265,7 @@ describe("<PlacementDetails />", () => {
       expect(screen.queryByTestId("placement-step")).toBeNull();
     });
 
-    it("calls only the transform that was missing new", () => {
+    it("doesn't call transforms new that the lookup before didn't get to", () => {
       const { drawFrame, renderer } = setup({ srcFrameId: "camera", messageTime: -1n });
       renderer.transformTree.getOrCreateFrame("camera");
       drawFrame();
@@ -275,6 +278,28 @@ describe("<PlacementDetails />", () => {
       expect(
         screen.getByRole("button", { name: "Samples of base_link in map" }),
       ).not.toHaveTextContent("new");
+    });
+
+    it("doesn't call transforms new that weren't needed before", () => {
+      const { drawFrame, renderer } = setup({
+        srcFrameId: "base_link",
+        messageTime: 1100n * MS,
+      });
+      drawFrame();
+      step(renderer, drawFrame, 10n);
+      for (const link of screen.getAllByRole("button", { name: "Samples of base_link in map" })) {
+        expect(link).not.toHaveTextContent("new");
+      }
+    });
+
+    it("says that the object could be placed before", () => {
+      const { drawFrame, renderer } = setup({ messageTime: -1n });
+      drawFrame();
+      renderer.transformTree.clear();
+      renderer.transformTree.getOrCreateFrame("lidar");
+      renderer.transformTree.addTransform("base_link", "map", 0n, Transform.Identity());
+      step(renderer, drawFrame, 10n);
+      expect(screen.getByTestId("placement-step")).toHaveTextContent("it could be placed then.");
     });
 
     it("compares nothing when it is back at the same time", () => {

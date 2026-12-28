@@ -44,8 +44,8 @@ const LATE_AFTER_NS = 100_000_000n;
 /** Playback that stood still for this long (wall time) starts a new comparison when it moves on */
 const REST_MS = 250;
 
-/** Short steps forward are played, so only what goes on for longer than this is playback */
-const MAX_PLAYED_STEP_NS = 1_000_000_000n;
+/** Steps forward are played, too, but faster than this (wall time) */
+const MAX_STEP_MS = 1000;
 
 const useStyles = makeStyles()((theme) => ({
   root: { display: "flex", flexDirection: "column", gap: theme.spacing(0.75) },
@@ -167,10 +167,6 @@ function reasonOf(renderable: THREE.Object3D, object: THREE.Object3D) {
   return renderable instanceof UrdfRenderable ? "placementReplaced" : "placementNotTransformed";
 }
 
-function isShortStep(duration: bigint): boolean {
-  return duration <= MAX_PLAYED_STEP_NS && duration >= -MAX_PLAYED_STEP_NS;
-}
-
 /** Whether both are the way between the same frames at different times */
 function isComparable({ lookup: a }: Placement, { lookup: b }: Placement): boolean {
   return (
@@ -185,7 +181,10 @@ function isComparable({ lookup: a }: Placement, { lookup: b }: Placement): boole
 function usePlacement(selection: PickedRenderable | undefined): State | undefined {
   const renderer = useRenderer();
   const [state, setState] = useState<State | undefined>();
-  const history = useRef<{ last?: Placed; before?: Placed; movedAt: number }>({ movedAt: 0 });
+  const history = useRef<{ last?: Placed; before?: Placed; startedAt: number; movedAt: number }>({
+    startedAt: 0,
+    movedAt: 0,
+  });
   const renderable = selection?.renderable;
   const instanceIndex = selection?.instanceIndex;
   const name = selection?.name;
@@ -196,7 +195,7 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
   const identity = name ?? renderable;
   useEffect(() => {
     setState(undefined);
-    history.current = { movedAt: 0 };
+    history.current = { startedAt: 0, movedAt: 0 };
   }, [identity, renderer]);
 
   // Another part of the same object was picked. After a seek the renderable is another one, too.
@@ -208,7 +207,7 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
       last.renderable === renderable &&
       (last.object !== object || last.instanceIndex !== instanceIndex)
     ) {
-      history.current = { movedAt: 0 };
+      history.current = { startedAt: 0, movedAt: 0 };
     }
   }, [instanceIndex, object, renderable]);
 
@@ -262,18 +261,19 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
         return;
       }
       const { last } = history.current;
-      let { before, movedAt } = history.current;
+      let { before, startedAt, movedAt } = history.current;
       const { dstTime } = next.placement.lookup;
       if (last?.placement.lookup.dstTime !== dstTime) {
         const now = performance.now();
         if (now - movedAt >= REST_MS) {
           before = last;
-        } else if (before && !isShortStep(dstTime - before.placement.lookup.dstTime)) {
+          startedAt = now;
+        } else if (now - startedAt > MAX_STEP_MS) {
           before = undefined;
         }
         movedAt = last ? now : 0;
       }
-      history.current = { last: next, before, movedAt };
+      history.current = { last: next, before, startedAt, movedAt };
       const compared = {
         ...next,
         before: before && isComparable(before.placement, next.placement) ? before : undefined,
@@ -347,7 +347,9 @@ function PoseValues({
         ? formatRotation(rotation, "degrees", DEFAULT_MEASURE_CONVENTION).values
         : undefined,
   });
-  return <Values {...textsOf(pose)} before={before && textsOf(before)} />;
+  // Rounding alone may change the text
+  const isChanged = before != undefined && changeOf(before, pose) != undefined;
+  return <Values {...textsOf(pose)} before={isChanged ? textsOf(before) : undefined} />;
 }
 
 /** How far a pose moved and turned in the last step */
@@ -372,18 +374,17 @@ function ChangeText({ before, after }: { before: Pose; after: Pose }): React.JSX
 function LinkChange({
   link,
   before,
-  wasDrawn,
 }: {
   link: PlacementLink;
-  before: PlacementLink | PlacementGap | undefined;
-  /** Otherwise a lookup without this link may have ended before it */
-  wasDrawn: boolean;
+  before: ReturnType<typeof findSameLink>;
 }): React.JSX.Element | undefined {
   const { classes } = useStyles();
   const { t } = useTranslation("threeDee");
+  if (before === "new" || (before && "gap" in before && before.gap === "missing")) {
+    return <span className={classes.changed}>{t("placementNew")}</span>;
+  }
   if (!before || "gap" in before) {
-    const isNew = before ? before.gap === "missing" : wasDrawn;
-    return isNew ? <span className={classes.changed}>{t("placementNew")}</span> : undefined;
+    return undefined; // The lookup didn't get that far, or didn't need the link
   }
   if (changeOf(before.pose, link.pose)) {
     return <ChangeText before={before.pose} after={link.pose} />;
@@ -593,6 +594,7 @@ export function PlacementDetails({
             ? t("placementSinceLater", { time: formatAge(-step) })
             : t("placementSinceEarlier", { time: formatAge(step) })}{" "}
           {drawn && drawnBefore && <ChangeText before={drawnBefore} after={drawn} />}
+          {!drawn && before.drawn && t("placementPlacedBefore")}
           {drawn && !before.drawn && t("placementNotPlacedBefore")}
           {drawn && before.drawn && !isPoseComparable && t("placementOnlyTransforms")}
           {state.messageTime != undefined &&
@@ -651,7 +653,7 @@ export function PlacementDetails({
                   <Fragment key={key}>
                     <LinkGap
                       gap={link.gap}
-                      isNew={linkBefore != undefined && !("gap" in linkBefore)}
+                      isNew={typeof linkBefore === "object" && "pose" in linkBefore}
                     />
                     {frame(link.isDown ? link.child : link.parent)}
                   </Fragment>
@@ -670,7 +672,11 @@ export function PlacementDetails({
                   >
                     <PoseValues
                       pose={link.pose}
-                      before={linkBefore && "pose" in linkBefore ? linkBefore.pose : undefined}
+                      before={
+                        typeof linkBefore === "object" && "pose" in linkBefore
+                          ? linkBefore.pose
+                          : undefined
+                      }
                     />
                     <Typography variant="caption" component="div" className={classes.source}>
                       <LinkSource link={link} time={leg.time} />
@@ -681,11 +687,7 @@ export function PlacementDetails({
                     </Typography>
                     {before && (
                       <Typography variant="caption" component="div" color="textSecondary">
-                        <LinkChange
-                          link={link}
-                          before={linkBefore}
-                          wasDrawn={before.drawn != undefined}
-                        />
+                        <LinkChange link={link} before={linkBefore} />
                       </Typography>
                     )}
                   </ButtonBase>

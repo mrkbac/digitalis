@@ -4,6 +4,7 @@ import * as THREE from "three";
 
 import {
   changeOf,
+  findSameLink,
   lookupOf,
   PoseLookup,
   recordLookup,
@@ -206,5 +207,16 @@ describe("changeOf", () => {
 
   it("takes both quaternions of one rotation as the same, and leaves out what rounds to 0", () => {
     expect(changeOf(pose(1, 0, 1), pose(1.0001, 0, -1))).toBeUndefined();
+  });
+});
+
+describe("findSameLink", () => {
+  it("tells a new link from one on a way that wasn't taken", () => {
+    const link = { child: "a", parent: "b", gap: "missing" as const, isDown: false };
+    const leg = { from: "a", to: "b", time: 0n, links: [link] };
+    const placement = { lookup: lookup(), drawn: undefined, legs: [leg] };
+    expect(findSameLink(placement, leg, link)).toBe(link);
+    expect(findSameLink(placement, leg, { ...link, child: "c" })).toBe("new");
+    expect(findSameLink({ ...placement, legs: [] }, leg, link)).toBeUndefined();
   });
 });

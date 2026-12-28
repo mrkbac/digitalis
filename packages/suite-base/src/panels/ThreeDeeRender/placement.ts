@@ -169,15 +169,20 @@ export function changeOf(before: MeasuredPose, after: MeasuredPose): PlacementCh
   return meters >= 0.0005 || degrees >= 0.005 ? { meters, degrees } : undefined;
 }
 
-/** The same link, or gap, on the same way in another placement */
+/**
+ * The same link, or gap, on the same way in another placement: "new" if that way didn't have it,
+ * undefined if the placement never went that way.
+ */
 export function findSameLink(
   placement: Placement,
   leg: PlacementLeg,
   { child, parent }: PlacementLink | PlacementGap,
-): PlacementLink | PlacementGap | undefined {
-  return placement.legs
-    .find(({ from, to }) => from === leg.from && to === leg.to)
-    ?.links.find((link) => link.child === child && link.parent === parent);
+): PlacementLink | PlacementGap | "new" | undefined {
+  const sameLeg = placement.legs.find(({ from, to }) => from === leg.from && to === leg.to);
+  if (!sameLeg) {
+    return undefined;
+  }
+  return sameLeg.links.find((link) => link.child === child && link.parent === parent) ?? "new";
 }
 
 function toMeasuredPose(transform: Transform): MeasuredPose {
