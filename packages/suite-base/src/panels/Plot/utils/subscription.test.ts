@@ -38,7 +38,7 @@ describe("subscription", () => {
       expect(toPayload("/foo{mode==2}.@delay")).toEqual({
         topic: "/foo",
         preloadType: "full",
-        fields: [...fields, "mode"],
+        fields: ["header", "mode", ...fields.slice(1)],
       });
       for (const path of ["/foo.@delay * 1000", "(/foo).@delay * 1000"]) {
         expect(toPayload(path)).toEqual({ topic: "/foo", preloadType: "full", fields });
@@ -70,7 +70,7 @@ describe("subscription", () => {
       expect(toPayload("/foo{baz==2}.bar")).toEqual({
         topic: "/foo",
         preloadType: "full",
-        fields: ["header", "bar", "baz"],
+        fields: ["header", "baz", "bar"],
       });
     });
 
@@ -78,7 +78,7 @@ describe("subscription", () => {
       expect(toPayload("/foo{baz==2}{fox==3}.bar")).toEqual({
         topic: "/foo",
         preloadType: "full",
-        fields: ["header", "bar", "baz", "fox"],
+        fields: ["header", "baz", "fox", "bar"],
       });
     });
 
@@ -86,7 +86,7 @@ describe("subscription", () => {
       expect(toPayload("/foo{baz==2 or not (fox and mode!=null)}.bar")).toEqual({
         topic: "/foo",
         preloadType: "full",
-        fields: ["header", "bar", "baz", "fox", "mode"],
+        fields: ["header", "baz", "fox", "mode", "bar"],
       });
     });
 
@@ -94,7 +94,7 @@ describe("subscription", () => {
       expect(toPayload("/foo{fox==3}.bar{blah==2}")).toEqual({
         topic: "/foo",
         preloadType: "full",
-        fields: ["header", "bar", "fox"],
+        fields: ["header", "fox", "bar"],
       });
     });
   });

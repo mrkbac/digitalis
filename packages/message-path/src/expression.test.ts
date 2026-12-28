@@ -5,12 +5,12 @@ import {
   evaluateExpression,
   forEachExpressionValue,
   expressionResultStructure,
-  expressionTopLevelFields,
   topicArgsOf,
+  topLevelFields,
 } from "./expression";
 import { messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
 import { withoutRanges } from "./testing/withoutRanges";
-import { MessagePath, MessagePathExpression } from "./types";
+import { MessagePathExpression } from "./types";
 
 function expressionOf(path: string): MessagePathExpression {
   const part = parseMessagePath(path)?.messagePath[0];
@@ -343,11 +343,11 @@ describe("expressions", () => {
     ]);
   });
 
-  it("knows the top-level fields an expression reads", () => {
-    const fields = (path: string) => {
-      const parsed: MessagePath = parseMessagePath(path)!;
-      return expressionTopLevelFields(expressionOf(path), parsed.topicName);
-    };
+  it("knows the top-level fields a path reads", () => {
+    const fields = (path: string) => topLevelFields(parseMessagePath(path)!);
+    expect(fields("/a{mode==2 or not on}.x.y")).toEqual(["mode", "on", "x"]);
+    expect(fields("/a.@norm")).toBeUndefined();
+    expect(fields("/a{mode==2}")).toBeUndefined();
     expect(fields("/a.x.y - /a{mode==2}.z + /b.w")).toEqual(["x", "mode", "z"]);
     expect(fields("/a{mode==2 or not on}.z - 1")).toEqual(["mode", "on", "z"]);
     expect(fields("/a.@norm - 1")).toBeUndefined();

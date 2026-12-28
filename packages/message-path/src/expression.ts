@@ -165,41 +165,41 @@ function structureAfterModifiers(
 }
 
 /**
- * Fields of the message an expression on `topicName` reads at the top level, e.g. `["a", "b"]` for
- * `/t.a.x - /t.b`. Undefined if it reads the whole message (an operand starting with a modifier).
+ * Fields of the message `path` reads at the top level, e.g. `["a", "b"]` for `/t.a.x` with a filter
+ * on `b` or for `/t.a.x - /t.b`. Undefined if it reads the whole message (it, or an operand, has no
+ * field or starts with a modifier).
  */
-export function expressionTopLevelFields(
-  expression: MessagePathExpression,
-  topicName: string,
+export function topLevelFields(
+  path: Pick<MessagePath, "topicName" | "messagePath">,
 ): string[] | undefined {
   const fields = new Set<string>();
-  const visit = (node: MessagePathExpression): boolean => {
-    switch (node.kind) {
-      case "path": {
-        if (node.topicName !== topicName) {
-          return true;
-        }
-        for (const part of node.messagePath) {
-          if (part.type === "filter") {
-            for (const { path } of filterComparisons(part)) {
-              if (path[0] != undefined) {
-                fields.add(path[0]);
-              }
-            }
-          } else if (part.type === "name") {
-            fields.add(part.name);
-            return true;
-          } else if (part.type === "modifier" && part.name === DELAY) {
-            for (const field of STAMP_FIELDS) {
-              fields.add(field);
-            }
-            return true;
-          } else {
-            return false;
+  /** Whether only fields are read, not the whole message */
+  const visitParts = (parts: readonly MessagePathPart[]): boolean => {
+    for (const part of parts) {
+      if (part.type === "filter") {
+        for (const comparison of filterComparisons(part)) {
+          if (comparison.path[0] != undefined) {
+            fields.add(comparison.path[0]);
           }
         }
-        return false; // the whole message
+      } else if (part.type === "name") {
+        fields.add(part.name);
+        return true;
+      } else if (part.type === "modifier" && part.name === DELAY) {
+        for (const field of STAMP_FIELDS) {
+          fields.add(field);
+        }
+        return true;
+      } else {
+        return part.type === "expression" && visit(part.expression);
       }
+    }
+    return false;
+  };
+  const visit = (node: MessagePathExpression): boolean => {
+    switch (node.kind) {
+      case "path":
+        return node.topicName !== path.topicName || visitParts(node.messagePath);
       case "unary":
         return visit(node.operand);
       case "binary":
@@ -208,7 +208,7 @@ export function expressionTopLevelFields(
         // `(/t).@delay` reads only the stamp, like `/t.@delay`
         const { expression: inner, modifiers } = node;
         if (inner.kind === "path" && inner.messagePath.length === 0) {
-          return visit({ ...inner, messagePath: modifiers.slice(0, 1) });
+          return inner.topicName !== path.topicName || visitParts(modifiers);
         }
         return visit(inner);
       }
@@ -217,7 +217,7 @@ export function expressionTopLevelFields(
         return true;
     }
   };
-  return visit(expression) ? [...fields] : undefined;
+  return visitParts(path.messagePath) ? [...fields] : undefined;
 }
 
 /** Plain fields of other topics an expression on `topicName` reads, e.g. `/b.x` in `/a.x - /b.x` */

@@ -14,10 +14,7 @@ import {
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import {
-  subscribePayloadFromMessagePath,
-  topicArgSubscribePayloads,
-} from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import { stampedSubscribePayloads } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { PathSampleColumns } from "./PathSampleColumns";
@@ -54,17 +51,7 @@ export function usePathSampleHistory(
   const changesPathsRef = useLatest(changesPaths);
   const itemsPathsRef = useLatest(itemsPaths);
   const memoizedPaths = useShallowMemo(paths);
-  const subscribeTopics = useMemo(
-    () => [
-      ...filterMap(memoizedPaths, (path) => {
-        const payload = subscribePayloadFromMessagePath(path);
-        // A field-projected message must keep its header for `headerStamp`.
-        return payload?.fields ? { ...payload, fields: [...payload.fields, "header"] } : payload;
-      }),
-      ...memoizedPaths.flatMap((path) => topicArgSubscribePayloads(parseMessagePath(path))),
-    ],
-    [memoizedPaths],
-  );
+  const subscribeTopics = useMemo(() => stampedSubscribePayloads(memoizedPaths), [memoizedPaths]);
   // One index for the hook's life: unchanged series keep the argument values they read
   const [topicArgs] = useState(() => new TopicArgIndex());
   useMemo(() => {
