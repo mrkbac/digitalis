@@ -37,7 +37,6 @@ const SpeedCheckAppBar = lazy(async () => ({
 }));
 
 /** The app's bar plus the speed check, which needs the app's player and layouts */
-const isSpeedCheck = new URLSearchParams(window.location.search).has("speed-check");
 function SpeedCheckBar(): React.JSX.Element {
   return (
     <Suspense fallback={null}>
@@ -124,7 +123,7 @@ export function WebRoot(props: { children: React.JSX.Element }): React.JSX.Eleme
       extensionLoaders={extensionLoaders}
       organizationApiUrl={APP_CONFIG.apiUrl}
       enableGlobalCss
-      AppBarComponent={isSpeedCheck ? SpeedCheckBar : undefined}
+      AppBarComponent={url.searchParams.has("speed-check") ? SpeedCheckBar : undefined}
     >
       {props.children}
     </SharedRoot>

@@ -111,19 +111,19 @@ function watchCalls<T extends object, K extends keyof T>(
 
 /** Times each Comlink call, which posts `{ id, path }` and gets a message with that id back. */
 function watchWorkerCalls<T extends EventTarget & { postMessage: unknown }>(prototype: T): void {
-  const pending = new WeakMap<T, Map<string, { method: string; sentAt: number }>>();
+  const pending = new WeakMap<T, Map<number, { method: string; sentAt: number }>>();
   watchCalls(prototype, "postMessage", (target, [message]) => {
     const { id, path } = (message ?? {}) as { id?: unknown; path?: unknown };
-    if (typeof id !== "string" || !Array.isArray(path)) {
+    if (typeof id !== "number" || !Array.isArray(path)) {
       return;
     }
     let calls = pending.get(target);
     if (!calls) {
-      const created = new Map<string, { method: string; sentAt: number }>();
+      const created = new Map<number, { method: string; sentAt: number }>();
       calls = created;
       pending.set(target, created);
       target.addEventListener("message", (event) => {
-        const answer = (event as MessageEvent<{ id?: string } | undefined>).data;
+        const answer = (event as MessageEvent<{ id?: number } | undefined>).data;
         const call = answer?.id != undefined ? created.get(answer.id) : undefined;
         if (!call) {
           return;

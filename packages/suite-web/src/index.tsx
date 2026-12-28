@@ -154,12 +154,6 @@ export async function main(): Promise<void> {
     return;
   }
 
-  if (new URLSearchParams(window.location.search).has("speed-check")) {
-    // Before the app creates its graphics device and video decoders
-    const { installCounters } = await import("./speedCheck/measure");
-    installCounters();
-  }
-
   // Async imports delay loading the majority of suite-base code until the CompatibilityBanner can be
   // displayed. Start both at once instead of one after another.
   // Chunk names: the startup budget in rspackConfigs.ts measures these.
@@ -175,6 +169,11 @@ export async function main(): Promise<void> {
     log.error("Login failed", error);
   });
   await resumeAppSession();
+  if (new URLSearchParams(window.location.search).has("speed-check")) {
+    // Before the app creates its graphics device and video decoders
+    const { installCounters } = await import("./speedCheck/measure");
+    installCounters();
+  }
   // consider moving waitForFonts into App to display an app loading screen
   await Promise.all([fontsPromise, initI18n()]);
 

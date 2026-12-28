@@ -34,7 +34,6 @@ type StepReport = {
   playedSpeed?: number;
   /** How often the shown time changed per second. */
   updatesPerSec?: number;
-  heapMB?: number;
   error?: string;
 } & Partial<StepResult>;
 
@@ -154,7 +153,6 @@ function SpeedCheck(): React.JSX.Element {
       drag?.end();
       const timeAfter = activeData()?.currentTime;
       const seconds = (performance.now() - startedAt) / 1000;
-      const heap = (performance as { memory?: { usedJSHeapSize: number } }).memory;
       return {
         id: step.id,
         label: step.label,
@@ -165,7 +163,6 @@ function SpeedCheck(): React.JSX.Element {
             }
           : {}),
         updatesPerSec: Number((updates / seconds).toFixed(1)),
-        ...(heap ? { heapMB: Math.round(heap.usedJSHeapSize / 1e6) } : {}),
         ...result,
       };
     } finally {
