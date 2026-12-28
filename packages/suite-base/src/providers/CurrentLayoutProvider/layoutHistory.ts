@@ -174,15 +174,20 @@ export class LayoutHistory {
 
   /**
    * Applies `action` to `data` and records the step. Returns the new data, or undefined when the
-   * action changed nothing.
+   * action changed nothing. `isStep: false` changes the current step instead of adding one.
    */
-  public apply(data: LayoutData, action: PanelsActions, now: number): LayoutData | undefined {
+  public apply(
+    data: LayoutData,
+    action: PanelsActions,
+    now: number,
+    { isStep = !fillsDefaults(data, action) }: { isStep?: boolean } = {},
+  ): LayoutData | undefined {
     const next = panelsReducer(data, action);
     if (_.isEqual(data, next)) {
       return undefined;
     }
     this.sync(data);
-    if (fillsDefaults(data, action)) {
+    if (!isStep) {
       // Fold into the current step: no undo step to get stuck on (the panel would save its
       // defaults again right away), and redo stays intact when undo remounts a panel.
       this.#entries[this.#index] = { ...this.#entries[this.#index]!, data: next };

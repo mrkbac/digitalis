@@ -330,10 +330,13 @@ export default function CurrentLayoutProvider({
   const performAction = useCallback(
     (action: PanelsActions) => {
       const { selectedLayout } = layoutStateRef.current;
-      commitLayoutData((h, data) => h.apply(data, action, performance.now()), {
-        keepsAutomatic:
-          action.type === "SET_PLAYBACK_CONFIG" ||
-          (selectedLayout?.data != undefined && fillsDefaults(selectedLayout.data, action)),
+      const keepsAutomatic =
+        action.type === "SET_PLAYBACK_CONFIG" ||
+        (selectedLayout?.data != undefined && fillsDefaults(selectedLayout.data, action));
+      // No edit of an automatic layout, so no step to undo either
+      const isStep = keepsAutomatic && selectedLayout?.isAutomatic === true ? false : undefined;
+      commitLayoutData((h, data) => h.apply(data, action, performance.now(), { isStep }), {
+        keepsAutomatic,
         updateFilled: (data) =>
           fillsDefaults(data, action) ? addFilledDefaults : dropPickedDefaults,
       });
@@ -390,11 +393,21 @@ export default function CurrentLayoutProvider({
       ) {
         const oldBaseline = baselineConfigs.current;
         baselineConfigs.current = migratePanelsState(updatedLayout.baseline.data).configById;
-        if (!isUntouchedDefault({ ...updatedLayout, working: undefined })) {
-          // Saved as someone's own: undoing further edits must not let recordings replace it
+        const isSaved = !isUntouchedDefault({ ...updatedLayout, working: undefined });
+        const isEditedElsewhere =
+          !isUntouchedDefault(updatedLayout) &&
+          // An edit made here, just undone, comes back as an event too
+          !history.current
+            .snapshot()
+            .entries.some(({ data }) => _.isEqual(data, updatedLayout.working?.data));
+        if (isSaved) {
+          // Someone's own now: undoing further edits must not let recordings replace it
           automaticData.current = undefined;
+        }
+        if (isSaved || isEditedElsewhere) {
           if (layoutStateRef.current.selectedLayout.isAutomatic === true) {
-            // Saved in another tab: show that, instead of storing these panels over it
+            // Changed in another tab: show that, instead of storing anything over it
+            automaticData.current = undefined;
             const data = migratePanelsState(
               updatedLayout.working?.data ?? updatedLayout.baseline.data,
             );

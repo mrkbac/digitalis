@@ -1578,6 +1578,62 @@ describe("CurrentLayoutProvider", () => {
         expect(layout?.working).toBeUndefined();
       });
 
+      it("shows another tab's unsaved edits instead of storing a speed change over them", async () => {
+        const { actions, layoutManager, selected, stored } = await start();
+        const edited = { ...TEST_LAYOUT, version: 2 };
+        await act(async () => {
+          await layoutManager.updateLayout({
+            id: "default" as LayoutID,
+            name: undefined,
+            data: edited,
+          });
+        });
+        expect(selected()).toMatchObject({ data: edited, isAutomatic: false });
+        act(() => {
+          actions.setPlaybackConfig({ speed: 3 });
+        });
+        expect((await stored())?.working?.data).toEqual({
+          ...edited,
+          playbackConfig: { speed: 3 },
+        });
+      });
+
+      it("stays automatic when its own edit is stored only after it was undone", async () => {
+        const { actions, layoutManager, selected } = await start();
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        const edited = selected()!.data!;
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        await act(async () => {
+          await layoutManager.updateLayout({
+            id: "default" as LayoutID,
+            name: undefined,
+            data: edited,
+          });
+        });
+        expect(selected()?.isAutomatic).toBe(true);
+        expect(selected()?.data?.layout).toEqual(AUTOMATIC.layout);
+      });
+
+      it("has no speed change to undo", async () => {
+        const { actions, selected } = await start();
+        act(() => {
+          actions.setPlaybackConfig({ speed: 3 });
+          actions.savePanelConfigs({
+            configs: [{ id: "map!auto1", config: { zoom: 3 } }],
+            fillsDefaults: true,
+          });
+          actions.undoLayoutChange();
+        });
+        expect(selected()).toMatchObject({
+          isAutomatic: true,
+          data: { playbackConfig: { speed: 3 } },
+        });
+      });
+
       it("keeps an automatic layout out of the stored history until the first edit", async () => {
         const { actions } = await start();
         expect(saveLayoutHistory).not.toHaveBeenCalled();
