@@ -80,9 +80,10 @@ export const VerticalBars = React.memo(function VerticalBars({
     }
   }, [latestCoordinator, latestHoverValue]);
 
+  // The bars mount with the coordinator, and stay hidden until there is an x axis
   useLayoutEffect(() => {
     updateBars();
-  }, [hoverValue, updateBars]);
+  }, [coordinator, hoverValue, updateBars]);
 
   useEffect(() => {
     latestXScale.current = undefined;

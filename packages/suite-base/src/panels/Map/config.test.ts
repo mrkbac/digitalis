@@ -24,6 +24,11 @@ const nodeAction = (id: string, path: string[]): SettingsTreeAction => ({
 });
 
 describe("normalizeConfig", () => {
+  it("replaces saved values of the wrong type with the defaults", () => {
+    const damaged = { layers: "osm", projection: null, disabledTopics: {}, topicStyles: [] };
+    expect(normalizeConfig(damaged)).toEqual(normalizeConfig({}));
+  });
+
   it("follows by jumping unless smooth follow is turned on", () => {
     const config = normalizeConfig({});
     expect(config.smoothFollow).toBe(false);
