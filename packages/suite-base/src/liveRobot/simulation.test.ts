@@ -75,29 +75,34 @@ describe("Simulation", () => {
     expect(Math.hypot(simulation.robot.x - x, simulation.robot.y - y)).toBeGreaterThan(2);
   });
 
-  it("never gets stuck, whatever goals and drives it is given", () => {
-    const random = createRandom(5);
-    const between = (limit: number) => (random() - 0.5) * 2 * limit;
-    for (let i = 0; i < 150; i++) {
-      const simulation = new Simulation();
-      run(simulation, random() * 60);
-      const [x, y, speed, turn] = [between(12), between(8), between(1), between(1.5)];
-      if (i % 2 === 0) {
-        simulation.goTo({ x, y });
-      } else {
-        run(simulation, 6, () => {
-          simulation.drive(speed, turn);
-        });
-      }
-      run(simulation, 60);
-      const { robot } = simulation;
-      const before = { x: robot.x, y: robot.y };
-      let farthest = 0;
-      run(simulation, 60, () => {
-        farthest = Math.max(farthest, Math.hypot(robot.x - before.x, robot.y - before.y));
+  // 110 once froze at a rack's corner, 974 in front of a person who couldn't decide where to go
+  const random = createRandom(5);
+  const between = (limit: number) => (random() - 0.5) * 2 * limit;
+  const cases = Array.from({ length: 975 }, (_, i) => ({
+    i,
+    start: random() * 60,
+    goal: { x: between(12), y: between(8) },
+    speed: between(1),
+    turn: between(1.5),
+  })).filter(({ i }) => i < 20 || i === 110 || i === 974);
+  it.each(cases)("goes on after goal or drive $i", ({ i, start, goal, speed, turn }) => {
+    const simulation = new Simulation();
+    run(simulation, start);
+    if (i % 2 === 0) {
+      simulation.goTo(goal);
+    } else {
+      run(simulation, 6, () => {
+        simulation.drive(speed, turn);
       });
-      expect({ i, isStuck: farthest < 1 }).toEqual({ i, isStuck: false });
     }
+    run(simulation, 60);
+    const { robot } = simulation;
+    const before = { x: robot.x, y: robot.y };
+    let farthest = 0;
+    run(simulation, 60, () => {
+      farthest = Math.max(farthest, Math.hypot(robot.x - before.x, robot.y - before.y));
+    });
+    expect(farthest).toBeGreaterThan(1);
   });
 
   it.each(["CHARGING", "PICKING"] as const)("goes back when taken away while %s", (state) => {

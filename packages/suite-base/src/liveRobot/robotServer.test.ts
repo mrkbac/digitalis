@@ -85,9 +85,13 @@ describe("createRobotServer", () => {
   });
 
   it("sends every topic in the format it advertises", async () => {
-    const { channels, received, subscribe, latest } = await connect();
+    const { channels, received, subscribe, latest, connection } = await connect();
     subscribe(...channels.map(({ topic }) => topic));
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(500);
+    // Scans take the longest to make, and a few are enough
+    const lidar = channels.find(({ topic }) => topic === "/lidar/points")!;
+    connection.send(JSON.stringify({ op: "unsubscribe", subscriptionIds: [lidar.id + 100] })!);
+    await vi.advanceTimersByTimeAsync(19_500);
 
     // Without a canvas there is no camera picture
     expect(new Set(received.map(({ topic }) => topic))).toEqual(
