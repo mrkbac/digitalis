@@ -245,7 +245,6 @@ describe("prepareVideoFrame", () => {
     expect(preparedFrame.type).toBe("delta");
     expect(preparedFrame.data).toEqual(new Uint8Array(H265FrameBuilder.slice(1, H265SliceType.P)));
     // AND it brings no decoder config that could replace the keyframe's
-    expect(preparedFrame.type).toBe("delta");
     expect(preparedFrame.decoderConfig).toBeUndefined();
   });
 

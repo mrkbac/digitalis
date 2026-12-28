@@ -133,8 +133,12 @@ describe("H264", () => {
   });
 
   describe("ParseDecoderConfig with a sample aspect ratio", () => {
-    /** Baseline SPS of a 1440x1080 video, coded as 1440x1088 with 8 cropped rows */
-    function spsWithSampleAspectRatio(sarWidth: number, sarHeight: number): Uint8Array {
+    /** SPS of a 1440x1080 video, coded as 1440x1088 with 8 cropped rows */
+    function spsWithSampleAspectRatio(
+      sarWidth: number,
+      sarHeight: number,
+      { interlaced = false } = {},
+    ): Uint8Array {
       const ue = (value: number) => {
         const bits = (value + 1).toString(2);
         return "0".repeat(bits.length - 1) + bits;
@@ -151,14 +155,14 @@ describe("H264", () => {
         ue(1), // max_num_ref_frames
         "0", // gaps_in_frame_num_value_allowed_flag
         ue(1440 / 16 - 1), // pic_width_in_mbs_minus1
-        ue(1088 / 16 - 1), // pic_height_in_map_units_minus1
-        "1", // frame_mbs_only_flag
+        ue(1088 / (interlaced ? 32 : 16) - 1), // pic_height_in_map_units_minus1
+        interlaced ? "00" : "1", // frame_mbs_only_flag, mb_adaptive_frame_field_flag
         "1", // direct_8x8_inference_flag
         "1", // frame_cropping_flag
         ue(0), // left
         ue(0), // right
         ue(0), // top
-        ue(4), // bottom, in units of 2 rows
+        ue(interlaced ? 2 : 4), // bottom, in units of 2 rows (of a field if interlaced)
         "1", // vui_parameters_present_flag
         "1", // aspect_ratio_info_present_flag
         u(255, 8), // aspect_ratio_idc: Extended_SAR
@@ -171,15 +175,18 @@ describe("H264", () => {
       return new Uint8Array([0, 0, 0, 1, ...bytes]);
     }
 
-    it("bases the display size on the visible picture, without the padding rows", () => {
-      expect(H264.ParseDecoderConfig(spsWithSampleAspectRatio(4, 3))).toEqual({
-        codec: "avc1.420028",
-        codedWidth: 1440,
-        codedHeight: 1088,
-        displayAspectWidth: 1920,
-        displayAspectHeight: 1080,
-      });
-    });
+    it.each([false, true])(
+      "bases the display size on the visible picture, without the padding rows (interlaced: %s)",
+      (interlaced) => {
+        expect(H264.ParseDecoderConfig(spsWithSampleAspectRatio(4, 3, { interlaced }))).toEqual({
+          codec: "avc1.420028",
+          codedWidth: 1440,
+          codedHeight: 1088,
+          displayAspectWidth: 1920,
+          displayAspectHeight: 1080,
+        });
+      },
+    );
 
     it.each([
       [1, 1],
