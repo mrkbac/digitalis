@@ -23,6 +23,7 @@ import type {
   DocumentedNodes,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { showHideAllValue, topicListNode } from "@digitalis/suite-base/panels/shared/topicList";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 import type { Units } from "./geo";
@@ -147,6 +148,23 @@ function migrateLayers(legacy: LegacyConfig): MapLayer[] {
 
 export function normalizeConfig(initial: unknown): Config {
   const config = (initial ?? {}) as Partial<Config> & LegacyConfig;
+  const defaults: Omit<Config, "center" | "zoomLevel" | "bearing" | "pitch"> = {
+    layers: migrateLayers(config),
+    projection: "mercator",
+    units: "metric",
+    followTopic: "",
+    followMode: "center",
+    smoothFollow: false,
+    allowRotation: true,
+    showScale: true,
+    showCursorCoordinates: false,
+    disabledTopics: [],
+    shownFramedTopics: [],
+    topicColors: {},
+    topicStyles: {},
+    measurements: [],
+  };
+  const saved = _.omitBy(_.pick(config, Object.keys(defaults)), _.isUndefined);
   return {
     center: config.center,
     // Leaflet zoom levels are one higher than MapLibre's (256 vs. 512 px tiles) for the same scale.
@@ -156,20 +174,7 @@ export function normalizeConfig(initial: unknown): Config {
         : config.zoomLevel,
     bearing: config.bearing,
     pitch: config.pitch,
-    layers: config.layers ?? migrateLayers(config),
-    projection: config.projection ?? "mercator",
-    units: config.units ?? "metric",
-    followTopic: config.followTopic ?? "",
-    followMode: config.followMode ?? "center",
-    smoothFollow: config.smoothFollow ?? false,
-    allowRotation: config.allowRotation ?? true,
-    showScale: config.showScale ?? true,
-    showCursorCoordinates: config.showCursorCoordinates ?? false,
-    disabledTopics: config.disabledTopics ?? [],
-    shownFramedTopics: config.shownFramedTopics ?? [],
-    topicColors: config.topicColors ?? {},
-    topicStyles: config.topicStyles ?? {},
-    measurements: config.measurements ?? [],
+    ...configWithDefaults(defaults, saved),
   };
 }
 

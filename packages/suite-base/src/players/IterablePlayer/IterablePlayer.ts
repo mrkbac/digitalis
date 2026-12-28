@@ -388,7 +388,8 @@ export class IterablePlayer implements Player {
 
     if (opt?.untilTime) {
       if (this.#currentTime && compare(opt.untilTime, this.#currentTime) <= 0) {
-        throw new Error("Invariant: playUntil time must be after the current time");
+        // Reached already: at the end of a cut, or stepping from a time shown before the latest one
+        return;
       }
       this.#untilTime = clampTime(opt.untilTime, this.#start, this.#end);
     }
