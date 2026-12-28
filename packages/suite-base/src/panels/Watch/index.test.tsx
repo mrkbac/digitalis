@@ -6,7 +6,6 @@
 import "@testing-library/jest-dom";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { composeStories } from "storybook-react-rsbuild";
 import type { Mock } from "vitest";
 
 import { pushAll } from "@digitalis/den/collection";
@@ -15,21 +14,79 @@ import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import Watch from ".";
 import { DEFAULT_CONFIG, WatchConfig } from "./config";
-import * as stories from "./index.stories";
-
-const { Default, Empty, Stale } = composeStories(stories);
 
 const datatypes: Fixture["datatypes"] = new Map([
   [
     "example/State",
     {
       definitions: [
+        { name: "IDLE", type: "uint8", isConstant: true, value: 0 },
+        { name: "MOVING", type: "uint8", isConstant: true, value: 1 },
+        { name: "mode", type: "uint8" },
         { name: "speed", type: "float64" },
         { name: "label", type: "string" },
+        { name: "ok", type: "bool" },
+        { name: "ranges", type: "float32", isArray: true },
+        { name: "pose", type: "example/Pose" },
+      ],
+    },
+  ],
+  [
+    "example/Pose",
+    {
+      definitions: [
+        { name: "x", type: "float64" },
+        { name: "y", type: "float64" },
       ],
     },
   ],
 ]);
+
+const fixture: Fixture = {
+  datatypes,
+  topics: [{ name: "/state", schemaName: "example/State" }],
+  frame: {
+    "/state": [
+      {
+        topic: "/state",
+        receiveTime: { sec: 10, nsec: 0 },
+        schemaName: "example/State",
+        sizeInBytes: 0,
+        message: {
+          mode: 1,
+          speed: 12.3456789,
+          label: "forward",
+          ok: true,
+          ranges: [1.5, 2.25, 3, 4, 5, 6],
+          pose: { x: 1, y: 2 },
+        },
+      },
+    ],
+  },
+};
+
+const config: WatchConfig = {
+  ...DEFAULT_CONFIG,
+  sparklines: true,
+  rows: [
+    { id: "a", path: "/state.speed", label: "Speed", precision: 2, unit: "m/s" },
+    { id: "b", path: "/state.speed.@mul(3.6)", label: "Speed", precision: 1, unit: "km/h" },
+    { id: "c", path: "/state.mode" },
+    { id: "d", path: "/state.label" },
+    { id: "e", path: "/state.ok" },
+    { id: "f", path: "/state.ranges" },
+    { id: "g", path: "/state.pose" },
+    { id: "h", path: "/state.." },
+  ],
+};
+
+function renderWatch(overrideConfig?: WatchConfig, activeData?: Fixture["activeData"]) {
+  return render(
+    <PanelSetup fixture={{ ...fixture, activeData }}>
+      <Watch overrideConfig={overrideConfig} />
+    </PanelSetup>,
+  );
+}
 
 /** The panel after one message; rerender with the next `sec` to send another. */
 function watchAt(
@@ -59,7 +116,7 @@ function watchAt(
 
 describe("Watch", () => {
   it("shows the latest value of each row", async () => {
-    render(<Default />);
+    renderWatch(config);
     await waitFor(() => {
       expect(screen.getByText("12.35")).toBeInTheDocument();
     });
@@ -98,7 +155,7 @@ describe("Watch", () => {
       },
     );
     try {
-      render(<Default />);
+      renderWatch(config);
       await waitFor(() => {
         expect(screen.getByText("12.35")).toBeInTheDocument();
       });
@@ -220,7 +277,11 @@ describe("Watch", () => {
   });
 
   it("marks stale values even with the age column hidden", async () => {
-    render(<Stale />);
+    // Paused 30 s after the only message
+    renderWatch(
+      { ...config, showAge: false },
+      { currentTime: { sec: 40, nsec: 0 }, isPlaying: false },
+    );
     await waitFor(() => {
       expect(screen.getAllByTestId("watch-row")[0]).toHaveAttribute("data-stale", "true");
     });
@@ -230,13 +291,13 @@ describe("Watch", () => {
   });
 
   it("explains how to add rows when empty", () => {
-    render(<Empty />);
+    renderWatch();
     expect(screen.getByText(/Add a message path below/)).toBeInTheDocument();
   });
 
   it("adds a typed path on Enter; an Enter that picked a suggestion only fills the input", async () => {
     const user = userEvent.setup();
-    render(<Empty />);
+    renderWatch();
     const input = screen.getByPlaceholderText("Add message path…");
     await user.click(input);
     await user.type(input, "/state.speed");
@@ -261,7 +322,7 @@ describe("Watch", () => {
   it("shows an expanded message as a tree whose fields can become rows", async () => {
     // The add buttons are revealed on hover, which jsdom doesn't apply
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    render(<Empty />);
+    renderWatch();
     const input = screen.getByPlaceholderText("Add message path…");
     await user.type(input, "/state.pose{Enter}/state.ok{Enter}");
     await waitFor(() => {

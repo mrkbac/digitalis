@@ -125,3 +125,37 @@ describe("PanelCatalog suggestions", () => {
     expect(onPanelSelect).toHaveBeenCalledWith(expect.objectContaining({ type: "Plot" }));
   });
 });
+
+describe("PanelCatalog search", () => {
+  const searchCatalog = {
+    getPanels: () => [
+      panel("Audio", { description: "Plays sound" }),
+      panel("Log"),
+      panel("Plot", { description: "Draws values over time" }),
+    ],
+    getPanelByType: () => undefined,
+  } as unknown as PanelCatalogType;
+
+  it.each([
+    ["PLOT", ["Plot"]],
+    ["sound", ["Audio"]],
+    ["zzz", []],
+  ])("finds panels by title and description, ignoring case: %s", async (query, titles) => {
+    renderCatalog([], vi.fn(), searchCatalog);
+
+    await userEvent.type(screen.getByPlaceholderText("Search panels"), query);
+
+    expect(screen.queryAllByTestId(/^panel-menu-item /).map((item) => item.dataset.testid)).toEqual(
+      titles.map((title) => `panel-menu-item ${title}`),
+    );
+  });
+
+  it("wraps the arrow keys from the first panel to the last", async () => {
+    const onPanelSelect = vi.fn();
+    renderCatalog([], onPanelSelect, searchCatalog);
+
+    await userEvent.type(screen.getByPlaceholderText("Search panels"), "{ArrowUp}{Enter}");
+
+    expect(onPanelSelect).toHaveBeenCalledWith(expect.objectContaining({ type: "Plot" }));
+  });
+});
