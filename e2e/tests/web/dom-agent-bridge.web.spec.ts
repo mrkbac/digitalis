@@ -3,7 +3,6 @@
 import { expect, Page, test } from "@playwright/test";
 
 import { loadFiles } from "../../fixtures/load-files";
-import { PlayerControls } from "../../page-objects";
 
 /** Sends one request the way a browser agent that can only click and type would, and reads the answer. */
 async function send(page: Page, request: Record<string, unknown>) {
@@ -22,7 +21,8 @@ async function send(page: Page, request: Record<string, unknown>) {
 test("drives the agent tools through the DOM alone", { tag: "@regression" }, async ({ page }) => {
   await page.goto("/");
   await loadFiles({ mainWindow: page, filenames: "example.mcap" });
-  await expect(new PlayerControls(page).getPlayButton()).toBeEnabled();
+  // The play button is there before the recording's data is
+  await expect(page.getByTestId("PlaybackTime-elapsed")).toHaveText(/ \/ 0:00:03$/);
 
   // Nothing shows until an agent opens it
   await expect(page.locator("#digitalis-agent-request")).toHaveCount(0);

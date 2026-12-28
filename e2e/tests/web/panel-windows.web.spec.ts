@@ -141,7 +141,7 @@ for (const action of ["Open in new window", "Open Picture-in-Picture monitor"] a
           await page.evaluate(
             () =>
               (
-                window as Window & {
+                window as Omit<Window, "documentPictureInPicture"> & {
                   documentPictureInPicture: Record<"window", Window | null>;
                 }
               ).documentPictureInPicture.window != undefined,

@@ -32,7 +32,7 @@ const CHROMIUM_ONLY = [
   /opens \.mcap and \.bag files launched/,
   /record-video\.web/,
   // Touch gestures, window sizes and network limits go through Chromium's DevTools protocol
-  /reads a tapped pixel/,
+  /reads a held pixel/,
   /one finger pauses following/,
   /native window resizing/,
   /stays responsive on a slow link/,
@@ -50,7 +50,7 @@ const NOT_IN_FIREFOX = [
 
 const NOT_IN_WEBKIT = [
   // Playwright's WebKit has no WebGPU on Linux (Safari has it)
-  /reads the depth under the mouse/,
+  /reads the depth of a pixel/,
   /shows a GeoTIFF in the Map and 3D/,
   /keeps the 3D canvas/,
   // WebKit ignores scrollbar-gutter once ::-webkit-scrollbar is styled

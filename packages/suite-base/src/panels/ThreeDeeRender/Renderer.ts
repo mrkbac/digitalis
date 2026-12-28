@@ -78,7 +78,7 @@ import { cameraOnTheWay } from "./cameraGlide";
 import { DARK_OUTLINE, LIGHT_OUTLINE, stringToRgb } from "./color";
 import { HOVER_PICK_THROTTLE_MS } from "./constants";
 import { FRAME_TRANSFORMS_DATATYPES, FRAME_TRANSFORM_DATATYPES } from "./foxglove";
-import { getGpuDevice } from "./gpuDevice";
+import { getGpuDevice, onGpuDeviceLost } from "./gpuDevice";
 import { LAYER_DEFAULT, LAYER_PICK_ONLY, LAYER_SELECTED } from "./layers";
 import {
   normalizeFrameTransform,
@@ -392,6 +392,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     until: number;
     nextCheck: number;
   };
+  #stopWatchingDevice?: () => void;
+  #forgetDeviceErrors?: () => void;
   /** Advances three's node frame; once per drawn frame (see stopThreeAnimationLoop) */
   #advanceNodeFrame = (): void => {};
   #historyRepaintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -658,8 +660,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
       // The renderer copied its parameters; hand it the shared device before it creates its own
       (this.gl.backend as unknown as { parameters: { device?: GPUDevice } }).parameters.device =
         device;
-      // Installed before init, which subscribes to the device's loss: a device that is already
-      // lost reports it during startup, before the panel may have subscribed to `gpuLost`
+      // Installed first: a device that is already lost reports it at once, before the panel may
+      // have subscribed to `gpuLost`
       const threeOnDeviceLost = this.gl.onDeviceLost;
       this.gl.onDeviceLost = (info) => {
         // three marks itself lost and skips further draws
@@ -671,7 +673,23 @@ export class Renderer extends EventEmitter<RendererEvents> {
           this.emit("gpuLost", this);
         }
       };
+      this.#stopWatchingDevice = onGpuDeviceLost(device, (info) => {
+        const { message, reason } = info;
+        this.gl.onDeviceLost({ api: "WebGPU", message, reason, originalEvent: info });
+      });
       await this.gl.init();
+      // three put a handler on the shared device that holds its renderer. Another panel's may have
+      // replaced it by the time this one closes.
+      const onError = device.onuncapturederror;
+      this.#forgetDeviceErrors = () => {
+        if (device.onuncapturederror === onError) {
+          device.onuncapturederror = null;
+        }
+      };
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set while awaiting init
+      if (this.#disposed) {
+        this.#forgetDeviceErrors();
+      }
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- set while awaiting init
       if (this.#disposed || this.gpuLost) {
         return;
@@ -813,10 +831,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#picker.dispose();
     this.pointRaster.dispose();
     this.input.dispose();
-    // The shared device's loss reaction keeps three's renderer alive; this callback must not keep
-    // the whole panel (scene, extensions, messages) alive with it.
-    // three's renderer shell and canvas stay retained until device loss: three subscribes to the
-    // device's loss promise, which can't be unsubscribed
+    this.#stopWatchingDevice?.();
+    this.#forgetDeviceErrors?.();
+    // three may still hold its renderer, which must not hold this one
     this.gl.onDeviceLost = () => {};
     // Rejects when startup failed, which was already reported
     this.gl.dispose().catch((error: unknown) => {

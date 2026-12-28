@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time, compare, toNanoSec } from "@foxglove/rostime";
-import { Heap } from "heap-js";
 
+import { Heap } from "@digitalis/den/collection";
 import {
   IIterableSource,
   IteratorResult,
