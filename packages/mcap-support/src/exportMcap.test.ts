@@ -124,6 +124,20 @@ async function makeStaticTransformInput({
   };
 }
 
+// MessageIndex record: opcode, u64 record length, u16 channel id, u32 entries length
+const damagedIndexFields: [field: string, offsetInRecord: number, value: number][] = [
+  ["opcode", 0, 0xff],
+  ["record length", 1, 0xff],
+  ["entries length", 14, 0xff],
+  ["entries length (to 0)", 11, 0],
+];
+
+/** Overwrites a byte of the 2nd chunk's first message index record */
+function damageMessageIndex({ reader, buffer }: Input, offsetInRecord: number, value: number) {
+  const { chunkStartOffset, chunkLength } = reader.chunkIndexes[1]!;
+  buffer.get()[Number(chunkStartOffset + chunkLength) + offsetInRecord] = value;
+}
+
 async function runExport(input: Input, options: ExportMcapOptions) {
   const output = new TempBuffer();
   const result = await exportMcap(input.reader, input.buffer, output, options);
@@ -204,6 +218,35 @@ describe("exportMcap", () => {
     expect(reader.chunkIndexes.map((c) => c.uncompressedSize)).toEqual(
       input.reader.chunkIndexes.map((c) => c.uncompressedSize),
     );
+  });
+
+  it.each(damagedIndexFields)(
+    "rebuilds a message index whose %s is damaged",
+    async (_field, offsetInRecord, value) => {
+      const input = await makeInput({ chunkSize: 100 });
+      damageMessageIndex(input, offsetInRecord, value);
+
+      const { reader, times } = await runExport(input, {
+        topics: new Map([
+          ["/a", {}],
+          ["/b", {}],
+          ["/c", {}],
+        ]),
+        compression: "none",
+      });
+
+      for (const topic of ["/a", "/b", "/c"]) {
+        expect(times(topic)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      }
+      expect([...reader.statistics!.channelMessageCounts.values()]).toEqual([10n, 10n, 10n]);
+    },
+  );
+
+  it("decimates across a chunk whose message index is damaged", async () => {
+    const input = await makeInput({ chunkSize: 100 });
+    damageMessageIndex(input, 11, 0);
+    const { times } = await runExport(input, { topics: new Map([["/b", { everyNth: 2 }]]) });
+    expect(times("/b")).toEqual([0, 2, 4, 6, 8]);
   });
 
   it("keeps attachments outside the message range on a full-range export", async () => {
@@ -383,6 +426,15 @@ describe("readMessageTimes", () => {
     });
     expect(result.messageCount).toBe(2);
   });
+
+  it.each(damagedIndexFields)(
+    "returns undefined when the %s of a message index is damaged",
+    async (_field, offsetInRecord, value) => {
+      const input = await makeInput({ chunkSize: 100 });
+      damageMessageIndex(input, offsetInRecord, value);
+      expect(await readMessageTimes(input.reader, input.buffer)).toBeUndefined();
+    },
+  );
 
   it("returns undefined without message indexes", async () => {
     const { reader, buffer } = await makeInput({ chunkSize: 100, useMessageIndex: false });

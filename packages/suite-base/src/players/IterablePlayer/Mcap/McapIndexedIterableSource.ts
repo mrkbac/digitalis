@@ -99,6 +99,8 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
   #checkChunk?: CheckChunk;
   // Start offsets of the chunks dropped as corrupt; shared with later readers of the same file
   #corruptChunks: Set<bigint>;
+  // How many chunks are read without their message index because it is wrong
+  #rebuiltIndexes = 0;
   // The corrupt-chunk search in progress, shared by the reads that fail meanwhile
   #checking?: Promise<boolean>;
   // Set once the reader was rebuilt mid-read; yielded by the next messageIterator result
@@ -160,13 +162,13 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
 
   /**
    * Finds the corrupt chunk a read of `args` failed on, among the chunks it reads first, and drops
-   * it from the index. Reads and decompresses at most MAX_CHUNK_CHECKS chunks, so it costs the same
-   * however big the file is. False if none of them is corrupt; throws if a chunk can't be read at
+   * it from the index, or only its message index if the chunk itself is intact. Reads and
+   * decompresses at most MAX_CHUNK_CHECKS chunks, so it costs the same however big the file is. False if none of them is corrupt; throws if a chunk can't be read at
    * all (e.g. the network), since that says nothing about the chunk.
    */
   async #dropCorruptChunk(args: ReadMessagesArgs): Promise<boolean> {
     const checkChunk = this.#checkChunk;
-    if (!checkChunk || this.#corruptChunks.size >= MAX_CORRUPT_CHUNKS) {
+    if (!checkChunk || this.#corruptChunks.size + this.#rebuiltIndexes >= MAX_CORRUPT_CHUNKS) {
       return false;
     }
     const reader = this.#reader;
@@ -196,13 +198,33 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     for (const chunk of candidates) {
       const error = await checkChunk(chunk);
       if (error) {
+        const timeRange = `from ${toRFC3339String(fromNanoSec(chunk.messageStartTime))} to ${toRFC3339String(fromNanoSec(chunk.messageEndTime))}`;
+        // Makes the reader scan the chunk instead; its channels still tell which reads need it
+        const withoutIndex = { ...chunk, messageIndexLength: 0n };
+        if (chunk.messageIndexLength > 0n && !(await checkChunk(withoutIndex))) {
+          this.#rebuiltIndexes++;
+          this.#reader.setChunkIndexes(
+            this.#reader.chunkIndexes.map((other) => (other === chunk ? withoutIndex : other)),
+          );
+          log.info(`Rebuilding message index of MCAP chunk at ${chunk.chunkStartOffset}`, error);
+          // Skipped chunks matter more, and only one of these alerts is shown
+          if (this.#corruptChunks.size === 0) {
+            this.#recoveryAlerts.set(RECOVERY_CONNECTION_ID, {
+              severity: "warn",
+              message: "This file's message index is damaged; a few messages may be missing.",
+              tip: `Rebuilt the index of ${this.#rebuiltIndexes} chunk(s) so far, the last one ${timeRange}: ${error.message}`,
+              error,
+            });
+          }
+          return true;
+        }
         this.#corruptChunks.add(chunk.chunkStartOffset);
         this.#reader.setChunkIndexes(this.#reader.chunkIndexes.filter((other) => other !== chunk));
         log.info(`Skipping corrupt MCAP chunk at offset ${chunk.chunkStartOffset}`, error);
         this.#recoveryAlerts.set(RECOVERY_CONNECTION_ID, {
           severity: "warn",
           message: "This file is damaged; skipping the parts that can't be read.",
-          tip: `Skipped ${this.#corruptChunks.size} corrupt chunk(s) so far, the last one from ${toRFC3339String(fromNanoSec(chunk.messageStartTime))} to ${toRFC3339String(fromNanoSec(chunk.messageEndTime))}: ${error.message}`,
+          tip: `Skipped ${this.#corruptChunks.size} corrupt chunk(s) so far, the last one ${timeRange}: ${error.message}`,
           error,
         });
         return true;

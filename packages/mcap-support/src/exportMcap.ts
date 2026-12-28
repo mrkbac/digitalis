@@ -11,6 +11,7 @@ import {
   McapRecordBuilder,
   McapTypes,
   Opcode,
+  messageIndexLists,
 } from "@digitalis/mcap-core";
 
 import { loadDecompressHandlers } from "./decompressHandlers";
@@ -229,31 +230,31 @@ export async function loadRewriteChunkDeps(): Promise<RewriteChunkDeps> {
   return { decompressHandlers, compressZstd: (data) => new Uint8Array(zstd.compress(data)) };
 }
 
-/** Counts MessageIndex entries per channel: all of them, and those in [startTime, endTime]. */
+/**
+ * Counts MessageIndex entries per channel: all of them, and those in [startTime, endTime].
+ * Undefined if the chunk has no message index or a damaged one.
+ */
 function countIndexedMessages(
   bytes: Uint8Array,
+  chunk: McapTypes.ChunkIndex,
   startTime: bigint,
   endTime: bigint,
-): Map<number, { total: number; inRange: number }> {
+): Map<number, { total: number; inRange: number }> | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const lists = chunk.messageIndexOffsets.size > 0 ? messageIndexLists(view, chunk) : undefined;
+  if (!lists) {
+    return undefined;
+  }
   const counts = new Map<number, { total: number; inRange: number }>();
-  for (let offset = 0; offset + RECORD_PREFIX <= bytes.byteLength; ) {
-    const opcode = view.getUint8(offset);
-    const recordLength = RECORD_PREFIX + Number(view.getBigUint64(offset + 1, true));
-    if (opcode === Opcode.MESSAGE_INDEX) {
-      const channelId = view.getUint16(offset + RECORD_PREFIX, true);
-      const entriesLength = view.getUint32(offset + RECORD_PREFIX + 2, true);
-      const entriesStart = offset + RECORD_PREFIX + 2 + 4;
-      let inRange = 0;
-      for (let entry = 0; entry < entriesLength; entry += MESSAGE_INDEX_ENTRY) {
-        const logTime = view.getBigUint64(entriesStart + entry, true);
-        if (logTime >= startTime && logTime <= endTime) {
-          inRange++;
-        }
+  for (const { channelId, start, count } of lists) {
+    let inRange = 0;
+    for (let i = 0; i < count; i++) {
+      const logTime = view.getBigUint64(start + i * MESSAGE_INDEX_ENTRY, true);
+      if (logTime >= startTime && logTime <= endTime) {
+        inRange++;
       }
-      counts.set(channelId, { total: entriesLength / MESSAGE_INDEX_ENTRY, inRange });
     }
-    offset += recordLength;
+    counts.set(channelId, { total: count, inRange });
   }
   return counts;
 }
@@ -475,9 +476,13 @@ export async function exportMcap(
       chunk.chunkStartOffset,
       chunk.chunkLength + chunk.messageIndexLength,
     );
-    const indexCounts = hasIndexes
-      ? countIndexedMessages(bytes.subarray(Number(chunk.chunkLength)), startTime, endTime)
-      : undefined;
+    // Undefined for a damaged index too: the chunk is rewritten then, which rebuilds it
+    const indexCounts = countIndexedMessages(
+      bytes.subarray(Number(chunk.chunkLength)),
+      chunk,
+      startTime,
+      endTime,
+    );
 
     // A chunk may embed Channel records. A renamed channel's embedded record would still carry
     // the old topic, so such chunks are rewritten, which drops embedded records.
@@ -658,7 +663,7 @@ export async function exportMcap(
 
 /**
  * Log times of every message per channel, sorted, read from the chunks' message indexes without
- * decompressing anything. Undefined if some chunk has no message index.
+ * decompressing anything. Undefined if some chunk has no message index, or a damaged one.
  */
 export async function readMessageTimes(
   reader: McapIndexedReader,
@@ -687,25 +692,21 @@ export async function readMessageTimes(
     }
   }
   const perChannel = new Map<number, bigint[]>();
-  for (const bytes of indexBytes) {
+  for (const [i, bytes] of indexBytes.entries()) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    for (let offset = 0; offset + RECORD_PREFIX <= bytes.byteLength; ) {
-      const opcode = view.getUint8(offset);
-      const recordLength = RECORD_PREFIX + Number(view.getBigUint64(offset + 1, true));
-      if (opcode === Opcode.MESSAGE_INDEX) {
-        const channelId = view.getUint16(offset + RECORD_PREFIX, true);
-        const entriesLength = view.getUint32(offset + RECORD_PREFIX + 2, true);
-        const entriesStart = offset + RECORD_PREFIX + 2 + 4;
-        let times = perChannel.get(channelId);
-        if (!times) {
-          times = [];
-          perChannel.set(channelId, times);
-        }
-        for (let entry = 0; entry < entriesLength; entry += MESSAGE_INDEX_ENTRY) {
-          times.push(view.getBigUint64(entriesStart + entry, true));
-        }
+    const lists = messageIndexLists(view, reader.chunkIndexes[i]!);
+    if (!lists) {
+      return undefined;
+    }
+    for (const { channelId, start, count } of lists) {
+      let times = perChannel.get(channelId);
+      if (!times) {
+        times = [];
+        perChannel.set(channelId, times);
       }
-      offset += recordLength;
+      for (let entry = 0; entry < count; entry++) {
+        times.push(view.getBigUint64(start + entry * MESSAGE_INDEX_ENTRY, true));
+      }
     }
   }
   return new Map([...perChannel].map(([id, times]) => [id, BigUint64Array.from(times).sort()]));

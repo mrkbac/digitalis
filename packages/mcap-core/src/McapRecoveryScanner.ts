@@ -678,14 +678,16 @@ export class McapRecoveryScanner {
  * Why the chunk can't be read as its index describes it (it doesn't parse or decompress, fails its
  * CRC, or its message indexes point at anything but its messages), or undefined if it can. Reads
  * and decompresses only this chunk. A failing read (e.g. the network) throws instead: it doesn't
- * make the chunk corrupt. An index pointing outside the file does.
+ * make the chunk corrupt. An index pointing outside the file does. With a messageIndexLength of 0,
+ * checks whether the chunk can be read without its message indexes.
  */
 export async function checkChunk(
   readable: McapTypes.IReadable,
   decompressHandlers: McapTypes.DecompressHandlers,
   chunkIndex: McapTypes.ChunkIndex,
 ): Promise<Error | undefined> {
-  const offsets = [...chunkIndex.messageIndexOffsets.values()];
+  const offsets =
+    chunkIndex.messageIndexLength > 0n ? [...chunkIndex.messageIndexOffsets.values()] : [];
   const indexStart = offsets.reduce<bigint | undefined>(
     (a, b) => (a == undefined || b < a ? b : a),
     undefined,
@@ -718,12 +720,9 @@ export async function checkChunk(
         logTime: view.getBigUint64(offset + LOG_TIME_OFFSET, true),
       });
     });
-    if (!indexBytes) {
-      return undefined;
-    }
-    // An index that can't be parsed is no reason to give up the chunk: ChunkCursor scans it then
+    // Without an index, or with one that can't be parsed, ChunkCursor scans the chunk
     const index =
-      ChunkMessageIndex.tryParse(indexBytes, chunkIndex) ??
+      (indexBytes && ChunkMessageIndex.tryParse(indexBytes, chunkIndex)) ??
       ChunkMessageIndex.scan(view, chunkIndex);
     for (const [i, logTime] of index.logTimes.entries()) {
       const message = messages.get(index.offsets[i]!);

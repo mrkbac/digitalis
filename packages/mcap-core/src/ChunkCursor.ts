@@ -32,47 +32,14 @@ export class ChunkMessageIndex {
 
   /** Parses a chunk's message index section (the MessageIndex records of all its channels). */
   public static parse(view: DataView, chunkIndex: ChunkIndex): ChunkMessageIndex {
-    // Pass 1: find the entry lists and count the entries
-    const lists: { channelId: number; start: number; count: number }[] = [];
-    const missingChannels = new Set(chunkIndex.messageIndexOffsets.keys());
-    let total = 0;
-    let pos = 0;
-    while (view.byteLength - pos >= 9) {
-      const opcode = view.getUint8(pos);
-      const recordLength = view.getBigUint64(pos + 1, true);
-      const start = pos + 9;
-      if (recordLength > BigInt(view.byteLength - start)) {
-        break;
-      }
-      const end = start + Number(recordLength);
-      if (opcode === Opcode.MESSAGE_INDEX) {
-        if (end - start < 6) {
-          throw new Error(`MessageIndex record at offset ${pos} is too short`);
-        }
-        const channelId = view.getUint16(start, true);
-        missingChannels.delete(channelId);
-        const length = view.getUint32(start + 2, true);
-        if (length % 16 !== 0 || length > end - start - 6) {
-          throw new Error(
-            `MessageIndex record at offset ${pos} has invalid records length ${length}`,
-          );
-        }
-        if (length > 0) {
-          lists.push({ channelId, start: start + 6, count: length / 16 });
-          total += length / 16;
-        }
-      }
-      pos = end;
+    const lists = messageIndexLists(view, chunkIndex);
+    if (!lists) {
+      throw new Error(`Message index of chunk at offset ${chunkIndex.chunkStartOffset} is damaged`);
     }
-    if (pos !== view.byteLength) {
-      throw new Error(`${view.byteLength - pos} bytes remaining in message index section`);
-    }
-    if (missingChannels.size > 0) {
-      throw new Error(`No MessageIndex record for channels ${[...missingChannels].join(", ")}`);
-    }
+    const total = lists.reduce((sum, { count }) => sum + count, 0);
 
-    // Pass 2: copy the entries out in file order, noting whether that order is sorted (one
-    // channel, or channels that don't overlap in time)
+    // Copy the entries out in file order, noting whether that order is sorted (one channel, or
+    // channels that don't overlap in time)
     const logTimes = new BigUint64Array(total);
     const words = new Uint32Array(logTimes.buffer);
     const offsets = new Float64Array(total);
@@ -209,6 +176,47 @@ export class ChunkMessageIndex {
   }
 }
 
+/** The entries (u64 log time, u64 offset) of one MessageIndex record, at `start` in its section */
+type MessageIndexList = { channelId: number; start: number; count: number };
+
+/**
+ * Finds the entries of each record in a chunk's message index section, without reading them.
+ * Undefined if the section is damaged.
+ */
+export function messageIndexLists(
+  view: DataView,
+  chunkIndex: ChunkIndex,
+): MessageIndexList[] | undefined {
+  const lists: MessageIndexList[] = [];
+  const missingChannels = new Set(chunkIndex.messageIndexOffsets.keys());
+  let pos = 0;
+  while (view.byteLength - pos >= 9) {
+    const opcode = view.getUint8(pos);
+    const recordLength = view.getBigUint64(pos + 1, true);
+    const start = pos + 9;
+    if (recordLength > BigInt(view.byteLength - start)) {
+      return undefined;
+    }
+    pos = start + Number(recordLength);
+    if (opcode !== Opcode.MESSAGE_INDEX) {
+      continue;
+    }
+    if (recordLength < 6n) {
+      return undefined;
+    }
+    const channelId = view.getUint16(start, true);
+    const length = view.getUint32(start + 2, true);
+    // A list that doesn't fill its record lost entries. (Or a later version of the spec appended a
+    // field, but then scanning the chunk instead is only slower.)
+    if (length % 16 !== 0 || length !== pos - start - 6) {
+      return undefined;
+    }
+    missingChannels.delete(channelId);
+    lists.push({ channelId, start: start + 6, count: length / 16 });
+  }
+  return pos === view.byteLength && missingChannels.size === 0 ? lists : undefined;
+}
+
 /** Orders entries `a` and `b` by logTime, then by offset */
 function compareEntries(words: Uint32Array, offsets: Float64Array, a: number, b: number): number {
   const hi = words[2 * a + HI]! - words[2 * b + HI]!;
@@ -335,8 +343,9 @@ export class ChunkCursor {
   }
 
   /**
-   * Loads the chunk's message index. A chunk without message indexes (allowed by the spec) is
-   * indexed by scanning its records, which `loadChunk` loads.
+   * Loads the chunk's message index. A chunk without message indexes (allowed by the spec), or whose
+   * messageIndexLength was set to 0 because they are wrong, is indexed by scanning its records,
+   * which `loadChunk` loads.
    */
   public async loadMessageIndexes<TReadOptions>(
     readable: IReadable<TReadOptions>,
@@ -344,7 +353,8 @@ export class ChunkCursor {
     readOptions?: TReadOptions,
     cache?: ChunkMessageIndexCache,
   ): Promise<void> {
-    if (this.chunkIndex.messageIndexOffsets.size === 0 && this.chunkIndex.uncompressedSize > 0n) {
+    const { messageIndexOffsets, messageIndexLength, uncompressedSize } = this.chunkIndex;
+    if ((messageIndexOffsets.size === 0 || messageIndexLength === 0n) && uncompressedSize > 0n) {
       // Keyed by the chunk's start offset, which no message index section can have
       const key = this.chunkIndex.chunkStartOffset;
       let index = cache?.getChunkMessageIndex?.(key);
