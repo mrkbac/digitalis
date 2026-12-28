@@ -1,6 +1,15 @@
+/** @jest-environment jsdom */
+
 // SPDX-License-Identifier: MPL-2.0
 
-import { positionEvents, toDataSourceEvent } from "./TopicEventsSync";
+import { render } from "@testing-library/react";
+
+import { useEvents } from "@digitalis/suite-base/context/EventsContext";
+import type { Topic } from "@digitalis/suite-base/players/types";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+
+import { TopicEventsSync, positionEvents, toDataSourceEvent } from "./TopicEventsSync";
 
 describe("toDataSourceEvent", () => {
   it("converts a foxglove.Event message", () => {
@@ -49,5 +58,38 @@ describe("positionEvents", () => {
       ["early", 0, 0.1, 0],
       ["late", 0.5, 0.6, 5],
     ]);
+  });
+});
+
+describe("TopicEventsSync", () => {
+  it("leaves the events alone when live data without events moves the time range", () => {
+    const seen = new Set<unknown>();
+    function SeenEvents() {
+      seen.add(useEvents((store) => store.events));
+      return null;
+    }
+    const topics: Topic[] = [];
+    const live = (startSec: number) => (
+      <PanelSetup
+        fixture={{
+          topics,
+          activeData: {
+            startTime: { sec: startSec, nsec: 0 },
+            endTime: { sec: startSec + 100, nsec: 0 },
+          },
+        }}
+      >
+        <EventsProvider>
+          <TopicEventsSync />
+          <SeenEvents />
+        </EventsProvider>
+      </PanelSetup>
+    );
+    const { rerender } = render(live(1000));
+
+    const seenBefore = seen.size;
+    rerender(live(1001));
+    rerender(live(1002));
+    expect(seen.size).toBe(seenBefore);
   });
 });

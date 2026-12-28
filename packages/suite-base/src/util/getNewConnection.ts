@@ -13,9 +13,7 @@
 //   This source code is licensed under the Apache License, Version 2.0,
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
-import { isOverlapping } from "intervals-fn";
-
-import { Range, isRangeCoveredByRanges, missingRanges } from "./ranges";
+import { Range, isOverlapping, isRangeCoveredByRanges, missingRanges } from "./ranges";
 
 const READ_AHEAD_BUFFER_SIZE = 50 * 1024 * 1024; // 50 MB
 
@@ -100,7 +98,7 @@ function getNewConnectionWithExistingReadRequest({
   // We want to start a new connection if:
   const startNewConnection = // 1. There is no current connection.
     !currentRemainingRange || // 2. Or if there is no overlap between the current connection and the requested range.
-    !isOverlapping(notDownloadedRanges, [currentRemainingRange]) || // 3. Or if we'll reach the requested range at some point, but that would take too long.
+    !notDownloadedRanges.some((range) => isOverlapping(range, currentRemainingRange)) || // 3. Or if we'll reach the requested range at some point, but that would take too long.
     currentRemainingRange.start + continueDownloadingThreshold < notDownloadedRanges[0].start;
 
   if (!startNewConnection) {
