@@ -142,6 +142,13 @@ describe("useStepTopic", () => {
       result.current.store.setFocusedPanel("Image!a");
     });
     expect(result.current.step.topic).toBe("/camera");
+
+    // Another recording without events
+    act(() => {
+      result.current.store.focusEvents();
+      result.current.store.setPanelStepMoments(EVENTS_STEP_ID, undefined);
+    });
+    expect(result.current.step.topic).toBe("/camera");
   });
 
   it("follows the one panel a phone shows without a tap", () => {

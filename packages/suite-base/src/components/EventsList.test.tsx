@@ -19,16 +19,17 @@ import { positionEvents } from "./TopicEventsSync";
 
 describe("EventsList", () => {
   it("makes the playback bar step by events while a clicked event is selected", () => {
-    let areEventsFocused: boolean | undefined;
+    let interaction: React.ContextType<typeof TimelineInteractionStateContext>;
+    const areEventsFocused = () => interaction!.getState().areEventsFocused;
     let events: React.ContextType<typeof EventsContext>;
     function Probe() {
-      areEventsFocused = useContext(TimelineInteractionStateContext)!.getState().areEventsFocused;
+      interaction = useContext(TimelineInteractionStateContext);
       events = useContext(EventsContext);
       return <></>;
     }
     const seekPlayback = vi.fn();
     const config = makeMockAppConfiguration();
-    const ui = () => (
+    const ui = (
       <AppConfigurationContext.Provider value={config}>
         <TimelineInteractionStateProvider>
           <EventsProvider>
@@ -40,7 +41,7 @@ describe("EventsList", () => {
         </TimelineInteractionStateProvider>
       </AppConfigurationContext.Provider>
     );
-    const { rerender } = render(ui());
+    render(ui);
     act(() => {
       const event = {
         id: "a",
@@ -53,15 +54,22 @@ describe("EventsList", () => {
         .getState()
         .setEvents({ loading: false, value: positionEvents([event], fromSec(10), fromSec(20)) });
     });
-    expect(areEventsFocused).toBe(false);
+    expect(areEventsFocused()).toBe(false);
 
     fireEvent.click(screen.getByTestId("sidebar-event"));
-    rerender(ui());
-    expect(areEventsFocused).toBe(true);
+    expect(areEventsFocused()).toBe(true);
     expect(seekPlayback).toHaveBeenCalledWith(fromSec(12));
 
+    // Still selected after a click on a panel: the next click steps by events again
+    act(() => {
+      interaction!.getState().setFocusedPanel("Image!a");
+    });
     fireEvent.click(screen.getByTestId("sidebar-event"));
-    rerender(ui());
-    expect(areEventsFocused).toBe(false);
+    expect(areEventsFocused()).toBe(true);
+    expect(events!.getState().selectedEventId).toBe("a");
+
+    fireEvent.click(screen.getByTestId("sidebar-event"));
+    expect(areEventsFocused()).toBe(false);
+    expect(events!.getState().selectedEventId).toBeUndefined();
   });
 });

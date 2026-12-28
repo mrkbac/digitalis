@@ -70,6 +70,22 @@ describe("StepByMenu", () => {
     expect(screen.getByRole("status", { hidden: true }).textContent).toBe('{"panelId":"a"}');
   });
 
+  it("names the events", async () => {
+    const moments = { kind: "events" as const, label: undefined, find: async () => undefined };
+    render(
+      <StepByMenu
+        source={{ moments, momentsPanelId: "events", isPinned: false }}
+        disabled={false}
+      />,
+      { wrapper },
+    );
+    expect(screen.getByTestId("step-by-button").textContent).toBe("Events");
+    fireEvent.click(screen.getByTestId("step-by-button"));
+    expect((await screen.findAllByRole("menuitem"))[1]!.textContent).toBe(
+      "EventsKeep the events, whichever panel you click",
+    );
+  });
+
   it("names the step time without a topic", () => {
     renderMenu({});
     expect(screen.getByTestId("step-by-button").textContent).toBe("100 ms");

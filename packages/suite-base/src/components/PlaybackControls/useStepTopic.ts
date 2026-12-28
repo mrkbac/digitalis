@@ -27,7 +27,8 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 const selectFocusedPanelId = (store: TimelineInteractionStateStore) => store.focusedPanelId;
-const selectEventsFocused = (store: TimelineInteractionStateStore) => store.areEventsFocused;
+const selectEventsFocused = (store: TimelineInteractionStateStore) =>
+  store.areEventsFocused && store.panelStepMoments.has(EVENTS_STEP_ID);
 const selectPinned = (store: TimelineInteractionStateStore) => store.pinnedStep;
 const selectMomentsOf = (panelId: string | undefined) => (store: TimelineInteractionStateStore) =>
   panelId != undefined ? store.panelStepMoments.get(panelId) : undefined;

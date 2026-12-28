@@ -87,11 +87,20 @@ describe("useEventSteps", () => {
     act(() => {
       result.current.interaction().focusEvents();
     });
+    goTo(15);
+    expect(result.current.events().selectedEventId).toBe("15#2");
+    goTo(12);
     expect(result.current.events().selectedEventId).toBe("12#1");
+    // A click on another event, before playback gets there
     act(() => {
       result.current.events().selectEvent("15#3");
     });
+    expect(result.current.events().selectedEventId).toBe("15#3");
     goTo(15);
     expect(result.current.events().selectedEventId).toBe("15#3");
+    act(() => {
+      result.current.events().selectEvent(undefined);
+    });
+    expect(result.current.events().selectedEventId).toBeUndefined();
   });
 });

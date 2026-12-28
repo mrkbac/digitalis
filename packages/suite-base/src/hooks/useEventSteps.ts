@@ -20,7 +20,6 @@ import {
   type PanelStepMoments,
   TimelineInteractionStateContext,
   type TimelineInteractionStateStore,
-  useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 
 /** The start of the closest event after (or before) `from`, among `times` in order. */
@@ -33,6 +32,9 @@ export function findEventTime(
     ? times.find((time) => compare(time, from) > 0)
     : times.findLast((time) => compare(time, from) < 0);
 }
+
+const isAt = ({ event }: TimelinePositionedEvent, time: Time) =>
+  compare(event.startTime, time) === 0;
 
 const selectSteppedByEvents = ({ areEventsFocused, pinnedStep }: TimelineInteractionStateStore) =>
   areEventsFocused ||
@@ -71,27 +73,31 @@ export function useEventSteps(events: readonly TimelinePositionedEvent[]): void 
     };
   }, [interaction, moments]);
 
-  const isSteppedBy = useTimelineInteractionState(selectSteppedByEvents);
   const reachedId = useMessagePipeline(
     useCallback(
       (ctx: MessagePipelineContext) => {
-        const time = isSteppedBy ? ctx.playerState.activeData?.currentTime : undefined;
-        if (!time) {
-          return undefined;
-        }
-        const isAt = ({ event }: TimelinePositionedEvent) => compare(event.startTime, time) === 0;
-        const selectedId = eventsStore?.getState().selectedEventId;
-        // Several can start at once: the clicked one stays selected
-        const reached =
-          events.find((event) => event.event.id === selectedId && isAt(event)) ?? events.find(isAt);
-        return reached?.event.id;
+        const time = ctx.playerState.activeData?.currentTime;
+        return time && events.find((event) => isAt(event, time))?.event.id;
       },
-      [events, eventsStore, isSteppedBy],
+      [events],
     ),
   );
+  // Only on arrival, so that a click on another event or on the selected one is left alone
   useEffect(() => {
-    if (reachedId != undefined) {
-      eventsStore?.getState().selectEvent(reachedId);
+    const reached = events.find(({ event }) => event.id === reachedId);
+    if (
+      !reached ||
+      !interaction ||
+      !eventsStore ||
+      !selectSteppedByEvents(interaction.getState())
+    ) {
+      return;
     }
-  }, [eventsStore, reachedId]);
+    const { selectedEventId, selectEvent } = eventsStore.getState();
+    const selected = events.find(({ event }) => event.id === selectedEventId);
+    // Several can start at once: the clicked one stays selected
+    if (!selected || !isAt(selected, reached.event.startTime)) {
+      selectEvent(reached.event.id);
+    }
+  }, [events, eventsStore, interaction, reachedId]);
 }
