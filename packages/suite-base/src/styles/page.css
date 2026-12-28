@@ -23,6 +23,15 @@ body {
   font-size: var(--font-base);
 }
 
+/* What the browser draws, e.g. the arrows of number fields */
+[data-color-mode="dark"] {
+  color-scheme: dark;
+}
+
+[data-color-mode="light"] {
+  color-scheme: light;
+}
+
 /* In a layer, so that the components' own box-sizing wins */
 @layer ui {
   *,

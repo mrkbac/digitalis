@@ -1,13 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 
 .root {
-  /* What the browser draws, e.g. the arrows of number fields */
-  color-scheme: dark;
-
-  :global(:where([data-color-mode="light"])) & {
-    color-scheme: light;
-  }
-
   /* container styling */
   height: 100%;
   width: 100%;
