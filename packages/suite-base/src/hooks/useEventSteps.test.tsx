@@ -103,4 +103,13 @@ describe("useEventSteps", () => {
     });
     expect(result.current.events().selectedEventId).toBeUndefined();
   });
+
+  it("selects the event a step arrives at while the events are pinned", () => {
+    const { result, goTo } = setup();
+    act(() => {
+      result.current.interaction().setPinnedStep({ panelId: EVENTS_STEP_ID });
+    });
+    goTo(12);
+    expect(result.current.events().selectedEventId).toBe("12#1");
+  });
 });
