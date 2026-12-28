@@ -327,6 +327,40 @@ describe("IterablePlayer", () => {
     }
   });
 
+  it("ignores playing until a time that is already reached", async () => {
+    const player = new IterablePlayer({
+      source: new TestSource(),
+      enablePreload: false,
+      sourceId: "test",
+    });
+    const states: PlayerState[] = [];
+    player.setListener(async (state) => {
+      states.push(state);
+    });
+    try {
+      await vi.waitFor(() => {
+        expect(states.at(-1)?.presence).toBe(PlayerPresence.PRESENT);
+      });
+      player.seekPlayback(fromSec(0.5));
+      await vi.waitFor(() => {
+        expect(states.at(-1)?.activeData?.currentTime).toEqual(fromSec(0.5));
+      });
+
+      player.playUntil(fromSec(0.5));
+      player.playUntil(fromSec(0.4));
+      // Still accepts a later time
+      player.playUntil(fromSec(0.7));
+
+      await vi.waitFor(() => {
+        expect(states.at(-1)?.activeData?.currentTime).toEqual(fromSec(0.7));
+        expect(states.at(-1)?.activeData?.isPlaying).toBe(false);
+      });
+    } finally {
+      player.close();
+      await player.isClosed;
+    }
+  });
+
   it("plays until a time in one update however slow the speed, with every message on the way", async () => {
     const source = new TestSource();
     const times = [0.1, 0.4, 0.9];
