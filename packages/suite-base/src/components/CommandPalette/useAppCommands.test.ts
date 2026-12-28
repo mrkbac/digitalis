@@ -21,7 +21,7 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { ChangePanelLayoutPayload } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
-import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useInstallPrompt } from "@digitalis/suite-base/hooks/useInstallPrompt";
@@ -237,6 +237,32 @@ describe("useAppCommands", () => {
       expect.objectContaining({ position: "right", targetPanelId: "Plot!a" }),
     );
     expect(addLayoutPanel.mock.lastCall?.[0].id).toMatch(/^map!/);
+  });
+
+  it("keeps the panel selected after pressing one of its buttons", async () => {
+    vi.mocked(usePanelCatalog).mockReturnValue({
+      getPanels: () => [],
+      getPanelByType: () =>
+        ({
+          title: "Map",
+          docs: async () => ({
+            default: { buttons: [{ id: "mapZoomIn", placement: "overlay", icon: () => null }] },
+          }),
+        }) as unknown as PanelInfo,
+    });
+    const press = vi.fn();
+    render(
+      createElement(
+        "div",
+        { "data-panel-id": "Plot!a" },
+        createElement("button", { "aria-label": "Zoom in", onClick: press }),
+      ),
+    );
+    const result = await renderCommands();
+    result.current.commands.find(({ id }) => id === "panel.button.mapZoomIn")!.run!();
+
+    expect(press).toHaveBeenCalledOnce();
+    expect(setSelectedPanelIds).toHaveBeenLastCalledWith(["Plot!a"]);
   });
 
   it("closes a panel from its actions", async () => {

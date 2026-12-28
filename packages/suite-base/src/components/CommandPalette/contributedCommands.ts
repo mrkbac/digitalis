@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useEffect } from "react";
+import { createContext, useContext, useEffect } from "react";
 
 import { pushAll } from "@digitalis/den/collection";
 import { useLatest } from "@digitalis/hooks";
@@ -10,6 +10,9 @@ import type { Command } from "./commands";
 type Contribution = { panelId: string | undefined; getCommands: () => readonly Command[] };
 
 const contributions = new Set<Contribution>();
+
+/** False inside a workspace of its own, e.g. a guide demo: the palette is for the app around it. */
+export const ContributeCommandsContext = createContext(true);
 
 /**
  * Offers a component's actions in the command palette while the component is mounted, for actions
@@ -21,13 +24,17 @@ export function useContributeCommands(
   { panelId }: { panelId?: string } = {},
 ): void {
   const latest = useLatest(getCommands);
+  const isEnabled = useContext(ContributeCommandsContext);
   useEffect(() => {
+    if (!isEnabled) {
+      return;
+    }
     const contribution: Contribution = { panelId, getCommands: () => latest.current() };
     contributions.add(contribution);
     return () => {
       contributions.delete(contribution);
     };
-  }, [latest, panelId]);
+  }, [isEnabled, latest, panelId]);
 }
 
 /** What mounted components offer: for the panel, or without one for the whole app. */

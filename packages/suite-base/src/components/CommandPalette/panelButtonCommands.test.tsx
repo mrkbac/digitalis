@@ -20,7 +20,7 @@ describe("panelButtonCommands", () => {
 
   function Commands() {
     const { t } = useTranslation("panelButtons");
-    commands = panelButtonCommands("Map!a", [zoomIn, zoomOut, inline], t);
+    commands = panelButtonCommands("Map!a", [zoomIn, zoomOut, inline], t, vi.fn());
     return undefined;
   }
 

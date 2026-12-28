@@ -3,8 +3,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { renderHook } from "@testing-library/react";
+import { createElement } from "react";
 
-import { contributedCommands, useContributeCommands } from "./contributedCommands";
+import {
+  ContributeCommandsContext,
+  contributedCommands,
+  useContributeCommands,
+} from "./contributedCommands";
 
 describe("useContributeCommands", () => {
   it("offers a mounted component's current actions, apart for each panel", () => {
@@ -25,5 +30,18 @@ describe("useContributeCommands", () => {
     unmount();
     expect(contributedCommands()).toEqual([]);
     expect(contributedCommands("Map!a")).toEqual([]);
+  });
+
+  it("offers nothing from a workspace of its own", () => {
+    renderHook(
+      () => {
+        useContributeCommands(() => [{ id: "demo", title: "Demo", run: vi.fn() }]);
+      },
+      {
+        wrapper: ({ children }) =>
+          createElement(ContributeCommandsContext.Provider, { value: false }, children),
+      },
+    );
+    expect(contributedCommands()).toEqual([]);
   });
 });

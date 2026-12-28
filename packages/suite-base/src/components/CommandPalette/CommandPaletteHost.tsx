@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Suspense, lazy, useEffect, useMemo } from "react";
+import { enqueueSnackbar } from "notistack";
+import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 // Outside the startup bundle, but loaded as soon as the app is idle, so it opens at once
-const loadPalette = async () => ({ default: (await import("./CommandPalette")).CommandPalette });
-const CommandPalette = lazy(loadPalette);
+const loadPalette = async () => (await import("./CommandPalette")).CommandPalette;
+type Palette = Awaited<ReturnType<typeof loadPalette>>;
 
 /** Whether the palette is open, so menus can open it too. */
 export const useCommandPaletteStore = create<{
@@ -42,10 +44,17 @@ export function CommandPaletteHost(): React.JSX.Element {
     () => shortcutKeyHandlers(APP_SHORTCUTS, { "app.commandPalette": toggle }),
     [toggle],
   );
+  // Not React.lazy: it suspends the first time even when loaded, which loses the first keys typed
+  const [CommandPalette, setCommandPalette] = useState<Palette>();
   useEffect(() => {
     const preload = () => {
-      // Opening it tries again, and reports a failure
-      loadPalette().catch(() => {});
+      loadPalette().then(
+        (palette) => {
+          setCommandPalette(() => palette);
+        },
+        // Opening it tries again, and reports a failure
+        () => {},
+      );
     };
     // Safari has no requestIdleCallback
     if (typeof requestIdleCallback === "function") {
@@ -59,15 +68,25 @@ export function CommandPaletteHost(): React.JSX.Element {
       clearTimeout(handle);
     };
   }, []);
+  useEffect(() => {
+    if (!open || CommandPalette) {
+      return;
+    }
+    loadPalette().then(
+      (palette) => {
+        setCommandPalette(() => palette);
+      },
+      (error: unknown) => {
+        close();
+        enqueueSnackbar(toError(error).message, { variant: "error" });
+      },
+    );
+  }, [CommandPalette, close, open]);
   return (
     <>
       <KeyListener global keyDownHandlers={keyDownHandlers} />
       {confirmModal}
-      {open && (
-        <Suspense>
-          <CommandPalette onClose={close} confirm={confirm} />
-        </Suspense>
-      )}
+      {open && CommandPalette && <CommandPalette onClose={close} confirm={confirm} />}
     </>
   );
 }

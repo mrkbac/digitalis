@@ -28,6 +28,7 @@ export function panelButtonCommands(
   panelId: string,
   buttons: readonly PanelButton[],
   t: TFunction<"panelButtons">,
+  onPressed: () => void,
 ): Command[] {
   return buttons.flatMap((button): Command[] => {
     const name = panelButtonTitle(button, t);
@@ -46,6 +47,7 @@ export function panelButtonCommands(
         run: () => {
           // Looked up again: the panel may have drawn a new one since
           findButton(panelId, name)?.click();
+          onPressed();
         },
       },
     ];

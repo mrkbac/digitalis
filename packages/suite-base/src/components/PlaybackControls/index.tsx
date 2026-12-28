@@ -296,8 +296,7 @@ export default function PlaybackControls({
   const narrow = useNarrowWindow();
 
   useContributeCommands(() => {
-    // A guide demo in the app has a bar of its own
-    if (disableControls || keyboardScope !== "page") {
+    if (disableControls) {
       return [];
     }
     const { "playback.trimIn": trimIn, "playback.trimOut": trimOut } = trimKeyHandlers;

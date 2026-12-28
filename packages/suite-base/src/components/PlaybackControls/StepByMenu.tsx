@@ -80,7 +80,7 @@ export function StepByMenu({ source, disabled }: StepByMenuProps): React.JSX.Ele
   useContributeCommands(() => {
     const step = pinnableStep(source);
     const name = changes ?? topic;
-    return step == undefined || name == undefined
+    return disabled || step == undefined || name == undefined
       ? []
       : [
           {

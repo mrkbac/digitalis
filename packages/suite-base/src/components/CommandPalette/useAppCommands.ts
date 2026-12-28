@@ -805,7 +805,12 @@ export function useAppCommands({ confirm }: { confirm: Confirm }): {
     // ---- The current panel ----
     if (currentPanelId != undefined) {
       const { title } = panelLabel(currentPanelId);
-      const buttons = panelButtonCommands(currentPanelId, panelButtons ?? [], tButtons);
+      const buttons = panelButtonCommands(currentPanelId, panelButtons ?? [], tButtons, () => {
+        // A click in a selected panel can deselect it, and the next command is for it too
+        if (selectedPanelIds.length > 0) {
+          setSelectedPanelIds(selectedPanelIds);
+        }
+      });
       const buttonIds = new Set(buttons.map(({ id }) => id));
       const actions = [
         ...buttons,

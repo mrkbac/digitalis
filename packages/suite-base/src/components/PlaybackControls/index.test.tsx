@@ -5,6 +5,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
+import { useTrimStore } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
@@ -100,13 +101,35 @@ describe("PlaybackControls stepping", () => {
     const seek = setup(undefined);
     const command = (id: string) => contributedCommands().find((item) => item.id === id)!;
 
+    command("playback.step-forward").run!();
+    expect(seek).toHaveBeenLastCalledWith({ sec: 5, nsec: 100_000_000 });
     command("playback.step-backward").run!();
-    expect(seek).toHaveBeenCalledWith({ sec: 4, nsec: 900_000_000 });
+    expect(seek).toHaveBeenLastCalledWith({ sec: 4, nsec: 900_000_000 });
 
     expect(command("playback.loop").title).toBe("Turn on loop playback");
     act(() => {
       command("playback.loop").run!();
     });
     expect(command("playback.loop").title).toBe("Turn off loop playback");
+  });
+
+  it("offers the ends of a cut in the command palette while it is edited", () => {
+    setup(undefined);
+    const run = (id: string) => {
+      act(() => {
+        contributedCommands().find((item) => item.id === id)!.run!();
+      });
+    };
+    expect(contributedCommands().map(({ id }) => id)).not.toContain("playback.trim-in");
+    act(() => {
+      useTrimStore.setState({ editing: true });
+    });
+    run("playback.trim-in");
+    expect(useTrimStore.getState()).toMatchObject({ start: 5_000_000_000n, end: 10_000_000_000n });
+    run("playback.trim-out");
+    expect(useTrimStore.getState()).toMatchObject({ start: 5_000_000_000n, end: 5_000_000_000n });
+    act(() => {
+      useTrimStore.setState({ editing: false, start: undefined, end: undefined });
+    });
   });
 });
