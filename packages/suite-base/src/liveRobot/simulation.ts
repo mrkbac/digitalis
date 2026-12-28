@@ -46,6 +46,8 @@ type Walker = Person & {
 };
 
 const ROBOT_RADIUS = 0.38;
+/** People keep this far from the robot, middle to middle. */
+const PERSONAL_SPACE = 0.7;
 const MAX_SPEED = 1.1;
 const MAX_TURN = 1.6;
 const ACCELERATION = 1.2;
@@ -306,25 +308,54 @@ export class Simulation {
       return;
     }
     const toRobot = Math.hypot(this.robot.x - walker.x, this.robot.y - walker.y);
+    if (toRobot > 1.1) {
+      walker.waited = 0;
+    } else if (walker.waited > 2.5) {
+      // Both are in each other's way: the person turns around. Not always after the same time, so
+      // two people can't keep the robot between them forever.
+      walker.isForward = !walker.isForward;
+      walker.next = nextOnRoute();
+      walker.waited = -3 * this.#random();
+      return;
+    }
     // Narrow enough that at a corner of the route the robot is never in both directions
     const isTowardsRobot =
       (this.robot.x - walker.x) * dx + (this.robot.y - walker.y) * dy > 0.8 * toRobot * left;
     if (toRobot < 1.1 && isTowardsRobot) {
       walker.speed = 0;
       walker.waited += dt;
-      if (walker.waited > 2.5) {
-        // Both wait for each other: the person turns around
-        walker.isForward = !walker.isForward;
-        walker.next = nextOnRoute();
-        walker.waited = 0;
-      }
       return;
     }
-    walker.waited = 0;
-    walker.speed = WALKS[walker.id - 1]!.speed;
-    walker.yaw += clamp(wrapAngle(Math.atan2(dy, dx) - walker.yaw), 4 * dt);
-    const step = Math.min(left, walker.speed * dt);
-    walker.x += (dx / left) * step;
-    walker.y += (dy / left) * step;
+    const { speed } = WALKS[walker.id - 1]!;
+    const step = Math.min(left, speed * dt);
+    let next: Point2 | undefined = {
+      x: walker.x + (dx / left) * step,
+      y: walker.y + (dy / left) * step,
+    };
+    const distance = ({ x, y }: Point2) => Math.hypot(this.robot.x - x, this.robot.y - y);
+    if (distance(next) < Math.min(PERSONAL_SPACE, toRobot)) {
+      // Around the robot, on the side that leads to the target, and along the racks next to it
+      walker.waited += dt;
+      const awayX = (walker.x - this.robot.x) / toRobot;
+      const awayY = (walker.y - this.robot.y) / toRobot;
+      const side = dy * awayX < dx * awayY ? -step : step;
+      const x = walker.x - awayY * side;
+      const y = walker.y + awayX * side;
+      const room = Math.min(0.3, clearance(walker));
+      next = [
+        { x, y },
+        { x, y: walker.y },
+        { x: walker.x, y },
+      ].find((point) => clearance(point) >= room && distance(point) >= toRobot);
+      if (!next) {
+        walker.speed = 0;
+        return;
+      }
+    }
+    walker.speed = speed;
+    const direction = Math.atan2(next.y - walker.y, next.x - walker.x);
+    walker.yaw += clamp(wrapAngle(direction - walker.yaw), 4 * dt);
+    walker.x = next.x;
+    walker.y = next.y;
   }
 }

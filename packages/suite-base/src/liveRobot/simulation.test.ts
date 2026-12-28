@@ -95,7 +95,14 @@ describe("Simulation", () => {
         simulation.drive(speed, turn);
       });
     }
-    run(simulation, 60);
+    let nearest = Infinity;
+    const look = () => {
+      for (const person of simulation.people()) {
+        const { robot } = simulation;
+        nearest = Math.min(nearest, Math.hypot(person.x - robot.x, person.y - robot.y));
+      }
+    };
+    run(simulation, 60, look);
     const { robot } = simulation;
     const before = { x: robot.x, y: robot.y };
     let farthest = 0;
@@ -103,6 +110,7 @@ describe("Simulation", () => {
       farthest = Math.max(farthest, Math.hypot(robot.x - before.x, robot.y - before.y));
     });
     expect(farthest).toBeGreaterThan(1);
+    expect(nearest).toBeGreaterThan(0.6);
   });
 
   it.each(["CHARGING", "PICKING"] as const)("goes back when taken away while %s", (state) => {
