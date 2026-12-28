@@ -238,6 +238,7 @@ export function SavedChats({
                         aria-haspopup="menu"
                         aria-expanded={menu?.chat.id === chat.id}
                         onClick={(event) => {
+                          renameNext.current = undefined;
                           setMenu({ anchor: event.currentTarget, chat });
                         }}
                       >
