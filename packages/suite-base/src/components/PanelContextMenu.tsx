@@ -103,6 +103,8 @@ function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Elem
       <Menu
         open={position != undefined}
         onClose={handleClose}
+        // Only for its window, which a panel can have of its own; MUI would use the main one
+        anchorEl={rootRef.current}
         anchorReference="anchorPosition"
         anchorPosition={position ? { top: position.y, left: position.x } : undefined}
         slotProps={{

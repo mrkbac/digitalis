@@ -102,6 +102,7 @@ export function SavedChats({
   const [search, setSearch] = useState("");
   const [menu, setMenu] = useState<{ anchor: HTMLElement; chat: SavedChat }>();
   const [renaming, setRenaming] = useState<string>();
+  const renameNext = useRef<string>(undefined);
   const [confirm, confirmModal] = useConfirm();
 
   useEffect(() => {
@@ -237,6 +238,7 @@ export function SavedChats({
                         aria-haspopup="menu"
                         aria-expanded={menu?.chat.id === chat.id}
                         onClick={(event) => {
+                          renameNext.current = undefined;
                           setMenu({ anchor: event.currentTarget, chat });
                         }}
                       >
@@ -268,10 +270,23 @@ export function SavedChats({
           </li>
         ))}
       </List>
-      <Menu anchorEl={menu?.anchor} open={menu != undefined} onClose={closeMenu}>
+      <Menu
+        anchorEl={menu?.anchor}
+        open={menu != undefined}
+        onClose={closeMenu}
+        slotProps={{
+          transition: {
+            // Only now: the closing menu takes the focus back, which would end the renaming
+            onExited: () => {
+              setRenaming(renameNext.current);
+              renameNext.current = undefined;
+            },
+          },
+        }}
+      >
         <MenuItem
           onClick={() => {
-            setRenaming(menu?.chat.id);
+            renameNext.current = menu?.chat.id;
             closeMenu();
           }}
         >

@@ -4,13 +4,17 @@ import { useCallback, useEffect, useRef } from "react";
 
 type PressEvent = React.MouseEvent | React.TouchEvent;
 
+/** Keeps a finger that lifts after a long press from clicking too. */
 function preventGhostClick(ev: TouchEvent): void {
   if (ev.touches.length < 2) {
     ev.preventDefault();
   }
 }
 
-/** Props to spread on an element; calls callback after the pointer is held for `delay` ms. */
+/**
+ * Props to spread on an element; calls callback after the pointer is held for `delay` ms. A shorter
+ * press still clicks.
+ */
 export function useLongPress(
   callback: (event: PressEvent) => void,
   delay = 300,
@@ -26,12 +30,11 @@ export function useLongPress(
 
   const start = useCallback(
     (event: PressEvent) => {
-      // prevent ghost click on mobile devices
-      event.target.addEventListener("touchend", preventGhostClick as EventListener, {
-        passive: false,
-      });
       target.current = event.target;
       timeout.current = setTimeout(() => {
+        event.target.addEventListener("touchend", preventGhostClick as EventListener, {
+          passive: false,
+        });
         callback(event);
       }, delay);
     },

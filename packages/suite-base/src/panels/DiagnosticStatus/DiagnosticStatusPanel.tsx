@@ -19,6 +19,7 @@ import * as _ from "lodash-es";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useDeepMemo } from "@digitalis/hooks";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
@@ -46,7 +47,7 @@ const DiagnosticStatusPanel = (props: DiagnosticStatusPanelProps): React.JSX.Ele
   const { topics, diagnostics, history, staleSec, range, seek } = useDiagnosticsPanelData(config);
 
   // Autocomplete entries: each hardware id (all its checks) and each single check.
-  const autocompleteOptions = useMemo(() => {
+  const currentOptions = useMemo(() => {
     const items: Option[] = [];
     const seenHardwareIds = new Set<string>();
     for (const { status } of diagnostics.values()) {
@@ -65,6 +66,8 @@ const DiagnosticStatusPanel = (props: DiagnosticStatusPanelProps): React.JSX.Ele
     }
     return _.sortBy(items, (item) => item.label.toLowerCase());
   }, [diagnostics]);
+  // The same list while only the statuses change, or each update would reset the highlighted entry
+  const autocompleteOptions = useDeepMemo(currentOptions);
 
   const selectedDisplayName = useMemo(() => {
     return selectedHardwareId != undefined

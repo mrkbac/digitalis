@@ -4,6 +4,7 @@ import MuiDialog, { DialogProps } from "@mui/material/Dialog";
 import MuiDrawer, { DrawerProps } from "@mui/material/Drawer";
 import MuiMenu, { MenuProps } from "@mui/material/Menu";
 import MuiPopover, { PopoverProps } from "@mui/material/Popover";
+import MuiSelect, { SelectProps } from "@mui/material/Select";
 import { useState } from "react";
 
 import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
@@ -32,8 +33,8 @@ export function useBackClosesModal({
 }
 
 /**
- * `open`/`onOpen`/`onClose` for a MUI Select (or a select TextField's `slotProps.select`): Back
- * closes its menu in a narrow window, not the dialog around it.
+ * `open`/`onOpen`/`onClose` for a MUI Autocomplete or a select TextField's `slotProps.select`: Back
+ * closes its list in a narrow window, not the dialog around it.
  */
 export function useBackClosesSelect(): { open: boolean; onOpen: () => void; onClose: () => void } {
   const [open, setOpen] = useState(false);
@@ -48,6 +49,11 @@ export function useBackClosesSelect(): { open: boolean; onOpen: () => void; onCl
     },
     onClose,
   };
+}
+
+/** MUI's Select, whose menu Back closes in a narrow window. */
+export function Select<Value>(props: SelectProps<Value>): React.JSX.Element {
+  return <MuiSelect {...useBackClosesSelect()} {...props} />;
 }
 
 /** MUI's Dialog, which Back closes in a narrow window. */
