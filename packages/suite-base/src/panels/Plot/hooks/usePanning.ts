@@ -12,7 +12,7 @@ const PINCH_CLICK_GUARD_MS = 300;
 
 const usePanning = (
   canvasDiv: HTMLDivElement | null,
-  coordinator: PlotCoordinator | undefined,
+  coordinator: Pick<PlotCoordinator, "addInteractionEvent" | "pinch"> | undefined,
   draggingRef: React.RefObject<boolean>,
 ): void => {
   useEffect(() => {
@@ -53,6 +53,7 @@ const usePanning = (
       removePanListeners();
       removePinchListeners();
       clearTimeout(pinchEndTimer);
+      draggingRef.current = false;
     };
   }, [canvasDiv, coordinator, draggingRef]);
 };

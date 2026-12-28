@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
+import type { ChartScales } from "@digitalis/suite-base/panels/Plot/types";
 import { grey } from "@digitalis/suite-base/util/toolsColorScheme";
 
 import { MAX_POINTS } from "./downsample";
@@ -14,8 +14,8 @@ import { ChartDatasets, PlotViewport } from "./types";
 
 type UpdateParams = {
   datasets?: ChartDatasets;
-  datasetBounds?: PlotViewport;
-  scales?: RpcScales;
+  datasetBounds?: Pick<PlotViewport, "width" | "height">;
+  scales?: ChartScales;
 };
 
 /**
@@ -23,8 +23,8 @@ type UpdateParams = {
  */
 export class Downsampler {
   #datasets: ChartDatasets = [];
-  #datasetBounds?: PlotViewport;
-  #scales?: RpcScales;
+  #datasetBounds?: Pick<PlotViewport, "width" | "height">;
+  #scales?: ChartScales;
 
   /**
    * Update internal state for next downsample

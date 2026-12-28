@@ -15,12 +15,14 @@ import { Bounds } from "@digitalis/suite-base/types/Bounds";
 import { ChartRenderer } from "./ChartRenderer";
 import type { Service } from "./ChartRenderer.worker";
 import {
+  ChartRendererProps,
   ChartScales,
   Dataset,
   HoverElement,
   ImageLegendEntry,
   PixelRect,
   UpdateAction,
+  UpdatedBounds,
   ZoomMode,
 } from "./types";
 import { PackedDataset, packedBuffers } from "./utils/packedDataset";
@@ -38,7 +40,7 @@ export class OffscreenCanvasRenderer {
   #theme: Theme;
   readonly #dispose: () => void;
 
-  public constructor(canvas: OffscreenCanvas, theme: Theme) {
+  public constructor(canvas: OffscreenCanvas, theme: Theme, style?: ChartRendererProps["style"]) {
     this.#theme = theme;
     this.#canvas = canvas;
     const worker = new Worker(new URL("./ChartRenderer.worker", import.meta.url));
@@ -55,6 +57,7 @@ export class OffscreenCanvasRenderer {
           gridColor: this.#theme.palette.divider,
           tickColor: this.#theme.palette.text.secondary,
           titleColor: this.#theme.palette.text.primary,
+          style,
         },
         [this.#canvas],
       ),
@@ -70,8 +73,12 @@ export class OffscreenCanvasRenderer {
     this.#dispose();
   }
 
-  public async update(action: Immutable<UpdateAction>): Promise<Bounds | undefined> {
+  public async update(action: Immutable<UpdateAction>): Promise<UpdatedBounds | undefined> {
     return await (await this.#remote).update(action);
+  }
+
+  public async getScales(): Promise<ChartScales> {
+    return await (await this.#remote).getScales();
   }
 
   public async getElementsAtPixel(pixel: { x: number; y: number }): Promise<HoverElement[]> {
