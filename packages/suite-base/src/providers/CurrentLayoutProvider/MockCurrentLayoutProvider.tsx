@@ -18,7 +18,10 @@ import {
   LayoutData,
   PanelsActions,
 } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
-import type { HistorySnapshot } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import {
+  fillsDefaults,
+  type HistorySnapshot,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import panelsReducer, {
   defaultPlaybackConfig,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
@@ -34,9 +37,12 @@ const EMPTY_LAYOUT_HISTORY: HistorySnapshot = { entries: [], index: -1 };
 export default function MockCurrentLayoutProvider({
   children,
   initialState,
+  isAutomatic,
   onAction,
 }: React.PropsWithChildren<{
   initialState?: Partial<LayoutData>;
+  /** Starts with panels made for the open data source (see LayoutState). */
+  isAutomatic?: boolean;
   onAction?: (action: PanelsActions) => void;
 }>): React.JSX.Element {
   const layoutStateListeners = useRef(new Set<(_: LayoutState) => void>());
@@ -50,6 +56,7 @@ export default function MockCurrentLayoutProvider({
   const [layoutState, setLayoutStateInternal] = useState<LayoutState>({
     selectedLayout: {
       id: "mock-layout" as LayoutID,
+      isAutomatic,
       data: {
         configById: {},
         globalVariables: {},
@@ -98,14 +105,19 @@ export default function MockCurrentLayoutProvider({
   const performAction = useCallback(
     (action: PanelsActions) => {
       onAction?.(action);
+      const { selectedLayout } = layoutStateRef.current;
+      const data = selectedLayout?.data;
       setLayoutState({
         ...layoutStateRef.current,
         selectedLayout: {
-          ...layoutStateRef.current.selectedLayout,
-          id: layoutStateRef.current.selectedLayout?.id ?? ("mock-id" as LayoutID),
-          data: layoutStateRef.current.selectedLayout?.data
-            ? panelsReducer(layoutStateRef.current.selectedLayout.data, action)
-            : undefined,
+          ...selectedLayout,
+          id: selectedLayout?.id ?? ("mock-id" as LayoutID),
+          data: data ? panelsReducer(data, action) : undefined,
+          // Until the first edit, like the real provider
+          isAutomatic:
+            selectedLayout?.isAutomatic === true &&
+            (action.type === "SET_PLAYBACK_CONFIG" ||
+              (data != undefined && fillsDefaults(data, action))),
         },
       });
     },
@@ -120,7 +132,12 @@ export default function MockCurrentLayoutProvider({
       getCurrentLayoutState: () => layoutStateRef.current,
 
       setCurrentLayout,
-      showAutomaticLayout: () => {},
+      showAutomaticLayout: (data) => {
+        const { selectedLayout } = layoutStateRef.current;
+        if (selectedLayout?.isAutomatic === true) {
+          setLayoutState({ selectedLayout: { ...selectedLayout, data } });
+        }
+      },
       updateSharedPanelState,
 
       savePanelConfigs: (payload) => {
@@ -169,7 +186,7 @@ export default function MockCurrentLayoutProvider({
       getLayoutHistory: () => EMPTY_LAYOUT_HISTORY,
       subscribeLayoutHistory: () => () => {},
     }),
-    [performAction, setCurrentLayout, updateSharedPanelState],
+    [performAction, setCurrentLayout, setLayoutState, updateSharedPanelState],
   );
 
   const selectedPanelIds = useRef<readonly string[]>([]);

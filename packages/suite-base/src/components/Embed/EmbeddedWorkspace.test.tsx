@@ -8,12 +8,19 @@ import "@testing-library/jest-dom/vitest";
 
 import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
+import {
+  type LayoutState,
+  useCurrentLayoutActions,
+  useCurrentLayoutSelector,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import EmbeddedWorkspace from "./EmbeddedWorkspace";
+
+const selectState = (state: LayoutState) => state;
 
 // The docs pages render this outside the app, so it must bring every context its parts need.
 describe("EmbeddedWorkspace", () => {
@@ -57,6 +64,52 @@ describe("EmbeddedWorkspace", () => {
     // The test setup's ResizeObserver calls back synchronously, inside a render.
     const errors = (console.error as Mock).mock.calls.map((call) => String(call[0]));
     expect(errors.filter((message) => !message.includes("flushSync"))).toEqual([]);
+    (console.error as Mock).mockClear();
+  });
+
+  it("shows panels that fit the source without a layout, until someone edits them", async () => {
+    const player = new FakePlayer();
+    let layout: LayoutState | undefined;
+    let actions: ReturnType<typeof useCurrentLayoutActions> | undefined;
+    function Reader() {
+      layout = useCurrentLayoutSelector(selectState);
+      actions = useCurrentLayoutActions();
+      return null;
+    }
+    render(
+      <ThemeProvider isDark={false}>
+        <EmbeddedWorkspace createPlayer={() => player} layout={undefined}>
+          <Reader />
+        </EmbeddedWorkspace>
+      </ThemeProvider>,
+    );
+    const topics = [{ name: "/log", schemaName: "foxglove.Log" }];
+    await act(async () => {}); // the player gets its listener
+    await act(async () => {
+      await player.emit({
+        activeData: {
+          messages: [],
+          totalBytesReceived: 0,
+          currentTime: { sec: 0, nsec: 0 },
+          startTime: { sec: 0, nsec: 0 },
+          endTime: { sec: 10, nsec: 0 },
+          isPlaying: false,
+          speed: 1,
+          lastSeekTime: 0,
+          topics,
+          topicStats: new Map(),
+          datatypes: new Map(),
+        },
+      });
+    });
+    const panels = Object.keys(layout?.selectedLayout?.data?.configById ?? {});
+    expect(panels.map((id) => id.split("!")[0])).toEqual(["RosOut"]);
+    expect(layout?.selectedLayout?.isAutomatic).toBe(true);
+
+    act(() => {
+      actions!.savePanelConfigs({ configs: [{ id: panels[0]!, config: { searchTerms: ["x"] } }] });
+    });
+    expect(layout?.selectedLayout?.isAutomatic).toBe(false);
     (console.error as Mock).mockClear();
   });
 

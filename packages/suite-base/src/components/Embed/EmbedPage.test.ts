@@ -20,8 +20,8 @@ describe("pickLayout", () => {
 
   it("converts an exported layout the way the app imports one", () => {
     const { layout } = pickLayout({ storageKey: "main", opaqueLayout: SPLIT }, HOST);
-    expect(layout.layout).not.toHaveProperty("first");
-    expect(Object.keys(layout.configById)).toEqual(["RawMessages!a", "Plot!b"]);
+    expect(layout?.layout).not.toHaveProperty("first");
+    expect(Object.keys(layout?.configById ?? {})).toEqual(["RawMessages!a", "Plot!b"]);
   });
 
   it("opens the stored layout unless the host forces its own", () => {
@@ -31,17 +31,21 @@ describe("pickLayout", () => {
       JSON.stringify(stored) ?? "",
     );
 
-    expect(pickLayout({ storageKey: "main", opaqueLayout: SPLIT }, HOST).layout.configById).toEqual(
-      stored.configById,
-    );
     expect(
-      pickLayout({ storageKey: "main", opaqueLayout: SPLIT, force: true }, HOST).layout.configById,
+      pickLayout({ storageKey: "main", opaqueLayout: SPLIT }, HOST).layout?.configById,
+    ).toEqual(stored.configById);
+    expect(
+      pickLayout({ storageKey: "main", opaqueLayout: SPLIT, force: true }, HOST).layout?.configById,
     ).toEqual(SPLIT.configById);
     // Another site's embed doesn't see it.
     expect(
       pickLayout({ storageKey: "main", opaqueLayout: SPLIT }, "https://other.example").layout
-        .configById,
+        ?.configById,
     ).toEqual(SPLIT.configById);
+  });
+
+  it("leaves the panels to the data source without a stored or given layout", () => {
+    expect(pickLayout({ storageKey: "main" }, HOST).layout).toBeUndefined();
   });
 
   it("rejects what isn't a layout file", () => {
