@@ -71,12 +71,10 @@ export async function loadLayoutHistory(layoutId: string): Promise<HistorySnapsh
   if (pending?.layoutId === layoutId) {
     return pending.history;
   }
+  // If reading fails, this tab starts a new history and must not drop the stored one
+  loadedSteps.delete(layoutId);
   const saved = await store.get<HistorySnapshot>(layoutId);
-  const steps = loadedSteps.get(layoutId) ?? new Set();
-  for (const { savedAt } of saved?.entries ?? []) {
-    steps.add(savedAt);
-  }
-  loadedSteps.set(layoutId, steps);
+  loadedSteps.set(layoutId, new Set(saved?.entries.map((entry) => entry.savedAt)));
   return saved;
 }
 

@@ -113,4 +113,29 @@ describe("layoutHistoryStorage", () => {
       expect(await savedSteps()).toEqual([20, 21, 23, 24]);
     });
   });
+
+  it("keeps stored steps when reading them failed", async () => {
+    const savedSteps = async () =>
+      (await written.get<HistorySnapshot>("i"))?.entries.map((entry) => entry.savedAt);
+    const otherTab = await import("./layoutHistoryStorage");
+    otherTab.saveLayoutHistory("i", snapshot(30, 31));
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(async () => {
+      expect(await savedSteps()).toEqual([30, 31]);
+    });
+
+    vi.resetModules();
+    const thisTab = await import("./layoutHistoryStorage");
+    await thisTab.loadLayoutHistory("i");
+    const get = vi.spyOn(IDBObjectStore.prototype, "get").mockImplementationOnce(() => {
+      throw new Error("read failed");
+    });
+    await expect(thisTab.loadLayoutHistory("i")).rejects.toThrow("read failed");
+    get.mockRestore();
+    thisTab.saveLayoutHistory("i", snapshot(32));
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(async () => {
+      expect(await savedSteps()).toEqual([30, 31, 32]);
+    });
+  });
 });
