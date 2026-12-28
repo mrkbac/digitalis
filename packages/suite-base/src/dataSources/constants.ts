@@ -28,3 +28,6 @@ function validateUrl(newValue: string, protocols: string[]): Error | undefined {
     return new Error("Enter a valid url");
   }
 }
+
+/** The robot simulated in the browser ("Try a live robot"). */
+export const LIVE_ROBOT_SOURCE_ID = "sample-live-robot";

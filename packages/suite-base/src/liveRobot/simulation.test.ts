@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { Simulation, type RobotState } from "./simulation";
+import { clearance, DROP_SPOT } from "./world";
+
+const DT = 0.05;
+
+function run(simulation: Simulation, seconds: number, each: () => void = () => {}) {
+  for (let i = 0; i < seconds / DT; i++) {
+    simulation.step(DT);
+    each();
+  }
+}
+
+describe("Simulation", () => {
+  it("carries boxes and charges for an hour without touching racks, walls or people", () => {
+    const simulation = new Simulation();
+    const { robot } = simulation;
+    const states = new Set<RobotState>();
+    let nearest = Infinity;
+    let nearestPerson = Infinity;
+    let stoodFor = 0;
+    let stoodLongest = 0;
+    run(simulation, 3600, () => {
+      states.add(robot.state);
+      nearest = Math.min(nearest, clearance(robot));
+      for (const { x, y } of simulation.people()) {
+        nearestPerson = Math.min(nearestPerson, Math.hypot(x - robot.x, y - robot.y));
+      }
+      stoodFor = robot.speed === 0 && robot.state !== "CHARGING" ? stoodFor + DT : 0;
+      stoodLongest = Math.max(stoodLongest, stoodFor);
+    });
+    expect(robot.delivered).toBeGreaterThan(30);
+    expect(nearest).toBeGreaterThan(0.3);
+    expect(nearestPerson).toBeGreaterThan(0.5);
+    expect(stoodLongest).toBeLessThan(20);
+    expect(Array.from(states).sort()).toEqual([
+      "CHARGING",
+      "DRIVING",
+      "DROPPING",
+      "PICKING",
+      "WAITING FOR PERSON",
+    ]);
+  });
+
+  it("stops when commands stop, and goes back to work a little later", () => {
+    const simulation = new Simulation();
+    run(simulation, 1);
+    for (let i = 0; i < 20; i++) {
+      simulation.drive(0.5, 0.4);
+      simulation.step(DT);
+    }
+    expect(simulation.robot).toMatchObject({ state: "MANUAL", speed: 0.5 });
+    run(simulation, 1.5);
+    expect(simulation.robot).toMatchObject({ state: "MANUAL", speed: 0, turn: 0 });
+    run(simulation, 4);
+    expect(simulation.robot.state).toBe("DRIVING");
+    expect(simulation.robot.speed).toBeGreaterThan(0.1);
+  });
+
+  it.each([
+    [0.5, 0.35],
+    [0.5, -0.35],
+    [-0.5, 0.35],
+    [1, 0],
+  ])("frees itself after being driven into a rack (%f m/s, %f rad/s)", (speed, turn) => {
+    const simulation = new Simulation();
+    run(simulation, 8);
+    run(simulation, 12, () => {
+      simulation.drive(speed, turn);
+    });
+    expect(clearance(simulation.robot)).toBeGreaterThan(0.3);
+    const { x, y } = simulation.robot;
+    run(simulation, 30);
+    expect(Math.hypot(simulation.robot.x - x, simulation.robot.y - y)).toBeGreaterThan(2);
+  });
+
+  it("ignores zeros that Teleop sends before anyone drives", () => {
+    const simulation = new Simulation();
+    simulation.drive(0, 0);
+    run(simulation, 1);
+    expect(simulation.robot.state).toBe("DRIVING");
+  });
+
+  it("drives to a goal, also when it lies in a rack", () => {
+    const simulation = new Simulation();
+    simulation.goTo({ x: -5, y: -1.7 });
+    let nearest = Infinity;
+    run(simulation, 30, () => {
+      nearest = Math.min(nearest, Math.hypot(simulation.robot.x + 5, simulation.robot.y + 1.7));
+    });
+    expect(nearest).toBeLessThan(1.6);
+
+    simulation.goTo(DROP_SPOT);
+    expect(simulation.path.at(-1)!.x).toBeCloseTo(DROP_SPOT.x, 0);
+  });
+});

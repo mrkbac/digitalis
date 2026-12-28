@@ -5,13 +5,16 @@ import { useTranslation } from "react-i18next";
 
 import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { LIVE_ROBOT_SOURCE_ID } from "@digitalis/suite-base/dataSources/constants";
 import { ButtonBase, Typography } from "@digitalis/suite-base/ui";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 import {
   DatabaseIcon,
   FolderOpenIcon,
   HelpIcon,
+  RobotIcon,
   SplitColumnsIcon,
 } from "@digitalis/theme/src/icons";
 
@@ -22,6 +25,7 @@ export function StartCards(): React.JSX.Element {
   const { t } = useTranslation("openDialog");
   const { dialogActions } = useWorkspaceActions();
   const showCompare = useShowCompareDialog();
+  const { availableSources, selectSource } = usePlayerSelection();
   const picking = useSourcePick((state) => state.pick != undefined);
 
   const cards = [
@@ -52,6 +56,20 @@ export function StartCards(): React.JSX.Element {
         dialogActions.dataSource.open("demo");
       },
     },
+    // A comparison takes recordings only
+    ...(picking || !availableSources.some(({ id }) => id === LIVE_ROBOT_SOURCE_ID)
+      ? []
+      : [
+          {
+            title: t("tryLiveRobot"),
+            hint: t("tryLiveRobotHint"),
+            Icon: RobotIcon,
+            onClick: () => {
+              void selectSource(LIVE_ROBOT_SOURCE_ID);
+              dialogActions.dataSource.close();
+            },
+          },
+        ]),
     {
       title: t("openPanelGuide"),
       hint: t("openPanelGuideHint"),

@@ -38,6 +38,7 @@ export { default as CsvLocalDataSourceFactory } from "./dataSources/CsvLocalData
 export { default as RemoteDataSourceFactory } from "./dataSources/RemoteDataSourceFactory";
 export { default as McapLocalDataSourceFactory } from "./dataSources/McapLocalDataSourceFactory";
 export { default as SampleBoreasDataSourceFactory } from "./dataSources/SampleBoreasDataSourceFactory";
+export { default as SampleLiveRobotDataSourceFactory } from "./dataSources/SampleLiveRobotDataSourceFactory";
 export { AppBar } from "./components/AppBar";
 export { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
 export { WebExtensionLoader } from "./services/extension/WebExtensionLoader";

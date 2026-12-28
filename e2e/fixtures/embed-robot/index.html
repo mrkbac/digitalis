@@ -1,0 +1,26 @@
+<!doctype html>
+<title>A page with a robot of its own</title>
+<div id="viewer" style="position: fixed; inset: 0"></div>
+<script type="module">
+  // Someone else's web page: it owns the connection to its robot, and shows it with the embed SDK
+  import { FoxgloveViewer } from "@foxglove/embed";
+
+  import { liveRobotLayout } from "@digitalis/suite-base/liveRobot/layout";
+  import { createRobotServer } from "@digitalis/suite-base/liveRobot/robotServer";
+
+  const viewer = new FoxgloveViewer({
+    parent: document.getElementById("viewer"),
+    src: new URLSearchParams(location.search).get("src"),
+    orgSlug: undefined,
+    initialDataSource: {
+      type: "live",
+      protocol: "foxglove-websocket",
+      url: "robot://host-page",
+      transport: createRobotServer(),
+    },
+    initialLayoutParams: { storageKey: "robot", opaqueLayout: liveRobotLayout },
+  });
+  viewer.addEventListener("error", ({ detail }) => {
+    document.title = `Error: ${detail}`;
+  });
+</script>

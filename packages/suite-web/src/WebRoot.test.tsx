@@ -27,6 +27,7 @@ vi.mock("@digitalis/suite-base", () => {
     Ros2LocalBagDataSourceFactory: Stub,
     RosbridgeDataSourceFactory: Stub,
     SampleBoreasDataSourceFactory: Stub,
+    SampleLiveRobotDataSourceFactory: Stub,
     CsvLocalDataSourceFactory: Stub,
     SharedRoot: (props: Record<string, unknown>) => {
       mockSharedRootProps.push(props);

@@ -33,7 +33,11 @@ const docs: PanelDocs = {
     },
     {
       title: "Try it without your own data",
-      steps: ["Choose **Explore sample data** in the app menu."],
+      steps: [
+        "For a recording, choose **Explore sample data** in the app menu.",
+        "For live data, choose **Try a live robot** on the start page. It is simulated in your browser.",
+        "Drive the robot with the Teleop panel, or publish a pose in the 3D panel to send it there.",
+      ],
     },
   ],
   sections: [
