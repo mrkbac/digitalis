@@ -22,3 +22,5 @@ export const SESSION_STORAGE_LICHTBLICK_WORKSPACE = "fox.workspace";
 export const SESSION_STORAGE_LAST_FILE_SOURCE = "lichtblick.lastFileSource";
 /** Per tab: the sidebar a narrow window shows as a page ("left", "right" or "") */
 export const SESSION_STORAGE_NARROW_SIDEBAR = "digitalis.narrowSidebar";
+/** Per tab: the last crash, so Settings can show what a report holds even after a reload */
+export const SESSION_STORAGE_LAST_CRASH = "digitalis.lastCrash";

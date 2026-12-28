@@ -60,6 +60,8 @@ const ExtensionsSettings = lazy(
 );
 // Lazy so the changelog text and markdown renderer load only when the tab opens.
 const Changelog = lazy(async () => await import("@digitalis/suite-base/components/Changelog"));
+// Lazy because few people open it, and the startup bundle has a size budget.
+const CrashReportSettings = lazy(async () => await import("./CrashReportSettings"));
 
 function SettingsSyncHint(): React.JSX.Element | undefined {
   const { t } = useTranslation("appSettings");
@@ -215,6 +217,11 @@ export function AppSettingsDialog(
                 }
                 label={t("extensionSandboxDescription")}
               />
+              {activeTab === "advanced" && APP_CONFIG.apiUrl && (
+                <Suspense>
+                  <CrashReportSettings />
+                </Suspense>
+              )}
             </Stack>
           </section>
 

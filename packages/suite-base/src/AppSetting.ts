@@ -16,6 +16,8 @@ export enum AppSetting {
   COMPACT_PANELS = "ui.compactPanels",
 
   // Advanced
+  /** Off unless the user turns it on, on each device (see util/crashReporter) */
+  CRASH_REPORTS = "crashReports",
   EXTENSION_SANDBOX = "extensions.sandbox",
   SHOW_DEBUG_PANELS = "showDebugPanels",
   ENABLE_MEMORY_USE_INDICATOR = "dev.memory-use-indicator",

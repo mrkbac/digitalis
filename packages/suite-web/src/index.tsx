@@ -14,6 +14,7 @@ import {
   recoverFromMissingAssets,
   reloadToLatestVersion,
 } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import type { CrashSource } from "@digitalis/suite-base/util/crashReport";
 import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
 
 import { CompatibilityBanner } from "./CompatibilityBanner";
@@ -78,6 +79,22 @@ export async function main(): Promise<void> {
   window.onerror = (...args) => {
     console.error(...args);
   };
+
+  // Loaded next to the startup code, which doesn't wait for it, and not on the first crash: a file
+  // that is gone after a deploy makes the page reload, and a harmless error must not do that.
+  const crashReporter = import("@digitalis/suite-base/util/crashReporter").catch((err: unknown) => {
+    log.warn("Crash reporter failed to load", err);
+    return undefined;
+  });
+  const reportCrash = async (source: CrashSource, error: unknown) => {
+    await (await crashReporter)?.reportCrash(source, error);
+  };
+  window.addEventListener("error", (event) => {
+    void reportCrash("error", event.error);
+  });
+  window.addEventListener("unhandledrejection", (event) => {
+    void reportCrash("rejection", event.reason);
+  });
 
   // A tab opened before a deploy still runs the old build; its lazy chunks are gone from the host
   // (which answers with index.html, blocked by nosniff). Every chunk import fails the same way, so
@@ -147,7 +164,17 @@ export async function main(): Promise<void> {
 
   const { WebRoot } = await webRootPromise;
 
-  const root = createRoot(rootEl);
+  const root = createRoot(rootEl, {
+    // Error boundaries show these errors, so they never reach the window's error event
+    onCaughtError: (error, { componentStack }) => {
+      console.error(error, componentStack);
+      void reportCrash("render", error);
+    },
+    onRecoverableError: (error, { componentStack }) => {
+      console.error(error, componentStack);
+      void reportCrash("recovered", error);
+    },
+  });
   root.render(
     <LogAfterRender>
       {banner}

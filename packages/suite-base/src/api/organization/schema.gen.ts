@@ -21,6 +21,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/crash-reports": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send a crash report
+     * @description Digitalis sends these only if the user turned crash reports on, and without a token: people
+     *     who aren't signed in crash too. A server that doesn't want them answers with any error;
+     *     Digitalis doesn't retry.
+     */
+    post: operations["sendCrashReport"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/me/settings": {
     parameters: {
       query?: never;
@@ -337,6 +359,32 @@ export interface components {
   schemas: {
     /** @description Opaque identifier. */
     Id: string;
+    /**
+     * @description What crashed, without the error's message or anything else that can quote the user's data.
+     *     Every value is a word from a fixed list, a version or a place in a build file.
+     */
+    CrashReport: {
+      /** @example 1.24.0+0a1b2c3 */
+      version: string;
+      /** @example Chrome 143 */
+      browser: string;
+      /** @example Windows */
+      os: string;
+      /**
+       * @description What noticed the crash.
+       * @example render
+       */
+      source: string;
+      /** @example TypeError */
+      error: string;
+      /**
+       * @description The kind of message the error had.
+       * @example undefined-value
+       */
+      reason: string;
+      /** @description The call stack, innermost first, as `<build file>:<line>:<column>`. */
+      frames: string[];
+    };
     /**
      * Format: uuid
      * @description Chosen by the client (UUID v7 recommended).
@@ -686,6 +734,31 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthenticated"];
+      429: components["responses"]["TooManyRequests"];
+    };
+  };
+  sendCrashReport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CrashReport"];
+      };
+    };
+    responses: {
+      /** @description Received. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      413: components["responses"]["ContentTooLarge"];
+      422: components["responses"]["UnprocessableContent"];
       429: components["responses"]["TooManyRequests"];
     };
   };

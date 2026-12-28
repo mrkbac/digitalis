@@ -81,6 +81,8 @@ security:
 tags:
   - name: session
     description: The current user, their organizations and links.
+  - name: crash-reports
+    description: What crashed in the app, for users who agreed to send it.
   - name: layouts
     description: Organization-owned layouts.
   - name: settings
@@ -108,6 +110,32 @@ paths:
                 $ref: "#/components/schemas/CurrentSession"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v1/crash-reports:
+    post:
+      tags: [crash-reports]
+      operationId: sendCrashReport
+      summary: Send a crash report
+      description: |
+        Digitalis sends these only if the user turned crash reports on, and without a token: people
+        who aren't signed in crash too. A server that doesn't want them answers with any error;
+        Digitalis doesn't retry.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrashReport"
+      responses:
+        "204":
+          description: Received.
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -833,6 +861,49 @@ components:
       type: string
       minLength: 1
       description: Opaque identifier.
+
+    CrashReport:
+      type: object
+      description: |
+        What crashed, without the error's message or anything else that can quote the user's data.
+        Every value is a word from a fixed list, a version or a place in a build file.
+      required: [version, browser, os, source, error, reason, frames]
+      properties:
+        version:
+          type: string
+          pattern: "^[\\w.+-]{1,60}$"
+          example: 1.24.0+0a1b2c3
+        browser:
+          type: string
+          pattern: "^[A-Za-z]{1,20}( \\d{1,4})?$"
+          example: Chrome 143
+        os:
+          type: string
+          pattern: "^[A-Za-z]{1,20}$"
+          example: Windows
+        source:
+          type: string
+          pattern: "^[a-z]{1,20}$"
+          description: What noticed the crash.
+          example: render
+        error:
+          type: string
+          pattern: "^[A-Za-z]{1,40}$"
+          example: TypeError
+        reason:
+          type: string
+          pattern: "^[a-z0-9-]{1,60}$"
+          description: The kind of message the error had.
+          example: undefined-value
+        frames:
+          type: array
+          description: The call stack, innermost first, as `<build file>:<line>:<column>`.
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            pattern: "^([\\w-]{1,40}\\.)?[0-9a-f]{16}\\.js:\\d{1,7}:\\d{1,8}$"
+            example: main.0123456789abcdef.js:1:48213
 
     LayoutId:
       type: string
