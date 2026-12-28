@@ -7,7 +7,7 @@ import type { ChunkIndex } from "./types.ts";
 
 const CHUNK: ChunkIndex = {
   messageStartTime: 0n,
-  messageEndTime: 100n,
+  messageEndTime: 2n ** 63n,
   chunkStartOffset: 0n,
   chunkLength: 0n,
   messageIndexOffsets: new Map(),
@@ -86,6 +86,28 @@ describe("ChunkMessageIndex.parse", () => {
     expect(parse({ 1: [[20, far]], 2: [[10, 7]] })).toEqual([
       [10, 7, 2],
       [20, far, 1],
+    ]);
+  });
+
+  it("sorts by the whole log time, not only its lower 32 bits", () => {
+    const late = 2 ** 32 + 1;
+    expect(
+      parse({
+        1: [
+          [late, 0],
+          [2, 100],
+        ],
+      }),
+    ).toEqual([
+      [2, 100, 1],
+      [late, 0, 1],
+    ]);
+  });
+
+  it("sorts a message at the largest 32-bit offset", () => {
+    expect(parse({ 1: [[20, 0xffffffff]], 2: [[10, 7]] })).toEqual([
+      [10, 7, 2],
+      [20, 0xffffffff, 1],
     ]);
   });
 });
