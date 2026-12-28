@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { fromArrayBuffer } from "geotiff";
+import { fromArrayBuffer, type Pool } from "geotiff";
 
-import { registerFastDecoders } from "@digitalis/suite-base/panels/Map/geotiff/decoders";
+import {
+  fixBigEndian,
+  registerFastDecoders,
+  tiffDecoder,
+} from "@digitalis/suite-base/panels/Map/geotiff/decoders";
 
 /** TIFF PhotometricInterpretation */
 const WHITE_IS_ZERO = 0;
@@ -27,7 +31,9 @@ export type RgbaImage = {
 /** Decode the first image of a TIFF. */
 export async function decodeTiff(data: Uint8Array): Promise<RgbaImage> {
   await registerFastDecoders();
-  const image = await (await fromArrayBuffer(data.slice().buffer)).getImage(0);
+  const tiff = await fromArrayBuffer(data.slice().buffer);
+  fixBigEndian(tiff);
+  const image = await tiff.getImage(0);
   const directory = image.fileDirectory;
   const photometric = Number(directory.getValue("PhotometricInterpretation"));
   if (!directory.hasTag("BitsPerSample")) {
@@ -42,7 +48,14 @@ export async function decodeTiff(data: Uint8Array): Promise<RgbaImage> {
   const width = image.getWidth();
   const height = image.getHeight();
   const channels = image.getSamplesPerPixel();
-  const samples = await image.readRasters({ interleave: true });
+  // The "pool" is geotiff's way to pass our own decoder
+  const pool: Pick<Pool, "bindParameters"> = {
+    bindParameters: (compression, parameters) => {
+      const decoder = tiffDecoder({ compression, parameters, littleEndian: tiff.littleEndian });
+      return { decode: async (block) => await (await decoder).decode(block as ArrayBuffer) };
+    },
+  };
+  const samples = await image.readRasters({ interleave: true, pool: pool as Pool });
   const rgba = new Uint8ClampedArray(width * height * 4);
   // Brings samples to 0-255; floats are 0-1
   const scale = sampleFormat === FLOAT ? 255 : 255 / (2 ** image.getBitsPerSample(0) - 1);
