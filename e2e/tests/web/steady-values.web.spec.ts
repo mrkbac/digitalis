@@ -167,9 +167,10 @@ async function expectSteady(page: Page, ...names: string[]): Promise<void> {
   for (const name of names) {
     const { texts, boxes, isCut } = seen[name];
     expect(texts.length, `values seen of ${name}`).toBeGreaterThan(2);
+    // Less than a pixel: Firefox and WebKit round where they draw a small digit
     for (const side of ["x", "y", "width", "height"] as const) {
       const sides = boxes.map((box) => box[side]);
-      expect(Math.max(...sides) - Math.min(...sides), `${side} of ${name}`).toBeLessThan(0.5);
+      expect(Math.max(...sides) - Math.min(...sides), `${side} of ${name}`).toBeLessThan(1);
     }
     expect(isCut, `${name} is cut off`).toBe(false);
   }
