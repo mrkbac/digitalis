@@ -760,7 +760,8 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       }
       const samePath =
         existingSeries ?? this.series.find(({ messagePath }) => messagePath === item.messagePath);
-      if (samePath != undefined) {
+      // Not for a derived series: no messages are read for it, so the message would get outdated
+      if (samePath != undefined && !isDerivedSeries(item)) {
         newCurrentMessagesByConfigIndex[item.configIndex] =
           this.currentMessagesByConfigIndex[samePath.configIndex];
       }

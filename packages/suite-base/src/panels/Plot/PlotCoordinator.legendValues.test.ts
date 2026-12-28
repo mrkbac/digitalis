@@ -65,6 +65,7 @@ describe("PlotCoordinator legend values while paused", () => {
       sec: number,
       messages: ReturnType<typeof event>[],
       lastMessages?: ReturnType<typeof event>[],
+      lastSeekTime = 1,
     ) => {
       coordinator.handlePlayerState(
         PlayerBuilder.playerState({
@@ -72,7 +73,7 @@ describe("PlotCoordinator legend values while paused", () => {
             startTime: { sec: 0, nsec: 0 },
             currentTime: { sec, nsec: 0 },
             endTime: { sec: 9, nsec: 0 },
-            lastSeekTime: 1,
+            lastSeekTime,
             messages,
           }),
         }),
@@ -125,6 +126,38 @@ describe("PlotCoordinator legend values while paused", () => {
     configure({ value, timestampMethod: "headerStamp" });
     frame(2, [], [other]);
     expect(coordinator.getCurrentValues()).toEqual([7]);
+  });
+
+  it("shows no outdated value when smoothing is turned off again", () => {
+    // GIVEN a filtered series that got a newer value while it was smoothed
+    const { coordinator, configure, frame } = setup();
+    const value = "/slow{id==1}.x";
+    configure({ value });
+    frame(1, [event("/slow", 1, { id: 1, x: 7 })]);
+    configure({ value, smoothing: 5 });
+    frame(5, [event("/slow", 5, { id: 1, x: 50 })]);
+    const other = event("/slow", 6, { id: 2, x: 8 });
+    frame(6, [other]);
+
+    // WHEN smoothing is turned off while the topic's last message does not match
+    configure({ value });
+    frame(6, [], [other]);
+
+    // THEN the value from before the smoothing does not come back
+    expect(coordinator.getCurrentValues()[0]).toBeUndefined();
+  });
+
+  it("shows no value from before a seek", () => {
+    const { coordinator, configure, frame } = setup();
+    const value = "/slow{id==1}.x";
+    configure({ value });
+    frame(5, [event("/slow", 5, { id: 1, x: 7 })]);
+    const other = event("/slow", 2, { id: 2, x: 8 });
+    frame(2, [other], undefined, 2);
+
+    configure({ value, timestampMethod: "headerStamp" });
+    frame(2, [other], [other], 2);
+    expect(coordinator.getCurrentValues()[0]).toBeUndefined();
   });
 
   it("shows values of an edited path, an added series and a new coordinator right away", () => {
