@@ -1,9 +1,13 @@
 name: Release VS Code extension
 
-# Publishes the version in vscode-extension/package.json, only when started by hand. A store without
-# its token is skipped: OVSX_PAT for open-vsx.org, VSCE_PAT for the VS Code Marketplace.
+# Publishes the version in vscode-extension/package.json, only when started by hand
 on:
   workflow_dispatch:
+    inputs:
+      marketplace:
+        description: Also publish to the VS Code Marketplace (needs a Trusted Publishing policy there)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,40 +35,41 @@ jobs:
           path: vscode-extension/digitalis.vsix
           if-no-files-found: error
 
-  # Its own job, so the tokens are never near the build and its dependencies
-  publish:
+  # Own jobs, so nothing from the build runs near the credentials
+  open-vsx:
+    name: publish to Open VSX
     needs: package
     runs-on: ubuntu-latest
-
-    strategy:
-      # One store failing doesn't stop the other
-      fail-fast: false
-      matrix:
-        include:
-          - store: Open VSX
-            secret: OVSX_PAT
-            # The first release creates the namespace; after that creating it fails, which is fine
-            command: |
-              npx --yes ovsx@1.5.0 create-namespace mrkbac || true
-              npx --yes ovsx@1.5.0 publish digitalis.vsix --skip-duplicate
-          - store: VS Code Marketplace
-            secret: VSCE_PAT
-            command: npx --yes @vscode/vsce@4.1.1 publish --packagePath digitalis.vsix --skip-duplicate
-    name: publish (${{ matrix.store }})
 
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: vscode-extension
 
-      - name: Publish to ${{ matrix.store }}
-        env:
-          # Both tools read their token from the variable of the same name
-          OVSX_PAT: ${{ matrix.secret == 'OVSX_PAT' && secrets.OVSX_PAT || '' }}
-          VSCE_PAT: ${{ matrix.secret == 'VSCE_PAT' && secrets.VSCE_PAT || '' }}
+      - env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
-          if [ -z "$${{ matrix.secret }}" ]; then
-            echo "::notice::Skipped ${{ matrix.store }}: the secret ${{ matrix.secret }} is empty"
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::notice::Skipped Open VSX: the secret OVSX_PAT is empty"
             exit 0
           fi
-          ${{ matrix.command }}
+          # The first release creates the namespace; after that this fails, which is fine
+          npx --yes ovsx@1.5.0 create-namespace mrkbac || true
+          npx --yes ovsx@1.5.0 publish digitalis.vsix --skip-duplicate
+
+  marketplace:
+    name: publish to VS Code Marketplace
+    if: inputs.marketplace
+    needs: package
+    runs-on: ubuntu-latest
+
+    permissions:
+      # Signs in to the Marketplace, whose Trusted Publishing policy names this file
+      id-token: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode-extension
+
+      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath digitalis.vsix --skip-duplicate
