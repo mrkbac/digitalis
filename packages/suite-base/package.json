@@ -65,7 +65,7 @@
     "@lichtblick/test-builders": "1.0.1",
     "@maplibre/maplibre-gl-style-spec": "27.7.0",
     "@rspack/core": "2.3.7",
-    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "@tanstack/react-table": "9.3.8",
     "@tanstack/react-virtual": "3.15.4",
     "@testing-library/dom": "10.4.2",

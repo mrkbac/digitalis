@@ -478,8 +478,8 @@ importers:
         specifier: 2.3.7
         version: 2.3.7(@swc/helpers@0.5.24)
       '@sqlite.org/sqlite-wasm':
-        specifier: 3.54.1-build1
-        version: 3.54.1-build1
+        specifier: 3.55.0-build1
+        version: 3.55.0-build1
       '@tanstack/react-table':
         specifier: 9.3.8
         version: 9.3.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3097,8 +3097,8 @@ packages:
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
 
-  '@sqlite.org/sqlite-wasm@3.54.1-build1':
-    resolution: {integrity: sha512-foW427VBLJ3G87bsnvQTZCc9zYe0Fq1wH0pz1I6BlKLKXcArIAyTkHtq0iT2llmhcMQt9T/p6l5PpQQh+6O8uQ==}
+  '@sqlite.org/sqlite-wasm@3.55.0-build1':
+    resolution: {integrity: sha512-2ajHNbyUy2uYQRSRJzHOV/AofeV2Cf0EuXg/3oCvlvJa7QXurx2BEn5YiDsCpnUcilXbtc178Tf5um1ZpYZ5BA==}
     engines: {node: '>=22'}
 
   '@standard-schema/spec@1.1.0':
@@ -8763,7 +8763,7 @@ snapshots:
 
   '@rtsao/scc@1.1.0': {}
 
-  '@sqlite.org/sqlite-wasm@3.54.1-build1': {}
+  '@sqlite.org/sqlite-wasm@3.55.0-build1': {}
 
   '@standard-schema/spec@1.1.0': {}
 
