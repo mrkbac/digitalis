@@ -14,6 +14,7 @@ import {
 } from "@digitalis/mcap-core";
 
 import { loadDecompressHandlers } from "./decompressHandlers";
+import { defaultIsStaticTransformTopic } from "./staticTransformTopic";
 
 export type ExportTopicOptions = {
   /** Topic name in the output file. Defaults to the input topic name. */
@@ -263,6 +264,9 @@ function countIndexedMessages(
  * kept, undecimated channels are copied as-is without decompressing them. Other chunks are
  * filtered record by record via `processChunk`. Message payloads are never decoded, so this
  * works for every message encoding.
+ *
+ * When the start is trimmed, earlier messages of kept static transform topics are read through
+ * `reader` (which must be able to decompress the file's chunks) and written at `startTime`.
  */
 export async function exportMcap(
   reader: McapIndexedReader,
@@ -358,6 +362,42 @@ export async function exportMcap(
       messageEndTime = result.messageEndTime;
     }
   };
+
+  // Static transforms are usually published once, at the start of a recording: a clip starting
+  // later would have none and its frames wouldn't resolve. Every earlier message of a kept static
+  // transform topic is carried to the clip start (each may add transforms). Moving them, rather
+  // than keeping their log times, keeps the clip's time range, and players deliver them on load.
+  const staticTopics = [...new Set([...jobChannels.values()].map(({ topic }) => topic))].filter(
+    defaultIsStaticTransformTopic,
+  );
+  if (startTime > 0n && startTime <= endTime && staticTopics.length > 0) {
+    const records = new McapRecordBuilder();
+    for await (const message of reader.readMessages({
+      topics: staticTopics,
+      endingBefore: startTime,
+    })) {
+      signal?.throwIfAborted();
+      records.writeMessage({ ...message, logTime: startTime });
+    }
+    if (records.length > 0) {
+      const result = await processChunk({
+        records: records.buffer.slice(),
+        compression: "",
+        uncompressedSize: BigInt(records.length),
+        startTime,
+        endTime: startTime,
+        // Never decimated: dropping one could lose transforms.
+        channels: new Map(
+          [...jobChannels].map(([id, channel]) => [id, { ...channel, everyNth: 1 }]),
+        ),
+        topicCounters: new Map(),
+        outputCompression,
+      });
+      if (result && result.bytes.byteLength > 0) {
+        await writeChunk(result);
+      }
+    }
+  }
 
   const chunks = reader.chunkIndexes
     .filter((chunk) => chunk.messageEndTime >= startTime && chunk.messageStartTime <= endTime)

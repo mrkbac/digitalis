@@ -68,6 +68,48 @@ async function makeInput({
   return { reader: await McapIndexedReader.Initialize({ readable: buffer }), buffer };
 }
 
+/** "/tf_static" messages at t=0 and t=1, and "/a" messages at t=0..9, one per small chunk. */
+async function makeStaticTransformInput(): Promise<Input> {
+  const buffer = new TempBuffer();
+  const writer = new McapWriter({ writable: buffer, chunkSize: 50 });
+  await writer.start({ profile: "ros2", library: "test" });
+  const schemaId = await writer.registerSchema({
+    name: "tf2_msgs/TFMessage",
+    encoding: "ros2msg",
+    data: new Uint8Array(),
+  });
+  const register = async (topic: string) =>
+    await writer.registerChannel({
+      topic,
+      schemaId,
+      messageEncoding: "cdr",
+      metadata: new Map(),
+    });
+  const tfStatic = await register("/tf_static");
+  const data = await register("/a");
+  const add = async (channelId: number, t: number, payload: number) => {
+    await writer.addMessage({
+      channelId,
+      sequence: t,
+      logTime: BigInt(t),
+      publishTime: BigInt(t),
+      data: new Uint8Array([payload]),
+    });
+  };
+  await add(tfStatic, 0, 10);
+  for (let t = 0; t < 10; t++) {
+    if (t === 1) {
+      await add(tfStatic, 1, 11);
+    }
+    await add(data, t, t);
+  }
+  await writer.end();
+  return {
+    reader: await McapIndexedReader.Initialize({ readable: buffer }),
+    buffer,
+  };
+}
+
 async function runExport(input: Input, options: ExportMcapOptions) {
   const output = new TempBuffer();
   const result = await exportMcap(input.reader, input.buffer, output, options);
@@ -162,6 +204,36 @@ describe("exportMcap", () => {
     expect(reader.chunkIndexes[0]!.compression).toBe("zstd");
     expect(reader.attachmentIndexes.map((a) => a.name)).toEqual(["calib.yaml"]);
     expect(reader.metadataIndexes.map((m) => m.name)).toEqual(["info"]);
+  });
+
+  it("carries static transforms from before a trimmed start to the clip start", async () => {
+    const input = await makeStaticTransformInput();
+    const { messages, reader } = await runExport(input, {
+      topics: new Map([
+        ["/tf_static", {}],
+        ["/a", {}],
+      ]),
+      startTime: 5n,
+      endTime: 7n,
+    });
+
+    // Both earlier static messages, in order, moved to the clip start so the range stays 5..7.
+    expect(messages.filter((m) => m.topic === "/tf_static")).toEqual([
+      { topic: "/tf_static", logTime: 5, data: [10] },
+      { topic: "/tf_static", logTime: 5, data: [11] },
+    ]);
+    expect(messages.filter((m) => m.topic === "/a").map((m) => m.logTime)).toEqual([5, 6, 7]);
+    expect(reader.statistics?.messageStartTime).toBe(5n);
+    expect(reader.statistics?.messageCount).toBe(5n);
+  });
+
+  it("carries nothing for dropped static topics or other topics", async () => {
+    const input = await makeStaticTransformInput();
+    const { messages } = await runExport(input, {
+      topics: new Map([["/a", {}]]),
+      startTime: 5n,
+    });
+    expect(messages.map((m) => m.logTime)).toEqual([5, 6, 7, 8, 9]);
   });
 
   it("stops when aborted", async () => {
