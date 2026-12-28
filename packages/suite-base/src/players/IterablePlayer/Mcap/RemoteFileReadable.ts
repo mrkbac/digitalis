@@ -239,8 +239,11 @@ export class RemoteFileReadable {
 
   /** One page of messages, from a server that reads the recording itself */
   public async fetchPage(request: MessagePageRequest, signal?: AbortSignal): Promise<Uint8Array> {
+    const version = this.#remoteReader.identifier();
     const response = await proxiedFetch(this.#url, {
       method: "POST",
+      // Messages of another version wouldn't fit the index read on open
+      headers: version == undefined ? {} : { "If-Match": version },
       body: JSON.stringify(request),
       credentials: this.#credentials,
       signal,

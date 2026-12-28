@@ -99,13 +99,12 @@ describe("openMessages", () => {
 
   it("asks for one message when only the latest one is needed", async () => {
     const fetchPage = vi.fn(async (request: MessagePageRequest) => await messages.page(request));
-    for await (const message of readMessagePages(
+    const pages = readMessagePages(
       { topics: ["/LIDAR_TOP"], endingAt: 1n, reverse: true, single: true },
       fetchPage,
-    )) {
-      expect(message.logTime).toBe(1n);
-      break;
-    }
+    );
+    expect((await pages.next()).value).toMatchObject({ logTime: 1n });
+    await pages.return();
 
     expect(fetchPage).toHaveBeenCalledTimes(1);
     expect(fetchPage.mock.calls[0]![0].maxMessages).toBe(1);
@@ -170,8 +169,11 @@ describe("openMessages", () => {
       const url = `${base}${server.add(changing)}`;
       const body = JSON.stringify({ topics: ["/IMU_TOP"], skip: 0, maxBytes: 1 });
       expect((await fetch(url, { method: "POST", body })).status).toBe(500);
+      const headers = { "If-Match": (await fetch(url)).headers.get("etag")! };
       await fs.copyFile(file, changing);
       expect((await fetch(url, { method: "POST", body })).status).toBe(200);
+      // An app that opened the earlier version must not get messages of the new one
+      expect((await fetch(url, { method: "POST", headers, body })).status).toBe(412);
     } finally {
       server.close();
     }

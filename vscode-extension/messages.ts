@@ -26,6 +26,7 @@ export async function openMessages(
   const handle = await fs.open(file, "r");
   try {
     const lz4 = await loadLz4();
+    const chunkCache = new ChunkCache();
     const { size } = await handle.stat({ bigint: true });
     const reader = await openCachedMcapReader({
       readable: {
@@ -43,7 +44,7 @@ export async function openMessages(
         lz4: (data, decompressedSize) => lz4(data, Number(decompressedSize)),
         zstd: (data) => zstdDecompressSync(data),
       } satisfies McapTypes.DecompressHandlers,
-      chunkCache: new ChunkCache(),
+      chunkCache,
     });
     return {
       page: async (
@@ -62,6 +63,9 @@ export async function openMessages(
           validateCrcs: false,
           includeRecordOffsets: true,
         })) {
+          if (isAborted()) {
+            break;
+          }
           if (toSkip > 0) {
             toSkip--;
             continue;
@@ -71,7 +75,6 @@ export async function openMessages(
           if (
             bytes >= maxBytes ||
             messages.length === maxMessages ||
-            isAborted() ||
             // Not the clock for every message: a page can hold a hundred thousand
             (messages.length % 64 === 0 && Date.now() > deadline)
           ) {
@@ -81,6 +84,7 @@ export async function openMessages(
         return encodeMessagePage({ messages, done: true });
       },
       close: async () => {
+        chunkCache.clear();
         await handle.close();
       },
     };

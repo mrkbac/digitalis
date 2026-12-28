@@ -27,6 +27,8 @@ const COMPRESSED = new Set([".css", ".html", ".js", ".json", ".mjs", ".svg", ".t
 const ZSTD_OPTIONS = { params: { [constants.ZSTD_c_compressionLevel]: 1 } };
 const MAX_REQUEST_BYTES = 1024 * 1024;
 
+const fileVersion = ({ size, mtimeMs }) => `"${size}-${mtimeMs}"`;
+
 const closeMessages = async (messages) => await messages.close();
 
 async function readBody(req) {
@@ -112,9 +114,13 @@ class Server {
 
   remove(route) {
     const recording = this.#recordings.get(route);
+    if (!recording) {
+      return;
+    }
     this.#recordings.delete(route);
+    recording.isRemoved = true;
     // Failing to open was already answered
-    recording?.messages?.then(closeMessages).catch(() => {});
+    recording.messages?.then(closeMessages).catch(() => {});
   }
 
   close() {
@@ -143,8 +149,12 @@ class Server {
   /** Only the messages the app asks for, packed. Saves most of the traffic of a remote window. */
   async #sendMessages(recording, req, res) {
     const request = JSON.parse(await readBody(req));
-    const { size, mtimeMs, ino } = await fs.stat(recording.file);
-    const version = `${ino}-${size}-${mtimeMs}`;
+    const version = fileVersion(await fs.stat(recording.file));
+    // The app knows another version's index, or closed the recording meanwhile
+    if ((req.headers["if-match"] ?? version) !== version || recording.isRemoved) {
+      res.writeHead(412).end();
+      return;
+    }
     if (recording.version !== version) {
       // Recorded again, or still being written: its index is a new one
       recording.messages?.then(closeMessages).catch(() => {});
@@ -170,11 +180,12 @@ class Server {
   async #sendRecording(file, req, res) {
     const handle = await fs.open(file, "r");
     try {
-      const { size, mtimeMs } = await handle.stat();
+      const stats = await handle.stat();
+      const { size } = stats;
       res.setHeader("Accept-Ranges", "bytes");
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("Content-Type", "application/octet-stream");
-      res.setHeader("ETag", `"${size}-${mtimeMs}"`);
+      res.setHeader("ETag", fileVersion(stats));
       let range = { start: 0, end: size - 1 };
       if (req.headers.range != undefined) {
         range = parseRange(req.headers.range, size);
