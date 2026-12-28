@@ -1052,7 +1052,10 @@ export function useAppCommands({ confirm }: { confirm: Confirm }): {
     );
     push(
       t("groupSettings"),
-      ...SETTINGS.map(({ title, tab, keywords }) => ({
+      // The extension's state shows only where browsers block ws://
+      ...SETTINGS.filter(
+        ({ title }) => title !== "browserExtension" || window.location.protocol === "https:",
+      ).map(({ title, tab, keywords }) => ({
         id: `settings.${title}`,
         title: tSettings(title),
         keywords,

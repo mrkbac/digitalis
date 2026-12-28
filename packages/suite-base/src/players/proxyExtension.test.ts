@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { canInstallProxyExtension, checkProxyExtension } from "./proxyExtension";
+import { canInstallProxyExtension, checkProxyExtension, proxyExtension } from "./proxyExtension";
 
 type Handler = (...args: unknown[]) => void;
 
@@ -93,6 +93,13 @@ describe("checkProxyExtension", () => {
     mockPage(installExtension());
     await expect(checkProxyExtension()).resolves.toBe("working");
     expect(webSocket).not.toHaveBeenCalled();
+  });
+
+  it("lets connections use the extension again after one gave up too soon", async () => {
+    proxyExtension.isMissing = true;
+    mockPage(installExtension());
+    await checkProxyExtension();
+    expect(proxyExtension.isMissing).toBe(false);
   });
 
   it("notices two copies", async () => {

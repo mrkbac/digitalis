@@ -9,6 +9,10 @@ export const PROXY_MISSING_REASON = "WebSocket proxy extension unavailable";
 /** Addresses the extension is connected to right now. */
 export const relayedUrls = createStore<readonly string[]>(() => []);
 
+// Set once a request finds no extension. Later ones on this page then connect directly, so the
+// browser's "Insecure content → Allow" site setting still works without the extension.
+export const proxyExtension = { isMissing: false };
+
 /**
  * - `working`: the extension answered, its background part included
  * - `duplicate`: two copies answered, so each relays every message
@@ -23,7 +27,9 @@ export type ProxyExtensionState =
   | "notResponding"
   | "notFound";
 
-const ATTACH_TIMEOUT_MS = 1000;
+const ATTACH_TIMEOUT_MS = 900;
+// After a stall of the page, the timer can run before an answer that already waits
+const LATE_ANSWER_MS = 100;
 // Starting a stopped service worker takes a moment
 const RESPONSE_TIMEOUT_MS = 5000;
 
@@ -41,7 +47,9 @@ export async function checkProxyExtension(): Promise<ProxyExtensionState> {
       resolve(state);
     };
     let timeout = setTimeout(() => {
-      finish("notFound");
+      timeout = setTimeout(() => {
+        finish("notFound");
+      }, LATE_ANSWER_MS);
     }, ATTACH_TIMEOUT_MS);
     port.onmessage = ({ data }: MessageEvent<{ ev: string; reason?: string }>) => {
       switch (data.ev) {
@@ -54,6 +62,8 @@ export async function checkProxyExtension(): Promise<ProxyExtensionState> {
           }, RESPONSE_TIMEOUT_MS);
           break;
         case "error":
+          // An earlier request may have given up too soon, on a page that was busy
+          proxyExtension.isMissing = false;
           finish(copies > 1 ? "duplicate" : "working");
           break;
         case "close":

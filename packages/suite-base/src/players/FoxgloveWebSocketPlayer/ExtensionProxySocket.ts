@@ -10,6 +10,7 @@ import {
   OPEN_TYPE,
   PROXY_MISSING_REASON,
   relayedUrls,
+  proxyExtension,
 } from "@digitalis/suite-base/players/proxyExtension";
 import { PROXY_ORIGINS, isLoopback } from "@digitalis/suite-base/players/wsProxyOrigins";
 
@@ -28,13 +29,6 @@ type FromProxy =
 
 type CloseEventLike = { code: number; reason: string; wasClean: boolean };
 
-// Origins the extension's content script runs on (chrome-extension/manifest.json). Elsewhere
-// keep the direct socket: Chrome may still allow it (e.g. local network access).
-// Set once a proxy attach times out. Later attempts on this page then connect directly, so the
-// browser's "Insecure content → Allow" site setting still works without the extension. Installing
-// the extension needs a page reload anyway, which resets this.
-let extensionMissing = false;
-
 const pageOrigin = (): string | undefined =>
   typeof window === "undefined" ? undefined : window.location.origin;
 
@@ -47,13 +41,16 @@ export function isMixedContentWs(url: string, origin: string | undefined = pageO
   return parsed?.protocol === "ws:" && !isLoopback(parsed.hostname);
 }
 
-/** True when this page can use the proxy and the browser would block the socket directly. */
+/**
+ * True when this page can use the proxy and the browser would block the socket directly. On other
+ * origins keep the direct socket: Chrome may still allow it (e.g. local network access).
+ */
 export function needsExtensionProxy(
   url: string,
   origin: string | undefined = pageOrigin(),
 ): boolean {
   return (
-    !extensionMissing &&
+    !proxyExtension.isMissing &&
     origin != undefined &&
     PROXY_ORIGINS.has(origin) &&
     isMixedContentWs(url, origin)
@@ -62,7 +59,7 @@ export function needsExtensionProxy(
 
 /** Test hook: forget an earlier attach timeout. */
 export function resetExtensionMissingForTests(): void {
-  extensionMissing = false;
+  proxyExtension.isMissing = false;
 }
 
 export default class ExtensionProxySocket implements IWebSocket {
@@ -160,7 +157,7 @@ export default class ExtensionProxySocket implements IWebSocket {
     clearTimeout(this.#attachTimeout);
     // No content script answered, or it reported the extension gone (reloaded or removed)
     if (event.reason === PROXY_MISSING_REASON) {
-      extensionMissing = true;
+      proxyExtension.isMissing = true;
     }
     this.#port.close();
     this.onclose?.(event);
