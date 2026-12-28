@@ -1301,7 +1301,6 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     this.#clearWaitingScans();
     // The scan at the new time reuses the buffers: new ones would need new shaders on every seek
     for (const [topic, renderable] of this.renderables) {
-      this.#disposeSpareBuffers(topic);
       this.#spareBuffers.set(topic, renderable.takeBuffers());
       this.renderer.disposeAfterDraw({
         dispose: () => {

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import * as THREE from "three/webgpu";
+
 import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import { LayerErrors } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
@@ -610,12 +612,14 @@ describe("PointClouds read-back history", () => {
 describe("PointClouds seek", () => {
   const topic = "/points";
 
-  function setup() {
+  function setup(pointShape: "circle" | "cube" = "circle") {
     const afterDraw: { dispose: () => void }[] = [];
     const extension = new PointClouds({
       ...rendererMock,
       hud: {},
-      config: { topics: { [topic]: { colorMode: "flat", colorField: "intensity" } } },
+      config: {
+        topics: { [topic]: { colorMode: "flat", colorField: "intensity", pointShape } },
+      },
       topics: [],
       disposeAfterDraw: (object: { dispose: () => void }) => afterDraw.push(object),
       settings: { ...rendererMock.settings, setNodesForKey: vi.fn() },
@@ -644,39 +648,45 @@ describe("PointClouds seek", () => {
     return { extension, show, pointsOf, endFrame };
   }
 
-  it("shows the scan at the new time with the buffers of the one before", () => {
-    const { extension, show, pointsOf, endFrame } = setup();
-    const before = show(makeCloud());
-    const { geometry } = before;
-    const points = pointsOf(before);
-    const disposePoints = vi.spyOn(points, "dispose");
-    const disposeGeometry = vi.spyOn(geometry, "dispose");
-    points.traverse((object) => {
-      object.layers.set(LAYER_SELECTED);
-    });
+  it.each(["circle", "cube"] as const)(
+    "shows the scan at the new time with the buffers of the one before (%s)",
+    (shape) => {
+      const { extension, show, pointsOf, endFrame } = setup(shape);
+      const before = show(makeCloud());
+      const { geometry } = before;
+      const points = pointsOf(before);
+      const disposePoints = vi.spyOn(points, "dispose");
+      const disposeGeometry = vi.spyOn(geometry, "dispose");
+      points.traverse((object) => {
+        object.layers.set(LAYER_SELECTED);
+      });
 
-    extension.removeAllRenderables();
-    expect(extension.renderables.size).toBe(0);
-    expect(points.parent).toBeNull();
+      extension.removeAllRenderables();
+      expect(extension.renderables.size).toBe(0);
+      expect(points.parent).toBeNull();
 
-    const moved = makeCloud();
-    new DataView(moved.data.buffer).setFloat32(0, 42, true);
-    const after = show(moved);
-    endFrame();
+      const moved = makeCloud();
+      new DataView(moved.data.buffer).setFloat32(0, 42, true);
+      const after = show(moved);
+      endFrame();
 
-    expect(after).not.toBe(before);
-    expect(after.geometry).toBe(geometry);
-    expect(pointsOf(after)).toBe(points);
-    expect(points.layers.mask).toBe(1 << LAYER_DEFAULT);
-    expect(points.drawCount).toBe(POSITIONS.length);
-    expect(points.positionAttribute().array[0]).toBe(42);
-    expect(disposePoints).not.toHaveBeenCalled();
-    expect(disposeGeometry).not.toHaveBeenCalled();
+      expect(after).not.toBe(before);
+      expect(after.geometry).toBe(geometry);
+      expect(pointsOf(after)).toBe(points);
+      points.traverse((object) => {
+        expect(object.layers.mask).toBe(1 << LAYER_DEFAULT);
+      });
+      expect(points.children.some((child) => child instanceof THREE.Mesh)).toBe(shape === "cube");
+      expect(points.drawCount).toBe(POSITIONS.length);
+      expect(points.positionAttribute().array[0]).toBe(42);
+      expect(disposePoints).not.toHaveBeenCalled();
+      expect(disposeGeometry).not.toHaveBeenCalled();
 
-    extension.dispose();
-    expect(disposePoints).toHaveBeenCalled();
-    expect(disposeGeometry).toHaveBeenCalled();
-  });
+      extension.dispose();
+      expect(disposePoints).toHaveBeenCalled();
+      expect(disposeGeometry).toHaveBeenCalled();
+    },
+  );
 
   it("frees the buffers after a frame without a scan, or at once when it is torn down", () => {
     const { extension, show, pointsOf, endFrame } = setup();
