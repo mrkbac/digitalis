@@ -26,5 +26,10 @@ overrides:
 publicHoistPattern:
   - "@types/*"
 
+# Hijacked releases are usually found and removed within hours, so don't install a version in its
+# first 3 days (in minutes). List a package under minimumReleaseAgeExclude to take a security fix
+# sooner. Dependabot waits as long (.github/dependabot.yml).
+minimumReleaseAge: 4320
+
 # Dependencies are pinned to exact versions; `pnpm add` should keep doing that.
 savePrefix: ""
