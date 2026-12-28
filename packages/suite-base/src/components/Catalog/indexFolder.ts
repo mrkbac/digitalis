@@ -6,8 +6,7 @@ import { pushAll } from "@digitalis/den/collection";
 import { listLiveRecordings } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 
-import { PreviewFrame, Previews, previewMcap } from "./preview";
-import { summarizeMcap } from "./summarizeMcap";
+import type { PreviewFrame, Previews } from "./preview";
 import { CatalogRecording, CatalogSummary } from "./types";
 
 /** A recording file in a picked folder. */
@@ -225,6 +224,14 @@ async function indexFile(
     return undefined;
   });
   if (!summary || (summary.error != undefined && retryErrors)) {
+    // Loaded on demand: it brings every message decoder, and the app imports this file at startup.
+    // Not in the try below: a failed load must not be cached as an error of the file.
+    let summarizeMcap: typeof import("./summarizeMcap").summarizeMcap;
+    try {
+      ({ summarizeMcap } = await import("./summarizeMcap"));
+    } catch (err: unknown) {
+      return { ...base, size: file.size, error: String(err) };
+    }
     let previews: Previews = {};
     try {
       const { previews: rendered, ...rest } = await summarizeMcap(file);
@@ -287,6 +294,7 @@ export async function loadPreview(entry: FolderFile, topic: string): Promise<Pre
   if (cached) {
     return cached;
   }
+  const { previewMcap } = await import("./preview");
   const preview = await previewMcap(file, topic);
   await previewStore.set(key, preview).catch((err: unknown) => {
     console.warn("Catalog preview cache write failed", err);

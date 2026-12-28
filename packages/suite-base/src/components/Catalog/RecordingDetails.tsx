@@ -12,7 +12,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 
 import { PreviewPlayer } from "./PreviewPlayer";
-import { PreviewFrame } from "./preview";
+import type { PreviewFrame } from "./preview";
 import { CatalogRecording } from "./types";
 
 const useStyles = makeStyles()((theme) => ({
