@@ -148,6 +148,43 @@ export type Placement = {
   missing?: string;
 };
 
+export type PlacementChange = {
+  /** Distance between the two positions */
+  meters: number;
+  degrees: number;
+};
+
+/** Recorded rotations may have any length; one of zeros is drawn like no rotation */
+function unitQuaternion(rotation: Readonly<Quat>): Quat {
+  const length = Math.hypot(...rotation);
+  return length > 0 ? (rotation.map((value) => value / length) as Quat) : [0, 0, 0, 1];
+}
+
+/** How far a pose moved and turned; undefined when both are too small to show */
+export function changeOf(before: MeasuredPose, after: MeasuredPose): PlacementChange | undefined {
+  const meters = Math.hypot(...after.position.map((value, i) => value - before.position[i]!));
+  const [a, b] = [unitQuaternion(before.rotation), unitQuaternion(after.rotation)];
+  const dot = a.reduce((sum, value, i) => sum + value * b[i]!, 0);
+  const degrees = (2 * Math.acos(Math.min(1, Math.abs(dot))) * 180) / Math.PI;
+  return meters >= 0.0005 || degrees >= 0.005 ? { meters, degrees } : undefined;
+}
+
+/**
+ * The same link, or gap, on the same way in another placement: "new" if that way didn't have it,
+ * undefined if the placement never went that way.
+ */
+export function findSameLink(
+  placement: Placement,
+  leg: PlacementLeg,
+  { child, parent }: PlacementLink | PlacementGap,
+): PlacementLink | PlacementGap | "new" | undefined {
+  const sameLeg = placement.legs.find(({ from, to }) => from === leg.from && to === leg.to);
+  if (!sameLeg) {
+    return undefined;
+  }
+  return sameLeg.links.find((link) => link.child === child && link.parent === parent) ?? "new";
+}
+
 function toMeasuredPose(transform: Transform): MeasuredPose {
   return {
     position: [...transform.position()] as Vec3,
@@ -155,7 +192,7 @@ function toMeasuredPose(transform: Transform): MeasuredPose {
   };
 }
 
-function poseToMeasured({ position: p, orientation: q }: Readonly<Pose>): MeasuredPose {
+export function poseToMeasured({ position: p, orientation: q }: Readonly<Pose>): MeasuredPose {
   return { position: [p.x, p.y, p.z], rotation: [q.x, q.y, q.z, q.w] };
 }
 
