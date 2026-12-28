@@ -12,8 +12,12 @@ self.addEventListener("fetch", (event) => {
   }
   const scope = new URL(self.registration.scope);
   const url = new URL(event.request.url);
-  if (event.request.destination === "iframe" && url.href.split(/[?#]/)[0] === scope.href) {
-    event.respondWith(Response.redirect(`${scope.href}embed${url.search}`, 302));
+  if (
+    event.request.destination === "iframe" &&
+    url.origin === scope.origin &&
+    url.pathname === "/" // the embed page has no address of its own under a subpath
+  ) {
+    event.respondWith(Response.redirect(`${url.origin}/embed${url.search}`, 302));
     return;
   }
   if (
