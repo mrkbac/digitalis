@@ -270,7 +270,12 @@ const diagnostics: LayoutTemplate = {
   },
 };
 
-type Signal = { path: string; isState: boolean };
+type Signal = {
+  path: string;
+  isState: boolean;
+  /** A text that may be of any length, such as a log line, rather than one of a few states. */
+  isText: boolean;
+};
 
 /** Scalar fields of a topic as message paths, skipping arrays, headers and timestamps. */
 function topicSignals(topic: string, structure: MessagePathStructureItem): Signal[] {
@@ -278,7 +283,12 @@ function topicSignals(topic: string, structure: MessagePathStructureItem): Signa
   const visit = (item: MessagePathStructureItem, path: string, name: string, depth: number) => {
     if (item.structureType === "primitive") {
       const isNumber = item.primitiveType !== "string" && item.primitiveType !== "bool";
-      signals.push({ path, isState: !isNumber || STATE_FIELD_NAME.test(name) });
+      const isNamedState = STATE_FIELD_NAME.test(name);
+      signals.push({
+        path,
+        isState: !isNumber || isNamedState,
+        isText: item.primitiveType === "string" && !isNamedState,
+      });
     } else if (
       item.structureType === "message" &&
       depth < MAX_FIELD_DEPTH &&
@@ -468,7 +478,9 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
     const states = isVisual
       ? []
       : byTopic
-          .flatMap((entry) => entry.signals.filter((s) => s.isState).map((s) => s.path))
+          .flatMap((entry) =>
+            entry.signals.filter((s) => s.isState && !s.isText).map((s) => s.path),
+          )
           .slice(0, MAX_STATE_PATHS);
 
     const data = makeLayout((add) => {
@@ -519,17 +531,11 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
           [70, 30],
         );
       }
-      const first = topics[0];
-      const messages = () =>
-        add({
-          type: "RawMessages",
-          config: first ? { topicPath: quoteTopicNameIfNeeded(first.name) } : {},
-        });
       if (plotPanels.length > 0 || states.length > 0) {
         return split(
           "row",
           [
-            split("column", plotPanels) ?? messages(),
+            split("column", plotPanels),
             states.length > 0
               ? add({
                   type: "StateTransitions",
@@ -545,7 +551,14 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
           [62, 38],
         );
       }
-      return split("column", messagePanels) ?? messages();
+      const first = topics[0];
+      return (
+        split("column", messagePanels) ??
+        add({
+          type: "RawMessages",
+          config: first ? { topicPath: quoteTopicNameIfNeeded(first.name) } : {},
+        })
+      );
     }, makePanelId);
     const used = [...plots.map(({ topic }) => topic)];
     return result(data, scene, tf, cameras, places, used);

@@ -254,12 +254,12 @@ describe("overview template", () => {
     ]);
   });
 
-  it("shows texts next to their timeline", () => {
+  it("shows texts as messages, not as states", () => {
     const text: RosDatatypes = new Map([
       ["pkg/Text", { definitions: [{ name: "data", type: "string" }] }],
     ]);
     const { types, panels } = build("overview", [{ name: "/say", schemaName: "pkg/Text" }], text);
-    expect(types).toEqual(["RawMessages", "StateTransitions"]);
+    expect(types).toEqual(["RawMessages"]);
     expect(panels[0]!.config).toEqual({ topicPath: "/say" });
   });
 

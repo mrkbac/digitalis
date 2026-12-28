@@ -17,6 +17,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutID,
   LayoutState,
+  useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
@@ -61,6 +62,7 @@ export default function LayoutBrowser({
 }>): React.JSX.Element {
   const { t } = useTranslation("layoutTemplates");
   const layoutManager = useLayoutManager();
+  const { getCurrentLayoutState } = useCurrentLayoutActions();
   const [prompt, promptModal] = usePrompt();
   const organization = useOrganization();
   const organizations =
@@ -254,9 +256,13 @@ export default function LayoutBrowser({
     async (item: Layout) => {
       const target = await askShareTarget(item);
       if (target != undefined) {
+        // An automatic layout is stored without the panels it shows
+        const { selectedLayout: shown } = getCurrentLayoutState();
+        const automatic =
+          shown?.id === item.id && shown.isAutomatic === true ? shown.data : undefined;
         const newLayout = await layoutManager.saveNewLayout({
           name: target.name,
-          data: item.working?.data ?? item.baseline.data,
+          data: automatic ?? item.working?.data ?? item.baseline.data,
           permission: "ORG_WRITE",
           organizationId: target.organizationId,
           ...(item.untrusted && { untrusted: true }),
@@ -271,7 +277,14 @@ export default function LayoutBrowser({
         await onSelectLayout(newLayout);
       }
     },
-    [askShareTarget, isFavorite, layoutManager, onSelectLayout, setSharedSectionExpanded],
+    [
+      askShareTarget,
+      getCurrentLayoutState,
+      isFavorite,
+      layoutManager,
+      onSelectLayout,
+      setSharedSectionExpanded,
+    ],
   );
 
   const onMakePersonalCopy = useCallbackWithToast(
