@@ -78,7 +78,7 @@ export class TopicEntities extends Renderable<EntityTopicUserData> {
   }
 
   public override dispose(): void {
-    this.#batches.dispose();
+    this.renderer.disposeAfterDraw(this.#batches);
     this.children.length = 0;
     this.#deleteAllEntities();
   }

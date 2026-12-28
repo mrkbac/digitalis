@@ -197,6 +197,13 @@ describe("PointCloudHistoryRenderable buffers", () => {
     );
   });
 
+  it("hides the stixels while they are off, so the empty object is not drawn", () => {
+    const visible = ({ stixelsEnabled }: { stixelsEnabled: boolean }) =>
+      decode(makeCloud(), { colorMode: "flat", stixelsEnabled }).renderable.children[1]!.visible;
+    expect(visible({ stixelsEnabled: false })).toBe(false);
+    expect(visible({ stixelsEnabled: true })).toBe(true);
+  });
+
   it("duplicates positions and colors into stixels", () => {
     const { colors, stixelPositions, stixelColors } = decode(makeCloud(), {
       colorMode: "rgba",
