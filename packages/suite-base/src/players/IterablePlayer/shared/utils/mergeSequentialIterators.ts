@@ -10,8 +10,10 @@ import {
   MessageIteratorArgs,
 } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 
+type MergeableSource = Pick<IIterableSource, "getStart" | "getEnd" | "messageIterator">;
+
 type SourceWithTime = {
-  source: IIterableSource;
+  source: MergeableSource;
   startTime: Time;
   endTime: Time;
 };
@@ -28,13 +30,13 @@ type SequentialIteratorMergeOptions<T extends IteratorResult> = {
  * that source's time range. This avoids starting remote reads for every file at once.
  */
 export async function* mergeSequentialIterators<T extends IteratorResult>(
-  sources: IIterableSource[],
+  sources: MergeableSource[],
   args: MessageIteratorArgs,
 ): AsyncIterableIterator<Readonly<T>> {
   // Separate sources into those with known time ranges and those without.
   // Sources without time ranges are started immediately (conservative approach).
   const sourcesWithTime: SourceWithTime[] = [];
-  const sourcesWithoutTime: IIterableSource[] = [];
+  const sourcesWithoutTime: MergeableSource[] = [];
 
   for (const source of sources) {
     const startTime = source.getStart?.();
@@ -59,7 +61,7 @@ export async function* mergeSequentialIterators<T extends IteratorResult>(
   const activeIterators = new Set<AsyncIterableIterator<Readonly<IteratorResult>>>();
 
   /** Activate a source iterator and push its first value onto the heap if present. */
-  async function activateSource(source: IIterableSource, startTime?: bigint): Promise<void> {
+  async function activateSource(source: MergeableSource, startTime?: bigint): Promise<void> {
     const iterator = source.messageIterator(args);
     activeIterators.add(iterator);
     const result = await iterator.next();

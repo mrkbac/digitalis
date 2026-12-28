@@ -353,6 +353,49 @@ describe("RosDb3IterableSource", () => {
     await source.terminate();
   });
 
+  describe("split recordings", () => {
+    async function makePart(sql: string): Promise<File> {
+      const sqlite = await initSqlite();
+      const db = new sqlite.oo1.DB();
+      db.exec(DB3_SCHEMA + sql);
+      const file = new BytesFile(sqlite.capi.sqlite3_js_db_export(db));
+      db.close();
+      return file;
+    }
+    const topicRow = (id: number, name: string) =>
+      `INSERT INTO topics VALUES (${id}, '${name}', 'std_msgs/msg/String', 'cdr', '[]');`;
+    const messageRow = (id: number, topicId: number, sec: number) =>
+      `INSERT INTO messages VALUES (${id}, ${topicId}, ${ns(sec)}, x'CAFE');`;
+
+    it("plays files in time order, whatever order they were selected in", async () => {
+      const source = new RosDb3IterableSource([
+        await makePart(topicRow(1, "/a") + messageRow(1, 1, 30) + messageRow(2, 1, 40)),
+        await makePart(topicRow(1, "/a") + messageRow(1, 1, 10) + messageRow(2, 1, 35)),
+      ]);
+      sources.push(source);
+      await source.initialize();
+      const times = [];
+      for await (const result of source.messageIterator({
+        topics: new Map([["/a", { topic: "/a" }]]),
+      })) {
+        times.push(result.type === "message-event" ? result.msgEvent.receiveTime.sec : undefined);
+      }
+      expect(times).toEqual([10, 30, 35, 40]);
+    });
+
+    it("lists topics that start in a later file and ignores an empty file's times", async () => {
+      const source = new RosDb3IterableSource([
+        await makePart(topicRow(1, "/a") + messageRow(1, 1, 10)),
+        await makePart(topicRow(1, "/a") + topicRow(2, "/late") + messageRow(1, 2, 20)),
+        await makePart(topicRow(1, "/a")),
+      ]);
+      sources.push(source);
+      const init = await source.initialize();
+      expect(init.topics.map((topic) => topic.name)).toEqual(["/a", "/late"]);
+      expect([init.start.sec, init.end.sec]).toEqual([10, 20]);
+    });
+  });
+
   it("closes all split file handles after initialization fails", async () => {
     const badFile = new BytesFile(new Uint8Array(4096));
     const source = new RosDb3IterableSource([new BytesFile(db3), badFile]);
