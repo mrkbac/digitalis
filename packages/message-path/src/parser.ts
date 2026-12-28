@@ -43,7 +43,7 @@ const NUMBER = new RegExp(
 // The longest text a number could start with, so an error points past it
 const NUMBER_START = new RegExp(
   `0(?:[xX](?:[\\da-fA-F]+_?)*|[bB](?:[01]+_?)*|[oO](?:[0-7]+_?)*)|` +
-    `${DECIMAL_DIGITS}?_?(?:\\.(?:${DIGITS}_?)?)?(?:[eE][+-]?(?:${DIGITS}_?)?)?`,
+    `${DECIMAL_DIGITS}?_?(?:\\.(?:${DIGITS}_?)?)?(?:(?<=\\d)[eE][+-]?(?:${DIGITS}_?)?)?`,
   "y",
 );
 

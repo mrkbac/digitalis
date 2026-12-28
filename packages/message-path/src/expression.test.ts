@@ -383,6 +383,7 @@ describe("expressions", () => {
     ["(/a.x - /a.y", '"(" is not closed'],
     ["/a.x -", "Incomplete path"],
     ["/a.x - #", 'Unexpected "#" at column 8'],
+    ["/a.x - 1.e3", 'Unexpected "e" at column 10'],
     ["/a{x==1}.y - /a.z", undefined],
   ])("explains why %s does not parse", (path, error) => {
     expect(messagePathSyntaxError(path)?.message).toBe(error);
