@@ -85,6 +85,11 @@ const docs: PanelDocs = {
       items: [
         ["Bridge", "Needs one that supports WebTransport."],
         [
+          "ws:// addresses",
+          "They switch to WebTransport by themselves if the bridge offers it. Nothing is lost.",
+        ],
+        ["When it stays on WebSocket", "UDP is blocked, or the browser has no WebTransport."],
+        [
           "#sha256=",
           "The certificate's SHA-256 hash, as 64 hex digits. Needed for self-signed certificates.",
         ],
