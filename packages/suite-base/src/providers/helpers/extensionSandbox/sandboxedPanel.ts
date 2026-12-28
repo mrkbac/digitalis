@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { produce } from "immer";
+import * as _ from "lodash-es";
+
 import Logger from "@digitalis/log";
-import type { PanelExtensionContext, SettingsTreeAction } from "@digitalis/suite";
+import type {
+  PanelExtensionContext,
+  SettingsTree,
+  SettingsTreeAction,
+  SettingsTreeField,
+  SettingsTreeNode,
+} from "@digitalis/suite";
 import type {
   DraggedMessagePath,
   MessagePathDropStatus,
@@ -31,6 +40,19 @@ type RangeRun = {
   /** The panel's callback returned, or failed with an error */
   finish: (error?: Error) => void;
 };
+
+type SettingsNodes = SettingsTree["nodes"];
+
+/** How long a setting shows what the person entered while the panel hasn't answered with it */
+const SETTINGS_ANSWER_TIMEOUT_MS = 1000;
+
+function findField(nodes: SettingsNodes, path: readonly string[]): SettingsTreeField | undefined {
+  let node: SettingsTreeNode | undefined = { children: nodes };
+  for (const key of path.slice(0, -1)) {
+    node = node?.children?.[key];
+  }
+  return node?.fields?.[path.at(-1)!];
+}
 
 type FrameFont = { family: string; weight: string; buffer: ArrayBuffer };
 
@@ -120,6 +142,58 @@ export function initSandboxedPanel(
       run.finish(error);
     }
   };
+  /** The settings as the panel last sent them */
+  let settings: Omit<SettingsTree, "actionHandler"> | undefined;
+  /** Values entered in the settings that the panel hasn't answered with yet, oldest first */
+  const entered = new Map<
+    string,
+    { path: readonly string[]; values: unknown[]; timer: ReturnType<typeof setTimeout> }
+  >();
+  /**
+   * The panel's answer comes from another process, so while someone types it is one or more letters
+   * behind. Showing it as it is would take those letters out of the field again.
+   */
+  const showSettings = () => {
+    if (!settings) {
+      return;
+    }
+    context.updatePanelSettingsEditor({
+      ...settings,
+      nodes: produce(settings.nodes, (nodes: SettingsNodes) => {
+        for (const { path, values } of entered.values()) {
+          const field = findField(nodes, path);
+          if (field) {
+            (field as { value: unknown }).value = values.at(-1);
+          }
+        }
+      }),
+      actionHandler: (action: SettingsTreeAction) => {
+        frame.post({ type: "settingsAction", action });
+        if (action.action === "update") {
+          const { path, value } = action.payload;
+          const key = path.join("\n");
+          const earlier = entered.get(key);
+          clearTimeout(earlier?.timer);
+          entered.set(key, {
+            path,
+            values: [...(earlier?.values ?? []), value],
+            // A panel may also refuse the value or change it
+            timer: setTimeout(() => {
+              entered.delete(key);
+              showSettings();
+            }, SETTINGS_ANSWER_TIMEOUT_MS),
+          });
+          showSettings();
+        }
+      },
+    });
+  };
+  const forgetEntered = () => {
+    for (const { timer } of entered.values()) {
+      clearTimeout(timer);
+    }
+    entered.clear();
+  };
   /** End everything the frame started, because it is gone. */
   const cancelOpenWork = () => {
     for (const cancel of rangeCancels.values()) {
@@ -134,6 +208,7 @@ export function initSandboxedPanel(
       request.abort();
     }
     openRequests.clear();
+    forgetEntered();
   };
   const showError = (error: Error) => {
     log.error(`Extension panel ${name}`, error);
@@ -286,18 +361,18 @@ export function initSandboxedPanel(
         getState: () => panelState,
       });
     },
-    updatePanelSettingsEditor: (
-      tree: Omit<
-        Parameters<PanelExtensionContext["updatePanelSettingsEditor"]>[0],
-        "actionHandler"
-      >,
-    ) => {
-      context.updatePanelSettingsEditor({
-        ...tree,
-        actionHandler: (action: SettingsTreeAction) => {
-          frame.post({ type: "settingsAction", action });
-        },
-      });
+    updatePanelSettingsEditor: (tree: Omit<SettingsTree, "actionHandler">) => {
+      settings = tree;
+      for (const [key, { path, values, timer }] of entered) {
+        const answer = findField(tree.nodes, path)?.value;
+        const index = values.findIndex((value) => _.isEqual(value, answer));
+        values.splice(0, index + 1);
+        if (values.length === 0) {
+          clearTimeout(timer);
+          entered.delete(key);
+        }
+      }
+      showSettings();
     },
     subscribeMessageRange: (id: number, args: { topic: string; convertTo?: string }) => {
       const cancel = context.unstable_subscribeMessageRange({

@@ -54,7 +54,7 @@ const PAGE = `<!doctype html>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
 <style>html,body,#panel{height:100%;width:100%;margin:0;overflow:hidden}*{box-sizing:border-box}</style>
-<body><div id="panel"></div>
+<body data-app-origin="${window.location.origin}"><div id="panel"></div>
 <!-- Never loaded: webpack's "automatic" public path looks for a script with an http address -->
 <script type="text/plain" src="https://extension.invalid/extension.js"></script>
 <script>${FRAME_RUNTIME.replaceAll("</script", "<\\/script")}</script>`;

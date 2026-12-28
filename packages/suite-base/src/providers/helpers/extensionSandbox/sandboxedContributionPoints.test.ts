@@ -494,6 +494,58 @@ describe("buildSandboxedContributionPoints", () => {
       });
     });
 
+    it("keeps what was typed in a setting while the panel's answers are behind", async () => {
+      const { context } = await setupPanel(`
+        const show = (value) => context.updatePanelSettingsEditor({
+          nodes: { general: { fields: { name: { input: "string", label: "Name", value } } } },
+          actionHandler: ({ payload }) => {
+            if (payload.value !== "refused") {
+              show(payload.value === "ABC" ? "changed" : payload.value);
+            }
+          },
+        });
+        show("");`);
+      const update = vi.mocked(context.updatePanelSettingsEditor);
+      await vi.waitFor(() => {
+        expect(update).toHaveBeenCalled();
+      });
+      const shown = () =>
+        update.mock.calls.map(([tree]) => tree.nodes.general?.fields?.name?.value);
+      const type = (value: string) => {
+        update.mock.lastCall![0].actionHandler({
+          action: "update",
+          payload: { path: ["general", "name"], input: "string", value },
+        });
+      };
+
+      // Three letters before the first answer: each answer finds newer text in the field
+      type("a");
+      type("ab");
+      type("abc");
+      await vi.waitFor(() => {
+        expect(update).toHaveBeenCalledTimes(7);
+      });
+      expect(shown()).toEqual(["", "a", "ab", "abc", "abc", "abc", "abc"]);
+
+      // The panel has the last word
+      type("ABC");
+      expect(shown().at(-1)).toBe("ABC");
+      await vi.waitFor(
+        () => {
+          expect(shown().at(-1)).toBe("changed");
+        },
+        { timeout: 3000 },
+      );
+      type("refused");
+      expect(shown().at(-1)).toBe("refused");
+      await vi.waitFor(
+        () => {
+          expect(shown().at(-1)).toBe("changed");
+        },
+        { timeout: 3000 },
+      );
+    });
+
     it("lets the extension abort an asset request", async () => {
       const fetchAsset = vi.fn(async (_uri: string, options?: { signal?: AbortSignal }) => {
         await new Promise((_resolve, reject) => {
