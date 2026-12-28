@@ -53,7 +53,10 @@ import {
   formatLiveHistoryMemory,
   liveHistorySettings,
 } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
-import { supportsLiveRecording } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+import {
+  STORAGE_UNAVAILABLE_ERROR,
+  supportsLiveRecording,
+} from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { MessageSizeEstimator } from "@digitalis/suite-base/players/messageMemoryEstimation";
 import {
   BatchIteratorOptions,
@@ -1968,13 +1971,24 @@ export default class FoxgloveWebSocketPlayer implements Player {
       supportsLiveRecording() &&
       typeof Worker !== "undefined"
     ) {
-      const onError = (error: unknown) => {
-        this.#alerts.addAlert("liveRecording:failed", {
-          severity: "warn",
-          message: "Recording to browser storage stopped",
-          tip: "The connection and its history in memory are unaffected. Free up disk space or lower the recording budget in Settings.",
-          error: toError(error),
-        });
+      const onError = (thrown: unknown) => {
+        const error = toError(thrown);
+        this.#alerts.addAlert(
+          "liveRecording:failed",
+          error.name === STORAGE_UNAVAILABLE_ERROR
+            ? {
+                severity: "info",
+                message: "This connection isn't recorded",
+                tip: "The browser doesn't allow recordings in this window, which is normal for private windows. The connection and its history in memory are unaffected.",
+                error,
+              }
+            : {
+                severity: "warn",
+                message: "Recording to browser storage stopped",
+                tip: "The connection and its history in memory are unaffected. Free up disk space or lower the recording budget in Settings.",
+                error,
+              },
+        );
         this.#emitState();
       };
       try {

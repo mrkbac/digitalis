@@ -175,7 +175,14 @@ test("keeps a slow link that takes longer than the probe allows to carry one lar
 
 test("starts over when the server restarts with a new session", {
   tag: "@regression",
-}, async ({ page }) => {
+}, async ({ page, browserName }) => {
+  if (browserName === "webkit") {
+    // Playwright's WebKit has no browser storage to record to, like a private window in Safari, and
+    // an alert says so
+    await page.addInitScript(() => {
+      localStorage.setItem("lichtblick.liveHistory.diskMiB", "0");
+    });
+  }
   await connect(page);
   await waitForHistory(page, 4);
   await page.getByRole("button", { name: "Pause" }).click();
