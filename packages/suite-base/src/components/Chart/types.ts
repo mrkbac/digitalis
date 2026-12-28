@@ -7,49 +7,22 @@
 
 import { ChartData as ChartJsChartData } from "chart.js";
 
-type Datum = { x: number; y: number } & {
-  // chart.js supported properties to show a label above the datapoint
-  // used by the state transition panel to show a label above the transition datum
+/** What a point of a state transition chart starts, apart from its value. */
+export type StateLabel = {
+  /** Shown above the point */
   label?: string;
+  /** Color of the label and of the line up to the next point */
   labelColor?: string;
-  // Text color of the label when it differs from the line color (e.g. darker on a light theme)
+  /** Text color of the label when it differs from the line color (e.g. darker on a light theme) */
   labelTextColor?: string;
-
-  // Our additional properties
-  // value is the original value (rather than the plot x/y value) for the datum (used by state transitions)
-  value?: string | number | bigint | boolean;
-  // Constant name for the datum (used by state transitions)
-  constantName?: string | undefined;
-
-  // Contains all of the distinct states present in this line segment. Only for
-  // state transition data.
+  constantName?: string;
+  /** The distinct states in this stretch of the line, when it holds several */
   states?: string[];
 };
+
+type Datum = { x: number; y: number } & StateLabel & {
+    /** The original value, rather than the plotted y */
+    value?: string | number | bigint | boolean;
+  };
 export type ObjectData = (Datum | undefined)[];
 export type ChartData = ChartJsChartData<"scatter", ObjectData>;
-
-export type RpcScale = {
-  // min scale value
-  min: number;
-  // max scale value
-  max: number;
-  // pixel coordinate within the component that corresponds to min
-  pixelMin: number;
-  // pixel coordinate within the component that corresponds to max
-  pixelMax: number;
-};
-
-export type RpcScales = {
-  x?: RpcScale;
-  y?: RpcScale;
-};
-
-export type RpcElement = {
-  data?: Datum;
-  datasetIndex: number;
-  index: number;
-  view: {
-    x: number;
-    y: number;
-  };
-};

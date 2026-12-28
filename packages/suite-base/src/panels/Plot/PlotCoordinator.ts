@@ -62,6 +62,7 @@ import {
 import { getPixelForXValue } from "./utils/getPixelForXValue";
 import { getPixelForYValue } from "./utils/getPixelForYValue";
 import type { PackedDataset } from "./utils/packedDataset";
+import { pinchEvents } from "./utils/pinchEvents";
 import { RangeStat } from "./utils/rangeStats";
 import { getSeriesTimestamp } from "./utils/seriesTimestamp";
 import { pathToSubscribePayload } from "./utils/subscription";
@@ -873,27 +874,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         : !(ev.type === "scroll" && ev.deltaY === 0);
   }
 
-  /**
-   * Two-finger touch gesture: zoom around the midpoint like the wheel does, and pan with it. An
-   * x-only zoom mode pans only x, so y stays fitted to the data while pinching along time.
-   */
-  public pinch(
-    { center, deltaX, deltaY, scale }: PinchEvent,
-    boundingClientRect: { left: number; top: number },
-  ): void {
-    this.pushInteractionEvent({
-      type: "scroll",
-      deltaX: -deltaX,
-      deltaY: this.zoomMode === "x" ? 0 : -deltaY,
-    });
-    this.pushInteractionEvent({
-      type: "wheel",
-      deltaY: scale > 1 ? -1 : 1,
-      span: 1 / scale,
-      clientX: center.x,
-      clientY: center.y,
-      boundingClientRect,
-    });
+  /** Two-finger touch gesture, see `pinchEvents` */
+  public pinch(event: PinchEvent, boundingClientRect: { left: number; top: number }): void {
+    for (const interaction of pinchEvents(event, boundingClientRect, this.zoomMode)) {
+      this.pushInteractionEvent(interaction);
+    }
     // Both fingers report their moves right before the next frame, one after the other. Waiting
     // for the frame draws them together.
     this.pinchFrame ??= requestAnimationFrame(() => {

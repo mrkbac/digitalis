@@ -16,7 +16,7 @@
 
 import { useMemo } from "react";
 
-import { Immutable, Time } from "@digitalis/suite";
+import { Immutable } from "@digitalis/suite";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -24,7 +24,6 @@ import {
 import {
   selectPlayerCapabilities,
   selectPlayerId,
-  selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
@@ -42,13 +41,13 @@ function selectServices(ctx: MessagePipelineContext) {
 }
 
 // Metadata about the source of data currently being displayed.
-// This is not expected to change often, usually when changing data sources.
+// This is not expected to change often, usually when changing data sources. It has no time
+// range on purpose: on a live connection that moves with every update and would re-render every user.
 export type DataSourceInfo = {
   topics: readonly Topic[];
   services: string[];
   datatypes: RosDatatypes;
   capabilities: string[];
-  startTime?: Time; // Only `startTime`, since `endTime` can change rapidly when connected to a live system.
   playerId: string;
 };
 
@@ -62,7 +61,6 @@ export function useDataSourceInfo(): Immutable<DataSourceInfo> {
   const datatypes = useMessagePipeline(selectDatatypes);
   const topics = useMessagePipeline(selectTopics);
   const services = useMessagePipeline(selectServices);
-  const startTime = useMessagePipeline(selectStartTime);
   const capabilities = useMessagePipeline(selectPlayerCapabilities);
   const playerId = useMessagePipeline(selectPlayerId);
 
@@ -73,8 +71,7 @@ export function useDataSourceInfo(): Immutable<DataSourceInfo> {
       services,
       datatypes,
       capabilities,
-      startTime,
       playerId,
     };
-  }, [capabilities, datatypes, playerId, services, startTime, topics]);
+  }, [capabilities, datatypes, playerId, services, topics]);
 }

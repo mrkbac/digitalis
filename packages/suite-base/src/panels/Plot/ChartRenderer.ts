@@ -15,6 +15,7 @@ import {
 } from "chart.js";
 import { toFont } from "chart.js/helpers";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
+import DatalabelPlugin from "chartjs-plugin-datalabels";
 
 import { unwrap } from "@digitalis/den/monads";
 import { Immutable } from "@digitalis/suite";
@@ -31,6 +32,7 @@ import {
 } from "@digitalis/suite-base/panels/Plot/utils/packedDataset";
 import { createShadingPlugin } from "@digitalis/suite-base/panels/Plot/utils/shading";
 import { buildThresholdFills } from "@digitalis/suite-base/panels/Plot/utils/thresholdFill";
+import { applyStateStyle } from "@digitalis/suite-base/panels/StateTransitions/chartStyle";
 import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
 import { isLight, parseColor } from "@digitalis/suite-base/util/parseColor";
 // Not the package index: it pulls MUI component styles and icons, which crash in a worker
@@ -49,6 +51,7 @@ import {
   ReferenceLine,
   Scale,
   UpdateAction,
+  UpdatedBounds,
   YScale,
   ZoomMode,
 } from "./types";
@@ -229,6 +232,11 @@ export class ChartRenderer {
       }
     }
 
+    const isStates = args.style === "states";
+    if (isStates) {
+      applyStateStyle(chartOptions);
+    }
+
     // ChartJS supports offscreen canvas however the type definitions do not so we need to cast and
     // fool the constructor.
     //
@@ -241,6 +249,7 @@ export class ChartRenderer {
       },
       options: chartOptions,
       plugins: [
+        ...(isStates ? [DatalabelPlugin] : []),
         createShadingPlugin(args.titleColor, `10px ${fontMonospace}`),
         {
           id: "holdDraw",
@@ -250,10 +259,11 @@ export class ChartRenderer {
         },
       ],
     });
-    this.#viewport = new ChartViewport(this.#chartInstance, { axisUnderCursor: true });
+    this.#viewport = new ChartViewport(this.#chartInstance, { axisUnderCursor: !isStates });
   }
 
-  public update(action: Immutable<UpdateAction>): Bounds | undefined {
+  public update(action: Immutable<UpdateAction>): UpdatedBounds | undefined {
+    let isMoved = false;
     if (action.size) {
       this.#chartInstance.canvas.width = action.size.width;
       this.#chartInstance.canvas.height = action.size.height;
@@ -387,11 +397,18 @@ export class ChartRenderer {
       for (const event of action.interactionEvents) {
         this.#applyInteractionEvent(event);
       }
-      this.#viewport.apply();
+      isMoved = this.#viewport.apply();
     }
 
     if (action.zoomMode) {
       unwrap(this.#chartInstance.options.plugins?.zoom?.zoom).mode = action.zoomMode;
+    }
+
+    if (action.annotations) {
+      const annotation = this.#chartInstance.options.plugins?.annotation;
+      if (annotation) {
+        annotation.annotations = action.annotations as AnnotationOptions[];
+      }
     }
 
     if (action.referenceLines) {
@@ -444,7 +461,8 @@ export class ChartRenderer {
       this.#render();
       this.#clearDrawTimer();
     }
-    return this.#getBounds();
+    const bounds = this.#getBounds();
+    return isMoved && bounds ? { ...bounds, isMoved } : bounds;
   }
 
   #clearDrawTimer(): void {
@@ -688,6 +706,10 @@ export class ChartRenderer {
     // we've found that performing a resize after an update sometimes results in a blank chart.
     this.#render();
     this.#clearDrawTimer();
+    return this.getScales();
+  }
+
+  public getScales(): ChartScales {
     return { x: this.#getXScale(), y: this.#getYScale("y"), y2: this.#getYScale("y2") };
   }
 

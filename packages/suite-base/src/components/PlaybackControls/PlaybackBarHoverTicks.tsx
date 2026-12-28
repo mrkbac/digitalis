@@ -10,7 +10,6 @@ import { Tooltip } from "@mui/material";
 import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -20,6 +19,7 @@ import HoverBar from "@digitalis/suite-base/components/TimeBasedChart/HoverBar";
 import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
+import type { ChartScales } from "@digitalis/suite-base/panels/Plot/types";
 import { customTypography } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
@@ -78,7 +78,7 @@ export default function PlaybackBarHoverTicks(props: Props): React.JSX.Element {
     return formatTime(stamp);
   }, [formatTime, hoverValue, startTime]);
 
-  const scaleBounds = useMemo<RpcScales | undefined>(() => {
+  const scaleBounds = useMemo<ChartScales | undefined>(() => {
     if (startTime == undefined || endTime == undefined) {
       return;
     }
@@ -87,8 +87,8 @@ export default function PlaybackBarHoverTicks(props: Props): React.JSX.Element {
       x: {
         min: 0,
         max: toSec(endTime) - toSec(startTime),
-        pixelMin: 0,
-        pixelMax: width ?? 0,
+        left: 0,
+        right: width ?? 0,
       },
     };
   }, [width, startTime, endTime]);

@@ -390,6 +390,8 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`renders newly created views with window-local settings and matching PWA colors (${colorScheme})`, {
     tag: "@regression",
   }, async ({ page }) => {
+    // CI's software WebGPU takes most of the default 30 s
+    test.slow();
     // Given the main window's selected color scheme and untouched settings sidebar.
     await page.emulateMedia({ colorScheme });
     await expect(page.locator("html")).toHaveAttribute("data-color-mode", colorScheme);

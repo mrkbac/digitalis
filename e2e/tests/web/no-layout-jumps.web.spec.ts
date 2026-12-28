@@ -5,13 +5,20 @@ import { expect, Locator, test } from "@playwright/test";
 import { loadFiles } from "../../fixtures/load-files";
 import { PlayerControls } from "../../page-objects";
 
-/** Runs `change` and checks that none of `targets` moved or changed its size. */
+/**
+ * Runs `change` and checks that none of `targets` moved or changed its size by a pixel. Firefox
+ * rounds the width of each glyph, so there a text's width can differ by a fraction of one.
+ */
 async function expectNoJump(targets: Locator[], change: () => Promise<void>): Promise<void> {
   const boxes = async () => await Promise.all(targets.map(async (t) => await t.boundingBox()));
   const before = await boxes();
   expect(before).not.toContain(null);
   await change();
-  expect(await boxes()).toEqual(before);
+  for (const [index, after] of (await boxes()).entries()) {
+    for (const side of ["x", "y", "width", "height"] as const) {
+      expect(Math.abs(after![side] - before[index]![side]), `${side} of ${index}`).toBeLessThan(1);
+    }
+  }
 }
 
 for (const { name, width } of [
