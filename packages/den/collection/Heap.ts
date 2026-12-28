@@ -55,6 +55,7 @@ export class Heap<T> {
         break;
       }
       const right = childIndex + 1;
+      // `<=` as in heap-js, which this replaced: it decides the order of equal items
       if (right < length && this.#compare(items[right]!, items[childIndex]!) <= 0) {
         childIndex = right;
       }
