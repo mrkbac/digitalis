@@ -12,7 +12,6 @@ import {
   useMessagePipeline,
   useMessagePipelineGetter,
 } from "@digitalis/suite-base/components/MessagePipeline";
-import { selectTopicStatsOrEmpty } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { selectIsLive } from "@digitalis/suite-base/components/PlayerStatus/usePlayerStatus";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
@@ -22,7 +21,7 @@ import {
   LAYOUT_TEMPLATES,
   LayoutTemplate,
   LayoutTemplateResult,
-  topicsWithMessages,
+  templateTopics,
 } from "@digitalis/suite-base/util/layoutTemplates";
 
 const MAX_LISTED_TOPICS = 3;
@@ -69,18 +68,13 @@ function useLayoutTemplates(): {
   const isLive = useMessagePipeline(selectIsLive);
   const create = useCreateFromTemplate();
 
-  const previews = useMemo(
-    () =>
-      LAYOUT_TEMPLATES.map((template) => ({
-        template,
-        result: template.build(
-          isLive ? topics : topicsWithMessages(topics, selectTopicStatsOrEmpty(getPipeline())),
-          datatypes,
-          { isLive },
-        ),
-      })),
-    [topics, datatypes, getPipeline, isLive],
-  );
+  const previews = useMemo(() => {
+    const known = topics.length > 0 ? templateTopics(getPipeline()) : [];
+    return LAYOUT_TEMPLATES.map((template) => ({
+      template,
+      result: template.build(known, datatypes, { isLive }),
+    }));
+  }, [topics, datatypes, getPipeline, isLive]);
 
   return { previews, create };
 }

@@ -41,7 +41,10 @@ import {
   MAX_SUPPORTED_LAYOUT_VERSION,
   ORG_PERMISSION_PREFIX,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
-import { isUntouchedDefault } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
+import {
+  hasSamePanels,
+  isUntouchedDefault,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import {
   addFilledDefaults,
   dropPickedDefaults,
@@ -175,6 +178,9 @@ export default function CurrentLayoutProvider({
   /** Bumped by every selection, so a slower earlier one can tell it was superseded. */
   const selectionSeq = useRef(0);
 
+  /** What the selected layout shows as an automatic one: undoing the edits makes it that again. */
+  const automaticData = useRef<LayoutData | undefined>(undefined);
+
   const [, setSelectedLayoutId] = useAsyncFn(
     async (
       id: LayoutID | undefined,
@@ -221,8 +227,10 @@ export default function CurrentLayoutProvider({
           revertedWhileLoading.current = undefined;
           historyLayoutId.current = layout.id;
           baselineConfigs.current = migratePanelsState(layout.baseline.data).configById;
+          const isAutomatic = isUntouchedDefault(layout);
           let data = history.current.load(
-            saved,
+            // The steps of an automatic layout would be those of another recording
+            isAutomatic ? undefined : saved,
             migratePanelsState(layout.working?.data ?? layout.baseline.data),
           );
           if (reverted?.id === layout.id) {
@@ -230,6 +238,7 @@ export default function CurrentLayoutProvider({
             history.current.sync(reverted.data);
             data = reverted.data;
           }
+          automaticData.current = isAutomatic ? data : undefined;
           setLayoutState({
             selectedLayout: {
               loading: false,
@@ -237,7 +246,7 @@ export default function CurrentLayoutProvider({
               data,
               // A rename while the history loaded is newer than the name read before it.
               name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
-              isAutomatic: isUntouchedDefault(layout),
+              isAutomatic,
               filledDefaults: layout.working?.filledDefaults,
               externalEdit: true,
             },
@@ -280,6 +289,11 @@ export default function CurrentLayoutProvider({
       if (newData == undefined) {
         return;
       }
+      if (keepsAutomatic && selected.isAutomatic === true) {
+        automaticData.current = newData;
+      }
+      const isAutomatic =
+        automaticData.current != undefined && hasSamePanels(newData, automaticData.current);
 
       setLayoutState({
         sharedPanelState: pruneSharedPanelState(
@@ -291,7 +305,7 @@ export default function CurrentLayoutProvider({
           data: newData,
           name: selected.name,
           edited: true,
-          isAutomatic: keepsAutomatic && selected.isAutomatic === true,
+          isAutomatic,
           filledDefaults:
             updateFilled?.(selected.data)(selected.filledDefaults ?? {}, {
               baseline: baselineConfigs.current,
@@ -327,8 +341,9 @@ export default function CurrentLayoutProvider({
       }
       const data = { ...panels, playbackConfig: selectedLayout.data.playbackConfig };
       baselineConfigs.current = data.configById;
-      // Undo leads back to this layout, not to one made for another recording
-      history.current.replaceCurrent(data);
+      // Undo never leads to a layout made for another recording
+      history.current.load(undefined, data);
+      automaticData.current = data;
       setLayoutState({
         sharedPanelState: pruneSharedPanelState(
           layoutStateRef.current.sharedPanelState,
@@ -404,13 +419,15 @@ export default function CurrentLayoutProvider({
         }
         // A revert is a step of the layout's history, so it can be undone.
         history.current.sync(data);
+        const isAutomatic = isUntouchedDefault(updatedLayout);
+        automaticData.current = isAutomatic ? data : undefined;
         setLayoutState({
           selectedLayout: {
             loading: false,
             id: updatedLayout.id,
             data,
             name: updatedLayout.name,
-            isAutomatic: isUntouchedDefault(updatedLayout),
+            isAutomatic,
             filledDefaults: selected?.filledDefaults,
             externalEdit: true,
           },

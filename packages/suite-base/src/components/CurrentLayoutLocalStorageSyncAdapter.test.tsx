@@ -20,6 +20,7 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
@@ -117,18 +118,35 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     expect(flushPendingLayoutSave()).toBe(false); // nothing left
   });
 
-  it("doesn't save an automatic layout", async () => {
-    const { rerender } = renderComponent();
-    const state: LayoutState = {
-      selectedLayout: { id: mockLayoutId, data: { ...mockLayoutData }, isAutomatic: true },
-    };
+  it("stores only the playback speed of an automatic layout, also after undoing an edit", async () => {
+    let state: LayoutState;
     (useCurrentLayoutSelector as Mock).mockImplementation((selector) => selector(state));
-    await act(async () => {
-      rerender();
-    });
+    const show = (speed: number, { isAutomatic } = { isAutomatic: true }) => {
+      const data = { ...mockLayoutData, playbackConfig: { speed } };
+      state = { selectedLayout: { id: mockLayoutId, data, isAutomatic } };
+    };
+    show(1);
+    const { rerender } = renderComponent();
+    const stored = async () => {
+      await act(async () => {
+        rerender();
+      });
+      await act(async () => {
+        flushPendingLayoutSave();
+      });
+      const calls = mockLayoutManager.updateLayout.mock.calls.map(([update]) => update.data);
+      mockLayoutManager.updateLayout.mockClear();
+      return calls;
+    };
 
-    expect(flushPendingLayoutSave()).toBe(false);
-    expect(mockLayoutManager.updateLayout).not.toHaveBeenCalled();
+    show(1);
+    expect(await stored()).toEqual([]);
+    show(2);
+    expect(await stored()).toEqual([{ ...defaultLayout, playbackConfig: { speed: 2 } }]);
+    show(2, { isAutomatic: false });
+    expect(await stored()).toEqual([{ ...mockLayoutData, playbackConfig: { speed: 2 } }]);
+    show(2);
+    expect(await stored()).toEqual([{ ...defaultLayout, playbackConfig: { speed: 2 } }]);
   });
 
   it("writes a pending edit when the page is hidden for a reload or close", async () => {

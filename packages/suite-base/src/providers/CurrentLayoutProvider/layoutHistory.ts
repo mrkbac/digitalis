@@ -280,17 +280,6 @@ export class LayoutHistory {
     this.#index = this.#entries.length - 1;
   }
 
-  /** Swaps the current step's data for `data`, for a layout that changes without an edit. */
-  public replaceCurrent(data: LayoutData): void {
-    const current = this.#entries[this.#index];
-    if (current == undefined) {
-      return;
-    }
-    this.#entries[this.#index] = { ...current, data };
-    this.#lastKey = undefined;
-    this.#changed();
-  }
-
   /** Data this history didn't produce (e.g. a revert) becomes a step of its own. */
   public sync(data: LayoutData): void {
     if (data !== this.#entries[this.#index]?.data) {

@@ -37,6 +37,7 @@ import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager"
 import {
   Layout,
   layoutIsShared,
+  layoutDataToCopy,
   personalLayoutCopy,
 } from "@digitalis/suite-base/services/ILayoutStorage";
 import { Alert, Button, Divider, IconButton, MenuItem } from "@digitalis/suite-base/ui";
@@ -171,7 +172,13 @@ export default function LayoutBrowser({
           case "duplicate": {
             const layout = await layoutManager.getLayout(id as LayoutID);
             if (layout) {
-              await layoutManager.saveNewLayout(personalLayoutCopy(layout, `${layout.name} copy`));
+              await layoutManager.saveNewLayout(
+                personalLayoutCopy(
+                  layout,
+                  `${layout.name} copy`,
+                  getCurrentLayoutState().selectedLayout,
+                ),
+              );
             }
             break;
           }
@@ -194,7 +201,7 @@ export default function LayoutBrowser({
     processAction().catch((err: unknown) => {
       log.error(err);
     });
-  }, [dispatch, layoutManager, state.multiAction]);
+  }, [dispatch, getCurrentLayoutState, layoutManager, state.multiAction]);
 
   useEffect(() => {
     const listener = () => void reloadLayouts();
@@ -256,13 +263,9 @@ export default function LayoutBrowser({
     async (item: Layout) => {
       const target = await askShareTarget(item);
       if (target != undefined) {
-        // An automatic layout is stored without the panels it shows
-        const { selectedLayout: shown } = getCurrentLayoutState();
-        const automatic =
-          shown?.id === item.id && shown.isAutomatic === true ? shown.data : undefined;
         const newLayout = await layoutManager.saveNewLayout({
           name: target.name,
-          data: automatic ?? item.working?.data ?? item.baseline.data,
+          data: layoutDataToCopy(item, getCurrentLayoutState().selectedLayout),
           permission: "ORG_WRITE",
           organizationId: target.organizationId,
           ...(item.untrusted && { untrusted: true }),

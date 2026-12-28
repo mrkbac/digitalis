@@ -354,6 +354,13 @@ describe("3D Renderer", () => {
       moved.animationFrame();
       expect(moved.config.cameraState).toEqual(picked);
       moved.dispose();
+
+      const dragged = await create();
+      dragged.emit("cameraMove", dragged);
+      show(dragged, "arm", 1);
+      dragged.animationFrame();
+      expect(dragged.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      dragged.dispose();
     });
   });
 

@@ -15,6 +15,7 @@ import { useAutomaticLayout } from "@digitalis/suite-base/hooks/useAutomaticLayo
 import { useOfferOverview } from "@digitalis/suite-base/hooks/useOfferOverview";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { PlayerPresence, Topic } from "@digitalis/suite-base/players/types";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { offer } from "@digitalis/suite-base/util/reopenFiles";
 
 vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", async (original) => ({
@@ -103,6 +104,23 @@ describe("useAutomaticLayout", () => {
     expect(showAutomaticLayout).toHaveBeenCalledTimes(2);
   });
 
+  it("replaces a layout of nothing but logs when something better comes later", () => {
+    const log: Topic = { name: "/rosout", schemaName: "rcl_interfaces/msg/Log" };
+    pipeline = { ...pipeline, capabilities: [], topics: [log] };
+    const { rerender } = render(useAutomaticLayout);
+    vi.advanceTimersByTime(60_000);
+    pipeline = { ...pipeline, topics: [log, CAMERA] };
+    rerender();
+    expect(shownPanels()).toEqual(["RosOut!auto1", "Image!auto1 RosOut!auto1"]);
+  });
+
+  it("fits again after a revert to the built-in panels", () => {
+    const { rerender } = render(useAutomaticLayout);
+    layout = { selectedLayout: { ...layout.selectedLayout!, data: defaultLayout } };
+    rerender();
+    expect(showAutomaticLayout).toHaveBeenCalledTimes(2);
+  });
+
   it("neither changes nor holds back a layout someone made", () => {
     layout.selectedLayout!.isAutomatic = false;
     const { result } = render(useAutomaticLayout);
@@ -145,6 +163,18 @@ describe("useOfferOverview", () => {
     const [{ template, result }] = createFromTemplate.mock.calls[0]!;
     expect(template.id).toBe("overview");
     expect(result.topics).toEqual(["/camera"]);
+  });
+
+  it("doesn't offer again when a connection comes back", () => {
+    own({ "Image!a": {} });
+    const { rerender } = render(useOfferOverview);
+    vi.advanceTimersByTime(10_000);
+    pipeline = { ...pipeline, presence: PlayerPresence.RECONNECTING };
+    rerender();
+    pipeline = { ...pipeline, presence: PlayerPresence.PRESENT };
+    rerender();
+    vi.advanceTimersByTime(10_000);
+    expect(offer).toHaveBeenCalledTimes(1);
   });
 
   it("stays quiet when the layout shows something, is empty, or is automatic", () => {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useCreateFromTemplate } from "@digitalis/suite-base/components/LayoutTemplates";
@@ -8,10 +8,7 @@ import {
   useMessagePipeline,
   useMessagePipelineGetter,
 } from "@digitalis/suite-base/components/MessagePipeline";
-import {
-  selectPlayerId,
-  selectTopicStatsOrEmpty,
-} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { selectPlayerId } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import {
   selectIsLive,
   usePlayerStatus,
@@ -25,7 +22,7 @@ import { closeToast } from "@digitalis/suite-base/ui/toast";
 import {
   OVERVIEW_TEMPLATE,
   showsNothingFrom,
-  topicsWithMessages,
+  templateTopics,
 } from "@digitalis/suite-base/util/layoutTemplates";
 import { offer } from "@digitalis/suite-base/util/reopenFiles";
 
@@ -47,16 +44,18 @@ export function useOfferOverview(): void {
   const { kind } = usePlayerStatus();
   const isOpen = kind === "ready" || kind === "live";
 
+  // A connection that comes back is not a new source
+  const offeredFor = useRef<string | undefined>(undefined);
+
   useEffect(() => {
-    if (!isOpen) {
+    const key = JSON.stringify([playerId, layoutId]);
+    if (!isOpen || offeredFor.current === key) {
       return;
     }
     const timer = setTimeout(() => {
       const { selectedLayout } = getCurrentLayoutState();
       const pipeline = getPipeline();
-      const topics = isLive
-        ? pipeline.sortedTopics
-        : topicsWithMessages(pipeline.sortedTopics, selectTopicStatsOrEmpty(pipeline));
+      const topics = templateTopics(pipeline);
       // An empty layout is one to fill by hand
       if (
         selectedLayout?.data?.layout == undefined ||
@@ -70,6 +69,7 @@ export function useOfferOverview(): void {
       ) {
         return;
       }
+      offeredFor.current = key;
       offer(
         t("nothingShown"),
         t("showOverview"),

@@ -1442,8 +1442,40 @@ describe("CurrentLayoutProvider", () => {
       expect(selected()?.data).toEqual(edited);
     });
 
+    it("goes back to following recordings when the edits are undone", async () => {
+      const result = await load(untouched());
+      const { actions } = result.current;
+      const selected = () => result.current.layoutState.selectedLayout;
+      const other = { ...AUTOMATIC, layout: { panels: ["map!auto1"] } };
+      act(() => {
+        actions.showAutomaticLayout(other);
+        actions.setPlaybackConfig({ speed: 2 });
+        actions.showAutomaticLayout(AUTOMATIC);
+        // There is no way back to the panels of the recording before
+        actions.undoLayoutChange();
+      });
+      expect(selected()?.isAutomatic).toBe(true);
+      expect(selected()?.data).toEqual({
+        ...AUTOMATIC,
+        playbackConfig: { ...defaultLayout.playbackConfig, speed: 2 },
+      });
+
+      act(() => {
+        actions.closePanel({ id: "map!auto1" });
+      });
+      expect(selected()?.isAutomatic).toBe(false);
+      act(() => {
+        actions.undoLayoutChange();
+      });
+      expect(selected()?.isAutomatic).toBe(true);
+      act(() => {
+        actions.redoLayoutChange();
+      });
+      expect(selected()?.isAutomatic).toBe(false);
+    });
+
     it.each([
-      ["edited", { working: { data: defaultLayout, savedAt: undefined } }],
+      ["edited", { working: { data: TEST_LAYOUT, savedAt: undefined } }],
       ["shared", { permission: "ORG_WRITE" as const }],
       ["someone's own", { baseline: { data: TEST_LAYOUT, savedAt: undefined } }],
     ])("leaves an %s layout alone", async (_name, changes) => {

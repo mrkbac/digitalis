@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import * as _ from "lodash-es";
 import { useEffect, useRef } from "react";
 import { useDebouncedCallback } from "use-debounce";
 
@@ -16,6 +17,7 @@ import {
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 
 export function selectLayoutData(state: LayoutState): LayoutData | undefined {
   return state.selectedLayout?.data;
@@ -40,7 +42,7 @@ function selectIsAutomatic(state: LayoutState): boolean {
 type OwnedLayout = {
   id: LayoutID;
   data: LayoutData;
-  filledDefaults: LayoutData["configById"] | undefined;
+  filledDefaults?: LayoutData["configById"];
 };
 
 const log = Log.getLogger(__filename);
@@ -117,6 +119,8 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
     };
   }, [layoutManager, save]);
 
+  /** An automatic layout is made anew for each recording: only its playback speed is stored. */
+  const storedSpeed = useRef<LayoutData["playbackConfig"] | undefined>(undefined);
   const prevId = useRef<LayoutID | undefined>(undefined);
   const mounted = useRef(false);
   useEffect(() => {
@@ -124,17 +128,26 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
       // The layout present on mount is already stored.
       mounted.current = true;
       prevId.current = layout?.id;
+      storedSpeed.current = isAutomatic ? layout?.data.playbackConfig : undefined;
       return;
     }
     if (layout?.id !== prevId.current) {
       // Save the previous layout's pending edit to that layout before switching.
       void save.flush();
       prevId.current = layout?.id;
+      storedSpeed.current = isAutomatic ? layout?.data.playbackConfig : undefined;
       // What was just loaded is already stored. Any later change is saved, however soon it comes.
       return;
     }
-    // An automatic layout is made anew for each recording; there is nothing of the user's in it.
-    if (layout && !isAutomatic) {
+    if (layout && isAutomatic) {
+      const { playbackConfig } = layout.data;
+      // Also after undoing the edits that were stored
+      if (!_.isEqual(playbackConfig, storedSpeed.current)) {
+        storedSpeed.current = playbackConfig;
+        void save({ id: layout.id, data: { ...defaultLayout, playbackConfig } });
+      }
+    } else if (layout) {
+      storedSpeed.current = undefined;
       void save(layout);
     }
   }, [layout, isAutomatic, save]);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as _ from "lodash-es";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import {
   MessagePipelineContext,
@@ -11,7 +11,6 @@ import {
 import {
   selectPlayerId,
   selectSortedTopics,
-  selectTopicStatsOrEmpty,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import {
   selectIsLive,
@@ -23,12 +22,20 @@ import {
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
-import { automaticLayout, topicsWithMessages } from "@digitalis/suite-base/util/layoutTemplates";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
+import {
+  automaticLayout,
+  isBareOverview,
+  templateTopics,
+} from "@digitalis/suite-base/util/layoutTemplates";
 
 /** A live connection announces its topics one by one: those of the first moments still count. */
 const LIVE_SETTLE_MS = 2000;
 
 const selectIsAutomatic = (state: LayoutState) => state.selectedLayout?.isAutomatic === true;
+/** Nothing is fitted yet, or a revert brought the built-in panels back. */
+const selectShowsDefault = ({ selectedLayout }: LayoutState) =>
+  selectedLayout?.data != undefined && _.isEqual(selectedLayout.data.layout, defaultLayout.layout);
 const selectDatatypes = (ctx: MessagePipelineContext) => ctx.datatypes;
 
 /**
@@ -41,6 +48,7 @@ export function useAutomaticLayout(): boolean {
   const { showAutomaticLayout } = useCurrentLayoutActions();
   const getPipeline = useMessagePipelineGetter();
   const isAutomatic = useCurrentLayoutSelector(selectIsAutomatic);
+  const showsDefault = useCurrentLayoutSelector(selectShowsDefault);
   const playerId = useMessagePipeline(selectPlayerId);
   const topics = useMessagePipeline(selectSortedTopics);
   const datatypes = useMessagePipeline(selectDatatypes);
@@ -49,42 +57,35 @@ export function useAutomaticLayout(): boolean {
   const isOpen = kind === "ready" || kind === "live";
 
   const [fittedPlayerId, setFittedPlayerId] = useState<string | undefined>();
+  const isFitted = fittedPlayerId === playerId && !showsDefault;
   const settledAt = useRef(0);
   const shown = useRef<LayoutData | undefined>(undefined);
-
-  // Not automatic (any more): a later revert to the untouched layout starts over
-  useEffect(() => {
-    if (!isAutomatic) {
-      setFittedPlayerId(undefined);
-    }
-  }, [isAutomatic]);
 
   // Before paint, so that the panels made for one recording never show with the next
   useLayoutEffect(() => {
     if (!isAutomatic || !isOpen || topics.length === 0) {
       return;
     }
-    const isFitted = fittedPlayerId === playerId;
-    if (isFitted && (!isLive || Date.now() > settledAt.current)) {
+    if (
+      isFitted &&
+      (!isLive ||
+        (Date.now() > settledAt.current && !(shown.current && isBareOverview(shown.current))))
+    ) {
       return;
     }
     if (!isFitted) {
       settledAt.current = Date.now() + LIVE_SETTLE_MS;
       setFittedPlayerId(playerId);
     }
-    // A live connection only counts what arrived so far
-    const known = isLive
-      ? topics
-      : topicsWithMessages(topics, selectTopicStatsOrEmpty(getPipeline()));
-    const next = automaticLayout(known, datatypes, { isLive });
+    const next = automaticLayout(templateTopics(getPipeline()), datatypes, { isLive });
     if (!isFitted || !_.isEqual(next, shown.current)) {
       shown.current = next;
       showAutomaticLayout(next);
     }
   }, [
     datatypes,
-    fittedPlayerId,
     getPipeline,
+    isFitted,
     isAutomatic,
     isLive,
     isOpen,

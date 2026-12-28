@@ -67,15 +67,23 @@ export const defaultLayout: LayoutData =
     version: 2,
   } satisfies LayoutData);
 
+/** Whether two layouts show the same panels; the playback speed is no part of that. */
+export function hasSamePanels(a: LayoutData, b: LayoutData): boolean {
+  return _.isEqual(
+    omitUndefined(_.omit(a, "playbackConfig")),
+    omitUndefined(_.omit(b, "playbackConfig")),
+  );
+}
+
 /**
  * Whether nobody made anything of this layout yet: it is the built-in default, without a single
- * edit. Its panels may then follow what the open recording holds (see useAutomaticLayout).
+ * edit but the playback speed. Its panels may then follow what the open recording holds (see useAutomaticLayout).
  */
 export function isUntouchedDefault(layout: Layout): boolean {
   return (
     staticDefaultLayout == undefined &&
-    layout.working == undefined &&
     !layoutIsShared(layout) &&
-    _.isEqual(omitUndefined(layout.baseline.data), defaultLayout)
+    hasSamePanels(layout.baseline.data, defaultLayout) &&
+    (layout.working == undefined || hasSamePanels(layout.working.data, defaultLayout))
   );
 }

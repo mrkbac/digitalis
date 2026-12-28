@@ -2444,6 +2444,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   #onCameraMove = (): void => {
+    this.#firstView = undefined;
     this.#cameraGlide = undefined;
     if (this.#motionResolution.move()) {
       this.#applyPixelRatio();

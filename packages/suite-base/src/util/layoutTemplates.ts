@@ -8,6 +8,9 @@ import {
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import type { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectTopicStatsOrEmpty } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { selectIsLive } from "@digitalis/suite-base/components/PlayerStatus/usePlayerStatus";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { imageKind, isRawImage } from "@digitalis/suite-base/panels/CameraGrid/layout";
 import { makeTile } from "@digitalis/suite-base/panels/CameraGrid/types";
@@ -21,7 +24,11 @@ import { DEFAULT_GRID_LAYERS } from "@digitalis/suite-base/providers/CurrentLayo
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
-import { getPanelIdForType, PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import {
+  getPanelIdForType,
+  getPanelTypeFromId,
+  PANEL_TITLE_CONFIG_KEY,
+} from "@digitalis/suite-base/util/layout";
 import {
   pickCameras,
   pickClouds,
@@ -59,6 +66,13 @@ export type TemplateOptions = {
 };
 
 /** The topics templates choose from: a recording often lists topics nobody published on. */
+export function templateTopics(ctx: MessagePipelineContext): readonly TemplateTopic[] {
+  // A live connection only counts what arrived so far
+  return selectIsLive(ctx)
+    ? ctx.sortedTopics
+    : topicsWithMessages(ctx.sortedTopics, selectTopicStatsOrEmpty(ctx));
+}
+
 export function topicsWithMessages<T extends TemplateTopic>(
   topics: readonly T[],
   topicStats: ReadonlyMap<string, { numMessages?: number }>,
@@ -560,10 +574,23 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
         })
       );
     }, makePanelId);
-    const used = [...plots.map(({ topic }) => topic)];
-    return result(data, scene, tf, cameras, places, used);
+    return result(
+      data,
+      scene,
+      tf,
+      cameras,
+      places,
+      plots.map(({ topic }) => topic),
+    );
   },
 };
+
+/** Whether a layout shows nothing but messages as text, for want of anything better. */
+export function isBareOverview(layout: LayoutData): boolean {
+  return Object.keys(layout.configById).every((id) =>
+    ["DiagnosticSummary", "RosOut", "RawMessages"].includes(getPanelTypeFromId(id)),
+  );
+}
 
 /**
  * Whether a layout has nothing to show from these topics: no panel reads one, and none is set up
