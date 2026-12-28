@@ -18,6 +18,8 @@ export type TestImage = {
   rowsPerStrip?: number;
   isPlanar?: boolean;
   photometric?: number;
+  /** Palette: all reds, then all greens, then all blues (16 bits each). */
+  colorMap?: number[];
   noData?: string;
   compression?: number;
   compress?: (data: Uint8Array) => Uint8Array;
@@ -118,6 +120,7 @@ export function writeTiff(
           ]
         : []),
       { id: 284, type: 3, values: [isPlanar ? 2 : 1] },
+      ...(image.colorMap ? [{ id: 320, type: 3 as const, values: image.colorMap }] : []),
       ...(tileSize == undefined
         ? []
         : [

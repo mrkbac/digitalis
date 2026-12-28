@@ -69,6 +69,31 @@ describe("decodeTiff", () => {
     expect(blue).toBeLessThan(5);
   });
 
+  it("reads palettes, in either byte order", async () => {
+    // 256 reds, greens and blues; index 7 is (1, 2, 3)
+    const colorMap = Array.from({ length: 768 }, (_unused, i) =>
+      i % 256 === 7 ? (Math.floor(i / 256) + 1) * 256 : 0,
+    );
+    for (const littleEndian of [true, false]) {
+      expect(await decodeRow([[7], [0]], { photometric: 3, colorMap, littleEndian })).toEqual([
+        1, 2, 3, 255, 0, 0, 0, 255,
+      ]);
+    }
+  });
+
+  it("reads files with many strips, in either byte order", async () => {
+    for (const littleEndian of [true, false]) {
+      const file = writeTiff([{ width: 1, height: 200, rowsPerStrip: 1, sample: (_x, y) => y }], {
+        ...GEO,
+        littleEndian,
+      });
+      const { rgba } = await decodeTiff(new Uint8Array(file));
+      expect(Array.from(rgba).filter((_value, i) => i % 4 === 0)).toEqual(
+        Array.from({ length: 200 }, (_unused, y) => y),
+      );
+    }
+  });
+
   it("reads black and white files that don't state their bits per sample", async () => {
     // Written by Pillow: white, black, white / black, white, white
     const file = fromBase64(

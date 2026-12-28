@@ -1,0 +1,22 @@
+diff --git a/dist-module/imagefiledirectory.js b/dist-module/imagefiledirectory.js
+index 94e6be646a75d39c6fd7d9703a821c83e27360e9..0b792828c49324dfd9ca5bc06ebb05edd059088c 100644
+--- a/dist-module/imagefiledirectory.js
++++ b/dist-module/imagefiledirectory.js
+@@ -178,7 +178,7 @@ class DeferredArray {
+                     offset: this.arrayOffset,
+                     length: this.itemSize * this.length,
+                 }]).then((data) => {
+-                const dataSlice = new DataSlice(data[0], this.arrayOffset, true, false);
++                const dataSlice = new DataSlice(data[0], this.arrayOffset, this.littleEndian, false);
+                 const result = getValues(this.data, getDataSliceReader(dataSlice, this.fieldType), dataSlice, this.fieldType, this.length, this.arrayOffset, true);
+                 // Mark all items as loaded in the bitmap
+                 this.maskBitmap.fill(0xFF);
+@@ -210,7 +210,7 @@ class DeferredArray {
+                         offset,
+                         length: this.itemSize,
+                     }]).then((data) => {
+-                    const dataSlice = new DataSlice(data[0], this.arrayOffset + (index * this.itemSize), true, false);
++                    const dataSlice = new DataSlice(data[0], this.arrayOffset + (index * this.itemSize), this.littleEndian, false);
+                     const readMethod = getDataSliceReader(dataSlice, this.fieldType);
+                     const value = readMethod.call(dataSlice, offset);
+                     this.data[index] = value;
