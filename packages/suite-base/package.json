@@ -75,7 +75,7 @@
     "@lichtblick/suite-upstream": "npm:@lichtblick/suite@1.31.0",
     "@lichtblick/test-builders": "1.0.1",
     "@maplibre/maplibre-gl-style-spec": "27.1.0",
-    "@rspack/core": "2.3.6",
+    "@rspack/core": "2.3.7",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.14.32",

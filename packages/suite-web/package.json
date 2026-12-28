@@ -12,7 +12,7 @@
     "@digitalis/log": "workspace:*",
     "@digitalis/theme": "workspace:*",
     "@lichtblick/test-builders": "1.0.1",
-    "@rspack/core": "2.3.6",
+    "@rspack/core": "2.3.7",
     "@rspack/plugin-react-refresh": "2.0.4",
     "@testing-library/react": "16.3.3",
     "clsx": "2.1.1",
