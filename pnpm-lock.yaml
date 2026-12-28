@@ -9,7 +9,6 @@ overrides:
   '@foxglove/rosbag2>@foxglove/schemas': 2.4.0
   dompurify@<3.5.2: 3.5.2
   workbox-build@7.4.1>glob: 14.0.6
-  utif>pako: ^2.2.0
 
 importers:
 
@@ -541,9 +540,6 @@ importers:
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
-      '@types/utif':
-        specifier: ^3.0.6
-        version: 3.0.6
       '@types/wicg-file-system-access':
         specifier: 2023.10.7
         version: 2023.10.7
@@ -694,9 +690,6 @@ importers:
       use-sync-external-store:
         specifier: 1.7.0
         version: 1.7.0(react@19.3.1)
-      utif:
-        specifier: 3.1.0
-        version: 3.1.0
       vitest-canvas-mock:
         specifier: 1.2.0
         version: 1.2.0(vitest@5.1.2)
@@ -3753,9 +3746,6 @@ packages:
   '@types/use-sync-external-store@0.0.6':
     resolution: {integrity: sha512-zFDAD+tlpf2r4asuHEj0XH6pY6i0g5NeAHPn+15wk3BV6JA69eERFXC1gyGThDkVa1zCyKr5jox1+2LbV/AMLg==}
 
-  '@types/utif@3.0.6':
-    resolution: {integrity: sha512-4XHDJkLHoUeLA2P/VOd6dpDJpSTpV84tN9EyHojZrW22jtUR0VrdLwVRUAw+oI3g72vSzOo+YQOzfwcW6WYHLw==}
-
   '@types/webxr@0.5.24':
     resolution: {integrity: sha512-h8fgEd/DpoS9CBrjEQXR+dIDraopAEfu4wYVNY2tEPwk60stPWhvZMf4Foo5FakuQ7HFZoa8WceaWFervK2Ovg==}
 
@@ -6751,9 +6741,6 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  utif@3.1.0:
-    resolution: {integrity: sha512-WEo4D/xOvFW53K5f5QTaTbbiORcm2/pCL9P6qmJnup+17eYfKaEhDeX9PeQkuyEoIxlbGklDuGl8xwuXYMrrXQ==}
-
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
@@ -9681,10 +9668,6 @@ snapshots:
   '@types/unist@3.0.3': {}
 
   '@types/use-sync-external-store@0.0.6': {}
-
-  '@types/utif@3.0.6':
-    dependencies:
-      '@types/node': 26.6.11
 
   '@types/webxr@0.5.24': {}
 
@@ -13300,10 +13283,6 @@ snapshots:
   use-sync-external-store@1.7.0(react@19.3.1):
     dependencies:
       react: 19.3.1
-
-  utif@3.1.0:
-    dependencies:
-      pako: 2.2.0
 
   util-deprecate@1.0.2: {}
 
