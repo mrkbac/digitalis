@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.menuList {
+  /* Fixed: account items load after the menu is placed, and growing then pushes it off screen */
+  width: 282px;
+
+  & :global(.ui-MenuItem) {
+    white-space: normal;
+  }
+}

@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Chip, IconButton, Typography } from "@mui/material";
+import cx from "clsx";
 import { useSnackbar } from "notistack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useStylesPanelLogs } from "@digitalis/suite-base/components/PanelLogs.style";
+import classes from "@digitalis/suite-base/components/PanelLogs.module.css";
 import { PanelLog, PanelLogLevel, PanelLogsProps } from "@digitalis/suite-base/components/types";
 import { MAX_HEIGHT, MIN_HEIGHT } from "@digitalis/suite-base/constants/panelLogs";
+import { Chip, IconButton, Typography } from "@digitalis/suite-base/ui";
 import { ClearAllIcon, CloseIcon, CopyIcon, DragIcon } from "@digitalis/theme/src/icons";
 
 /** Most severe first, the order the filter chips are shown in. */
@@ -30,7 +31,6 @@ export default function PanelLogs({
   initialHeight = MAX_HEIGHT,
   onHeightChange,
 }: PanelLogsProps): React.ReactElement {
-  const { classes, cx } = useStylesPanelLogs();
   const { t } = useTranslation("panelLogs");
   const { enqueueSnackbar } = useSnackbar();
   const [height, setHeight] = useState(initialHeight);

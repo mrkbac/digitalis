@@ -15,7 +15,6 @@
 //   You may not use this file except in compliance with the License.
 
 import { add as addTimes, fromSec } from "@foxglove/rostime";
-import { Typography, alpha, useTheme } from "@mui/material";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
 import * as _ from "lodash-es";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -51,7 +50,7 @@ import {
 import Stack from "@digitalis/suite-base/components/Stack";
 import TimeBasedChart from "@digitalis/suite-base/components/TimeBasedChart";
 import { PathLegend } from "@digitalis/suite-base/panels/StateTransitions/PathLegend";
-import { useStateTransitionsStyles } from "@digitalis/suite-base/panels/StateTransitions/StateTransitions.style";
+import classes from "@digitalis/suite-base/panels/StateTransitions/StateTransitions.module.css";
 import { parseCondition } from "@digitalis/suite-base/panels/StateTransitions/condition";
 import {
   EMPTY_ITEMS_BY_PATH,
@@ -77,8 +76,10 @@ import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/sha
 import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import useAppendOnlyKey from "@digitalis/suite-base/panels/shared/useAppendOnlyKey";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { Typography } from "@digitalis/suite-base/ui";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import { alpha, useTheme } from "@digitalis/theme";
 
 import { STATE_TRANSITIONS_BUTTONS } from "./buttons";
 import { chartToPng } from "./chartImage";
@@ -106,7 +107,6 @@ function StateTransitions(props: StateTransitionPanelProps) {
     sameStyle,
   );
   const { paths, [PANEL_TITLE_CONFIG_KEY]: fileTitle = DEFAULT_FILE_TITLE } = config;
-  const { classes } = useStateTransitionsStyles();
   const theme = useTheme();
   const { t } = useTranslation("stateTransitions");
   const { t: tButtons } = useTranslation("panelButtons");
@@ -422,7 +422,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
         ...image,
         background: palette.background.paper,
         textColor: palette.text.primary,
-        fontFamily: typography.fontFamily ?? "sans-serif",
+        fontFamily: typography.fontFamily,
         laneTextColor: (color) => laneTextColor(color, palette.mode),
       });
       action(png).catch((error: unknown) => {

@@ -1,24 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { compare, type Time } from "@foxglove/rostime";
-import { Alert, ListItemButton, ListItemText, Typography } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { Alert, ListItemButton, ListItemText, Typography } from "@digitalis/suite-base/ui";
 import { format, formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
+import classes from "./CatalogEvents.module.css";
 import { CatalogRecording } from "./types";
-
-const useStyles = makeStyles()((theme) => ({
-  root: { flex: 1, minWidth: 0, minHeight: 0 },
-  scroll: { flex: 1, overflow: "auto" },
-  row: { position: "absolute", top: 0, width: "100%", height: 54, gap: theme.spacing(2) },
-}));
 
 export function formatCatalogTime(time: Time, timezone?: string): string {
   return isAbsoluteTime(time) ? format(time, timezone) : formatDurationCompact(time);
@@ -37,7 +31,6 @@ export function CatalogEvents({
 }): React.JSX.Element {
   const { t } = useTranslation("catalog");
   const { timeZone } = useAppTimeFormat();
-  const { classes } = useStyles();
   const scroll = useRef<HTMLDivElement>(null);
   const events = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();

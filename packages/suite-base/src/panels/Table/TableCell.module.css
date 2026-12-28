@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.objectCell {
+  font-style: italic;
+  cursor: pointer;
+}
+
+.iconButton {
+  margin-top: -4px;
+  margin-left: -4px;
+
+  &:hover {
+    background-color: transparent;
+  }
+}

@@ -14,13 +14,13 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { useTheme } from "@mui/material";
 import { PropsWithChildren } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import { PointCloud2 } from "@digitalis/suite-base/types/Messages";
+import { useTheme } from "@digitalis/theme";
 
 import Interactions from "./Interactions";
 

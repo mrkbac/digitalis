@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: relative;
+}
+
+.rootDisabled {
+  pointer-events: none;
+}
+
+.textField {
+  & :global(.ui-InputBase-formControl):global(.ui-InputBase) {
+    padding: 0;
+  }
+
+  & :global(.ui-InputBase) {
+    font-family: var(--font-mono);
+    cursor: pointer;
+
+    &:not(:hover) .iconButton {
+      visibility: hidden;
+    }
+  }
+
+  & :global(.ui-InputBase-input) {
+    align-items: center;
+    font-feature-settings: 'tnum','calt' 0, "zero";
+  }
+}
+
+.iconButton {
+  margin-right: 2px;
+  opacity: 0.38;
+
+  &:hover {
+    background: transparent;
+    opacity: 1;
+  }
+}
+
+.colorSwatch {
+  margin-left: 6px;
+}

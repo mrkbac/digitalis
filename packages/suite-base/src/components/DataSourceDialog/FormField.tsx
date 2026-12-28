@@ -5,10 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { FormHelperText, TextField } from "@mui/material";
 import { ChangeEvent, useState } from "react";
 
 import { Field } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { FormHelperText, TextField } from "@digitalis/suite-base/ui";
 
 type Props = {
   disabled: boolean;
@@ -44,17 +44,6 @@ export function FormField(props: Props): React.JSX.Element {
         label={field.label}
         error={error != undefined}
         helperText={error}
-        slotProps={{
-          formHelperText: {
-            variant: "standard",
-          },
-          input: {
-            notched: false,
-          },
-          inputLabel: {
-            shrink: true,
-          },
-        }}
         placeholder={field.placeholder}
         defaultValue={field.defaultValue}
         onChange={onChange}

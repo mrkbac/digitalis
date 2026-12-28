@@ -1,0 +1,260 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/*
+ * The design language as CSS variables. Generated from the TypeScript files in this folder by
+ * themeCss.test.ts in suite-base: change those, then run the test with -u.
+ */
+
+/* Our components (packages/suite-base/src/ui). Styles outside of the layers always win over them. */
+@layer ui, ui-colors;
+
+:root {
+  --font-small: 0.6875rem;
+  --font-base: 0.75rem;
+  --font-reading: 0.8125rem;
+  --font-title: 1rem;
+  --font-display: 1.5rem;
+  --font-sans: 'Inter';
+  --font-mono: 'IBM Plex Mono';
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+  --radius-item: 4px;
+  --radius-control: 6px;
+  --radius-sheet: 10px;
+  --radius-dialog: 14px;
+  --radius-round: 999px;
+  --icon-small: 14px;
+  --icon-base: 16px;
+  --icon-large: 20px;
+  --icon-hero: 32px;
+  --duration-quick: 100ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+  --overlay-background: rgb(16 16 20 / 0.82);
+  --overlay-text: #ffffff;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* Color changes on hover and press */
+  --transition-hover: background-color var(--duration-quick) ease, border-color var(--duration-quick) ease, color var(--duration-quick) ease, opacity var(--duration-quick) ease;
+  /* Menus and popovers grow out of the control that opened them */
+  --animation-pop-in: ui-pop-in var(--duration-base) var(--ease-out);
+  /* Dialogs have no control to grow from: they rise into place */
+  --animation-rise-in: ui-rise-in var(--duration-slow) var(--ease-out);
+  /* An icon that takes the place of another, such as pause after play or the tick after a copy */
+  --animation-swap-in: ui-swap-in var(--duration-base) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animation-pop-in: none;
+    --animation-rise-in: none;
+    --animation-swap-in: none;
+  }
+}
+
+/* "scale" and "translate" rather than "transform", which positions popups */
+@keyframes ui-pop-in {
+  from {
+    scale: 0.96;
+  }
+}
+
+@keyframes ui-rise-in {
+  from {
+    scale: 0.97;
+    translate: 0 6px;
+  }
+}
+
+@keyframes ui-swap-in {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+
+:root,
+[data-color-mode="light"] {
+  --mode: light;
+  --app-bar: #e4e7ed;
+  --app-bar-primary: #c9ced7;
+  --app-bar-text: #1f2027;
+  --primary: #b34000;
+  --primary-light: rgb(195, 106, 56);
+  --primary-dark: rgb(119, 42, 0);
+  --primary-contrast-text: #fff;
+  --accent-fill: #ff7a29;
+  --accent-on-fill: #1d0e03;
+  --accent-edge: #e65a0a;
+  --time-now: #e65a0a;
+  --time-hover: #5f606a;
+  --elevation-sheet: 0 0 0 1px rgb(16 24 40 / 0.1);
+  --elevation-edge: rgb(16 24 40 / 0.1);
+  --elevation-raised: 0 1px 2px rgb(16 24 40 / 0.16);
+  --elevation-float: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+  --secondary: #404040;
+  --secondary-light: rgb(106, 106, 106);
+  --secondary-dark: rgb(42, 42, 42);
+  --secondary-contrast-text: #fff;
+  --error: #ce2543;
+  --error-light: rgb(216, 84, 108);
+  --error-dark: rgb(138, 24, 44);
+  --error-contrast-text: #fff;
+  --warning: #a25904;
+  --warning-light: rgb(182, 125, 59);
+  --warning-dark: rgb(108, 59, 2);
+  --warning-contrast-text: #fff;
+  --success: #107c10;
+  --success-light: rgb(68, 152, 68);
+  --success-dark: rgb(10, 83, 10);
+  --success-contrast-text: #fff;
+  --info: #0271aa;
+  --info-light: rgb(57, 144, 188);
+  --info-dark: rgb(1, 75, 113);
+  --info-contrast-text: #fff;
+  --background-canvas: #e4e7ed;
+  --background-strip: #edf0f4;
+  --background-well: #dadee6;
+  --background-deep-well: #cdd2db;
+  --background-side: #f8f9fb;
+  --background-default: #ffffff;
+  --background-paper: #ffffff;
+  --background-menu: #ffffff;
+  --text-primary: #1f2027;
+  --text-secondary: #575964;
+  --text-disabled: rgba(0, 0, 0, 0.38);
+  --divider: #dde0e6;
+  --grey-50: #fafafa;
+  --grey-100: #f5f5f5;
+  --grey-200: #eeeeee;
+  --grey-300: #e0e0e0;
+  --grey-400: #bdbdbd;
+  --grey-500: #9e9e9e;
+  --grey-600: #757575;
+  --grey-700: #616161;
+  --grey-800: #424242;
+  --grey-900: #212121;
+  --grey-a100: #d5d5d5;
+  --grey-a200: #aaaaaa;
+  --grey-a400: #616161;
+  --grey-a700: #303030;
+  --action-active: rgba(0, 0, 0, 0.54);
+  --action-hover: rgba(0, 0, 0, 0.04);
+  --action-hover-opacity: 0.04;
+  --action-selected: rgba(0, 0, 0, 0.08);
+  --action-selected-opacity: 0.08;
+  --action-disabled: rgba(0, 0, 0, 0.26);
+  --action-disabled-background: rgba(0, 0, 0, 0.12);
+  --action-disabled-opacity: 0.38;
+  --action-focus: rgb(0 0 0 / 0.08);
+  --action-focus-opacity: 0.12;
+  --action-activated-opacity: 0.12;
+  --selected: rgba(179, 64, 0, 0.08);
+  --selected-hover: rgba(179, 64, 0, 0.12);
+  --selected-focus: rgba(179, 64, 0, 0.2);
+  --pressed: rgba(31, 32, 39, 0.12);
+  --focus-halo: rgba(179, 64, 0, 0.22);
+  --accent-hover: rgb(255, 141, 73);
+  --error-hover: rgba(206, 37, 67, 0.04);
+  --error-focus: rgba(206, 37, 67, 0.12);
+  --input-border: rgba(0, 0, 0, 0.23);
+  --input-fill: rgba(0, 0, 0, 0.06);
+  --input-fill-hover: rgba(0, 0, 0, 0.09);
+  --pill: #ffffff;
+  --tooltip: rgba(97, 97, 97, 0.92);
+  --cell-border: rgb(250, 251, 252);
+  --switch-thumb: #fff;
+}
+
+[data-color-mode="dark"] {
+  --mode: dark;
+  --app-bar: #1a1b1f;
+  --app-bar-primary: #34363d;
+  --app-bar-text: #ededf0;
+  --primary: #ff7a29;
+  --primary-light: rgb(255, 141, 73);
+  --primary-dark: rgb(197, 94, 31);
+  --primary-contrast-text: rgba(0, 0, 0, 0.87);
+  --accent-fill: #ff7a29;
+  --accent-on-fill: #1d0e03;
+  --accent-edge: #ff7a29;
+  --time-now: #ff7a29;
+  --time-hover: #9b9ba6;
+  --elevation-sheet: 0 0 0 1px rgb(255 255 255 / 0.09);
+  --elevation-edge: rgb(255 255 255 / 0.09);
+  --elevation-raised: 0 1px 2px rgb(0 0 0 / 0.3);
+  --elevation-float: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  --secondary: #b4b5bf;
+  --secondary-light: rgb(191, 192, 200);
+  --secondary-dark: rgb(139, 140, 148);
+  --secondary-contrast-text: rgba(0, 0, 0, 0.87);
+  --error: #f5637c;
+  --error-light: rgb(246, 122, 143);
+  --error-dark: rgb(189, 76, 96);
+  --error-contrast-text: #fff;
+  --warning: #f0b429;
+  --warning-light: rgb(242, 191, 73);
+  --warning-dark: rgb(186, 139, 31);
+  --warning-contrast-text: rgba(0, 0, 0, 0.87);
+  --success: #4ade80;
+  --success-light: rgb(101, 226, 147);
+  --success-dark: rgb(57, 172, 99);
+  --success-contrast-text: rgba(0, 0, 0, 0.87);
+  --info: #38bdf8;
+  --info-light: rgb(85, 198, 249);
+  --info-dark: rgb(43, 146, 192);
+  --info-contrast-text: rgba(0, 0, 0, 0.87);
+  --text-primary: #ededf0;
+  --text-secondary: #9b9ba6;
+  --text-disabled: rgba(255, 255, 255, 0.5);
+  --divider: #2c2e34;
+  --background-canvas: #1a1b1f;
+  --background-strip: #25272c;
+  --background-well: #16171a;
+  --background-deep-well: #0a0b0d;
+  --background-side: #1e2024;
+  --background-default: #0f1013;
+  --background-paper: #1e2024;
+  --background-menu: #26282e;
+  --grey-50: #0f0f11;
+  --grey-100: #131315;
+  --grey-200: #171719;
+  --grey-300: #1d1d20;
+  --grey-400: #222225;
+  --grey-500: #27272b;
+  --grey-600: #2d2d32;
+  --grey-700: #35353b;
+  --grey-800: #3e3e45;
+  --grey-900: #494951;
+  --grey-a100: #2b2b30;
+  --grey-a200: #5e606b;
+  --grey-a400: #aeb0ba;
+  --grey-a700: #d6d8e0;
+  --action-active: #fff;
+  --action-hover: rgba(255, 255, 255, 0.08);
+  --action-hover-opacity: 0.08;
+  --action-selected: rgba(255, 255, 255, 0.16);
+  --action-selected-opacity: 0.16;
+  --action-disabled: rgba(255, 255, 255, 0.3);
+  --action-disabled-background: rgba(255, 255, 255, 0.12);
+  --action-disabled-opacity: 0.38;
+  --action-focus: rgba(255, 255, 255, 0.12);
+  --action-focus-opacity: 0.12;
+  --action-activated-opacity: 0.24;
+  --selected: rgba(255, 122, 41, 0.16);
+  --selected-hover: rgba(255, 122, 41, 0.24);
+  --selected-focus: rgba(255, 122, 41, 0.28);
+  --pressed: rgba(237, 237, 240, 0.24);
+  --focus-halo: rgba(255, 122, 41, 0.22);
+  --accent-hover: rgb(255, 141, 73);
+  --error-hover: rgba(245, 99, 124, 0.08);
+  --error-focus: rgba(245, 99, 124, 0.12);
+  --input-border: rgba(255, 255, 255, 0.23);
+  --input-fill: rgba(255, 255, 255, 0.09);
+  --input-fill-hover: rgba(255, 255, 255, 0.13);
+  --pill: #35353b;
+  --tooltip: rgba(53, 53, 59, 0.92);
+  --cell-border: rgb(14, 14, 16);
+  --switch-thumb: #1d1d20;
+}

@@ -4,30 +4,27 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { render, screen } from "@testing-library/react";
-import { makeStyles } from "tss-react/mui";
+import fs from "node:fs";
 
-import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
-
-import { HIDDEN_TAB_STYLE } from "./index";
-
-const useStyles = makeStyles()({ hidden: HIDDEN_TAB_STYLE });
-
-function HiddenTab(): React.JSX.Element {
-  const { classes } = useStyles();
-  return (
-    <div className={classes.hidden}>
-      {/* Like a chart hover bar that shows itself with an inline style. */}
-      <div data-testid="bar" style={{ visibility: "visible" }} />
-    </div>
-  );
+/** The `.hiddenTab` rule, whose nested one jsdom does not read. */
+function hiddenTabCss(): string {
+  const css = fs.readFileSync(`${import.meta.dirname}/index.module.css`, "utf8");
+  const start = css.indexOf(".hiddenTab {");
+  const rule = css.slice(start, css.indexOf("\n}\n", start));
+  const [own, nested] = rule.split("& * {");
+  return `${own!} } .hiddenTab * { ${nested!}`;
 }
 
 describe("hidden tab", () => {
   it("hides descendants that set visibility: visible inline", () => {
     render(
-      <ThemeProvider isDark={false}>
-        <HiddenTab />
-      </ThemeProvider>,
+      <>
+        <style>{hiddenTabCss()}</style>
+        <div className="hiddenTab">
+          {/* Like a chart hover bar that shows itself with an inline style. */}
+          <div data-testid="bar" style={{ visibility: "visible" }} />
+        </div>
+      </>,
     );
     expect(getComputedStyle(screen.getByTestId("bar")).visibility).toBe("hidden");
   });

@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: absolute;
+  inset: 0;
+  cursor: zoom-in;
+  touch-action: none;
+}
+
+.rect {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid var(--primary);
+  background-color: var(--primary)22;
+}

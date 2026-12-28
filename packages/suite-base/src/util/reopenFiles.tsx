@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, IconButton } from "@mui/material";
 import { t } from "i18next";
 import { closeSnackbar, enqueueSnackbar, SnackbarKey } from "notistack";
 
 import { promiseTimeout } from "@digitalis/den/async";
 import { HANDLE_TIMEOUT_MS } from "@digitalis/suite-base/components/Catalog/indexFolder";
+import { Button, IconButton } from "@digitalis/suite-base/ui";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
 /** Whether the browser still lets the app read these files without asking; URLs need nothing. */

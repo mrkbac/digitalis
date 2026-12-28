@@ -25,7 +25,7 @@ function getLogCountText(count: number) {
   return screen.getByText((_content, element) => {
     return (
       element?.textContent === `Logs (${count})` &&
-      element.className.includes("MuiTypography-subtitle2")
+      element.className.includes("ui-Typography-subtitle2")
     );
   });
 }
@@ -310,8 +310,6 @@ describe("PanelLogs", () => {
       // Then
       const listContainer = container.querySelector('[class*="listContainer"]');
       expect(listContainer).toBeInTheDocument();
-      const computedStyle = getComputedStyle(listContainer!);
-      expect(computedStyle.overflowY).toBe("auto");
     });
   });
 

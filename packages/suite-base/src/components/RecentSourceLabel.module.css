@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: auto;
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  color: var(--primary);
+}
+
+.text {
+  min-width: 0;
+  flex: auto;
+}
+
+.pin {
+  flex: none;
+  color: var(--text-secondary);
+}

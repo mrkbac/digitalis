@@ -128,7 +128,7 @@ function docsShell(productName: string) {
     <script>
       global = globalThis;
     </script>
-    <style>body { margin: 0; background: ${palette.light.background?.default}; }</style>
+    <style>body { margin: 0; background: ${palette.light.background.default}; }</style>
     <!--STYLES-->
   </head>
   <body>
@@ -409,7 +409,7 @@ export const mainConfig =
                       ...(JSON.parse(input.toString()) as Record<string, unknown>),
                       name: params.product.name,
                       short_name: params.product.name,
-                      background_color: palette.dark.background?.default,
+                      background_color: palette.dark.background.default,
                       theme_color: palette.dark.appBar.main,
                     })!
                   : input,
@@ -446,13 +446,13 @@ export const mainConfig =
         }
         #root {
           height: 100dvh;
-          background-color: ${palette.light.background?.default};
-          color: ${palette.light.text?.primary};
+          background-color: ${palette.light.background.default};
+          color: ${palette.light.text.primary};
         }
         @media (prefers-color-scheme: dark) {
           #root {
-            background-color: ${palette.dark.background?.default};
-            color: ${palette.dark.text?.primary};
+            background-color: ${palette.dark.background.default};
+            color: ${palette.dark.text.primary};
           }
         }
       </style>

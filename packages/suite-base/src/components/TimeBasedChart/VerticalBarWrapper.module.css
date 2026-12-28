@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  top: 0;
+  bottom: 0;
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
+  visibility: hidden;
+}

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { fromNanoSec } from "@foxglove/rostime";
-import { ButtonBase, Typography } from "@mui/material";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type * as THREE from "three";
-import { makeStyles } from "tss-react/mui";
 
 import { formatSeconds } from "@digitalis/suite-base/panels/TopicHealth/health";
+import { ButtonBase, Typography } from "@digitalis/suite-base/ui";
 import { formatTime } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
-import { fontMonospace } from "@digitalis/theme";
 
+import classes from "./PlacementDetails.module.css";
 import type { PickedRenderable } from "../Picker";
 import { useRenderer, useRendererEvent } from "../RendererContext";
 import {
@@ -37,70 +37,6 @@ import { convertEulerDegrees } from "../transforms/transformOffsets";
 
 /** A moving frame whose transform is held for longer than this is off by 1 m at 10 m/s */
 const LATE_AFTER_NS = 100_000_000n;
-
-const useStyles = makeStyles()((theme) => ({
-  root: { display: "flex", flexDirection: "column", gap: theme.spacing(0.75) },
-  pose: {
-    display: "grid",
-    gridTemplateColumns: "auto repeat(3, 1fr)",
-    columnGap: theme.spacing(1),
-    fontFamily: fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    textAlign: "right",
-    whiteSpace: "nowrap",
-  },
-  axis: { color: theme.palette.text.secondary },
-  frame: {
-    display: "flex",
-    alignItems: "baseline",
-    gap: theme.spacing(0.75),
-    overflowWrap: "anywhere",
-  },
-  tag: { color: theme.palette.text.secondary, whiteSpace: "nowrap" },
-  link: {
-    display: "block",
-    width: `calc(100% - ${theme.spacing(0.5)})`,
-    textAlign: "left",
-    borderLeft: `2px solid ${theme.palette.divider}`,
-    marginLeft: theme.spacing(0.5),
-    padding: theme.spacing(0.25, 0, 0.25, 1),
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-  },
-  gap: {
-    borderLeft: `2px dashed ${theme.palette.divider}`,
-    marginLeft: theme.spacing(0.5),
-    padding: theme.spacing(0.25, 0, 0.25, 1),
-  },
-  source: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    color: theme.palette.text.secondary,
-  },
-  late: { color: theme.palette.warning.main },
-  error: { color: theme.palette.error.main },
-  bar: {
-    position: "relative",
-    flex: 1,
-    height: 2,
-    margin: theme.spacing(0, 0.5),
-    backgroundColor: theme.palette.text.disabled,
-  },
-  mark: {
-    position: "absolute",
-    top: -3,
-    width: 8,
-    height: 8,
-    marginLeft: -4,
-    borderRadius: "50%",
-    backgroundColor: theme.palette.primary.main,
-  },
-  details: {
-    marginLeft: theme.spacing(0.5),
-    padding: theme.spacing(0.25, 0, 0.5, 1),
-    borderLeft: `2px solid ${theme.palette.primary.main}`,
-  },
-}));
 
 type State =
   | { placement: Placement; messageTime?: Time; note?: "origin" | "gone" }
@@ -233,7 +169,6 @@ function Values({
   position: string[];
   angles?: string[];
 }): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <span className={classes.pose}>
       <span className={classes.axis}>xyz</span>
@@ -268,7 +203,6 @@ function PoseValues({ pose, isPoint }: { pose: Pose; isPoint?: boolean }): React
 }
 
 function LinkGap({ gap }: { gap: PlacementGap["gap"] }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("threeDee");
   const isMissing = gap === "missing";
   return (
@@ -284,7 +218,6 @@ function LinkGap({ gap }: { gap: PlacementGap["gap"] }): React.JSX.Element {
 
 /** Which samples a link's transform comes from */
 function LinkSource({ link, time }: { link: PlacementLink; time: Time }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("threeDee");
   const { before, after } = link;
   if (link.isStatic) {
@@ -310,7 +243,7 @@ function LinkSource({ link, time }: { link: PlacementLink; time: Time }): React.
   }
   const gap = before ? time - before.time : after!.time - time;
   return (
-    <span className={cx({ [classes.late]: gap > LATE_AFTER_NS })}>
+    <span className={cx({ [classes.late!]: gap > LATE_AFTER_NS })}>
       {t(before ? "placementHeld" : "placementEarly", { age: formatAge(gap) })}
     </span>
   );
@@ -325,7 +258,6 @@ function LinkDetails({
   time: Time;
   timezone: string | undefined;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("threeDee");
   const timeText = (nanoseconds: Time) => {
     const stamp = fromNanoSec(nanoseconds);
@@ -384,7 +316,6 @@ export function PlacementDetails({
   selection: PickedRenderable | undefined;
   timezone: string | undefined;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("threeDee");
   const state = usePlacement(selection);
   const object = selection?.renderable;

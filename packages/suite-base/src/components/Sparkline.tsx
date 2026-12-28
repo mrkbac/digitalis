@@ -15,10 +15,12 @@
 //   You may not use this file except in compliance with the License.
 
 import { useCallback } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import AutoSizingCanvas from "@digitalis/suite-base/components/AutoSizingCanvas";
+import { useTheme } from "@digitalis/theme";
+
+import classes from "./Sparkline.module.css";
 
 export type SparklinePoint = { value: number; timestamp: number };
 
@@ -30,13 +32,6 @@ type SparklineProps = {
   maximum?: number;
   nowStamp?: number; // Mostly for testing.
 };
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    flex: "none",
-    backgroundColor: theme.palette.grey[300],
-  },
-}));
 
 function draw(
   points: Immutable<SparklinePoint[]>,
@@ -67,7 +62,7 @@ function draw(
 }
 
 export function Sparkline(props: SparklineProps): React.JSX.Element {
-  const { classes, theme } = useStyles();
+  const theme = useTheme();
   const drawCallback = useCallback(
     (context: CanvasRenderingContext2D, width: number, height: number) => {
       draw(

@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* As far from the edge as the buttons below, so its round corners show */
+.alert {
+  flex: none;
+  margin: 8px 8px 0px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 0px 12px;
+}
+
+.newLayout {
+  flex: auto;
+  border-color: var(--divider);
+}

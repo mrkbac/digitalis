@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import MuiDialog, { DialogProps } from "@mui/material/Dialog";
-import MuiDrawer, { DrawerProps } from "@mui/material/Drawer";
-import MuiMenu, { MenuProps } from "@mui/material/Menu";
-import MuiPopover, { PopoverProps } from "@mui/material/Popover";
 import { useState } from "react";
 
 import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
-
-type CloseReason = "backdropClick" | "escapeKeyDown";
+/* eslint-disable no-restricted-imports -- the wrappers themselves */
+import {
+  type CloseReason,
+  Dialog as UiDialog,
+  DialogProps,
+  Drawer as UiDrawer,
+  DrawerProps,
+  Menu as UiMenu,
+  MenuProps,
+  Popover as UiPopover,
+  PopoverProps,
+} from "@digitalis/suite-base/ui";
+/* eslint-enable no-restricted-imports */
 
 /**
  * Back closes a modal (dialog, menu, popover, temporary drawer) in a narrow window, as Escape
@@ -32,7 +39,7 @@ export function useBackClosesModal({
 }
 
 /**
- * `open`/`onOpen`/`onClose` for a MUI Select (or a select TextField's `slotProps.select`): Back
+ * `open`/`onOpen`/`onClose` for a Select (or a select TextField's `slotProps.select`): Back
  * closes its menu in a narrow window, not the dialog around it.
  */
 export function useBackClosesSelect(): { open: boolean; onOpen: () => void; onClose: () => void } {
@@ -50,27 +57,26 @@ export function useBackClosesSelect(): { open: boolean; onOpen: () => void; onCl
   };
 }
 
-/** MUI's Dialog, which Back closes in a narrow window. */
+/** A Dialog that Back closes in a narrow window. */
 export function Dialog(props: DialogProps): React.JSX.Element {
   useBackClosesModal(props);
-  return <MuiDialog {...props} />;
+  return <UiDialog {...props} />;
 }
 
-/** MUI's Menu, which Back closes in a narrow window. */
+/** A Menu that Back closes in a narrow window. */
 export function Menu(props: MenuProps): React.JSX.Element {
   useBackClosesModal(props);
-  return <MuiMenu {...props} />;
+  return <UiMenu {...props} />;
 }
 
-/** MUI's Popover, which Back closes in a narrow window. */
+/** A Popover that Back closes in a narrow window. */
 export function Popover(props: PopoverProps): React.JSX.Element {
   useBackClosesModal(props);
-  return <MuiPopover {...props} />;
+  return <UiPopover {...props} />;
 }
 
-/** MUI's Drawer, which Back closes in a narrow window while it is a temporary (modal) drawer. */
+/** A Drawer that Back closes in a narrow window. */
 export function Drawer(props: DrawerProps): React.JSX.Element {
-  const { variant = "temporary", open, onClose } = props;
-  useBackClosesModal({ open: variant === "temporary" && open === true, onClose });
-  return <MuiDrawer {...props} />;
+  useBackClosesModal(props);
+  return <UiDrawer {...props} />;
 }

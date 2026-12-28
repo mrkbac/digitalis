@@ -5,13 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Button, Link, Tab, Tabs, Typography, Divider } from "@mui/material";
 import DOMPurify from "dompurify";
 import { useState } from "react";
 
 import { formatByteSize } from "@digitalis/den/format";
 import { useAsync } from "@digitalis/hooks";
-import { useStylesExtensionDetails } from "@digitalis/suite-base/components/ExtensionDetails.style";
+import classes from "@digitalis/suite-base/components/ExtensionDetails.module.css";
 import { ExtensionActionButton } from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionActionButton/ExtensionActionButton";
 import { useExtensionOperations } from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionOperations";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -19,6 +18,7 @@ import TextContent from "@digitalis/suite-base/components/TextContent";
 import { ExtensionDetailsProps, OperationStatus } from "@digitalis/suite-base/components/types";
 import { useExtensionMarketplace } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { Button, Divider, Link, Tab, Tabs, Typography } from "@digitalis/suite-base/ui";
 import { isValidUrl } from "@digitalis/suite-base/util/isValidURL";
 import { fontWeight } from "@digitalis/theme";
 import { ChevronLeftIcon } from "@digitalis/theme/src/icons";
@@ -38,7 +38,6 @@ export function ExtensionDetails({
   onClose,
   installed,
 }: Readonly<ExtensionDetailsProps>): React.ReactElement {
-  const { classes } = useStylesExtensionDetails();
   // Touch-size buttons on a phone
   const buttonSize = useNarrowWindow() ? "large" : "small";
   const [isInstalled, setIsInstalled] = useState(installed);
@@ -139,8 +138,8 @@ export function ExtensionDetails({
             setActiveTab(newValue);
           }}
         >
-          <Tab disableRipple label="README" value={0} />
-          <Tab disableRipple label="CHANGELOG" value={1} />
+          <Tab label="README" value={0} />
+          <Tab label="CHANGELOG" value={1} />
         </Tabs>
         <Divider />
       </Stack>

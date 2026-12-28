@@ -5,9 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Tooltip, useTheme } from "@mui/material";
 import React, { useCallback, useMemo, useState, useRef, useEffect } from "react";
-import { withStyles } from "tss-react/mui";
 
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
@@ -16,25 +14,17 @@ import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/op
 import HighlightedValue from "@digitalis/suite-base/panels/RawMessagesCommon/HighlightedValue";
 import { RAW_MESSAGES_BUTTONS } from "@digitalis/suite-base/panels/RawMessagesCommon/buttons";
 import { copyMessageReplacer } from "@digitalis/suite-base/panels/RawMessagesCommon/copyMessageReplacer";
-import { useStylesValue } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import classes from "@digitalis/suite-base/panels/RawMessagesCommon/index.StylesValue.module.css";
 import { PropsValue, ValueActionItem } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import { TRANSITIONABLE_ROS_TYPES } from "@digitalis/suite-base/panels/StateTransitions/constants";
 import { openSiblingStateTransitionsPanel } from "@digitalis/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { Tooltip } from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { getValueColor } from "@digitalis/suite-base/util/globalConstants";
+import { useTheme } from "@digitalis/theme";
 import { CheckIcon } from "@digitalis/theme/src/icons";
-
-const StyledIconButton = withStyles(HoverableIconButton, (theme) => ({
-  root: {
-    "&.MuiIconButton-root": {
-      fontSize: theme.typography.pxToRem(16),
-      opacity: 0.6,
-      padding: 0,
-    },
-  },
-}));
 
 const DragButton = RAW_MESSAGES_BUTTONS.dragValue;
 
@@ -57,7 +47,8 @@ function ValueActionButton({ action }: { action: ValueActionItem }): React.JSX.E
   const Icon = action.button.icon;
   return (
     <Tooltip arrow title={action.feedback?.tooltip ?? title} placement="top">
-      <StyledIconButton
+      <HoverableIconButton
+        className={classes.actionButton}
         size="small"
         aria-label={title}
         activeColor={action.activeColor}
@@ -184,8 +175,6 @@ function Value(props: PropsValue): React.JSX.Element {
     valueAction,
   ]);
 
-  const { classes } = useStylesValue();
-
   // Drag a field onto another panel, e.g. a Watch or Plot
   const { dragRef } = useSeriesDrag(
     valueAction ? `${basePath}${valueAction.singleSlicePath}` : undefined,
@@ -199,7 +188,7 @@ function Value(props: PropsValue): React.JSX.Element {
     };
   }, []);
 
-  // The Tooltip and StyledIconButton components seem to be expensive to render so we
+  // The Tooltip and HoverableIconButton components seem to be expensive to render so we
   // track our hover state and render them conditionally only when this component is
   // hovered.
   const [pointerOver, setPointerOver] = useState(false);
@@ -227,7 +216,7 @@ function Value(props: PropsValue): React.JSX.Element {
       {pointerOver && (
         <span className={classes.hoverActions}>
           {/* A grip instead of the whole value, so the value text stays selectable */}
-          {dragRef && <DragHandle dragRef={dragRef} className={classes.dragHandle} />}
+          {dragRef && <DragHandle dragRef={dragRef} className={classes.dragHandle!} />}
           {availableActions.map((action) => (
             <ValueActionButton key={action.key} action={action} />
           ))}

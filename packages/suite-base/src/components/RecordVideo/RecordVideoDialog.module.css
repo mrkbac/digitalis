@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panels {
+  display: flex;
+  flex-direction: column;
+  /* Cuts a row in half, so a longer list shows that it scrolls */
+  max-height: 190px;
+  overflow-y: auto;
+}

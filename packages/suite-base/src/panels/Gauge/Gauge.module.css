@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  padding: 8px;
+  /* The gauge fits the panel in both directions. */
+  container-type: size;
+}
+
+.gaugeWrapper {
+  flex: none;
+  position: relative;
+  /* Text sizes follow the gauge's width. */
+  container-type: inline-size;
+}
+
+.track {
+  position: absolute;
+  inset: 0;
+  background-color: var(--action-selected);
+}
+
+.arc {
+  position: absolute;
+  inset: 0;
+}
+
+.knob {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background-color: var(--background-default);
+  box-shadow: 0 0 0 0.6cqw var(--text-primary);
+}
+
+.value {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -75%);
+  font-size: 16cqw;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.outOfBounds {
+  color: var(--warning);
+}
+
+.limit {
+  position: absolute;
+  transform: translateX(-50%);
+  /* Readable even on a small gauge. */
+  font-size: max(10px, 5cqw);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}

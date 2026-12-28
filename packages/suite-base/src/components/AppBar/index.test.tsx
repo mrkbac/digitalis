@@ -6,7 +6,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MenuItem } from "@mui/material";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -33,6 +32,7 @@ import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/Ti
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { MenuItem } from "@digitalis/suite-base/ui";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import { AppBar } from ".";

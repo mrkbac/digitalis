@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useTheme } from "@mui/material";
 import { useEffect } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
@@ -13,6 +12,7 @@ import MockMessagePipelineProvider from "@digitalis/suite-base/components/Messag
 import { PlaybackControlsTooltipContent } from "@digitalis/suite-base/components/PlaybackControls/PlaybackControlsTooltipContent";
 import { useTimelineInteractionState } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
+import { useTheme } from "@digitalis/theme";
 
 function Wrapper(Wrapped: React.ComponentType): React.JSX.Element {
   const theme = useTheme();

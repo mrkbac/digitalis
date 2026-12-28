@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Chip, FormControlLabel, Switch, TextField, Typography } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,9 +9,10 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import TextMiddleTruncate from "@digitalis/suite-base/components/TextMiddleTruncate";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { RecordingFileInfo, TopicStats } from "@digitalis/suite-base/players/types";
+import { Chip, FormControlLabel, Switch, TextField, Typography } from "@digitalis/suite-base/ui";
 
 import { compareRecordings } from "./compareRecordings";
-import { useStyles } from "./index.style";
+import classes from "./index.module.css";
 import { TopicInspection } from "./inspection";
 
 export function CompareView({
@@ -25,7 +25,6 @@ export function CompareView({
   inspections: ReadonlyMap<string, TopicInspection>;
 }): React.JSX.Element {
   const { t } = useTranslation("dataSourceInfo");
-  const { classes } = useStyles();
   const [query, setQuery] = useState("");
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const rows = useMemo(

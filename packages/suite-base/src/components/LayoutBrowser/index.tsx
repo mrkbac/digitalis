@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Alert, Button, Divider, IconButton, MenuItem } from "@mui/material";
 import * as _ from "lodash-es";
 import { useSnackbar } from "notistack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -42,12 +41,13 @@ import {
   layoutIsShared,
   personalLayoutCopy,
 } from "@digitalis/suite-base/services/ILayoutStorage";
+import { Alert, Button, Divider, IconButton, MenuItem } from "@digitalis/suite-base/ui";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { AddIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
 import LayoutSection from "./LayoutSection";
 import { RecentlyDeletedDialog } from "./RestoreDialog";
-import { useStyles } from "./index.style";
+import classes from "./index.module.css";
 import { useShareLayoutDialog } from "./useShareLayoutDialog";
 
 const log = Logger.getLogger(__filename);
@@ -60,7 +60,6 @@ export default function LayoutBrowser({
   menuClose?: () => void;
   currentDateForStorybook?: Date;
 }>): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("layoutTemplates");
   const { enqueueSnackbar } = useSnackbar();
   const layoutManager = useLayoutManager();

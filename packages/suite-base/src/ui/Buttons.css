@@ -1,0 +1,445 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-ButtonBase {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+    text-decoration: none;
+    vertical-align: middle;
+    cursor: pointer;
+    user-select: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &.ui-disabled {
+      pointer-events: none;
+      cursor: default;
+    }
+  }
+
+  .ui-Button {
+    flex-shrink: 0;
+    min-width: 64px;
+    border-radius: var(--radius-control);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum", "calt" 0;
+    font-weight: var(--weight-medium);
+    font-size: var(--font-base);
+    line-height: 16px;
+    letter-spacing: 0;
+    white-space: nowrap;
+    transition:
+      var(--transition-hover),
+      scale var(--duration-quick) var(--ease-out);
+
+    /* Secondary actions stay neutral, so that the accent marks the one main action. */
+    --button-color: var(--text-primary);
+    --button-fill: var(--accent-fill);
+    --button-fill-hover: var(--accent-hover);
+    --button-on-fill: var(--accent-on-fill);
+
+    &:active {
+      scale: 0.97;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+  }
+
+  .ui-Button-secondary {
+    --button-color: var(--secondary);
+    --button-fill: var(--secondary);
+    --button-fill-hover: var(--secondary-dark);
+    --button-on-fill: var(--secondary-contrast-text);
+  }
+
+  .ui-Button-error {
+    --button-color: var(--error);
+    --button-fill: var(--error);
+    --button-fill-hover: var(--error-dark);
+    --button-on-fill: var(--error-contrast-text);
+  }
+
+  .ui-Button-warning {
+    --button-color: var(--warning);
+    --button-fill: var(--warning);
+    --button-fill-hover: var(--warning-dark);
+    --button-on-fill: var(--warning-contrast-text);
+  }
+
+  .ui-Button-info {
+    --button-color: var(--info);
+    --button-fill: var(--info);
+    --button-fill-hover: var(--info-dark);
+    --button-on-fill: var(--info-contrast-text);
+  }
+
+  .ui-Button-success {
+    --button-color: var(--success);
+    --button-fill: var(--success);
+    --button-fill-hover: var(--success-dark);
+    --button-on-fill: var(--success-contrast-text);
+  }
+
+  .ui-Button-inherit {
+    --button-color: inherit;
+    --button-fill: var(--action-focus);
+    --button-fill-hover: var(--action-focus);
+    --button-on-fill: inherit;
+  }
+
+  .ui-Button-text,
+  .ui-Button-outlined {
+    color: var(--button-color);
+
+    &:hover {
+      background-color: var(--action-hover);
+    }
+  }
+
+  .ui-Button-text {
+    padding: 6px 8px;
+
+    &.ui-Button-small {
+      padding: 4px 5px;
+    }
+
+    &.ui-Button-large {
+      padding: 8px 11px;
+    }
+  }
+
+  .ui-Button-outlined {
+    padding: 5px 15px;
+    border: 1px solid color-mix(in srgb, currentcolor 50%, transparent);
+
+    &.ui-Button-small {
+      padding: 3px 9px;
+    }
+
+    &.ui-Button-large {
+      padding: 7px 21px;
+    }
+
+    &.ui-Button-primary {
+      border-color: var(--divider);
+
+      &:hover {
+        border-color: var(--text-disabled);
+      }
+    }
+
+    &.ui-Button-inherit {
+      border-color: currentcolor;
+    }
+
+  }
+
+  .ui-Button-contained {
+    padding: 6px 16px;
+    background-color: var(--button-fill);
+    color: var(--button-on-fill);
+
+    &:hover {
+      background-color: var(--button-fill-hover);
+    }
+
+    &.ui-Button-small {
+      padding: 4px 10px;
+    }
+
+    &.ui-Button-large {
+      padding: 8px 22px;
+    }
+
+    &.ui-disabled {
+      background-color: var(--action-disabled-background);
+    }
+  }
+
+  .ui-Button-large {
+    font-size: var(--font-reading);
+  }
+
+  .ui-Button.ui-disabled {
+    color: var(--action-disabled);
+  }
+
+  .ui-Button-primary.ui-disabled:not(.ui-Button-contained) {
+    color: var(--text-disabled);
+  }
+
+  .ui-Button-startIcon,
+  .ui-Button-endIcon {
+    display: inherit;
+
+    > :first-child {
+      font-size: var(--icon-base);
+    }
+  }
+
+  .ui-Button-startIcon {
+    margin: 0 8px 0 -4px;
+
+    .ui-Button-small > & {
+      margin-left: -2px;
+    }
+  }
+
+  .ui-Button-endIcon {
+    margin: 0 -4px 0 8px;
+
+    .ui-Button-small > & {
+      margin-right: -2px;
+    }
+  }
+
+  .ui-ButtonGroup {
+    display: inline-flex;
+    border-radius: var(--radius-control);
+
+    > .ui-Button {
+      min-width: 40px;
+    }
+
+    > .ui-Button:not(:last-child) {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    > .ui-Button:not(:first-child) {
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+    }
+  }
+
+  .ui-ButtonGroup-text > .ui-Button:not(:last-child) {
+    border-right: 1px solid var(--input-border);
+  }
+
+  .ui-ButtonGroup-outlined > .ui-Button:not(:first-child) {
+    margin-left: -1px;
+  }
+
+  .ui-IconButton {
+    flex: 0 0 auto;
+    padding: 8px;
+    border-radius: var(--radius-control);
+    color: var(--action-active);
+    font-size: 1.2857rem;
+    text-align: center;
+    transition:
+      var(--transition-hover),
+      scale var(--duration-quick) var(--ease-out);
+
+    &:hover {
+      background-color: var(--action-hover);
+    }
+
+    &:active {
+      scale: 0.92;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+  }
+
+  .ui-IconButton-small {
+    padding: 5px;
+    font-size: 0.9643rem;
+  }
+
+  .ui-IconButton-large {
+    padding: 12px;
+    font-size: 1.5rem;
+  }
+
+  .ui-IconButton-edgeStart {
+    margin-left: -12px;
+
+    &.ui-IconButton-small {
+      margin-left: -3px;
+    }
+  }
+
+  .ui-IconButton-edgeEnd {
+    margin-right: -12px;
+
+    &.ui-IconButton-small {
+      margin-right: -3px;
+    }
+  }
+
+  .ui-Fab {
+    width: 56px;
+    height: 56px;
+    min-height: 36px;
+    border-radius: 50%;
+    background-color: var(--background-paper);
+    box-shadow: var(--elevation-float);
+    transition: var(--transition-hover);
+
+    &:hover {
+      background-image: linear-gradient(var(--action-hover), var(--action-hover));
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+    }
+  }
+
+  .ui-Fab-medium {
+    width: 48px;
+    height: 48px;
+  }
+
+  .ui-Fab-small {
+    width: 40px;
+    height: 40px;
+  }
+
+  .ui-ToggleButton {
+    padding: 11px;
+    border: 1px solid var(--divider);
+    border-radius: var(--radius-control);
+    color: var(--action-active);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum", "calt" 0;
+    font-weight: var(--weight-medium);
+    font-size: var(--font-base);
+    line-height: 16px;
+
+    &:hover {
+      background-color: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    }
+
+    &:active {
+      background-color: var(--pressed);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+
+    &.ui-selected {
+      background-color: var(--action-selected);
+      color: var(--text-primary);
+    }
+
+    &.ui-ToggleButton-primary {
+      background-color: var(--selected);
+      color: var(--primary);
+
+      &:hover {
+        background-color: var(--selected-hover);
+      }
+    }
+
+    &.ui-disabled:not(.ui-ToggleButtonGroup-grouped) {
+      border-color: var(--action-disabled-background);
+      color: var(--action-disabled);
+    }
+  }
+
+  .ui-ToggleButton-small {
+    padding: 7px;
+    font-size: 0.6964rem;
+  }
+
+  .ui-ToggleButtonGroup {
+    display: inline-flex;
+    position: relative;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-control);
+    background-color: var(--action-hover);
+    anchor-scope: --selected-segment;
+
+    &.ui-vertical {
+      flex-direction: column;
+    }
+
+    /* Anchored to the selected button: no script, and no layout work while nothing changes. */
+    @supports (anchor-scope: --a) {
+      &:has(> .ui-selected)::before {
+        content: "";
+        position: absolute;
+        position-anchor: --selected-segment;
+        top: anchor(top);
+        left: anchor(left);
+        width: anchor-size(width);
+        height: anchor-size(height);
+        border-radius: var(--radius-item);
+        background-color: var(--pill);
+        box-shadow: var(--elevation-raised);
+        transition:
+          left var(--duration-base) var(--ease-out),
+          width var(--duration-base) var(--ease-out);
+      }
+    }
+  }
+
+  .ui-ToggleButtonGroup-grouped {
+    padding-block: 4px;
+    border: 0;
+    border-radius: var(--radius-item);
+    color: var(--text-secondary);
+    z-index: 1;
+    transition: var(--transition-hover);
+
+    &.ui-selected,
+    &.ui-selected:hover {
+      anchor-name: --selected-segment;
+      background-color: var(--pill);
+      box-shadow: var(--elevation-raised);
+      color: var(--text-primary);
+
+      @supports (anchor-scope: --a) {
+        background: none;
+        box-shadow: none;
+      }
+    }
+  }
+
+  @media (hover: none) {
+    .ui-IconButton:hover,
+    .ui-Button-text:hover,
+    .ui-Button-outlined:hover,
+    .ui-ToggleButton:not(.ui-selected):hover {
+      background-color: transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-Button:active,
+    .ui-IconButton:active {
+      scale: none;
+    }
+
+    .ui-ToggleButtonGroup::before {
+      transition: none !important;
+    }
+  }
+}
+
+@layer ui-colors {
+  .ui-IconButton.ui-disabled {
+    background-color: transparent;
+    color: var(--action-disabled);
+  }
+}

@@ -14,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath as _nodeFileURLToPath, pathToFileURL as _nodePathToFileURL } from "node:url";
 
 import type { RspackArgv } from "./RspackArgv.ts";
+import { cssModuleName } from "./cssModuleName.mts";
 
 /**
  * Dev-server overlay filter (`devServer.client.overlay.runtimeErrors`) that hides known false
@@ -237,7 +238,24 @@ export function makeConfig(
         {
           test: /\.css$/,
           loader: localRequire.resolve("css-loader"),
-          options: { sourceMap: isDev },
+          options: {
+            sourceMap: isDev,
+            modules: {
+              auto: true,
+              namedExport: false,
+              exportLocalsConvention: "as-is",
+              getLocalIdent: (
+                { resourcePath }: { resourcePath: string },
+                _name: string,
+                local: string,
+              ) => cssModuleName(resourcePath, local),
+            },
+          },
+        },
+        {
+          test: /\.css$/,
+          loader: "builtin:lightningcss-loader",
+          options: { minify: !isDev },
         },
         // Separate files, not inlined: base64 fonts inflated the entry chunk by ~0.9 MB.
         // Named, so the pre-rendered docs can declare them in their <head> (staticDocs.build.tsx).

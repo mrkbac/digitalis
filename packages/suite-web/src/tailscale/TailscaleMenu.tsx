@@ -1,24 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ListSubheader, MenuItem, Typography } from "@mui/material";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { ListSubheader, MenuItem, Typography } from "@digitalis/suite-base/ui";
 
 import { useTailscaleAccount } from "./TailscaleAccount";
-
-const useStyles = makeStyles()({
-  user: {
-    // The section title is uppercase; a login name is shown as written
-    textTransform: "none",
-    letterSpacing: "normal",
-  },
-});
+import classes from "./TailscaleMenu.module.css";
 
 export default function TailscaleMenu({ onClose }: { onClose: () => void }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
   const { status, server, start, logout } = useTailscaleAccount();
   const context = server ? "headscale" : undefined;

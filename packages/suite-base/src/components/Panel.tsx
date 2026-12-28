@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import cx from "clsx";
 import React, {
   ComponentType,
   MouseEventHandler,
@@ -35,7 +36,7 @@ import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
-import { useStyles } from "@digitalis/suite-base/components/Panel.style";
+import classes from "@digitalis/suite-base/components/Panel.module.css";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import PanelErrorBoundary from "@digitalis/suite-base/components/PanelErrorBoundary";
 import { MessagePathDropConfig } from "@digitalis/suite-base/components/PanelExtensionAdapter";
@@ -80,6 +81,7 @@ import {
   isContainerPanel,
   isTabPanel,
 } from "@digitalis/suite-base/util/tabLayout";
+import { useTheme } from "@digitalis/theme";
 import { DeleteIcon, SplitColumnsIcon, SplitRowsIcon, TabIcon } from "@digitalis/theme/src/icons";
 
 const MAX_PANEL_LOGS = 1000;
@@ -163,7 +165,7 @@ export default function Panel<
       [addLog],
     );
     const { childId = FALLBACK_PANEL_ID, overrideConfig, ...otherProps } = props;
-    const { classes, cx, theme } = useStyles();
+    const theme = useTheme();
     const isMounted = useMountedState();
 
     const {

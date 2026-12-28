@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Typography } from "@mui/material";
-
 import { type PanelButton, RegexLabel } from "@digitalis/suite-base/components/PanelButton";
+import { Typography } from "@digitalis/suite-base/ui";
 import {
   ArrowDownIcon,
   ArrowUpIcon,

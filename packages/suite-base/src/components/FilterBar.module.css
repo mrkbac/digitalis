@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--divider);
+
+  & > :global(.ui-IconButton),
+  & > span > :global(.ui-IconButton) {
+    min-width: 24px;
+    height: 24px;
+    padding: 4px;
+    border-radius: var(--radius-control);
+  }
+
+  @media (pointer: coarse) {
+    & > :global(.ui-IconButton),
+    & > span > :global(.ui-IconButton) {
+      min-width: 44px;
+      height: 44px;
+    }
+  }
+}
+
+.field {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  gap: 4px;
+  padding-inline: 10px 2px;
+  border-radius: var(--radius-control);
+  background-color: var(--action-hover);
+  font: inherit;
+
+  & input {
+    padding: 0;
+  }
+
+  &:global(.ui-focused) {
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+
+  &:global(.ui-error) {
+    box-shadow: inset 0 0 0 1px var(--error);
+  }
+
+  @media (pointer: coarse) {
+    height: 44px;
+  }
+}
+
+.icon {
+  color: var(--text-secondary);
+}
+
+.clear {
+  padding: 2px;
+}
+
+.count {
+  flex: none;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

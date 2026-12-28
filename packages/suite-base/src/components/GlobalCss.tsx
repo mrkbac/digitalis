@@ -5,43 +5,20 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { GlobalStyles } from "@mui/material";
+import { useLayoutEffect } from "react";
+
+import "@digitalis/suite-base/styles/appShell.css";
 
 /**
  * The app shell: a full-window, non-scrolling page. How elements look (box model, fonts,
  * scrollbars) is CssBaseline's, which every page shares, so pages can't differ there.
  */
-export default function GlobalCss(): React.JSX.Element {
-  return (
-    <GlobalStyles
-      styles={{
-        "html, body": {
-          height: "100%",
-          width: "100%",
-        },
-        body: {
-          // Prevent scroll "bouncing" since the app workspace is not scrollable. Allows individual
-          // scrollable elements to be scrolled without the whole page moving (even if they don't
-          // preventDefault on scroll events).
-          overscrollBehavior: "none",
-          overflow: "hidden",
-        },
-        "#root": {
-          height: "100%",
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          position: "relative",
-          flex: "1 1 100%",
-          outline: "none",
-          overflow: "hidden",
-          zIndex: 0,
-          // Keep clear of the notch and home indicator (the page draws under them: viewport-fit=cover)
-          padding:
-            "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
-          boxSizing: "border-box",
-        },
-      }}
-    />
-  );
+export default function GlobalCss(): null {
+  useLayoutEffect(() => {
+    document.documentElement.classList.add("app-shell");
+    return () => {
+      document.documentElement.classList.remove("app-shell");
+    };
+  }, []);
+  return null;
 }

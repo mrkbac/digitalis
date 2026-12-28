@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { SvgIcon, SvgIconProps } from "@mui/material";
-import { forwardRef } from "react";
-
+import { SvgIcon, type SvgIconProps } from "./SvgIcon";
 import {
   Activity,
   AlarmClock,
@@ -190,26 +188,16 @@ import {
  * Every icon in the app: one outline set with one stroke width, named by what it means here. An
  * icon shows its state by color, never by swapping to a filled drawing.
  */
-function createIcon(name: string, path: string): typeof SvgIcon {
-  const Icon = forwardRef<SVGSVGElement, SvgIconProps>(function Icon(
-    { style, htmlColor, ...props },
-    ref,
-  ) {
+function createIcon(name: string, path: string): React.FC<SvgIconProps> {
+  function Icon(props: SvgIconProps): React.JSX.Element {
     return (
-      <SvgIcon
-        ref={ref}
-        data-testid={`${name}Icon`}
-        {...props}
-        // `color` as a style, because any color rule would win over the attribute.
-        style={{ color: htmlColor, ...style }}
-      >
+      <SvgIcon data-testid={`${name}Icon`} {...props}>
         <path d={path} />
       </SvgIcon>
     );
-  });
+  }
   Icon.displayName = `${name}Icon`;
-  // MUI and our button types tell icons apart from other components by this name
-  return Object.assign(Icon, { muiName: SvgIcon.muiName }) as typeof SvgIcon;
+  return Icon;
 }
 
 export const AddIcon = /* @__PURE__ */ createIcon("Add", Plus);

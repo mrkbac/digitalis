@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.summary {
+  color: var(--text-secondary);
+  padding-left: 0.5em;
+}

@@ -14,16 +14,16 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Link, Typography } from "@mui/material";
 import { useCallback } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { useStylesMetadata } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import classes from "@digitalis/suite-base/panels/RawMessagesCommon/index.StylesMetadata.module.css";
 import { PropsMetadata } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import { getMessageDocumentationLink } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
+import { Link, Typography } from "@digitalis/suite-base/ui";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
 import { StepButtons } from "./StepButtons";
@@ -39,7 +39,6 @@ export default function Metadata({
   diffMessage,
   stepping,
 }: PropsMetadata): React.JSX.Element {
-  const { classes } = useStylesMetadata();
   const copyTitle = usePanelButtonTitle(RAW_MESSAGES_BUTTONS.copyMessage);
 
   // Access these by ref so that our callbacks aren't invalidated and CopyButton

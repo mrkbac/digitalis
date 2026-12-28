@@ -7,19 +7,14 @@
  * Without DOCS_OUT it only checks that every page renders.
  */
 
+/// <reference types="vite/types/importMeta.d.ts" />
+
 import fs from "node:fs";
 import { renderToString } from "react-dom/server";
 
 import { initI18n } from "@digitalis/suite-base/i18n";
-import { muiCache } from "@digitalis/suite-base/theme/ThemeProvider";
 
-import {
-  PanelGuideSite,
-  guidePageTitle,
-  loadSiteEntries,
-  panelSlug,
-  tssCache,
-} from "./PanelGuideSite";
+import { PanelGuideSite, guidePageTitle, loadSiteEntries, panelSlug } from "./PanelGuideSite";
 import { fillShell, llmsText } from "./staticDocs";
 import rootPackage from "../../../../../package.json";
 
@@ -57,9 +52,28 @@ function fontFaces(out: string): string {
 
 const TEST_SHELL = "<title>%TITLE%</title>%DESCRIPTION%<!--STYLES--><main><!--APP--></main>";
 
-// Keep the styles' text, not just their names, so each page can ship the CSS it used.
-muiCache.compat = true;
-tssCache.compat = true;
+/** The variables and the page itself, which every page needs. */
+const PAGE_CSS: Record<string, string> = import.meta.glob(
+  ["../../../../theme/src/theme.css", "../../styles/page.css"],
+  { query: "?inline", import: "default", eager: true },
+);
+/** The components' styles, with the class names of the app's build (`cssModuleName`). */
+const COMPONENT_CSS: Record<string, string> = import.meta.glob(
+  ["../../../../theme/src/SvgIcon.css", "../../{ui,components,panels}/**/*.css"],
+  { query: "?inline", import: "default", eager: true },
+);
+
+/** The styles `html` uses: without them the page is unstyled until its script runs. */
+function usedStyles(html: string): string {
+  const used = new Set(
+    [...html.matchAll(/ class="([^"]+)"/g)].flatMap(([, names]) => names!.split(/\s+/)),
+  );
+  const components = Object.values(COMPONENT_CSS).filter((css) =>
+    [...css.matchAll(/\.([A-Za-z][\w-]*)/g)].some(([, name]) => used.has(name!)),
+  );
+  const css = [...Object.values(PAGE_CSS), ...components].join("\n");
+  return `<style>${css.replace(/\/\*.*?\*\//gs, "").replace(/\s+/g, " ")}</style>`;
+}
 
 it("renders the static panel guide", async () => {
   await initI18n();
@@ -74,25 +88,11 @@ it("renders the static panel guide", async () => {
     panelTitle: string | undefined,
     description: string,
   ) => {
-    for (const cache of [muiCache, tssCache]) {
-      cache.inserted = {};
-    }
     const app = renderToString(<PanelGuideSite entries={entries} slug={slug} />);
-    // In the form emotion picks up when the page hydrates, so nothing is inserted twice.
-    const styles = [muiCache, tssCache]
-      .map(
-        (cache) =>
-          `<style data-emotion="${cache.key} ${Object.keys(cache.inserted).join(" ")}">${Object.values(
-            cache.inserted,
-          )
-            .filter((css) => typeof css === "string")
-            .join("")}</style>`,
-      )
-      .join("");
     return fillShell(shell, {
       title: guidePageTitle(panelTitle),
       description,
-      styles: fonts + styles,
+      styles: fonts + usedStyles(app),
       app,
     });
   };
@@ -128,6 +128,6 @@ it("renders the static panel guide", async () => {
   expect(files["docs/plot.html"]).toContain("Plot one value against another");
   // The browser hydrates with the real product name; the tests' one would mismatch on every page.
   expect(files["docs/plot.html"]).not.toContain("TestApp");
-  expect(files["docs/plot.html"]).toMatch(/<style data-emotion="mui [^"]+">\S/);
+  expect(files["docs/plot.html"]).toMatch(/<style>[^<]*\.PanelGuideSite_page_\w+/);
   // Renders every page, which takes longer than the default 5 s on a busy machine.
 }, 60_000);

@@ -14,14 +14,16 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { Fragment, PropsWithChildren, useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { customTypography, fontWeight, iconSize } from "@digitalis/theme";
+import { iconSize } from "@digitalis/theme";
 import { SwatchIcon } from "@digitalis/theme/src/icons";
+
+import classes from "./TimeBasedChartTooltipContent.module.css";
 
 export type TimeBasedChartTooltipData = {
   configIndex: number;
@@ -48,62 +50,7 @@ type Props = Immutable<{
   multiDataset: boolean;
 }>;
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    fontFamily: customTypography.fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    lineHeight: theme.typography.caption.lineHeight,
-    overflowWrap: "break-word",
-  },
-  grid: {
-    columnGap: theme.spacing(0.5),
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0px, max-content) minmax(auto, max-content)",
-    alignItems: "center",
-    fontFamily: customTypography.fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    lineHeight: theme.typography.caption.lineHeight,
-    overflowWrap: "break-word",
-  },
-  icon: {
-    gridColumn: "1",
-    height: 12,
-    width: 12,
-  },
-  colorIconReplacement: {
-    gridColumn: "1",
-  },
-  path: {
-    opacity: 0.9,
-    whiteSpace: "nowrap",
-  },
-  value: {
-    fontWeight: fontWeight.strong,
-    paddingLeft: theme.spacing(2),
-  },
-  stale: {
-    color: theme.palette.text.secondary,
-    fontWeight: fontWeight.regular,
-  },
-  header: {
-    gridColumn: "1/4",
-    // the tooltip is dark gray in both themes: text.secondary is unreadable on it in light mode
-    opacity: 0.7,
-  },
-  overflow: {
-    gridColumn: "2/4",
-    opacity: theme.palette.action.disabledOpacity,
-    fontStyle: "italic",
-
-    ":not(:last-child)": {
-      marginBottom: theme.spacing(0.5),
-    },
-  },
-}));
-
 function OverflowMessage(): React.JSX.Element {
-  const { classes } = useStyles();
-
   return <div className={classes.overflow}>&lt;multiple values under cursor&gt;</div>;
 }
 
@@ -117,7 +64,6 @@ export default function TimeBasedChartTooltipContent(
     labelsByConfigIndex: labelsByDatasetIndex,
     multiDataset,
   } = props;
-  const { classes, cx } = useStyles();
 
   // Compute whether there are multiple items for the dataset so we can show the user
   // a message informing them about the multiple items.
@@ -173,7 +119,7 @@ export default function TimeBasedChartTooltipContent(
     return (
       <Stack className={classes.root} data-testid="TimeBasedChartTooltipContent">
         {header != undefined && <div className={classes.header}>{header}</div>}
-        <div className={cx({ [classes.stale]: tooltip.ageSec != undefined })}>
+        <div className={cx(tooltip.ageSec != undefined && classes.stale)}>
           {value}
           {tooltip.constantName != undefined ? ` (${tooltip.constantName})` : ""}
           {tooltip.ageSec != undefined ? ` · ${formatAge(tooltip.ageSec)}` : ""}
@@ -209,7 +155,7 @@ export default function TimeBasedChartTooltipContent(
               <span className={classes.colorIconReplacement} />
             )}
             <div className={classes.path}>{label ?? ""}</div>
-            <div className={cx(classes.value, { [classes.stale]: tooltip.ageSec != undefined })}>
+            <div className={cx(classes.value, tooltip.ageSec != undefined && classes.stale)}>
               {value}
               {tooltip.constantName != undefined ? ` (${tooltip.constantName})` : ""}
               {tooltip.ageSec != undefined ? ` · ${formatAge(tooltip.ageSec)}` : ""}

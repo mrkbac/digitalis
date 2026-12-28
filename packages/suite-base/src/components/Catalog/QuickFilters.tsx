@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Chip } from "@mui/material";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { Chip } from "@digitalis/suite-base/ui";
 
 import { filterRecordings } from "./search";
 import { CatalogRecording } from "./types";

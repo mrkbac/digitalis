@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { ReactElement, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   Alert,
   Autocomplete,
@@ -9,11 +13,7 @@ import {
   FormControlLabel,
   TextField,
   Typography,
-} from "@mui/material";
-import { ReactElement, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-
-import Stack from "@digitalis/suite-base/components/Stack";
+} from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import {

@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { IconButton, Slider, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,13 +14,20 @@ import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconB
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { PLAYBACK_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
-import { useStyles } from "@digitalis/suite-base/components/PlaybackSpeedControls.style";
+import classes from "@digitalis/suite-base/components/PlaybackSpeedControls.module.css";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import {
+  IconButton,
+  Slider,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { AddIcon, ExpandMoreIcon, RemoveIcon } from "@digitalis/theme/src/icons";
 
@@ -67,7 +73,6 @@ const configSpeedSelector = (state: LayoutState) =>
   state.selectedLayout?.data?.playbackConfig.speed;
 
 export default function PlaybackSpeedControls(): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("playbackSpeed");
   const [anchorEl, setAnchorEl] = useState<undefined | HTMLElement>(undefined);
   const open = Boolean(anchorEl);

@@ -5,25 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  Button,
-  Checkbox,
-  DialogActions,
-  DialogProps,
-  DialogTitle,
-  FormControlLabel,
-  IconButton,
-  Link,
-  Tab,
-  Tabs,
-  Typography,
-  useMediaQuery,
-} from "@mui/material";
+import cx from "clsx";
 import { lazy, MouseEvent, Suspense, SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import { useStyles } from "@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog.style";
+import classes from "@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog.module.css";
 import { APP_SETTINGS_ABOUT_ITEMS } from "@digitalis/suite-base/components/AppSettingsDialog/constants";
 import { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
@@ -38,6 +25,21 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import {
+  Button,
+  Checkbox,
+  DialogActions,
+  DialogProps,
+  DialogTitle,
+  FormControlLabel,
+  IconButton,
+  Link,
+  Tab,
+  Tabs,
+  Typography,
+  useMediaQuery,
+} from "@digitalis/suite-base/ui";
+import { useTheme } from "@digitalis/theme";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";
@@ -90,7 +92,7 @@ export function AppSettingsDialog(
     useAppConfigurationValue<boolean>(AppSetting.ENABLE_MEMORY_USE_INDICATOR);
   const [extensionSandboxEnabled = true, setExtensionSandboxEnabled] =
     useAppConfigurationValue<boolean>(AppSetting.EXTENSION_SANDBOX);
-  const { classes, cx, theme } = useStyles();
+  const theme = useTheme();
   const smUp = useMediaQuery(theme.breakpoints.up("sm"));
   const narrow = useNarrowWindow();
 
@@ -119,14 +121,13 @@ export function AppSettingsDialog(
           <CloseIcon />
         </IconButton>
       </DialogTitle>
-      <div className={cx(classes.layoutGrid, { [classes.narrowGrid]: narrow })}>
+      <div className={cx(classes.layoutGrid, narrow && classes.narrowGrid)}>
         <Tabs
           classes={{ indicator: classes.indicator }}
           value={activeTab}
           orientation={smUp ? "vertical" : "horizontal"}
           // A row of tabs wider than a phone scrolls instead of cutting the last ones off
           variant={smUp ? "standard" : "scrollable"}
-          scrollButtons={false}
           onChange={handleTabChange}
         >
           <Tab className={classes.tab} label={t("general")} value="general" />
@@ -138,9 +139,7 @@ export function AppSettingsDialog(
         </Tabs>
         <Stack direction="row" fullHeight overflowY="auto" style={{ scrollbarGutter: "stable" }}>
           <section
-            className={cx(classes.tabPanel, {
-              [classes.tabPanelActive]: activeTab === "general",
-            })}
+            className={cx(classes.tabPanel, activeTab === "general" && classes.tabPanelActive)}
           >
             <Stack gap={2}>
               <ColorSchemeSettings />
@@ -156,7 +155,7 @@ export function AppSettingsDialog(
           </section>
 
           <section
-            className={cx(classes.tabPanel, { [classes.tabPanelActive]: activeTab === "agent" })}
+            className={cx(classes.tabPanel, activeTab === "agent" && classes.tabPanelActive)}
           >
             {activeTab === "agent" && (
               <Suspense fallback={undefined}>
@@ -166,9 +165,7 @@ export function AppSettingsDialog(
           </section>
 
           <section
-            className={cx(classes.tabPanel, {
-              [classes.tabPanelActive]: activeTab === "extensions",
-            })}
+            className={cx(classes.tabPanel, activeTab === "extensions" && classes.tabPanelActive)}
           >
             <Stack gap={2}>
               <Suspense>
@@ -178,7 +175,7 @@ export function AppSettingsDialog(
           </section>
 
           <section
-            className={cx(classes.tabPanel, { [classes.tabPanelActive]: activeTab === "advanced" })}
+            className={cx(classes.tabPanel, activeTab === "advanced" && classes.tabPanelActive)}
           >
             <Stack gap={1}>
               <FormControlLabel
@@ -225,9 +222,7 @@ export function AppSettingsDialog(
           </section>
 
           <section
-            className={cx(classes.tabPanel, {
-              [classes.tabPanelActive]: activeTab === "changelog",
-            })}
+            className={cx(classes.tabPanel, activeTab === "changelog" && classes.tabPanelActive)}
           >
             {activeTab === "changelog" && (
               <Suspense>
@@ -237,7 +232,7 @@ export function AppSettingsDialog(
           </section>
 
           <section
-            className={cx(classes.tabPanel, { [classes.tabPanelActive]: activeTab === "about" })}
+            className={cx(classes.tabPanel, activeTab === "about" && classes.tabPanelActive)}
           >
             <Stack gap={2} alignItems="flex-start">
               <header>

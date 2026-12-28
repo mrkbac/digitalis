@@ -31,7 +31,7 @@ import { pushAll } from "@digitalis/den/collection";
 import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import { useStyles } from "@digitalis/suite-base/Workspace.style";
+import classes from "@digitalis/suite-base/Workspace.module.css";
 import { ClipPanels } from "@digitalis/suite-base/components/AgentChat/ClipPanels";
 import {
   useAgentStatus,
@@ -238,7 +238,6 @@ function BackToOpenScreen({ workspaceShown }: { workspaceShown: boolean }): null
 
 /** Keeps the active workspace mounted while applying file and protocol launch requests. */
 function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
-  const { classes } = useStyles();
   const containerRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);

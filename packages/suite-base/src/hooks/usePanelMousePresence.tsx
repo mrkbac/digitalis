@@ -5,10 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useMediaQuery } from "@mui/material";
 import { RefObject, useCallback, useEffect, useState } from "react";
 
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
+import { useMediaQuery } from "@digitalis/suite-base/ui";
 
 /**
  * Tracks the presence of the mouse in the parent panel.
@@ -18,7 +18,7 @@ import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoo
  * nothing hovers.
  */
 export function usePanelMousePresence(ref: RefObject<HTMLElement | null>): boolean {
-  const canHover = useMediaQuery("(hover: hover)", { noSsr: true, defaultMatches: true });
+  const canHover = useMediaQuery("(hover: hover)", { defaultMatches: true });
   const [present, setPresent] = useState(false);
 
   const listener = useCallback(

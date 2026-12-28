@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton, MenuItem } from "@mui/material";
 import { RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { IconButton, MenuItem } from "@digitalis/suite-base/ui";
 import { ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 /** The `[role=tab]` elements in `strip` that are cut off by its visible area. */

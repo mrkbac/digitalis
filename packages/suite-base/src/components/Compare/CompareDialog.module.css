@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  border: 1px dashed var(--divider);
+}
+
+.dragOver {
+  border-color: var(--primary);
+  background-color: var(--action-hover);
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  color: black;
+  font-weight: var(--weight-strong);
+  line-height: 28px;
+  text-align: center;
+}
+
+.sharedSwatch {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+
+.files {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}

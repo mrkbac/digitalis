@@ -10,16 +10,7 @@ import {
   draggable,
   dropTargetForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import {
-  Button,
-  Chip,
-  IconButton,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import cx from "clsx";
 import { TFunction } from "i18next";
 import { produce } from "immer";
 import * as _ from "lodash-es";
@@ -45,7 +36,7 @@ import {
 import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import { ContextInternal as MessagePipelineContextInternal } from "@digitalis/suite-base/components/MessagePipeline";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/NodeEditor.style";
+import classes from "@digitalis/suite-base/components/SettingsTreeEditor/NodeEditor.module.css";
 import {
   SETTINGS_CHILD_DRAG_TYPE,
   SETTINGS_NODE_DRAG_TYPE,
@@ -67,6 +58,17 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 import {
+  Button,
+  Chip,
+  IconButton,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
+import { useTheme } from "@digitalis/theme";
+import {
   CheckIcon,
   ChevronRightIcon,
   EditIcon,
@@ -82,22 +84,17 @@ import { FieldEditor } from "./FieldEditor";
 import { NodeActionsMenu } from "./NodeActionsMenu";
 import { VisibilityToggle } from "./VisibilityToggle";
 import { icons } from "./icons";
-import {
-  scrollSettingsRowIntoView,
-  useHighlightStyles,
-  useIsHighlighted,
-} from "./settingsHighlight";
+import { scrollSettingsRowIntoView, useIsHighlighted } from "./settingsHighlight";
+import highlight from "./settingsHighlight.module.css";
 import { buildTopicNameTree, TopicNameTreeEntry } from "./topicNameTree";
 import { filterTreeNodes, prepareSettingsNodes } from "./utils";
 
 function ExpansionArrow({ expanded }: Readonly<{ expanded: boolean }>): React.JSX.Element {
-  const { classes, cx } = useStyles();
-
   return (
     <div className={classes.iconWrapper}>
       <ChevronRightIcon
         fontSize="small"
-        className={cx(classes.chevron, { [classes.chevronOpen]: expanded })}
+        className={cx(classes.chevron, expanded && classes.chevronOpen)}
       />
     </div>
   );
@@ -224,8 +221,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     topicTree: false,
   });
   const { t } = useTranslation("settingsEditor");
-  const { classes, cx, theme } = useStyles();
-  const { classes: highlight } = useHighlightStyles();
+  const theme = useTheme();
   const highlighted = useIsHighlighted(props.path);
 
   const indent = props.indent ?? props.path.length;
@@ -819,8 +815,6 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     return <></>;
   }, [
     IconComponent,
-    classes.errorTooltip,
-    classes.statusIcon,
     props.settings?.error,
     props.settings?.warning,
     nodeColor,
@@ -847,14 +841,15 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
   return (
     <>
       <div
-        className={cx(classes.nodeHeader, {
-          [classes.focusedNode]: isFocused,
-          [highlight.highlighted]: highlighted,
-          [classes.nodeHeaderVisible]: visible && topicNamespace == undefined,
-          [classes.nodeHeaderDragging]: isDragging,
-          [classes.nodeHeaderDropBefore]: dropEdge === "before",
-          [classes.nodeHeaderDropAfter]: dropEdge === "after",
-        })}
+        className={cx(
+          classes.nodeHeader,
+          isFocused && classes.focusedNode,
+          highlighted && highlight.highlighted,
+          visible && topicNamespace == undefined && classes.nodeHeaderVisible,
+          isDragging && classes.nodeHeaderDragging,
+          dropEdge === "before" && classes.nodeHeaderDropBefore,
+          dropEdge === "after" && classes.nodeHeaderDropAfter,
+        )}
         ref={headerRef}
         style={{
           opacity: isDragging ? 0.5 : 1,
@@ -862,9 +857,10 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
         }}
       >
         <div
-          className={cx(classes.nodeHeaderToggle, {
-            [classes.nodeHeaderToggleHasProperties]: hasProperties,
-          })}
+          className={cx(
+            classes.nodeHeaderToggle,
+            hasProperties && classes.nodeHeaderToggleHasProperties,
+          )}
           style={{
             marginLeft: theme.spacing(0.75 + 2 * indent),
           }}

@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  /* Wide enough for a path even in a narrow floating legend */
+  min-width: 260px;
+  flex: auto;
+}

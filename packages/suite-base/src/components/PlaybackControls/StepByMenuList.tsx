@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ListItemIcon, ListItemText, ListSubheader, MenuItem } from "@mui/material";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
@@ -11,13 +9,11 @@ import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { ListItemIcon, ListItemText, ListSubheader, MenuItem } from "@digitalis/suite-base/ui";
 import { CheckIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./StepByMenuList.module.css";
 import type { StepSource } from "./useStepTopic";
-
-const useStyles = makeStyles()({
-  hint: { maxWidth: 320, whiteSpace: "normal" },
-});
 
 const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinnedStep;
 
@@ -31,7 +27,6 @@ export function StepByMenuList({
   source: StepSource;
   onClose: () => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("playbackStep");
   const setPinned = useTimelineInteractionState(selectSetPinned);
 

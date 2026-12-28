@@ -1,0 +1,493 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Alert {
+    display: flex;
+    padding: 4px 12px;
+    background-color: transparent;
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum", "calt" 0;
+    font-weight: var(--weight-regular);
+    font-size: var(--font-base);
+    line-height: 16px;
+    letter-spacing: 0;
+
+    --alert-color: var(--success);
+  }
+
+  .ui-Alert-error {
+    --alert-color: var(--error);
+  }
+
+  .ui-Alert-warning {
+    --alert-color: var(--warning);
+  }
+
+  .ui-Alert-info {
+    --alert-color: var(--info);
+  }
+
+  .ui-Alert-standard {
+    background-color: color-mix(in srgb, var(--alert-color) 12%, transparent);
+  }
+
+  .ui-Alert-outlined {
+    border: 1px solid var(--alert-color);
+    color: color-mix(in srgb, var(--alert-color) 45%, var(--text-primary));
+  }
+
+  .ui-Alert-icon {
+    display: flex;
+    margin-right: 12px;
+    padding: 7px 0;
+    color: var(--alert-color);
+    font-size: 22px;
+    opacity: 0.9;
+  }
+
+  .ui-Alert-message {
+    min-width: 0;
+    padding: 8px 0;
+    overflow: auto;
+    line-height: 1.5;
+  }
+
+  .ui-Alert-action {
+    display: flex;
+    align-items: flex-start;
+    margin-right: -8px;
+    margin-left: auto;
+    padding: 4px 0 0 16px;
+  }
+
+  .ui-AlertTitle {
+    margin-top: -2px;
+    font-weight: var(--weight-medium);
+  }
+
+  .ui-Chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    max-width: 100%;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    outline: 0;
+    background-color: var(--action-selected);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 0.6964rem;
+    line-height: 1.5;
+    text-decoration: none;
+    vertical-align: middle;
+    white-space: nowrap;
+    cursor: unset;
+    transition:
+      background-color var(--duration-base) var(--ease-in-out),
+      box-shadow var(--duration-base) var(--ease-in-out);
+
+    &.ui-disabled {
+      opacity: var(--action-disabled-opacity);
+      pointer-events: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+    }
+
+    --chip-color: var(--text-primary);
+    --chip-on-color: var(--text-primary);
+    --chip-hover: var(--action-selected);
+  }
+
+  .ui-Chip-primary {
+    --chip-color: var(--primary);
+    --chip-on-color: var(--primary-contrast-text);
+    --chip-hover: var(--primary-dark);
+  }
+
+  .ui-Chip-secondary {
+    --chip-color: var(--secondary);
+    --chip-on-color: var(--secondary-contrast-text);
+    --chip-hover: var(--secondary-dark);
+  }
+
+  .ui-Chip-error {
+    --chip-color: var(--error);
+    --chip-on-color: var(--error-contrast-text);
+    --chip-hover: var(--error-dark);
+  }
+
+  .ui-Chip-warning {
+    --chip-color: var(--warning);
+    --chip-on-color: var(--warning-contrast-text);
+    --chip-hover: var(--warning-dark);
+  }
+
+  .ui-Chip-info {
+    --chip-color: var(--info);
+    --chip-on-color: var(--info-contrast-text);
+    --chip-hover: var(--info-dark);
+  }
+
+  .ui-Chip-success {
+    --chip-color: var(--success);
+    --chip-on-color: var(--success-contrast-text);
+    --chip-hover: var(--success-dark);
+  }
+
+  .ui-Chip-filled:is(
+      .ui-Chip-primary,
+      .ui-Chip-secondary,
+      .ui-Chip-error,
+      .ui-Chip-warning,
+      .ui-Chip-info,
+      .ui-Chip-success
+    ) {
+    background-color: var(--chip-color);
+    color: var(--chip-on-color);
+  }
+
+  .ui-Chip-outlined {
+    border: 1px solid var(--divider);
+    background-color: transparent;
+    color: var(--chip-color);
+  }
+
+  .ui-Chip-clickable {
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &.ui-Chip-filled:hover {
+      background-color: var(--chip-hover);
+    }
+
+    &.ui-Chip-filled:not([class*="ui-Chip-primary"], .ui-Chip-error, .ui-Chip-warning):hover {
+      background-image: linear-gradient(var(--action-hover), var(--action-hover));
+    }
+
+    &.ui-Chip-outlined:hover {
+      background-color: var(--action-hover);
+    }
+  }
+
+  .ui-Chip-small {
+    height: 22px;
+  }
+
+  .ui-Chip-label {
+    padding-inline: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    .ui-Chip-outlined > & {
+      padding-inline: 11px;
+    }
+
+    .ui-Chip-small > & {
+      padding-inline: 8px;
+    }
+
+    .ui-Chip-small.ui-Chip-outlined > & {
+      padding-inline: 7px;
+    }
+  }
+
+  .ui-Chip-icon {
+    display: inline-flex;
+    margin: 0 -6px 0 5px;
+
+    .ui-Chip-small > & {
+      margin: 0 -4px 0 4px;
+
+      > .ui-SvgIcon-medium {
+        font-size: 18px;
+      }
+    }
+
+    .ui-Chip-small.ui-Chip-outlined > & {
+      margin-left: 2px;
+    }
+  }
+
+  .ui-Chip-deleteIcon {
+    display: inline-flex;
+    margin: 0 5px 0 -6px;
+    color: color-mix(in srgb, var(--text-primary) 26%, transparent);
+    font-size: 22px;
+    cursor: pointer;
+
+    > svg {
+      width: 1em;
+      height: 1em;
+      fill: currentcolor;
+    }
+
+    &:hover {
+      color: color-mix(in srgb, var(--text-primary) 40%, transparent);
+    }
+
+    .ui-Chip-small > & {
+      margin: 0 4px 0 -4px;
+      font-size: 16px;
+    }
+
+    .ui-Chip-small.ui-Chip-outlined > & {
+      margin-right: 3px;
+    }
+  }
+
+  .ui-Badge {
+    display: inline-flex;
+    position: relative;
+    flex-shrink: 0;
+    vertical-align: middle;
+  }
+
+  .ui-Badge-badge {
+    display: flex;
+    flex-flow: row wrap;
+    place-content: center;
+    align-items: center;
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 2px;
+    border-radius: 10px;
+    font-family: var(--font-sans);
+    font-weight: var(--weight-medium);
+    font-size: 0.6429rem;
+    line-height: 1;
+    transform: scale(1) translate(50%, -50%);
+    transform-origin: 100% 0%;
+    transition: transform var(--duration-base) var(--ease-in-out);
+
+    &.ui-Badge-dot {
+      min-width: 8px;
+      height: 8px;
+      padding: 0;
+      border-radius: 4px;
+    }
+
+    &.ui-Badge-invisible {
+      transform: scale(0) translate(50%, -50%);
+    }
+  }
+
+  .ui-Badge-primary {
+    background-color: var(--primary);
+    color: var(--primary-contrast-text);
+  }
+
+  .ui-Badge-secondary {
+    background-color: var(--secondary);
+    color: var(--secondary-contrast-text);
+  }
+
+  .ui-Badge-error {
+    background-color: var(--error);
+    color: var(--error-contrast-text);
+  }
+
+  .ui-Badge-warning {
+    background-color: var(--warning);
+    color: var(--warning-contrast-text);
+  }
+
+  .ui-Badge-info {
+    background-color: var(--info);
+    color: var(--info-contrast-text);
+  }
+
+  .ui-Badge-success {
+    background-color: var(--success);
+    color: var(--success-contrast-text);
+  }
+
+  .ui-Avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    background-color: var(--action-hover);
+    font-size: 1.0714rem;
+    line-height: 1;
+    user-select: none;
+  }
+
+  .ui-Avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    color: transparent;
+    text-align: center;
+    text-indent: 10000px;
+  }
+
+  .ui-Avatar-fallback {
+    width: 75%;
+    height: 75%;
+  }
+
+  .ui-CircularProgress {
+    display: inline-block;
+
+    > svg {
+      display: block;
+    }
+  }
+
+  .ui-CircularProgress-determinate {
+    transform: rotate(-90deg);
+
+    circle {
+      transition: stroke-dashoffset var(--duration-base) var(--ease-in-out);
+    }
+  }
+
+  .ui-CircularProgress-indeterminate {
+    animation: ui-turn 1.4s linear infinite;
+
+    circle {
+      stroke-dasharray: 80px, 200px;
+      stroke-dashoffset: 0;
+      animation: ui-dash 1.4s ease-in-out infinite;
+    }
+  }
+
+  .ui-LinearProgress {
+    display: block;
+    position: relative;
+    z-index: 0;
+    height: 4px;
+    overflow: hidden;
+    background-color: var(--divider);
+  }
+
+  .ui-LinearProgress-bar {
+    position: absolute;
+    inset: 0;
+    background-color: var(--primary);
+    transform-origin: left;
+    transition: transform 0.4s linear;
+
+    .ui-LinearProgress-indeterminate > & {
+      width: 40%;
+      animation: ui-slide 1.6s var(--ease-in-out) infinite;
+    }
+  }
+
+  .ui-Skeleton {
+    display: block;
+    height: auto;
+    border-radius: 6px / 10px;
+    background-color: color-mix(in srgb, var(--text-primary) 12%, transparent);
+    transform: scale(1, 0.6);
+    transform-origin: 0 55%;
+
+    &:empty::before {
+      content: "\00a0";
+    }
+  }
+
+  .ui-Skeleton-pulse {
+    animation: ui-pulse 2s ease-in-out 0.5s infinite;
+  }
+
+  .ui-Skeleton-wave {
+    position: relative;
+    overflow: hidden;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, var(--action-hover), transparent);
+      transform: translateX(-100%);
+      animation: ui-wave 2s linear 0.5s infinite;
+    }
+  }
+
+  .ui-Snackbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    right: 8px;
+    bottom: 24px;
+    left: 8px;
+    z-index: 1400;
+    pointer-events: none;
+
+    > * {
+      pointer-events: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-Skeleton,
+    .ui-Skeleton::after {
+      animation: none;
+    }
+  }
+}
+
+@keyframes ui-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ui-dash {
+  0% {
+    stroke-dasharray: 1px, 200px;
+    stroke-dashoffset: 0;
+  }
+
+  50% {
+    stroke-dasharray: 100px, 200px;
+    stroke-dashoffset: -15px;
+  }
+
+  100% {
+    stroke-dasharray: 1px, 200px;
+    stroke-dashoffset: -126px;
+  }
+}
+
+@keyframes ui-slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes ui-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes ui-wave {
+  50%,
+  100% {
+    transform: translateX(100%);
+  }
+}

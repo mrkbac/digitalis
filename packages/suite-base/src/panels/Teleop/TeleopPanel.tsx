@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 import { MessageDefinition } from "@foxglove/message-definition";
 import { ros1 } from "@foxglove/rosmsg-msgs-common";
-import { Button, Slider, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -55,6 +54,7 @@ import {
 } from "@digitalis/suite-base/panels/Teleop/types";
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Button, Slider, Typography } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
 import { GamepadIcon } from "@digitalis/theme/src/icons";

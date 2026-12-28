@@ -5,10 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { alpha } from "@mui/material";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import React from "react";
-import { makeStyles } from "tss-react/mui";
 
 import {
   EventsStore,
@@ -20,35 +19,7 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 
-const useStyles = makeStyles()(({ transitions, palette }) => ({
-  root: {
-    inset: 0,
-    pointerEvents: "none",
-    position: "absolute",
-    display: "flex",
-    alignItems: "center",
-  },
-  tick: {
-    transition: transitions.create("height", { duration: transitions.duration.shortest }),
-    backgroundBlendMode: "overlay",
-    backgroundColor: alpha(palette.info.main, 0.58),
-    position: "absolute",
-    height: 6,
-  },
-  tickHovered: {
-    transition: transitions.create("height", { duration: transitions.duration.shortest }),
-    backgroundColor: alpha(palette.info.main, 0.58),
-    border: `1px solid ${palette.info.main}`,
-    height: 12,
-  },
-  tickSelected: {
-    transition: transitions.create("height", {
-      duration: transitions.duration.shortest,
-    }),
-    backgroundColor: alpha(palette.info.main, 0.67),
-    height: 12,
-  },
-}));
+import classes from "./EventsOverlay.module.css";
 
 const selectEvents = (store: EventsStore) => store.events;
 const selectHoveredEvent = (store: TimelineInteractionStateStore) => store.hoveredEvent;
@@ -59,19 +30,19 @@ function EventTick({ event }: { event: TimelinePositionedEvent }): React.JSX.Ele
   const eventsAtHoverValue = useTimelineInteractionState(selectEventsAtHoverValue);
   const hoveredEvent = useTimelineInteractionState(selectHoveredEvent);
   const selectedEventId = useEvents(selectSelectedEventId);
-  const { classes, cx } = useStyles();
 
   const left = `calc(${_.clamp(event.startPosition, 0, 1) * 100}% - 1px)`;
   const right = `calc(100% - ${_.clamp(event.endPosition, 0, 1) * 100}% - 1px)`;
 
   return (
     <div
-      className={cx(classes.tick, {
-        [classes.tickHovered]: hoveredEvent
+      className={cx(
+        classes.tick,
+        (hoveredEvent
           ? event.event.id === hoveredEvent.event.id
-          : eventsAtHoverValue[event.event.id] != undefined,
-        [classes.tickSelected]: selectedEventId === event.event.id,
-      })}
+          : eventsAtHoverValue[event.event.id] != undefined) && classes.tickHovered,
+        selectedEventId === event.event.id && classes.tickSelected,
+      )}
       style={{ left, right }}
     />
   );
@@ -81,7 +52,6 @@ const MemoEventTick = React.memo(EventTick);
 
 export function EventsOverlay(): React.JSX.Element {
   const events = useEvents(selectEvents);
-  const { classes } = useStyles();
 
   return (
     <div className={classes.root}>

@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* The section title is uppercase; a login name is shown as written */
+.user {
+  letter-spacing: normal;
+  text-transform: none;
+}

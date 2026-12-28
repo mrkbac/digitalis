@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-SvgIcon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    font-size: var(--icon-large);
+    fill: currentcolor;
+    user-select: none;
+    transition: fill var(--duration-quick) var(--ease-in-out);
+  }
+
+  .ui-SvgIcon-small {
+    font-size: var(--icon-base);
+  }
+
+  .ui-SvgIcon-large {
+    font-size: var(--icon-hero);
+  }
+
+  .ui-SvgIcon-inherit {
+    font-size: inherit;
+  }
+
+  .ui-SvgIcon-action {
+    color: var(--action-active);
+  }
+
+  .ui-SvgIcon-disabled {
+    color: var(--action-disabled);
+  }
+
+  .ui-SvgIcon-primary {
+    color: var(--primary);
+  }
+
+  .ui-SvgIcon-secondary {
+    color: var(--secondary);
+  }
+
+  .ui-SvgIcon-error {
+    color: var(--error);
+  }
+
+  .ui-SvgIcon-warning {
+    color: var(--warning);
+  }
+
+  .ui-SvgIcon-info {
+    color: var(--info);
+  }
+
+  .ui-SvgIcon-success {
+    color: var(--success);
+  }
+}

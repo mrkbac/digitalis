@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.fatal {
+  color: var(--error);
+  font-weight: var(--weight-strong);
+}
+
+.error {
+  color: var(--error);
+}
+
+.warn {
+  color: var(--warning);
+}
+
+.info {
+  color: var(--info);
+}
+
+.debug {
+  color: var(--text-secondary);
+}

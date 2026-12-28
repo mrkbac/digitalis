@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/*
+ * With compact panels the controls appear when the panel is pointed at, selected or reached by
+ * keyboard; what tells a state (logs, a colored button) always shows.
+ */
+.controls {
+  @media (hover: hover) {
+    & button:global(.ui-IconButton) {
+      transition: opacity var(--duration-quick) ease;
+    }
+
+    [data-compact-panels] :global(.LichtblickPanelRoot-root):not(:hover, :focus-within, [data-selected]) &:not(:has([aria-expanded="true"])) button:global(.ui-IconButton):not(:has(:global(.ui-SvgIcon-primary), :global(.ui-SvgIcon-error), :global(.ui-SvgIcon-warning)), [data-has-state]) {
+      opacity: 0;
+    }
+  }
+}
+
+.logsBadge {
+  & :global(.ui-Badge-dot) {
+    min-width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+}

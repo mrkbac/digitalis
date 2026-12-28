@@ -1,0 +1,142 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  transition: transform var(--duration-quick) ease-in-out, opacity var(--duration-quick) ease-in-out;
+  cursor: auto;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0px 6px;
+  display: flex;
+  min-height: var(--panel-toolbar-height, 30px);
+  background-color: var(--background-strip);
+  width: 100%;
+  left: 0;
+  z-index: 1100;
+  /* A layer of its own, so that data changing below it every frame does not redraw its icons */
+  will-change: transform;
+  position: relative !important;
+  top: auto !important;
+
+  [data-compact-panels] & {
+    padding-block: 0;
+
+    /*
+     * Topic and path inputs in toolbars would otherwise keep the toolbar at full height.
+     * `!important` beats the Autocomplete's own size rules, whatever their specificity.
+     */
+    & :global(.ui-InputBase) {
+      padding-block: 2px !important;
+    }
+  }
+
+  /* Every toolbar in such a container floats over its panel and shows while it's hovered. */
+  [data-floating-toolbars] & {
+    position: absolute !important;
+    top: 0 !important;
+    opacity: 0;
+  }
+
+  [data-floating-toolbars] :global(.LichtblickPanelRoot-root):hover:not(:has(:global(.LichtblickPanelRoot-root):hover)) &:not(:global(.LichtblickPanelRoot-root):hover:not(:has(:global(.LichtblickPanelRoot-root):hover)) :global(.LichtblickPanelRoot-root) *),
+  [data-floating-toolbars] &:focus-within {
+    opacity: 1;
+  }
+}
+
+/* In compact mode a toolbar with only a title floats over the panel and shows while it's hovered. */
+.floating {
+  [data-compact-panels] & {
+    position: absolute !important;
+    top: 0 !important;
+    opacity: 0;
+    transition: opacity var(--duration-quick) ease-in-out;
+  }
+
+  /*
+   * Only the hovered panel's own toolbar: pointing at a Tab panel's strip shows none of the
+   * toolbars of the panels in its tabs.
+   */
+  [data-compact-panels] :global(.LichtblickPanelRoot-root):hover:not(:has(:global(.LichtblickPanelRoot-root):hover)) &:not(:global(.LichtblickPanelRoot-root):hover:not(:has(:global(.LichtblickPanelRoot-root):hover)) :global(.LichtblickPanelRoot-root) *),
+  [data-compact-panels] &:focus-within {
+    opacity: 1;
+  }
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  /* Like the toolbar: content sits next to the controls, but when it overflows its start stays. */
+  justify-content: safe flex-end;
+}
+
+/*
+ * What the panel is: its icon and title. An input that picks what it shows stands beside it.
+ * No tab shape: tabs are for what can be switched (sidebars, the Tab panel).
+ */
+.name {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 16px;
+  padding-left: 4px;
+  color: var(--text-secondary);
+
+  :global(.LichtblickPanelRoot-root)[data-selected] &:not(:global(.LichtblickPanelRoot-root)[data-selected] :global(.LichtblickPanelRoot-root) *) {
+    color: var(--text-primary);
+
+    & :global(.PanelToolbar-icon) {
+      color: var(--primary);
+    }
+  }
+}
+
+.iconOnly {
+  flex: none;
+}
+
+.title {
+  font-weight: var(--weight-medium);
+  min-width: 0;
+}
+
+.spacer {
+  flex: auto;
+}
+
+/* The panel's icon turns into the grip under the pointer, in the same place. */
+.grip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  align-self: stretch;
+  font-size: 16px;
+
+  & > * {
+    transition: opacity var(--duration-quick) ease;
+  }
+}
+
+.draggable {
+  cursor: grab;
+
+  & > :global(.PanelToolbar-grip):not(:only-child) {
+    position: absolute;
+    opacity: 0;
+  }
+
+  header:hover & > :global(.PanelToolbar-grip) {
+    opacity: 1;
+  }
+
+  header:hover & > :global(.PanelToolbar-icon) {
+    opacity: 0;
+  }
+}

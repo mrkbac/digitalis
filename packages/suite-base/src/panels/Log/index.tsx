@@ -15,7 +15,6 @@
 //   You may not use this file except in compliance with the License.
 
 import { add as addTimes, fromSec, subtract as subtractTimes, toSec } from "@foxglove/rostime";
-import { Alert, Button, Divider, LinearProgress } from "@mui/material";
 import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useSnackbar } from "notistack";
@@ -52,6 +51,7 @@ import { FilterTagInput } from "@digitalis/suite-base/panels/Log/FilterTagInput"
 import formatMessage from "@digitalis/suite-base/panels/Log/formatMessages";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { Alert, Button, Divider, LinearProgress } from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 
 import LogList, { LogListApi, LogListProps } from "./LogList";

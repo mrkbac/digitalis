@@ -1,30 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton, Typography } from "@mui/material";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
-import { NARROW_FULL_SCREEN_PAPER } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { IconButton, Typography } from "@digitalis/suite-base/ui";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()((theme) => ({
-  paper: NARROW_FULL_SCREEN_PAPER,
-  header: {
-    display: "flex",
-    alignItems: "center",
-    padding: theme.spacing(1, 1, 0, 2),
-  },
-  title: { flex: 1 },
-  body: {
-    flex: 1,
-    minHeight: 0,
-    overflowY: "auto",
-    // Finger-sized rows, tall enough for the description under the title
-    ".MuiListItemButton-root": { minHeight: 44, height: "auto", cursor: "pointer" },
-  },
-}));
+import classes from "./PanelCatalogDialog.module.css";
 
 /** The panel catalog as a full-screen page: a narrow window's popovers have no room for it. */
 export function PanelCatalogDialog({
@@ -38,7 +21,6 @@ export function PanelCatalogDialog({
   onClose: () => void;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const titleId = useId();
   return (

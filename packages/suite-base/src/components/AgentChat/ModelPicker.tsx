@@ -1,26 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { ReactElement, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   Autocomplete,
   Chip,
   IconButton,
   Link,
   ListSubheader,
-  Paper,
-  PaperProps,
-  Popper,
-  PopperProps,
   TextField,
   Tooltip,
   Typography,
-} from "@mui/material";
-import { ReactElement, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
-
-import Stack from "@digitalis/suite-base/components/Stack";
+} from "@digitalis/suite-base/ui";
 import { EditIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./ModelPicker.module.css";
 import { Endpoint } from "./endpoints";
 import { formatContext, formatPrice, ModelInfo, recommendedModels } from "./models";
 import { CREDITS_URL } from "./openrouter";
@@ -33,29 +29,6 @@ const optionId = (option: Option) =>
 
 /** Narrow the list: each filter keeps only the models that have it. */
 type Filters = { free: boolean; zdr: boolean; vision: boolean };
-
-const useStyles = makeStyles()((theme) => ({
-  input: { minWidth: 0, flex: 1 },
-  popper: { width: "min(440px, 90vw) !important" },
-  row: { width: "100%", minWidth: 0 },
-  name: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  meta: { color: theme.palette.text.secondary, whiteSpace: "nowrap" },
-  subtle: {
-    color: theme.palette.text.secondary,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  free: { color: theme.palette.success.main, whiteSpace: "nowrap" },
-  header: { lineHeight: 2.5 },
-  group: { padding: 0 },
-  filters: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(1, 1, 0.5),
-  },
-}));
 
 /**
  * Pick from hundreds of OpenRouter models without wading through them: the user's own servers and
@@ -90,7 +63,6 @@ export function ModelPicker({
   onToggleZdr: () => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes } = useStyles();
   const [free, setFree] = useState(false);
   const [vision, setVision] = useState(false);
   const filters: Filters = { free, zdr: zdrOnly, vision };
@@ -182,36 +154,28 @@ export function ModelPicker({
         }
       }}
       noOptionsText={t("noModelsMatch")}
-      slots={{
-        popper: (props: PopperProps) => (
-          <Popper {...props} className={classes.popper} placement="bottom-start" />
-        ),
-        paper: ({ children, ...props }: PaperProps) => (
-          <Paper {...props}>
-            {/* Mouse down would blur the search field and close the list. */}
-            <div
-              className={classes.filters}
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
-            >
-              {chips.map(({ key, label, tooltip, toggle }) => (
-                <Tooltip key={key} title={tooltip}>
-                  <Chip
-                    size="small"
-                    label={label}
-                    color={filters[key] ? "primary" : "default"}
-                    variant={filters[key] ? "filled" : "outlined"}
-                    aria-pressed={filters[key]}
-                    onClick={toggle}
-                  />
-                </Tooltip>
-              ))}
-            </div>
-            {children}
-          </Paper>
-        ),
-      }}
+      popperClassName={classes.popper}
+      listHeader={
+        <div
+          className={classes.filters}
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+        >
+          {chips.map(({ key, label, tooltip, toggle }) => (
+            <Tooltip key={key} title={tooltip}>
+              <Chip
+                size="small"
+                label={label}
+                color={filters[key] ? "primary" : "default"}
+                variant={filters[key] ? "filled" : "outlined"}
+                aria-pressed={filters[key]}
+                onClick={toggle}
+              />
+            </Tooltip>
+          ))}
+        </div>
+      }
       renderGroup={(params) => (
         <li key={params.key}>
           <ListSubheader className={classes.header}>

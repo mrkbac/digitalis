@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { IconButton, Paper, Typography } from "@mui/material";
+import cx from "clsx";
 import { ReactElement, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import {
   MessagePipelineContext,
@@ -15,10 +14,12 @@ import {
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { IconButton, Paper, Typography } from "@digitalis/suite-base/ui";
 import { getPanelTypeFromId, PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
-import { iconSize } from "@digitalis/theme";
 import { CloseIcon, LayoutIcon, TopicIcon } from "@digitalis/theme/src/icons";
+
+import classes from "./Suggestions.module.css";
 
 /** Rows shown at once; typing narrows them down. */
 const LIMIT = 8;
@@ -144,42 +145,6 @@ export function useSuggestions(
   );
 }
 
-const useStyles = makeStyles()((theme) => ({
-  list: {
-    position: "absolute",
-    left: theme.spacing(1),
-    right: theme.spacing(1),
-    bottom: "100%",
-    marginBottom: theme.spacing(-0.5),
-    zIndex: theme.zIndex.modal,
-    maxHeight: 280,
-    overflowY: "auto",
-    padding: theme.spacing(0.5, 0),
-  },
-  heading: { padding: theme.spacing(0.5, 1.5), display: "block" },
-  row: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(1),
-    minHeight: 30,
-    padding: theme.spacing(0.25, 0.5, 0.25, 1.5),
-    cursor: "pointer",
-    fontSize: theme.typography.body2.fontSize,
-  },
-  deleteIcon: { fontSize: iconSize.small },
-  kindIcon: { fontSize: iconSize.base, color: theme.palette.text.secondary, flex: "none" },
-  active: { backgroundColor: theme.palette.action.selected },
-  label: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 1 },
-  detail: {
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.caption.fontSize,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    flex: 1,
-  },
-}));
-
 /** The list above the box: the caret keys move through it, and a click or Enter picks a row. */
 export function SuggestionList({
   id,
@@ -198,7 +163,6 @@ export function SuggestionList({
   onDelete: (item: Suggestion) => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes, cx } = useStyles();
   return (
     <Paper elevation={8} className={classes.list}>
       <Typography variant="caption" color="text.secondary" className={classes.heading}>
@@ -211,7 +175,7 @@ export function SuggestionList({
             id={`${id}-${i}`}
             role="option"
             aria-selected={i === active}
-            className={cx(classes.row, { [classes.active]: i === active })}
+            className={cx(classes.row, i === active && classes.active)}
             // Keep the focus in the box.
             onMouseDown={(event) => {
               event.preventDefault();

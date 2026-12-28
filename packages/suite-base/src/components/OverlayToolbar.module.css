@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+
+  /* A dark surface over a dark canvas has no shadow to tell it apart; outline it instead. */
+  :global(:where([data-color-mode="dark"])) & {
+    border: 1px solid var(--divider);
+  }
+
+  & :global(.ui-IconButton) {
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+
+    &[aria-pressed=true]:not(:global(.ui-disabled)) {
+      color: var(--primary);
+      background-color: color-mix(in srgb, var(--primary) 16%, transparent);
+
+      :global(:where([data-color-mode="light"])) & {
+        background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+      }
+
+      &:hover {
+        background-color: color-mix(in srgb, var(--primary) 24%, transparent);
+
+        :global(:where([data-color-mode="light"])) & {
+          background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+        }
+      }
+    }
+  }
+}
+
+.popup {
+  flex-direction: row;
+  margin-left: -4px;
+}

@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { fromNanoSec, Time, toNanoSec } from "@foxglove/rostime";
-import { Button } from "@mui/material";
 import * as _ from "lodash-es";
 import React, {
   useCallback,
@@ -45,6 +44,7 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/constants";
 import { SELECTED_ID_VARIABLE } from "@digitalis/suite-base/panels/ThreeDeeRender/settings";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Button } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
@@ -56,7 +56,7 @@ import { RendererContext, useRendererEvent, useRendererProperty } from "./Render
 import { RendererOverlay } from "./RendererOverlay";
 import { onlyLastByTopicMessage } from "./SceneExtension";
 import type { SharedMap } from "./SharedMap";
-import { useStyles } from "./ThreeDeeRender.style";
+import classes from "./ThreeDeeRender.module.css";
 import { CameraState, DEFAULT_CAMERA_STATE } from "./camera";
 import { prepareCameraModels } from "./prepareCameraModels";
 import {
@@ -131,7 +131,6 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     unstable_setMessagePathDropConfig: setMessagePathDropConfig,
     unstable_setAlert: setPanelAlert,
   } = context;
-  const { classes } = useStyles();
   const { t, i18n } = useTranslation("threeDee");
 
   // Load and save the persisted panel configuration

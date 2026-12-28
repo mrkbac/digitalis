@@ -28,13 +28,13 @@ vi.mock("@digitalis/suite-base/components/CopyButton", async (importOriginal) =>
 });
 
 const textFieldRenders = vi.hoisted(() => ({ count: 0 }));
-vi.mock("@mui/material", async (importOriginal) => {
-  const material = await importOriginal<typeof import("@mui/material")>();
+vi.mock("@digitalis/suite-base/ui", async (importOriginal) => {
+  const ui = await importOriginal<typeof import("@digitalis/suite-base/ui")>();
   return {
-    ...material,
-    TextField: (props: Parameters<typeof material.TextField>[0]) => {
+    ...ui,
+    TextField: (props: Parameters<typeof ui.TextField>[0]) => {
       textFieldRenders.count++;
-      return <material.TextField {...props} />;
+      return <ui.TextField {...props} />;
     },
   };
 });

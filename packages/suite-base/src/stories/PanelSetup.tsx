@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { useTheme } from "@mui/material";
 import { TFunction } from "i18next";
 import { ComponentProps, ReactNode, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -65,6 +64,7 @@ import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { SavedProps, UserScripts } from "@digitalis/suite-base/types/panels";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
+import { useTheme } from "@digitalis/theme";
 
 function noop() {}
 

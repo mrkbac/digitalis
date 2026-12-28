@@ -5,6 +5,7 @@
 
 import "@testing-library/jest-dom/vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
@@ -48,17 +49,17 @@ describe("LiveHistorySettings component", () => {
     liveHistorySettings.getState().setMaxMiB(128);
   });
 
-  it("shows and changes the saved history length and memory limit", () => {
+  it("shows and changes the saved history length and memory limit", async () => {
     render(<LiveHistorySettings />);
     expect(screen.getByText("30 s")).toBeInTheDocument();
     expect(screen.getByText("128 MiB")).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getAllByRole("combobox")[0]!);
-    fireEvent.click(screen.getByRole("option", { name: "5 min" }));
+    await userEvent.click(await screen.findByRole("option", { name: "5 min" }));
     expect(liveHistorySettings.getState().windowSec).toBe(300);
 
     fireEvent.mouseDown(screen.getAllByRole("combobox")[1]!);
-    fireEvent.click(screen.getByRole("option", { name: "1 GiB" }));
+    await userEvent.click(await screen.findByRole("option", { name: "1 GiB" }));
     expect(liveHistorySettings.getState().maxMiB).toBe(1024);
   });
 });

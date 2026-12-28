@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* The text is drawn by the overlay; the caret and the selection stay the input's own */
+.input {
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--text-primary);
+
+  &::selection {
+    -webkit-text-fill-color: transparent;
+    background-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  }
+}
+
+/*
+ * Has the input's class too, for the same padding, font and text overflow. It is laid out after the input, which
+ * fills the row, and pulled back over it.
+ */
+.overlay {
+  &&&& {
+    box-sizing: border-box;
+    display: block;
+    flex: none;
+    width: 100%;
+    height: auto;
+    margin-left: -100%;
+    line-height: 1.4375em;
+    overflow: hidden;
+    white-space: pre;
+    pointer-events: none;
+    user-select: none;
+    opacity: 1;
+  }
+
+  /* While editing the input scrolls to the caret instead of ending in an ellipsis */
+  input:focus + &&&& {
+    text-overflow: clip;
+  }
+}

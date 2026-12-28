@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { ReactElement, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import {
   Autocomplete,
   Button,
@@ -17,14 +23,7 @@ import {
   TextField,
   Tooltip,
   Typography,
-} from "@mui/material";
-import { ReactElement, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
-
-import Stack from "@digitalis/suite-base/components/Stack";
-import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
-import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+} from "@digitalis/suite-base/ui";
 import {
   AddIcon,
   ArrowDownIcon,
@@ -34,6 +33,7 @@ import {
   SettingsIcon,
 } from "@digitalis/theme/src/icons";
 
+import classes from "./AgentSettings.module.css";
 import { ALWAYS_LABELS, alwaysAllowedTools } from "./Approval";
 import { EndpointEditor } from "./EndpointEditor";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
@@ -61,22 +61,6 @@ const PRESETS = [
   "presetTables",
   "presetBeginner",
 ] as const;
-
-/** Room for the three buttons on the right of a question. */
-const ACTIONS_WIDTH = 96;
-
-const useStyles = makeStyles()((theme) => ({
-  list: {
-    alignSelf: "stretch",
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-  },
-  row: {
-    "&:not(:last-of-type)": { borderBottom: `1px solid ${theme.palette.divider}` },
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-  },
-  questionText: { paddingRight: ACTIONS_WIDTH },
-}));
 
 /** The instructions to send, or undefined when there are none */
 export function useAgentInstructions(): string | undefined {
@@ -231,7 +215,6 @@ function AnswerSettings(): ReactElement {
 /** The user's own servers: add, change and remove them */
 function ServerSettings(): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes } = useStyles();
   const [endpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
   /** The server form, open on a server or on a new one ("new") */
@@ -338,7 +321,6 @@ function OpenRouterSettings(): ReactElement {
 /** The questions saved from the chat, offered in every new chat: reorder or remove them */
 function SavedQuestions(): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes } = useStyles();
   const [promptsJson, setPromptsJson] = useAppConfigurationValue<string>(PROMPTS_SETTING);
   const prompts = useMemo(() => parseStringList(promptsJson), [promptsJson]);
   const save = (next: string[]) => void setPromptsJson(JSON.stringify(next));
@@ -405,7 +387,6 @@ function SavedQuestions(): ReactElement {
 /** Tools the user chose "Always allow" for on the approval card: ask again for each */
 function AlwaysAllowed(): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes } = useStyles();
   const [json, setJson] = useAppConfigurationValue<string>(ALWAYS_ALLOW_SETTING);
   const allowed = useMemo(() => alwaysAllowedTools(json), [json]);
   return (

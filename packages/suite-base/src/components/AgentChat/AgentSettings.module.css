@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.list {
+  align-self: stretch;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-control);
+}
+
+.row {
+  &:not(:last-of-type) {
+    border-bottom: 1px solid var(--divider);
+  }
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+}
+
+.questionText {
+  padding-right: 96px;
+}

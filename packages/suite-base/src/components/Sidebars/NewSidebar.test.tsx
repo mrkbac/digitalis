@@ -267,6 +267,6 @@ describe("NewSidebar", () => {
       />,
     );
     expect(screen.getByRole("tab", { name: "Agent, working" })).toBeTruthy();
-    expect(document.querySelector(".MuiBadge-dot")).not.toBeNull();
+    expect(document.querySelector(".ui-Badge-dot")).not.toBeNull();
   });
 });

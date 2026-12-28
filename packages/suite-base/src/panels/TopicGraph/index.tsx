@@ -14,10 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { FormControlLabel, IconButton, Radio, RadioGroup, Tooltip, useTheme } from "@mui/material";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import ExpandingToolbar from "@digitalis/suite-base/components/ExpandingToolbar";
@@ -29,37 +27,21 @@ import {
   type PanelContextMenuItem,
 } from "@digitalis/suite-base/components/PanelContextMenu";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
-import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   type PanelMenuItem,
   toContextMenuItems,
   usePanelMenuItems,
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
+import { FormControlLabel, IconButton, Radio, RadioGroup, Tooltip } from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { measureTextWidth } from "@digitalis/suite-base/util/measureTextWidth";
+import { useTheme } from "@digitalis/theme";
 
 import Graph, { GraphMutation, LABEL_MAX_WIDTH, TOPIC_MAX_WIDTH } from "./Graph";
 import { TOPIC_GRAPH_BUTTONS } from "./buttons";
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    position: "absolute",
-    top: `calc(${PANEL_TOOLBAR_HEIGHT} + ${theme.spacing(1)})`,
-    right: theme.spacing(1),
-    zIndex: 101,
-    gap: theme.spacing(1),
-    // allow mouse events to pass through the empty space in this container element
-    pointerEvents: "none",
-  },
-  toolbarContent: {
-    padding: theme.spacing(1),
-  },
-}));
+import classes from "./index.module.css";
 
 export type TopicVisibility =
   | "all"
@@ -82,7 +64,7 @@ const topicVisibilityToLabelMap: Record<TopicVisibility, string> = {
 
 /** Displays publisher/subscriber relationships with floating graph and visibility controls. */
 function TopicGraph() {
-  const { classes, theme } = useStyles();
+  const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
 
   const publishedTopics = useMessagePipeline(

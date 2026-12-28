@@ -15,9 +15,7 @@
 //   You may not use this file except in compliance with the License.
 
 import { subtract as subtractTimes, toSec } from "@foxglove/rostime";
-import { Typography } from "@mui/material";
 import React, { ReactElement, useContext, useEffect, useReducer, useRef } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { formatByteSize } from "@digitalis/den/format";
 import { Immutable } from "@digitalis/suite";
@@ -37,7 +35,9 @@ import {
   Progress,
   SubscribePayload,
 } from "@digitalis/suite-base/players/types";
-import { fontWeight } from "@digitalis/theme";
+import { Typography } from "@digitalis/suite-base/ui";
+
+import classes from "./index.module.css";
 
 const TIME_RANGE_MS = 10_000;
 const TICK_MS = 250;
@@ -271,45 +271,7 @@ function usePerformanceStats(): Stats {
   return stats.current;
 }
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    flex: "auto",
-    overflowY: "auto",
-    padding: theme.spacing(1, 1.5, 2),
-    fontVariantNumeric: "tabular-nums",
-  },
-  section: {
-    marginTop: theme.spacing(2),
-    "&:first-of-type": { marginTop: theme.spacing(0.5) },
-  },
-  header: {
-    fontWeight: fontWeight.strong,
-    letterSpacing: "0.06em",
-    color: theme.palette.text.secondary,
-    marginBottom: theme.spacing(0.5),
-  },
-  row: {
-    display: "flex",
-    alignItems: "baseline",
-    gap: theme.spacing(1),
-    minHeight: 22,
-  },
-  label: {
-    flex: "auto",
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  value: { flex: "none", textAlign: "right", minWidth: 80 },
-  muted: { color: theme.palette.text.secondary },
-  chartRow: { display: "flex", alignItems: "center", gap: theme.spacing(1.5) },
-  chart: { flex: "auto", minWidth: 0 },
-  chartValue: { flex: "none", textAlign: "right", width: 104 },
-}));
-
 function Section(props: { title: string; children: React.ReactNode }): ReactElement {
-  const { classes } = useStyles();
   return (
     <div className={classes.section}>
       <Typography variant="overline" component="div" className={classes.header}>
@@ -321,7 +283,6 @@ function Section(props: { title: string; children: React.ReactNode }): ReactElem
 }
 
 function Row(props: { label: React.ReactNode; values: React.ReactNode[] }): ReactElement {
-  const { classes } = useStyles();
   return (
     <div className={classes.row}>
       <Typography variant="body2" className={classes.label}>
@@ -342,7 +303,6 @@ function ChartRow(props: {
   maximum: number;
   format: (value: number) => string;
 }): ReactElement {
-  const { classes } = useStyles();
   const { points, format } = props;
   // A series that stopped (e.g. speed while paused) shows no current value.
   const lastPoint = points.at(-1);
@@ -376,7 +336,6 @@ function ChartRow(props: {
 const DASH = "—";
 
 function PlaybackPerformance(): ReactElement {
-  const { classes } = useStyles();
   const stats = usePerformanceStats();
   const { series, heap, pageBytes, progress } = stats;
 

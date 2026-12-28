@@ -1,0 +1,181 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.clearIndicator {
+  margin-right: -2px;
+  opacity: 0.38;
+
+  &:hover {
+    background: transparent;
+    opacity: 1;
+  }
+}
+
+.selectMenu {
+  max-width: calc(100vw - 32px);
+}
+
+.selectSearch {
+  /* The top of the menu rather than a box in it, as in the command palette */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -4px -4px 4px;
+  padding: 4px 12px;
+  line-height: normal;
+  letter-spacing: normal;
+  border-bottom: 1px solid var(--divider);
+  background-color: var(--background-menu);
+
+  /* Takes the width of the options rather than widening the menu */
+  & input {
+    width: 0;
+    flex: auto;
+  }
+}
+
+/* Topic names are long: wrap them instead of cutting them off on a narrow screen */
+.selectOption {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The field scrolls to the end of a long topic, so an ellipsis there would hide that end */
+.topicField {
+  & :global(.ui-Autocomplete-input) {
+    text-overflow: clip;
+  }
+}
+
+.topicOption {
+  gap: 8px;
+}
+
+.topicThumbnail {
+  flex: none;
+  width: 48px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  background-color: var(--action-hover);
+}
+
+.topicRate {
+  flex: none;
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+  font-feature-settings: 'tnum';
+}
+
+.topicPopper {
+  max-width: min(36rem, calc(100vw - 16px));
+}
+
+.caption {
+  grid-column: 2 / span 1;
+  margin-right: 4px;
+}
+
+.error {
+}
+
+.warning {
+}
+
+.fieldLabel {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+
+  /* A phone has no hover to show the rest in a tooltip: wrap instead */
+  @media (max-width:599.95px) {
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-align: end;
+  }
+}
+
+/* A label with help: hover, focus or a tap shows it */
+.fieldLabelHelp {
+  min-width: 0;
+  flex: auto;
+  display: flex;
+  justify-content: flex-end;
+  cursor: help;
+  border-radius: var(--radius-control);
+
+  &:focus-visible {
+    outline: 1px solid var(--primary);
+  }
+}
+
+.statusIcon {
+  display: inline-flex;
+  cursor: help;
+}
+
+.fieldWrapper {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  margin-right: 4px;
+
+  /* The slider's value label sits above the thumb and would be clipped. */
+  &:has(:global(.ui-Slider)) {
+    overflow: visible;
+  }
+
+  &.error :global(.ui-InputBase),
+  & :global(.ui-InputBase).error {
+    outline: 1px var(--error) solid;
+    outline-offset: -1px;
+  }
+
+  &.warning :global(.ui-InputBase),
+  & :global(.ui-InputBase).warning {
+    outline: 1px var(--warning) solid;
+    outline-offset: -1px;
+  }
+}
+
+.multiLabelWrapper {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 4px;
+  height: 100%;
+  width: 100%;
+  align-items: center;
+  text-align: end;
+}
+
+.styledToggleButtonGroup {
+  background-color: var(--action-hover);
+  gap: 2px;
+  overflow-x: auto;
+
+  & :global(.ui-ToggleButton) {
+    border-radius: var(--radius-control);
+    line-height: 1.75;
+  }
+}
+
+.slider {
+  color: var(--secondary);
+  top: 2px;
+  width: calc(100% - 30px);
+  left: 10px;
+
+  & :global(.ui-Slider-rail) {
+    height: 3px;
+  }
+
+  & :global(.ui-Slider-thumb) {
+    box-shadow: none;
+  }
+}

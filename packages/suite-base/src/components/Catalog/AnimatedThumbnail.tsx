@@ -1,29 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
+import classes from "./AnimatedThumbnail.module.css";
 import { readCachedPreview } from "./indexFolder";
 import { PREVIEW_FPS, PreviewFrame } from "./preview";
 import { CatalogRecording } from "./types";
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    overflow: "hidden",
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.action.hover,
-  },
-  scrub: {
-    cursor: "ew-resize",
-  },
-  image: {
-    display: "block",
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-  },
-}));
 
 // Clips shown in several places at once (a row and its popover) are read once. The most recently
 // shown clips are kept so scrolling back doesn't read them again. Each is up to ~120 JPEG frames
@@ -68,7 +52,6 @@ export function AnimatedThumbnail({
   className,
   scrub = false,
 }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [frames, setFrames] = useState<PreviewFrame[]>();
@@ -116,7 +99,7 @@ export function AnimatedThumbnail({
   return (
     <div
       ref={ref}
-      className={cx(classes.root, { [classes.scrub]: scrub && frames != undefined }, className)}
+      className={cx(classes.root, scrub && frames != undefined && classes.scrub, className)}
       onMouseMove={
         scrub && frames && frames.length > 0
           ? (event) => {

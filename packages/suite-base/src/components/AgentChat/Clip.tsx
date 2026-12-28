@@ -1,23 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button } from "@mui/material";
 import { ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Button } from "@digitalis/suite-base/ui";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { DownloadIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()((theme) => ({
-  video: {
-    display: "block",
-    maxWidth: "100%",
-    maxHeight: 320,
-    borderRadius: theme.shape.borderRadius,
-    border: `1px solid ${theme.palette.divider}`,
-  },
-}));
+import classes from "./Clip.module.css";
 
 /** A recorded clip: loops like a GIF, and downloads as a video to share. */
 export function Clip({
@@ -27,7 +18,6 @@ export function Clip({
   video: Blob;
   downloadLabel?: string;
 }): ReactElement {
-  const { classes } = useStyles();
   const { t } = useTranslation("agentChat");
   const [url, setUrl] = useState<string>();
   useEffect(() => {

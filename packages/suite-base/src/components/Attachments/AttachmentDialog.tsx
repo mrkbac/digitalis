@@ -1,14 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import {
-  Button,
-  CircularProgress,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Typography,
-} from "@mui/material";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,9 +9,17 @@ import { useAsync } from "@digitalis/hooks";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import type { ExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
+import {
+  Button,
+  CircularProgress,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 
-import { useStyles } from "./AttachmentDialog.style";
+import classes from "./AttachmentDialog.module.css";
 import { AttachmentInfo, attachmentData, formatText, hexDump, previewKind } from "./attachments";
 import { HEX_PREVIEW_BYTES, TEXT_PREVIEW_BYTES } from "./constants";
 import { AttachmentDialogProps, Preview, PreviewKind } from "./types";
@@ -68,7 +68,6 @@ async function loadPreview(
 }
 
 function ObjectUrlPreview({ kind, data }: { kind: PreviewKind; data: Blob }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("attachments");
   const [url, setUrl] = useState<string>();
   useEffect(() => {
@@ -107,7 +106,6 @@ export function AttachmentDialog({
   offset,
   onClose,
 }: AttachmentDialogProps): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("attachments");
   const [signal, setSignal] = useState<AbortSignal>();
   useEffect(() => {

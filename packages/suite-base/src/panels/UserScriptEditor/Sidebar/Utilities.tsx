@@ -5,11 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { List, ListItem, ListItemButton, ListItemText } from "@mui/material";
-
 import Stack from "@digitalis/suite-base/components/Stack";
 import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
 import { getUserScriptProjectConfig } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
+import { List, ListItem, ListItemButton, ListItemText } from "@digitalis/suite-base/ui";
 
 import { SidebarHeader } from "./SidebarHeader";
 

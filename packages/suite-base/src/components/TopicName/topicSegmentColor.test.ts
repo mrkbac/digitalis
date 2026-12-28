@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { createMuiTheme } from "@digitalis/theme";
+import { themes } from "@digitalis/theme";
 
 import { TOPIC_SEGMENT_COLORS, topicSegmentColor } from "./topicSegmentColor";
 
@@ -22,7 +22,7 @@ describe("TOPIC_SEGMENT_COLORS", () => {
   it.each(["dark", "light"] as const)(
     "keeps 4.5:1 contrast on every %s surface a topic name sits on",
     (mode) => {
-      const { palette } = createMuiTheme(mode);
+      const { palette } = themes[mode];
       // Pages, panels and menus, plus the greys of filled fields and hovered rows
       const surfaces = [
         palette.background.default,
@@ -46,7 +46,7 @@ describe("TOPIC_SEGMENT_COLORS", () => {
   );
 
   it("keeps the light colors light enough to tell their hues apart", () => {
-    const { palette } = createMuiTheme("light");
+    const { palette } = themes.light;
     for (const color of TOPIC_SEGMENT_COLORS.light) {
       expect(contrastRatio(color, palette.background.default)).toBeLessThan(6);
     }

@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.deletePreset {
+  margin-left: 16px;
+}
+
+.body {
+  flex: auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.textarea {
+  height: 100%;
+
+  & :global(.ui-InputBase) {
+    height: 100%;
+    align-items: stretch;
+    background-color: var(--background-paper);
+    padding: 8px 4px;
+
+    & :global(.ui-InputBase-input) {
+      height: 100% !important;
+      line-height: 1.4;
+      font-family: var(--font-mono);
+      overflow: auto !important;
+      resize: none;
+    }
+  }
+}

@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
 import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
-import { customTypography } from "@digitalis/theme";
 
 import type { PlotCoordinator } from "./PlotCoordinator";
+import classes from "./RangeStats.module.css";
 import { RangeStat } from "./utils/rangeStats";
 
 /** Shortest time between updates: the view moves on every frame while playing */
@@ -78,51 +78,6 @@ function useRangeStats(
   return stats;
 }
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    marginTop: theme.spacing(0.5),
-    backgroundColor: theme.palette.background.paper,
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-    boxShadow: theme.shadows[4],
-    padding: theme.spacing(1, 1.5),
-    opacity: 0.95,
-    display: "grid",
-    gridTemplateColumns: "max-content repeat(7, max-content)",
-    columnGap: theme.spacing(1.5),
-    rowGap: theme.spacing(0.25),
-    fontFamily: customTypography.fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    lineHeight: theme.typography.caption.lineHeight,
-  },
-  // Text can be selected, but until both markers are set a click must reach the chart
-  interactive: { pointerEvents: "auto" },
-  title: { opacity: 0.8 },
-  header: {
-    opacity: 0.8,
-    textAlign: "right",
-  },
-  label: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.75),
-    maxWidth: 200,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: "50%",
-    flexShrink: 0,
-  },
-  value: {
-    textAlign: "right",
-    whiteSpace: "nowrap",
-  },
-}));
-
 export const formatStat = (value: number): string =>
   Math.abs(value) >= 1e5 || (value !== 0 && Math.abs(value) < 1e-3)
     ? value.toExponential(3)
@@ -141,7 +96,6 @@ export function RangeStatsTable({
   labelsByConfigIndex: Record<string, string>;
   colorsByConfigIndex: Record<string, string>;
 }): React.JSX.Element | undefined {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("plot");
   const stats = useRangeStats(coordinator, markerA?.xValue, markerB?.xValue);
   const isBetweenMarkers = markerA != undefined && markerB != undefined;

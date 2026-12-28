@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { useTheme } from "@mui/material";
 import { useRef } from "react";
 
 import { clampToUnit, isActive } from "@digitalis/suite-base/panels/Teleop/twist";
 import { JoystickProps } from "@digitalis/suite-base/panels/Teleop/types";
+import { useTheme } from "@digitalis/theme";
 
 const CENTER = 128;
 const BASE_RADIUS = 124;

@@ -14,9 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Fade, Tooltip } from "@mui/material";
 import { ChartOptions, InteractionMode, ScaleOptions } from "chart.js";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import React, {
   ComponentProps,
@@ -29,7 +29,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { useMountedState } from "@digitalis/hooks";
 import { usePublishPanelTimeRange } from "@digitalis/suite-base/PanelAPI";
@@ -45,35 +44,17 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { Bounds } from "@digitalis/suite-base/types/Bounds";
+import { Tooltip } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, useTheme } from "@digitalis/theme";
 
 import HoverBar from "./HoverBar";
 import TimeBasedChartTooltipContent, {
   TimeBasedChartTooltipData,
 } from "./TimeBasedChartTooltipContent";
 import { VerticalBarWrapper } from "./VerticalBarWrapper";
+import classes from "./index.module.css";
 import useDownsample from "./useDownsampler";
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "relative",
-  },
-  tooltip: {
-    maxWidth: "none",
-  },
-  bar: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 1,
-    marginLeft: -1,
-    display: "block",
-  },
-  playbackBar: {
-    backgroundColor: theme.palette.time.now,
-  },
-}));
 
 type ChartComponentProps = ComponentProps<typeof ChartComponent>;
 
@@ -177,7 +158,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
 
   const bounds = dataBounds ?? datasetBounds;
 
-  const { classes, cx, theme } = useStyles();
+  const theme = useTheme();
   const componentId = useMemo(() => randomUUID(), []);
   const isMounted = useMountedState();
   const canvasContainer = useRef<HTMLDivElement>(null);
@@ -704,8 +685,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
           title={tooltipContent ?? <></>}
           disableInteractive
           followCursor
-          slots={{ transition: Fade }}
-          slotProps={{ transition: { timeout: 0 } }}
+          instant
         >
           <Stack direction="row" style={{ width }}>
             {/* minHeight: the playback and hover bars span the whole chart when it's taller than the
@@ -743,9 +723,6 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     ),
     [
       chartData,
-      classes.bar,
-      classes.root,
-      classes.tooltip,
       componentId,
       height,
       isBoundsReset,

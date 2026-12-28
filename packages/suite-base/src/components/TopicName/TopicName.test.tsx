@@ -1,13 +1,12 @@
 /** @jest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
-import { alpha } from "@mui/material";
 import { render } from "@testing-library/react";
 import { colord, extend } from "colord";
 import a11yPlugin from "colord/plugins/a11y";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
-import { createMuiTheme, overlay } from "@digitalis/theme";
+import { alpha, themes, overlay } from "@digitalis/theme";
 
 import { TopicName } from "./TopicName";
 import { TOPIC_SEGMENT_COLORS } from "./topicSegmentColor";
@@ -130,7 +129,7 @@ describe("TopicName", () => {
   it.each(["dark", "light"] as const)(
     "keeps 4.5:1 contrast on the hovered, focused and selected rows it is shown on (%s)",
     (mode) => {
-      const { palette } = createMuiTheme(mode);
+      const { palette } = themes[mode];
       const paper = palette.background.paper;
       const surfaces = {
         // Topics sidebar selected row

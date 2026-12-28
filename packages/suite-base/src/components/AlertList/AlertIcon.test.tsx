@@ -6,11 +6,11 @@ import { render } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
-import { createMuiTheme } from "@digitalis/theme";
+import { themes } from "@digitalis/theme";
 
 import { AlertIcon } from "./AlertIcon";
 
-const lightPalette = createMuiTheme("light").palette;
+const lightPalette = themes.light.palette;
 
 function renderAlertIcon(severity: "error" | "warn" | "info") {
   return render(

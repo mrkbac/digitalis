@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useTheme } from "@mui/material";
 import { produce } from "immer";
 import { useCallback, useMemo, useState, useEffect } from "react";
 import { userEvent, within } from "storybook/test";
@@ -23,6 +22,7 @@ import SettingsTreeEditor from "@digitalis/suite-base/components/SettingsTreeEdi
 import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import Stack from "@digitalis/suite-base/components/Stack";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import { useTheme } from "@digitalis/theme";
 
 export default {
   title: "components/SettingsTreeEditor",
@@ -1059,7 +1059,7 @@ export const Vec3: StoryObj = {
 };
 
 async function clickSelect(): Promise<void> {
-  await userEvent.click(document.querySelector(".MuiSelect-select")!);
+  await userEvent.click(document.querySelector(".ui-Select-select")!);
 }
 
 export const TopicPicker: StoryObj = {

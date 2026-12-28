@@ -1,0 +1,485 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 6px 8px;
+  border-radius: var(--radius-dialog);
+  background-color: var(--action-selected);
+  font-size: var(--font-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+
+  &:hover [data-question-actions],
+  &:focus-within [data-question-actions] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.editor {
+  align-self: flex-end;
+  width: 85%;
+  gap: 4px;
+}
+
+.versions {
+  display: flex;
+  align-items: center;
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.answer {
+  font-size: var(--font-base);
+  line-height: 16px;
+  overflow-wrap: anywhere;
+
+  & > :first-of-type {
+    margin-top: 0;
+  }
+
+  & > :last-child {
+    margin-bottom: 0;
+  }
+
+  & p {
+    margin: 6px 0px;
+  }
+
+  & ul,
+  & ol {
+    margin: 6px 0px;
+    padding-left: 16px;
+  }
+
+  & li {
+    margin: 2px 0px;
+  }
+
+  & h1,
+  & h2,
+  & h3,
+  & h4 {
+    font-size: var(--font-base);
+    font-weight: var(--weight-strong);
+    margin: 8px 0px 4px;
+  }
+
+  & code {
+    font-family: var(--font-mono);
+    font-size: var(--font-base);
+    padding: 0px 4px;
+    border-radius: var(--radius-item);
+    background-color: var(--action-hover);
+  }
+
+  & pre code {
+    padding: 0;
+    background-color: transparent;
+  }
+
+  /* Tables scroll on their own in a narrow sidebar instead of widening it. */
+  & table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: var(--font-small);
+    margin: 6px 0px;
+  }
+
+  & td,
+  & th {
+    border: 1px solid var(--divider);
+    padding: 2px 6px;
+    text-align: left;
+    white-space: nowrap;
+  }
+}
+
+/* Words fade in as they arrive; a caret marks where the answer is still being written. */
+.word {
+  animation: fadeIn var(--duration-base) ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.streaming {
+  & > :last-child::after {
+    content: "";
+    display: inline-block;
+    width: 0.45em;
+    height: 1em;
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    background-color: currentColor;
+    opacity: 0.7;
+    animation: blink 1s steps(1) infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+.codeBlock {
+  margin: 6px 0px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+
+  & pre {
+    margin: 0;
+    padding: 6px 8px;
+    max-height: 300px;
+    overflow: auto;
+    font-size: var(--font-small);
+  }
+}
+
+.codeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0px 2px 0px 8px;
+  background-color: var(--action-hover);
+  border-bottom: 1px solid var(--divider);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+}
+
+.summary {
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 4px;
+  padding: 2px 6px 2px 2px;
+  margin-left: -2px;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+
+  &:hover {
+    color: var(--text-primary);
+    background-color: var(--action-hover);
+  }
+
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.summaryIcon {
+  font-size: 16px;
+  flex: none;
+  transition: transform 100ms cubic-bezier(0.77, 0, 0.175, 1) 0ms;
+}
+
+.summaryOpen {
+  transform: rotate(90deg);
+}
+
+.work {
+  gap: 4px;
+  margin: 4px 0px 0px 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--divider);
+}
+
+.reasoning {
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.steps {
+  gap: 2px;
+}
+
+.scrollerRoot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.jump {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 32px;
+  height: 32px;
+  background-color: var(--background-paper);
+  border: 1px solid var(--divider);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+
+  :global(:where([data-color-mode="light"])) & {
+    box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+  }
+
+  &:hover {
+    background-color: var(--background-paper);
+    color: var(--text-primary);
+  }
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 16px;
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.summaryDivider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 0px;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &::before,
+  &::after {
+    content: "";
+    flex: 1;
+    min-width: 8px;
+    border-top: 1px dashed var(--text-disabled);
+  }
+}
+
+.summaryText {
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background-color: var(--action-hover);
+  font-size: var(--font-base);
+
+  & > :first-of-type {
+    margin-top: 0;
+  }
+
+  & > :last-of-type {
+    margin-bottom: 0;
+  }
+}
+
+.turn {
+  position: relative;
+
+  &:hover [data-answer-actions],
+  &:focus-within [data-answer-actions] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/*
+ * Under older answers the row takes no space: it floats over the answer's bottom edge on hover
+ * or keyboard focus. Invisible, it still takes focus, which shows it.
+ */
+.actions {
+  position: absolute;
+  bottom: -12px;
+  /* The right end, where an answer's last line usually leaves room */
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0px 6px 0px 2px;
+  border-radius: var(--radius-control);
+  background-color: var(--background-paper);
+  border: 1px solid var(--divider);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  color: var(--text-secondary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms cubic-bezier(0.77, 0, 0.175, 1) 0ms;
+
+  :global(:where([data-color-mode="light"])) & {
+    box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+  }
+
+  & :global(.ui-IconButton) {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* Under the last answer it stays in place and always shows. */
+.actionsShown {
+  position: static;
+  margin-top: -8px;
+  margin-left: -6px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Under a question, below the bubble so it hides none of a short question */
+.questionActions {
+  bottom: auto;
+  top: calc(100% - 4px);
+}
+
+.actionIcon {
+  font-size: 16px;
+}
+
+.usage {
+  font-size: var(--font-small);
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepIcon {
+  font-size: 14px;
+  flex: none;
+}
+
+/* Times and panels in answers: small pills that read as "click to go there". */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0px 6px 0px 2px;
+  border-radius: var(--radius-round);
+  font: inherit;
+  font-size: var(--font-base);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  vertical-align: baseline;
+  transition: background-color 100ms cubic-bezier(0.77, 0, 0.175, 1) 0ms;
+}
+
+.timePill {
+  color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+}
+
+.panelPill {
+  color: var(--text-primary);
+  background-color: var(--action-selected);
+
+  &:hover {
+    background-color: var(--action-focus);
+  }
+}
+
+.pillIcon {
+  font-size: 16px;
+}
+
+.ask {
+  margin: 2px 4px 2px 0px;
+}
+
+.attachments {
+  align-self: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 85%;
+  margin-top: -8px;
+}
+
+.thumbnail {
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  border: 1px solid var(--divider);
+
+  & img {
+    display: block;
+    height: 72px;
+    max-width: 96px;
+    object-fit: cover;
+  }
+}
+
+.zoomed {
+  display: block;
+  max-width: 100%;
+  max-height: 85vh;
+}
+
+.screenshot {
+  max-width: 100%;
+  max-height: 240px;
+  align-self: flex-start;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--divider);
+}
+
+.toolInput {
+  margin: 0;
+  white-space: pre-wrap;
+  max-height: 300px;
+  overflow: auto;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}

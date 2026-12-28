@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { InfoTooltip } from "./InfoTooltip";
 
@@ -22,10 +22,10 @@ describe("InfoTooltip", () => {
     fireEvent.click(trigger);
     expect(screen.getByRole("tooltip")).toBeTruthy();
 
-    act(() => {
+    await waitFor(() => {
       fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
     });
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("toggles from the keyboard", () => {

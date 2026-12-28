@@ -2,35 +2,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract } from "@foxglove/rostime";
-import { Tooltip } from "@mui/material";
-import { makeStyles } from "tss-react/mui";
 
 import { formatByteSize } from "@digitalis/den/format";
+import { Tooltip } from "@digitalis/suite-base/ui";
 import { format, formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
+import classes from "./RecordingThumbnail.module.css";
 import { CatalogRecording } from "./types";
-
-export const THUMB_WIDTH = 72;
-
-const useStyles = makeStyles()((theme) => ({
-  thumbnail: {
-    flexShrink: 0,
-    width: THUMB_WIDTH,
-    height: (THUMB_WIDTH * 9) / 16,
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.action.hover,
-  },
-  preview: {
-    width: 480,
-    aspectRatio: "16 / 9",
-  },
-  previewTooltip: {
-    maxWidth: "none",
-    padding: theme.spacing(0.5),
-  },
-}));
 
 /** The start as a date, or "–" when it is unknown or not a wall-clock time (e.g. sim time). */
 export function formatStart(r: CatalogRecording, timezone?: string): string {
@@ -58,14 +38,13 @@ export function RecordingThumbnail({
 }: {
   recording: CatalogRecording;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   if (recording.thumbnail == undefined) {
     return <span className={classes.thumbnail} />;
   }
   return (
     <Tooltip
       placement="right"
-      slotProps={{ tooltip: { className: classes.previewTooltip } }}
+      classes={{ tooltip: classes.previewTooltip }}
       title={<AnimatedThumbnail recording={recording} className={classes.preview} />}
     >
       <div>

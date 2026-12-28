@@ -28,13 +28,13 @@ vi.mock("@digitalis/suite-base/components/Chart/index", () => ({
     return <div data-testid="chart" />;
   },
 }));
-vi.mock("@mui/material", async (importOriginal) => {
-  const material = await importOriginal<typeof import("@mui/material")>();
+vi.mock("@digitalis/suite-base/ui", async (importOriginal) => {
+  const ui = await importOriginal<typeof import("@digitalis/suite-base/ui")>();
   return {
-    ...material,
-    Tooltip: (props: Parameters<typeof material.Tooltip>[0]) => {
+    ...ui,
+    Tooltip: (props: Parameters<typeof ui.Tooltip>[0]) => {
       mocks.tooltipRenders++;
-      return <material.Tooltip {...props} />;
+      return <ui.Tooltip {...props} />;
     },
   };
 });

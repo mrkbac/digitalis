@@ -5,11 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Link } from "@mui/material";
 import { useSnackbar, VariantType } from "notistack";
 import { useLayoutEffect, useState } from "react";
 
 import NotificationModal from "@digitalis/suite-base/components/NotificationModal";
+import { Link } from "@digitalis/suite-base/ui";
 import {
   DetailsType,
   NotificationType,

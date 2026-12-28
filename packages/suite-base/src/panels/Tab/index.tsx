@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ButtonBase, alpha } from "@mui/material";
+import cx from "clsx";
 import { DragEvent, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import Panel from "@digitalis/suite-base/components/Panel";
@@ -18,16 +17,7 @@ import {
   useDragHoverActivation,
 } from "@digitalis/suite-base/components/PanelTab";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
-import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { TabOverflowMenu } from "@digitalis/suite-base/components/TabOverflowMenu";
-import {
-  SHOULDER,
-  TAB_INSET,
-  connectedTab,
-  restingTab,
-  tabHighlight,
-} from "@digitalis/suite-base/components/connectedTab";
-import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import {
   LayoutState,
   useCurrentLayoutActions,
@@ -36,6 +26,7 @@ import {
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { ButtonBase } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
@@ -45,138 +36,10 @@ import {
   getActiveTabIndex,
   getTabs,
 } from "@digitalis/suite-base/util/tabLayout";
-import { fontWeight } from "@digitalis/theme";
 
 import { TAB_BUTTONS } from "./buttons";
+import classes from "./index.module.css";
 import { TAB_SHORTCUTS } from "./shortcuts";
-
-/**
- * Hidden tabs stay laid out under the shown one. `visibility` is inherited but descendants can
- * override it (e.g. a chart hover bar sets inline `visibility: visible`), which would draw them
- * over the shown tab, so force it on every descendant; `!important` beats inline styles.
- */
-export const HIDDEN_TAB_STYLE = {
-  // Skips style, layout and paint of the hidden panels (all on the main thread, every frame)
-  contentVisibility: "hidden",
-  visibility: "hidden",
-  pointerEvents: "none",
-  // csstype has no `!important` variants.
-  "& *": { visibility: "hidden !important" as "hidden" },
-} as const;
-
-/** Room for the title beside the close button, so clicking a short tab doesn't close it. */
-const MIN_TAB_WIDTH = 56;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "flex",
-    flexDirection: "column",
-    flex: "auto",
-    overflow: "hidden",
-  },
-  strip: {
-    display: "flex",
-    alignItems: "stretch",
-    alignSelf: "stretch",
-    flex: "auto",
-    minWidth: 0,
-    overflowX: "auto",
-    scrollbarWidth: "none",
-    paddingInline: SHOULDER,
-    gap: theme.spacing(0.25),
-  },
-  toolbar: { backgroundColor: theme.palette.background.well },
-  toolbarOverTabs: { backgroundColor: theme.palette.background.deepWell },
-  tab: {
-    position: "relative",
-    display: "flex",
-    alignItems: "center",
-    alignSelf: "center",
-    height: 22,
-    gap: theme.spacing(0.5),
-    // The same for the shown tab: choosing one must not push the others
-    padding: theme.spacing(0, 0.75, 0, 1.5),
-    flex: "none",
-    minWidth: MIN_TAB_WIDTH,
-    maxWidth: 200,
-    fontSize: theme.typography.body2.fontSize,
-    fontWeight: fontWeight.medium,
-    whiteSpace: "nowrap",
-    cursor: "pointer",
-    userSelect: "none",
-    // The shown tab always has its close button; the space for it would look like a mistake
-    "&:not([aria-selected=true])": rowActionsOnHover(".close"),
-  },
-  resting: restingTab(theme, theme.palette.background.strip!),
-  // Joined to the title bars of the panels below it
-  active: {
-    alignSelf: "flex-end",
-    height: `calc(${PANEL_TOOLBAR_HEIGHT} - ${TAB_INSET}px)`,
-    ...connectedTab(theme.palette.background.strip!),
-    "&, &:hover": {
-      color: theme.palette.text.primary,
-      backgroundColor: theme.palette.background.strip,
-    },
-  },
-  // Joined to the well that another Tab panel's tabs stand on right below it
-  activeOverTabs: {
-    ...connectedTab(theme.palette.background.well!),
-    "&, &:hover": {
-      color: theme.palette.text.primary,
-      backgroundColor: theme.palette.background.well,
-    },
-  },
-  dropOver: {
-    backgroundColor: theme.palette.action.hover,
-  },
-  dropOverResting: { "&::before": tabHighlight(theme.palette.background.strip!) },
-  title: {
-    flex: "auto",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  },
-  replaced: { visibility: "hidden" },
-  // The title turns into text to edit, in the same place: this inset and padding add up to the
-  // tab's own. The tab itself looks like the field; the caret and the selection mark it.
-  titleInput: {
-    position: "absolute",
-    insetInline: theme.spacing(0.5),
-    width: `calc(100% - ${theme.spacing(1)})`,
-    paddingInline: theme.spacing(1),
-    paddingBlock: 0,
-    border: "none",
-    outline: "none",
-    backgroundColor: "transparent",
-    "&::selection": { backgroundColor: alpha(theme.palette.primary.main, 0.35) },
-  },
-  close: {
-    borderRadius: theme.shape.borderRadius,
-    fontSize: theme.typography.body2.fontSize,
-
-    "&:hover": { backgroundColor: theme.palette.action.hover },
-  },
-  content: {
-    position: "relative",
-    flex: "auto",
-    minHeight: 0,
-    display: "flex",
-    // The tabs and the panels below them lie on one well, which also shows in the panels' corners.
-    "&& .dockview-theme-lichtblick": {
-      "--dv-group-view-background-color": theme.palette.background.well,
-      // A panel's title bar goes on into the tab above it, without a line in between
-      ".dv-view.visible > .dv-groupview:not(:has([data-selected]))": {
-        borderTopColor: theme.palette.background.strip,
-      },
-    },
-  },
-  tabContent: {
-    position: "absolute",
-    inset: 0,
-    display: "flex",
-  },
-  // Hidden tabs keep their size, so they don't need laying out again when shown.
-  hiddenTab: HIDDEN_TAB_STYLE,
-}));
 
 type TabButtonProps = {
   title: string;
@@ -198,7 +61,6 @@ type TabButtonProps = {
 function TabButton(props: TabButtonProps): React.JSX.Element {
   const { title, contentId, isActive, isOverTabs, onSelect, onRename, onClose, onDropPanel } =
     props;
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const [editing, setEditing] = useState(false);
   const [isOver, setIsOver] = useState(false);
@@ -210,11 +72,12 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
     return (
       // Over the tab, which keeps its size, so that the tabs after it stay where they are
       <div
-        className={cx(classes.tab, {
-          [classes.active]: isActive,
-          [classes.activeOverTabs]: isActive && isOverTabs,
-          [classes.resting]: !isActive,
-        })}
+        className={cx(
+          classes.tab,
+          isActive && classes.active,
+          isActive && isOverTabs && classes.activeOverTabs,
+          !isActive && classes.resting,
+        )}
       >
         <span className={cx(classes.title, classes.replaced)}>{title}</span>
         <CloseIcon fontSize="inherit" className={classes.replaced} />
@@ -239,13 +102,14 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
       // Read as the tab's description, after its name
       title={t("doubleClickToRename")}
       data-testid="tab-panel-tab"
-      className={cx(classes.tab, {
-        [classes.active]: isActive,
-        [classes.activeOverTabs]: isActive && isOverTabs,
-        [classes.resting]: !isActive,
-        [classes.dropOver]: isOver && isActive,
-        [classes.dropOverResting]: isOver && !isActive,
-      })}
+      className={cx(
+        classes.tab,
+        isActive && classes.active,
+        isActive && isOverTabs && classes.activeOverTabs,
+        !isActive && classes.resting,
+        isOver && isActive && classes.dropOver,
+        isOver && !isActive && classes.dropOverResting,
+      )}
       onClick={onSelect}
       onKeyDown={(event) => {
         // Keys on the close button are the button's own.
@@ -325,7 +189,6 @@ type Props = { config: TabPanelConfig; saveConfig: SaveConfig<TabPanelConfig> };
  * by stacking panels onto each other. It keeps any number of tabs; closing its last tab closes it.
  */
 function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { id: panelId } = usePanelContext();
   const { t } = useTranslation("panelToolbar");
   const { addPanel, closePanel } = useCurrentLayoutActions();
@@ -437,7 +300,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
   return (
     <div className={classes.root}>
       <PanelToolbar
-        className={cx(classes.toolbar, { [classes.toolbarOverTabs]: tabsOverTabs.includes(true) })}
+        className={cx(classes.toolbar, tabsOverTabs.includes(true) && classes.toolbarOverTabs)}
         hasName={false}
         additionalIcons={
           <PanelIconButton button={TAB_BUTTONS.add} data-testid="add-tab" onClick={addNewTab} />
@@ -487,7 +350,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
           <div
             // Tabs have no ids; the index is their identity.
             key={index}
-            className={cx(classes.tabContent, { [classes.hiddenTab]: index !== activeIdx })}
+            className={cx(classes.tabContent, index !== activeIdx && classes.hiddenTab)}
           >
             <PanelVisibleContext.Provider value={visible && index === activeIdx}>
               <TabLayout tabPanelId={panelId} index={index} layout={tab.layout} />

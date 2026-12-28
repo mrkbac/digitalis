@@ -11,7 +11,7 @@ import { DeltaOverlay } from "@digitalis/suite-base/panels/shared/DeltaOverlay";
 import { computeDeltaDisplay } from "@digitalis/suite-base/panels/shared/deltaMarkers";
 import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 
-import { useDeltaMarkerBarsStyles } from "./DeltaMarkerBars.style";
+import classes from "./DeltaMarkerBars.module.css";
 import type { DeltaMarkerBarsProps, Scale, YScale } from "./types";
 
 function getPrimarySeries(
@@ -117,8 +117,6 @@ export const DeltaMarkerBars = React.memo(function DeltaMarkerBars({
   onRemoveMarkerB,
   children,
 }: DeltaMarkerBarsProps): React.JSX.Element {
-  const { classes } = useDeltaMarkerBarsStyles();
-
   const latestXScale = useRef<Scale | undefined>(undefined);
   const latestYScale = useRef<YScale | undefined>(undefined);
   const latestMarkerA = useLatest(markerA);

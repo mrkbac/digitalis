@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.grow {
+  flex: 1;
+}
+
+/* Tall dialog whose topic table takes the remaining height, so only the table scrolls. */
+.paper {
+  height: 100%;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+}
+
+.fill {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Vertically centered on the 29px inputs next to it. */
+.rangeSummary {
+  padding-bottom: 6px;
+}
+
+.wrap {
+  word-break: break-all;
+}
+
+.everyNth {
+  width: 64px;
+}
+
+.compression {
+  min-width: 160px;
+}
+
+.timeField {
+  width: 190px;
+}
+
+.count {
+  white-space: nowrap;
+}
+
+.countTotal {
+  color: var(--text-secondary);
+}
+
+.inactive {
+  & :global(.ui-TableCell) {
+    color: var(--text-disabled);
+  }
+}
+
+.actions {
+  gap: 8px;
+  padding: 8px 24px 16px;
+  flex-wrap: wrap;
+}

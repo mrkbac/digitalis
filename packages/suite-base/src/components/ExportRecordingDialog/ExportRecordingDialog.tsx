@@ -6,29 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toNanoSec } from "@foxglove/rostime";
-import {
-  Alert,
-  Button,
-  Checkbox,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControlLabel,
-  IconButton,
-  InputAdornment,
-  LinearProgress,
-  MenuItem,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TextField,
-  Tooltip,
-  Typography,
-} from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -49,11 +26,34 @@ import {
 import { Dialog, useBackClosesSelect } from "@digitalis/suite-base/components/BackClosable";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
+  IconButton,
+  InputAdornment,
+  LinearProgress,
+  MenuItem,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { MyLocationIcon } from "@digitalis/theme/src/icons";
 
-import { useStyles } from "./ExportRecordingDialog.style";
+import classes from "./ExportRecordingDialog.module.css";
 import {
   ExportReadable,
   ExportSource,
@@ -87,7 +87,6 @@ type Props = {
 
 export function ExportRecordingDialog({ source, onClose }: Props): React.JSX.Element {
   const { t } = useTranslation("exportRecording");
-  const { classes } = useStyles();
 
   const [opened, setOpened] = useState<
     { reader: McapIndexedReader; readable: ExportReadable; source: ExportSource } | Error
@@ -178,7 +177,6 @@ function ExportForm({
   onClose,
 }: Props & { reader: McapIndexedReader; readable: McapTypes.IReadable }): React.JSX.Element {
   const { t } = useTranslation("exportRecording");
-  const { classes } = useStyles();
   const currentTime = useMessagePipeline(selectCurrentTime);
 
   const recordingStart = reader.statistics?.messageStartTime ?? 0n;
@@ -347,9 +345,9 @@ function ExportForm({
   return (
     <>
       <DialogContent className={classes.content}>
-        <Stack className={classes.fill} spacing={2} useFlexGap>
+        <Stack className={classes.fill} gap={2}>
           {/* Aligned to the inputs' bottom edge, since this theme draws labels above them. */}
-          <Stack direction="row" spacing={1.5} useFlexGap style={{ alignItems: "flex-end" }}>
+          <Stack direction="row" gap={1.5} alignItems="flex-end">
             {(["start", "end"] as const).map((which) => (
               <Tooltip key={which} title={t("timeInputHelp")} placement="top" enterDelay={600}>
                 <TextField
@@ -409,7 +407,7 @@ function ExportForm({
             </Typography>
           </Stack>
 
-          <Stack direction="row" spacing={1} useFlexGap style={{ alignItems: "center" }}>
+          <Stack direction="row" gap={1} alignItems="center">
             <TextField
               size="small"
               placeholder={t("filterTopics")}

@@ -6,13 +6,13 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, subtract as subtractTimes, toSec } from "@foxglove/rostime";
-import { darken } from "@mui/material";
 
 import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
 import { ChartDataset } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { hashString } from "@digitalis/suite-base/util/hashString";
 import { expandedLineColors } from "@digitalis/suite-base/util/plotColors";
 import { grey } from "@digitalis/suite-base/util/toolsColorScheme";
+import { darken } from "@digitalis/theme";
 
 import { conditionMatches, parseCondition } from "./condition";
 import { MessageDatasetArgs, ValidQueriedDataValue } from "./types";

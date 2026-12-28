@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { fromSec } from "@foxglove/rostime";
-import { Tooltip, useTheme } from "@mui/material";
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import {
   TimelineHoverCursor,
@@ -22,27 +20,10 @@ import {
   levelAt,
   toTimelineRuns,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/history";
+import { Tooltip } from "@digitalis/suite-base/ui";
+import { useTheme } from "@digitalis/theme";
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "relative",
-    flex: "none",
-    height: 12,
-    borderRadius: 2,
-    overflow: "hidden",
-    backgroundColor: theme.palette.action.hover,
-    cursor: "pointer",
-  },
-  svg: { display: "block", width: "100%", height: "100%" },
-  playhead: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 1,
-    backgroundColor: theme.palette.text.primary,
-    pointerEvents: "none",
-  },
-}));
+import classes from "./DiagnosticTimeline.module.css";
 
 export type DiagnosticTimelineProps = {
   history: CheckHistory | undefined;
@@ -58,7 +39,6 @@ export type DiagnosticTimelineProps = {
 /** Status of one check over time: one colored run per level, worst level wins per pixel. */
 function DiagnosticTimeline(props: DiagnosticTimelineProps): React.JSX.Element {
   const { history, start, end, current, staleSec, width, onSeek } = props;
-  const { classes } = useStyles();
   const theme = useTheme();
   const { t } = useTranslation("diagnostics");
   const { formatTime } = useAppTimeFormat();

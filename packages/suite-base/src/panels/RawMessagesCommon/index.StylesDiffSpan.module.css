@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  padding: 0px 4px;
+  text-decoration: inherit;
+  white-space: pre-line;
+}
+
+.stacked {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  vertical-align: top;
+}
+
+.integer {
+  text-align: right;
+}
+
+.whole {
+  grid-column: 1 / -1;
+}
+
+.before {
+  color: var(--text-secondary);
+}
+
+.changed {
+  color: var(--warning);
+}

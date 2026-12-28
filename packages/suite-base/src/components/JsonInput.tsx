@@ -14,26 +14,16 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { InputBase, Typography } from "@mui/material";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { useState, useCallback, useRef, useLayoutEffect, useEffect } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { InputBase, Typography } from "@digitalis/suite-base/ui";
 import { toError } from "@digitalis/suite-base/util/toError";
-import { customTypography } from "@digitalis/theme";
 import { ErrorIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()((theme) => ({
-  editor: {
-    fontFamily: customTypography.fontMonospace,
-    padding: theme.spacing(1.5),
-    textarea: { overflow: "auto !important" },
-  },
-  error: {
-    color: theme.palette.error.main,
-  },
-}));
+import classes from "./JsonInput.module.css";
 
 type Value = unknown;
 type OnChange = (obj: unknown) => void;
@@ -65,7 +55,6 @@ function ValidatedInputBase({
   stringify,
   value,
 }: BaseProps & ParseAndStringifyFn): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const [error, setError] = useState<string>("");
   const [inputStr, setInputStr] = useState<string>("");
   const prevIncomingVal = useRef<unknown>("");
@@ -163,7 +152,7 @@ function ValidatedInputBase({
       <InputBase
         multiline
         fullWidth
-        className={cx(classes.editor, { [classes.error]: error.length > 0 })}
+        className={cx(classes.editor, error.length > 0 && classes.error)}
         readOnly={readOnly}
         inputRef={inputRef}
         value={inputStr}

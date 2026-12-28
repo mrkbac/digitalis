@@ -32,10 +32,6 @@ import { encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
 import Workspace from "./Workspace";
 
 // ── style ─────────────────────────────────────────────────────────────────────
-vi.mock("@digitalis/suite-base/Workspace.style", () => ({
-  useStyles: () => ({ classes: { container: "" } }),
-}));
-
 // ── external libs ─────────────────────────────────────────────────────────────
 vi.mock("i18next", () => ({ t: (key: string) => key }));
 vi.mock("react-i18next", () => ({

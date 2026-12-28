@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.textField {
+  border-radius: var(--radius-control);
+
+  &:global(.ui-disabled) {
+    & :global(.ui-FilledInput) {
+      background-color: transparent;
+    }
+  }
+
+  &:not(:global(.ui-disabled)):hover {
+    background-color: var(--action-hover);
+  }
+
+  /* Opacity rather than visibility, so the buttons stay reachable with Tab. */
+  &:not(:global(.ui-disabled)):hover,
+  &:focus-within {
+    & :global(.ui-IconButton) {
+      opacity: 1;
+    }
+  }
+
+  & :global(.ui-FilledInput) {
+    background-color: transparent;
+
+    &:hover {
+      background-color: transparent;
+    }
+  }
+
+  & :global(.ui-InputBase-input) {
+    font-feature-settings: 'tnum','calt' 0, 'zero' !important;
+    font-variant-numeric: tabular-nums;
+    /* Fit the displayed time exactly so long timezone names aren't cut off. */
+    field-sizing: content;
+  }
+
+  & :global(.ui-IconButton) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    border-left: 1px solid var(--background-paper);
+    opacity: 0;
+
+    /* Only the last button reaches into the field's padding; the copy button sits beside it. */
+    &:last-child {
+      margin-right: -8px;
+    }
+  }
+
+  /* A touch screen has no hover to reveal them (after the rule above, to win over it) */
+  @media (hover: none) {
+    & :global(.ui-IconButton) {
+      opacity: 1;
+    }
+  }
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+}
+
+.rowValue {
+  font-variant-numeric: tabular-nums;
+}
+
+.textFieldError {
+  outline: 1px solid var(--error);
+  outline-offset: -1px;
+
+  & :global(.ui-InputBase) {
+    color: var(--error);
+    border-left-color: var(--error);
+  }
+}

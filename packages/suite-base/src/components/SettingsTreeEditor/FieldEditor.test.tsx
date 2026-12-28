@@ -488,7 +488,7 @@ describe("FieldEditor", () => {
       const select = screen.getByRole("combobox");
       fireEvent.mouseDown(select);
       const selectOption2 = await screen.findByText(option2);
-      fireEvent.click(selectOption2);
+      await userEvent.click(selectOption2);
 
       expect(props.actionHandler).toHaveBeenCalledWith({
         action: "update",

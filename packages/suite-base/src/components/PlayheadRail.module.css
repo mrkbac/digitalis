@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* Ends where the timeline starts, so it never gives a scrolling parent more to scroll */
+  right: 100%;
+  width: 100%;
+  /* Above handles on the timeline */
+  z-index: 2;
+  pointer-events: none;
+  /* Whole pixels, so a thin line stays sharp */
+  translate: round(var(--playhead) * 100%, 1px) 0;
+  /*
+   * Moves without a new layout, and without painting the timeline and what lies near it again.
+   * Playback moves it with every frame.
+   */
+  will-change: translate;
+}

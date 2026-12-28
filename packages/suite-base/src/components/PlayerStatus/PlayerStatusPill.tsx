@@ -1,49 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { alpha, ButtonBase, CircularProgress, Tooltip } from "@mui/material";
+import cx from "clsx";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
-import { fontWeight, iconSize, radius } from "@digitalis/theme";
+import { ButtonBase, CircularProgress, Tooltip } from "@digitalis/suite-base/ui";
+import { iconSize } from "@digitalis/theme";
 import { ErrorIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./PlayerStatusPill.module.css";
 import { PlayerStatusKind, usePlayerStatus } from "./usePlayerStatus";
-
-const useStyles = makeStyles()((theme) => ({
-  pill: {
-    display: "flex",
-    alignItems: "center",
-    flex: "none",
-    gap: theme.spacing(0.5),
-    height: 20,
-    padding: theme.spacing(0, 0.75),
-    borderRadius: radius.round,
-    fontSize: theme.typography.caption.fontSize,
-    fontWeight: fontWeight.medium,
-    whiteSpace: "nowrap",
-    color: theme.palette.appBar.text,
-    backgroundColor: alpha(theme.palette.appBar.text!, 0.08),
-  },
-  warning: {
-    color: theme.palette.warning.main,
-  },
-  error: {
-    color: theme.palette.error.main,
-  },
-  liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: "50%",
-    backgroundColor: theme.palette.success.main,
-  },
-  label: {
-    [theme.breakpoints.down("md")]: {
-      display: "none",
-    },
-  },
-}));
 
 const LABEL_KEYS = {
   connecting: "statusConnecting",
@@ -58,7 +25,6 @@ const LABEL_KEYS = {
 /** The data source's state in a word, next to its name in the app bar. Opens Alerts on click. */
 export function PlayerStatusPill(): React.ReactNode {
   const { t } = useTranslation("appBar");
-  const { classes, cx } = useStyles();
   const { kind, error } = usePlayerStatus();
   const { sidebarActions } = useWorkspaceActions();
 
@@ -72,11 +38,12 @@ export function PlayerStatusPill(): React.ReactNode {
   return (
     <Tooltip title={error?.message ?? label}>
       <ButtonBase
-        className={cx(classes.pill, {
-          [classes.warning]: kind === "reconnecting",
-          [classes.error]:
-            kind === "failed" || ((kind === "ready" || kind === "live") && error != undefined),
-        })}
+        className={cx(
+          classes.pill,
+          kind === "reconnecting" && classes.warning,
+          (kind === "failed" || ((kind === "ready" || kind === "live") && error != undefined)) &&
+            classes.error,
+        )}
         aria-label={label}
         data-testid="player-status-pill"
         onClick={() => {

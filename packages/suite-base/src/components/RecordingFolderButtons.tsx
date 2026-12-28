@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button } from "@mui/material";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { createStore, useStore } from "zustand";
@@ -14,6 +13,7 @@ import {
   listLiveRecordings,
   moveLiveRecordingsToFolder,
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+import { Button } from "@digitalis/suite-base/ui";
 
 type FolderState = { name: string; permission: PermissionState } | undefined;
 

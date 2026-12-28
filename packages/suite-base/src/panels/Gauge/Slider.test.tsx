@@ -1,8 +1,9 @@
 /** @jest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
-import { createTheme } from "@mui/material";
 import { render, screen } from "@testing-library/react";
+
+import { themes } from "@digitalis/theme";
 
 import { Slider } from "./Slider";
 import { DEFAULT_CONFIG } from "./constants";
@@ -25,7 +26,7 @@ describe("Slider", () => {
   ])("pins %s to the end and flags it", (value, readout, status, x) => {
     const { container } = render(<Slider config={config} value={value} />);
     expect(label()).toBe(`${readout} (${status})`);
-    expect(screen.getByText(readout).getAttribute("fill")).toBe(createTheme().palette.error.main);
+    expect(screen.getByText(readout).getAttribute("fill")).toBe(themes.light.palette.error.main);
     expect(container.querySelector("circle")?.getAttribute("cx")).toBe(String(x));
   });
 

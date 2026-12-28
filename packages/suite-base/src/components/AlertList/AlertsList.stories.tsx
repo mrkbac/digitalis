@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { fromDate } from "@foxglove/rostime";
-import { useTheme } from "@mui/material";
 import { useEffect } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
@@ -16,6 +15,7 @@ import { useAlertsActions } from "@digitalis/suite-base/context/AlertsContext";
 import { PlayerPresence, PlayerAlert, Topic } from "@digitalis/suite-base/players/types";
 import AlertsContextProvider from "@digitalis/suite-base/providers/AlertsContextProvider";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { useTheme } from "@digitalis/theme";
 
 function makeAlerts(): PlayerAlert[] {
   return [

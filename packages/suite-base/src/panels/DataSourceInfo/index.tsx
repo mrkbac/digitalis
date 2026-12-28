@@ -6,21 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, subtract, toMillis, toSec } from "@foxglove/rostime";
-import {
-  Alert,
-  Button,
-  Chip,
-  LinearProgress,
-  MenuItem,
-  PopoverPosition,
-  Tab,
-  TableSortLabel,
-  Tabs,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from "@mui/material";
+import cx from "clsx";
 import * as _ from "lodash-es";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -63,6 +49,21 @@ import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/pl
 import { Topic } from "@digitalis/suite-base/players/types";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import {
+  Alert,
+  Button,
+  Chip,
+  LinearProgress,
+  MenuItem,
+  PopoverPosition,
+  Tab,
+  TableSortLabel,
+  Tabs,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@digitalis/suite-base/ui";
+import {
   LIVE_RATE_WINDOW_MS,
   LiveRate,
   LiveTopicRates,
@@ -90,7 +91,7 @@ import {
 import { SourceActions } from "./SourceActions";
 import { SourceSummary, SummaryRow } from "./SourceSummary";
 import { SOURCE_INFO_BUTTONS } from "./buttons";
-import { useStyles } from "./index.style";
+import classes from "./index.module.css";
 import { aggregateBuckets, BUCKET_COUNT, inspectSourceTopics, TopicInspection } from "./inspection";
 import { conflictingPolicies, parseQosProfiles, QOS_LABELS } from "./qos";
 import { loadScan, scanCacheKey } from "./scanCache";
@@ -127,7 +128,6 @@ function GapList({
   start: Time;
   onSeek?: (time: Time) => void;
 }): React.JSX.Element | undefined {
-  const { classes } = useStyles();
   const medianNs = data.timing?.medianIntervalNs;
   if (medianNs == undefined || data.largestIntervals.length === 0) {
     return undefined;
@@ -208,7 +208,6 @@ export function RecordingInspector({
   saveConfig: SaveConfig<SourceInfoConfig>;
 }): React.JSX.Element {
   const { t } = useTranslation("dataSourceInfo");
-  const { classes, cx } = useStyles();
   const { formatDate, formatTime, timeFormat } = useAppTimeFormat();
   const copyTopicTitle = usePanelButtonTitle(SOURCE_INFO_BUTTONS.copyTopicName);
   const topics = useMessagePipeline(selectSortedTopics);
@@ -1012,9 +1011,10 @@ export function RecordingInspector({
                               )}
                               {qos[0] && (
                                 <span
-                                  className={cx(classes.schemaLabel, {
-                                    [classes.qosWarning]: qosConflicts !== "",
-                                  })}
+                                  className={cx(
+                                    classes.schemaLabel,
+                                    qosConflicts !== "" && classes.qosWarning,
+                                  )}
                                   title={
                                     qosConflicts !== ""
                                       ? `Publishers offer different ${qosConflicts}. A single subscription cannot match all of them.`
@@ -1045,12 +1045,14 @@ export function RecordingInspector({
                               )}
                             </td>
                             <td
-                              className={cx(classes.numeric, classes.rate, {
-                                [classes.stale]:
-                                  !isRecording &&
+                              className={cx(
+                                classes.numeric,
+                                classes.rate,
+                                !isRecording &&
                                   rateBasis === "recording" &&
-                                  liveRates.get(topic.name)?.stale === true,
-                              })}
+                                  liveRates.get(topic.name)?.stale === true &&
+                                  classes.stale,
+                              )}
                               title={
                                 !isRecording && rateBasis === "recording"
                                   ? `Messages in the last ${LIVE_RATE_WINDOW_MS / 1000} s; 0 Hz once the publisher stops`

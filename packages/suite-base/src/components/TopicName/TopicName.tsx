@@ -1,32 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useTheme } from "@mui/material";
 import { Fragment } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
-import { fontWeight } from "@digitalis/theme";
+import { useTheme } from "@digitalis/theme";
 
+import classes from "./TopicName.module.css";
 import { topicSegmentColor } from "./topicSegmentColor";
 
 const EMPTY_INDICES: ReadonlySet<number> = new Set();
-
-const useStyles = makeStyles()((theme) => ({
-  separator: {
-    color: theme.palette.text.secondary,
-  },
-  // Matches keep the segment's color, which already has AA contrast, instead of the global
-  // <mark> color, so search hits stay readable and still show which segment they are in.
-  // Doubled to win over the `.root mark` rules of the app and of autocomplete lists.
-  match: {
-    "&&": {
-      color: "inherit",
-      backgroundColor: "transparent",
-      fontWeight: fontWeight.strong,
-      textDecoration: "underline",
-    },
-  },
-}));
 
 type Props = {
   name: string;
@@ -56,7 +38,6 @@ export function TopicName({
   onDark = false,
   className,
 }: Props): React.JSX.Element {
-  const { classes } = useStyles();
   const themeMode = useTheme().palette.mode;
   const mode = onDark ? "dark" : themeMode;
   const segments = name.split("/");

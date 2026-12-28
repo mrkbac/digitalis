@@ -1,0 +1,177 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  font-family: var(--font-sans);
+  font-size: var(--font-base);
+  font-weight: var(--weight-regular);
+  line-height: 16px;
+  background-color: transparent;
+  color: var(--text-secondary);
+
+  & h1,
+  & h2,
+  & h3,
+  & h4,
+  & h5,
+  & h6 {
+    color: var(--text-primary);
+
+    /* Same as :first-child, which Emotion warns about (unsafe for SSR). */
+    &:not(* + *) {
+      margin-top: 0;
+    }
+  }
+
+  & h1 {
+    font-family: var(--font-sans);
+    font-size: var(--font-title);
+    line-height: 24px;
+    margin-bottom: 8px;
+    font-weight: var(--weight-medium);
+  }
+
+  & h2 {
+    font-family: var(--font-sans);
+    font-size: var(--font-reading);
+    line-height: 20px;
+    margin-bottom: 8px;
+    font-weight: var(--weight-medium);
+  }
+
+  & h3 {
+    font-family: var(--font-sans);
+    font-size: var(--font-reading);
+    line-height: 20px;
+    margin-bottom: 8px;
+    color: var(--text-secondary);
+    font-weight: var(--weight-medium);
+  }
+
+  & h4 {
+    font-family: var(--font-sans);
+    font-size: var(--font-reading);
+    line-height: 20px;
+    margin-bottom: 4px;
+    color: var(--text-secondary);
+    font-weight: var(--weight-medium);
+  }
+
+  & h5,
+  & h6 {
+    font-family: var(--font-sans);
+    font-size: var(--font-reading);
+    line-height: 20px;
+    margin-bottom: 4px;
+    color: var(--text-secondary);
+    font-weight: var(--weight-medium);
+  }
+
+  & ol,
+  & ul {
+    padding-left: 16px;
+    margin-bottom: 16px;
+  }
+
+  & li {
+    margin: 4px 0px;
+  }
+
+  & :global(.contains-task-list) {
+    list-style: none;
+    padding-left: 4px;
+
+    & :global(.contains-task-list) {
+      padding-left: 16px;
+    }
+  }
+
+  & :global(.task-list-item) input {
+    margin: 0px 6px 0px 0px;
+    vertical-align: middle;
+  }
+
+  & b,
+  & strong {
+    font-weight: 700 !important;
+  }
+
+  & p,
+  & ul {
+    margin: 8px 0px;
+
+    &:only-child {
+      margin: 4px 0px;
+    }
+  }
+
+  & img {
+    max-width: 100%;
+  }
+
+  & pre {
+    white-space: pre-wrap;
+    font-family: var(--font-mono);
+    background-color: var(--action-hover);
+    padding: 0px 4px;
+    border-radius: var(--radius-item);
+
+    & code {
+      background-color: transparent;
+      padding: 0;
+    }
+  }
+
+  & code {
+    font-family: var(--font-mono);
+    background-color: var(--action-hover);
+    border-radius: var(--radius-item);
+    padding: 0px 4px;
+  }
+
+  & kbd {
+    display: inline-flex;
+    flex: none;
+    font-family: var(--font-mono);
+    color: var(--text-secondary);
+    background-color: var(--background-default);
+    box-shadow: inset 0 1px 0 var(--action-hover);
+    border-radius: var(--radius-control);
+    font-size: var(--font-base);
+    padding: 0px 4px;
+    font-weight: var(--weight-medium);
+    min-width: 20px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  & table {
+    border-collapse: collapse;
+    border-spacing: 0;
+    margin: 8px -4px;
+    border: 1px solid var(--divider);
+  }
+
+  & td,
+  & th {
+    padding: 4px;
+    border-bottom: 1px solid var(--divider);
+    border-right: 1px solid var(--divider);
+
+    &:last-child {
+      border-right: none;
+    }
+  }
+
+  & th {
+    white-space: nowrap;
+  }
+
+  & tr {
+    &:last-child {
+      & td,
+      & th {
+        border-bottom: none;
+      }
+    }
+  }
+}

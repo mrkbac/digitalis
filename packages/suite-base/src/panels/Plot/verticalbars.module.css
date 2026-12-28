@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.verticalBar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  margin-left: -1px;
+  display: block;
+  pointer-events: none;
+}
+
+.playbackBar {
+  background-color: var(--time-now);
+  /* Moves with every frame of playback: in a layer of its own, nothing around it is painted again */
+  will-change: transform;
+}

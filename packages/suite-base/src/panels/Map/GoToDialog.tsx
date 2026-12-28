@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
 import { useState } from "react";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
+import {
+  Button,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  TextField,
+} from "@digitalis/suite-base/ui";
 
 import type { LngLat } from "./geo";
 import { parsePosition, type PositionError } from "./goTo";

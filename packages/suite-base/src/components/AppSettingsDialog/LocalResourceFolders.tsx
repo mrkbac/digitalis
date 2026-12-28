@@ -1,18 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Alert, Button, FormLabel, Typography } from "@mui/material";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Alert, Button, FormLabel, Typography } from "@digitalis/suite-base/ui";
 import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
-const useStyles = makeStyles()({ path: { overflowWrap: "anywhere" } });
+import classes from "./LocalResourceFolders.module.css";
 
 export function LocalResourceFolders(): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("appSettings");
   const { folders } = useSyncExternalStore(
     localResourceFolders.subscribe,

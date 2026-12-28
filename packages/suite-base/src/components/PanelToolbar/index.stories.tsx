@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { useTheme } from "@mui/material";
 import { PropsWithChildren } from "react";
 import { fireEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
@@ -24,6 +23,7 @@ import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/Too
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { useTheme } from "@digitalis/theme";
 import { DatabaseIcon } from "@digitalis/theme/src/icons";
 
 import PanelToolbar from "./index";

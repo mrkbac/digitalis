@@ -2,7 +2,6 @@
 
 import { subtract, toSec } from "@foxglove/rostime";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { parseMessagePath } from "@digitalis/message-path";
 import {
@@ -21,17 +20,13 @@ import { useDecodedMessageRange } from "@digitalis/suite-base/panels/StateTransi
 import { stateTransitionPathDisplayName } from "@digitalis/suite-base/panels/StateTransitions/shared";
 import type { StateTransitionPath } from "@digitalis/suite-base/panels/StateTransitions/types";
 
+import classes from "./StateTrack.module.css";
 import { layoutSegments, segmentAt, stateSegments } from "./stateSegments";
 import type { FindState, StateSamples } from "./types";
 import { useLiveStateSamples } from "./useLiveStateSamples";
 
 /** How far from a short state the pointer still means it */
 const REACH_PX = 6;
-
-const useStyles = makeStyles()({
-  root: { position: "absolute", inset: 0 },
-  canvas: { display: "block", width: "100%", height: "100%" },
-});
 
 type TrackProps = {
   path: StateTransitionPath;
@@ -44,7 +39,6 @@ function Track({
   findStateRef,
   samples: { byPath, start, end },
 }: TrackProps & { samples: StateSamples }): React.JSX.Element {
-  const { classes } = useStyles();
   const { width = 0, height = 0, ref: sizeRef } = useElementSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 

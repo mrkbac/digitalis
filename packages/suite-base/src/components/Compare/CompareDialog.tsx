@@ -1,20 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import {
-  Button,
-  Chip,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  TextField,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import cx from "clsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -26,6 +15,17 @@ import {
 import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { FILE_ACCEPT_TYPE } from "@digitalis/suite-base/context/Workspace/constants";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import {
+  Button,
+  Chip,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import {
   CompareDraft,
   Recording,
@@ -40,10 +40,10 @@ import {
 import { urlsOf } from "@digitalis/suite-base/util/recentSources";
 import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
-import { fontWeight, radius } from "@digitalis/theme";
 import { AddIcon, CloudIcon, DeleteIcon, LayersIcon } from "@digitalis/theme/src/icons";
 
 import { SIDE_COLORS, sideLabel } from "./CompareContext";
+import classes from "./CompareDialog.module.css";
 import { compareSourceFor, useCompareDialog } from "./compareDialogStore";
 
 /**
@@ -91,47 +91,6 @@ async function filesOf(args: DataSourceArgs | undefined): Promise<Recording[]> {
   return args.files ?? [];
 }
 
-const useStyles = makeStyles()((theme) => ({
-  row: {
-    display: "grid",
-    gridTemplateColumns: "auto 1fr auto",
-    alignItems: "start",
-    columnGap: theme.spacing(1.5),
-    rowGap: theme.spacing(1),
-    padding: theme.spacing(1.5),
-    borderRadius: theme.shape.borderRadius,
-    border: `1px dashed ${theme.palette.divider}`,
-  },
-  dragOver: {
-    borderColor: theme.palette.primary.main,
-    backgroundColor: theme.palette.action.hover,
-  },
-  swatch: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.control,
-    color: theme.palette.common.black,
-    fontWeight: fontWeight.strong,
-    lineHeight: "28px",
-    textAlign: "center",
-  },
-  sharedSwatch: {
-    width: 28,
-    height: 28,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: theme.palette.text.secondary,
-  },
-  files: {
-    gridColumn: 2,
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-  },
-}));
-
 type FileRowProps = {
   swatch: React.ReactNode;
   header: React.ReactNode;
@@ -157,13 +116,12 @@ function FileRow(props: FileRowProps): React.JSX.Element {
     onRemoveRow,
     emptyHint,
   } = props;
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("compare");
   const [dragOver, setDragOver] = useState(false);
 
   return (
     <div
-      className={cx(classes.row, { [classes.dragOver]: dragOver })}
+      className={cx(classes.row, dragOver && classes.dragOver)}
       // Handled here so the window-wide drop listener doesn't open the files instead
       onDragOver={(event) => {
         event.preventDefault();
@@ -286,7 +244,6 @@ function toDialogDraft(draft: CompareDraft): DialogDraft {
 }
 
 function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("compare");
   const hide = useCompareDialog((state) => state.hide);
   const { availableSources, selectSource } = usePlayerSelection();

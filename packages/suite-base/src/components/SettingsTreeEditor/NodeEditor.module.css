@@ -1,0 +1,198 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.actionButton {
+  padding: 4px;
+}
+
+.editNameField {
+  font: inherit;
+  grid-column: span 2;
+  width: 100%;
+
+  & :global(.ui-InputBase-input) {
+    font-size: var(--font-base);
+    padding: 6px 8px;
+  }
+}
+
+.focusedNode {
+  animation: highlight calc(2 * var(--duration-slow)) ease-in-out;
+}
+
+.fieldPadding {
+  grid-column: span 2;
+  height: 4px;
+}
+
+.iconWrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chevron {
+  margin-inline: 2px;
+  color: var(--text-secondary);
+  transition: rotate var(--duration-base) var(--ease-out);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.chevronOpen {
+  rotate: 90deg;
+}
+
+.topicFilterRow {
+  grid-column: span 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 16px;
+}
+
+.topicFilterInput {
+  flex: 1 1 116px;
+  min-width: 0;
+
+  & :global(.ui-InputBase-input) {
+    padding: 4px 8px;
+  }
+}
+
+.topicFilterControls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.topicVisibilityFilter {
+  & :global(.ui-ToggleButton) {
+    padding: 4px 2px;
+    min-width: 24px;
+  }
+}
+
+.topicFilterIcon {
+  font-size: 16px;
+}
+
+.topicTreeToggle {
+  padding: 2px;
+}
+
+.topicTypeFilters {
+  grid-column: span 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0px 8px 4px 16px;
+}
+
+.nodeHeader {
+  display: flex;
+  grid-column: span 2;
+  padding-right: 4px;
+  min-height: 28px;
+
+  & :global(.ui-IconButton):not(:hover) {
+    color: var(--text-secondary);
+  }
+
+  @media (pointer: fine) {
+    & :global(.ui-Checkbox) {
+      visibility: visible;
+    }
+
+    & [data-node-function=edit-label] {
+      visibility: hidden;
+    }
+
+    &:hover {
+      position: relative;
+      isolation: isolate;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0px 4px;
+        z-index: -1;
+        border-radius: var(--radius-control);
+        background-color: var(--action-hover);
+        pointer-events: none;
+      }
+
+      & :global(.ui-Checkbox) {
+        visibility: visible;
+      }
+
+      & [data-node-function=edit-label] {
+        visibility: visible;
+      }
+    }
+  }
+}
+
+.nodeHeaderVisible {
+  @media (pointer: fine) {
+    & :global(.ui-Checkbox) {
+      visibility: hidden;
+    }
+
+    &:hover {
+      & :global(.ui-Checkbox) {
+        visibility: visible;
+      }
+    }
+  }
+}
+
+.nodeHeaderToggle {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto auto auto 1fr;
+  user-select: none;
+  width: 100%;
+  min-width: 0;
+}
+
+.nodeHeaderToggleHasProperties {
+  cursor: pointer;
+}
+
+/* An error or warning icon: hover, focus or a tap shows its message */
+.statusIcon {
+  display: inline-flex;
+  cursor: help;
+}
+
+.errorTooltip {
+  white-space: pre-line;
+  max-height: 15vh;
+  overflow-y: auto;
+}
+
+.nodeHeaderDragging {
+  opacity: 0.5;
+}
+
+.nodeHeaderDropBefore {
+  background-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  box-shadow: inset 0 2px 0 var(--primary);
+}
+
+.nodeHeaderDropAfter {
+  background-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  box-shadow: inset 0 -2px 0 var(--primary);
+}
+
+@keyframes highlight {
+  from {
+        background-color: color-mix(in srgb, var(--primary) 30%, transparent);
+      }
+      to {
+        background-color: transparent;
+      }
+}

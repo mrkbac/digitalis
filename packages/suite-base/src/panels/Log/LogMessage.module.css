@@ -1,0 +1,111 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: relative;
+  /*
+   * Subsequent lines are indented bu using left padding, so we undo the padding for the first line
+   * with textIndent
+   */
+  text-indent: -20px;
+  padding-left: 24px;
+  padding-right: 20px;
+  white-space: pre-wrap;
+  padding-block: 2px;
+  line-height: 16px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  word-break: break-word;
+  border-left: 2px solid transparent;
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+
+  @media (hover: hover) {
+    &:not(:hover, :focus-within) :global(.copy-button) {
+      opacity: 0;
+    }
+  }
+}
+
+.meta {
+  color: var(--text-secondary);
+}
+
+.withRepeats {
+  padding-right: 60px;
+}
+
+.seekable {
+  cursor: pointer;
+}
+
+.current {
+  background-color: var(--action-selected);
+  border-left-color: var(--time-now);
+}
+
+/* Steps back by color rather than opacity, which would leave too little contrast to read */
+.future {
+  color: var(--text-secondary);
+}
+
+/*
+ * Matches the hover bar color of Plot and the timelines; shown at full strength even after the
+ * playhead (declared after `future` so it wins)
+ */
+.hovered {
+  background-color: var(--action-hover);
+  border-left-color: var(--time-hover);
+  color: var(--text-primary);
+}
+
+/* As tall as the row, so that it is easier to hit on a touch screen */
+.repeatsButton {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 20px;
+  width: 40px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  text-indent: 0;
+  padding: 2px 0px;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.repeatsCount {
+  min-width: 16px;
+  padding: 0px 4px;
+  border-radius: var(--radius-item);
+  background-color: var(--action-focus);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  line-height: 16px;
+  text-align: center;
+}
+
+.copyButton {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  text-indent: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  line-height: 0;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}

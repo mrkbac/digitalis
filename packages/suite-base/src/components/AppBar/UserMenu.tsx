@@ -5,10 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Divider, ListSubheader, MenuItem, PaperProps } from "@mui/material";
 import { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
@@ -18,17 +16,9 @@ import {
 } from "@digitalis/suite-base/context/OrganizationContext";
 import type { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { Divider, ListSubheader, MenuItem } from "@digitalis/suite-base/ui";
 
-const useStyles = makeStyles()({
-  menuList: {
-    // Fixed: account items load after the menu is placed, and growing then pushes it off screen
-    width: 280,
-
-    "& .MuiMenuItem-root": {
-      whiteSpace: "normal",
-    },
-  },
-});
+import classes from "./UserMenu.module.css";
 
 /**
  * Reserve space for organization accounts while their session loads.
@@ -56,7 +46,6 @@ export function UserMenu({
   handleClose,
   open,
 }: UserMenuProps): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("appBar");
   const loginLabel = t(accountSources.length > 0 ? "signInToServer" : "logIn");
   // The modal lives outside the menu, which closes when log out is picked.
@@ -77,7 +66,7 @@ export function UserMenu({
           },
           paper: {
             "data-tourid": "user-menu",
-          } as Partial<PaperProps & { "data-tourid"?: string }>,
+          },
         }}
       >
         {organizationItems}

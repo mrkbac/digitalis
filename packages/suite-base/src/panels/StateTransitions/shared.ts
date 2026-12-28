@@ -5,10 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { type PaletteMode, darken } from "@mui/material";
-
 import { presence } from "@digitalis/suite-base/panels/Plot/utils/config";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { PaletteMode, darken } from "@digitalis/theme";
 
 import { ImmutableDataset, StateTransitionConfig, StateTransitionPath } from "./types";
 

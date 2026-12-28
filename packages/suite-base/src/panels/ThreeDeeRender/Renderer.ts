@@ -132,8 +132,8 @@ const HISTORY_REPAINT_MS = 250;
 
 // NOTE: These do not use .convertSRGBToLinear() since background color is not
 // affected by gamma correction
-const LIGHT_BACKDROP = new THREE.Color(palette.light.background?.default);
-const DARK_BACKDROP = new THREE.Color(palette.dark.background?.default);
+const LIGHT_BACKDROP = new THREE.Color(palette.light.background.default);
+const DARK_BACKDROP = new THREE.Color(palette.dark.background.default);
 
 // Define rendering layers for multipass rendering used for the selection effect
 

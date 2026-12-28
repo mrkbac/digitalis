@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.item {
+  flex-direction: column;
+  align-items: flex-start;
+}

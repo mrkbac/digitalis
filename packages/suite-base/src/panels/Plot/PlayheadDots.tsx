@@ -1,27 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import React, { useEffect, useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
+import classes from "./PlayheadDots.module.css";
 import type { PlotCoordinator } from "./PlotCoordinator";
 import type { PlayheadPoint } from "./types";
-
-const SIZE = 10;
-
-const useStyles = makeStyles()((theme) => ({
-  dot: {
-    position: "absolute",
-    top: -SIZE / 2,
-    left: -SIZE / 2,
-    width: SIZE,
-    height: SIZE,
-    borderRadius: "50%",
-    boxSizing: "border-box",
-    border: `2px solid ${theme.palette.background.paper}`,
-    boxShadow: `0 0 0 1px ${theme.palette.text.primary}`,
-    pointerEvents: "none",
-  },
-}));
 
 const noPoints: readonly PlayheadPoint[] = [];
 
@@ -35,7 +18,6 @@ export const PlayheadDots = React.memo(function PlayheadDots({
 }: {
   coordinator?: Pick<PlotCoordinator, "on" | "off">;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const [points, setPoints] = useState(noPoints);
 
   useEffect(() => {

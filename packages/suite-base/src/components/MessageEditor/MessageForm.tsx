@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { MessageDefinitionField } from "@foxglove/message-definition";
-import { Autocomplete, Checkbox, IconButton, TextField, Tooltip, Typography } from "@mui/material";
+import cx from "clsx";
 import {
   ReactNode,
   createContext,
@@ -13,14 +13,21 @@ import {
   useRef,
   useState,
 } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import { NumberInput } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/NumberInput";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
-import { customTypography } from "@digitalis/theme";
+import {
+  Autocomplete,
+  Checkbox,
+  IconButton,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { AddIcon, ChevronRightIcon, DeleteIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./MessageForm.module.css";
 import buildSampleMessage from "./buildSampleMessage";
 
 type Field = Immutable<MessageDefinitionField>;
@@ -49,50 +56,6 @@ const TIME_FIELDS: Field[] = [
 
 // Larger arrays are edited as one JSON value to keep the form fast.
 const MAX_FORM_ARRAY_ITEMS = 50;
-
-const useStyles = makeStyles()((theme) => ({
-  grid: {
-    display: "grid",
-    gridTemplateColumns: "minmax(80px, max-content) minmax(120px, 1fr)",
-    alignItems: "center",
-    columnGap: theme.spacing(1.5),
-    rowGap: theme.spacing(0.75),
-  },
-  label: {
-    display: "flex",
-    flexDirection: "column",
-    minWidth: 0,
-    maxWidth: 220,
-  },
-  type: {
-    fontFamily: customTypography.fontMonospace,
-    color: theme.palette.text.secondary,
-    lineHeight: 1.2,
-  },
-  group: {
-    gridColumn: "1 / -1",
-    minWidth: 0,
-  },
-  groupHeader: {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    marginLeft: theme.spacing(-0.75),
-  },
-  groupBody: {
-    marginLeft: theme.spacing(0.75),
-    paddingLeft: theme.spacing(1),
-    paddingTop: theme.spacing(0.5),
-    borderLeft: `1px solid ${theme.palette.divider}`,
-  },
-  checkbox: {
-    justifySelf: "start",
-    padding: theme.spacing(0.5),
-  },
-  monospace: {
-    fontFamily: customTypography.fontMonospace,
-  },
-}));
 
 function isRecord(value: unknown): value is MessageObject {
   return value != undefined && typeof value === "object" && !Array.isArray(value);
@@ -143,7 +106,6 @@ export function MessageForm({
   onChange,
   onInvalidFieldsChange,
 }: MessageFormProps): React.JSX.Element {
-  const { classes } = useStyles();
   const definition = definitionOf(datatypes, schemaName);
 
   const [invalidIds, setInvalidIds] = useState<ReadonlySet<string>>(new Set());
@@ -223,7 +185,6 @@ function typeLabel(field: Field): string {
 }
 
 function FieldLabel({ name, type }: { name: string; type?: string }): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <div className={classes.label}>
       <Typography variant="body2" noWrap title={name}>
@@ -243,7 +204,6 @@ function Group(props: {
   actions?: ReactNode;
   children: ReactNode;
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const [open, setOpen] = useState(true);
   return (
     <div className={classes.group}>
@@ -392,7 +352,6 @@ function PrimitiveInput(props: {
   onChange: (value: unknown) => void;
 }): React.JSX.Element {
   const { name, type, constants, value, onChange } = props;
-  const { classes } = useStyles();
   const isNumeric = INTEGER_RANGES[type] != undefined || FLOAT_TYPES.has(type);
 
   if (type === "bool") {
@@ -517,7 +476,6 @@ function JsonInput(props: {
   expectArray?: boolean;
 }): React.JSX.Element {
   const { name, value, onChange, expectArray = false } = props;
-  const { classes } = useStyles();
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState<string>();
   const reportInvalid = useContext(ReportInvalidContext);

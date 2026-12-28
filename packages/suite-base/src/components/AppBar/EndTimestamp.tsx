@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useTheme } from "@mui/material";
 import { useEffect, useRef } from "react";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
@@ -14,6 +13,7 @@ import { selectEndTime } from "@digitalis/suite-base/components/MessagePipeline/
 import { useAppConfigurationValue, useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { format } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
+import { useTheme } from "@digitalis/theme";
 
 export function EndTimestamp(): React.JSX.Element | null {
   const endTime = useMessagePipeline(selectEndTime);

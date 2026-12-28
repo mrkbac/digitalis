@@ -1,0 +1,427 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--divider);
+}
+
+.warningText {
+  color: var(--warning);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scroll {
+  overflow: auto;
+  flex: auto;
+  container-type: inline-size;
+}
+
+.table {
+  --row-indent: var(--indent);
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+
+  /* A long press opens the menu, which copies; iOS would select text as well */
+  @media (pointer: coarse) {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  & th,
+  & td {
+    padding: 2px 8px;
+    white-space: nowrap;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & th:first-of-type,
+  & td:first-of-type {
+    text-align: left;
+  }
+
+  & th {
+    font-family: var(--font-sans);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-weight: var(--weight-medium);
+    color: var(--text-secondary);
+    background-color: var(--background-paper);
+    border-bottom: 1px solid var(--divider);
+  }
+
+  & tbody tr:hover {
+    background-color: var(--action-hover);
+  }
+
+  & tbody tr {
+    @media (hover: hover) {
+      &:not(:hover, :focus-within) [data-measure-actions] {
+        opacity: 0;
+      }
+    }
+  }
+
+  @media (hover: none) {
+    @container (max-width: 1100px) {
+      /* A deep tree indents less per level, so its deepest names keep most of the panel's width */
+      --row-indent: min(var(--indent), 40cqw / var(--max-depth));
+      display: block;
+      width: max-content;
+      min-width: 100% !important;
+
+      & thead,
+      & tbody {
+        display: block;
+      }
+
+      /* Sticks as a whole: a header cell can't leave its row, now that the row is a grid */
+      & thead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background-color: var(--background-paper);
+        border-bottom: 1px solid var(--divider);
+      }
+
+      & th {
+        border-bottom: none;
+      }
+
+      & tr {
+        display: grid;
+        grid-template-columns: 98px var(--value-columns);
+        align-items: center;
+        row-gap: 2px;
+      }
+
+      & tbody tr {
+        padding: 4px 0px;
+        border-bottom: 1px solid var(--divider);
+      }
+
+      & tbody td:first-of-type {
+        display: contents;
+      }
+    }
+  }
+}
+
+.groupStart {
+  padding-left: 16px !important;
+}
+
+.frameCell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+
+  @media (hover: none) {
+    @container (max-width: 1100px) {
+      display: contents;
+    }
+  }
+}
+
+/* Everything of the frame cell but the row buttons */
+.frameLabel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+
+  @media (hover: none) {
+    @container (max-width: 1100px) {
+      grid-column: 1 / -1;
+      justify-self: start;
+      /* Stays in view while the values scroll sideways */
+      position: sticky;
+      left: 0;
+      box-sizing: border-box;
+      max-width: 100cqw;
+      border-inline: 8px solid transparent;
+    }
+  }
+}
+
+.frameName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (hover: none) {
+    @container (max-width: 1100px) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 12px;
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.togglePlaceholder {
+  width: 16px;
+  flex: none;
+}
+
+.root {
+  font-weight: var(--weight-strong);
+}
+
+.muted {
+  color: var(--text-disabled);
+}
+
+.warningRow {
+  background-color: var(--warning)1a;
+}
+
+.staticBadge {
+  color: var(--text-secondary);
+}
+
+/* Tooltip text with one item per line */
+.multiline {
+  white-space: pre-line;
+  display: block;
+  /* Long warning lists scroll inside the tooltip, which stays open while hovered */
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.warningIcon {
+  color: var(--warning);
+  display: inline-flex;
+  flex: none;
+}
+
+.selectableRow {
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 1px solid var(--primary);
+    outline-offset: -1px;
+  }
+}
+
+.selectedRow {
+  background-color: var(--action-selected) !important;
+}
+
+.adjusted {
+  color: var(--info);
+}
+
+.attachButton {
+  margin-left: auto;
+  padding: 0px 8px;
+  text-transform: none;
+}
+
+.unattached {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--divider);
+  max-height: 30%;
+  overflow-y: auto;
+}
+
+.unattachedRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+}
+
+.unattachedFrame {
+  font-family: var(--font-mono);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (hover: none) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.attachForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  width: 320px;
+}
+
+.attachHelp {
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+}
+
+.adjustedBadge {
+  flex: none;
+  color: var(--info);
+  font-size: var(--font-small);
+}
+
+.editor {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--divider);
+}
+
+.editorHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editorTitle {
+  flex: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-strong);
+
+  @media (hover: none) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.stepButton {
+  padding: 0px 8px;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.editorGrid {
+  display: grid;
+  grid-template-columns: max-content repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+
+  & > * {
+    min-width: 0;
+  }
+}
+
+.editorColumn {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+}
+
+.editorLabel {
+  padding-right: 8px;
+  color: var(--text-secondary);
+}
+
+.editorActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.spacer {
+  flex: auto;
+}
+
+.measureRow {
+  font-weight: var(--weight-strong);
+}
+
+.measureBadge {
+  flex: none;
+  font-size: var(--font-small);
+}
+
+.measureActions {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  flex: none;
+
+  @media (hover: none) {
+    @container (max-width: 1100px) {
+      margin-left: 8px;
+    }
+  }
+}
+
+.measureButton {
+  padding: 0px 4px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-control);
+  background: var(--background-paper);
+  color: var(--text-secondary);
+  font: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary);
+    border-color: var(--text-secondary);
+  }
+
+  @media (pointer: coarse) {
+    min-width: 40px;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.measureCard {
+  width: auto;
+  flex: none;
+  box-shadow: none;
+  border-radius: 0;
+  border-top: 1px solid var(--divider);
+}
+
+.infoIcon {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 2px;
+  color: var(--text-secondary);
+  cursor: help;
+
+  & svg {
+    width: 12px;
+    height: 12px;
+  }
+}

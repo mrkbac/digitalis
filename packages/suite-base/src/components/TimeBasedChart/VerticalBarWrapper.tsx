@@ -6,20 +6,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { CSSProperties, useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
 
-const useStyles = makeStyles()(() => ({
-  root: {
-    top: 0,
-    bottom: 0,
-    position: "absolute",
-    pointerEvents: "none",
-    willChange: "transform",
-    visibility: "hidden",
-  },
-}));
+import classes from "./VerticalBarWrapper.module.css";
 
 type VerticalBarWrapperProps = {
   scales?: RpcScales;
@@ -31,7 +21,6 @@ export function VerticalBarWrapper({
   scales,
   xValue,
 }: React.PropsWithChildren<VerticalBarWrapperProps>): React.JSX.Element {
-  const { classes } = useStyles();
   const positionX = useMemo(() => {
     const xScale = scales?.x;
     if (!xScale || xValue == undefined) {

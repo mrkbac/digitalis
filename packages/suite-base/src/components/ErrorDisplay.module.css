@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.grid {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.errorDetailStack {
+  font-size: var(--font-base);
+  line-height: 1.3em;
+  padding-left: 16px;
+}
+
+.errorDetailContainer {
+  overflow-y: auto;
+  background: var(--background-paper);
+  padding: 8px;
+  min-height: 32px;
+}
+
+.actions {
+  flex: auto;
+  padding-top: 16px;
+  text-align: right;
+}

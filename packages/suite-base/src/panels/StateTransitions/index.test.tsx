@@ -163,10 +163,6 @@ vi.mock("@digitalis/suite-base/components/TimeBasedChart", () => ({
 vi.mock("@digitalis/suite-base/panels/StateTransitions/PathLegend", () => ({
   PathLegend: () => <div data-testid="path-legend" />,
 }));
-vi.mock("@digitalis/suite-base/panels/StateTransitions/StateTransitions.style", () => ({
-  useStateTransitionsStyles: () => ({ classes: { chartWrapper: "chartWrapper" } }),
-}));
-
 const mockUsePathSampleHistory = usePathSampleHistory as Mock;
 const mockUseDecodedMessageRange = useDecodedMessageRange as Mock;
 

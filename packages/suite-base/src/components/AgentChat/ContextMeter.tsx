@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { CircularProgress, IconButton, ListItemText, MenuItem, Tooltip } from "@mui/material";
+import cx from "clsx";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import {
+  CircularProgress,
+  IconButton,
+  ListItemText,
+  MenuItem,
+  Tooltip,
+} from "@digitalis/suite-base/ui";
 
+import classes from "./ContextMeter.module.css";
 import { formatContext } from "./models";
 
 /** How full the context is: muted below 70%, a warning to 90%, then an error. */
@@ -15,17 +22,6 @@ export function meterLevel(fraction: number): "normal" | "warning" | "error" {
 }
 
 const SIZE = 18;
-
-const useStyles = makeStyles<{ level: "normal" | "warning" | "error" }>()((theme, { level }) => ({
-  ring: {
-    position: "relative",
-    width: SIZE,
-    height: SIZE,
-    color: level === "normal" ? theme.palette.text.secondary : theme.palette[level].main,
-    "& > *": { position: "absolute", inset: 0 },
-  },
-  track: { opacity: 0.25 },
-}));
 
 /**
  * A ring by the send button: how much of the model's context the chat fills, from the latest
@@ -52,7 +48,6 @@ export function ContextMeter({
     limit: formatContext(limit),
     percent: Math.round(fraction * 100),
   });
-  const { classes } = useStyles({ level });
   return (
     <>
       <Tooltip title={label}>
@@ -63,7 +58,7 @@ export function ContextMeter({
             setAnchor(event.currentTarget);
           }}
         >
-          <div className={classes.ring}>
+          <div className={cx(classes.ring, level !== "normal" && classes[level])}>
             {/* The track: the whole ring, faint */}
             <CircularProgress
               variant="determinate"

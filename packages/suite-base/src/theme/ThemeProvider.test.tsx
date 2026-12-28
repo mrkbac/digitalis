@@ -3,9 +3,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, Dialog, Menu, darken } from "@mui/material";
 import { render, waitFor } from "@testing-library/react";
 
+import { Button, Dialog, Menu } from "@digitalis/suite-base/ui";
+import { darken } from "@digitalis/theme";
 import * as palette from "@digitalis/theme/src/palette";
 
 import ThemeProvider, { ThemeDocumentContext } from "./ThemeProvider";
@@ -14,7 +15,7 @@ const themeColor = () =>
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content;
 
 describe("ThemeProvider theme-color", () => {
-  const appBar = palette.dark.appBar.main!;
+  const appBar = palette.dark.appBar.main;
 
   it("matches the app bar, dimmed while a dialog backdrop is shown", async () => {
     const { rerender } = render(<ThemeProvider isDark />);
@@ -94,7 +95,6 @@ it("styles a panel document without changing the opener's theme", () => {
     // Then
     expect(child.documentElement.dataset.colorMode).toBe("dark");
     expect(document.documentElement.dataset.colorMode).toBe("light");
-    expect(child.head.querySelector("style[data-emotion]")).not.toBeNull();
     view.unmount();
   } finally {
     if (previousColorMode == undefined) {
@@ -139,7 +139,7 @@ it("keeps nested panel themes from overwriting the document's color mode and PWA
   expect(themeColor()).toBe(palette.light.appBar.main);
 });
 
-it("puts a separate root's theme styles in its owning document", () => {
+it("gives a separate root its own theme inside its owning document", () => {
   const iframe = document.createElement("iframe");
   document.body.appendChild(iframe);
   const child = iframe.contentDocument!;
@@ -148,14 +148,18 @@ it("puts a separate root's theme styles in its owning document", () => {
   meta.name = "theme-color";
   meta.content = "outer-window-theme";
   child.head.appendChild(meta);
-  const { unmount } = render(
+  const { getByRole, unmount } = render(
     <ThemeDocumentContext.Provider value={child}>
       <ThemeProvider isDark>
         <Button>Panel control</Button>
       </ThemeProvider>
     </ThemeDocumentContext.Provider>,
   );
-  expect(child.head.querySelector('style[data-emotion="mui"]')).not.toBeNull();
+  // Selects the variables of the panel's own theme
+  expect(getByRole("button").closest("div[data-color-mode]")).toHaveProperty(
+    "dataset.colorMode",
+    "dark",
+  );
   expect(child.documentElement.dataset.colorMode).toBe("light");
   expect(meta.content).toBe("outer-window-theme");
   unmount();

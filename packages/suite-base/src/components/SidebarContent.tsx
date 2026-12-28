@@ -5,23 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Typography } from "@mui/material";
 import { PropsWithChildren } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { Typography } from "@digitalis/suite-base/ui";
 import { fontWeight } from "@digitalis/theme";
 
-const useStyles = makeStyles()((theme) => ({
-  toolbar: {
-    minHeight: 56,
-    flexShrink: 0,
-    display: "flex",
-    alignItems: "center",
-    padding: theme.spacing(2, 2, 0, 2),
-    gap: theme.spacing(0.5),
-  },
-}));
+import classes from "./SidebarContent.module.css";
 
 export function SidebarContent({
   disablePadding = false,
@@ -30,8 +20,6 @@ export function SidebarContent({
   children,
   trailingItems,
 }: PropsWithChildren<SidebarContentProps>): React.JSX.Element {
-  const { classes } = useStyles();
-
   return (
     <Stack
       overflow="auto"

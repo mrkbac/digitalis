@@ -15,9 +15,7 @@
 //   You may not use this file except in compliance with the License.
 
 import { subtract, Time, toSec } from "@foxglove/rostime";
-import { Typography } from "@mui/material";
 import { useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
@@ -30,18 +28,11 @@ import {
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
+import { Typography } from "@digitalis/suite-base/ui";
 import { formatHms } from "@digitalis/suite-base/util/formatTime";
 
+import classes from "./PlaybackTimeDisplay.module.css";
 import { UnconnectedPlaybackTimeDisplay } from "./UnconnectedPlaybackTimeDisplay";
-
-const useStyles = makeStyles()((theme) => ({
-  elapsed: {
-    color: theme.palette.text.secondary,
-    fontVariantNumeric: "tabular-nums",
-    whiteSpace: "nowrap",
-    [theme.breakpoints.down("md")]: { display: "none" },
-  },
-}));
 
 const elapsedText = (from: Time, to: Time) =>
   formatHms(Math.floor(toSec(subtract(to, from)) * 1000), { withMillis: false });
@@ -59,7 +50,6 @@ export default function PlaybackTimeDisplay(props: Props): React.JSX.Element {
   const endTime = useMessagePipeline(selectEndTime);
   const currentTime = useMessagePipeline(selectCurrentTime);
   const appTimeFormat = useAppTimeFormat();
-  const { classes } = useStyles();
   const { availability, copyLink } = useShareLink();
 
   // Whole seconds: the same element for all the playback ticks within one
@@ -73,7 +63,7 @@ export default function PlaybackTimeDisplay(props: Props): React.JSX.Element {
           {elapsedNow} / {elapsedTotal}
         </Typography>
       ),
-    [classes.elapsed, elapsedNow, elapsedTotal],
+    [elapsedNow, elapsedTotal],
   );
 
   return (

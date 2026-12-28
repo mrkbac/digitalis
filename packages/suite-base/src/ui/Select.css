@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+@layer ui {
+  .ui-Select {
+    cursor: pointer;
+  }
+
+  .ui-Select-select {
+    min-width: 16px;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+
+    .ui-InputBase.ui-Select > & {
+      height: auto;
+      min-height: 1.4375em;
+      padding-right: 32px;
+    }
+
+    .ui-disabled > & {
+      cursor: default;
+    }
+  }
+
+  .ui-Select-icon {
+    position: absolute;
+    top: calc(50% - 0.5em);
+    right: 7px;
+    width: 1em;
+    height: 1em;
+    fill: currentcolor;
+    color: var(--action-active);
+    font-size: var(--icon-large);
+    pointer-events: none;
+
+    .ui-Input > & {
+      right: 6px;
+    }
+
+    [data-popup-open] ~ & {
+      rotate: 180deg;
+    }
+
+    .ui-disabled > & {
+      color: var(--action-disabled);
+    }
+  }
+
+  .ui-Select-menu {
+    min-width: var(--anchor-width);
+
+    &.ui-Popover-paper {
+      max-height: min(calc(100vh - 96px), var(--available-height));
+    }
+  }
+}

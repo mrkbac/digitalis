@@ -5,6 +5,24 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import cx from "clsx";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
+import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
+import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
+import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
+import classes from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.module.css";
+import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
+import {
+  EditorSettingsTreeAction,
+  EditorSettingsTreeField,
+  EditorSettingsTreeFieldCustomSelect,
+  FieldEditorProps,
+} from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import {
   Autocomplete,
   InputBase,
@@ -18,33 +36,13 @@ import {
   Tooltip,
   Typography,
   useMediaQuery,
-} from "@mui/material";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-
-import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
-import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
-import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
-import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.style";
-import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
-import {
-  EditorSettingsTreeAction,
-  EditorSettingsTreeField,
-  EditorSettingsTreeFieldCustomSelect,
-  FieldEditorProps,
-} from "@digitalis/suite-base/components/SettingsTreeEditor/types";
-import Stack from "@digitalis/suite-base/components/Stack";
-import { TopicName } from "@digitalis/suite-base/components/TopicName";
+} from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { CloseIcon, ErrorIcon, SearchIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
-import {
-  scrollSettingsRowIntoView,
-  useHighlightStyles,
-  useIsHighlighted,
-} from "./settingsHighlight";
+import { scrollSettingsRowIntoView, useIsHighlighted } from "./settingsHighlight";
+import highlight from "./settingsHighlight.module.css";
 import { useTopicPreviews } from "./useTopicPreviews";
 
 /** Used to allow both undefined and empty string in select inputs. */
@@ -86,7 +84,6 @@ function CustomValueSelect({
   >;
   path: readonly string[];
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const rootRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const topics = field.options.flatMap((option) =>
@@ -134,7 +131,7 @@ function CustomValueSelect({
     <Autocomplete<Immutable<SelectOption>, false, false, true>
       ref={rootRef}
       data-testid="FieldEditor-CustomValueSelect"
-      className={cx(classes.autocomplete, classes.topicField)}
+      className={classes.topicField}
       size="small"
       freeSolo
       selectOnFocus
@@ -179,24 +176,10 @@ function CustomValueSelect({
       }}
       slotProps={{
         clearIndicator: { size: "small", className: classes.clearIndicator },
-        // The list may be wider than the field, so whole topic names fit
-        popper: {
-          placement: "bottom-start",
-          className: classes.topicPopper,
-          style: { width: "max-content" },
-          modifiers: [
-            {
-              name: "minWidthOfField",
-              enabled: true,
-              phase: "beforeWrite",
-              requires: ["computeStyles"],
-              fn: ({ state }) => {
-                state.styles.popper!.minWidth = `${state.rects.reference.width}px`;
-              },
-            },
-          ],
-        },
       }}
+      // So whole topic names fit
+      wideList
+      popperClassName={classes.topicPopper}
       clearIcon={<CloseIcon fontSize="small" />}
       renderInput={(params) => (
         <TextField
@@ -269,10 +252,9 @@ function SelectField({
   field: Immutable<Extract<EditorSettingsTreeField, { input: "select" }>>;
   path: readonly string[];
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("settingsEditor");
   // A phone opens the list to scroll it; its keyboard comes up only when the search is tapped
-  const coarse = useMediaQuery("(pointer: coarse)", { noSsr: true });
+  const coarse = useMediaQuery("(pointer: coarse)");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -314,7 +296,7 @@ function SelectField({
   const hasError = !selectedOption && (!isEmpty || field.value != undefined);
   return (
     <Select
-      className={cx({ [classes.error]: hasError })}
+      className={cx(hasError && classes.error)}
       size="small"
       displayEmpty
       fullWidth
@@ -348,7 +330,7 @@ function SelectField({
       }}
     >
       {searchable && (
-        <SelectSearchHeader className={classes.selectSearch}>
+        <SelectSearchHeader className={classes.selectSearch!}>
           <SearchIcon fontSize="small" />
           <InputBase
             fullWidth
@@ -408,8 +390,6 @@ function FieldInput({
   field: Immutable<EditorSettingsTreeField>;
   path: readonly string[];
 }): React.JSX.Element {
-  const { classes } = useStyles();
-
   const handleMessagePathChange = useCallback(
     (value: string) => {
       actionHandler({
@@ -425,7 +405,6 @@ function FieldInput({
       return (
         <Autocomplete
           data-testid="FieldEditor-Autocomplete"
-          className={classes.autocomplete}
           size="small"
           freeSolo={true}
           value={field.value}
@@ -732,8 +711,6 @@ function FieldInput({
 function FieldLabel({
   field,
 }: Readonly<{ field: Immutable<EditorSettingsTreeField> }>): React.JSX.Element {
-  const { classes } = useStyles();
-
   if (field.input === "vec2" || field.input === "vec3") {
     const labels = field.labels ?? ["X", "Y", "Z"].slice(0, field.input === "vec2" ? 2 : 3);
     return (
@@ -804,8 +781,6 @@ function FieldLabel({
 function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Element {
   const indent = Math.min(props.indent ?? props.path.length, 4);
   const paddingLeft = 0.75 + 2 * (indent - 1);
-  const { classes, cx } = useStyles();
-  const { classes: highlight } = useHighlightStyles();
   const highlighted = useIsHighlighted(props.path);
   const labelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -820,7 +795,7 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
     <>
       <Stack
         ref={labelRef}
-        className={cx({ [highlight.highlighted]: highlighted })}
+        className={cx(highlighted && highlight.highlighted)}
         direction="row"
         alignItems="center"
         justifyContent="flex-end"
@@ -863,11 +838,12 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
         }
       >
         <div
-          className={cx(classes.fieldWrapper, {
-            [highlight.highlighted]: highlighted,
-            [classes.error]: props.field.error != undefined,
-            [classes.warning]: props.field.error == undefined && props.field.warning != undefined,
-          })}
+          className={cx(
+            classes.fieldWrapper,
+            highlighted && highlight.highlighted,
+            props.field.error != undefined && classes.error,
+            props.field.error == undefined && props.field.warning != undefined && classes.warning,
+          )}
         >
           <FieldInput actionHandler={props.actionHandler} field={props.field} path={props.path} />
         </div>

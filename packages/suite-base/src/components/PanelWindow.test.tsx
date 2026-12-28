@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Dialog, Menu, MenuItem, Popper } from "@mui/material";
 import {
   act,
   fireEvent,
@@ -21,9 +20,9 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Dialog, Menu, MenuItem, Popper } from "@digitalis/suite-base/ui";
 
 import { DockPanelContext } from "./DockPanelContext";
-import ToolbarIconButton from "./PanelToolbar/ToolbarIconButton";
 import { PanelWindow, PanelWindowContext } from "./PanelWindow";
 
 /** The app's theme has colors that MUI's own does not. */
@@ -793,55 +792,20 @@ it("mirrors library styles loaded, updated, and removed after opening a monitor"
     await waitFor(() => {
       expect(child.getComputedStyle(target).color).toBe("rgb(4, 5, 6)");
     });
+    // As written: browsers leave parts out of a rule's `cssText`
+    const divider = ".late-divider { border: 0 solid var(--divider); border-bottom-width: thin; }";
+    style.textContent = divider;
+    await waitFor(() => {
+      expect(
+        Array.from(child.document.querySelectorAll("style"), (copy) => copy.textContent),
+      ).toContain(divider);
+    });
     style.remove();
     await waitFor(() => {
       expect(child.getComputedStyle(target).color).not.toBe("rgb(4, 5, 6)");
     });
   } finally {
     view.unmount();
-    style.remove();
-  }
-});
-
-it.each(["popout", "pip"] as const)("preserves custom control styling in %s", async (mode) => {
-  const { child } = childWindow();
-  vi.spyOn(window, "open").mockReturnValue(child);
-  vi.stubGlobal("documentPictureInPicture", { requestWindow: vi.fn().mockResolvedValue(child) });
-  render(
-    <ThemeProvider isDark={false}>
-      <PanelWindow title="Monitor">
-        <Content />
-        <ToolbarIconButton className="styled-control" data-testid="styled-control">
-          <svg />
-        </ToolbarIconButton>
-      </PanelWindow>
-    </ThemeProvider>,
-  );
-  const original = getComputedStyle(screen.getByTestId("styled-control"));
-  const expected = { fontSize: original.fontSize, padding: original.padding };
-  fireEvent.click(screen.getByText(mode === "pip" ? "PiP" : "Pop out"));
-  await waitFor(() => {
-    expect(within(child.document.body).getByTestId("styled-control")).toBeDefined();
-  });
-  // Simulate a base rule generated in the opener after the child's custom TSS rule.
-  const style = document.createElement("style");
-  style.dataset.emotion = "mui";
-  style.textContent = ".styled-control { font-size: 24px; padding: 8px; }";
-  // A library update ensures the observer has processed the new stylesheet.
-  const library = document.createElement("style");
-  library.textContent = ".library-marker { color: red; }";
-  try {
-    document.head.appendChild(style);
-    document.head.appendChild(library);
-    await waitFor(() => {
-      expect(child.document.head.textContent).toContain("library-marker");
-    });
-    const actual = child.getComputedStyle(
-      within(child.document.body).getByTestId("styled-control"),
-    );
-    expect({ fontSize: actual.fontSize, padding: actual.padding }).toEqual(expected);
-  } finally {
-    library.remove();
     style.remove();
   }
 });

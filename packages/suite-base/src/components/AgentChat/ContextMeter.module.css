@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.ring {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  color: var(--text-secondary);
+
+  & > * {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.warning {
+  color: var(--warning);
+}
+
+.error {
+  color: var(--error);
+}
+
+.track {
+  opacity: 0.25;
+}

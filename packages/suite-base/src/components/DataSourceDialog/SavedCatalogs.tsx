@@ -1,16 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import {
-  Button,
-  FormControlLabel,
-  List,
-  ListItem,
-  ListItemText,
-  MenuItem,
-  Select,
-  Switch,
-  TextField,
-} from "@mui/material";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -22,6 +11,17 @@ import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCa
 import { useCatalogUrl } from "@digitalis/suite-base/components/Catalog/useCatalogUrl";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import {
+  Button,
+  FormControlLabel,
+  List,
+  ListItem,
+  ListItemText,
+  MenuItem,
+  Select,
+  Switch,
+  TextField,
+} from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 type SavedCatalog = {

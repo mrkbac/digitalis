@@ -5,15 +5,20 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Button, ButtonProps, IconButton, IconButtonProps, Tooltip, useTheme } from "@mui/material";
 import React, { useCallback, useState, PropsWithChildren } from "react";
-import { makeStyles } from "tss-react/mui";
 
+import {
+  Button,
+  ButtonProps,
+  IconButton,
+  IconButtonProps,
+  Tooltip,
+} from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
-import { iconSize, swapInStyle } from "@digitalis/theme";
+import { iconSize, useTheme } from "@digitalis/theme";
 import { CheckIcon, CopyIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles()({ swapIn: swapInStyle });
+import classes from "./CopyButton.module.css";
 
 function CopyButtonComponent(
   props: PropsWithChildren<{
@@ -40,7 +45,6 @@ function CopyButtonComponent(
     title = "Copy value",
   } = props;
   const theme = useTheme();
-  const { classes } = useStyles();
   const [copied, setCopied] = useState(false);
 
   const iconProps =

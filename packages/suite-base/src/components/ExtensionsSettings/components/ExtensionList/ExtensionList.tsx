@@ -1,21 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 import {
-  Button,
-  Checkbox,
-  List,
-  ListItem,
-  ListItemButton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TablePagination,
-  TableRow,
-  TableSortLabel,
-  Typography,
-} from "@mui/material";
-import {
   RowSelectionState,
   createColumnHelper,
   createPaginatedRowModel,
@@ -32,7 +17,6 @@ import {
 import { useSnackbar } from "notistack";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import { ExtensionActionButton } from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionActionButton/ExtensionActionButton";
@@ -50,8 +34,25 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import {
+  Button,
+  Checkbox,
+  List,
+  ListItem,
+  ListItemButton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TablePagination,
+  TableRow,
+  TableSortLabel,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { findInstalledExtension } from "@digitalis/suite-base/util/extensionMarketplace";
 import { fontWeight } from "@digitalis/theme";
+
+import classes from "./ExtensionList.module.css";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -81,35 +82,6 @@ const COLUMN_WEIGHTS: Record<string, number> = {
   actions: 20,
 };
 
-const useStyles = makeStyles()((theme) => ({
-  selectedCount: { alignSelf: "center", paddingBlock: theme.spacing(1) },
-  table: {
-    tableLayout: "fixed",
-    "& td, & th": {
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap",
-    },
-  },
-  row: {
-    cursor: "pointer",
-  },
-  // Phone: one entry per row, every field on its own line, nothing cut off
-  narrowItem: { display: "block" },
-  narrowEntry: {
-    flexDirection: "column",
-    alignItems: "stretch",
-    gap: theme.spacing(0.25),
-    paddingBlock: theme.spacing(1.5),
-    overflowWrap: "anywhere",
-  },
-  narrowAction: {
-    paddingInline: theme.spacing(2),
-    paddingBottom: theme.spacing(1.5),
-    "&:empty": { display: "none" },
-  },
-}));
-
 export default function ExtensionList({
   namespace,
   entries,
@@ -117,7 +89,6 @@ export default function ExtensionList({
   selectExtension,
 }: Readonly<ExtensionListProps>): React.JSX.Element {
   const { t } = useTranslation("extensionsSettings");
-  const { classes } = useStyles();
   const narrow = useNarrowWindow();
   const installedExtensions = useExtensionCatalog((state) => state.installedExtensions);
   const uninstallExtension = useExtensionCatalog((state) => state.uninstallExtension);
@@ -216,17 +187,16 @@ export default function ExtensionList({
 
   const pagination = (
     <TablePagination
-      component="div"
       count={entries.length}
       page={table.state.pagination.pageIndex}
       rowsPerPage={table.state.pagination.pageSize}
       // The page-size picker pushes the page arrows off a phone's width
       rowsPerPageOptions={narrow ? [] : [5, 10, 20]}
-      onPageChange={(_event, page) => {
+      onPageChange={(page) => {
         table.setPageIndex(page);
       }}
-      onRowsPerPageChange={(event) => {
-        table.setPageSize(Number(event.target.value));
+      onRowsPerPageChange={(rowsPerPage) => {
+        table.setPageSize(rowsPerPage);
       }}
     />
   );

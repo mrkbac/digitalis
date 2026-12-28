@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useTheme } from "@mui/material";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+
+import { useTheme } from "@digitalis/theme";
 
 import { getColorStops } from "./buildConicGradient";
 import { formatReading, toNumber, validLimits } from "./limits";

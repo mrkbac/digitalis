@@ -14,119 +14,21 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import cx from "clsx";
 import React from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
-import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
-import useLogStyles from "@digitalis/suite-base/panels/Log/useLogStyles";
+import logClasses from "@digitalis/suite-base/panels/Log/logLevels.module.css";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
-import { customTypography, fontSize, iconSize, radius } from "@digitalis/theme";
+import { fontSize, iconSize } from "@digitalis/theme";
 
 import LevelToString from "./LevelToString";
+import classes from "./LogMessage.module.css";
 import Stamp from "./Stamp";
 import { LOG_BUTTONS } from "./buttons";
 import { NormalizedLogMessage } from "./types";
 
-const COPY_WIDTH = 20;
-/** Fits the longest count, such as "1.2K" or "123K", so a growing count moves nothing. */
-const REPEATS_WIDTH = 40;
-
 const countFormat = new Intl.NumberFormat("en", { notation: "compact" });
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "relative",
-    // Subsequent lines are indented bu using left padding, so we undo the padding for the first line
-    // with textIndent
-    textIndent: -20,
-    paddingLeft: theme.spacing(3),
-    paddingRight: COPY_WIDTH,
-    whiteSpace: "pre-wrap",
-    paddingBlock: theme.spacing(0.25),
-    lineHeight: "16px",
-    color: theme.palette.text.primary,
-    fontFamily: customTypography.fontMonospace,
-    wordBreak: "break-word",
-    borderLeft: "2px solid transparent",
-
-    "&:hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
-    ...rowActionsOnHover(".copy-button"),
-  },
-  meta: {
-    color: theme.palette.text.secondary,
-  },
-  withRepeats: {
-    paddingRight: COPY_WIDTH + REPEATS_WIDTH,
-  },
-  seekable: {
-    cursor: "pointer",
-  },
-  current: {
-    backgroundColor: theme.palette.action.selected,
-    borderLeftColor: theme.palette.time.now,
-  },
-  // Steps back by color rather than opacity, which would leave too little contrast to read
-  future: {
-    color: theme.palette.text.secondary,
-  },
-  // Matches the hover bar color of Plot and the timelines; shown at full strength even after the
-  // playhead (declared after `future` so it wins)
-  hovered: {
-    backgroundColor: theme.palette.action.hover,
-    borderLeftColor: theme.palette.time.hover,
-    color: theme.palette.text.primary,
-  },
-  // As tall as the row, so that it is easier to hit on a touch screen
-  repeatsButton: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    right: COPY_WIDTH,
-    width: REPEATS_WIDTH,
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "flex-end",
-    textIndent: 0,
-    padding: theme.spacing(0.25, 0),
-    border: "none",
-    background: "none",
-    color: theme.palette.text.secondary,
-    cursor: "pointer",
-
-    "&:hover": {
-      color: theme.palette.text.primary,
-    },
-  },
-  repeatsCount: {
-    minWidth: 16,
-    padding: theme.spacing(0, 0.5),
-    borderRadius: radius.item,
-    backgroundColor: theme.palette.action.focus,
-    fontFamily: customTypography.fontMonospace,
-    fontSize: fontSize.small,
-    lineHeight: "16px",
-    textAlign: "center",
-  },
-  copyButton: {
-    position: "absolute",
-    top: theme.spacing(0.25),
-    right: 2,
-    textIndent: 0,
-    padding: 0,
-    border: "none",
-    background: "none",
-    color: theme.palette.text.secondary,
-    cursor: "pointer",
-    lineHeight: 0,
-
-    "&:hover": {
-      color: theme.palette.text.primary,
-    },
-  },
-}));
 
 export default React.memo(function LogMessage(props: {
   value: NormalizedLogMessage;
@@ -169,8 +71,6 @@ export default React.memo(function LogMessage(props: {
     onCopy,
   } = props;
 
-  const { classes, cx } = useStyles();
-  const { classes: logClasses } = useLogStyles();
   const copyTitle = usePanelButtonTitle(LOG_BUTTONS.copyMessage);
 
   const expandTitle = usePanelButtonTitle(LOG_BUTTONS.expandRepeats);
@@ -186,13 +86,14 @@ export default React.memo(function LogMessage(props: {
 
   return (
     <div
-      className={cx(classes.root, {
-        [classes.withRepeats]: reserveRepeats === true,
-        [classes.seekable]: onClick != undefined,
-        [classes.current]: current === true,
-        [classes.future]: future === true,
-        [classes.hovered]: hovered === true,
-      })}
+      className={cx(
+        classes.root,
+        reserveRepeats === true && classes.withRepeats,
+        onClick != undefined && classes.seekable,
+        current === true && classes.current,
+        future === true && classes.future,
+        hovered === true && classes.hovered,
+      )}
       onMouseEnter={
         onHover
           ? () => {
@@ -213,13 +114,13 @@ export default React.memo(function LogMessage(props: {
     >
       <div>
         <span
-          className={cx({
-            [logClasses.fatal]: strLevel === "FATAL",
-            [logClasses.error]: strLevel === "ERROR",
-            [logClasses.warn]: strLevel === "WARN",
-            [logClasses.info]: strLevel === "INFO",
-            [logClasses.debug]: strLevel === "DEBUG",
-          })}
+          className={cx(
+            strLevel === "FATAL" && logClasses.fatal,
+            strLevel === "ERROR" && logClasses.error,
+            strLevel === "WARN" && logClasses.warn,
+            strLevel === "INFO" && logClasses.info,
+            strLevel === "DEBUG" && logClasses.debug,
+          )}
         >
           {strLevel.padEnd(5, " ")}
         </span>{" "}

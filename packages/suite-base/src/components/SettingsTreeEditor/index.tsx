@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { IconButton, TextField } from "@mui/material";
 import memoizeWeak from "memoize-weak";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Immutable } from "@digitalis/suite";
 import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { FieldEditor } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor";
-import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/SettingsTreeEditor.style";
+import classes from "@digitalis/suite-base/components/SettingsTreeEditor/SettingsTreeEditor.module.css";
 import {
   EditorSettingsTree,
   EditorSettingsTreeAction,
@@ -24,6 +23,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { usePanelStateStore } from "@digitalis/suite-base/context/PanelStateContext";
+import { IconButton, TextField } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
@@ -41,7 +41,6 @@ export default function SettingsTreeEditor({
 }: Readonly<SettingsTreeEditorProps>): React.JSX.Element {
   // Foxglove extensions pass settings with Foxglove-only fields and get Foxglove-only actions back.
   const settings = lichtblickSettings as Immutable<EditorSettingsTree>;
-  const { classes } = useStyles();
   const { actionHandler, focusedPath } = settings;
   const { t } = useTranslation("settingsEditor");
 

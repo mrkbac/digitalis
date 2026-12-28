@@ -1,18 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import {
-  Alert,
-  Button,
-  CircularProgress,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  List,
-  ListItem,
-  ListItemText,
-  Typography,
-} from "@mui/material";
 import { useSnackbar } from "notistack";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +16,19 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import {
+  Alert,
+  Button,
+  CircularProgress,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  List,
+  ListItem,
+  ListItemText,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { DeleteIcon } from "@digitalis/theme/src/icons";
 

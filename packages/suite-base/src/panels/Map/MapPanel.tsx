@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import { Chip, alpha, chipClasses } from "@mui/material";
 import type { FeatureCollection } from "geojson";
 import * as _ from "lodash-es";
 import {
@@ -29,7 +28,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { makeStyles } from "tss-react/mui";
 import { useDebounce } from "use-debounce";
 
 import { filterMap, pushAll } from "@digitalis/den/collection";
@@ -39,18 +37,17 @@ import { MessagePath, parseMessagePath } from "@digitalis/message-path";
 import { MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@digitalis/suite-base/components/OverlayToolbar";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
 import {
   LiveHistoryRead,
   takeLive,
 } from "@digitalis/suite-base/components/PanelExtensionAdapter/LiveHistoryRead";
-import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { topicSegmentColor } from "@digitalis/suite-base/components/TopicName/topicSegmentColor";
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Chip } from "@digitalis/suite-base/ui";
 import { turboColorString } from "@digitalis/suite-base/util/colorUtils";
 import { formatTime } from "@digitalis/suite-base/util/formatTime";
 import { darkColor, lineColors } from "@digitalis/suite-base/util/plotColors";
@@ -59,10 +56,10 @@ import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
-import { fontWeight, overlay, radius } from "@digitalis/theme";
 
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
 import { FollowCamera } from "./FollowCamera";
+import classes from "./MapPanel.module.css";
 import { type MapExportSource, MapToolbar } from "./MapToolbar";
 import { sampleAt, speedUnitLabel, speedValues, valueRange } from "./colorBy";
 import {
@@ -297,115 +294,12 @@ function extendWithCoordinates(bounds: LngLatBounds, coords: unknown): void {
 /** Keeps fitted data clear of the buttons over the map. */
 const FIT_PADDING_PX = 48;
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "relative",
-    width: "100%",
-    height: "100%",
-    overflow: "hidden",
-    ".maplibregl-ctrl-top-right": { top: PANEL_FLOATING_TOOLBAR_HEIGHT },
-    backgroundColor: theme.palette.background.default,
-    "& .maplibregl-popup-content": {
-      backgroundColor: theme.palette.background.paper,
-      color: theme.palette.text.primary,
-      boxShadow: theme.shadows[4],
-      padding: theme.spacing(0.75, 1),
-    },
-    "& .maplibregl-popup-tip": { display: "none" },
-    // The list of a stack under the cursor: rows become clickable once a click pins it.
-    "& .maplibregl-popup .hit-topic": {
-      fontWeight: fontWeight.strong,
-      marginTop: theme.spacing(0.25),
-    },
-    "& .maplibregl-popup .topic-segment": { color: `var(--topic-${theme.palette.mode})` },
-    "& .maplibregl-popup .topic-separator": { color: theme.palette.text.secondary },
-    "& .maplibregl-popup .hit-more": { color: theme.palette.text.secondary },
-    "& .maplibregl-popup .hit-row": {
-      display: "block",
-      width: "100%",
-      padding: theme.spacing(0, 0.5),
-      border: 0,
-      borderRadius: theme.shape.borderRadius,
-      background: "none",
-      color: "inherit",
-      font: "inherit",
-      textAlign: "left",
-    },
-    "& .maplibregl-popup.pinned .hit-row": { cursor: "pointer" },
-    "& .maplibregl-popup.pinned .hit-row:hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
-    // Above the panel's own overlays (legends, toolbar).
-    "& .maplibregl-popup": { zIndex: 3 },
-    // Theme MapLibre's built-in controls.
-    "& .maplibregl-ctrl-icon, & .maplibregl-ctrl-attrib-button": {
-      filter: theme.palette.mode === "dark" ? "invert(1)" : undefined,
-    },
-    "& .maplibregl-ctrl-attrib, & .maplibregl-ctrl-attrib.maplibregl-compact": {
-      backgroundColor: alpha(theme.palette.background.paper, 0.85),
-      color: theme.palette.text.secondary,
-      "& a": { color: theme.palette.text.secondary },
-    },
-    "& .maplibregl-ctrl-scale": {
-      backgroundColor: alpha(theme.palette.background.paper, 0.85),
-      color: theme.palette.text.primary,
-      borderColor: theme.palette.text.primary,
-    },
-  },
-  // MapLibre adds `.maplibregl-map { position: relative }`, so size explicitly.
-  map: { width: "100%", height: "100%" },
-  legends: {
-    minHeight: 0,
-    overflowY: "auto",
-    pointerEvents: "auto",
-    display: "flex",
-    flexDirection: "column",
-    gap: theme.spacing(0.5),
-  },
-  legend: {
-    width: 180,
-    padding: theme.spacing(0.5, 1),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: alpha(theme.palette.background.paper, 0.9),
-    boxShadow: theme.shadows[2],
-    fontSize: theme.typography.caption.fontSize,
-    color: theme.palette.text.primary,
-  },
-  legendTitle: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  legendBar: { height: 8, borderRadius: 2, margin: theme.spacing(0.25, 0) },
-  legendScale: {
-    display: "flex",
-    justifyContent: "space-between",
-    color: theme.palette.text.secondary,
-    fontVariantNumeric: "tabular-nums",
-  },
-  notice: {
-    position: "absolute",
-    top: `calc(10px + ${PANEL_FLOATING_TOOLBAR_HEIGHT})`,
-    left: "50%",
-    transform: "translateX(-50%)",
-    // Stay between the tool bar on the left and the zoom controls on the right (10px insets).
-    maxWidth: `calc(100% - ${2 * (10 + OVERLAY_TOOLBAR_BUTTON_SIZE + 10)}px)`,
-    // Wrap instead of truncating, so the whole notice stays readable in a narrow panel.
-    height: "auto",
-    borderRadius: radius.control,
-    backgroundColor: overlay.background,
-    color: overlay.text,
-    [`& .${chipClasses.label}`]: {
-      whiteSpace: "normal",
-      textAlign: "center",
-      paddingBlock: theme.spacing(0.25),
-    },
-  },
-}));
-
 /** Themed container; rendered inside ThemeProvider so it follows the panel's color scheme. */
 function MapFrame(
   props: React.PropsWithChildren<{
     containerRef: React.RefObject<HTMLDivElement | null>;
   }>,
 ): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <div className={classes.root}>
       <div ref={props.containerRef} className={classes.map} />
@@ -420,7 +314,6 @@ const LEGEND_GRADIENT = Array.from({ length: 11 }, (_unused, i) => turboColorStr
 function ColorLegends(props: {
   legends: { topic: string; title: string; range: [number, number]; reverse: boolean }[];
 }): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <div className={classes.legends}>
       {props.legends.map(({ topic, title, range, reverse }) => (
@@ -445,7 +338,6 @@ function ColorLegends(props: {
 }
 
 function MapNotice(props: { children: string; onClose?: () => void }): React.JSX.Element {
-  const { classes } = useStyles();
   return (
     <Chip size="small" label={props.children} onDelete={props.onClose} className={classes.notice} />
   );

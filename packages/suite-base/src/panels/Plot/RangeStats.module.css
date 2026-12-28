@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  margin-top: 4px;
+  background-color: var(--background-paper);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-control);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  padding: 8px 12px;
+  opacity: 0.95;
+  display: grid;
+  grid-template-columns: max-content repeat(7, max-content);
+  column-gap: 12px;
+  row-gap: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  line-height: 16px;
+
+  :global(:where([data-color-mode="light"])) & {
+    box-shadow: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
+  }
+}
+
+/* Text can be selected, but until both markers are set a click must reach the chart */
+.interactive {
+  pointer-events: auto;
+}
+
+.title {
+  opacity: 0.8;
+}
+
+.header {
+  opacity: 0.8;
+  text-align: right;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.value {
+  text-align: right;
+  white-space: nowrap;
+}

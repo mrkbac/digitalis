@@ -596,7 +596,7 @@ describe("ExtensionList Component", () => {
       for (const text of ["Narrow", "v1.2.3", "Publisher", "A long description"]) {
         expect(screen.getByText(text)).toBeInTheDocument();
       }
-      expect(screen.getByRole("button", { name: "Uninstall" })).toHaveClass("MuiButton-sizeLarge");
+      expect(screen.getByRole("button", { name: "Uninstall" })).toHaveClass("ui-Button-large");
 
       fireEvent.click(screen.getByText("Narrow"));
       expect(mockSelectExtension).toHaveBeenCalledWith({ installed: true, entry });

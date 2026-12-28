@@ -22,9 +22,6 @@ updates:
         patterns:
           - "oxlint"
           - "oxlint-tsgolint"
-      emotion:
-        patterns:
-          - "@emotion/*"
       vitest:
         patterns:
           - "vitest"

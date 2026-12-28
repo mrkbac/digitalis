@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Divider, Typography } from "@mui/material";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -49,6 +48,7 @@ import {
   usePanelStateStore,
 } from "@digitalis/suite-base/context/PanelStateContext";
 import { TimelineInteractionStateContext } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { Divider, Typography } from "@digitalis/suite-base/ui";
 import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import {
   getAllPanelIds,

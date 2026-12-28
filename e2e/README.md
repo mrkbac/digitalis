@@ -155,7 +155,7 @@ When choosing selectors for new tests, follow this priority order:
 3. **`getByText()` / `getByPlaceholder()`** — Visible text content. Good for user-facing labels.
 4. **`locator()` with CSS** — Last resort, for elements without accessible roles or test IDs.
 
-Avoid XPath selectors and MUI class names (e.g., `.MuiButton-root`).
+Avoid XPath selectors and component class names (e.g., `.ui-Button`).
 
 ---
 

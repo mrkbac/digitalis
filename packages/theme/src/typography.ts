@@ -5,8 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { TypographyVariantsOptions, TypographyStyle } from "@mui/material/styles";
-
+import type { TextStyle } from "./theme";
 import { fontSize, fontWeight } from "./tokens";
 
 interface CustomTypographyOptions {
@@ -33,15 +32,16 @@ const text = (
   size: keyof typeof fontSize,
   lineHeight: number,
   weight: keyof typeof fontWeight = "regular",
-): TypographyStyle => ({
+): TextStyle => ({
   fontFeatureSettings,
   fontSize: fontSize[size],
   lineHeight: `${lineHeight}px`,
   fontWeight: fontWeight[weight],
   letterSpacing: 0,
+  fontFamily: fontSansSerif,
 });
 
-const title: TypographyStyle = { ...text("title", 24, "strong"), letterSpacing: "-0.01em" };
+const title: TextStyle = { ...text("title", 24, "strong"), letterSpacing: "-0.01em" };
 
 export const customTypography: CustomTypographyOptions = {
   fontSansSerif,
@@ -49,18 +49,28 @@ export const customTypography: CustomTypographyOptions = {
   fontFeatureSettings,
 };
 
-export const typography: TypographyVariantsOptions = {
-  fontFamily: fontSansSerif,
-  fontSize: 12,
-  fontWeightRegular: fontWeight.regular,
-  fontWeightMedium: fontWeight.medium,
-  fontWeightBold: fontWeight.strong,
+export type TextVariant =
+  | "h1"
+  | "h2"
+  | "h3"
+  | "h4"
+  | "h5"
+  | "h6"
+  | "subtitle1"
+  | "subtitle2"
+  | "body1"
+  | "body2"
+  | "caption"
+  | "overline"
+  | "button";
+
+export const textStyles: Record<TextVariant, TextStyle> = {
   body1: text("reading", 20),
   body2: text("base", 16),
   caption: text("small", 16),
-  button: { ...text("base", 16, "medium"), textTransform: "none" },
+  button: text("base", 16, "medium"),
   // Section labels: quiet, in sentence case
-  overline: { ...text("small", 16, "medium"), textTransform: "none" },
+  overline: text("small", 16, "medium"),
   subtitle1: text("reading", 20, "medium"),
   subtitle2: text("base", 16, "medium"),
   h1: { ...text("display", 32, "strong"), letterSpacing: "-0.02em" },

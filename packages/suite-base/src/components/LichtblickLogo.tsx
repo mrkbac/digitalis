@@ -5,10 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { SvgIcon, SvgIconProps } from "@mui/material";
 import { useId } from "react";
 
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { SvgIcon, SvgIconProps } from "@digitalis/theme";
 
 /** Sample columns separated by a plotted signal. */
 export function TraceMark(): React.JSX.Element {

@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  /* 24px to press, but the toolbar stays as high as with 20px */
+  padding: 4px;
+  margin: -2px 0px;
+  font-size: 16px;
+
+  & :global(.ui-SvgIcon),
+  & svg:not(:global(.ui-SvgIcon)) {
+    height: 1em;
+    width: 1em;
+    font-size: inherit;
+  }
+
+  /*
+   * A finger needs more than the ~18px drawn here: extend what a tap hits, not the layout. A
+   * neighbor's extra 6px ends before the middle of a button; the toolbar clips the overflow.
+   */
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+    }
+  }
+}
+
+/* Every panel repeats these: they step back until pointed at, so the data stands out. */
+.quiet {
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}

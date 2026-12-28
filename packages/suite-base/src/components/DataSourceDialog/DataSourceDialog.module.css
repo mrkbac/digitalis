@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.fullScreenPaper {
+  /* The theme caps dialog height; a full-screen page should fill the window. */
+  max-height: none;
+}
+
+/*
+ * Keep the app bar visible above a full-screen page: it holds the window controls and is the
+ * drag region of an installed app's title bar.
+ */
+.belowAppBar {
+  top: 44px;
+}
+
+/* Covers its container (the panels' area) instead of the window, beside the sidebars. */
+.contained {
+  position: absolute;
+}
+
+.backdrop {
+  background-color: var(--background-canvas);
+}
+
+.sheet {
+  border: 0;
+  background-color: var(--background-default);
+  background-image: none;
+  border-radius: var(--radius-sheet);
+  box-shadow: none;
+
+  @media (max-width:599.95px) {
+    border-radius: 0;
+  }
+}

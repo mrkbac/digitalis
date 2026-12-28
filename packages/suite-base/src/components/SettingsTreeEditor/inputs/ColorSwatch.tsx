@@ -5,10 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Theme } from "@mui/material";
-import { makeStyles } from "tss-react/mui";
+import cx from "clsx";
 
 import { parseColor, toHex6 } from "@digitalis/suite-base/util/parseColor";
+import { Theme, useTheme } from "@digitalis/theme";
+
+import classes from "./ColorSwatch.module.css";
 
 function calculateBorderColor(theme: Theme, color: string): string {
   const parsedColor = parseColor(color);
@@ -22,46 +24,17 @@ type ColorSwatchProps = {
   size?: "small" | "medium" | "large";
 } & React.HTMLAttributes<HTMLDivElement>;
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    // Color on top of white/black diagonal gradient. Color must be specified as a gradient because a
-    // background color can't be stacked on top of a background image.
-    backgroundImage: `linear-gradient(to bottom right, white 50%, black 50%)`,
-    borderRadius: theme.shape.borderRadius,
-    display: "inline-flex",
-    aspectRatio: "1/1",
-    flexShrink: 0,
-  },
-  swatch: {
-    aspectRatio: "1/1",
-  },
-  sizeSmall: {
-    height: theme.spacing(2),
-    width: theme.spacing(2),
-  },
-  sizeMedium: {
-    height: theme.spacing(2),
-    width: theme.spacing(2),
-  },
-  sizeLarge: {
-    height: theme.spacing(3),
-    width: theme.spacing(3),
-  },
-}));
-
 export function ColorSwatch(props: ColorSwatchProps): React.JSX.Element {
   const { color, size = "medium", className, ...rest } = props;
-  const { classes, cx, theme } = useStyles();
+  const theme = useTheme();
 
   return (
     <div
       className={cx(
         classes.root,
-        {
-          [classes.sizeSmall]: size === "small",
-          [classes.sizeMedium]: size === "medium",
-          [classes.sizeLarge]: size === "large",
-        },
+        size === "small" && classes.sizeSmall,
+        size === "medium" && classes.sizeMedium,
+        size === "large" && classes.sizeLarge,
         className,
       )}
       {...rest}

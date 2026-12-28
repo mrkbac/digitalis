@@ -5,14 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Typography } from "@mui/material";
-
-import { useStylesDiffStats } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import classes from "@digitalis/suite-base/panels/RawMessagesCommon/index.StylesDiffStats.module.css";
 import { diffLabels, DiffObject } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import { getChangeCounts } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
+import { Typography } from "@digitalis/suite-base/ui";
 
 export default function DiffStats({ data }: { data: DiffObject }): React.JSX.Element {
-  const { classes } = useStylesDiffStats();
   const { ADDED, DELETED, CHANGED, ID } = diffLabels;
   const id = data[ID.labelText] as DiffObject | undefined;
   const idLabel = id

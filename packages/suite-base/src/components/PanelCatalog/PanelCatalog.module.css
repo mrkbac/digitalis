@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.toolbar {
+  position: sticky;
+  top: -0.5px;
+  z-index: 100;
+  display: flex;
+  justify-content: stretch;
+  padding: 12px;
+  background-image: linear-gradient(to top, transparent, var(--background-paper) 12px) !important;
+}
+
+.toolbarMenu {
+  background-image: linear-gradient(to top, transparent, var(--background-menu) 12px) !important;
+}
+
+.toolbarGrid {
+  padding: 16px;
+}

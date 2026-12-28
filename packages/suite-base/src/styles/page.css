@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/*
+ * Page-wide element styles. Global rather than on the root, since menus and dialogs render outside
+ * it; every page (app, panel guide, /embed, panel windows) gets them from CssBaseline.
+ */
+html,
+body {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  /* https://github.com/necolas/normalize.css/blob/master/normalize.css#L12 */
+  line-height: 1.15;
+}
+
+body {
+  background: var(--background-default);
+  color: var(--text-primary);
+  font: inherit;
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum", "calt" 0;
+  font-weight: var(--weight-regular);
+  font-size: var(--font-base);
+}
+
+/* In a layer, so that the components' own box-sizing wins */
+@layer ui {
+  *,
+  *::before,
+  *::after {
+    box-sizing: inherit;
+  }
+}
+
+/* Thin scrollbars everywhere, including menus and dialogs outside the root */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-corner,
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-item);
+  background: var(--action-focus);
+}

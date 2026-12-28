@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.containerAnchorOriginTopCenter {
+  &:global(.notistack-SnackbarContainer) {
+    top: 44px;
+  }
+}

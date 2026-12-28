@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, Typography } from "@mui/material";
 import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppConfiguration } from "@digitalis/suite-base/context/AppConfigurationContext";
-import { fontMonospace, fontWeight } from "@digitalis/theme";
+import { Button, Typography } from "@digitalis/suite-base/ui";
 
+import classes from "./Approval.module.css";
 import { ALWAYS_ALLOW_SETTING, parseStringList } from "./settingKeys";
 import { AgentTool } from "./tools";
 
@@ -112,34 +111,9 @@ export function useApprovedTools(
   return { tools: wrapped, pending };
 }
 
-const useStyles = makeStyles()((theme) => ({
-  card: {
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-    padding: theme.spacing(1),
-    display: "flex",
-    flexDirection: "column",
-    gap: theme.spacing(1),
-  },
-  summary: { fontWeight: fontWeight.strong },
-  detail: {
-    margin: 0,
-    maxHeight: 180,
-    overflow: "auto",
-    padding: theme.spacing(0.75, 1),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.action.hover,
-    fontFamily: fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    whiteSpace: "pre-wrap",
-    wordBreak: "break-word",
-  },
-}));
-
 /** What the agent wants to change, with the choices to allow it */
 export function ApprovalCard({ pending }: { pending: PendingApproval }): ReactElement {
   const { t } = useTranslation("agentChat");
-  const { classes } = useStyles();
   const alwaysLabel = ALWAYS_LABELS[pending.tool];
   const allowRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {

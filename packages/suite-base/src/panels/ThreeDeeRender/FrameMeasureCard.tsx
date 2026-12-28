@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
+import { useTranslation } from "react-i18next";
+
 import {
   Autocomplete,
   IconButton,
@@ -10,14 +13,12 @@ import {
   TextField,
   Tooltip,
   Typography,
-} from "@mui/material";
-import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
-
+} from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
-import { fontMonospace, iconSize } from "@digitalis/theme";
+import { iconSize } from "@digitalis/theme";
 import { CloseIcon, CopyIcon, SwapIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./FrameMeasureCard.module.css";
 import {
   DEFAULT_MEASURE_CONVENTION,
   distance,
@@ -34,42 +35,6 @@ import {
 
 export const FROM_COLOR = "#2bd47d";
 export const TO_COLOR = "#f5a623";
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    display: "flex",
-    flexDirection: "column",
-    gap: theme.spacing(0.75),
-    padding: theme.spacing(1),
-    width: 300,
-    pointerEvents: "auto",
-  },
-  row: { display: "flex", alignItems: "center", gap: theme.spacing(0.5) },
-  title: { flex: 1 },
-  ends: { flex: 1, display: "flex", flexDirection: "column", gap: theme.spacing(0.5) },
-  end: { display: "flex", alignItems: "center", gap: theme.spacing(0.75) },
-  dot: { width: 8, height: 8, borderRadius: "50%", flexShrink: 0 },
-  values: {
-    display: "grid",
-    gridTemplateColumns: "auto repeat(4, 1fr)",
-    columnGap: theme.spacing(1),
-    rowGap: theme.spacing(0.25),
-    fontFamily: fontMonospace,
-    fontSize: theme.typography.caption.fontSize,
-    alignItems: "baseline",
-  },
-  name: { color: theme.palette.text.secondary, fontFamily: theme.typography.fontFamily },
-  value: { textAlign: "right", whiteSpace: "nowrap" },
-  axis: { textAlign: "right", color: theme.palette.text.secondary },
-  message: { color: theme.palette.warning.main },
-  select: { fontSize: "inherit" },
-  rotationOptions: {
-    gridColumn: "1 / -1",
-    display: "flex",
-    gap: theme.spacing(1.5),
-    marginTop: theme.spacing(0.5),
-  },
-}));
 
 export type FrameMeasureCardProps = {
   frames: readonly string[];
@@ -96,7 +61,6 @@ export function FrameMeasureCard({
   pickingEnd,
   className,
 }: FrameMeasureCardProps): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("threeDee");
   const { from, to } = measurement;
   const format = measurement.rotationFormat ?? "degrees";
@@ -204,7 +168,7 @@ export function FrameMeasureCard({
       {message != undefined && (
         <Typography
           variant="caption"
-          className={cx({ [classes.message]: complete })}
+          className={cx(complete && classes.message)}
           color={complete ? undefined : "textSecondary"}
           role={complete ? "status" : undefined}
         >

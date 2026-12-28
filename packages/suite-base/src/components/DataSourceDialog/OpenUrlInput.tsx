@@ -1,6 +1,20 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
+import { useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
+import { FormField } from "@digitalis/suite-base/components/DataSourceDialog/FormField";
+import classes from "@digitalis/suite-base/components/DataSourceDialog/OpenUrlInput.module.css";
+import Stack from "@digitalis/suite-base/components/Stack";
+import {
+  IDataSourceFactory,
+  usePlayerSelection,
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   Button,
   IconButton,
@@ -9,20 +23,7 @@ import {
   TextField,
   Tooltip,
   Typography,
-} from "@mui/material";
-import { useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-
-import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
-import { FormField } from "@digitalis/suite-base/components/DataSourceDialog/FormField";
-import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/OpenUrlInput.style";
-import Stack from "@digitalis/suite-base/components/Stack";
-import {
-  IDataSourceFactory,
-  usePlayerSelection,
-} from "@digitalis/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+} from "@digitalis/suite-base/ui";
 import {
   detectConnection,
   linkedConnection,
@@ -63,7 +64,6 @@ export function OpenUrlInput({
   onOpenCatalog,
   isLarge = false,
 }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { t } = useTranslation("openDialog");
   const { availableSources, recentSources, selectRecent, selectSource } = usePlayerSelection();
   const { dialogActions } = useWorkspaceActions();
@@ -227,7 +227,7 @@ export function OpenUrlInput({
         direction="row"
         gap={1}
         alignItems="stretch"
-        className={cx(classes.row, { [classes.large]: isLarge })}
+        className={cx(classes.row, isLarge && classes.large)}
       >
         <TextField
           autoFocus

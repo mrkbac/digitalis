@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.wrapper {
+  display: contents;
+}
+
+/* In the color picked by the user, see actionButtonStyle */
+.colored {
+  background-color: var(--button-color);
+  color: var(--button-text);
+
+  &:hover {
+    background-color: var(--button-hover);
+  }
+}

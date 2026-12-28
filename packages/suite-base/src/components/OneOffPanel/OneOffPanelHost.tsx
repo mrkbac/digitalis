@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { CircularProgress } from "@mui/material";
-// Not BackClosable's Popover: Back for quick panels is the host's own (useBackCloses).
-import Popover from "@mui/material/Popover";
+import cx from "clsx";
 import { ReactNode, Suspense, useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { useGuaranteedContext } from "@digitalis/hooks";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
@@ -14,12 +11,12 @@ import { PanelWindowWorkspace } from "@digitalis/suite-base/components/PanelWind
 import CurrentLayoutContext from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
-import {
-  NARROW_FULL_SCREEN_PAPER,
-  useBackCloses,
-  useNarrowWindow,
-} from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+// Not BackClosable's Popover: Back for quick panels is the host's own (useBackCloses).
+// eslint-disable-next-line no-restricted-imports
+import { CircularProgress, Popover } from "@digitalis/suite-base/ui";
 
+import classes from "./OneOffPanelHost.module.css";
 import {
   OneOffPanelContext,
   closeOneOffPanel,
@@ -27,31 +24,6 @@ import {
   oneOffPanelId,
   useOneOffPanels,
 } from "./oneOffPanels";
-
-const useStyles = makeStyles()({
-  popover: {
-    width: 640,
-    height: "70vh",
-    maxWidth: "calc(100vw - 32px)",
-    display: "flex",
-  },
-  // A phone shows it as a page, not a popover a few pixels short of the edges
-  fullScreen: {
-    ...NARROW_FULL_SCREEN_PAPER,
-    width: "100%",
-    maxWidth: "none",
-    // Popover writes its position inline
-    top: "0 !important",
-    left: "0 !important",
-  },
-  body: {
-    flex: 1,
-    minWidth: 0,
-    // The panel (and its settings sidebar) fill all of it
-    display: "grid",
-    gridTemplate: "minmax(0, 1fr) / minmax(0, 1fr)",
-  },
-});
 
 const EDITABLE = "input,textarea,select,[contenteditable=true],.monaco-editor";
 
@@ -68,7 +40,6 @@ function Opened({ type, anchorEl }: { type: string; anchorEl?: HTMLElement }): R
 }
 
 function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): ReactNode {
-  const { classes, cx } = useStyles();
   const narrow = useNarrowWindow();
   // A phone shows it as a page: Back closes it, not the source under it
   useBackCloses({ open: true, onClose: closeOneOffPanel });
@@ -139,7 +110,7 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
       }}
       anchorOrigin={{ vertical: up ? "top" : "bottom", horizontal: "center" }}
       transformOrigin={{ vertical: up ? "bottom" : "top", horizontal: "center" }}
-      slotProps={{ paper: { className: cx(classes.popover, { [classes.fullScreen]: narrow }) } }}
+      slotProps={{ paper: { className: cx(classes.popover, narrow && classes.fullScreen) } }}
     >
       {body}
     </Popover>

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { toSec } from "@foxglove/rostime";
-import { IconButton, Tooltip } from "@mui/material";
 import { useSnackbar } from "notistack";
 import {
   useCallback,
@@ -35,10 +34,11 @@ import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/op
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { IconButton, Tooltip } from "@digitalis/suite-base/ui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
-import { useStyles } from "./Watch.style";
+import classes from "./Watch.module.css";
 import { Painters, RowAction, WatchRowView, isCompositionEnter } from "./WatchRowView";
 import { Playback, WatchStore, createPlaybackClock } from "./WatchStore";
 import { WATCH_BUTTONS } from "./buttons";
@@ -75,7 +75,6 @@ function Watch({ config: rawConfig, saveConfig }: Props): React.JSX.Element {
   const config = useMemo(() => migrateConfig(rawConfig), [rawConfig]);
   const { rows, sparklines, flashChanges, showAge, staleAfterSec } = config;
   const { t } = useTranslation("watch");
-  const { classes } = useStyles();
   const addTitle = usePanelButtonTitle(WATCH_BUTTONS.add);
   const { enqueueSnackbar } = useSnackbar();
   const { openSiblingPanel, setMessagePathDropConfig } = usePanelContext();

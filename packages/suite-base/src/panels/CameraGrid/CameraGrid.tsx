@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, alpha } from "@mui/material";
+import cx from "clsx";
 import {
   useCallback,
   useEffect,
@@ -12,7 +12,6 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { useDeepMemo } from "@digitalis/hooks";
 import Log from "@digitalis/log";
@@ -36,10 +35,11 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import { Button } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { fontMonospace, overlay } from "@digitalis/theme";
 import { CellsIcon } from "@digitalis/theme/src/icons";
 
+import classes from "./CameraGrid.module.css";
 import { GridRenderer } from "./GridRenderer";
 import { annotationTopicNames, tileAnnotationTopics } from "./annotations";
 import { CAMERA_GRID_BUTTONS } from "./buttons";
@@ -66,96 +66,6 @@ const KEY_PAN_DIRECTIONS: Record<string, [number, number] | undefined> = {
   ArrowDown: [0, 1],
 };
 
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    width: "100%",
-    height: "100%",
-    overflow: "hidden",
-    outline: "none",
-    backgroundColor: theme.palette.background.default,
-  },
-  grid: {
-    display: "grid",
-    width: "100%",
-    height: "100%",
-    gap: TILE_GAP_PX,
-    // Cells fitted to their images leave the spare space around the grid, not between tiles
-    justifyContent: "center",
-    alignContent: "center",
-  },
-  tile: {
-    position: "relative",
-    minWidth: 0,
-    minHeight: 0,
-    overflow: "hidden",
-    backgroundColor: theme.palette.background.default,
-    // Outlines of neighbouring tiles meet in the 1px gap as a single divider line.
-    outline: `1px solid ${theme.palette.divider}`,
-    cursor: "zoom-in",
-    // Drawn over the canvas: an inset outline would be under it
-    "&:focus-visible::after": {
-      content: '""',
-      position: "absolute",
-      inset: 0,
-      border: `2px solid ${theme.palette.primary.main}`,
-      pointerEvents: "none",
-    },
-  },
-  maximized: {
-    cursor: "zoom-out",
-  },
-  canvas: {
-    position: "absolute",
-    inset: 0,
-    width: "100%",
-    height: "100%",
-  },
-  label: {
-    position: "absolute",
-    top: 4,
-    left: 4,
-    maxWidth: "calc(100% - 8px)",
-    display: "flex",
-    gap: theme.spacing(1),
-    padding: theme.spacing(0.25, 0.75),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: overlay.background,
-    color: overlay.text,
-    fontSize: theme.typography.caption.fontSize,
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    pointerEvents: "none",
-    "&[hidden]": { display: "none" },
-  },
-  // A long topic name gives way to the times after it
-  topic: {
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-  },
-  timestamp: {
-    flexShrink: 0,
-    fontFamily: fontMonospace,
-    opacity: 0.8,
-  },
-  status: {
-    position: "absolute",
-    inset: 0,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: theme.spacing(1),
-    textAlign: "center",
-    color: theme.palette.text.secondary,
-    // Invisible on an empty tile; dims a frame left under an error so the text stays legible.
-    backgroundColor: alpha(theme.palette.background.default, 0.75),
-    fontSize: theme.typography.caption.fontSize,
-    pointerEvents: "none",
-    "&[hidden]": { display: "none" },
-  },
-}));
-
 type TileProps = {
   tile: TileConfig;
   renderer: GridRenderer;
@@ -178,7 +88,6 @@ export function Tile({
   onToggleMaximize,
   onPress,
 }: TileProps): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tileElementRef = useRef<HTMLDivElement>(null);
   const timestampRef = useRef<HTMLSpanElement>(null);
@@ -240,7 +149,7 @@ export function Tile({
   return (
     <div
       ref={tileElementRef}
-      className={cx(classes.tile, { [classes.maximized]: maximized })}
+      className={cx(classes.tile, maximized && classes.maximized)}
       role="button"
       tabIndex={0}
       aria-label={tile.topic}
@@ -327,7 +236,6 @@ export function CameraGrid({
 }: {
   context: BuiltinPanelExtensionContext;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("cameraGrid");
   const { t: tButtons } = useTranslation("panelButtons");
   const [config, setConfig] = useState<CameraGridConfig>(() => ({

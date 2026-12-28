@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useForkRef } from "@mui/material";
+import cx from "clsx";
 import * as React from "react";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 
-import { useStyles } from "./HighlightedInput.style";
+import { useForkRef } from "@digitalis/suite-base/ui";
+
+import classes from "./HighlightedInput.module.css";
 
 type Props = Omit<React.ComponentPropsWithRef<"input">, "value"> & {
   value?: string;
@@ -23,7 +25,6 @@ export function HighlightedInput({
   onScroll,
   ...props
 }: Props): React.JSX.Element {
-  const { classes, cx } = useStyles();
   const { value = "", disabled } = props;
   const inputRef = useRef<HTMLInputElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -47,7 +48,7 @@ export function HighlightedInput({
       <input
         {...props}
         ref={setRef}
-        className={cx(className, { [classes.input]: hasHighlight })}
+        className={cx(className, hasHighlight && classes.input)}
         onScroll={(event) => {
           syncScroll();
           onScroll?.(event);

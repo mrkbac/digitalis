@@ -1,0 +1,132 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: relative;
+  flex: auto;
+  overflow: hidden;
+  display: flex;
+}
+
+.scroller {
+  flex: auto;
+  overflow-y: auto;
+  contain: strict;
+}
+
+.resizeHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  margin-left: -6px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+
+  &:hover,
+  &:active,
+  &:focus {
+    outline: none;
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 6px;
+      margin-left: -2px;
+      width: 4px;
+      background-color: var(--action-focus);
+    }
+  }
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: grid;
+  border-bottom: 1px solid var(--divider);
+  font-size: var(--font-base);
+  line-height: 16px;
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+
+  @media (hover: hover) {
+    &:not(:hover, :focus-within) :global(.ui-IconButton) {
+      opacity: 0;
+    }
+  }
+}
+
+.headerRow {
+  background-color: var(--background-paper);
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 8px;
+  overflow-wrap: anywhere;
+}
+
+.fullWidth {
+  grid-column: 1 / -1;
+}
+
+.keyCell {
+  border-right: 1px solid var(--divider);
+}
+
+/* A dot in the level's color. */
+.level {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.valueText {
+  flex: auto;
+  min-width: 0;
+}
+
+.flash {
+  animation: flash 2000ms ease-out;
+}
+
+.htmlCell {
+  & h1,
+  & h2,
+  & h3,
+  & h4,
+  & h5,
+  & h6 {
+    font-family: var(--font-sans);
+    font-size: var(--font-base);
+    line-height: 16px;
+    letter-spacing: 0;
+    font-weight: var(--weight-strong);
+    margin: 0;
+  }
+}
+
+.iconButton {
+  padding: 2px;
+
+  &:hover,
+  &:active,
+  &:focus {
+    background-color: transparent;
+  }
+}
+
+@keyframes flash {
+  from { background-color: color-mix(in srgb, var(--warning) 35%, transparent); }
+    to { background-color: transparent; }
+}

@@ -2,7 +2,6 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { MenuItem, Select } from "@mui/material";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 
@@ -13,6 +12,7 @@ import {
   Popover,
   useBackClosesSelect,
 } from "@digitalis/suite-base/components/BackClosable";
+import { MenuItem, Select } from "@digitalis/suite-base/ui";
 
 /** Every media query matches (a phone) or none does (a desktop window). */
 function stubWindow(size: "narrow" | "wide"): void {
@@ -166,7 +166,7 @@ describe("BackClosable", () => {
     act(() => {
       screen.getByRole("combobox").dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
     });
-    screen.getByRole("listbox");
+    await screen.findByRole("listbox");
     back();
     await waitFor(() => {
       expect(screen.queryByRole("listbox")).toBeNull();

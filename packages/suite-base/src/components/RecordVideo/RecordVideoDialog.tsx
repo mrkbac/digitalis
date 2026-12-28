@@ -1,21 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { compare, fromNanoSec } from "@foxglove/rostime";
-import {
-  Alert,
-  Button,
-  Checkbox,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControlLabel,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from "@mui/material";
 import { ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { Clip } from "@digitalis/suite-base/components/AgentChat/Clip";
 import { ShareError } from "@digitalis/suite-base/components/AgentChat/capturePanel";
@@ -36,9 +23,22 @@ import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLa
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getVisiblePanelIds, isContainerPanel } from "@digitalis/suite-base/util/tabLayout";
 
+import classes from "./RecordVideoDialog.module.css";
 import { recordVideo } from "./recordVideo";
 import { useRecordVideo } from "./useRecordVideo";
 
@@ -50,21 +50,6 @@ const lastChoices: { format: ClipFormat | "layout"; length: Length } = {
   format: "layout",
   length: 10,
 };
-
-const useStyles = makeStyles()((theme) => ({
-  content: {
-    display: "flex",
-    flexDirection: "column",
-    gap: theme.spacing(2),
-  },
-  panels: {
-    display: "flex",
-    flexDirection: "column",
-    // Cuts a row in half, so a longer list shows that it scrolls
-    maxHeight: 190,
-    overflowY: "auto",
-  },
-}));
 
 /**
  * The panels a video can show, in layout order: of a Tab or Stack panel, the panels it shows. Not
@@ -88,7 +73,6 @@ export default function RecordVideoDialog(): ReactNode {
 }
 
 function Setup(): ReactNode {
-  const { classes } = useStyles();
   const { t } = useTranslation("recordVideo");
   const state = useRecordVideo((store) => store.state);
   const close = useRecordVideo((store) => store.close);

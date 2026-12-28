@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { useMemo } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import {
   LayoutState,
@@ -13,16 +12,7 @@ import {
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
 
-const useStyles = makeStyles()((theme) => ({
-  range: {
-    position: "absolute",
-    top: "calc(50% + 5px)",
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: theme.palette.text.secondary,
-    pointerEvents: "none",
-  },
-}));
+import classes from "./PanelTimeRangeOverlay.module.css";
 
 const selectFocusedPanelId = (store: TimelineInteractionStateStore) => store.focusedPanelId;
 const selectFocusedRange = (store: TimelineInteractionStateStore) =>
@@ -34,7 +24,6 @@ export function PanelTimeRangeOverlay({
 }: {
   duration: number;
 }): React.JSX.Element | null {
-  const { classes } = useStyles();
   const focusedPanelId = useTimelineInteractionState(selectFocusedPanelId);
   const range = useTimelineInteractionState(selectFocusedRange);
   const layoutData = useCurrentLayoutSelector(selectLayoutData);

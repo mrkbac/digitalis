@@ -5,10 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Avatar, IconButton, Tooltip } from "@mui/material";
+import cx from "clsx";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
@@ -32,8 +31,8 @@ import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/use
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
-import { parseColor } from "@digitalis/suite-base/util/parseColor";
-import { customTypography, fontSize, iconSize, radius } from "@digitalis/theme";
+import { Avatar, IconButton, Tooltip } from "@digitalis/suite-base/ui";
+import { iconSize, useTheme } from "@digitalis/theme";
 import { AddPanelIcon, ExpandMoreIcon, SidebarIcon } from "@digitalis/theme/src/icons";
 
 import { AddPanelMenu } from "./AddPanelMenu";
@@ -47,119 +46,7 @@ import { OneOffPanelMenu } from "./OneOffPanelMenu";
 import { RecordVideoButton } from "./RecordVideoButton";
 import { UpdateIndicator } from "./UpdateIndicator";
 import { UserMenu, hasUserMenu } from "./UserMenu";
-
-const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
-  const NOT_DRAGGABLE_STYLE: Record<string, string> = { WebkitAppRegion: "no-drag" };
-  return {
-    toolbar: {
-      display: "grid",
-      width: "100%",
-      // Fixed to the bar: a child taller than the bar then overflows evenly instead of growing the
-      // toolbar downward and pushing every control below center
-      height: "100%",
-      gridTemplateAreas: `"start middle end"`,
-      gridTemplateColumns: "1fr auto 1fr",
-      alignItems: "center",
-    },
-    logo: {
-      padding: theme.spacing(0.25, 0.25),
-      margin: theme.spacing(0.5),
-      fontSize: fontSize.display,
-      color: theme.palette.appBar.text,
-      borderRadius: radius.sheet,
-
-      "svg:not(.MuiSvgIcon-root)": {
-        fontSize: "1em",
-      },
-      "&:hover": {
-        backgroundColor: parseColor(theme.palette.appBar.text).alpha(0.08).toRgbString(),
-      },
-      "&.Mui-selected": {
-        backgroundColor: theme.palette.appBar.primary,
-      },
-      "&.Mui-disabled": {
-        color: "currentColor",
-        opacity: theme.palette.action.disabledOpacity,
-      },
-    },
-    logoText: {
-      // The mark is as large as in the logo without the name
-      width: "4em",
-    },
-    flipped: {
-      transform: "scaleX(-1)",
-    },
-    dropDownIcon: {
-      fontSize: "12px !important",
-    },
-    start: {
-      gridArea: "start",
-      display: "flex",
-      flex: 1,
-      alignItems: "center",
-    },
-    startInner: {
-      display: "flex",
-      alignItems: "center",
-      ...NOT_DRAGGABLE_STYLE, // keep buttons clickable in the draggable title bar
-    },
-    middle: {
-      gridArea: "middle",
-      justifySelf: "center",
-      overflow: "hidden",
-      maxWidth: "100%",
-      ...NOT_DRAGGABLE_STYLE, // keep buttons clickable in the draggable title bar
-    },
-    end: {
-      gridArea: "end",
-      flex: 1,
-      display: "flex",
-      justifyContent: "flex-end",
-    },
-    endInner: {
-      display: "flex",
-      alignItems: "center",
-      ...NOT_DRAGGABLE_STYLE, // keep buttons clickable in the draggable title bar
-    },
-    keyEquivalent: {
-      fontFamily: customTypography.fontMonospace,
-      fontSize: fontSize.small,
-      border: "1px solid currentColor",
-      padding: theme.spacing(0.25, 0.5),
-      borderRadius: theme.shape.borderRadius,
-      marginLeft: theme.spacing(1),
-    },
-    tooltip: {
-      marginTop: `${theme.spacing(0.5)} !important`,
-    },
-    avatar: {
-      color: theme.palette.appBar.text,
-      backgroundColor: parseColor(theme.palette.appBar.main).lighten().toHex(),
-      height: theme.spacing(3),
-      width: theme.spacing(3),
-    },
-    iconButton: {
-      padding: theme.spacing(0.5),
-      margin: theme.spacing(0.5),
-      borderRadius: radius.sheet,
-
-      "&:hover": {
-        backgroundColor: parseColor(theme.palette.appBar.text).alpha(0.08).toRgbString(),
-
-        [`.${classes.avatar}`]: {
-          backgroundColor: parseColor(theme.palette.appBar.main).lighten(0.2).toHex(),
-        },
-      },
-      "&.Mui-selected": {
-        backgroundColor: theme.palette.appBar.primary,
-
-        [`.${classes.avatar}`]: {
-          backgroundColor: parseColor(theme.palette.appBar.main).alpha(0.3).toRgbString(),
-        },
-      },
-    },
-  };
-});
+import classes from "./index.module.css";
 
 const selectHasCurrentLayout = (state: LayoutState) => state.selectedLayout != undefined;
 const selectLeftSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.left.open;
@@ -167,7 +54,7 @@ const selectRightSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.
 const selectOpenScreen = (store: WorkspaceContextStore) => store.dialogs.dataSource.open;
 
 export function AppBar(): React.JSX.Element {
-  const { classes, cx, theme } = useStyles();
+  const theme = useTheme();
   const { t } = useTranslation("appBar");
   // A narrow window shows one panel at a time: no arranging panels or windows there.
   const narrow = useNarrowWindow();
@@ -208,7 +95,7 @@ export function AppBar(): React.JSX.Element {
           <div className={classes.start}>
             <div className={classes.startInner}>
               <IconButton
-                className={cx(classes.logo, { "Mui-selected": appMenuOpen })}
+                className={cx(classes.logo, { "ui-selected": appMenuOpen })}
                 color="inherit"
                 id="app-menu-button"
                 data-testid="AppMenuButton"
@@ -247,7 +134,7 @@ export function AppBar(): React.JSX.Element {
               {!narrow && !openScreen && (
                 <>
                   <AppBarIconButton
-                    className={cx({ "Mui-selected": panelMenuOpen })}
+                    className={cx({ "ui-selected": panelMenuOpen })}
                     color="inherit"
                     disabled={!hasCurrentLayout}
                     id="add-panel-button"
@@ -281,7 +168,7 @@ export function AppBar(): React.JSX.Element {
               <Stack direction="row" alignItems="center" data-tourid="sidebar-button-group">
                 {!openScreen && (
                   <AppBarIconButton
-                    className={cx({ "Mui-selected": leftSidebarOpen })}
+                    className={cx({ "ui-selected": leftSidebarOpen })}
                     title={
                       <>
                         {leftSidebarOpen ? t("hideLeftSidebar") : t("showLeftSidebar")}{" "}
@@ -299,7 +186,7 @@ export function AppBar(): React.JSX.Element {
                   </AppBarIconButton>
                 )}
                 <AppBarIconButton
-                  className={cx({ "Mui-selected": rightSidebarOpen })}
+                  className={cx({ "ui-selected": rightSidebarOpen })}
                   title={
                     <>
                       {rightSidebarOpen ? t("hideRightSidebar") : t("showRightSidebar")}{" "}
@@ -325,7 +212,7 @@ export function AppBar(): React.JSX.Element {
                   arrow={false}
                 >
                   <IconButton
-                    className={cx(classes.iconButton, { "Mui-selected": userMenuOpen })}
+                    className={cx(classes.iconButton, { "ui-selected": userMenuOpen })}
                     aria-label="User profile menu button"
                     aria-disabled={loadingAccount}
                     color="inherit"
@@ -344,7 +231,6 @@ export function AppBar(): React.JSX.Element {
                   >
                     <Avatar
                       className={classes.avatar}
-                      variant="rounded"
                       src={
                         user?.avatarUrl != undefined && isSafeUrl(user.avatarUrl)
                           ? user.avatarUrl

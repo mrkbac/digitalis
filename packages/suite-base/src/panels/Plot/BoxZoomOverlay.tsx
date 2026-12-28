@@ -2,30 +2,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { useState } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import usePreventWheelDefault from "@digitalis/suite-base/hooks/usePreventWheelDefault";
 
+import classes from "./BoxZoomOverlay.module.css";
 import { zoomModeForModifiers } from "./hooks/usePlotInteractionHandlers";
 import { PixelRect, ZoomMode } from "./types";
 
 /** Drags shorter than this are clicks, not zooms */
 const MIN_DRAG_PX = 4;
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    position: "absolute",
-    inset: 0,
-    cursor: "zoom-in",
-    touchAction: "none",
-  },
-  rect: {
-    position: "absolute",
-    pointerEvents: "none",
-    border: `1px solid ${theme.palette.primary.main}`,
-    backgroundColor: `${theme.palette.primary.main}22`,
-  },
-}));
 
 type Drag = { startX: number; startY: number; x: number; y: number; mode: ZoomMode };
 
@@ -41,7 +26,6 @@ export function BoxZoomOverlay({
   onWheel,
   onDoubleClick,
 }: BoxZoomOverlayProps): React.JSX.Element {
-  const { classes } = useStyles();
   const [drag, setDrag] = useState<Drag | undefined>();
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   usePreventWheelDefault(root);

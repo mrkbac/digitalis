@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: absolute;
+  top: var(--panel-toolbar-height, 30px);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  background-color: var(--background-paper);
+  padding: 12px;
+  overflow: hidden;
+  text-align: center;
+  container-type: size;
+}
+
+/* Only in panels with room for it: small panels show the title and the main button. */
+.extra {
+  @container (max-height: 220px) or (max-width: 220px) {
+    display: none;
+  }
+}
+
+.errorIcon {
+  color: var(--error);
+  flex: none;
+}
+
+/* Very small panels keep only the title and the button. */
+.tinyHidden {
+  @container (max-height: 130px) {
+    display: none;
+  }
+}
+
+.detail {
+  max-width: 360px;
+  word-break: break-word;
+}

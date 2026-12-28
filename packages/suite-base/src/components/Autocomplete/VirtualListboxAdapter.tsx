@@ -5,60 +5,21 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { AutocompleteRenderOptionState } from "@mui/material/Autocomplete";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import cx from "clsx";
 import { FzfResultItem } from "fzf";
-import React, { useMemo, useRef } from "react";
-import { makeStyles } from "tss-react/mui";
+import React, { useEffect, useMemo, useRef } from "react";
 
 import { AutocompleteItemRenderer } from "@digitalis/suite-base/components/Autocomplete/types";
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
-import { fontWeight } from "@digitalis/theme";
+import { AutocompleteOptionState as AutocompleteRenderOptionState } from "@digitalis/suite-base/ui";
+
+import classes from "./VirtualListboxAdapter.module.css";
 
 const Constants = Object.freeze({
   LISTBOX_PADDING: 8,
   ROW_HEIGHT: 26,
 });
-
-const useStyles = makeStyles()((theme) => ({
-  // Plain span with dense MenuItem look: MUI 9 MenuItem throws outside Menu/MenuList.
-  item: {
-    fontFamily: theme.typography.body2.fontFamily,
-    fontSize: theme.typography.body2.fontSize,
-    fontWeight: theme.typography.body2.fontWeight,
-    letterSpacing: theme.typography.body2.letterSpacing,
-    display: "flex",
-    alignItems: "center",
-    position: "relative",
-    boxSizing: "border-box",
-    whiteSpace: "nowrap",
-    userSelect: "none",
-    padding: theme.spacing(0.75),
-    cursor: "pointer",
-    minHeight: "100%",
-    lineHeight: "calc(100% - 10px)",
-    overflowWrap: "break-word",
-    color: theme.palette.text.primary,
-
-    "&:hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
-    // Autocomplete marks the keyboard-active option with this class on the DOM node.
-    "&.Mui-focusVisible": {
-      backgroundColor: theme.palette.action.focus,
-    },
-
-    // re-establish the <mark /> styles because the autocomplete is in a Portal
-    mark: {
-      backgroundColor: "transparent",
-      color: theme.palette.info.main,
-      fontWeight: fontWeight.strong,
-    },
-  },
-  itemHighlighted: {
-    backgroundColor: theme.palette.action.hover,
-  },
-}));
 
 /** The type of each child component from the Autocomplete */
 export type ListboxAdapterChild = [
@@ -82,7 +43,6 @@ export function VirtualListboxAdapter(
   const { className, ...rest } = other;
 
   const options = children as ListboxAdapterChild[];
-  const { classes, cx } = useStyles();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const virtualizer = useVirtualizer({
@@ -92,6 +52,17 @@ export function VirtualListboxAdapter(
     paddingStart: Constants.LISTBOX_PADDING,
     overscan: 3,
   });
+
+  // The option the keyboard jumps to may not be rendered yet
+  const highlightedIndex = options.findIndex(([, , state]) => state.highlighted);
+  useEffect(() => {
+    const isRendered = virtualizer
+      .getVirtualItems()
+      .some((virtualRow) => virtualRow.index === highlightedIndex);
+    if (highlightedIndex >= 0 && !isRendered) {
+      virtualizer.scrollToIndex(highlightedIndex);
+    }
+  }, [highlightedIndex, virtualizer]);
 
   const longestChild = useMemo(
     () =>
@@ -136,9 +107,11 @@ export function VirtualListboxAdapter(
                   {...optProps}
                   data-highlighted={opt.selected}
                   data-testid="autocomplete-item"
-                  className={cx(classes.item, {
-                    [classes.itemHighlighted]: opt.selected,
-                  })}
+                  className={cx(
+                    classes.item,
+                    opt.highlighted && classes.itemFocused,
+                    opt.selected && classes.itemHighlighted,
+                  )}
                 >
                   {renderItem ? (
                     renderItem(item.item, item.positions)

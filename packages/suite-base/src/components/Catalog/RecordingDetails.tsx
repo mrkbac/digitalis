@@ -2,51 +2,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { toSec } from "@foxglove/rostime";
-import { Button, IconButton, TextField, Typography } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { Button, IconButton, TextField, Typography } from "@digitalis/suite-base/ui";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { PreviewPlayer } from "./PreviewPlayer";
+import classes from "./RecordingDetails.module.css";
 import { PreviewFrame } from "./preview";
 import { CatalogRecording } from "./types";
-
-const useStyles = makeStyles()((theme) => ({
-  root: {
-    width: 440,
-    flexShrink: 0,
-    minHeight: 0,
-    borderLeft: `1px solid ${theme.palette.divider}`,
-    padding: theme.spacing(0, 0, 0, 2),
-    gap: theme.spacing(1.5),
-    // In a short window the preview leaves little room; scroll the pane rather than overflow it.
-    overflowY: "auto",
-  },
-  name: {
-    flex: 1,
-    minWidth: 0,
-  },
-  topics: {
-    flex: 1,
-    overflow: "auto",
-    minHeight: 160,
-  },
-  topic: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto",
-    columnGap: theme.spacing(1),
-    padding: theme.spacing(0.75, 0),
-    borderBottom: `1px solid ${theme.palette.divider}`,
-  },
-  numeric: {
-    textAlign: "right",
-    fontFeatureSettings: `"tnum"`,
-  },
-}));
 
 export function RecordingDetails({
   recording,
@@ -65,7 +32,6 @@ export function RecordingDetails({
   /** More buttons next to Open, e.g. download and delete for live recordings. */
   actions?: React.ReactNode;
 }): React.JSX.Element {
-  const { classes } = useStyles();
   const { t } = useTranslation("catalog");
   const [filter, setFilter] = useState(initialFilter);
 

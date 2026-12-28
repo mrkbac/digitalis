@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  width: min(520px, 38vw);
+  margin: 1px;
+  border-radius: var(--radius-sheet);
+  background-color: var(--background-strip);
+  box-shadow: var(--elevation-sheet);
+  overflow: hidden;
+}
+
+.source {
+  flex: auto;
+  min-width: 0;
+  /* Lies over the search, which takes every click beside the controls */
+  z-index: 1;
+  pointer-events: none;
+
+  & button {
+    pointer-events: auto;
+  }
+}
+
+.palette {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0px 6px 0px 8px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-base);
+  /* The whole pill, also beside the name of the source */
+  position: static;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--text-primary);
+  }
+
+  &:hover::before,
+  &:focus-visible::before {
+    background-color: var(--action-hover);
+  }
+}
+
+/* Without a source the whole pill is the search */
+.wide {
+  flex: auto;
+  justify-content: flex-start;
+}
+
+.label {
+  flex: auto;
+  text-align: start;
+}
+
+.key {
+  font: inherit;
+  font-size: var(--font-small);
+  padding: 2px 4px;
+  border-radius: var(--radius-item);
+  background-color: var(--action-hover);
+  color: var(--text-primary);
+}

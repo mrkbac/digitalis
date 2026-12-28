@@ -5,21 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  Divider,
-  IconButton,
-  MenuItem,
-  ListItem,
-  ListItemButton,
-  ListItemButtonProps,
-  ListItemText,
-  Typography,
-  Tooltip,
-  InputBase,
-} from "@mui/material";
 import * as _ from "lodash-es";
 import React, { useMemo, useCallback, useState, useRef } from "react";
-import { makeStyles } from "tss-react/mui";
 
 import { VariableValue } from "@digitalis/suite";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
@@ -29,61 +16,22 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import { duration, fontWeight } from "@digitalis/theme";
+import {
+  Divider,
+  IconButton,
+  InputBase,
+  ListItem,
+  ListItemButton,
+  ListItemButtonProps,
+  ListItemText,
+  MenuItem,
+  Tooltip,
+  Typography,
+} from "@digitalis/suite-base/ui";
+import { fontWeight } from "@digitalis/theme";
 import { ErrorIcon, ExpandMoreIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
-const useStyles = makeStyles<void, "copyButton">()((theme, _params, classes) => ({
-  root: {
-    "@media (pointer: fine)": {
-      [`&:not(:hover) .${classes.copyButton}`]: {
-        visibility: "hidden",
-      },
-    },
-  },
-  copyButton: {
-    top: 0,
-    right: 0,
-    zIndex: theme.zIndex.mobileStepper,
-
-    "&.MuiButton-root": {
-      position: "absolute",
-      paddingLeft: theme.spacing(1),
-      paddingRight: theme.spacing(1),
-      margin: theme.spacing(0.75),
-      minWidth: "auto",
-    },
-  },
-  input: {
-    font: "inherit",
-    flex: "auto",
-
-    ".MuiInputBase-input": {
-      padding: 0,
-    },
-    "&.Mui-error": {
-      color: theme.palette.error.main,
-    },
-  },
-  edgeEnd: {
-    marginRight: theme.spacing(-1.5),
-  },
-  editorWrapper: {
-    position: "relative",
-    backgroundColor: theme.palette.grey[50],
-  },
-  listItemButton: {
-    "&:focus-within": {
-      backgroundColor: "transparent",
-    },
-    "&.Mui-selected": {
-      color: theme.palette.primary.main,
-      transition: `background-color ${duration.slow}ms ease-in-out`,
-    },
-  },
-  listItemText: {
-    marginBlock: 0,
-  },
-}));
+import classes from "./Variable.module.css";
 
 const changeGlobalKey = (
   newKey: string,
@@ -106,8 +54,6 @@ export default function Variable(props: {
   index: number;
 }): React.JSX.Element {
   const { name, selected = false, index } = props;
-
-  const { classes } = useStyles();
 
   // When editing the variable name, the new name might collide with an existing variable name
   // If the name matches an existing name, we set the edited name and show an error to the user

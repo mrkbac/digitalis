@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.toolbar {
+  display: grid;
+  width: 100%;
+  /*
+   * Fixed to the bar: a child taller than the bar then overflows evenly instead of growing the
+   * toolbar downward and pushing every control below center
+   */
+  height: 100%;
+  grid-template-areas: "start middle end";
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.logo {
+  padding: 2px 2px;
+  margin: 4px;
+  font-size: var(--font-display);
+  color: var(--app-bar-text);
+  border-radius: var(--radius-sheet);
+
+  & svg:not(:global(.ui-SvgIcon)) {
+    font-size: 1em;
+  }
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--app-bar-text) 8%, transparent);
+  }
+
+  &:global(.ui-selected) {
+    background-color: var(--app-bar-primary);
+  }
+
+  &:global(.ui-disabled) {
+    color: currentColor;
+    opacity: 0.38;
+  }
+}
+
+.logoText {
+  /* The mark is as large as in the logo without the name */
+  width: 4em;
+}
+
+.flipped {
+  transform: scaleX(-1);
+}
+
+.dropDownIcon {
+  font-size: 12px !important;
+}
+
+.start {
+  grid-area: start;
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
+.startInner {
+  display: flex;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+
+.middle {
+  grid-area: middle;
+  justify-self: center;
+  overflow: hidden;
+  max-width: 100%;
+  -webkit-app-region: no-drag;
+}
+
+.end {
+  grid-area: end;
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.endInner {
+  display: flex;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+
+.keyEquivalent {
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  border: 1px solid currentColor;
+  padding: 2px 4px;
+  border-radius: var(--radius-control);
+  margin-left: 8px;
+}
+
+.tooltip {
+  margin-top: 4px !important;
+}
+
+.avatar {
+  color: var(--app-bar-text);
+  background-color: hsl(from var(--app-bar) h s calc(l + 10));
+  height: 24px;
+  width: 24px;
+}
+
+.iconButton {
+  padding: 4px;
+  margin: 4px;
+  border-radius: var(--radius-sheet);
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--app-bar-text) 8%, transparent);
+
+    & .avatar {
+      background-color: hsl(from var(--app-bar) h s calc(l + 20));
+    }
+  }
+
+  &:global(.ui-selected) {
+    background-color: var(--app-bar-primary);
+
+    & .avatar {
+      background-color: color-mix(in srgb, var(--app-bar) 30%, transparent);
+    }
+  }
+}
