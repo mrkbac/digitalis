@@ -175,8 +175,8 @@ importers:
         specifier: 0.19.0
         version: 0.19.0
       three:
-        specifier: 0.187.0
-        version: 0.187.0
+        specifier: 0.188.0
+        version: 0.188.0
 
   packages/@types/foxglove__roslibjs: {}
 
@@ -322,7 +322,7 @@ importers:
     dependencies:
       3d-tiles-renderer:
         specifier: 0.5.4
-        version: 0.5.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+        version: 0.5.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.188.0)
       '@base-ui/react':
         specifier: 1.10.0
         version: 1.10.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -455,7 +455,7 @@ importers:
         version: 2.4.0
       '@foxglove/three-text':
         specifier: 0.6.1
-        version: 0.6.1(three@0.187.0)
+        version: 0.6.1(three@0.188.0)
       '@foxglove/velodyne-cloud':
         specifier: 1.0.1
         version: 1.0.1
@@ -517,8 +517,8 @@ importers:
         specifier: 0.17.4
         version: 0.17.4
       '@types/three':
-        specifier: 0.187.0
-        version: 0.187.0
+        specifier: 0.188.0
+        version: 0.188.0
       '@types/wicg-file-system-access':
         specifier: 2023.10.7
         version: 2023.10.7
@@ -643,8 +643,8 @@ importers:
         specifier: 4.0.0
         version: 4.0.0
       three:
-        specifier: 0.187.0
-        version: 0.187.0
+        specifier: 0.188.0
+        version: 0.188.0
       ts-essentials:
         specifier: 10.2.1
         version: 10.2.1(typescript@6.0.3)
@@ -1416,8 +1416,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@dimforge/rapier3d-compat@0.12.0':
-    resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
+  '@dimforge/rapier3d-compat@0.21.0':
+    resolution: {integrity: sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==}
 
   '@emnapi/core@1.11.0':
     resolution: {integrity: sha512-l9Oo58x0HOP5znGzVhYW9U3e5wVuA4LAZU2AGezTmkhO1CgQRFDhDg4nneHsu/t3WniXg9QrG2nIXL/ZS8ln8Q==}
@@ -3556,8 +3556,8 @@ packages:
   '@types/stats.js@0.17.4':
     resolution: {integrity: sha512-jIBvWWShCvlBqBNIZt0KAshWpvSjhkwkEu4ZUcASoAvhmrgAUI2t1dXrjSL4xXVLB4FznPrIsX3nKXFl/Dt4vA==}
 
-  '@types/three@0.187.0':
-    resolution: {integrity: sha512-v+vKNarUtk4n2QRZ4+CN5ygMM0ARUjXjIQl0R/unMUfmStFeVqGbgqarbrpoGTXRZoulSH16ePrVJVxPJEbMUA==}
+  '@types/three@0.188.0':
+    resolution: {integrity: sha512-3X6QHg/isN1e9lCVKr2nrKGTSYQ20j2qRn1YMDOJi1RK2fIpGarD6X6T5+s+o4Tr7Dl6Y4GG6fLKzS70UQTJzw==}
 
   '@types/tough-cookie@4.0.5':
     resolution: {integrity: sha512-/Ad8+nIOV7Rl++6f1BdKxFSMgmoqEoYbHRpPcx3JEfv8VRsQe9Z4mCXeJBzxs7mbHY/XOZZuXlRNfhpVPbs6ZA==}
@@ -6240,8 +6240,8 @@ packages:
     peerDependencies:
       tslib: ^2
 
-  three@0.187.0:
-    resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
+  three@0.188.0:
+    resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
 
   tiny-invariant@1.3.3:
     resolution: {integrity: sha512-+FbBPE1o9QAYvviau/qC5SE3caw21q3xkvWKBtja5vgqOWIHHJ3ioaq1VPfn/Szqctz2bU/oYeKd9/z5BL+PVg==}
@@ -6779,7 +6779,7 @@ packages:
 
 snapshots:
 
-  3d-tiles-renderer@0.5.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0):
+  3d-tiles-renderer@0.5.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.188.0):
     dependencies:
       '@mapbox/vector-tile': 2.0.5
       pbf: 4.0.2
@@ -6787,7 +6787,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      three: 0.187.0
+      three: 0.188.0
 
   '@adobe/css-tools@4.5.0': {}
 
@@ -7556,7 +7556,7 @@ snapshots:
   '@cbor-extract/cbor-extract-win32-x64@2.2.3':
     optional: true
 
-  '@dimforge/rapier3d-compat@0.12.0': {}
+  '@dimforge/rapier3d-compat@0.21.0': {}
 
   '@emnapi/core@1.11.0':
     dependencies:
@@ -7841,10 +7841,10 @@ snapshots:
       '@foxglove/rosmsg-msgs-common': 3.3.0
       tslib: 2.9.1
 
-  '@foxglove/three-text@0.6.1(three@0.187.0)':
+  '@foxglove/three-text@0.6.1(three@0.188.0)':
     dependencies:
       '@mapbox/tiny-sdf': 2.0.6
-      three: 0.187.0
+      three: 0.188.0
 
   '@foxglove/velodyne-cloud@1.0.1': {}
 
@@ -9232,9 +9232,9 @@ snapshots:
 
   '@types/stats.js@0.17.4': {}
 
-  '@types/three@0.187.0':
+  '@types/three@0.188.0':
     dependencies:
-      '@dimforge/rapier3d-compat': 0.12.0
+      '@dimforge/rapier3d-compat': 0.21.0
       '@tweenjs/tween.js': 23.1.3
       '@types/stats.js': 0.17.4
       '@types/webxr': 0.5.24
@@ -12539,7 +12539,7 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  three@0.187.0: {}
+  three@0.188.0: {}
 
   tiny-invariant@1.3.3: {}
 

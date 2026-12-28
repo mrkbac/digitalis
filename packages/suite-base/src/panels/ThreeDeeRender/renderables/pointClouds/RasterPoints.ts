@@ -304,15 +304,10 @@ export class RasterPoints extends THREE.Object3D {
     color: THREE.Node<"vec4">;
     hidden: THREE.Node<"bool">;
   } {
-    const capacity = this.#capacity;
-    const positions = storage(this.#positions, "float", capacity * 3).toReadOnly();
-    const colors = storage(this.#colors, "uint", capacity).toReadOnly();
-    const slots = this.#slots
-      ? storage(this.#slots, "uint", this.#slots.count).toReadOnly()
-      : undefined;
-    const poses = this.#poses
-      ? storage(this.#poses, "vec4", this.#poses.count).toReadOnly()
-      : undefined;
+    const positions = storage(this.#positions, "float").toReadOnly();
+    const colors = storage(this.#colors, "uint").toReadOnly();
+    const slots = this.#slots ? storage(this.#slots, "uint").toReadOnly() : undefined;
+    const poses = this.#poses ? storage(this.#poses, "vec4").toReadOnly() : undefined;
     const cubeSize = this.#cubeSize;
     const i = instanceIndex;
     const b = i.mul(3);
