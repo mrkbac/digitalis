@@ -134,6 +134,15 @@ describe("VerticalBars", () => {
       });
     });
 
+    it("should hide the bar until there is an x-axis", () => {
+      const { rerender } = setup();
+      rerender(
+        <VerticalBars hoverComponentId="test" xAxisIsPlaybackTime coordinator={mockCoordinator} />,
+      );
+
+      expect(bar().style.display).toBe("none");
+    });
+
     it("should show the bar at the playback time when the x-axis does not follow it", () => {
       // GIVEN a plot whose x-axis is fixed at 1 s - 5 s
       setup({ coordinator: mockCoordinator });
