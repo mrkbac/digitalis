@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+const { randomBytes } = require("node:crypto");
 const path = require("node:path");
 const vscode = require("vscode");
 
@@ -35,7 +36,16 @@ function createServerStarter(context) {
     }
     return { server, port };
   };
-  return async () => await (started ??= start());
+  return async () => {
+    started ??= start();
+    try {
+      return await started;
+    } catch (error) {
+      // The next recording tries again
+      started = undefined;
+      throw error;
+    }
+  };
 }
 
 /** The app's address with a recording open, reachable from the user's computer. */
@@ -67,10 +77,11 @@ async function openRecording(getServer, uri) {
 function editorHtml(url) {
   const { origin } = new URL(url);
   const src = url.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+  const nonce = randomBytes(16).toString("hex");
   return `<!doctype html>
 <html>
   <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; frame-src ${origin};" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; frame-src ${origin};" />
     <style>
       html, body, iframe { width: 100%; height: 100%; margin: 0; padding: 0; border: 0; display: block; overflow: hidden; }
       /* The app's "system" color scheme follows the frame's, which is VS Code's */
@@ -80,6 +91,16 @@ function editorHtml(url) {
   </head>
   <body>
     <iframe src="${src}" allow="autoplay; clipboard-read; clipboard-write; fullscreen"></iframe>
+    <script nonce="${nonce}">
+      // VS Code takes the shortcuts it sees in this page, and the app sends those it doesn't use (keys.js)
+      const app = document.querySelector("iframe").contentWindow;
+      window.addEventListener("message", ({ source, data }) => {
+        if (source === app && data?.unusedKey) {
+          const { type, init } = data.unusedKey;
+          window.dispatchEvent(new KeyboardEvent(type, init));
+        }
+      });
+    </script>
   </body>
 </html>`;
 }

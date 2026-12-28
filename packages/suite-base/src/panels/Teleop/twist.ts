@@ -18,7 +18,9 @@ import {
   TeleopConfig,
   TeleopVector,
   Twist,
+  TwistField,
 } from "@digitalis/suite-base/panels/Teleop/types";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 
 export const ZERO_VECTOR: TeleopVector = { x: 0, y: 0 };
 
@@ -221,7 +223,11 @@ type LegacyConfig = Partial<
 export function migrateConfig(saved: unknown): TeleopConfig {
   const { upButton, downButton, leftButton, rightButton, ...rest } = (saved ??
     {}) as Partial<TeleopConfig> & LegacyConfig;
-  const config = _.merge(structuredClone(DEFAULT_CONFIG), rest);
+  const config = configWithDefaults(DEFAULT_CONFIG, _.omitBy(rest, _.isUndefined));
+  const { mapping } = config;
+  config.mapping = _.mapValues(DEFAULT_CONFIG.mapping, (axis, field) =>
+    configWithDefaults(axis, mapping[field as TwistField]),
+  );
   if (rest.mapping == undefined && (upButton ?? downButton ?? leftButton ?? rightButton)) {
     config.mapping = _.mapValues(DEFAULT_CONFIG.mapping, () => ({
       input: "none" as const,
