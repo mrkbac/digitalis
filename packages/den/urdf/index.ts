@@ -16,10 +16,11 @@ export async function parseRobot(
   urdfContents: string,
   getFileContents: (url: string) => Promise<string>,
 ): Promise<UrdfRobot> {
-  // Browsers return what comes before the error, which would be only a part of the robot
+  // Browsers return what comes before the error, which would be only a part of the robot. Except for
+  // an undeclared namespace (like `xacro:`) and text after the robot: then it is complete
   const xml = new DOMParser().parseFromString(urdfContents, "text/xml");
   const error = xml.querySelector("parsererror div") ?? xml.querySelector("parsererror");
-  if (error) {
+  if (error && !/namespace|URI|Extra content/i.test(error.textContent)) {
     throw new Error(`Not valid XML: ${error.textContent}`);
   }
 

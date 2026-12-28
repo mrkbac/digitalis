@@ -71,4 +71,16 @@ describe("parseRobot", () => {
     const robot = `<robot name="X"><link name="a"/><link name="b"></robot>`;
     await expect(parseRobot(robot, async () => "")).rejects.toThrow(/^Not valid XML: ./);
   });
+
+  it("reads a robot whose only mistake is an undeclared namespace", async () => {
+    // What Chrome makes of it: the whole robot and an error
+    const xml = new DOMParser().parseFromString(
+      `<robot name="X"><parsererror><div>Namespace prefix xacro on property is not defined</div></parsererror><link name="a"/></robot>`,
+      "text/xml",
+    );
+    vi.spyOn(DOMParser.prototype, "parseFromString").mockReturnValue(xml);
+    const robot = await parseRobot(`<robot name="X"><xacro:property/></robot>`, async () => "");
+    expect([...robot.links.keys()]).toEqual(["a"]);
+    vi.restoreAllMocks();
+  });
 });
