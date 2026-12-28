@@ -54,6 +54,7 @@ import {
 import useUpdateSharedPanelState from "@digitalis/suite-base/providers/CurrentLayoutProvider/hooks/useUpdateSharedPanelState";
 import {
   fillsDefaults,
+  onlySwitchesTabs,
   LayoutHistory,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import {
@@ -332,6 +333,7 @@ export default function CurrentLayoutProvider({
       const { selectedLayout } = layoutStateRef.current;
       const keepsAutomatic =
         action.type === "SET_PLAYBACK_CONFIG" ||
+        onlySwitchesTabs(action) ||
         (selectedLayout?.data != undefined && fillsDefaults(selectedLayout.data, action));
       // No edit of an automatic layout, so no step to undo either
       const isStep = keepsAutomatic && selectedLayout?.isAutomatic === true ? false : undefined;
