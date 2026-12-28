@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { compare } from "@foxglove/rostime";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { filterMap } from "@digitalis/den/collection";
 import { useLatest, useShallowMemo } from "@digitalis/hooks";
 import { parseMessagePath } from "@digitalis/message-path";
+import type { Immutable, Time } from "@digitalis/suite";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI/useMessageReducer";
 import {
   fillInGlobalVariablesInPath,
@@ -36,6 +38,15 @@ function variablesKeyOf(path: string, variables: GlobalVariables): string {
     : "";
 }
 
+/** What a path has kept so far, to tell what a live source sends again after a seek */
+type KeptPath = {
+  /** The path's `$variables` when it started */
+  variablesKey: string;
+  /** Where the source was when the path started to listen; undefined: before it had a time */
+  since: Immutable<Time> | undefined;
+  replayFilter: LiveReplayFilter;
+};
+
 export type PathSampleHistoryByPath = Readonly<Record<string, PathSampleColumns>>;
 
 /**
@@ -44,7 +55,8 @@ export type PathSampleHistoryByPath = Readonly<Record<string, PathSampleColumns>
  *
  * The columns are appended in place; the returned record is a new object whenever any path got a
  * sample. After a seek the history starts over, except on a live source that can be scrolled back:
- * it sends its history only once more from there on, so what is kept stays.
+ * it sends its history once more from there on, and what is kept already stays. A path that started
+ * later than that place starts over there too, to get what came before.
  */
 export function usePathSampleHistory(
   paths: readonly string[],
@@ -92,41 +104,52 @@ export function usePathSampleHistory(
   // A path using `$variables` resolves differently once one of its variables changes; its old
   // samples would mix two filters, so it starts over. Other paths keep their history.
   const { globalVariables } = useGlobalVariables();
-  const bufferKeysRef = useRef(new Map<string, string>());
+  const keptRef = useRef(new Map<string, KeptPath>());
 
   const getPipeline = useMessagePipelineGetter();
-  const [replayFilter] = useState(() => new LiveReplayFilter());
   const latestRef = useRef<Record<string, PathSampleColumns>>(undefined);
 
   const restore = useCallback(
     (reduced?: Record<string, PathSampleColumns>) => {
-      let prev = reduced;
-      if (!prev) {
-        // A seek (or the start, with nothing to keep)
-        const { activeData, capabilities } = getPipeline().playerState;
-        const isKept =
-          activeData != undefined &&
-          capabilities.includes(PLAYER_CAPABILITIES.liveHistory) &&
-          replayFilter.seek(activeData.endTime);
-        prev = isKept ? latestRef.current : undefined;
-      }
+      const { activeData, capabilities } = getPipeline().playerState;
+      /** Whether a path's samples stay after a seek */
+      const staysAfterSeek = ({ since, replayFilter }: KeptPath) =>
+        activeData != undefined &&
+        capabilities.includes(PLAYER_CAPABILITIES.liveHistory) &&
+        (since == undefined || compare(activeData.currentTime, since) >= 0) &&
+        replayFilter.seek(activeData.endTime);
       const next: Record<string, PathSampleColumns> = {};
-      const keys = bufferKeysRef.current;
+      const nextKept = new Map<string, KeptPath>();
       for (const path of topicByPath.keys()) {
-        const key = variablesKeyOf(path, globalVariables);
-        const prevBuffer = keys.get(path) === key ? prev?.[path] : undefined;
-        keys.set(path, key);
-        next[path] = prevBuffer ?? new PathSampleColumns(maxSamples);
+        const variablesKey = variablesKeyOf(path, globalVariables);
+        const kept = keptRef.current.get(path);
+        const buffer = (reduced ?? latestRef.current)?.[path];
+        if (
+          kept?.variablesKey === variablesKey &&
+          buffer &&
+          // Without `reduced` it is a seek (or the start, with nothing to keep)
+          (reduced != undefined || staysAfterSeek(kept))
+        ) {
+          next[path] = buffer;
+          nextKept.set(path, kept);
+        } else {
+          next[path] = new PathSampleColumns(maxSamples);
+          nextKept.set(path, {
+            variablesKey,
+            since: activeData?.currentTime,
+            replayFilter: new LiveReplayFilter(),
+          });
+        }
       }
+      keptRef.current = nextKept;
       latestRef.current = next;
       return next;
     },
-    [getPipeline, globalVariables, maxSamples, replayFilter, topicByPath],
+    [getPipeline, globalVariables, maxSamples, topicByPath],
   );
 
   const addMessages = useCallback(
-    (prev: Record<string, PathSampleColumns>, received: readonly MessageEvent[]) => {
-      const messages = replayFilter.takeNew(received);
+    (prev: Record<string, PathSampleColumns>, messages: readonly MessageEvent[]) => {
       topicArgs.addFrame(messages);
       let changed = false;
       for (const [path, topic] of topicByPath) {
@@ -140,10 +163,8 @@ export function usePathSampleHistory(
         if (itemsPathsRef.current.includes(path)) {
           buffer.keepItems();
         }
-        for (const message of messages) {
-          if (message.topic !== topic) {
-            continue;
-          }
+        const ofTopic = messages.filter((message) => message.topic === topic);
+        for (const message of keptRef.current.get(path)?.replayFilter.takeNew(ofTopic) ?? ofTopic) {
           const queriedData = decodeRef.current(path, message, topicArgs);
           if (queriedData) {
             buffer.pushMessage(message, queriedData);
@@ -153,7 +174,7 @@ export function usePathSampleHistory(
       }
       return changed ? { ...prev } : prev;
     },
-    [changesPathsRef, decodeRef, itemsPathsRef, replayFilter, topicArgs, topicByPath],
+    [changesPathsRef, decodeRef, itemsPathsRef, topicArgs, topicByPath],
   );
 
   return useMessageReducer({ topics: subscribeTopics, restore, addMessages });

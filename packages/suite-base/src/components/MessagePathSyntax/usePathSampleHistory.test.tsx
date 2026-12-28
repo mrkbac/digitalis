@@ -28,7 +28,12 @@ const message = (mode: number, sec: number): MessageEvent => ({
   message: { mode },
 });
 
-function setup(historySize: number, path = "/state.mode", capabilities: string[] = []) {
+function setup(
+  historySize: number,
+  path = "/state.mode",
+  capabilities: string[] = [],
+  start = { sec: 0, nsec: 0 },
+) {
   let messages: MessageEvent[] = [];
   const setSubscriptions = vi.fn();
   let lastSeekTime = 1;
@@ -39,7 +44,7 @@ function setup(historySize: number, path = "/state.mode", capabilities: string[]
         topics={topics}
         datatypes={datatypes}
         messages={messages}
-        activeData={{ lastSeekTime, endTime }}
+        activeData={{ lastSeekTime, endTime, currentTime: messages.at(-1)?.receiveTime ?? start }}
         capabilities={capabilities}
         setSubscriptions={setSubscriptions}
       >
@@ -124,6 +129,26 @@ describe("usePathSampleHistory", () => {
     // The source's clock starts over: the old samples are from another run
     seek([message(9, 0)], { sec: 0, nsec: 0 });
     expect(values()).toEqual([9]);
+  });
+
+  it("reads what a live source sent before the path was added when it is scrolled back", () => {
+    const { send, seek, values } = setup(
+      10,
+      undefined,
+      [PLAYER_CAPABILITIES.playbackControl, PLAYER_CAPABILITIES.liveHistory],
+      { sec: 5, nsec: 0 },
+    );
+    send(message(5, 5));
+
+    seek([message(1, 1)]);
+    send(message(2, 2), message(3, 3));
+    expect(values()).toEqual([1, 2, 3]);
+
+    // From now on that is the start: nothing is lost or doubled
+    send(message(5, 5), message(6, 6));
+    seek([message(2, 2)]);
+    send(message(3, 3), message(5, 5), message(6, 6), message(7, 7));
+    expect(values()).toEqual([1, 2, 3, 5, 6, 7]);
   });
 
   it("keeps the header of field-projected messages for header stamps", () => {
