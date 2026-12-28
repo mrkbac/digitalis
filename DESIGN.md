@@ -112,7 +112,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | Loading  | Keep the old content. After 300 ms a thin bar at the top edge. No spinners over data |
 | Empty    | `EmptyState`: the panel's icon at 32 px, one sentence, at most one action      |
 
-- The highlight of a row in a list, tree or menu is rounded and clear of the edges on both sides (`rowHighlight`, `ListItemButton`). Rows with a line between them, as in tables, and lines of text light up from edge to edge.
+- The highlight of a row in a list, tree or menu is rounded and clear of the edges on both sides (`ListItemButton`). Rows with a line between them, as in tables, and lines of text light up from edge to edge.
 
 > **Do** write "No messages on this topic yet".
 > **Don't** write "No data" or show an empty frame.
@@ -129,7 +129,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 - Animate opacity, `translate` and `scale` only. Layout and data never animate.
 - What slides in slides out again, to the same side, and faster. While it leaves it takes no input and no room, so the panels change size once.
 - The 3D view travels to a new place (recenter, zoom to data) in `slow`, so you see where you went. Dragging it ends the trip.
-- An icon that takes the place of another, such as the tick after a copy, comes in with `swapInStyle`.
+- An icon that takes the place of another, such as the tick after a copy, comes in with `--animation-swap-in`.
 - No animation where you go back and forth to compare: tabs, panels, 2D and 3D.
 - What a keyboard opens many times a day, such as the command palette, opens at once.
 - An animation that runs as long as something goes on, such as a scan, has its own pace.
