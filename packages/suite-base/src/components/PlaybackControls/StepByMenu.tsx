@@ -8,11 +8,16 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import {
+  TimelineInteractionStateStore,
+  useTimelineInteractionState,
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 
 import { stepSizeMs } from "./sharedHelpers";
-import type { StepSource } from "./useStepTopic";
+import { type StepSource, pinnableStep } from "./useStepTopic";
 
 const useStyles = makeStyles()((theme) => ({
   button: {
@@ -40,6 +45,8 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
+const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinnedStep;
+
 // Only loads when it opens: it stays out of the startup bundle
 const StepByMenuList = lazy(async () => ({
   default: (await import("./StepByMenuList")).StepByMenuList,
@@ -55,8 +62,10 @@ type StepByMenuProps = {
 export function StepByMenu({ source, disabled }: StepByMenuProps): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("playbackStep");
+  const { t: tCommands } = useTranslation("commandPalette");
   const [defaultStepSize] = useAppConfigurationValue<number>(AppSetting.DEFAULT_STEP_SIZE);
   const [anchorEl, setAnchorEl] = useState<HTMLElement>();
+  const setPinned = useTimelineInteractionState(selectSetPinned);
   const time = `${stepSizeMs(defaultStepSize)} ms`;
 
   const { topic, moments, isPinned } = source;
@@ -69,6 +78,24 @@ export function StepByMenu({ source, disabled }: StepByMenuProps): React.JSX.Ele
       : topic != undefined
         ? t(isPinned ? "byPinned" : "byTopic", { topic })
         : t("byTime");
+
+  useContributeCommands(() => {
+    const step = pinnableStep(source);
+    const name = changes ?? topic;
+    return disabled || step == undefined || name == undefined
+      ? []
+      : [
+          {
+            id: "playback.step-by",
+            title: isPinned ? tCommands("stepByPanel") : tCommands("stepByTopic", { name }),
+            group: tCommands("groupPlayback"),
+            keywords: ["pin", "message"],
+            run: () => {
+              setPinned(isPinned ? undefined : step);
+            },
+          },
+        ];
+  });
 
   return (
     <>

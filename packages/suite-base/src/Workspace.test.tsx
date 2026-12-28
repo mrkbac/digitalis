@@ -7,6 +7,8 @@ import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
+import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
+import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
@@ -307,6 +309,21 @@ describe("Workspace - alerts badge in leftSidebarItems", () => {
     // Then: the panels remount
     expect(mockPanelLayoutMount).toHaveBeenCalledTimes(2);
     MockedSidebars.mockImplementation(() => undefined);
+  });
+
+  it("offers the sidebar tabs in the command palette", () => {
+    render(<Workspace />);
+    const run = (id: string) => {
+      act(() => {
+        contributedCommands().find((command) => command.id === id)!.run!();
+      });
+    };
+    run("view.sidebar.topics");
+    expect(mockWorkspaceActions.sidebarActions.left.selectItem).toHaveBeenLastCalledWith("topics");
+    const { focusRequest } = useAgentStatus.getState();
+    run("view.sidebar.agent");
+    expect(mockWorkspaceActions.sidebarActions.right.selectItem).toHaveBeenLastCalledWith("agent");
+    expect(useAgentStatus.getState().focusRequest).toBe(focusRequest + 1);
   });
 
   it("should not set badge on alerts sidebar item when alertCount is 0", () => {

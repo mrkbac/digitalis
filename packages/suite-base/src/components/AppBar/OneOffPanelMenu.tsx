@@ -6,6 +6,7 @@ import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import { openOneOffPanel } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 
@@ -14,6 +15,7 @@ import { AppBarIconButton } from "./AppBarIconButton";
 /** Opens a panel for a quick look or action, without adding it to the layout. */
 export function OneOffPanelMenu({ disabled }: { disabled: boolean }): React.ReactNode {
   const { t } = useTranslation("appBar");
+  const { t: tCommands } = useTranslation("commandPalette");
   // App bars without a panel catalog (e.g. in tests) have nothing to offer
   const panels =
     useContext(PanelCatalogContext)
@@ -21,6 +23,28 @@ export function OneOffPanelMenu({ disabled }: { disabled: boolean }): React.Reac
       .filter((info) => info.oneOff === true) ?? [];
   const [anchorEl, setAnchorEl] = useState<HTMLElement | undefined>();
   const open = anchorEl != undefined;
+  useContributeCommands(() =>
+    disabled || panels.length === 0
+      ? []
+      : [
+          {
+            id: "panel.quick",
+            title: tCommands("quickPanel"),
+            group: tCommands("groupPanel"),
+            keywords: ["one-off", "temporary"],
+            placeholder: tCommands("addPanelPlaceholder"),
+            children: () =>
+              panels.map(({ type, title, description }) => ({
+                id: `panel.quick.${type}`,
+                title,
+                detail: description,
+                run: () => {
+                  openOneOffPanel(type);
+                },
+              })),
+          },
+        ],
+  );
   if (panels.length === 0) {
     return undefined;
   }
