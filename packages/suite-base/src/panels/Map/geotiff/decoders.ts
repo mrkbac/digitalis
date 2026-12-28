@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { addDecoder, BaseDecoder, getDecoder } from "geotiff";
+import { addDecoder, BaseDecoder, type GeoTIFF, getDecoder } from "geotiff";
 
 const LZW = 5;
 export const JPEG = 7;
@@ -156,6 +156,68 @@ export async function inflateNatively(
     }
     output.set(value, size);
     size += value.length;
+  }
+}
+
+/** Reverse the bytes of each sample, in place. */
+export function swapBytes(buffer: ArrayBuffer, bytesPerSample: number): void {
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i + bytesPerSample <= bytes.length; i += bytesPerSample) {
+    for (let left = i, right = i + bytesPerSample - 1; left < right; left++, right--) {
+      const byte = bytes[left]!;
+      bytes[left] = bytes[right]!;
+      bytes[right] = byte;
+    }
+  }
+}
+
+/** Undoes the predictor of data that is decompressed already. */
+class PredictorDecoder extends BaseDecoder {
+  public override decodeBlock(buffer: ArrayBuffer): ArrayBuffer {
+    return buffer;
+  }
+}
+
+type DecoderParameters = Parameters<typeof getDecoder>[1];
+export type TiffDecoder = { decode: (data: ArrayBuffer) => Promise<ArrayBufferLike> };
+
+/** A decoder that returns samples in the byte order of the file. */
+export async function tiffDecoder({
+  compression,
+  parameters,
+  littleEndian,
+}: {
+  compression: number;
+  parameters: DecoderParameters;
+  littleEndian: boolean;
+}): Promise<TiffDecoder> {
+  const { predictor } = parameters;
+  const bytesPerSample = Array.from(parameters.bitsPerSample as ArrayLike<number>)[0]! / 8;
+  if (littleEndian || bytesPerSample <= 1 || (predictor !== 2 && predictor !== 3)) {
+    return await getDecoder(compression, parameters);
+  }
+  // geotiff 3.0.5 adds up the differences as if they were little-endian
+  const decompressor = await getDecoder(compression, { ...parameters, predictor: 1 });
+  const undoPredictor = new PredictorDecoder(parameters);
+  return {
+    decode: async (data) => {
+      const decoded = (await decompressor.decode(data)) as ArrayBuffer;
+      if (predictor === 2) {
+        swapBytes(decoded, bytesPerSample);
+      }
+      // Predictor 3, for floats, always starts with the high bytes
+      await undoPredictor.decode(decoded);
+      swapBytes(decoded, bytesPerSample);
+      return decoded;
+    },
+  };
+}
+
+/** Make geotiff read big-endian files right. Call it before getting the first image. */
+export function fixBigEndian(tiff: GeoTIFF): void {
+  if (!tiff.littleEndian) {
+    // geotiff 3.0.5 reads arrays that it loads on demand (strip offsets, palettes) as little-endian
+    tiff.parser.eager = true;
   }
 }
 
