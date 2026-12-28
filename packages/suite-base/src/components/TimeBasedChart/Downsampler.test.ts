@@ -19,11 +19,10 @@ describe("Downsampler", () => {
         datasetBounds: {
           width: 300,
           height: 100,
-          bounds: { x: { min: 400, max: 450 }, y: { min: -2, max: 0 } },
         },
         scales: {
-          x: { min: 400, max: 450, pixelMin: 0, pixelMax: 300 },
-          y: { min: -2, max: 0, pixelMin: 100, pixelMax: 0 },
+          x: { min: 400, max: 450, left: 0, right: 300 },
+          y: { min: -2, max: 0, bottom: 100, top: 0 },
         },
       });
       return downsampler.downsample()?.map((dataset) => dataset.data);
@@ -48,11 +47,10 @@ describe("Downsampler", () => {
       datasetBounds: {
         width: 1500,
         height: 400,
-        bounds: { x: { min: 0, max: transitions }, y: { min: -20, max: 0 } },
       },
       scales: {
-        x: { min: 0, max: transitions, pixelMin: 0, pixelMax: 1500 },
-        y: { min: -20, max: 0, pixelMin: 400, pixelMax: 0 },
+        x: { min: 0, max: transitions, left: 0, right: 1500 },
+        y: { min: -20, max: 0, bottom: 400, top: 0 },
       },
     });
 
@@ -82,11 +80,10 @@ describe("Downsampler", () => {
       datasetBounds: {
         width: 100,
         height: 100,
-        bounds: { x: { min: 0, max: 20 }, y: { min: -12, max: 0 } },
       },
       scales: {
-        x: { min: 0, max: 20, pixelMin: 0, pixelMax: 100 },
-        y: { min: -12, max: 0, pixelMin: 100, pixelMax: 0 },
+        x: { min: 0, max: 20, left: 0, right: 100 },
+        y: { min: -12, max: 0, bottom: 100, top: 0 },
       },
     });
     const merged = downsampler.downsample()![0]!.data.find((datum) => datum?.label === "[...]");
@@ -111,11 +108,10 @@ describe("Downsampler", () => {
       datasetBounds: {
         width: 100,
         height: 100,
-        bounds: { x: { min: 0, max: 20 }, y: { min: -5, max: 0 } },
       },
       scales: {
-        x: { min: 0, max: 20, pixelMin: 0, pixelMax: 100 },
-        y: { min: -5, max: 0, pixelMin: 100, pixelMax: 0 },
+        x: { min: 0, max: 20, left: 0, right: 100 },
+        y: { min: -5, max: 0, bottom: 100, top: 0 },
       },
     });
     const [row] = downsampler.downsample() ?? [];

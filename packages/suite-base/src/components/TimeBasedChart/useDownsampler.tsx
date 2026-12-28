@@ -8,26 +8,23 @@
 import React, { useMemo, useCallback, useEffect } from "react";
 import { useDebouncedCallback } from "use-debounce";
 
-import type { RpcScales } from "@digitalis/suite-base/components/Chart/types";
+import type { ChartScales } from "@digitalis/suite-base/panels/Plot/types";
 
 import { Downsampler } from "./Downsampler";
-import { getBounds } from "./getBounds";
-import { ProviderState, PlotViewport, ChartDataset } from "./types";
-
-const EMPTY_BOUNDS = { x: { min: 0, max: 0 }, y: { min: 0, max: 0 } };
+import { ChartDatasets, PlotViewport } from "./types";
 
 /**
  * useDownsampler downsamples the given datasets for the current viewport and
  * returns the latest downsampled data for the TimeBasedChart.
  */
 export default function useDownsampler(
-  datasets: ChartDataset[],
-  view: PlotViewport,
+  datasets: ChartDatasets,
+  view: Pick<PlotViewport, "width" | "height">,
 ): {
-  provided: ProviderState | undefined;
-  setScales: (scales: RpcScales) => void;
+  provided: ChartDatasets | undefined;
+  setScales: (scales: ChartScales) => void;
 } {
-  const [provided, setProvided] = React.useState<ProviderState | undefined>();
+  const [provided, setProvided] = React.useState<ChartDatasets | undefined>();
 
   const downsampler = useMemo(() => new Downsampler(), []);
 
@@ -38,13 +35,7 @@ export default function useDownsampler(
       return;
     }
 
-    setProvided({
-      // No plottable points left: still hand over the (empty) datasets so stale data is cleared
-      bounds: getBounds(downsampled) ?? EMPTY_BOUNDS,
-      data: {
-        datasets: downsampled,
-      },
-    });
+    setProvided(downsampled);
   }, [downsampler]);
 
   // Debounce calls to invoke the downsampler
@@ -58,7 +49,7 @@ export default function useDownsampler(
   );
 
   const setScales = useCallback(
-    (scales: RpcScales) => {
+    (scales: ChartScales) => {
       downsampler.update({ scales });
       queueDownsample();
     },

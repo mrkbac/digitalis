@@ -16,13 +16,13 @@
 
 import React from "react";
 
-import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
 import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import type { ChartScales } from "@digitalis/suite-base/panels/Plot/types";
 
 import { VerticalBarWrapper } from "./VerticalBarWrapper";
 
 type Props = {
-  scales?: RpcScales;
+  scales?: ChartScales;
   componentId: string;
   isPlaybackSeconds: boolean;
 };

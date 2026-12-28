@@ -25,17 +25,10 @@ import AnnotationPlugin from "chartjs-plugin-annotation";
 import { loadDefaultFont } from "@digitalis/suite-base/panels/shared/loadFont";
 
 import { ChartRenderer } from "./ChartRenderer";
-
-type InitArgs = {
-  canvas: OffscreenCanvas;
-  devicePixelRatio: number;
-  gridColor: string;
-  tickColor: string;
-  titleColor: string;
-};
+import type { ChartRendererProps } from "./types";
 
 export type Service<T> = {
-  init(args: InitArgs): Promise<T>;
+  init(args: ChartRendererProps): Promise<T>;
 };
 
 // Immediately start font loading in the Worker thread. Each ChartJSManager we instantiate will

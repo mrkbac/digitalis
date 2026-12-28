@@ -19,108 +19,42 @@ describe("useChartScalesAndBounds", () => {
     isSynced: false,
   };
 
-  it("should return correct yScale with given minY", () => {
-    const { result } = renderHook(() => useChartScalesAndBounds(0, undefined, undefined, config));
-    expect(result.current.yScale).toEqual({
-      ticks: { display: false },
-      grid: { display: false },
-      type: "linear",
-      min: 0,
-      max: -3,
-    });
-  });
-
-  it("should return correct xScale", () => {
-    const { result } = renderHook(() =>
-      useChartScalesAndBounds(undefined, undefined, undefined, config),
-    );
-    expect(result.current.xScale).toEqual({
-      type: "linear",
-      border: { display: false },
-      title: { display: false, text: undefined },
-    });
-  });
-
-  it("should return xScale with title when xAxisLabel is set", () => {
-    const customConfig = { ...config, xAxisLabel: "Time (s)" };
-    const { result } = renderHook(() =>
-      useChartScalesAndBounds(undefined, undefined, undefined, customConfig),
-    );
-    expect(result.current.xScale).toEqual({
-      type: "linear",
-      border: { display: false },
-      title: { display: true, text: "Time (s)" },
-    });
-  });
-
   it("should return correct databounds when xAxisRange is defined", () => {
     const customConfig = { ...config, xAxisRange: 100 };
-    const { result } = renderHook(() =>
-      useChartScalesAndBounds(undefined, 200, undefined, customConfig),
-    );
-    expect(result.current.databounds).toEqual({
-      x: { min: 100, max: 200 },
-      y: { min: Number.MIN_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER },
-    });
+    const { result } = renderHook(() => useChartScalesAndBounds(200, undefined, customConfig));
+    expect(result.current.databounds).toEqual({ min: 100, max: 200 });
   });
 
   it("should return correct databounds when xAxisMinValue and xAxisMaxValue are defined", () => {
     const customConfig = { ...config, xAxisMinValue: 0, xAxisMaxValue: 500 };
-    const { result } = renderHook(() =>
-      useChartScalesAndBounds(undefined, undefined, 1000, customConfig),
-    );
-    expect(result.current.databounds).toEqual({
-      x: { min: 0, max: 500 },
-      y: { min: Number.MIN_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER },
-    });
+    const { result } = renderHook(() => useChartScalesAndBounds(undefined, 1000, customConfig));
+    expect(result.current.databounds).toEqual({ min: 0, max: 500 });
   });
 
   it("should return correct databounds when only xAxisMinValue is defined", () => {
     const customConfig = { ...config, xAxisMinValue: 50 };
-    const { result } = renderHook(() =>
-      useChartScalesAndBounds(undefined, undefined, 1000, customConfig),
-    );
-    expect(result.current.databounds).toEqual({
-      x: { min: 50, max: 1000 },
-      y: { min: Number.MIN_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER },
-    });
+    const { result } = renderHook(() => useChartScalesAndBounds(undefined, 1000, customConfig));
+    expect(result.current.databounds).toEqual({ min: 50, max: 1000 });
   });
 
   it("should return correct databounds when only xAxisMaxValue is defined", () => {
     const customConfig = { ...config, xAxisMaxValue: 500 };
-    const { result } = renderHook(() =>
-      useChartScalesAndBounds(undefined, undefined, 1000, customConfig),
-    );
-    expect(result.current.databounds).toEqual({
-      x: { min: 0, max: 500 },
-      y: { min: Number.MIN_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER },
-    });
+    const { result } = renderHook(() => useChartScalesAndBounds(undefined, 1000, customConfig));
+    expect(result.current.databounds).toEqual({ min: 0, max: 500 });
   });
 
   it("should return correct databounds when endTimeSinceStart is defined", () => {
-    const { result } = renderHook(() =>
-      useChartScalesAndBounds(undefined, undefined, 1000, config),
-    );
-    expect(result.current.databounds).toEqual({
-      x: { min: 0, max: 1000 },
-      y: { min: Number.MIN_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER },
-    });
+    const { result } = renderHook(() => useChartScalesAndBounds(undefined, 1000, config));
+    expect(result.current.databounds).toEqual({ min: 0, max: 1000 });
   });
 
   it("should default to safe databounds when endTimeSinceStart is undefined", () => {
-    const { result } = renderHook(() =>
-      useChartScalesAndBounds(undefined, undefined, undefined, config),
-    );
-    expect(result.current.databounds).toEqual({
-      x: { min: 0, max: DEFAULT_X_END_TIME },
-      y: { min: Number.MIN_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER },
-    });
+    const { result } = renderHook(() => useChartScalesAndBounds(undefined, undefined, config));
+    expect(result.current.databounds).toEqual({ min: 0, max: DEFAULT_X_END_TIME });
   });
 
   it("should return correct width and sizeRef", () => {
-    const { result } = renderHook(() =>
-      useChartScalesAndBounds(undefined, undefined, undefined, config),
-    );
+    const { result } = renderHook(() => useChartScalesAndBounds(undefined, undefined, config));
     expect(result.current.width).toBeUndefined();
     expect(result.current.sizeRef).toBeDefined();
   });
@@ -145,7 +79,7 @@ describe("useChartScalesAndBounds", () => {
       scroller.appendChild(wrapper);
       document.body.appendChild(scroller);
       const { result, unmount } = renderHook(() =>
-        useChartScalesAndBounds(undefined, undefined, undefined, config),
+        useChartScalesAndBounds(undefined, undefined, config),
       );
       act(() => {
         result.current.sizeRef(wrapper);

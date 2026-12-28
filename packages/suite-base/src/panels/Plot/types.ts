@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Chart, ChartDataset } from "chart.js";
+import type { AnnotationOptions } from "chartjs-plugin-annotation";
 import { TFunction } from "i18next";
 import { RefObject } from "react";
 
 import { Immutable, SettingsTreeActionUpdatePayload } from "@digitalis/suite";
+import type { StateLabel } from "@digitalis/suite-base/components/Chart/types";
 import type {
   PanInput,
   WheelInput,
@@ -20,7 +22,7 @@ import { IndexDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders
 import { TimestampDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/TimestampDatasetsBuilder";
 import { PlotConfig, PlotPath, PlotXAxisVal } from "@digitalis/suite-base/panels/Plot/utils/config";
 import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
-import { Bounds1D } from "@digitalis/suite-base/types/Bounds";
+import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 
@@ -52,7 +54,7 @@ export type InteractionEvent =
   | (PanInput & { type: "panstart" | "panmove" | "scroll" })
   | { type: "panend" };
 
-export type Datum = { x: number; y: number } & { value?: OriginalValue };
+export type Datum = { x: number; y: number } & { value?: OriginalValue } & StateLabel;
 
 /** Part of the x range colored by a shading series */
 export type ShadeSpan = { start: number; end: number; color: string; label?: string };
@@ -96,6 +98,9 @@ export type SecondaryYAxisOptions = {
   showGrid: boolean;
 };
 
+/** `isMoved`: the gestures of the update moved the view */
+export type UpdatedBounds = Bounds & { isMoved?: boolean };
+
 export type UpdateAction = {
   type: "update";
   size?: { width: number; height: number };
@@ -125,6 +130,8 @@ export type UpdateAction = {
   equalAxes?: boolean;
   zoomMode?: ZoomMode;
   referenceLines?: ReferenceLine[];
+  /** Replaces the reference lines */
+  annotations?: AnnotationOptions[];
   interactionEvents?: InteractionEvent[];
   /** Auto-scaled y axes never shrink: they keep the widest data range seen since the last reset */
   holdYRange?: boolean;
@@ -186,9 +193,11 @@ export type ChartRendererProps = {
   gridColor: string;
   tickColor: string;
   titleColor: string;
+  /** "states" draws colored bands with labels, see `applyStateStyle` */
+  style?: "states";
 };
 
-export type ChartOptionsPlot = Omit<ChartRendererProps, "canvas">;
+export type ChartOptionsPlot = Omit<ChartRendererProps, "canvas" | "style">;
 
 export type VerticalBarsProps = {
   coordinator?: PlotCoordinator;
