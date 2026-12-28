@@ -26,7 +26,16 @@ export type SessionStatus = {
     | "tailscaleServerNoAnswer"
     | "tailscaleServerLoginOrigin";
 };
-type Command = "refreshPeers" | "start" | { port: MessagePort } | "release" | "logout";
+export type Command =
+  | "refreshPeers"
+  | "start"
+  | "release"
+  | "logout"
+  | { port: MessagePort }
+  /** The answer to "secret"; undefined where the page can't store a key either */
+  | { secret: ArrayBuffer | undefined };
+/** "secret" asks for `getPageSecret`. */
+export type WorkerMessage = SessionStatus | "secret";
 const scope = self as unknown as SharedWorkerGlobalScope;
 // TailscaleBackend names the worker "lichtblick-tailscale[ <origin of a Headscale server>]"
 const server = scope.name.split(" ")[1];
@@ -38,6 +47,7 @@ let signingOut: Promise<void> | undefined;
 let node: IPN | undefined;
 let profile: Awaited<ReturnType<typeof openProfile>> | undefined;
 let nodeState = "";
+let secretRequest: PromiseWithResolvers<ArrayBuffer> | undefined;
 // Bumped on each (re)start; callbacks of a replaced Go runtime see a newer value and go quiet.
 let generation = 0;
 // How long a Headscale server may take from the node's start to a sign-in page or a connection
@@ -131,11 +141,20 @@ async function checkServer(origin: string): Promise<SessionStatus["error"]> {
   return response.ok && key?.publicKey ? undefined : "tailscaleServerInvalid";
 }
 
+/** Asks every page, also those that connect while waiting: one of them can close before it answers. */
+async function requestPageSecret(): Promise<ArrayBuffer> {
+  secretRequest = Promise.withResolvers<ArrayBuffer>();
+  for (const client of clients.keys()) {
+    client.postMessage("secret");
+  }
+  return await secretRequest.promise;
+}
+
 async function start() {
   const gen = ++generation;
   const stale = () => gen !== generation;
   try {
-    profile = await openProfile(server);
+    profile = await openProfile(server, requestPageSecret);
   } catch {
     started = false; // let Retry try again once storage recovers
     update({ error: "tailscaleStorageError" });
@@ -318,6 +337,9 @@ scope.onconnect = ({ ports }) => {
           expectAnswer();
         }
         client.postMessage(status);
+        if (secretRequest) {
+          client.postMessage("secret");
+        }
         if (node && status.error === "tailscaleStorageError") {
           confirmRunning();
         }
@@ -330,6 +352,13 @@ scope.onconnect = ({ ports }) => {
           scope.close();
         });
       }
+    } else if ("secret" in data) {
+      if (data.secret) {
+        secretRequest?.resolve(data.secret);
+      } else {
+        secretRequest?.reject(new Error("The page can't store a key"));
+      }
+      secretRequest = undefined;
     } else if (node && !signedOut) {
       const abort = new AbortController();
       streams.add(abort);

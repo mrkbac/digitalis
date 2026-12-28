@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { type DBSchema, openDB } from "idb";
+import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 
 type State = Record<string, string>;
 
@@ -20,6 +20,8 @@ async function openDatabase() {
 
 /** Each control server has its own identity; "device" is the one for Tailscale's own server. */
 const profileKey = (server: string | undefined) => server ?? "device";
+/** The key that pages keep for a worker that can't store its own */
+const pageKey = (server: string | undefined) => `page ${profileKey(server)}`;
 
 export async function forgetProfile(server?: string): Promise<void> {
   const db = await openDatabase();
@@ -27,6 +29,7 @@ export async function forgetProfile(server?: string): Promise<void> {
     const tx = db.transaction(["keys", "profiles"], "readwrite");
     await Promise.all([
       tx.objectStore("keys").delete(profileKey(server)),
+      tx.objectStore("keys").delete(pageKey(server)),
       tx.objectStore("profiles").delete(profileKey(server)),
       tx.done,
     ]);
@@ -43,6 +46,56 @@ export async function hasProfile(server?: string): Promise<boolean> {
   } finally {
     db.close();
   }
+}
+
+/**
+ * For a page: the secret that encrypts the identity where the worker can't store a key. It is always
+ * the same, but only the key it is made from is stored, which can't be read out.
+ */
+export async function getPageSecret(server?: string): Promise<ArrayBuffer> {
+  // Made up front: a transaction ends while it waits for anything but the database
+  const created = await crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+  ]);
+  const db = await openDatabase();
+  try {
+    const tx = db.transaction("keys", "readwrite");
+    let key = await tx.store.get(pageKey(server));
+    if (!key) {
+      key = created;
+      await tx.store.put(key, pageKey(server));
+    }
+    await tx.done;
+    return await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("lichtblick-tailscale"));
+  } finally {
+    db.close();
+  }
+}
+
+async function openKey(
+  db: IDBPDatabase<ProfileDatabase>,
+  server: string | undefined,
+  requestPageSecret: () => Promise<ArrayBuffer>,
+): Promise<CryptoKey> {
+  const id = profileKey(server);
+  const usages: KeyUsage[] = ["encrypt", "decrypt"];
+  if ((await db.count("keys", pageKey(server))) === 0) {
+    const saved = await db.get("keys", id);
+    if (saved) {
+      return saved;
+    }
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, usages);
+    try {
+      await db.put("keys", key, id);
+      return key;
+    } catch (error) {
+      // Safari can't store a key from a shared worker, only from a page
+      if (!(error instanceof DOMException && error.name === "DataCloneError")) {
+        throw error;
+      }
+    }
+  }
+  return await crypto.subtle.importKey("raw", await requestPageSecret(), "AES-GCM", false, usages);
 }
 
 // The node API doesn't report its user, but Tailscale saves it with its login profiles, hex-encoded.
@@ -65,7 +118,10 @@ function readUserName(state: ReadonlyMap<string, string>): string | undefined {
 }
 
 /** Go's reads are synchronous. Hydrate before starting the node and serialize its writes. */
-export async function openProfile(server?: string): Promise<{
+export async function openProfile(
+  server: string | undefined,
+  requestPageSecret: () => Promise<ArrayBuffer>,
+): Promise<{
   storage: { getState(id: string): string; setState(id: string, value: string): void };
   /** Login name of the signed-in user; undefined before the first sign-in */
   userName(): string | undefined;
@@ -76,15 +132,7 @@ export async function openProfile(server?: string): Promise<{
   const id = profileKey(server);
   const db = await openDatabase();
   try {
-    let key = await db.get("keys", id);
-    if (!key) {
-      key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
-        "encrypt",
-        "decrypt",
-      ]);
-      await db.put("keys", key, id);
-    }
-    const deviceKey = key;
+    const deviceKey = await openKey(db, server, requestPageSecret);
     const saved = await db.get("profiles", id);
     const state = new Map<string, string>(
       saved

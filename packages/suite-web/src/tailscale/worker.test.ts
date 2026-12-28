@@ -57,6 +57,40 @@ it("retries startup after the browser profile could not be opened", async () => 
   }
 });
 
+it("asks also a page that connects later for the secret, and takes the first answer", async () => {
+  const { scope } = stubRuntime();
+  const secret = vi.fn();
+  vi.mocked(openProfile).mockImplementationOnce(async (_server, requestPageSecret) => {
+    secret(new Uint8Array(await requestPageSecret()));
+    throw new Error("stop here");
+  });
+  const first = new MessageChannel();
+  const second = new MessageChannel();
+  onTestFinished(() => {
+    for (const channel of [first, second]) {
+      channel.port1.close();
+      channel.port2.close();
+    }
+    vi.unstubAllGlobals();
+  });
+  await import("./worker");
+  for (const { port1, port2 } of [first, second]) {
+    const messages: unknown[] = [];
+    port2.onmessage = ({ data }) => {
+      messages.push(data);
+    };
+    scope.onconnect({ ports: [port1] });
+    port2.postMessage("start");
+    await vi.waitFor(() => {
+      expect(messages).toContain("secret");
+    });
+  }
+  second.port2.postMessage({ secret: Uint8Array.of(1, 2).buffer });
+  await vi.waitFor(() => {
+    expect(secret).toHaveBeenCalledWith(Uint8Array.of(1, 2));
+  });
+});
+
 function stubRuntime(name = "lichtblick-tailscale") {
   const scope = {
     name,
@@ -345,7 +379,7 @@ describe("with a Headscale server", () => {
     await vi.waitFor(() => {
       expect(run).toHaveBeenCalledOnce();
     });
-    expect(openProfile).toHaveBeenCalledExactlyOnceWith(server);
+    expect(openProfile).toHaveBeenCalledExactlyOnceWith(server, expect.any(Function));
     expect(newIPN).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ controlURL: server }));
     const callbacks = run.mock.calls[0]![0] as unknown as { notifyBrowseToURL(url: string): void };
     callbacks.notifyBrowseToURL(`${server}/register/example`);
