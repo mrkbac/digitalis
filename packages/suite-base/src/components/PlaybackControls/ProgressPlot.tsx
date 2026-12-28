@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { keyframes } from "@emotion/react";
-import { simplify } from "intervals-fn";
 import * as _ from "lodash-es";
 import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
@@ -15,7 +14,7 @@ import { filterMap } from "@digitalis/den/collection";
 import { Immutable } from "@digitalis/suite";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { parseColor, toHex6 } from "@digitalis/suite-base/util/parseColor";
-import { Range } from "@digitalis/suite-base/util/ranges";
+import { mergeRanges, Range } from "@digitalis/suite-base/util/ranges";
 import { NO_MOTION } from "@digitalis/theme";
 
 type ProgressProps = Immutable<{
@@ -84,7 +83,7 @@ export function ProgressPlot(props: ProgressProps): React.JSX.Element {
     if (!clampedRanges) {
       return <></>;
     }
-    const mergedRanges = simplify(clampedRanges);
+    const mergedRanges = mergeRanges(clampedRanges);
 
     return filterMap(mergedRanges, (range, idx) => {
       const start = roundFraction(range.start);
