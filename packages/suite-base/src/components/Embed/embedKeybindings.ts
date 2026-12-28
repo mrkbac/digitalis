@@ -18,44 +18,64 @@ export type EmbedKeybindings = {
 
 const TOGGLE_SETTINGS = "toggleSettings";
 
-/** The viewer's own key for each command of the SDK that this page has. */
-const COMMANDS: Record<string, KeyCombo | typeof TOGGLE_SETTINGS> = {
-  "player.togglePlayback": { key: " " },
-  "player.seekBackwardMedium": { key: "ArrowLeft", shift: false, alt: false },
-  "player.seekForwardMedium": { key: "ArrowRight", shift: false, alt: false },
-  "player.seekBackwardSmall": { key: "ArrowLeft", shift: true, alt: false },
-  "player.seekForwardSmall": { key: "ArrowRight", shift: true, alt: false },
-  "player.seekBackwardLarge": { key: "ArrowLeft", shift: false, alt: true },
-  "player.seekForwardLarge": { key: "ArrowRight", shift: false, alt: true },
-  "player.seekStart": { key: "Home" },
-  "player.seekEnd": { key: "End" },
-  "player.speedUp": { key: "ArrowUp", shift: true, alt: false },
-  "player.speedDown": { key: "ArrowDown", shift: true, alt: false },
-  "player.trimRangeStart": { key: "i" },
-  "player.trimRangeEnd": { key: "o" },
-  "panel.selectAll": { key: "a", mod: true },
-  "panel.stepForward": { key: "n", shift: false, alt: false },
-  "panel.stepBackward": { key: "n", shift: true, alt: false },
-  "panel.plot.resetView": { key: "r" },
-  "panel.threeDee.togglePerspective": { key: "3" },
-  "panel.threeDee.resetCamera": { key: "1" },
-  "panel.threeDee.toggleInspector": { key: "i" },
-  "panel.threeDee.moveForward": { key: "w", shift: false },
-  "panel.threeDee.moveLeft": { key: "a", shift: false },
-  "panel.threeDee.moveBackward": { key: "s", shift: false },
-  "panel.threeDee.moveRight": { key: "d", shift: false },
-  "panel.threeDee.rotateUp": { key: "w", shift: true },
-  "panel.threeDee.rotateLeft": { key: "a", shift: true },
-  "panel.threeDee.rotateDown": { key: "s", shift: true },
-  "panel.threeDee.rotateRight": { key: "d", shift: true },
+/** The viewer's own keys for each command of the SDK that this page has; a new key acts as the first. */
+const COMMANDS: Record<string, readonly KeyCombo[] | typeof TOGGLE_SETTINGS> = {
+  "player.togglePlayback": [{ key: " " }],
+  "player.seekBackwardMedium": [{ key: "ArrowLeft", shift: false, alt: false }],
+  "player.seekForwardMedium": [{ key: "ArrowRight", shift: false, alt: false }],
+  "player.seekBackwardSmall": [{ key: "ArrowLeft", shift: true, alt: false }],
+  "player.seekForwardSmall": [{ key: "ArrowRight", shift: true, alt: false }],
+  "player.seekBackwardLarge": [{ key: "ArrowLeft", shift: false, alt: true }],
+  "player.seekForwardLarge": [{ key: "ArrowRight", shift: false, alt: true }],
+  "player.seekStart": [{ key: "Home" }],
+  "player.seekEnd": [{ key: "End" }],
+  "player.speedUp": [{ key: "ArrowUp", shift: true, alt: false }, { key: ">" }],
+  "player.speedDown": [{ key: "ArrowDown", shift: true, alt: false }, { key: "<" }],
+  "player.trimRangeStart": [{ key: "i" }],
+  "player.trimRangeEnd": [{ key: "o" }],
+  "panel.selectAll": [{ key: "a", mod: true }],
+  "panel.stepForward": [{ key: "n", shift: false, alt: false }],
+  "panel.stepBackward": [{ key: "n", shift: true, alt: false }],
+  "panel.plot.resetView": [{ key: "r" }],
+  "panel.threeDee.togglePerspective": [{ key: "3" }],
+  "panel.threeDee.resetCamera": [{ key: "1" }],
+  "panel.threeDee.toggleInspector": [{ key: "i" }],
+  "panel.threeDee.moveForward": [{ key: "w", shift: false }],
+  "panel.threeDee.moveLeft": [{ key: "a", shift: false }],
+  "panel.threeDee.moveBackward": [{ key: "s", shift: false }],
+  "panel.threeDee.moveRight": [{ key: "d", shift: false }],
+  "panel.threeDee.rotateUp": [{ key: "w", shift: true }],
+  "panel.threeDee.rotateLeft": [{ key: "a", shift: true }],
+  "panel.threeDee.rotateDown": [{ key: "s", shift: true }],
+  "panel.threeDee.rotateRight": [{ key: "d", shift: true }],
   "panel.settings.toggleOpen": TOGGLE_SETTINGS,
   "sidebar.left.toggleVisibility": TOGGLE_SETTINGS,
 };
 
+/** The 3D panel listens for its keys itself; the other commands listen on the document. */
+const isThreeDee = (id: string) => id.startsWith("panel.threeDee.");
+
 const isMac = () => /mac|iphone|ipad/i.test(navigator.userAgent);
 
-function matchesBinding(event: KeyboardEvent, { key, modifiers = [] }: Binding): boolean {
-  if (event.code !== key && event.key.toLowerCase() !== key.toLowerCase()) {
+/** What each key types without modifiers, where the browser tells (Chromium). */
+type KeyboardLayout = { get: (code: string) => string | undefined };
+type KeyboardNavigator = { keyboard?: { getLayoutMap?: () => Promise<KeyboardLayout> } };
+
+/** The character of a key without its modifiers: Alt or Shift can make it type another one. */
+function plainKey({ code, key }: KeyboardEvent, keyboard: KeyboardLayout | undefined): string {
+  return keyboard?.get(code) ?? /^(?:Key|Digit)(.)$/.exec(code)?.[1] ?? key;
+}
+
+function matchesBinding(
+  event: KeyboardEvent,
+  { key, modifiers = [] }: Binding,
+  keyboard: KeyboardLayout | undefined,
+): boolean {
+  const typed = event.altKey || event.shiftKey ? plainKey(event, keyboard) : event.key;
+  if (
+    event.code !== key &&
+    ![event.key, typed].some((k) => k.toLowerCase() === key.toLowerCase())
+  ) {
     return false;
   }
   const primary = modifiers.includes("PrimaryModifier");
@@ -67,21 +87,24 @@ function matchesBinding(event: KeyboardEvent, { key, modifiers = [] }: Binding):
   );
 }
 
-/** Text goes into the field it is typed in; only combinations like Ctrl+S are shortcuts there. */
-function isTyping(event: KeyboardEvent): boolean {
-  const { target } = event;
+function isEditable({ target }: Event): boolean {
   return (
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey &&
     target instanceof HTMLElement &&
     (target.isContentEditable || target.closest("input, textarea, .monaco-editor") != undefined)
   );
 }
 
-/** The event of a command's own key, as the viewer's shortcuts expect it. */
-function ownKeyEvent(combo: KeyCombo, { type, repeat }: KeyboardEvent): KeyboardEvent {
-  return new KeyboardEvent(type, {
+/** Text goes into the field it is typed in; only combinations like Ctrl+S are shortcuts there. */
+function isTyping(event: KeyboardEvent): boolean {
+  return !event.ctrlKey && !event.metaKey && !event.altKey && isEditable(event);
+}
+
+const isInThreeDee = ({ target }: Event) =>
+  target instanceof Element && target.closest('[data-panel-id^="3D!"]') != undefined;
+
+/** The press of a command's own key, as the viewer's shortcuts expect it. */
+function ownKeyPress(combo: KeyCombo, { repeat }: KeyboardEvent): KeyboardEvent {
+  return new KeyboardEvent("keydown", {
     key: combo.key,
     // The 3D camera reads the position of the key
     code: /^[a-z]$/.test(combo.key) ? `Key${combo.key.toUpperCase()}` : undefined,
@@ -100,55 +123,93 @@ export function unsupportedCommands({ overrides = [] }: EmbedKeybindings): strin
 }
 
 /**
- * Applies a host's keys, before anything in the page sees them: a host's own key is reported to it,
- * and a command's new key is turned into the key the viewer has for it, whose old key then does
- * nothing. Returns a function that ends it.
+ * Applies a host's keys: its own keys are reported to it, and a command's new key is turned into the
+ * key the viewer has for it. The command's old key then no longer reaches that command, but still
+ * works for everything else, e.g. Space as the emergency stop of a Teleop panel. Returns a function
+ * that ends it.
  */
 export function applyKeybindings(
   { overrides = [], custom = [] }: EmbedKeybindings,
   actions: { onCustom: (id: string) => void; toggleSettings: () => void },
 ): () => void {
   const remapped = overrides.flatMap(({ id, binding }) => {
-    const command = Object.hasOwn(COMMANDS, id) ? COMMANDS[id] : undefined;
-    return command == undefined ? [] : [{ command, binding }];
+    const keys = Object.hasOwn(COMMANDS, id) ? COMMANDS[id] : undefined;
+    return keys == undefined ? [] : [{ keys, binding, isThreeDee: isThreeDee(id) }];
   });
   const translated = new WeakSet<Event>();
+  /** The keys that are down and were taken from the page: it must not see them go up either. */
+  const taken = new Set<string>();
+  let keyboard: KeyboardLayout | undefined;
+  void (navigator as KeyboardNavigator).keyboard?.getLayoutMap?.().then(
+    (layout) => {
+      keyboard = layout;
+    },
+    () => {}, // not allowed in this frame: the key positions of a US keyboard are close enough
+  );
 
-  const handle = (event: KeyboardEvent) => {
+  const take = (event: KeyboardEvent) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    taken.add(event.code);
+  };
+  const isOldKey = (event: KeyboardEvent, scope: "3d" | "document") =>
+    remapped.some(
+      (command) =>
+        command.isThreeDee === (scope === "3d") &&
+        command.keys !== TOGGLE_SETTINGS &&
+        command.keys.some((combo) => matchesCombo(event, combo)),
+    );
+
+  const onKeyDown = (event: KeyboardEvent) => {
     if (translated.has(event) || isTyping(event)) {
       return;
     }
-    const isNewPress = event.type === "keydown" && !event.repeat;
-    const own = custom.find(({ binding }) => matchesBinding(event, binding));
-    const override = own
-      ? undefined
-      : remapped.find(({ binding }) => binding != undefined && matchesBinding(event, binding));
-    const isReplaced = remapped.some(
-      ({ command }) => command !== TOGGLE_SETTINGS && matchesCombo(event, command),
-    );
-    if (!own && !override && !isReplaced) {
-      return;
-    }
-    event.preventDefault();
-    event.stopImmediatePropagation();
+    const own = custom.find(({ binding }) => matchesBinding(event, binding, keyboard));
     if (own) {
-      if (isNewPress) {
+      take(event);
+      if (!event.repeat) {
         actions.onCustom(own.id);
       }
-    } else if (override?.command === TOGGLE_SETTINGS) {
-      if (isNewPress) {
+      return;
+    }
+    const inThreeDee = isInThreeDee(event);
+    const command = remapped.find(
+      ({ binding, ...rest }) =>
+        binding != undefined &&
+        (!rest.isThreeDee || inThreeDee) &&
+        matchesBinding(event, binding, keyboard),
+    );
+    if (command) {
+      take(event);
+      if (command.keys !== TOGGLE_SETTINGS) {
+        const next = ownKeyPress(command.keys[0]!, event);
+        translated.add(next);
+        (command.isThreeDee ? event.target : document)?.dispatchEvent(next);
+      } else if (!event.repeat) {
         actions.toggleSettings();
       }
-    } else if (override) {
-      const next = ownKeyEvent(override.command, event);
-      translated.add(next);
-      event.target?.dispatchEvent(next);
+    } else if (inThreeDee && isOldKey(event, "3d")) {
+      take(event);
     }
   };
-  window.addEventListener("keydown", handle, true);
-  window.addEventListener("keyup", handle, true);
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (taken.delete(event.code)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
+  // Between the focused element, which may use the key itself, and the shortcuts on the document
+  const onUnusedKeyDown = (event: KeyboardEvent) => {
+    if (!translated.has(event) && isOldKey(event, "document")) {
+      event.stopPropagation();
+    }
+  };
+  window.addEventListener("keydown", onKeyDown, true);
+  window.addEventListener("keyup", onKeyUp, true);
+  document.documentElement.addEventListener("keydown", onUnusedKeyDown);
   return () => {
-    window.removeEventListener("keydown", handle, true);
-    window.removeEventListener("keyup", handle, true);
+    window.removeEventListener("keydown", onKeyDown, true);
+    window.removeEventListener("keyup", onKeyUp, true);
+    document.documentElement.removeEventListener("keydown", onUnusedKeyDown);
   };
 }

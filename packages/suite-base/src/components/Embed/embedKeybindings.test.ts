@@ -11,6 +11,9 @@ function setup(keybindings: EmbedKeybindings) {
     seen.push([...(event.shiftKey ? ["Shift"] : []), event.key].join("+"));
   };
   document.addEventListener("keydown", listener);
+  const panel = document.createElement("div");
+  panel.dataset.panelId = "3D!a";
+  document.body.append(panel);
   const actions = { onCustom: vi.fn(), toggleSettings: vi.fn() };
   const end = applyKeybindings(keybindings, actions);
   onTestFinished(() => {
@@ -18,7 +21,7 @@ function setup(keybindings: EmbedKeybindings) {
     document.removeEventListener("keydown", listener);
     document.body.replaceChildren();
   });
-  return { seen, actions, end };
+  return { seen, actions, end, panel };
 }
 
 function press(init: KeyboardEventInit, target: HTMLElement = document.body): boolean {
@@ -30,26 +33,69 @@ function press(init: KeyboardEventInit, target: HTMLElement = document.body): bo
 describe("applyKeybindings", () => {
   it("moves a command to the host's key and leaves other keys alone", () => {
     const { seen, end } = setup({
-      overrides: [
-        { id: "player.togglePlayback", binding: { key: "p" } },
-        { id: "panel.threeDee.rotateUp", binding: { key: "KeyU", modifiers: ["Alt"] } },
-      ],
+      overrides: [{ id: "player.togglePlayback", binding: { key: "p" } }],
     });
-    press({ key: "p" });
-    expect(press({ key: " " })).toBe(false); // its old key is free, and does not scroll either
+    press({ key: "p", code: "KeyP" });
+    press({ key: " ", code: "Space" }); // its old key is free
     press({ key: "p", ctrlKey: true });
-    press({ key: "ü", code: "KeyU", altKey: true });
     press({ key: "ArrowLeft" });
-    expect(seen).toEqual([" ", "p", "Shift+w", "ArrowLeft"]);
+    expect(seen).toEqual([" ", "p", "ArrowLeft"]);
 
     end();
     press({ key: " " });
     expect(seen.at(-1)).toBe(" ");
   });
 
+  it("leaves a command's old key to the focused element, e.g. a panel's emergency stop", () => {
+    const { seen } = setup({
+      overrides: [
+        { id: "player.togglePlayback", binding: { key: "p" } },
+        { id: "panel.threeDee.moveForward", binding: { key: "ArrowUp" } },
+      ],
+    });
+    const teleop = document.createElement("div");
+    document.body.append(teleop);
+    const keys: string[] = [];
+    teleop.addEventListener("keydown", (event) => keys.push(event.key));
+    teleop.addEventListener("keyup", (event) => keys.push(`${event.key} up`));
+    expect(press({ key: " ", code: "Space" }, teleop)).toBe(true);
+    press({ key: "w", code: "KeyW" }, teleop);
+    teleop.dispatchEvent(new KeyboardEvent("keyup", { key: "w", code: "KeyW", bubbles: true }));
+    press({ key: "p", code: "KeyP" }, teleop); // plays, and is no Space for the panel
+    expect(keys).toEqual([" ", "w", "w up"]);
+    expect(seen).toEqual(["w", " "]);
+  });
+
+  it("moves the 3D panel's keys inside it", () => {
+    const { seen, panel } = setup({
+      overrides: [{ id: "panel.threeDee.rotateUp", binding: { key: "KeyU", modifiers: ["Alt"] } }],
+    });
+    press({ key: "ü", code: "KeyU", altKey: true }, panel);
+    press({ key: "W", code: "KeyW", shiftKey: true }, panel);
+    expect(seen).toEqual(["Shift+w"]);
+  });
+
+  it("matches a character that Alt or Shift changes", () => {
+    const { actions } = setup({
+      custom: [
+        { id: "pi", binding: { key: "p", modifiers: ["Alt"] } },
+        { id: "one", binding: { key: "1", modifiers: ["Shift"] } },
+      ],
+    });
+    press({ key: "π", code: "KeyP", altKey: true });
+    press({ key: "!", code: "Digit1", shiftKey: true });
+    expect(actions.onCustom.mock.calls).toEqual([["pi"], ["one"]]);
+  });
+
   it("turns a command's key off", () => {
-    const { seen } = setup({ overrides: [{ id: "player.togglePlayback", binding: null }] });
+    const { seen } = setup({
+      overrides: [
+        { id: "player.togglePlayback", binding: null },
+        { id: "player.speedDown", binding: null },
+      ],
+    });
     press({ key: " " });
+    press({ key: "<", shiftKey: true });
     expect(seen).toEqual([]);
   });
 

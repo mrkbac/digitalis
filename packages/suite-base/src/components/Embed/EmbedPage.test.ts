@@ -46,6 +46,12 @@ describe("pickLayout", () => {
 
   it("leaves the panels to the data source without a stored or given layout", () => {
     expect(pickLayout({ storageKey: "main" }, HOST).layout).toBeUndefined();
+    // Earlier versions stored a layout without panels then
+    localStorage.setItem(
+      `embed.layout:${JSON.stringify([HOST, "main"])}`,
+      JSON.stringify({ ...FILE, configById: {} }) ?? "",
+    );
+    expect(pickLayout({ storageKey: "main" }, HOST).layout).toBeUndefined();
   });
 
   it("rejects what isn't a layout file", () => {

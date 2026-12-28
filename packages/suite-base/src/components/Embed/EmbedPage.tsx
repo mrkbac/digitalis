@@ -27,6 +27,7 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
@@ -41,7 +42,9 @@ function importLayout(data: unknown): LayoutData {
 function readStored(key: string): LayoutData | undefined {
   try {
     const stored = localStorage.getItem(key);
-    return stored == undefined ? undefined : importLayout(JSON.parse(stored));
+    const layout = stored == undefined ? undefined : importLayout(JSON.parse(stored));
+    // Without panels: stored by an earlier version for a host that gave no layout
+    return layout?.layout == undefined ? undefined : layout;
   } catch {
     // Blocked storage or a broken entry: the host's layout replaces it.
     return undefined;
@@ -79,7 +82,8 @@ type Controls = {
   layout: () => LayoutData | undefined;
   /** Whether the panels are still those made for the source, so the next source gets its own. */
   isAutomatic: () => boolean;
-  setLayout: (layout: EmbeddedLayout) => void;
+  /** Undefined for panels that fit the source. */
+  setLayout: (layout: EmbeddedLayout | undefined) => void;
   setSettings: (state: "open" | "closed") => void;
   toggleSettings: () => void;
   /** Set once the player can play; the host's playback commands wait for it. */
@@ -129,6 +133,13 @@ function Driver(props: {
       isAutomatic: () => layoutActions.getCurrentLayoutState().selectedLayout?.isAutomatic === true,
       // Replaces the open layout in place, so the player and its position stay.
       setLayout: (next) => {
+        if (!next) {
+          if (layoutActions.getCurrentLayoutState().selectedLayout?.isAutomatic !== true) {
+            // The built-in panels, which useAutomaticLayout replaces at once
+            layoutActions.showAutomaticLayout(defaultLayout);
+          }
+          return;
+        }
         // The tree first and trimmed last: saving configs trims against the tree in the store.
         layoutActions.changePanelLayout({ layout: next.layout, trimConfigById: false });
         layoutActions.savePanelConfigs({
@@ -241,10 +252,7 @@ export function EmbedPage(): React.JSX.Element {
           storageKey.current = key;
           const workspace = live();
           if (workspace) {
-            // Nothing stored and none given: the open panels stay
-            if (layout) {
-              workspace.setLayout(layout);
-            }
+            workspace.setLayout(layout);
           } else {
             setShown((prev) => ({ ...prev, layout }));
           }

@@ -134,8 +134,8 @@ export default function MockCurrentLayoutProvider({
       setCurrentLayout,
       showAutomaticLayout: (data) => {
         const { selectedLayout } = layoutStateRef.current;
-        if (selectedLayout?.isAutomatic === true) {
-          setLayoutState({ selectedLayout: { ...selectedLayout, data } });
+        if (selectedLayout) {
+          setLayoutState({ selectedLayout: { ...selectedLayout, data, isAutomatic: true } });
         }
       },
       updateSharedPanelState,
