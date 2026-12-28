@@ -86,6 +86,29 @@ describe("useLayoutTransfer", () => {
     );
   });
 
+  it("exports the given layout with its unsaved changes, not the one in use", async () => {
+    const used = LayoutBuilder.layout();
+    const data = LayoutBuilder.data({ globalVariables: { from: "other" } });
+    const other = {
+      ...LayoutBuilder.layout(),
+      name: "Other",
+      untrusted: undefined,
+      working: { data, savedAt: undefined },
+    };
+    getCurrentLayoutStateMock.mockReturnValue({
+      selectedLayout: { id: used.id, name: used.name, data: used.baseline.data },
+    });
+    getLayoutMock.mockResolvedValue(other);
+    const { result } = renderHook(() => useLayoutTransfer());
+
+    await act(async () => {
+      await result.current.exportLayout(other);
+    });
+
+    expect(getLayoutMock).toHaveBeenCalledWith(other.id);
+    expect(downloadTextFile).toHaveBeenCalledWith(JSON.stringify(data, undefined, 2), "Other.json");
+  });
+
   it("does not save a cancelled layout import", async () => {
     const controller = new AbortController();
     const content = JSON.stringify(LayoutBuilder.data()) ?? "";
