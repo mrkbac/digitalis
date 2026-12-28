@@ -48,12 +48,11 @@ jobs:
           }
           check pnpm license-check
           check pnpm dedupe --check
-          # type checks the apps and root files (builds only transpile; packages are checked by build:packages)
+          # builds only transpile, so this is the one type check
           check pnpm run typecheck
           check pnpm run format:ci
           check pnpm run lint:ci
           check pnpm run lint:knip
-          check pnpm run build:packages
           check pnpm run web:build:prod
           check pnpm run benchmark:build:prod
           # last: advisories change without our code changing

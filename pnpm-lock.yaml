@@ -20,9 +20,9 @@ importers:
       '@digitalis/den':
         specifier: workspace:*
         version: link:packages/den
-      '@lichtblick/tsconfig':
-        specifier: 1.1.2
-        version: 1.1.2
+      '@digitalis/mcap-core':
+        specifier: workspace:*
+        version: link:packages/mcap-core
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
@@ -47,6 +47,9 @@ importers:
       '@types/spdx-satisfies':
         specifier: 6.0.0
         version: 6.0.0
+      '@types/wicg-file-system-access':
+        specifier: 2023.10.7
+        version: 2023.10.7
       '@types/ws':
         specifier: 8.18.2
         version: 8.18.2
@@ -89,9 +92,6 @@ importers:
       storybook-react-rsbuild:
         specifier: 3.6.4
         version: 3.6.4(@rsbuild/core@2.3.8)(@rspack/core@2.3.6(@swc/helpers@0.5.24))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.67.4)(storybook@10.6.8(@types/react@19.3.3)(prettier@3.10.2)(react@19.3.1))(typescript@6.0.3)
-      tslib:
-        specifier: 2.9.1
-        version: 2.9.1
       tsrs:
         specifier: 7.1.0-rc.4
         version: 7.1.0-rc.4
@@ -1929,9 +1929,6 @@ packages:
     resolution: {integrity: sha512-Ujdv82EAOqmccljqx6/Z2i4MO9XZwGiTVCTzV/RfsQb0CgJ4SmH6YZim+WtL4FINtvwNY9VKQYRBQKVftCIUag==}
     peerDependencies:
       lodash-es: ^4.17.21
-
-  '@lichtblick/tsconfig@1.1.2':
-    resolution: {integrity: sha512-MVabhyIHrl7aTOPkdoqqBW1yFbn7e8iLO3rD2BKkOnZpd7p5XH0nMdE0fOnEJB4xSUaDzGDYJbJ1M6DS6ibABg==}
 
   '@mapbox/jsonlint-lines-primitives@2.0.3':
     resolution: {integrity: sha512-0SElaV0uMxEnxzBhhX9WTuPyUeMsAN/SS0i16tjuba4/mio63MG9khjC1a0JAiPGXAwvwm4UfHJURCN7nyudQg==}
@@ -8038,8 +8035,6 @@ snapshots:
     dependencies:
       lodash-es: 4.18.1
       randomstring: 1.3.1
-
-  '@lichtblick/tsconfig@1.1.2': {}
 
   '@mapbox/jsonlint-lines-primitives@2.0.3': {}
 

@@ -13,9 +13,7 @@
   ],
   "compilerOptions": {
     "jsx": "react-jsx",
-    "module": "preserve",
     "erasableSyntaxOnly": true,
-    "types": ["node"],
-    "noEmit": true
+    "types": ["node"]
   }
 }

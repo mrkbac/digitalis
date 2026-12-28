@@ -20,8 +20,7 @@ pnpm install
 - CI lint mode: `pnpm lint:ci`
 - Unit tests: `pnpm test` (whole repo; with parallel sessions use targeted runs, see Parallel Sessions)
 - Coverage: `pnpm test:coverage`
-- Type check (from contributing guide): `pnpm typecheck` (runs [tsrs](https://github.com/oxc-project/tsrs), a Rust port of the TypeScript 7 compiler with the same diagnostics)
-- Build internal packages: `pnpm build:packages`
+- Type check: `pnpm typecheck` (all packages, their tests, the build scripts, Storybook and the E2E tests; runs [tsrs](https://github.com/oxc-project/tsrs), a Rust port of the TypeScript 7 compiler with the same diagnostics)
 
 Web app development:
 
@@ -111,7 +110,7 @@ Readers scan. Write less.
 - Every branch gets one PR into `licht`, ready for review (not draft): `gh pr create -R mrkbac/digitalis --base licht`. Title = what the change does as a conventional commit (e.g. `feat(ws): support playbackControl`), not the latest commit subject.
 - Don't push features or fixes directly to `licht`. Tiny fork-only config tweaks (deploy config) may go direct.
 - No upstream PRs or merges unless the user asks.
-- Before merging: `pnpm typecheck` and `pnpm build:packages` (CI runs it; unlike `typecheck` it also checks test files), targeted Vitest tests, and `pnpm lint:ci --no-error-on-unmatched-pattern <changed files>` (the script pins the tsgolint backend: oxlint would otherwise pick tsrs-lint, which still reports false positives). Merge with `gh pr merge --merge` (merge commit) and delete the branch.
+- Before merging: `pnpm typecheck`, targeted Vitest tests, and `pnpm lint:ci --no-error-on-unmatched-pattern <changed files>` (the script pins the tsgolint backend: oxlint would otherwise pick tsrs-lint, which still reports false positives). Merge with `gh pr merge --merge` (merge commit) and delete the branch.
 - Every pushed branch gets a Cloudflare Pages preview:
   - Address: `<branch>.lichtblick-2pl.pages.dev`.
   - `/` in the branch name becomes `-`, and the name is cut to 28 characters.
@@ -120,7 +119,7 @@ Readers scan. Write less.
 
 ### Parallel Sessions
 
-Several agent sessions often run at once on one machine and share its RAM. `typecheck` and `build:packages` use tsrs with one project at a time (`--builders 1`, ~1 and ~1.2 GB peak, a few seconds each), and Vitest runs at most 4 workers (~2.5 GB instead of 6+ GB).
+Several agent sessions often run at once on one machine and share its RAM. `typecheck` uses tsrs with one project at a time (`--builders 1`, ~1.2 GB peak, a few seconds), and Vitest runs at most 4 workers (~2.5 GB instead of 6+ GB).
 
 - Tests: targeted paths only (`pnpm exec vitest run <paths>`), never watch mode.
 - E2E: leave it to CI (PRs run `@smoke`). Locally run only the spec you changed, with `--workers=1` (each Playwright worker is a browser, ~1 GB; the web smoke run peaks at ~7.6 GB with default workers).
