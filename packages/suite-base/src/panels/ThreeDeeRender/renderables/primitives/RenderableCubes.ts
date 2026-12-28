@@ -13,6 +13,7 @@ import { InstancedPart, RenderablePrimitive } from "./RenderablePrimitive";
 import type { Renderer } from "../../Renderer";
 import { makeRgba, rgbToThreeColor, stringToRgba } from "../../color";
 import { LayerSettingsEntity } from "../../settings";
+import type { Pose } from "../../transforms";
 import { MeshStandardMaterialWithInstanceOpacity } from "../materials/MeshStandardMaterialWithInstanceOpacity";
 
 const tempColor = new THREE.Color();
@@ -194,6 +195,10 @@ export class RenderableInstancedShapes extends RenderablePrimitive {
     this.#geometry.dispose();
     this.#material.dispose();
     this.#outlineGeometry?.dispose();
+  }
+
+  protected override primitivesOf(entity: SceneEntity): readonly { pose: Pose }[] {
+    return this.#shapes(entity);
   }
 
   public override update(

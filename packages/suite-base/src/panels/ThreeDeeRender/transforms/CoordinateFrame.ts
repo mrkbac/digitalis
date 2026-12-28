@@ -57,6 +57,34 @@ export type TransformVisibility = {
   receivedUntil: Time | undefined;
 };
 
+/**
+ * Sees every transform a lookup composes, as it is composed (see {@link CoordinateFrame.observe}).
+ * The arguments are reused: copy what outlives the call.
+ */
+export type LookupObserver = {
+  /** The links that follow lead from `child` up to `parent`; `inverted` when used downwards */
+  onWalk: (walk: {
+    parent: CoordinateFrame;
+    child: CoordinateFrame;
+    inverted: boolean;
+    time: Time;
+  }) => void;
+  /**
+   * `transform` places `frame` in its parent at the walk's time, offsets included. It comes from
+   * `lower` and `upper`, the same sample when nothing was interpolated.
+   */
+  onLink: (
+    frame: CoordinateFrame,
+    lower: TimeAndTransform,
+    upper: TimeAndTransform,
+    transform: Transform,
+  ) => void;
+  /** No sample for `frame` near the walk's time: the lookup fails here */
+  onMissing: (frame: CoordinateFrame) => void;
+};
+
+let lookupObserver: LookupObserver | undefined;
+
 export type UserFrameId = string;
 export type AnyFrameId = UserFrameId | FallbackFrameId;
 
@@ -104,6 +132,16 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
   ): asserts frame is CoordinateFrame {
     if (frame.id === FALLBACK_FRAME_ID) {
       throw new Error("Expected user frame");
+    }
+  }
+
+  /** Runs `lookup` with `observer` seeing every transform it composes */
+  public static observe<T>(observer: LookupObserver, lookup: () => T): T {
+    lookupObserver = observer;
+    try {
+      return lookup();
+    } finally {
+      lookupObserver = undefined;
     }
   }
 
@@ -546,6 +584,7 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
     if (this.id === FALLBACK_FRAME_ID || srcFrame.id === FALLBACK_FRAME_ID) {
       // Fallback frame will be used as both src and input frame because it is both the render and root/fixed frame
       // This will result in no transformation being done to the input pose.
+      copyPose(out, input);
       return out;
     }
     CoordinateFrame.assertUserFrame(this);
@@ -719,6 +758,7 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
     let curFrame = childFrame;
     while (curFrame !== parentFrame) {
       if (!curFrame.findClosestTransforms(tempLower, tempUpper, time, maxDelta)) {
+        lookupObserver?.onMissing(curFrame);
         return false;
       }
       CoordinateFrame.InterpolateTransform(tempTransform, tempLower, tempUpper, time);
@@ -736,6 +776,7 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
         tempTransform.setPosition(p);
       }
 
+      lookupObserver?.onLink(curFrame, tempLower, tempUpper, tempTransform);
       mat4.multiply(out, tempTransform.matrix(), out);
 
       const parent = curFrame.parent();
@@ -776,6 +817,7 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
     maxDelta: Duration,
   ): boolean {
     // perf-sensitive: function params instead of options object to avoid allocations
+    lookupObserver?.onWalk({ parent, child, inverted: invert, time });
     if (!CoordinateFrame.GetTransformMatrix(tempMatrix, parent, child, time, maxDelta)) {
       return false;
     }

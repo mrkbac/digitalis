@@ -14,8 +14,10 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Typography } from "@mui/material";
-import React from "react";
+import { Tab, Tabs, Typography, tabClasses } from "@mui/material";
+import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { makeStyles } from "tss-react/mui";
 
 import type { LayoutActions } from "@digitalis/suite";
 import ExpandingToolbar, {
@@ -24,8 +26,10 @@ import ExpandingToolbar, {
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 
 import ObjectDetails from "./ObjectDetails";
+import { PlacementDetails } from "./PlacementDetails";
 import TopicLink from "./TopicLink";
 import { InteractionData } from "./types";
+import type { PickedRenderable } from "../Picker";
 import { THREE_DEE_BUTTONS } from "../buttons";
 import { Pose } from "../transforms";
 
@@ -42,6 +46,10 @@ type Props = {
   inspecting: boolean;
   onShowTopicSettings?: (topic: string) => void;
   selectedObject?: SelectionObject;
+  /** The scene object behind `selectedObject` */
+  selectedRenderable?: PickedRenderable;
+  /** Height the placement may take, for panels tall enough for more than the default */
+  placementHeight?: number;
   onToggleInspecting: () => void;
   timezone: string | undefined;
   /** The panel's other floating controls, shown in the same toolbar below the inspect button. */
@@ -96,9 +104,18 @@ const SelectedObjectPane = React.memo<SelectedObjectPaneProps>(function Selected
   );
 });
 
+const useStyles = makeStyles()((theme) => ({
+  tabs: {
+    minHeight: 0,
+    [`& .${tabClasses.root}`]: { minHeight: 0, minWidth: 0, padding: theme.spacing(0.75, 1.5) },
+  },
+}));
+
 function InteractionsBaseComponent({
   addPanel,
   selectedObject,
+  selectedRenderable,
+  placementHeight,
   inspecting,
   onShowTopicSettings,
   onToggleInspecting,
@@ -106,22 +123,42 @@ function InteractionsBaseComponent({
   toolbarItems,
 }: Props): React.JSX.Element {
   const title = usePanelButtonTitle(THREE_DEE_BUTTONS.inspect);
+  const { t } = useTranslation("threeDee");
+  const { classes } = useStyles();
+  const [tab, setTab] = useState<"message" | "placement">("message");
   const Icon = THREE_DEE_BUTTONS.inspect.icon;
   return (
     <ExpandingToolbar
       tooltip={title}
       icon={<Icon fontSize="small" />}
       toolbarItems={toolbarItems}
-      title="Selected object"
+      title={
+        <Tabs
+          className={classes.tabs}
+          value={tab}
+          onChange={(_event, value: typeof tab) => {
+            setTab(value);
+          }}
+        >
+          <Tab value="message" label={t("placementMessageTab")} />
+          <Tab value="placement" label={t("placementTab")} />
+        </Tabs>
+      }
       expanded={inspecting}
       onToggle={onToggleInspecting}
     >
-      <SelectedObjectPane
-        addPanel={addPanel}
-        onShowTopicSettings={onShowTopicSettings}
-        selectedObject={selectedObject}
-        timezone={timezone}
-      />
+      {tab === "message" ? (
+        <SelectedObjectPane
+          addPanel={addPanel}
+          onShowTopicSettings={onShowTopicSettings}
+          selectedObject={selectedObject}
+          timezone={timezone}
+        />
+      ) : (
+        <ToolGroupFixedSizePane maxHeight={placementHeight}>
+          <PlacementDetails selection={selectedRenderable} timezone={timezone} />
+        </ToolGroupFixedSizePane>
+      )}
     </ExpandingToolbar>
   );
 }

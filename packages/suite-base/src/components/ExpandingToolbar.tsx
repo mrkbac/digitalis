@@ -47,9 +47,15 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-export function ToolGroupFixedSizePane({ children }: { children: ReactNode }): React.JSX.Element {
+export function ToolGroupFixedSizePane({
+  children,
+  maxHeight = PANE_HEIGHT,
+}: {
+  children: ReactNode;
+  maxHeight?: number;
+}): React.JSX.Element {
   return (
-    <Stack padding={1} overflowX="hidden" overflowY="auto" style={{ maxHeight: PANE_HEIGHT }}>
+    <Stack padding={1} overflowX="hidden" overflowY="auto" style={{ maxHeight }}>
       {children}
     </Stack>
   );
@@ -58,8 +64,8 @@ export function ToolGroupFixedSizePane({ children }: { children: ReactNode }): R
 type Props = {
   children: ReactNode;
   icon: ReactNode;
-  /** Header of the expanded pane. */
-  title: string;
+  /** Header of the expanded pane: its name, or tabs. */
+  title: ReactNode;
   expanded: boolean;
   onToggle: () => void;
   tooltip: string;
@@ -111,9 +117,13 @@ export default function ExpandingToolbar({
       <Paper className={classes.root} data-testid={dataTest} square={false} elevation={4}>
         <Paper>
           <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Typography variant="button" component="div" className={classes.title}>
-              {title}
-            </Typography>
+            {typeof title === "string" ? (
+              <Typography variant="button" component="div" className={classes.title}>
+                {title}
+              </Typography>
+            ) : (
+              title
+            )}
             <IconButton size="small" className={classes.minimizeButton} onClick={onToggle}>
               <CollapseAllIcon fontSize="small" />
             </IconButton>

@@ -297,8 +297,15 @@ describe("Draw behind", () => {
       THREE.Mesh<THREE.BufferGeometry, THREE.Material>,
       THREE.Mesh<THREE.BufferGeometry, THREE.Material>,
     ];
-    return { voxelMesh, depthReset };
+    return { renderable, voxelMesh, depthReset };
   }
+
+  it("tells where a voxel is, and when the grid no longer has it", () => {
+    const { renderable } = setup({ drawBehind: false });
+    expect(renderable.partPose(0)).toMatchObject({ position: { x: 0.5, y: 0.5, z: 0.5 } });
+    expect(renderable.partPose(1)).toBe("gone");
+    expect(renderable.partPose(undefined)).toBeUndefined();
+  });
 
   it("resets depth right after the voxels, so later objects draw (and pick) on top", () => {
     const { voxelMesh, depthReset } = setup({ drawBehind: true });

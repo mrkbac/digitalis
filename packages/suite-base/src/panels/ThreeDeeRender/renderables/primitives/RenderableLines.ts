@@ -87,6 +87,10 @@ export class RenderableLines extends RenderablePrimitive {
     this.#lines.length = 0;
   }
 
+  public override partPose(): "origin" {
+    return "origin";
+  }
+
   public override update(
     topic: string | undefined,
     entity: SceneEntity | undefined,

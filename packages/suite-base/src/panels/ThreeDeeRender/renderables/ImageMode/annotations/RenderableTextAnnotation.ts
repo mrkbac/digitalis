@@ -20,6 +20,8 @@ import { SRGBToLinear, getLuminance } from "../../../color";
  * Handles rendering of 2D text annotations.
  */
 export class RenderableTextAnnotation extends Renderable<BaseUserData, /*TRenderer=*/ undefined> {
+  /** All of a topic have its name */
+  public override readonly hasOwnName = false;
   #labelPool: LabelPool;
   #label: Label;
 

@@ -13,7 +13,7 @@ import { RosValue } from "@digitalis/suite-base/players/types";
 import { BaseUserData, Renderable } from "../../Renderable";
 import type { Renderer } from "../../Renderer";
 import { makeRgba, rgbToThreeColor, stringToRgba } from "../../color";
-import { Marker } from "../../ros";
+import { Marker, MarkerType } from "../../ros";
 import type { LayerSettingsMarker } from "../TopicMarkers";
 
 const tempColor = new THREE.Color();
@@ -30,6 +30,17 @@ export type MarkerUserData = BaseUserData & {
 export function getMarkerId(topic: string, ns: string, id: number): string {
   return `${topic}:${ns ? ns + ":" : ""}${id}`.replace(/\s/g, "_");
 }
+
+/** Drawn at their `points`; other types ignore them */
+const TYPES_WITH_POINTS: ReadonlySet<MarkerType> = new Set([
+  MarkerType.ARROW,
+  MarkerType.LINE_STRIP,
+  MarkerType.LINE_LIST,
+  MarkerType.CUBE_LIST,
+  MarkerType.SPHERE_LIST,
+  MarkerType.POINTS,
+  MarkerType.TRIANGLE_LIST,
+]);
 
 export class RenderableMarker extends Renderable<MarkerUserData> {
   /**
@@ -76,6 +87,11 @@ export class RenderableMarker extends Renderable<MarkerUserData> {
 
   public override details(): Record<string, RosValue> {
     return this.userData.originalMarker;
+  }
+
+  public override partPose(): "origin" | undefined {
+    const { type, points } = this.userData.marker;
+    return points.length > 0 && TYPES_WITH_POINTS.has(type) ? "origin" : undefined;
   }
 
   public update(marker: Marker, receiveTime: bigint | undefined): void {

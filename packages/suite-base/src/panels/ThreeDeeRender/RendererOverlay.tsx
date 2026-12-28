@@ -304,6 +304,16 @@ export const RendererOverlay = memo(function RendererOverlay(
     ),
   );
 
+  // The renderer moves the selection to the object that replaces the selected one, e.g. on a seek
+  useRendererEvent(
+    "selectedRenderable",
+    useCallback((selection: PickedRenderable | undefined) => {
+      if (selection) {
+        setSelectedRenderable(selection);
+      }
+    }, []),
+  );
+
   const [framePicking, setFramePicking] = useState(false);
   const stopFramePicking = useCallback(() => {
     setFramePicking(false);
@@ -497,6 +507,8 @@ export const RendererOverlay = memo(function RendererOverlay(
     ],
   );
 
+  // The placement shares the canvas height with the toolbar below it
+  const placementHeight = useIsShorterThan(props.canvas, 640) ? undefined : 400;
   // Below this canvas height the measuring buttons fold into one, so the column fits.
   const foldMeasureTools = useIsShorterThan(props.canvas, 300);
 
@@ -515,6 +527,8 @@ export const RendererOverlay = memo(function RendererOverlay(
               inspecting={inspecting}
               onShowTopicSettings={props.onShowTopicSettings}
               selectedObject={selectedObject}
+              selectedRenderable={selectedRenderable}
+              placementHeight={placementHeight}
               onToggleInspecting={() => {
                 setInspecting((old) => !old);
               }}

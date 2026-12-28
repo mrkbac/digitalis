@@ -18,6 +18,7 @@ import type { Renderer } from "../../Renderer";
 import { makeRgba, rgbToThreeColor, stringToRgba } from "../../color";
 import { disposeMeshesRecursive } from "../../dispose";
 import { LayerSettingsEntity } from "../../settings";
+import type { Pose } from "../../transforms";
 import { removeLights, replaceMaterials } from "../models";
 
 const tempRgba = makeRgba();
@@ -315,6 +316,10 @@ export class RenderableModels extends RenderablePrimitive {
       }
     }
     this.#renderablesByDataCrc.clear();
+  }
+
+  protected override primitivesOf(entity: SceneEntity): readonly { pose: Pose }[] {
+    return entity.models;
   }
 
   public override update(

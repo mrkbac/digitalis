@@ -7,37 +7,45 @@ import { makeStyles } from "tss-react/mui";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import {
+  type PinnedStep,
   TimelineInteractionStateStore,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { CheckIcon } from "@digitalis/theme/src/icons";
 
+import type { StepSource } from "./useStepTopic";
+
 const useStyles = makeStyles()({
   hint: { maxWidth: 320, whiteSpace: "normal" },
 });
 
-const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinnedStepTopic;
+const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinnedStep;
 
-/** The menu of StepByMenu: follow the clicked panel, or keep `topic`. */
+/** The menu of StepByMenu: follow the clicked panel, or keep what `source` steps by. */
 export function StepByMenuList({
   anchorEl,
-  topic,
-  isPinned,
+  source: { topic, moments, momentsPanelId, isPinned },
   onClose,
 }: {
   anchorEl: HTMLElement;
-  topic: string | undefined;
-  isPinned: boolean;
+  source: StepSource;
   onClose: () => void;
 }): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("playbackStep");
   const setPinned = useTimelineInteractionState(selectSetPinned);
 
-  const choose = (pinned: string | undefined) => () => {
+  const choose = (pinned: PinnedStep | undefined) => () => {
     setPinned(pinned);
     onClose();
   };
+
+  const current: PinnedStep | undefined =
+    topic != undefined
+      ? { topic }
+      : momentsPanelId != undefined
+        ? { panelId: momentsPanelId }
+        : undefined;
 
   return (
     <Menu
@@ -57,13 +65,19 @@ export function StepByMenuList({
           secondary={t("followPanelHint")}
         />
       </MenuItem>
-      {topic != undefined && (
-        <MenuItem selected={isPinned} onClick={choose(topic)}>
+      {current && (
+        <MenuItem selected={isPinned} onClick={choose(current)}>
           <ListItemIcon>{isPinned && <CheckIcon fontSize="small" />}</ListItemIcon>
           <ListItemText
             className={classes.hint}
-            primary={<TopicName name={topic} />}
-            secondary={t("pinHint")}
+            primary={
+              topic != undefined ? (
+                <TopicName name={topic} />
+              ) : (
+                (moments?.label ?? t("stateChanges"))
+              )
+            }
+            secondary={t(topic != undefined ? "pinHint" : "pinChangesHint")}
           />
         </MenuItem>
       )}

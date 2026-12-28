@@ -34,12 +34,17 @@ const READ_INTERVAL_MS = 1000;
 const MAX_READ_SHARE = 0.1;
 /** Messages this much newer than the end shown: the server's clock went back, as in a restart */
 const RESTART_SEC = 5;
+const NO_PATHS: readonly string[] = [];
 
 /**
  * The values of `paths` over a live session's history. New messages are read from the history once
  * a second instead of from the live frames: those stop while the user looks at an earlier moment.
  */
-export function useLiveStateSamples(paths: readonly string[]): StateSamples | undefined {
+export function useLiveStateSamples(
+  paths: readonly string[],
+  /** Paths whose every match is kept when they match several values (see keepItems) */
+  itemsPaths: readonly string[] = NO_PATHS,
+): StateSamples | undefined {
   const getPipeline = useMessagePipelineGetter();
   const setSubscriptions = useMessagePipeline(selectSetSubscriptions);
   const decodeRef = useLatest(useCachedGetMessagePathDataItems(paths));
@@ -70,6 +75,10 @@ export function useLiveStateSamples(paths: readonly string[]): StateSamples | un
 
   const [samples, setSamples] = useState<StateSamples>();
   useEffect(() => {
+    if (paths.length === 0) {
+      setSamples(undefined);
+      return;
+    }
     const abort = new AbortController();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let byPath: Record<string, PathSampleColumns> = {};
@@ -78,9 +87,12 @@ export function useLiveStateSamples(paths: readonly string[]): StateSamples | un
     const parsedPaths = paths.map((path) => parseMessagePath(path));
     let topicArgs = TopicArgIndex.forPaths(parsedPaths);
 
-    const createColumns = () => {
+    const createColumns = (path: string) => {
       const columns = new PathSampleColumns(MAX_SAMPLES_PER_PATH);
       columns.trackChanges();
+      if (itemsPaths.includes(path)) {
+        columns.keepItems();
+      }
       return columns;
     };
 
@@ -117,7 +129,7 @@ export function useLiveStateSamples(paths: readonly string[]): StateSamples | un
         );
         if (hasRestarted || _.isEmpty(byPath)) {
           readUpTo = new Map();
-          byPath = Object.fromEntries(paths.map((path) => [path, createColumns()]));
+          byPath = Object.fromEntries(paths.map((path) => [path, createColumns(path)]));
           topicArgs = TopicArgIndex.forPaths(parsedPaths);
         }
         const args = topicArgs;
@@ -134,7 +146,7 @@ export function useLiveStateSamples(paths: readonly string[]): StateSamples | un
           if (!topicStats.has(topic)) {
             readUpTo.delete(topic);
             for (const path of topicPaths) {
-              columns[path] = createColumns();
+              columns[path] = createColumns(path);
             }
           }
           await readTopic(topic, startTime, (message) => {
@@ -169,7 +181,7 @@ export function useLiveStateSamples(paths: readonly string[]): StateSamples | un
       abort.abort();
       clearTimeout(timeout);
     };
-  }, [decodeRef, getPipeline, paths, pathsByTopic, variables]);
+  }, [decodeRef, getPipeline, itemsPaths, paths, pathsByTopic, variables]);
 
   return samples;
 }

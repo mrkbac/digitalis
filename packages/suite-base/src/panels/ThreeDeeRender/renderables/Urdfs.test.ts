@@ -9,6 +9,7 @@ import { UrdfRobot } from "@digitalis/den/urdf";
 import { createRenderable, jointPositions, Urdfs } from "./Urdfs";
 import { LoadedModel } from "../ModelCache";
 import type { Renderer } from "../Renderer";
+import { lookupOf, recordPlacement } from "../placement";
 import { TransformTree } from "../transforms";
 import { MESH_FETCH_FAILED, RenderableMeshResource } from "./markers/RenderableMeshResource";
 
@@ -545,9 +546,14 @@ describe("URDF requests", () => {
       const { extension, parent } = await setup({ controlMode: "jointStates" });
       // When
       const subscription = publishJointState(extension, Math.PI / 2);
-      extension.startFrame(0n, "base", "base");
-      // Then the visual, 1 m along the arm, swings 90° around the shoulder at x = 1
       const part = parent.userData.parts[0]!.object;
+      new THREE.Scene().add(extension);
+      const recording = recordPlacement(part);
+      extension.startFrame(0n, "base", "base");
+      // The Placement tab shows the part, not the whole robot
+      expect(lookupOf(part)).toMatchObject({ srcFrameId: "base" });
+      recording.stop();
+      // Then the visual, 1 m along the arm, swings 90° around the shoulder at x = 1
       expect(part.visible).toBe(true);
       expect(part.position.x).toBeCloseTo(1);
       expect(part.position.y).toBeCloseTo(1);
@@ -567,6 +573,8 @@ describe("URDF requests", () => {
       const part = parent.userData.parts[0]!.object;
       expect(part.position.toArray()).toEqual([2, 0, 2]);
       // When the link is hidden
+      new THREE.Scene().add(extension);
+      const recording = recordPlacement(part);
       const entry = extension.settingsNodes().find((e) => e.path[1] === "robot")!;
       entry.node.handler!({
         action: "update",
@@ -579,6 +587,9 @@ describe("URDF requests", () => {
       extension.startFrame(0n, "base", "base");
       // Then
       expect(part.visible).toBe(false);
+      expect(lookupOf(part)).toBeUndefined();
+      recording.stop();
+      expect([extension.hasJointTo("arm"), extension.hasJointTo("base")]).toEqual([true, false]);
       extension.dispose();
     });
 

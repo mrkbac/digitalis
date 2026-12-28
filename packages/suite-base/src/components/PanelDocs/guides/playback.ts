@@ -22,6 +22,14 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Step from one state change to the next",
+      steps: [
+        "Click a **State Transitions** panel that shows the state.",
+        "Click the step buttons in the playback bar, or use their shortcuts.",
+        "For a series with a **Condition**, e.g. `> 50`, steps go to each time it became true.",
+      ],
+    },
+    {
       title: "Preview the camera on the timeline",
       steps: [
         "Click **Timeline preview** in the playback bar.",

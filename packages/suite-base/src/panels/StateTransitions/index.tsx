@@ -65,6 +65,7 @@ import { PX_PER_Y_UNIT } from "@digitalis/suite-base/panels/StateTransitions/hoo
 import useChartScalesAndBounds from "@digitalis/suite-base/panels/StateTransitions/hooks/useChartScalesAndBounds";
 import { useDecodedMessageRange } from "@digitalis/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange";
 import { usePanelSettings } from "@digitalis/suite-base/panels/StateTransitions/hooks/usePanelSettings";
+import { useStateStepMoments } from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateStepMoments";
 import useStateTransitionsData from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsData";
 import useStateTransitionsDeltaMode from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsDeltaMode";
 import useStateTransitionsTime from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsTime";
@@ -163,11 +164,13 @@ function StateTransitions(props: StateTransitionPanelProps) {
     [paths],
   );
 
+  const loadedPathsRef = useRef(new Set<string>());
   const decodedMessages = useDecodedMessageRange(
     isPlayerPresent ? topics : EMPTY_TOPICS,
     isPlayerPresent ? pathStrings : EMPTY_PATHS,
     changesPaths,
     itemsPaths,
+    loadedPathsRef,
   );
 
   // When range data is active, skip the live subscription entirely
@@ -192,6 +195,14 @@ function StateTransitions(props: StateTransitionPanelProps) {
     maxWait: LIVE_REDRAW_MS,
   });
   const newItemsByPath = hasRangeData ? EMPTY_ITEMS_BY_PATH : throttledItemsByPath;
+
+  useStateStepMoments({
+    paths,
+    pathStrings,
+    itemsPaths,
+    recorded: decodedMessages,
+    loadedPathsRef,
+  });
 
   const showPoints = config.showPoints === true;
 
