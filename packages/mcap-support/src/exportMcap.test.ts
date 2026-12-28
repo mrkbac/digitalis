@@ -5,13 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { McapIndexedReader, McapWriter, TempBuffer } from "@digitalis/mcap-core";
+import { McapIndexedReader, McapTypes, McapWriter, TempBuffer } from "@digitalis/mcap-core";
 
 import { loadDecompressHandlers } from "./decompressHandlers";
 import {
+  ChunkJob,
   ExportMcapOptions,
+  countCarriedMessages,
   countTimesInRange,
   exportMcap,
+  loadRewriteChunkDeps,
   readMessageTimes,
   rewriteChunk,
 } from "./exportMcap";
@@ -68,10 +71,19 @@ async function makeInput({
   return { reader: await McapIndexedReader.Initialize({ readable: buffer }), buffer };
 }
 
-/** "/tf_static" messages at t=0 and t=1, and "/a" messages at t=0..9, one per small chunk. */
-async function makeStaticTransformInput(): Promise<Input> {
+/**
+ * "/tf_static" messages at t=0 and t=1, and "/a" messages at t=0..9, one per small chunk.
+ * `staticPayloads` are the static messages' payloads at t=1, after the one at t=0.
+ */
+async function makeStaticTransformInput({
+  staticPayloads = [new Uint8Array([11])],
+  useMessageIndex = true,
+}: {
+  staticPayloads?: Uint8Array[];
+  useMessageIndex?: boolean;
+} = {}): Promise<Input> {
   const buffer = new TempBuffer();
-  const writer = new McapWriter({ writable: buffer, chunkSize: 50 });
+  const writer = new McapWriter({ writable: buffer, chunkSize: 50, useMessageIndex });
   await writer.start({ profile: "ros2", library: "test" });
   const schemaId = await writer.registerSchema({
     name: "tf2_msgs/TFMessage",
@@ -87,21 +99,23 @@ async function makeStaticTransformInput(): Promise<Input> {
     });
   const tfStatic = await register("/tf_static");
   const data = await register("/a");
-  const add = async (channelId: number, t: number, payload: number) => {
+  const add = async (channelId: number, t: number, payload: Uint8Array) => {
     await writer.addMessage({
       channelId,
       sequence: t,
       logTime: BigInt(t),
       publishTime: BigInt(t),
-      data: new Uint8Array([payload]),
+      data: payload,
     });
   };
-  await add(tfStatic, 0, 10);
+  await add(tfStatic, 0, new Uint8Array([10]));
   for (let t = 0; t < 10; t++) {
     if (t === 1) {
-      await add(tfStatic, 1, 11);
+      for (const payload of staticPayloads) {
+        await add(tfStatic, 1, payload);
+      }
     }
-    await add(data, t, t);
+    await add(data, t, new Uint8Array([t]));
   }
   await writer.end();
   return {
@@ -236,6 +250,60 @@ describe("exportMcap", () => {
     expect(messages.map((m) => m.logTime)).toEqual([5, 6, 7, 8, 9]);
   });
 
+  it("writes carried static transforms in bounded chunks, in order", async () => {
+    const big = (n: number) => new Uint8Array(600 * 1024).fill(n);
+    const input = await makeStaticTransformInput({ staticPayloads: [big(1), big(2), big(3)] });
+    const deps = await loadRewriteChunkDeps();
+    const jobs: ChunkJob[] = [];
+    const { messages } = await runExport(input, {
+      topics: new Map([["/tf_static", {}]]),
+      startTime: 5n,
+      compression: "none",
+      processChunk: async (job) => {
+        jobs.push(job);
+        return rewriteChunk(job, deps);
+      },
+    });
+    // 1.8 MiB of history in two chunks of at most about 1 MiB plus one message
+    expect(jobs.map((job) => job.records.byteLength < 1.7 * 1024 * 1024)).toEqual([true, true]);
+    expect(messages.map((m) => [m.logTime, m.data[0]])).toEqual([
+      [5, 10],
+      [5, 1],
+      [5, 2],
+      [5, 3],
+    ]);
+  });
+
+  it("stops reading earlier chunks without message indexes once aborted", async () => {
+    const input = await makeStaticTransformInput({ useMessageIndex: false });
+    const controller = new AbortController();
+    let readsAfterAbort = 0;
+    // Abort while scanning a history chunk after the last static message, so none is yielded
+    const abortAt = input.reader.chunkIndexes.find(
+      (chunk) => chunk.messageStartTime === 2n,
+    )!.chunkStartOffset;
+    const readable: McapTypes.IReadable = {
+      size: async () => await input.buffer.size(),
+      read: async (offset, size) => {
+        if (controller.signal.aborted) {
+          readsAfterAbort++;
+        } else if (offset === abortAt) {
+          controller.abort();
+        }
+        return await input.buffer.read(offset, size);
+      },
+    };
+    const reader = await McapIndexedReader.Initialize({ readable });
+    await expect(
+      exportMcap(reader, readable, new TempBuffer(), {
+        topics: new Map([["/tf_static", {}]]),
+        startTime: 8n,
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow();
+    expect(readsAfterAbort).toBe(0);
+  });
+
   it("stops when aborted", async () => {
     const input = await makeInput();
     const controller = new AbortController();
@@ -280,6 +348,25 @@ describe("readMessageTimes", () => {
     expect(countTimesInRange(times.get(0)!, 2n, 6n)).toBe(5);
     expect(countTimesInRange(times.get(0)!, 10n, 20n)).toBe(0);
     expect(countTimesInRange(times.get(0)!, 0n, 9n)).toBe(10);
+  });
+
+  it("counts the static transforms an export carries to a trimmed start", async () => {
+    const input = await makeStaticTransformInput();
+    const times = (await readMessageTimes(input.reader, input.buffer))!;
+    const channelTimes = (topic: string) =>
+      [...input.reader.channelsById.values()]
+        .filter((channel) => channel.topic === topic)
+        .map((channel) => times.get(channel.id)!);
+    expect(countCarriedMessages("/tf_static", channelTimes("/tf_static"), 5n, 7n)).toBe(2);
+    expect(countCarriedMessages("/tf_static", channelTimes("/tf_static"), 0n, 7n)).toBe(0);
+    expect(countCarriedMessages("/a", channelTimes("/a"), 5n, 7n)).toBe(0);
+    // Matches the export: no static message lies in 5..7, yet two are written
+    const { result } = await runExport(input, {
+      topics: new Map([["/tf_static", {}]]),
+      startTime: 5n,
+      endTime: 7n,
+    });
+    expect(result.messageCount).toBe(2);
   });
 
   it("returns undefined without message indexes", async () => {
