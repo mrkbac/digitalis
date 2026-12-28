@@ -63,6 +63,9 @@ const selectSetEventFilter = (store: EventsStore) => store.setFilter;
 const selectEvents = (store: EventsStore) => store.events;
 const selectHoveredEvent = (store: TimelineInteractionStateStore) => store.hoveredEvent;
 const selectSetHoveredEvent = (store: TimelineInteractionStateStore) => store.setHoveredEvent;
+const selectAreEventsFocused = (store: TimelineInteractionStateStore) => store.areEventsFocused;
+const selectFocusEvents = (store: TimelineInteractionStateStore) => store.focusEvents;
+const selectClearFocusedEvents = (store: TimelineInteractionStateStore) => store.clearFocusedEvents;
 const selectEventsAtHoverValue = (store: TimelineInteractionStateStore) => store.eventsAtHoverValue;
 const selectSelectedEventId = (store: EventsStore) => store.selectedEventId;
 const selectSelectEvent = (store: EventsStore) => store.selectEvent;
@@ -91,19 +94,26 @@ export function EventsList(): React.JSX.Element {
     setFilter("");
   }, [setFilter]);
 
+  const areEventsFocused = useTimelineInteractionState(selectAreEventsFocused);
+  const focusEvents = useTimelineInteractionState(selectFocusEvents);
+  const clearFocusedEvents = useTimelineInteractionState(selectClearFocusedEvents);
   const onClick = useCallback(
     (event: TimelinePositionedEvent) => {
-      if (event.event.id === selectedEventId) {
+      // After a click on a panel, the selected event brings the event steps back
+      if (event.event.id === selectedEventId && areEventsFocused) {
         selectEvent(undefined);
+        clearFocusedEvents();
       } else {
         selectEvent(event.event.id);
+        // The playback bar now steps from event to event
+        focusEvents();
       }
 
       if (seek) {
         seek(event.event.startTime);
       }
     },
-    [seek, selectEvent, selectedEventId],
+    [areEventsFocused, clearFocusedEvents, focusEvents, seek, selectEvent, selectedEventId],
   );
 
   const onHoverEnd = useCallback(() => {

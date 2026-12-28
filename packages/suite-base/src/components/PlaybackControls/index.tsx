@@ -212,14 +212,18 @@ export default function PlaybackControls({
   const stepBy = stepSource.moments ?? stepSource.topic;
   const previousTitle = tStep(
     stepSource.moments
-      ? "previousChange"
+      ? stepSource.moments.kind === "events"
+        ? "previousEvent"
+        : "previousChange"
       : stepSource.topic != undefined
         ? "previousMessage"
         : "seekBackward",
   );
   const nextTitle = tStep(
     stepSource.moments
-      ? "nextChange"
+      ? stepSource.moments.kind === "events"
+        ? "nextEvent"
+        : "nextChange"
       : stepSource.topic != undefined
         ? "nextMessage"
         : "seekForward",

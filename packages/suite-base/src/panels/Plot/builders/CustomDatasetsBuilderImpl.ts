@@ -27,7 +27,7 @@ import { DataItem, PointColumns } from "./columns";
 import { buildDatasetStyle } from "./utils";
 import { Dataset } from "../types";
 import { OriginalValue } from "../utils/datum";
-import { computeRangeStats, RangeStat } from "../utils/rangeStats";
+import { computeSeriesStats, RangeStat } from "../utils/rangeStats";
 
 export type ValueItem = {
   /** Set when the series has its own x path; otherwise x comes from the panel's x-axis path. */
@@ -313,7 +313,19 @@ export class CustomDatasetsBuilderImpl {
   }
 
   public getRangeStats(xRange: Immutable<Bounds1D>): RangeStat[] {
-    return computeRangeStats(this.getCsvData(xRange), xRange);
+    const stats: RangeStat[] = [];
+    for (const series of this.#seriesByKey.values()) {
+      if (!series.config.enabled) {
+        continue;
+      }
+      this.#pair(series);
+      const { x, y, length } = series.points;
+      const stat = computeSeriesStats(series.config.configIndex, x, y, 0, length, xRange);
+      if (stat) {
+        stats.push(stat);
+      }
+    }
+    return stats;
   }
 
   /**

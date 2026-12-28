@@ -115,9 +115,9 @@ describe("useMessageStep", () => {
     const found = [150, 5000, 20_000];
     const find = vi.fn(async () => fromMillis(found.shift()!));
     act(() => {
-      step({ label: "/robot.mode", find }, "forward");
-      step({ label: "/robot.mode", find }, "forward");
-      step({ label: "/robot.mode", find }, "forward");
+      step({ kind: "changes" as const, label: "/robot.mode", find }, "forward");
+      step({ kind: "changes" as const, label: "/robot.mode", find }, "forward");
+      step({ kind: "changes" as const, label: "/robot.mode", find }, "forward");
     });
     await vi.waitFor(() => {
       expect(find).toHaveBeenCalledTimes(3);

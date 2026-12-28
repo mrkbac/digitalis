@@ -50,7 +50,10 @@ describe("StepByMenu", () => {
   it("names the changes of a panel and pins that panel", async () => {
     function ChangesMenu({ label }: { label?: string }) {
       const pinned = useTimelineInteractionState(selectPinned);
-      const source = { moments: { label, find: async () => undefined }, momentsPanelId: "a" };
+      const source = {
+        moments: { kind: "changes" as const, label, find: async () => undefined },
+        momentsPanelId: "a",
+      };
       return (
         <>
           <StepByMenu source={{ ...source, isPinned: pinned != undefined }} disabled={false} />
@@ -81,6 +84,22 @@ describe("StepByMenu", () => {
     expect(screen.getByTestId("step-by-button").title).toContain("pinned");
     run("Step by the panel you click");
     expect(screen.getByTestId("step-by-button").title).not.toContain("pinned");
+  });
+
+  it("names the events", async () => {
+    const moments = { kind: "events" as const, label: undefined, find: async () => undefined };
+    render(
+      <StepByMenu
+        source={{ moments, momentsPanelId: "events", isPinned: false }}
+        disabled={false}
+      />,
+      { wrapper },
+    );
+    expect(screen.getByTestId("step-by-button").textContent).toBe("Events");
+    fireEvent.click(screen.getByTestId("step-by-button"));
+    expect((await screen.findAllByRole("menuitem"))[1]!.textContent).toBe(
+      "EventsKeep the events, whichever panel you click",
+    );
   });
 
   it("names the step time without a topic", () => {

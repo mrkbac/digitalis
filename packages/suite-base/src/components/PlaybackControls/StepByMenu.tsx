@@ -69,9 +69,11 @@ export function StepByMenu({ source, disabled }: StepByMenuProps): React.JSX.Ele
   const time = `${stepSizeMs(defaultStepSize)} ms`;
 
   const { topic, moments, isPinned } = source;
-  const changes = moments && (moments.label ?? t("stateChanges"));
-  const title =
-    changes != undefined
+  const areEvents = moments?.kind === "events";
+  const changes = moments && (moments.label ?? t(areEvents ? "events" : "stateChanges"));
+  const title = areEvents
+    ? t(isPinned ? "byPinnedEvents" : "byEvents")
+    : changes != undefined
       ? t(isPinned ? "byPinnedChanges" : "byChanges", { name: changes })
       : topic != undefined
         ? t(isPinned ? "byPinned" : "byTopic", { topic })

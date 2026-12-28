@@ -23,6 +23,7 @@ import {
   PlacementLink,
   tracePlacement,
 } from "../placement";
+import { UrdfRenderable } from "../renderables/Urdfs";
 import { VoxelGridRenderable } from "../renderables/VoxelGrids";
 import { DecayPointRing } from "../renderables/pointClouds/DecayPointRing";
 import { CoordinateFrame, Time } from "../transforms";
@@ -140,7 +141,11 @@ function reasonOf(renderable: THREE.Object3D, object: THREE.Object3D) {
     return "placementReplaced";
   }
   // Images and their annotations are drawn in image coordinates
-  return isVisible(object) ? "placementNotTransformed" : "placementNotDrawn";
+  if (!isVisible(object)) {
+    return "placementNotDrawn";
+  }
+  // Only the parts of a robot are placed, and the selected one is unknown once it was loaded again
+  return renderable instanceof UrdfRenderable ? "placementReplaced" : "placementNotTransformed";
 }
 
 /** The object's placement in the frame just drawn, traced anew after every frame */
@@ -153,19 +158,34 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
   // Parts of a robot model are placed on their own
   const object = selection?.object ?? renderable;
 
+  // The same object in a new renderable, e.g. after a seek, keeps its numbers until the next frame
+  const identity = name ?? renderable;
   useEffect(() => {
     setState(undefined);
-    renderer?.inspectPlacement(object);
+  }, [identity, renderer]);
+
+  useEffect(() => {
+    if (object && renderable) {
+      renderer?.inspectPlacement(object, renderable);
+    }
     return () => {
-      renderer?.inspectPlacement(undefined);
+      renderer?.inspectPlacement();
     };
-  }, [object, renderer]);
+  }, [object, renderable, renderer]);
 
   useRendererEvent(
     "endFrame",
     useCallback(() => {
       if (!object || !renderable || !renderer) {
         return;
+      }
+      const current = renderer.getSelectedRenderable();
+      if (
+        current?.renderable !== renderable &&
+        current?.name != undefined &&
+        current.name === name
+      ) {
+        return; // The selection moved on to a new renderable in this frame
       }
       if (name != undefined && renderable.name !== name) {
         setState({ reason: "placementReplaced" });

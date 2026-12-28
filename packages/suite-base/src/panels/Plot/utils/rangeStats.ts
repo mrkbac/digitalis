@@ -19,39 +19,62 @@ export type RangeStat = {
 /** Statistics of each series' samples with min <= x <= max. Series without samples are left out. */
 export function computeRangeStats(
   datasets: Immutable<CsvDataset[]>,
-  { min, max }: Immutable<Bounds1D>,
+  range: Immutable<Bounds1D>,
 ): RangeStat[] {
-  const stats: RangeStat[] = [];
-  for (const dataset of datasets) {
-    let count = 0;
-    let sum = 0;
-    let sumSquares = 0;
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const { x, y } of dataset.data) {
-      if (x < min || x > max || !Number.isFinite(y)) {
-        continue;
-      }
-      count += 1;
-      sum += y;
-      sumSquares += y * y;
-      lo = Math.min(lo, y);
-      hi = Math.max(hi, y);
-    }
-    if (count === 0) {
+  return datasets.flatMap(({ configIndex, data }) => {
+    const xs = data.map(({ x }) => x);
+    const ys = data.map(({ y }) => y);
+    return computeSeriesStats(configIndex, xs, ys, 0, data.length, range) ?? [];
+  });
+}
+
+/**
+ * Statistics of the finite values in rows [start, end) with min <= x <= max. Undefined when there
+ * are none.
+ */
+export function computeSeriesStats(
+  configIndex: number,
+  xs: ArrayLike<number>,
+  ys: ArrayLike<number>,
+  start: number,
+  end: number,
+  { min, max }: Immutable<Bounds1D>,
+): RangeStat | undefined {
+  let count = 0;
+  let sum = 0;
+  let sumSquares = 0;
+  let lo = Infinity;
+  let hi = -Infinity;
+  // Welford's running mean and squared differences from it. The difference of the mean square and
+  // the squared mean loses all precision when values are large compared to their spread.
+  let runningMean = 0;
+  let squaredDeviations = 0;
+  for (let i = start; i < end; i++) {
+    const x = xs[i]!;
+    const y = ys[i]!;
+    if (!(x >= min && x <= max) || !Number.isFinite(y)) {
       continue;
     }
-    const mean = sum / count;
-    stats.push({
-      configIndex: dataset.configIndex,
-      count,
-      min: lo,
-      max: hi,
-      mean,
-      rms: Math.sqrt(sumSquares / count),
-      // Population standard deviation; clamp rounding noise below zero.
-      std: Math.sqrt(Math.max(0, sumSquares / count - mean * mean)),
-    });
+    count += 1;
+    sum += y;
+    sumSquares += y * y;
+    lo = y < lo ? y : lo;
+    hi = y > hi ? y : hi;
+    const delta = y - runningMean;
+    runningMean += delta / count;
+    squaredDeviations += delta * (y - runningMean);
   }
-  return stats;
+  if (count === 0) {
+    return undefined;
+  }
+  return {
+    configIndex,
+    count,
+    min: lo,
+    max: hi,
+    mean: sum / count,
+    rms: Math.sqrt(sumSquares / count),
+    // Population standard deviation
+    std: Math.sqrt(squaredDeviations / count),
+  };
 }

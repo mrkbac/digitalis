@@ -41,6 +41,7 @@ export function StepByMenuList({
     onClose();
   };
 
+  const areEvents = moments?.kind === "events";
   const current = pinnableStep(source);
 
   return (
@@ -70,10 +71,12 @@ export function StepByMenuList({
               topic != undefined ? (
                 <TopicName name={topic} />
               ) : (
-                (moments?.label ?? t("stateChanges"))
+                (moments?.label ?? t(areEvents ? "events" : "stateChanges"))
               )
             }
-            secondary={t(topic != undefined ? "pinHint" : "pinChangesHint")}
+            secondary={t(
+              topic != undefined ? "pinHint" : areEvents ? "pinEventsHint" : "pinChangesHint",
+            )}
           />
         </MenuItem>
       )}

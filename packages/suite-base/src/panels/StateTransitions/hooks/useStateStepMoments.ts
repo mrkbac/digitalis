@@ -112,6 +112,7 @@ export function useStateStepMoments({
     };
 
     return {
+      kind: "changes",
       label: shown.length === 1 ? stateTransitionPathDisplayName(shown[0]!, 0) : undefined,
       find: async (from, direction, signal) => {
         const { promise, resolve } = Promise.withResolvers<Time | undefined>();

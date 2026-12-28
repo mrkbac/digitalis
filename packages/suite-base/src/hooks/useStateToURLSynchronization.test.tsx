@@ -15,11 +15,12 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { ReactNode } from "react";
 import type { Mock } from "vitest";
 
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { useEvents } from "@digitalis/suite-base/context/EventsContext";
 import PlayerSelectionContext, {
   IDataSourceFactory,
   PlayerSelection,
@@ -190,5 +191,38 @@ describe("useStateToURLSynchronization", () => {
     expect(new URL(window.location.href).searchParams.get("time")).toBe(
       "2024-01-01T00:00:00.000000000Z",
     );
+  });
+
+  it("writes the selected event only now and then while it changes fast", () => {
+    vi.useFakeTimers();
+    try {
+      (useMessagePipeline as Mock).mockImplementation((selector) =>
+        selector({
+          playerState: { capabilities: [], urlState: { sourceId: "remote-file", parameters: {} } },
+        }),
+      );
+      const { result } = renderHook(
+        () => {
+          useStateToURLSynchronization();
+          return useEvents((store) => store.selectEvent);
+        },
+        { wrapper: ({ children }) => <EventsProvider>{children}</EventsProvider> },
+      );
+      const spy = vi.spyOn(window.history, "replaceState");
+      spy.mockClear();
+      for (let i = 0; i < 200; i++) {
+        act(() => {
+          result.current(`event${i}`);
+          vi.advanceTimersByTime(10);
+        });
+      }
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(spy.mock.calls.length).toBeLessThanOrEqual(5);
+      expect(new URL(window.location.href).searchParams.get("ds.eventId")).toBe("event199");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
