@@ -292,7 +292,7 @@ export default function PlaybackSpeedControls(): React.JSX.Element {
               setPlaybackSpeed?.(next);
             }}
             onChangeCommitted={() => {
-              // Only commit what this interaction changed; MUI also commits on a key press at
+              // Only commit what this interaction changed; the slider also commits a key press at
               // the limit or a click that didn't move the value.
               const drag = dragRef.current;
               dragRef.current = undefined;

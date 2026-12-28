@@ -23,7 +23,7 @@ import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import Start, { type StartHandle } from "./Start";
 
-/** The app's theme has colors that MUI's own does not. */
+/** The app's colors and window. */
 const render = (ui: React.ReactElement) =>
   renderWithoutTheme(ui, {
     wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,

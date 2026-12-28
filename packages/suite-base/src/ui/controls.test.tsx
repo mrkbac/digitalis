@@ -294,6 +294,22 @@ describe("Autocomplete", () => {
     expect(onPick).toHaveBeenCalledExactlyOnceWith("/CAM_FRONT");
   });
 
+  it("leaves Tab to the next field while its list is open", async () => {
+    render(
+      <>
+        <button>Before</button>
+        <Topics onPick={vi.fn()} />
+        <input aria-label="Schema" />
+      </>,
+    );
+    screen.getByText("Before").focus();
+    await userEvent.click(screen.getByRole("combobox"));
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    await userEvent.tab();
+    expect(screen.getByLabelText("Schema")).toHaveFocus();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+
   it("picks the first option on Enter with autoHighlight", async () => {
     const onPick = vi.fn();
     render(<Topics onPick={onPick} autoHighlight />);

@@ -35,7 +35,7 @@ import { buildThresholdFills } from "@digitalis/suite-base/panels/Plot/utils/thr
 import { applyStateStyle } from "@digitalis/suite-base/panels/StateTransitions/chartStyle";
 import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
 import { isLight, parseColor } from "@digitalis/suite-base/util/parseColor";
-// Not the package index: it pulls MUI component styles and icons, which crash in a worker
+// Not the package index: it pulls in React and the icons, which a worker doesn't need
 import { fontMonospace } from "@digitalis/theme/src/typography";
 
 import {

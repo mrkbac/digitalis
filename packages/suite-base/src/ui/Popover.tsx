@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Popover as BasePopover } from "@base-ui/react/popover";
+import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import cx from "clsx";
 import { type HTMLAttributes, type ReactNode, type Ref, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -105,7 +106,10 @@ export type PopperProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   ref?: Ref<HTMLDivElement>;
 };
 
-/** Places its children next to something, without taking the focus or closing by itself. */
+/**
+ * Places its children next to something, without taking the focus or closing by itself. On a Tooltip
+ * because a Popover changes where Tab goes, also from the field it belongs to.
+ */
 export function Popper({
   anchorEl,
   children,
@@ -117,14 +121,17 @@ export function Popper({
   ...rest
 }: PopperProps): React.JSX.Element {
   const { container, mode } = usePopupPlace(anchorEl);
-  const popupRef = useFocusReturn<HTMLDivElement>(open, { doc: container?.ownerDocument });
+  const popupRef = useFocusReturn<HTMLDivElement>(open, {
+    doc: container?.ownerDocument,
+    isModal: false,
+  });
   const { side, align } = sideAndAlign(placement);
   const anchor = useMemo(
     () => (typeof anchorEl === "function" ? () => resolveAnchor(anchorEl) ?? null : anchorEl),
     [anchorEl],
   );
   return (
-    <BasePopover.Root
+    <BaseTooltip.Root
       open={open}
       onOpenChange={(value, details) => {
         if (!value && details.reason === "escape-key") {
@@ -132,8 +139,8 @@ export function Popper({
         }
       }}
     >
-      <BasePopover.Portal container={container}>
-        <BasePopover.Positioner
+      <BaseTooltip.Portal container={container}>
+        <BaseTooltip.Positioner
           {...rest}
           ref={ref}
           anchor={anchor}
@@ -142,18 +149,12 @@ export function Popper({
           data-color-mode={mode}
           className={cx("ui-Popup", "ui-Popper", className)}
         >
-          <BasePopover.Popup
-            ref={popupRef}
-            initialFocus={false}
-            finalFocus={false}
-            role="presentation"
-            className="ui-Popper-popup"
-          >
+          <BaseTooltip.Popup ref={popupRef} role="presentation" className="ui-Popper-popup">
             {children}
-          </BasePopover.Popup>
-        </BasePopover.Positioner>
-      </BasePopover.Portal>
-    </BasePopover.Root>
+          </BaseTooltip.Popup>
+        </BaseTooltip.Positioner>
+      </BaseTooltip.Portal>
+    </BaseTooltip.Root>
   );
 }
 

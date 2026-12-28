@@ -110,7 +110,10 @@ export function usePopupPosition(
   }: PopupPositionProps,
   open: boolean,
 ) {
-  const point = anchorReference === "anchorPosition" ? anchorPosition : undefined;
+  const isPoint = anchorReference === "anchorPosition";
+  const point = isPoint ? anchorPosition : undefined;
+  // With a point, the element only says which window it is in
+  const target = isPoint ? undefined : anchorEl;
   const { top, left } = point ?? {};
   const x = FRACTION[anchorOrigin.horizontal];
   const y = FRACTION[anchorOrigin.vertical];
@@ -126,11 +129,11 @@ export function usePopupPosition(
         },
       };
     }
-    const element = resolveAnchor(anchorEl);
+    const element = resolveAnchor(target);
     return {
       contextElement: element != undefined && "nodeType" in element ? element : undefined,
       getBoundingClientRect: () => {
-        const rect = resolveAnchor(anchorEl)?.getBoundingClientRect();
+        const rect = resolveAnchor(target)?.getBoundingClientRect();
         if (rect) {
           last.current = new DOMRect(rect.x + rect.width * x, rect.y + rect.height * y, 0, 0);
         }
@@ -139,7 +142,7 @@ export function usePopupPosition(
     };
     // Measured again each time it opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anchorEl, left, open, top, x, y]);
+  }, [left, open, target, top, x, y]);
   const { vertical, horizontal } = transformOrigin;
   return {
     anchor,

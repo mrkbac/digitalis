@@ -13,7 +13,7 @@ import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem, SidebarProps } from "@digitalis/suite-base/components/Sidebars/types";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-/** The app's theme has colors that MUI's own does not. */
+/** The app's colors and window. */
 const render = (ui: React.ReactElement) =>
   renderWithoutTheme(ui, {
     wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,

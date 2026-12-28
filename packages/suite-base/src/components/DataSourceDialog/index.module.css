@@ -125,7 +125,7 @@
   border-top: 1px solid var(--divider);
   padding-top: 4px;
 
-  /* MUI's minimum width would push a short label's row onto a second line on a phone. */
+  /* A button's minimum width would push a short label's row onto a second line on a phone. */
   & :global(.ui-Button) {
     min-width: 0;
   }

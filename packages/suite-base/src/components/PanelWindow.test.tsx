@@ -25,7 +25,7 @@ import { Dialog, Menu, MenuItem, Popper } from "@digitalis/suite-base/ui";
 import { DockPanelContext } from "./DockPanelContext";
 import { PanelWindow, PanelWindowContext } from "./PanelWindow";
 
-/** The app's theme has colors that MUI's own does not. */
+/** The app's colors and window. */
 const render = (ui: React.ReactElement) =>
   renderWithoutTheme(ui, {
     wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,

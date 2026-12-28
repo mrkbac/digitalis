@@ -162,7 +162,7 @@ function ValidatedInputBase({
         }}
         slotProps={{
           input: {
-            // Spread: MUI's input slot type has no data-* attributes.
+            // Spread: the input's props type has no data-* attributes.
             ...{ "data-testid": dataTestId ?? `validated-input-${JSON.stringify(inputStr)}` },
             spellCheck: false,
             style: { maxHeight: maxHeight ?? 300 },

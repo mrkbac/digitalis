@@ -24,7 +24,8 @@ Combobox and an Autocomplete for that; moving to them means changing every place
   component with a single class, without `!important`.
 - Colors, sizes and durations are the variables of `packages/theme/src/theme.css`. That file is
   generated from the TypeScript tokens: change those, then run `themeCss.test.ts` with `-u`.
-- States are classes too: `ui-selected`, `ui-disabled`, `ui-error`, `ui-focused`.
+- States are classes too: `ui-selected`, `ui-disabled`, `ui-error`. `ui-focused` is only for a field
+  that gets the `focused` prop; for real focus use `:focus-within`.
 - `theme/cssModules.test.ts` finds classes and variables that don't exist or that nothing uses.
 
 ## Changing something
@@ -33,6 +34,10 @@ Combobox and an Autocomplete for that; moving to them means changing every place
 - Popups render where `usePopupPlace` says, which may be another window: a panel can be in its own.
   Never use `document.body` directly.
 - Base UI tooltips don't open on touch. Ours show while a finger rests on the control.
+- Focus goes back to where it was by `useFocusReturn`, not by Base UI, hence `finalFocus={false}`
+  on every popup: Base UI returns it after the closing animation, when it may have moved on.
+- `Popper` is a hint that never takes focus, so it stands on Base UI's Tooltip, not its Popover.
+- A list that can be searched is `Select` with the `search` prop.
 - A menu doesn't close when an item is picked; the item's `onClick` does that.
 - Messages: call `showToast` from `ui/toast`, from anywhere, also outside React.
 - `popups.test.tsx` and `controls.test.tsx` test behavior, not looks. Add a case when you fix a bug.

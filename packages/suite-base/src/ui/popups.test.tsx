@@ -260,6 +260,23 @@ describe("usePopupPosition", () => {
     expect(result.current.anchor.getBoundingClientRect()).toMatchObject({ x: 40, y: 60 });
     rerender({ open: false });
     expect(result.current.anchor.getBoundingClientRect()).toMatchObject({ x: 40, y: 60 });
+
+    // A context menu, whose element only says which window it is in
+    const menu = renderHook(
+      ({ open }) =>
+        usePopupPosition(
+          {
+            anchorEl,
+            anchorReference: "anchorPosition",
+            anchorPosition: open ? { left: 5, top: 6 } : undefined,
+          },
+          open,
+        ),
+      { initialProps: { open: true } },
+    );
+    expect(menu.result.current.anchor.getBoundingClientRect()).toMatchObject({ x: 5, y: 6 });
+    menu.rerender({ open: false });
+    expect(menu.result.current.anchor.getBoundingClientRect()).toMatchObject({ x: 5, y: 6 });
     vi.unstubAllGlobals();
   });
 });
@@ -419,6 +436,10 @@ describe("Escape", () => {
         </Dialog>
       </>,
     );
+    // The dialog takes the focus once
+    await waitFor(() => {
+      expect(screen.getByRole("dialog")).toHaveFocus();
+    });
     screen.getByLabelText("Message").focus();
     await userEvent.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();

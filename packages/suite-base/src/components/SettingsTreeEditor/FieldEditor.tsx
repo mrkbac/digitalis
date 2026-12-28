@@ -46,7 +46,7 @@ import { useTopicPreviews } from "./useTopicPreviews";
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
-/** Used to avoid MUI errors when an invalid option is selected */
+/** Shows the value of a select that isn't one of its options */
 const INVALID_SENTINEL_VALUE = randomUUID();
 
 /** Text that reads as a topic; the items of an autocomplete field can also be schemas or frames. */
@@ -93,7 +93,7 @@ function CustomValueSelect({
   const foundOption = field.options.find((option) => option.value === field.value);
   const selectedOption = useMemo(
     () => foundOption,
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- options are rebuilt on every tree update; a new `value` object makes MUI scroll the open list back to it
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- options are rebuilt on every tree update; a new `value` object makes the field scroll the open list back to it
     [foundOption?.value, foundOption?.label, foundOption?.disabled],
   );
 

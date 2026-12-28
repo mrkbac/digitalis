@@ -116,7 +116,16 @@ const focusedBefore = new WeakMap<Element, HTMLElement[]>();
  */
 export function useFocusReturn<T extends HTMLElement>(
   open: boolean,
-  { doc: ownerDocument, isDisabled = false }: { doc?: Document; isDisabled?: boolean } = {},
+  {
+    doc: ownerDocument,
+    isDisabled = false,
+    isModal = true,
+  }: {
+    doc?: Document;
+    isDisabled?: boolean;
+    /** Off where the focus can be on its way to something else on the page as the popup closes. */
+    isModal?: boolean;
+  } = {},
 ): RefCallback<T> {
   const before = useRef<HTMLElement[]>([]);
   const wasOpen = useRef(false);
@@ -128,21 +137,22 @@ export function useFocusReturn<T extends HTMLElement>(
   wasOpen.current = open;
 
   const isShown = useRef(false);
-  const giveBack = () => {
+  const giveBack = useCallback(() => {
     const popup = popupRef.current;
     const focused = popup?.ownerDocument.activeElement;
     // Not when something else took it meanwhile
-    if (popup && (focused == undefined || focused.tagName === "BODY" || popup.contains(focused))) {
+    const isLost = focused == undefined || focused.tagName === "BODY";
+    if (popup && (popup.contains(focused ?? null) || (isLost && isModal))) {
       before.current.find(canTakeFocus)?.focus({ preventScroll: true });
     }
-  };
+  }, [isModal]);
   // Not in the cleanup: React puts the focus back to where it was before the update
   useLayoutEffect(() => {
     if (isShown.current && !open && !isDisabled) {
       giveBack();
     }
     isShown.current = open;
-  }, [isDisabled, open]);
+  }, [giveBack, isDisabled, open]);
   useLayoutEffect(
     () => () => {
       // Removed while open

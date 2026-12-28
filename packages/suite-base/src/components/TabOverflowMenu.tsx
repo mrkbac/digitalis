@@ -34,7 +34,7 @@ export function tabsOverflow(strip: HTMLElement, reservedPx: number): boolean {
  * For a tab strip that scrolls sideways when its tabs don't fit: a button listing the tabs that are
  * out of view, which scrolls to and selects the picked one. It renders nothing while every tab fits.
  * The vertical mouse wheel also scrolls the strip. Works with any tabs that have `role="tab"` and
- * select on click (MUI Tabs, the Tab panel).
+ * select on click (our Tabs, the Tab panel).
  */
 export function TabOverflowMenu({
   stripRef,

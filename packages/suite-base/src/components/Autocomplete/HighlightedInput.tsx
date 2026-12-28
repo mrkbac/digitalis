@@ -12,14 +12,11 @@ type Props = Omit<React.ComponentPropsWithRef<"input">, "value"> & {
   value?: string;
   /** Draws the value in color; it must keep every character. Undefined leaves the input as it is. */
   renderValue?: (value: string) => React.ReactNode;
-  /** Set by MUI */
-  ownerState?: unknown;
 };
 
 /** An `inputComponent` that draws its value in color: a text input can only have one color itself. */
 export function HighlightedInput({
   renderValue,
-  ownerState: _ownerState,
   ref,
   className,
   onScroll,
