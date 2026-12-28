@@ -158,6 +158,18 @@ export class OccupancyGrids extends SceneExtension<OccupancyGridRenderable> {
     const occupancyGrid = normalizeOccupancyGrid(messageEvent.message);
     const receiveTime = toNanoSec(messageEvent.receiveTime);
 
+    // Before creating a texture: a broken size can ask for gigabytes
+    const { width, height } = occupancyGrid.info;
+    if (occupancyGrid.data.length !== width * height) {
+      this.renderer.settings.errors.addToTopic(
+        topic,
+        INVALID_OCCUPANCY_GRID,
+        `OccupancyGrid data length (${occupancyGrid.data.length}) is not equal to width ${width} * height ${height}`,
+      );
+      return;
+    }
+    this.renderer.settings.errors.removeFromTopic(topic, INVALID_OCCUPANCY_GRID);
+
     let renderable = this.renderables.get(topic);
     if (!renderable) {
       // Set the initial settings from default values merged with any user settings
@@ -207,17 +219,6 @@ export class OccupancyGrids extends SceneExtension<OccupancyGridRenderable> {
     renderable.userData.messageTime = toNanoSec(occupancyGrid.header.stamp);
     renderable.userData.frameId = this.renderer.normalizeFrameId(occupancyGrid.header.frame_id);
 
-    const size = occupancyGrid.info.width * occupancyGrid.info.height;
-    if (occupancyGrid.data.length !== size) {
-      const message = `OccupancyGrid data length (${occupancyGrid.data.length}) is not equal to width ${occupancyGrid.info.width} * height ${occupancyGrid.info.height}`;
-      invalidOccupancyGridError(this.renderer, renderable, message);
-      return;
-    }
-    this.renderer.settings.errors.removeFromTopic(
-      renderable.userData.topic,
-      INVALID_OCCUPANCY_GRID,
-    );
-
     let texture = renderable.userData.texture;
     const width = occupancyGrid.info.width;
     const height = occupancyGrid.info.height;
@@ -263,14 +264,6 @@ function createGeometry(): THREE.PlaneGeometry {
   geometry.computeBoundingSphere();
   return geometry;
 }
-function invalidOccupancyGridError(
-  renderer: Renderer,
-  renderable: OccupancyGridRenderable,
-  message: string,
-): void {
-  renderer.settings.errors.addToTopic(renderable.userData.topic, INVALID_OCCUPANCY_GRID, message);
-}
-
 function createTexture(occupancyGrid: OccupancyGrid): THREE.DataTexture {
   const width = occupancyGrid.info.width;
   const height = occupancyGrid.info.height;
