@@ -3,10 +3,9 @@
 import type { CSSProperties } from "react";
 
 import { darken, getContrastText, lighten } from "./colorMath";
-import { EASE_IN_OUT } from "./motion";
 import * as palettes from "./palette";
 import type { PaletteMode, PaletteOptions } from "./palette";
-import { duration, fontWeight, radius } from "./tokens";
+import { fontWeight, radius } from "./tokens";
 import { fontSansSerif, textStyles, type TextVariant } from "./typography";
 
 export type PaletteColor = { main: string; light: string; dark: string; contrastText: string };
@@ -63,32 +62,6 @@ export type Theme = {
   spacing: (...steps: number[]) => string;
   /** Media queries. */
   breakpoints: { up: (width: Breakpoint) => string; down: (width: Breakpoint) => string };
-  zIndex: typeof zIndex;
-  transitions: {
-    duration: typeof transitionDuration;
-    create: (
-      properties: string | string[],
-      options?: { duration?: number; easing?: string },
-    ) => string;
-  };
-};
-
-/** What lies above what. */
-export const zIndex = {
-  mobileStepper: 1000,
-  appBar: 1100,
-  drawer: 1200,
-  modal: 1300,
-  snackbar: 1400,
-  tooltip: 1500,
-} as const;
-
-const transitionDuration = {
-  shortest: duration.quick,
-  shorter: duration.quick,
-  short: duration.base,
-  standard: duration.base,
-  complex: duration.slow,
 };
 
 const ACTION = {
@@ -162,15 +135,6 @@ function createTheme(mode: PaletteMode): Theme {
     breakpoints: {
       up: (width) => `@media (min-width:${WIDTHS[width]}px)`,
       down: (width) => `@media (max-width:${WIDTHS[width] - 0.05}px)`,
-    },
-    zIndex,
-    transitions: {
-      duration: transitionDuration,
-      create: (properties, { duration: ms = duration.base, easing = EASE_IN_OUT } = {}) =>
-        [properties]
-          .flat()
-          .map((property) => `${property} ${ms}ms ${easing} 0ms`)
-          .join(","),
     },
   };
 }

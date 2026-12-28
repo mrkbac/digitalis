@@ -260,6 +260,8 @@ export function PanelCatalog(props: Props): React.JSX.Element {
           ],
         );
       } else if (e.key === "Enter" && highlightedPanel) {
+        // The popup closes and gives the focus back to its button, which this key would then press
+        e.preventDefault();
         onPanelSelect({
           type: highlightedPanel.type,
           config: highlightedPanel.config,

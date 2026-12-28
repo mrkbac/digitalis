@@ -95,7 +95,6 @@ export default function LayoutBrowser({
     confirmModal,
   } = useLayoutActions({ state, dispatch, onSelectLayout });
   const { importLayout, exportLayout } = useLayoutTransfer();
-  const onExportLayout = exportLayout;
 
   useLayoutEffect(() => {
     const busyListener = () => {
@@ -304,7 +303,7 @@ export default function LayoutBrowser({
     onDuplicate: onDuplicateLayout,
     onDelete: onDeleteLayout,
     onShare: onShareLayout,
-    onExport: onExportLayout,
+    onExport: exportLayout,
     onOverwrite: onOverwriteLayout,
     onRevert: onRevertLayout,
     onMakePersonalCopy,

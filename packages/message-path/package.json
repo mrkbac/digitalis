@@ -12,6 +12,7 @@
   },
   "homepage": "https://github.com/lichtblick-suite",
   "main": "./src/index.ts",
+  "sideEffects": false,
   "files": [
     "dist",
     "src"

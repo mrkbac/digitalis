@@ -7,7 +7,7 @@
 
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import StatsMonitor from "stats.js";
+import StatsMonitor from "three/examples/jsm/libs/stats.module.js";
 import type { WebGPURenderer } from "three/webgpu";
 
 import type { Renderer } from "./Renderer";

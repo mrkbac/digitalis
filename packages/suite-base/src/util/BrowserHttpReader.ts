@@ -14,10 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import i18next from "i18next";
-
 import { promiseTimeout } from "@digitalis/den/async";
-import * as en from "@digitalis/suite-base/i18n/en";
+import { httpErrors } from "@digitalis/suite-base/i18n/en/httpErrors";
 import type {
   FileReader,
   FileReaderOpenResult,
@@ -36,11 +34,18 @@ const EDGE_GRACE_MS = 2000;
 // Bounds the CORS diagnosis request so a hanging server can't delay the error
 const PROBE_TIMEOUT_MS = 5000;
 
-// This reader runs in the data source workers, where the app never initialized i18next
-async function ensureI18n(): Promise<void> {
-  if (!i18next.isInitialized) {
-    await i18next.init({ resources: { en }, lng: navigator.language, fallbackLng: "en" });
-  }
+/**
+ * Fills in an error text. Not with i18next: this reader runs in the data source workers, which
+ * would each load it and the texts of the whole app for three messages.
+ */
+function errorText(
+  key: keyof typeof httpErrors,
+  values: { origin: string; appOrigin: string; error: string },
+): string {
+  return httpErrors[key].replaceAll(
+    /\{\{(\w+)\}\}/g,
+    (_match, name: keyof typeof values) => values[name],
+  );
 }
 
 // A file reader that reads from a remote HTTP URL, for usage in the browser (not for node.js).
@@ -227,21 +232,18 @@ export default class BrowserHttpReader implements FileReader {
       () => false,
     );
     controller.abort();
-    await ensureI18n();
-    const options = {
+    const values = {
       origin: new URL(this.#url, globalThis.location.href).origin,
       appOrigin: globalThis.location.origin,
       error: error.message,
     };
     if (!reachable) {
-      return new Error(i18next.t("httpErrors:remoteFileUnreachable", options));
+      return new Error(errorText("remoteFileUnreachable", values));
     }
     return new Error(
-      i18next.t(
-        this.#credentials === "include"
-          ? "httpErrors:remoteFileCorsCredentials"
-          : "httpErrors:remoteFileCors",
-        options,
+      errorText(
+        this.#credentials === "include" ? "remoteFileCorsCredentials" : "remoteFileCors",
+        values,
       ),
     );
   }

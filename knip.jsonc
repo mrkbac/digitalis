@@ -55,7 +55,7 @@
         // The vitest "docs" project: pre-renders the panel guide (pnpm docs:build)
         "src/**/*.build.tsx",
         "src/components/PanelDocs/staticDocs.setup.ts",
-        "src/test/mocks/{MockSvg.tsx,fileMock.ts}",
+        "src/test/mocks/fileMock.ts",
         // Monaco's TypeScript modules, aliased in rspack.ts
         "src/panels/UserScriptEditor/monacoTypescript{,Libs}.ts"
       ],
@@ -63,7 +63,6 @@
       "ignoreDependencies": [
         // ProvidePlugin
         "buffer",
-        "@svgr/webpack",
         "css-loader",
         "style-loader",
         // Loaded by `@tiptap/react/menus`; @tiptap/react lists it only as optional

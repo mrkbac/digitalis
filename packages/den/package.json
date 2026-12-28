@@ -1,6 +1,6 @@
 {
   "name": "@digitalis/den",
-  "description": "Incubation area for code that may be released under future @digitalis packages",
+  "description": "Internal helpers without UI: async, collections, image and video decoding, URDF, workers",
   "license": "MPL-2.0",
   "private": true,
   "repository": {

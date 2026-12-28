@@ -11,7 +11,13 @@ import { Label, LabelPool } from "@foxglove/three-text/webgpu";
 
 import { RenderablePrimitive } from "./RenderablePrimitive";
 import type { Renderer } from "../../Renderer";
-import { getLuminance, makeRgba, SRGBToLinear, stringToRgba } from "../../color";
+import {
+  DARK_LABEL_BACKGROUND,
+  getLuminance,
+  makeRgba,
+  SRGBToLinear,
+  stringToRgba,
+} from "../../color";
 import { LayerSettingsEntity } from "../../settings";
 import type { Pose } from "../../transforms";
 
@@ -60,7 +66,8 @@ export class RenderableTexts extends RenderablePrimitive {
       if (foregroundIsDark) {
         label.setBackgroundColor(1, 1, 1, color.a);
       } else {
-        label.setBackgroundColor(0, 0, 0, color.a);
+        const { r, g, b } = DARK_LABEL_BACKGROUND;
+        label.setBackgroundColor(r, g, b, color.a);
       }
       label.setLineHeight(text.font_size);
       // note that billboard needs to be true for scale_invariant to work

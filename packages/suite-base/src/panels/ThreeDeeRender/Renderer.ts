@@ -40,7 +40,11 @@ import {
   HUDItem,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
 import { LayerErrors, Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
-import { DEFAULT_MESH_UP_AXIS } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
+import {
+  DEFAULT_DIRECTIONAL_LIGHT_INTENSITY,
+  DEFAULT_HEMISPHERE_LIGHT_INTENSITY,
+  DEFAULT_MESH_UP_AXIS,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
 import { ICameraHandler } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ICameraHandler";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { showHideAllValue } from "@digitalis/suite-base/panels/shared/topicList";
@@ -129,6 +133,10 @@ export type CustomLayerAction = {
 const MAX_SELECTIONS = 10;
 /** Longest wait between repaints while transform history batches arrive */
 const HISTORY_REPAINT_MS = 250;
+
+/** Faces turned away from the main light are shaded by how much of the ground they see */
+const SKY_LIGHT = 0xffffff;
+const GROUND_LIGHT = 0x6b7280;
 
 // NOTE: These do not use .convertSRGBToLinear() since background color is not
 // affected by gamma correction
@@ -472,14 +480,19 @@ export class Renderer extends EventEmitter<RendererEvents> {
     // them before render()); render() would walk the whole graph a second time
     this.#scene.matrixWorldAutoUpdate = false;
 
-    this.#dirLight = new THREE.DirectionalLight(0xffffff, Math.PI);
-    this.#dirLight.position.set(1, 1, 1);
+    this.#dirLight = new THREE.DirectionalLight(SKY_LIGHT, DEFAULT_DIRECTIONAL_LIGHT_INTENSITY);
+    // Mostly from above, so that the top, the lit and the shaded sides of a box all differ
+    this.#dirLight.position.set(0.6, 1, 1.8);
     this.#dirLight.layers.enableAll();
 
-    this.#headLight = new THREE.DirectionalLight(0xffffff, Math.PI);
+    this.#headLight = new THREE.DirectionalLight(SKY_LIGHT, DEFAULT_DIRECTIONAL_LIGHT_INTENSITY);
     this.#headLight.layers.enableAll();
 
-    this.#hemiLight = new THREE.HemisphereLight(0xffffff, 0xffffff, 0.5 * Math.PI);
+    this.#hemiLight = new THREE.HemisphereLight(
+      SKY_LIGHT,
+      GROUND_LIGHT,
+      DEFAULT_HEMISPHERE_LIGHT_INTENSITY,
+    );
     this.#hemiLight.layers.enableAll();
 
     this.#scene.add(this.#dirLight);
@@ -1455,7 +1468,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   public updateSceneRenderSettings(): void {
     const mainLightMode = this.config.scene.mainLightMode ?? "fixed";
-    const dirIntensity = this.config.scene.directionalLightIntensity ?? Math.PI;
+    const dirIntensity =
+      this.config.scene.directionalLightIntensity ?? DEFAULT_DIRECTIONAL_LIGHT_INTENSITY;
 
     if (mainLightMode === "headlight") {
       if (this.#dirLight.parent != undefined) {
@@ -1474,7 +1488,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
       this.#dirLight.intensity = dirIntensity;
     }
 
-    this.#hemiLight.intensity = this.config.scene.hemisphereLightIntensity ?? 0.5 * Math.PI;
+    this.#hemiLight.intensity =
+      this.config.scene.hemisphereLightIntensity ?? DEFAULT_HEMISPHERE_LIGHT_INTENSITY;
   }
 
   /** Attach the headlight to the active camera each frame (Perspective vs Orthographic can swap). */
