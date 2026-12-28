@@ -2,7 +2,7 @@
   "name": "digitalis",
   "displayName": "Digitalis",
   "description": "Open MCAP and ROS bag recordings in VS Code with Digitalis",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "preview": true,
   "publisher": "mrkbac",
@@ -11,6 +11,10 @@
     "type": "git",
     "url": "https://github.com/mrkbac/digitalis",
     "directory": "vscode-extension"
+  },
+  "homepage": "https://digitalis.marko.im/",
+  "bugs": {
+    "url": "https://github.com/mrkbac/digitalis/issues"
   },
   "engines": {
     "vscode": "^1.101.0"
@@ -25,6 +29,10 @@
     "rosbag"
   ],
   "icon": "app/trace-icon-192.png",
+  "galleryBanner": {
+    "color": "#15151a",
+    "theme": "dark"
+  },
   "main": "./extension.js",
   "extensionKind": [
     "workspace"

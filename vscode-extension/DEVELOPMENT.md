@@ -1,0 +1,28 @@
+# Working on the VS Code extension
+
+`README.md` is the page in the extension stores, so notes for developers are here.
+
+## How it works
+
+- `server.js` serves the app and the open recordings on `127.0.0.1`, each recording at an address that
+  can't be guessed.
+- `extension.js` shows the app in a custom editor. VS Code forwards the server's port when the window is
+  remote.
+- `messages.ts` reads messages for the app in a remote window, instead of sending parts of the file. If
+  that fails, the app reads the file itself.
+- `keys.js` runs in the app's page and hands the shortcuts that the app doesn't use to VS Code.
+- Layouts belong to the server's port. The first window always gets the same one.
+
+## Build and install
+
+```sh
+pnpm web:build:prod
+pnpm vscode:package
+code --install-extension vscode-extension/digitalis.vsix
+```
+
+## Release
+
+Raise `version` in `package.json`, merge, then run the workflow "Release VS Code extension". It publishes
+to Open VSX (secret `OVSX_PAT`) and to the VS Code Marketplace, whose Trusted Publishing policy names
+`release-vscode.yml`.
