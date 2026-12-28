@@ -18,41 +18,12 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  test:
-    runs-on: ${{ matrix.os }}
-
-    # Run each command in parallel with the same setup steps.
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu-latest
-        config:
-          # Specify names so that the GitHub branch protection settings for
-          # required checks don't need to change if we ever change the commands used.
-          # Lint and build share one job: the account runs at most 20 jobs at once and PR jobs
-          # often wait minutes for a runner, while lint plus build (~2.5 min) still finishes
-          # before the e2e jobs. This job also saves the pnpm store on licht.
-          - name: lint-build
-            save-cache: true
-            # `check` (defined in the run step) keeps going after a failure so every result shows.
-            command: |
-              check pnpm license-check
-              check pnpm dedupe --check
-              # type checks the apps and root files (builds only transpile; packages are checked by build:packages)
-              check pnpm run typecheck
-              check pnpm run format:ci
-              check pnpm run lint:ci
-              check pnpm run lint:knip
-              check pnpm run build:packages
-              check pnpm run web:build:prod
-              check pnpm run benchmark:build:prod
-              # last: advisories change without our code changing
-              check pnpm audit --audit-level high
-          - name: test
-            command: check pnpm run test --maxWorkers=100%
-
-    name: ${{ matrix.config.name }} (${{ matrix.os }})
+  # The job names are the required checks on licht.
+  # Lint and build share one job: the account runs at most 20 jobs at once and PR jobs often wait
+  # minutes for a runner, while lint plus build (~1.5 min) still finishes before the tests.
+  lint-build:
+    name: lint-build (ubuntu-latest)
+    runs-on: ubuntu-latest
 
     permissions:
       contents: read
@@ -64,8 +35,9 @@ jobs:
 
       - uses: ./.github/actions/setup
         with:
-          save-cache: ${{ matrix.config.save-cache == true }}
+          save-cache: true
 
+      # `check` keeps going after a failure so every result shows
       - name: Run checks
         run: |
           failed=0
@@ -74,16 +46,40 @@ jobs:
             "$@" || { echo "::error::failed: $*"; failed=1; }
             echo "::endgroup::"
           }
-          ${{ matrix.config.command }}
+          check pnpm license-check
+          check pnpm dedupe --check
+          # type checks the apps and root files (builds only transpile; packages are checked by build:packages)
+          check pnpm run typecheck
+          check pnpm run format:ci
+          check pnpm run lint:ci
+          check pnpm run lint:knip
+          check pnpm run build:packages
+          check pnpm run web:build:prod
+          check pnpm run benchmark:build:prod
+          # last: advisories change without our code changing
+          check pnpm audit --audit-level high
           exit $failed
 
+  test:
+    name: test (ubuntu-latest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - name: Run tests
+        run: pnpm run test --maxWorkers=100%
+
   # Compares speed, memory, bytes read and startup bundle size with the licht tip the PR merges into
-  # (ci/perf-budget.ts). Required on licht, so the job id stays `perf-budget`. It waits for the
-  # cheap checks so a broken push doesn't hold a runner, and doesn't run on licht pushes (they
-  # could only report). Its table is in the job summary.
+  # (ci/perf-budget.ts). Required on licht, so the job id stays `perf-budget`. It waits for
+  # lint-build so a push that doesn't build doesn't hold a runner, but not for the tests, which take
+  # longer than both together. It doesn't run on licht pushes (they could only report). Its table is
+  # in the job summary.
   perf-budget:
     if: github.event_name == 'pull_request'
-    needs: test
+    needs: lint-build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
