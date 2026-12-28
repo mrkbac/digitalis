@@ -954,8 +954,7 @@ export function RecordingInspector({
                       return (
                         <Fragment key={topic.name}>
                           <tr
-                            // Absent, not "false": the dock takes any [data-selected] inside for the selected panel
-                            data-selected={selected === topic.name || undefined}
+                            data-expanded={selected === topic.name}
                             onContextMenu={(event) => {
                               event.preventDefault();
                               setTopicMenu({
