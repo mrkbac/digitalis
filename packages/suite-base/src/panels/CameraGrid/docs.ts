@@ -61,6 +61,14 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Check how far the cameras are apart in time",
+      steps: [
+        "Turn on **Show time difference**.",
+        "Click the camera to compare to; the others show how much earlier or later their image is.",
+      ],
+      demo: { showTimeDifferences: true } satisfies Partial<CameraGridConfig>,
+    },
+    {
       title: "Compare the same spot in every camera",
       steps: ["Turn on **Link zoom**.", "Zoom into one camera; the others follow."],
       demo: { linkZoom: true } satisfies Partial<CameraGridConfig>,

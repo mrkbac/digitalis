@@ -13,6 +13,7 @@ import { RenderablePrimitive } from "./RenderablePrimitive";
 import type { Renderer } from "../../Renderer";
 import { getLuminance, makeRgba, SRGBToLinear, stringToRgba } from "../../color";
 import { LayerSettingsEntity } from "../../settings";
+import type { Pose } from "../../transforms";
 
 const tempRgba = makeRgba();
 
@@ -92,6 +93,10 @@ export class RenderableTexts extends RenderablePrimitive {
       label.visible = true; // pooled labels are shared; don't hand out a hidden one
       this.#labelPool.release(label);
     }
+  }
+
+  protected override primitivesOf(entity: SceneEntity): readonly { pose: Pose }[] {
+    return entity.texts;
   }
 
   public override update(

@@ -67,6 +67,22 @@ describe("indexFiles", () => {
     expect(retried!.error).toBeUndefined();
   });
 
+  it("does not cache an error when the summary code fails to load", async () => {
+    vi.resetModules();
+    vi.doMock("./summarizeMcap", () => {
+      throw new Error("chunk load failed");
+    });
+    const { indexFiles: indexWithoutCode } = await import("./indexFolder");
+    const [failed] = await indexWithoutCode([folderFile("offline.mcap")]);
+    expect(failed!.error).toBeDefined();
+
+    vi.resetModules();
+    vi.doMock("./summarizeMcap", () => ({ summarizeMcap: summarize }));
+    const [read] = await indexFiles([folderFile("offline.mcap")]);
+    expect(read).toMatchObject({ messages: 12 });
+    expect(read!.error).toBeUndefined();
+  });
+
   it("stops reading files once cancelled", async () => {
     const files = Array.from({ length: 10 }, (_, i) => folderFile(`${i}.mcap`));
     let read = 0;

@@ -15,6 +15,7 @@ import { TextMarkerBatches } from "./markers/TextMarkerBatches";
 import { missingTransformMessage, MISSING_TRANSFORM } from "./transforms";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
+import { isRecordingPlacement, recordLookup } from "../placement";
 import { Marker, MarkerAction, MarkerType } from "../ros";
 import { BaseSettings } from "../settings";
 import { makePose, Pose } from "../transforms";
@@ -175,6 +176,9 @@ export class TopicMarkers extends Renderable<MarkerTopicUserData> {
       last.labelScaleFactor === labelScaleFactor &&
       last.ros === this.renderer.ros
     ) {
+      if (isRecordingPlacement(this)) {
+        this.#recordInspected(currentTime, renderFrameId, fixedFrameId);
+      }
       return;
     }
 
@@ -232,6 +236,15 @@ export class TopicMarkers extends Renderable<MarkerTopicUserData> {
         const frameId = this.renderer.normalizeFrameId(marker.header.frame_id);
         const srcTime = marker.frame_locked ? currentTime : renderable.userData.messageTime;
         const transform = frameTransform(frameId, srcTime);
+        recordLookup(
+          renderable,
+          renderable.userData.pose,
+          renderFrameId,
+          fixedFrameId,
+          frameId,
+          currentTime,
+          srcTime,
+        );
         renderable.visible = transform !== false;
         if (transform === false) {
           missingTransform ??= missingTransformMessage(
@@ -279,6 +292,26 @@ export class TopicMarkers extends Renderable<MarkerTopicUserData> {
       labelScaleFactor,
       ros: this.renderer.ros,
     };
+  }
+
+  /** Repeats the lookup behind the inspected marker's last pose update, which is still drawn */
+  #recordInspected(currentTime: bigint, renderFrameId: string, fixedFrameId: string): void {
+    for (const ns of this.namespaces.values()) {
+      for (const renderable of ns.settings.visible ? ns.markersById.values() : []) {
+        if (isRecordingPlacement(renderable)) {
+          const { marker, messageTime, pose } = renderable.userData;
+          recordLookup(
+            renderable,
+            pose,
+            renderFrameId,
+            fixedFrameId,
+            this.renderer.normalizeFrameId(marker.header.frame_id),
+            currentTime,
+            marker.frame_locked ? currentTime : messageTime,
+          );
+        }
+      }
+    }
   }
 
   #addOrUpdateMarker(marker: Marker, receiveTime: bigint): void {

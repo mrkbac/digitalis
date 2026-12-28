@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import type { Mock } from "vitest";
 
 import { AppMenuProps } from "@digitalis/suite-base/components/AppBar/types";
-import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPalette";
+import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPaletteHost";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";

@@ -5,9 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import type { ChartData as AbstractChartData } from "chart.js";
-
-import type { ObjectData, ChartData } from "@digitalis/suite-base/components/Chart/types";
+import type { ChartData } from "@digitalis/suite-base/components/Chart/types";
 
 // alias types for convenience
 export type ChartDataset = ChartData["datasets"][0] & {
@@ -32,11 +30,5 @@ export type PlotViewport = {
   width: number; // px
   height: number; // px
   // and its axes
-  bounds: Bounds;
-};
-
-export type ProviderState = {
-  data: AbstractChartData<"scatter", ObjectData>;
-  // the bounds of the data contained in the `data` field
   bounds: Bounds;
 };

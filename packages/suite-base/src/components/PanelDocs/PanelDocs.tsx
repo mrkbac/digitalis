@@ -467,6 +467,8 @@ const useStyles = makeStyles()((theme) => ({
   steps: { margin: 0, paddingLeft: theme.spacing(2.5) },
   code: { fontFamily: customTypography.fontMonospace, fontSize: "0.9em" },
   kbd: {
+    // Firefox and Safari don't wrap between inline boxes without a space
+    display: "inline-block",
     fontFamily: customTypography.fontMonospace,
     fontSize: theme.typography.caption.fontSize,
     whiteSpace: "nowrap",

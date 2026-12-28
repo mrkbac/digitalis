@@ -175,6 +175,11 @@ export class FoxgloveGridRenderable extends Renderable<FoxgloveGridUserData> {
     return this.userData.foxgloveGrid;
   }
 
+  /** A corner of the grid */
+  public override partPose(): "origin" {
+    return "origin";
+  }
+
   #getRgbaFieldReaders(foxgloveGrid: Grid): RgbaFieldReaders {
     // Fresh per call: a missing field must read as zero, not reuse the previous grid's reader.
     const out: RgbaFieldReaders = {

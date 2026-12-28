@@ -13,9 +13,9 @@ import { useAsync } from "@digitalis/hooks";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 
-import { PREVIEW_FPS, PreviewFrame } from "./preview";
+import type { PreviewFrame } from "./preview";
 import { isCompressedImageSchema } from "./thumbnail";
-import { CatalogRecording } from "./types";
+import { CatalogRecording, PREVIEW_FPS } from "./types";
 
 const useStyles = makeStyles()((theme) => ({
   screen: {

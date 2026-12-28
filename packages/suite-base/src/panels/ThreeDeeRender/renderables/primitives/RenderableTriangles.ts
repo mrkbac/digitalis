@@ -231,6 +231,10 @@ export class RenderableTriangles extends RenderablePrimitive {
     this.clearErrors();
   }
 
+  public override partPose(): "origin" {
+    return "origin";
+  }
+
   public override update(
     topic: string | undefined,
     entity: SceneEntity | undefined,

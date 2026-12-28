@@ -55,7 +55,10 @@ export type ChangePanelLayoutPayload = {
 };
 export type SaveConfigsPayload = {
   configs: ConfigsPayload[];
-  /** A panel filling in its default config on mount: not a user edit, so not an undo step. */
+  /**
+   * A panel filling in values by itself, e.g. its default config on mount: not a user edit, so not
+   * an undo step, and the layout doesn't count as edited.
+   */
   fillsDefaults?: boolean;
 };
 

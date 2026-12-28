@@ -35,11 +35,50 @@ const CONSTRUCTORS = {
   [MarkerType.TRIANGLE_LIST]: RenderableTriangleList,
 };
 
+/** Unused renderables of one type, with the index of the last one released under each name */
+class FreeList {
+  #items: RenderableMarker[] = [];
+  #indexByName = new Map<string, number>();
+
+  public add(renderable: RenderableMarker): void {
+    this.#indexByName.set(renderable.name, this.#items.length);
+    this.#items.push(renderable);
+  }
+
+  /** Takes the one last used under `name`, else any */
+  public take(name: string): RenderableMarker | undefined {
+    const index = this.#indexByName.get(name) ?? this.#items.length - 1;
+    const taken = this.#items[index];
+    const last = this.#items.pop();
+    if (!taken || !last) {
+      return undefined;
+    }
+    if (this.#indexByName.get(taken.name) === index) {
+      this.#indexByName.delete(taken.name);
+    }
+    if (last !== taken) {
+      // Fill the hole
+      if (this.#indexByName.get(last.name) === this.#items.length) {
+        this.#indexByName.set(last.name, index);
+      }
+      this.#items[index] = last;
+    }
+    return taken;
+  }
+
+  public dispose(): void {
+    for (const renderable of this.#items) {
+      renderable.dispose();
+    }
+  }
+}
+
 /**
- * An object pool for RenderableMarker subclass objects.
+ * An object pool for RenderableMarker subclass objects. A marker that is deleted and added again
+ * gets its object back if it is still unused, so that it stays selected.
  */
 export class MarkerPool {
-  #renderablesByType = new Map<MarkerType, RenderableMarker[]>();
+  #renderablesByType = new Map<MarkerType, FreeList>();
 
   public constructor(private renderer: Renderer) {}
 
@@ -49,37 +88,32 @@ export class MarkerPool {
     marker: Marker,
     receiveTime: bigint | undefined,
   ): RenderableMarker {
-    const renderables = this.#renderablesByType.get(type);
-    if (renderables) {
-      const renderable = renderables.pop();
-      if (renderable) {
-        renderable.userData.settingsPath = ["topics", topic];
-        renderable.userData.settings = { visible: true, frameLocked: marker.frame_locked };
-        renderable.userData.topic = topic;
-        renderable.name = getMarkerId(topic, marker.ns, marker.id);
-        renderable.update(marker, receiveTime);
-        return renderable;
-      }
+    const name = getMarkerId(topic, marker.ns, marker.id);
+    const renderable = this.#renderablesByType.get(type)?.take(name);
+    if (renderable) {
+      renderable.userData.settingsPath = ["topics", topic];
+      renderable.userData.settings = { visible: true, frameLocked: marker.frame_locked };
+      renderable.userData.topic = topic;
+      renderable.name = name;
+      renderable.update(marker, receiveTime);
+      return renderable;
     }
-    const renderable = new CONSTRUCTORS[type](topic, marker, receiveTime, this.renderer);
-    return renderable;
+    return new CONSTRUCTORS[type](topic, marker, receiveTime, this.renderer);
   }
 
   public release(renderable: RenderableMarker): void {
     const type = renderable.userData.marker.type;
-    const renderables = this.#renderablesByType.get(type);
+    let renderables = this.#renderablesByType.get(type);
     if (!renderables) {
-      this.#renderablesByType.set(type, [renderable]);
-    } else {
-      renderables.push(renderable);
+      renderables = new FreeList();
+      this.#renderablesByType.set(type, renderables);
     }
+    renderables.add(renderable);
   }
 
   public dispose(): void {
     for (const renderables of this.#renderablesByType.values()) {
-      for (const renderable of renderables) {
-        renderable.dispose();
-      }
+      renderables.dispose();
     }
     this.#renderablesByType.clear();
   }

@@ -61,6 +61,35 @@ describe("computeSpectrum", () => {
     expect(spectrum.x[argMax(spectrum.y)]).toBeCloseTo(12, 0);
   });
 
+  it.each([255, 256, 257])("keeps the taller of two tones the tallest over %d samples", (n) => {
+    // 100 Hz, where the sample times are not exact in floating point
+    const xs = Array.from({ length: n }, (_, i) => i / 100);
+    const low = sine(xs, 6.25, 0.6);
+    const ys = sine(xs, 43.75, 1).map((y, i) => y + low[i]!);
+
+    const spectrum = computeSpectrum(Float64Array.from(xs), ys, 0, n)!;
+
+    const peak = argMax(spectrum.y);
+    expect(spectrum.x[peak]).toBeCloseTo(43.75, 0);
+    expect(spectrum.y[peak]).toBeGreaterThan(0.95);
+  });
+
+  it.each([0, 20])(
+    "keeps the height of a tone with millisecond time stamps, dropping 1 in %d",
+    (drop) => {
+      // 30 Hz, so the stamps are 33 or 34 ms apart
+      const samples = Array.from({ length: 1000 }, (_, i) => i).filter((i) => i % drop !== 7);
+      const xs = Float64Array.from(samples, (i) => Math.floor((i * 1000) / 30) / 1000);
+      const ys = Float64Array.from(samples, (i) => Math.sin((2 * Math.PI * 12 * i) / 30));
+
+      const spectrum = computeSpectrum(xs, ys, 0, xs.length)!;
+
+      const peak = argMax(spectrum.y);
+      expect(spectrum.x[peak]).toBeCloseTo(12, 0);
+      expect(spectrum.y[peak]).toBeGreaterThan(0.7);
+    },
+  );
+
   it("skips NaN rows and rows outside the range", () => {
     const xs = Float64Array.from({ length: 300 }, (_, i) => i / 100);
     const ys = sine([...xs], 4, 1);

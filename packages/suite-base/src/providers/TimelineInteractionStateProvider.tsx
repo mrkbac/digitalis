@@ -22,13 +22,27 @@ function createTimelineInteractionStateStore(): StoreApi<TimelineInteractionStat
     return {
       eventsAtHoverValue: {},
       focusedPanelId: undefined,
+      areEventsFocused: false,
       panelTimeRanges: new Map(),
       panelStepTopics: new Map(),
-      pinnedStepTopic: undefined,
+      panelStepMoments: new Map(),
+      pinnedStep: undefined,
       globalBounds: undefined,
 
       setFocusedPanel: (panelId) => {
-        set((store) => (store.focusedPanelId === panelId ? store : { focusedPanelId: panelId }));
+        set((store) =>
+          store.focusedPanelId === panelId && !store.areEventsFocused
+            ? store
+            : { focusedPanelId: panelId, areEventsFocused: false },
+        );
+      },
+
+      focusEvents: () => {
+        set({ areEventsFocused: true });
+      },
+
+      clearFocusedEvents: () => {
+        set({ areEventsFocused: false });
       },
 
       clearFocusedPanel: (panelId) => {
@@ -50,8 +64,23 @@ function createTimelineInteractionStateStore(): StoreApi<TimelineInteractionStat
         });
       },
 
-      setPinnedStepTopic: (topic) => {
-        set({ pinnedStepTopic: topic });
+      setPanelStepMoments: (panelId, moments) => {
+        set((store) => {
+          if (store.panelStepMoments.get(panelId) === moments) {
+            return store;
+          }
+          const panelStepMoments = new Map(store.panelStepMoments);
+          if (moments == undefined) {
+            panelStepMoments.delete(panelId);
+          } else {
+            panelStepMoments.set(panelId, moments);
+          }
+          return { panelStepMoments };
+        });
+      },
+
+      setPinnedStep: (step) => {
+        set({ pinnedStep: step });
       },
 
       setPanelTimeRange: (panelId, range) => {

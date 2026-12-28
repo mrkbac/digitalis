@@ -219,7 +219,9 @@ export class TopicArgIndex {
       const index = upperBound(column, time) - 1;
       const value = column.values[index];
       if (value != undefined && maxAge != undefined) {
-        const age = time.sec - column.secs[index]! + (time.nsec - column.nsecs[index]!) * 1e-9;
+        // Whole nanoseconds, divided once: an age equal to the limit must not round past it
+        const age =
+          ((time.sec - column.secs[index]!) * 1e9 + time.nsec - column.nsecs[index]!) / 1e9;
         // Also true for a NaN limit (an unset variable)
         if (!(age <= maxAge)) {
           return undefined;

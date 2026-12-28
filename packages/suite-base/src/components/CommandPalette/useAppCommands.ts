@@ -2,21 +2,27 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time, subtract, toSec } from "@foxglove/rostime";
-import { useCallback, useMemo } from "react";
+import { enqueueSnackbar } from "notistack";
+import { useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { pushAll } from "@digitalis/den/collection";
 import { useAsync } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { MessagePathStructureItem } from "@digitalis/message-path";
+import type { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
 import { useToggleColorScheme } from "@digitalis/suite-base/components/ColorSchemeThemeProvider";
 import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
+import { useExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
+import { useTrimStore } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import { useKeyboardShortcutsStore } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import {
   APP_SHORTCUTS,
   PLAYBACK_SHORTCUTS,
 } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { createEmptyLayout } from "@digitalis/suite-base/components/LayoutBrowser/emptyLayout";
 import { useLayoutTemplateCommands } from "@digitalis/suite-base/components/LayoutTemplates";
+import { useLiveRecordingsDialog } from "@digitalis/suite-base/components/LiveRecordingsDialog";
 import { useStructureItemsByPathStore } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore";
 import {
   MessagePipelineContext,
@@ -38,6 +44,7 @@ import {
   canRecordVideo,
   useRecordVideo,
 } from "@digitalis/suite-base/components/RecordVideo/useRecordVideo";
+import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import {
   LayoutState,
@@ -49,19 +56,28 @@ import { AddPanelPayload } from "@digitalis/suite-base/context/CurrentLayoutCont
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { TimelineInteractionStateContext } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
+import { useCheckForUpdates } from "@digitalis/suite-base/hooks/useCheckForUpdates";
+import type { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { useInstallPrompt } from "@digitalis/suite-base/hooks/useInstallPrompt";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
+import type { appSettings } from "@digitalis/suite-base/i18n/en/appSettings";
 import { DEFAULT_PLOT_PATH } from "@digitalis/suite-base/panels/Plot/constants";
 import { newRow } from "@digitalis/suite-base/panels/Watch/config";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import { PlayerPresence, Topic } from "@digitalis/suite-base/players/types";
-import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import {
+  Layout,
+  layoutIsShared,
+  personalLayoutCopy,
+} from "@digitalis/suite-base/services/ILayoutStorage";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -72,12 +88,37 @@ import {
   isPlainObject,
 } from "@digitalis/suite-base/util/layout";
 import { getPanelIds, setActivePanel } from "@digitalis/suite-base/util/layoutTree";
+import { getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { Command, RankedCommand, matchMessagePaths, parseSeekInput } from "./commands";
+import { contributedCommands } from "./contributedCommands";
 import { LAYOUT_SHORTCUTS } from "./layoutShortcuts";
+import { panelButtonCommands } from "./panelButtonCommands";
 
 const log = Logger.getLogger(__filename);
+
+export type Confirm = ReturnType<typeof useConfirm>[0];
+
+/** Where each setting is in the settings dialog, so it is found by its name. */
+const SETTINGS = [
+  { title: "colorScheme", tab: "general", keywords: ["theme", "dark", "light"] },
+  { title: "compactPanels", tab: "general", keywords: ["toolbar"] },
+  { title: "displayTimestampsIn", tab: "general", keywords: ["time zone", "timezone", "utc"] },
+  { title: "timestampFormat", tab: "general", keywords: ["time", "clock"] },
+  { title: "messageRate", tab: "general", keywords: ["refresh", "fps"] },
+  { title: "stepSize", tab: "general", keywords: ["seek"] },
+  { title: "liveHistory", tab: "general", keywords: ["record", "disk", "memory"] },
+  { title: "localResourceFolders", tab: "general", keywords: ["urdf", "mesh", "package"] },
+  { title: "agent", tab: "agent", keywords: ["ai", "model", "api key"] },
+  { title: "advanced", tab: "advanced", keywords: ["debug", "memory indicator", "sandbox"] },
+  { title: "tailscaleServer", tab: "advanced", keywords: ["tailscale"] },
+] as const satisfies readonly {
+  title: keyof typeof appSettings;
+  tab: AppSettingsTab;
+  keywords: readonly string[];
+}[];
 
 type TopicTarget = {
   panelType: string;
@@ -215,18 +256,55 @@ function catchErrors(action: () => Promise<unknown>): () => void {
   };
 }
 
+/** Same, for actions whose failure the user has to know about. */
+function showErrors(action: () => Promise<unknown>): () => void {
+  return () => {
+    action().catch((err: unknown) => {
+      log.error(err);
+      enqueueSnackbar(toError(err).message, { variant: "error" });
+    });
+  };
+}
+
+/**
+ * The panel that panel actions are for: the selected one, else the one a phone shows or the last
+ * one used, as for stepping by message. Undefined unless it is visible.
+ */
+function useCurrentPanelId(): string | undefined {
+  const { selectedPanelIds } = useSelectedPanels();
+  const shownPanelId = useShownPanelStore((state) => state.shownPanelId);
+  const focusedPanelId = useContext(TimelineInteractionStateContext)?.getState().focusedPanelId;
+  const layoutData = useCurrentLayoutSelector(selectLayout)?.data;
+  return useMemo(() => {
+    const panelId =
+      selectedPanelIds.length === 0 ? (shownPanelId ?? focusedPanelId) : selectedPanelIds[0];
+    return panelId != undefined &&
+      selectedPanelIds.length <= 1 &&
+      layoutData?.layout != undefined &&
+      getVisiblePanelIds(layoutData).includes(panelId)
+      ? panelId
+      : undefined;
+  }, [focusedPanelId, layoutData, selectedPanelIds, shownPanelId]);
+}
+
 /**
  * Builds the app's built-in commands from current state. Only commands that apply right now are
  * returned, e.g. playback commands need a loaded data source and panel commands need a layout.
  */
-export function useAppCommands(): {
+export function useAppCommands({ confirm }: { confirm: Confirm }): {
   commands: Command[];
   queryCommands: (query: string) => Command[];
 } {
   const { t } = useTranslation("commandPalette");
   const showShortcuts = useKeyboardShortcutsStore((state) => state.show);
   const toggleColorScheme = useToggleColorScheme();
+  const { t: tMenu } = useTranslation("appBar");
+  const { t: tSettings } = useTranslation("appSettings");
+  const { t: tButtons } = useTranslation("panelButtons");
   const showCompare = useShowCompareDialog();
+  const canExport = useExportSource() != undefined;
+  const checkForUpdates = useCheckForUpdates();
+  const installApp = useInstallPrompt();
   const { recentSources, selectRecent } = usePlayerSelection();
   const { dialogActions, sidebarActions, openPanelSettings } = useWorkspaceActions();
   const leftSidebarOpen = useWorkspaceStore(selectLeftSidebarOpen);
@@ -243,7 +321,8 @@ export function useAppCommands(): {
     swapPanel,
     closePanel,
   } = layoutActions;
-  const { selectedPanelIds, setSelectedPanelIds } = useSelectedPanels();
+  const { selectedPanelIds, setSelectedPanelIds, selectAllPanels } = useSelectedPanels();
+  const currentPanelId = useCurrentPanelId();
   const selectedLayout = useCurrentLayoutSelector(selectLayout);
   const panelCatalog = usePanelCatalog();
   const addPanel = useAddPanel();
@@ -270,6 +349,15 @@ export function useAppCommands(): {
       [...(await layoutManager.getLayouts())].sort((a, b) => a.name.localeCompare(b.name)),
     [layoutManager],
   );
+
+  // The panel's declared buttons load with its guide
+  const { value: panelButtons } = useAsync(async () => {
+    const info =
+      currentPanelId != undefined
+        ? panelCatalog.getPanelByType(getPanelTypeFromId(currentPanelId))
+        : undefined;
+    return (await info?.docs?.())?.default.buttons;
+  }, [currentPanelId, panelCatalog]);
 
   const commands = useMemo(() => {
     const list: Command[] = [];
@@ -299,6 +387,8 @@ export function useAppCommands(): {
       {
         id: "open.dialog",
         title: t("openDataSource"),
+        keywords: ["connect", "live", "robot", "url", "websocket"],
+        shortcut: shortcutLabel(APP_SHORTCUTS, "app.openConnection"),
         run: () => {
           dialogActions.dataSource.open("start");
         },
@@ -320,6 +410,34 @@ export function useAppCommands(): {
           })),
       });
     }
+    if (canExport) {
+      push(t("groupOpen"), {
+        id: "open.export",
+        title: tMenu("exportRecording"),
+        keywords: ["save", "download", "mcap", "trim"],
+        run: () => {
+          useTrimStore.getState().openExport();
+        },
+      });
+    }
+    push(
+      t("groupOpen"),
+      {
+        id: "open.live-recordings",
+        title: tMenu("liveRecordings"),
+        run: () => {
+          useLiveRecordingsDialog.getState().show();
+        },
+      },
+      {
+        id: "open.demo",
+        title: tMenu("exploreSampleData"),
+        keywords: ["demo", "example"],
+        run: () => {
+          dialogActions.dataSource.open("demo");
+        },
+      },
+    );
     push(t("groupOpen"), {
       id: "open.new-tab",
       title: t("newTab"),
@@ -330,6 +448,75 @@ export function useAppCommands(): {
     });
 
     // ---- Layout ----
+    /** As in the layout list: a changed personal layout is saved or reverted before duplicating. */
+    const currentLayoutCommands = (layout: Layout): Command[] => {
+      const isShared = layoutIsShared(layout);
+      const { id, name, working } = layout;
+      const canSave =
+        layout.syncInfo?.status !== "remotely-deleted" && (!isShared || layoutManager.isOnline);
+      return [
+        ...(isShared || working == undefined
+          ? [
+              {
+                id: "layout.duplicate",
+                title: t("duplicateLayout"),
+                keywords: ["copy"],
+                searchOnly: true,
+                run: showErrors(async () => {
+                  const copyName = `${name} copy`;
+                  const copy = isShared
+                    ? await layoutManager.makePersonalCopy({ id, name: copyName })
+                    : await layoutManager.saveNewLayout(personalLayoutCopy(layout, copyName));
+                  setSelectedLayoutId(copy.id);
+                }),
+              },
+            ]
+          : []),
+        ...(working != undefined && canSave
+          ? [
+              {
+                id: "layout.save",
+                title: t("saveLayoutChanges"),
+                searchOnly: true,
+                run: showErrors(async () => {
+                  if (
+                    isShared &&
+                    (await confirm({
+                      title: t("saveSharedLayoutTitle", { name }),
+                      prompt: t("saveSharedLayoutPrompt"),
+                      ok: t("saveSharedLayout"),
+                    })) !== "ok"
+                  ) {
+                    return;
+                  }
+                  await layoutManager.overwriteLayout({ id });
+                }),
+              },
+            ]
+          : []),
+        ...(working != undefined && layout.syncInfo?.status !== "remotely-deleted"
+          ? [
+              {
+                id: "layout.revert",
+                title: t("revertLayoutChanges"),
+                keywords: ["discard", "reset"],
+                searchOnly: true,
+                run: showErrors(async () => {
+                  const answer = await confirm({
+                    title: t("revertLayoutTitle", { name }),
+                    prompt: t("revertLayoutPrompt"),
+                    ok: t("revertLayout"),
+                    variant: "danger",
+                  });
+                  if (answer === "ok") {
+                    await layoutManager.revertLayout({ id });
+                  }
+                }),
+              },
+            ]
+          : []),
+      ];
+    };
     const layoutCommand = (layout: Layout): Command => ({
       id: `layout.switch.${layout.id}`,
       title: layout.name,
@@ -354,8 +541,19 @@ export function useAppCommands(): {
             .map(layoutCommand),
       },
       {
+        id: "layout.new",
+        title: t("newLayout", { ns: "layoutTemplates" }),
+        keywords: ["create", "empty"],
+        run: showErrors(async () => {
+          const layout = await layoutManager.saveNewLayout(createEmptyLayout(new Date()));
+          setSelectedLayoutId(layout.id);
+        }),
+      },
+      {
         id: "layout.browse",
         title: t("browseLayouts"),
+        // What the list offers for each layout
+        keywords: ["rename", "delete", "share", "favorite", "older versions", "restore"],
         run: () => {
           sidebarActions.left.selectItem("layouts");
         },
@@ -369,6 +567,10 @@ export function useAppCommands(): {
       // recents are shared.
       ...(loadedLayouts ?? []).map((layout) => ({ ...layoutCommand(layout), searchOnly: true })),
     );
+    const savedLayout = loadedLayouts?.find((layout) => layout.id === selectedLayout?.id);
+    if (savedLayout) {
+      push(t("groupLayout"), ...currentLayoutCommands(savedLayout));
+    }
     if (selectedLayout) {
       push(
         t("groupLayout"),
@@ -589,7 +791,40 @@ export function useAppCommands(): {
               }
             }),
           },
+          {
+            id: "panel.select-all",
+            title: t("selectAllPanels"),
+            shortcut: shortcutLabel(APP_SHORTCUTS, "app.selectAllPanels"),
+            searchOnly: true,
+            run: selectAllPanels,
+          },
         );
+      }
+    }
+
+    // ---- The current panel ----
+    if (currentPanelId != undefined) {
+      const { title } = panelLabel(currentPanelId);
+      const buttons = panelButtonCommands(currentPanelId, panelButtons ?? [], tButtons, () => {
+        // A click in a selected panel can deselect it, and the next command is for it too
+        if (selectedPanelIds.length > 0) {
+          setSelectedPanelIds(selectedPanelIds);
+        }
+      });
+      const buttonIds = new Set(buttons.map(({ id }) => id));
+      const actions = [
+        ...buttons,
+        ...contributedCommands(currentPanelId).filter(({ id }) => !buttonIds.has(id)),
+      ];
+      if (actions.length > 0) {
+        push(t("groupPanel"), {
+          id: "panel.actions",
+          title: t("panelActions", { panel: title }),
+          placeholder: t("panelActionsPlaceholder"),
+          children: () => actions,
+        });
+        // Also at the root, with the panel's name beside them
+        push(title, ...actions.map((command) => ({ ...command, searchOnly: true })));
       }
     }
 
@@ -795,6 +1030,26 @@ export function useAppCommands(): {
           dialogActions.preferences.open();
         },
       },
+      {
+        id: "view.extensions",
+        title: tMenu("extensions"),
+        keywords: ["plugins", "install"],
+        run: () => {
+          dialogActions.preferences.open("extensions");
+        },
+      },
+    );
+    push(
+      t("groupSettings"),
+      ...SETTINGS.map(({ title, tab, keywords }) => ({
+        id: `settings.${title}`,
+        title: tSettings(title),
+        keywords,
+        searchOnly: true,
+        run: () => {
+          dialogActions.preferences.open(tab);
+        },
+      })),
     );
 
     // ---- Help ----
@@ -833,11 +1088,36 @@ export function useAppCommands(): {
         run: showShortcuts,
       },
     );
+    if (checkForUpdates) {
+      push(t("groupHelp"), {
+        id: "help.checkForUpdates",
+        title: tMenu("checkForUpdates"),
+        keywords: ["upgrade", "version"],
+        run: checkForUpdates,
+      });
+    }
+    if (installApp) {
+      push(t("groupHelp"), { id: "help.installApp", title: tMenu("installApp"), run: installApp });
+    }
     pushAll(list, templateCommands);
+    pushAll(
+      list,
+      contributedCommands().map((command) => ({ ...command, searchOnly: true })),
+    );
     return list;
   }, [
     addPanel,
+    canExport,
+    checkForUpdates,
+    confirm,
+    currentPanelId,
+    installApp,
+    panelButtons,
+    selectAllPanels,
     showCompare,
+    tButtons,
+    tMenu,
+    tSettings,
     dialogActions,
     hasRange,
     exportLayout,

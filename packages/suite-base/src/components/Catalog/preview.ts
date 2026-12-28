@@ -6,12 +6,6 @@ import { loadDecompressHandlers } from "@digitalis/mcap-support";
 import { SampledFrame, sampleRecording } from "./sampleRecording";
 import { renderThumbnail } from "./thumbnail";
 
-/**
- * Slow enough to follow, fast enough to see motion. With a frame per 2 s of recording (see
- * sampleRecording) clips play at 12x real time.
- */
-export const PREVIEW_FPS = 6;
-
 export type PreviewFrame = {
   /** Seconds since the start of the recording. */
   offsetSec: number;

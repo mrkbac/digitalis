@@ -8,10 +8,16 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import {
+  TimelineInteractionStateStore,
+  useTimelineInteractionState,
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 
 import { stepSizeMs } from "./sharedHelpers";
+import { type StepSource, pinnableStep } from "./useStepTopic";
 
 const useStyles = makeStyles()((theme) => ({
   button: {
@@ -39,27 +45,57 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
+const selectSetPinned = (store: TimelineInteractionStateStore) => store.setPinnedStep;
+
 // Only loads when it opens: it stays out of the startup bundle
 const StepByMenuList = lazy(async () => ({
   default: (await import("./StepByMenuList")).StepByMenuList,
 }));
 
 type StepByMenuProps = {
-  /** The topic steps follow; undefined: they go by time */
-  topic: string | undefined;
-  isPinned: boolean;
+  /** What steps go by; without a topic or moments: by time */
+  source: StepSource;
   disabled: boolean;
 };
 
-/** Shows what the step buttons and arrow keys step by, and pins the topic they follow. */
-export function StepByMenu({ topic, isPinned, disabled }: StepByMenuProps): React.JSX.Element {
+/** Shows what the step buttons and arrow keys step by, and pins the topic or panel they follow. */
+export function StepByMenu({ source, disabled }: StepByMenuProps): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("playbackStep");
+  const { t: tCommands } = useTranslation("commandPalette");
   const [defaultStepSize] = useAppConfigurationValue<number>(AppSetting.DEFAULT_STEP_SIZE);
   const [anchorEl, setAnchorEl] = useState<HTMLElement>();
+  const setPinned = useTimelineInteractionState(selectSetPinned);
   const time = `${stepSizeMs(defaultStepSize)} ms`;
 
-  const title = topic == undefined ? t("byTime") : t(isPinned ? "byPinned" : "byTopic", { topic });
+  const { topic, moments, isPinned } = source;
+  const areEvents = moments?.kind === "events";
+  const changes = moments && (moments.label ?? t(areEvents ? "events" : "stateChanges"));
+  const title = areEvents
+    ? t(isPinned ? "byPinnedEvents" : "byEvents")
+    : changes != undefined
+      ? t(isPinned ? "byPinnedChanges" : "byChanges", { name: changes })
+      : topic != undefined
+        ? t(isPinned ? "byPinned" : "byTopic", { topic })
+        : t("byTime");
+
+  useContributeCommands(() => {
+    const step = pinnableStep(source);
+    const name = changes ?? topic;
+    return disabled || step == undefined || name == undefined
+      ? []
+      : [
+          {
+            id: "playback.step-by",
+            title: isPinned ? tCommands("stepByPanel") : tCommands("stepByTopic", { name }),
+            group: tCommands("groupPlayback"),
+            keywords: ["pin", "message"],
+            run: () => {
+              setPinned(isPinned ? undefined : step);
+            },
+          },
+        ];
+  });
 
   return (
     <>
@@ -76,7 +112,7 @@ export function StepByMenu({ topic, isPinned, disabled }: StepByMenuProps): Reac
       >
         {isPinned && <PushPinIcon color="primary" className={classes.pin} />}
         <span className={classes.label}>
-          {topic == undefined ? time : <TopicName name={topic} />}
+          {changes ?? (topic == undefined ? time : <TopicName name={topic} />)}
         </span>
         <ArrowDropDownIcon fontSize="small" />
       </ButtonBase>
@@ -84,8 +120,7 @@ export function StepByMenu({ topic, isPinned, disabled }: StepByMenuProps): Reac
         <Suspense>
           <StepByMenuList
             anchorEl={anchorEl}
-            topic={topic}
-            isPinned={isPinned}
+            source={source}
             onClose={() => {
               setAnchorEl(undefined);
             }}

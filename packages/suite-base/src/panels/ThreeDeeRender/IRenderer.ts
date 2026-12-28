@@ -48,7 +48,8 @@ export type RendererEvents = {
   /** Fired when the structure of the transform tree changes ie: new frame added/removed or frame assigned new parent */
   transformTreeUpdated: (renderer: Renderer) => void;
   settingsTreeChange: (renderer: Renderer) => void;
-  configChange: (renderer: Renderer) => void;
+  /** `isAutomatic`: the renderer picked the change itself, it's not a user edit */
+  configChange: (renderer: Renderer, options?: { isAutomatic?: boolean }) => void;
   schemaSubscriptionsChanged: (renderer: Renderer) => void;
   topicSubscriptionsChanged: (renderer: Renderer) => void;
   topicsChanged: (renderer: Renderer) => void;

@@ -45,7 +45,6 @@ const budgetBytes = (): number => liveHistorySettings.getState().diskMiB * MIB;
  * Skipping messages because the worker is behind is reported through `onBehind`, once per gap.
  */
 export class LiveRecorder {
-  #name: string;
   /** What the session is connected to; part of the file name and its MCAP metadata. */
   #source: { url: string; serverName?: string };
   #worker = new Worker(new URL("./liveRecorder.worker", import.meta.url));
@@ -59,11 +58,19 @@ export class LiveRecorder {
   #activeBytes = 0;
   /** Bumped per file, so sizes reported for a closed file are ignored. */
   #file = 0;
-  #started?: Promise<void>;
+  /** A file is being written, or on its way to be: started, and not finished yet. */
+  #open = false;
+  /**
+   * The last start or finish of a file. Later calls wait for it, so a file's messages reach the
+   * worker after it started and before it is finished, however long opening it takes.
+   */
+  #ready: Promise<void> = Promise.resolve();
   // Armed only while messages wait, so an idle connection doesn't wake up twice a second.
   #postTimer?: ReturnType<typeof setTimeout>;
   #evictTimer?: ReturnType<typeof setInterval>;
   #failed = false;
+  /** Settles on a failure: the worker is gone then and never answers the calls it still had. */
+  #failure = Promise.withResolvers<void>();
   /** Skipping messages until the backlog drains. */
   #behind = false;
   /** Set once stop() begins, so a late batch result can't start a new file. */
@@ -91,7 +98,6 @@ export class LiveRecorder {
   }) {
     this.#profile = profile ?? "";
     this.#source = source;
-    this.#name = this.#newName();
     this.#onError = onError;
     this.#onBehind = onBehind;
     this.#onHeldDeleted = onHeldDeleted;
@@ -136,11 +142,10 @@ export class LiveRecorder {
       }
       this.#behind = false;
     }
-    if (!this.#started) {
-      const name = this.#name;
-      this.#name = this.#newName(); // for the file after this one
-      this.#started = this.#call(async () => {
-        await this.#remote.start(name, this.#profile, this.#sourceMetadata());
+    if (!this.#open) {
+      this.#open = true;
+      this.#ready = this.#call(async () => {
+        await this.#remote.start(this.#newName(), this.#profile, this.#sourceMetadata());
       });
       this.#evictTimer = setInterval(() => void this.#enforceBudget(), EVICT_INTERVAL_MS);
       void this.#enforceBudget();
@@ -251,7 +256,7 @@ export class LiveRecorder {
     if (this.#stopped) {
       return;
     }
-    const open = this.#started != undefined;
+    const open = this.#open;
     if (!open && !forget) {
       return;
     }
@@ -262,12 +267,12 @@ export class LiveRecorder {
       this.#file++;
       this.#activeBytes = 0;
       this.#channelKeys.clear();
-      this.#started = undefined;
+      this.#open = false;
     }
     if (forget) {
       this.#startNs = undefined;
     }
-    await this.#call(async () => {
+    this.#ready = this.#finishFile(async () => {
       if (forget) {
         await this.#remote.forget();
         // Appends queued before it reported the old start
@@ -276,6 +281,7 @@ export class LiveRecorder {
         await this.#remote.stop();
       }
     });
+    await this.#ready;
     if (open) {
       await moveLiveRecordingsToFolder().catch(() => {});
       await this.#enforceBudget();
@@ -287,14 +293,16 @@ export class LiveRecorder {
     this.#stopped = true;
     clearTimeout(this.#postTimer);
     clearInterval(this.#evictTimer);
-    if (this.#started) {
+    if (this.#open) {
       this.#post();
-      await this.#call(async () => {
+      await this.#finishFile(async () => {
         await this.#remote.stop();
       });
       this.#activeBytes = 0;
       await moveLiveRecordingsToFolder().catch(() => {});
       await this.#enforceBudget();
+    } else {
+      await this.#ready; // the last file may still be finishing
     }
     this.#remote[Comlink.releaseProxy]();
     this.#worker.terminate();
@@ -331,7 +339,6 @@ export class LiveRecorder {
     this.#activeBytes = 0;
     this.#channelKeys.clear();
     const name = this.#newName();
-    this.#name = name;
     void this.#call(async () => {
       // Sent together, so the worker runs them back to back, before any later batch.
       const stopped = this.#remote.stop();
@@ -371,7 +378,7 @@ export class LiveRecorder {
    */
   async #query<T>(run: () => Promise<T>): Promise<T | undefined> {
     this.#post();
-    await this.#started;
+    await this.#ready;
     if (this.#failed || this.#stopped) {
       return undefined;
     }
@@ -385,7 +392,7 @@ export class LiveRecorder {
 
   /** Run worker calls in order; after the first failure, report it and drop the rest. */
   async #call(run: () => Promise<void>): Promise<void> {
-    await this.#started;
+    await this.#ready;
     if (this.#failed) {
       return;
     }
@@ -394,6 +401,11 @@ export class LiveRecorder {
     } catch (error) {
       this.#fail(error);
     }
+  }
+
+  /** A `#call` that finishes a file; also returns once recording failed. */
+  async #finishFile(run: () => Promise<void>): Promise<void> {
+    await Promise.race([this.#call(run), this.#failure.promise]);
   }
 
   /** Stop recording for good: report once, drop what is queued, end the worker (closes the file). */
@@ -407,6 +419,7 @@ export class LiveRecorder {
     clearTimeout(this.#postTimer);
     clearInterval(this.#evictTimer);
     this.#worker.terminate();
+    this.#failure.resolve();
     this.#onError(error);
   }
 }

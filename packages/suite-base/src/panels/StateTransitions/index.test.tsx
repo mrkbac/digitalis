@@ -25,6 +25,7 @@ import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageE
 
 import { chartToPng } from "./chartImage";
 import { useDecodedMessageRange } from "./hooks/useDecodedMessageRange";
+import { usePanelSettings } from "./hooks/usePanelSettings";
 import StateTransitionsPanelWithHoc from "./index";
 import { StateTransitionConfig } from "./types";
 
@@ -58,6 +59,9 @@ vi.mock(
   }),
 );
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange");
+vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateStepMoments", () => ({
+  useStateStepMoments: () => {},
+}));
 let mockCurrentTime = 0;
 let mockMatchesApproximate = false;
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsTime", () => ({
@@ -104,9 +108,7 @@ vi.mock("@digitalis/suite-base/components/PanelContextMenu", () => ({
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useChartScalesAndBounds", () => ({
   __esModule: true,
   default: () => ({
-    yScale: {},
-    xScale: {},
-    databounds: { x: { min: 0, max: 10 }, y: { min: 0, max: 1 } },
+    databounds: { min: 0, max: 10 },
     width: 800,
     sizeRef: vi.fn(),
     sizeElement: mockChartElement.current,
@@ -128,7 +130,11 @@ const mockGetPipeline = () => ({
   seekPlayback: mockSeekPlayback,
   playerState: { activeData: { startTime: { sec: 0, nsec: 0 } } },
 });
-const mockRenders = vi.hoisted(() => ({ toolbar: 0, chartClickHandlers: new Set<unknown>() }));
+const mockRenders = vi.hoisted(() => ({
+  toolbar: 0,
+  chartClickHandlers: new Set<unknown>(),
+  legendRows: new Set<unknown>(),
+}));
 vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
   default: ({ additionalIcons }: { additionalIcons: React.ReactNode }) => {
@@ -138,27 +144,24 @@ vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
 }));
 vi.mock("@digitalis/suite-base/components/TimeBasedChart", () => ({
   __esModule: true,
-  default: ({
-    annotations,
-    onClick,
-  }: {
-    annotations: unknown[];
-    onClick: (arg: unknown) => void;
-  }) => {
+  default: ({ annotations, onClick }: { annotations: unknown[]; onClick: (x: number) => void }) => {
     mockRenders.chartClickHandlers.add(onClick);
     return (
       <button
         data-testid="time-based-chart"
         data-annotation-count={annotations.length}
         onClick={() => {
-          onClick({ x: 1, y: 0 });
+          onClick(1);
         }}
       />
     );
   },
 }));
 vi.mock("@digitalis/suite-base/panels/StateTransitions/PathLegend", () => ({
-  PathLegend: () => <div data-testid="path-legend" />,
+  PathLegend: ({ rows }: { rows: object }) => {
+    mockRenders.legendRows.add(rows);
+    return <div data-testid="path-legend" />;
+  },
 }));
 vi.mock("@digitalis/suite-base/panels/StateTransitions/StateTransitions.style", () => ({
   useStateTransitionsStyles: () => ({ classes: { chartWrapper: "chartWrapper" } }),
@@ -186,6 +189,7 @@ describe("StateTransitions", () => {
     mockCurrentTime = 0;
     mockMatchesApproximate = false;
     mockContextMenu.getItems.clear();
+    mockRenders.legendRows.clear();
     mockUseDecodedMessageRange.mockReturnValue([{}]);
     mockUsePathSampleHistory.mockReturnValue({});
   });
@@ -325,6 +329,21 @@ describe("StateTransitions", () => {
     expect(screen.getByTestId("state-transitions-previous-match")).toBeEnabled();
     fireEvent.click(screen.getByTestId("state-transitions-next-match"));
     expect(mockSeekPlayback).toHaveBeenLastCalledWith({ sec: 5, nsec: 0 });
+  });
+
+  it("keeps the legend's rows and the settings while new data changes neither", () => {
+    const config = {
+      ...defaultConfig,
+      paths: [{ value: "/a.b", timestampMethod: "receiveTime" as const }],
+    };
+    const { rerender } = render(<StateTransitionsPanel config={config} saveConfig={vi.fn()} />);
+    mockUsePathSampleHistory.mockReturnValue({});
+    rerender(<StateTransitionsPanel config={config} saveConfig={vi.fn()} />);
+
+    expect(mockRenders.legendRows.size).toBe(1);
+    const pathStates = vi.mocked(usePanelSettings).mock.calls.map((args) => args[2]);
+    expect(pathStates.length).toBeGreaterThan(1);
+    expect(new Set(pathStates).size).toBe(1);
   });
 
   it("indicates when the match count and navigation are approximate", () => {

@@ -11,8 +11,15 @@ const docs: PanelDocs = {
       intro: "The command palette searches commands, topics, panels and layouts.",
       steps: [
         "Choose **Command palette…** in the app menu.",
-        "Type what you want to do, e.g. `add plot`.",
+        "Type what you want to do, e.g. `add plot` or `check for updates`.",
         "Pick a result.",
+      ],
+    },
+    {
+      title: "Use a panel's buttons and menu from the keyboard",
+      steps: [
+        "Select the panel.",
+        "Open the command palette and type the action, e.g. `zoom in` or `fullscreen`.",
       ],
     },
     {

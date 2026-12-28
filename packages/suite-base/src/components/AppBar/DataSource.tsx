@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
 import {
   MessagePipelineContext,
@@ -83,6 +84,7 @@ function remoteFileUrls(
 
 export function DataSource(): React.JSX.Element {
   const { t } = useTranslation("appBar");
+  const { t: tCommands } = useTranslation("commandPalette");
   const { classes } = useStyles();
 
   const playerName = useMessagePipeline(selectPlayerName);
@@ -105,6 +107,40 @@ export function DataSource(): React.JSX.Element {
     openOneOffPanel("SourceInfo", anchorRef.current ?? undefined);
   };
   const downloadUrls = remoteFileUrls(urlParameters);
+
+  useContributeCommands(() =>
+    playerPresence === PlayerPresence.NOT_PRESENT
+      ? []
+      : [
+          {
+            id: "source.info",
+            title: t("viewDataSourceInfo"),
+            group: tCommands("groupSource"),
+            keywords: ["recording", "topics", "statistics"],
+            run: openInfo,
+          },
+          ...downloadUrls.map((url) => ({
+            id: `source.download.${url}`,
+            title: t("downloadFile", { name: recordingName(url) }),
+            group: tCommands("groupSource"),
+            run: () => {
+              Object.assign(document.createElement("a"), {
+                href: url,
+                target: "_blank",
+                rel: "noreferrer",
+                download: "",
+              }).click();
+            },
+          })),
+          {
+            id: "source.close",
+            title: isLiveConnection ? t("disconnect") : t("closeDataSource"),
+            group: tCommands("groupSource"),
+            keywords: ["recording", "file"],
+            run: closeSource,
+          },
+        ],
+  );
 
   const initializing = playerPresence === PlayerPresence.INITIALIZING;
 

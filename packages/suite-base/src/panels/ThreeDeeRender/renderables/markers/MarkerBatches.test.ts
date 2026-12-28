@@ -532,6 +532,7 @@ describe("MarkerBatches", () => {
   });
 
   it("returns a deselected marker to its batch", () => {
+    renderer.sceneExtensions.get("foxglove.Grids")!.parent!.add(topic);
     topic.addMarkerMessage(marker(1, MarkerType.CUBE), 0n);
     topic.startFrame(0n, "map", "map");
     const cube = byId(1) as RenderableCube;

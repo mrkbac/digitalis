@@ -14,7 +14,7 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
     "Shows how the map is turned. Click for north up without tilt, drag to turn and tilt.",
   mapZoomToData: "Fits the map to all shown topics.",
   mapRecenter:
-    "Shown after you moved the map away from the followed topic: goes back and follows it again.",
+    "Goes back to the followed topic after you moved the map away, and follows it again.",
   mapMeasuringTools: "Opens the tools below. Shows the active one.",
   mapMeasureDistance:
     "Measures a path; close it on its first point to measure an area. Shows the length over terrain with 3D terrain.",
@@ -158,7 +158,7 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   stateTransitionsCopyImage: "Copies the chart with its series names to the clipboard as an image.",
   stateTransitionsSavePng: "Saves the chart with its series names as a PNG file.",
   threeDeeInspect:
-    "Turns on object inspection: shows the selected object's message and summarizes objects under the cursor.",
+    "Turns on object inspection: shows the selected object's message and placement, and summarizes objects under the cursor.",
   threeDeePerspective: "Switches between a perspective 3D camera and a top-down 2D camera.",
   threeDeeZoomToData:
     "Fits the camera to the shown topics, ignoring map tiles, grids, and frame axes.",

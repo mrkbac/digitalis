@@ -55,7 +55,12 @@ export type Layout = {
   /**
    * The working copy of this layout, if it has been edited since the last explicit save.
    */
-  working: LayoutBaseline | undefined;
+  working:
+    | (LayoutBaseline & {
+        /** The values in `data` that panels filled in themselves, see addFilledDefaults. */
+        filledDefaults?: LayoutData["configById"];
+      })
+    | undefined;
 
   /** Info about this layout from remote storage. */
   syncInfo: LayoutSyncInfo | undefined;

@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { readCachedPreview } from "./indexFolder";
-import { PREVIEW_FPS, PreviewFrame } from "./preview";
-import { CatalogRecording } from "./types";
+import type { PreviewFrame } from "./preview";
+import { CatalogRecording, PREVIEW_FPS } from "./types";
 
 const useStyles = makeStyles()((theme) => ({
   root: {

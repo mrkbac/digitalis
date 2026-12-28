@@ -143,7 +143,7 @@ test("panning pauses following until Re-center is clicked", { tag: "@smoke" }, a
   await openMap(page);
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expectCentered(page);
-  await expect(recenter(page)).toBeHidden();
+  await expect(recenter(page)).toBeDisabled();
 
   // When the map is dragged down
   const { x, y } = await middle(page);
@@ -155,7 +155,7 @@ test("panning pauses following until Re-center is clicked", { tag: "@smoke" }, a
   await page.mouse.up();
 
   // Then it stays there while the robot drives on
-  await expect(recenter(page)).toBeVisible();
+  await expect(recenter(page)).toBeEnabled();
   const before = await markers(page);
   await page.waitForTimeout(1000);
   const after = await markers(page);
@@ -166,7 +166,7 @@ test("panning pauses following until Re-center is clicked", { tag: "@smoke" }, a
 
   // And the button goes back to the robot and follows it again
   await recenter(page).click();
-  await expect(recenter(page)).toBeHidden();
+  await expect(recenter(page)).toBeDisabled();
   await expectCentered(page);
   await page.waitForTimeout(500);
   await expectCentered(page);
@@ -189,7 +189,7 @@ test("zooming keeps following around the robot", { tag: "@regression" }, async (
 
   // Then the robot stays in the middle
   await expectCentered(page);
-  await expect(recenter(page)).toBeHidden();
+  await expect(recenter(page)).toBeDisabled();
 });
 
 test.describe("on a phone", () => {
@@ -229,7 +229,7 @@ test.describe("on a phone", () => {
 
     // Then the map is zoomed in and still follows
     await page.waitForTimeout(500);
-    await expect(recenter(page)).toBeHidden();
+    await expect(recenter(page)).toBeDisabled();
     await expectCentered(page);
 
     const zoomed = await markers(page);
@@ -248,13 +248,13 @@ test.describe("on a phone", () => {
     await touch(cdp, "End", []);
 
     // Then the map stays where the finger left it
-    await expect(recenter(page)).toBeVisible();
+    await expect(recenter(page)).toBeEnabled();
     await page.waitForTimeout(700);
     expect((await markers(page)).robot!.y).toBeGreaterThan(100);
 
     // And the button follows the robot again
     await recenter(page).tap();
     await expectCentered(page);
-    await expect(recenter(page)).toBeHidden();
+    await expect(recenter(page)).toBeDisabled();
   });
 });

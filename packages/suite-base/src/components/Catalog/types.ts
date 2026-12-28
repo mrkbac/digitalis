@@ -5,6 +5,12 @@ import { Time } from "@foxglove/rostime";
 import type { PreviewFrame } from "./preview";
 
 /**
+ * Slow enough to follow, fast enough to see motion. With a frame per 2 s of recording (see
+ * sampleRecording) clips play at 12x real time.
+ */
+export const PREVIEW_FPS = 6;
+
+/**
  * How to open a catalog entry. A local folder scan produces "local-file" entries; a catalog URL
  * produces the remote types.
  */

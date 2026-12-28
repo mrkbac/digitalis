@@ -52,6 +52,7 @@ import {
 } from "../SceneExtension";
 import { SettingsTreeEntry } from "../SettingsManager";
 import { JOINT_STATES_DATATYPES } from "../foxglove";
+import { recordLookup } from "../placement";
 import {
   ColorRGBA,
   JointState,
@@ -532,6 +533,17 @@ export class Urdfs extends SceneExtension<UrdfRenderable> {
       currentTime,
       currentTime,
     );
+    if (linkSettings?.visible !== false) {
+      recordLookup(
+        part.object,
+        srcPose,
+        renderFrameId,
+        fixedFrameId,
+        srcFrameId,
+        currentTime,
+        currentTime,
+      );
+    }
     part.object.visible = applied != undefined;
     if (!applied) {
       return srcFrameId;
@@ -1200,6 +1212,13 @@ export class Urdfs extends SceneExtension<UrdfRenderable> {
     this.#syncAxes(renderable);
     // The joints and links sections list what was just loaded
     this.updateSettingsTree();
+  }
+
+  /** Whether a loaded robot has a joint whose child link is `frameId` */
+  public hasJointTo(frameId: string): boolean {
+    return Array.from(this.#transformsByInstanceId.values()).some((transforms) =>
+      transforms.some(({ child }) => child === frameId),
+    );
   }
 
   #loadFrames(instanceId: string, frames: string[]): void {

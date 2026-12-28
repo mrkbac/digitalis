@@ -127,7 +127,14 @@ const useStyles = makeStyles()((theme) => ({
     pointerEvents: "none",
     "&[hidden]": { display: "none" },
   },
+  // A long topic name gives way to the times after it
+  topic: {
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
   timestamp: {
+    flexShrink: 0,
     fontFamily: fontMonospace,
     opacity: 0.8,
   },
@@ -163,6 +170,7 @@ type TileProps = {
   renderer: GridRenderer;
   showLabels: boolean;
   showTimestamps: boolean;
+  showTimeDifferences: boolean;
   maximized: boolean;
   onToggleMaximize: (topic: string) => void;
   /** Called on any press, so the context menu knows which tile it is for. */
@@ -174,6 +182,7 @@ export function Tile({
   renderer,
   showLabels,
   showTimestamps,
+  showTimeDifferences,
   maximized,
   onToggleMaximize,
   onPress,
@@ -182,6 +191,7 @@ export function Tile({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tileElementRef = useRef<HTMLDivElement>(null);
   const timestampRef = useRef<HTMLSpanElement>(null);
+  const timeDifferenceRef = useRef<HTMLSpanElement>(null);
   const statusRef = useRef<HTMLDivElement>(null);
   const tileRef = useRef(tile);
   tileRef.current = tile;
@@ -189,11 +199,12 @@ export function Tile({
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const timestamp = timestampRef.current;
+    const timeDifference = timeDifferenceRef.current;
     const status = statusRef.current;
-    if (!canvas || !timestamp || !status) {
+    if (!canvas || !timestamp || !timeDifference || !status) {
       return;
     }
-    renderer.attach(tile.topic, { canvas, timestamp, status }, tileRef.current);
+    renderer.attach(tile.topic, { canvas, timestamp, timeDifference, status }, tileRef.current);
     return () => {
       renderer.detach(tile.topic);
     };
@@ -308,9 +319,13 @@ export function Tile({
     >
       <canvas ref={canvasRef} className={classes.canvas} />
       <div ref={statusRef} className={classes.status} />
-      <div className={classes.label} hidden={!showLabels && !showTimestamps}>
-        {showLabels && <TopicName name={tile.topic} onDark />}
+      <div
+        className={classes.label}
+        hidden={!showLabels && !showTimestamps && !showTimeDifferences}
+      >
+        {showLabels && <TopicName name={tile.topic} onDark className={classes.topic} />}
         <span ref={timestampRef} className={classes.timestamp} hidden={!showTimestamps} />
+        <span ref={timeDifferenceRef} className={classes.timestamp} hidden={!showTimeDifferences} />
       </div>
     </div>
   );
@@ -331,7 +346,9 @@ export function CameraGrid({
   const [topics, setTopics] = useState<Immutable<Topic[]>>();
   const [maximizedTopic, setMaximizedTopic] = useState<string>();
   const [aspectVersion, bumpAspectVersion] = useReducer((n: number) => n + 1, 0);
-  const [renderer] = useState(() => new GridRenderer(bumpAspectVersion, t("waitingForImages")));
+  const [renderer] = useState(
+    () => new GridRenderer(bumpAspectVersion, t("waitingForImages"), t("timeReference")),
+  );
 
   const imageTopics = useMemo(() => imageTopicNames(topics), [topics]);
   // "Add all" skips raw images: they can saturate the connection. They can still be added one by one.
@@ -493,6 +510,12 @@ export function CameraGrid({
     context.unstable_setStepTopic?.(stepTopic);
   }, [context, stepTopic]);
 
+  // One camera shown alone has nothing to compare to: the hidden ones keep an old image
+  const showTimeDifferences = config.showTimeDifferences && shownTiles.length > 1;
+  useEffect(() => {
+    renderer.setTimeReference(showTimeDifferences ? stepTopic : undefined);
+  }, [renderer, showTimeDifferences, stepTopic]);
+
   const imageMenuItems = useCallback(
     (topic: string | undefined): PanelMenuItem[] => {
       const disabled = topic == undefined || renderer.aspect(topic) == undefined;
@@ -583,6 +606,7 @@ export function CameraGrid({
             renderer={renderer}
             showLabels={config.showLabels}
             showTimestamps={config.showTimestamps}
+            showTimeDifferences={showTimeDifferences}
             maximized={maximizedTile != undefined}
             onToggleMaximize={toggleMaximize}
             onPress={setPressedTopic}

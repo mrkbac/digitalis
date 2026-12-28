@@ -149,6 +149,89 @@ describe("LiveRecordingFiles", () => {
     expect(pages).toBeGreaterThan(5);
   });
 
+  it.each([1, 4 * 1024 * 1024])(
+    "reads messages received at the same time on both sides of a file change (%i byte pages)",
+    async (pageBytes) => {
+      const parts = [
+        await record([0, 1, 1].map((sec, i) => ({ topic: "/a", sec, value: { v: i } }))),
+        await record([1, 1, 1].map((sec, i) => ({ topic: "/a", sec, value: { v: 10 + i } }))),
+        await record([1, 2].map((sec, i) => ({ topic: "/a", sec, value: { v: 20 + i } }))),
+      ];
+      const files = new LiveRecordingFiles(
+        async (file) => await finished(parts[Number(file.name)]!.buffer),
+      );
+      files.files.push(
+        { name: "0", startNs: 0n },
+        { name: "1", startNs: SEC },
+        { name: "2", startNs: SEC },
+      );
+
+      const values: unknown[] = [];
+      let next;
+      do {
+        const page = await files.read(0n, 10n * SEC, ["/a"], pageBytes, next);
+        values.push(...page.messages.map((msg) => (msg.message as { v: unknown }).v));
+        next = page.next;
+      } while (next);
+
+      expect(values).toEqual([0, 1, 2, 10, 11, 12, 20, 21]);
+    },
+  );
+
+  it("reads on in the next file when the one a page ended in was evicted", async () => {
+    const parts = [
+      await record([0, 1].map((sec, i) => ({ topic: "/a", sec, value: { v: i } }))),
+      await record([1, 1].map((sec, i) => ({ topic: "/a", sec, value: { v: 10 + i } }))),
+      await record([1, 2].map((sec, i) => ({ topic: "/a", sec, value: { v: 20 + i } }))),
+    ];
+    const files = new LiveRecordingFiles(
+      async (file) => await finished(parts[Number(file.name)]!.buffer),
+    );
+    files.files.push(
+      { name: "0", startNs: 0n },
+      { name: "1", startNs: SEC },
+      { name: "2", startNs: SEC },
+    );
+
+    // Given a page that ended in the second file, evicted while the older first one stays
+    let page = await files.read(0n, 10n * SEC, ["/a"], 1);
+    while (page.next?.file !== "1" || page.messages.length === 0) {
+      page = await files.read(0n, 10n * SEC, ["/a"], 1, page.next);
+    }
+    await files.drop(["1"]);
+    const rest = await files.read(0n, 10n * SEC, ["/a"], 1e6, page.next);
+
+    // Then only the third file is left to read, from its start
+    expect(rest.messages.map((msg) => (msg.message as { v: unknown }).v)).toEqual([20, 21]);
+  });
+
+  it.each([
+    { where: "one file", split: 3 },
+    { where: "two files", split: 2 },
+  ])("backfills transform frames received at the same time, from $where", async ({ split }) => {
+    // Given three messages at 1 s, the first with an older pose of frame "b"
+    const tf = (...frames: [string, number][]) => ({
+      topic: "/tf",
+      sec: 1,
+      value: { transforms: frames.map(([frame, pose]) => ({ child_frame_id: frame, pose })) },
+    });
+    const messages = [tf(["a", 1], ["b", 1]), tf(["c", 1]), tf(["b", 2])];
+    const parts = [await record(messages.slice(0, split)), await record(messages.slice(split))];
+    const files = new LiveRecordingFiles(
+      async (file) => await finished(parts[Number(file.name)]!.buffer),
+    );
+    files.files.push(
+      { name: "0", startNs: SEC },
+      { name: "1", startNs: split < 3 ? SEC : undefined },
+    );
+
+    // When seeking to 1 s, knowing all frames
+    const state = await files.backfill(SEC, ["/tf"], { "/tf": ["a", "b", "c"] });
+
+    // Then each message comes once, as received, so the newest pose of "b" is applied last
+    expect(state.map((msg) => msg.message)).toEqual(messages.map((msg) => msg.value));
+  });
+
   it("reads a file while it is being written, after writing its open chunk", async () => {
     const recording = await record([{ topic: "/a", sec: 1, value: { v: 1 } }], { end: false });
     const ends: bigint[] = [];

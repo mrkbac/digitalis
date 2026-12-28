@@ -80,6 +80,7 @@ import {
   normalizeTFMessage,
   normalizeTransformStamped,
 } from "./normalizeMessages";
+import { PlacementRecording, recordPlacement } from "./placement";
 import { CameraStateSettings } from "./renderables/CameraStateSettings";
 import { ImageMode } from "./renderables/ImageMode/ImageMode";
 import { MeasurementTool } from "./renderables/MeasurementTool";
@@ -335,6 +336,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #selectionBackdropScene: THREE.Scene;
   #selectionBackdrop: ScreenOverlay;
   #selectedRenderable: PickedRenderable | undefined;
+  /** The selected renderable was removed or shows something else; see #followSelection */
+  #selectionLost = false;
+  #placementRecording: PlacementRecording | undefined;
   public colorScheme: "dark" | "light" = "light";
   public modelCache: ModelCache;
 
@@ -606,7 +610,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
         return;
       }
       if (!device) {
-        this.#reportGpuError(new Error(i18next.t("threeDee:webGpuRequired")));
+        this.#reportGpuError(
+          new Error(
+            i18next.t(
+              this.interfaceMode === "image"
+                ? "threeDee:webGpuRequiredForImages"
+                : "threeDee:webGpuRequired",
+            ),
+          ),
+        );
         return;
       }
       // The renderer copied its parameters; hand it the shared device before it creates its own
@@ -971,6 +983,29 @@ export class Renderer extends EventEmitter<RendererEvents> {
     return this.#staticTransformCache.has(frameId);
   }
 
+  /**
+   * Whether a sample's age doesn't matter: it is the frame's static transform (the frame may have
+   * others), or a joint of a robot model, which is added without a time
+   */
+  public isStaticSample(
+    frameId: string,
+    parentFrameId: string,
+    time: bigint,
+    sample: Transform,
+  ): boolean {
+    const cached = this.#staticTransformCache.get(frameId);
+    if (cached?.parentFrameId === parentFrameId) {
+      const { translation: t, rotation: q } = cached;
+      tempTransform.setPositionRotation([t.x, t.y, t.z], [q.x, q.y, q.z, q.w]);
+      return (
+        vec3.equals(tempTransform.position(), sample.position()) &&
+        quat.equals(tempTransform.rotation(), sample.rotation())
+      );
+    }
+    const urdfs = this.sceneExtensions.get(Urdfs.extensionId);
+    return time === 0n && urdfs instanceof Urdfs && urdfs.hasJointTo(frameId);
+  }
+
   #reapplyStaticTransforms(): void {
     const cache = this.#staticTransformCache;
     this.#batchTransformTreeUpdates(() => {
@@ -1026,11 +1061,98 @@ export class Renderer extends EventEmitter<RendererEvents> {
       }
       extension.removeAllRenderables({ keepVideo });
     }
-    // A selection whose renderable was just removed would keep the scene dimmed with nothing lit
-    if (this.#selectedRenderable && !this.#isInScene(this.#selectedRenderable.renderable)) {
-      this.setSelectedRenderable(undefined);
-    }
+    // Before the removed objects are used again
+    this.#followSelection();
     this.queueAnimationFrame();
+  }
+
+  /**
+   * Seeks and updates replace renderables. Selects the one that now shows what was selected, or
+   * keeps looking in later frames. Call it before drawing: a lost selection must not dim the scene.
+   */
+  #followSelection(): void {
+    const selection = this.#selectedRenderable;
+    if (!selection) {
+      return;
+    }
+    const { renderable, name = renderable.name } = selection;
+    if (!this.#selectionLost) {
+      if (renderable.name === name && this.#isInScene(renderable)) {
+        return;
+      }
+      deselectObject(renderable);
+      this.#selectionLost = true;
+      if (!renderable.hasOwnName) {
+        this.#selectedRenderable = undefined;
+        this.emit("selectedRenderable", undefined, this);
+        return;
+      }
+    }
+    const found = this.#findRenderable(name, renderable);
+    if (!found) {
+      return;
+    }
+    this.#selectionLost = false;
+    this.#selectedRenderable = {
+      renderable: found,
+      instanceIndex: selection.instanceIndex,
+      object: isWithin(selection.object, found) ? selection.object : found,
+      name,
+    };
+    selectObject(found);
+    this.emit("selectedRenderable", this.#selectedRenderable, this);
+    this.queueAnimationFrame();
+  }
+
+  /** The only pickable renderable called `name` of the same kind as `like`, if there is just one */
+  #findRenderable(name: string, like: Renderable): Renderable | undefined {
+    const matches: Renderable[] = [];
+    const visit = (object: THREE.Object3D) => {
+      if ((object as Partial<Renderable>).pickable === true) {
+        // Picks report the highest pickable object, never one within it
+        if (object.name === name && object.constructor === like.constructor) {
+          matches.push(object as Renderable);
+        }
+        return;
+      }
+      for (const child of object.children) {
+        visit(child);
+      }
+    };
+    visit(this.#scene);
+    return name !== "" && matches.length === 1 ? matches[0] : undefined;
+  }
+
+  /** What is selected, wherever it is shown now */
+  public getSelectedRenderable(): PickedRenderable | undefined {
+    return this.#selectedRenderable;
+  }
+
+  /**
+   * Puts what the selected renderable draws now on the selection's layer: images and models add
+   * their meshes later. False if there is nothing to light, so that the scene isn't dimmed then.
+   */
+  #lightSelection(): boolean {
+    const renderable = this.#selectedRenderable?.renderable;
+    if (!renderable || this.#selectionLost) {
+      return false;
+    }
+    for (let node: THREE.Object3D | null = renderable; node; node = node.parent) {
+      if (!node.visible) {
+        return false;
+      }
+    }
+    const parts: THREE.Object3D[] = [];
+    renderable.traverseVisible((node) => {
+      if (node !== renderable && (node.children.length === 0 || "geometry" in node)) {
+        parts.push(node);
+      }
+    });
+    if (parts.length === 0) {
+      return false;
+    }
+    selectObject(renderable);
+    return true;
   }
 
   #isInScene(object: THREE.Object3D): boolean {
@@ -1059,9 +1181,12 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#scene.add(extension);
   }
 
-  public updateConfig(updateHandler: (draft: RendererConfig) => void): void {
+  public updateConfig(
+    updateHandler: (draft: RendererConfig) => void,
+    options?: { isAutomatic?: boolean },
+  ): void {
     this.config = produce(this.config, updateHandler);
-    this.emit("configChange", this);
+    this.emit("configChange", this, options);
   }
 
   #addTransformSubscriptions(): void {
@@ -1528,6 +1653,18 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.queueAnimationFrame();
   }
 
+  /**
+   * Records how `objects` are placed from the next frame on, for tracePlacement; none stops it.
+   * Their ancestors are included: some objects are placed by a parent.
+   */
+  public inspectPlacement(...objects: THREE.Object3D[]): void {
+    this.#placementRecording?.stop();
+    this.#placementRecording = objects.length > 0 ? recordPlacement(...objects) : undefined;
+    if (objects.length > 0) {
+      this.queueAnimationFrame();
+    }
+  }
+
   public setSelectedRenderable(selection: PickedRenderable | undefined): void {
     if (this.#selectedRenderable === selection) {
       return;
@@ -1541,6 +1678,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
 
     this.#selectedRenderable = selection;
+    this.#selectionLost = false;
 
     if (selection) {
       // Select the newly selected renderable
@@ -2006,9 +2144,12 @@ export class Renderer extends EventEmitter<RendererEvents> {
         : CoordinateFrame.FALLBACK_FRAME_ID;
     const fixedFrameId = this.fixedFrameId ?? CoordinateFrame.FALLBACK_FRAME_ID;
 
+    this.#placementRecording?.clear();
     for (const sceneExtension of this.sceneExtensions.values()) {
       sceneExtension.startFrame(currentTime, renderFrameId, fixedFrameId);
     }
+
+    this.#followSelection();
 
     if (draw) {
       // Only the draw's own cost shrinks with the resolution, not the scene updates before it
@@ -2053,7 +2194,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.pointRaster.prepare(camera);
     this.gl.render(this.#scene, camera);
 
-    if (this.#selectedRenderable) {
+    if (this.#lightSelection()) {
       this.gl.render(this.#selectionBackdropScene, camera);
       this.gl.clearDepth();
       camera.layers.set(LAYER_SELECTED);
@@ -2430,7 +2571,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     // The pick is drawn now (only its readback is awaited) and the camera or canvas can change
     // before it arrives: take the ray and camera pose the pick was drawn with
     // A selected object is on a layer picks don't draw
-    const selected = this.#selectedRenderable?.renderable;
+    const selected = this.#selectionLost ? undefined : this.#selectedRenderable?.renderable;
     if (selected) {
       deselectObject(selected);
     }
@@ -2514,7 +2655,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       return undefined;
     }
     const instanceIndex = renderable.pickableInstances ? hit.instanceIndex : undefined;
-    return { renderable, instanceIndex };
+    return { renderable, instanceIndex, object: pickedObject, name: renderable.name };
   }
 
   #updateFrameErrors(): void {
@@ -2623,6 +2764,14 @@ function queueMessage(
       subscription.queue.push(messageEvent);
     }
   }
+}
+
+function isWithin(object: THREE.Object3D | undefined, ancestor: THREE.Object3D): boolean {
+  let node: THREE.Object3D | null | undefined = object;
+  while (node && node !== ancestor) {
+    node = node.parent;
+  }
+  return node === ancestor;
 }
 
 function selectObject(object: THREE.Object3D) {

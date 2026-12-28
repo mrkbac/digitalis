@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import { Button, Chip, alpha } from "@mui/material";
+import { Chip, alpha } from "@mui/material";
 import type { FeatureCollection } from "geojson";
 import * as _ from "lodash-es";
 import {
@@ -40,7 +40,6 @@ import { MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@digitalis/suite-base/components/OverlayToolbar";
-import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
 import {
@@ -64,13 +63,14 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
 import { FollowCamera } from "./FollowCamera";
 import { type MapExportSource, MapToolbar } from "./MapToolbar";
-import { MAP_BUTTONS } from "./buttons";
 import { sampleAt, speedUnitLabel, speedValues, valueRange } from "./colorBy";
 import {
   applySettingsAction,
+  AUTOMATIC_MOVE_EVENT,
   buildSettingsTree,
   Config,
   DEFAULT_POINT_SIZE,
+  isAutomaticMove,
   isTopicShown,
   normalizeConfig,
   shouldSaveView,
@@ -349,11 +349,6 @@ const useStyles = makeStyles()((theme) => ({
   },
   // MapLibre adds `.maplibregl-map { position: relative }`, so size explicitly.
   map: { width: "100%", height: "100%" },
-  recenter: {
-    flexShrink: 0,
-    pointerEvents: "auto",
-    "@media (pointer: coarse)": { minHeight: 40 },
-  },
   legends: {
     minHeight: 0,
     overflowY: "auto",
@@ -434,24 +429,6 @@ function ColorLegends(props: {
         </div>
       ))}
     </div>
-  );
-}
-
-/** Shown while following is paused; labeled, so that it explains why the map stopped moving. */
-function RecenterButton({ onClick }: { onClick: () => void }): React.JSX.Element {
-  const { classes } = useStyles();
-  const title = usePanelButtonTitle(MAP_BUTTONS.recenter);
-  const Icon = MAP_BUTTONS.recenter.icon;
-  return (
-    <Button
-      variant="contained"
-      size="small"
-      startIcon={<Icon />}
-      className={classes.recenter}
-      onClick={onClick}
-    >
-      {title}
-    </Button>
   );
 }
 
@@ -707,13 +684,14 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   ]);
 
   useEffect(() => {
-    // Drop the Leaflet-era fields once the config has been migrated.
+    // Drop the fields of earlier versions once the config has been migrated.
     context.saveState({
       ...config,
       ...viewRef.current,
       layer: undefined,
       customTileUrl: undefined,
       maxNativeZoom: undefined,
+      showCoordinates: undefined,
     });
   }, [context, config]);
 
@@ -1442,7 +1420,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         pitch: instance.getPitch(),
       };
       if (shouldSaveView(event, configRef.current)) {
-        context.saveState(viewRef.current);
+        const { saveState, unstable_saveDefaults: saveDefaults = saveState } = context;
+        (isAutomaticMove(event) ? saveDefaults : saveState)(viewRef.current);
       }
     });
 
@@ -1451,7 +1430,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     // observer (disabled via trackResize), so the map follows a panel drag every frame.
     const Observer = container.ownerDocument.defaultView?.ResizeObserver ?? ResizeObserver;
     const observer = new Observer(() => {
-      instance.resize().redraw();
+      instance.resize(AUTOMATIC_MOVE_EVENT).redraw();
     });
     observer.observe(container);
     const follow = new FollowCamera(instance, {
@@ -1927,7 +1906,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   }, [currentRef, shownFilesRef, visibleTracksRef]);
 
   const fitTo = useCallback(
-    (bounds: LngLatBounds, duration: number) => {
+    (bounds: LngLatBounds, duration: number, eventData?: object) => {
       // Fit as if looking straight down, then keep the user's tilt: fitting at a steep pitch
       // zooms in far too much.
       const camera = map?.cameraForBounds(bounds, {
@@ -1937,17 +1916,17 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         pitch: 0,
       });
       if (camera) {
-        map?.easeTo({ ...camera, pitch: map.getPitch(), duration });
+        map?.easeTo({ ...camera, pitch: map.getPitch(), duration }, eventData);
       }
     },
     [map],
   );
 
   const fitToData = useCallback(
-    (duration = 600) => {
+    (duration = 600, eventData?: object) => {
       const bounds = dataBounds();
       if (bounds) {
-        fitTo(bounds, duration);
+        fitTo(bounds, duration, eventData);
       }
     },
     [dataBounds, fitTo],
@@ -2021,7 +2000,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     }
     const timer = setTimeout(() => {
       if (!didInitialFitRef.current) {
-        fitToData(0);
+        fitToData(0, AUTOMATIC_MOVE_EVENT);
       }
     }, 150);
     return () => {
@@ -2347,23 +2326,21 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           <MapToolbar
             map={map}
             units={config.units}
-            showCoordinates={config.showCoordinates}
+            showCoordinates={config.showCursorCoordinates}
             setMeasureData={setMeasureData}
             measuringRef={measuringRef}
             exportSource={exportSource}
             onGoTo={goTo}
             onOpenFile={openFile}
+            recenter={
+              config.followTopic !== ""
+                ? { isPaused: isFollowPaused, onClick: () => followCamera?.resume() }
+                : undefined
+            }
             onFitToData={dataSize > 0 || shownFiles.length > 0 ? zoomToData : undefined}
             savedMeasurements={config.measurements}
             saveMeasurements={saveMeasurements}
-            bottomLeft={
-              isFollowPaused || legends.length > 0 ? (
-                <>
-                  {isFollowPaused && <RecenterButton onClick={() => followCamera?.resume()} />}
-                  {legends.length > 0 && <ColorLegends legends={legends} />}
-                </>
-              ) : undefined
-            }
+            bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
           />
         )}
         {openFileError != undefined ? (

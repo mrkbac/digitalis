@@ -74,7 +74,8 @@ export type Config = {
   smoothFollow: boolean;
   allowRotation: boolean;
   showScale: boolean;
-  showCoordinates: boolean;
+  /** Not `showCoordinates`, which earlier versions saved as true in every layout. */
+  showCursorCoordinates: boolean;
   disabledTopics: string[];
   /**
    * Odometry and path topics that are on. They start hidden, as placing them reads all transforms.
@@ -97,6 +98,14 @@ export const DEFAULT_POINT_SIZE = 3;
 /** MapLibre copies this onto the move events of the camera moves made to follow a topic. */
 const FOLLOW_MOVE = "lichtblickFollowMove";
 export const FOLLOW_MOVE_EVENT = { [FOLLOW_MOVE]: true };
+
+/** Like FOLLOW_MOVE, for framing the first data and for resizing: views the user didn't pick. */
+const AUTOMATIC_MOVE = "digitalisAutomaticMove";
+export const AUTOMATIC_MOVE_EVENT = { [AUTOMATIC_MOVE]: true };
+
+export function isAutomaticMove(event: object): boolean {
+  return AUTOMATIC_MOVE in event;
+}
 
 export function isFollowMove(event: object): boolean {
   return FOLLOW_MOVE in event;
@@ -155,7 +164,7 @@ export function normalizeConfig(initial: unknown): Config {
     smoothFollow: config.smoothFollow ?? false,
     allowRotation: config.allowRotation ?? true,
     showScale: config.showScale ?? true,
-    showCoordinates: config.showCoordinates ?? true,
+    showCursorCoordinates: config.showCursorCoordinates ?? false,
     disabledTopics: config.disabledTopics ?? [],
     shownFramedTopics: config.shownFramedTopics ?? [],
     topicColors: config.topicColors ?? {},
@@ -489,10 +498,10 @@ export function buildSettingsTree(
       value: config.showScale,
       help: "Shows a scale bar on the map.",
     },
-    showCoordinates: {
+    showCursorCoordinates: {
       label: "Cursor coordinates",
       input: "boolean",
-      value: config.showCoordinates,
+      value: config.showCursorCoordinates,
       help: "Shows the latitude, longitude, and terrain elevation under the cursor; it can be copied.",
     },
   };

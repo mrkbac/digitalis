@@ -1,21 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ScaleOptions } from "chart.js";
 import { RefCallback, useEffect, useMemo } from "react";
 
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
-import {
-  DEFAULT_X_END_TIME,
-  Y_AXIS_MAX,
-} from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
+import { DEFAULT_X_END_TIME } from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
 import { StateTransitionConfig } from "@digitalis/suite-base/panels/StateTransitions/types";
-import { Bounds } from "@digitalis/suite-base/types/Bounds";
+import { Bounds1D } from "@digitalis/suite-base/types/Bounds";
 
 type UseChartScalesAndBounds = {
-  yScale: ScaleOptions<"linear">;
-  xScale: ScaleOptions<"linear">;
-  databounds: Bounds | undefined;
+  databounds: Bounds1D;
   width: number | undefined;
   sizeRef: RefCallback<HTMLDivElement>;
   /** The element `sizeRef` is on, once mounted. */
@@ -23,39 +17,10 @@ type UseChartScalesAndBounds = {
 };
 
 const useChartScalesAndBounds = (
-  minY: number | undefined,
   currentTimeSinceStart: number | undefined,
   endTimeSinceStart: number | undefined,
   config: StateTransitionConfig,
 ): UseChartScalesAndBounds => {
-  const yScale = useMemo<ScaleOptions<"linear">>(() => {
-    return {
-      ticks: {
-        // Hide all y-axis ticks since each bar on the y-axis is just a separate path.
-        display: false,
-      },
-      grid: {
-        display: false,
-      },
-      type: "linear",
-      min: minY,
-      max: Y_AXIS_MAX,
-    };
-  }, [minY]);
-
-  const xScale = useMemo<ScaleOptions<"linear">>(() => {
-    return {
-      type: "linear",
-      border: {
-        display: false,
-      },
-      title: {
-        display: (config.xAxisLabel ?? "").length > 0,
-        text: config.xAxisLabel,
-      },
-    };
-  }, [config.xAxisLabel]);
-
   // Compute the fixed bounds (either via min/max x-axis config or end time since start).
   //
   // For recordings, the bounds are actually fixed but for live connections the "endTimeSinceStart"
@@ -70,11 +35,8 @@ const useChartScalesAndBounds = (
 
     if (config.xAxisMinValue != undefined || config.xAxisMaxValue != undefined) {
       return {
-        x: {
-          min: config.xAxisMinValue ?? 0,
-          max: config.xAxisMaxValue ?? xDefaultMax,
-        },
-        y: { min: Number.MIN_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER },
+        min: config.xAxisMinValue ?? 0,
+        max: config.xAxisMaxValue ?? xDefaultMax,
       };
     }
 
@@ -82,20 +44,14 @@ const useChartScalesAndBounds = (
     // This will mirror the plot behavior of showing the full x-axis for data time range rather
     // than constantly adjusting the end time to the latest loaded state transition while data
     // is loading.
-    return {
-      x: { min: 0, max: xDefaultMax },
-      y: { min: Number.MIN_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER },
-    };
+    return { min: 0, max: xDefaultMax };
   }, [config.xAxisMaxValue, config.xAxisMinValue, endTimeSinceStart]);
 
   // Compute the data bounds. The bounds are either a fixed amount of lookback from the current time
   // or they are fixed bounds with a specific range.
-  const databounds: undefined | Bounds = useMemo(() => {
+  const databounds: Bounds1D = useMemo(() => {
     if (config.xAxisRange != undefined && currentTimeSinceStart != undefined) {
-      return {
-        x: { min: currentTimeSinceStart - config.xAxisRange, max: currentTimeSinceStart },
-        y: { min: Number.MIN_SAFE_INTEGER, max: Number.MAX_SAFE_INTEGER },
-      };
+      return { min: currentTimeSinceStart - config.xAxisRange, max: currentTimeSinceStart };
     }
 
     return fixedBounds;
@@ -126,7 +82,7 @@ const useChartScalesAndBounds = (
     };
   }, [sizeElement]);
 
-  return { yScale, xScale, databounds, width, sizeRef, sizeElement };
+  return { databounds, width, sizeRef, sizeElement };
 };
 
 export default useChartScalesAndBounds;
