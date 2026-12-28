@@ -86,7 +86,7 @@ async function findTarget(
   const unlessCut = (time: Time | undefined) =>
     time && compare(clampTimeToCut(time, getCut()), time) === 0 ? time : undefined;
   if (typeof by !== "string") {
-    return unlessCut(by.find(activeData.currentTime, direction));
+    return unlessCut(await by.find(activeData.currentTime, direction, signal));
   }
   const topic = by;
   const liveHistory = capabilities.includes(PLAYER_CAPABILITIES.liveHistory);

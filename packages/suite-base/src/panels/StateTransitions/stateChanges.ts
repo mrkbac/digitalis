@@ -10,17 +10,23 @@ import { isValidValue } from "./messagesToDataset";
 import type { SamplesByPath, StateTransitionPath, ValidQueriedDataValue } from "./types";
 
 /**
- * Calls back with the receive time of each change of a series, in order: its first value and every
- * different one after it, or with a condition each time that becomes true.
+ * Calls back with the receive time of each change of a series, in order: its first value, every
+ * different one after it and where it ends, or with a condition each time that becomes true.
  */
 function forEachChange(
   { condition: conditionText }: StateTransitionPath,
   blocks: readonly PathSampleColumns[],
-  selectRow: SelectRow | undefined,
+  options: {
+    selectRow?: SelectRow;
+    /** False: the state may have been the same before the first sample */
+    isFromStart: boolean;
+  },
   onChange: (time: Time) => void,
 ): void {
   const condition = parseCondition(conditionText);
   let last: ValidQueriedDataValue | undefined;
+  const { selectRow } = options;
+  let isFirst = !options.isFromStart;
   for (const samples of blocks) {
     for (let i = 0; i < samples.size(); i++) {
       if (i > 0 && samples.sameValue(i - 1, i)) {
@@ -29,6 +35,7 @@ function forEachChange(
       // A thinned stretch that held several values
       if (samples.isMixed(i)) {
         last = undefined;
+        isFirst = false;
         continue;
       }
       const sample = selectRow ? selectRow(samples.sampleValue(i)) : samples.sampleValue(i);
@@ -37,7 +44,11 @@ function forEachChange(
       }
       // eslint-disable-next-line @digitalis/strict-equality
       if (sample.value === null) {
-        last = undefined; // a gap: the state after it starts anew
+        // A gap: the state ends, and the one after it starts anew
+        if (last != undefined && !condition) {
+          onChange(samples.receiveTime(i));
+        }
+        last = undefined;
         continue;
       }
       if (!isValidValue(sample.value)) {
@@ -46,7 +57,8 @@ function forEachChange(
       const value = condition
         ? conditionMatches(condition, sample.value, sample.constantName)
         : sample.value;
-      const isChange = value !== last && !(i === 0 && samples.startsWithContext());
+      const isChange = value !== last && !isFirst && !(i === 0 && samples.startsWithContext());
+      isFirst = false;
       last = value;
       if (isChange && (!condition || value === true)) {
         onChange(samples.receiveTime(i));
@@ -61,6 +73,8 @@ export function findStateChange(
   samples: readonly SamplesByPath[],
   from: Time,
   direction: "forward" | "backward",
+  /** Whether the samples of a path start where its topic does */
+  isFromStart: (path: string) => boolean,
 ): Time | undefined {
   const sign = direction === "forward" ? 1 : -1;
   let closest: Time | undefined;
@@ -73,11 +87,16 @@ export function findStateChange(
     const blocks = samples.flatMap((byPath) => byPath[path.value]?.changes() ?? []);
     const { arrayExpansion = "none" } = path;
     if (arrayExpansion === "none") {
-      forEachChange(path, blocks, undefined, onChange);
+      forEachChange(path, blocks, { isFromStart: isFromStart(path.value) }, onChange);
       continue;
     }
     for (const { key } of collectArrayRows(blocks, arrayExpansion)) {
-      forEachChange(path, blocks, makeSelectRow(arrayExpansion, key), onChange);
+      forEachChange(
+        path,
+        blocks,
+        { selectRow: makeSelectRow(arrayExpansion, key), isFromStart: isFromStart(path.value) },
+        onChange,
+      );
     }
   }
   return closest;

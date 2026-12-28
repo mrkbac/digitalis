@@ -113,7 +113,7 @@ describe("useMessageStep", () => {
     const { step, moves } = setup({ messages: [], at: 100 });
     mocks.cut.end = fromMillis(10_000);
     const found = [150, 5000, 20_000];
-    const find = vi.fn(() => fromMillis(found.shift()!));
+    const find = vi.fn(async () => fromMillis(found.shift()!));
     act(() => {
       step({ label: "/robot.mode", find }, "forward");
       step({ label: "/robot.mode", find }, "forward");
@@ -123,7 +123,7 @@ describe("useMessageStep", () => {
       expect(find).toHaveBeenCalledTimes(3);
     });
     expect(moves).toEqual(["play 150", "seek 5000"]);
-    expect(find.mock.lastCall).toEqual([fromMillis(5000), "forward"]);
+    expect(find.mock.lastCall).toEqual([fromMillis(5000), "forward", expect.any(AbortSignal)]);
   });
 
   it("counts every press, but not a held key's repeats while a step is under way", async () => {

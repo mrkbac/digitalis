@@ -42,8 +42,12 @@ export type PanelTimeRange = { min: number; max: number };
 export type PanelStepMoments = {
   /** Names them when they are about one thing, e.g. a message path. */
   label: string | undefined;
-  /** The closest one after (or before) `from`. */
-  find: (from: Time, direction: "forward" | "backward") => Time | undefined;
+  /** The closest one after (or before) `from`; waits a moment for data still loading. */
+  find: (
+    from: Time,
+    direction: "forward" | "backward",
+    signal: AbortSignal,
+  ) => Promise<Time | undefined>;
 };
 
 /** What the user pinned the steps to: a topic's messages, or the moments of a panel. */

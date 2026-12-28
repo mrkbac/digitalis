@@ -92,7 +92,7 @@ describe("useStepTopic", () => {
 
   it("steps by a panel's own moments before its topic, and keeps a pinned panel's", () => {
     const result = setup();
-    const moments = { label: "/robot.mode", find: () => undefined };
+    const moments = { label: "/robot.mode", find: async () => undefined };
     act(() => {
       result.current.store.setPanelStepMoments("Image!a", moments);
       result.current.store.setFocusedPanel("Image!a");
@@ -131,7 +131,10 @@ describe("useStepTopic", () => {
     const result = setup([PLAYER_CAPABILITIES.playbackControl]);
     act(() => {
       result.current.store.setFocusedPanel("Image!a");
-      result.current.store.setPanelStepMoments("Image!a", { label: "", find: () => undefined });
+      result.current.store.setPanelStepMoments("Image!a", {
+        label: "",
+        find: async () => undefined,
+      });
     });
     expect(result.current.step).toEqual({ isPinned: false });
   });
