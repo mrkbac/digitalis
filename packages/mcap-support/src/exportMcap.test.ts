@@ -220,6 +220,21 @@ describe("exportMcap", () => {
     expect(reader.metadataIndexes.map((m) => m.name)).toEqual(["info"]);
   });
 
+  it("leaves out a damaged metadata record", async () => {
+    const input = await makeInput();
+    const { offset } = input.reader.metadataIndexes[0]!;
+    // The high byte of the record's length
+    input.buffer.get()[Number(offset) + 7]! ^= 0xff;
+
+    const { reader, times } = await runExport(input, {
+      topics: new Map([["/c", {}]]),
+      includeMetadata: true,
+    });
+
+    expect(times("/c")).toHaveLength(10);
+    expect(reader.metadataIndexes).toEqual([]);
+  });
+
   it("carries static transforms from before a trimmed start to the clip start", async () => {
     const input = await makeStaticTransformInput();
     const { messages, reader } = await runExport(input, {

@@ -589,7 +589,10 @@ export async function exportMcap(
   }
   const metadataIndexes: McapTypes.MetadataIndex[] = [];
   if (options.includeMetadata === true) {
-    for await (const metadata of reader.readMetadata()) {
+    for await (const metadata of reader.readMetadata({
+      // Reported when the file was opened
+      onCorrupt: () => {},
+    })) {
       await flush();
       const offset = position;
       const length = builder.writeMetadata(metadata);

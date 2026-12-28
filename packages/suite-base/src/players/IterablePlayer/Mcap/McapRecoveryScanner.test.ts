@@ -447,6 +447,27 @@ describe("McapIterableSource recovery", () => {
     },
   );
 
+  it("keeps a chunk whose message index is damaged when it drops the corrupt one after it", async () => {
+    // Given a message index record that can't be parsed, next to a corrupt chunk
+    const bytes = await makeMcap({ finish: true });
+    const [messageIndexOffset] = (await chunkIndexes(bytes))[1]!.messageIndexOffsets.values();
+    bytes[Number(messageIndexOffset) + 11]! ^= 0xff;
+    bytes[await logTimeOffsetInChunk(bytes, 2)]! ^= 0xff;
+
+    // When it is read twice
+    const { values, source } = await openSource(bytes);
+    const again = [];
+    for await (const result of source.messageIterator({
+      topics: new Map([[TOPIC, PlayerBuilder.subscribePayload({ topic: TOPIC })]]),
+    })) {
+      again.push(result.type);
+    }
+
+    // Then only the corrupt chunk is gone
+    expect(values).toEqual([1, 2, 4, 5]);
+    expect(again).toHaveLength(4);
+  });
+
   it("skips a chunk found corrupt mid-read without scanning the file", async () => {
     // Given a finished file whose summary still lists a corrupt chunk
     const bytes = await makeMcap({ finish: true });

@@ -5,6 +5,7 @@ import { crc32 } from "@foxglove/crc";
 import * as _ from "lodash-es";
 
 import type { ChunkCache } from "./ChunkCache.ts";
+import { ChunkMessageIndex } from "./ChunkCursor.ts";
 import McapByteReader from "./McapByteReader.ts";
 import type { McapIndexedReader } from "./McapIndexedReader.ts";
 import { McapRecordBuilder } from "./McapRecordBuilder.ts";
@@ -720,23 +721,16 @@ export async function checkChunk(
     if (!indexBytes) {
       return undefined;
     }
-    const indexes = reader(indexBytes);
-    for (let record; (record = parseRecord(indexes, true)); ) {
-      if (record.type !== "MessageIndex") {
-        continue;
-      }
-      for (const [logTime, offset] of record.records) {
-        const message = messages.get(Number(offset));
-        if (
-          message?.channelId !== record.channelId ||
-          message.logTime !== logTime ||
-          logTime < chunkIndex.messageStartTime ||
-          logTime > chunkIndex.messageEndTime
-        ) {
-          throw new Error(
-            `Message index of chunk at offset ${chunkIndex.chunkStartOffset} doesn't match it`,
-          );
-        }
+    // An index that can't be parsed is no reason to give up the chunk: ChunkCursor scans it then
+    const index =
+      ChunkMessageIndex.tryParse(indexBytes, chunkIndex) ??
+      ChunkMessageIndex.scan(view, chunkIndex);
+    for (const [i, logTime] of index.logTimes.entries()) {
+      const message = messages.get(index.offsets[i]!);
+      if (message?.channelId !== index.channelIds[i] || message?.logTime !== logTime) {
+        throw new Error(
+          `Message index of chunk at offset ${chunkIndex.chunkStartOffset} doesn't match it`,
+        );
       }
     }
     return undefined;

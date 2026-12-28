@@ -97,6 +97,18 @@ export class ChunkMessageIndex {
     return ChunkMessageIndex.#sorted(logTimes, offsets, channelIds, chunkIndex, sorted);
   }
 
+  /** Undefined if the index is damaged; the chunk's own records still say where its messages are. */
+  public static tryParse(bytes: Uint8Array, chunkIndex: ChunkIndex): ChunkMessageIndex | undefined {
+    try {
+      return ChunkMessageIndex.parse(
+        new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+        chunkIndex,
+      );
+    } catch {
+      return undefined;
+    }
+  }
+
   /**
    * Builds the index of a chunk without message indexes by scanning its decompressed records for
    * Message records, as the MCAP spec asks readers to do for such chunks.
@@ -376,15 +388,9 @@ export class ChunkCursor {
         this.chunkIndex.messageIndexLength,
         readOptions,
       );
-      try {
-        index = ChunkMessageIndex.parse(
-          new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
-          this.chunkIndex,
-        );
-      } catch {
-        // Only the index is damaged: the chunk's own records still say where its messages are
-        index = ChunkMessageIndex.scan(await loadChunk(this.chunkIndex), this.chunkIndex);
-      }
+      index =
+        ChunkMessageIndex.tryParse(bytes, this.chunkIndex) ??
+        ChunkMessageIndex.scan(await loadChunk(this.chunkIndex), this.chunkIndex);
       cache?.setChunkMessageIndex?.(
         messageIndexStartOffset,
         index,
