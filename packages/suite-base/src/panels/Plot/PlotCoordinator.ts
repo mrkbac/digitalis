@@ -132,7 +132,10 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   private currentValuesByConfigIndex: unknown[] = [];
   /** Message time of each current value, for series not timed by receive time */
   private currentValueTimesByConfigIndex: (Time | undefined)[] = [];
-  /** Message each current value was read from, to read it again when the series' settings change */
+  /**
+   * Last message received that matches each series' path, to read again when its settings change.
+   * With a header stamp it may lack a time or not be the shown one. Unset for derived series.
+   */
   private currentMessagesByConfigIndex: (Immutable<MessageEvent> | undefined)[] = [];
   /** Flag indicating that new Y bounds should be sent to the renderer because the bounds have been reset */
   private shouldResetY = false;
@@ -500,16 +503,16 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       if (msgEvent.topic !== parsed.topicName) {
         continue;
       }
-      const time = getSeriesTimestamp(msgEvent, timestampMethod, timestampParsed);
-      const latest = this.currentValueTimesByConfigIndex[configIndex];
-      if (!time || (latest && compareTime(time, latest) < 0)) {
+      const items = simpleGetMessagePathDataItems(msgEvent, parsed, this.datasetsBuilder.topicArgs);
+      if (items.length === 0) {
         continue;
       }
-      const items = simpleGetMessagePathDataItems(msgEvent, parsed, this.datasetsBuilder.topicArgs);
-      if (items.length > 0) {
+      this.currentMessagesByConfigIndex[configIndex] = msgEvent;
+      const time = getSeriesTimestamp(msgEvent, timestampMethod, timestampParsed);
+      const latest = this.currentValueTimesByConfigIndex[configIndex];
+      if (time && !(latest && compareTime(time, latest) < 0)) {
         this.currentValuesByConfigIndex[configIndex] = items[items.length - 1];
         this.currentValueTimesByConfigIndex[configIndex] = time;
-        this.currentMessagesByConfigIndex[configIndex] = msgEvent;
       }
     }
   }
@@ -758,12 +761,13 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         newCurrentValueTimesByConfigIndex[item.configIndex] =
           this.currentValueTimesByConfigIndex[existingSeries.configIndex];
       }
-      const samePath =
-        existingSeries ?? this.series.find(({ messagePath }) => messagePath === item.messagePath);
       // Not for a derived series: no messages are read for it, so the message would get outdated
-      if (samePath != undefined && !isDerivedSeries(item)) {
+      if (!isDerivedSeries(item)) {
+        const samePath = this.series.find(
+          (old) => !isDerivedSeries(old) && _.isEqual(old.parsed, item.parsed),
+        );
         newCurrentMessagesByConfigIndex[item.configIndex] =
-          this.currentMessagesByConfigIndex[samePath.configIndex];
+          samePath && this.currentMessagesByConfigIndex[samePath.configIndex];
       }
 
       if (pathToSubscribePayload(item.parsed, "full") != undefined) {

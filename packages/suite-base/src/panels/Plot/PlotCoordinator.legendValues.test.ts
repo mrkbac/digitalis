@@ -46,6 +46,7 @@ describe("PlotCoordinator legend values while paused", () => {
       coordinator.destroy();
       builder.destroy();
     });
+    const variables: Record<string, number> = {};
     const configure = (...paths: Partial<PlotPath>[]) => {
       coordinator.handleConfig(
         PlotBuilder.config({
@@ -58,7 +59,7 @@ describe("PlotCoordinator legend values while paused", () => {
           })),
         }),
         "dark",
-        {},
+        { ...variables },
       );
     };
     const frame = (
@@ -80,7 +81,7 @@ describe("PlotCoordinator legend values while paused", () => {
         lastMessages,
       );
     };
-    return { coordinator, configure, frame };
+    return { coordinator, configure, frame, variables };
   };
 
   it("keeps the value when a series' time is switched and the frame lacks its topic", () => {
@@ -145,6 +146,54 @@ describe("PlotCoordinator legend values while paused", () => {
 
     // THEN the value from before the smoothing does not come back
     expect(coordinator.getCurrentValues()[0]).toBeUndefined();
+  });
+
+  describe("reads the last matching message, not an older one", () => {
+    const value = "/slow{id==1}.x";
+    const first = event("/slow", 9, { id: 1, x: 7 });
+    const other = event("/slow", 6, { id: 2, x: 8 });
+
+    it("after the messages lacked the series' time", () => {
+      const { coordinator, configure, frame } = setup();
+      const unstamped = { id: 1, header: undefined };
+      configure({ value }, { value });
+      frame(1, [event("/slow", 1, { ...unstamped, x: 7 })]);
+      configure({ value, timestampMethod: "headerStamp" }, { value });
+      frame(5, [event("/slow", 5, { ...unstamped, x: 50 })]);
+      frame(6, [other]);
+      configure({ value }, { value });
+      frame(6, [], [other]);
+      expect(coordinator.getCurrentValues()).toEqual([50, 50]);
+    });
+
+    it("after header stamps arrived out of order", () => {
+      const { coordinator, configure, frame } = setup();
+      configure({ value, timestampMethod: "headerStamp" });
+      frame(1, [first]);
+      frame(5, [event("/slow", 5, { id: 1, x: 50 })]);
+      expect(coordinator.getCurrentValues()).toEqual([7]);
+      frame(6, [other]);
+      configure({ value });
+      frame(6, [], [other]);
+      expect(coordinator.getCurrentValues()).toEqual([50]);
+    });
+
+    it("and none after a variable in the filter was changed and changed back", () => {
+      const { coordinator, configure, frame, variables } = setup();
+      const path = { value: "/slow{id==$id}.x" };
+      variables.id = 1;
+      configure(path);
+      frame(1, [event("/slow", 1, { id: 1, x: 7 })]);
+      expect(coordinator.getCurrentValues()).toEqual([7]);
+      variables.id = 3;
+      configure(path);
+      frame(5, [event("/slow", 5, { id: 1, x: 50 })]);
+      frame(6, [other]);
+      variables.id = 1;
+      configure(path);
+      frame(6, [], [other]);
+      expect(coordinator.getCurrentValues()[0]).toBeUndefined();
+    });
   });
 
   it("shows no value from before a seek", () => {
