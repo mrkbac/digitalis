@@ -1726,6 +1726,13 @@ export class IterablePlayer implements Player {
           this.#lastTickMillis = undefined;
           this.#lastRangeMillis = undefined;
           this.#lastStamp = undefined;
+          if (this.#messagesTopics !== this.#allTopics) {
+            // Subscriptions changed at the very end: no message is left that would show the new ones
+            this.#isPlaying = false;
+            this.#seekTarget = this.#currentTime;
+            this.#setState("seek-backfill");
+            return;
+          }
           this.#setState("idle");
           return;
         }

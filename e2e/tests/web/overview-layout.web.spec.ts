@@ -28,5 +28,6 @@ test("a recording opens with panels that fit it, and an own layout only gets an 
   await expect.poll(async () => await panels(page)).toEqual(["Plot"]);
   await page.getByRole("tab", { name: "Layouts" }).click();
   await expect(page.getByText("three-panels-layout", { exact: true })).toBeVisible();
-  await expect(page.getByText("Overview", { exact: true })).toBeVisible();
+  // The start layout follows recordings, so the offer needs no new one
+  await expect(page.getByText("Default", { exact: true })).toBeVisible();
 });
