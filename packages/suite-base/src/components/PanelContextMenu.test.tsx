@@ -2,7 +2,7 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 import { PanelContextMenu } from "@digitalis/suite-base/components/PanelContextMenu";
@@ -103,5 +103,31 @@ describe("PanelContextMenu", () => {
     );
     contextMenu(screen.getByTestId("panel"), "touch");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("opens in the window its panel is in", () => {
+    // Given a panel in a window of its own
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const panelWindow = frame.contentDocument!;
+    const root = panelWindow.createElement("div");
+    panelWindow.body.append(root);
+    const { unmount } = render(
+      <div className={PANEL_ROOT_CLASS_NAME} data-testid="panel">
+        <PanelContextMenu getItems={getItems} />
+      </div>,
+      { container: root },
+    );
+
+    // When its menu is asked for
+    const panel = within(root).getByTestId("panel");
+    fireEvent.mouseDown(panel, { button: 2 });
+    fireEvent.mouseUp(panel, { button: 2 });
+
+    // Then it opens there
+    within(panelWindow.body).getByRole("menuitem", { name: "Copy image" });
+    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+    unmount();
+    frame.remove();
   });
 });
