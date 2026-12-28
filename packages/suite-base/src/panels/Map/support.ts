@@ -58,7 +58,8 @@ export function isGeoJSONMessage(msgEvent: MessageEvent): msgEvent is GeoJsonMes
 
 /**
  * Verify that the message is either a GeoJSON message or a NavSatFix message with
- * finite latitude and longitude so we can actually display it.
+ * finite latitude and longitude so we can actually display it. MapLibre throws on latitudes beyond
+ * the poles; the "latitude" of odometry is in meters until it is placed (see readPositions).
  */
 export function isValidMapMessage(msgEvent: MessageEvent): msgEvent is MapPanelMessage {
   if (isGeoJSONMessage(msgEvent)) {
@@ -70,7 +71,8 @@ export function isValidMapMessage(msgEvent: MessageEvent): msgEvent is MapPanelM
     message.latitude != undefined &&
     isFinite(message.latitude) &&
     message.longitude != undefined &&
-    isFinite(message.longitude)
+    isFinite(message.longitude) &&
+    (isFramedSchema(msgEvent.schemaName) || Math.abs(message.latitude) <= 90)
   );
 }
 

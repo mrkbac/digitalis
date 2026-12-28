@@ -16,7 +16,15 @@ const NULL_BODY_STATUS = new Set([101, 204, 205, 304]);
 
 type FromProxy =
   | { ev: "attached"; body?: boolean }
-  | { ev: "head"; status: number; statusText: string; headers: [string, string][] }
+  | {
+      ev: "head";
+      status: number;
+      statusText: string;
+      headers: [string, string][];
+      /** After redirects; extension 1.4 and older don't send it */
+      url?: string;
+      redirected?: boolean;
+    }
   | { ev: "chunk"; data: ArrayBuffer }
   | { ev: "end" }
   | { ev: "error"; message: string; missing?: boolean };
@@ -166,13 +174,19 @@ async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
                     finish();
                   },
                 });
-          resolve(
-            new Response(stream, {
-              status: msg.status,
-              statusText: msg.statusText,
-              headers: msg.headers,
-            }),
-          );
+          const response = new Response(stream, {
+            status: msg.status,
+            statusText: msg.statusText,
+            headers: msg.headers,
+          });
+          if (msg.url != undefined) {
+            // Response() has no option for these
+            Object.defineProperties(response, {
+              url: { value: msg.url },
+              redirected: { value: msg.redirected === true },
+            });
+          }
+          resolve(response);
           if (stream == undefined) {
             port.postMessage({ cmd: "abort" });
             finish();

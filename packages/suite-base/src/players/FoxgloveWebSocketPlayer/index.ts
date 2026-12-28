@@ -1731,11 +1731,11 @@ export default class FoxgloveWebSocketPlayer implements Player {
       this.#sendPlaybackControl(seekTimeNs);
       return;
     }
-    // While reviewing, the timeline's end is updated once a second (#emitLiveData): a seek to the
-    // end panels were shown means the newest data.
+    // While reviewing, the timeline's end is updated once a second (#emitLiveData): a seek to
+    // exactly the end panels were shown means the newest data. A later time is meant as it is.
     const shownEnd = this.#endTime;
     this.#seekHistory(
-      shownEnd != undefined && !isLessThan(time, shownEnd) ? this.#getCurrentTime() : time,
+      shownEnd != undefined && compare(time, shownEnd) === 0 ? this.#getCurrentTime() : time,
     );
   }
 
@@ -2178,7 +2178,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
     if (options?.liveHistory !== true || this.#serverControlsPlayback || !delivered) {
       return undefined;
     }
-    const end = options.end && isLessThan(options.end, delivered) ? options.end : delivered;
+    const newest = options.includeUndelivered === true ? this.#getCurrentTime() : delivered;
+    const end = options.end && isLessThan(options.end, newest) ? options.end : newest;
     // What's older than the history in memory comes from the recording, if there is one
     const inMemory = this.#history.startTime(this.#getCurrentTime());
     const recorded = this.#recorder?.startTime();

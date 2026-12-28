@@ -6,6 +6,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
+import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 import { shortcutById } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -26,6 +27,11 @@ export const STATE_TRANSITIONS_BUTTONS = {
     shortcut: shortcutById(STATE_TRANSITIONS_SHORTCUTS, "stateTransitions.next"),
   },
   measure: { id: "stateTransitionsMeasure", icon: CenterFocusWeakIcon, placement: "toolbar" },
+  playbackBar: {
+    id: "stateTransitionsPlaybackBar",
+    icon: PushPinOutlinedIcon,
+    placement: "inline",
+  },
   deleteSeries: { id: "stateTransitionsDeleteSeries", icon: CloseIcon, placement: "inline" },
   copyImage: { id: "stateTransitionsCopyImage", icon: ContentCopyIcon, placement: "menu" },
   savePng: { id: "stateTransitionsSavePng", icon: ImageOutlinedIcon, placement: "menu" },

@@ -35,6 +35,9 @@ export const stateTransitions = {
     labelHelp: "Name shown in the legend instead of the message path.",
     messagePath: "Message path",
     messagePathHelp: "The value to show. Each distinct value gets its own color.",
+    onPlaybackBar: "On playback bar",
+    onPlaybackBarHelp:
+      "Colors the playback bar by this state, also while this panel is hidden. One series at a time.",
     series: "Series",
     showPoints: "Show points",
     sync: "Sync with other plots",

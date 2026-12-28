@@ -20,14 +20,19 @@ import type {
   MapTouchEvent,
   PointLike,
 } from "maplibre-gl";
+import { enqueueSnackbar } from "notistack";
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { pushAll } from "@digitalis/den/collection";
 import { useLatest } from "@digitalis/hooks";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import OverlayToolbar, { useIsShorterThan } from "@digitalis/suite-base/components/OverlayToolbar";
+import OverlayToolbar, {
+  OVERLAY_TOOLBAR_BUTTON_SIZE,
+  useIsShorterThan,
+} from "@digitalis/suite-base/components/OverlayToolbar";
 import {
   type PanelButton,
   PanelIconButton,
@@ -49,10 +54,11 @@ import clipboard from "@digitalis/suite-base/util/clipboard";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
+import { toError } from "@digitalis/suite-base/util/toError";
 import { customTypography } from "@digitalis/theme";
 
 import { GoToDialog } from "./GoToDialog";
-import { MapViewButtons } from "./MapViewButtons";
+import { MapViewButtons, type Recenter } from "./MapViewButtons";
 import { MAP_BUTTONS } from "./buttons";
 import { createGeodataFile, ExportData, GeodataFormat, isExportEmpty } from "./exportGeodata";
 import { MEASURE_COLOR, MEASURE_HANDLE_LAYERS } from "./features";
@@ -88,8 +94,13 @@ const HANDLE_PICK_PX = 8;
 /** A fingertip covers more than a mouse pointer, so a touch grabs handles from further away. */
 const TOUCH_PICK_PX = 20;
 
-/** Below this panel height the zoom buttons are left out, so the bar fits; wheel and pinch remain. */
+/**
+ * Below this panel height the zoom buttons are left out, so the bar fits; wheel and pinch remain.
+ * One more button, Re-center, needs its height on top.
+ */
 const HIDE_ZOOM_BELOW_PX = 240;
+/** Below this one the compass goes too; turning the map by hand remains. */
+const HIDE_COMPASS_BELOW_PX = 144;
 
 /** How long the measurements rest before the layout gets them. */
 const SAVE_DELAY_MS = 300;
@@ -269,7 +280,8 @@ export type MapExportSource = {
   /** Whether tracks are still being read, so a file would miss part of them. */
   isLoading: () => boolean;
   isEmpty: () => boolean;
-  read: () => ExportData;
+  /** `thinnedTopics`: live tracks too long to be kept in full, so the file lacks positions. */
+  read: () => Promise<{ data: ExportData; thinnedTopics: string[] }>;
   /** A picture of the map as shown */
   toPng: () => Promise<Blob>;
 };
@@ -282,6 +294,8 @@ type Props = {
   /** Set while a measure tool is active, so the panel ignores clicks on data. */
   measuringRef: RefObject<boolean>;
   onFitToData: (() => void) | undefined;
+  /** Undefined while no topic is followed. */
+  recenter: Recenter | undefined;
   /** Moves the map to a position; must be stable. */
   onGoTo: (position: LngLat) => void;
   /** Lets the user pick a file to show; must be stable. */
@@ -617,6 +631,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
     setMeasureData,
     measuringRef,
     onFitToData,
+    recenter,
     onGoTo,
     onOpenFile,
     exportSource,
@@ -982,11 +997,23 @@ export function MapToolbar(props: Props): React.JSX.Element {
     const disabled = exportSource.isLoading();
     const hasGeodata = disabled || !exportSource.isEmpty() || readMeasurements().length > 0;
     const download = (format: GeodataFormat) => () => {
-      const { tracks, features } = exportSource.read();
-      const data = { tracks, features: [...features, ...readMeasurements()] };
-      if (!isExportEmpty(data)) {
+      const save = async () => {
+        const { data, thinnedTopics } = await exportSource.read();
+        pushAll(data.features, readMeasurements());
+        if (isExportEmpty(data)) {
+          return;
+        }
         downloadFiles([createGeodataFile(data, format)]);
-      }
+        if (thinnedTopics.length > 0) {
+          enqueueSnackbar(
+            `The file lacks some positions of ${thinnedTopics.join(", ")}: live tracks this long are thinned out.`,
+            { variant: "warning" },
+          );
+        }
+      };
+      save().catch((error: unknown) => {
+        enqueueSnackbar(`The download failed: ${toError(error).message}`, { variant: "error" });
+      });
     };
     const picture = (action: (png: Promise<Blob>) => Promise<void>) => () => {
       action(exportSource.toPng()).catch((err: unknown) => {
@@ -1264,7 +1291,9 @@ export function MapToolbar(props: Props): React.JSX.Element {
       }
     };
   }, [map]);
-  const isShort = useIsShorterThan(map.getContainer(), HIDE_ZOOM_BELOW_PX);
+  const recenterHeight = recenter ? OVERLAY_TOOLBAR_BUTTON_SIZE : 0;
+  const isShort = useIsShorterThan(map.getContainer(), HIDE_ZOOM_BELOW_PX + recenterHeight);
+  const isVeryShort = useIsShorterThan(map.getContainer(), HIDE_COMPASS_BELOW_PX + recenterHeight);
   const activeTool = TOOLS.find((option) => option.tool === tool);
   const activeToolTitle = usePanelButtonTitle(activeTool?.button ?? MAP_BUTTONS.measuringTools);
   const selectTool = (newTool: MeasureTool | undefined) => {
@@ -1294,7 +1323,13 @@ export function MapToolbar(props: Props): React.JSX.Element {
       {controlElement &&
         createPortal(
           <OverlayToolbar>
-            <MapViewButtons map={map} showZoom={!isShort} onFitToData={onFitToData} />
+            <MapViewButtons
+              map={map}
+              showZoom={!isShort}
+              showCompass={!isVeryShort}
+              recenter={recenter}
+              onFitToData={onFitToData}
+            />
             <Divider />
             <MeasuringToolsButton
               tool={tool}

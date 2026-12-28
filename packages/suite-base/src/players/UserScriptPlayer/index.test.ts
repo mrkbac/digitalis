@@ -670,7 +670,7 @@ describe("UserScriptPlayer", () => {
         activeData: {
           ...basicPlayerState,
           messages: messagesArray,
-          currentTime: { sec: 0, nsec: 0 },
+          currentTime: upstreamFirst.receiveTime,
           topics,
           datatypes,
         },
@@ -698,7 +698,7 @@ describe("UserScriptPlayer", () => {
         activeData: {
           ...basicPlayerState,
           messages: [],
-          currentTime: { sec: 0, nsec: 0 },
+          currentTime: upstreamFirst.receiveTime,
           topics,
           datatypes,
         },
@@ -763,7 +763,7 @@ describe("UserScriptPlayer", () => {
           ...basicPlayerState,
           isPlaying: false,
           messages: messagesArray,
-          currentTime: { sec: 0, nsec: 0 },
+          currentTime: upstreamFirst.receiveTime,
           topics,
           datatypes,
         },
@@ -839,22 +839,22 @@ describe("UserScriptPlayer", () => {
         });
         userScriptPlayer.setSubscriptions([output, { topic: "/other" }]);
         await save(userScriptPlayer, scriptCode("v1"));
-        await fakePlayer.emit({
-          activeData: {
-            ...basicPlayerState,
-            isPlaying: false,
-            messages: [upstreamFirst, other],
-            topics: [
-              { name: "/np_input", schemaName: "foo" },
-              { name: "/other", schemaName: "foo" },
-            ],
-            datatypes: new Map(Object.entries({ foo: { definitions: [] } })),
-          },
-        });
+        const activeData: PlayerStateActiveData = {
+          ...basicPlayerState,
+          isPlaying: false,
+          currentTime: upstreamFirst.receiveTime,
+          messages: [upstreamFirst, other],
+          topics: [
+            { name: "/np_input", schemaName: "foo" },
+            { name: "/other", schemaName: "foo" },
+          ],
+          datatypes: new Map(Object.entries({ foo: { definitions: [] } })),
+        };
+        await fakePlayer.emit({ activeData });
         const lastOutput = () =>
           outputValues(emitted.at(-1)!.filter((m) => m.topic === output.topic));
         expect(lastOutput()).toEqual(["v1"]);
-        return { userScriptPlayer, lastOutput };
+        return { fakePlayer, activeData, userScriptPlayer, lastOutput };
       }
 
       it("reruns the first script of a paused recording on a topic a panel already shows", async () => {
@@ -871,6 +871,7 @@ describe("UserScriptPlayer", () => {
           activeData: {
             ...basicPlayerState,
             isPlaying: false,
+            currentTime: upstreamFirst.receiveTime,
             messages: [upstreamFirst],
             topics: [{ name: "/np_input", schemaName: "foo" }],
             datatypes: new Map(Object.entries({ foo: { definitions: [] } })),
@@ -925,6 +926,7 @@ describe("UserScriptPlayer", () => {
           activeData: {
             ...basicPlayerState,
             isPlaying: false,
+            currentTime: upstreamFirst.receiveTime,
             messages: [upstreamFirst, { ...upstreamFirst, topic: "/np_alias" }],
             topics: [
               { name: "/np_input", schemaName: "foo" },
@@ -937,6 +939,34 @@ describe("UserScriptPlayer", () => {
         await save(userScriptPlayer, scriptCode("v2"));
 
         expect(outputValues(emitted.at(-1)!)).toEqual(["v2"]);
+      });
+
+      it("doesn't rerun on an input from after the playhead", async () => {
+        const { fakePlayer, activeData, userScriptPlayer, lastOutput } = await setupPaused();
+        // Back to before the first input: nothing to backfill
+        await fakePlayer.emit({
+          activeData: {
+            ...activeData,
+            messages: [],
+            currentTime: { sec: 0, nsec: 0 },
+            lastSeekTime: activeData.lastSeekTime + 1,
+          },
+        });
+        await save(userScriptPlayer, scriptCode("v2"));
+
+        expect(lastOutput()).toEqual([]);
+      });
+
+      it("reruns on a live input from before the source's clock restarted", async () => {
+        const { fakePlayer, activeData, userScriptPlayer, lastOutput } = await setupPaused();
+        // A live source: its end is the current time
+        const restarted = { sec: 0, nsec: 0 };
+        await fakePlayer.emit({
+          activeData: { ...activeData, messages: [], currentTime: restarted, endTime: restarted },
+        });
+        await save(userScriptPlayer, scriptCode("v2"));
+
+        expect(lastOutput()).toEqual(["v2"]);
       });
 
       it("drops the input of a recording once no panel reads the script output", async () => {
@@ -1400,6 +1430,44 @@ describe("UserScriptPlayer", () => {
           code: ERROR_CODES.OutputTopicChecker.EXISTING_TOPIC,
         },
       ]);
+    });
+
+    describe("a script whose output is already a recorded topic", () => {
+      const recorded = "/recorded";
+      const topics = [
+        { name: "/np_input", schemaName: "foo" },
+        { name: recorded, schemaName: "foo" },
+      ];
+      const setup = async (firstTopics: Topic[]) => {
+        const fakePlayer = new FakePlayer();
+        const userScriptPlayer = new UserScriptPlayer(fakePlayer, defaultUserScriptActions);
+        userScriptPlayer.setListener(async () => {});
+        await userScriptPlayer.setUserScripts({
+          nodeId: {
+            name: "script",
+            sourceCode: nodeUserCode.replace(`${DEFAULT_STUDIO_SCRIPT_PREFIX}1`, recorded),
+          },
+        });
+        userScriptPlayer.setSubscriptions([{ topic: recorded }]);
+        const activeData = { ...basicPlayerState, topics: firstTopics };
+        await fakePlayer.emit({ activeData });
+        return { fakePlayer, activeData };
+      };
+
+      it("leaves the recorded topic to its subscribers", async () => {
+        const { fakePlayer } = await setup(topics);
+
+        expect(fakePlayer.subscriptions).toEqual([{ topic: recorded }]);
+      });
+
+      it("switches to the real topic when it appears later", async () => {
+        const { fakePlayer, activeData } = await setup(topics.slice(0, 1));
+        expect(fakePlayer.subscriptions).toEqual([{ topic: "/np_input", preloadType: "partial" }]);
+
+        await fakePlayer.emit({ activeData: { ...activeData, topics } });
+
+        expect(fakePlayer.subscriptions).toEqual([{ topic: recorded }]);
+      });
     });
 
     it("should handle multiple user nodes", async () => {
@@ -2307,6 +2375,20 @@ describe("UserScriptPlayer", () => {
       expect(results).toHaveLength(2);
       expect(results[0]!.topic).toBe(outputTopic);
       expect(results[1]!.topic).toBe(outputTopic);
+    });
+
+    it("reads its inputs' live history when a step asks for it", async () => {
+      const read = vi.fn(() => undefined);
+      const { userScriptPlayer } = await setupScriptPlayer(read);
+      read.mockClear();
+      const options = {
+        start: { sec: 1, nsec: 0 },
+        end: { sec: 2, nsec: 0 },
+        liveHistory: true,
+        includeUndelivered: true,
+      };
+      userScriptPlayer.getBatchIterator(outputTopic, options);
+      expect(read).toHaveBeenCalledWith("/np_input", options);
     });
 
     it("passes through stamp results from the underlying iterator", async () => {

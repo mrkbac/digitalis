@@ -14,7 +14,7 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
     "Shows how the map is turned. Click for north up without tilt, drag to turn and tilt.",
   mapZoomToData: "Fits the map to all shown topics.",
   mapRecenter:
-    "Shown after you moved the map away from the followed topic: goes back and follows it again.",
+    "Goes back to the followed topic after you moved the map away, and follows it again.",
   mapMeasuringTools: "Opens the tools below. Shows the active one.",
   mapMeasureDistance:
     "Measures a path; close it on its first point to measure an area. Shows the length over terrain with 3D terrain.",
@@ -152,6 +152,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
     "Shows or hides the title bars of the panels in the stack. Hidden ones still show while you point at a panel.",
   tabAdd: "Adds an empty tab and switches to it; pick its panels from the list shown in the tab.",
   tabClose: "Shown on a hovered tab: removes it and its panels.",
+  stateTransitionsPlaybackBar:
+    "Next to each series in the legend: colors the playback bar by its state, also while this panel is hidden. One series at a time.",
   stateTransitionsDeleteSeries: "Next to each series in the legend: removes it from the panel.",
   stateTransitionsCopyImage: "Copies the chart with its series names to the clipboard as an image.",
   stateTransitionsSavePng: "Saves the chart with its series names as a PNG file.",

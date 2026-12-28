@@ -25,7 +25,11 @@ import {
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
 import { AlertsContext, AlertsContextStore } from "@digitalis/suite-base/context/AlertsContext";
-import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import {
+  TimelineInteractionStateStore,
+  useHoverValue,
+  useTimelineInteractionState,
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { AdvertiseOptions, PlayerPresence } from "@digitalis/suite-base/players/types";
 import * as PanelStateContextProvider from "@digitalis/suite-base/providers/PanelStateContextProvider";
@@ -48,6 +52,8 @@ vi.mock("./useSubscribeMessageRange", () => ({
     return mockRange.subscribe;
   },
 }));
+
+const selectStore = (store: TimelineInteractionStateStore) => store;
 
 describe("PanelExtensionAdapter", () => {
   it("should call initPanel", async () => {
@@ -85,6 +91,46 @@ describe("PanelExtensionAdapter", () => {
     // force a re-render to make sure we do not call init panel again
     handle.rerender(<Wrapper />);
     await sig.promise;
+  });
+
+  it("names the topic to step by: the only one subscribed to, unless the panel says", async () => {
+    let context!: BuiltinPanelExtensionContext;
+    const store: { current?: TimelineInteractionStateStore } = {};
+    const Spy = () => {
+      store.current = useTimelineInteractionState(selectStore);
+      return undefined;
+    };
+    render(
+      <ThemeProvider isDark>
+        <PanelSetup>
+          <MockPanelContextProvider>
+            <PanelExtensionAdapter
+              config={{}}
+              saveConfig={() => {}}
+              initPanel={(ctx: BuiltinPanelExtensionContext) => {
+                context = ctx;
+              }}
+            />
+          </MockPanelContextProvider>
+          <Spy />
+        </PanelSetup>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    const topics = () => [...store.current!.panelStepTopics.values()];
+
+    act(() => {
+      context.subscribe([{ topic: "/a" }]);
+    });
+    expect(topics()).toEqual(["/a"]);
+    act(() => {
+      context.subscribe([{ topic: "/a" }, { topic: "/b" }]);
+    });
+    expect(topics()).toEqual([]);
+    act(() => {
+      context.unstable_setStepTopic?.("/b");
+    });
+    expect(topics()).toEqual(["/b"]);
   });
 
   it("routes nested converter settings through the panel updater", () => {
@@ -1565,6 +1611,83 @@ describe("PanelExtensionAdapter", () => {
       await Promise.resolve();
     });
     expect(frames[rendersBusy]).toEqual(expect.arrayContaining([6, 7]));
+  });
+
+  it.each([
+    {
+      name: "every message to a converter that needs them all",
+      supportsLatest: false,
+      skips: false,
+    },
+    { name: "only the latest to a converter that allows it", supportsLatest: true, skips: true },
+  ])("hands a hidden panel $name", async ({ supportsLatest, skips }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const converted: unknown[] = [];
+    const messageConverters = [
+      {
+        fromSchemaName: "src",
+        toSchemaName: "dst",
+        supportsLatestPerRenderTick: supportsLatest,
+        converter: (msg: unknown) => {
+          converted.push(msg);
+          return msg;
+        },
+      },
+    ];
+    const initPanel = (context: PanelExtensionContext) => {
+      context.watch("currentFrame");
+      context.subscribe([
+        { topic: "x", convertTo: "dst", sampling: { mode: "latest-per-render-tick" } },
+      ]);
+      context.onRender = (_renderState, done) => {
+        done();
+      };
+    };
+    const topics = [{ name: "x", schemaName: "src" }];
+    const fixtures = [1, 2, 3].map((value): Fixture => {
+      const message = MessageEventBuilder.messageEvent({
+        topic: "x",
+        receiveTime: { sec: value, nsec: 0 },
+        message: value,
+        schemaName: "src",
+      });
+      return { topics, messageConverters, frame: { x: [message] } };
+    });
+    // Stable props: new ones would re-initialize the panel on every render.
+    const config = {};
+    const saveConfig = () => {};
+    const show = ({ value, visible }: { value: number; visible: boolean }) => (
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup fixture={fixtures[value - 1]}>
+            <PanelVisibleContext.Provider value={visible}>
+              <PanelExtensionAdapter
+                config={config}
+                saveConfig={saveConfig}
+                initPanel={initPanel}
+              />
+            </PanelVisibleContext.Provider>
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>
+    );
+
+    const { rerender } = render(show({ value: 1, visible: false }));
+    await act(async () => undefined);
+    for (const next of [
+      show({ value: 2, visible: false }),
+      show({ value: 3, visible: false }),
+      show({ value: 3, visible: true }),
+    ]) {
+      rerender(next);
+      await act(async () => undefined);
+    }
+
+    expect(converted).toContain(3);
+    expect(converted.includes(2)).toBe(!skips);
   });
 
   it("should call pause frame with new frame and resume after rendering", async () => {

@@ -192,7 +192,7 @@ const docs: PanelDocs = {
         ],
         [
           "Not available offline",
-          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use, and maps from this site or loaded through the proxy extension. OpenFreeMap works.",
+          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use, and maps from this site. PMTiles and GeoTIFF files aren't saved either. OpenFreeMap works.",
         ],
         ["Clear saved maps", "Sign out, or use **Clear offline maps** in **Map layers**."],
       ],
@@ -201,6 +201,7 @@ const docs: PanelDocs = {
       title: "Downloaded files",
       items: [
         ["Tracks", "Contain every loaded fix, also where the map draws fewer points."],
+        ["Long live tracks", "Past a million positions, some are left out. The map tells you."],
         ["GeoJSON topics", "Contain what the map shows at the current time."],
         ["Positions without a fix", "Are left out; the track continues in a new segment."],
         ["Altitude", "Is written as recorded, usually above the WGS 84 ellipsoid, not sea level."],

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MPL-2.0
+
+export const playbackStep = {
+  seekBackward: "Seek backward",
+  seekForward: "Seek forward",
+  previousMessage: "Previous message",
+  nextMessage: "Next message",
+  previousChange: "Previous change",
+  nextChange: "Next change",
+  title: "Step by",
+  byTime: "Step by time. Click a panel to step by its messages.",
+  byTopic: "Step by messages on {{topic}}",
+  byPinned: "Step by messages on {{topic}} (pinned)",
+  stateChanges: "State changes",
+  byChanges: "Step by changes of {{name}}",
+  byPinnedChanges: "Step by changes of {{name}} (pinned)",
+  followPanel: "The panel you click",
+  followPanelHint:
+    "State Transitions steps by change, an image or a panel with one topic by message, others by time",
+  pinChangesHint: "Keep these changes, whichever panel you click",
+  pinHint: "Keep this topic, whichever panel you click",
+};

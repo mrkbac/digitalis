@@ -14,6 +14,7 @@ import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButto
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import useStyles from "@digitalis/suite-base/panels/StateTransitions/PathLegend.style";
 import { STATE_TRANSITIONS_BUTTONS } from "@digitalis/suite-base/panels/StateTransitions/buttons";
 import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
@@ -24,6 +25,7 @@ import {
 import {
   laneTextColor,
   stateTransitionPathDisplayName,
+  withoutPlaybackBar,
 } from "@digitalis/suite-base/panels/StateTransitions/shared";
 import {
   PathLegendProps,
@@ -67,10 +69,14 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
   const { t } = useTranslation("stateTransitions");
   const { paths, rows, setFocusedPath, saveConfig } = props;
   const { setSelectedPanelIds } = useSelectedPanels();
-  const { id: panelId } = usePanelContext();
+  const { id: panelId, updatePanelConfigs } = usePanelContext();
+  // A phone's playback bar doesn't show it
+  const narrow = useNarrowWindow();
   const { openPanelSettings } = useWorkspaceActions();
   const { classes, theme } = useStyles();
   const deleteTitle = usePanelButtonTitle(STATE_TRANSITIONS_BUTTONS.deleteSeries);
+  const playbackBarTitle = usePanelButtonTitle(STATE_TRANSITIONS_BUTTONS.playbackBar);
+  const PlaybackBarIcon = STATE_TRANSITIONS_BUTTONS.playbackBar.icon;
   const DeleteIcon = STATE_TRANSITIONS_BUTTONS.deleteSeries.icon;
 
   const handleDeletePath = useCallback(
@@ -136,6 +142,32 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                   ? t("addSeriesButton")
                   : stateTransitionPathDisplayName(path, index)}
               </SeriesButton>
+              {!narrow && paths.length > 0 && (path.arrayExpansion ?? "none") === "none" && (
+                <Button
+                  data-testid={`playback-bar-button-${index}`}
+                  title={playbackBarTitle}
+                  aria-label={playbackBarTitle}
+                  aria-pressed={path.onPlaybackBar === true}
+                  className={classes.dismissIcon}
+                  size="small"
+                  onClick={() => {
+                    const isPinned = path.onPlaybackBar !== true;
+                    // Also when unpinning: a split panel has a copy of the pin
+                    updatePanelConfigs("StateTransitions", withoutPlaybackBar);
+                    saveConfig({
+                      paths: paths.map((other, otherIndex) => ({
+                        ...other,
+                        onPlaybackBar: isPinned && otherIndex === index ? true : undefined,
+                      })),
+                    });
+                  }}
+                >
+                  <PlaybackBarIcon
+                    color={path.onPlaybackBar === true ? "primary" : "inherit"}
+                    style={{ fontSize: 12 }}
+                  />
+                </Button>
+              )}
               {paths.length > 0 && (
                 <Button
                   data-testid={`delete-topic-button-${index}`}

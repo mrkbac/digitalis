@@ -1,0 +1,74 @@
+/** @jest-environment jsdom */
+
+// SPDX-License-Identifier: MPL-2.0
+
+import { fireEvent, render, screen } from "@testing-library/react";
+
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import {
+  TimelineInteractionStateStore,
+  useTimelineInteractionState,
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
+
+import { StepByMenu } from "./StepByMenu";
+
+const selectPinned = (store: TimelineInteractionStateStore) => store.pinnedStep;
+
+function Menu({ topic }: { topic?: string }) {
+  const pinned = useTimelineInteractionState(selectPinned);
+  return (
+    <StepByMenu source={{ topic, ...pinned, isPinned: pinned != undefined }} disabled={false} />
+  );
+}
+
+const wrapper = ({ children }: React.PropsWithChildren) => (
+  <ThemeProvider isDark>
+    <AppConfigurationContext.Provider value={makeMockAppConfiguration()}>
+      <TimelineInteractionStateProvider>{children}</TimelineInteractionStateProvider>
+    </AppConfigurationContext.Provider>
+  </ThemeProvider>
+);
+const renderMenu = (props: { topic?: string }) => render(<Menu {...props} />, { wrapper });
+
+describe("StepByMenu", () => {
+  it("pins the topic and goes back to following the clicked panel", async () => {
+    const { rerender } = renderMenu({ topic: "/camera" });
+    fireEvent.click(screen.getByTestId("step-by-button"));
+    fireEvent.click((await screen.findAllByRole("menuitem"))[1]!);
+    rerender(<Menu topic="/radar" />);
+    expect(screen.getByTestId("step-by-button").textContent).toBe("/camera");
+
+    fireEvent.click(screen.getByTestId("step-by-button"));
+    fireEvent.click((await screen.findAllByRole("menuitem"))[0]!);
+    expect(screen.getByTestId("step-by-button").textContent).toBe("/radar");
+  });
+
+  it("names the changes of a panel and pins that panel", async () => {
+    function ChangesMenu({ label }: { label?: string }) {
+      const pinned = useTimelineInteractionState(selectPinned);
+      const source = { moments: { label, find: async () => undefined }, momentsPanelId: "a" };
+      return (
+        <>
+          <StepByMenu source={{ ...source, isPinned: pinned != undefined }} disabled={false} />
+          <output>{JSON.stringify(pinned)}</output>
+        </>
+      );
+    }
+    const { rerender } = render(<ChangesMenu label="/robot.mode" />, { wrapper });
+    expect(screen.getByTestId("step-by-button").textContent).toBe("/robot.mode");
+    rerender(<ChangesMenu />);
+    expect(screen.getByTestId("step-by-button").textContent).toBe("State changes");
+
+    fireEvent.click(screen.getByTestId("step-by-button"));
+    fireEvent.click((await screen.findAllByRole("menuitem"))[1]!);
+    expect(screen.getByRole("status", { hidden: true }).textContent).toBe('{"panelId":"a"}');
+  });
+
+  it("names the step time without a topic", () => {
+    renderMenu({});
+    expect(screen.getByTestId("step-by-button").textContent).toBe("100 ms");
+  });
+});

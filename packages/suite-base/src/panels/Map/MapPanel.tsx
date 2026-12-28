@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import { Button, Chip, alpha } from "@mui/material";
+import { Chip, alpha } from "@mui/material";
 import type { FeatureCollection } from "geojson";
 import * as _ from "lodash-es";
 import {
@@ -19,7 +19,7 @@ import {
   ScaleControl,
   StyleSpecification,
 } from "maplibre-gl";
-import { enqueueSnackbar } from "notistack";
+import { closeSnackbar, enqueueSnackbar } from "notistack";
 import {
   useCallback,
   useEffect,
@@ -40,7 +40,6 @@ import { MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@digitalis/suite-base/components/OverlayToolbar";
-import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
 import {
@@ -64,7 +63,6 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
 import { FollowCamera } from "./FollowCamera";
 import { type MapExportSource, MapToolbar } from "./MapToolbar";
-import { MAP_BUTTONS } from "./buttons";
 import { sampleAt, speedUnitLabel, speedValues, valueRange } from "./colorBy";
 import {
   applySettingsAction,
@@ -77,7 +75,12 @@ import {
   showTopics,
   unsupportedValuePath,
 } from "./config";
-import { geoJsonToExport, trackToExport } from "./exportGeodata";
+import {
+  type ExportTrack,
+  geoJsonToExport,
+  recordingToExport,
+  trackToExport,
+} from "./exportGeodata";
 import {
   ARROW_IMAGE,
   ColorScale,
@@ -105,6 +108,7 @@ import {
 } from "./features";
 import { GEODATA_EXTENSIONS, type Geodata, loadGeodata, openGeodataFile } from "./geodataFile";
 import { type GeoTiffTiles, loadGeoTiff } from "./geotiff";
+import { placeFix } from "./gpsLink";
 import {
   composeStyle,
   fetchVectorStyle,
@@ -140,7 +144,6 @@ import {
   ThinView,
   TrackStore,
 } from "./track";
-import type { MapPanelMessage } from "./types";
 import { useGpsLinker } from "./useGpsLinker";
 
 const log = Logger.getLogger(__filename);
@@ -279,7 +282,10 @@ function hitsContent(
 
 function extendWithCoordinates(bounds: LngLatBounds, coords: unknown): void {
   if (Array.isArray(coords) && typeof coords[0] === "number" && typeof coords[1] === "number") {
-    bounds.extend([coords[0], coords[1]]);
+    // MapLibre throws on others, and one bad position must not keep the rest out of view
+    if (isFinite(coords[0]) && Math.abs(coords[1]) <= 90) {
+      bounds.extend([coords[0], coords[1]]);
+    }
   } else if (Array.isArray(coords)) {
     for (const c of coords) {
       extendWithCoordinates(bounds, c);
@@ -341,11 +347,6 @@ const useStyles = makeStyles()((theme) => ({
   },
   // MapLibre adds `.maplibregl-map { position: relative }`, so size explicitly.
   map: { width: "100%", height: "100%" },
-  recenter: {
-    flexShrink: 0,
-    pointerEvents: "auto",
-    "@media (pointer: coarse)": { minHeight: 40 },
-  },
   legends: {
     minHeight: 0,
     overflowY: "auto",
@@ -429,24 +430,6 @@ function ColorLegends(props: {
   );
 }
 
-/** Shown while following is paused; labeled, so that it explains why the map stopped moving. */
-function RecenterButton({ onClick }: { onClick: () => void }): React.JSX.Element {
-  const { classes } = useStyles();
-  const title = usePanelButtonTitle(MAP_BUTTONS.recenter);
-  const Icon = MAP_BUTTONS.recenter.icon;
-  return (
-    <Button
-      variant="contained"
-      size="small"
-      startIcon={<Icon />}
-      className={classes.recenter}
-      onClick={onClick}
-    >
-      {title}
-    </Button>
-  );
-}
-
 function MapNotice(props: { children: string; onClose?: () => void }): React.JSX.Element {
   const { classes } = useStyles();
   return (
@@ -525,7 +508,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   // Recorded reads still running, by topic: a download waits for the whole track
   const trackReadsRef = useRef(new Map<string, AsyncIterable<unknown>>());
   // Live topics whose session history is being read: their live frames wait for it
-  const liveTrackReadsRef = useRef(new Map<string, LiveHistoryRead<NavMessage>>());
+  const liveTrackReadsRef = useRef(new Map<string, LiveHistoryRead>());
   const liveSampleReadsRef = useRef(new Map<string, LiveHistoryRead>());
   // Values of "color by message path" expressions over time, by path string.
   const samplesRef = useRef(new Map<string, SampleStore>());
@@ -595,6 +578,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       .filter((t) => isPositionSchema(t.schemaName))
       .map(({ name, schemaName }) => ({ name, schemaName })),
   );
+
+  const navTopicsRef = useLatest(navTopics);
 
   const hasFramedTopic = enabledTopics.some((topic) => isFramedSchema(topic.schemaName));
   const {
@@ -697,13 +682,14 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   ]);
 
   useEffect(() => {
-    // Drop the Leaflet-era fields once the config has been migrated.
+    // Drop the fields of earlier versions once the config has been migrated.
     context.saveState({
       ...config,
       ...viewRef.current,
       layer: undefined,
       customTileUrl: undefined,
       maxNativeZoom: undefined,
+      showCoordinates: undefined,
     });
   }, [context, config]);
 
@@ -813,7 +799,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   }, []);
   const appendTrack = useCallback(
     (
-      messages: readonly NavMessage[],
+      messages: readonly MessageEvent[],
       source: DataSource,
       stores: Map<string, TrackStore> = tracksRef.current,
     ) => {
@@ -823,7 +809,11 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           store = new TrackStore(message.topic);
           stores.set(message.topic, store);
         }
-        store.push(message);
+        if (isValidMapMessage(message) && !isGeoJSONMessage(message)) {
+          store.push(message);
+        } else {
+          store.addGap(message);
+        }
       }
       scheduleTrackFlush(source);
     },
@@ -876,7 +866,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           // A new iterator replaces the topic's data (e.g. an edited user script); drop the old.
           tracksRef.current.get(topic.name)?.clear();
           scheduleTrackFlush("recorded");
-          const live = info?.liveHistory === true ? new LiveHistoryRead<NavMessage>() : undefined;
+          const live = info?.liveHistory === true ? new LiveHistoryRead() : undefined;
           if (live) {
             liveTrackReadsRef.current.set(topic.name, live);
           } else {
@@ -904,12 +894,9 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
               () => cancelled,
               (batch, into) => {
                 live?.read(batch);
-                const valid = readPositions(batch).filter(
-                  (event): event is NavMessage =>
-                    isValidMapMessage(event) && !isGeoJSONMessage(event),
-                );
-                if (valid.length > 0) {
-                  appendTrack(valid, "recorded", into);
+                const positions = readPositions(batch);
+                if (positions.length > 0) {
+                  appendTrack(positions, "recorded", into);
                 }
               },
             )
@@ -1145,9 +1132,16 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       if (paths.length > 0) {
         setCurrentPaths((prev) => new Map([...prev, ...paths.map((m) => [m.topic, m] as const)]));
       }
-      const frame = readPositions(others).filter(
-        (m): m is MapPanelMessage => enabledNamesRef.current.has(m.topic) && isValidMapMessage(m),
+      const enabled = readPositions(others).filter((m) => enabledNamesRef.current.has(m.topic));
+      // Live sources have no recorded range: build the track from what arrives, outages included.
+      const live = takeLive(
+        enabled.filter((m) => !isGeoJSONMessage(m) && !rangeTopicsRef.current.has(m.topic)),
+        liveTrackReadsRef.current,
       );
+      if (live.length > 0) {
+        appendTrack(live, "live");
+      }
+      const frame = enabled.filter(isValidMapMessage);
       if (frame.length === 0) {
         return;
       }
@@ -1155,14 +1149,6 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       if (nav.length > 0) {
         // Only replace topics present in this frame; other topics keep their last position.
         setCurrentNav((prev) => new Map([...prev, ...Map.groupBy(nav, (m) => m.topic)]));
-        // Live sources have no recorded range: build the track from what arrives.
-        const live = takeLive(
-          nav.filter((m) => !rangeTopicsRef.current.has(m.topic)),
-          liveTrackReadsRef.current,
-        );
-        if (live.length > 0) {
-          appendTrack(live, "live");
-        }
       }
       if (geo.length > 0) {
         setCurrentGeo((prev) => {
@@ -1291,16 +1277,68 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const legendsRef = useLatest(legends);
   const mapRef = useLatest(map);
 
+  /** Reads a recorded topic's track again for a download, as only part of it was kept. */
+  const readWholeTrack = useCallback(
+    async (topic: string, color: string): Promise<ExportTrack> => {
+      const store = tracksRef.current.get(topic)!;
+      const { version } = store;
+      const untilSec = store.columns.time[store.length - 1]!;
+      const schemaName = navTopicsRef.current.find(({ name }) => name === topic)?.schemaName;
+      const link = placedRef.current.get(topic)?.link;
+      const notice = enqueueSnackbar(`Reading all positions of ${topic} for the download…`, {
+        variant: "info",
+        persist: true,
+      });
+      const track = await new Promise<ExportTrack>((resolve, reject) => {
+        const read = { isRecorded: false };
+        context.unstable_subscribeMessageRange({
+          topic,
+          convertTo: schemaName,
+          rethrowErrors: true,
+          onNewRangeIterator: async (iterator) => {
+            read.isRecorded = true;
+            await recordingToExport(iterator, {
+              name: topic,
+              color,
+              untilSec,
+              place: link && ((event) => placeFix(event, link)),
+            }).then(resolve, reject);
+          },
+        });
+        if (!read.isRecorded) {
+          reject(new Error(`${topic} is no longer in the data source`));
+        }
+      }).finally(() => {
+        closeSnackbar(notice);
+      });
+      if (tracksRef.current.get(topic) !== store || store.version !== version) {
+        throw new Error(`${topic} changed while it was read`);
+      }
+      return track;
+    },
+    [context, navTopicsRef],
+  );
+
   const exportSource = useMemo(
     (): MapExportSource => ({
       isLoading: () => trackReadsRef.current.size > 0 || isPlacingRef.current,
       isEmpty: () => visibleTracksRef.current.length === 0 && geoRef.current.length === 0,
-      read: () => {
+      read: async () => {
         const colorOf = (topic: string) => colorsRef.current.get(topic) ?? lineColors[0]!;
-        return {
-          tracks: visibleTracksRef.current.map((s) => trackToExport(s, colorOf(s.topic))),
-          features: geoRef.current.flatMap((m) => geoJsonToExport(m, colorOf(m.topic))),
-        };
+        const features = geoRef.current.flatMap((m) => geoJsonToExport(m, colorOf(m.topic)));
+        const thinnedTopics: string[] = [];
+        const reads = visibleTracksRef.current.map(async (store) => {
+          const { topic } = store;
+          if (tracksRef.current.get(topic)?.isThinned !== true) {
+            return trackToExport(store, colorOf(topic));
+          }
+          if (rangeTopicsRef.current.has(topic)) {
+            return await readWholeTrack(topic, colorOf(topic));
+          }
+          thinnedTopics.push(topic);
+          return trackToExport(store, colorOf(topic));
+        });
+        return { data: { tracks: await Promise.all(reads), features }, thinnedTopics };
       },
       toPng: async () => {
         if (!mapRef.current) {
@@ -1316,7 +1354,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         );
       },
     }),
-    [colorsRef, geoRef, isPlacingRef, legendsRef, mapRef, visibleTracksRef],
+    [colorsRef, geoRef, isPlacingRef, legendsRef, mapRef, readWholeTrack, visibleTracksRef],
   );
 
   // --- Map --------------------------------------------------------------------------------
@@ -2285,23 +2323,21 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           <MapToolbar
             map={map}
             units={config.units}
-            showCoordinates={config.showCoordinates}
+            showCoordinates={config.showCursorCoordinates}
             setMeasureData={setMeasureData}
             measuringRef={measuringRef}
             exportSource={exportSource}
             onGoTo={goTo}
             onOpenFile={openFile}
+            recenter={
+              config.followTopic !== ""
+                ? { isPaused: isFollowPaused, onClick: () => followCamera?.resume() }
+                : undefined
+            }
             onFitToData={dataSize > 0 || shownFiles.length > 0 ? zoomToData : undefined}
             savedMeasurements={config.measurements}
             saveMeasurements={saveMeasurements}
-            bottomLeft={
-              isFollowPaused || legends.length > 0 ? (
-                <>
-                  {isFollowPaused && <RecenterButton onClick={() => followCamera?.resume()} />}
-                  {legends.length > 0 && <ColorLegends legends={legends} />}
-                </>
-              ) : undefined
-            }
+            bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
           />
         )}
         {openFileError != undefined ? (

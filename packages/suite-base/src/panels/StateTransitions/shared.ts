@@ -8,8 +8,9 @@
 import { type PaletteMode, darken } from "@mui/material";
 
 import { presence } from "@digitalis/suite-base/panels/Plot/utils/config";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
 
-import { ImmutableDataset, StateTransitionPath } from "./types";
+import { ImmutableDataset, StateTransitionConfig, StateTransitionPath } from "./types";
 
 export function stateTransitionPathDisplayName(
   path: Readonly<StateTransitionPath>,
@@ -42,4 +43,12 @@ export function datasetContainsArray(dataset: ImmutableDataset): boolean {
     }
   }
   return any;
+}
+
+/** The config without a series on the playback bar, which has room for one of all panels' series */
+export function withoutPlaybackBar(config: PanelConfig): PanelConfig {
+  const { paths } = config as Partial<StateTransitionConfig>;
+  return paths?.some(({ onPlaybackBar }) => onPlaybackBar === true) === true
+    ? { ...config, paths: paths.map((path) => ({ ...path, onPlaybackBar: undefined })) }
+    : config;
 }

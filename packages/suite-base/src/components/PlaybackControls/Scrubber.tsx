@@ -13,10 +13,11 @@ import {
   Time,
 } from "@foxglove/rostime";
 import { Fade, PopperProps, Tooltip } from "@mui/material";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
+import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
 import { CompareTimelineOverlay } from "@digitalis/suite-base/components/Compare/CompareTimelineOverlay";
 import {
   clampTimeToCut,
@@ -38,18 +39,26 @@ import {
   useClearHoverValue,
   useSetHoverValue,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { EventsOverlay } from "./EventsOverlay";
 import { PanelTimeRangeOverlay } from "./PanelTimeRangeOverlay";
+import type { FindState, PinnedStateInfo } from "./PinnedState/types";
+import { usePinnedState } from "./PinnedState/usePinnedState";
 import PlaybackBarHoverTicks from "./PlaybackBarHoverTicks";
 import { PlaybackControlsTooltipContent } from "./PlaybackControlsTooltipContent";
 import { ProgressPlot } from "./ProgressPlot";
 import Slider, { HoverOverEvent } from "./Slider";
 import { TrimRangeOverlay } from "./TrimRange";
 import { useScrubPreview } from "./useScrubPreview";
+
+// Only loads with a pinned state
+const StateTrack = lazy(async () => ({
+  default: (await import("./PinnedState/StateTrack")).StateTrack,
+}));
 
 type PopperInstance = PopperProps["popperRef"] extends React.Ref<infer T> | undefined ? T : never;
 
@@ -160,10 +169,16 @@ export default function Scrubber(props: Props): React.JSX.Element {
     stamp: Time;
     clientX: number;
     clientY: number;
+    state: PinnedStateInfo | undefined;
   };
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | undefined>();
   const latestHoverInfo = useLatest(hoverInfo);
   const thumbnail = useScrubPreview(hoverInfo?.stamp);
+
+  const pinnedState = usePinnedState();
+  const isComparing = useCompare() != undefined;
+  const narrow = useNarrowWindow();
+  const findStateRef = useRef<FindState>(undefined);
 
   const trim = useTrimStoreApi();
   const latestStartTime = useLatest(startTime);
@@ -197,7 +212,8 @@ export default function Scrubber(props: Props): React.JSX.Element {
       }
       const duration = toSec(subtractTimes(latestEndTime.current, latestStartTime.current));
       const timeFromStart = fromSec(fraction * duration);
-      setHoverInfo({ stamp: addTimes(latestStartTime.current, timeFromStart), clientX, clientY });
+      const stamp = addTimes(latestStartTime.current, timeFromStart);
+      setHoverInfo({ stamp, clientX, clientY, state: findStateRef.current?.(fraction) });
       setHoverValue({
         componentId: hoverComponentId,
         type: "PLAYBACK_SECONDS",
@@ -265,7 +281,11 @@ export default function Scrubber(props: Props): React.JSX.Element {
     <Tooltip
       title={
         hoverInfo != undefined ? (
-          <PlaybackControlsTooltipContent stamp={hoverInfo.stamp} thumbnail={thumbnail} />
+          <PlaybackControlsTooltipContent
+            stamp={hoverInfo.stamp}
+            state={hoverInfo.state}
+            thumbnail={thumbnail}
+          />
         ) : (
           ""
         )
@@ -285,6 +305,11 @@ export default function Scrubber(props: Props): React.JSX.Element {
         <div className={cx(classes.track, { [classes.trackDisabled]: !startTime })} />
         <Stack position="absolute" flex="auto" fullWidth style={{ height: 6 }}>
           <LoadedRanges />
+          {pinnedState && !isComparing && !narrow && (
+            <Suspense>
+              <StateTrack path={pinnedState} findStateRef={findStateRef} />
+            </Suspense>
+          )}
         </Stack>
         <Stack
           ref={sliderRef}

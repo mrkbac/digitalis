@@ -99,3 +99,24 @@ describe("readPositions", () => {
     expect(isValidMapMessage(broken!)).toBe(false);
   });
 });
+
+describe("isValidMapMessage", () => {
+  const fixAt = (latitude: number) => {
+    const event = navSat();
+    return { ...event, message: { ...event.message, latitude } };
+  };
+
+  it.each([
+    [90, true],
+    [-90, true],
+    [90.001, false],
+    [-90.001, false],
+    [NaN, false],
+  ])("latitude %s: %s", (latitude, isValid) => {
+    expect(isValidMapMessage(fixAt(latitude))).toBe(isValid);
+  });
+
+  it("allows odometry more than 90 m away, which is in meters", () => {
+    expect(isValidMapMessage({ ...fixAt(120), schemaName: "nav_msgs/msg/Odometry" })).toBe(true);
+  });
+});

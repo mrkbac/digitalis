@@ -69,6 +69,12 @@ export type BatchIteratorOptions = {
    * most range readers take "has a range" to mean "is a complete recording".
    */
   liveHistory?: boolean;
+  /**
+   * With `liveHistory`: also messages received but not delivered to panels yet, as while the user
+   * looks at an earlier moment. For finding messages to seek to; a reader that also takes live
+   * frames would get them twice.
+   */
+  includeUndelivered?: boolean;
 };
 
 export type InspectionIteratorOptions = {

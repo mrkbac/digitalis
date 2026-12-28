@@ -4,15 +4,20 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import { enqueueSnackbar } from "notistack";
+import type { ComponentProps } from "react";
 import "@testing-library/jest-dom/vitest";
 
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import { panelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
 
 import { CursorCoordinates, type MapExportSource, MapToolbar } from "./MapToolbar";
 import type { SavedMeasurement } from "./measure";
 
+vi.mock("notistack", () => ({ enqueueSnackbar: vi.fn() }));
+vi.mock("@digitalis/suite-base/util/download", () => ({ downloadFiles: vi.fn() }));
 vi.mock("maplibre-gl", () => ({
   NavigationControl: class {
     #element = document.createElement("div");
@@ -103,7 +108,7 @@ const PANEL_ID = "map!a";
 const exportSource: MapExportSource = {
   isLoading: () => false,
   isEmpty: () => true,
-  read: () => ({ tracks: [], features: [] }),
+  read: async () => ({ data: { tracks: [], features: [] }, thinnedTopics: [] }),
   toPng: async () => new Blob(),
 };
 
@@ -122,6 +127,7 @@ describe("MapToolbar result card", () => {
           onGoTo={onGoTo}
           onOpenFile={vi.fn()}
           onFitToData={undefined}
+          recenter={undefined}
           exportSource={exportSource}
           savedMeasurements={[]}
           saveMeasurements={vi.fn()}
@@ -192,6 +198,7 @@ describe("MapToolbar measuring tools", () => {
           setMeasureData={vi.fn()}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          recenter={undefined}
           onGoTo={onGoTo}
           onOpenFile={vi.fn()}
           exportSource={exportSource}
@@ -238,6 +245,47 @@ describe("MapToolbar measuring tools", () => {
   });
 });
 
+describe("MapToolbar Re-center button", () => {
+  const recenterButton = () => screen.queryByRole("button", { name: "Re-center" });
+  function setup(recenter: ComponentProps<typeof MapToolbar>["recenter"]) {
+    render(
+      <ThemeProvider isDark>
+        <MapToolbar
+          map={fakeMap().map}
+          units="metric"
+          showCoordinates={false}
+          setMeasureData={vi.fn()}
+          measuringRef={{ current: false }}
+          onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
+          onFitToData={undefined}
+          recenter={recenter}
+          exportSource={exportSource}
+          savedMeasurements={[]}
+          saveMeasurements={vi.fn()}
+        />
+      </ThemeProvider>,
+    );
+  }
+
+  it("is there only while a topic is followed", () => {
+    setup(undefined);
+    expect(recenterButton()).toBeNull();
+  });
+
+  it("can't be pressed while the map is on the topic", () => {
+    setup({ isPaused: false, onClick: vi.fn() });
+    expect(recenterButton()).toBeDisabled();
+  });
+
+  it("goes back to the topic once the map was moved away", () => {
+    const onClick = vi.fn();
+    setup({ isPaused: true, onClick });
+    fireEvent.click(recenterButton()!);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+});
+
 describe("MapToolbar context menu", () => {
   function setup(source = exportSource) {
     const { map, container, ...pointer } = fakeMap();
@@ -259,6 +307,7 @@ describe("MapToolbar context menu", () => {
           onGoTo={onGoTo}
           onOpenFile={vi.fn()}
           onFitToData={undefined}
+          recenter={undefined}
           exportSource={source}
           savedMeasurements={[]}
           saveMeasurements={vi.fn()}
@@ -385,6 +434,39 @@ describe("MapToolbar context menu", () => {
     expect(kml?.disabled).toBe(true);
   });
 
+  it("tells when a download fails or lacks positions", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const downloadGpx = () => {
+      panelMenuItems(PANEL_ID)
+        .find(({ button }) => button.id === "mapDownloadGpx")
+        ?.onClick();
+    };
+    const read = vi.fn<MapExportSource["read"]>();
+    setup({ ...exportSource, isEmpty: () => false, read });
+
+    read.mockRejectedValueOnce(new Error("The recording closed"));
+    downloadGpx();
+    await vi.waitFor(() => {
+      expect(enqueueSnackbar).toHaveBeenLastCalledWith(
+        "The download failed: The recording closed",
+        { variant: "error" },
+      );
+    });
+
+    const segments = [[{ position: [1, 2], time: undefined }]];
+    read.mockResolvedValueOnce({
+      data: { tracks: [{ name: "/gps/fix", color: "#ff0000", segments }], features: [] },
+      thinnedTopics: ["/gps/fix"],
+    });
+    downloadGpx();
+    await vi.waitFor(() => {
+      expect(enqueueSnackbar).toHaveBeenLastCalledWith(expect.stringContaining("/gps/fix"), {
+        variant: "warning",
+      });
+    });
+    expect(downloadFiles).toHaveBeenCalledTimes(1);
+  });
+
   it("goes to entered coordinates and pins them, but not to something else", () => {
     const { setMeasureData } = setup();
     act(() => {
@@ -465,6 +547,7 @@ describe("MapToolbar saved measurements", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          recenter={undefined}
           exportSource={exportSource}
           onOpenFile={vi.fn()}
           onGoTo={onGoTo}

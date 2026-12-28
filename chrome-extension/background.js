@@ -68,6 +68,9 @@ function relayFetch(port) {
       });
       post({
         ev: "head",
+        // After redirects
+        url: response.url,
+        redirected: response.redirected,
         status: response.status,
         statusText: response.statusText,
         headers: [...response.headers],

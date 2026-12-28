@@ -52,3 +52,20 @@ export function pwaProtocolUrl(targetURL: string, appURL: URL): URL | undefined 
     return undefined;
   }
 }
+
+/**
+ * The address to show for a launch `url`: one without a source (e.g. only a time) applies to the
+ * source that is open, so it keeps that source's params, which a reload reopens.
+ */
+export function keepOpenSource(url: URL, appURL: URL): URL {
+  if (url.searchParams.has("ds") || url.searchParams.has("mcap-bundle")) {
+    return url;
+  }
+  const result = new URL(url.href);
+  for (const [key, value] of appURL.searchParams) {
+    if (key === "ds" || key.startsWith("ds.")) {
+      result.searchParams.append(key, value);
+    }
+  }
+  return result;
+}

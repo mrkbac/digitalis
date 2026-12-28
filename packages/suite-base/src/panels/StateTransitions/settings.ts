@@ -106,6 +106,15 @@ export const makeSeriesNode = (
               value: path.display ?? "bar",
             }
           : undefined,
+      onPlaybackBar:
+        (path.arrayExpansion ?? "none") === "none"
+          ? {
+              input: "boolean",
+              label: t("labels.onPlaybackBar"),
+              help: t("labels.onPlaybackBarHelp"),
+              value: path.onPlaybackBar ?? false,
+            }
+          : undefined,
       label: {
         input: "string",
         label: t("labels.label"),

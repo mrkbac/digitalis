@@ -58,6 +58,9 @@ vi.mock(
   }),
 );
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange");
+vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateStepMoments", () => ({
+  useStateStepMoments: () => {},
+}));
 let mockCurrentTime = 0;
 let mockMatchesApproximate = false;
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsTime", () => ({

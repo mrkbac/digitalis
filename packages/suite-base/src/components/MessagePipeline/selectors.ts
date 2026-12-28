@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { PlayerPresence, Topic, TopicStats } from "@digitalis/suite-base/players/types";
 
 // Cache the derived map keyed on the `sortedTopics` array reference. The pipeline store only
@@ -74,6 +75,9 @@ export const selectPausePlayback = (ctx: Ctx): Ctx["pausePlayback"] => ctx.pause
 export const selectStartPlayback = (ctx: Ctx): Ctx["startPlayback"] => ctx.startPlayback;
 export const selectGetBatchIterator = (ctx: Ctx): Ctx["getBatchIterator"] => ctx.getBatchIterator;
 export const selectGetMessageAtTime = (ctx: Ctx): Ctx["getMessageAtTime"] => ctx.getMessageAtTime;
+export const selectHasLiveHistory = (ctx: Ctx): boolean =>
+  ctx.playerState.capabilities.includes(PLAYER_CAPABILITIES.liveHistory);
+export const selectSetSubscriptions = (ctx: Ctx): Ctx["setSubscriptions"] => ctx.setSubscriptions;
 export const selectInspectionIterator = (ctx: Ctx): Ctx["getInspectionIterator"] =>
   ctx.getInspectionIterator;
 export const selectSortedTopics = (ctx: Ctx): Ctx["sortedTopics"] => ctx.sortedTopics;

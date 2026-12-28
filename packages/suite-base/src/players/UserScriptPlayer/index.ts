@@ -846,9 +846,6 @@ export default class UserScriptPlayer implements Player {
         continue;
       }
 
-      // Record the required input topics to service this output topic
-      state.inputsByOutputTopic.set(scriptData.outputTopic, scriptData.inputTopics);
-
       // Create diagnostic errors if script outputs overlap with real topics
       if (playerTopics.has(scriptData.outputTopic)) {
         this.#setUserScriptDiagnostics(scriptId, [
@@ -862,6 +859,9 @@ export default class UserScriptPlayer implements Player {
         ]);
         continue;
       }
+
+      // Record the required input topics to service this output topic
+      state.inputsByOutputTopic.set(scriptData.outputTopic, scriptData.inputTopics);
 
       // Filter out scripts with compilation errors
       if (hasTransformerErrors(scriptData)) {
@@ -1199,7 +1199,12 @@ export default class UserScriptPlayer implements Player {
 
           state.lastPlayerStateActiveData = activeData;
           if (shouldReset) {
+            const previousInputs = new Map(state.inputsByOutputTopic);
             await this.#resetWorkersUnlocked(state);
+            // E.g. the source now has a topic of its own under a script's output name
+            if (!_.isEqual(previousInputs, state.inputsByOutputTopic)) {
+              this.#setSubscriptionsUnlocked(this.#subscriptions, state);
+            }
           }
         }
 
@@ -1235,7 +1240,13 @@ export default class UserScriptPlayer implements Player {
         const messagesForRecompute: MessageEvent[] = [];
         for (const topic of inputTopicsForRecompute) {
           const messageForRecompute = this.#lastMessageByInputTopic.get(topic);
-          if (messageForRecompute) {
+          // After a seek back the last input can be from after the playhead. At the live end nothing
+          // is newer: a later stamp is from before the source's clock restarted.
+          if (
+            messageForRecompute &&
+            (compare(messageForRecompute.receiveTime, activeData.currentTime) <= 0 ||
+              compare(activeData.currentTime, activeData.endTime) >= 0)
+          ) {
             messagesForRecompute.push(messageForRecompute);
           }
         }
@@ -1430,8 +1441,14 @@ export default class UserScriptPlayer implements Player {
     }
 
     // Scripts and converters run in receive-time order: their outputs are read that way
-    const range =
-      options?.start || options?.end ? { start: options.start, end: options.end } : undefined;
+    let range: BatchIteratorOptions | undefined;
+    if (options?.start || options?.end) {
+      range = { start: options.start, end: options.end };
+      // A live connection's inputs are only there when asked for
+      if (options.includeUndelivered === true) {
+        range = { ...range, liveHistory: options.liveHistory, includeUndelivered: true };
+      }
+    }
     return this.#getVirtualBatchIterator(registration, range);
   }
 
@@ -1477,7 +1494,7 @@ export default class UserScriptPlayer implements Player {
 
   #collectInputIterators(
     inputTopics: readonly string[],
-    options?: { start?: Time; end?: Time },
+    options?: BatchIteratorOptions,
   ): AsyncIterableIterator<Readonly<IIterableSourceIteratorResult>>[] | undefined {
     const iterators: AsyncIterableIterator<Readonly<IIterableSourceIteratorResult>>[] = [];
     for (const inputTopic of inputTopics) {
@@ -1492,7 +1509,7 @@ export default class UserScriptPlayer implements Player {
 
   #getVirtualBatchIterator(
     registration: ScriptRegistration,
-    options?: { start?: Time; end?: Time },
+    options?: BatchIteratorOptions,
   ): AsyncIterableIterator<Readonly<IIterableSourceIteratorResult>> | undefined {
     const inputTopics = registration.inputs;
     if (inputTopics.length === 0) {

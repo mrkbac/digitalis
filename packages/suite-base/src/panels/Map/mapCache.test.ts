@@ -7,6 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@digitalis/suite-base/api/organization/client";
 
+const PROXIED = "http://tiles.example.com/1/2/3.png";
+vi.mock("@digitalis/suite-base/util/httpProxy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@digitalis/suite-base/util/httpProxy")>()),
+  needsHttpProxy: (url: string) => url.startsWith("http://"),
+}));
+
 type MapCache = typeof import("./mapCache");
 
 const TILE = "https://tiles.example.com/1/2/3.pbf";
@@ -211,7 +217,7 @@ describe("loadMapResource", () => {
       "a redirect loads from a provider that forbids it",
       "https://tile.openstreetmap.org/1/2/3.png",
     ],
-    ["comes from an unknown address (proxy extension)", ""],
+    ["comes from an unknown address", ""],
   ])("doesn't save what %s", async (_name, url) => {
     const response = answer("tile", { "Cache-Control": "max-age=60" });
     Object.defineProperty(response, "url", { value: url });
@@ -220,6 +226,26 @@ describe("loadMapResource", () => {
     await settle();
     offline();
     await expect(load()).rejects.toThrow("Failed to fetch");
+  });
+
+  it("saves tiles loaded through the proxy extension, which gives no address", async () => {
+    const response = answer("tile", { "Cache-Control": "max-age=60" });
+    Object.defineProperty(response, "url", { value: "" });
+    fetchMock.mockResolvedValueOnce(response);
+    expect(await load(PROXIED)).toBe("tile");
+    await settle();
+    offline();
+    expect(await load(PROXIED)).toBe("tile");
+  });
+
+  it("doesn't save a proxied tile that a redirect loaded from a provider that forbids it", async () => {
+    const response = answer("tile", { "Cache-Control": "max-age=60" });
+    Object.defineProperty(response, "url", { value: "https://tile.openstreetmap.org/1/2/3.png" });
+    fetchMock.mockResolvedValueOnce(response);
+    expect(await load(PROXIED)).toBe("tile");
+    await settle();
+    offline();
+    await expect(load(PROXIED)).rejects.toThrow("Failed to fetch");
   });
 
   it("forgets a tile the server no longer has", async () => {
