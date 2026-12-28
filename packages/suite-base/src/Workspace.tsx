@@ -128,6 +128,7 @@ import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import useBroadcast from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { recordingName } from "@digitalis/suite-base/util/compareSides";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import { isPageReload } from "@digitalis/suite-base/util/isPageReload";
 import { shortcutKeyHandlers, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { lastFileToRestore } from "@digitalis/suite-base/util/lastFileSource";
 import { basename, extname } from "@digitalis/suite-base/util/path";
@@ -718,21 +719,28 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const selectEvent = useEvents(selectSelectEvent);
 
   /**
+   * Earlier copies of a link's layout (marked from a link, personal). Imported, shared or other
+   * layouts that happen to share the name don't count.
+   */
+  const findLayoutsFromLink = useCallback(
+    async (filename: string) => {
+      const layoutName = basename(filename, extname(filename));
+      return (await layoutManager.getLayouts()).filter(
+        (layout) =>
+          layout.name === layoutName && layout.from === LAYOUT_FROM_LINK && !layoutIsShared(layout),
+      );
+    },
+    [layoutManager],
+  );
+
+  /**
    * Saves and selects a layout opened from a link, replacing earlier copies with the same name so
    * reopening links doesn't pile up layouts. Anyone can make such a link, so the layout is marked
    * untrusted: its user scripts wait for the user's approval.
    */
   const installLayoutText = useCallback(
     async (text: string, filename: string, signal: AbortSignal) => {
-      const layoutName = basename(filename, extname(filename));
-
-      // Only earlier copies this installed (marked from a link, personal). Imported, shared or
-      // other layouts that happen to share the name stay.
-      const existingLayouts = await layoutManager.getLayouts();
-      const matchingLayouts = existingLayouts.filter(
-        (layout) =>
-          layout.name === layoutName && layout.from === LAYOUT_FROM_LINK && !layoutIsShared(layout),
-      );
+      const matchingLayouts = await findLayoutsFromLink(filename);
 
       // Delegate JSON parsing, saving, and selection to parseAndInstallLayout
       const file = new File([text], filename, { type: "application/json" });
@@ -750,7 +758,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       }
       return newLayout;
     },
-    [layoutManager, parseAndInstallLayout],
+    [findLayoutsFromLink, layoutManager, parseAndInstallLayout],
   );
 
   /**
@@ -793,6 +801,9 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** After a reload, the layout link still in the address: its layout is already here. */
+  const reloadedLayoutUrl = useRef(isPageReload() ? targetUrlState?.layoutUrl : undefined);
+
   /** Only the current launch may install a downloaded layout or replace saved copies. */
   const fetchLayoutFromUrl = useCallback(
     async (layoutUrl: string) => {
@@ -821,7 +832,16 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       const controller = new AbortController();
       layoutRequest.current = controller;
       const { signal } = controller;
+      const isReload = layoutUrl === reloadedLayoutUrl.current;
+      reloadedLayoutUrl.current = undefined;
+      // Derive filename from sanitized pathname (no credentials in name)
+      const rawFilename = parsedUrl.pathname.split("/").pop();
+      const filename = rawFilename != undefined && rawFilename !== "" ? rawFilename : "layout.json";
       try {
+        // The copy from before the reload may have edits, so it stays
+        if (isReload && (await findLayoutsFromLink(filename)).length > 0) {
+          return;
+        }
         const response = await proxiedFetch(layoutUrl, { signal });
         signal.throwIfAborted();
         if (!response.ok) {
@@ -830,10 +850,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           return;
         }
 
-        // Derive filename from sanitized pathname (no credentials in name)
-        const rawFilename = parsedUrl.pathname.split("/").pop();
-        const filename =
-          rawFilename != undefined && rawFilename !== "" ? rawFilename : "layout.json";
         const text = await response.text();
         signal.throwIfAborted();
         await installLayoutText(text, filename, signal);
@@ -845,7 +861,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         showToast("Failed to load layout from URL", { variant: "error" });
       }
     },
-    [installLayoutText],
+    [findLayoutsFromLink, installLayoutText],
   );
 
   // Load data source from URL.

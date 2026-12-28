@@ -30,6 +30,7 @@ import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceC
 import { closeToast, showToast } from "@digitalis/suite-base/ui/toast";
 import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
+import { isPageReload } from "@digitalis/suite-base/util/isPageReload";
 import { encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
 
 import Workspace from "./Workspace";
@@ -197,6 +198,9 @@ vi.mock("@digitalis/suite-base/panels/Plot/hooks/useStructureItemsStoreManager",
 }));
 vi.mock("@digitalis/suite-base/util/appURLState", () => ({
   parseAppURLState: vi.fn().mockReturnValue(undefined),
+}));
+vi.mock("@digitalis/suite-base/util/isPageReload", () => ({
+  isPageReload: vi.fn().mockReturnValue(false),
 }));
 vi.mock("@digitalis/suite-base/util/broadcast/useBroadcast", () => ({
   __esModule: true,
@@ -1070,6 +1074,34 @@ describe("Workspace - fetchLayoutFromUrl", () => {
       expect(mockDeleteLayout).toHaveBeenCalledWith({ id: "old-id" });
     });
     expect(mockDeleteLayout).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an earlier copy, which may have edits, when the page is reloaded", async () => {
+    // Given
+    mockGetLayouts.mockResolvedValue([
+      { id: "edited-id", name: "my-layout", permission: "CREATOR_WRITE", from: "link" },
+    ]);
+    global.fetch = vi.fn();
+    (parseAppURLState as Mock).mockReturnValue({
+      layoutUrl: "https://example.com/my-layout.json",
+    });
+    vi.mocked(isPageReload).mockReturnValue(true);
+
+    // When
+    render(
+      <Workspace
+        deepLinks={["https://app.example.com/?layoutUrl=https://example.com/my-layout.json"]}
+      />,
+    );
+    await waitFor(() => {
+      expect(mockGetLayouts).toHaveBeenCalled();
+    });
+    await act(async () => {});
+
+    // Then
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(mockDeleteLayout).not.toHaveBeenCalled();
+    vi.mocked(isPageReload).mockReturnValue(false);
   });
 
   it("should not delete existing layouts if parseAndInstallLayout returns undefined", async () => {
