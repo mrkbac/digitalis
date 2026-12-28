@@ -152,6 +152,8 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     bounds: { x: undefined, y: undefined },
   };
   private latestXScale?: Scale;
+  /** The x range the chart was last told to show */
+  private renderedXBounds?: Immutable<Partial<Bounds1D>>;
   private latestYScale?: YScale;
   private latestY2Scale?: YScale;
   /** Where each series is at the current time, by config index (plots over a path) */
@@ -1180,6 +1182,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     if (this.isDestroyed()) {
       return;
     }
+    this.renderedXBounds = action.xBounds;
 
     if (haveInteractionEvents) {
       this.interactionBounds = bounds;
@@ -1243,7 +1246,13 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     if (this.isDestroyed()) {
       return;
     }
-    this.latestXScale = scales.x;
+    // Before the recording's range is known, the chart draws a stand-in time axis from 0 to 1 s.
+    // The playhead and clicks must not use it.
+    const isStandInAxis =
+      this.isTimeseriesPlot &&
+      !this.analysis &&
+      (this.renderedXBounds?.min == undefined || this.renderedXBounds.max == undefined);
+    this.latestXScale = isStandInAxis ? undefined : scales.x;
     this.latestYScale = scales.y;
     this.latestY2Scale = scales.y2;
     this.emit("xScaleChanged", this.latestXScale);

@@ -7,6 +7,7 @@ import {
   parseCertificateHash,
   RecordLengthError,
   RecordReader,
+  webSocketUrlOf,
   WebTransportSocket,
 } from "./webTransportBackend";
 
@@ -92,6 +93,18 @@ describe("encodeControlRecord", () => {
       2, 2, 0, 0, 0, 2, 3,
     ]);
     expect([...encodeControlRecord(new Uint8Array([4]).buffer)]).toEqual([2, 1, 0, 0, 0, 4]);
+  });
+});
+
+describe("webSocketUrlOf", () => {
+  it.each([
+    [`https://192.0.2.10:8766/#sha256=${"ab".repeat(32)}`, "ws://192.0.2.10:8766"],
+    [`https://[2001:db8::1]:8766/#SHA256=${"ab".repeat(32)}`, "ws://[2001:db8::1]:8766"],
+    [`https://192.0.2.10/#sha256=${"ab".repeat(32)}`, "ws://192.0.2.10:443"],
+    ["https://robot.example.com:8766/", undefined],
+    ["not a url", undefined],
+  ])("%s → %s", (url, expected) => {
+    expect(webSocketUrlOf(url)).toBe(expected);
   });
 });
 

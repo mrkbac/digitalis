@@ -24,6 +24,7 @@ import type {
   DocumentedNodes,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { showHideAllValue, topicListNode } from "@digitalis/suite-base/panels/shared/topicList";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 import type { Units } from "./geo";
@@ -210,8 +211,27 @@ function migrateBaseLayer(legacy: ImportedConfig): MapLayer[] {
 }
 
 export function normalizeConfig(initial: unknown): Config {
-  const config = (initial ?? {}) as ImportedConfig;
+  const saved = (initial ?? {}) as ImportedConfig;
+  const config = { ...saved, layers: Array.isArray(saved.layers) ? saved.layers : undefined };
   const layers = ownLayers(config);
+  const defaults: Omit<Config, "center" | "zoomLevel" | "bearing" | "pitch"> = {
+    layers: layers ?? migrateLayers(config),
+    projection: "mercator",
+    units: "metric",
+    followTopic: "",
+    followMode: "center",
+    smoothFollow: false,
+    allowRotation: true,
+    showScale: true,
+    showCursorCoordinates: false,
+    disabledTopics: [],
+    shownFramedTopics: [],
+    topicColors: {},
+    topicConfig: convertTopicConfig(config),
+    measurements: [],
+  };
+  // The two that are converted come from the defaults
+  const names = _.without(Object.keys(defaults), "layers", "topicConfig");
   return {
     center: config.center,
     // Leaflet zoom levels are one higher than MapLibre's (256 vs. 512 px tiles) for the same scale.
@@ -221,20 +241,7 @@ export function normalizeConfig(initial: unknown): Config {
         : config.zoomLevel,
     bearing: config.bearing,
     pitch: config.pitch,
-    layers: layers ?? migrateLayers(config),
-    projection: config.projection ?? "mercator",
-    units: config.units ?? "metric",
-    followTopic: config.followTopic ?? "",
-    followMode: config.followMode ?? "center",
-    smoothFollow: config.smoothFollow ?? false,
-    allowRotation: config.allowRotation ?? true,
-    showScale: config.showScale ?? true,
-    showCursorCoordinates: config.showCursorCoordinates ?? false,
-    disabledTopics: config.disabledTopics ?? [],
-    shownFramedTopics: config.shownFramedTopics ?? [],
-    topicColors: config.topicColors ?? {},
-    topicConfig: convertTopicConfig(config),
-    measurements: config.measurements ?? [],
+    ...configWithDefaults(defaults, _.omitBy(_.pick(config, names), _.isUndefined)),
   };
 }
 
