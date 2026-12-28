@@ -228,6 +228,8 @@ async function createLevel(
       samplesPerPixel: samples,
       JPEGTables: await directory.loadValue("JPEGTables"),
       LercParameters: await directory.loadValue("LercParameters"),
+      // Used by our patch of geotiff, to undo the predictor
+      littleEndian,
     } as ChunkFormat["decoderParameters"],
     blockWidth: image.getTileWidth(),
     blockSamples: isPlanar ? 1 : samples,

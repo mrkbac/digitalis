@@ -12,7 +12,7 @@ overrides:
 
 patchedDependencies:
   geotiff@3.0.5:
-    hash: 6e86bd052aac0d89a198f7a6124ff112fd2ea5fd6be9c6ffc1fc6364dd87c150
+    hash: 3e328c8edfa68d5682e2ca3642d4bc5b9f8e916e29645b3658070bf5afd8b015
     path: patches/geotiff@3.0.5.patch
 
 importers:
@@ -378,7 +378,7 @@ importers:
         version: 7.1.4
       geotiff:
         specifier: 3.0.5
-        version: 3.0.5(patch_hash=6e86bd052aac0d89a198f7a6124ff112fd2ea5fd6be9c6ffc1fc6364dd87c150)
+        version: 3.0.5(patch_hash=3e328c8edfa68d5682e2ca3642d4bc5b9f8e916e29645b3658070bf5afd8b015)
       maplibre-gl:
         specifier: 6.21.0
         version: 6.21.0(@types/react@19.3.3)(immer@11.2.14)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -10754,7 +10754,7 @@ snapshots:
 
   gensync@1.0.0-beta.2: {}
 
-  geotiff@3.0.5(patch_hash=6e86bd052aac0d89a198f7a6124ff112fd2ea5fd6be9c6ffc1fc6364dd87c150):
+  geotiff@3.0.5(patch_hash=3e328c8edfa68d5682e2ca3642d4bc5b9f8e916e29645b3658070bf5afd8b015):
     dependencies:
       '@petamoriken/float16': 3.9.3
       lerc: 3.0.0

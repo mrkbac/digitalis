@@ -22,6 +22,8 @@ export type TestImage = {
   colorMap?: number[];
   noData?: string;
   compression?: number;
+  /** 2: samples are stored as the change to the pixel before (the caller writes them that way). */
+  predictor?: number;
   compress?: (data: Uint8Array) => Uint8Array;
   isOverview?: boolean;
   /** Change the index entry of a strip or tile. */
@@ -120,6 +122,7 @@ export function writeTiff(
           ]
         : []),
       { id: 284, type: 3, values: [isPlanar ? 2 : 1] },
+      ...(image.predictor != undefined ? [{ id: 317, type: 3 as const, values: [image.predictor] }] : []),
       ...(image.colorMap ? [{ id: 320, type: 3 as const, values: image.colorMap }] : []),
       ...(tileSize == undefined
         ? []

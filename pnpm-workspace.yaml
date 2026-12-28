@@ -22,8 +22,9 @@ overrides:
   "workbox-build@7.4.1>glob": 14.0.6
 
 patchedDependencies:
-  # Reads long arrays of big-endian files (strip offsets, palettes) as little-endian; still so in
-  # 3.1.0-beta.0. decodeTiffToPng.test.ts and TiffFile.test.ts fail without the patch.
+  # Big-endian files: long arrays (strip offsets, palettes) are read as little-endian, and the
+  # predictor of 16-bit samples ignores the byte order. Still so in 3.1.0-beta.0.
+  # decodeTiffToPng.test.ts and TiffFile.test.ts fail without the patch.
   geotiff@3.0.5: patches/geotiff@3.0.5.patch
 
 # TypeScript looks for @types packages in parent node_modules folders. Hoist them to the root so

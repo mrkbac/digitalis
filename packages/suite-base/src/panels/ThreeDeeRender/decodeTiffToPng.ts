@@ -86,7 +86,7 @@ export async function decodeTiff(data: Uint8Array): Promise<RgbaImage> {
         rgba[to] = (255 - samples[from]! * scale) * light;
         rgba[to + 1] = (255 - samples[from + 1]! * scale) * light;
         rgba[to + 2] = (255 - samples[from + 2]! * scale) * light;
-        rgba[to + 3] = 255;
+        rgba[to + 3] = channels === 5 ? samples[from + 4]! * scale : 255;
       }
       break;
     case YCBCR:

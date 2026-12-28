@@ -50,6 +50,16 @@ describe("decodeTiff", () => {
     expect(await decodeRow([[0, 0.2, 1]], { bits: 32, isFloat: true })).toEqual([0, 51, 255, 255]);
   });
 
+  it("undoes the predictor of 16-bit samples, in either byte order", async () => {
+    // Differences of 1000 (0x03e8) and 60000; the sum carries from the low to the high byte
+    const differences = [[1000], [1000], [60000]];
+    for (const littleEndian of [true, false]) {
+      const options = { bits: 16 as const, predictor: 2, littleEndian };
+      const rgba = await decodeRow(differences, options);
+      expect(rgba.filter((_value, i) => i % 4 === 0)).toEqual([4, 8, 241]);
+    }
+  });
+
   it("reads gray, inverted gray and gray with alpha", async () => {
     expect(await decodeRow([[0], [255]])).toEqual([0, 0, 0, 255, 255, 255, 255, 255]);
     expect(await decodeRow([[0], [200]], { photometric: 0 })).toEqual([
@@ -62,6 +72,7 @@ describe("decodeTiff", () => {
   it("converts CMYK and YCbCr", async () => {
     expect(await decodeRow([[0, 255, 55, 0]], { photometric: 5 })).toEqual([255, 0, 200, 255]);
     expect(await decodeRow([[0, 0, 0, 255]], { photometric: 5 })).toEqual([0, 0, 0, 255]);
+    expect(await decodeRow([[0, 255, 55, 0, 99]], { photometric: 5 })).toEqual([255, 0, 200, 99]);
     // Pure red in JPEG's YCbCr
     const [red, green, blue] = await decodeRow([[76, 85, 255]], { photometric: 6 });
     expect(red).toBeGreaterThan(250);
