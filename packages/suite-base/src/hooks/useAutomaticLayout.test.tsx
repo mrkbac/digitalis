@@ -198,6 +198,18 @@ describe("useOfferOverview", () => {
     expect(offer).toHaveBeenCalledTimes(1);
   });
 
+  it("waits for a layout that loads slowly", () => {
+    own({ "Image!a": {} });
+    layout = { selectedLayout: { ...layout.selectedLayout!, data: undefined, loading: true } };
+    const { rerender } = render(useOfferOverview);
+    vi.advanceTimersByTime(10_000);
+    own({ "Image!a": {} });
+    layout = { selectedLayout: { ...layout.selectedLayout!, loading: false } };
+    rerender();
+    vi.advanceTimersByTime(10_000);
+    expect(offer).toHaveBeenCalledTimes(1);
+  });
+
   it("stays quiet when the layout shows something, is empty, or is automatic", () => {
     own({ "Image!a": { imageMode: { imageTopic: "/camera" } } });
     open();

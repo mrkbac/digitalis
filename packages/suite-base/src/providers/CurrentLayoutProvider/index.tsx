@@ -162,14 +162,21 @@ export default function CurrentLayoutProvider({
   const history = useRef(new LayoutHistory());
   /** The selected layout's configs as last saved explicitly. */
   const baselineConfigs = useRef<LayoutData["configById"]>({});
+  /** What the selected layout shows as an automatic one: undoing the edits makes it that again. */
+  const automaticData = useRef<LayoutData | undefined>(undefined);
   /** The layout `history` belongs to; unset while another layout loads. */
   const historyLayoutId = useRef<LayoutID | undefined>(undefined);
   /** A revert of the layout being loaded, applied once its history is ready. */
-  const revertedWhileLoading = useRef<{ id: LayoutID; data: LayoutData } | undefined>(undefined);
+  const revertedWhileLoading = useRef<
+    { id: LayoutID; data: LayoutData; isAutomatic: boolean } | undefined
+  >(undefined);
   useEffect(
     () =>
       history.current.subscribe(() => {
-        if (historyLayoutId.current != undefined) {
+        // The panels made for a recording are not kept, only what someone made of them
+        const isOnlyAutomatic =
+          automaticData.current != undefined && history.current.snapshot().entries.length === 1;
+        if (historyLayoutId.current != undefined && !isOnlyAutomatic) {
           saveLayoutHistory(historyLayoutId.current, history.current.snapshot());
         }
       }),
@@ -178,9 +185,6 @@ export default function CurrentLayoutProvider({
 
   /** Bumped by every selection, so a slower earlier one can tell it was superseded. */
   const selectionSeq = useRef(0);
-
-  /** What the selected layout shows as an automatic one: undoing the edits makes it that again. */
-  const automaticData = useRef<LayoutData | undefined>(undefined);
 
   const [, setSelectedLayoutId] = useAsyncFn(
     async (
@@ -228,7 +232,8 @@ export default function CurrentLayoutProvider({
           revertedWhileLoading.current = undefined;
           historyLayoutId.current = layout.id;
           baselineConfigs.current = migratePanelsState(layout.baseline.data).configById;
-          const isAutomatic = isUntouchedDefault(layout);
+          let isAutomatic = isUntouchedDefault(layout);
+          automaticData.current = isAutomatic ? layout.baseline.data : undefined;
           let data = history.current.load(
             // The steps of an automatic layout would be those of another recording
             isAutomatic ? undefined : saved,
@@ -237,7 +242,7 @@ export default function CurrentLayoutProvider({
           if (reverted?.id === layout.id) {
             // Like any revert: a step after the loaded state, so undo brings that back.
             history.current.sync(reverted.data);
-            data = reverted.data;
+            ({ data, isAutomatic } = reverted);
           }
           automaticData.current = isAutomatic ? data : undefined;
           setLayoutState({
@@ -385,6 +390,25 @@ export default function CurrentLayoutProvider({
         if (!isUntouchedDefault({ ...updatedLayout, working: undefined })) {
           // Saved as someone's own: undoing further edits must not let recordings replace it
           automaticData.current = undefined;
+          if (layoutStateRef.current.selectedLayout.isAutomatic === true) {
+            // Saved in another tab: show that, instead of storing these panels over it
+            const data = migratePanelsState(
+              updatedLayout.working?.data ?? updatedLayout.baseline.data,
+            );
+            history.current.load(undefined, data);
+            setLayoutState({
+              selectedLayout: {
+                loading: false,
+                id: updatedLayout.id,
+                data,
+                name: updatedLayout.name,
+                isAutomatic: false,
+                filledDefaults: updatedLayout.working?.filledDefaults,
+                externalEdit: true,
+              },
+            });
+            return;
+          }
         }
         const { selectedLayout } = layoutStateRef.current;
         if (selectedLayout.filledDefaults) {
@@ -424,7 +448,11 @@ export default function CurrentLayoutProvider({
         const data = migratePanelsState(updatedLayout.working?.data ?? updatedLayout.baseline.data);
         if (historyLayoutId.current !== updatedLayout.id) {
           // Still loading: the load shows it once the layout's own history is ready.
-          revertedWhileLoading.current = { id: updatedLayout.id, data };
+          revertedWhileLoading.current = {
+            id: updatedLayout.id,
+            data,
+            isAutomatic: isUntouchedDefault(updatedLayout),
+          };
           return;
         }
         // A revert is a step of the layout's history, so it can be undone.

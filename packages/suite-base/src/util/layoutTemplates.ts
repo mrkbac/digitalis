@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
+
 import {
   MessagePathStructureItem,
   quoteFieldNameIfNeeded,
@@ -493,9 +495,12 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
       ? []
       : byTopic
           .flatMap((entry) =>
-            entry.signals.filter((s) => s.isState && !s.isText).map((s) => s.path),
+            entry.signals
+              .filter((s) => s.isState && !s.isText)
+              .map(({ path }) => ({ topic: entry.topic, path })),
           )
           .slice(0, MAX_STATE_PATHS);
+    let raw: string[] = [];
 
     const data = makeLayout((add) => {
       const scenePanel = hasScene
@@ -551,29 +556,33 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
           "row",
           [
             split("column", plotPanels),
-            states.length > 0
-              ? add({
-                  type: "StateTransitions",
-                  config: {
-                    paths: states.map((value) => ({
-                      value,
-                      timestampMethod: "receiveTime",
-                    })),
-                  },
-                })
-              : undefined,
+            split("column", [
+              states.length > 0
+                ? add({
+                    type: "StateTransitions",
+                    config: {
+                      paths: states.map(({ path }) => ({
+                        value: path,
+                        timestampMethod: "receiveTime",
+                      })),
+                    },
+                  })
+                : undefined,
+              tabs(messagePanels),
+            ]),
           ],
           [62, 38],
         );
       }
+      if (messagePanels.length > 0) {
+        return split("column", messagePanels);
+      }
       const first = topics[0];
-      return (
-        split("column", messagePanels) ??
-        add({
-          type: "RawMessages",
-          config: first ? { topicPath: quoteTopicNameIfNeeded(first.name) } : {},
-        })
-      );
+      raw = first ? [first.name] : [];
+      return add({
+        type: "RawMessages",
+        config: first ? { topicPath: quoteTopicNameIfNeeded(first.name) } : {},
+      });
     }, makePanelId);
     return result(
       data,
@@ -581,7 +590,10 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
       tf,
       cameras,
       places,
-      plots.map(({ topic }) => topic),
+      [...plots, ...states].map(({ topic }) => topic),
+      diag,
+      logs,
+      raw,
     );
   },
 };
@@ -606,7 +618,11 @@ export function showsNothingFrom(
   return topics.every(
     ({ name, schemaName }) =>
       (schemaName != undefined && TF_DATATYPES.has(schemaName)) ||
-      !(subscribedTopics.has(name) || configs.includes(name)),
+      !(
+        subscribedTopics.has(name) ||
+        // The name itself, not a longer one that contains it
+        new RegExp(`(?<![\\w/-])${_.escapeRegExp(name)}(?![\\w/-])`).test(configs)
+      ),
   );
 }
 

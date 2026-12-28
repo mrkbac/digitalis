@@ -221,6 +221,7 @@ describe("overview template", () => {
       "/camera/image",
       "/camera3/video",
       "/gps",
+      "/log",
       "/odom",
       "/points",
       "/transforms",
@@ -252,6 +253,14 @@ describe("overview template", () => {
       "Plot",
       "StateTransitions",
     ]);
+    // `build` also checks that no panel is left out of the tree
+    expect(build("overview", [ODOM, DIAG, LOG], DATATYPES).types).toEqual([
+      "Plot",
+      "Plot",
+      "StateTransitions",
+      "DiagnosticSummary",
+      "RosOut",
+    ]);
   });
 
   it("shows texts as messages, not as states", () => {
@@ -264,8 +273,9 @@ describe("overview template", () => {
   });
 
   it("falls back to logs, then to the first topic's messages", () => {
-    expect(build("overview", [LOG]).types).toEqual(["RosOut"]);
-    const { types, panels } = build("overview", [NO_SCHEMA]);
+    expect(build("overview", [LOG])).toMatchObject({ types: ["RosOut"], topics: ["/log"] });
+    const { types, panels, topics } = build("overview", [NO_SCHEMA]);
+    expect(topics).toEqual(["/raw"]);
     expect(types).toEqual(["RawMessages"]);
     expect(panels[0]!.config).toEqual({ topicPath: "/raw" });
   });
@@ -304,5 +314,8 @@ describe("showsNothingFrom", () => {
     expect(showsNothingFrom(layout, new Set(["/transforms"]), [GPS, TF])).toBe(true);
     expect(showsNothingFrom(layout, new Set(["/gps"]), [GPS, TF])).toBe(false);
     expect(showsNothingFrom(layout, new Set(), [IMAGE])).toBe(false);
+    expect(showsNothingFrom(layout, new Set(), [{ name: "/camera", schemaName: "a/B" }])).toBe(
+      true,
+    );
   });
 });

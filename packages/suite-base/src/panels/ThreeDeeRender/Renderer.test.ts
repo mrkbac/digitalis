@@ -361,6 +361,27 @@ describe("3D Renderer", () => {
       dragged.animationFrame();
       expect(dragged.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
       dragged.dispose();
+
+      const synced = await create();
+      synced.updateConfig((draft) => {
+        draft.scene.syncCamera = true;
+      });
+      show(synced, "arm", 1);
+      synced.animationFrame();
+      expect(synced.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      synced.dispose();
+    });
+
+    it("keeps an axis scale set before the first data", async () => {
+      const renderer = await create();
+      renderer.updateConfig((draft) => {
+        draft.scene.transforms = { axisScale: 2 };
+      });
+      show(renderer, "arm", 1);
+      renderer.animationFrame();
+      expect(renderer.config.cameraState.distance).toBeLessThan(20);
+      expect(renderer.config.scene.transforms?.axisScale).toBe(2);
+      renderer.dispose();
     });
   });
 

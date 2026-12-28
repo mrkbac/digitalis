@@ -32,7 +32,8 @@ const SETTLE_MS = 3000;
 const OFFER_KEY = "offer-overview";
 
 const selectHasTopics = (ctx: MessagePipelineContext) => ctx.sortedTopics.length > 0;
-const selectLayoutId = (state: LayoutState) => state.selectedLayout?.id;
+const selectLoadedLayoutId = ({ selectedLayout }: LayoutState) =>
+  selectedLayout?.loading === true ? undefined : selectedLayout?.id;
 
 /** Offers an overview when a layout someone made shows nothing from the data source just opened. */
 export function useOfferOverview(): void {
@@ -40,7 +41,7 @@ export function useOfferOverview(): void {
   const getPipeline = useMessagePipelineGetter();
   const { getCurrentLayoutState } = useCurrentLayoutActions();
   const createFromTemplate = useCreateFromTemplate();
-  const layoutId = useCurrentLayoutSelector(selectLayoutId);
+  const layoutId = useCurrentLayoutSelector(selectLoadedLayoutId);
   const playerId = useMessagePipeline(selectPlayerId);
   const isLive = useMessagePipeline(selectIsLive);
   const { kind } = usePlayerStatus();
@@ -52,7 +53,7 @@ export function useOfferOverview(): void {
 
   useEffect(() => {
     const key = JSON.stringify([playerId, layoutId]);
-    if (!isOpen || offeredFor.current === key) {
+    if (!isOpen || layoutId == undefined || offeredFor.current === key) {
       return;
     }
     const timer = setTimeout(() => {

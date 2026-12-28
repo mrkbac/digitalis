@@ -385,7 +385,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #firstView?: {
     initial: CameraState;
     state: CameraState;
-    scalesAxes: boolean;
+    /** The axis scale the view set last; another one is the user's. */
+    axisScale: number | undefined;
     until: number;
     nextCheck: number;
   };
@@ -616,7 +617,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       this.#firstView = {
         initial: config.cameraState,
         state: config.cameraState,
-        scalesAxes: config.scene.transforms?.axisScale == undefined,
+        axisScale: undefined,
         until: Infinity,
         nextCheck: 0,
       };
@@ -1690,7 +1691,12 @@ export class Renderer extends EventEmitter<RendererEvents> {
       return;
     }
     const now = performance.now();
-    if (now > view.until || !_.isEqual(this.config.cameraState, view.state)) {
+    if (
+      now > view.until ||
+      // A synced camera belongs to other panels too
+      this.config.scene.syncCamera === true ||
+      !_.isEqual(this.config.cameraState, view.state)
+    ) {
       this.#firstView = undefined;
       return;
     }
@@ -1715,17 +1721,19 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
     view.state = cameraState;
     // Less than the view, to stay visible next to something small
+    const scalesAxes = this.config.scene.transforms?.axisScale === view.axisScale;
     const axisScale = _.round(Math.sqrt(cameraState.distance / view.initial.distance), 2);
     this.updateConfig(
       (draft) => {
         draft.cameraState = cameraState;
-        if (view.scalesAxes) {
+        if (scalesAxes) {
           (draft.scene.transforms ??= {}).axisScale = axisScale;
         }
       },
       { isAutomatic: true },
     );
-    if (view.scalesAxes) {
+    if (scalesAxes) {
+      view.axisScale = axisScale;
       this.#frameAxes()?.setAxisScale(axisScale);
     }
     this.setCameraState(cameraState);

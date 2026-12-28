@@ -1553,6 +1553,67 @@ describe("CurrentLayoutProvider", () => {
         expect(layout?.working?.data.layout).toEqual(AUTOMATIC.layout);
       });
 
+      it("shows what another tab saved instead of storing the automatic panels over it", async () => {
+        const { actions, layoutManager, selected, stored } = await start();
+        const saved = { ...TEST_LAYOUT, version: 2 };
+        await act(async () => {
+          await layoutManager.updateLayout({
+            id: "default" as LayoutID,
+            name: undefined,
+            data: saved,
+          });
+          await layoutManager.overwriteLayout({ id: "default" as LayoutID });
+        });
+        expect(selected()).toMatchObject({ data: saved, isAutomatic: false });
+        act(() => {
+          actions.showAutomaticLayout(AUTOMATIC);
+        });
+        expect(selected()?.data).toEqual(saved);
+        const layout = await stored();
+        expect(layout?.baseline.data).toEqual(saved);
+        expect(layout?.working).toBeUndefined();
+      });
+
+      it("keeps an automatic layout out of the stored history until the first edit", async () => {
+        const { actions } = await start();
+        expect(saveLayoutHistory).not.toHaveBeenCalled();
+        act(() => {
+          actions.closePanel({ id: "map!auto1" });
+        });
+        expect(saveLayoutHistory).toHaveBeenCalled();
+      });
+
+      it("follows recordings again after a revert while the layout loads", async () => {
+        let finishLoad: (value: undefined) => void = () => {};
+        const { actions, layoutManager, selected } = await start();
+        await act(async () => {
+          await layoutManager.updateLayout({
+            id: "default" as LayoutID,
+            name: undefined,
+            data: TEST_LAYOUT,
+          });
+        });
+        vi.mocked(loadLayoutHistory).mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishLoad = resolve;
+          }),
+        );
+        vi.mocked(loadLayoutHistory).mockClear();
+        await act(async () => {
+          actions.setSelectedLayoutId("default" as LayoutID);
+        });
+        await waitFor(() => {
+          expect(loadLayoutHistory).toHaveBeenCalled();
+        });
+        await act(async () => {
+          await layoutManager.revertLayout({ id: "default" as LayoutID });
+        });
+        await act(async () => {
+          finishLoad(undefined);
+        });
+        expect(selected()).toMatchObject({ loading: false, isAutomatic: true });
+      });
+
       it("brings edits back when a revert is undone", async () => {
         const { actions, layoutManager, selected, stored } = await start();
         act(() => {

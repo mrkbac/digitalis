@@ -261,11 +261,13 @@ export default function LayoutBrowser({
 
   const onShareLayout = useCallbackWithToast(
     async (item: Layout) => {
+      // What shows now: a sync may select another layout while the dialog is open
+      const data = layoutDataToCopy(item, getCurrentLayoutState().selectedLayout);
       const target = await askShareTarget(item);
       if (target != undefined) {
         const newLayout = await layoutManager.saveNewLayout({
           name: target.name,
-          data: layoutDataToCopy(item, getCurrentLayoutState().selectedLayout),
+          data,
           permission: "ORG_WRITE",
           organizationId: target.organizationId,
           ...(item.untrusted && { untrusted: true }),
