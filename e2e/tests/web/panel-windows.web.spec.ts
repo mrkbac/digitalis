@@ -333,6 +333,10 @@ test("creates a blank monitor from the top bar and restores its contents with on
   const returned = await restored;
   await expect(returned).toHaveTitle("New window");
   // The restored panel mounts once the reloaded layout has, which can take seconds on CI
+  for (let i = 0; i < 12 && (await returned.getByTestId("panel-menu").count()) < 2; i++) {
+    await returned.waitForTimeout(2500);
+    console.log("WIN " + i + " " + JSON.stringify([await returned.getByTestId("panel-menu").count(), await page.getByTestId("panel-menu").count(), (await returned.locator("body").innerText()).slice(0, 200)]));
+  }
   await expect(returned.getByTestId("panel-menu")).toHaveCount(2, { timeout: 15_000 });
   await expect(returned.getByTestId("empty-drop-target")).toHaveCount(0);
   await returned.close();

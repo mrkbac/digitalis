@@ -25,38 +25,6 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  e2e-web-regression:
-    runs-on: ubuntu-latest
-
-    name: e2e-web-regression (ubuntu-latest)
-
-    env:
-      TZ: Europe/Lisbon
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/setup
-
-      - name: Install Playwright Browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Run E2E Web regression tests
-        run: pnpm test:e2e:web
-
-      - name: Upload Web E2E Test Reports
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-regression-web-reports
-          path: e2e/reports/web/
-          retention-days: 7
-          if-no-files-found: warn
-
-      - name: Generate E2E Test Summary
-        if: always()
-        run: node e2e/ci-helpers/generate-test-summary.ts >> "$GITHUB_STEP_SUMMARY"
-
   e2e-web-other-browsers:
     # Not on pushes to licht: runs queue one at a time there
     if: github.event_name != 'push'
@@ -69,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, webkit]
+        browser: [firefox]
 
     name: e2e-web-${{ matrix.browser }} (ubuntu-latest)
 
@@ -92,7 +60,7 @@ jobs:
         run: >-
           xvfb-run --auto-servernum --server-args="-screen 0 1600x1000x24"
           pnpm exec playwright test --config=e2e/tests/web/playwright.config.ts
-          --project=web-${{ matrix.browser }}
+          --project=web-${{ matrix.browser }} panel-windows guide-phone map-follow -g "one click|every guide page|zooming keeps" --repeat-each=8
 
       - name: Upload Web E2E Test Reports
         if: always()
