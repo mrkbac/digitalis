@@ -1031,6 +1031,20 @@ describe("Panel", () => {
       });
     });
 
+    it("takes backtick but leaves Ctrl+backtick to the browser or VS Code", () => {
+      const KeyboardPanel = getKeyboardPanel(vi.fn());
+      render(
+        <PanelSetup>
+          <KeyboardPanel childId="KeyboardDummy!test4" />
+        </PanelSetup>,
+      );
+      // fireEvent returns false when the key was taken
+      const press = (init: KeyboardEventInit) => fireEvent.keyDown(document, init);
+      expect(press({ key: "`", code: "Backquote" })).toBe(false);
+      expect(press({ key: "`", code: "Backquote", ctrlKey: true })).toBe(true);
+      expect(press({ key: "~", code: "Backquote", ctrlKey: true, shiftKey: true })).toBe(true);
+    });
+
     it("When releasing backtick Then quick actions overlay disappears", async () => {
       // Given
       const renderFn = vi.fn();

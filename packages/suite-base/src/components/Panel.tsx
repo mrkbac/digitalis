@@ -498,8 +498,16 @@ export default function Panel<
 
     // We use two separate sets of key handlers because the panel context and exitFullScreen
     // change often and invalidate our key handlers during user interactions.
-    const { keyUpHandlers, keyDownHandlers } = useMemo(
-      () => ({
+    const { keyUpHandlers, keyDownHandlers } = useMemo(() => {
+      const showQuickActions = ({ ctrlKey, metaKey }: KeyboardEvent) => {
+        // Ctrl+` belongs to the browser or VS Code (terminal)
+        if (ctrlKey || metaKey) {
+          return false;
+        }
+        setQuickActionsKeyPressed(true);
+        return true;
+      };
+      return {
         keyUpHandlers: {
           Backquote: () => {
             setQuickActionsKeyPressed(false);
@@ -510,21 +518,16 @@ export default function Panel<
         },
         keyDownHandlers: {
           ...shortcutKeyHandlers(APP_SHORTCUTS, { "app.selectAllPanels": selectAllPanels }),
-          Backquote: () => {
-            setQuickActionsKeyPressed(true);
-          },
-          "~": () => {
-            setQuickActionsKeyPressed(true);
-          },
+          Backquote: showQuickActions,
+          "~": showQuickActions,
           Escape: () => {
             if (numSelectedPanelsIfSelected > 1) {
               setSelectedPanelIds([]);
             }
           },
         },
-      }),
-      [selectAllPanels, numSelectedPanelsIfSelected, setSelectedPanelIds],
-    );
+      };
+    }, [selectAllPanels, numSelectedPanelsIfSelected, setSelectedPanelIds]);
 
     const fullScreenKeyHandlers = useMemo(
       () => ({
