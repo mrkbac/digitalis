@@ -437,6 +437,10 @@ describe("ImageMode image geometry", () => {
     imageMode.getActiveCamera().updateMatrixWorld();
     const pixel = { topic: "/image", width: 3840, height: 2160, x: 3740, y: 2000 };
     expect(imageMode.pixelAt(imageMode.pixelOnCanvas(pixel)!)).toEqual(pixel);
+
+    // Selecting the image moves it to another layer
+    image.userData.mesh.layers.set(1);
+    expect(imageMode.pixelAt(imageMode.pixelOnCanvas(pixel)!)).toEqual(pixel);
   });
 
   it("uses the new image topic's geometry when the topic changes without a settings action", () => {

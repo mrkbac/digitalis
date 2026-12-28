@@ -1253,6 +1253,7 @@ export class ImageMode
     const { width, height } = this.renderer.input.canvasSize;
     tempNdc.set((cursorCoords.x / width) * 2 - 1, 1 - (cursorCoords.y / height) * 2);
     tempRaycaster.setFromCamera(tempNdc, this.#camera);
+    tempRaycaster.layers.mask = mesh.layers.mask; // a selected image is on a layer of its own
     // The mesh's uv is what the shader samples, so this holds for any lens, rotation or flip
     const uv = tempRaycaster.intersectObject(mesh, false)[0]?.uv;
     return (

@@ -11,6 +11,7 @@ import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import {
   MessageEvent,
   PlayerAlert,
+  PlayerPresence,
   PlayerStateActiveData,
   RecordingFileInfo,
 } from "@digitalis/suite-base/players/types";
@@ -361,11 +362,20 @@ function addStat(stats: Stats | undefined, value: number, at: number): Stats {
   return stats;
 }
 
+/** Why a tool that needs the source's data can't run: none is open, or it has no data yet. */
+export function noDataError(presence: PlayerPresence): Error {
+  return new Error(
+    presence === PlayerPresence.NOT_PRESENT || presence === PlayerPresence.ERROR
+      ? "No data source is open: find_recordings and open_source find and open one."
+      : "The data source has no data yet: it is still opening or connecting. Try again in a few seconds; if that doesn't help, check that the source is reachable.",
+  );
+}
+
 export function createAgentTools(getPipeline: () => MessagePipelineContext): AgentTool[] {
   function activeData() {
-    const data = getPipeline().playerState.activeData;
+    const { activeData: data, presence } = getPipeline().playerState;
     if (!data) {
-      throw new Error("No data source is open: find_recordings and open_source find and open one.");
+      throw noDataError(presence);
     }
     return data;
   }

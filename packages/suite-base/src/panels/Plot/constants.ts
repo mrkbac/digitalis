@@ -20,6 +20,9 @@ export const LINE_DASHES: Readonly<Record<PlotLineStyle, readonly number[] | und
   dotted: [1, 3],
 };
 
+/** Samples in a rolling window at most: each series keeps a buffer of this size. */
+export const MAX_ROLLING_WINDOW = 100_000;
+
 export const DEFAULT_ANNOTATION: AnnotationOptions = {
   type: "line",
   display: true,
