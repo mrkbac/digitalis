@@ -131,18 +131,9 @@ describe("toJoy", () => {
 });
 
 describe("migrateConfig", () => {
-  it("reads the former names of the stop settings", () => {
-    const config = migrateConfig({ stopOnRelease: false, stopButton: "x" });
-    expect(config).toEqual({
-      ...DEFAULT_CONFIG,
-      autoSendStopOnRelease: false,
-      gamepadStopButton: "x",
-    });
-  });
-
   it("does not take the stop button of a Foxglove layout for a gamepad button", () => {
     const stopButton = { field: "linear-x", value: 0 };
-    expect(migrateConfig({ stopButton, autoSendStopOnRelease: false })).toEqual({
+    expect(migrateConfig({ stopButton, autoSendStopOnRelease: false })).toMatchObject({
       ...DEFAULT_CONFIG,
       autoSendStopOnRelease: false,
     });

@@ -24,7 +24,6 @@ import type {
   DocumentedNodes,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { showHideAllValue, topicListNode } from "@digitalis/suite-base/panels/shared/topicList";
-import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 import type { Units } from "./geo";
@@ -100,8 +99,6 @@ type ImportedConfig = Omit<Partial<Config>, "layers" | "topicConfig"> & {
   maxNativeZoom?: number;
   layers?: (MapLayer | FoxgloveLayer)[];
   topicConfig?: Record<string, TopicConfig & { historyMode?: string }>;
-  /** Former name of `topicConfig`, with the radius as `pointSize` */
-  topicStyles?: Record<string, TopicConfig & { trailSeconds?: number }>;
 };
 
 type FoxgloveLayer = { type: string; enabled?: boolean; opacity?: number; customTileUrl?: string };
@@ -162,20 +159,14 @@ function convertFoxgloveLayer(layer: FoxgloveLayer, index: number): MapLayer | u
 
 /** The layers of this panel, or undefined for a layout of another origin. */
 function ownLayers(config: ImportedConfig): MapLayer[] | undefined {
+  if (config.layer != undefined && config.layers?.length === 0) {
+    return undefined;
+  }
   const layers = config.layers?.filter((layer): layer is MapLayer => !isFoxgloveLayer(layer));
   return layers?.length === config.layers?.length ? layers : undefined;
 }
 
 function convertTopicConfig(config: ImportedConfig): Config["topicConfig"] {
-  if (config.topicStyles) {
-    return _.mapValues(config.topicStyles, ({ trailSeconds, pointSize, ...style }) =>
-      omitUndefined({
-        ...style,
-        pointSize: pointSize != undefined ? pointSize * 2 : undefined,
-        timeWindowSeconds: trailSeconds,
-      }),
-    );
-  }
   return _.mapValues(config.topicConfig, ({ historyMode, ...style }) => {
     if (historyMode === "none") {
       return { ...style, history: "none" as const };

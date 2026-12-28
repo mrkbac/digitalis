@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { migrateSettingNames } from "@digitalis/suite-base/services/migrateLayout/migrateSettingNames";
 import type { PanelConfig } from "@digitalis/suite-base/types/panels";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
@@ -99,7 +100,7 @@ export function readMonitorSetup(key: string): SavedMonitor[] {
     if (!Array.isArray(value) || value.length > 50) {
       return [];
     }
-    return value.filter((item: unknown): item is SavedMonitor => {
+    const setup = value.filter((item: unknown): item is SavedMonitor => {
       if (item == undefined || typeof item !== "object") {
         return false;
       }
@@ -114,6 +115,9 @@ export function readMonitorSetup(key: string): SavedMonitor[] {
             (saved.screen.label == undefined || typeof saved.screen.label === "string")))
       );
     });
+    return setup.map((item) =>
+      item.configs ? { ...item, configs: migrateSettingNames(item.configs) } : item,
+    );
   } catch {
     return [];
   }

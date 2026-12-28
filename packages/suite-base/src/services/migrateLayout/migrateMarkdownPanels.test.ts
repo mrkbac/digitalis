@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
+
 import { migrateMarkdownPanels } from "./migrateMarkdownPanels";
 
 const DATA = { globalVariables: {}, userNodes: {}, playbackConfig: { speed: 1 } };
@@ -28,6 +30,14 @@ describe("migrateMarkdownPanels", () => {
       "Notes!a": { markdown: "# A", fontSize: 12 },
       "Notes!b": { markdown: "" },
       "Tab!t": { activeTabIdx: 0, tabs: [{ title: "1", layout: { panels: ["Notes!b"] } }] },
+    });
+  });
+
+  it("opens a panel with a broken config as an empty note", () => {
+    const configById = { "Markdown!a": null } as unknown as Record<string, PanelConfig>;
+    const layout = { panels: ["Markdown!a"] };
+    expect(migrateMarkdownPanels({ ...DATA, layout, configById }).configById).toEqual({
+      "Notes!a": { markdown: "" },
     });
   });
 

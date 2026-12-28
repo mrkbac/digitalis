@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { replacePanel } from "@digitalis/suite-base/util/layoutTree";
 import { mapLayoutTrees } from "@digitalis/suite-base/util/tabLayout";
@@ -12,7 +13,10 @@ import { mapLayoutTrees } from "@digitalis/suite-base/util/tabLayout";
 export function migrateMarkdownPanels(data: LayoutData): LayoutData {
   let result = data;
   for (const [id, config] of Object.entries(data.configById)) {
-    if (getPanelTypeFromId(id) !== "Markdown" || config.renderMode === "message") {
+    if (
+      getPanelTypeFromId(id) !== "Markdown" ||
+      (config as PanelConfig | undefined)?.renderMode === "message"
+    ) {
       continue;
     }
     // The same new id on every load of a layout that isn't saved again

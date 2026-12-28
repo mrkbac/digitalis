@@ -88,13 +88,13 @@ describe("normalizeConfig", () => {
     expect(normalizeConfig(config)).toEqual(config);
   });
 
-  it("keeps the topic settings of older layouts, whose point size was a radius", () => {
-    const topicStyles = { "/gps": { history: "line", pointSize: 4, trailSeconds: 30 } };
-    const config = normalizeConfig({ topicStyles });
-    expect(config.topicConfig).toEqual({
-      "/gps": { history: "line", pointSize: 8, timeWindowSeconds: 30 },
+  it("shows the base map of a Foxglove layout without layers over it", () => {
+    const config = normalizeConfig({ layer: "satellite", zoomLevel: 17, layers: [] });
+    expect(config).toMatchObject({ zoomLevel: 16, layers: [{ source: "esri-imagery" }] });
+    expect(normalizeConfig({ zoomLevel: 17, layers: [] })).toMatchObject({
+      zoomLevel: 17,
+      layers: [],
     });
-    expect(normalizeConfig(config).topicConfig).toEqual(config.topicConfig);
   });
 
   it("reads which part of a track a Foxglove layout shows", () => {

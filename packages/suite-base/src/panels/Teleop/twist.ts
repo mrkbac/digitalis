@@ -211,12 +211,7 @@ export function toJoy(
 type LegacyButton = { field?: string; value?: number };
 type LegacyConfig = Partial<
   Record<"upButton" | "downButton" | "leftButton" | "rightButton", LegacyButton>
-> & {
-  /** Former name of `autoSendStopOnRelease` */
-  stopOnRelease?: boolean;
-  /** A string is the former name of `gamepadStopButton`; an object is Foxglove's stop button */
-  stopButton?: ButtonSetting | LegacyButton;
-};
+>;
 
 /**
  * Fills a saved (possibly partial or older) config with defaults. Configs from before the
@@ -224,13 +219,9 @@ type LegacyConfig = Partial<
  * the left stick axes.
  */
 export function migrateConfig(saved: unknown): TeleopConfig {
-  const { upButton, downButton, leftButton, rightButton, stopOnRelease, stopButton, ...rest } =
-    (saved ?? {}) as Partial<TeleopConfig> & LegacyConfig;
+  const { upButton, downButton, leftButton, rightButton, ...rest } = (saved ??
+    {}) as Partial<TeleopConfig> & LegacyConfig;
   const config = _.merge(structuredClone(DEFAULT_CONFIG), rest);
-  config.autoSendStopOnRelease = stopOnRelease ?? config.autoSendStopOnRelease;
-  if (typeof stopButton === "string") {
-    config.gamepadStopButton = stopButton;
-  }
   if (rest.mapping == undefined && (upButton ?? downButton ?? leftButton ?? rightButton)) {
     config.mapping = _.mapValues(DEFAULT_CONFIG.mapping, () => ({
       input: "none" as const,

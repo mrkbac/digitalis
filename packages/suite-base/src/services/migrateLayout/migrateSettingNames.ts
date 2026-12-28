@@ -50,7 +50,10 @@ function migratePlot(config: PanelConfig): void {
     rename(path, "interpolation", "lineInterpolation");
     rename(path, "xValue", "xValuePath");
     if ("referenceLineDashed" in path) {
-      if (path.referenceLineDashed != undefined) {
+      // A series that was a reference line before may still have it; it had no effect there
+      const isReferenceLine =
+        typeof path.value === "string" && path.value.trim() !== "" && !isNaN(Number(path.value));
+      if (path.referenceLineDashed != undefined && isReferenceLine) {
         path.lineStyle = path.referenceLineDashed === false ? "solid" : "dashed";
       }
       delete path.referenceLineDashed;
@@ -118,11 +121,36 @@ function migrateGauge(config: PanelConfig): void {
   rename(config, "displayMode", "style", { arc: "dial", slider: "bar" });
 }
 
+function migrateTeleop(config: PanelConfig): void {
+  rename(config, "stopOnRelease", "autoSendStopOnRelease");
+  // Foxglove's `stopButton` is an object: what its on-screen stop button sends
+  if (typeof config.stopButton === "string") {
+    rename(config, "stopButton", "gamepadStopButton");
+  }
+}
+
+function migrateMap(config: PanelConfig): void {
+  if (_.isEmpty(config.topicStyles)) {
+    delete config.topicStyles;
+    return;
+  }
+  rename(config, "topicStyles", "topicConfig");
+  for (const style of objectsIn(_.values(config.topicConfig as PanelConfig))) {
+    rename(style, "trailSeconds", "timeWindowSeconds");
+    // The radius before, the diameter now
+    if (typeof style.pointSize === "number") {
+      style.pointSize *= 2;
+    }
+  }
+}
+
 const MIGRATIONS: Readonly<Record<string, (config: PanelConfig) => void>> = {
   Plot: migratePlot,
   StateTransitions: migrateStateTransitions,
   Gauge: migrateGauge,
   Notes: migrateNotes,
+  Teleop: migrateTeleop,
+  map: migrateMap,
 };
 
 /**
@@ -137,6 +165,9 @@ export function migrateSettingNames(configById: ConfigById): ConfigById {
       return config;
     }
     return produce(config, (draft) => {
+      if (draft.lichtblickPanelTitle === "") {
+        delete draft.lichtblickPanelTitle;
+      }
       rename(draft, "lichtblickPanelTitle", PANEL_TITLE_CONFIG_KEY);
       MIGRATIONS[getPanelTypeFromId(id)]?.(draft);
     });

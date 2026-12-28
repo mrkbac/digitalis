@@ -144,6 +144,31 @@ describe("migrateSettingNames", () => {
     });
   });
 
+  it("renames the settings of Map and Teleop", () => {
+    expect(
+      migrate("map", {
+        topicStyles: { "/gps": { history: "line", pointSize: 4, trailSeconds: 30 } },
+      }),
+    ).toEqual({
+      topicConfig: { "/gps": { history: "line", pointSize: 8, timeWindowSeconds: 30 } },
+    });
+    const topicConfig = { "/gps": { pointSize: 8 } };
+    expect(migrate("map", { topicStyles: {}, topicConfig })).toEqual({ topicConfig });
+
+    expect(migrate("Teleop", { stopOnRelease: false, stopButton: "x" })).toEqual({
+      autoSendStopOnRelease: false,
+      gamepadStopButton: "x",
+    });
+    const stopButton = { field: "linear-x", value: 0 };
+    expect(migrate("Teleop", { stopButton })).toEqual({ stopButton });
+  });
+
+  it("drops the dash setting left on a series that was a reference line", () => {
+    expect(
+      migrate("Plot", { paths: [{ value: "/a.x", enabled: true, referenceLineDashed: true }] }),
+    ).toEqual({ paths: [{ value: "/a.x", enabled: true }] });
+  });
+
   it("keeps the title a user gave any panel", () => {
     expect(migrate("Extension.panel", { lichtblickPanelTitle: "Speed" })).toEqual({
       foxglovePanelTitle: "Speed",

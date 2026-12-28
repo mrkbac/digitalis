@@ -127,3 +127,17 @@ it("keeps legacy geometry and validates saved view snapshots", () => {
   );
   expect(readMonitorSetup("setup")).toEqual([saved, valid]);
 });
+
+it("restores panels saved under former setting names", () => {
+  localStorage.setItem(
+    "former-names",
+    JSON.stringify([
+      {
+        panelId: "Notes!a",
+        bounds: { left: 0, top: 0, width: 100, height: 100 },
+        configs: { "Notes!a": { text: "Hi" } },
+      },
+    ])!,
+  );
+  expect(readMonitorSetup("former-names")[0]?.configs).toEqual({ "Notes!a": { markdown: "Hi" } });
+});
