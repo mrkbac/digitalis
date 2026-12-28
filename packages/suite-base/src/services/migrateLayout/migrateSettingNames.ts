@@ -65,8 +65,9 @@ function migratePlot(config: PanelConfig): void {
   // Foxglove's name for a plot of the latest message's values against each other
   if (config.xAxisVal === "custom" && config.timeRange === "latest") {
     config.xAxisVal = "currentCustom";
-    delete config.timeRange;
   }
+  // Left in, it would change a "custom" axis picked later
+  delete config.timeRange;
 }
 
 function migrateSecondaryAxis(config: PanelConfig, paths: PanelConfig[]): void {

@@ -129,6 +129,10 @@ describe("migrateSettingNames", () => {
       paths: [],
       xAxisVal: "currentCustom",
     });
+    expect(migrate("Plot", { paths: [], xAxisVal: "timestamp", timeRange: "latest" })).toEqual({
+      paths: [],
+      xAxisVal: "timestamp",
+    });
   });
 
   it("renames the settings of State Transitions, Gauge and Notes", () => {

@@ -159,15 +159,16 @@ function convertFoxgloveLayer(layer: FoxgloveLayer, index: number): MapLayer | u
 
 /** The layers of this panel, or undefined for a layout of another origin. */
 function ownLayers(config: ImportedConfig): MapLayer[] | undefined {
-  if (config.layer != undefined && config.layers?.length === 0) {
+  const { layer: baseMap, layers } = config;
+  if (layers == undefined || (baseMap != undefined && layers.length === 0)) {
     return undefined;
   }
-  const layers = config.layers?.filter((layer): layer is MapLayer => !isFoxgloveLayer(layer));
-  return layers?.length === config.layers?.length ? layers : undefined;
+  const own = layers.filter((layer): layer is MapLayer => !isFoxgloveLayer(layer));
+  return own.length === layers.length ? own : undefined;
 }
 
 function convertTopicConfig(config: ImportedConfig): Config["topicConfig"] {
-  return _.mapValues(config.topicConfig, ({ historyMode, ...style }) => {
+  return _.mapValues(_.pickBy(config.topicConfig, _.isPlainObject), ({ historyMode, ...style }) => {
     if (historyMode === "none") {
       return { ...style, history: "none" as const };
     }

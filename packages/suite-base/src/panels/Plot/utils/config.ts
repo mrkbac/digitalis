@@ -115,7 +115,7 @@ export function isOnSecondaryAxis(
   path: Immutable<Pick<PlotPath, "yAxisId">>,
 ): boolean {
   const axis = config.secondaryAxes?.[0];
-  return axis != undefined && axis.id === path.yAxisId;
+  return axis != undefined && path.yAxisId != undefined && axis.id === path.yAxisId;
 }
 
 /**

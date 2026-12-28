@@ -18,9 +18,11 @@ import { migrateSettingNames } from "./migrateSettingNames";
 
 /**
  * Layout data version written by this app. Version 2 stores the layout as a tree of tab groups
- * (`LayoutNode`); older apps refuse to open it instead of misreading it.
+ * (`LayoutNode`), version 3 has Foxglove's setting names. Older apps refuse to open a newer version
+ * instead of misreading it: they would fill in defaults under the former names, which then replace
+ * the settings here.
  */
-export const LAYOUT_VERSION = 2;
+export const LAYOUT_VERSION = 3;
 
 /**
  * Perform any necessary migrations on old layout data.

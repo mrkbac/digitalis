@@ -102,6 +102,7 @@ describe("normalizeConfig", () => {
       "/a": { historyMode: "none", pointSize: 8 },
       "/b": { historyMode: "previous", timeWindowSeconds: 5 },
       "/c": { historyMode: "all", timeWindowSeconds: 5 },
+      "/broken": null,
     };
     expect(normalizeConfig({ topicConfig }).topicConfig).toEqual({
       "/a": { history: "none", pointSize: 8 },
