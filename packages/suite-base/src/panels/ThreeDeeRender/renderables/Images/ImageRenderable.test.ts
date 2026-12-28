@@ -1092,6 +1092,82 @@ describe("ImageRenderable error handling", () => {
     expect(player.lastImageBitmapTimestampMicros).toBe(16666);
   });
 
+  it("replaces the placeholder when the frame arrives after its decode gave up waiting", async () => {
+    let outputFrame: (timestampMicros: number) => void = () => {};
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal(
+      "VideoDecoder",
+      class {
+        public static isConfigSupported = async () => ({ supported: true });
+        public state = "unconfigured";
+        public constructor(init: VideoDecoderInit) {
+          outputFrame = (timestampMicros) => {
+            init.output(createDecodedVideoFrame(timestampMicros));
+          };
+        }
+        public configure() {
+          this.state = "configured";
+        }
+        public decode() {}
+        public reset() {}
+        public close() {}
+      },
+    );
+    vi.stubGlobal("EncodedVideoChunk", vi.fn());
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const pictures = new Map<ImageBitmap, unknown>();
+    self.createImageBitmap = vi.fn(async (source: unknown) => {
+      const bitmap = new ImageBitmap();
+      pictures.set(bitmap, source);
+      return bitmap;
+    });
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    const onDecoded = vi.fn();
+    const shownTimestamp = () =>
+      (pictures.get(renderable.getDecodedImage() as ImageBitmap) as VideoFrame).timestamp;
+    const h264 = (data: number[], nsec: number): CompressedVideo => ({
+      format: "h264",
+      data: new Uint8Array(data),
+      frame_id: "camera",
+      timestamp: { sec: 0, nsec },
+    });
+    const sps = [0, 0, 0, 1, 0x67, 0x42, 0x00, 0x0a, 0xf8, 0x41, 0xa2];
+
+    // Given a paused recording whose first frame is not decoded in time
+    renderable.setImage(
+      h264([...sps, 0, 0, 0, 1, 0x65, 0x88, 0x84, 0x21], 0),
+      undefined,
+      onDecoded,
+    );
+    renderable.flushPendingDecodes();
+    await renderable.settleVideoDecodes();
+    expect(renderable.decodedImageTime).toBeUndefined();
+
+    // When it arrives late, then it replaces the placeholder
+    outputFrame(0);
+    await vi.waitFor(() => {
+      expect(renderable.decodedImageTime).toBe(0n);
+    });
+    expect(shownTimestamp()).toBe(0);
+    expect(onDecoded).toHaveBeenCalledTimes(2);
+
+    // But a late frame older than the newest requested one is not shown on its own
+    renderable.setImage(h264([0, 0, 0, 1, 0x61, 0x88, 0x84, 0x21], 1_000_000));
+    renderable.setImage(h264([0, 0, 0, 1, 0x61, 0x88, 0x84, 0x22], 2_000_000));
+    renderable.flushPendingDecodes();
+    await renderable.settleVideoDecodes();
+    outputFrame(1000);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(shownTimestamp()).toBe(0);
+    outputFrame(2000);
+    await vi.waitFor(() => {
+      expect(shownTimestamp()).toBe(2000);
+    });
+    renderable.dispose();
+  });
+
   it("paints the newest decoded frame when a burst ends on an unsupported h265 B frame", async () => {
     const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
     const staleBitmap = new ImageBitmap(); // painted before the seek
