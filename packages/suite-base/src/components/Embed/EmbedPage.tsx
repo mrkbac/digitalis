@@ -168,6 +168,8 @@ type Shown = {
   /** Bumped to open another source: the workspace starts over with a new player. */
   run: number;
   source?: EmbedDataSource;
+  /** The connection of a live source that the host page owns. */
+  parentPort?: MessagePort;
   /** The layout the next workspace opens with. */
   layout: EmbeddedLayout;
   settingsOpen: boolean;
@@ -202,14 +204,20 @@ export function EmbedPage(): React.JSX.Element {
       }
     };
     const embed = new EmbedChannel(window.parent, {
-      setDataSource: (source) => {
+      setDataSource: (source, parentPort) => {
         // A new source keeps the layout as the user changed it.
         const layout = live()?.layout();
         // Commands queued for the old source don't carry over.
         pending.current.length = 0;
         run += 1;
         const next = run;
-        setShown((prev) => ({ ...prev, run: next, source, layout: layout ?? prev.layout }));
+        setShown((prev) => ({
+          ...prev,
+          run: next,
+          source,
+          parentPort,
+          layout: layout ?? prev.layout,
+        }));
       },
       selectLayout: (params, origin) => {
         try {
@@ -263,7 +271,7 @@ export function EmbedPage(): React.JSX.Element {
     };
   }, []);
 
-  const { run, source, layout, settingsOpen } = shown;
+  const { run, source, parentPort, layout, settingsOpen } = shown;
   const playback = source ? playbackOf(source) : { autoplay: false };
   return (
     <ThemeProvider isDark={isDark}>
@@ -276,7 +284,7 @@ export function EmbedPage(): React.JSX.Element {
                 return undefined;
               }
               try {
-                return await createEmbedPlayer(source);
+                return await createEmbedPlayer(source, parentPort);
               } catch (error) {
                 channel.current?.error(error instanceof Error ? error.message : String(error));
                 return undefined;

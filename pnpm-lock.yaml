@@ -401,12 +401,12 @@ importers:
 
   packages/mcap-core:
     dependencies:
+      '@digitalis/den':
+        specifier: workspace:*
+        version: link:../den
       '@foxglove/crc':
         specifier: 1.0.1
         version: 1.0.1
-      heap-js:
-        specifier: 2.7.1
-        version: 2.7.1
       lodash-es:
         specifier: 4.18.1
         version: 4.18.1
@@ -741,9 +741,6 @@ importers:
       gl-matrix:
         specifier: 3.4.4
         version: 3.4.4
-      heap-js:
-        specifier: 2.7.1
-        version: 2.7.1
       i18next:
         specifier: 27.2.17
         version: 27.2.17(typescript@6.0.3)
@@ -4628,10 +4625,6 @@ packages:
 
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
-
-  heap-js@2.7.1:
-    resolution: {integrity: sha512-EQfezRg0NCZGNlhlDR3Evrw1FVL2G3LhU7EgPoxufQKruNBSYA8MiRPHeWbU+36o+Fhel0wMwM+sLEiBAlNLJA==}
-    engines: {node: '>=10.0.0'}
 
   heap@0.2.7:
     resolution: {integrity: sha512-2bsegYkkHO+h/9MGbn6KWcE45cHZgPANo5LXF7EvWdT0yT2EguSVO1nDgU5c8+ZOPwp2vMNa7YFsJhVcDR9Sdg==}
@@ -10088,8 +10081,6 @@ snapshots:
   hast-util-whitespace@3.0.0:
     dependencies:
       '@types/hast': 3.0.5
-
-  heap-js@2.7.1: {}
 
   heap@0.2.7: {}
 
