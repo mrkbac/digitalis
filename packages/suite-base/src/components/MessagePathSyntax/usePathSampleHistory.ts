@@ -44,6 +44,11 @@ type KeptPath = {
   variablesKey: string;
   /** Where the source was when the path started to listen; undefined: before it had a time */
   since: Immutable<Time> | undefined;
+  /**
+   * The source's end at that time. If the source was scrolled back then, it has sent what came until
+   * here already: the path only gets it by playing on from `since`, not by going back to live.
+   */
+  sentUntil: Immutable<Time> | undefined;
   replayFilter: LiveReplayFilter;
 };
 
@@ -105,6 +110,8 @@ export function usePathSampleHistory(
   // samples would mix two filters, so it starts over. Other paths keep their history.
   const { globalVariables } = useGlobalVariables();
   const keptRef = useRef(new Map<string, KeptPath>());
+  /** Where the source was last */
+  const reachedRef = useRef<Immutable<Time>>(undefined);
 
   const getPipeline = useMessagePipelineGetter();
   const latestRef = useRef<Record<string, PathSampleColumns>>(undefined);
@@ -112,12 +119,22 @@ export function usePathSampleHistory(
   const restore = useCallback(
     (reduced?: Record<string, PathSampleColumns>) => {
       const { activeData, capabilities } = getPipeline().playerState;
-      /** Whether a path's samples stay after a seek */
-      const staysAfterSeek = ({ since, replayFilter }: KeptPath) =>
-        activeData != undefined &&
-        capabilities.includes(PLAYER_CAPABILITIES.liveHistory) &&
-        (since == undefined || compare(activeData.currentTime, since) >= 0) &&
-        replayFilter.seek(activeData.endTime);
+      const reached = reachedRef.current;
+      reachedRef.current = activeData?.currentTime;
+      /** Whether a path's samples stay after a seek: only without a gap between them */
+      const staysAfterSeek = ({ since, sentUntil, replayFilter }: KeptPath) => {
+        if (!activeData || !capabilities.includes(PLAYER_CAPABILITIES.liveHistory)) {
+          return false;
+        }
+        const { currentTime, endTime } = activeData;
+        const startsBefore = since != undefined && compare(currentTime, since) < 0;
+        const skipsSome =
+          reached != undefined &&
+          sentUntil != undefined &&
+          compare(reached, sentUntil) < 0 &&
+          compare(currentTime, reached) > 0;
+        return !startsBefore && !skipsSome && replayFilter.seek(endTime);
+      };
       const next: Record<string, PathSampleColumns> = {};
       const nextKept = new Map<string, KeptPath>();
       for (const path of topicByPath.keys()) {
@@ -137,6 +154,7 @@ export function usePathSampleHistory(
           nextKept.set(path, {
             variablesKey,
             since: activeData?.currentTime,
+            sentUntil: activeData?.endTime,
             replayFilter: new LiveReplayFilter(),
           });
         }
@@ -150,6 +168,7 @@ export function usePathSampleHistory(
 
   const addMessages = useCallback(
     (prev: Record<string, PathSampleColumns>, messages: readonly MessageEvent[]) => {
+      reachedRef.current = getPipeline().playerState.activeData?.currentTime;
       topicArgs.addFrame(messages);
       let changed = false;
       for (const [path, topic] of topicByPath) {
@@ -174,7 +193,7 @@ export function usePathSampleHistory(
       }
       return changed ? { ...prev } : prev;
     },
-    [changesPathsRef, decodeRef, itemsPathsRef, topicArgs, topicByPath],
+    [changesPathsRef, decodeRef, getPipeline, itemsPathsRef, topicArgs, topicByPath],
   );
 
   return useMessageReducer({ topics: subscribeTopics, restore, addMessages });

@@ -151,6 +151,25 @@ describe("usePathSampleHistory", () => {
     expect(values()).toEqual([1, 2, 3, 5, 6, 7]);
   });
 
+  it("has no lasting gap when a live source goes back to live before all was played again", () => {
+    const { send, seek, values } = setup(
+      10,
+      undefined,
+      [PLAYER_CAPABILITIES.playbackControl, PLAYER_CAPABILITIES.liveHistory],
+      { sec: 5, nsec: 0 },
+    );
+    send(message(5, 5), message(6, 6), message(7, 7));
+    seek([message(1, 1)]);
+    expect(values()).toEqual([1]);
+
+    // Back to live: the source doesn't send again what it skips
+    seek([message(8, 8)], { sec: 8, nsec: 0 });
+    seek([message(5, 5)]);
+    send(message(6, 6), message(7, 7), message(8, 8));
+
+    expect(values()).toEqual([5, 6, 7, 8]);
+  });
+
   it("keeps the header of field-projected messages for header stamps", () => {
     const { setSubscriptions } = setup(10);
     expect(setSubscriptions).toHaveBeenLastCalledWith(expect.any(String), [
