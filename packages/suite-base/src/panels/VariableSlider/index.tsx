@@ -78,6 +78,8 @@ type Props = {
   saveConfig: SaveConfig<VariableSliderConfig>;
 };
 
+const formatLimit = (value: number) =>
+  value.toLocaleString(undefined, { maximumFractionDigits: 6 });
 const countDecimals = (value: number) => Math.min(6, String(value).split(".")[1]?.length ?? 0);
 
 function VariableSliderPanel(props: Props): React.JSX.Element {
@@ -117,11 +119,14 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
 
   const shownValue = sliderValue as number;
   // As many decimals as any step of the slider needs, or a value set elsewhere
-  const decimals = Math.max(...[min, step, shownValue].map(countDecimals));
+  const decimals = Math.max(...[min, max, step, shownValue].map(countDecimals));
+
+  // A value set elsewhere can be finer than what is worth keeping room for
+  const isRounded = Number(shownValue.toFixed(decimals)) !== shownValue;
 
   const marks = [
-    { value: min, label: String(min) },
-    { value: max, label: String(max) },
+    { value: min, label: formatLimit(min) },
+    { value: max, label: formatLimit(max) },
   ];
 
   return (
@@ -146,7 +151,11 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
           onChange={sliderOnChange}
         />
         <Typography variant="h5" style={{ ...STEADY_DIGITS, marginTop: theme.spacing(-2) }}>
-          <SteadyText as="span" reading={steadyReading(shownValue, { min, max, decimals })} />
+          {isRounded ? (
+            String(shownValue)
+          ) : (
+            <SteadyText as="span" reading={steadyReading(shownValue, { min, max, decimals })} />
+          )}
         </Typography>
       </Stack>
     </Stack>

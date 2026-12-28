@@ -113,7 +113,8 @@ function growNumberLengths(
       const value: unknown = cell.getValue();
       if (typeof value === "number" || typeof value === "bigint") {
         const shown = String(value).length;
-        const length = shown < FULL_PRECISION_LENGTH ? shown : MAX_NUMBER_LENGTH;
+        const isMeasured = shown >= FULL_PRECISION_LENGTH && !Number.isInteger(Number(value));
+        const length = isMeasured ? MAX_NUMBER_LENGTH : Math.min(shown, MAX_NUMBER_LENGTH);
         if (length > (lengths.get(cell.column.id) ?? 0)) {
           lengths.set(cell.column.id, length);
         }

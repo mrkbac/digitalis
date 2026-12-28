@@ -24,6 +24,7 @@ export function ArcGauge({
   config: GaugeConfig;
   value: unknown;
 }): React.JSX.Element {
+  const [widest] = useState(() => ({ width: 0 }));
   const rawValue = toNumber(value);
 
   // Without valid limits the fill and knob are hidden (scaledValue is NaN).
@@ -49,7 +50,7 @@ export function ArcGauge({
   const [clipPathId] = useState(() => `gauge-clip-path-${randomUUID()}`);
   const hasValue = Number.isFinite(rawValue);
   // The arc has room for this many digits side by side
-  const { reading, scale } = gaugeReading(rawValue, limits, 6.5);
+  const { reading, scale } = gaugeReading(rawValue, limits, { maxWidth: 6.5, widest });
   const thickness = radius - innerRadius;
   const midRadius = (radius + innerRadius) / 2;
   // CSS conic angles run clockwise from 12 o'clock; the arc starts at the lower left.

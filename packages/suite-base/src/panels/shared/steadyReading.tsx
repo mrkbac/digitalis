@@ -32,6 +32,8 @@ export function steadyReading(
     Math.abs(number).toLocaleString(undefined, {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
+      // Some languages write 1234 but 12.345, which would move the digits
+      useGrouping: "always",
     });
   const digits = format(value);
   // Room for every value below the limits. The limit itself can have a digit more (100 %), which

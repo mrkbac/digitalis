@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -27,6 +27,7 @@ export function Slider({
   config: GaugeConfig;
   value: unknown;
 }): React.JSX.Element {
+  const [widest] = useState(() => ({ width: 0 }));
   const theme = useTheme();
   const { t } = useTranslation("gauge");
   const gradientId = useId();
@@ -46,7 +47,7 @@ export function Slider({
   const percent = steadyReading(fraction * 100, { min: 0, max: 100, decimals: 0, suffix: "%" });
   const status = below ? t("belowLimit") : above ? t("aboveLimit") : percent.text;
   // The reading stays visible without valid limits; only the marker and status need them.
-  const { reading, scale } = gaugeReading(numericValue, limits, 17);
+  const { reading, scale } = gaugeReading(numericValue, limits, { maxWidth: 17, widest });
   const readout = Number.isFinite(numericValue) ? reading.text : "—";
 
   return (
