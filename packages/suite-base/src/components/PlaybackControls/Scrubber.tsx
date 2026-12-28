@@ -26,6 +26,7 @@ import {
 import {
   MessagePipelineContext,
   useMessagePipeline,
+  useMessagePipelineGetter,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
@@ -115,6 +116,8 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
+const selectHasStartTime = (ctx: MessagePipelineContext) => selectStartTime(ctx) != undefined;
+
 const selectRanges = (ctx: MessagePipelineContext) =>
   ctx.playerState.progress.fullyLoadedFractionRanges;
 
@@ -199,8 +202,10 @@ export default function Scrubber(props: Props): React.JSX.Element {
   const [hoverComponentId] = useState<string>(() => randomUUID());
   const postBroadcast = usePostBroadcast();
 
-  const startTime = useMessagePipeline(selectStartTime);
-  const endTime = useMessagePipeline(selectEndTime);
+  // On live data the time range changes with every update: read it only when needed, so that the
+  // scrubber and its tooltip don't render again each time.
+  const hasStartTime = useMessagePipeline(selectHasStartTime);
+  const getMessagePipeline = useMessagePipelineGetter();
 
   const setHoverValue = useSetHoverValue();
   const sliderRef = useRef<HTMLDivElement>(null);
@@ -222,19 +227,15 @@ export default function Scrubber(props: Props): React.JSX.Element {
   const findStateRef = useRef<FindState>(undefined);
 
   const trim = useTrimStoreApi();
-  const latestStartTime = useLatest(startTime);
-  const latestEndTime = useLatest(endTime);
 
   const onChange = useCallback(
     (fraction: number) => {
-      if (!latestStartTime.current || !latestEndTime.current) {
+      const { startTime, endTime } = getMessagePipeline().playerState.activeData ?? {};
+      if (!startTime || !endTime) {
         return;
       }
       const timeToSeek = clampTimeToCut(
-        addTimes(
-          latestStartTime.current,
-          fromSec(fraction * toSec(subtractTimes(latestEndTime.current, latestStartTime.current))),
-        ),
+        addTimes(startTime, fromSec(fraction * toSec(subtractTimes(endTime, startTime)))),
         trim.getState(),
       );
       onSeek(timeToSeek);
@@ -243,17 +244,18 @@ export default function Scrubber(props: Props): React.JSX.Element {
         time: timeToSeek,
       });
     },
-    [onSeek, latestEndTime, latestStartTime, postBroadcast, trim],
+    [getMessagePipeline, onSeek, postBroadcast, trim],
   );
 
   const onHoverOver = useCallback(
     ({ fraction, clientX, clientY }: HoverOverEvent) => {
-      if (!latestStartTime.current || !latestEndTime.current) {
+      const { startTime, endTime } = getMessagePipeline().playerState.activeData ?? {};
+      if (!startTime || !endTime) {
         return;
       }
-      const durationSec = toSec(subtractTimes(latestEndTime.current, latestStartTime.current));
+      const durationSec = toSec(subtractTimes(endTime, startTime));
       const timeFromStart = fromSec(fraction * durationSec);
-      const stamp = addTimes(latestStartTime.current, timeFromStart);
+      const stamp = addTimes(startTime, timeFromStart);
       setHoverInfo({ stamp, clientX, clientY, state: findStateRef.current?.(fraction) });
       setHoverValue({
         componentId: hoverComponentId,
@@ -261,7 +263,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
         value: toSec(timeFromStart),
       });
     },
-    [hoverComponentId, latestEndTime, latestStartTime, setHoverValue],
+    [getMessagePipeline, hoverComponentId, setHoverValue],
   );
 
   const clearHoverValue = useClearHoverValue();
@@ -273,8 +275,6 @@ export default function Scrubber(props: Props): React.JSX.Element {
 
   // Clean up the hover value when we are unmounted -- important for storybook.
   useEffect(() => onHoverOut, [onHoverOut]);
-
-  const durationSec = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
 
   const popperRef = React.useRef<PopperInstance>(null);
 
@@ -343,7 +343,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
         position="relative"
         style={{ height: 32 }}
       >
-        <div className={cx(classes.track, { [classes.trackDisabled]: !startTime })} />
+        <div className={cx(classes.track, { [classes.trackDisabled]: !hasStartTime })} />
         <Stack position="absolute" flex="auto" fullWidth className={classes.loaded}>
           <LoadedRanges />
           {shownState && (
@@ -367,7 +367,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
             hasPlayedFill={!shownState}
           />
         </Stack>
-        <PanelTimeRangeOverlay duration={durationSec} />
+        <PanelTimeRangeOverlay />
         <CompareTimelineOverlay />
         <TrimRangeOverlay sliderRef={sliderRef} onSeek={onChange} />
         <EventsOverlay />

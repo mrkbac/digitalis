@@ -299,7 +299,8 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     // When config changes (e.g., series reordering) and the player is paused,
     // we need to re-process the current player state to update the rendered data
     if (coordinator) {
-      coordinator.handlePlayerState(getMessagePipelineState().playerState);
+      const { playerState, getLastMessages } = getMessagePipelineState();
+      coordinator.handlePlayerState(playerState, getLastMessages(subscriberId));
     }
   }, [
     coordinator,
@@ -308,6 +309,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     resolveEnumNames,
     theme.palette.mode,
     getMessagePipelineState,
+    subscriberId,
   ]);
 
   // This effect must come after the one above it so the coordinator gets the latest config before

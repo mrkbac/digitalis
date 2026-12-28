@@ -60,6 +60,11 @@ export type MessagePipelineContext = Immutable<{
     topics: readonly string[],
     options?: InspectionIteratorOptions,
   ) => AsyncIterableIterator<Readonly<IteratorResult>> | undefined;
+  /**
+   * The newest message up to the current time on each topic `subscriberId` subscribes to, as far as
+   * the player sent one. A paused player's frame only has the topics of that moment.
+   */
+  getLastMessages: (subscriberId: string) => readonly MessageEvent[];
   // Read the most recent message on `topic` at or before `time`, independent of the current
   // playback position. Resolves to `undefined` if unsupported (e.g. live data sources) or if no
   // matching message exists.

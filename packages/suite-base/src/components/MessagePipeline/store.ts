@@ -250,6 +250,17 @@ export function createMessagePipelineStore({
       getInspectionIterator(topics: readonly string[], options?: InspectionIteratorOptions) {
         return get().player?.getInspectionIterator?.(topics, options);
       },
+      getLastMessages(subscriberId: string) {
+        const state = get();
+        const messages = new Set<MessageEvent>();
+        for (const payload of state.subscriptionsById.get(subscriberId) ?? []) {
+          const message = lastMessageFor(state, payload);
+          if (message) {
+            messages.add(message);
+          }
+        }
+        return [...messages];
+      },
       async getMessageAtTime(topic: string, time: Time, abortSignal?: AbortSignal) {
         const player = get().player;
         if (player?.getBackfillMessages == undefined) {
@@ -280,6 +291,25 @@ export function createMessagePipelineStore({
     },
   }));
 }
+
+/**
+ * The cached last message for a subscription, if it has every field that needs. A live source with a
+ * rolling history can be seeked back behind its cached messages; never hand out one from after the
+ * current time.
+ */
+function lastMessageFor(
+  { lastMessageEventByTopic, public: { playerState } }: MessagePipelineInternalState,
+  payload: Immutable<SubscribePayload>,
+): MessageEvent | undefined {
+  const cached = lastMessageEventByTopic.get(payload.topic);
+  const currentTime = playerState.activeData?.currentTime;
+  return cached &&
+    subscriptionCovers({ topic: payload.topic, fields: cached.fields }, payload) &&
+    (!currentTime || compare(cached.messageEvent.receiveTime, currentTime) <= 0)
+    ? cached.messageEvent
+    : undefined;
+}
+
 /** Update subscriptions. New topics that have already emit messages previously we emit the last message on the topic to the subscriber */
 function updateSubscriberAction(
   prevState: MessagePipelineInternalState,
@@ -345,10 +375,7 @@ function updateSubscriberAction(
     }
   }
 
-  // Inject the last message on new topics for this subscriber. A live source with a rolling
-  // history can be seeked back behind its cached messages; never hand out one from after the
-  // current time.
-  const currentTime = prevState.public.playerState.activeData?.currentTime;
+  // Inject the last message on new topics for this subscriber.
   const messagesForSubscriber: MessageEvent[] = [];
   // A live player knows more than the last message, e.g. each publisher's latched transforms
   const liveState =
@@ -362,14 +389,10 @@ function updateSubscriberAction(
       continue;
     }
     const cached = newTopicsForId.has(payload.topic)
-      ? lastMessageEventByTopic.get(payload.topic)
+      ? lastMessageFor({ ...prevState, lastMessageEventByTopic }, payload)
       : undefined;
-    if (
-      cached &&
-      subscriptionCovers({ topic: payload.topic, fields: cached.fields }, payload) &&
-      (!currentTime || compare(cached.messageEvent.receiveTime, currentTime) <= 0)
-    ) {
-      messagesForSubscriber.push(cached.messageEvent);
+    if (cached) {
+      messagesForSubscriber.push(cached);
     }
   }
 
