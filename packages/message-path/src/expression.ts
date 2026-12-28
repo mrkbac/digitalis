@@ -290,7 +290,10 @@ function isRange(part: MessagePathPart): boolean {
   return part.type === "slice" && part.start !== part.end;
 }
 
-/** Follow `parts` from `value`; values of a range slice are pushed to `out`. */
+/**
+ * Follow `parts` from `value`; values of a range slice are pushed to `out`. For an operand, `missing`
+ * elements are kept as undefined, so the others line up with those of the other operand.
+ */
 function walk(
   value: unknown,
   parts: readonly MessagePathPart[],
@@ -298,6 +301,7 @@ function walk(
   resolveTopicArg: ResolveTopicArg | undefined,
   receiveTime: ReceiveTime | undefined,
   out: unknown[] | undefined,
+  missing: "keep" | "drop",
 ): unknown {
   let current = value;
   for (let i = index; i < parts.length; i++) {
@@ -307,7 +311,15 @@ function walk(
     const part = parts[i]!;
     switch (part.type) {
       case "name":
-        current = (current as Record<string, unknown>)[part.name];
+        if (typeof current === "object") {
+          current = (current as Record<string, unknown>)[part.name];
+          break;
+        }
+        // Not e.g. the `length` of a string
+        if (missing === "drop") {
+          return undefined;
+        }
+        current = undefined;
         break;
       case "filter":
         if (!filterMatches(part, current)) {
@@ -316,19 +328,28 @@ function walk(
         break;
       case "modifier":
         current = applyModifier(current, part, resolveTopicArg, receiveTime);
+        if (current == undefined && missing === "drop") {
+          return undefined;
+        }
         break;
       case "slice": {
         const { start, end } = part;
-        if (!isArrayLike(current) || typeof start !== "number" || typeof end !== "number") {
+        if (!isArrayLike(current)) {
           return undefined;
+        }
+        if (typeof start === "object" || typeof end === "object") {
+          throw new Error("Variables in slices are not supported");
         }
         const { first, last } = sliceIndexRange(start, end, current.length);
         if (start === end) {
+          if (first !== last && missing === "drop") {
+            return undefined;
+          }
           current = first === last ? current[first] : undefined;
           break;
         }
         for (let k = first; k <= last; k++) {
-          walk(current[k], parts, i + 1, resolveTopicArg, receiveTime, out);
+          walk(current[k], parts, i + 1, resolveTopicArg, receiveTime, out, missing);
         }
         return undefined;
       }
@@ -513,12 +534,12 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
       if (parts.some(isRange)) {
         return (message, resolveTopicArg, receiveTime) => {
           const out: unknown[] = [];
-          walk(message, parts, 0, resolveTopicArg, receiveTime, out);
+          walk(message, parts, 0, resolveTopicArg, receiveTime, out, "keep");
           return out;
         };
       }
       return (message, resolveTopicArg, receiveTime) =>
-        walk(message, parts, 0, resolveTopicArg, receiveTime, undefined);
+        walk(message, parts, 0, resolveTopicArg, receiveTime, undefined, "keep");
     }
     case "unary": {
       const operand = compileNode(node.operand, topicName);
@@ -601,16 +622,31 @@ export function evaluateExpression(
   return evaluate(message, resolveTopicArg, receiveTime);
 }
 
+/** The values `path` selects in a message on its topic; global variables must be filled in. */
+export function messagePathValues(
+  path: Pick<MessagePath, "topicName" | "messagePath">,
+  message: unknown,
+  resolveTopicArg?: ResolveTopicArg,
+  receiveTime?: ReceiveTime,
+): unknown[] {
+  const values: unknown[] = [];
+  if (path.messagePath[0]?.type === "expression") {
+    forEachExpressionValue(path, message, resolveTopicArg, receiveTime, (value) => {
+      values.push(value);
+    });
+  } else {
+    walk(message, path.messagePath, 0, resolveTopicArg, receiveTime, values, "drop");
+  }
+  return values;
+}
+
 /**
  * Call `fn` with each value of a path that starts with an expression, after the modifiers that
  * follow it: once per element of an array result (`/t.x[:] * 2`, with its index), like a slice.
  * Values that come out undefined are skipped.
  */
 export function forEachExpressionValue(
-  path: {
-    readonly topicName: string;
-    readonly messagePath: readonly MessagePathPart[];
-  },
+  path: Pick<MessagePath, "topicName" | "messagePath">,
   message: unknown,
   resolveTopicArg: ResolveTopicArg | undefined,
   receiveTime: ReceiveTime | undefined,
