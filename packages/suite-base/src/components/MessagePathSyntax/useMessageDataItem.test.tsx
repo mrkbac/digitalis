@@ -16,10 +16,15 @@
 //   You may not use this file except in compliance with the License.
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
+import {
+  ContextInternal,
+  type MessagePipelineContext,
+} from "@digitalis/suite-base/components/MessagePipeline";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { createMessagePipelineStore } from "@digitalis/suite-base/components/MessagePipeline/store";
 import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
@@ -228,6 +233,39 @@ describe("useMessageDataItem", () => {
     rerender({ path: "/other_topic" });
 
     expect(result.current).toEqual([]);
+  });
+
+  it("shows a message that arrives while the path is still changing", async () => {
+    // The reducer of the old path sees the message first: the new path is not rendered yet
+    const store = createMessagePipelineStore({
+      promisesToWaitForRef: { current: [] },
+      initialPlayer: undefined,
+    });
+    const setPublic = (values: Partial<MessagePipelineContext>) => {
+      store.setState((state) => ({ public: { ...state.public, ...values } }));
+    };
+    setPublic({ sortedTopics: topics, datatypes });
+    const { result, rerender } = renderHook(({ path }) => useMessageDataItem(path), {
+      initialProps: { path: "" },
+      wrapper: ({ children }) => (
+        <MockCurrentLayoutProvider>
+          <ContextInternal.Provider value={store}>{children}</ContextInternal.Provider>
+        </MockCurrentLayoutProvider>
+      ),
+    });
+    const events = [fixtureMessages[0]!];
+    act(() => {
+      setPublic({
+        messageEventsBySubscriberId: { get: () => events } as unknown as Map<
+          string,
+          MessageEvent[]
+        >,
+      });
+    });
+
+    rerender({ path: "/topic.value" });
+
+    expect(result.current.map(({ messageEvent }) => messageEvent)).toEqual(events);
   });
 
   it("keeps a history", async () => {

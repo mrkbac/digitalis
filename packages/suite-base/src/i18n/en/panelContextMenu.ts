@@ -16,4 +16,5 @@ export const panelContextMenu = {
   measureFromHere: "Measure from here",
   needsTerrain: "Turn on 3D terrain in an elevation layer",
   noPosition: "Nothing there to take a position from",
+  readPixel: "Read this pixel",
 };

@@ -1803,6 +1803,89 @@ describe("IterablePlayer", () => {
     await player.isClosed;
   });
 
+  it("shows the last message of a topic that is added as playback reaches the end", async () => {
+    const source = new TestSource();
+    const topic = BasicBuilder.string();
+    const addedTopic = `${topic}-added`;
+    const last = messageEvent({ topic: addedTopic, receiveTime: { sec: 0, nsec: 5e8 } });
+    source.getBackfillMessages = async ({ topics }) => (topics.has(addedTopic) ? [last] : []);
+    const player = new IterablePlayer({ source, enablePreload: false, sourceId: "test" });
+    player.setSubscriptions([{ topic }]);
+    const states: PlayerState[] = [];
+    let isAdded = false;
+    player.setListener(async (state) => {
+      states.push(state);
+      const { activeData } = state;
+      if (!isAdded && activeData?.isPlaying === true && toSec(activeData.currentTime) === 1) {
+        isAdded = true;
+        player.setSubscriptions([{ topic }, { topic: addedTopic }]);
+      }
+    });
+    await vi.waitFor(() => {
+      expect(states.at(-1)?.activeData?.currentTime).toBeDefined();
+    });
+
+    player.startPlayback();
+
+    await vi.waitFor(
+      () => {
+        expect(isAdded).toBe(true);
+        expect(states.at(-1)?.activeData?.isPlaying).toBe(false);
+      },
+      { timeout: 5000 },
+    );
+    await delay(50);
+    expect(states.flatMap((state) => state.activeData?.messages ?? [])).toEqual([last]);
+    expect(states.at(-1)?.activeData?.isPlaying).toBe(false);
+    player.close();
+    await player.isClosed;
+  });
+
+  it("keeps playing when the source grows while a topic added at the end is loading", async () => {
+    // Given a player at the end that loads the last message of an added topic
+    const source = new TestSource();
+    const initial = await source.initialize();
+    const grow = Promise.withResolvers<Initialization | undefined>();
+    const updates = [grow.promise];
+    source.waitForUpdate = async () => await updates.shift();
+    const loading = Promise.withResolvers<void>();
+    const loaded = Promise.withResolvers<void>();
+    source.getBackfillMessages = async () => {
+      loading.resolve();
+      await loaded.promise;
+      return [];
+    };
+    const player = new IterablePlayer({ source, enablePreload: false, sourceId: "test" });
+    player.setSubscriptions([{ topic: "/first" }]);
+    const states: PlayerState[] = [];
+    player.setListener(async (state) => {
+      states.push(state);
+      const { activeData } = state;
+      if (activeData?.isPlaying === true && toSec(activeData.currentTime) === 1) {
+        player.setSubscriptions([{ topic: "/first" }, { topic: "/added" }]);
+      }
+    });
+    await vi.waitFor(() => {
+      expect(states.at(-1)?.activeData?.currentTime).toBeDefined();
+    });
+    player.startPlayback();
+    await loading.promise;
+
+    // When the source grows meanwhile
+    grow.resolve({ ...initial, end: { sec: 5, nsec: 0 }, updatedRanges: [] });
+    await vi.waitFor(() => {
+      expect(states.at(-1)?.activeData?.endTime).toEqual({ sec: 5, nsec: 0 });
+    });
+    loaded.resolve();
+
+    // Then playback goes on into the new data
+    await vi.waitFor(() => {
+      expect(toSec(states.at(-1)!.activeData!.currentTime)).toBeGreaterThan(1);
+    });
+    player.close();
+    await player.isClosed;
+  });
+
   it("stamps frames with the generation of the subscriptions they were loaded for", async () => {
     const source = new TestSource();
     const topic = BasicBuilder.string();

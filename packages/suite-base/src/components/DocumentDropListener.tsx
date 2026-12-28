@@ -16,11 +16,11 @@
 
 import { useCallback, useLayoutEffect, useState } from "react";
 
-import { pushAll } from "@digitalis/den/collection";
 import Logger from "@digitalis/log";
 import DropOverlay from "@digitalis/suite-base/components/DropOverlay";
 import { showToast } from "@digitalis/suite-base/ui/toast";
 import { rememberFolder } from "@digitalis/suite-base/util/compareSides";
+import { entryToFile, readDirectoryEntries } from "@digitalis/suite-base/util/fileSystemEntries";
 import { extname } from "@digitalis/suite-base/util/path";
 
 const log = Logger.getLogger(__filename);
@@ -110,25 +110,12 @@ export default function DocumentDropListener(props: DocumentDropListenerProps): 
 
       for (const directory of directories) {
         // Read the list of files and folders in this directory (non-recursively)
-        // readEntries returns at most ~100 entries per call; read until it returns none
-        const reader = directory.createReader();
-        const entries: FileSystemEntry[] = [];
-        for (;;) {
-          const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
-            reader.readEntries(resolve, reject);
-          });
-          if (batch.length === 0) {
-            break;
-          }
-          pushAll(entries, batch);
-        }
+        const entries = await readDirectoryEntries(directory);
 
         // Add all files in this directory to our list of files
         for (const entry of entries) {
           if (entry.isFile) {
-            const file = await new Promise<File>((resolve, reject) => {
-              (entry as FileSystemFileEntry).file(resolve, reject);
-            });
+            const file = await entryToFile(entry as FileSystemFileEntry);
             allFiles.push(file);
             rememberFolder(file, directory.name);
           }

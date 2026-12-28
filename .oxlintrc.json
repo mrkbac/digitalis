@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["import", "react", "typescript"],
+  "plugins": ["import", "react", "typescript", "unicorn"],
   "categories": {
     "correctness": "off"
   },
@@ -237,7 +237,7 @@
     "@digitalis/license-header": "error",
     "@digitalis/heavy-imports": "error",
     "@digitalis/strict-equality": "error",
-    "@digitalis/no-return-promise-resolve": "error",
+    "unicorn/no-useless-promise-resolve-reject": "error",
     "@digitalis/no-getters-setters": "error",
     "@digitalis/no-push-spread": "error",
     "@digitalis/no-object-url": "error",
@@ -258,6 +258,7 @@
         "benchmark/**",
         "ci/**",
         "e2e/**",
+        "vscode-extension/**",
         "packages/suite-web/rspack.config.ts",
         "vitest.config.mts",
         "packages/oxlint-plugin/**",

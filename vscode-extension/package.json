@@ -1,0 +1,84 @@
+{
+  "name": "digitalis",
+  "displayName": "Digitalis",
+  "description": "Open MCAP and ROS bag recordings in VS Code with Digitalis",
+  "version": "0.2.0",
+  "private": true,
+  "preview": true,
+  "publisher": "mrkbac",
+  "license": "MPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrkbac/digitalis",
+    "directory": "vscode-extension"
+  },
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "Visualization"
+  ],
+  "keywords": [
+    "mcap",
+    "robotics",
+    "ros",
+    "rosbag"
+  ],
+  "icon": "app/trace-icon-192.png",
+  "main": "./extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "digitalis.recording",
+        "displayName": "Digitalis",
+        "selector": [
+          {
+            "filenamePattern": "*.mcap"
+          },
+          {
+            "filenamePattern": "*.bag"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "digitalis.openInBrowser",
+        "title": "Open in Browser with Digitalis",
+        "icon": "$(link-external)"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "digitalis.openInBrowser",
+          "when": "resourceExtname =~ /^\\.(mcap|bag)$/i",
+          "group": "navigation@90"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "digitalis.openInBrowser",
+          "when": "activeCustomEditorId == digitalis.recording",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "digitalis.openInBrowser",
+          "when": "activeCustomEditorId == digitalis.recording"
+        }
+      ]
+    }
+  }
+}

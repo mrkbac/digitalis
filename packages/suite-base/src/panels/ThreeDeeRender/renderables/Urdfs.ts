@@ -602,7 +602,7 @@ export class Urdfs extends SceneExtension<UrdfRenderable> {
 
   /** Applies opacity and outline settings to the loaded link geometry */
   #applyAppearance(renderable: UrdfRenderable): void {
-    const { opacity = 1, showOutlines = true } = renderable.userData.settings;
+    const { opacity = 1, showOutlines = URDF_DEFAULTS.showOutlines } = renderable.userData.settings;
     for (const { object, baseMarker } of renderable.userData.parts) {
       if (!(object instanceof RenderableMarker) || !baseMarker) {
         continue;
@@ -1205,8 +1205,8 @@ export class Urdfs extends SceneExtension<UrdfRenderable> {
       }
     }
 
-    const { opacity = 1, showOutlines = true } = settings;
-    if (opacity !== 1 || !showOutlines) {
+    const { opacity = 1, showOutlines = URDF_DEFAULTS.showOutlines } = settings;
+    if (opacity !== 1 || showOutlines !== true) {
       this.#applyAppearance(renderable);
     }
     this.#syncAxes(renderable);

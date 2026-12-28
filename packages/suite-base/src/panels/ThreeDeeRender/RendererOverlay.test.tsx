@@ -5,8 +5,9 @@
 
 import "@testing-library/jest-dom";
 
-import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import {
   panelMenuItems,
   type PanelMenuItem,
@@ -76,7 +77,9 @@ vi.mock("./MeasurePanel", () => {
 vi.mock("./PixelReadout", () => {
   return {
     __esModule: true,
-    PixelReadout: () => undefined,
+    PixelReadout: ({ pixel }: { pixel: { x: number; y: number } }) => (
+      <div data-testid="readout">{`${pixel.x},${pixel.y}`}</div>
+    ),
   };
 });
 
@@ -94,6 +97,7 @@ const mockRenderer = {
   setSelectedRenderable: vi.fn(),
   canResetView: vi.fn(() => false),
   getMenuItems: vi.fn((): PanelMenuItem[] => []),
+  getImageMode: vi.fn((): unknown => undefined),
   fixedFrameId: undefined,
 };
 
@@ -470,8 +474,13 @@ describe("<RendererOverlay /> image actions in the More menu", () => {
   function renderOverlay(interfaceMode: "3d" | "image") {
     const panel = document.createElement("div");
     panel.dataset.panelId = "image-panel";
+    panel.className = PANEL_ROOT_CLASS_NAME;
     const canvas = panel.appendChild(document.createElement("canvas"));
-    return render(
+    document.body.append(panel);
+    onTestFinished(() => {
+      panel.remove();
+    });
+    const view = render(
       <ThemeProvider isDark={false}>
         <RendererOverlay
           addPanel={vi.fn() as any}
@@ -492,7 +501,9 @@ describe("<RendererOverlay /> image actions in the More menu", () => {
           timezone={undefined}
         />
       </ThemeProvider>,
+      { container: panel.appendChild(document.createElement("div")) },
     );
+    return { ...view, canvas };
   }
 
   it("lists copy and download in image mode, disabled like the context menu", () => {
@@ -514,6 +525,31 @@ describe("<RendererOverlay /> image actions in the More menu", () => {
     ]);
     items[0]!.onClick();
     expect(copy).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a pixel only when asked in the menu of that pixel", () => {
+    // Given an image that covers the left half of the canvas
+    const pixelAt = vi.fn(({ x, y }: { x: number; y: number }) =>
+      x < 50 ? { topic: "/image", width: 100, height: 100, x, y } : undefined,
+    );
+    mockRenderer.getImageMode.mockReturnValue({ pixelAt });
+    const { canvas } = renderOverlay("image");
+    const openMenu = (clientX: number) => {
+      fireEvent.mouseDown(canvas, { button: 2, clientX, clientY: 20 });
+      fireEvent.mouseUp(canvas, { button: 2, clientX, clientY: 20 });
+    };
+
+    // Then moving over the image and clicking it read nothing
+    fireEvent.pointerMove(canvas, { clientX: 10, clientY: 20 });
+    fireEvent.click(canvas, { clientX: 10, clientY: 20 });
+    expect(screen.queryByTestId("readout")).toBeNull();
+
+    // And the menu offers it on the image only
+    openMenu(80);
+    expect(screen.queryByRole("menuitem", { name: "Read this pixel" })).toBeNull();
+    openMenu(10);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Read this pixel" }));
+    expect(screen.queryByTestId("readout")).toHaveTextContent("10,20");
   });
 
   it("lists nothing in 3d mode", () => {

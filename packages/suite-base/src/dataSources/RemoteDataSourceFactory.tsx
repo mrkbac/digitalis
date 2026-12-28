@@ -89,6 +89,9 @@ class RemoteDataSourceFactory implements IDataSourceFactory {
     const includeCredentials = params.includeCredentials === "true";
     const credentials: RequestCredentials | undefined = includeCredentials ? "include" : undefined;
 
+    // Set by the VS Code extension for a recording on another machine, see Mcap/messagePages.ts
+    const messagePages = params.messagePages === "true";
+
     let nextExtension: string | undefined = undefined;
     let extension = "";
 
@@ -116,7 +119,7 @@ class RemoteDataSourceFactory implements IDataSourceFactory {
 
     const initArgs =
       urls.length === 1
-        ? { url: urls[0], credentials }
+        ? { url: urls[0], credentials, ...(messagePages && { messagePages }) }
         : {
             urls: [...urls],
             credentials,
@@ -133,6 +136,7 @@ class RemoteDataSourceFactory implements IDataSourceFactory {
       urlParams: {
         urls: [...urls],
         ...(includeCredentials && { includeCredentials: "true" }),
+        ...(messagePages && { messagePages: "true" }),
         ...(params.name != undefined && { name: params.name }),
         ...(compareOffsets != undefined && { compareOffsets: compareOffsets.join() }),
         ...(compare && (compareNames != undefined ? { compareNames } : { compare: compareParam! })),

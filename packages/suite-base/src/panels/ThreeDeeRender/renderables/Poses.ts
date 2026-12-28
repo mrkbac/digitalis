@@ -484,7 +484,7 @@ function normalizeFoxgloveOdometry(message: PartialMessage<Odometry>): PoseWithC
     header: { stamp: normalizeTime(message.timestamp), frame_id: message.frame_id ?? "" },
     pose: normalizePoseWithCovariance({
       pose: message.pose,
-      covariance: message.pose_covariance as PoseWithCovariance["covariance"] | undefined,
+      covariance: message.pose_covariance,
     }),
   };
 }

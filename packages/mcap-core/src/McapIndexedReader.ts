@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { crc32, crc32Final, crc32Init, crc32Update } from "@foxglove/crc";
-import { Heap } from "heap-js";
+
+import { Heap } from "@digitalis/den/collection/Heap.ts";
 
 import { ChunkCursor, type ChunkMessageIndexCache } from "./ChunkCursor.ts";
 import McapByteReader from "./McapByteReader.ts";

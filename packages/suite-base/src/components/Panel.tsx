@@ -81,7 +81,7 @@ import {
   isContainerPanel,
   isTabPanel,
 } from "@digitalis/suite-base/util/tabLayout";
-import { useTheme } from "@digitalis/theme";
+import { duration } from "@digitalis/theme";
 import { DeleteIcon, SplitColumnsIcon, SplitRowsIcon, TabIcon } from "@digitalis/theme/src/icons";
 
 const MAX_PANEL_LOGS = 1000;
@@ -165,7 +165,6 @@ export default function Panel<
       [addLog],
     );
     const { childId = FALLBACK_PANEL_ID, overrideConfig, ...otherProps } = props;
-    const theme = useTheme();
     const isMounted = useMountedState();
 
     const {
@@ -323,8 +322,14 @@ export default function Panel<
     const timelineInteraction = useContext(TimelineInteractionStateContext);
     const focusPanel = useCallback(
       (event: React.SyntheticEvent<HTMLDivElement>) => {
+        const target = event.target as Element;
+        // Pressing a panel in a Tab makes the browser focus the Tab's container around that panel,
+        // as a canvas can't take the focus. That must not take the panel focus from the pressed one.
+        if (event.type === "focus" && target.querySelector("[data-panel-id]")) {
+          return;
+        }
         // Capture before chart gestures stop propagation, and only focus the innermost panel.
-        if ((event.target as Element).closest("[data-panel-id]") === event.currentTarget) {
+        if (target.closest("[data-panel-id]") === event.currentTarget) {
           timelineInteraction?.getState().setFocusedPanel(childId);
         }
       },
@@ -441,7 +446,7 @@ export default function Panel<
       isFullscreen: fullscreen,
       root: panelRootRef,
       // As long as the transition in PanelRoot
-      exitDuration: theme.transitions.duration.shorter,
+      exitDuration: duration.quick,
       onExited: () => {
         setHasFullscreenDescendant(false);
       },

@@ -18,6 +18,8 @@ import type { RendererConfig } from "../IRenderer";
 import { isTransformPreloadEnabled } from "../constants";
 import {
   DEFAULT_CAMERA_STATE,
+  DEFAULT_DIRECTIONAL_LIGHT_INTENSITY,
+  DEFAULT_HEMISPHERE_LIGHT_INTENSITY,
   DEFAULT_LABEL_SCALE_FACTOR,
   DEFAULT_MESH_UP_AXIS,
 } from "../defaults";
@@ -266,7 +268,7 @@ export function sceneSettingsNode(
       step: 0.1,
       precision: 2,
       value: scene.directionalLightIntensity,
-      placeholder: String(Math.PI),
+      placeholder: DEFAULT_DIRECTIONAL_LIGHT_INTENSITY.toFixed(2),
     },
     hemisphereLightIntensity: {
       label: t("threeDee:hemisphereLightIntensity"),
@@ -276,7 +278,7 @@ export function sceneSettingsNode(
       step: 0.1,
       precision: 2,
       value: scene.hemisphereLightIntensity,
-      placeholder: String(0.5 * Math.PI),
+      placeholder: DEFAULT_HEMISPHERE_LIGHT_INTENSITY.toFixed(2),
     },
   };
 
@@ -395,9 +397,8 @@ export const DEFAULT_ADJUST_STEP: AdjustStep = "medium";
 // Intrinsic XYZ was the only convention before it became a setting
 export const DEFAULT_ROTATION_CONVENTION: RotationConvention = "intrinsic";
 export const DEFAULT_AXIS_SCALE = 1;
-export const DEFAULT_LINE_WIDTH_PX = 2;
-export const DEFAULT_LINE_COLOR_STR = "#ffff00";
-export const DEFAULT_TF_LABEL_SIZE = 0.2;
+export const DEFAULT_LINE_WIDTH_PX = 1.5;
+export const DEFAULT_LINE_COLOR_STR = "#8a919e";
 
 export function rotationConventionHelp(convention: RotationConvention): string {
   return convention === "extrinsic"
@@ -515,7 +516,7 @@ export function transformSettingsNode(
           min: 0,
           step: 0.01,
           precision: 2,
-          placeholder: String(DEFAULT_TF_LABEL_SIZE),
+          placeholder: t("threeDee:frameLabelSizeAuto"),
           value: transforms?.labelSize,
         },
       }),

@@ -75,6 +75,7 @@ import {
   remoteCompareNames,
 } from "@digitalis/suite-base/util/compareSides";
 import { lastFileToRestore, writeLastFile } from "@digitalis/suite-base/util/lastFileSource";
+import { loadBasicDatatypes } from "@digitalis/suite-base/util/loadBasicDatatypes";
 import {
   connectionRecentArgs,
   RECENTS_PREVIEW_COUNT,
@@ -94,9 +95,10 @@ import { useTrustedUserScripts } from "./useTrustedUserScripts";
 
 const log = Logger.getLogger(__filename);
 
-/** Starts loading a source's player code without waiting; a failure surfaces when it opens */
+/** Starts loading what opening a source needs without waiting; a failure surfaces when it opens */
 function prefetch(source: IDataSourceFactory): void {
   source.prefetch?.().catch(() => {});
+  loadBasicDatatypes().catch(() => {});
 }
 
 type PlayerManagerProps = {

@@ -78,6 +78,7 @@ import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
+import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/PanelPlayerState";
 import { useRecordVideo } from "@digitalis/suite-base/components/RecordVideo/useRecordVideo";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
@@ -102,9 +103,11 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import useAlertCount from "@digitalis/suite-base/hooks/useAlertCount";
+import { useAutomaticLayout } from "@digitalis/suite-base/hooks/useAutomaticLayout";
 import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { useOfferOverview } from "@digitalis/suite-base/hooks/useOfferOverview";
 import { useSaveSessionBeforeReload } from "@digitalis/suite-base/hooks/useSaveSessionBeforeReload";
 import { useScreenWakeLock } from "@digitalis/suite-base/hooks/useScreenWakeLock";
 import useSeekTimeFromCLI from "@digitalis/suite-base/hooks/useSeekTimeFromCLI";
@@ -275,6 +278,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const { parseAndInstallLayout } = useLayoutTransfer();
 
   const { dialogActions, sidebarActions } = useWorkspaceActions();
+  const isLayoutPending = useAutomaticLayout();
+  useOfferOverview();
 
   // A narrow window shows a sidebar as a page over the panels: it starts on the panels, and
   // opening one sidebar closes the other, which would otherwise hide under it. The ref compares
@@ -1034,7 +1039,9 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             {/* The Open screen is its own step: without a source no workspace waits behind it. */}
             {(!dataSourceDialog.open || playerPresence !== PlayerPresence.NOT_PRESENT) && (
               <Stack key={playerId} data-testid="workspace-panels">
-                {narrow && !panelWindowOpen ? (
+                {isLayoutPending ? (
+                  <PanelPlayerState />
+                ) : narrow && !panelWindowOpen ? (
                   <SinglePanelLayout barContainer={panelBar} />
                 ) : (
                   <PanelLayout />

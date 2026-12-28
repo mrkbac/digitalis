@@ -48,7 +48,13 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import { rainbowLinear, turboLinear } from "./colorMapNodes";
+import {
+  grayLinear,
+  plasmaLinear,
+  rainbowLinear,
+  turboLinear,
+  viridisLinear,
+} from "./colorMapNodes";
 import { autoSelectColorSettings, getColorConverter } from "./colorMode";
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, Renderable } from "../Renderable";
@@ -113,7 +119,15 @@ const floatTextureColorModes: GridColorModeSettings["colorMode"][] = ["gradient"
 const INVALID_LICHTBLICK_GRID = "INVALID_LICHTBLICK_GRID";
 
 /** How the fragment color is chosen; see `colorNode` in createMaterial */
-const COLOR_SOURCE = { texture: 0, gradient: 1, turbo: 2, rainbow: 3 } as const;
+const COLOR_SOURCE = {
+  texture: 0,
+  gradient: 1,
+  turbo: 2,
+  rainbow: 3,
+  viridis: 4,
+  plasma: 5,
+  gray: 6,
+} as const;
 
 const DEFAULT_SETTINGS = FOXGLOVE_GRID_DEFAULTS;
 
@@ -559,13 +573,16 @@ export class FoxgloveGrid extends SceneExtension<FoxgloveGridRenderable> {
           supportsRgbaFieldsMode: true,
         });
         // Update user settings with the newly selected color field
-        this.renderer.updateConfig((draft) => {
-          const updatedUserSettings = { ...userSettings };
-          updatedUserSettings.colorField = settings.colorField;
-          updatedUserSettings.colorMode = settings.colorMode;
-          updatedUserSettings.colorMap = settings.colorMap;
-          draft.topics[topic] = updatedUserSettings;
-        });
+        this.renderer.updateConfig(
+          (draft) => {
+            const updatedUserSettings = { ...userSettings };
+            updatedUserSettings.colorField = settings.colorField;
+            updatedUserSettings.colorMode = settings.colorMode;
+            updatedUserSettings.colorMap = settings.colorMap;
+            draft.topics[topic] = updatedUserSettings;
+          },
+          { isAutomatic: true },
+        );
         this.updateSettingsTree();
       }
 
@@ -911,8 +928,20 @@ function createMaterial(u: GridUniforms, topic: string): THREE.MeshBasicNodeMate
         select(
           u.colorSource.equal(COLOR_SOURCE.rainbow),
           vec4(rainbowLinear(t), u.colorMapOpacity),
-          // rgba-fields (sRGB texture, decoded by the sampler) and flat (already linear)
-          color,
+          select(
+            u.colorSource.equal(COLOR_SOURCE.viridis),
+            vec4(viridisLinear(t), u.colorMapOpacity),
+            select(
+              u.colorSource.equal(COLOR_SOURCE.plasma),
+              vec4(plasmaLinear(t), u.colorMapOpacity),
+              select(
+                u.colorSource.equal(COLOR_SOURCE.gray),
+                vec4(grayLinear(t), u.colorMapOpacity),
+                // rgba-fields (sRGB texture, decoded by the sampler) and flat (already linear)
+                color,
+              ),
+            ),
+          ),
         ),
       ),
     ).toVar();

@@ -13,6 +13,7 @@ import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { Dialog } from "@digitalis/suite-base/ui";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import PlaybackControls from "./index";
@@ -88,6 +89,19 @@ describe("PlaybackControls stepping", () => {
     fireEvent.keyDown(document, { key: "ArrowLeft", altKey: true });
     expect(mocks.stepByMessage).toHaveBeenCalledTimes(3);
     expect(seek).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the keys pressed in an open dialog alone", () => {
+    const seek = setup(undefined);
+    render(
+      <Dialog open>
+        <button>In the dialog</button>
+      </Dialog>,
+    );
+    fireEvent.keyDown(screen.getByText("In the dialog"), { key: "ArrowRight" });
+    expect(seek).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: "ArrowRight" });
+    expect(seek).toHaveBeenCalledTimes(1);
   });
 
   it("steps by time without a topic", () => {

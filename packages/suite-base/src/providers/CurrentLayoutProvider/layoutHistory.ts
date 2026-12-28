@@ -60,6 +60,16 @@ export function fillsDefaults(data: LayoutData, action: PanelsActions): boolean 
   );
 }
 
+/** Showing another tab of a Tab panel, without a change to its tabs. */
+export function onlySwitchesTabs(action: PanelsActions): boolean {
+  return (
+    action.type === "SAVE_PANEL_CONFIGS" &&
+    action.payload.configs.every(
+      ({ id, config }) => isTabPanel(id) && _.isEqual(Object.keys(config), ["activeTabIdx"]),
+    )
+  );
+}
+
 /**
  * Where a closed panel could go back, best first: as a tab next to one of its former tab mates,
  * else beside its former neighbour in the split. Each placement is anchored on a panel id, so the
@@ -174,15 +184,20 @@ export class LayoutHistory {
 
   /**
    * Applies `action` to `data` and records the step. Returns the new data, or undefined when the
-   * action changed nothing.
+   * action changed nothing. `isStep: false` changes the current step instead of adding one.
    */
-  public apply(data: LayoutData, action: PanelsActions, now: number): LayoutData | undefined {
+  public apply(
+    data: LayoutData,
+    action: PanelsActions,
+    now: number,
+    { isStep = !fillsDefaults(data, action) }: { isStep?: boolean } = {},
+  ): LayoutData | undefined {
     const next = panelsReducer(data, action);
     if (_.isEqual(data, next)) {
       return undefined;
     }
     this.sync(data);
-    if (fillsDefaults(data, action)) {
+    if (!isStep) {
       // Fold into the current step: no undo step to get stuck on (the panel would save its
       // defaults again right away), and redo stays intact when undo remounts a panel.
       this.#entries[this.#index] = { ...this.#entries[this.#index]!, data: next };

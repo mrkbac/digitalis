@@ -648,15 +648,18 @@ export class VoxelGrids extends SceneExtension<VoxelGridRenderable> {
           supportsPackedRgbModes: false,
           supportsRgbaFieldsMode: true,
         });
-        this.renderer.updateConfig((draft) => {
-          const updated: Partial<LayerSettingsVoxelGrid> = {
-            ...userSettings,
-            colorField: auto.colorField,
-            colorMode: userSettings.colorMode ?? auto.colorMode,
-            colorMap: userSettings.colorMap ?? auto.colorMap,
-          };
-          draft.topics[topic] = updated;
-        });
+        this.renderer.updateConfig(
+          (draft) => {
+            const updated: Partial<LayerSettingsVoxelGrid> = {
+              ...userSettings,
+              colorField: auto.colorField,
+              colorMode: userSettings.colorMode ?? auto.colorMode,
+              colorMap: userSettings.colorMap ?? auto.colorMap,
+            };
+            draft.topics[topic] = updated;
+          },
+          { isAutomatic: true },
+        );
         const renderable = this.renderables.get(topic);
         if (renderable) {
           renderable.userData.settings = {

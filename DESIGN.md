@@ -69,7 +69,7 @@ Inter for words, IBM Plex Mono for values. Digits always have equal width, so th
 - Where there is no theme, such as in a drawing, use the same steps in px.
 - 4 inside a group, 8 between controls, 12 to a sheet's edge, 24 inside a dialog.
 - Controls are 24 high in toolbars and trees, 28 in forms, sidebars and menus, 32 in dialogs, and 44 on a touch screen. Whatever is pressed is at least 24 × 24; a padding with a negative margin gets there without moving anything.
-- **Nothing jumps.** A control whose text changes (speed, counts, times) is as wide as its longest text. What comes and goes keeps its place, comes after the things it stands beside, or floats above them. The shown tab has the same width as when it rests.
+- **Nothing jumps.** A control whose text changes (speed, counts, times) is as wide as its longest text. What comes and goes keeps its place, comes after the things it stands beside, or floats above them. The shown tab has the same width as when it rests. A large number in the middle of a panel is a `steadyReading`: its digits stay where they are whatever the sign.
 - Every control has a name for a screen reader: the label beside it, or its tooltip. A visible word is part of that name.
 - Group with space first, then with a background. Add a line only when both fail.
 
@@ -112,7 +112,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | Loading  | Keep the old content. After 300 ms a thin bar at the top edge. No spinners over data |
 | Empty    | `EmptyState`: the panel's icon at 32 px, one sentence, at most one action      |
 
-- The highlight of a row in a list, tree or menu is rounded and clear of the edges on both sides (`rowHighlight`, `ListItemButton`). Rows with a line between them, as in tables, and lines of text light up from edge to edge.
+- The highlight of a row in a list, tree or menu is rounded and clear of the edges on both sides (`ListItemButton`). Rows with a line between them, as in tables, and lines of text light up from edge to edge.
 
 > **Do** write "No messages on this topic yet".
 > **Don't** write "No data" or show an empty frame.
@@ -129,13 +129,21 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 - Animate opacity, `translate` and `scale` only. Layout and data never animate.
 - What slides in slides out again, to the same side, and faster. While it leaves it takes no input and no room, so the panels change size once.
 - The 3D view travels to a new place (recenter, zoom to data) in `slow`, so you see where you went. Dragging it ends the trip.
-- An icon that takes the place of another, such as the tick after a copy, comes in with `swapInStyle`.
+- An icon that takes the place of another, such as the tick after a copy, comes in with `--animation-swap-in`.
 - No animation where you go back and forth to compare: tabs, panels, 2D and 3D.
 - What a keyboard opens many times a day, such as the command palette, opens at once.
 - An animation that runs as long as something goes on, such as a scan, has its own pace.
 - With reduced motion, fades stay and movement goes.
 - What moves with playback moves by `translate` in a layer of its own (`PlayheadRail`), never by `left` or `width`.
 - A box that scrolls has no rounded corners of its own: round the box around it. Otherwise it is masked again in every frame.
+
+## The 3D scene
+
+- What the panel adds itself (grid, frame lines, names) is gray and thin. Color belongs to the data.
+- Intensity colors span the typical values, so that a few bright reflectors don't darken the rest. Other fields show their full range.
+- Depth comes from shading along edges between points, never from changing a point's position or size.
+- Names keep one size on screen. A name that would cover another is hidden.
+- A new default applies only where a layout holds no value of its own.
 
 ## Which component
 

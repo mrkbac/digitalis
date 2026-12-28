@@ -203,7 +203,9 @@ export const threeDee = {
   editableHelp: "Lets you offset each frame's translation and rotation.",
   adjustStepHelp: "Step size of the offset inputs and keyboard adjustments.",
   frameLabelsHelp: "Shows each frame's name next to its axes.",
-  frameLabelSizeHelp: "Height of the frame name labels.",
+  frameLabelSizeAuto: "auto",
+  frameLabelSizeHelp:
+    "Label height in meters. Empty: constant size on screen, without overlapping names.",
   frameAxisScaleHelp: "Size of each frame's axes.",
   frameLineWidthHelp: "Width in pixels of the line from each frame to its parent.",
   frameLineColorHelp: "Color of the line from each frame to its parent.",
@@ -321,7 +323,10 @@ export const threeDee = {
   gridSizeHelp: "Width and length of the grid, in meters.",
   gridDivisionsHelp: "Number of cells along each side.",
   gridLineWidthHelp: "Width of the grid lines, in pixels.",
-  gridColorHelp: "Color of the grid lines.",
+  gridColorAuto: "auto",
+  gridColorHelp: "Color of the grid lines. Empty is a gray that fits the color scheme.",
+  gridFadeOut: "Fade out",
+  gridFadeOutHelp: "Thins the grid out toward its edges. Every 10th line reaches farther.",
   gridPositionHelp: "Offset of the grid's center in its frame, in meters.",
   gridRotationHelp: "Rotation of the grid in its frame (roll, pitch, yaw) in degrees.",
 

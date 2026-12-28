@@ -117,6 +117,7 @@ export async function buildContributionPoints(
     Lichtblick.ExtensionContext &
     Foxglove.ExtensionContext &
     Pick<Foxglove.Experimental.ExtensionContext, "registerDataLoader"> = {
+    // oxlint-disable-next-line typescript/no-deprecated -- extensions may still read it
     mode: extensionMode,
 
     registerPanel: (
@@ -139,6 +140,7 @@ export async function buildContributionPoints(
       };
     },
 
+    // oxlint-disable-next-line typescript/no-deprecated -- implements every overload
     registerMessageConverter: (
       args:
         | RegisterMessageConverterArgs<never>

@@ -42,7 +42,7 @@ const tailscaleAsset = `tailscale/client-${version}.wasm.gz`;
  * shared module that pulls in a panel's heavy dependencies (three.js, monaco, a player) is caught
  * in CI instead of slowing every start. Raise it only for code that is needed to show the app.
  */
-const STARTUP_JS_BUDGET_BYTES = 2_970_000;
+const STARTUP_JS_BUDGET_BYTES = 2_430_000;
 
 /**
  * Unhashed scripts in public/ that the service worker imports, in this order, before workbox's own
@@ -127,8 +127,16 @@ function docsShell(productName: string) {
     <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
     <script>
       global = globalThis;
+      // The colors before the first paint, as PanelGuideSite picks them
+      let scheme;
+      try {
+        scheme = localStorage.getItem("panelGuide.colorScheme");
+      } catch {}
+      if (scheme !== "light" && (scheme === "dark" || matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.dataset.colorMode = "dark";
+      }
     </script>
-    <style>body { margin: 0; background: ${palette.light.background.default}; }</style>
+    <style>body { margin: 0; background: var(--background-default); }</style>
   </head>
   <body>
     <div id="root"><!--APP--></div>

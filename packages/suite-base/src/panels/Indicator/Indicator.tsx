@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import * as _ from "lodash-es";
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { Immutable, RenderState, SettingsTreeAction } from "@digitalis/suite";
@@ -201,6 +202,10 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
 
   const bulbColor = matchingRule?.color ?? fallbackColor ?? DEFAULT_FALLBACK_COLOR;
   const label = matchingRule?.label ?? fallbackLabel;
+  const labels = useMemo(
+    () => _.uniq([fallbackLabel, ...rules.map((rule) => rule.label)]),
+    [fallbackLabel, rules],
+  );
   const textColor = useMemo(() => {
     return style === "background" ? getContrastText(bulbColor) : bulbColor;
   }, [style, bulbColor]);
@@ -212,7 +217,7 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
           className={classes.indicatorStack}
           style={style === "background" ? { backgroundColor: bulbColor } : undefined}
         >
-          {style === "bulb" && <Bulb label={label} bulbColor={bulbColor} />}
+          {style === "bulb" && <Bulb label={label} labels={labels} bulbColor={bulbColor} />}
           {style === "background" && <Background label={label} textColor={textColor} />}
         </Stack>
         {rules.some(hasAlert) && (
@@ -230,7 +235,9 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
   );
 }
 
-const Bulb = memo(({ label, bulbColor }: { label: string; bulbColor: string }) => {
+type BulbProps = { label: string; labels: string[]; bulbColor: string };
+
+const Bulb = memo(({ label, labels, bulbColor }: BulbProps) => {
   return (
     <Stack className={classes.stack}>
       <div
@@ -238,7 +245,13 @@ const Bulb = memo(({ label, bulbColor }: { label: string; bulbColor: string }) =
         style={{ backgroundColor: bulbColor, color: bulbColor }}
         data-testid="bulb-indicator"
       />
-      <Typography className={classes.typography}>{label}</Typography>
+      <div className={classes.labels}>
+        {/* Room for the longest label, so that the bulb stays where it is when the label changes */}
+        {labels.map((other) => (
+          <Typography key={other} className={classes.room} data-label={other} />
+        ))}
+        <Typography className={classes.typography}>{label}</Typography>
+      </div>
     </Stack>
   );
 });

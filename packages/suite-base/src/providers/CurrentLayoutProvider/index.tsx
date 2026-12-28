@@ -42,6 +42,11 @@ import {
   ORG_PERMISSION_PREFIX,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
 import {
+  hasDefaultPanels,
+  hasSamePanels,
+  isUntouchedDefault,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
+import {
   addFilledDefaults,
   dropPickedDefaults,
   rebaseFilledDefaults,
@@ -49,6 +54,7 @@ import {
 import useUpdateSharedPanelState from "@digitalis/suite-base/providers/CurrentLayoutProvider/hooks/useUpdateSharedPanelState";
 import {
   fillsDefaults,
+  onlySwitchesTabs,
   LayoutHistory,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import {
@@ -73,6 +79,8 @@ const log = Logger.getLogger(__filename);
 
 type CommitOptions = {
   externalEdit?: boolean;
+  /** Not something the user made of the layout: an automatic one stays automatic. */
+  keepsAutomatic?: boolean;
   /** How the edit changes which values count as filled in by panels. */
   updateFilled?: (data: LayoutData) => typeof addFilledDefaults;
 };
@@ -155,14 +163,21 @@ export default function CurrentLayoutProvider({
   const history = useRef(new LayoutHistory());
   /** The selected layout's configs as last saved explicitly. */
   const baselineConfigs = useRef<LayoutData["configById"]>({});
+  /** What the selected layout shows as an automatic one: undoing the edits makes it that again. */
+  const automaticData = useRef<LayoutData | undefined>(undefined);
   /** The layout `history` belongs to; unset while another layout loads. */
   const historyLayoutId = useRef<LayoutID | undefined>(undefined);
   /** A revert of the layout being loaded, applied once its history is ready. */
-  const revertedWhileLoading = useRef<{ id: LayoutID; data: LayoutData } | undefined>(undefined);
+  const revertedWhileLoading = useRef<
+    { id: LayoutID; data: LayoutData; isAutomatic: boolean } | undefined
+  >(undefined);
   useEffect(
     () =>
       history.current.subscribe(() => {
-        if (historyLayoutId.current != undefined) {
+        // The panels made for a recording are not kept, only what someone made of them
+        const isOnlyAutomatic =
+          automaticData.current != undefined && history.current.snapshot().entries.length === 1;
+        if (historyLayoutId.current != undefined && !isOnlyAutomatic) {
           saveLayoutHistory(historyLayoutId.current, history.current.snapshot());
         }
       }),
@@ -218,15 +233,19 @@ export default function CurrentLayoutProvider({
           revertedWhileLoading.current = undefined;
           historyLayoutId.current = layout.id;
           baselineConfigs.current = migratePanelsState(layout.baseline.data).configById;
+          let isAutomatic = isUntouchedDefault(layout);
+          automaticData.current = isAutomatic ? layout.baseline.data : undefined;
           let data = history.current.load(
-            saved,
+            // The steps of an automatic layout would be those of another recording
+            isAutomatic ? undefined : saved,
             migratePanelsState(layout.working?.data ?? layout.baseline.data),
           );
           if (reverted?.id === layout.id) {
             // Like any revert: a step after the loaded state, so undo brings that back.
             history.current.sync(reverted.data);
-            data = reverted.data;
+            ({ data, isAutomatic } = reverted);
           }
+          automaticData.current = isAutomatic ? data : undefined;
           setLayoutState({
             selectedLayout: {
               loading: false,
@@ -234,6 +253,8 @@ export default function CurrentLayoutProvider({
               data,
               // A rename while the history loaded is newer than the name read before it.
               name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
+              isAutomatic,
+              storedDefault: isAutomatic ? layout.baseline.data : undefined,
               filledDefaults: layout.working?.filledDefaults,
               externalEdit: true,
             },
@@ -266,7 +287,7 @@ export default function CurrentLayoutProvider({
   const commitLayoutData = useCallback(
     (
       edit: (history: LayoutHistory, data: LayoutData) => LayoutData | undefined,
-      { externalEdit = false, updateFilled }: CommitOptions = {},
+      { externalEdit = false, keepsAutomatic = false, updateFilled }: CommitOptions = {},
     ) => {
       const selected = layoutStateRef.current.selectedLayout;
       if (selected?.data == undefined || selected.loading === true) {
@@ -276,6 +297,11 @@ export default function CurrentLayoutProvider({
       if (newData == undefined) {
         return;
       }
+      if (keepsAutomatic && selected.isAutomatic === true) {
+        automaticData.current = newData;
+      }
+      const isAutomatic =
+        automaticData.current != undefined && hasSamePanels(newData, automaticData.current);
 
       setLayoutState({
         sharedPanelState: pruneSharedPanelState(
@@ -287,6 +313,8 @@ export default function CurrentLayoutProvider({
           data: newData,
           name: selected.name,
           edited: true,
+          isAutomatic,
+          storedDefault: selected.storedDefault,
           filledDefaults:
             updateFilled?.(selected.data)(selected.filledDefaults ?? {}, {
               baseline: baselineConfigs.current,
@@ -302,12 +330,54 @@ export default function CurrentLayoutProvider({
 
   const performAction = useCallback(
     (action: PanelsActions) => {
-      commitLayoutData((h, data) => h.apply(data, action, performance.now()), {
+      const { selectedLayout } = layoutStateRef.current;
+      const keepsAutomatic =
+        action.type === "SET_PLAYBACK_CONFIG" ||
+        onlySwitchesTabs(action) ||
+        (selectedLayout?.data != undefined && fillsDefaults(selectedLayout.data, action));
+      // No edit of an automatic layout, so no step to undo either
+      const isStep = keepsAutomatic && selectedLayout?.isAutomatic === true ? false : undefined;
+      commitLayoutData((h, data) => h.apply(data, action, performance.now(), { isStep }), {
+        keepsAutomatic,
         updateFilled: (data) =>
           fillsDefaults(data, action) ? addFilledDefaults : dropPickedDefaults,
       });
     },
     [commitLayoutData],
+  );
+
+  const showAutomaticLayout = useCallback(
+    (panels: LayoutData) => {
+      const { selectedLayout } = layoutStateRef.current;
+      if (selectedLayout?.isAutomatic !== true || selectedLayout.data == undefined) {
+        return;
+      }
+      const data = { ...panels, playbackConfig: selectedLayout.data.playbackConfig };
+      baselineConfigs.current = data.configById;
+      // Undo never leads to a layout made for another recording, but it still brings back the edits
+      // a revert just removed
+      const { entries, index } = history.current.snapshot();
+      const edits = hasDefaultPanels(selectedLayout.data)
+        ? entries.slice(0, index).filter((entry) => !hasDefaultPanels(entry.data))
+        : [];
+      history.current.load({ entries: edits, index: edits.length - 1 }, data);
+      automaticData.current = data;
+      setLayoutState({
+        sharedPanelState: pruneSharedPanelState(
+          layoutStateRef.current.sharedPanelState,
+          data.configById,
+        ),
+        selectedLayout: {
+          id: selectedLayout.id,
+          data,
+          name: selectedLayout.name,
+          isAutomatic: true,
+          storedDefault: selectedLayout.storedDefault,
+          externalEdit: true,
+        },
+      });
+    },
+    [setLayoutState],
   );
 
   /**
@@ -325,6 +395,39 @@ export default function CurrentLayoutProvider({
       ) {
         const oldBaseline = baselineConfigs.current;
         baselineConfigs.current = migratePanelsState(updatedLayout.baseline.data).configById;
+        const isSaved = !isUntouchedDefault({ ...updatedLayout, working: undefined });
+        const isEditedElsewhere =
+          !isUntouchedDefault(updatedLayout) &&
+          // An edit made here, just undone, comes back as an event too
+          !history.current
+            .snapshot()
+            .entries.some(({ data }) => _.isEqual(data, updatedLayout.working?.data));
+        if (isSaved) {
+          // Someone's own now: undoing further edits must not let recordings replace it
+          automaticData.current = undefined;
+        }
+        if (isSaved || isEditedElsewhere) {
+          if (layoutStateRef.current.selectedLayout.isAutomatic === true) {
+            // Changed in another tab: show that, instead of storing anything over it
+            automaticData.current = undefined;
+            const data = migratePanelsState(
+              updatedLayout.working?.data ?? updatedLayout.baseline.data,
+            );
+            history.current.load(undefined, data);
+            setLayoutState({
+              selectedLayout: {
+                loading: false,
+                id: updatedLayout.id,
+                data,
+                name: updatedLayout.name,
+                isAutomatic: false,
+                filledDefaults: updatedLayout.working?.filledDefaults,
+                externalEdit: true,
+              },
+            });
+            return;
+          }
+        }
         const { selectedLayout } = layoutStateRef.current;
         if (selectedLayout.filledDefaults) {
           // No need to tell listeners: the next edit is saved with it
@@ -363,17 +466,25 @@ export default function CurrentLayoutProvider({
         const data = migratePanelsState(updatedLayout.working?.data ?? updatedLayout.baseline.data);
         if (historyLayoutId.current !== updatedLayout.id) {
           // Still loading: the load shows it once the layout's own history is ready.
-          revertedWhileLoading.current = { id: updatedLayout.id, data };
+          revertedWhileLoading.current = {
+            id: updatedLayout.id,
+            data,
+            isAutomatic: isUntouchedDefault(updatedLayout),
+          };
           return;
         }
         // A revert is a step of the layout's history, so it can be undone.
         history.current.sync(data);
+        const isAutomatic = isUntouchedDefault(updatedLayout);
+        automaticData.current = isAutomatic ? data : undefined;
         setLayoutState({
           selectedLayout: {
             loading: false,
             id: updatedLayout.id,
             data,
             name: updatedLayout.name,
+            isAutomatic,
+            storedDefault: isAutomatic ? updatedLayout.baseline.data : undefined,
             filledDefaults: selected?.filledDefaults,
             externalEdit: true,
           },
@@ -536,8 +647,8 @@ export default function CurrentLayoutProvider({
     if (selectionSeq.current !== startSeq) {
       return;
     }
-    const defaultLayout = await layoutManager.saveNewLayout(DEFAULT_LAYOUT);
-    await selectInitial(defaultLayout.id);
+    const newLayout = await layoutManager.saveNewLayout(DEFAULT_LAYOUT);
+    await selectInitial(newLayout.id);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [getUserProfile, layoutManager, setSelectedLayoutId]);
@@ -549,6 +660,7 @@ export default function CurrentLayoutProvider({
       updateSharedPanelState,
       setCurrentLayout: () => {},
       setSelectedLayoutId,
+      showAutomaticLayout,
       getCurrentLayoutState: () => layoutStateRef.current,
 
       savePanelConfigs: (payload: SaveConfigsPayload) => {
@@ -629,6 +741,7 @@ export default function CurrentLayoutProvider({
       performAction,
       setSelectedLayoutId,
       setSelectedPanelIds,
+      showAutomaticLayout,
       updateSharedPanelState,
     ],
   );

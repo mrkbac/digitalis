@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, toNanoSec } from "@foxglove/rostime";
-import { NumericType, PackedElementField, PointCloud } from "@foxglove/schemas";
+import { NumericType, PointCloud } from "@foxglove/schemas";
 import * as THREE from "three/webgpu";
 
 import { SettingsTreeAction } from "@digitalis/suite";
@@ -14,11 +14,14 @@ import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRend
 import { ElasticCapacity } from "@digitalis/suite-base/panels/ThreeDeeRender/ElasticCapacity";
 import {
   createGeometry,
+  createPointBuffers,
+  disposePointBuffers,
   pointCloudColorEncoding,
   pointStyle,
   DECAY_HISTORY_LIMITS,
   RenderObjectHistory,
   placeScans,
+  type PointBuffers,
   type ScanEntry,
   PointsRenderable,
   DECAY_LIMITED,
@@ -27,7 +30,10 @@ import {
   updateDecayRing,
   isSameRecord,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointExtensionUtils";
-import { colorFieldComputedPrefix } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
+import {
+  colorFieldComputedPrefix,
+  isIntensityField,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 import {
   DEFAULT_DECAY_MAX_POINTS_MILLIONS,
   DEFAULT_POINT_SETTINGS,
@@ -61,6 +67,7 @@ import {
 } from "../ros";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose, Pose } from "../transforms";
+import { normalizePackedElementField } from "./FoxgloveGrid";
 import { ALL_SUPPORTED_IMAGE_SCHEMAS } from "./ImageMode/schemas";
 import { Images } from "./Images";
 import {
@@ -68,6 +75,7 @@ import {
   ColorConverter,
   colorHasTransparency,
   getColorConverter,
+  typicalRange,
 } from "./colorMode";
 import { DecayPointRing, type RingScanInfo } from "./pointClouds/DecayPointRing";
 import {
@@ -223,13 +231,20 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   #historyProjectionAttempt: { version: number; fixedFrameId: string | undefined } | undefined;
   public waitingToRepaint = false;
 
-  public constructor(topic: string, renderer: Renderer, userData: PointCloudHistoryUserData) {
+  /** `buffers`: taken from an earlier renderable of this topic, see takeBuffers */
+  public constructor(
+    topic: string,
+    renderer: Renderer,
+    userData: PointCloudHistoryUserData,
+    buffers?: PointBuffers,
+  ) {
     super(topic, renderer, userData);
 
     const isDecay = userData.settings.decayTime > 0;
     // Rewritten by every message, also with a decay time (older scans are copied to the ring)
-    const geometry = createGeometry(topic, THREE.DynamicDrawUsage);
-    geometry.resize(0);
+    const latestBuffers =
+      buffers ?? createPointBuffers(topic, createGeometry(topic, THREE.DynamicDrawUsage));
+    latestBuffers.geometry.resize(0);
 
     const points = new PointCloudRenderable(
       topic,
@@ -239,7 +254,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         pointCloud: userData.latestPointCloud,
         originalMessage: userData.latestOriginalMessage,
       },
-      geometry,
+      latestBuffers,
     );
     points.setStyle(pointStyle(userData.settings));
     this.#latest = {
@@ -276,6 +291,11 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     });
 
     this.add(stixels);
+  }
+
+  /** The buffers of the latest scan, for the renderable that replaces this one. Dispose it next. */
+  public takeBuffers(): PointBuffers {
+    return this.#latest.renderable.takeBuffers();
   }
 
   public override dispose(): void {
@@ -1178,6 +1198,18 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
           }
         }
       }
+      // With one end set, the typical range could lie on the wrong side of it
+      if (
+        settings.minValue == undefined &&
+        settings.maxValue == undefined &&
+        settings.colorField != undefined &&
+        isIntensityField(settings.colorField)
+      ) {
+        [minColorValue, maxColorValue] = typicalRange(values.subarray(0, pointCount)) ?? [
+          minColorValue,
+          maxColorValue,
+        ];
+      }
       minColorValue = settings.minValue ?? minColorValue;
       maxColorValue = settings.maxValue ?? maxColorValue;
 
@@ -1258,6 +1290,8 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   #fieldsByTopic = new Map<string, string[]>();
   #waitingScans = new Map<string, WaitingScan[]>();
   #cameraTimeout: ReturnType<typeof setTimeout> | undefined;
+  /** By topic, from the renderables a seek removed, until the next frame is drawn */
+  #spareBuffers = new Map<string, PointBuffers>();
 
   public constructor(renderer: Renderer) {
     super(PointClouds.extensionId, renderer);
@@ -1265,11 +1299,31 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
 
   public override removeAllRenderables(): void {
     this.#clearWaitingScans();
+    // The scan at the new time reuses the buffers: new ones would need new shaders on every seek
+    for (const [topic, renderable] of this.renderables) {
+      this.#spareBuffers.set(topic, renderable.takeBuffers());
+      this.renderer.disposeAfterDraw({
+        dispose: () => {
+          this.#disposeSpareBuffers(topic);
+        },
+      });
+    }
     super.removeAllRenderables();
+  }
+
+  #disposeSpareBuffers(topic: string): void {
+    const buffers = this.#spareBuffers.get(topic);
+    if (buffers) {
+      this.#spareBuffers.delete(topic);
+      disposePointBuffers(buffers);
+    }
   }
 
   public override dispose(): void {
     this.#clearWaitingScans();
+    for (const topic of this.#spareBuffers.keys()) {
+      this.#disposeSpareBuffers(topic);
+    }
     super.dispose();
   }
 
@@ -1473,30 +1527,39 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
         });
 
         // Update user settings with the newly selected color field
-        this.renderer.updateConfig((draft) => {
-          const updatedUserSettings = { ...userSettings };
-          updatedUserSettings.colorField = settings.colorField;
-          updatedUserSettings.colorMode = settings.colorMode;
-          updatedUserSettings.colorMap = settings.colorMap;
-          draft.topics[topic] = updatedUserSettings;
-        });
+        this.renderer.updateConfig(
+          (draft) => {
+            const updatedUserSettings = { ...userSettings };
+            updatedUserSettings.colorField = settings.colorField;
+            updatedUserSettings.colorMode = settings.colorMode;
+            updatedUserSettings.colorMap = settings.colorMap;
+            draft.topics[topic] = updatedUserSettings;
+          },
+          { isAutomatic: true },
+        );
         this.updateSettingsTree();
       }
 
       const stixelMaterial = createStixelMaterial(settings);
 
-      renderable = new PointCloudHistoryRenderable(topic, this.renderer, {
-        receiveTime,
-        messageTime,
-        frameId: this.renderer.normalizeFrameId(frameId),
-        pose: makePose(),
-        settingsPath: ["topics", topic],
-        settings,
+      renderable = new PointCloudHistoryRenderable(
         topic,
-        latestPointCloud: pointCloud,
-        latestOriginalMessage: originalMessage,
-        stixelMaterial,
-      });
+        this.renderer,
+        {
+          receiveTime,
+          messageTime,
+          frameId: this.renderer.normalizeFrameId(frameId),
+          pose: makePose(),
+          settingsPath: ["topics", topic],
+          settings,
+          topic,
+          latestPointCloud: pointCloud,
+          latestOriginalMessage: originalMessage,
+          stixelMaterial,
+        },
+        this.#spareBuffers.get(topic),
+      );
+      this.#spareBuffers.delete(topic);
 
       this.add(renderable);
       this.renderables.set(topic, renderable);
@@ -1746,16 +1809,6 @@ function normalizePointField(field: PartialMessage<PointField> | undefined): Poi
     offset: field.offset ?? 0,
     datatype: field.datatype ?? PointFieldType.UNKNOWN,
     count: field.count ?? 0,
-  };
-}
-
-function normalizePackedElementField(
-  field: PartialMessage<PackedElementField> | undefined,
-): PackedElementField {
-  return {
-    name: field?.name ?? "",
-    offset: field?.offset ?? 0,
-    type: field?.type ?? 0,
   };
 }
 

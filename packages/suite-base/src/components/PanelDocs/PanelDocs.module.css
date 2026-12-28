@@ -73,8 +73,8 @@
 /* One grid for the whole page, so terms line up across sections. */
 .grid {
   display: grid;
-  /* The last column may get narrower than its longest path, which then breaks */
-  grid-template-columns: auto minmax(80px, max-content) minmax(0, 1fr);
+  /* Long names break, rather than leave no room for the text beside them */
+  grid-template-columns: auto fit-content(45%) minmax(0, 1fr);
   overflow-wrap: anywhere;
   column-gap: 12px;
   row-gap: 4px;

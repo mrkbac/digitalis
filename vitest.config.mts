@@ -34,7 +34,6 @@ function testAssets(): Plugin {
 }
 
 const suiteBaseAlias = [
-  { find: /^.*\.svg$/, replacement: path.join(suiteBaseSrc, "test/mocks/MockSvg.tsx") },
   { find: /^.*\.(glb|md|png)$/, replacement: path.join(suiteBaseSrc, "test/mocks/fileMock.ts") },
   // build config modules live at the package root, everything else in src/
   {
@@ -125,6 +124,7 @@ export default defineConfig({
         setupFiles: [suiteBaseSetup],
         restoreMocks: true,
       }),
+      project("vscode-extension", { root: "vscode-extension", include: ["*.test.ts"] }),
       project("ci", { root: "ci", include: ["**/*.test.{ts,tsx}"] }),
     ],
   },

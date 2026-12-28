@@ -14,7 +14,6 @@ module.exports = {
     "no-getters-setters": require("./no-getters-setters"),
     "no-object-url": require("./no-object-url"),
     "no-push-spread": require("./no-push-spread"),
-    "no-return-promise-resolve": require("./no-return-promise-resolve"),
     "strict-equality": require("./strict-equality"),
   },
 };

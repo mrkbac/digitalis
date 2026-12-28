@@ -141,7 +141,7 @@ for (const action of ["Open in new window", "Open Picture-in-Picture monitor"] a
           await page.evaluate(
             () =>
               (
-                window as Window & {
+                window as Omit<Window, "documentPictureInPicture"> & {
                   documentPictureInPicture: Record<"window", Window | null>;
                 }
               ).documentPictureInPicture.window != undefined,
@@ -252,7 +252,7 @@ test("keeps typing shortcuts inside inherited editable fields", { tag: "@regress
 }) => {
   // Given a floating panel and an observer for shortcuts reaching the opener
   await page.evaluate(() => {
-    const tracked = window as Window & { forwardedSpaces: number };
+    const tracked = window as unknown as { forwardedSpaces: number };
     tracked.forwardedSpaces = 0;
     document.addEventListener("keydown", (event) => {
       if (event.key === " ") {
@@ -282,7 +282,7 @@ test("keeps typing shortcuts inside inherited editable fields", { tag: "@regress
   }
   // Then none of those typing events becomes an app shortcut in the opener
   expect(
-    await page.evaluate(() => (window as Window & { forwardedSpaces: number }).forwardedSpaces),
+    await page.evaluate(() => (window as unknown as { forwardedSpaces: number }).forwardedSpaces),
   ).toBe(0);
   await monitor.close();
 });

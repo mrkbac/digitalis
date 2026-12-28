@@ -9,10 +9,12 @@
 import { fromNanoSec } from "@foxglove/rostime";
 import { FrameTransform, FrameTransforms } from "@foxglove/schemas";
 import { BasicBuilder } from "@lichtblick/test-builders";
+import { produce } from "immer";
 import * as THREE from "three";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
-import type { Mock } from "vitest";
+import * as THREE_WEBGPU from "three/webgpu";
+import type { Mock, MockInstance } from "vitest";
 import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
 import { CameraModelsMap } from "@digitalis/den/image/types";
@@ -280,6 +282,170 @@ describe("3D Renderer", () => {
     expect(renderer.getCameraState()!.distance).toBeCloseTo(55);
     renderer.dispose();
     vi.unstubAllGlobals();
+  });
+
+  it("marks the colors it picks for a scan as its own choice, not as an edit", async () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    await renderer.ready;
+    const configChange = vi.fn();
+    renderer.on("configChange", configChange);
+    const header = { seq: 0, stamp: { sec: 0, nsec: 0 }, frame_id: "lidar" };
+    const cloud = {
+      header,
+      height: 1,
+      width: 1,
+      is_bigendian: false,
+      point_step: 16,
+      row_step: 16,
+      is_dense: true,
+      fields: ["x", "y", "z", "intensity"].map((name, i) => ({
+        name,
+        offset: i * 4,
+        datatype: 7,
+        count: 1,
+      })),
+      data: new Uint8Array(16),
+    };
+    const scan = {
+      header,
+      angle_min: 0,
+      angle_max: 1,
+      angle_increment: 1,
+      time_increment: 0,
+      scan_time: 0,
+      range_min: 0,
+      range_max: 10,
+      ranges: [1, 2],
+      intensities: [1, 2],
+    };
+    for (const [topic, schemaName, message] of [
+      ["/cloud", "sensor_msgs/PointCloud2", cloud],
+      ["/scan", "sensor_msgs/LaserScan", scan],
+    ] as const) {
+      renderer.config = produce(renderer.config, (draft) => {
+        draft.topics[topic] = { visible: true };
+      });
+      configChange.mockClear();
+      for (const extension of renderer.sceneExtensions.values()) {
+        for (const entry of extension.getSubscriptions()) {
+          if (entry.type === "schema" && entry.schemaNames.has(schemaName)) {
+            entry.subscription.handler({
+              topic,
+              schemaName,
+              message,
+              receiveTime: { sec: 0, nsec: 0 },
+              sizeInBytes: 0,
+            } as never);
+          }
+        }
+      }
+      expect(renderer.config.topics[topic]).toMatchObject({ colorField: "intensity" });
+      expect(configChange.mock.calls).toEqual([[renderer, { isAutomatic: true }]]);
+    }
+    renderer.dispose();
+  });
+
+  describe("first view", () => {
+    const show = (renderer: Renderer, name: string, size: number) => {
+      const extension = new SceneExtension(name, renderer);
+      const renderable = new Renderable(name, renderer, {
+        settingsPath: ["topics", name],
+      } as never);
+      renderable.add(new THREE.Mesh(new THREE.BoxGeometry(size, size, size)));
+      extension.add(renderable);
+      extension.renderables.set(name, renderable);
+      vi.spyOn(extension, "startFrame").mockImplementation(() => {});
+      renderer.sceneExtensions.set(name, extension);
+    };
+    const create = async (props: { framesFirstData?: boolean } = { framesFirstData: true }) => {
+      const renderer = new Renderer({ ...defaultRendererProps, canvas, ...props });
+      await renderer.ready;
+      return renderer;
+    };
+    let now = 0;
+    let clock: MockInstance<typeof performance.now>;
+    beforeEach(() => {
+      now = 1000;
+      clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    });
+    afterEach(() => {
+      clock.mockRestore();
+    });
+
+    it("moves closer to something small, and stays there", async () => {
+      const renderer = await create();
+      const configChange = vi.fn();
+      renderer.on("configChange", configChange);
+      renderer.animationFrame();
+      expect(renderer.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+
+      show(renderer, "arm", 1);
+      renderer.animationFrame();
+      const { cameraState, scene } = renderer.config;
+      expect(cameraState.distance).toBeCloseTo((Math.sqrt(0.75) * 1.1) / Math.sin(Math.PI / 8));
+      expect(scene.transforms?.axisScale).toBeCloseTo(Math.sqrt(cameraState.distance / 20), 1);
+      expect(configChange).toHaveBeenLastCalledWith(renderer, { isAutomatic: true });
+
+      now += 5000;
+      show(renderer, "table", 4);
+      renderer.animationFrame();
+      expect(renderer.config.cameraState).toEqual(cameraState);
+      renderer.dispose();
+    });
+
+    it("doesn't move away from the robot for a scan of the surroundings", async () => {
+      const renderer = await create();
+      show(renderer, "scan", 300);
+      renderer.animationFrame();
+      expect(renderer.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      renderer.dispose();
+    });
+
+    it("leaves a view someone picked alone", async () => {
+      const saved = await create({});
+      show(saved, "arm", 1);
+      saved.animationFrame();
+      expect(saved.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      saved.dispose();
+
+      const moved = await create();
+      const picked = { ...DEFAULT_CAMERA_STATE, distance: 7 };
+      moved.updateConfig((draft) => {
+        draft.cameraState = picked;
+      });
+      show(moved, "arm", 1);
+      moved.animationFrame();
+      expect(moved.config.cameraState).toEqual(picked);
+      moved.dispose();
+
+      const dragged = await create();
+      dragged.emit("cameraMove", dragged);
+      show(dragged, "arm", 1);
+      dragged.animationFrame();
+      expect(dragged.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      dragged.dispose();
+
+      const synced = await create();
+      synced.updateConfig((draft) => {
+        draft.scene.syncCamera = true;
+      });
+      show(synced, "arm", 1);
+      synced.animationFrame();
+      expect(synced.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      synced.dispose();
+    });
+
+    it("keeps an axis scale set before the first data", async () => {
+      const renderer = await create();
+      renderer.updateConfig((draft) => {
+        draft.scene.transforms = { axisScale: 2 };
+      });
+      show(renderer, "arm", 1);
+      renderer.animationFrame();
+      expect(renderer.config.cameraState.distance).toBeLessThan(20);
+      expect(renderer.config.scene.transforms?.axisScale).toBe(2);
+      renderer.dispose();
+    });
   });
 
   it.each([true, false])("fits visible topic geometry in perspective=%s", (perspective) => {
@@ -617,14 +783,9 @@ describe("3D Renderer", () => {
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
     const gl = renderer.gl as unknown as {
       _animation: { start(): void; stop: Mock };
-      _nodes: { nodeFrame: { update: Mock; frameId: number } };
-      info: { frame: number };
+      updateFrame: Mock;
     };
-    const { _animation: animation, _nodes: nodes } = gl;
-    const { nodeFrame } = nodes;
-    nodeFrame.update.mockImplementation(() => {
-      nodeFrame.frameId++;
-    });
+    const { _animation: animation, updateFrame } = gl;
     await renderer.ready;
     expect(animation.stop).toHaveBeenCalled();
 
@@ -632,14 +793,46 @@ describe("3D Renderer", () => {
     animation.start();
     animation.start();
     // Then: they reuse the current frame
-    expect(nodeFrame.update).not.toHaveBeenCalled();
+    expect(updateFrame).not.toHaveBeenCalled();
 
     // When: a frame is drawn
     renderer.animationFrame();
-    // Then: the node frame advances once, and GPU timings are keyed by it
-    expect(nodeFrame.update).toHaveBeenCalledTimes(1);
-    expect(gl.info.frame).toBe(nodeFrame.frameId);
+    // Then: the node frame advances once
+    expect(updateFrame).toHaveBeenCalledTimes(1);
     renderer.dispose();
+    visible.mockRestore();
+  });
+
+  it("measures the GPU time of one frame at a time while stats are shown", async () => {
+    // Given
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const begin = vi.spyOn(THREE_WEBGPU.GPUTimer.prototype, "begin").mockReturnValue(undefined);
+    const result = Promise.withResolvers<{ start: number; end: number; delta: number } | null>();
+    const end = vi.spyOn(THREE_WEBGPU.GPUTimer.prototype, "end").mockReturnValue(result.promise);
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    await renderer.ready;
+    renderer.animationFrame();
+    expect(begin).not.toHaveBeenCalled();
+
+    // When: stats are turned on and two frames are drawn before the first time is read back
+    renderer.updateConfig((draft) => {
+      draft.scene.enableStats = true;
+    });
+    renderer.animationFrame();
+    renderer.animationFrame();
+
+    // Then
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(renderer.gpuTimeMs).toBeUndefined();
+    result.resolve({ start: 1, end: 3.5, delta: 2.5 });
+    await vi.waitFor(() => {
+      expect(renderer.gpuTimeMs).toBe(2.5);
+    });
+    renderer.animationFrame();
+    expect(begin).toHaveBeenCalledTimes(2);
+    renderer.dispose();
+    vi.restoreAllMocks();
     visible.mockRestore();
   });
 
@@ -674,15 +867,11 @@ describe("3D Renderer", () => {
     const actual = await vi.importActual<typeof import("three/webgpu")>("three/webgpu");
     const proto = actual.WebGPURenderer.prototype;
     // Then: render() and compute() advance frames only through _animation.start(), which
-    // stopThreeAnimationLoop replaces; init() creates the animation and the node frame
+    // stopThreeAnimationLoop replaces; init() creates the animation
     expect(proto.render.toString()).toContain("this._animation.start()");
     expect(proto.compute.toString()).toContain("this._animation.start()");
     expect(proto.init.toString()).toContain("new Animation(");
-    // And: the frame advance we call instead moves the frame id
-    const nodeFrame = new actual.NodeFrame();
-    const before = nodeFrame.frameId;
-    nodeFrame.update();
-    expect(nodeFrame.frameId).toBe(before + 1);
+    expect(proto.updateFrame.toString()).toContain("this._animation.updateFrame(");
   });
 
   it("keeps rendering when three's animation internals are missing", () => {
