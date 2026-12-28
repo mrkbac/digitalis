@@ -127,10 +127,13 @@ async function heightsWhileClosing(page: Page): Promise<number[]> {
 }
 
 test("the account menu closes in one piece", { tag: "@regression" }, async ({ page }) => {
+  // Without its worker Tailscale fails right away, so that no news from it can change the items
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "SharedWorker");
+  });
   await page.goto("/");
   await page.getByTestId("user-button").click();
-  await expect(page.getByRole("menu").getByText("Tailscale", { exact: true })).toBeVisible();
-  // Its last item changes once the connection is up, but not its height
+  await expect(page.getByRole("menuitem", { name: "Retry Tailscale connection" })).toBeVisible();
   expect(await heightsWhileClosing(page)).toHaveLength(1);
 });
 

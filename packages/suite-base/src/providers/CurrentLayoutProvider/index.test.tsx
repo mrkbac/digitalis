@@ -1671,6 +1671,32 @@ describe("CurrentLayoutProvider", () => {
         });
       });
 
+      it("stays automatic when another tab is shown, but not when tabs change", async () => {
+        const { actions, selected, stored } = await start();
+        const tabs = [{ title: "A" }, { title: "B" }];
+        const save = (config: PanelConfig) => {
+          act(() => {
+            actions.savePanelConfigs({ configs: [{ id: "Tab!auto1", config }] });
+          });
+        };
+        act(() => {
+          actions.showAutomaticLayout({
+            ...AUTOMATIC,
+            layout: { panels: ["Tab!auto1"] },
+            configById: { "Tab!auto1": { activeTabIdx: 0, tabs } },
+          });
+        });
+        save({ activeTabIdx: 1 });
+        expect(selected()).toMatchObject({
+          isAutomatic: true,
+          data: { configById: { "Tab!auto1": { activeTabIdx: 1, tabs } } },
+        });
+        expect((await stored())?.working).toBeUndefined();
+
+        save({ activeTabIdx: 0, tabs: tabs.slice(0, 1) });
+        expect(selected()?.isAutomatic).toBe(false);
+      });
+
       it("keeps an automatic layout out of the stored history until the first edit", async () => {
         const { actions } = await start();
         expect(saveLayoutHistory).not.toHaveBeenCalled();
