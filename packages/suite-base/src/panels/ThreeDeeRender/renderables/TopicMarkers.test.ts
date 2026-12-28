@@ -14,6 +14,7 @@ import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeR
 import { FrameAxes } from "./FrameAxes";
 import { TopicMarkers } from "./TopicMarkers";
 import { RendererConfig } from "../IRenderer";
+import { lookupOf, recordPlacement, tracePlacement } from "../placement";
 import { Marker, MarkerAction, MarkerType } from "../ros";
 import { makePose, Transform } from "../transforms";
 import { updatePose } from "../updatePose";
@@ -184,6 +185,83 @@ describe("TopicMarkers.startFrame", () => {
     expect(renderer.settings.errors.errors.errorAtPath(["topics", "/markers"])).toMatch(/unknown/);
   });
 
+  it("records how an inspected marker was placed, also when nothing else changed", () => {
+    const topic = makeTopic();
+    new THREE.Scene().add(topic);
+    topic.addMarkerMessage(cube(1, "arm", 2), 2_000_000_000n);
+    topic.startFrame(2_500_000_000n, "base", "map");
+    const renderable = topic.namespaces.get("ns")!.markersById.get(1)!;
+
+    renderer.inspectPlacement(renderable);
+    const posed = renderable.position.clone();
+    renderable.position.set(0, 0, 0);
+    topic.startFrame(2_500_000_000n, "base", "map");
+    // Without posing all markers of the topic again
+    expect(renderable.position.toArray()).toEqual([0, 0, 0]);
+    renderable.position.copy(posed);
+    const lookup = lookupOf(renderable)!;
+    const { drawn, legs } = tracePlacement(renderer.transformTree, lookup, () => false);
+    expect(lookup.srcTime).toBe(2_000_000_000n);
+    expect(legs.map(({ from, to }) => [from, to])).toEqual([
+      ["arm", "map"],
+      ["map", "base"],
+    ]);
+    expect(renderable.position.distanceTo(new THREE.Vector3(...drawn!.position))).toBeLessThan(
+      1e-9,
+    );
+
+    renderer.inspectPlacement(undefined);
+    expect(renderable.userData).not.toHaveProperty("placement");
+  });
+
+  it("gives markers that are deleted and re-added the same objects", () => {
+    const topic = makeTopic();
+    const publish = (ids: number[]) => {
+      topic.addMarkerMessage({ ...cube(0, "arm", 2), action: MarkerAction.DELETEALL }, 0n);
+      for (const id of ids) {
+        topic.addMarkerMessage(cube(id, "arm", 2), 0n);
+      }
+      return new Map(topic.namespaces.get("ns")!.markersById);
+    };
+    const first = publish([1, 2, 3, 4, 5]);
+    // Fewer markers leave spare objects in the pool
+    for (const ids of [[1, 2, 3], [3, 1], [2, 1], [1], [5, 4, 3, 2, 1]]) {
+      const markers = publish(ids);
+      expect(ids.map((id) => markers.get(id) === first.get(id))).toEqual(ids.map(() => true));
+    }
+    // New markers use the spares, each only once
+    const others = publish([6, 7, 8, 9, 10]);
+    const spares = new Set(first.values());
+    expect([...others.values()].map((marker) => spares.delete(marker))).toEqual(
+      Array(5).fill(true),
+    );
+    expect(others.get(6)!.name).toContain("6");
+  });
+
+  it("keeps recording a pooled marker that a seek moved to a new topic object", () => {
+    const place = (topic: TopicMarkers) => {
+      new THREE.Scene().add(topic);
+      topic.addMarkerMessage(cube(1, "arm", 2), 2_000_000_000n);
+      return topic.namespaces.get("ns")!.markersById.get(1)!;
+    };
+    const before = makeTopic();
+    const renderable = place(before);
+    const recording = recordPlacement(renderable);
+    before.dispose();
+    renderable.removeFromParent();
+    const after = makeTopic();
+    expect(place(after)).toBe(renderable);
+
+    // The second frame has the same inputs
+    for (let frame = 0; frame < 2; frame++) {
+      recording.clear();
+      after.startFrame(2_500_000_000n, "base", "map");
+      expect(lookupOf(renderable)).toBeDefined();
+    }
+    recording.stop();
+    expect(after.userData).not.toHaveProperty("placement");
+  });
+
   it("skips repainting with unchanged inputs and redoes it after a change", () => {
     const topic = makeTopic();
     topic.addMarkerMessage(cube(1, "arm", 2), 2_000_000_000n);
@@ -260,5 +338,18 @@ describe("TopicMarkers.startFrame", () => {
         });
       }),
     ).toBeGreaterThan(0);
+  });
+
+  it("tells markers made of several parts from single ones", () => {
+    const topic = makeTopic();
+    const points = [
+      { x: 0, y: 0, z: 0 },
+      { x: 1, y: 0, z: 0 },
+    ];
+    topic.addMarkerMessage(cube(1, "map", 0), 0n);
+    topic.addMarkerMessage({ ...cube(2, "map", 0), type: MarkerType.CUBE_LIST, points }, 0n);
+    topic.addMarkerMessage({ ...cube(3, "map", 0), type: MarkerType.ARROW, points }, 0n);
+    const parts = [...topic.namespaces.get("ns")!.markersById.values()].map((m) => m.partPose());
+    expect(parts).toEqual([undefined, "origin", "origin"]);
   });
 });

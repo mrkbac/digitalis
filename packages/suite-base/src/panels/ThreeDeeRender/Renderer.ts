@@ -80,6 +80,7 @@ import {
   normalizeTFMessage,
   normalizeTransformStamped,
 } from "./normalizeMessages";
+import { PlacementRecording, recordPlacement } from "./placement";
 import { CameraStateSettings } from "./renderables/CameraStateSettings";
 import { ImageMode } from "./renderables/ImageMode/ImageMode";
 import { MeasurementTool } from "./renderables/MeasurementTool";
@@ -335,6 +336,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #selectionBackdropScene: THREE.Scene;
   #selectionBackdrop: ScreenOverlay;
   #selectedRenderable: PickedRenderable | undefined;
+  #placementRecording: PlacementRecording | undefined;
   public colorScheme: "dark" | "light" = "light";
   public modelCache: ModelCache;
 
@@ -971,6 +973,29 @@ export class Renderer extends EventEmitter<RendererEvents> {
     return this.#staticTransformCache.has(frameId);
   }
 
+  /**
+   * Whether a sample's age doesn't matter: it is the frame's static transform (the frame may have
+   * others), or a joint of a robot model, which is added without a time
+   */
+  public isStaticSample(
+    frameId: string,
+    parentFrameId: string,
+    time: bigint,
+    sample: Transform,
+  ): boolean {
+    const cached = this.#staticTransformCache.get(frameId);
+    if (cached?.parentFrameId === parentFrameId) {
+      const { translation: t, rotation: q } = cached;
+      tempTransform.setPositionRotation([t.x, t.y, t.z], [q.x, q.y, q.z, q.w]);
+      return (
+        vec3.equals(tempTransform.position(), sample.position()) &&
+        quat.equals(tempTransform.rotation(), sample.rotation())
+      );
+    }
+    const urdfs = this.sceneExtensions.get(Urdfs.extensionId);
+    return time === 0n && urdfs instanceof Urdfs && urdfs.hasJointTo(frameId);
+  }
+
   #reapplyStaticTransforms(): void {
     const cache = this.#staticTransformCache;
     this.#batchTransformTreeUpdates(() => {
@@ -1528,6 +1553,18 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.queueAnimationFrame();
   }
 
+  /**
+   * Records how `object` is placed from the next frame on, for tracePlacement; undefined stops it.
+   * Its ancestors are included: some objects are placed by a parent.
+   */
+  public inspectPlacement(object: THREE.Object3D | undefined): void {
+    this.#placementRecording?.stop();
+    this.#placementRecording = object && recordPlacement(object);
+    if (object) {
+      this.queueAnimationFrame();
+    }
+  }
+
   public setSelectedRenderable(selection: PickedRenderable | undefined): void {
     if (this.#selectedRenderable === selection) {
       return;
@@ -2006,6 +2043,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
         : CoordinateFrame.FALLBACK_FRAME_ID;
     const fixedFrameId = this.fixedFrameId ?? CoordinateFrame.FALLBACK_FRAME_ID;
 
+    this.#placementRecording?.clear();
     for (const sceneExtension of this.sceneExtensions.values()) {
       sceneExtension.startFrame(currentTime, renderFrameId, fixedFrameId);
     }
@@ -2514,7 +2552,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       return undefined;
     }
     const instanceIndex = renderable.pickableInstances ? hit.instanceIndex : undefined;
-    return { renderable, instanceIndex };
+    return { renderable, instanceIndex, object: pickedObject, name: renderable.name };
   }
 
   #updateFrameErrors(): void {

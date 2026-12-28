@@ -115,4 +115,13 @@ export class Renderable<
   public instanceDetails(_instanceId: number): Record<string, RosValue> | undefined {
     return undefined;
   }
+
+  /**
+   * Pose within this object of the part the user selected, e.g. one point of a cloud or the only
+   * cube of an entity. "origin" if only the object's origin is known, not where the selected part
+   * is; "gone" if the object no longer has that part.
+   */
+  public partPose(_instanceId: number | undefined): Pose | "origin" | "gone" | undefined {
+    return undefined;
+  }
 }

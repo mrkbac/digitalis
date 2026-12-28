@@ -97,6 +97,10 @@ export class PoseArrayRenderable extends Renderable<PoseArrayUserData> {
     return this.userData.originalMessage;
   }
 
+  public override partPose(): "origin" {
+    return "origin";
+  }
+
   public removeArrows(): void {
     for (const arrow of this.userData.arrows) {
       this.remove(arrow);

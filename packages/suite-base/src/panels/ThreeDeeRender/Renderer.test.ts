@@ -40,6 +40,8 @@ import { Picker } from "./Picker";
 import { Renderable } from "./Renderable";
 import { SceneExtension } from "./SceneExtension";
 import type { SharedMap } from "./SharedMap";
+import { lookupOf, recordLookup } from "./placement";
+import { Urdfs } from "./renderables/Urdfs";
 
 vi.mock("./Picker", async () => {
   const actual = await vi.importActual("./Picker");
@@ -495,6 +497,19 @@ describe("3D Renderer", () => {
     expect(requestAnimationFrameSpy).toHaveBeenCalledTimes(1);
     expect(cancelAnimationFrameSpy).toHaveBeenCalledWith(mockResult);
 
+    renderer.dispose();
+  });
+
+  it("forgets how the inspected object was placed at the start of each frame", () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    const object = new THREE.Object3D();
+    new THREE.Scene().add(object);
+    renderer.inspectPlacement(object);
+    recordLookup(object, makePose(), "a", "a", "a", 0n, 0n);
+    expect(lookupOf(object)).toBeDefined();
+
+    renderer.animationFrame();
+    expect(lookupOf(object)).toBeUndefined();
     renderer.dispose();
   });
 
@@ -3343,6 +3358,17 @@ describe("Renderer review fixes", () => {
     renderer.addMessageEvent(createTFMessageEvent("root", "a", 10n, [10n], "/tf_static"));
     renderer.animationFrame();
     expect(renderer.isStaticTransformFrame("a")).toBe(true);
+    // Another topic may give the same frame a moving transform
+    const moved = new Transform([7, 8, 9], [0, 0, 0, 1]);
+    expect(renderer.isStaticSample("a", "root", 10n, Transform.Identity())).toBe(true);
+    expect(renderer.isStaticSample("a", "root", 10n, moved)).toBe(false);
+    expect(renderer.isStaticSample("a", "elsewhere", 10n, Transform.Identity())).toBe(false);
+    // Joints of a robot model have no time
+    const urdfs = renderer.sceneExtensions.get(Urdfs.extensionId) as Urdfs;
+    vi.spyOn(urdfs, "hasJointTo").mockImplementation((frameId) => frameId === "joint");
+    expect(renderer.isStaticSample("joint", "root", 0n, moved)).toBe(true);
+    expect(renderer.isStaticSample("joint", "root", 10n, moved)).toBe(false);
+    expect(renderer.isStaticSample("other", "root", 0n, moved)).toBe(false);
 
     renderer.setStaticTransformTopic("/tf_static", { isStatic: false });
 

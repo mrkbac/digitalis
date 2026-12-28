@@ -53,6 +53,10 @@ export class PolygonRenderable extends Renderable<PolygonUserData> {
   public override details(): Record<string, RosValue> {
     return this.userData.polygonStamped;
   }
+
+  public override partPose(): "origin" {
+    return "origin";
+  }
 }
 
 export class Polygons extends SceneExtension<PolygonRenderable> {
