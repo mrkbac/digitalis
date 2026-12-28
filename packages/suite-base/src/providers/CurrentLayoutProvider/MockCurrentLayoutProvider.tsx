@@ -155,6 +155,9 @@ export default function MockCurrentLayoutProvider({
       addPanel: (payload) => {
         performAction({ type: "ADD_PANEL", payload });
       },
+      movePanel: (payload) => {
+        performAction({ type: "MOVE_PANEL", payload });
+      },
       groupPanels: (payload) => {
         performAction({ type: "GROUP_PANELS", payload });
       },

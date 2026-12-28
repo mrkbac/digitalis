@@ -26,8 +26,7 @@ import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/use
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
-import { getPanelIds, movePanelInOrder } from "@digitalis/suite-base/util/layoutTree";
-import { getLayoutTrees, getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
+import { getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
 import { AddIcon, AppsIcon } from "@digitalis/theme/src/icons";
 
 import classes from "./SinglePanelLayout.module.css";
@@ -83,7 +82,6 @@ export default function SinglePanelLayout({
       })),
     [tabsJson, panelCatalog],
   );
-  const tileIds = useMemo(() => new Set(panels.map((panel) => panel.id)), [panels]);
   // Kept across reloads and reconnects, which remount the panels.
   const [chosenId, setChosenId] = useLocalStorage<string | undefined>(
     "digitalis.singlePanelLayout.shown",
@@ -155,39 +153,14 @@ export default function SinglePanelLayout({
     [closeSidebars, setChosenId, setSelectedPanelIds, shownId, sidebarPage],
   );
 
-  // Dragging a tile in the overview moves the panel there. Tiles of one layout tree only (the root,
-  // or one tab of a Tab panel): another would move panels between containers.
-  const { changePanelLayout, getCurrentLayoutState } = useCurrentLayoutActions();
-  const treeWith = useCallback(
-    (id: string, targetId: string) => {
-      const data = getCurrentLayoutState().selectedLayout?.data;
-      return data
-        ? getLayoutTrees(data).find(({ tree }) => {
-            const ids = getPanelIds(tree);
-            return ids.includes(id) && ids.includes(targetId);
-          })
-        : undefined;
-    },
-    [getCurrentLayoutState],
-  );
+  // Dragging a tile in the overview moves the panel there, also into or out of a tab: the overview
+  // doesn't show tabs.
+  const { movePanel } = useCurrentLayoutActions();
   const reorder = useDragToReorder({
-    canMove: (id, targetId) => treeWith(id, targetId)?.tree != undefined,
     onMove: (id, targetId) => {
-      const found = treeWith(id, targetId);
-      if (found?.tree == undefined) {
-        return;
-      }
-      const { location } = found;
       // Keep the shown panel shown: before any pick, the first one is
       setChosenId(shownId);
-      changePanelLayout({
-        // Only tiles shift: a Tab panel between them keeps its place, and its tiles theirs
-        layout: movePanelInOrder(found.tree, id, targetId, (other) => tileIds.has(other)),
-        tab:
-          location.tabPanelId == undefined
-            ? undefined
-            : { panelId: location.tabPanelId, index: location.tabIndex },
-      });
+      movePanel({ id, targetId });
     },
   });
   // While dragging, the tiles show the order a drop would make
@@ -283,13 +256,7 @@ export default function SinglePanelLayout({
                 id === shownId && classes.tileSelected,
                 reorder.pressingId === id && classes.tilePressing,
                 reorder.drag?.id === id && classes.tileLifted,
-                reorder.drag != undefined &&
-                  reorder.drag.id !== id &&
-                  reorder.drag.allowed.has(id) &&
-                  classes.tileWobbling,
-                reorder.drag != undefined &&
-                  !reorder.drag.allowed.has(id) &&
-                  classes.tileUnavailable,
+                reorder.drag != undefined && reorder.drag.id !== id && classes.tileWobbling,
               )}
               onClick={() => {
                 show(id);

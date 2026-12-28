@@ -24,6 +24,7 @@ import {
   ChangePanelLayoutPayload,
   ClosePanelPayload,
   GroupPanelsPayload,
+  MovePanelPayload,
   LayoutData,
   PanelsActions,
   SaveConfigsPayload,
@@ -600,6 +601,9 @@ export default function CurrentLayoutProvider({
       },
       addPanel: (payload: AddPanelPayload) => {
         performAction({ type: "ADD_PANEL", payload });
+      },
+      movePanel: (payload: MovePanelPayload) => {
+        performAction({ type: "MOVE_PANEL", payload });
       },
       groupPanels: (payload: GroupPanelsPayload) => {
         performAction({ type: "GROUP_PANELS", payload });

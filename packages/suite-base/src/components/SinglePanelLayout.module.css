@@ -116,7 +116,7 @@
   }
 }
 
-/* It can't go there (another container) */
+/* The Add tile, which nothing can take the place of */
 .tileUnavailable {
   opacity: 0.35;
 }
