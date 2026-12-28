@@ -66,6 +66,7 @@ export function Autocomplete(
   const {
     className,
     value = stateValue,
+    correction,
     disabled,
     filterText = value ?? "",
     items,
@@ -90,11 +91,23 @@ export function Autocomplete(
     });
   }, [items]);
 
-  const autocompleteItems = useMemo(() => {
+  const matches = useMemo(() => {
     return filterText ? fzf.find(filterText) : fzfUnfiltered;
   }, [filterText, fzf, fzfUnfiltered]);
 
-  const hasError = props.hasError ?? (autocompleteItems.length === 0 && value?.length !== 0);
+  const correctedValue = correction?.value;
+  const autocompleteItems = useMemo(
+    () =>
+      correctedValue == undefined
+        ? matches
+        : [
+            itemToFzfResult(correctedValue),
+            ...matches.filter(({ item }) => item !== correctedValue),
+          ],
+    [correctedValue, matches],
+  );
+
+  const hasError = props.hasError ?? (matches.length === 0 && value?.length !== 0);
 
   const setSelectionRange = useCallback((selectionStart: number, selectionEnd: number): void => {
     inputRef.current?.focus();
@@ -145,6 +158,7 @@ export function Autocomplete(
     <UiAutocomplete
       className={cx(className, classes.root)}
       getOptionLabel={getOptionLabel}
+      autoHighlight={correction?.isCertain}
       disableCloseOnSelect
       disabled={disabled}
       freeSolo
@@ -173,7 +187,9 @@ export function Autocomplete(
             }),
             htmlInput: {
               ...params.slotProps.htmlInput,
+              onBeforeInput: props.onBeforeInput,
               "aria-invalid": hasError,
+              "aria-description": hasError ? props.errorText : props.warningText,
               ...(renderValue && { renderValue }),
             },
           }}
@@ -202,6 +218,7 @@ export function Autocomplete(
           option,
           state,
           renderItem,
+          option.item === correctedValue ? correction?.label : undefined,
         ] satisfies ListboxAdapterChild as React.ReactNode;
       }}
       size="small"

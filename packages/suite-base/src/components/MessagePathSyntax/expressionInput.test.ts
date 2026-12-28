@@ -3,7 +3,12 @@
 
 import { parseMessagePath } from "@digitalis/message-path";
 
-import { checkExpressionPath, firstOperandTopic, lastOperandStart } from "./expressionInput";
+import {
+  checkExpressionPath,
+  firstOperandTopic,
+  groupModifierStart,
+  lastOperandStart,
+} from "./expressionInput";
 import { messagePathStructures } from "./messagePathsForDatatype";
 
 describe("lastOperandStart", () => {
@@ -33,6 +38,20 @@ describe("firstOperandTopic", () => {
     ["(/a.x - /a.y) * (/b.", "/a"],
   ])("finds the first topic of %s", (path, topic) => {
     expect(firstOperandTopic(path)).toBe(topic);
+  });
+});
+
+describe("groupModifierStart", () => {
+  it.each([
+    ["(/a.x - /b.x).@", { start: 15, isWhole: true }],
+    ["(/a.x - /b.x).@abs.@ro", { start: 20, isWhole: true }],
+    ["((/a.x + 1).@mul(2).@ab", { start: 21, isWhole: false }],
+    ["2 * (/a.x - /b.x).@a", { start: 19, isWhole: false }],
+    ["/a.x.@mul(2).@a", undefined],
+    ["(/a.x - /b.x)", undefined],
+    ["(/a.x - /b.x).@abs + /a.@a", undefined],
+  ])("finds the function typed in %s", (path, expected) => {
+    expect(groupModifierStart(path)).toEqual(expected);
   });
 });
 
@@ -66,7 +85,7 @@ describe("checkExpressionPath", () => {
   };
   const unchecked = (path: string) => {
     const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
-    return check && "structure" in check ? check.unchecked : undefined;
+    return check && "structure" in check ? check.unchecked?.message : undefined;
   };
 
   it.each([

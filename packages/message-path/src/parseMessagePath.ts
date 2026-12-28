@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { STREAM_MODIFIERS } from "./modifiers";
+import { modifierDocs, STREAM_MODIFIERS } from "./modifiers";
 import { parsePathExpression, parsePlainPath } from "./parser";
 import {
   MessagePath,
@@ -140,6 +140,22 @@ function findStreamModifier(expression: MessagePathExpression): MessagePathPart 
   return undefined;
 }
 
+/** A bare word compared with a value, like `/a.mode == AUTO`: probably text without its quotes */
+function findUnquotedText(expression: MessagePathExpression) {
+  for (const node of expressionNodes(expression)) {
+    if (
+      node.kind === "binary" &&
+      (node.op === "==" || node.op === "!=") &&
+      node.right.kind === "path" &&
+      node.right.messagePath.length === 0 &&
+      /^\w+$/.test(node.right.topicNameRepr)
+    ) {
+      return node.right;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Why `expression` is not a valid path, if it is not. Its first topic is the path's topic; other
  * topics may only be read as plain fields, like modifier arguments.
@@ -152,7 +168,20 @@ export function expressionProblem(
   if (topicName == undefined) {
     return { message: "An expression must read at least one topic" };
   }
+  const text = findUnquotedText(expression);
+  if (text) {
+    return {
+      message: `${text.topicNameRepr} is not a topic`,
+      loc: text.topicLoc,
+      fix: JSON.stringify(text.topicNameRepr),
+    };
+  }
   for (const path of paths) {
+    const last = path.messagePath.at(-1);
+    const isUnfinished = last == undefined || (last.type === "name" && last.name === "");
+    if (path.topicName !== topicName && isUnfinished) {
+      return { message: `Pick a field of ${path.topicNameRepr}`, loc: pathRange(path) };
+    }
     if (
       path.topicName !== topicName &&
       (path.messagePath[0]?.type !== "name" ||
@@ -270,21 +299,74 @@ function parseUncached(path: string): MessagePath | undefined {
   }
 }
 
-const BINARY_OPERATOR = /\*\*|[=!<>]=|[*%+<>]/g;
+// `-` and `/` are also part of names, but not after a space or a field
+const BINARY_OPERATOR =
+  /\*\*|[=!<>]=|[*%+<>]|(?<=[\w)\]] +)(?<!\b(?:and|or|not) +)-(?=\S)|(?<=[)\]]|\.[\w-]*\w)(?:-(?=[/(])|\/(?=[\d/($]))/g;
+const QUOTED = /(["'`])(?:(?!\1)[^\\]|\\.)*(?:\1|$)/g;
+const FILTER_OR_ARGUMENTS =
+  /\{(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^}"'])*(?:\}|$)|@\w*\([^)]*(?:\)|$)/g;
+
+const mask = (text: string) => "x".repeat(text.length);
+
+/** `operator` with the spaces it lacks at `loc` */
+function spacedOperator(path: string, { start, end }: SourceRange, operator: string): string {
+  const before = /\s/.test(path.charAt(start - 1)) ? "" : " ";
+  const after = /\s/.test(path.charAt(end)) ? "" : " ";
+  return before + operator + after;
+}
 
 /** A binary operator touching a neighbor, outside filters, modifier arguments and quotes. */
-function findUnspacedOperator(path: string): SourceRange | undefined {
-  const masked = path.replace(
-    /(["'`])(?:(?!\1)[^\\]|\\.)*(?:\1|$)|\{(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^}"'])*(?:\}|$)|@\w*\([^)]*(?:\)|$)/g,
-    (text) => "x".repeat(text.length),
-  );
+function findUnspacedOperator(path: string): MessagePathProblem | undefined {
+  const masked = path.replace(QUOTED, mask).replace(FILTER_OR_ARGUMENTS, mask);
   for (const { 0: operator, index: start } of masked.matchAll(BINARY_OPERATOR)) {
-    const end = start + operator.length;
-    if (/\S/.test(masked.charAt(start - 1)) || /\S/.test(masked.charAt(end))) {
-      return { start, end };
+    const loc = { start, end: start + operator.length };
+    if (/\S/.test(masked.charAt(start - 1)) || /\S/.test(masked.charAt(loc.end))) {
+      return {
+        message: "Put spaces around operators, like /a.x - /a.y",
+        loc,
+        fix: spacedOperator(path, loc, operator),
+      };
     }
   }
   return undefined;
+}
+
+const OPERATORS_ELSEWHERE: Record<string, string> = {
+  "&&": "and",
+  "||": "or",
+  "^": "**",
+  "=": "==",
+};
+
+/** An operator of other languages, like `&&`. Not a `=` at the end: another may follow. */
+function findForeignOperator(path: string): MessagePathProblem | undefined {
+  const unquoted = path.replace(QUOTED, mask);
+  const match = /&&|\|\||\^|(?<![=!<>])=(?=[^=])/.exec(unquoted);
+  if (!match) {
+    return undefined;
+  }
+  const { 0: foreign, index: start } = match;
+  const operator = OPERATORS_ELSEWHERE[foreign]!;
+  const loc = { start, end: start + foreign.length };
+  // Comparisons in a filter need no spaces: `{id==1}`
+  const isInFilter = unquoted.replace(FILTER_OR_ARGUMENTS, mask)[start] !== foreign[0];
+  return {
+    message: `${foreign} is not an operator here`,
+    loc,
+    fix: foreign === "=" && isInFilter ? operator : spacedOperator(path, loc, operator),
+  };
+}
+
+/** `abs(` before the value it applies to, which ends reading at the bracket */
+function functionCallProblem(path: string, offset: number): MessagePathProblem | undefined {
+  const name = path[offset] === "(" ? /[a-z_]+$/.exec(path.slice(0, offset))?.[0] : undefined;
+  const docs = name != undefined ? modifierDocs(name) : undefined;
+  return (
+    docs && {
+      message: `Write .@${name} after the value, like ${docs.example}`,
+      loc: { start: offset - name!.length, end: offset },
+    }
+  );
 }
 
 /**
@@ -318,11 +400,12 @@ export function messagePathSyntaxError(path: string): MessagePathProblem | undef
       loc: misplaced.loc,
     };
   }
-  const operator = findUnspacedOperator(path);
-  if (operator) {
-    return { message: "Put spaces around operators, like /a.x - /a.y", loc: operator };
-  }
   const offset = Math.max(plain.offset, whole.offset);
+  const misused =
+    functionCallProblem(path, offset) ?? findForeignOperator(path) ?? findUnspacedOperator(path);
+  if (misused) {
+    return misused;
+  }
   if (offset < path.length) {
     return {
       message: `Unexpected "${path[offset]}" at column ${offset + 1}`,

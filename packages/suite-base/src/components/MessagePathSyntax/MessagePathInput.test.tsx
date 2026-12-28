@@ -250,6 +250,22 @@ describe("MessagePathInput Component", () => {
     },
   );
 
+  it.each([
+    ["/t.x{id==1}", 10, true],
+    ["/t.x{id==1", 10, false],
+    ["/t{a==1.x{}", 7, false],
+  ])('typing "}" in %s at %d moves past an inserted one: %s', (path, cursor, isTypedOver) => {
+    renderComponent({ path });
+    const input = screen.getByRole<HTMLInputElement>("combobox");
+    input.setSelectionRange(cursor, cursor);
+
+    // What React makes `onBeforeInput` from in jsdom; false if it was prevented
+    const isInserted = fireEvent.keyPress(input, { key: "}", charCode: 125, which: 125 });
+
+    expect(isInserted).toBe(!isTypedOver);
+    expect(input.selectionStart).toBe(isTypedOver ? cursor + 1 : cursor);
+  });
+
   it.each<[string, Partial<MessagePathInputBaseProps>, boolean]>([
     ["/t.x.@abs", {}, true],
     ["/t.x.@abs", { supportsMathModifiers: true }, false],
@@ -469,13 +485,13 @@ describe("MessagePathInput Component", () => {
 
     it.each([
       ["/robot/io/status.status[", '"[" is not closed'],
-      [`${DIAGNOSTIC}.vale`, "No such field: .vale"],
+      [`${DIAGNOSTIC}.vale`, "No such field: .vale. Did you mean .value?"],
       ["/robot/io/status.stat[:].name", "No such field: .stat"],
       ["/robot/io/status.status.name", "Pick an element before .name, like [0] or [:]"],
       ["/robot/io/status.status[0].name[0]", "Only arrays can be indexed with [ ]"],
       [
         '/robot/io/status.status[:]{nme=="a"}.name',
-        'The filter {nme=="a"} does not fit this field',
+        'The filter {nme=="a"} does not fit this field. Did you mean name?',
       ],
       ["/robot/io/status.status", "A value of type array can't be used here"],
       ["/robot/io/status.status[$i].name", "Unknown variable $i"],
@@ -486,6 +502,152 @@ describe("MessagePathInput Component", () => {
       ],
     ])("explains the error in %s", (path, reason) => {
       expect(marked({ path })).toEqual({ state: "error", reason });
+    });
+  });
+
+  describe("corrections", () => {
+    const MATH = { supportsMathModifiers: true, supportsStreamModifiers: true };
+
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(500);
+      (useGlobalVariables as Mock).mockReturnValue({ globalVariables: { threshold: 1 } });
+      mockTopics = [
+        { name: "/odom", schemaName: "odom" },
+        { name: "/state", schemaName: "odom" },
+      ];
+      mockDatatypes = new Map([
+        [
+          "odom",
+          {
+            definitions: [
+              { name: "velocity", type: "float64" },
+              { name: "frame", type: "string" },
+              { name: "items", type: "item", isArray: true },
+            ],
+          },
+        ],
+        [
+          "item",
+          {
+            definitions: [
+              { name: "MOVING", type: "uint8", isConstant: true, value: 1 },
+              { name: "PARKED", type: "uint8", isConstant: true, value: 2 },
+              { name: "mode", type: "uint8" },
+              { name: "label", type: "string" },
+              { name: "size", type: "float64" },
+            ],
+          },
+        ],
+      ]);
+    });
+
+    const openList = (path: string, onChange = vi.fn()) => {
+      const { user } = renderComponent({ path, onChange, ...MATH });
+      const input = screen.getByRole<HTMLInputElement>("combobox");
+      fireEvent.focus(input);
+      return {
+        user,
+        input,
+        onChange,
+        title: screen.getByTestId("autocomplete-textfield").getAttribute("title"),
+        first: screen.queryAllByRole("option")[0]?.textContent,
+      };
+    };
+
+    // «» are around what is wrong, and what it becomes
+    it.each([
+      ["/odom.«velocty»", "«velocity»", "Did you mean .velocity?"],
+      ["/odom.velocity - /state.«velocty»", "«velocity»", "Did you mean .velocity?"],
+      ["/odom.«velocty» - /state.velocity", "«velocity»", "Did you mean .velocity?"],
+      ["/odom.velocity«.@derivitive»", "«.@derivative»", "Did you mean .@derivative?"],
+      ["(/odom.velocity - 1)«.@derivitive»", "«.@derivative»", "Did you mean .@derivative?"],
+      ["/odom.velocity«.@rond(2)» + 1", "«.@round(2)»", "Did you mean .@round(2)?"],
+      ["/odom.velocity.@delta«.@rond(2)»", "«.@round(2)»", "Did you mean .@round(2)?"],
+      ["«/odmo».velocity", "«/odom»", "Did you mean /odom?"],
+      ["/odom.velocity - «/stat».velocity", "«/state»", "Did you mean /state?"],
+      ["/odom.items[:]{«lable»=='a'}.size", "«label»", "Did you mean label?"],
+      ["/odom.items[:]{mode==«MOVNG»}.size", "«MOVING»", "Did you mean MOVING?"],
+      ["/odom.items[:]{mode==«MOVNG»}.size * 2", "«MOVING»", "Did you mean MOVING?"],
+      ["/odom.items[:]{label==«box»}.size", '«"box"»', 'Did you mean "box"?'],
+      ["/odom.velocity * «$treshold»", "«$threshold»", "Did you mean $threshold?"],
+      ["/odom.frame == «MAP»", '«"MAP"»', 'Did you mean "MAP"?'],
+      ["/odom.velocity > 1 «&&» 2 > 1", "«and»", "Did you mean and?"],
+      ["/odom.velocity«-2»", "« - 2»", "Add spaces around the operator"],
+      ["/odom.velocity«*»3.6", "« * »", "Add spaces around the operator"],
+    ])("corrects only the wrong part of %s", async (marked, fixed, label) => {
+      const path = marked.replaceAll(/[«»]/g, "");
+      const expected = marked.replace(/«.*»/, () => fixed.slice(1, -1));
+
+      const { user, first, onChange } = openList(path);
+
+      expect(first).toBe(label);
+      await user.click(screen.getAllByRole("option")[0]!);
+      expect(onChange.mock.lastCall![0]).toBe(expected);
+    });
+
+    it("applies a certain correction with Enter and stays in the input", async () => {
+      const { user, input, title, onChange } = openList("/odom.velocty");
+      expect(title).toBe("No such field: .velocty. Did you mean .velocity?");
+      expect(input.getAttribute("aria-description")).toBe(title);
+
+      await user.type(input, "{Enter}");
+
+      expect(onChange.mock.lastCall![0]).toBe("/odom.velocity");
+      expect(document.activeElement).toBe(input);
+    });
+
+    it("does not change a topic that may still come with Enter", async () => {
+      const { user, input, first, onChange } = openList("/odmo.velocity");
+      expect(first).toBe("Did you mean /odom?");
+
+      await user.type(input, "{Enter}");
+      expect(onChange).not.toHaveBeenCalled();
+      await user.type(input, "{ArrowDown}{Enter}");
+      expect(onChange.mock.lastCall![0]).toBe("/odom.velocity");
+    });
+
+    it.each(["/odom.speed", "/odom.velocity.@nope", "/other.velocity", "/odom.items[0].x"])(
+      "does not guess for %s",
+      (path) => {
+        const { title } = openList(path);
+        expect(title).not.toBeNull();
+        expect(title).not.toContain("Did you mean");
+      },
+    );
+
+    it("leaves a name that is still being typed to the list", () => {
+      expect(openList("/odom.velocit").first).toBe(".velocity");
+    });
+
+    it("suggests functions after a group and selects their argument", async () => {
+      const onChange = vi.fn();
+      function Harness() {
+        const [path, setPath] = React.useState("(/odom.velocity - 1).@mu");
+        return (
+          <MockPanelContextProvider>
+            <MessagePathInput
+              path={path}
+              onChange={(value) => {
+                setPath(value);
+                onChange(value);
+              }}
+              {...MATH}
+            />
+          </MockPanelContextProvider>
+        );
+      }
+      render(<Harness />);
+      const input = screen.getByRole<HTMLInputElement>("combobox");
+      fireEvent.focus(input);
+
+      const [option] = screen.getAllByRole("option");
+      expect(option!.textContent).toMatch(/^mul\(1\)/);
+      fireEvent.click(option!);
+
+      expect(onChange).toHaveBeenLastCalledWith("(/odom.velocity - 1).@mul(1)");
+      await waitFor(() => {
+        expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe("1");
+      });
     });
   });
 

@@ -20,6 +20,7 @@ import React, { useCallback, useMemo } from "react";
 import { filterMap } from "@digitalis/den/collection";
 import {
   expressionNodes,
+  expressionPaths,
   filterComparisons,
   isFilterVariable,
   quoteTopicNameIfNeeded,
@@ -44,8 +45,10 @@ import {
   checkExpressionPath,
   firstOperandTopic,
   lastOperandStart,
-  missingDataText,
   certainProblem,
+  groupModifierStart,
+  missingData,
+  partProblemText,
 } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import {
   MessagePathInputBaseProps,
@@ -56,16 +59,20 @@ import { MessagePathName } from "@digitalis/suite-base/components/TopicName";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { closestName } from "@digitalis/suite-base/util/closestName";
+import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
 import { HighlightedMessagePath } from "./HighlightedMessagePath";
 import { ModifierSuggestion } from "./ModifierSuggestion";
 import {
-  traversalProblemRange,
+  modifierFix,
+  traversalProblem,
   traverseStructure,
   messagePathStructures,
   messagePathsForStructure,
   validTerminatingStructureItem,
 } from "./messagePathsForDatatype";
+import { enumNameProblem } from "./resolveEnumNames";
 
 export function getFirstInvalidVariableFromRosPath(
   rosPath: MessagePath,
@@ -122,7 +129,7 @@ export function getFirstInvalidVariableFromRosPath(
 /** An error makes the path invalid; a warning says why it can't be checked or shows nothing yet. */
 type PathIssue =
   | { error: MessagePathProblem; warning?: undefined }
-  | { warning: string; error?: undefined };
+  | { warning: MessagePathProblem; error?: undefined };
 
 type AutocompleteState = {
   autocompleteItems: string[];
@@ -165,11 +172,41 @@ function setCursorOnceValueIs(
   });
 }
 
+/** Typing "}" where one was inserted with its "{" moves past it instead of adding another. */
+function typeOverClosingBrace(event: React.InputEvent<HTMLInputElement>): void {
+  const { value, selectionStart, selectionEnd } = event.currentTarget;
+  if (
+    event.data === "}" &&
+    selectionStart != undefined &&
+    selectionStart === selectionEnd &&
+    value[selectionStart] === "}" &&
+    value.split("}").length >= value.split("{").length
+  ) {
+    event.preventDefault();
+    event.currentTarget.setSelectionRange(selectionStart + 1, selectionStart + 1);
+  }
+}
+
 /** The first modifier after a time-series modifier that does not map a number to a number. */
 function getInvalidModifierAfter(rosPath: MessagePath): MessagePathModifier | undefined {
   return rosPath.modifiersAfter?.find(
     (modifier) => modifierResultStructure(modifier, FLOAT64_STRUCTURE) !== FLOAT64_STRUCTURE,
   );
+}
+
+/** What was meant instead of a problem; undefined if only the spaces around it are missing. */
+function meantText(path: string, { loc, fix }: MessagePathProblem): string | undefined {
+  const text = fix?.trim();
+  if (!loc || text == undefined) {
+    return undefined;
+  }
+  const isSpacing = text.replaceAll(" ", "") === path.slice(loc.start, loc.end);
+  return isSpacing ? undefined : `${path[loc.start - 1] === "." ? "." : ""}${text}`;
+}
+
+function problemText(path: string, problem: MessagePathProblem): string {
+  const meant = meantText(path, problem);
+  return meant != undefined ? `${problem.message}. Did you mean ${meant}?` : problem.message;
 }
 
 const isNumber = (text: string) => text.trim() !== "" && Number.isFinite(Number(text));
@@ -198,6 +235,7 @@ function unsupportedModifierProblem(
     invalidAfter && {
       message: `.@${invalidAfter.repr} is unknown or does not fit a number`,
       loc: invalidAfter.loc,
+      fix: modifierFix(invalidAfter, FLOAT64_STRUCTURE, { streamModifiers: false }),
     }
   );
 }
@@ -213,23 +251,10 @@ function fieldProblemText(
   if (item == undefined) {
     // Traversal only notices an unknown field at the part after it
     const unknown = messagePath.at((part ? messagePath.indexOf(part) : messagePath.length) - 1);
-    return unknown?.type === "name" ? `No such field: .${unknown.repr}` : "No such field";
+    return unknown?.type === "name" ? partProblemText(unknown) : "No such field";
   }
-  if (!traversal.valid && part) {
-    switch (part.type) {
-      case "name":
-        return item.structureType === "array"
-          ? `Pick an element before .${part.repr}, like [0] or [:]`
-          : `No such field: .${part.repr}`;
-      case "slice":
-        return "Only arrays can be indexed with [ ]";
-      case "filter":
-        return `The filter {${part.repr}} does not fit this field`;
-      case "modifier":
-        return `.@${part.repr} is unknown or does not fit this field`;
-      case "expression":
-        break;
-    }
+  if (!traversal.valid && part && part.type !== "expression") {
+    return partProblemText(part, item);
   }
   if (validTerminatingStructureItem(item, validTypes)) {
     return undefined;
@@ -240,13 +265,19 @@ function fieldProblemText(
 
 function fieldProblem(
   path: MessagePath,
-  traversal: StructureTraversalResult,
+  structure: MessagePathStructureItem,
   validTypes: readonly string[] | undefined,
+  options: { streamModifiers: boolean },
 ): MessagePathProblem | undefined {
+  const traversal = traverseStructure(structure, path.messagePath);
   const message = fieldProblemText(path, traversal, validTypes);
-  return message != undefined
-    ? { message, loc: traversalProblemRange(path, traversal) }
-    : undefined;
+  if (message == undefined) {
+    return undefined;
+  }
+  const { fix, ...problem } = traversalProblem(path, traversal, structure, options);
+  // Of a path that fits, only the type is wrong
+  const isMisfit = !traversal.valid || traversal.structureItem == undefined;
+  return { message, ...problem, fix: isMisfit ? fix : undefined };
 }
 
 /** Suggest modifier names for an unfinished modifier at the end of the path, e.g. `/topic.x.@ro`. */
@@ -453,10 +484,14 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         path.includes("{") ||
         value.includes("(")
       ) {
-        const newCursorPosition = autocompleteRange.start + value.length;
+        const end = autocompleteRange.start + value.length;
+        // The example argument of a function, like in `mul(1)`, is there to be typed over
+        const argument = /^\w+\((.+)\)$/.exec(value)?.[1];
+        const [selectionStart, selectionEnd] =
+          argument != undefined ? [end - 1 - argument.length, end - 1] : [end, end];
         // After React commits the new value, which would otherwise reset the cursor
         setTimeout(() => {
-          autocomplete.setSelectionRange(newCursorPosition, newCursorPosition);
+          autocomplete.setSelectionRange(selectionStart, selectionEnd);
         }, 0);
       } else {
         autocomplete.blur();
@@ -522,7 +557,9 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     if (!wholePath || !isExpression) {
       return undefined;
     }
-    const check = checkExpressionPath(wholePath, topicsByName, structures);
+    const check = checkExpressionPath(wholePath, topicsByName, structures, {
+      streamModifiers: supportsStreamModifiers,
+    });
     if (check == undefined) {
       return undefined;
     }
@@ -534,8 +571,8 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         error: { message: `The expression must give ${validTypes?.join(" or ") ?? "a value"}` },
       };
     }
-    return check.unchecked != undefined ? { warning: check.unchecked } : undefined;
-  }, [wholePath, isExpression, topicsByName, structures, validTypes]);
+    return check.unchecked && { warning: check.unchecked };
+  }, [wholePath, isExpression, topicsByName, structures, validTypes, supportsStreamModifiers]);
 
   const topicNamesAutocompleteItems = useMemo(
     () =>
@@ -570,7 +607,12 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     return result;
   }, [structureItemsByPath, topicNamesAutocompleteItems, validTopics]);
 
+  const groupModifier = useMemo(() => groupModifierStart(path), [path]);
+
   const autocompleteType = useMemo(() => {
+    if (groupModifier && (!isExpression || expressionIssue != undefined)) {
+      return "messagePath";
+    }
     if (isExpression && expressionIssue == undefined) {
       return invalidGlobalVariablesVariable ? "globalVariables" : undefined;
     }
@@ -592,6 +634,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
 
     return undefined;
   }, [
+    groupModifier,
     isExpression,
     expressionIssue,
     invalidGlobalVariablesVariable,
@@ -617,6 +660,17 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
           : topicNamesAutocompleteItems,
         autocompleteFilterText: operandPath,
         autocompleteRange: { start: 0, end: Infinity },
+      };
+    } else if (autocompleteType === "messagePath" && groupModifier) {
+      // Ranges count from the operand
+      const start = groupModifier.start - operandStart;
+      return {
+        autocompleteItems: modifierSuggestions(FLOAT64_STRUCTURE, {
+          streamModifiers: supportsStreamModifiers && groupModifier.isWhole,
+        }),
+        autocompleteFilterText: operandPath.slice(start),
+        autocompleteRange: { start, end: Infinity },
+        isModifierNames: true,
       };
     } else if (autocompleteType === "messagePath" && topic && rosPath) {
       if (
@@ -732,6 +786,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   }, [
     disableAutocomplete,
     autocompleteType,
+    groupModifier,
     topic,
     rosPath,
     invalidGlobalVariablesVariable,
@@ -768,6 +823,12 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     return result;
   }, [autocompleteItems, prioritizedDatatype, topicsByName]);
 
+  const hasFilter = path.includes("{");
+  const enumValues = useMemo(
+    () => (hasFilter ? enumValuesByDatatypeAndField(datatypes) : {}),
+    [datatypes, hasFilter],
+  );
+
   const issue = useMemo((): PathIssue | undefined => {
     if (path.length === 0 || (supportsNumbers && isNumber(path))) {
       return undefined;
@@ -795,25 +856,38 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       return expressionWarning;
     }
     // Not `topic`: that is the topic of the operand being typed, unknown in `(/a.x)`
-    const wholeTopic = topicsByName.get(wholePath.topicName);
+    const structureOf = ({ topicName }: { topicName: string }) =>
+      structures[topicsByName.get(topicName)?.schemaName ?? ""];
     const missing =
-      topics.length > 0 ? missingDataText(wholePath, wholeTopic, structures) : undefined;
+      topics.length > 0 ? missingData(wholePath, topicsByName, structures) : undefined;
     if (!isExpression) {
-      const structure =
-        wholeTopic?.schemaName != undefined ? structures[wholeTopic.schemaName] : undefined;
+      const structure = structureOf(wholePath);
+      const options = { streamModifiers: supportsStreamModifiers };
       const error = structure
-        ? fieldProblem(wholePath, traverseStructure(structure, wholePath.messagePath), validTypes)
-        : certainProblem(wholePath.messagePath);
+        ? fieldProblem(wholePath, structure, validTypes, options)
+        : certainProblem(wholePath.messagePath, options);
       if (error != undefined) {
+        return { error };
+      }
+    }
+    const [part] = wholePath.messagePath;
+    for (const operand of part?.type === "expression"
+      ? expressionPaths(part.expression)
+      : [wholePath]) {
+      const structure = structureOf(operand);
+      const error = structure && enumNameProblem(operand.messagePath, structure, enumValues);
+      if (error) {
         return { error };
       }
     }
     if (invalidGlobalVariablesVariable) {
       const { variableName, loc: start } = invalidGlobalVariablesVariable;
+      const closestVariable = closestName(variableName, Object.keys(globalVariables));
       return {
         error: {
           message: `Unknown variable $${variableName}`,
           loc: { start, end: start + 1 + variableName.length },
+          fix: closestVariable != undefined ? `$${closestVariable}` : undefined,
         },
       };
     }
@@ -835,7 +909,36 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     structures,
     validTypes,
     invalidGlobalVariablesVariable,
+    globalVariables,
+    enumValues,
   ]);
+
+  const correction = useMemo(() => {
+    const found = issue?.error ?? issue?.warning;
+    if (disableAutocomplete || !found?.loc || found.fix == undefined) {
+      return undefined;
+    }
+    const { start, end } = found.loc;
+    // The list completes a name that is only unfinished
+    const typed = path.slice(start, end).toLowerCase();
+    if (end === path.length && found.fix.toLowerCase().startsWith(typed)) {
+      return undefined;
+    }
+    const meant = meantText(path, found);
+    return {
+      value: path.slice(0, start) + found.fix + path.slice(end),
+      label:
+        meant != undefined ? (
+          <span>
+            Did you mean <strong>{meant}</strong>?
+          </span>
+        ) : (
+          "Add spaces around the operator"
+        ),
+      // A topic that is not in the data now may still be right
+      isCertain: issue?.error != undefined,
+    };
+  }, [disableAutocomplete, issue, path]);
 
   const problem = issue?.error;
   const renderPath = useCallback(
@@ -866,13 +969,18 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       renderValue={renderPath}
       filterText={autocompleteFilterText}
       value={path}
+      onBeforeInput={typeOverClosingBrace}
       onChange={onChange}
       onSelect={(value, autocomplete) => {
-        onSelect(value, autocomplete, autocompleteType, autocompleteRange);
+        // A correction is in the input already. There may be more to fix or add, so the cursor stays
+        if (value !== correction?.value) {
+          onSelect(value, autocomplete, autocompleteType, autocompleteRange);
+        }
       }}
       hasError={problem != undefined}
-      errorText={problem?.message}
-      warningText={issue?.warning}
+      errorText={problem && problemText(path, problem)}
+      warningText={issue?.warning && problemText(path, issue.warning)}
+      correction={correction}
       placeholder={
         placeholder != undefined && placeholder !== "" ? placeholder : "/some/topic.msgs[0].field"
       }

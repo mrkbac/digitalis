@@ -12,7 +12,13 @@ export type AutocompleteProps = {
   errorText?: string;
   /** What to know about a value that is not invalid, shown on hover; ignored with an error */
   warningText?: string;
+  /**
+   * Fixes the whole value. Offered first in the list; picking it calls `onChange` and `onSelect`
+   * with `value`. If it is certain, Enter picks it.
+   */
+  correction?: { value: string; label: React.ReactNode; isCertain: boolean };
   items: readonly string[];
+  onBeforeInput?: React.InputEventHandler<HTMLInputElement>;
   onChange?: (event: React.SyntheticEvent, text: string) => void;
   onSelect: (value: string, autocomplete: IAutocomplete) => void;
   placeholder?: string;

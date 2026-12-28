@@ -420,6 +420,52 @@ describe("expressions", () => {
     expect(messagePathSyntaxError(path)?.loc).toEqual({ start, end: expected.indexOf("»") - 1 });
   });
 
+  it.each([
+    // Missing spaces
+    ["/a.x*2", "/a.x * 2"],
+    ["/a.x *2", "/a.x * 2"],
+    ["/a.x-/b.y", "/a.x - /b.y"],
+    ["/a.x -/b.y", "/a.x - /b.y"],
+    ["/a.x/2", "/a.x / 2"],
+    ["(/a.x + 1)/(/a.y + 1)", "(/a.x + 1) / (/a.y + 1)"],
+    ["(/a.x + 1)*2", "(/a.x + 1) * 2"],
+    ["/a.x>=5", "/a.x >= 5"],
+    // Operators of other languages
+    ["/a.x > 1 && /a.y > 1", "/a.x > 1 and /a.y > 1"],
+    ["/a.x||/a.y", "/a.x or /a.y"],
+    ["/a.x^2", "/a.x ** 2"],
+    ["/a.x = 1", "/a.x == 1"],
+    ["/a.b{id=5}.x", "/a.b{id==5}.x"],
+    ["/a.b{id==5 && n==1}.x", "/a.b{id==5 and n==1}.x"],
+    // Text
+    ["/a.s == READY", '/a.s == "READY"'],
+  ])("knows how to fix %s", (path, expected) => {
+    const { loc, fix } = messagePathSyntaxError(path)!;
+    expect(path.slice(0, loc!.start) + fix! + path.slice(loc!.end)).toBe(expected);
+    expect(parseMessagePath(expected)).toBeDefined();
+  });
+
+  it.each([
+    ["abs(/a.x)", /^Write \.@abs after the value, like \/.*\.@abs$/],
+    ["1 + sqrt(/a.x ** 2)", /^Write \.@sqrt after the value/],
+    ["/a.x - /b", /^Pick a field of \/b$/],
+    ["/a.x - /b.", /^Pick a field of \/b$/],
+  ])("says what to do about %s", (path, message) => {
+    expect(messagePathSyntaxError(path)).toMatchObject({
+      message: expect.stringMatching(message),
+      loc: expect.anything(),
+    });
+    expect(messagePathSyntaxError(path)?.fix).toBeUndefined();
+  });
+
+  // Typing on makes these right, or something else is wrong
+  it.each(["/a.x =", '/a.s == "x && y', "/a.x * -/b.y +", "/a.x - /b/c#", "/a.b{s=='a=b'}.c["])(
+    "has no fix for %s",
+    (path) => {
+      expect(messagePathSyntaxError(path)?.fix).toBeUndefined();
+    },
+  );
+
   it("gives no place for a problem of the whole path", () => {
     expect(messagePathSyntaxError("1 + 2")?.loc).toBeUndefined();
     expect(messagePathSyntaxError("  ")).toEqual({ message: "Incomplete path" });
