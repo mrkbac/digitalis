@@ -111,6 +111,39 @@ test("a context menu fades out where it was", { tag: "@regression" }, async ({ p
   expect(places).toHaveLength(1);
 });
 
+/** Closes the open menu; the heights it has until it is gone. */
+async function heightsWhileClosing(page: Page): Promise<number[]> {
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  return await menu.evaluate(async (element: HTMLElement) => {
+    const heights = new Set([element.offsetHeight]);
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    while (element.isConnected) {
+      heights.add(element.offsetHeight);
+      await new Promise(requestAnimationFrame);
+    }
+    return [...heights];
+  });
+}
+
+test("the account menu closes in one piece", { tag: "@regression" }, async ({ page }) => {
+  // Without its worker Tailscale fails right away, so that no news from it can change the items
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "SharedWorker");
+  });
+  await page.goto("/");
+  await page.getByTestId("user-button").click();
+  await expect(page.getByRole("menuitem", { name: "Retry Tailscale connection" })).toBeVisible();
+  expect(await heightsWhileClosing(page)).toHaveLength(1);
+});
+
+test("the list of hidden tabs closes in one piece", { tag: "@regression" }, async ({ page }) => {
+  const tabs = Array.from({ length: 30 }, (_, index) => ({ title: `Tab number ${index}` }));
+  await openWithLayout(page, { "Tab!a": { activeTabIdx: 0, tabs } });
+  await page.getByRole("button", { name: "Tabs that don't fit" }).click();
+  expect(await heightsWhileClosing(page)).toHaveLength(1);
+});
+
 test("a click next to a menu leaves the focus on its button", {
   tag: "@regression",
 }, async ({ page }) => {

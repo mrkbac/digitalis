@@ -91,7 +91,6 @@
    * draw their own toolbar.
    */
   & :global(.dockview-theme-lichtblick) {
-    color-scheme: dark;
     --dv-group-view-background-color: var(--background-canvas);
     --dv-tabs-and-actions-container-background-color: var(--background-well);
     --dv-tabs-and-actions-container-height: 28px;
@@ -127,10 +126,6 @@
     --dv-floating-group-border: none;
     --dv-drag-over-border: none;
     --dv-transition-duration: 0.1s;
-
-    :global(:where([data-color-mode="light"])) & {
-      color-scheme: light;
-    }
 
     /* A sash hovered or dragged along with another at a junction shows as active, like the pressed one. */
     & :global(.dv-horizontal) > :global(.dv-sash-container) > :global(.dv-sash)::after {

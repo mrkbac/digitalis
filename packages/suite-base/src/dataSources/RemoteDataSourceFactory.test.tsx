@@ -97,6 +97,22 @@ describe("RemoteDataSourceFactory", () => {
     expect(result).toBe(mockPlayer);
   });
 
+  it("asks the server for single topics when ds.messagePages=true, and keeps the flag", async () => {
+    await factory.initialize(
+      setupArgs({ url: "https://example.com/test.mcap", messagePages: "true" }),
+    );
+
+    expect(WorkerSerializedIterableSource).toHaveBeenCalledWith({
+      initWorker: expect.any(Function),
+      initArgs: { url: "https://example.com/test.mcap", messagePages: true },
+    });
+    expect(IterablePlayer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        urlParams: { urls: ["https://example.com/test.mcap"], messagePages: "true" },
+      }),
+    );
+  });
+
   it("should initialize and return a player with a single remote .bag file", async () => {
     const mockArgs = setupArgs({
       url: "https://example.com/test.bag",

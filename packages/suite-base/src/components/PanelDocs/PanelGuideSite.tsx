@@ -254,8 +254,8 @@ function GuideSite(
 }
 
 /**
- * The panel guide as a page of its own (`/docs/<panel>`): pre-rendered in light, so it shows at
- * once, then hydrated in the chosen color scheme (the system's by default).
+ * The panel guide as a page of its own (`/docs/<panel>`): pre-rendered, so it shows at once. The
+ * page shell's script picks the colors before that (docsShell in rspackConfigs.ts).
  */
 export function PanelGuideSite(props: GuideSiteProps): React.JSX.Element {
   const [scheme, setScheme] = useState<ColorScheme>("system");

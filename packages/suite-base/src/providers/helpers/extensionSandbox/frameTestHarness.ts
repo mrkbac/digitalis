@@ -58,9 +58,12 @@ export async function installFrameHarness(): Promise<void> {
       seen.add(frame);
       // jsdom doesn't load srcdoc either
       frame.document.body.innerHTML = '<div id="panel"></div>';
+      frame.document.body.dataset.appOrigin = window.location.origin;
       Object.defineProperty(frame.document, "fonts", { value: new Set() });
       frame.postMessage = ((_message: unknown, _origin: string, ports: MessagePort[]) => {
-        frame.dispatchEvent(Object.assign(new Event("message"), { source: window, ports }));
+        frame.dispatchEvent(
+          Object.assign(new Event("message"), { origin: window.location.origin, ports }),
+        );
       }) as typeof frame.postMessage;
       Object.defineProperty(frame, "parent", { value: window });
       // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func

@@ -275,6 +275,8 @@ export type IterableSourceInitializeArgs = {
   compareOffsets?: readonly number[];
   // Fetch credentials for `url`/`urls`, e.g. "include" to send cookies (`ds.includeCredentials`)
   credentials?: RequestCredentials;
+  // The server of `url` can send just the messages of some topics (see Mcap/messagePages.ts)
+  messagePages?: boolean;
   // Port to the proxy extension for http:// URLs an https page can't fetch (util/httpProxy)
   httpProxy?: MessagePort;
   /** WebAssembly module of an extension's data loader that reads `files` */

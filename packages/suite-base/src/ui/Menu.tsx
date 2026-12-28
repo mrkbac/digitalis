@@ -246,7 +246,11 @@ export function MenuList({
 
 const ITEMS = ':is([role^="menuitem"], [role="option"]):not([aria-disabled="true"], :disabled)';
 
-function moveFocus(event: KeyboardEvent<HTMLElement>, typed: { text: string; time: number }): void {
+/** Moves to another item for arrow keys, Home, End and typed text; disabled items are skipped. */
+export function moveFocus(
+  event: KeyboardEvent<HTMLElement>,
+  typed: { text: string; time: number },
+): void {
   const { key, currentTarget, target } = event;
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
     return;

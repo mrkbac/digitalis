@@ -39,6 +39,26 @@
     box-shadow var(--duration-base) ease;
 }
 
+/* All labels lie on top of each other; only the current one is visible. */
+.labels {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  min-width: 0;
+
+  & > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.room {
+  visibility: hidden;
+
+  &::before {
+    content: attr(data-label);
+  }
+}
+
+.room,
 .typography {
   min-width: 0;
   padding: 0;

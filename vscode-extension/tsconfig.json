@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "include": ["*.ts"],
+  "compilerOptions": {
+    "allowJs": true,
+    "lib": ["dom", "es2025", "esnext.array"],
+    "types": ["node"]
+  }
+}

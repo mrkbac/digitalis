@@ -1,0 +1,62 @@
+name: Release VS Code extension
+
+# Publishes the version in vscode-extension/package.json, only when started by hand
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/licht'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - run: pnpm run web:build:prod
+
+      - run: pnpm run vscode:package
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vscode-extension
+          path: vscode-extension/digitalis.vsix
+          if-no-files-found: error
+
+  # Own jobs, so nothing from the build runs near the credentials
+  open-vsx:
+    name: publish to Open VSX
+    needs: package
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode-extension
+
+      - run: npx --yes ovsx@1.5.0 publish digitalis.vsix --skip-duplicate
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+
+  marketplace:
+    name: publish to VS Code Marketplace
+    needs: package
+    runs-on: ubuntu-latest
+
+    permissions:
+      # Signs in to the Marketplace, whose Trusted Publishing policy names this file
+      id-token: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode-extension
+
+      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath digitalis.vsix --skip-duplicate

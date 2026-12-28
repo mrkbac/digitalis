@@ -16,6 +16,7 @@ import { RAW_MESSAGES_BUTTONS } from "@digitalis/suite-base/panels/RawMessagesCo
 import { copyMessageReplacer } from "@digitalis/suite-base/panels/RawMessagesCommon/copyMessageReplacer";
 import classes from "@digitalis/suite-base/panels/RawMessagesCommon/index.StylesValue.module.css";
 import { PropsValue, ValueActionItem } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { useHoverOrTap } from "@digitalis/suite-base/panels/RawMessagesCommon/useHoverOrTap";
 import { TRANSITIONABLE_ROS_TYPES } from "@digitalis/suite-base/panels/StateTransitions/constants";
 import { openSiblingStateTransitionsPanel } from "@digitalis/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
@@ -191,7 +192,7 @@ function Value(props: PropsValue): React.JSX.Element {
   // The Tooltip and HoverableIconButton components seem to be expensive to render so we
   // track our hover state and render them conditionally only when this component is
   // hovered.
-  const [pointerOver, setPointerOver] = useState(false);
+  const { isActive, props: hoverProps } = useHoverOrTap();
 
   return (
     <Stack
@@ -201,19 +202,14 @@ function Value(props: PropsValue): React.JSX.Element {
       alignItems="center"
       gap={0.25}
       className={classes.root}
-      onPointerEnter={() => {
-        setPointerOver(true);
-      }}
-      onPointerLeave={() => {
-        setPointerOver(false);
-      }}
+      {...hoverProps}
     >
       <span style={valueColor ? { color: valueColor } : undefined}>
         <HighlightedValue itemLabel={itemLabel} />
       </span>
       {arrLabel}
       {/* Out of the layout, so hovering never moves or wraps the value */}
-      {pointerOver && (
+      {isActive && (
         <span className={classes.hoverActions}>
           {/* A grip instead of the whole value, so the value text stays selectable */}
           {dragRef && <DragHandle dragRef={dragRef} className={classes.dragHandle!} />}
