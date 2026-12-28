@@ -139,7 +139,7 @@ describe("LiveRecorder", () => {
       sizeInBytes: 1,
       schemaName: "S",
     });
-    const cursor = { ns: 1_000_000_000n, skip: 1 };
+    const cursor = { file: "one.mcap", ns: 1_000_000_000n, skip: 1 };
     remote.read
       .mockResolvedValueOnce({ messages: [page(1)], next: cursor })
       .mockResolvedValueOnce({ messages: [page(2)] });

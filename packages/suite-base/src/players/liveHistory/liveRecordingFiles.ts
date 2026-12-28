@@ -31,8 +31,11 @@ export type RecordedFile = {
   reader?: FileReader;
 };
 
-/** Where a {@link LiveRecordingFiles.read} continues: after `skip` messages received at `ns`. */
-export type ReadCursor = { ns: bigint; skip: number };
+/**
+ * Where a {@link LiveRecordingFiles.read} continues: in `file`, after `skip` of its messages
+ * received at `ns`. The next file may start with messages received at `ns` too.
+ */
+export type ReadCursor = { file: string; ns: bigint; skip: number };
 
 /**
  * A reader of an MCAP file that is still being written: it is scanned as it grows, the way a
@@ -116,12 +119,22 @@ export class LiveRecordingFiles {
   ): Promise<{ messages: MessageEvent[]; next?: ReadCursor }> {
     const messages: MessageEvent[] = [];
     let bytes = 0;
-    let cursor: ReadCursor = from ?? { ns: startNs, skip: 0 };
-    for (const file of this.files) {
+    let ns = from?.ns ?? startNs;
+    let files = this.files;
+    if (from) {
+      const resumed = files.findIndex((file) => file.name === from.file);
+      // Evicted since the last page: what followed it starts at `ns` or later. Older files can
+      // still be there (eviction passes over a file in use), and were read already.
+      files =
+        resumed >= 0
+          ? files.slice(resumed)
+          : files.filter((file) => file.startNs != undefined && file.startNs >= from.ns);
+    }
+    for (const file of files) {
       if (file.startNs == undefined || file.startNs > endNs) {
         continue;
       }
-      const at = cursor;
+      const at = from?.file === file.name ? from : { file: file.name, ns, skip: 0 };
       const room = maxBytes - bytes;
       const read = await this.#withReader(
         file,
@@ -133,9 +146,9 @@ export class LiveRecordingFiles {
       }
       messages.push(...read.messages);
       bytes += read.bytes;
-      cursor = read.cursor;
+      ns = read.cursor.ns;
       if (read.full) {
-        return { messages, next: cursor };
+        return { messages, next: read.cursor };
       }
     }
     return { messages };
@@ -171,7 +184,8 @@ export class LiveRecordingFiles {
         result.push(msg);
       }
     }
-    for (const msg of [...result]) {
+    const older: MessageEvent[] = [];
+    for (const msg of result) {
       const keys = seedKeys(msg);
       if (keys === WHOLE_MESSAGE_KEYS) {
         continue;
@@ -180,24 +194,27 @@ export class LiveRecordingFiles {
       for (const key of keys) {
         wanted.delete(key);
       }
-      result.push(...(await this.#walkBackFrames(msg.topic, toNanoSec(msg.receiveTime), wanted)));
+      older.push(...(await this.#walkBackFrames(msg.topic, toNanoSec(msg.receiveTime), wanted)));
     }
-    return result.sort((a, b) => compare(a.receiveTime, b.receiveTime));
+    // Older first also among equal times: a message found for one frame may carry an outdated
+    // transform of another.
+    return [...older, ...result].sort((a, b) => compare(a.receiveTime, b.receiveTime));
   }
 
   /**
-   * Before `beforeNs`, the last message per frame of `wanted` on a transform topic, reading back
-   * in windows that double, so a frame last sent long ago costs O(log) reads.
+   * Up to and including `untilNs`, the last message per frame of `wanted` on a transform topic,
+   * reading back in windows that double, so a frame last sent long ago costs O(log) reads. Messages
+   * received at the same time stay in the order received.
    * ponytail: a frame in `wanted` first sent after the seek time walks back to the recording start.
    */
   async #walkBackFrames(
     topic: string,
-    beforeNs: bigint,
+    untilNs: bigint,
     wanted: Set<string>,
   ): Promise<MessageEvent[]> {
     const oldest = this.oldestNs();
     const found = new Set<MessageEvent>();
-    let end = beforeNs - 1n;
+    let end = untilNs;
     let span = 1_000_000_000n;
     while (wanted.size > 0 && oldest != undefined && end >= oldest) {
       const start = end - span < oldest ? oldest : end - span;
@@ -208,6 +225,7 @@ export class LiveRecordingFiles {
         for (const msg of page.messages) {
           for (const key of seedKeys(msg)) {
             if (wanted.has(key)) {
+              latest.delete(key); // so the map stays in the order received
               latest.set(key, msg);
             }
           }
@@ -288,7 +306,7 @@ async function readFile(
     }
     messages.push(msg);
     bytes += msg.sizeInBytes;
-    at = ns === at.ns ? { ns, skip: at.skip + 1 } : { ns, skip: 1 };
+    at = { file: at.file, ns, skip: ns === at.ns ? at.skip + 1 : 1 };
   }
   return { messages, bytes, cursor: at, full: false };
 }
