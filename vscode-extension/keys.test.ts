@@ -14,7 +14,8 @@ describe("keys handed to VS Code", () => {
   beforeAll(async () => {
     vi.stubGlobal("parent", { postMessage });
     // A plain script, not a module TypeScript knows
-    await import("./keys.js" as string);
+    const script: string = "./keys.js";
+    await import(script);
   });
 
   beforeEach(() => {
@@ -30,6 +31,7 @@ describe("keys handed to VS Code", () => {
     ["p", { ctrlKey: true }],
     ["w", { metaKey: true }],
     ["F1", {}],
+    ["z", { altKey: true }],
   ])("sends a shortcut the app doesn't use: %s %o", (key, options) => {
     press(key, options);
     expect(postMessage).toHaveBeenCalledExactlyOnceWith(

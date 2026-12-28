@@ -1,7 +1,7 @@
 {
   "name": "digitalis",
-  "displayName": "Digitalis",
-  "description": "Open MCAP and ROS bag recordings in VS Code with Digitalis",
+  "displayName": "Digitalis: MCAP & ROS Bag Viewer",
+  "description": "Play MCAP and ROS bag recordings in VS Code: 3D, camera images, maps and plots. Works over SSH and offline, no account.",
   "version": "0.2.1",
   "private": true,
   "preview": true,
@@ -23,10 +23,16 @@
     "Visualization"
   ],
   "keywords": [
+    "lidar",
     "mcap",
+    "mcap viewer",
+    "point cloud",
     "robotics",
     "ros",
-    "rosbag"
+    "ros2",
+    "rosbag",
+    "rosbag viewer",
+    "visualization"
   ],
   "icon": "app/trace-icon-192.png",
   "galleryBanner": {
@@ -44,6 +50,34 @@
     }
   },
   "contributes": {
+    "languages": [
+      {
+        "id": "mcap",
+        "aliases": [
+          "MCAP recording"
+        ],
+        "extensions": [
+          ".mcap"
+        ],
+        "icon": {
+          "light": "./app/trace-icon-192.png",
+          "dark": "./app/trace-icon-192.png"
+        }
+      },
+      {
+        "id": "rosbag",
+        "aliases": [
+          "ROS bag"
+        ],
+        "extensions": [
+          ".bag"
+        ],
+        "icon": {
+          "light": "./app/trace-icon-192.png",
+          "dark": "./app/trace-icon-192.png"
+        }
+      }
+    ],
     "customEditors": [
       {
         "viewType": "digitalis.recording",

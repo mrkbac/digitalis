@@ -209,7 +209,17 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     // Make the canvas able to receive keyboard events and setup WASD controls
     canvas.tabIndex = 0;
     this.#aspect = aspect;
-    this.#controls.keys = DEFAULT_ORBIT_CONTROLS_CONFIG.keys;
+    canvas.addEventListener(
+      "keydown",
+      ({ ctrlKey, metaKey }) => {
+        // OrbitControls would take Ctrl+S or Cmd+W for its own keys
+        this.#controls.keys =
+          ctrlKey || metaKey
+            ? { LEFT: "none", RIGHT: "none", UP: "none", BOTTOM: "none" }
+            : DEFAULT_ORBIT_CONTROLS_CONFIG.keys;
+      },
+      { signal },
+    );
     this.#controls.listenToKeyEvents(canvas);
   }
 
