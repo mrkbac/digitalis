@@ -172,14 +172,16 @@ describe("FoxgloveWebSocketPlayer over WebTransport", () => {
       consoleError.mockRestore(); // the player logs the first failure
     });
 
-    it("explains the browser when neither works there, and stops", async () => {
+    it("explains the browser when neither works there, and keeps trying", async () => {
       const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
       FakeWebSocket.accepts = false;
       vi.stubGlobal("WebTransport", undefined);
       const { player, states } = await openFor(60_000);
-      expect(FakeWebSocket.instances).toHaveLength(1);
-      expect(states.at(-1)?.presence).toBe(PlayerPresence.ERROR);
+      expect(FakeWebSocket.instances.length).toBeGreaterThan(3);
       expect(states.at(-1)?.alerts?.[0]?.message).toContain("does not support WebTransport");
+      FakeWebSocket.accepts = true; // the bridge is up now
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(states.at(-1)?.presence).toBe(PlayerPresence.PRESENT);
       player.close();
       consoleError.mockRestore(); // the player logs the alert
     });

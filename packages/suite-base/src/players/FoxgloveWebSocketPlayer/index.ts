@@ -509,9 +509,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
               this.#openTimeout = setTimeout(this.#open, 0);
               return;
             }
-            // Neither works: report why the first one, which is next again, didn't
+            // Neither works: report why the first one, which is next again, didn't. Keep trying unless
+            // both are hopeless.
+            terminal &&= this.#firstFailure.retryable === false;
             close = this.#firstFailure;
-            terminal = this.#firstFailure.retryable === false;
             blockedAsMixedContent = false;
             this.#firstFailure = undefined;
             this.#presence = terminal ? PlayerPresence.ERROR : PlayerPresence.RECONNECTING;
@@ -533,7 +534,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
               this.#alternative != undefined && isMixedContentWs(this.#alternative.url);
             this.#alerts.addAlert("ws:connection-failed", {
               severity: "error",
-              message: "Connection failed",
+              message:
+                close?.reason != undefined && close.reason !== ""
+                  ? close.reason
+                  : "Connection failed",
               tip: `Check that the bridge at ${this.#url.replace(/#.*/, "")} is running and reachable over UDP, and that this site may access your local network (see the browser's site settings). A link with #sha256= stops working when the bridge renews its certificate: open the link it prints now.${needsExtension ? ` Where UDP is blocked, the Digitalis proxy extension (${PROXY_EXTENSION_URL}) lets it connect over WebSocket instead.` : ""}`,
             });
           } else {

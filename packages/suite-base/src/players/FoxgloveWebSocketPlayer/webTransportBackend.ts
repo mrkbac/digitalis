@@ -66,8 +66,9 @@ export function parseCertificateHash(fragment: string): Uint8Array<ArrayBuffer> 
  */
 export function webSocketUrlOf(url: string): string | undefined {
   const parsed = URL.parse(url);
+  // URLs drop their scheme's default port, which differs for ws://
   return parsed?.hash.toLowerCase().startsWith("#sha256=") === true
-    ? `ws://${parsed.host}`
+    ? `ws://${parsed.hostname}:${parsed.port || "443"}`
     : undefined;
 }
 
