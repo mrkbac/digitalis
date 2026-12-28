@@ -6,6 +6,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { parseRobot } from "./index";
 import { parseUrdf } from "./parser";
 
 describe("parseUrdf", () => {
@@ -62,5 +63,12 @@ describe("parseUrdf", () => {
         "name": "X",
       }
     `);
+  });
+});
+
+describe("parseRobot", () => {
+  it("rejects a file that isn't valid XML, of which browsers only read the start", async () => {
+    const robot = `<robot name="X"><link name="a"/><link name="b"></robot>`;
+    await expect(parseRobot(robot, async () => "")).rejects.toThrow(/^Not valid XML: ./);
   });
 });

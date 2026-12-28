@@ -16,6 +16,13 @@ export async function parseRobot(
   urdfContents: string,
   getFileContents: (url: string) => Promise<string>,
 ): Promise<UrdfRobot> {
+  // Browsers return what comes before the error, which would be only a part of the robot
+  const xml = new DOMParser().parseFromString(urdfContents, "text/xml");
+  const error = xml.querySelector("parsererror div") ?? xml.querySelector("parsererror");
+  if (error) {
+    throw new Error(`Not valid XML: ${error.textContent}`);
+  }
+
   const xacroParser = new XacroParser();
   xacroParser.rospackCommands = { find: (targetPkg) => `package://${targetPkg}` };
   xacroParser.getFileContents = getFileContents;
