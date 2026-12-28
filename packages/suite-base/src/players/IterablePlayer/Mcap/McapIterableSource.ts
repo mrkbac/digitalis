@@ -278,7 +278,11 @@ export class McapIterableSource implements ISerializedIterableSource {
             ? (args) =>
                 readMessagePages(
                   args,
-                  async (request) => await remote.fetchPage(request, args.abort),
+                  async (request, stopped) =>
+                    await remote.fetchPage(
+                      request,
+                      args.abort ? AbortSignal.any([args.abort, stopped]) : stopped,
+                    ),
                 )
             : undefined,
           prefetch: (ranges, options) => {

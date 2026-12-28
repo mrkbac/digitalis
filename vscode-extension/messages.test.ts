@@ -11,6 +11,7 @@ import { openMessages } from "./messages";
 import { Server } from "./server";
 import {
   decodeMessagePage,
+  type MessagePageRequest,
   readMessagePages,
 } from "../packages/suite-base/src/players/IterablePlayer/Mcap/messagePages";
 
@@ -69,7 +70,7 @@ describe("openMessages", () => {
   });
 
   it("sends every message of the wanted topic once, over several pages", async () => {
-    const fetchPage = vi.fn(messages.page);
+    const fetchPage = vi.fn(async (request: MessagePageRequest) => await messages.page(request));
     const read = await Array.fromAsync(readMessagePages({ topics: ["/IMU_TOP"] }, fetchPage));
 
     expect(read.map(({ sequence }) => sequence)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
@@ -88,7 +89,7 @@ describe("openMessages", () => {
     const read = await Array.fromAsync(
       readMessagePages(
         { topics: ["/IMU_TOP"], startingAt: 1n, endingAt: 2n, reverse: true },
-        messages.page,
+        async (request) => await messages.page(request),
       ),
     );
 
@@ -97,7 +98,7 @@ describe("openMessages", () => {
   });
 
   it("asks for one message when only the latest one is needed", async () => {
-    const fetchPage = vi.fn(messages.page);
+    const fetchPage = vi.fn(async (request: MessagePageRequest) => await messages.page(request));
     for await (const message of readMessagePages(
       { topics: ["/LIDAR_TOP"], endingAt: 1n, reverse: true, single: true },
       fetchPage,
@@ -155,5 +156,36 @@ describe("openMessages", () => {
     } finally {
       server.close();
     }
+  });
+
+  it("reads a recording again after it changed on disk", async () => {
+    const changing = path.join(folder, "changing.mcap");
+    await fs.writeFile(changing, "not complete yet");
+    const server = new Server(
+      folder,
+      async (recording: string) => await openMessages(recording, loadLz4),
+    );
+    const base = `http://127.0.0.1:${await server.listen(0)}`;
+    try {
+      const url = `${base}${server.add(changing)}`;
+      const body = JSON.stringify({ topics: ["/IMU_TOP"], skip: 0, maxBytes: 1 });
+      expect((await fetch(url, { method: "POST", body })).status).toBe(500);
+      await fs.copyFile(file, changing);
+      expect((await fetch(url, { method: "POST", body })).status).toBe(200);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("stops the page on its way when the reader stops", async () => {
+    const signals: AbortSignal[] = [];
+    const pages = readMessagePages({ topics: ["/IMU_TOP"] }, async (request, signal) => {
+      signals.push(signal);
+      return await messages.page(request);
+    });
+    await pages.next();
+    await pages.return();
+    expect(signals).toHaveLength(2);
+    expect(signals[1]!.aborted).toBe(true);
   });
 });

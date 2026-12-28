@@ -3,11 +3,6 @@ name: Release VS Code extension
 # Publishes the version in vscode-extension/package.json, only when started by hand
 on:
   workflow_dispatch:
-    inputs:
-      marketplace:
-        description: Also publish to the VS Code Marketplace (needs a Trusted Publishing policy there)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -46,20 +41,12 @@ jobs:
         with:
           name: vscode-extension
 
-      - env:
+      - run: npx --yes ovsx@1.5.0 publish digitalis.vsix --skip-duplicate
+        env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: |
-          if [ -z "$OVSX_PAT" ]; then
-            echo "::notice::Skipped Open VSX: the secret OVSX_PAT is empty"
-            exit 0
-          fi
-          # The first release creates the namespace; after that this fails, which is fine
-          npx --yes ovsx@1.5.0 create-namespace mrkbac || true
-          npx --yes ovsx@1.5.0 publish digitalis.vsix --skip-duplicate
 
   marketplace:
     name: publish to VS Code Marketplace
-    if: inputs.marketplace
     needs: package
     runs-on: ubuntu-latest
 

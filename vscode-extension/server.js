@@ -27,6 +27,8 @@ const COMPRESSED = new Set([".css", ".html", ".js", ".json", ".mjs", ".svg", ".t
 const ZSTD_OPTIONS = { params: { [constants.ZSTD_c_compressionLevel]: 1 } };
 const MAX_REQUEST_BYTES = 1024 * 1024;
 
+const closeMessages = async (messages) => await messages.close();
+
 async function readBody(req) {
   const parts = [];
   let size = 0;
@@ -112,7 +114,7 @@ class Server {
     const recording = this.#recordings.get(route);
     this.#recordings.delete(route);
     // Failing to open was already answered
-    recording?.messages?.then(async (messages) => await messages.close()).catch(() => {});
+    recording?.messages?.then(closeMessages).catch(() => {});
   }
 
   close() {
@@ -141,8 +143,16 @@ class Server {
   /** Only the messages the app asks for, packed. Saves most of the traffic of a remote window. */
   async #sendMessages(recording, req, res) {
     const request = JSON.parse(await readBody(req));
-    const messages = await (recording.messages ??= this.#openMessages(recording.file));
-    let page = await messages.page(request);
+    const { size, mtimeMs, ino } = await fs.stat(recording.file);
+    const version = `${ino}-${size}-${mtimeMs}`;
+    if (recording.version !== version) {
+      // Recorded again, or still being written: its index is a new one
+      recording.messages?.then(closeMessages).catch(() => {});
+      recording.version = version;
+      recording.messages = this.#openMessages(recording.file);
+    }
+    const messages = await recording.messages;
+    let page = await messages.page(request, () => res.destroyed);
     const accepted = req.headers["accept-encoding"] ?? "";
     if (/\bzstd\b/.test(accepted)) {
       page = await promisify(zstdCompress)(page, ZSTD_OPTIONS);

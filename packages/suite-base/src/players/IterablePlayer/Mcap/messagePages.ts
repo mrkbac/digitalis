@@ -100,7 +100,7 @@ export async function* readMessagePages(
     /** Only the first message is needed, e.g. a topic's latest one before a seek */
     single?: boolean;
   },
-  fetchPage: (request: MessagePageRequest) => Promise<Uint8Array>,
+  fetchPage: (request: MessagePageRequest, signal: AbortSignal) => Promise<Uint8Array>,
 ): AsyncGenerator<PagedMessage, void, void> {
   const request = (from: { time?: bigint; skip: number }, maxBytes: number): MessagePageRequest => {
     const startingAt = args.reverse === true ? args.startingAt : (from.time ?? args.startingAt);
@@ -115,30 +115,36 @@ export async function* readMessagePages(
       maxMessages: args.single === true ? 1 : undefined,
     };
   };
+  const stopped = new AbortController();
   const from: { time?: bigint; skip: number } = { skip: 0 };
   let maxBytes = FIRST_PAGE_BYTES;
-  let next: Promise<Uint8Array> | undefined = fetchPage(request(from, maxBytes));
-  while (next) {
-    const { messages, done } = decodeMessagePage(await next);
-    next = undefined;
-    for (const { logTime } of messages) {
-      from.skip = logTime === from.time ? from.skip + 1 : 1;
-      from.time = logTime;
-    }
-    if (!done) {
-      if (messages.length === 0) {
-        throw new Error("The server sent an empty page of messages");
+  let next: Promise<Uint8Array> | undefined = fetchPage(request(from, maxBytes), stopped.signal);
+  try {
+    while (next) {
+      const { messages, done } = decodeMessagePage(await next);
+      next = undefined;
+      for (const { logTime } of messages) {
+        from.skip = logTime === from.time ? from.skip + 1 : 1;
+        from.time = logTime;
       }
-      if (args.single !== true) {
-        maxBytes = Math.min(maxBytes * 4, MAX_PAGE_BYTES);
-        next = fetchPage(request(from, maxBytes));
-        // Its error is thrown when its turn comes, or never if the reader stops before
-        next.catch(() => {});
+      if (!done) {
+        if (messages.length === 0) {
+          throw new Error("The server sent an empty page of messages");
+        }
+        if (args.single !== true) {
+          maxBytes = Math.min(maxBytes * 4, MAX_PAGE_BYTES);
+          next = fetchPage(request(from, maxBytes), stopped.signal);
+          // Its error is thrown when its turn comes, or never if the reader stops before
+          next.catch(() => {});
+        }
+      }
+      yield* messages;
+      if (!done && !next) {
+        next = fetchPage(request(from, maxBytes), stopped.signal);
       }
     }
-    yield* messages;
-    if (!done && !next) {
-      next = fetchPage(request(from, maxBytes));
-    }
+  } finally {
+    // The reader may stop with a page still on its way
+    stopped.abort();
   }
 }

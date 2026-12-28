@@ -254,8 +254,12 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
               return;
             }
             if (readFromServer) {
-              log.warn("Reading the recording's bytes, the server can't send its messages", err);
-              this.#readFromServer = undefined;
+              // Retry once first, as below: the connection may only have dropped for a moment
+              if (retried) {
+                log.warn("Reading the recording's bytes, the server can't send its messages", err);
+                this.#readFromServer = undefined;
+              }
+              retried = !retried;
               break;
             }
             // Retry once first: a transient error (e.g. the network) needs no scan. Then, unless
@@ -688,6 +692,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
         endingAt: chunk.messageEndTime < end ? chunk.messageEndTime : end,
         topics: chunkTopics,
         reverse: true,
+        single: chunkTopics.length === 1,
       })) {
         const topic = this.#channelInfoById.get(message.channelId)?.channel.topic;
         if (topic == undefined || found.has(topic)) {

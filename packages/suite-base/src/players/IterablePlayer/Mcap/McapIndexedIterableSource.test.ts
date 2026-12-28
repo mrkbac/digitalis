@@ -120,10 +120,10 @@ describe("McapIndexedIterableSource", () => {
     const first = await read();
     const second = await read();
 
-    // Then every message comes once, and the server isn't asked again
+    // Then every message comes once, and after a second try the server isn't asked again
     expect(first).toEqual([0, 1, 2, 3]);
     expect(second).toEqual([0, 1, 2, 3]);
-    expect(readFromServer).toHaveBeenCalledTimes(1);
+    expect(readFromServer).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockClear();
   });

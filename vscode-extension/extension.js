@@ -47,7 +47,7 @@ async function openRecording(getServer, uri) {
   // In a remote window (SSH, container) this forwards the port to the user's computer
   const base = await vscode.env.asExternalUri(vscode.Uri.parse(`http://127.0.0.1:${port}/`));
   const route = server.add(uri.fsPath);
-  const recordingUrl = new URL(route, base.toString(true)).href;
+  const recordingUrl = new URL(route.slice(1), base.toString(true)).href;
   const url = new URL(base.toString(true));
   url.searchParams.set("ds", "remote-file");
   url.searchParams.set("ds.url", recordingUrl);
@@ -92,8 +92,17 @@ exports.activate = (context) => {
       {
         openCustomDocument: (uri) => ({ uri, dispose: () => {} }),
         resolveCustomEditor: async (document, panel) => {
-          const recording = await openRecording(getServer, document.uri);
-          panel.onDidDispose(recording.dispose);
+          let isClosed = false;
+          let recording;
+          panel.onDidDispose(() => {
+            isClosed = true;
+            recording?.dispose();
+          });
+          recording = await openRecording(getServer, document.uri);
+          if (isClosed) {
+            recording.dispose();
+            return;
+          }
           panel.webview.options = { enableScripts: true };
           panel.webview.html = editorHtml(recording.url);
         },

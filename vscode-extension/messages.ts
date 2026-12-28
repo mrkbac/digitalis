@@ -19,7 +19,8 @@ export async function openMessages(
   file: string,
   loadLz4: () => Promise<(data: Uint8Array, size: number) => Uint8Array>,
 ): Promise<{
-  page: (request: MessagePageRequest) => Promise<Uint8Array>;
+  /** Ends early once `isAborted`, when nobody waits for the page anymore */
+  page: (request: MessagePageRequest, isAborted?: () => boolean) => Promise<Uint8Array>;
   close: () => Promise<void>;
 }> {
   const handle = await fs.open(file, "r");
@@ -45,7 +46,10 @@ export async function openMessages(
       chunkCache: new ChunkCache(),
     });
     return {
-      page: async ({ topics, startingAt, endingAt, reverse, skip, maxBytes, maxMessages }) => {
+      page: async (
+        { topics, startingAt, endingAt, reverse, skip, maxBytes, maxMessages },
+        isAborted = () => false,
+      ) => {
         const messages: PagedMessage[] = [];
         const deadline = Date.now() + PAGE_TIME_MS;
         let bytes = 0;
@@ -67,6 +71,7 @@ export async function openMessages(
           if (
             bytes >= maxBytes ||
             messages.length === maxMessages ||
+            isAborted() ||
             // Not the clock for every message: a page can hold a hundred thousand
             (messages.length % 64 === 0 && Date.now() > deadline)
           ) {

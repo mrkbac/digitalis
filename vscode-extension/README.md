@@ -40,5 +40,5 @@ code --install-extension vscode-extension/digitalis.vsix
 ## Release
 
 Raise `version` in `package.json`, merge, then run the workflow "Release VS Code extension". It publishes
-to Open VSX if the secret `OVSX_PAT` is set, and to the VS Code Marketplace if you tick its box. The
-Marketplace needs a Trusted Publishing policy for `release-vscode.yml`.
+to Open VSX (secret `OVSX_PAT`) and to the VS Code Marketplace, whose Trusted Publishing policy names
+`release-vscode.yml`.
