@@ -15,8 +15,13 @@ import { ColorRGB, ColorRGBA } from "./ros";
 export const LIGHT_OUTLINE = new THREE.Color(0x000000).convertSRGBToLinear();
 export const DARK_OUTLINE = new THREE.Color(0xffffff).convertSRGBToLinear();
 
-/** Behind light label text: the color of the scene in the dark theme */
-export const DARK_LABEL_BACKGROUND = new THREE.Color(palette.dark.background.default);
+/**
+ * Behind light label text: the color of the scene in the dark theme. Converted once more than the
+ * linear THREE.Color, because the label shader encodes to sRGB and the renderer does it again.
+ */
+export const DARK_LABEL_BACKGROUND = new THREE.Color(
+  palette.dark.background.default,
+).convertSRGBToLinear();
 
 // From https://github.com/mrdoob/three.js/blob/dev/src/math/ColorManagement.js
 // which is not exported

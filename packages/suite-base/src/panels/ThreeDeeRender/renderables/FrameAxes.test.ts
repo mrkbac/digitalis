@@ -166,7 +166,9 @@ describe("FrameAxes", () => {
       expect(setColorSpy).toHaveBeenCalledWith(1, 1, 1);
       const { r, g, b } = DARK_LABEL_BACKGROUND;
       expect(setBackgroundSpy).toHaveBeenCalledWith(r, g, b);
-      expect(`#${DARK_LABEL_BACKGROUND.getHexString()}`).toBe(palette.dark.background.default);
+      // The label shader and the renderer each encode to sRGB
+      const drawn = DARK_LABEL_BACKGROUND.clone().convertLinearToSRGB();
+      expect(`#${drawn.getHexString()}`).toBe(palette.dark.background.default);
     });
 
     it("sets labels to black foreground on white background for light theme", () => {
