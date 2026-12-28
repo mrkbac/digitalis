@@ -16,8 +16,7 @@ export type FromParentTransport =
   | { type: "error"; message: string }
   | { type: "close"; code?: number; reason?: string; wasClean?: boolean };
 
-/** How long the owner may take to confirm a close (its page may be gone). */
-const CLOSE_TIMEOUT_MS = 1000;
+type PostToParent = (message: ToParentTransport, transfer?: Transferable[]) => void;
 
 /** One connection over the port, shaped like a WebSocket. */
 class ParentTransportSocket implements IWebSocket {
@@ -28,11 +27,11 @@ class ParentTransportSocket implements IWebSocket {
   public onclose: IWebSocket["onclose"] = undefined;
   public onmessage: IWebSocket["onmessage"] = undefined;
 
-  #port: MessagePort;
+  #post: PostToParent;
   #closed = false;
 
-  public constructor(port: MessagePort, url: string, protocols: string[]) {
-    this.#port = port;
+  public constructor(post: PostToParent, url: string, protocols: string[]) {
+    this.#post = post;
     this.#post({ type: "connect", url, protocols });
   }
 
@@ -56,10 +55,10 @@ class ParentTransportSocket implements IWebSocket {
       return;
     }
     this.#post({ type: "close" });
-    // Ends with the owner's answer, so that answer can't end the next connection on this port.
+    // A native socket fires close after close() returns; keep that.
     setTimeout(() => {
-      this.#finish({ code: 1006, reason: "No answer to close", wasClean: false });
-    }, CLOSE_TIMEOUT_MS);
+      this.#finish({ code: 1000, reason: "", wasClean: true });
+    }, 0);
   }
 
   public handle(message: FromParentTransport): void {
@@ -94,25 +93,34 @@ class ParentTransportSocket implements IWebSocket {
     this.#closed = true;
     this.onclose?.(event);
   }
-
-  #post(message: ToParentTransport, transfer: Transferable[] = []): void {
-    this.#port.postMessage(message, transfer);
-  }
 }
 
 /**
- * Connections that someone else owns: the page around an embed, or the demo robot's worker. They
- * carry the Foxglove WebSocket protocol over one port, one connection at a time, so the player
- * reconnects by asking for a new connection on the same port.
+ * Connections that the page around an embed owns. They carry the Foxglove WebSocket protocol over
+ * one port, one connection at a time, so the player reconnects by asking for a new connection on
+ * the same port.
  */
 export function createParentTransportBackend(port: MessagePort): LiveConnectionBackend {
   let current: ParentTransportSocket | undefined;
-  port.onmessage = (event: MessageEvent<FromParentTransport>) => {
-    current?.handle(event.data);
+  // Messages carry no connection id. The owner confirms each close, and everything before that
+  // still belongs to the closed connection, even when the next one is already asked for.
+  let unconfirmedCloses = 0;
+  port.onmessage = ({ data }: MessageEvent<FromParentTransport>) => {
+    if (unconfirmedCloses === 0) {
+      current?.handle(data);
+    } else if (data.type === "close") {
+      unconfirmedCloses--;
+    }
+  };
+  const post = (message: ToParentTransport, transfer: Transferable[] = []) => {
+    if (message.type === "close") {
+      unconfirmedCloses++;
+    }
+    port.postMessage(message, transfer);
   };
   return {
     open(url, protocols) {
-      current = new ParentTransportSocket(port, url, protocols);
+      current = new ParentTransportSocket(post, url, protocols);
       return current;
     },
     dispose() {

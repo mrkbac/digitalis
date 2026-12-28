@@ -84,17 +84,25 @@ describe("createParentTransportBackend", () => {
     expect(received.map(({ type }) => type)).toEqual(["connect", "connect"]);
   });
 
-  it("closes with the owner's answer, or without one after a while", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const { backend } = setup();
-    const socket = backend.open("robot://demo", []);
-    const events = listen(socket);
-    socket.close();
+  it("keeps a late answer to a close away from the next connection", async () => {
+    const { backend, received, answer } = setup();
+    const first = backend.open("robot://demo", []);
+    const events = listen(first);
+    first.close();
     expect(events).toEqual([]);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(events).toEqual([["close", 1006]]);
+    await vi.waitFor(() => {
+      expect(events).toEqual([["close", 1000]]);
+    });
+
+    const secondEvents = listen(backend.open("robot://demo", []));
+    // A busy owner gets to its messages only now, in order
+    answer({ type: "open" });
+    answer({ type: "close", code: 1000 });
+    answer({ type: "open", protocol: "second" });
+    await vi.waitFor(() => {
+      expect(secondEvents).toEqual([["open", "second"]]);
+    });
+    expect(events).toHaveLength(1);
+    expect(received.map(({ type }) => type)).toEqual(["connect", "close", "connect"]);
   });
 });
