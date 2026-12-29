@@ -160,13 +160,49 @@ describe("RosDb3IterableSource", () => {
     isLost = true;
     const messages = source.messageIterator({ topics: new Map([["/fast", { topic: "/fast" }]]) });
     const readAll = async () => {
-      for await (const _message of messages) {
+      while ((await messages.next()).done !== true) {
         // Until it fails
       }
     };
     await expect(readAll()).rejects.toThrow("The connection was lost");
     // SQLite's own report
     vi.mocked(console.warn).mockClear();
+  });
+
+  it("searches a file only once for a topic's last message", async () => {
+    const { source } = await open();
+    const pages = vi.spyOn(SqliteRosDb3.prototype, "backfillPage");
+    const rareAt = async (sec: number) => {
+      const topics = new Map([["/rare", { topic: "/rare" }]]);
+      const [message] = await source.getBackfillMessages({ topics, time: { sec, nsec: 0 } });
+      return message?.receiveTime.sec;
+    };
+    await expect(rareAt(149)).resolves.toBe(101);
+    const searched = pages.mock.calls.length;
+    await expect(rareAt(140)).resolves.toBe(101);
+    expect(pages).toHaveBeenCalledTimes(searched);
+    await expect(rareAt(160)).resolves.toBe(150);
+    await expect(rareAt(120)).resolves.toBe(101);
+    await expect(rareAt(100)).resolves.toBeUndefined();
+  });
+
+  it("stops searching a remote file after a while, without believing the topic is empty", async () => {
+    vi.spyOn(BrowserHttpReader.prototype, "open").mockResolvedValue({ size: db3.byteLength });
+    const file = await RemoteFile.open("https://example.com/a.db3");
+    vi.spyOn(file, "read").mockImplementation((start, end) => db3.slice(start, end).buffer);
+    const source = new RosDb3IterableSource([file]);
+    sources.push(source);
+    await source.initialize();
+    const args = {
+      topics: new Map([["/tied", { topic: "/tied" }]]),
+      time: { sec: 149, nsec: 0 },
+    };
+    const now = vi.spyOn(Date, "now");
+    let time = 0;
+    now.mockImplementation(() => (time += 1000));
+    await expect(source.getBackfillMessages(args)).resolves.toEqual([]);
+    now.mockRestore();
+    await expect(source.getBackfillMessages(args)).resolves.toHaveLength(1);
   });
 
   it("uses the latest embedded topic counts without scanning messages", async () => {
@@ -317,10 +353,12 @@ describe("RosDb3IterableSource", () => {
     // Pages without a match still yield to the worker
     expect(yields).toBeGreaterThanOrEqual(3);
 
+    // The first source remembers the message
+    const { source: other } = await open();
     yields = 0;
     abortAt = 2;
     await expect(
-      source.getBackfillMessages({ ...args, abortSignal: abort.signal }),
+      other.getBackfillMessages({ ...args, abortSignal: abort.signal }),
     ).rejects.toThrow();
   });
 

@@ -2,6 +2,9 @@
 
 import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
 
+/** For 1 MB, before the second try */
+const TIMEOUT_MS = 20_000;
+
 /** A file behind a URL that a worker can read synchronously, as SQLite needs it. */
 export class RemoteFile {
   readonly #url: string;
@@ -38,6 +41,7 @@ export class RemoteFile {
   #request(start: number, end: number): ArrayBuffer | undefined {
     const request = new XMLHttpRequest();
     request.open("GET", this.#url, false);
+    request.timeout = TIMEOUT_MS;
     request.responseType = "arraybuffer";
     request.withCredentials = this.#credentials === "include";
     request.setRequestHeader("Range", `bytes=${start}-${end - 1}`);
