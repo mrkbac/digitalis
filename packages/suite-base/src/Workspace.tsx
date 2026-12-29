@@ -492,7 +492,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         if (url && parseAppURLState(url)) {
           window.history.replaceState(undefined, "", keepOpenSource(url, appURL).href);
           setLaunchedURL(url);
-        } else {
+        } else if (initialURL == undefined || !isPageReload()) {
+          // Chrome before 151 repeats the last launch after a reload
           openLaunchedPage(targetURL, appURL, { isFirst: initialURL != undefined });
         }
       }
