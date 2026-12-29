@@ -58,6 +58,14 @@ describe("Server", () => {
     expect(response.headers.get("accept-ranges")).toBe("bytes");
   });
 
+  it("keeps the file's name at the end of the address", async () => {
+    const name = "a&b #1 (ü)%20's?.csv";
+    await fs.writeFile(path.join(folder, name), "time");
+    const url = new URL(`${base}${server.add(path.join(folder, name))}`);
+    expect(decodeURIComponent(url.pathname)).toMatch(new RegExp(`/${RegExp.escape(name)}$`));
+    await expect((await fetch(url)).text()).resolves.toBe("time");
+  });
+
   it("serves a recording only until it is removed", async () => {
     const route = server.add(path.join(folder, "example.mcap"));
     expect((await fetch(`${base}${route}`)).status).toBe(200);
