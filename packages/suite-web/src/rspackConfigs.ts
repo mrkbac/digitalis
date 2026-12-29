@@ -47,6 +47,7 @@ const tailscaleAsset = `tailscale/client-${version}.wasm.zst`;
  */
 const STARTUP_JS_BUDGET_BYTES = 2_430_000;
 
+/** The script that changes with every build: the version and the list of chunk files. */
 const RUNTIME_CHUNK = "main-runtime";
 
 /** Upper bound for what a new visitor downloads before the app shows: scripts, styles and fonts. */
@@ -286,6 +287,19 @@ export const mainConfig =
               );
             }
             const startup = startupAssets(compilation);
+            for (const name of startup.keys()) {
+              if (
+                name.endsWith(".js") &&
+                !name.startsWith(`${RUNTIME_CHUNK}.`) &&
+                (await readFile(path.join(params.outputPath, name), "utf8")).includes(
+                  params.version,
+                )
+              ) {
+                throw new Error(
+                  `${name} contains the version, so every update downloads it again. Import APP_VERSION from constants/version.ts instead.`,
+                );
+              }
+            }
             const assetList: AssetList = {
               version: params.version,
               files: names.filter(
@@ -437,8 +451,7 @@ export const mainConfig =
       // chunks every async chunk keeps its name across lazy compiles.
       optimization: {
         ...appConfig.optimization,
-        // The version and the list of chunk files change with every build. In a small file of their
-        // own, they don't make browsers download the main script again.
+        // Kept out of the main script, so that an update doesn't download it again
         ...(isServe
           ? { splitChunks: false }
           : {
