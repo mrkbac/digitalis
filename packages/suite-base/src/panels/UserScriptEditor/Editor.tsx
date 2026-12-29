@@ -76,6 +76,8 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
     new Map<string, { state: EditorState; scroll: ReturnType<EditorView["scrollSnapshot"]> }>(),
   );
   const shownFile = useRef<string>(undefined);
+  /** The script that is open, maybe below a library. */
+  const openScript = useRef<string>(undefined);
 
   const extensions = useMemo((): Extension => {
     return [
@@ -124,9 +126,21 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
         });
       }
       shownFile.current = file;
+      if (!readOnly) {
+        openScript.current = file;
+      }
       reported.current = [];
       const host: EditorHost = {
-        createSave: () => latest.current.save,
+        save: () => {
+          if (openScript.current !== file) {
+            return; // Opening another script has saved this one
+          }
+          const saved =
+            shownFile.current === file ? view.state : closedFiles.current.get(file)?.state;
+          if (saved) {
+            latest.current.save(saved.doc.toString());
+          }
+        },
         isFormattedOnSave: () => latest.current.autoFormatOnSave,
         openFile: ({ path, from, to }) => {
           void language.getFile(path).then((text) => {

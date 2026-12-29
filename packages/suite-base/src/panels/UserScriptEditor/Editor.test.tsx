@@ -199,22 +199,25 @@ describe("Editor", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
-  it("saves the script when a library opens before the formatter answers", async () => {
+  it.each([
+    { opened: { filePath: "/library.ts", code: "library", readOnly: true }, saves: 1 },
+    // The panel itself saves the script before it opens another one
+    { opened: { filePath: "other", code: "other", readOnly: false }, saves: 0 },
+  ])("saves only the newest text of the script once $opened.code is open", async (testCase) => {
     let answer!: (edits: []) => void;
     (mocks.language as ScriptLanguage).format = async () =>
       await new Promise((resolve) => {
         answer = resolve;
       });
-    const { view, save, openScript } = renderEditor({ autoFormatOnSave: true });
+    const { view, save, openScript, type } = renderEditor({ autoFormatOnSave: true });
     pressSave(view);
-    openScript({ filePath: "/library.ts", code: "library", readOnly: true });
+    type("later");
+    openScript(testCase.opened);
     await act(async () => {
       answer([]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    await waitFor(() => {
-      expect(save).toHaveBeenCalledTimes(1);
-    });
-    expect(save).toHaveBeenCalledWith(SCRIPT.code);
+    expect(save.mock.calls).toEqual(Array(testCase.saves).fill(["const a = 1;\nlater"]));
   });
 
   it("opens the list of one command from that of another", () => {

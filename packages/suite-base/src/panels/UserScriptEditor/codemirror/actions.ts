@@ -295,14 +295,9 @@ export const saveScript: Command = (view) => {
     return true;
   }
   const { doc } = view.state;
-  const saveCode = file.host.createSave();
-  const save = () => {
-    // Another file may have been opened while the formatter was at work
-    const isShown = view.state.facet(scriptFile) === file;
-    saveCode((isShown ? view.state.doc : doc).toString());
-  };
-  if (!file.host.isFormattedOnSave()) {
-    save();
+  const { host } = file;
+  if (!host.isFormattedOnSave()) {
+    host.save();
     return true;
   }
   void promiseTimeout(
@@ -315,6 +310,8 @@ export const saveScript: Command = (view) => {
       }
     })
     .catch(console.error)
-    .finally(save);
+    .finally(() => {
+      host.save();
+    });
   return true;
 };
