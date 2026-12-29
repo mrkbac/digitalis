@@ -36,14 +36,16 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
 
+    permissions:
+      # Signs in to Open VSX, whose trusted publisher names this file
+      id-token: write
+
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: vscode-extension
 
-      - run: npx --yes ovsx@1.5.0 publish digitalis.vsix --skip-duplicate
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      - run: npx --yes ovsx@1.5.0 publish digitalis.vsix --trusted-publishing --skip-duplicate
 
   marketplace:
     name: publish to VS Code Marketplace
