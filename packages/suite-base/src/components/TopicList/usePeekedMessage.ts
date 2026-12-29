@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { useEffect, useId, useState } from "react";
+
+import Logger from "@digitalis/log";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import {
+  MessagePipelineContext,
+  useMessagePipelineGetter,
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { decodeThumbnail } from "@digitalis/suite-base/components/PlaybackControls/decodeThumbnail";
+import {
+  previewableTopics,
+  readPreviewFrame,
+} from "@digitalis/suite-base/components/PlaybackControls/scrubPreview";
+import type { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+
+const log = Logger.getLogger(__filename);
+
+/** Often enough to follow, slow enough to read */
+const UPDATE_INTERVAL_MS = 200;
+
+/** A topic without a message for this long says so */
+const WAIT_LIMIT_MS = 600;
+
+export type PeekedMessage = {
+  /** Undefined when the topic has no message up to the current time */
+  event: Immutable<MessageEvent> | undefined;
+  picture: ImageBitmap | undefined;
+};
+
+/**
+ * The topic's message at the current time, kept up to date. Undefined until the first one, or until
+ * it took so long that there may be none. A recording is read on the side: a subscription would make
+ * it load the current moment again for all panels.
+ */
+export function usePeekedMessage(
+  topicName: string,
+  pictureWidth: number,
+): PeekedMessage | undefined {
+  const subscriberId = useId();
+  const getPipeline = useMessagePipelineGetter();
+  const [peeked, setPeeked] = useState<PeekedMessage>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    // A function, as TypeScript takes the property for constant across an await
+    const isClosed = () => signal.aborted;
+    const { playerState, sortedTopics, setSubscriptions } = getPipeline();
+    const isLive = !isRecordingSource(playerState.capabilities);
+    const isPicture =
+      previewableTopics(sortedTopics.filter(({ name }) => name === topicName)).length > 0;
+    const worker: { current: WorkerImageDecoder | undefined } = { current: undefined };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let last: PeekedMessage | undefined;
+    let lastTime: unknown;
+
+    const update = async () => {
+      const pipeline = getPipeline();
+      const event = await readMessage(pipeline, { topicName, subscriberId, signal });
+      if (isClosed() || event === last?.event) {
+        return;
+      }
+      const picture =
+        event && isPicture
+          ? await readPicture(event).catch((error: unknown) => {
+              // Its other values still show
+              log.debug("No picture of this message", error);
+              return undefined;
+            })
+          : undefined;
+      if (isClosed()) {
+        picture?.close();
+        return;
+      }
+      // Between two keyframes of a live video, the last picture stays
+      last = { event, picture: picture ?? (event && last?.picture) };
+      setPeeked(last);
+    };
+
+    const readPicture = async (event: Immutable<MessageEvent>) => {
+      const frame = await readPreviewFrame(event, getPipeline().getBatchIterator, signal);
+      return frame && (await decodeThumbnail(frame, worker, pictureWidth));
+    };
+
+    const run = async () => {
+      const { currentTime } = getPipeline().playerState.activeData ?? {};
+      if (isLive || currentTime !== lastTime) {
+        lastTime = currentTime;
+        try {
+          await update();
+        } catch (error) {
+          if (!isClosed()) {
+            log.warn(`Can't read the current message of a topic: ${String(error)}`);
+          }
+        }
+      }
+      if (!isClosed()) {
+        timer = setTimeout(() => void run(), UPDATE_INTERVAL_MS);
+      }
+    };
+
+    if (isLive) {
+      setSubscriptions(subscriberId, [{ topic: topicName, preloadType: "partial" }]);
+    }
+    const waitTimer = setTimeout(() => {
+      setPeeked((current) => current ?? { event: undefined, picture: undefined });
+    }, WAIT_LIMIT_MS);
+    void run();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      clearTimeout(waitTimer);
+      worker.current?.terminate();
+      if (isLive) {
+        setSubscriptions(subscriberId, []);
+      }
+    };
+  }, [getPipeline, pictureWidth, subscriberId, topicName]);
+
+  return peeked;
+}
+
+async function readMessage(
+  pipeline: MessagePipelineContext,
+  {
+    topicName,
+    subscriberId,
+    signal,
+  }: { topicName: string; subscriberId: string; signal: AbortSignal },
+): Promise<Immutable<MessageEvent> | undefined> {
+  const currentTime = pipeline.playerState.activeData?.currentTime;
+  return (
+    pipeline.getLastMessages(subscriberId)[0] ??
+    (currentTime && (await pipeline.getMessageAtTime(topicName, currentTime, signal)))
+  );
+}

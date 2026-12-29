@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { RefObject, Suspense, lazy, useEffect, useState } from "react";
+
+// Not part of startup: it decodes and draws messages
+const TopicPeekCard = lazy(async () => ({
+  default: (await import("@digitalis/suite-base/components/TopicList/TopicPeekCard")).TopicPeekCard,
+}));
+
+/** How long the pointer rests on a topic until its values show, and until they follow to another. */
+const OPEN_DELAY_MS = 500;
+const SWITCH_DELAY_MS = 120;
+
+type Peek = { topicName: string; row: HTMLElement; isTouch: boolean };
+
+function topicRowAt(target: EventTarget | null): Omit<Peek, "isTouch"> | undefined {
+  const row = (target as Element | null)?.closest<HTMLElement>('[data-testid="topic-row"]');
+  const topicName = row?.querySelector<HTMLElement>("[data-topic]")?.dataset.topic;
+  return row && topicName != undefined ? { row, topicName } : undefined;
+}
+
+/**
+ * Shows a topic's current message while the pointer rests on its row, or after a tap on it. Listens
+ * on the list instead of in each row, so that the rows don't render when it comes and goes.
+ */
+export function TopicPeek({
+  containerRef,
+}: {
+  containerRef: RefObject<HTMLElement | null>;
+}): React.JSX.Element | undefined {
+  const [peek, setPeek] = useState<Peek>();
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let hoveredRow: HTMLElement | undefined;
+    let shown: Peek | undefined;
+    let isTouch = false;
+
+    const show = (next: Peek | undefined) => {
+      clearTimeout(timer);
+      shown = next;
+      setPeek(next);
+    };
+    const hide = () => {
+      show(undefined);
+    };
+
+    container.addEventListener(
+      "pointerover",
+      (event) => {
+        const target = topicRowAt(event.target);
+        if (event.pointerType === "touch" || target?.row === hoveredRow) {
+          return;
+        }
+        hoveredRow = target?.row;
+        clearTimeout(timer);
+        if (!target) {
+          hide();
+        } else if (event.buttons === 0) {
+          timer = setTimeout(
+            () => {
+              show({ ...target, isTouch: false });
+            },
+            shown ? SWITCH_DELAY_MS : OPEN_DELAY_MS,
+          );
+        }
+      },
+      { signal },
+    );
+    container.addEventListener(
+      "pointerleave",
+      (event) => {
+        // A finger that is lifted leaves too; its tap comes after that
+        if (event.pointerType !== "touch") {
+          hoveredRow = undefined;
+          hide();
+        }
+      },
+      { signal },
+    );
+    // What the pointer does next needs the room, or the rows move away under it
+    for (const type of ["scroll", "dragstart", "contextmenu", "dblclick"]) {
+      container.addEventListener(type, hide, { signal });
+    }
+
+    container.ownerDocument.addEventListener(
+      "pointerdown",
+      (event) => {
+        isTouch = event.pointerType === "touch";
+        // A tap on the row itself is for its click below
+        if (isTouch && shown && topicRowAt(event.target)?.row !== shown.row) {
+          hide();
+        }
+      },
+      { signal, capture: true },
+    );
+    container.addEventListener(
+      "click",
+      (event) => {
+        const target = topicRowAt(event.target);
+        if (isTouch && target && !(event.target as Element).closest("button")) {
+          show(target.row === shown?.row ? undefined : { ...target, isTouch });
+        }
+      },
+      { signal },
+    );
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [containerRef]);
+
+  return peek ? (
+    <Suspense fallback={undefined}>
+      <TopicPeekCard
+        key={peek.topicName}
+        topicName={peek.topicName}
+        anchorEl={peek.row}
+        isTouch={peek.isTouch}
+        onClose={() => {
+          setPeek(undefined);
+        }}
+      />
+    </Suspense>
+  ) : undefined;
+}

@@ -15,21 +15,19 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import type { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
-import { readVideoGopForSeekTarget } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";
 
 import {
   ThumbnailCache,
   findCachedMessage,
   isPreviewFrame,
   previewableTopics,
+  readPreviewFrame,
   requestThumbnail,
   resolvePreviewTopic,
   timeBucket,
 } from "./scrubPreview";
 
 const DEBOUNCE_MS = 40;
-
-async function* emptyIterator(): AsyncIterableIterator<never> {}
 
 /** Image topics available for the scrub preview, and the one currently selected (if any). */
 export function usePreviewTopic(): {
@@ -98,18 +96,7 @@ export function useScrubPreview(stamp: Time | undefined): ImageBitmap | undefine
             stamp,
             isPreviewFrame,
           ) ?? (await pipeline.getMessageAtTime(topic, stamp, signal));
-        if (msg && !isPreviewFrame(msg)) {
-          // A video delta frame: read back to its GOP's keyframe.
-          const gop = await readVideoGopForSeekTarget(
-            msg,
-            {
-              messageIterator: ({ start, end }) =>
-                pipeline.getBatchIterator(topic, { start, end }) ?? emptyIterator(),
-            },
-            () => signal,
-          );
-          msg = gop[0];
-        }
+        msg = msg && (await readPreviewFrame(msg, pipeline.getBatchIterator, signal));
         if (!msg || signal.aborted) {
           return undefined;
         }
