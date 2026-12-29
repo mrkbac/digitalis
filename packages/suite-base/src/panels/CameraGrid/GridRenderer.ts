@@ -71,8 +71,10 @@ type VideoState = {
   epoch: number;
   /** `performance.now()` of the last paint, to keep painting while decoding lags behind. */
   lastPaint: number;
-  /** The newest frame decoded while the tile was hidden, painted once it is shown. */
+  /** The newest frame decoded while the tile was hidden or after its wait, still to be painted. */
   unpainted?: { frame: VideoFrame; event: Immutable<MessageEvent>; stamp: Time };
+  /** The newest frame given to the decoder, with its decoder timestamp. */
+  lastDecode?: { event: Immutable<MessageEvent>; stamp: Time; timestampMicros: number };
 };
 
 /** Longest a tile goes without a paint while its decoder works through a backlog. */
@@ -567,6 +569,19 @@ export class GridRenderer {
         player.on("error", () => {
           resetVideo(video);
         });
+        // While paused no later frame would replace a frame that missed its wait, so show it then
+        player.on("lateFrame", (timestampMicros) => {
+          const last = video.lastDecode;
+          if (last?.timestampMicros !== timestampMicros || video.queue.length > 0) {
+            return;
+          }
+          const lateFrame = player.lastVideoFrame?.clone();
+          if (lateFrame) {
+            video.unpainted?.frame.close();
+            video.unpainted = { frame: lateFrame, event: last.event, stamp: last.stamp };
+            void this.#update(tile);
+          }
+        });
         video.player = player;
       }
       const time = toNanoSec(message.timestamp);
@@ -596,11 +611,9 @@ export class GridRenderer {
         video.firstTime = time;
       }
       const firstTime = video.firstTime ?? time;
-      frame = await video.player.decode(
-        prepared.data,
-        Number((time - firstTime) / 1000n),
-        prepared.type,
-      );
+      const timestampMicros = Number((time - firstTime) / 1000n);
+      video.lastDecode = { event, stamp: message.timestamp, timestampMicros };
+      frame = await video.player.decode(prepared.data, timestampMicros, prepared.type);
       // A hidden tile keeps only its newest frame, painted once it is shown
       if (frame && !elements) {
         if (video.epoch === epoch) {
@@ -779,6 +792,7 @@ function resetVideo(video: VideoState): void {
   video.epoch++;
   video.unpainted?.frame.close();
   video.unpainted = undefined;
+  video.lastDecode = undefined;
   video.player?.resetForSeek();
   video.waitingForKeyframe = true;
   video.firstTime = undefined;

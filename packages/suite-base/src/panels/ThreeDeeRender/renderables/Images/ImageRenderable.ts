@@ -265,6 +265,8 @@ export class ImageRenderable extends Renderable<ImageUserData> {
   // is actually decoded and painted, instead of resuming play before the image is ready.
   #activeVideoDecode: Promise<void> | undefined;
   readonly #pendingVideoDecodeQueue: PendingVideoDecode[] = [];
+  #lastVideoDecode: PendingVideoDecode | undefined;
+  readonly #latePaints = new Set<Promise<void>>();
   #videoFrameHistory: VideoFrameHistoryEntry[] = [];
   #videoFrameHistoryBytes = 0;
 
@@ -698,6 +700,8 @@ export class ImageRenderable extends Renderable<ImageUserData> {
    */
   public async settleVideoDecodes(): Promise<void> {
     await this.#activeVideoDecode;
+    // Frames that arrived late during that drain are painted after it
+    await Promise.all(this.#latePaints);
   }
 
   /**
@@ -730,6 +734,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       if (pendingDecode == undefined) {
         break;
       }
+      this.#lastVideoDecode = pendingDecode;
       // Decode every frame so the P-frame reference chain stays intact, but only paint a frame
       // when no newer frame has been received. During a seek-while-playing catch-up the decoder
       // works off a backlog (the replayed GOP plus frames that arrived while decoding) faster
@@ -759,16 +764,60 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     }
   }
 
+  /**
+   * Shows the newest requested frame when it arrives after its decode gave up waiting. While
+   * paused no later frame would replace the placeholder (or older picture) shown instead.
+   */
+  async #showLateVideoFrame(timestampMicros: number): Promise<void> {
+    await this.#activeVideoDecode;
+    const last = this.#lastVideoDecode;
+    const player = this.videoPlayer;
+    if (
+      last == undefined ||
+      player == undefined ||
+      this.#videoFirstMessageTime == undefined ||
+      this.#activeVideoDecode != undefined ||
+      last.seq !== this.#lastQueuedVideoSeq ||
+      player.lastVideoFrame?.timestamp !== timestampMicros ||
+      player.lastImageBitmapTimestampMicros === timestampMicros
+    ) {
+      return;
+    }
+    const messageTime = toNanoSec((last.image as CompressedVideo).timestamp);
+    if (BigInt(timestampMicros) !== (messageTime - this.#videoFirstMessageTime) / 1000n) {
+      return;
+    }
+    this.#activeVideoDecode = this.#startDecode(
+      last.image,
+      last.seq,
+      last.resizeWidth,
+      last.onDecoded,
+      { decode: async () => await latestVideoBitmap(player, last.resizeWidth) },
+    )
+      // Frames queued meanwhile (a seek) belong to this drain: a seek waits for it to settle
+      .then(async () => {
+        await this.#drainPendingVideoDecodes();
+      })
+      .finally(() => {
+        this.#activeVideoDecode = undefined;
+      });
+    await this.#activeVideoDecode;
+  }
+
   async #startDecode(
     image: AnyImage,
     seq: number,
     resizeWidth?: number,
     onDecoded?: () => void,
-    options?: { skipRender?: boolean },
+    options?: {
+      skipRender?: boolean;
+      decode?: () => Promise<ImageBitmap | ImageData | undefined>;
+    },
   ): Promise<void> {
     try {
       const skipRender = options?.skipRender ?? false;
-      const result = await this.decodeImage(image, resizeWidth, { skipRender });
+      const result = await (options?.decode?.() ??
+        this.decodeImage(image, resizeWidth, { skipRender }));
       if (result == undefined) {
         // A video frame decoded only to keep the decoder's reference chain: nothing to show.
         return;
@@ -1057,6 +1106,12 @@ export class ImageRenderable extends Renderable<ImageUserData> {
           this.videoPlayer = new VideoPlayer();
           this.videoPlayer.on("error", (err) => {
             this.handleVideoPlayerError(err);
+          });
+          this.videoPlayer.on("lateFrame", (timestampMicros) => {
+            const latePaint = this.#showLateVideoFrame(timestampMicros).finally(() => {
+              this.#latePaints.delete(latePaint);
+            });
+            this.#latePaints.add(latePaint);
           });
           this.videoPlayer.on("warn", (msg) => {
             log.warn(msg);
