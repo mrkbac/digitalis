@@ -109,7 +109,9 @@ const EMPTY_USER_NODES: UserScripts = Object.freeze({});
 const selectUserScripts = (state: LayoutState) =>
   state.selectedLayout?.data?.userNodes ?? EMPTY_USER_NODES;
 
-const selectLayoutId = (state: LayoutState) => state.selectedLayout?.id;
+/** None while a layout loads, which has the data of the one before it. */
+const selectLayoutId = ({ selectedLayout }: LayoutState) =>
+  selectedLayout?.loading === true ? undefined : selectedLayout?.id;
 
 const selectState = (store: UserScriptStore) => store.state;
 const selectActions = (store: UserScriptStore) => store.actions;
@@ -193,17 +195,18 @@ function LayoutScriptEditor(props: Props & { layoutId: LayoutID | undefined }) {
         savedCode: selectedScript.sourceCode,
         readOnly: false,
       };
+      // Another panel can save the same script. That neither drops the edits made here nor closes a
+      // library that is open over the script. Undoing or reverting the layout does drop them.
+      const isExternalEdit = getCurrentLayoutState().selectedLayout?.externalEdit === true;
       setScriptBackStack(([old, ...libraries]) => {
         if (!old || old.id !== selectedNodeId) {
           return [script];
         }
-        // Another panel can save the same script. That neither drops the edits made here nor
-        // closes a library that is open over the script.
-        const isEdited = old.code !== old.savedCode;
+        const isEdited = !isExternalEdit && old.code !== old.savedCode;
         return [isEdited ? { ...script, code: old.code } : script, ...libraries];
       });
     }
-  }, [leaveScriptRef, selectedNodeId, selectedScript]);
+  }, [getCurrentLayoutState, leaveScriptRef, selectedNodeId, selectedScript]);
 
   const saveCode = (sourceCode: string) => {
     if (selectedNodeId != undefined && selectedScript) {

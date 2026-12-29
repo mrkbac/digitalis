@@ -79,14 +79,9 @@ export default function MockCurrentLayoutProvider({
   }, []);
 
   const setCurrentLayout = useCallback(
-    (newLayout: SelectedLayout | undefined) => {
+    (newLayout: SelectedLayout | LayoutState["selectedLayout"]) => {
       setLayoutState({
-        selectedLayout: {
-          data: newLayout?.data,
-          id: "mock-id" as LayoutID,
-          edited: newLayout?.edited,
-          name: newLayout?.name,
-        },
+        selectedLayout: { data: undefined, id: "mock-id" as LayoutID, ...newLayout },
       });
     },
     [setLayoutState],

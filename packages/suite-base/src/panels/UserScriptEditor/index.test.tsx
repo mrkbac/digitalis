@@ -7,8 +7,8 @@ import { type ComponentProps, useLayoutEffect, useState } from "react";
 import "@testing-library/jest-dom/vitest";
 
 import {
+  type LayoutID,
   type LayoutState,
-  type SelectedLayout,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
@@ -69,20 +69,31 @@ const SCRIPTS: UserScripts = {
 
 const selectScripts = (state: LayoutState) => state.selectedLayout?.data?.userNodes;
 
+type LayoutChange = {
+  id?: string;
+  userNodes?: UserScripts;
+  loading?: boolean;
+  externalEdit?: boolean;
+};
+
 async function setup(scripts: UserScripts, config: { selectedNodeId?: string } = {}) {
   let saved!: UserScripts;
   let setScripts!: (scripts: Partial<UserScripts>) => void;
-  let openLayout!: (scripts: UserScripts) => void;
+  let setLayout!: (layout: LayoutChange) => void;
   function Panel() {
     const actions = useCurrentLayoutActions();
     const { setUserScripts, getCurrentLayoutState } = actions;
     const { setCurrentLayout } = actions as unknown as {
-      setCurrentLayout: (layout: SelectedLayout) => void;
+      setCurrentLayout: (layout: LayoutState["selectedLayout"]) => void;
     };
     setScripts = setUserScripts;
-    openLayout = (userNodes) => {
-      const { data } = getCurrentLayoutState().selectedLayout!;
-      setCurrentLayout({ data: { ...data!, userNodes } });
+    setLayout = ({ id, userNodes, ...changed }) => {
+      const old = getCurrentLayoutState().selectedLayout!;
+      setCurrentLayout({
+        id: (id ?? old.id) as LayoutID,
+        data: { ...old.data!, ...(userNodes && { userNodes }) },
+        ...changed,
+      });
     };
     saved = useCurrentLayoutSelector(selectScripts) ?? {};
     const [isReady, setIsReady] = useState(false);
@@ -102,10 +113,9 @@ async function setup(scripts: UserScripts, config: { selectedNodeId?: string } =
   });
   return {
     saved: () => saved,
-    /** Opens a copy of the layout, which keeps the ids of the panel and the scripts. */
-    openCopy: (userNodes: UserScripts) => {
+    setLayout: (changed: LayoutChange) => {
       act(() => {
-        openLayout(userNodes);
+        setLayout(changed);
       });
     },
     setScripts: (changed: Partial<UserScripts>) => {
@@ -311,15 +321,19 @@ describe("UserScriptEditor", () => {
   });
 
   it("keeps the edits out of a copy of the layout", async () => {
-    const { saved, openCopy } = await setup(SCRIPTS);
+    const { saved, setLayout } = await setup(SCRIPTS);
     edit("faster");
-    const copy = { ...SCRIPTS, one: { name: "speed", sourceCode: "copy" } };
+    // It has the same ids of the panel and the scripts, and shows another script first
+    const copy = { two: SCRIPTS.two!, one: { name: "speed", sourceCode: "copy" } };
 
-    openCopy(copy);
-    expect(code()).toHaveValue("copy");
+    setLayout({ id: "copy", loading: true });
+    edit("typed while it loads");
+    setLayout({ id: "copy", userNodes: copy, externalEdit: true });
+    expect(code()).toHaveValue("battery code");
     fireEvent.click(scriptButton());
-    await pick("battery");
+    await pick("speed");
 
+    expect(code()).toHaveValue("copy");
     expect(saved()).toEqual(copy);
   });
 
@@ -335,6 +349,19 @@ describe("UserScriptEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));
 
     expect(code()).toHaveValue("faster");
+  });
+
+  it("drops the edits when the layout is reverted", async () => {
+    const { saved, setLayout } = await setup(SCRIPTS);
+    edit("faster");
+
+    const reverted = { ...SCRIPTS, one: { name: "speed", sourceCode: "reverted" } };
+    setLayout({ userNodes: reverted, externalEdit: true });
+    expect(code()).toHaveValue("reverted");
+    fireEvent.click(scriptButton());
+    await pick("battery");
+
+    expect(saved()).toEqual(reverted);
   });
 
   it("asks before it deletes a script, then opens another one", async () => {
