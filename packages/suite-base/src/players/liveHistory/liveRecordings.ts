@@ -6,7 +6,10 @@ import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore
 /** Folder in the origin private file system (browser storage) that holds live recordings. */
 const LIVE_RECORDINGS_DIR = "live-recordings";
 
-/** Web lock held while a recording is written, so moving and evicting skip it. */
+/**
+ * Web lock held while a recording is written, so moving and evicting skip it. Shared while it is
+ * only being finished (see finishLiveRecording), which doesn't make it active.
+ */
 export const liveRecordingLockName = (name: string): string => `lichtblick.live-recording:${name}`;
 
 /** A connection URL without user info, query or fragment, which may carry credentials. */
@@ -155,9 +158,12 @@ export async function writableRecordingFolder(): Promise<FileSystemDirectoryHand
   return permission === "granted" ? folder : undefined;
 }
 
+/** Whether a recording is being written or moved. Finishing one only takes a shared lock. */
 async function isLocked(name: string): Promise<boolean> {
   const { held = [] } = await navigator.locks.query();
-  return held.some((lock) => lock.name === liveRecordingLockName(name));
+  return held.some(
+    (lock) => lock.name === liveRecordingLockName(name) && lock.mode === "exclusive",
+  );
 }
 
 async function listDirectory(
@@ -294,6 +300,10 @@ export async function evictLiveRecordings(
         .catch((error: unknown) =>
           error instanceof DOMException && error.name === "NotFoundError" ? "gone" : "failed",
         );
+      if (result === "busy" && !(await isLocked(rec.name))) {
+        // Being finished, or just done with that: the next pass deletes it, not a newer one now
+        break;
+      }
       if (result === "removed" || result === "gone") {
         total -= rec.sizeBytes;
       }

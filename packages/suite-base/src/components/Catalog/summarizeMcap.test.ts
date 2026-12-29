@@ -136,28 +136,55 @@ describe("summarizeMcap", () => {
     expect(summary.end).toEqual({ sec: 7, nsec: 0 });
   });
 
-  it("reports files without a summary", async () => {
-    const file = await writeMcap([t0], { summary: false });
-    await expect(summarizeMcap(file, NOW_MS)).resolves.toEqual({
-      noSummary: true,
+  it("rebuilds the summary of a file that was written without one", async () => {
+    const file = await writeMcap([t0, t0 + SEC], { summary: false });
+    await expect(summarizeMcap(file, NOW_MS)).resolves.toMatchObject({
+      start: { sec: 1_780_000_000, nsec: 0 },
+      end: { sec: 1_780_000_001, nsec: 0 },
+      messages: 2,
+      topics: [
+        { name: "/a", schema: "pkg/Msg", messages: 1 },
+        { name: "/b", schema: "pkg/Msg", messages: 1 },
+      ],
     });
   });
 
+  it("reports a file without a summary that is too large to scan here", async () => {
+    const file = await writeMcap([t0], { summary: false });
+    Object.defineProperty(file, "size", { value: 65 * 1024 * 1024 });
+    await expect(summarizeMcap(file, NOW_MS)).resolves.toEqual({ noSummary: true });
+  });
+
   it("fails, instead of reporting no summary, when the decompressors can't load", async () => {
-    // Without a summary this file would be { noSummary: true }; a failed load must not hide behind that.
+    // A failed load must not pass for a file without a summary, which is cached.
     const file = await writeMcap([t0], { summary: false });
     vi.mocked(loadDecompressHandlers).mockRejectedValueOnce(new Error("chunk load failed"));
     await expect(summarizeMcap(file, NOW_MS)).rejects.toThrow("chunk load failed");
   });
 
-  it("reports a cut-off file as having no summary, not as an error", async () => {
+  it("lists a cut-off file by the messages it has, not as an error", async () => {
     const file = await writeMcap([1n * SEC]);
     const cutOff = new Blob([
       (await file.arrayBuffer()).slice(0, file.size - 40),
       new Uint8Array(8),
     ]);
-    await expect(summarizeMcap(cutOff, NOW_MS)).resolves.toEqual({ noSummary: true });
+    await expect(summarizeMcap(cutOff, NOW_MS)).resolves.toMatchObject({ messages: 1 });
+    const onlyMagic = file.slice(0, 12);
+    await expect(summarizeMcap(onlyMagic, NOW_MS)).resolves.toEqual({ noSummary: true });
     await expect(summarizeMcap(new Blob([new Uint8Array(200)]), NOW_MS)).rejects.toThrow();
+  });
+
+  it("fails, instead of reporting no summary, when the header can't be read right now", async () => {
+    const file = await writeMcap([t0], { summary: false });
+    const slice = file.slice.bind(file);
+    // Everything behind the magic and the header's length
+    file.slice = (start = 0, end = file.size) => {
+      if (end <= 17) {
+        return slice(start, end);
+      }
+      throw new DOMException("unreadable", "NotReadableError");
+    };
+    await expect(summarizeMcap(file, NOW_MS)).rejects.toThrow("unreadable");
   });
 
   it("makes a thumbnail from the middle frame of the first image topic", async () => {

@@ -76,6 +76,11 @@ export class McapRecoveryScanner {
   public complete = false;
   public chunkCount = 0;
   public corruptRecords = 0;
+  /**
+   * Chunks and message indexes longer than what is in them. That is allowed, but no writer does it:
+   * more likely the length is damaged, and the scan skipped the records it reached over.
+   */
+  public oversizedRecords = 0;
   public messageCount = 0n;
   /** Messages outside chunks; the in-memory index only covers chunked messages */
   public unchunkedMessageCount = 0;
@@ -259,6 +264,15 @@ export class McapRecoveryScanner {
           this.#addRecord(bytes, this.offset);
         } catch {
           this.corruptRecords++;
+        }
+        if (!recordLengthMatches(bytes)) {
+          this.oversizedRecords++;
+        }
+      } else if (opcode === Opcode.MESSAGE_INDEX) {
+        const length = recordEnd - this.offset;
+        const start = length < MESSAGE_INDEX_BASE_BYTES ? length : MESSAGE_INDEX_BASE_BYTES;
+        if (!recordLengthMatches(await this.#read(readable, size, this.offset, start))) {
+          this.oversizedRecords++;
         }
       }
       this.offset = recordEnd;
@@ -604,8 +618,75 @@ export class McapRecoveryScanner {
     });
   }
 
+  /**
+   * The bytes that finish `base` as a regular indexed file when they replace everything from
+   * `offset` on. Every complete record stays where it is. A last chunk that was cut off from its
+   * message indexes gets new ones; throws if an earlier chunk lacks some, since nothing can be
+   * inserted there.
+   */
+  public async toFileEnd(base: McapTypes.IReadable): Promise<Uint8Array> {
+    let rebuilt = new Uint8Array();
+    const chunkIndexes: McapTypes.ChunkIndex[] = [];
+    for (const [i, chunk] of this.#chunkIndexes.entries()) {
+      const indexAt = chunk.chunkStartOffset + chunk.chunkLength;
+      const stored = await this.#storedMessageIndexes(base, indexAt, chunk);
+      if ([...chunk.messageIndexOffsets.keys()].every((id) => stored.offsets.has(id))) {
+        chunkIndexes.push({
+          ...chunk,
+          messageIndexOffsets: stored.offsets,
+          messageIndexLength: stored.length,
+        });
+        continue;
+      }
+      if (i < this.#chunkIndexes.length - 1) {
+        throw new Error(`Chunk at offset ${chunk.chunkStartOffset} has no message indexes`);
+      }
+      const { messageIndexes: view } = await this.#rebuildChunk(base, chunk);
+      rebuilt = new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice();
+      const virtualAt = LIVE_INDEX_AT + BigInt(i) * INDEX_STRIDE;
+      chunkIndexes.push({
+        ...chunk,
+        messageIndexOffsets: new Map(
+          [...chunk.messageIndexOffsets].map(([id, at]) => [id, at - virtualAt + this.offset]),
+        ),
+      });
+    }
+    const summary = this.#buildSummary(this.offset + BigInt(rebuilt.byteLength), chunkIndexes);
+    const end = new Uint8Array(rebuilt.byteLength + summary.byteLength);
+    end.set(rebuilt);
+    end.set(summary, rebuilt.byteLength);
+    return end;
+  }
+
+  /** Where the message index records right behind `chunk` are, by channel; read all at once */
+  async #storedMessageIndexes(
+    base: McapTypes.IReadable,
+    start: bigint,
+    chunk: McapTypes.ChunkIndex,
+  ): Promise<{ offsets: Map<number, bigint>; length: bigint }> {
+    const available = this.offset - start;
+    const bytes = await base.read(
+      start,
+      chunk.messageIndexLength < available ? chunk.messageIndexLength : available,
+    );
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const offsets = new Map<number, bigint>();
+    let at = 0;
+    while (
+      at + Number(MESSAGE_INDEX_BASE_BYTES) <= bytes.byteLength &&
+      view.getUint8(at) === Opcode.MESSAGE_INDEX
+    ) {
+      offsets.set(view.getUint16(at + 9, true), start + BigInt(at));
+      at += Number(RECORD_PREFIX_LENGTH + view.getBigUint64(at + 1, true));
+    }
+    return { offsets, length: BigInt(at) };
+  }
+
   /** DataEnd, summary, footer and magic, to be placed at `at` */
-  #buildSummary(at: bigint): Uint8Array {
+  #buildSummary(
+    at: bigint,
+    chunkIndexes: readonly McapTypes.ChunkIndex[] = this.#chunkIndexes,
+  ): Uint8Array {
     const builder = new McapRecordBuilder();
     builder.writeDataEnd({ dataSectionCrc: 0 });
     const summaryStart = at + BigInt(builder.length);
@@ -615,7 +696,7 @@ export class McapRecoveryScanner {
     for (const channel of this.#channels.values()) {
       builder.writeChannel(channel);
     }
-    for (const chunkIndex of this.#chunkIndexes) {
+    for (const chunkIndex of chunkIndexes) {
       builder.writeChunkIndex(chunkIndex);
     }
     for (const attachmentIndex of this.#attachmentIndexes) {
@@ -672,6 +753,30 @@ export class McapRecoveryScanner {
     this.#readBuffer = { offset, bytes };
     return bytes.subarray(0, Number(length));
   }
+}
+
+/**
+ * Whether the length of a chunk or message index agrees with the length of the records inside it,
+ * as far as `bytes` (from the start of the record) goes. True for any other record.
+ */
+export function recordLengthMatches(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < Number(RECORD_PREFIX_LENGTH)) {
+    return true;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const end = 9n + view.getBigUint64(1, true);
+  if (bytes[0] === Opcode.MESSAGE_INDEX) {
+    const recordsAt = 15; // behind the channel id and the records' length
+    return recordsAt > bytes.byteLength || end === 15n + BigInt(view.getUint32(11, true));
+  }
+  if (bytes[0] !== Opcode.CHUNK || bytes.byteLength < 41) {
+    return true;
+  }
+  const recordsAt = 41 + view.getUint32(37, true) + 8; // behind the compression and their length
+  return (
+    recordsAt > bytes.byteLength ||
+    end === BigInt(recordsAt) + view.getBigUint64(recordsAt - 8, true)
+  );
 }
 
 /**

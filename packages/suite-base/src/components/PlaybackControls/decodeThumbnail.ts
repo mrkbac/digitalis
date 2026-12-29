@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { VideoPlayer } from "@digitalis/den/video";
 import { Immutable, MessageEvent } from "@digitalis/suite";
 import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 import { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
 import { isCompressedDepthFormat } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
-import {
-  decodeCompressedImageToBitmap,
-  prepareVideoFrame,
-} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage";
+import { decodeCompressedImageToBitmap } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage";
+import { decodeVideoKeyframe } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeVideoKeyframe";
 import {
   normalizeCompressedImage,
   normalizeCompressedVideo,
@@ -51,40 +48,10 @@ export async function decodeThumbnail(
     return await createImageBitmap(imageData, { resizeWidth });
   }
   if (VIDEO_SCHEMAS.has(schemaName)) {
-    return await decodeVideoKeyframe(message as PartialMessage<never>, resizeWidth);
+    return await decodeVideoKeyframe(
+      normalizeCompressedVideo(message as PartialMessage<never>),
+      resizeWidth,
+    );
   }
   return undefined;
-}
-
-/** Decodes a lone keyframe with a throwaway decoder; anything else yields no thumbnail. */
-async function decodeVideoKeyframe(
-  message: PartialMessage<never>,
-  resizeWidth: number,
-): Promise<ImageBitmap | undefined> {
-  const prepared = prepareVideoFrame(normalizeCompressedVideo(message));
-  if (prepared.type !== "key" || !prepared.decoderConfig || !VideoPlayer.IsSupported()) {
-    return undefined;
-  }
-  const player = new VideoPlayer();
-  try {
-    // No thumbnail where this browser can't decode the codec; the image panel says why
-    const ready = await player.init(prepared.decoderConfig).then(
-      () => true,
-      () => false,
-    );
-    if (!ready || !player.isInitialized()) {
-      return undefined;
-    }
-    const frame = await player.decode(prepared.data, 0, "key");
-    if (!frame) {
-      return undefined;
-    }
-    try {
-      return await createImageBitmap(frame, { resizeWidth });
-    } finally {
-      frame.close();
-    }
-  } finally {
-    player.close();
-  }
 }

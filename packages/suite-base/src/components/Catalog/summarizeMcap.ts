@@ -3,15 +3,9 @@
 
 import { fromNanoSec } from "@foxglove/rostime";
 
-import {
-  BlobReadable,
-  ChunkCache,
-  MCAP_MAGIC,
-  type McapIndexedReader,
-  openCachedMcapReader,
-} from "@digitalis/mcap-core";
 import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
+import { openRecording } from "./openRecording";
 import { Previews, renderPreviews } from "./preview";
 import { readCatalogEvents } from "./readCatalogEvents";
 import { sampleRecording } from "./sampleRecording";
@@ -29,23 +23,9 @@ export async function summarizeMcap(
   file: Blob,
   nowMs = Date.now(),
 ): Promise<CatalogSummary & { previews?: Previews }> {
-  let reader: McapIndexedReader;
-  // Outside the try: a handler chunk that fails to load must not mark the file as without summary.
-  const decompressHandlers = await loadDecompressHandlers();
-  try {
-    reader = await openCachedMcapReader({
-      readable: new BlobReadable(file),
-      decompressHandlers,
-      chunkCache: new ChunkCache(),
-    });
-  } catch (err: unknown) {
-    // An MCAP without a usable summary: written without one, or cut off (a live recording whose tab
-    // closed). It still opens: the player scans it from the start.
-    const head = new Uint8Array(await file.slice(0, MCAP_MAGIC.length).arrayBuffer());
-    if (MCAP_MAGIC.every((byte, i) => head[i] === byte)) {
-      return { noSummary: true };
-    }
-    throw err;
+  const reader = await openRecording(file, await loadDecompressHandlers());
+  if (!reader) {
+    return { noSummary: true };
   }
 
   const counts = reader.statistics?.channelMessageCounts;

@@ -4,9 +4,14 @@ import * as _ from "lodash-es";
 
 import { type McapIndexedReader, McapTypes } from "@digitalis/mcap-core";
 import { parseChannel } from "@digitalis/mcap-support";
-import { NavSatFixMsg } from "@digitalis/suite-base/panels/Map/types";
 
-import { CompressedFrame, isCompressedImageSchema, toFrame } from "./thumbnail";
+import {
+  CompressedFrame,
+  isPreviewSchema,
+  isVideoSchema,
+  toFrame,
+  toVideoFrame,
+} from "./thumbnail";
 import { isFixSchema, toPoint } from "./track";
 import { CatalogTrack } from "./types";
 
@@ -28,9 +33,12 @@ export function sampleCount(durationSec: number): number {
 }
 /**
  * Cameras sampled while indexing; each multiplies the image decoding. The busiest are taken, which
- * skips low rate copies such as throttled streams. Others are sampled when picked in the preview.
+ * skips low rate copies such as throttled streams, but image files come before video. Others are sampled when picked in the preview.
  */
 const MAX_IMAGE_TOPICS = 2;
+
+/** Video messages read from the start of a recording to find its first keyframe. */
+const MAX_KEYFRAME_SEARCH = 1000;
 
 export type SampledFrame = { logTime: bigint; frame: CompressedFrame };
 
@@ -91,28 +99,41 @@ export async function sampleRecording(
   const gpsChannels = all.filter((c) => isFixSchema(schemaName(c.schemaId)));
   const counts = reader.statistics?.channelMessageCounts;
   const busiest = new Map<string, number>();
-  for (const c of all.filter((ch) => isCompressedImageSchema(schemaName(ch.schemaId)))) {
+  const videoTopics = new Set<string>();
+  for (const c of all.filter((ch) => isPreviewSchema(schemaName(ch.schemaId)))) {
     busiest.set(c.topic, (busiest.get(c.topic) ?? 0) + Number(counts?.get(c.id) ?? 0n));
+    if (isVideoSchema(schemaName(c.schemaId))) {
+      videoTopics.add(c.topic);
+    }
   }
   const cameraTopics =
     imageTopics ??
-    _.orderBy([...busiest], [([, messages]) => messages, ([topic]) => topic], ["desc", "asc"])
+    // Images before video: every browser can show them
+    _.orderBy(
+      [...busiest],
+      [([topic]) => videoTopics.has(topic), ([, messages]) => messages, ([topic]) => topic],
+      ["asc", "desc", "asc"],
+    )
       .slice(0, MAX_IMAGE_TOPICS)
       .map(([topic]) => topic);
   const imageChannels = all.filter((c) => cameraTopics.includes(c.topic));
-  const channels = [...gpsChannels, ...imageChannels];
 
+  const deserializers = new Map<number, (data: ArrayBufferView) => unknown>();
+  const channels = [...gpsChannels, ...imageChannels].filter((c) => {
+    try {
+      const schema = reader.schemasById.get(c.schemaId);
+      const { deserialize } = parseChannel({ messageEncoding: c.messageEncoding, schema });
+      deserializers.set(c.id, deserialize);
+      return true;
+    } catch (err: unknown) {
+      if (imageTopics?.includes(c.topic) === true) {
+        throw err; // asked for
+      }
+      return false; // the other topics can still be shown
+    }
+  });
   const gpsTopics = new Set(gpsChannels.map((c) => c.topic));
   const topics = [...new Set(channels.map((c) => c.topic))];
-  const deserializers = new Map(
-    channels.map((c) => [
-      c.id,
-      parseChannel({
-        messageEncoding: c.messageEncoding,
-        schema: reader.schemasById.get(c.schemaId),
-      }).deserialize,
-    ]),
-  );
   const points = new Map<string, [number, number][]>([...gpsTopics].map((t) => [t, []]));
   const frames = new Map<string, SampledFrame[]>(cameraTopics.map((t) => [t, []]));
 
@@ -138,9 +159,12 @@ export async function sampleRecording(
       if (done.has(topic)) {
         continue;
       }
-      const decoded = deserializers.get(message.channelId)!(message.data);
+      const decoded = deserializers.get(message.channelId)?.(message.data);
+      if (decoded == undefined) {
+        continue; // another channel of a topic, in an encoding that can't be read
+      }
       if (gpsTopics.has(topic)) {
-        const point = toPoint(decoded as Partial<NavSatFixMsg>);
+        const point = toPoint(decoded);
         if (!point) {
           continue; // a later fix in this chunk may be valid
         }
@@ -150,14 +174,34 @@ export async function sampleRecording(
           track.push(point);
         }
       } else {
-        const frame = toFrame(decoded);
+        const frame = videoTopics.has(topic) ? toVideoFrame(decoded) : toFrame(decoded);
         if (!frame) {
-          continue;
+          continue; // a later message in this chunk may be one, e.g. a video's next keyframe
         }
         frames.get(topic)!.push({ logTime: message.logTime, frame });
       }
       done.add(topic);
       if (done.size === topics.length) {
+        break;
+      }
+    }
+  }
+
+  // Keyframes can be many chunks apart, so the sampled chunks may hold none: take the first one
+  for (const topic of cameraTopics) {
+    const topicFrames = frames.get(topic)!;
+    if (!videoTopics.has(topic) || topicFrames.length > 0) {
+      continue;
+    }
+    let messages = 0;
+    for await (const message of reader.readMessages({ topics: [topic] })) {
+      const decoded = deserializers.get(message.channelId)?.(message.data);
+      const frame = decoded == undefined ? undefined : toVideoFrame(decoded);
+      if (frame) {
+        topicFrames.push({ logTime: message.logTime, frame });
+        break;
+      }
+      if (++messages >= MAX_KEYFRAME_SEARCH) {
         break;
       }
     }
