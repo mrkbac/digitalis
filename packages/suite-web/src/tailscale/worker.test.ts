@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { setTimeout as sleep } from "node:timers/promises";
-import { gzipSync } from "node:zlib";
+import { zstdCompressSync } from "node:zlib";
 
 import { openProfile } from "./profile";
 import { attachStream } from "./stream";
@@ -117,6 +117,9 @@ describe("while the worker needs a page's secret", () => {
   });
 });
 
+/** A valid empty WebAssembly module, to exercise decompression and instantiation */
+const emptyModule = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0);
+
 function stubRuntime(name = "lichtblick-tailscale") {
   const scope = {
     name,
@@ -138,7 +141,8 @@ function stubRuntime(name = "lichtblick-tailscale") {
     }),
   );
   vi.stubGlobal("self", scope);
-  vi.stubGlobal("TAILSCALE_WASM_ASSET", "client.gz");
+  vi.stubGlobal("TAILSCALE_WASM_ASSET", "client.wasm.zst");
+  vi.stubGlobal("TAILSCALE_WASM_SIZE", emptyModule.length);
   vi.stubGlobal(
     "Go",
     class {
@@ -146,10 +150,11 @@ function stubRuntime(name = "lichtblick-tailscale") {
     },
   );
   vi.stubGlobal("newIPN", () => ({ run, status }));
-  // A valid empty WebAssembly module exercises decompression and instantiation.
-  vi.stubGlobal(
-    "fetch",
-    async () => new Response(gzipSync(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0))),
+  const realFetch = fetch;
+  vi.stubGlobal("fetch", async (url: string | URL) =>
+    String(url).endsWith("client.wasm.zst")
+      ? new Response(zstdCompressSync(emptyModule))
+      : await realFetch(url),
   );
   return { scope, run };
 }
