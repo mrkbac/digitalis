@@ -132,24 +132,4 @@
   .ui-TableSortLabel-asc {
     rotate: 180deg;
   }
-
-  .ui-TablePagination {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    min-height: 52px;
-    padding: 0 2px 0 24px;
-    overflow: auto;
-    color: var(--text-primary);
-  }
-
-  .ui-TablePagination-select {
-    flex-shrink: 0;
-    margin: 0 32px 0 8px;
-  }
-
-  .ui-TablePagination-actions {
-    flex-shrink: 0;
-    margin-left: 20px;
-  }
 }

@@ -105,6 +105,9 @@ export const openDialog = {
   topicCount_other: "{{count}} topics",
   pickAgain: "This browser can’t reopen {{title}} by itself. Choose it again to continue.",
   chooseFile: "Choose file",
+  sharedFileFailed:
+    "Could not open the shared file. The device may be out of storage, or the file did not arrive in full.",
+  unsupportedFile: "Digitalis can’t open {{name}}.",
   dismiss: "Dismiss",
   installTitle: "Install Digitalis as an app",
   installHint: "Its own window, works offline, and opens MCAP and bag files from your computer.",

@@ -2,19 +2,25 @@
 
 import * as _ from "lodash-es";
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 
 import { useLatest } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
+import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
 import {
   RecentSource,
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
-import { useLaunchAction } from "@digitalis/suite-base/util/launchAction";
+import { showToast } from "@digitalis/suite-base/ui/toast";
+import { readSharedFiles, useLaunchAction } from "@digitalis/suite-base/util/launchAction";
 import {
   canReadHandles,
   offerReopen,
   REOPEN_LAST_FILE_KEY,
 } from "@digitalis/suite-base/util/reopenFiles";
+
+const log = Logger.getLogger(__filename);
 
 function lastRecording(recents: readonly RecentSource[]): RecentSource | undefined {
   return _.maxBy(
@@ -24,12 +30,25 @@ function lastRecording(recents: readonly RecentSource[]): RecentSource | undefin
 }
 
 /**
- * Runs what a shortcut of the installed app's icon asks for. The Open screen shows in every case:
- * the source that is open stays until another one opens.
+ * Runs what a launch of the installed app asks for. The Open screen shows until a source opens;
+ * the one that is open stays until then.
  */
-export function useLaunchActions({ openConnection }: { openConnection: () => void }): void {
+export function useLaunchActions({
+  openConnection,
+  openFiles,
+}: {
+  openConnection: () => void;
+  openFiles: (files: File[], handles: FileSystemFileHandle[]) => Promise<void>;
+}): void {
+  const { t } = useTranslation("openDialog");
   const action = useLaunchAction((state) => state.action);
-  const { recentSources, recentsLoaded = false, selectRecent } = usePlayerSelection();
+  const {
+    getSelectionCount,
+    recentSources,
+    recentsLoaded = false,
+    selectRecent,
+  } = usePlayerSelection();
+  const openFilesRef = useLatest(openFiles);
   // The offer below can wait while extensions add the source that opens the file
   const selectRecentRef = useLatest(selectRecent);
   const { dataSource, openFile } = useWorkspaceActions().dialogActions;
@@ -71,6 +90,35 @@ export function useLaunchActions({ openConnection }: { openConnection: () => voi
       return;
     }
     dataSource.open("start");
+    if (action === "shared") {
+      const { shareId } = useLaunchAction.getState();
+      const selectionCount = getSelectionCount?.();
+      void (async () => {
+        try {
+          const handles = await readSharedFiles(shareId);
+          const files = await Promise.all(handles.map(async (handle) => await handle.getFile()));
+          // Any website can send a form to the address that receives shared files, so they must not
+          // install anything
+          const installable = files.find((file) =>
+            [AllowedFileExtensions.FOXE, AllowedFileExtensions.JSON].some((extension) =>
+              file.name.endsWith(extension),
+            ),
+          );
+          if (installable) {
+            showToast(t("unsupportedFile", { name: installable.name }), { variant: "error" });
+            return;
+          }
+          // The user may have opened something else while the files were read
+          if (getSelectionCount?.() === selectionCount) {
+            await openFilesRef.current(files, handles);
+          }
+        } catch (error) {
+          log.error("Failed to open the shared files", error);
+          showToast(t("sharedFileFailed"), { variant: "error" });
+        }
+      })();
+      return;
+    }
     // The browser shows its file picker only after a click or tap, which a launch into an open
     // window counts as and one that starts the app doesn't
     if (navigator.userActivation.isActive) {
@@ -78,5 +126,16 @@ export function useLaunchActions({ openConnection }: { openConnection: () => voi
         console.error(err);
       });
     }
-  }, [action, dataSource, openConnection, openFile, recentSources, recentsLoaded, selectRecentRef]);
+  }, [
+    action,
+    dataSource,
+    getSelectionCount,
+    openConnection,
+    openFile,
+    openFilesRef,
+    recentSources,
+    recentsLoaded,
+    selectRecentRef,
+    t,
+  ]);
 }

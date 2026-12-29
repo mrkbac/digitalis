@@ -3,7 +3,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
@@ -122,21 +122,51 @@ describe("useExtensionSettings", () => {
     expect(result.current.undebouncedFilterText).toBe("test");
   });
 
-  it("should group marketplace entries by namespace", async () => {
+  it("lists marketplace entries by name", async () => {
     const { result } = await setupHook();
 
-    expect(result.current.groupedMarketplaceData).toEqual([
-      {
-        namespace: "namespace2",
-        entries: [mockAvailableExtensions[1], mockAvailableExtensions[0]],
-      },
+    expect(result.current.availableEntries).toEqual([
+      mockAvailableExtensions[1],
+      mockAvailableExtensions[0],
     ]);
+  });
+
+  it("lists an installed marketplace extension once, with the installed version", async () => {
+    const installed = { ...mockInstalledExtensions[0]!, id: "5", namespace: "local" };
+    const inMarketplace = {
+      ...mockAvailableExtensions[0]!,
+      namespace: undefined,
+      version: "2.0.0",
+    };
+    (useExtensionCatalog as Mock).mockReturnValue([installed]);
+    (useExtensionMarketplace as Mock).mockReturnValue({
+      getAvailableExtensions: vi.fn().mockResolvedValue([inMarketplace]),
+    });
+    const { result } = await setupHook();
+
+    expect(result.current.availableEntries).toEqual([]);
+    expect(result.current.installedGroups).toEqual([
+      { namespace: "local", entries: [{ ...inMarketplace, namespace: "local", version: "1.0.0" }] },
+    ]);
+  });
+
+  it.each(["extension 2", "PUBLISHER 2", "description 2"])("finds %s", async (text) => {
+    const { result } = await setupHook();
+
+    act(() => {
+      result.current.setUndebouncedFilterText(text);
+    });
+
+    await waitFor(() => {
+      expect(result.current.availableEntries).toEqual([mockAvailableExtensions[0]]);
+    });
+    expect(result.current.installedGroups).toEqual([]);
   });
 
   it("should group installed entries by namespace", async () => {
     const { result } = await setupHook();
 
-    expect(result.current.namespacedData).toEqual([
+    expect(result.current.installedGroups).toEqual([
       {
         namespace: "namespace1",
         entries: expect.arrayContaining([

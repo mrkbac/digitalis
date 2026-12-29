@@ -9,7 +9,9 @@ import { writeTiff } from "@digitalis/suite-base/panels/Map/geotiff/testTiff";
 import { MeshUpAxis, ModelCache } from "./ModelCache";
 import { decodeTiffToPng } from "./decodeTiffToPng";
 
-vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));
+vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({
+  default: "https://example.com/draco_decoder.wasm",
+}));
 
 // Smallest valid glTF: one empty scene
 const EMPTY_GLTF = new TextEncoder().encode(
@@ -150,6 +152,65 @@ describe("model dependencies", () => {
       expect(revoke).toHaveBeenCalledWith(expect.stringMatching(/^blob:/));
     },
   );
+
+  it("loads the bundled Draco decoder for a compressed glTF", async () => {
+    // Given
+    const fetched: string[] = [];
+    vi.stubGlobal("fetch", async (request: Request) => {
+      fetched.push(request.url);
+      return new Response(new Uint8Array([1, 2, 3]));
+    });
+    const messages: { type: string; decoderConfig?: { wasmBinary?: ArrayBuffer } }[] = [];
+    // Stands in for the decoder, which only runs in a browser's worker
+    vi.stubGlobal(
+      "Worker",
+      class {
+        public onmessage?: (event: { data: unknown }) => void;
+        public postMessage(message: (typeof messages)[number] & { id?: number }) {
+          messages.push(message);
+          if (message.type === "decode") {
+            const position = { name: "position", array: TRIANGLE, itemSize: 3, stride: 3 };
+            const geometry = { attributes: [position] };
+            this.onmessage?.({ data: { type: "decode", id: message.id, geometry } });
+          }
+        }
+        public terminate() {}
+      },
+    );
+    const gltf = triangleGltf("compressed.bin");
+    const { cache } = cacheWithAssets({
+      "local-asset://folder/model.gltf": JSON.stringify({
+        ...gltf,
+        extensionsUsed: ["KHR_draco_mesh_compression"],
+        extensionsRequired: ["KHR_draco_mesh_compression"],
+        meshes: [
+          {
+            primitives: [
+              {
+                attributes: { POSITION: 0 },
+                extensions: {
+                  KHR_draco_mesh_compression: { bufferView: 0, attributes: { POSITION: 0 } },
+                },
+              },
+            ],
+          },
+        ],
+      })!,
+      "local-asset://folder/compressed.bin": new Uint8Array(TRIANGLE.byteLength),
+    });
+    const error = vi.fn();
+    // When
+    const model = await cache.load("local-asset://folder/model.gltf", {}, error);
+    // Then
+    expect(error).not.toHaveBeenCalled();
+    expect(fetched.filter((url) => !url.startsWith("blob:"))).toEqual([
+      expect.stringMatching(/\/draco_wasm_wrapper\.js$/),
+      "https://example.com/draco_decoder.wasm",
+    ]);
+    expect(messages[0]!.decoderConfig!.wasmBinary!.byteLength).toBe(3);
+    expect((model!.children[0] as THREE.Mesh).geometry.getAttribute("position").count).toBe(3);
+    cache.dispose();
+  });
 
   it("reports missing dependencies and retries a failed model", async () => {
     // Given

@@ -5,14 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ExtensionDetails } from "@digitalis/suite-base/components/ExtensionDetails";
+import { useExtensionOperations } from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionOperations";
 import useExtensionSettings from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionSettings";
 import { FocusedExtension } from "@digitalis/suite-base/components/ExtensionsSettings/types";
 import SearchBar from "@digitalis/suite-base/components/SearchBar/SearchBar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { Alert, AlertTitle, Button, Typography } from "@digitalis/suite-base/ui";
 
 import ExtensionList from "./components/ExtensionList/ExtensionList";
@@ -25,6 +27,9 @@ export default function ExtensionsSettings(): React.ReactElement {
   const { directoryLoader, directoryError, directoryBusy, updateDirectories } =
     useDirectoryExtensions();
 
+  const operations = useExtensionOperations();
+  const buttonSize = useNarrowWindow() ? "large" : "small";
+
   const [focusedExtension, setFocusedExtension] = useState<FocusedExtension | undefined>();
 
   const {
@@ -32,8 +37,8 @@ export default function ExtensionsSettings(): React.ReactElement {
     marketplaceEntries,
     refreshMarketplaceEntries,
     undebouncedFilterText,
-    namespacedData,
-    groupedMarketplaceData,
+    installedGroups,
+    availableEntries,
     debouncedFilterText,
   } = useExtensionSettings();
 
@@ -41,12 +46,7 @@ export default function ExtensionsSettings(): React.ReactElement {
     setUndebouncedFilterText("");
   };
 
-  const selectFocusedExtension = useCallback(
-    (newFocusedExtension: FocusedExtension) => {
-      setFocusedExtension(newFocusedExtension);
-    },
-    [setFocusedExtension],
-  );
+  const isEmpty = installedGroups.length === 0 && availableEntries.length === 0;
 
   if (focusedExtension != undefined) {
     return (
@@ -63,37 +63,51 @@ export default function ExtensionsSettings(): React.ReactElement {
   return (
     <Stack gap={1}>
       <ProxyExtensionStatus />
-      <Stack paddingX={2}>
-        <Typography component="div" variant="overline" color="textSecondary">
-          {t("digitalisExtensions")}
-        </Typography>
-      </Stack>
-      {directoryLoader && (
-        <Stack gap={1} paddingX={2}>
-          <Stack direction="row" gap={1}>
-            <Button
-              disabled={directoryBusy}
-              onClick={async () => {
-                await updateDirectories("select");
-              }}
-            >
-              {t("loadExtensionFolder")}
-            </Button>
-            <Button
-              disabled={directoryBusy}
-              onClick={async () => {
-                await updateDirectories("reload");
-              }}
-            >
-              {t("reloadDiskExtensions")}
-            </Button>
-          </Stack>
-          <Typography variant="body2" color="textSecondary">
-            {t("extensionFolderHelp")}
+      <Stack gap={1} paddingX={2}>
+        <Stack
+          direction="row"
+          flexWrap="wrap"
+          alignItems="center"
+          justifyContent="space-between"
+          gap={1}
+        >
+          <Typography component="h2" variant="h4">
+            {t("digitalisExtensions")}
           </Typography>
-          {directoryError && <Alert severity="error">{directoryError}</Alert>}
+          {directoryLoader && (
+            <Stack direction="row" gap={1}>
+              {(directoryLoader.directoryCount ?? 0) > 0 && (
+                <Button
+                  size={buttonSize}
+                  className={classes.folderButton}
+                  disabled={directoryBusy}
+                  onClick={async () => {
+                    await updateDirectories("reload");
+                  }}
+                >
+                  {t("reloadExtensionFolders")}
+                </Button>
+              )}
+              <Button
+                size={buttonSize}
+                className={classes.folderButton}
+                variant="outlined"
+                disabled={directoryBusy}
+                title={t("extensionFolderHelp")}
+                onClick={async () => {
+                  await updateDirectories("select");
+                }}
+              >
+                {t("loadExtensionFolder")}
+              </Button>
+            </Stack>
+          )}
         </Stack>
-      )}
+        <Typography variant="body2" color="textSecondary">
+          {t("digitalisExtensionsHelp")}
+        </Typography>
+        {directoryError && <Alert severity="error">{directoryError}</Alert>}
+      </Stack>
       {marketplaceEntries.error && (
         <Alert
           severity="error"
@@ -110,7 +124,6 @@ export default function ExtensionsSettings(): React.ReactElement {
       <div className={classes.searchBarDiv}>
         <SearchBar
           data-testid="SearchBarComponent"
-          className={classes.searchBarPadding}
           id="extension-filter"
           placeholder={t("searchExtensions")}
           onChange={(event) => {
@@ -121,24 +134,30 @@ export default function ExtensionsSettings(): React.ReactElement {
           onClear={onClear}
         />
       </div>
-      {namespacedData.map(({ namespace, entries }) => (
+      {installedGroups.map(({ namespace, entries }) => (
         <ExtensionList
           key={namespace}
-          filterText={debouncedFilterText}
+          title={namespace === "org" ? t("fromOrganization") : t("installed")}
           entries={entries}
-          namespace={namespace}
-          selectExtension={selectFocusedExtension}
+          installed
+          operations={operations}
+          selectExtension={setFocusedExtension}
         />
       ))}
-      {groupedMarketplaceData.map(({ namespace, entries }) => (
+      {availableEntries.length > 0 && (
         <ExtensionList
-          key={namespace}
-          filterText={debouncedFilterText}
-          entries={entries}
-          namespace={namespace}
-          selectExtension={selectFocusedExtension}
+          title={t("available")}
+          entries={availableEntries}
+          installed={false}
+          operations={operations}
+          selectExtension={setFocusedExtension}
         />
-      ))}
+      )}
+      {isEmpty && (debouncedFilterText !== "" || marketplaceEntries.value != undefined) && (
+        <Typography variant="body2" color="textSecondary" className={classes.empty}>
+          {debouncedFilterText !== "" ? t("noExtensionsFound") : t("noExtensionsAvailable")}
+        </Typography>
+      )}
     </Stack>
   );
 }

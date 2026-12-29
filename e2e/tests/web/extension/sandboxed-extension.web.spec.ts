@@ -91,7 +91,9 @@ test("runs an extension's contributions in its sandbox", { tag: "@smoke" }, asyn
   await page.getByTestId("AppMenuButton").click();
   await page.getByRole("menuitem", { name: "Extensions…", exact: true }).click();
   await page.getByRole("button", { name: "Load extension folder" }).click();
-  await expect(page.getByRole("cell", { name: "Sandbox", exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId("extension-list-entry").getByText("Sandbox", { exact: true }),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
 
   // When

@@ -43,16 +43,24 @@ describe("useLaunchActions", () => {
   const dataSource = { open: vi.fn(), close: vi.fn() };
   const openFile = { open: vi.fn(async () => {}) };
   const openConnection = vi.fn();
+  const openFiles = vi.fn(async () => {});
   const selectRecent = vi.fn();
+  let selectionCount = 0;
+  const getSelectionCount = () => selectionCount;
   const setRecents = (recentSources: RecentSource[], { recentsLoaded = true } = {}) => {
-    (usePlayerSelection as Mock).mockReturnValue({ recentSources, recentsLoaded, selectRecent });
+    (usePlayerSelection as Mock).mockReturnValue({
+      getSelectionCount,
+      recentSources,
+      recentsLoaded,
+      selectRecent,
+    });
   };
   const setActivation = ({ isActive }: { isActive: boolean }) => {
     vi.stubGlobal("navigator", Object.assign(navigator, { userActivation: { isActive } }));
   };
   const launch = async (action: LaunchAction) => {
     const hook = renderHook(() => {
-      useLaunchActions({ openConnection });
+      useLaunchActions({ openConnection, openFiles });
     });
     await act(async () => {
       useLaunchAction.setState({ action });
@@ -80,6 +88,51 @@ describe("useLaunchActions", () => {
     await launch("file");
     expect(dataSource.open).toHaveBeenCalledWith("start");
     expect(openFile.open).toHaveBeenCalledTimes(isActive ? 1 : 0);
+  });
+
+  const share = async (names: string[], onRead = () => {}) => {
+    const files = names.map((name) => new File([], name));
+    const handles = files.map((file) => ({
+      kind: "file",
+      name: file.name,
+      getFile: async () => {
+        onRead();
+        return file;
+      },
+    }));
+    const getDirectoryHandle = vi.fn(async () => ({
+      async *values() {
+        yield* handles;
+      },
+    }));
+    const shares = { getDirectoryHandle };
+    vi.stubGlobal(
+      "navigator",
+      Object.assign(navigator, {
+        storage: { getDirectory: async () => ({ getDirectoryHandle: async () => shares }) },
+      }),
+    );
+    useLaunchAction.setState({ shareId: "7" });
+    await launch("shared");
+    expect(getDirectoryHandle).toHaveBeenCalledWith("7");
+    return { files, handles };
+  };
+
+  it("opens the files shared to the app", async () => {
+    const { files, handles } = await share(["example.mcap"]);
+    expect(openFiles).toHaveBeenCalledWith(files, handles);
+  });
+
+  it("keeps what the user opened while the shared files were read", async () => {
+    await share(["example.mcap"], () => {
+      selectionCount++;
+    });
+    expect(openFiles).not.toHaveBeenCalled();
+  });
+
+  it.each(["extension.foxe", "layout.json"])("doesn't install a shared %s", async (name) => {
+    await share(["example.mcap", name]);
+    expect(openFiles).not.toHaveBeenCalled();
   });
 
   it("opens the recording opened last, not a live connection or a pinned older one", async () => {
