@@ -7,6 +7,7 @@
 import { t } from "i18next";
 
 import type { SettingsTreeNodeAction, Topic } from "@digitalis/suite";
+import type { threeDee } from "@digitalis/suite-base/i18n/en";
 import type {
   DocumentedFields,
   DocumentedNode,
@@ -398,10 +399,15 @@ export const DEFAULT_AXIS_SCALE = 1;
 export const DEFAULT_LINE_WIDTH_PX = 1.5;
 export const DEFAULT_LINE_COLOR_STR = "#8a919e";
 
-export function rotationConventionHelp(convention: RotationConvention): string {
+type Translate = (key: `threeDee:${keyof typeof threeDee}`) => string;
+
+export function rotationConventionHelp(
+  convention: RotationConvention,
+  translate: Translate = t,
+): string {
   return convention === "extrinsic"
-    ? t("threeDee:rotationConventionHelpExtrinsic")
-    : t("threeDee:rotationConventionHelpIntrinsic");
+    ? translate("threeDee:rotationConventionHelpExtrinsic")
+    : translate("threeDee:rotationConventionHelpIntrinsic");
 }
 
 /**
@@ -579,23 +585,25 @@ export function frameFields(
   values: FrameFieldValues,
   config: Pick<RendererConfig, "scene">,
   step: { meters: number; degrees: number } | undefined,
+  /** Frames share their labels: pass a memoized one for many of them */
+  translate: Translate = t,
 ): DocumentedFields {
   const { parentOptions } = values;
   const parentSelect: DocumentedFields | undefined = parentOptions && {
     parent: {
-      label: t("threeDee:parent"),
-      help: t("threeDee:attachParentHelp"),
+      label: translate("threeDee:parent"),
+      help: translate("threeDee:attachParentHelp"),
       input: "select",
       value: values.parentFrameId ?? "",
-      options: [{ label: t("threeDee:attachParentNone"), value: "" }, ...parentOptions],
+      options: [{ label: translate("threeDee:attachParentNone"), value: "" }, ...parentOptions],
     },
   };
   if (values.parentFrameId == undefined) {
     return (
       parentSelect ?? {
         parent: {
-          label: t("threeDee:parent"),
-          help: t("threeDee:parentHelp"),
+          label: translate("threeDee:parent"),
+          help: translate("threeDee:parentHelp"),
           input: "string",
           readonly: true,
           value: "<root>",
@@ -607,27 +615,28 @@ export function frameFields(
     parentSelect != undefined || (config.scene.transforms?.editable ?? DEFAULT_EDITABLE);
   const rotationHelp = rotationConventionHelp(
     config.scene.transforms?.rotationConvention ?? DEFAULT_ROTATION_CONVENTION,
+    translate,
   );
   const { adjusted } = values;
 
   const fields: DocumentedFields = parentSelect ?? {
     parent: {
-      label: t("threeDee:parent"),
-      help: t("threeDee:parentHelp"),
+      label: translate("threeDee:parent"),
+      help: translate("threeDee:parentHelp"),
       input: "string",
       readonly: true,
       value: values.parentFrameId,
     },
     age: {
-      label: t("threeDee:age"),
-      help: t("threeDee:ageHelp"),
+      label: translate("threeDee:age"),
+      help: translate("threeDee:ageHelp"),
       input: "string",
       readonly: true,
       value: values.age,
     },
     historySize: {
-      label: t("threeDee:historySize"),
-      help: t("threeDee:historySizeHelp"),
+      label: translate("threeDee:historySize"),
+      help: translate("threeDee:historySizeHelp"),
       input: "string",
       readonly: true,
       value: String(values.historySize),
@@ -636,8 +645,8 @@ export function frameFields(
 
   if (adjusted) {
     fields.xyz = {
-      label: t("threeDee:recordedTranslation"),
-      help: t("threeDee:recordedTranslationHelp"),
+      label: translate("threeDee:recordedTranslation"),
+      help: translate("threeDee:recordedTranslationHelp"),
       input: "vec3",
       precision: PRECISION_DISTANCE,
       labels: ["X", "Y", "Z"],
@@ -645,7 +654,7 @@ export function frameFields(
       value: adjusted.recordedXyz,
     };
     fields.rpy = {
-      label: t("threeDee:recordedRotation"),
+      label: translate("threeDee:recordedRotation"),
       help: rotationHelp,
       input: "vec3",
       precision: PRECISION_ADJUST_DEGREES,
@@ -654,8 +663,8 @@ export function frameFields(
       value: adjusted.recordedRpy,
     };
     fields.xyzOffset = {
-      label: t("threeDee:translationOffset"),
-      help: t("threeDee:translationOffsetHelp"),
+      label: translate("threeDee:translationOffset"),
+      help: translate("threeDee:translationOffsetHelp"),
       input: "vec3",
       precision: PRECISION_DISTANCE,
       step: step?.meters,
@@ -664,8 +673,8 @@ export function frameFields(
       value: adjusted.offsetXyz,
     };
     fields.rpyCoefficient = {
-      label: t("threeDee:rotationOffset"),
-      help: `${t("threeDee:rotationOffsetHelp")} ${rotationHelp}`,
+      label: translate("threeDee:rotationOffset"),
+      help: `${translate("threeDee:rotationOffsetHelp")} ${rotationHelp}`,
       input: "vec3",
       precision: PRECISION_ADJUST_DEGREES,
       step: step?.degrees,
@@ -678,8 +687,8 @@ export function frameFields(
   }
 
   fields.resultXyz = {
-    label: adjusted ? t("threeDee:resultTranslation") : t("threeDee:translation"),
-    help: editable ? t("threeDee:resultHelp") : t("threeDee:translationHelp"),
+    label: adjusted ? translate("threeDee:resultTranslation") : translate("threeDee:translation"),
+    help: editable ? translate("threeDee:resultHelp") : translate("threeDee:translationHelp"),
     input: "vec3",
     precision: PRECISION_DISTANCE,
     step: step?.meters,
@@ -688,8 +697,8 @@ export function frameFields(
     value: values.resultXyz,
   };
   fields.resultRpy = {
-    label: adjusted ? t("threeDee:resultRotation") : t("threeDee:rotation"),
-    help: editable ? `${t("threeDee:resultHelp")} ${rotationHelp}` : rotationHelp,
+    label: adjusted ? translate("threeDee:resultRotation") : translate("threeDee:rotation"),
+    help: editable ? `${translate("threeDee:resultHelp")} ${rotationHelp}` : rotationHelp,
     input: "vec3",
     precision: PRECISION_ADJUST_DEGREES,
     step: step?.degrees,
