@@ -602,7 +602,7 @@
     {
       // Colors here are data, not style: defaults of settings, color scales and the logo.
       "files": [
-        "packages/suite-base/src/components/LichtblickLogo.tsx",
+        "packages/suite-base/src/components/logoMark.ts",
         "packages/suite-base/src/panels/*/constants.ts",
         "packages/suite-base/src/panels/*/docs.ts",
         "packages/suite-base/src/panels/ThreeDeeRender/renderables/Images/ImageRenderable.ts",

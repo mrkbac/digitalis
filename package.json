@@ -47,6 +47,7 @@
     "test:e2e:web:smoke": "playwright test --config=e2e/tests/web/playwright.config.ts --project=web-chromium --grep @smoke",
     "test:e2e:summary": "node e2e/ci-helpers/generate-test-summary.ts",
     "perf:budget": "node --expose-gc ci/perf-budget.ts",
+    "logo-images": "node ci/logo-images.ts",
     "panel-thumbnails": "node ci/panel-thumbnails.ts",
     "typecheck": "tsrs --build --builders 1 . benchmark benchmark/src e2e vscode-extension packages/*/tsconfig.json"
   },

@@ -10,32 +10,37 @@ import { useId } from "react";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { SvgIcon, SvgIconProps } from "@digitalis/theme";
 
-/** Sample columns separated by a plotted signal. */
+import { LOGO_MARK } from "./logoMark";
+
 export function TraceMark(): React.JSX.Element {
   const maskId = useId();
+  const { color, viewBox, shape, signal, gaps } = LOGO_MARK;
   return (
     <>
       <defs>
-        <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="80" height="80">
-          <rect width="80" height="80" fill="white" />
-          <path
-            d="M3 52H18L29 38L39 44L54 21L64 30H80"
-            fill="none"
-            stroke="black"
-            strokeWidth="5.5"
-            strokeLinejoin="round"
-          />
-          <path d="M23 4V77M39 4V77M55 4V77" stroke="black" strokeWidth="3.2" />
+        <mask
+          id={maskId}
+          maskUnits="userSpaceOnUse"
+          x="0"
+          y="0"
+          width={viewBox}
+          height={viewBox}
+          stroke="black"
+          fill="none"
+        >
+          <rect width={viewBox} height={viewBox} fill="white" stroke="none" />
+          <path {...signal} strokeLinejoin="round" />
+          <path {...gaps} />
         </mask>
       </defs>
-      <path fill="#F57E29" d="M9 7H42A33 33 0 0 1 42 73H9Z" mask={`url(#${maskId})`} />
+      <path fill={color} d={shape} mask={`url(#${maskId})`} />
     </>
   );
 }
 
 export function LichtblickLogo(props: SvgIconProps): React.JSX.Element {
   return (
-    <SvgIcon viewBox="0 0 80 80" {...props}>
+    <SvgIcon viewBox={`0 0 ${LOGO_MARK.viewBox} ${LOGO_MARK.viewBox}`} {...props}>
       <title>{APP_CONFIG.productName}</title>
       <TraceMark />
     </SvgIcon>

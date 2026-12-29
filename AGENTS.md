@@ -138,6 +138,8 @@ CodeRabbit does about one review per hour across all PRs, so only risky PRs get 
 
 This repo is public. Nothing public (PRs, issues, comments, commit messages, code, tests, fixtures, images/screenshots/thumbnails) may contain company or customer names, machine names, recording/file names, topic names or topic structures, message values or schemas from real data, internal hostnames, IP addresses, URLs, or internal tooling details. Use generic placeholders (`ws://localhost:8765`, `example.mcap`). Scan the diff and PR text before pushing or opening a PR.
 
+The logo's shape lives only in `packages/suite-base/src/components/logoMark.ts`. `ci/logo-images.ts` (`pnpm logo-images`) draws every image file of it, plus the file and shortcut icons, into `packages/suite-web/public`: change those two, never an image.
+
 Panel thumbnails (`thumbnail.svg`, 280x200) are drawn by `ci/panel-thumbnails.ts` (`pnpm panel-thumbnails`), which holds the shared design language: black background, text drawn as gray/colored bars, no readable topics or values, never a screenshot of real data. Add new panels there instead of hand-making an image.
 
 ## Reference Docs
