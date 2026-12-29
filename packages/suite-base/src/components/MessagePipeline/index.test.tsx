@@ -675,7 +675,7 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         await vi.waitFor(() => {
           expect(player.wasReloadRequested).toBeDefined();
         });
-        return player.wasReloadRequested as boolean | undefined;
+        return player.wasReloadRequested;
       };
 
       // A new panel leaves the others alone, also when it goes
