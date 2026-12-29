@@ -123,6 +123,8 @@ test(
     const row = sidebar.getByTestId("topic-row").filter({ hasText: "/camera/front/image" });
     const panels = page.getByTestId(/^panel-mouseenter-container/);
     await expect(sidebar.locator('[data-topic-stat="count"]', { hasText: "200" })).toBeVisible();
+    // The panels that fit the recording have to be there first, or they add to the count below
+    await expect(panels).not.toHaveCount(0);
     const before = await panels.count();
     await row.dblclick({ position: { x: 5, y: 5 } });
     await expect(panels).toHaveCount(before + 1);
