@@ -46,6 +46,10 @@
 }
 
 .options {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px;
   max-width: calc(100vw - 16px);
   overflow-x: auto;
 }
@@ -70,13 +74,15 @@
 
 /* Name on top, start · duration · size below. */
 .stackedRow {
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 72px minmax(0, 1fr);
   gap: 12px;
-  padding: 0px;
+}
 
-  &.bodyRow {
-    height: 68px;
-  }
+/* A phone's list has the page to itself: larger rows and previews. */
+.bodyRow.phoneRow {
+  grid-template-columns: 96px minmax(0, 1fr);
+  height: 68px;
+  padding: 0px;
 
   & > :first-child,
   & > :first-child > * {

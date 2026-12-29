@@ -53,6 +53,7 @@ export function LiveRecordingsList({
 }: Props): React.JSX.Element {
   const { t } = useTranslation("liveRecordings");
   const narrow = useNarrowWindow();
+  const folder = useStore(recordingFolderState, (state) => state.folder);
   const diskMiB = useStore(liveHistorySettings, (state) => state.diskMiB);
   const [localQuery, setLocalQuery] = useState("");
   const query = queryProp ?? localQuery;
@@ -60,6 +61,15 @@ export function LiveRecordingsList({
   const [error, setError] = useState<string>();
   const liveCatalog = useLiveCatalog(t("title"));
   const { rescan, recordingOf } = liveCatalog;
+
+  // In a narrow window its buttons, which read it too, may not show
+  useEffect(() => {
+    if (supportsRecordingFolder()) {
+      void refreshRecordingFolder().catch((err: unknown) => {
+        setError(String(err));
+      });
+    }
+  }, []);
 
   // The folder changed here or in Settings: recordings moved, or the folder's ones (dis)appear.
   useEffect(
@@ -174,11 +184,14 @@ export function LiveRecordingsList({
         })
       : undefined;
   const folderButtons = supportsRecordingFolder() && <RecordingFolderButtons onError={setError} />;
+  // Its recordings are missing from the list until then, so say so beside it
+  const needsAccess = folder != undefined && folder.permission !== "granted";
+  const showsFolder = !narrow || needsAccess;
 
   return (
     <Stack gap={0.5} flex={1} style={{ minHeight: 0 }}>
       {/* A narrow window has the storage and the folder in the catalog's own line */}
-      {(!narrow || status != undefined) && (
+      {(showsFolder || status != undefined) && (
         <Stack direction="row" alignItems="center" gap={1}>
           <Typography variant="caption" color="textSecondary" style={{ flex: "auto" }}>
             {status}
@@ -192,7 +205,7 @@ export function LiveRecordingsList({
               {budget}
             </Typography>
           )}
-          {!narrow && folderButtons}
+          {showsFolder && folderButtons}
         </Stack>
       )}
       {error != undefined && (
@@ -219,7 +232,7 @@ export function LiveRecordingsList({
         lastOpenedByName={lastOpenedByName}
         onQueryChange={onQueryChange}
         info={budget}
-        extraOptions={folderButtons}
+        extraOptions={showsFolder ? undefined : folderButtons}
       />
     </Stack>
   );

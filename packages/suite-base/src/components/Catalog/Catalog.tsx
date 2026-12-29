@@ -71,7 +71,7 @@ import { CatalogBackend, CatalogRecording } from "./types";
 const CatalogMap = lazy(async () => await import("./CatalogMap"));
 
 const ROW_HEIGHT = 52;
-const STACKED_ROW_HEIGHT = 68;
+const PHONE_ROW_HEIGHT = 68;
 const NARROW_LIST_WIDTH = 900;
 // Below this width (a phone) even the compact columns leave no room for names: rows stack instead.
 const STACKED_LIST_WIDTH = 640;
@@ -213,6 +213,9 @@ export default function Catalog({
     [folder, selected],
   );
   const narrowWindow = useNarrowWindow();
+  if (!narrowWindow && optionsAnchor != undefined) {
+    setOptionsAnchor(undefined);
+  }
   // Below this width the full set of columns squeezes names to nothing.
   const [narrow, setNarrow] = useState(narrowWindow);
   const [stacked, setStacked] = useState(narrowWindow);
@@ -250,7 +253,9 @@ export default function Catalog({
   }
   const topicTerm = /(?:^|\s)topic:(\S+)/i.exec(query)?.[1];
 
-  const rowHeight = stacked && section !== "timeline" ? STACKED_ROW_HEIGHT : ROW_HEIGHT;
+  // Elsewhere, rows keep their height as selecting one stacks them: they'd move under the pointer
+  const phoneRows = stacked && narrowWindow;
+  const rowHeight = phoneRows && section !== "timeline" ? PHONE_ROW_HEIGHT : ROW_HEIGHT;
   const virtualizer = useVirtualizer({
     count: timelineRows.length,
     getScrollElement: () => scrollRef.current,
@@ -493,6 +498,7 @@ export default function Catalog({
                 size="small"
                 color="inherit"
                 aria-haspopup="dialog"
+                aria-expanded={optionsAnchor != undefined}
                 onClick={(event) => {
                   setOptionsAnchor(event.currentTarget);
                 }}
@@ -524,7 +530,7 @@ export default function Catalog({
               anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
               transformOrigin={{ vertical: "top", horizontal: "right" }}
             >
-              <Stack gap={2} padding={1.5} className={classes.options}>
+              <div role="dialog" aria-label={t("viewOptions")} className={classes.options}>
                 {viewSwitch}
                 {sectionSwitch}
                 <div className={classes.stackedSort} role="group" aria-label={t("sortBy")}>
@@ -547,7 +553,7 @@ export default function Catalog({
                   </Button>
                   {extraOptions}
                 </Stack>
-              </Stack>
+              </div>
             </Popover>
           </>
         )
@@ -692,7 +698,7 @@ export default function Catalog({
                   </Stack>
                 )}
               </div>
-            ) : stacked && narrowWindow ? undefined : stacked ? (
+            ) : phoneRows ? undefined : stacked ? (
               <div className={cx(classes.row, classes.headRow, classes.stackedRow)}>
                 <span />
                 <div className={classes.stackedSort}>
@@ -779,10 +785,11 @@ export default function Catalog({
                   const start = wallStart(r);
                   const [title, below] =
                     stacked && start
-                      ? isLive(r)
+                      ? phoneRows && isLive(r)
                         ? [formatShort(start, timeZone), titleOf(r)]
-                        : [r.name, formatShort(start, timeZone)]
+                        : [titleOf(r), formatShort(start, timeZone)]
                       : [titleOf(r)];
+                  const length = lengthCaption(r);
                   const duration =
                     r.start && r.end ? formatDurationCompact(subtract(r.end, r.start)) : "–";
                   const size = r.size != undefined ? formatByteSize(r.size) : "–";
@@ -794,6 +801,7 @@ export default function Catalog({
                         classes.bodyRow,
                         compact && classes.compactRow,
                         stacked && classes.stackedRow,
+                        phoneRows && classes.phoneRow,
                         r.id === selectedId && classes.selectedRow,
                       )}
                       style={{ transform: `translateY(${item.start}px)` }}
@@ -834,8 +842,8 @@ export default function Catalog({
                           >
                             <span>{below}</span>
                             <span>
-                              {below != undefined && " · "}
-                              {lengthCaption(r)}
+                              {below != undefined && length !== "" && " · "}
+                              {length}
                             </span>
                           </Typography>
                         ) : (

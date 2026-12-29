@@ -189,10 +189,10 @@ function filterPredicate(
       }
       // `until:2026-11-27` keeps recordings from any instant of that day
       return key === "since"
-        ? (r) => r.end != undefined && toSec(r.end) * 1000 >= period.start
+        ? (r) => (endMs(r) ?? -Infinity) >= period.start
         : period.endInclusive
-          ? (r) => r.start != undefined && toSec(r.start) * 1000 <= period.end
-          : (r) => r.start != undefined && toSec(r.start) * 1000 < period.end;
+          ? (r) => (startMs(r) ?? Infinity) <= period.end
+          : (r) => (startMs(r) ?? Infinity) < period.end;
     }
     case "duration": {
       const sec = parseAmount(value, DURATION_UNITS);
@@ -244,16 +244,25 @@ export function wallStart(r: CatalogRecording): Time | undefined {
   return r.start && isAbsoluteTime(r.start) ? r.start : r.recordedAt;
 }
 
+function startMs(r: CatalogRecording): number | undefined {
+  const start = wallStart(r) ?? r.start;
+  return start && toSec(start) * 1000;
+}
+
+function endMs(r: CatalogRecording): number | undefined {
+  const start = wallStart(r);
+  return start === r.start || start == undefined
+    ? r.end && toSec(r.end) * 1000
+    : toSec(start) * 1000 + (durationSec(r) ?? 0) * 1000;
+}
+
 export type SortKey = "name" | "start" | "duration" | "size" | "messages" | "topics";
 export type CatalogSort = { key: SortKey; desc: boolean };
 export const DEFAULT_CATALOG_SORT: CatalogSort = { key: "start", desc: true };
 
 const SORT_VALUES: Record<SortKey, (r: CatalogRecording) => string | number | undefined> = {
   name: (r) => r.name.toLowerCase(),
-  start: (r) => {
-    const start = wallStart(r) ?? r.start;
-    return start ? toSec(start) : undefined;
-  },
+  start: startMs,
   duration: durationSec,
   size: (r) => r.size,
   messages: (r) => r.messages,

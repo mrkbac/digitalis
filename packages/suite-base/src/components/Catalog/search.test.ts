@@ -206,7 +206,7 @@ describe("filterRecordings", () => {
   });
 });
 
-it("sorts a live recording with sim time by when it was made", () => {
+it("sorts and finds a live recording with sim time by when it was made", () => {
   const simulated: CatalogRecording = {
     id: "sim",
     name: "robot-1.local:8765",
@@ -219,4 +219,8 @@ it("sorts a live recording with sim time by when it was made", () => {
     desc: false,
   });
   expect(sorted.map((r) => r.id)).toEqual(["a", "sim", "b"]);
+  const found = (query: string) => filterRecordings([simulated], query, "UTC").map((r) => r.id);
+  expect(found("since:2026-10-10")).toEqual(["sim"]);
+  expect(found("since:2026-10-11")).toEqual([]);
+  expect(found("until:2026-10-09")).toEqual([]);
 });
