@@ -411,6 +411,8 @@ export type TopicStats = {
   // Timestamp of the last observed message on this topic. Only set for static data sources such as
   // local files or servers that provide a fixed set of data.
   lastMessageTime?: Time;
+  // When the last message arrived, as `Date.now()`. Only set for live connections.
+  lastReceivedMs?: number;
 };
 
 type RosTypedArray =

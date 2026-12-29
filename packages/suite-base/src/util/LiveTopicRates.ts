@@ -3,10 +3,16 @@
 /** Live rates are measured over about this many milliseconds of recent messages. */
 export const LIVE_RATE_WINDOW_MS = 2000;
 
+/**
+ * Messages a topic needs before its silence means something: one sent once, such as a map or a robot
+ * description, never goes stale.
+ */
+export const MIN_MESSAGES_TO_LEARN = 10;
+
 export type LiveRate = {
   /** Messages per second; 0 once the topic is stale, undefined until there is enough data. */
   hz: number | undefined;
-  /** Nothing arrived for longer than the window and twice the usual interval. */
+  /** A regular topic got nothing for longer than the window and twice the usual interval. */
   stale: boolean;
 };
 
@@ -15,6 +21,7 @@ type Sample = { timeMs: number; count: number };
 /**
  * Sliding-window publish rates from cumulative per-topic message counts, sampled over time.
  * A topic whose publisher stops drops to 0 Hz and is marked stale instead of keeping its last rate.
+ * With too few messages to have a usual rate it has none, rather than 0 Hz.
  */
 export class LiveTopicRates {
   /** Per topic, the samples at which the count grew, oldest first. The first is the window baseline. */
@@ -62,7 +69,8 @@ export class LiveTopicRates {
 
       const silentMs = nowMs - last.timeMs;
       if (silentMs > this.#staleAfterMs(topic)) {
-        result.set(topic, { hz: 0, stale: true });
+        const isRegular = numMessages >= MIN_MESSAGES_TO_LEARN;
+        result.set(topic, { hz: isRegular ? 0 : undefined, stale: isRegular });
         continue;
       }
       const first = samples[0]!;
