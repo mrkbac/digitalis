@@ -287,21 +287,24 @@ const FORMAT_LIMIT = 3000;
 
 /** Formats first where that is turned on. */
 export const saveScript: Command = (view) => {
-  const host = view.state.facet(scriptFile)?.host;
-  if (!host) {
+  const file = view.state.facet(scriptFile);
+  if (!file) {
     return false;
   }
   if (view.state.readOnly) {
     return true;
   }
+  const { doc } = view.state;
+  const saveCode = file.host.createSave();
   const save = () => {
-    host.save(view.state.doc.toString());
+    // Another file may have been opened while the formatter was at work
+    const isShown = view.state.facet(scriptFile) === file;
+    saveCode((isShown ? view.state.doc : doc).toString());
   };
-  if (!host.isFormattedOnSave()) {
+  if (!file.host.isFormattedOnSave()) {
     save();
     return true;
   }
-  const { doc } = view.state;
   void promiseTimeout(
     ask(view.state, async (language, path) => await language.format(path)),
     FORMAT_LIMIT,

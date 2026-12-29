@@ -2,6 +2,7 @@
 
 export const scriptEditor = {
   cannotRename: "This name can't be renamed here",
+  clipboardFailed: "The browser did not allow this. Use the keyboard instead.",
   closePopups: "Close hints and lists",
   closeSearch: "Close",
   commandsPlaceholder: "Run an editor command",

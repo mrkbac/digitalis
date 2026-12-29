@@ -17,6 +17,8 @@
 import type { TextRange } from "./scriptLanguage/types";
 
 export type Script = {
+  /** Of a user script. Names can be the same. */
+  id?: string;
   filePath: string;
   code: string;
   readOnly: boolean;

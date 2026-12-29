@@ -24,7 +24,8 @@ export type Pick = {
 
 /** What the code area asks of the panel around it. */
 export type EditorHost = {
-  save: (code: string) => void;
+  /** Takes the code to save. Stays with the script that is open now, whichever is opened next. */
+  createSave: () => (code: string) => void;
   isFormattedOnSave: () => boolean;
   /** Opens another file, read-only. */
   openFile: (location: Location) => void;
@@ -54,7 +55,8 @@ export async function ask<T>(
   }
   // The worker takes calls in order, so the next one sees this text
   const [, result] = await Promise.all([
-    file.language.setFile(file.path, state.doc.toString()),
+    // Libraries belong to the type checker, which has the current ones
+    state.readOnly ? undefined : file.language.setFile(file.path, state.doc.toString()),
     call(file.language, file.path),
   ]);
   return result;

@@ -42,6 +42,7 @@ const ROS_LIB_PATH = "/node_modules/ros/index.d.ts";
 
 const theme = new Compartment();
 let editorCount = 0;
+let pickCount = 0;
 
 type View = { view: EditorView; language: ScriptLanguage };
 
@@ -62,7 +63,7 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
   const [editor, setEditor] = useState<View>();
   const [state, setState] = useState<EditorState>();
   const [searchElement, setSearchElement] = useState<HTMLElement>();
-  const [pick, setPick] = useState<Pick>();
+  const [pick, setPick] = useState<Pick & { id: number }>();
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number }>();
 
   // The type checker resolves "./types" next to the script. The name can't be that of another
@@ -111,21 +112,21 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
       return;
     }
     const { view, language } = editor;
-    const { filePath, code, readOnly, selection } = script;
+    const { filePath, readOnly, selection } = script;
+    const file = script.id ?? filePath;
+    const code = readOnly && filePath === GENERATED_TYPES_PATH ? typesLib : script.code;
 
-    if (shownFile.current !== filePath) {
+    if (shownFile.current !== file) {
       if (shownFile.current != undefined) {
         closedFiles.current.set(shownFile.current, {
           state: view.state,
           scroll: view.scrollSnapshot(),
         });
       }
-      shownFile.current = filePath;
+      shownFile.current = file;
       reported.current = [];
       const host: EditorHost = {
-        save: (saved) => {
-          latest.current.save(saved);
-        },
+        createSave: () => latest.current.save,
         isFormattedOnSave: () => latest.current.autoFormatOnSave,
         openFile: ({ path, from, to }) => {
           void language.getFile(path).then((text) => {
@@ -140,10 +141,10 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
           });
         },
         pick: (_view, next) => {
-          setPick(next);
+          setPick({ ...next, id: ++pickCount });
         },
       };
-      const closed = closedFiles.current.get(filePath);
+      const closed = closedFiles.current.get(file);
       view.setState(
         closed?.state ??
           EditorState.create({
@@ -178,15 +179,18 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
     const known = reported.current.indexOf(code);
     if (known >= 0) {
       reported.current.splice(0, known + 1);
-    } else if (!view.state.toText(code).eq(view.state.doc)) {
+      return;
+    }
+    const text = view.state.toText(code);
+    if (!text.eq(view.state.doc)) {
       // Changed elsewhere
       reported.current = [];
       view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: code },
-        selection: { anchor: Math.min(view.state.selection.main.head, code.length) },
+        changes: { from: 0, to: view.state.doc.length, insert: text },
+        selection: { anchor: Math.min(view.state.selection.main.head, text.length) },
       });
     }
-  }, [editor, extensions, isDarkRef, isTouch, latest, ownPath, script]);
+  }, [editor, extensions, isDarkRef, isTouch, latest, ownPath, script, typesLib]);
 
   useEffect(() => {
     editor?.view.dispatch({ effects: theme.reconfigure(scriptEditorTheme({ isDark })) });
@@ -265,6 +269,8 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
         {editor && pick && (
           <QuickPick
             view={editor.view}
+            // One list can open the next, which starts afresh
+            key={pick.id}
             pick={pick}
             onClose={() => {
               setPick(undefined);

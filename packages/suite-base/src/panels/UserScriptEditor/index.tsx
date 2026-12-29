@@ -189,10 +189,15 @@ function UserScriptEditor(props: Props) {
   useLayoutEffect(() => {
     if (selectedScript) {
       setScriptBackStack([
-        { filePath: selectedScript.name, code: selectedScript.sourceCode, readOnly: false },
+        {
+          id: selectedNodeId,
+          filePath: selectedScript.name,
+          code: selectedScript.sourceCode,
+          readOnly: false,
+        },
       ]);
     }
-  }, [selectedScript]);
+  }, [selectedNodeId, selectedScript]);
 
   const saveCurrentNode = useCallback(() => {
     if (
