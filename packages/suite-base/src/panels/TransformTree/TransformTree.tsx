@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { toSec } from "@foxglove/rostime";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import cx from "clsx";
 import { TFunction } from "i18next";
 import * as _ from "lodash-es";
@@ -473,6 +474,20 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   const selectedEntry =
     selectedCurrentEntry ?? (selectedFrame != undefined ? known.get(selectedFrame) : undefined);
 
+  // Only the rows in view are rendered: most of them change with every transform message
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 22,
+    overscan: 10,
+    getItemKey: (index) => rows[index]!.frame,
+    measureElement: (element) => element.getBoundingClientRect().height,
+  });
+  const virtualRows = virtualizer.getVirtualItems();
+  const padTop = virtualRows[0]?.start ?? 0;
+  const padBottom = virtualizer.getTotalSize() - (virtualRows.at(-1)?.end ?? 0);
+
   let body: React.ReactNode;
   if (resolvedTopics.length === 0) {
     body = <EmptyState>{t("noTransformTopics")}</EmptyState>;
@@ -531,7 +546,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
             onAttach={attach}
           />
         </div>
-        <div className={classes.scroll}>
+        <div className={classes.scroll} ref={scrollRef}>
           <table
             className={classes.table}
             style={
@@ -563,30 +578,39 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <FrameTableRow
-                  key={row.frame}
-                  row={row}
-                  collapsed={collapsed.has(row.frame)}
-                  onToggle={toggleCollapsed}
-                  offset={
-                    offsets.showOriginal === true ? undefined : frameOffset(offsets, row.frame)
-                  }
-                  adjusted={frameOffset(offsets, row.frame) != undefined}
-                  selected={row.frame === selectedFrame}
-                  onSelect={selectFrame}
-                  convention={convention}
-                  measureEnd={
-                    row.frame === measurement.from
-                      ? "from"
-                      : row.frame === measurement.to
-                        ? "to"
-                        : undefined
-                  }
-                  onMeasure={setMeasureEnd}
-                  className={cx(row.warnings.length > 0 && classes.warningRow)}
-                />
-              ))}
+              {padTop > 0 && <tr aria-hidden style={{ height: padTop, padding: 0, border: 0 }} />}
+              {virtualRows.map(({ index }) => {
+                const row = rows[index]!;
+                return (
+                  <FrameTableRow
+                    key={row.frame}
+                    ref={virtualizer.measureElement}
+                    index={index}
+                    row={row}
+                    collapsed={collapsed.has(row.frame)}
+                    onToggle={toggleCollapsed}
+                    offset={
+                      offsets.showOriginal === true ? undefined : frameOffset(offsets, row.frame)
+                    }
+                    adjusted={frameOffset(offsets, row.frame) != undefined}
+                    selected={row.frame === selectedFrame}
+                    onSelect={selectFrame}
+                    convention={convention}
+                    measureEnd={
+                      row.frame === measurement.from
+                        ? "from"
+                        : row.frame === measurement.to
+                          ? "to"
+                          : undefined
+                    }
+                    onMeasure={setMeasureEnd}
+                    className={cx(row.warnings.length > 0 && classes.warningRow)}
+                  />
+                );
+              })}
+              {padBottom > 0 && (
+                <tr aria-hidden style={{ height: padBottom, padding: 0, border: 0 }} />
+              )}
             </tbody>
           </table>
         </div>
@@ -693,6 +717,8 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
 
 // Rows are rebuilt on every update, so compare them by value: unchanged rows skip rendering.
 const FrameTableRow = memo(function FrameTableRowImpl({
+  ref,
+  index,
   row,
   collapsed,
   onToggle,
@@ -705,6 +731,9 @@ const FrameTableRow = memo(function FrameTableRowImpl({
   onMeasure,
   className,
 }: {
+  ref: React.Ref<HTMLTableRowElement>;
+  /** The row's place among all rows, which the virtualizer reads from the element */
+  index: number;
   row: FrameRow;
   collapsed: boolean;
   onToggle: (frame: string) => void;
@@ -779,6 +808,8 @@ const FrameTableRow = memo(function FrameTableRowImpl({
 
   return (
     <tr
+      ref={ref}
+      data-index={index}
       data-copy-name={row.frame}
       className={cx(
         className,
