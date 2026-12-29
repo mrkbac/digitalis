@@ -21,7 +21,7 @@ import {
 import { DEFAULT_FOLLOW_MODE } from "@digitalis/suite-base/panels/ThreeDeeRender/constants";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 import * as PanelStateContextProvider from "@digitalis/suite-base/providers/PanelStateContextProvider";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 import RenderStateBuilder from "@digitalis/suite-base/testing/builders/RenderStateBuilder";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
@@ -211,7 +211,6 @@ describe("ThreeDeeRender", () => {
     return {
       context,
       interfaceMode: "3d",
-      testOptions: {},
       customCameraModels: new Map(),
       ...propsOverrides,
     };
@@ -602,7 +601,7 @@ describe("ThreeDeeRender", () => {
     expect(subscribe).not.toHaveBeenCalledWith([]);
     // A replacement renderer refreshes paused messages by clearing and re-subscribing.
     subscribe.mockClear();
-    rerender(<ThreeDeeRender {...props} testOptions={{}} />);
+    rerender(<ThreeDeeRender {...props} customCameraModels={new Map()} />);
     expect(subscribe).toHaveBeenCalledWith([]);
     await waitFor(() => {
       expect(subscribe).toHaveBeenLastCalledWith([

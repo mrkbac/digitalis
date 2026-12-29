@@ -20,7 +20,7 @@ pnpm install
 - CI lint mode: `pnpm lint:ci`
 - Unit tests: `pnpm test` (whole repo; with parallel sessions use targeted runs, see Parallel Sessions)
 - Coverage: `pnpm test:coverage`
-- Type check: `pnpm typecheck` (all packages, their tests, the build scripts, Storybook and the E2E tests; runs [tsrs](https://github.com/oxc-project/tsrs), a Rust port of the TypeScript 7 compiler with the same diagnostics)
+- Type check: `pnpm typecheck` (all packages, their tests, the build scripts and the E2E tests; runs [tsrs](https://github.com/oxc-project/tsrs), a Rust port of the TypeScript 7 compiler with the same diagnostics)
 
 Web app development:
 
@@ -66,7 +66,6 @@ E2E tests: `pnpm test:e2e:web`
 
 - Do not edit generated outputs unless the task explicitly requires it:
   - `coverage/`
-  - `storybook-static/`
   - `dist/`
   - `.webpack/`
   - `test-results/`

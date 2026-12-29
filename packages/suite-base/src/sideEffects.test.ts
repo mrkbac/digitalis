@@ -22,13 +22,13 @@ function* sourceFiles(dir: string): Generator<string> {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name !== "test" && entry.name !== "stories") {
+      if (entry.name !== "test") {
         yield* sourceFiles(full);
       }
     } else if (
       /\.tsx?$/.test(entry.name) &&
       // .build: vitest-run scripts (pnpm docs:build), never bundled
-      !/\.(test|stories|d|worker|build|setup)\.tsx?$/.test(entry.name)
+      !/\.(test|d|worker|build|setup)\.tsx?$/.test(entry.name)
     ) {
       yield full;
     }

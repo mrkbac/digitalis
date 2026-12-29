@@ -155,7 +155,6 @@ describe("FoxgloveGrid", () => {
       config,
       interfaceMode: "3d",
       fetchAsset: vi.fn(),
-      testOptions: {},
       customCameraModels: new Map(),
       canvas,
     });

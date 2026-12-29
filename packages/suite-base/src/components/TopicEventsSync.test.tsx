@@ -7,7 +7,7 @@ import { render } from "@testing-library/react";
 import { useEvents } from "@digitalis/suite-base/context/EventsContext";
 import type { Topic } from "@digitalis/suite-base/players/types";
 import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 
 import { TopicEventsSync, positionEvents, toDataSourceEvent } from "./TopicEventsSync";
 

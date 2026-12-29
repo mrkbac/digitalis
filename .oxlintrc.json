@@ -14,10 +14,8 @@
   },
   "ignorePatterns": [
     "**/.webpack/**",
-    "**/.storybook/**",
     "**/dist/**",
     "packages/**/wasm/*.js",
-    "storybook-static/**",
     "**/coverage/**",
     "**/*.gen.ts"
   ],
@@ -533,38 +531,16 @@
         "**/*.test.js",
         "**/*.spec.ts",
         "**/*.spec.tsx",
-        "**/*.spec.js",
-        "**/*.stories.tsx"
+        "**/*.spec.js"
       ],
       "rules": {
         "typescript/no-explicit-any": "off"
       }
     },
     {
-      "files": ["**/*.stories.tsx"],
-      "rules": {
-        "react/forbid-component-props": "off"
-      }
-    },
-    {
       "files": ["packages/suite-base/src/testing/**"],
       "rules": {
         "typescript/no-extraneous-class": "off"
-      }
-    },
-    {
-      "files": ["**/*.stories.tsx"],
-      "rules": {
-        "import/no-anonymous-default-export": "off",
-        "storybook/await-interactions": "error",
-        "storybook/context-in-play-function": "error",
-        "storybook/default-exports": "error",
-        "storybook/hierarchy-separator": "warn",
-        "storybook/no-redundant-story-name": "warn",
-        "storybook/prefer-pascal-case": "warn",
-        "storybook/story-exports": "error",
-        "storybook/use-storybook-expect": "error",
-        "storybook/use-storybook-testing-library": "error"
       }
     },
     {
@@ -583,7 +559,7 @@
       }
     },
     {
-      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.stories.tsx"],
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "@digitalis/no-object-url": "off"
       }
@@ -632,15 +608,7 @@
     },
     {
       // Data, tests and the source of the design language itself
-      "files": [
-        "packages/theme/**",
-        "**/stories/**",
-        "**/*.test.ts",
-        "**/*.test.tsx",
-        "**/*.stories.tsx",
-        "benchmark/**",
-        "e2e/**"
-      ],
+      "files": ["packages/theme/**", "**/*.test.ts", "**/*.test.tsx", "benchmark/**", "e2e/**"],
       "rules": { "@digitalis/design-tokens": "off" }
     },
     {
@@ -670,7 +638,6 @@
     {
       "name": "@digitalis",
       "specifier": "./packages/oxlint-plugin/index.js"
-    },
-    "eslint-plugin-storybook"
+    }
   ]
 }
