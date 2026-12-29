@@ -962,6 +962,50 @@ describe("McapIndexedReader", () => {
     expect(reversed.map(({ logTime }) => logTime)).toEqual([28n, 25n, 25n, 22n]);
   });
 
+  it("keeps time order when a chunk starts at the time one after it in the file ends", async () => {
+    const builder = new McapRecordBuilder();
+    builder.writeMagic();
+    builder.writeHeader({ profile: "", library: "" });
+    const channel: TypedMcapRecords["Channel"] = {
+      type: "Channel",
+      id: 1,
+      schemaId: 0,
+      topic: "t",
+      messageEncoding: "utf12",
+      metadata: new Map(),
+    };
+    const chunkIndexes = [
+      [5n, 10n],
+      [1n, 5n, 5n],
+    ].map((logTimes) => {
+      const chunk = new ChunkBuilder({ useMessageIndex: true });
+      chunk.addChannel(channel);
+      for (const logTime of logTimes) {
+        chunk.addMessage({
+          channelId: 1,
+          sequence: 0,
+          logTime,
+          publishTime: 0n,
+          data: new Uint8Array(),
+        });
+      }
+      return writeChunkWithMessageIndexes(builder, chunk);
+    });
+    builder.writeDataEnd({ dataSectionCrc: 0 });
+    const summaryStart = BigInt(builder.length);
+    builder.writeChannel(channel);
+    for (const index of chunkIndexes) {
+      builder.writeChunkIndex(index);
+    }
+    builder.writeFooter({ summaryStart, summaryOffsetStart: 0n, summaryCrc: 0 });
+    builder.writeMagic();
+    const reader = await McapIndexedReader.Initialize({ readable: makeReadable(builder.buffer) });
+
+    const messages = await collect(reader.readMessages());
+
+    expect(messages.map(({ logTime }) => logTime)).toEqual([1n, 5n, 5n, 5n, 10n]);
+  });
+
   it("supports reading topics that only occur in some chunks", async () => {
     const channel1: TypedMcapRecords["Channel"] = {
       type: "Channel",
