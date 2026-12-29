@@ -180,8 +180,8 @@ const devServer: DevServer = {
     "cross-origin-embedder-policy": "credentialless",
   },
 
-  // The embed page is the app's own index.html, as in production
-  historyApiFallback: { rewrites: [{ from: /^\/embed$/, to: "/index.html" }] },
+  // Pages such as /embed are the app's own index.html, as in production
+  historyApiFallback: true,
 
   client: {
     overlay:

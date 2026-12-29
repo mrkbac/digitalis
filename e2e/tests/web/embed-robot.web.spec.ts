@@ -48,7 +48,7 @@ test.describe("in another site's page", { tag: "@smoke" }, () => {
     await expect(panel("Plot")).toContainText("0.5");
 
     // The robot says itself that it is driven by hand, and later that it went back to work
-    const stick = (await panel("Teleop").getByRole("img").first().boundingBox())!;
+    const stick = (await viewer.getByTestId("teleop-joystick").boundingBox())!;
     await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
     await page.mouse.down();
     await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 8, { steps: 4 });
