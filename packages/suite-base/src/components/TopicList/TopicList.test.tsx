@@ -19,7 +19,7 @@ import { TopicListItem, useTopicListSearch } from "./useTopicListSearch";
 
 // Mock dependencies
 vi.mock("@digitalis/suite-base/PanelAPI", () => ({
-  useDataSourceInfo: vi.fn().mockReturnValue({ topics: [], datatypes: {} }),
+  useDataSourceInfo: vi.fn().mockReturnValue({ topics: [], datatypes: new Map() }),
 }));
 vi.mock("@digitalis/suite-base/components/MessagePipeline");
 vi.mock("@digitalis/suite-base/hooks/useElementSize", () => ({
@@ -45,6 +45,9 @@ vi.mock("@digitalis/suite-base/services/messagePathDragging/MessagePathSelection
 }));
 vi.mock("@digitalis/suite-base/components/DirectTopicStatsUpdater", () => ({
   DirectTopicStatsUpdater: () => undefined,
+}));
+vi.mock("./UnfoldedValues", () => ({
+  UnfoldedValuesProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 // Lightweight stand-ins so renderRow branches execute without full component trees
 vi.mock("./TopicRow", () => ({

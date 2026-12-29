@@ -82,11 +82,11 @@ test("pointing at a topic shows its current values", { tag: "@smoke" }, async ({
   const { battery, camera } = await openTopics(page, { isMobile: false });
   // The panels that fit the recording open first
   await expect(page.getByTestId(/^panel-mouseenter-container/)).not.toHaveCount(0);
-  await battery.dblclick({ position: { x: 5, y: 5 } });
+  await battery.dblclick({ position: { x: 40, y: 5 } });
   await page.mouse.move(700, 5);
 
   // When the pointer rests on it
-  await battery.hover({ position: { x: 5, y: 5 } });
+  await battery.hover({ position: { x: 40, y: 5 } });
 
   // Then its values show, and follow the current time
   const peek = page.getByTestId("topic-peek");
@@ -96,7 +96,7 @@ test("pointing at a topic shows its current values", { tag: "@smoke" }, async ({
   await expect(peek).toContainText("25.5");
 
   // And a camera topic shows its picture
-  await camera.hover({ position: { x: 5, y: 5 } });
+  await camera.hover({ position: { x: 40, y: 5 } });
   await expect(peek).toContainText("front");
   await expect(peek.locator("canvas")).toBeVisible();
 
@@ -106,11 +106,42 @@ test("pointing at a topic shows its current values", { tag: "@smoke" }, async ({
 
   // When the list changes below the pointer, Then no other topic's values stay beside the row
   await page.getByTestId("sidebar-left").getByRole("textbox").first().focus();
-  await battery.hover({ position: { x: 5, y: 5 } });
+  await battery.hover({ position: { x: 40, y: 5 } });
   await expect(peek).toContainText("voltage");
   await page.keyboard.type("camera");
   await expect(battery).toBeHidden();
   await expect(peek.filter({ hasText: "voltage" })).toHaveCount(0);
+});
+
+test("a topic unfolds to its fields and their values", { tag: "@smoke" }, async ({ page }) => {
+  // Given
+  const { battery } = await openTopics(page, { isMobile: false });
+  const panels = page.getByTestId(/^panel-mouseenter-container/);
+  await expect(panels).not.toHaveCount(0);
+  const sidebar = page.getByTestId("sidebar-left");
+
+  // When a topic is unfolded, Then its fields show with their values
+  await sidebar.getByRole("button", { name: "Show the fields of /battery" }).click();
+  const voltage = sidebar.getByTestId("field-row").filter({ hasText: "voltage" });
+  await expect(voltage).toContainText("24.5");
+  await expect(sidebar.getByTestId("field-row")).toHaveCount(2);
+
+  // And the values follow the topic's messages
+  await battery.click();
+  await battery.getByRole("button", { name: "Next message" }).click();
+  await expect(voltage).toContainText("25.5");
+
+  // And a double-click opens the field in a panel
+  const before = await panels.count();
+  // The button's tooltip lies over the field until then
+  await page.mouse.move(700, 5);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await voltage.dblclick();
+  await expect(panels).toHaveCount(before + 1);
+
+  // When it is folded, Then the fields are gone
+  await sidebar.getByRole("button", { name: "Show the fields of /battery" }).click();
+  await expect(voltage).toBeHidden();
 });
 
 const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];
@@ -123,13 +154,13 @@ test.describe("on a phone", () => {
 
     // When / Then: a tap shows them, a tap on another topic shows that one, a second tap ends it
     const peek = page.getByTestId("topic-peek");
-    await camera.tap({ position: { x: 20, y: 10 } });
+    await camera.tap({ position: { x: 60, y: 10 } });
     await expect(peek).toContainText("front");
     await peek.tap();
     await expect(peek).toBeHidden();
-    await battery.tap({ position: { x: 20, y: 10 } });
+    await battery.tap({ position: { x: 60, y: 10 } });
     await expect(peek).toContainText("24.5");
-    await battery.tap({ position: { x: 20, y: 10 } });
+    await battery.tap({ position: { x: 60, y: 10 } });
     await expect(peek).toBeHidden();
   });
 });

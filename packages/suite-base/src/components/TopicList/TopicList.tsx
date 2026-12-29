@@ -21,6 +21,7 @@ import { useDebounce } from "use-debounce";
 
 import { filterMap } from "@digitalis/den/collection";
 import { useLatest, useSessionStorageValue } from "@digitalis/hooks";
+import { quoteTopicNameIfNeeded } from "@digitalis/message-path";
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { DirectTopicStatsUpdater } from "@digitalis/suite-base/components/DirectTopicStatsUpdater";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
@@ -60,8 +61,10 @@ import classes from "./TopicList.module.css";
 import { TopicPeek } from "./TopicPeek";
 import { TopicRow } from "./TopicRow";
 import rowClasses from "./TopicRow.module.css";
+import { UnfoldedValuesProvider } from "./UnfoldedValues";
 import { groupTopicListItems, TopicListRow } from "./groupTopicListItems";
 import { useTopicFiles } from "./topicFiles";
+import { unfoldTopics } from "./unfoldTopics";
 import { useMultiSelection } from "./useMultiSelection";
 import { useOpenMessagePathsInPanel, usePrefetchOpenInSchemas } from "./useOpenMessagePathsInPanel";
 import { useTopicListSearch } from "./useTopicListSearch";
@@ -96,7 +99,29 @@ export function TopicList(): React.JSX.Element {
   // A new filter reopens everything it matches.
   const [toggled, setToggled] = useState({ filter: "", keys: new Set<string>() });
   const toggledKeys = toggled.filter === debouncedFilterText ? toggled.keys : undefined;
-  const treeItems: TopicListRow[] = useMemo(
+  // A new filter starts folded, so that it shows what it found; without it all is as before
+  const [unfolded, setUnfolded] = useState({ filter: "", found: noPaths, all: noPaths });
+  const unfoldedPaths =
+    debouncedFilterText === ""
+      ? unfolded.all
+      : unfolded.filter === debouncedFilterText
+        ? unfolded.found
+        : noPaths;
+  const toggleUnfolded = useCallback(
+    (path: string) => {
+      const paths = new Set(unfoldedPaths);
+      if (!paths.delete(path)) {
+        paths.add(path);
+      }
+      setUnfolded((previous) =>
+        debouncedFilterText === ""
+          ? { ...previous, all: paths }
+          : { ...previous, filter: debouncedFilterText, found: paths },
+      );
+    },
+    [unfoldedPaths, debouncedFilterText],
+  );
+  const groupedItems: TopicListRow[] = useMemo(
     () =>
       treeMode
         ? groupTopicListItems(
@@ -105,6 +130,17 @@ export function TopicList(): React.JSX.Element {
           )
         : searchItems,
     [treeMode, searchItems, toggledKeys, debouncedFilterText],
+  );
+  const treeItems = useMemo(
+    () => unfoldTopics(groupedItems, datatypes, (path) => unfoldedPaths.has(path)),
+    [groupedItems, datatypes, unfoldedPaths],
+  );
+  const unfoldedTopics = useMemo(
+    () =>
+      filterMap(treeItems, (row) =>
+        row.type === "topic" && row.unfolding === "unfolded" ? row.item.item.name : undefined,
+      ),
+    [treeItems],
   );
   const toggleNamespace = useCallback(
     (key: string) => {
@@ -248,6 +284,10 @@ export function TopicList(): React.JSX.Element {
               key={key}
               style={style}
               topicResult={treeItem.item}
+              unfolding={treeItem.unfolding}
+              onToggleUnfolded={() => {
+                toggleUnfolded(quoteTopicNameIfNeeded(treeItem.item.item.name));
+              }}
               label={treeItem.label}
               selected={selected}
               isOneLine={isOneLine}
@@ -277,6 +317,12 @@ export function TopicList(): React.JSX.Element {
               key={key}
               style={style}
               messagePathResult={treeItem.item}
+              label={treeItem.label}
+              keys={treeItem.keys}
+              unfolding={treeItem.unfolding}
+              onToggleUnfolded={() => {
+                toggleUnfolded(treeItem.item.item.fullPath);
+              }}
               selected={selected}
               onClick={onClick}
               onDoubleClick={handleDoubleClick}
@@ -296,6 +342,7 @@ export function TopicList(): React.JSX.Element {
       onSelect,
       selectedIndexes,
       toggleNamespace,
+      toggleUnfolded,
       topicFiles,
       treeItems,
     ],
@@ -384,15 +431,17 @@ export function TopicList(): React.JSX.Element {
             }}
           >
             <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-              {virtualizer.getVirtualItems().map((virtualRow) =>
-                renderRow(virtualRow.index, virtualRow.key, {
-                  position: "absolute",
-                  left: 0,
-                  width: "100%",
-                  height: virtualRow.size,
-                  transform: `translateY(${virtualRow.start}px)`,
-                }),
-              )}
+              <UnfoldedValuesProvider topics={unfoldedTopics}>
+                {virtualizer.getVirtualItems().map((virtualRow) =>
+                  renderRow(virtualRow.index, virtualRow.key, {
+                    position: "absolute",
+                    left: 0,
+                    width: "100%",
+                    height: virtualRow.size,
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }),
+                )}
+              </UnfoldedValuesProvider>
             </div>
             <TopicPeek containerRef={scrollRef} rows={treeItems} />
           </div>
@@ -435,6 +484,8 @@ export function TopicList(): React.JSX.Element {
   );
 }
 
+const noPaths: ReadonlySet<string> = new Set();
+
 /** From this width on, a topic's name, schema and numbers fit side by side. */
 const ONE_LINE_MIN_WIDTH = 520;
 
@@ -442,6 +493,9 @@ function rowHeight(
   row: TopicListRow | undefined,
   density: "touch" | "twoLines" | "oneLine",
 ): number {
+  if (row?.type === "schema" && row.keys && density === "touch") {
+    return 44;
+  }
   if (row?.type !== "topic" || density === "oneLine") {
     return density === "touch" ? 28 : 24;
   }

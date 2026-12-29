@@ -18,10 +18,17 @@ import { iconSize } from "@digitalis/theme";
 import { DragIcon } from "@digitalis/theme/src/icons";
 
 import classes from "./TopicRow.module.css";
+import { UnfoldButton } from "./UnfoldButton";
+import { FieldValue } from "./UnfoldedValues";
 import { MessagePathSearchItem } from "./getMessagePathSearchItems";
+import { Unfolding } from "./unfoldTopics";
 
 export function MessagePathRow({
   messagePathResult,
+  label,
+  keys,
+  unfolding,
+  onToggleUnfolded,
   style,
   selected,
   onClick,
@@ -29,6 +36,11 @@ export function MessagePathRow({
   onContextMenu,
 }: {
   messagePathResult: FzfResultItem<MessagePathSearchItem>;
+  /** With `keys`, for a field of an unfolded topic: its own name, beside its current value. */
+  label?: string;
+  keys?: readonly string[];
+  unfolding?: Unfolding;
+  onToggleUnfolded?: () => void;
   style: React.CSSProperties;
   selected: boolean;
   onClick: React.MouseEventHandler<HTMLDivElement>;
@@ -62,7 +74,7 @@ export function MessagePathRow({
       ref={dragRef}
       className={cx(
         classes.row,
-        classes.fieldRow,
+        keys ? classes.unfoldedField : classes.fieldRow,
         isDragging && classes.isDragging,
         selected && classes.selected,
       )}
@@ -70,22 +82,41 @@ export function MessagePathRow({
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
+      data-testid={keys ? "field-row" : undefined}
     >
       {draggedItemCount > 1 && (
         <Badge color="primary" className={classes.countBadge} badgeContent={draggedItemCount} />
       )}
-      <Stack flex="auto" direction="row" gap={2} overflow="hidden">
-        <Typography variant="body2" noWrap>
-          <HighlightChars
-            str={pathSuffix}
-            indices={messagePathResult.positions}
-            offset={messagePathResult.item.offset}
-          />
-        </Typography>
-        <Typography variant="caption" noWrap color="textSecondary">
-          {type}
-        </Typography>
-      </Stack>
+      {keys ? (
+        <>
+          <UnfoldButton unfolding={unfolding} label={label ?? ""} onToggle={onToggleUnfolded} />
+          <Typography
+            variant="body2"
+            noWrap
+            color="textSecondary"
+            className={classes.fieldName}
+            title={type}
+          >
+            {label}
+          </Typography>
+          <div className={classes.fieldValue}>
+            <FieldValue topicName={topic.name} keys={keys} />
+          </div>
+        </>
+      ) : (
+        <Stack flex="auto" direction="row" gap={2} overflow="hidden">
+          <Typography variant="body2" noWrap>
+            <HighlightChars
+              str={pathSuffix}
+              indices={messagePathResult.positions}
+              offset={messagePathResult.item.offset}
+            />
+          </Typography>
+          <Typography variant="caption" noWrap color="textSecondary">
+            {type}
+          </Typography>
+        </Stack>
+      )}
       <div data-testid="TopicListDragHandle" className={classes.dragHandle}>
         <DragIcon style={{ fontSize: iconSize.base }} />
       </div>

@@ -5,6 +5,7 @@ import {
   TopicNameTreeEntry,
 } from "@digitalis/suite-base/components/SettingsTreeEditor/topicNameTree";
 
+import { Unfolding } from "./unfoldTopics";
 import { TopicListItem } from "./useTopicListSearch";
 
 // `visible` makes the tree builder list every topic under each namespace, which gives the count.
@@ -19,8 +20,16 @@ export type NamespaceRow = {
   topicCount: number;
 };
 
-/** A list row; `depth` and `label` are set in tree mode. */
-export type TopicListRow = (TopicListItem & { depth?: number; label?: string }) | NamespaceRow;
+/** A list row; `depth` and `label` are set in tree mode and for the fields of an unfolded topic. */
+export type TopicListRow =
+  | (TopicListItem & {
+      depth?: number;
+      label?: string;
+      unfolding?: Unfolding;
+      /** Where the value of an unfolded topic's field is in the message */
+      keys?: readonly string[];
+    })
+  | NamespaceRow;
 
 /** Groups the flat search results by topic name segments, the same way the settings sidebar does. */
 export function groupTopicListItems(

@@ -33,6 +33,7 @@ export const topicList = {
   openInPanelTooltip: "Open in panel (double-click the topic to open it in the default one)",
   noTopicsOrDatatypesMatching: "No topics or datatypes matching",
   searchBarPlaceholder: "Filter by topic or schema name…",
+  showFields: "Show the fields of {{name}}",
   waitingForConnection: "Waiting for connection",
   waitingForData: "Waiting for data…",
 };

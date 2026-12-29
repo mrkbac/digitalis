@@ -30,8 +30,10 @@ import {
 
 import classes from "./TopicRow.module.css";
 import { TopicStats } from "./TopicStats";
+import { UnfoldButton } from "./UnfoldButton";
 import { TOPIC_LIST_SHORTCUTS } from "./shortcuts";
 import type { TopicFile } from "./topicFiles";
+import { Unfolding } from "./unfoldTopics";
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";
 
 const selectSubscriptions = (ctx: MessagePipelineContext) => ctx.subscriptions;
@@ -49,6 +51,8 @@ export function TopicRow({
   onOpenInPanelClick,
   files,
   onFilesClick,
+  unfolding,
+  onToggleUnfolded,
 }: {
   topicResult: FzfResultItem<Topic>;
   /** Shown instead of the full topic name; must be a suffix of it (tree mode). */
@@ -67,6 +71,9 @@ export function TopicRow({
   /** The opened files that have this topic, when several do */
   files?: readonly TopicFile[];
   onFilesClick?: React.MouseEventHandler<HTMLButtonElement>;
+  unfolding?: Unfolding;
+  /** Shows or hides the topic's fields below it. */
+  onToggleUnfolded?: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("topicList");
 
@@ -161,6 +168,7 @@ export function TopicRow({
       {draggedItemCount > 1 && (
         <Badge color="primary" className={classes.countBadge} badgeContent={draggedItemCount} />
       )}
+      <UnfoldButton unfolding={unfolding} label={topic.name} onToggle={onToggleUnfolded} />
       <div className={classes.names}>
         <Typography variant="body2" noWrap className={classes.textContent}>
           <TopicName

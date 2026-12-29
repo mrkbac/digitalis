@@ -41,7 +41,12 @@ function formatScalar(value: unknown): string {
 }
 
 /** The text of a value that takes one line, or undefined for one with fields of its own. */
-function formatLeaf(value: unknown, formatTime: (time: Time) => string): string | undefined {
+export function formatPeekValue(
+  value: unknown,
+  formatTime: (time: Time) => string,
+  /** Of the numbers of a vector */
+  decimals = 3,
+): string | undefined {
   if (value instanceof Uint8Array) {
     return `${value.length.toLocaleString("en")} bytes`;
   }
@@ -62,10 +67,10 @@ function formatLeaf(value: unknown, formatTime: (time: Time) => string): string 
     entries.length > 1 &&
     entries.length <= MAX_NUMBERS_ON_ONE_LINE &&
     entries.every(([key, item]) => key.length === 1 && typeof item === "number");
-  // Four of them fit with two decimals
-  const decimals = entries.length === MAX_NUMBERS_ON_ONE_LINE ? 2 : 3;
+  // Four of them fit with two
+  const shownDecimals = entries.length === MAX_NUMBERS_ON_ONE_LINE ? 2 : decimals;
   return areNumbers
-    ? entries.map(([key, item]) => `${key} ${(item as number).toFixed(decimals)}`).join("  ")
+    ? entries.map(([key, item]) => `${key} ${(item as number).toFixed(shownDecimals)}`).join("  ")
     : undefined;
 }
 
@@ -81,7 +86,7 @@ export function messageToPeekFields(
   let count = 0;
   const visit = (value: unknown, path: readonly string[]) => {
     // The message itself always lists its fields, also when they are only x, y and z
-    const text = path.length > 0 ? formatLeaf(value, formatTime) : undefined;
+    const text = path.length > 0 ? formatPeekValue(value, formatTime) : undefined;
     if (text != undefined) {
       count++;
       if (fields.length < limit) {

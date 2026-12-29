@@ -126,7 +126,7 @@ test(
     // The panels that fit the recording have to be there first, or they add to the count below
     await expect(panels).not.toHaveCount(0);
     const before = await panels.count();
-    await row.dblclick({ position: { x: 5, y: 5 } });
+    await row.dblclick({ position: { x: 40, y: 5 } });
     await expect(panels).toHaveCount(before + 1);
     const next = row.getByRole("button", { name: "Next message" });
     await expect(next).toBeEnabled();

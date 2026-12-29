@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { createContext, useCallback, useContext } from "react";
+
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+
+import { formatPeekValue } from "./peekFields";
+import { fieldValues } from "./unfoldTopics";
+
+type MessagesByTopic = ReadonlyMap<string, Immutable<MessageEvent>>;
+
+const LatestMessages = createContext<MessagesByTopic>(new Map());
+
+const restore = (previous: MessagesByTopic | undefined): MessagesByTopic => previous ?? new Map();
+const addMessages = (
+  previous: MessagesByTopic,
+  events: readonly Immutable<MessageEvent>[],
+): MessagesByTopic =>
+  new Map([...previous, ...events.map((event) => [event.topic, event] as const)]);
+
+/** Reads the unfolded topics. Only the values render again with each message, not the list. */
+export function UnfoldedValuesProvider({
+  topics,
+  children,
+}: {
+  topics: readonly string[];
+  children: React.ReactNode;
+}): React.JSX.Element {
+  const messages = useMessageReducer({ topics, restore, addMessages });
+  return <LatestMessages.Provider value={messages}>{children}</LatestMessages.Provider>;
+}
+
+const MAX_LISTED = 4;
+
+/** The current value of a field in an unfolded topic. */
+export function FieldValue({
+  topicName,
+  keys,
+}: {
+  topicName: string;
+  keys: readonly string[];
+}): React.ReactNode {
+  const message = useContext(LatestMessages).get(topicName)?.message;
+  const { formatTime } = useAppTimeFormat();
+  const format = useCallback(
+    (value: unknown) => (value == undefined ? undefined : formatPeekValue(value, formatTime, 2)),
+    [formatTime],
+  );
+  const values = fieldValues(message, keys);
+  const texts = values.slice(0, MAX_LISTED).map(format);
+  return texts.some((text) => text != undefined)
+    ? texts.map((text) => text ?? "—").join(", ") + (values.length > MAX_LISTED ? ", …" : "")
+    : undefined;
+}
