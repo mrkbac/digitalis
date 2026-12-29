@@ -9,7 +9,6 @@ import { toNanoSec } from "@foxglove/rostime";
 import { SceneEntity, TextPrimitive } from "@foxglove/schemas";
 import { Label, LabelPool } from "@foxglove/three-text/webgpu";
 
-import { RenderablePrimitive } from "./RenderablePrimitive";
 import type { Renderer } from "../../Renderer";
 import {
   DARK_LABEL_BACKGROUND,
@@ -20,6 +19,7 @@ import {
 } from "../../color";
 import { LayerSettingsEntity } from "../../settings";
 import type { Pose } from "../../transforms";
+import { RenderablePrimitive } from "./RenderablePrimitive";
 
 const tempRgba = makeRgba();
 

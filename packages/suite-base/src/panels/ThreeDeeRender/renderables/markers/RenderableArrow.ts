@@ -7,12 +7,12 @@
 
 import * as THREE from "three";
 
-import { RenderableMarker } from "./RenderableMarker";
-import { makeStandardMaterial } from "./materials";
 import type { Renderer } from "../../Renderer";
 import { rgbToThreeColor } from "../../color";
 import { GEOMETRY_SEGMENTS } from "../../constants";
 import { Marker } from "../../ros";
+import { RenderableMarker } from "./RenderableMarker";
+import { makeStandardMaterial } from "./materials";
 
 const SHAFT_LENGTH = 0.77;
 const SHAFT_DIAMETER = 1.0;

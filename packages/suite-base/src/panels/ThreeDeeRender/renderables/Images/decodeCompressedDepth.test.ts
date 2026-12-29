@@ -78,7 +78,7 @@ function encodeRvl(input: number[]): Uint8Array {
     } while (value !== 0);
   };
   let previous = 0;
-  for (let i = 0; i < input.length; ) {
+  for (let i = 0; i < input.length;) {
     let zeros = 0;
     while (i < input.length && input[i] === 0) {
       zeros++;

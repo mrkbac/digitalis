@@ -10,13 +10,13 @@ import * as THREE from "three";
 import { EDGE_LINE_SEGMENTS_NAME } from "@digitalis/suite-base/panels/ThreeDeeRender/ModelCache";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { RenderableMarker } from "./RenderableMarker";
-import { makeStandardMaterial } from "./materials";
 import type { Renderer } from "../../Renderer";
 import { rgbToThreeColor } from "../../color";
 import { disposeMeshesRecursive } from "../../dispose";
 import { Marker } from "../../ros";
 import { removeLights, replaceMaterials } from "../models";
+import { RenderableMarker } from "./RenderableMarker";
+import { makeStandardMaterial } from "./materials";
 
 export const MESH_FETCH_FAILED = "MESH_FETCH_FAILED";
 

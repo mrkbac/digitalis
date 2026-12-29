@@ -666,7 +666,7 @@ describe("SharedRangeReads", () => {
       const a = shared.read("a", {});
       const b = shared.read("b", {});
       const take = async (iterator: AsyncIterableIterator<Readonly<IteratorResult>>, n: number) => {
-        for (let i = 0; i < n; ) {
+        for (let i = 0; i < n;) {
           const next = await iterator.next();
           if (next.done !== true && next.value.type === "message-event") {
             i++;

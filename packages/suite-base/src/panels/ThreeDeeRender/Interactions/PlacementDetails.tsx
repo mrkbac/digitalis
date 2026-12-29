@@ -12,7 +12,6 @@ import { ButtonBase, Typography } from "@digitalis/suite-base/ui";
 import { formatTime } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
-import classes from "./PlacementDetails.module.css";
 import type { PickedRenderable } from "../Picker";
 import { useRenderer, useRendererEvent } from "../RendererContext";
 import {
@@ -37,6 +36,7 @@ import {
   Pose,
 } from "../transforms/frameMeasurement";
 import { convertEulerDegrees } from "../transforms/transformOffsets";
+import classes from "./PlacementDetails.module.css";
 
 /** A moving frame whose transform is held for longer than this is off by 1 m at 10 m/s */
 const LATE_AFTER_NS = 100_000_000n;

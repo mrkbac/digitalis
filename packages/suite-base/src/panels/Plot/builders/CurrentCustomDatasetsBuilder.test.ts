@@ -13,9 +13,9 @@ import {
   PlayerStateActiveData,
 } from "@digitalis/suite-base/players/types";
 
+import { PlotPath } from "../utils/config";
 import { CurrentCustomDatasetsBuilder } from "./CurrentCustomDatasetsBuilder";
 import { SeriesConfigKey, SeriesItem } from "./IDatasetsBuilder";
-import { PlotPath } from "../utils/config";
 
 function buildSeriesItems(
   paths: (Partial<PlotPath> & { key?: string; value: string })[],

@@ -35,7 +35,7 @@ export function substringPositions(str: string, query: string | undefined): Read
   const lower = (char: string) => char.toLowerCase();
   const needle = Array.from(query, lower);
   const chars = Array.from(str, lower);
-  for (let start = 0; start + needle.length <= chars.length; ) {
+  for (let start = 0; start + needle.length <= chars.length;) {
     if (needle.every((char, i) => chars[start + i] === char)) {
       for (let i = 0; i < needle.length; i++) {
         positions.add(start + i);

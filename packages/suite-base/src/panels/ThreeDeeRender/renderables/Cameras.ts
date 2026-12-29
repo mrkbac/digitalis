@@ -14,8 +14,6 @@ import { ICameraModel, SettingsTreeAction } from "@digitalis/suite";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { RenderableLineList } from "./markers/RenderableLineList";
-import { cameraInfosEqual, normalizeCameraInfo, projectPixel } from "./projections";
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
@@ -36,6 +34,8 @@ import { CAMERA_INFO_DEFAULTS, cameraInfoSettingsNode } from "../settingsNodes/t
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";
 import { normalizeMarker } from "./Markers";
+import { RenderableLineList } from "./markers/RenderableLineList";
+import { cameraInfosEqual, normalizeCameraInfo, projectPixel } from "./projections";
 
 export type LayerSettingsCameraInfo = BaseSettings & {
   distance: number;
@@ -98,12 +98,10 @@ export class Cameras extends SceneExtension<CameraInfoRenderable> {
     const handler = this.handleSettingsAction;
     const entries: SettingsTreeEntry[] = [];
     for (const topic of this.renderer.topics ?? []) {
-      if (
-        !(
-          topicIsConvertibleToSchema(topic, ROS_CAMERA_INFO_DATATYPES) ||
-          topicIsConvertibleToSchema(topic, CAMERA_CALIBRATION_DATATYPES)
-        )
-      ) {
+      if (!(
+        topicIsConvertibleToSchema(topic, ROS_CAMERA_INFO_DATATYPES) ||
+        topicIsConvertibleToSchema(topic, CAMERA_CALIBRATION_DATATYPES)
+      )) {
         continue;
       }
       const config = (configTopics[topic.name] ?? {}) as Partial<LayerSettingsCameraInfo>;

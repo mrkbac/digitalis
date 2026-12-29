@@ -6,9 +6,9 @@ import * as Comlink from "@foxglove/comlink";
 import { IterableSourceInitializeArgs } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
 
+import { BlockCachedFile } from "../rosdb3/BlockCachedFile";
 import { uniqueFilePaths } from "./WasmDataLoader";
 import { WasmDataLoaderIterableSource } from "./WasmDataLoaderIterableSource";
-import { BlockCachedFile } from "../rosdb3/BlockCachedFile";
 
 export async function initialize(
   args: IterableSourceInitializeArgs,

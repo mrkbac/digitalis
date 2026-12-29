@@ -4,9 +4,9 @@
 import { SceneEntity, TriangleListPrimitive } from "@foxglove/schemas";
 import * as THREE from "three";
 
-import { RenderableTriangles } from "./RenderableTriangles";
 import type { Renderer } from "../../Renderer";
 import { LayerSettingsEntity } from "../../settings";
+import { RenderableTriangles } from "./RenderableTriangles";
 
 const settings: LayerSettingsEntity = {
   visible: true,

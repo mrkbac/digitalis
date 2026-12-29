@@ -9,13 +9,13 @@ import * as THREE from "three";
 
 import { rgbaGradient, rgbaToLinear, SRGBToLinear, stringToRgba } from "../color";
 import type { ColorRGBA } from "../ros";
-import { COLOR_MAP_POLYNOMIALS } from "./colorMapPolynomials";
 import {
   bestColorByField,
   type ColorModeSettings,
   hasSeparateRgbaFields,
   type ColorMap,
 } from "../settingsNodes/colorMode";
+import { COLOR_MAP_POLYNOMIALS } from "./colorMapPolynomials";
 
 export type ColorConverter = (output: ColorRGBA, colorValue: number) => void;
 

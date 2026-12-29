@@ -212,7 +212,7 @@ export class McapUnindexedIterableSource implements ISerializedIterableSource {
       // channel ids that a later valid definition should get
       const definitions: McapTypes.TypedMcapRecord[] = [];
       try {
-        for (let at = 0; at < records.byteLength; ) {
+        for (let at = 0; at < records.byteLength;) {
           const end = recordEnd(view, at);
           const opcode = records[at];
           if (opcode === Opcode.MESSAGE) {

@@ -13,9 +13,9 @@ import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageE
 import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 import type { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 
+import { IteratorResult } from "../../players/IterablePlayer/IIterableSource";
 import * as messageProcessing from "./messageProcessing";
 import { BATCH_INTERVAL_MS, createMessageRangeIterator } from "./messageRangeIterator";
-import { IteratorResult } from "../../players/IterablePlayer/IIterableSource";
 
 // Mock the message processing module
 vi.mock("./messageProcessing", async (importOriginal) => ({

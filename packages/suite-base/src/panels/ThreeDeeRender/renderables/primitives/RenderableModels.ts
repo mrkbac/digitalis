@@ -12,7 +12,6 @@ import * as THREE from "three";
 
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { RenderablePrimitive } from "./RenderablePrimitive";
 import { EDGE_LINE_SEGMENTS_NAME, LoadedModel } from "../../ModelCache";
 import type { Renderer } from "../../Renderer";
 import { makeRgba, rgbToThreeColor, stringToRgba } from "../../color";
@@ -20,6 +19,7 @@ import { disposeMeshesRecursive } from "../../dispose";
 import { LayerSettingsEntity } from "../../settings";
 import type { Pose } from "../../transforms";
 import { removeLights, replaceMaterials } from "../models";
+import { RenderablePrimitive } from "./RenderablePrimitive";
 
 const tempRgba = makeRgba();
 

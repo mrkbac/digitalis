@@ -75,33 +75,29 @@ export function overlayStyle(data: OverlayData): {
       source: OVERLAY.accuracy,
       paint: { "fill-color": get("c"), "fill-opacity": 0.2 },
     },
-    ...[OVERLAY.trackLine, OVERLAY.trailLine].map(
-      (source): LayerSpecification => ({
-        id: source,
-        type: "line",
-        source,
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: {
-          "line-color": get("c"),
-          "line-width": get("w"),
-          "line-opacity": 0.85,
-        },
-      }),
-    ),
-    ...[OVERLAY.track, OVERLAY.trail].map(
-      (source): LayerSpecification => ({
-        id: source,
-        type: "circle",
-        source,
-        paint: {
-          // Constant pixel size when tilted (the default scales with distance to the camera).
-          "circle-pitch-scale": "viewport",
-          "circle-radius": get("r"),
-          "circle-color": get("c"),
-          "circle-pitch-alignment": "map",
-        },
-      }),
-    ),
+    ...[OVERLAY.trackLine, OVERLAY.trailLine].map((source): LayerSpecification => ({
+      id: source,
+      type: "line",
+      source,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": get("c"),
+        "line-width": get("w"),
+        "line-opacity": 0.85,
+      },
+    })),
+    ...[OVERLAY.track, OVERLAY.trail].map((source): LayerSpecification => ({
+      id: source,
+      type: "circle",
+      source,
+      paint: {
+        // Constant pixel size when tilted (the default scales with distance to the camera).
+        "circle-pitch-scale": "viewport",
+        "circle-radius": get("r"),
+        "circle-color": get("c"),
+        "circle-pitch-alignment": "map",
+      },
+    })),
     {
       id: "lb:geojson-fill",
       type: "fill",

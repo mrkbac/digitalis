@@ -17,11 +17,11 @@ import {
   PlayerStateActiveData,
 } from "@digitalis/suite-base/players/types";
 
+import { PlotPath } from "../utils/config";
+import { unpackDataset } from "../utils/packedDataset";
 import { SeriesConfigKey, SeriesItem } from "./IDatasetsBuilder";
 import { readMessagePathItems, TimestampDatasetsBuilder } from "./TimestampDatasetsBuilder";
 import { TimestampDatasetsBuilderImpl } from "./TimestampDatasetsBuilderImpl";
-import { PlotPath } from "../utils/config";
-import { unpackDataset } from "../utils/packedDataset";
 
 Object.defineProperty(global, "Worker", {
   writable: true,

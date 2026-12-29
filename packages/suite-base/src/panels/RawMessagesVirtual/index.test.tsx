@@ -8,7 +8,6 @@
 // file, You can obtain one at http://mozilla.org/MPL-2.0/
 
 import "@testing-library/jest-dom/vitest";
-
 import { RAW_MESSAGES_VIRTUAL_DEFAULT_CONFIG } from "@digitalis/suite-base/panels/RawMessagesVirtual/constants";
 import RawMessagesVirtualPanelExport from "@digitalis/suite-base/panels/RawMessagesVirtual/index";
 

@@ -31,7 +31,6 @@ import {
 import type { MessageEvent, RosObject, RosValue } from "@digitalis/suite-base/players/types";
 import { emptyPose } from "@digitalis/suite-base/util/Pose";
 
-import { getColorConverter, typicalRange } from "./colorMode";
 import type { DynamicBufferGeometry } from "../DynamicBufferGeometry";
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, ChildUserData, Renderable } from "../Renderable";
@@ -44,6 +43,7 @@ import { LASERSCAN_DATATYPES as ROS_LASERSCAN_DATATYPES, LaserScan as RosLaserSc
 import { laserScanSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { Pose } from "../transforms";
+import { getColorConverter, typicalRange } from "./colorMode";
 import { DecayPointRing, type RingStyle } from "./pointClouds/DecayPointRing";
 import { MISSING_TRANSFORM } from "./transforms";
 

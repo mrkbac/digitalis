@@ -70,9 +70,8 @@ export async function buildContributionPoints(
 
   if (sandbox) {
     try {
-      const { buildSandboxedContributionPoints } = await import(
-        "./extensionSandbox/sandboxedContributionPoints"
-      );
+      const { buildSandboxedContributionPoints } =
+        await import("./extensionSandbox/sandboxedContributionPoints");
       const { contributionPoints, error } = await buildSandboxedContributionPoints(
         extension,
         unwrappedExtensionSource,

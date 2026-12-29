@@ -56,7 +56,7 @@ export function buildShadeSpans(
     });
   };
 
-  for (let i = 0; i < length; ) {
+  for (let i = 0; i < length;) {
     const value = shadeValue(y[i]!, color);
     // The run of the same value from here, up to the live rows
     const runLimit = i < fullLength ? fullLength : length;

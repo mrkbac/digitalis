@@ -36,15 +36,13 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     Icon: NotesIcon,
     run: (chain) => chain.setParagraph(),
   },
-  ...([1, 2, 3] as const).map(
-    (level): SlashCommand => ({
-      id: `heading${level}`,
-      titleKey: `slashHeading${level}`,
-      keywords: ["heading", "title", `h${level}`],
-      Icon: TextIcon,
-      run: (chain) => chain.setHeading({ level }),
-    }),
-  ),
+  ...([1, 2, 3] as const).map((level): SlashCommand => ({
+    id: `heading${level}`,
+    titleKey: `slashHeading${level}`,
+    keywords: ["heading", "title", `h${level}`],
+    Icon: TextIcon,
+    run: (chain) => chain.setHeading({ level }),
+  })),
   {
     id: "bulletList",
     titleKey: "slashBulletList",

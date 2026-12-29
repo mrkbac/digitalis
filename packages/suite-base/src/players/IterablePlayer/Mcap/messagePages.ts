@@ -63,7 +63,7 @@ export function encodeMessagePage({ messages, done }: MessagePage): Uint8Array {
 export function decodeMessagePage(page: Uint8Array): MessagePage {
   const view = new DataView(page.buffer, page.byteOffset, page.byteLength);
   const messages: PagedMessage[] = [];
-  for (let at = 1; at < page.byteLength; ) {
+  for (let at = 1; at < page.byteLength;) {
     const end = at + HEADER_BYTES + view.getUint32(at + 34, true);
     if (end > page.byteLength) {
       throw new Error("The server sent an incomplete page of messages");
