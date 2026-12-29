@@ -71,7 +71,7 @@ describe("PieChart", () => {
       mutedText: "#666",
       surface: "#fff",
       border: "#ccc",
-      fontFamily: "Inter",
+      fontFamily: "Digitalis Sans",
     });
 
     // Then

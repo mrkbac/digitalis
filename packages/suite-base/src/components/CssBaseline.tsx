@@ -7,7 +7,7 @@
 
 import { PropsWithChildren } from "react";
 
-import "@digitalis/suite-base/styles/assets/inter.css";
+import "@digitalis/suite-base/styles/assets/digitalis-sans.css";
 import "@digitalis/suite-base/styles/assets/plex-mono.css";
 import "@digitalis/suite-base/styles/page.css";
 

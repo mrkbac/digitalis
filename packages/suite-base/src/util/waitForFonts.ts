@@ -15,7 +15,7 @@
 //   You may not use this file except in compliance with the License.
 
 /**
- * Wait for every custom font face (Inter and IBM Plex Mono, all weights) declared by CSS or the
+ * Wait for every custom font face (Digitalis Sans and IBM Plex Mono, all weights) declared by CSS or the
  * FontFace API. Rendering text before fonts are loaded crashed the rendering thread for many
  * Windows users (a race in Chromium's DirectWrite font cache, see theme/src/typography.ts), so the
  * app must not render before this resolves. Start it early: the faces are separate files.

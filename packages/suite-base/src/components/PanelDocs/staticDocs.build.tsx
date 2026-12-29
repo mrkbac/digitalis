@@ -19,11 +19,11 @@ import { panelSlug } from "./PanelDocs";
 import { PanelGuideSite, guidePageTitle, loadSiteEntries } from "./PanelGuideSite";
 import { fillShell, llmsText, sitemap } from "./staticDocs";
 
-const FONT_CSS = ["inter.css", "plex-mono.css"].map(
+const FONT_CSS = ["digitalis-sans.css", "plex-mono.css"].map(
   (name) => new URL(`../../styles/assets/${name}`, import.meta.url),
 );
 /** Fonts the first paint needs; the others load when used. */
-const PRELOAD_FONTS = ["Inter-Regular", "Inter-SemiBold", "PlexMono"];
+const PRELOAD_FONTS = ["DigitalisSans", "PlexMono"];
 
 /**
  * The app's @font-face rules, pointing at the web build's font files, plus preloads: without
