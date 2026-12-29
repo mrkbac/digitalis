@@ -19,7 +19,6 @@ import {
   Ros2LocalBagDataSourceFactory,
   RosbridgeDataSourceFactory,
   SampleBoreasDataSourceFactory,
-  SampleLiveRobotDataSourceFactory,
   SharedRoot,
 } from "@digitalis/suite-base";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
@@ -98,7 +97,6 @@ export function WebRoot(props: { children: React.JSX.Element }): React.JSX.Eleme
     new RosbridgeDataSourceFactory(),
     new CsvLocalDataSourceFactory(),
     new SampleBoreasDataSourceFactory(),
-    new SampleLiveRobotDataSourceFactory(),
     new McapLocalDataSourceFactory(),
     new RemoteDataSourceFactory(),
   ]);

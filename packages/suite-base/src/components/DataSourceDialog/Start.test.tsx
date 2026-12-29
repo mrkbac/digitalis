@@ -123,7 +123,6 @@ describe("Start Component", () => {
   const mockTogglePinRecent = vi.fn();
   const mockClearRecents = vi.fn();
   const mockOpenDialog = vi.fn();
-  const mockCloseDialog = vi.fn();
   const mockOpenRecording = vi.fn();
 
   const mockRecentSources: RecentSource[] = [
@@ -198,7 +197,7 @@ describe("Start Component", () => {
       i18n: { language: "en" },
     });
     (useWorkspaceActions as Mock).mockReturnValue({
-      dialogActions: { dataSource: { open: mockOpenDialog, close: mockCloseDialog } },
+      dialogActions: { dataSource: { open: mockOpenDialog } },
     });
   });
 
@@ -632,21 +631,6 @@ describe("Start Component", () => {
       expect(screen.getByText("openPanelGuide")).toBeInTheDocument();
     }
     expect(mockOpenDialog).toHaveBeenCalledTimes(5);
-  });
-
-  it("opens the live robot, and leaves it out while picking a recording to compare", () => {
-    setup([], [{ ...wsSource, id: "sample-live-robot", type: "sample", hidden: true }]);
-    fireEvent.click(screen.getByText("tryLiveRobot"));
-    expect(mockSelectSource).toHaveBeenCalledWith("sample-live-robot");
-    expect(mockCloseDialog).toHaveBeenCalled();
-
-    act(() => {
-      useSourcePick.setState({ pick: { label: "recording B", deliver: vi.fn() } });
-    });
-    expect(screen.queryByText("tryLiveRobot")).not.toBeInTheDocument();
-    act(() => {
-      useSourcePick.setState({ pick: undefined });
-    });
   });
 
   it("does not render recent sources section if there are no recent sources", () => {

@@ -5,17 +5,22 @@
   // Someone else's web page: it owns the connection to its robot, and shows it with the embed SDK
   import { FoxgloveViewer } from "@foxglove/embed";
 
-  import { createRobotServer } from "@digitalis/suite-base/liveRobot/robotServer";
+  import { connectToRobot } from "./robot";
 
   const layout = {
     configById: {
-      "Image!camera": { imageMode: { imageTopic: "/camera/image/compressed" } },
+      "Plot!speed": {
+        paths: [{ value: "/speed.data", enabled: true, timestampMethod: "receiveTime" }],
+        showLegend: true,
+        showPlotValuesInLegend: true,
+        legendDisplay: "left",
+      },
       "Teleop!drive": { topic: "/cmd_vel" },
       "RawMessages!state": { topicPath: "/state.data" },
     },
     layout: {
       direction: "row",
-      children: ["Image!camera", "Teleop!drive", "RawMessages!state"].map((id) => ({
+      children: ["Plot!speed", "Teleop!drive", "RawMessages!state"].map((id) => ({
         panels: [id],
       })),
       sizes: [40, 30, 30],
@@ -33,7 +38,7 @@
       type: "live",
       protocol: "foxglove-websocket",
       url: "robot://host-page",
-      transport: createRobotServer(),
+      transport: connectToRobot,
     },
     initialLayoutParams: { storageKey: "robot", opaqueLayout: layout },
   });

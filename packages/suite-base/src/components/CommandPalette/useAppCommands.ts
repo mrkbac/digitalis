@@ -61,7 +61,6 @@ import {
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
-import { LIVE_ROBOT_SOURCE_ID } from "@digitalis/suite-base/dataSources/constants";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
 import { useCheckForUpdates } from "@digitalis/suite-base/hooks/useCheckForUpdates";
 import type { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
@@ -305,14 +304,13 @@ export function useAppCommands({ confirm }: { confirm: Confirm }): {
   const showShortcuts = useKeyboardShortcutsStore((state) => state.show);
   const toggleColorScheme = useToggleColorScheme();
   const { t: tMenu } = useTranslation("appBar");
-  const { t: tOpen } = useTranslation("openDialog");
   const { t: tSettings } = useTranslation("appSettings");
   const { t: tButtons } = useTranslation("panelButtons");
   const showCompare = useShowCompareDialog();
   const canExport = useExportSource() != undefined;
   const checkForUpdates = useCheckForUpdates();
   const installApp = useInstallPrompt();
-  const { availableSources, recentSources, selectRecent, selectSource } = usePlayerSelection();
+  const { recentSources, selectRecent } = usePlayerSelection();
   const { dialogActions, sidebarActions, openPanelSettings } = useWorkspaceActions();
   const leftSidebarOpen = useWorkspaceStore(selectLeftSidebarOpen);
   const leftSidebarItem = useWorkspaceStore(selectLeftSidebarItem);
@@ -445,16 +443,6 @@ export function useAppCommands({ confirm }: { confirm: Confirm }): {
         },
       },
     );
-    if (availableSources.some(({ id }) => id === LIVE_ROBOT_SOURCE_ID)) {
-      push(t("groupOpen"), {
-        id: "open.live-robot",
-        title: tOpen("tryLiveRobot"),
-        keywords: ["demo", "example", "simulation"],
-        run: () => {
-          void selectSource(LIVE_ROBOT_SOURCE_ID);
-        },
-      });
-    }
     push(t("groupOpen"), {
       id: "open.new-tab",
       title: t("newTab"),
@@ -1140,7 +1128,6 @@ export function useAppCommands({ confirm }: { confirm: Confirm }): {
     selectAllPanels,
     showCompare,
     tButtons,
-    tOpen,
     tMenu,
     tSettings,
     dialogActions,
@@ -1161,8 +1148,6 @@ export function useAppCommands({ confirm }: { confirm: Confirm }): {
     recentSources,
     seek,
     selectRecent,
-    selectSource,
-    availableSources,
     selectedLayout,
     selectedPanelIds,
     setPlaybackConfig,

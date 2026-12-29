@@ -520,28 +520,6 @@ describe("FoxgloveWebSocketPlayer live history", () => {
     (console.warn as Mock).mockClear();
   });
 
-  it.each([true, false])(
-    "records only what may be recorded (isRecorded: %s)",
-    async (isRecorded) => {
-      player.close();
-      player = new FoxgloveWebSocketPlayer({ url: "ws://localhost:1", sourceId: "x", isRecorded });
-      player.setListener(async () => {});
-      ws = MockWebSocket.lastInstance!;
-      connect();
-      player.setSubscriptions([{ topic: "/a" }]);
-      recorder.enabled = true;
-      (global as { Worker?: unknown }).Worker = vi.fn();
-      try {
-        await tick(10, 1);
-        expect(recorder.record).toHaveBeenCalledTimes(isRecorded ? 1 : 0);
-      } finally {
-        recorder.enabled = false;
-        recorder.record.mockClear();
-        delete (global as { Worker?: unknown }).Worker;
-      }
-    },
-  );
-
   it("keeps delivering messages if recording can't start, and retries on reconnect", async () => {
     recorder.enabled = true;
     recorder.failNext = 1;

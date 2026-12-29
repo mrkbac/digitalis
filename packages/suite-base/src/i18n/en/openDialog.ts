@@ -54,8 +54,6 @@ export const openDialog = {
   openLocalFilesHint: "MCAP, bags, CSV",
   compareRecordingsHint: "Two runs side by side",
   exploreSampleDataHint: "Real drives, no setup",
-  tryLiveRobot: "Try a live robot",
-  tryLiveRobotHint: "Simulated, you drive it",
   openPanelGuideHint: "Every panel explained",
   openPanelGuide: "Guide",
   openConnection: "Open connection",
