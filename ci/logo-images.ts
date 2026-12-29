@@ -49,7 +49,7 @@ const MASKABLE_ICON = svg(
 const fileIcon = (label: string) =>
   svg(
     256,
-    `<path d="M38 6H152L218 72V240H38Z" fill="#fff" stroke="#c9c9cd" stroke-width="2" stroke-linejoin="round"/><path d="M152 6V72H218Z" fill="#e6e6ea" stroke="#c9c9cd" stroke-width="2" stroke-linejoin="round"/><svg x="80" y="84" width="96" height="96" viewBox="0 0 96 96">${APP_ICON}</svg><text x="128" y="221" text-anchor="middle" font-family="Inter" font-size="32" fill="#5c5c63">${label}</text>`,
+    `<path d="M38 6H152L218 72V240H38Z" fill="#fff" stroke="#c9c9cd" stroke-width="2" stroke-linejoin="round"/><path d="M152 6V72H218Z" fill="#e6e6ea" stroke="#c9c9cd" stroke-width="2" stroke-linejoin="round"/><svg x="80" y="84" width="96" height="96" viewBox="0 0 96 96">${APP_ICON}</svg><text x="128" y="221" text-anchor="middle" font-family="Digitalis Sans" font-weight="500" font-size="32" fill="#5c5c63">${label}</text>`,
   );
 
 /** A shortcut of the installed app's icon: a Lucide icon in the logo's colors. */
@@ -94,16 +94,16 @@ function icoFile(images: { size: number; png: Buffer }[]): Buffer {
 const browser = await chromium.launch();
 const page = await browser.newPage();
 const font = readFileSync(
-  path.join(ROOT, "packages/suite-base/src/styles/assets/Inter-Medium.woff2"),
+  path.join(ROOT, "packages/suite-base/src/styles/assets/DigitalisSans.woff2"),
   "base64",
 );
 
 async function render(image: string, size: number): Promise<Buffer> {
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(
-    `<style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font})}body{margin:0}body>svg{display:block}</style>${image}`,
+    `<style>@font-face{font-family:Digitalis Sans;font-weight:400 600;src:url(data:font/woff2;base64,${font})}body{margin:0}body>svg{display:block}</style>${image}`,
   );
-  await page.evaluate(async () => await document.fonts.load("32px Inter"));
+  await page.evaluate(async () => await document.fonts.load("500 32px 'Digitalis Sans'"));
   return await page.screenshot({ omitBackground: true });
 }
 

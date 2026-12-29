@@ -9,9 +9,9 @@ import { Bag, Filelike } from "@foxglove/rosbag";
 import { BlobReader } from "@foxglove/rosbag/web";
 import { parse as parseMessageDefinition } from "@foxglove/rosmsg";
 import { compare } from "@foxglove/rostime";
-import Bzip2 from "@foxglove/wasm-bz2";
 import decompressLZ4 from "@foxglove/wasm-lz4";
 
+import { loadBz2Decompress } from "@digitalis/mcap-support/src/bz2";
 import { MessageEvent, PlayerAlert, TopicStats } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
@@ -48,7 +48,7 @@ export class BagIterableSource implements ISerializedIterableSource {
 
   public async initialize(): Promise<Initialization> {
     await decompressLZ4.isLoaded;
-    const bzip2 = await Bzip2.init();
+    const decompressBz2 = await loadBz2Decompress();
 
     let fileLike: Filelike | undefined;
     if (this.#source.type === "remote") {
@@ -74,9 +74,7 @@ export class BagIterableSource implements ISerializedIterableSource {
     this.#bagOptions = {
       parse: false,
       decompress: {
-        bz2: (buffer: Uint8Array, size: number) => {
-          return bzip2.decompress(buffer, size, { small: false });
-        },
+        bz2: decompressBz2,
         lz4: (buffer: Uint8Array, size: number) => {
           return new Uint8Array(decompressLZ4(buffer, size));
         },

@@ -107,6 +107,9 @@ if (fs.existsSync(envFile)) {
   process.loadEnvFile(envFile);
 }
 
+/** licht deploys talk to its organization server unless API_URL says otherwise. */
+export const ORGANIZATION_API_URL = process.env.API_URL ?? "https://digitalis-server.marko.im";
+
 /** What the UI shows about the product; one place to rebrand (root package.json). */
 export type ProductInfo = {
   name: string;
@@ -278,8 +281,7 @@ export function makeConfig(
         LICHTBLICK_SUITE_VERSION: JSON.stringify(version),
         LICHTBLICK_PRODUCT_NAME: JSON.stringify(product.name),
         LICHTBLICK_REPOSITORY_URL: JSON.stringify(product.repositoryUrl),
-        // licht deploys talk to its organization server unless API_URL says otherwise.
-        API_URL: JSON.stringify(process.env.API_URL ?? "https://digitalis-server.marko.im"),
+        API_URL: JSON.stringify(ORGANIZATION_API_URL),
       }),
     ],
     optimization: {

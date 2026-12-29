@@ -149,6 +149,8 @@ import { keepOpenSource, pwaProtocolUrl } from "@digitalis/suite-base/util/pwaPr
 import { recentFileTitle } from "@digitalis/suite-base/util/recentSources";
 import { offerPickAgain, REOPEN_LAST_FILE_KEY } from "@digitalis/suite-base/util/reopenFiles";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
+import { removeStartScreen } from "@digitalis/suite-base/util/startScreen";
+import { whenIdle } from "@digitalis/suite-base/util/whenIdle";
 
 import { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
 import { severityToBadgeColor } from "./utils";
@@ -171,9 +173,11 @@ const LazyAgentChat = lazy(
   async () => await import("@digitalis/suite-base/components/AgentChat/AgentChat"),
 );
 // Offers the agent's tools to browser agents (`window.digitalisTools`, and WebMCP).
-const LazyWebMcp = lazy(
-  async () => await import("@digitalis/suite-base/components/AgentChat/WebMcp"),
-);
+// Large, so it waits until the app has drawn.
+const LazyWebMcp = lazy(async () => {
+  await whenIdle(2000);
+  return await import("@digitalis/suite-base/components/AgentChat/WebMcp");
+});
 
 function AgentChat(): React.JSX.Element {
   return (
@@ -313,6 +317,7 @@ function openLaunchedPage(targetURL: string, appURL: URL, { isFirst }: { isFirst
 /** Keeps the active workspace mounted while applying file and protocol launch requests. */
 function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(removeStartScreen, []);
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
   const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);

@@ -129,7 +129,7 @@ const layout = EditorView.theme({
   ".cm-keywordLike, .cm-keywordLike *": { color: "var(--code-keyword)" },
 
   ".cm-selectionMatch": { backgroundColor: "var(--code-occurrence)" },
-  ".cm-occurrence": { backgroundColor: "var(--code-occurrence)", borderRadius: "2px" },
+  ".cm-occurrence": { backgroundColor: "var(--code-occurrence)" },
   ".cm-occurrence-write": { backgroundColor: "var(--code-occurrence-write)" },
   ".cm-searchMatch": { backgroundColor: "var(--code-match)" },
   ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--code-match-selected)" },
@@ -161,7 +161,7 @@ const layout = EditorView.theme({
     zIndex: 1000,
   },
   ".cm-tooltip-section:not(:first-child)": { borderTop: "1px solid var(--divider)" },
-  ".cm-card": { padding: "6px 10px", maxHeight: "240px", overflow: "auto" },
+  ".cm-card": { padding: "6px 8px", maxHeight: "240px", overflow: "auto" },
   ".cm-card-code": {
     fontFamily: "var(--font-mono), monospace",
     whiteSpace: "pre-wrap",
@@ -175,7 +175,7 @@ const layout = EditorView.theme({
   },
   ".cm-card-count": { color: "var(--text-secondary)", marginBottom: "4px" },
   ".cm-activeParameter": { fontWeight: "var(--weight-strong)", textDecoration: "underline" },
-  ".cm-diagnostic": { border: "none", margin: 0, padding: "6px 10px" },
+  ".cm-diagnostic": { border: "none", margin: 0, padding: "6px 8px" },
   ".cm-diagnosticFix": {
     display: "block",
     marginTop: "4px",
@@ -281,10 +281,10 @@ const layout = EditorView.theme({
   ".cm-panels.cm-panels-top": { border: "none" },
   // Easier to hit with a finger. Safari on phones zooms into smaller text.
   "@media (pointer: coarse)": {
-    "&": { fontSize: "0.875rem" },
+    "&": { fontSize: "var(--font-reading)" },
     ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { minHeight: "40px" },
   },
-  "@supports (-webkit-touch-callout: none)": { "&": { fontSize: "1rem" } },
+  "@supports (-webkit-touch-callout: none)": { "&": { fontSize: "var(--font-title)" } },
   // Floats over the code like VS Code's, unless that would cover it all
   "@media (min-width: 600px)": {
     ".cm-panels-top": { position: "absolute", top: "4px", right: "20px", left: "auto" },
@@ -292,7 +292,7 @@ const layout = EditorView.theme({
 });
 
 /** The code area. Its colors are variables of the app's theme and the syntax colors above. */
-export function scriptEditorTheme(isDark: boolean): Extension {
+export function scriptEditorTheme({ isDark }: { isDark: boolean }): Extension {
   return [
     layout,
     EditorView.theme(

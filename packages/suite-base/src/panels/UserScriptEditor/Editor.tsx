@@ -149,7 +149,7 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
             doc: code,
             extensions: [
               extensions,
-              theme.of(scriptEditorTheme(isDarkRef.current)),
+              theme.of(scriptEditorTheme({ isDark: isDarkRef.current })),
               scriptFile.of({ path: readOnly ? filePath : ownPath, language, host }),
               EditorState.readOnly.of(readOnly),
               // On a phone this would bring up the keyboard with nothing to type
@@ -160,7 +160,7 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
       setState(view.state);
       view.dispatch({
         effects: [
-          theme.reconfigure(scriptEditorTheme(isDarkRef.current)),
+          theme.reconfigure(scriptEditorTheme({ isDark: isDarkRef.current })),
           typesChanged.of(undefined),
           ...(closed && !selection ? [closed.scroll] : []),
         ],
@@ -188,7 +188,7 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
   }, [editor, extensions, isDarkRef, isTouch, latest, ownPath, script]);
 
   useEffect(() => {
-    editor?.view.dispatch({ effects: theme.reconfigure(scriptEditorTheme(isDark)) });
+    editor?.view.dispatch({ effects: theme.reconfigure(scriptEditorTheme({ isDark })) });
   }, [editor, isDark]);
 
   useEffect(() => {

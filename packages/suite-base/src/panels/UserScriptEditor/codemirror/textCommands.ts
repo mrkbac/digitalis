@@ -7,6 +7,7 @@ import {
   EditorSelection,
   type EditorState,
   type SelectionRange,
+  type StateCommand,
   StateField,
 } from "@codemirror/state";
 import { type Command, type EditorView } from "@codemirror/view";
@@ -16,7 +17,7 @@ import type { TextRange } from "../scriptLanguage/types";
 
 /** Edits the text of each selection, or of the word at a cursor. */
 const transformText =
-  (transform: (text: string) => string): Command =>
+  (transform: (text: string) => string): StateCommand =>
   ({ state, dispatch }) => {
     if (state.readOnly) {
       return false;
@@ -63,7 +64,7 @@ export const toKebabCase = transformText(_.kebabCase);
 
 /** Edits the selected lines, or all of them when none is selected. */
 const transformLines =
-  (transform: (lines: string[]) => string[]): Command =>
+  (transform: (lines: string[]) => string[]): StateCommand =>
   ({ state, dispatch }) => {
     if (state.readOnly) {
       return false;
@@ -93,7 +94,7 @@ export const sortLinesDescending = transformLines((lines) =>
 export const reverseLines = transformLines((lines) => [...lines].reverse());
 export const deleteDuplicateLines = transformLines((lines) => [...new Set(lines)]);
 
-export const joinLines: Command = ({ state, dispatch }) => {
+export const joinLines: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) {
     return false;
   }
@@ -120,7 +121,7 @@ export const joinLines: Command = ({ state, dispatch }) => {
   return true;
 };
 
-export const insertLineAbove: Command = ({ state, dispatch }) => {
+export const insertLineAbove: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) {
     return false;
   }
@@ -140,7 +141,7 @@ export const insertLineAbove: Command = ({ state, dispatch }) => {
   return true;
 };
 
-export const addCursorsToLineEnds: Command = ({ state, dispatch }) => {
+export const addCursorsToLineEnds: StateCommand = ({ state, dispatch }) => {
   const cursors: SelectionRange[] = [];
   for (const range of state.selection.ranges) {
     for (let position = range.from; position <= range.to;) {

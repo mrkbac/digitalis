@@ -20,7 +20,13 @@ import {
   indentUnit,
 } from "@codemirror/language";
 import { closeSearchPanel, highlightSelectionMatches } from "@codemirror/search";
-import { EditorSelection, EditorState, type Extension, Prec } from "@codemirror/state";
+import {
+  EditorSelection,
+  EditorState,
+  type Extension,
+  Prec,
+  type StateCommand,
+} from "@codemirror/state";
 import {
   type Command,
   crosshairCursor,
@@ -51,7 +57,7 @@ import { closeHover, closeSignature, nextSignature, previousSignature, typeInfo 
 const TAB_SIZE = 2;
 
 /** Several cursors become one, and a selection becomes a cursor. */
-const simplify: Command = ({ state, dispatch }) => {
+const simplify: StateCommand = ({ state, dispatch }) => {
   const { main, ranges } = state.selection;
   if (ranges.length === 1 && main.empty) {
     return false;
@@ -128,11 +134,13 @@ export const scriptEditorKeys: readonly KeyBinding[] = [
 const shiftedKeys = Prec.highest(
   EditorView.domEventHandlers({
     keydown: (event, view) => {
-      if (!event.shiftKey || event.keyCode < 65 || event.keyCode > 90) {
+      // oxlint-disable-next-line typescript/no-deprecated -- `code` ignores the keyboard layout
+      const { keyCode } = event;
+      if (!event.shiftKey || keyCode < 65 || keyCode > 90) {
         return false;
       }
       const system = currentSystem();
-      const letter = String.fromCharCode(event.keyCode).toLowerCase();
+      const letter = String.fromCharCode(keyCode).toLowerCase();
       const pressed = [
         event.altKey && "Alt",
         event.ctrlKey && (system === "mac" ? "Ctrl" : "Mod"),

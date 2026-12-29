@@ -118,6 +118,9 @@ const completeSnippet = ifNotIn(
   ),
 );
 
+const compareText = (a: string, b: string, otherwise: number) =>
+  a === b ? otherwise : a.localeCompare(b);
+
 /** Completion from the type checker, with imports, and VS Code's snippets such as `for`. */
 export const scriptCompletion = autocompletion({
   override: [completeScript, completeSnippet],
@@ -127,5 +130,5 @@ export const scriptCompletion = autocompletion({
   // The list appears without a delay here, so a key pressed at once is meant for it
   interactionDelay: 0,
   compareCompletions: (a: ScriptCompletion, b: ScriptCompletion) =>
-    (a.sortText ?? "z").localeCompare(b.sortText ?? "z") || a.label.localeCompare(b.label),
+    compareText(a.sortText ?? "z", b.sortText ?? "z", a.label.localeCompare(b.label)),
 });

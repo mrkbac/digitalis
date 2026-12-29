@@ -186,6 +186,7 @@ export const keyboardShortcuts = {
   transformTreeCloseEditor: "Close the offset editor",
   transformTreeMenu: "Copy a frame's name",
   transformTreeNudgeValue: "Change an offset value by one step (with Shift: 10 steps)",
+  userScriptsCommands: "Show every command of the script editor",
   userScriptsSave: "Save and run the script",
   userScriptsRename: "Rename a script",
   userScriptsCancelRename: "Cancel renaming",

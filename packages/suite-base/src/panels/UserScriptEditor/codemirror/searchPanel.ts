@@ -79,15 +79,13 @@ export const searchPanel = [
   }),
 ];
 
-export const setReplace =
-  (isShown: boolean): Command =>
-  (view) => {
-    view.dispatch({ effects: setReplaceShown.of(isShown) });
-    return true;
-  };
+export const toggleReplace: Command = (view) => {
+  view.dispatch({ effects: setReplaceShown.of(!view.state.field(replaceShown)) });
+  return true;
+};
 
 export const openReplacePanel: Command = (view) => {
-  setReplace(!view.state.readOnly)(view);
+  view.dispatch({ effects: setReplaceShown.of(!view.state.readOnly) });
   return openSearchPanel(view);
 };
 

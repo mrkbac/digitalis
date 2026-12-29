@@ -45,7 +45,7 @@ Use `theme.palette`. Names say what a color is for, not what it looks like.
 
 ## Type
 
-Inter for words, IBM Plex Mono for values. Digits always have equal width, so that a running value does not shake.
+IBM Plex Sans for words, its sibling IBM Plex Mono for values. Our cut of the first is called Digitalis Sans, because its license reserves the name (`ci/create-fonts.py`). Digits always have equal width, so that a running value does not shake.
 
 | Token     | Size / line | Variant                | Use for                                    |
 | --------- | ----------- | ---------------------- | ------------------------------------------ |

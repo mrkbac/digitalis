@@ -1,0 +1,200 @@
+/** @jest-environment jsdom */
+
+// SPDX-License-Identifier: MPL-2.0
+
+import { undo } from "@codemirror/commands";
+import { EditorView } from "@codemirror/view";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { type ComponentProps, useState } from "react";
+
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+
+import Editor from "./Editor";
+import type { Script } from "./script";
+import type { ScriptLanguage } from "./scriptLanguage/types";
+import { createTypescriptLanguage } from "./scriptLanguage/typescriptLanguage";
+
+import "@testing-library/jest-dom/vitest";
+
+const mocks = vi.hoisted(() => ({ language: undefined as unknown }));
+
+// The type checker runs in a worker, which jsdom lacks
+vi.mock("./scriptLanguage/acquireScriptLanguage", () => ({
+  acquireScriptLanguage: () => ({ language: mocks.language, release: () => {} }),
+}));
+
+// jsdom has no layout
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+
+const SCRIPT: Script = { filePath: "first", code: "const a = 1;\n", readOnly: false };
+
+beforeEach(() => {
+  mocks.language = Object.fromEntries(
+    Object.entries(createTypescriptLanguage()).map(([name, call]) => [
+      name,
+      async (...args: never[]) => (call as (...given: never[]) => unknown)(...args),
+    ]),
+  );
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function renderEditor(props: Partial<ComponentProps<typeof Editor>> = {}) {
+  const save = vi.fn();
+  const setScriptOverride = vi.fn();
+  let setScript!: (script: Script) => void;
+  function Panel() {
+    const [script, set] = useState(props.script ?? SCRIPT);
+    setScript = set;
+    return (
+      <Editor
+        autoFormatOnSave={false}
+        rosLib=""
+        typesLib=""
+        save={save}
+        setScriptOverride={setScriptOverride}
+        {...props}
+        script={script}
+        setScriptCode={(code) => {
+          set((old) => ({ ...old, code }));
+        }}
+      />
+    );
+  }
+  render(
+    <ThemeProvider isDark={false}>
+      <Panel />
+    </ThemeProvider>,
+  );
+  const view = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
+  return {
+    view,
+    save,
+    setScriptOverride,
+    openScript: (script: Script) => {
+      act(() => {
+        setScript(script);
+      });
+    },
+    code: () => view.state.doc.toString(),
+    type: (insert: string) => {
+      act(() => {
+        view.dispatch({ changes: { from: view.state.doc.length, insert } });
+      });
+    },
+  };
+}
+
+const pressSave = (view: EditorView) => {
+  fireEvent.keyDown(view.contentDOM, { key: "s", keyCode: 83, ctrlKey: true });
+};
+
+describe("Editor", () => {
+  it("saves what was typed", async () => {
+    const { view, save, type } = renderEditor();
+    type("a+1");
+    pressSave(view);
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledWith("const a = 1;\na+1");
+    });
+  });
+
+  it("formats before saving when that is on", async () => {
+    const { view, save, type, code } = renderEditor({ autoFormatOnSave: true });
+    type("if(a>1){\n\tlog(a)\n}");
+    pressSave(view);
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+    expect(save).toHaveBeenCalledWith("const a = 1;\nif (a > 1) {\n  log(a);\n}");
+    expect(code()).toBe("const a = 1;\nif (a > 1) {\n  log(a);\n}");
+  });
+
+  it("saves the script as it is when the formatter never answers", async () => {
+    (mocks.language as ScriptLanguage).format = async () => await new Promise(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { view, save } = renderEditor({ autoFormatOnSave: true });
+    vi.useFakeTimers();
+    pressSave(view);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(save).toHaveBeenCalledWith(SCRIPT.code);
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it("neither edits nor saves a library", () => {
+    const { view, save } = renderEditor({ script: { ...SCRIPT, readOnly: true } });
+    fireEvent.keyDown(view.contentDOM, { key: "Enter", keyCode: 13 });
+    pressSave(view);
+    expect(view.state.doc.toString()).toBe(SCRIPT.code);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("keeps the history of a script while another one is open", () => {
+    const { view, openScript, code, type } = renderEditor();
+    type("let b;");
+    const edited = code();
+    openScript({ filePath: "second", code: "let c;", readOnly: false });
+    expect(code()).toBe("let c;");
+    act(() => {
+      undo(view);
+    });
+    expect(code()).toBe("let c;");
+
+    openScript({ ...SCRIPT, code: edited });
+    expect(code()).toBe(edited);
+    act(() => {
+      undo(view);
+    });
+    expect(code()).toBe(SCRIPT.code);
+  });
+
+  it("takes over code that was changed elsewhere", () => {
+    const { openScript, code, type } = renderEditor();
+    type("let b;");
+    openScript({ ...SCRIPT, code: "let changed;" });
+    expect(code()).toBe("let changed;");
+  });
+
+  it("opens the library file that holds a definition", async () => {
+    const { view, setScriptOverride } = renderEditor({
+      script: { ...SCRIPT, code: 'import { convertToRangeView } from "./pointClouds";\n' },
+    });
+    act(() => {
+      view.dispatch({ selection: { anchor: 12 } });
+    });
+    fireEvent.keyDown(view.contentDOM, { key: "F12", keyCode: 123 });
+    await waitFor(() => {
+      expect(setScriptOverride).toHaveBeenCalled();
+    });
+    const [{ filePath, code, readOnly, selection }] = setScriptOverride.mock.calls[0] as [Script];
+    expect(filePath).toMatch(/pointClouds\.ts$/);
+    expect(readOnly).toBe(true);
+    expect(code.slice(selection?.from, selection?.to)).toBe("convertToRangeView");
+  });
+
+  it("finds while typing and replaces every match", () => {
+    const { view, code } = renderEditor({ script: { ...SCRIPT, code: "one two one" } });
+    fireEvent.keyDown(view.contentDOM, { key: "h", keyCode: 72, ctrlKey: true });
+    fireEvent.change(screen.getByLabelText("Find"), { target: { value: "one" } });
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Replace"), { target: { value: "1" } });
+    fireEvent.click(screen.getByText("Replace all"));
+    expect(code()).toBe("1 two 1");
+    fireEvent.keyDown(screen.getByLabelText("Find"), { key: "Escape", keyCode: 27 });
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+  });
+
+  it("runs a command from the palette", () => {
+    const { view, code } = renderEditor();
+    fireEvent.keyDown(view.contentDOM, { key: "F1", keyCode: 112 });
+    const field = screen.getByRole("combobox");
+    fireEvent.change(field, { target: { value: "toggle line comment" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(code()).toBe("// const a = 1;\n");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+});

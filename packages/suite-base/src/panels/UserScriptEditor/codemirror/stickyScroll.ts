@@ -106,7 +106,7 @@ export const stickyScroll = ViewPlugin.fromClass(
               row.append(number, code);
               row.addEventListener("click", () => {
                 this.#view.dispatch({
-                  selection: { anchor: line.from + /^\s*/.exec(line.text)![0]!.length },
+                  selection: { anchor: line.from + /^\s*/.exec(line.text)![0].length },
                   effects: EditorView.scrollIntoView(line.from, { y: "start" }),
                 });
                 this.#view.focus();

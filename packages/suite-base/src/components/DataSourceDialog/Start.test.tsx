@@ -4,7 +4,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
-import { act, render as renderWithoutTheme, screen, fireEvent } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render as renderWithoutTheme,
+  screen,
+  fireEvent,
+} from "@testing-library/react";
 import { createRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Mock } from "vitest";
@@ -12,6 +18,7 @@ import type { Mock } from "vitest";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
 import { useCatalogUrl } from "@digitalis/suite-base/components/Catalog/useCatalogUrl";
+import { LOCAL_STORAGE_START_HAS_FOLDER } from "@digitalis/suite-base/constants/browserStorageKeys";
 import {
   IDataSourceFactory,
   RecentSource,
@@ -243,6 +250,63 @@ describe("Start Component", () => {
     fireEvent.click(screen.getByRole("button", { name: "backToWorkspace" }));
     expect(close).toHaveBeenCalledTimes(2);
     hasPlayer = false;
+  });
+
+  it("shows the last folder's page from the start, so that nothing moves once it has opened", () => {
+    setup();
+    const folder = { recordings: [], open: mockOpenRecording };
+    const title = () => screen.queryByRole("heading", { name: "startTitle" });
+    const show = (state: object) => {
+      vi.mocked(useCatalogFolder).mockReturnValue({ ...folder, ...state } as never);
+      cleanup();
+      const { rerender } = render(<Start />);
+      return (next: object) => {
+        vi.mocked(useCatalogFolder).mockReturnValue({ ...folder, ...next } as never);
+        rerender(<Start />);
+      };
+    };
+
+    // The first time nothing tells that a folder is coming
+    let update = show({ isRestoring: true });
+    expect(title()).toBeInTheDocument();
+    expect(screen.queryByTestId("catalog")).not.toBeInTheDocument();
+    update({ isRestoring: false, name: "drives" });
+    expect(title()).not.toBeInTheDocument();
+    expect(screen.getByTestId("catalog")).toBeInTheDocument();
+
+    // The next start knows
+    update = show({ isRestoring: true });
+    expect(title()).not.toBeInTheDocument();
+    expect(screen.queryByTestId("catalog")).not.toBeInTheDocument();
+    // The browser no longer lets the app read it
+    update({ isRestoring: false });
+    expect(title()).toBeInTheDocument();
+    expect(screen.getByTestId("catalog")).toBeInTheDocument();
+    show({ isRestoring: true });
+    expect(title()).toBeInTheDocument();
+  });
+
+  it("offers to open a folder when the last one never answers", () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem(LOCAL_STORAGE_START_HAS_FOLDER, "true");
+      setup();
+      vi.mocked(usePlayerSelection).mockReturnValue({
+        ...vi.mocked(usePlayerSelection)(),
+        recentsLoaded: false,
+      });
+      vi.mocked(useCatalogFolder).mockReturnValue({ recordings: [], isRestoring: true } as never);
+      cleanup();
+      render(<Start />);
+      expect(screen.queryByTestId("catalog")).not.toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByTestId("catalog")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "startTitle" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lists recents by file name and opens them", () => {

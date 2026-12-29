@@ -4,6 +4,8 @@ import { type EditorState, EditorSelection } from "@codemirror/state";
 import { type Command, EditorView } from "@codemirror/view";
 import { t } from "i18next";
 
+import { promiseTimeout } from "@digitalis/den/async";
+
 import type { Location, TextEdit } from "../scriptLanguage/types";
 import { ask, type Pick, scriptFile } from "./host";
 
@@ -300,12 +302,10 @@ export const saveScript: Command = (view) => {
     return true;
   }
   const { doc } = view.state;
-  void Promise.race([
+  void promiseTimeout(
     ask(view.state, async (language, path) => await language.format(path)),
-    new Promise<undefined>((resolve) => {
-      setTimeout(resolve, FORMAT_LIMIT);
-    }),
-  ])
+    FORMAT_LIMIT,
+  )
     .then((edits) => {
       if (view.state.doc === doc) {
         applyEdits(view, edits ?? [], "input.format");

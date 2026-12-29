@@ -27,11 +27,13 @@ import type { RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
 import {
   isOverlayRuntimeError,
   makeConfig,
+  ORGANIZATION_API_URL,
   type ProductInfo,
 } from "@digitalis/suite-base/rspack.ts";
 import * as palette from "@digitalis/theme/src/palette.ts";
 
 import { ASSET_LIST_FILE, type AssetList, HASHED_FILE, RUNTIME_CACHE_NAME } from "./assetCache.ts";
+import { startScreen } from "./startScreen.ts";
 // Match the worker runtime to the versioned static WASM across web deployments.
 const { version } = createRequire(import.meta.url)("@ai-ecoverse/wasm-tailscale/package.json") as {
   version: string;
@@ -140,6 +142,40 @@ const startupBudgetPlugin: RspackPluginInstance = {
           `Startup JS is ${(total / 1e6).toFixed(2)} MB, over the ${(STARTUP_JS_BUDGET_BYTES / 1e6).toFixed(2)} MB budget. Largest: ${largest.join(", ")}`,
         );
       }
+    });
+  },
+};
+
+/** In index.html, replaced by startupLinksPlugin */
+const STARTUP_LINKS_PLACEHOLDER = "<!-- startup files -->";
+
+/**
+ * Tells the page about every startup file, so that they download at once. Otherwise the browser
+ * learns of most of them only when the main script has arrived and run. Low priority: the page's
+ * own styles and scripts, and the fonts of the start screen (startScreen.ts), go first.
+ */
+const startupLinksPlugin: RspackPluginInstance = {
+  apply: (compiler) => {
+    compiler.hooks.afterEmit.tapPromise("StartupLinks", async (compilation) => {
+      const file = path.join(compiler.outputPath, "index.html");
+      const html = await readFile(file, "utf8");
+      if (!html.includes(STARTUP_LINKS_PLACEHOLDER)) {
+        throw new Error("index.html has no place for the links to the startup files");
+      }
+      const fonts = compilation
+        .getAssets()
+        .map(({ name }) => name)
+        .filter((name) => name.endsWith(".woff2") && !/Italic|Mono/.test(name))
+        .map(
+          (name) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${name}">`,
+        );
+      const links = [...startupAssets(compilation).keys()]
+        .filter((name) => /\.(js|css)$/.test(name) && !html.includes(`"${name}"`))
+        .map(
+          (name) =>
+            `<link rel="preload" as="${name.endsWith(".js") ? "script" : "style"}" fetchpriority="low" href="${name}">`,
+        );
+      await writeFile(file, html.replace(STARTUP_LINKS_PLACEHOLDER, [...fonts, ...links].join("")));
     });
   },
 };
@@ -262,6 +298,8 @@ export const mainConfig =
 
     // Runs on the files on disk after emit, so only for real builds (the dev server serves from memory)
     if (!isDev && !isServe) {
+      // First: the other two read the finished index.html
+      plugins.push(startupLinksPlugin);
       plugins.push(startupBudgetPlugin);
       // Precache only what the app needs to start (shell and startup chunks, ~4 MB), so the first
       // visit stays fast. Every other build file is hashed and cached on first use (CacheFirst).
@@ -561,6 +599,12 @@ export const mainConfig =
       <title>${title}</title>
       <meta name="description" content="${description}">
       ${linkPreview({ title, description, url: params.product.homepage, homepage: params.product.homepage })}
+      ${
+        // The first start in a browser waits for its answer
+        ORGANIZATION_API_URL
+          ? `<link rel="preconnect" href="${new URL(ORGANIZATION_API_URL).origin}" crossorigin>`
+          : ""
+      }
       <link rel="manifest" href="manifest.webmanifest" />
       <meta name="theme-color" media="(prefers-color-scheme: light)" content="${palette.light.appBar.main}" />
       <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${palette.dark.appBar.main}" />
@@ -570,6 +614,9 @@ export const mainConfig =
       <style type="text/css" id="loading-styles">
         body {
           margin: 0;
+        }
+        #start-screen {
+          visibility: hidden;
         }
         #root {
           height: 100dvh;
@@ -587,9 +634,11 @@ export const mainConfig =
         global = globalThis;
         globalThis.LICHTBLICK_SUITE_DEFAULT_LAYOUT = [/*LICHTBLICK_SUITE_DEFAULT_LAYOUT_PLACEHOLDER*/][0];
       </script>
+      ${STARTUP_LINKS_PLACEHOLDER}
     </head>
     <body>
       <div id="root"></div>
+      ${startScreen(params.product.name)}
     </body>
   </html>
   `,

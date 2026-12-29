@@ -19,9 +19,7 @@ import {
   ExtensionPanelContext,
   PANEL_THEME_CHANGE_EVENT,
 } from "@digitalis/suite-base/components/PanelExtensionAdapter/types";
-import InterMedium from "@digitalis/suite-base/styles/assets/Inter-Medium.woff2";
-import InterRegular from "@digitalis/suite-base/styles/assets/Inter-Regular.woff2";
-import InterSemiBold from "@digitalis/suite-base/styles/assets/Inter-SemiBold.woff2";
+import DigitalisSans from "@digitalis/suite-base/styles/assets/DigitalisSans.woff2";
 import PlexMono from "@digitalis/suite-base/styles/assets/PlexMono.woff2";
 
 import { createExtensionFrame, FrameMessage } from "./extensionFrame";
@@ -63,9 +61,7 @@ let fonts: Promise<FrameFont[]> | undefined;
 async function loadFonts(): Promise<FrameFont[]> {
   return await (fonts ??= Promise.all(
     [
-      { family: "Inter", weight: "400", url: InterRegular },
-      { family: "Inter", weight: "500", url: InterMedium },
-      { family: "Inter", weight: "600", url: InterSemiBold },
+      { family: "Digitalis Sans", weight: "400 600", url: DigitalisSans },
       { family: "IBM Plex Mono", weight: "400", url: PlexMono },
     ].map(async ({ url, ...font }) => ({
       ...font,

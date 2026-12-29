@@ -374,6 +374,8 @@ export default function Catalog({
       <Button
         size="small"
         color="inherit"
+        // Speech input finds a button by the text it shows
+        aria-label={`${folder.name}, ${t("changeFolder")}`}
         startIcon={<FolderOpenIcon fontSize="small" />}
         className={classes.folderButton}
         onClick={() => void folder.pickFolder?.()}

@@ -31,7 +31,7 @@ import {
   replaceShown,
   searchFor,
   searchScope,
-  setReplace,
+  toggleReplace,
   toggleSearchScope,
 } from "./codemirror/searchPanel";
 
@@ -163,7 +163,7 @@ export function SearchPanel({
           aria-label={t("toggleReplace")}
           title={t("toggleReplace")}
           onClick={() => {
-            setReplace(!isReplaceShown)(view);
+            toggleReplace(view);
           }}
         >
           {isReplaceShown ? (
