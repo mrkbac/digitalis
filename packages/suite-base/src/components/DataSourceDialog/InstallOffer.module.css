@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* At the bottom of the page, so that it moves nothing when the browser allows it later */
+  margin-top: auto;
+  padding: 8px 12px;
+  border-radius: var(--radius-sheet);
+  background-color: var(--background-side);
+  box-shadow: var(--elevation-sheet);
+
+  /* The footer right below, instead of sharing the free space with it */
+  & + footer {
+    margin-top: 0;
+  }
+}
+
+.logo {
+  flex: none;
+  font-size: 24px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}

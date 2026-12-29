@@ -22,6 +22,7 @@ import {
 } from "@digitalis/suite-base/components/Catalog/search";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
+import { InstallOffer } from "@digitalis/suite-base/components/DataSourceDialog/InstallOffer";
 import {
   OpenUrlInput,
   START_ADDRESS_INPUT_ID,
@@ -505,6 +506,9 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           onSortChange={setCatalogSort}
         />
       )}
+
+      {/* Someone who has opened something knows what the app is for. */}
+      {recentSources.length > 0 && <InstallOffer />}
 
       <footer className={classes.footer}>
         {!showCards && (
