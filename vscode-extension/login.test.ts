@@ -187,6 +187,11 @@ describe("Login", () => {
     await login.removeSession();
     await expect(login.answer("readTokens")).resolves.toEqual({ result: undefined });
     await expect(login.getSessions()).resolves.toEqual([]);
+    expect(fired).toHaveBeenLastCalledWith({
+      added: [],
+      removed: [expect.objectContaining({ account: { id: "u1", label: "Ada" } })],
+      changed: [],
+    });
     expect(String(fetchMock.mock.lastCall![0])).toContain(
       "https://idp.example/logout?id_token_hint=",
     );

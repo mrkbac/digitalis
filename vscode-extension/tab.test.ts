@@ -40,6 +40,12 @@ describe("tabHtml", () => {
     );
   });
 
+  it("asks the extension to open the app's links", () => {
+    receive(app, APP, { openLink: "https://example.com/a" });
+    receive({}, "null", { openLink: "https://example.com/b" });
+    expect(toExtension).toHaveBeenCalledExactlyOnceWith({ openLink: "https://example.com/a" });
+  });
+
   it("ignores frames inside the app, which could make up tokens", () => {
     const frame = {};
     receive(frame, "null", { id: 1, result: "forged" });

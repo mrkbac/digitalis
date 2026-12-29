@@ -38,6 +38,8 @@ function tabHtml(url, source) {
           // VS Code takes the shortcuts it sees in this page, and the app sends those it doesn't use (keys.js)
           const { type, init } = data.unusedKey;
           window.dispatchEvent(new KeyboardEvent(type, init));
+        } else if (data?.openLink) {
+          vscode.postMessage({ openLink: data.openLink });
         } else if (data?.loginRequest) {
           vscode.postMessage(data.loginRequest);
         }
