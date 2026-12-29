@@ -892,6 +892,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
               this.#topicsStats.set(topic, stats);
             }
             stats.numMessages++;
+            stats.lastReceivedMs = Date.now();
             this.#topicsStatsChanged = true;
           } catch (error) {
             this.#alerts.addAlert(`message:${chanInfo.channel.topic}`, {
