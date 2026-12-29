@@ -34,7 +34,7 @@ export function sampleCount(durationSec: number): number {
 }
 /**
  * Cameras sampled while indexing; each multiplies the image decoding. The busiest are taken, which
- * skips low rate copies such as throttled streams. Others are sampled when picked in the preview.
+ * skips low rate copies such as throttled streams, but image files come before video. Others are sampled when picked in the preview.
  */
 const MAX_IMAGE_TOPICS = 2;
 
@@ -100,20 +100,26 @@ export async function sampleRecording(
   const gpsChannels = all.filter((c) => isFixSchema(schemaName(c.schemaId)));
   const counts = reader.statistics?.channelMessageCounts;
   const busiest = new Map<string, number>();
+  const videoTopics = new Set<string>();
   for (const c of all.filter((ch) => isPreviewSchema(schemaName(ch.schemaId)))) {
     busiest.set(c.topic, (busiest.get(c.topic) ?? 0) + Number(counts?.get(c.id) ?? 0n));
+    if (isVideoSchema(schemaName(c.schemaId))) {
+      videoTopics.add(c.topic);
+    }
   }
   const cameraTopics =
     imageTopics ??
-    _.orderBy([...busiest], [([, messages]) => messages, ([topic]) => topic], ["desc", "asc"])
+    // Images before video: every browser can show them
+    _.orderBy(
+      [...busiest],
+      [([topic]) => videoTopics.has(topic), ([, messages]) => messages, ([topic]) => topic],
+      ["asc", "desc", "asc"],
+    )
       .slice(0, MAX_IMAGE_TOPICS)
       .map(([topic]) => topic);
   const imageChannels = all.filter((c) => cameraTopics.includes(c.topic));
   const channels = [...gpsChannels, ...imageChannels];
 
-  const videoTopics = new Set(
-    imageChannels.filter((c) => isVideoSchema(schemaName(c.schemaId))).map((c) => c.topic),
-  );
   const gpsTopics = new Set(gpsChannels.map((c) => c.topic));
   const topics = [...new Set(channels.map((c) => c.topic))];
   const deserializers = new Map(
@@ -176,9 +182,9 @@ export async function sampleRecording(
   }
 
   // Keyframes can be many chunks apart, so the sampled chunks may hold none: take the first one
-  for (const topic of videoTopics) {
+  for (const topic of cameraTopics) {
     const topicFrames = frames.get(topic)!;
-    if (topicFrames.length > 0) {
+    if (!videoTopics.has(topic) || topicFrames.length > 0) {
       continue;
     }
     let messages = 0;

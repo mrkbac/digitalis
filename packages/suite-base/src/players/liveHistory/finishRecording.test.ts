@@ -159,6 +159,31 @@ describe("finishRecording", () => {
     expect(state.writes).toBe(0);
   });
 
+  it("leaves a recording alone when intact chunks follow the damage", async () => {
+    const bytes = await record({ finish: false });
+    const { reader } = await readAll(await record({ finish: true }));
+    const at = Number(reader.chunkIndexes[1]!.chunkStartOffset);
+    for (const damage of [
+      new Uint8Array(20), // a hole
+      new Uint8Array([6, 0, 0, 0, 0, 0, 0, 0, 0x7f]), // a chunk with a damaged length
+    ]) {
+      const damaged = bytes.slice();
+      damaged.set(damage, at);
+      const { state, handle } = fakeFile(damaged);
+      await expect(finishRecording(handle)).resolves.toBe(false);
+      expect(state.writes).toBe(0);
+    }
+  });
+
+  it("drops zeros that were reserved behind the last record", async () => {
+    const bytes = await record({ finish: false });
+    const { state, handle } = fakeFile(
+      new Uint8Array(await new Blob([bytes, new Uint8Array(500)]).arrayBuffer()),
+    );
+    await expect(finishRecording(handle)).resolves.toBe(true);
+    expect((await readAll(state.bytes)).values).toEqual(ALL);
+  });
+
   it("leaves a recording alone when much of it can't be read", async () => {
     const bytes = await record({ finish: false });
     const { handle, state } = fakeFile(

@@ -5,6 +5,7 @@ import {
   ChunkCache,
   MCAP_MAGIC,
   McapRecoveryScanner,
+  Opcode,
   type McapTypes,
   checkChunk,
   openCachedMcapReader,
@@ -12,10 +13,31 @@ import {
 import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
 /**
- * A recording cut off while a record was written ends in a piece of that record, which can't be
- * read. More than this is no such piece: the file is left as it is.
+ * More than this behind the last complete record is not taken for the start of one that was cut off
+ * while it was written.
  */
 const MAX_CUT_OFF_BYTES = 1024n * 1024n;
+/** A longer record than this is a damaged length, not one the recorder was writing. */
+const MAX_RECORD_BYTES = 256n * 1024n * 1024n;
+
+/**
+ * Whether nothing but the start of one record is behind the last complete one, or zeros (space
+ * reserved for a write that never came). Anything else could be hiding intact records.
+ */
+function isCutOffRecord(tail: Uint8Array): boolean {
+  if (tail.every((byte) => byte === 0)) {
+    return true;
+  }
+  const opcodes: number[] = [Opcode.CHUNK, Opcode.MESSAGE_INDEX, Opcode.DATA_END];
+  if (!opcodes.includes(tail[0]!)) {
+    return false;
+  }
+  if (tail.byteLength < 9) {
+    return true;
+  }
+  const view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+  return view.getBigUint64(1, true) <= MAX_RECORD_BYTES;
+}
 
 /** Whether the file ends the way a finished MCAP does. Reads only its last bytes. */
 export async function endsLikeFinishedMcap(file: Blob): Promise<boolean> {
@@ -56,6 +78,11 @@ export async function finishRecording(
   }
 
   const offset = Number(scanner.offset);
+  // A complete scan ends at a footer section that was cut off; it is written anew
+  const tail = new Uint8Array(await file.slice(offset).arrayBuffer());
+  if (!scanner.complete && !isCutOffRecord(tail)) {
+    return false;
+  }
   const end = (await scanner.toFileEnd(original)).slice();
   await verify(
     new BlobReadable(new Blob([file.slice(0, offset), end])),

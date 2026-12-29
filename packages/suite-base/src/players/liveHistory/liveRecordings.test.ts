@@ -7,6 +7,7 @@ import {
   chooseRecordingFolder,
   evictLiveRecordings,
   forgetRecordingFolder,
+  listLiveRecordings,
   liveMachine,
   liveRecordingLockName,
   liveRecordingName,
@@ -65,6 +66,8 @@ describe("browserDirectory", () => {
 
 describe("evictLiveRecordings", () => {
   let held: string[];
+  /** Having its missing summary added: locked, but not being recorded. */
+  let finishing: string[];
   /** Locked by someone else (e.g. a move) between listing and deleting. */
   let busy: string[];
   /** Removed by someone else (e.g. moved) once its lock is taken, before it's deleted. */
@@ -73,6 +76,7 @@ describe("evictLiveRecordings", () => {
 
   beforeEach(() => {
     held = [];
+    finishing = [];
     busy = [];
     vanish = [];
     const fake = fakeDirectory({
@@ -91,7 +95,12 @@ describe("evictLiveRecordings", () => {
     Object.defineProperty(navigator, "locks", {
       configurable: true,
       value: {
-        query: async () => ({ held: held.map((name) => ({ name })) }),
+        query: async () => ({
+          held: [
+            ...held.map((name) => ({ name, mode: "exclusive" })),
+            ...finishing.map((name) => ({ name, mode: "shared" })),
+          ],
+        }),
         request: async (
           name: string,
           ...args:
@@ -105,7 +114,7 @@ describe("evictLiveRecordings", () => {
               files.delete(gone);
             }
           }
-          return await callback([...held, ...busy].includes(name) ? null : { name });
+          return await callback([...held, ...busy, ...finishing].includes(name) ? null : { name });
         },
       },
     });
@@ -123,6 +132,14 @@ describe("evictLiveRecordings", () => {
   it("deletes the next oldest when one can't be locked", async () => {
     busy = [liveRecordingLockName("live-2026-01-01T00-00-00.mcap")];
     expect((await evictLiveRecordings(600)).deleted).toEqual(["live-2026-01-02T00-00-00.mcap"]);
+  });
+
+  it("waits for a recording that is being finished instead of deleting a newer one", async () => {
+    finishing = [liveRecordingLockName("live-2026-01-01T00-00-00.mcap")];
+    expect((await evictLiveRecordings(600)).deleted).toEqual([]);
+    expect(files.size).toBe(4);
+    // It isn't being recorded: it lists like any other
+    expect((await listLiveRecordings()).map(({ active }) => active)).toEqual([false, false, false]);
   });
 
   it("reserves at most one budget for the file being written", async () => {

@@ -104,6 +104,19 @@ describe("sampleRecording", () => {
     ]);
   });
 
+  it("prefers image topics over busier video topics", async () => {
+    const { frames } = await sampleRecording(
+      await readerFor([
+        ["/video/a", 1, video("key")],
+        ["/video/a", 2, video("key")],
+        ["/video/b", 3, video("key")],
+        ["/video/b", 4, video("key")],
+        ["/cam", 5, image("jpeg")],
+      ]),
+    );
+    expect([...frames.keys()]).toEqual(["/cam", "/video/a"]);
+  });
+
   it("finds a keyframe that no sampled chunk holds", async () => {
     // 40 chunks over 40 s: every 2nd is sampled, so the only keyframe, in chunk 1, is not
     const { frames } = await sampleRecording(
