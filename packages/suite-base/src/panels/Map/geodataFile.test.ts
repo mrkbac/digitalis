@@ -32,7 +32,15 @@ describe("parseGeodata", () => {
     const { features, bounds } = await parseGeodata(
       json({
         type: "FeatureCollection",
-        features: [styled, leaflet, noPlace, point(["a", 1]), point([])],
+        features: [
+          styled,
+          leaflet,
+          noPlace,
+          point(["a", 1]),
+          point([]),
+          { ...noPlace, geometry: { type: "GeometryCollection" } },
+          null,
+        ],
       }),
     );
     expect(features.features.map(({ properties }) => properties)).toEqual([

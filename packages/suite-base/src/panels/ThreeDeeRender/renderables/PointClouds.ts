@@ -1823,8 +1823,23 @@ function normalizePointCloud(message: PartialMessage<PointCloud>): PointCloud {
   };
 }
 
+/** The points without the padding that `row_step` allows at the end of each row */
+function withoutRowPadding(cloud: PointCloud2): PointCloud2 {
+  const { width, height, point_step, row_step, data } = cloud;
+  const rowLength = width * point_step;
+  if (rowLength === 0 || row_step <= rowLength || data.length < height * row_step) {
+    return cloud;
+  }
+  const packed = new Uint8Array(rowLength * height);
+  for (let row = 0; row < height; row++) {
+    const start = row * row_step;
+    packed.set(data.subarray(start, start + rowLength), row * rowLength);
+  }
+  return { ...cloud, row_step: rowLength, data: packed };
+}
+
 function normalizePointCloud2(message: PartialMessage<PointCloud2>): PointCloud2 {
-  return {
+  return withoutRowPadding({
     header: normalizeHeader(message.header),
     height: message.height ?? 0,
     width: message.width ?? 0,
@@ -1834,7 +1849,7 @@ function normalizePointCloud2(message: PartialMessage<PointCloud2>): PointCloud2
     row_step: message.row_step ?? 0,
     data: normalizeByteArray(message.data),
     is_dense: message.is_dense ?? false,
-  };
+  });
 }
 
 function getTimestamp(pointCloud: PointCloud | PointCloud2): Time {

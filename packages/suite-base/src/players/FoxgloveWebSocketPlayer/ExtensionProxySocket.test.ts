@@ -5,10 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { PROXY_MISSING_REASON, relayedUrls } from "@digitalis/suite-base/players/proxyExtension";
+
 import ExtensionProxySocket, {
   isMixedContentWs,
   needsExtensionProxy,
-  PROXY_MISSING_REASON,
   resetExtensionMissingForTests,
 } from "./ExtensionProxySocket";
 
@@ -77,5 +78,29 @@ describe("ExtensionProxySocket without the extension", () => {
     await closed;
     expect(needsExtensionProxy(url, "https://licht.marko.im")).toBe(false);
     postMessage.mockRestore();
+  });
+});
+
+describe("relayedUrls", () => {
+  it("lists an address while its socket is open", async () => {
+    const postMessage = vi.spyOn(window, "postMessage");
+    const url = "ws://robot.example:8765";
+    const socket = new ExtensionProxySocket(url);
+    const [, , transfer] = postMessage.mock.calls[0] as unknown as [unknown, string, MessagePort[]];
+    postMessage.mockRestore();
+    const opened = new Promise((resolve) => {
+      socket.onopen = resolve;
+    });
+    const closed = new Promise((resolve) => {
+      socket.onclose = resolve;
+    });
+    transfer[0]!.postMessage({ ev: "attached" });
+    expect(relayedUrls.getState()).toEqual([]);
+    transfer[0]!.postMessage({ ev: "open", protocol: "" });
+    await opened;
+    expect(relayedUrls.getState()).toEqual([url]);
+    socket.close();
+    await closed;
+    expect(relayedUrls.getState()).toEqual([]);
   });
 });

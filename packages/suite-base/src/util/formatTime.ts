@@ -113,8 +113,11 @@ function stampParts(
     console.error("Times are not allowed to be negative");
     return undefined;
   }
-  return dateParts(toDate(stamp), timezone ?? guessTimezone());
+  const date = toDate(stamp);
+  return isNaN(date.getTime()) ? undefined : dateParts(date, timezone ?? guessTimezone());
 }
+const invalidText = (stamp: Time) =>
+  stamp.sec < 0 || stamp.nsec < 0 ? "(invalid negative time)" : "(invalid time)";
 const datePart = (p: Record<Intl.DateTimeFormatPartTypes, string>) =>
   `${p.year}-${p.month}-${p.day}`;
 const timePart = (p: Record<Intl.DateTimeFormatPartTypes, string>) =>
@@ -122,17 +125,17 @@ const timePart = (p: Record<Intl.DateTimeFormatPartTypes, string>) =>
 
 export function format(stamp: Time, timezone?: string): string {
   const p = stampParts(stamp, timezone);
-  return p ? `${datePart(p)} ${timePart(p)}` : "(invalid negative time) (invalid negative time)";
+  return p ? `${datePart(p)} ${timePart(p)}` : invalidText(stamp);
 }
 
 export function formatDate(stamp: Time, timezone?: string): string {
   const p = stampParts(stamp, timezone);
-  return p ? datePart(p) : "(invalid negative time)";
+  return p ? datePart(p) : invalidText(stamp);
 }
 
 export function formatTime(stamp: Time, timezone?: string): string {
   const p = stampParts(stamp, timezone);
-  return p ? timePart(p) : "(invalid negative time)";
+  return p ? timePart(p) : invalidText(stamp);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

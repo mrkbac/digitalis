@@ -1,8 +1,8 @@
 {
   "name": "digitalis",
-  "displayName": "Digitalis",
-  "description": "Open MCAP and ROS bag recordings in VS Code with Digitalis",
-  "version": "0.2.0",
+  "displayName": "Digitalis: MCAP & ROS Bag Viewer",
+  "description": "Play MCAP and ROS bag recordings in VS Code: 3D, camera images, maps and plots. Works over SSH and offline, no account.",
+  "version": "0.3.0",
   "private": true,
   "preview": true,
   "publisher": "mrkbac",
@@ -12,6 +12,10 @@
     "url": "https://github.com/mrkbac/digitalis",
     "directory": "vscode-extension"
   },
+  "homepage": "https://digitalis.marko.im/",
+  "bugs": {
+    "url": "https://github.com/mrkbac/digitalis/issues"
+  },
   "engines": {
     "vscode": "^1.101.0"
   },
@@ -19,13 +23,26 @@
     "Visualization"
   ],
   "keywords": [
+    "lidar",
     "mcap",
+    "mcap viewer",
+    "point cloud",
     "robotics",
     "ros",
-    "rosbag"
+    "ros2",
+    "rosbag",
+    "rosbag viewer",
+    "visualization"
   ],
   "icon": "app/trace-icon-192.png",
+  "galleryBanner": {
+    "color": "#15151a",
+    "theme": "dark"
+  },
   "main": "./extension.js",
+  "activationEvents": [
+    "onWebviewPanel:digitalis.app"
+  ],
   "extensionKind": [
     "workspace"
   ],
@@ -36,6 +53,35 @@
     }
   },
   "contributes": {
+    "languages": [
+      {
+        "id": "mcap",
+        "aliases": [
+          "MCAP recording"
+        ],
+        "extensions": [
+          ".mcap"
+        ],
+        "icon": {
+          "light": "./app/trace-icon-192.png",
+          "dark": "./app/trace-icon-192.png"
+        }
+      },
+      {
+        "id": "rosbag",
+        "aliases": [
+          "ROS bag"
+        ],
+        "extensions": [
+          ".bag",
+          ".db3"
+        ],
+        "icon": {
+          "light": "./app/trace-icon-192.png",
+          "dark": "./app/trace-icon-192.png"
+        }
+      }
+    ],
     "customEditors": [
       {
         "viewType": "digitalis.recording",
@@ -46,39 +92,255 @@
           },
           {
             "filenamePattern": "*.bag"
+          },
+          {
+            "filenamePattern": "*.db3"
           }
         ],
         "priority": "default"
+      },
+      {
+        "viewType": "digitalis.table",
+        "displayName": "Digitalis",
+        "selector": [
+          {
+            "filenamePattern": "*.{csv,tsv}"
+          }
+        ],
+        "priority": "option"
       }
     ],
     "commands": [
       {
+        "command": "digitalis.open",
+        "title": "Open App",
+        "category": "Digitalis"
+      },
+      {
+        "command": "digitalis.connect",
+        "title": "Connect to Robot…",
+        "category": "Digitalis",
+        "icon": "$(broadcast)"
+      },
+      {
+        "command": "digitalis.addRobot",
+        "title": "Add Robot…",
+        "category": "Digitalis",
+        "icon": "$(add)"
+      },
+      {
+        "command": "digitalis.removeRobot",
+        "title": "Remove Robot",
+        "category": "Digitalis",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "digitalis.editRobots",
+        "title": "Edit Saved Robots",
+        "category": "Digitalis",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "digitalis.openSample",
+        "title": "Open Sample Recording",
+        "category": "Digitalis"
+      },
+      {
+        "command": "digitalis.openTable",
+        "title": "Open with Digitalis",
+        "category": "Digitalis"
+      },
+      {
+        "command": "digitalis.openTogether",
+        "title": "Open Together",
+        "category": "Digitalis"
+      },
+      {
+        "command": "digitalis.compare",
+        "title": "Compare Side by Side",
+        "category": "Digitalis"
+      },
+      {
         "command": "digitalis.openInBrowser",
-        "title": "Open in Browser with Digitalis",
+        "title": "Open in Browser",
+        "category": "Digitalis",
         "icon": "$(link-external)"
       }
     ],
     "menus": {
       "explorer/context": [
         {
-          "command": "digitalis.openInBrowser",
-          "when": "resourceExtname =~ /^\\.(mcap|bag)$/i",
+          "command": "digitalis.openTable",
+          "when": "resourceExtname =~ /^\\.(csv|tsv)$/i && !listMultiSelection",
           "group": "navigation@90"
+        },
+        {
+          "command": "digitalis.openTogether",
+          "when": "listMultiSelection && resourceExtname =~ /^\\.(mcap|db3)$/i",
+          "group": "navigation@90"
+        },
+        {
+          "command": "digitalis.compare",
+          "when": "listMultiSelection && resourceExtname =~ /^\\.mcap$/i",
+          "group": "navigation@91"
+        },
+        {
+          "command": "digitalis.openInBrowser",
+          "when": "resourceExtname =~ /^\\.(mcap|bag|db3)$/i && !listMultiSelection",
+          "group": "navigation@92"
         }
       ],
       "editor/title": [
         {
           "command": "digitalis.openInBrowser",
-          "when": "activeCustomEditorId == digitalis.recording",
+          "when": "activeCustomEditorId =~ /^digitalis/",
           "group": "navigation"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "digitalis.addRobot",
+          "when": "view == digitalis.robots",
+          "group": "navigation@1"
+        },
+        {
+          "command": "digitalis.editRobots",
+          "when": "view == digitalis.robots",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "digitalis.removeRobot",
+          "when": "viewItem == robot",
+          "group": "inline"
         }
       ],
       "commandPalette": [
         {
+          "command": "digitalis.removeRobot",
+          "when": "false"
+        },
+        {
+          "command": "digitalis.openTogether",
+          "when": "false"
+        },
+        {
+          "command": "digitalis.compare",
+          "when": "false"
+        },
+        {
           "command": "digitalis.openInBrowser",
-          "when": "activeCustomEditorId == digitalis.recording"
+          "when": "activeCustomEditorId =~ /^digitalis/"
+        },
+        {
+          "command": "digitalis.openTable",
+          "when": "false"
         }
       ]
-    }
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "digitalis.robots",
+          "name": "Robots",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "digitalis.robots",
+        "contents": "See a robot live, over its foxglove_bridge or rosbridge.\n[Connect to Robot…](command:digitalis.addRobot)"
+      }
+    ],
+    "configuration": {
+      "title": "Digitalis",
+      "properties": {
+        "digitalis.robots": {
+          "type": "array",
+          "default": [],
+          "markdownDescription": "Robots in the Robots section below the file list. In a remote window, `ws://` addresses are as seen from that machine.",
+          "items": {
+            "type": "object",
+            "required": [
+              "url"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Shown in the Robots section and as the tab's title."
+              },
+              "url": {
+                "type": "string",
+                "description": "Address of the robot's foxglove_bridge or rosbridge, like ws://robot:8765."
+              },
+              "protocol": {
+                "type": "string",
+                "enum": [
+                  "foxglove",
+                  "rosbridge"
+                ],
+                "description": "Only needed for a rosbridge that doesn't use port 9090."
+              }
+            },
+            "defaultSnippets": [
+              {
+                "body": {
+                  "name": "$1",
+                  "url": "ws://${2:robot}:8765"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "Get Started with Digitalis",
+        "description": "See what your robot saw, and what it sees now.",
+        "steps": [
+          {
+            "id": "recording",
+            "title": "Open a recording",
+            "description": "Click an .mcap, .bag or .db3 file in the file list. No recording at hand? Try a drive with camera, lidar and GPS.\n[Open Sample Recording](command:digitalis.openSample)",
+            "media": {
+              "image": "app/trace-icon-192.png",
+              "altText": "Digitalis"
+            },
+            "completionEvents": [
+              "onCommand:digitalis.openSample"
+            ]
+          },
+          {
+            "id": "robot",
+            "title": "Connect to a robot",
+            "description": "See it live over its foxglove_bridge or rosbridge. In a Remote - SSH window, localhost is the robot you are logged in to.\n[Connect to Robot…](command:digitalis.connect)",
+            "media": {
+              "image": "app/trace-icon-192.png",
+              "altText": "Digitalis"
+            },
+            "completionEvents": [
+              "onCommand:digitalis.connect"
+            ]
+          },
+          {
+            "id": "compare",
+            "title": "Compare recordings",
+            "description": "Select two or more recordings in the file list, right-click and choose Compare Side by Side.\n[Show Files](command:workbench.view.explorer)",
+            "media": {
+              "image": "app/trace-icon-192.png",
+              "altText": "Digitalis"
+            },
+            "completionEvents": [
+              "onCommand:digitalis.compare"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

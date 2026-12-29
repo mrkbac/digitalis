@@ -3,7 +3,10 @@
 
 import initSqlite from "@sqlite.org/sqlite-wasm";
 
+import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
+
 import { BLOCK_SIZE, BlockCachedFile } from "./BlockCachedFile";
+import { RemoteFile } from "./RemoteFile";
 import { RosDb3IterableSource } from "./RosDb3IterableSource";
 import { SqliteRosDb3 } from "./SqliteRosDb3";
 
@@ -134,6 +137,96 @@ describe("RosDb3IterableSource", () => {
     sources.push(source);
     return { source, init };
   }
+
+  it("opens a remote file without reading all of it, and says when it can't be read", async () => {
+    vi.spyOn(BrowserHttpReader.prototype, "open").mockResolvedValue({ size: db3.byteLength });
+    const file = await RemoteFile.open("https://example.com/a.db3");
+    const scan = vi.spyOn(SqliteRosDb3.prototype, "messageCounts");
+    let isLost = false;
+    vi.spyOn(file, "read").mockImplementation((start, end) => {
+      if (isLost) {
+        file.error = new Error("The connection was lost");
+        throw file.error;
+      }
+      return db3.slice(start, end).buffer;
+    });
+    const source = new RosDb3IterableSource([file]);
+    sources.push(source);
+    const { topics, topicStats } = await source.initialize();
+    expect(topics.map(({ name }) => name)).toContain("/fast");
+    expect(topicStats.size).toBe(0);
+    expect(scan).not.toHaveBeenCalled();
+
+    isLost = true;
+    const messages = source.messageIterator({ topics: new Map([["/fast", { topic: "/fast" }]]) });
+    const readAll = async () => {
+      while ((await messages.next()).done !== true) {
+        // Until it fails
+      }
+    };
+    await expect(readAll()).rejects.toThrow("The connection was lost");
+    // SQLite's own report
+    vi.mocked(console.warn).mockClear();
+  });
+
+  it("searches a file only once for a topic's last message", async () => {
+    const { source } = await open();
+    const pages = vi.spyOn(SqliteRosDb3.prototype, "backfillPage");
+    const rareAt = async (sec: number) => {
+      const topics = new Map([["/rare", { topic: "/rare" }]]);
+      const [message] = await source.getBackfillMessages({ topics, time: { sec, nsec: 0 } });
+      // As the worker does with it
+      structuredClone(message, { transfer: message ? [message.message.buffer] : [] });
+      return message?.receiveTime.sec;
+    };
+    await expect(rareAt(149)).resolves.toBe(101);
+    const searched = pages.mock.calls.length;
+    await expect(rareAt(140)).resolves.toBe(101);
+    expect(pages).toHaveBeenCalledTimes(searched);
+    await expect(rareAt(160)).resolves.toBe(150);
+    await expect(rareAt(120)).resolves.toBe(101);
+    await expect(rareAt(100)).resolves.toBeUndefined();
+  });
+
+  it("stops searching a remote file after a while, without believing the topic is empty", async () => {
+    vi.spyOn(BrowserHttpReader.prototype, "open").mockResolvedValue({ size: db3.byteLength });
+    const file = await RemoteFile.open("https://example.com/a.db3");
+    vi.spyOn(file, "read").mockImplementation((start, end) => db3.slice(start, end).buffer);
+    const source = new RosDb3IterableSource([file]);
+    sources.push(source);
+    await source.initialize();
+    const args = {
+      topics: new Map([["/tied", { topic: "/tied" }]]),
+      time: { sec: 149, nsec: 0 },
+    };
+    const now = vi.spyOn(Date, "now");
+    let time = 0;
+    now.mockImplementation(() => (time += 1000));
+    await expect(source.getBackfillMessages(args)).resolves.toEqual([]);
+    now.mockRestore();
+    await expect(source.getBackfillMessages(args)).resolves.toHaveLength(1);
+  });
+
+  it("reads every remote file, also when the search in the first one takes too long", async () => {
+    vi.spyOn(BrowserHttpReader.prototype, "open").mockResolvedValue({ size: db3.byteLength });
+    const files = await Promise.all(
+      ["1", "2"].map(async (name) => await RemoteFile.open(`https://example.com/${name}.db3`)),
+    );
+    vi.spyOn(RemoteFile.prototype, "read").mockImplementation(
+      (start, end) => db3.slice(start, end).buffer,
+    );
+    const source = new RosDb3IterableSource(files);
+    sources.push(source);
+    await source.initialize();
+    const pages = vi.spyOn(SqliteRosDb3.prototype, "backfillPage");
+    let time = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => (time += 1000));
+    await source.getBackfillMessages({
+      topics: new Map([["/empty", { topic: "/empty" }]]),
+      time: { sec: 149, nsec: 0 },
+    });
+    expect(new Set(pages.mock.contexts).size).toBe(2);
+  });
 
   it("uses the latest embedded topic counts without scanning messages", async () => {
     const scan = vi.spyOn(SqliteRosDb3.prototype, "messageCounts");
@@ -283,10 +376,12 @@ describe("RosDb3IterableSource", () => {
     // Pages without a match still yield to the worker
     expect(yields).toBeGreaterThanOrEqual(3);
 
+    // The first source remembers the message
+    const { source: other } = await open();
     yields = 0;
     abortAt = 2;
     await expect(
-      source.getBackfillMessages({ ...args, abortSignal: abort.signal }),
+      other.getBackfillMessages({ ...args, abortSignal: abort.signal }),
     ).rejects.toThrow();
   });
 
@@ -393,6 +488,42 @@ describe("RosDb3IterableSource", () => {
       const init = await source.initialize();
       expect(init.topics.map((topic) => topic.name)).toEqual(["/a", "/late"]);
       expect([init.start.sec, init.end.sec]).toEqual([10, 20]);
+    });
+
+    it("plays remote files in time order without counting their messages", async () => {
+      const parts = [
+        await makePart(topicRow(1, "/a") + topicRow(2, "/late") + messageRow(1, 2, 30)),
+        await makePart(topicRow(1, "/a") + messageRow(1, 1, 10) + messageRow(2, 1, 40)),
+        await makePart(topicRow(1, "/a")),
+      ];
+      const files = await Promise.all(
+        parts.map(async (part, i) => {
+          const bytes = new Uint8Array(await part.arrayBuffer());
+          vi.spyOn(BrowserHttpReader.prototype, "open").mockResolvedValue({ size: part.size });
+          const file = await RemoteFile.open(`https://example.com/${i}.db3`);
+          vi.spyOn(file, "read").mockImplementation((start, end) => bytes.slice(start, end).buffer);
+          return file;
+        }),
+      );
+      const scan = vi.spyOn(SqliteRosDb3.prototype, "messageCounts");
+      const source = new RosDb3IterableSource(files);
+      sources.push(source);
+      const init = await source.initialize();
+      expect(init.topics.map((topic) => topic.name)).toEqual(["/a", "/late"]);
+      expect([init.start.sec, init.end.sec]).toEqual([10, 40]);
+      expect(scan).not.toHaveBeenCalled();
+
+      const topics = new Map(["/a", "/late"].map((topic) => [topic, { topic }]));
+      const times = [];
+      for await (const result of source.messageIterator({ topics })) {
+        times.push(result.type === "message-event" ? result.msgEvent.receiveTime.sec : undefined);
+      }
+      expect(times).toEqual([10, 30, 40]);
+      const last = await source.getBackfillMessages({ topics, time: { sec: 35, nsec: 0 } });
+      expect(last.map(({ topic, receiveTime }) => [topic, receiveTime.sec])).toEqual([
+        ["/a", 10],
+        ["/late", 30],
+      ]);
     });
 
     it("opens a recording with unreadable QoS profiles", async () => {
