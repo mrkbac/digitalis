@@ -114,17 +114,17 @@ export function TopicList(): React.JSX.Element {
 
   const isTouch = useMediaQuery("(pointer: coarse)");
   const { width: listWidth = 0, ref: listRef } = useElementSize<HTMLDivElement>();
-  const isOneLine = !isTouch && listWidth >= ONE_LINE_MIN_WIDTH;
+  const density = isTouch ? "touch" : listWidth >= ONE_LINE_MIN_WIDTH ? "oneLine" : "twoLines";
+  const isOneLine = density === "oneLine";
   // The virtualizer re-reads row heights only when the keys change, so they include the height
   const getItemKey = useCallback(
-    (index: number) =>
-      `${index}:${treeItems[index]?.type}:${rowHeight(treeItems[index], isTouch, isOneLine)}`,
-    [treeItems, isTouch, isOneLine],
+    (index: number) => `${index}:${treeItems[index]?.type}:${rowHeight(treeItems[index], density)}`,
+    [treeItems, density],
   );
   const virtualizer = useVirtualizer({
     count: treeItems.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => rowHeight(treeItems[index], isTouch, isOneLine),
+    estimateSize: (index) => rowHeight(treeItems[index], density),
     getItemKey,
     overscan: 10,
   });
@@ -417,15 +417,18 @@ export function TopicList(): React.JSX.Element {
 /** From this width on, a topic's name, schema and numbers fit side by side. */
 const ONE_LINE_MIN_WIDTH = 520;
 
-function rowHeight(row: TopicListRow | undefined, isTouch: boolean, isOneLine: boolean): number {
-  if (row?.type !== "topic" || isOneLine) {
-    return isTouch ? 28 : 24;
+function rowHeight(
+  row: TopicListRow | undefined,
+  density: "touch" | "twoLines" | "oneLine",
+): number {
+  if (row?.type !== "topic" || density === "oneLine") {
+    return density === "touch" ? 28 : 24;
   }
   // The original name of an aliased topic is a third line
   if (row.item.item.aliasedFromName != undefined) {
     return 52;
   }
-  return isTouch ? 44 : 36;
+  return density === "touch" ? 44 : 36;
 }
 
 function indentPx(depth: number): number {
