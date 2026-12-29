@@ -5,7 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { applyModifier, MessagePath, STREAM_MODIFIERS, unwrapAngle } from "@digitalis/message-path";
+import {
+  applyStreamModifier,
+  MessagePath,
+  newStreamState,
+  STREAM_MODIFIERS,
+  StreamState,
+} from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import {
   MAX_POINTS,
@@ -39,12 +45,7 @@ export type { DataItem } from "./columns";
 
 /** Running state of the stream modifier and rolling window, so derived values extend on append. */
 type DeriveState = {
-  hasPrev: boolean;
-  prevX: number;
-  prevY: number;
-  integral: number;
-  /** last unwrapped angle, kept across gaps so turns are not lost */
-  unwrapped?: number;
+  stream: StreamState;
   /** rolling window over the stream-modified values */
   ring: Float64Array;
   ringHead: number;
@@ -147,10 +148,7 @@ const NEEDS_PREVIOUS = ["derivative", "delta", "timedelta"];
 
 function newDeriveState(windowSize: number): DeriveState {
   return {
-    hasPrev: false,
-    prevX: 0,
-    prevY: 0,
-    integral: 0,
+    stream: newStreamState(),
     ring: new Float64Array(Math.max(windowSize, 0)),
     ringHead: 0,
     ringCount: 0,
@@ -162,7 +160,12 @@ function newDeriveState(windowSize: number): DeriveState {
 }
 
 function cloneDeriveState(state: DeriveState): DeriveState {
-  return { ...state, ring: state.ring.slice(), sorted: state.sorted.slice() };
+  return {
+    ...state,
+    stream: { ...state.stream },
+    ring: state.ring.slice(),
+    sorted: state.sorted.slice(),
+  };
 }
 
 /** Median absolute deviations, as a standard deviation of normal noise, that make an outlier */
@@ -268,54 +271,20 @@ function deriveRows(
   to: number,
   out: Float64Array,
   state: DeriveState,
-  { modifier, unwrapFirst, modifiersAfter = [] }: Immutable<StreamModifiers>,
+  modifiers: Immutable<StreamModifiers>,
   rollingFunction: RollingFunction,
 ): void {
-  const isUnwrapped = unwrapFirst === true || modifier === "unwrap";
   const windowSize = state.ring.length;
-  for (let i = from; i < to; i++) {
-    const x = points.x[i]!;
-    let y = points.y[i]!;
-    if (modifier != undefined) {
-      const valid = !Number.isNaN(x) && !Number.isNaN(y);
-      if (isUnwrapped && Number.isFinite(y)) {
-        y = unwrapAngle(y, state.unwrapped);
-        state.unwrapped = y;
-      }
-      let result = Number.NaN;
-      if (valid) {
-        switch (modifier) {
-          case "derivative":
-            result =
-              state.hasPrev && x !== state.prevX ? (y - state.prevY) / (x - state.prevX) : NaN;
-            break;
-          case "delta":
-            result = state.hasPrev ? y - state.prevY : Number.NaN;
-            break;
-          case "timedelta":
-            result = state.hasPrev ? x - state.prevX : Number.NaN;
-            break;
-          case "integral":
-            // Trapezoidal rule. Gaps (NaN) and infinite values contribute nothing.
-            if (state.hasPrev && Number.isFinite(y) && Number.isFinite(state.prevY)) {
-              state.integral += ((y + state.prevY) / 2) * (x - state.prevX);
-            }
-            result = state.integral;
-            break;
-          case "unwrap":
-            result = y;
-            break;
-        }
-      }
-      for (const after of modifiersAfter) {
-        const modified = Number.isNaN(result) ? result : applyModifier(result, after);
-        result = typeof modified === "number" ? modified : Number.NaN;
-      }
-      state.hasPrev = valid;
-      state.prevX = x;
-      state.prevY = y;
-      y = result;
+  let ys: Float64Array = points.y;
+  if (modifiers.modifier != undefined) {
+    applyStreamModifier(state.stream, modifiers, points.x, ys, from, to, out);
+    if (windowSize <= 1) {
+      return;
     }
+    ys = out;
+  }
+  for (let i = from; i < to; i++) {
+    let y = ys[i]!;
     if (windowSize > 1) {
       // An infinite value would stay in the running sums forever. The median drops it by itself.
       if (rollingFunction === "outliers" ? Number.isNaN(y) : !Number.isFinite(y)) {
@@ -1034,9 +1003,9 @@ export class TimestampDatasetsBuilderImpl {
           }
           // the cached running state continues from the last derived row
           if (derived) {
-            derived.state.prevX -= action.delta;
+            derived.state.stream.prevX -= action.delta;
             if (derived.current) {
-              derived.current.state.prevX -= action.delta;
+              derived.current.state.stream.prevX -= action.delta;
             }
           }
         }

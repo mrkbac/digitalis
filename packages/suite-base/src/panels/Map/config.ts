@@ -9,12 +9,7 @@ import { produce } from "immer";
 import * as _ from "lodash-es";
 
 import { filterMap } from "@digitalis/den/collection";
-import {
-  filterComparisons,
-  MessagePath,
-  parseMessagePath,
-  topicArgsOf,
-} from "@digitalis/message-path";
+import { hasVariables, MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { SettingsTreeAction, Topic } from "@digitalis/suite";
 import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
@@ -300,16 +295,9 @@ export function unsupportedValuePath(path: MessagePath): string | undefined {
   if (topicArgsOf(path).length > 0) {
     return "Fields of other topics can't be used in the path; use a field of this path's own topic";
   }
-  const isVariable = (value: unknown) => typeof value === "object" && value != undefined;
-  const hasVariable = path.messagePath.some((part) =>
-    part.type === "slice"
-      ? isVariable(part.start) || isVariable(part.end)
-      : part.type === "filter"
-        ? filterComparisons(part).some((comparison) => isVariable(comparison.value))
-        : part.type === "modifier" &&
-          part.args.some((arg) => isVariable(arg) && "variableName" in arg),
-  );
-  return hasVariable ? "Variables ($name) aren't supported here; use a fixed value" : undefined;
+  return hasVariables(path)
+    ? "Variables ($name) aren't supported here; use a fixed value"
+    : undefined;
 }
 
 function valuePathError(path: string | undefined): string | undefined {

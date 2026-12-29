@@ -41,6 +41,39 @@ describe("simpleGetMessagePathDataItems", () => {
     expect(items("/bar.a - 1")).toEqual([]);
   });
 
+  it("reads no field of a string, alone or in an expression", () => {
+    const message: MessageEvent = {
+      topic: "/foo",
+      receiveTime: { sec: 0, nsec: 0 },
+      sizeInBytes: 0,
+      schemaName: "datatype",
+      message: { name: "abc", items: [{ name: "a" }, { name: "ab" }] },
+    };
+    const items = (path: string) => simpleGetMessagePathDataItems(message, parseMessagePath(path)!);
+    expect(items("/foo.name.length")).toEqual([]);
+    expect(items("/foo.name.length * 1")).toEqual([]);
+    expect(items("/foo.items[:].name.length * 1")).toEqual([]);
+  });
+
+  it("keeps the elements of operands lined up where one has no value", () => {
+    const message: MessageEvent = {
+      topic: "/foo",
+      receiveTime: { sec: 0, nsec: 0 },
+      sizeInBytes: 0,
+      schemaName: "datatype",
+      message: {
+        items: [
+          { v: [1], w: 10 },
+          { v: [], w: 20 },
+          { v: [3], w: 30 },
+        ],
+      },
+    };
+    const items = (path: string) => simpleGetMessagePathDataItems(message, parseMessagePath(path)!);
+    expect(items("/foo.items[:].v[0]")).toEqual([1, 3]);
+    expect(items("/foo.items[:].w - /foo.items[:].v[0]")).toEqual([9, 27]);
+  });
+
   it("supports TypedArray messages", () => {
     const message: MessageEvent = {
       topic: "/foo",

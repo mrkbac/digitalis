@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessagePathStructureItem } from "@digitalis/message-path";
+import { MessagePathStructureItem, quoteFieldNameIfNeeded } from "@digitalis/message-path";
 import { isTypicalFilterName } from "@digitalis/suite-base/components/MessagePathSyntax/isTypicalFilterName";
+import { filterLiteral } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
 import {
   DiffObject,
   PathState,
@@ -10,10 +11,17 @@ import {
 } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import {
   deducePrimitiveType,
-  formatValueForFilter,
   isArrayElement,
   isObjectElement,
 } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
+
+/** `{name==value}`, or undefined if a filter can't hold them; names in filters can't be quoted */
+const equalsFilter = (name: string, value: unknown): string | undefined => {
+  const literal = filterLiteral(value);
+  return literal != undefined && quoteFieldNameIfNeeded(name) === name
+    ? `{${name}==${literal}}`
+    : undefined;
+};
 
 const buildFilterPath = (
   multiSlicePath: string,
@@ -21,10 +29,11 @@ const buildFilterPath = (
   value: unknown,
   structureItem: MessagePathStructureItem | undefined,
 ): string => {
-  if (multiSlicePath.endsWith("[:]") && structureItem?.structureType === "primitive") {
-    return `${multiSlicePath}{${pathItem}==${formatValueForFilter(value)}}`;
-  }
-  return "";
+  const filter =
+    multiSlicePath.endsWith("[:]") && structureItem?.structureType === "primitive"
+      ? equalsFilter(pathItem, value)
+      : undefined;
+  return filter ? multiSlicePath + filter : "";
 };
 
 const findTypicalFilterName = (
@@ -47,8 +56,10 @@ const buildSingleSlicePathForArray = (
   const typicalFilterName = findTypicalFilterName(structureItem);
 
   if (typeof value === "object" && value != undefined && typeof typicalFilterName === "string") {
-    const filterValue = (value as DiffObject)[typicalFilterName];
-    return `[:]{${typicalFilterName}==${formatValueForFilter(filterValue)}}`;
+    const filter = equalsFilter(typicalFilterName, (value as DiffObject)[typicalFilterName]);
+    if (filter) {
+      return `[:]${filter}`;
+    }
   }
 
   return `[${pathItem}]`;
@@ -61,9 +72,11 @@ const processObjectElement = (state: PathState, pathItem: string): PathState => 
       : undefined;
   const nextValue = (state.value as Record<string, unknown>)[pathItem];
 
+  const name = quoteFieldNameIfNeeded(pathItem);
+
   return {
-    singleSlicePath: `${state.singleSlicePath}.${pathItem}`,
-    multiSlicePath: `${state.multiSlicePath}.${pathItem}`,
+    singleSlicePath: `${state.singleSlicePath}.${name}`,
+    multiSlicePath: `${state.multiSlicePath}.${name}`,
     filterPath: buildFilterPath(state.multiSlicePath, pathItem, nextValue, nextStructureItem),
     value: nextValue,
     structureItem: nextStructureItem,

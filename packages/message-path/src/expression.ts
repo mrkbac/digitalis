@@ -13,11 +13,11 @@ import {
   ResolveTopicArg,
   MAX_AGE,
 } from "./modifiers";
-import { expressionNodes } from "./parseMessagePath";
+import { expressionParts, expressionPaths, flatParts } from "./parseMessagePath";
 import {
+  MessagePath,
   MessagePathBinaryOperator,
   MessagePathExpression,
-  MessagePathModifierArg,
   MessagePathPart,
   MessagePathProblem,
   MessagePathStructureItem,
@@ -165,41 +165,41 @@ function structureAfterModifiers(
 }
 
 /**
- * Fields of the message an expression on `topicName` reads at the top level, e.g. `["a", "b"]` for
- * `/t.a.x - /t.b`. Undefined if it reads the whole message (an operand starting with a modifier).
+ * Fields of the message `path` reads at the top level, e.g. `["a", "b"]` for `/t.a.x` with a filter
+ * on `b` or for `/t.a.x - /t.b`. Undefined if it reads the whole message (it, or an operand, has no
+ * field or starts with a modifier).
  */
-export function expressionTopLevelFields(
-  expression: MessagePathExpression,
-  topicName: string,
+export function topLevelFields(
+  path: Pick<MessagePath, "topicName" | "messagePath">,
 ): string[] | undefined {
   const fields = new Set<string>();
-  const visit = (node: MessagePathExpression): boolean => {
-    switch (node.kind) {
-      case "path": {
-        if (node.topicName !== topicName) {
-          return true;
-        }
-        for (const part of node.messagePath) {
-          if (part.type === "filter") {
-            for (const { path } of filterComparisons(part)) {
-              if (path[0] != undefined) {
-                fields.add(path[0]);
-              }
-            }
-          } else if (part.type === "name") {
-            fields.add(part.name);
-            return true;
-          } else if (part.type === "modifier" && part.name === DELAY) {
-            for (const field of STAMP_FIELDS) {
-              fields.add(field);
-            }
-            return true;
-          } else {
-            return false;
+  /** Whether only fields are read, not the whole message */
+  const visitParts = (parts: readonly MessagePathPart[]): boolean => {
+    for (const part of parts) {
+      if (part.type === "filter") {
+        for (const comparison of filterComparisons(part)) {
+          if (comparison.path[0] != undefined) {
+            fields.add(comparison.path[0]);
           }
         }
-        return false; // the whole message
+      } else if (part.type === "name") {
+        fields.add(part.name);
+        return true;
+      } else if (part.type === "modifier" && part.name === DELAY) {
+        for (const field of STAMP_FIELDS) {
+          fields.add(field);
+        }
+        return true;
+      } else {
+        return part.type === "expression" && visit(part.expression);
       }
+    }
+    return false;
+  };
+  const visit = (node: MessagePathExpression): boolean => {
+    switch (node.kind) {
+      case "path":
+        return node.topicName !== path.topicName || visitParts(node.messagePath);
       case "unary":
         return visit(node.operand);
       case "binary":
@@ -208,7 +208,7 @@ export function expressionTopLevelFields(
         // `(/t).@delay` reads only the stamp, like `/t.@delay`
         const { expression: inner, modifiers } = node;
         if (inner.kind === "path" && inner.messagePath.length === 0) {
-          return visit({ ...inner, messagePath: modifiers.slice(0, 1) });
+          return inner.topicName !== path.topicName || visitParts(modifiers);
         }
         return visit(inner);
       }
@@ -217,32 +217,18 @@ export function expressionTopLevelFields(
         return true;
     }
   };
-  return visit(expression) ? [...fields] : undefined;
+  return visitParts(path.messagePath) ? [...fields] : undefined;
 }
 
 /** Plain fields of other topics an expression on `topicName` reads, e.g. `/b.x` in `/a.x - /b.x` */
 export function expressionTopicArgs(
   expression: MessagePathExpression,
   topicName: string,
-): MessagePathTopicArg[] {
-  const result: MessagePathTopicArg[] = [];
-  for (const node of expressionNodes(expression)) {
-    if (node.kind === "path" && node.topicName !== topicName) {
-      result.push({ topicName: node.topicName, path: topicArgPath(node.messagePath) });
-    }
-    const parts =
-      node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
-    for (const part of parts) {
-      if (part.type === "modifier") {
-        for (const arg of part.args) {
-          if (isTopicArg(arg)) {
-            result.push(arg);
-          }
-        }
-      }
-    }
-  }
-  return result;
+): Readonly<MessagePathTopicArg>[] {
+  const operands = [...expressionPaths(expression)]
+    .filter((path) => path.topicName !== topicName)
+    .map((path) => ({ topicName: path.topicName, path: topicArgPath(path.messagePath) }));
+  return [...operands, ...expressionParts(expression).flatMap(modifierTopicArgs)];
 }
 
 /**
@@ -250,22 +236,18 @@ export function expressionTopicArgs(
  * `/a.data - /b.data`. Modifiers after a time-series modifier are computed across samples, where no
  * message is there to pair with.
  */
-export function topicArgsOf(path: {
-  readonly topicName: string;
-  readonly messagePath: readonly (
-    | { readonly type: "modifier"; readonly args: readonly MessagePathModifierArg[] }
-    // Deeply readonly in callers; only read here
-    | { readonly type: "expression"; readonly expression: object }
-    | { readonly type: Exclude<MessagePathPart["type"], "modifier" | "expression"> }
-  )[];
-}): Readonly<MessagePathTopicArg>[] {
+export function topicArgsOf(
+  path: Pick<MessagePath, "topicName" | "messagePath">,
+): Readonly<MessagePathTopicArg>[] {
   return path.messagePath.flatMap((part) =>
-    part.type === "modifier"
-      ? part.args.filter(isTopicArg)
-      : part.type === "expression"
-        ? expressionTopicArgs(part.expression as MessagePathExpression, path.topicName)
-        : [],
+    part.type === "expression"
+      ? expressionTopicArgs(part.expression, path.topicName)
+      : modifierTopicArgs(part),
   );
+}
+
+function modifierTopicArgs(part: MessagePathPart): Readonly<MessagePathTopicArg>[] {
+  return part.type === "modifier" ? part.args.filter(isTopicArg) : [];
 }
 
 /**
@@ -273,27 +255,14 @@ export function topicArgsOf(path: {
  * `.@max_age(0.5)` anywhere in the path; undefined for no limit. NaN (an unset variable) lets no
  * value through.
  */
-export function topicArgMaxAge(path: {
-  readonly messagePath: readonly { readonly type: string }[];
-  readonly modifiersAfter?: readonly { readonly type: string }[];
-}): number | undefined {
-  // Deeply readonly in callers; only read here
-  const parts = [...path.messagePath, ...(path.modifiersAfter ?? [])] as MessagePathPart[];
+export function topicArgMaxAge(
+  path: Pick<MessagePath, "messagePath" | "modifiersAfter">,
+): number | undefined {
   let maxAge: number | undefined;
-  const readLimit = (part: MessagePathPart) => {
+  for (const part of flatParts(path)) {
     if (part.type === "modifier" && part.name === MAX_AGE && part.args.length === 1) {
       const limit = typeof part.args[0] === "number" ? part.args[0] : Number.NaN;
       maxAge = Math.min(maxAge ?? Infinity, limit);
-    }
-  };
-  for (const part of parts) {
-    readLimit(part);
-    if (part.type === "expression") {
-      for (const node of expressionNodes(part.expression)) {
-        if (node.kind === "modified") {
-          node.modifiers.forEach(readLimit);
-        }
-      }
     }
   }
   return maxAge;
@@ -321,7 +290,10 @@ function isRange(part: MessagePathPart): boolean {
   return part.type === "slice" && part.start !== part.end;
 }
 
-/** Follow `parts` from `value`; values of a range slice are pushed to `out`. */
+/**
+ * Follow `parts` from `value`; values of a range slice are pushed to `out`. For an operand, `missing`
+ * elements are kept as undefined, so the others line up with those of the other operand.
+ */
 function walk(
   value: unknown,
   parts: readonly MessagePathPart[],
@@ -329,6 +301,7 @@ function walk(
   resolveTopicArg: ResolveTopicArg | undefined,
   receiveTime: ReceiveTime | undefined,
   out: unknown[] | undefined,
+  missing: "keep" | "drop",
 ): unknown {
   let current = value;
   for (let i = index; i < parts.length; i++) {
@@ -338,7 +311,15 @@ function walk(
     const part = parts[i]!;
     switch (part.type) {
       case "name":
-        current = (current as Record<string, unknown>)[part.name];
+        if (typeof current === "object") {
+          current = (current as Record<string, unknown>)[part.name];
+          break;
+        }
+        // Not e.g. the `length` of a string
+        if (missing === "drop") {
+          return undefined;
+        }
+        current = undefined;
         break;
       case "filter":
         if (!filterMatches(part, current)) {
@@ -347,19 +328,28 @@ function walk(
         break;
       case "modifier":
         current = applyModifier(current, part, resolveTopicArg, receiveTime);
+        if (current == undefined && missing === "drop") {
+          return undefined;
+        }
         break;
       case "slice": {
         const { start, end } = part;
-        if (!isArrayLike(current) || typeof start !== "number" || typeof end !== "number") {
+        if (!isArrayLike(current)) {
           return undefined;
+        }
+        if (typeof start === "object" || typeof end === "object") {
+          throw new Error("Variables in slices are not supported");
         }
         const { first, last } = sliceIndexRange(start, end, current.length);
         if (start === end) {
+          if (first !== last && missing === "drop") {
+            return undefined;
+          }
           current = first === last ? current[first] : undefined;
           break;
         }
         for (let k = first; k <= last; k++) {
-          walk(current[k], parts, i + 1, resolveTopicArg, receiveTime, out);
+          walk(current[k], parts, i + 1, resolveTopicArg, receiveTime, out, missing);
         }
         return undefined;
       }
@@ -430,7 +420,11 @@ function arithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unkn
 }
 
 /** Comparisons need two numbers, two strings or two booleans; ordering not booleans. */
-function compare(op: MessagePathBinaryOperator, a: unknown, b: unknown): boolean | undefined {
+export function compareValues(
+  op: MessagePathBinaryOperator,
+  a: unknown,
+  b: unknown,
+): boolean | undefined {
   const x = toNumber(a);
   const y = toNumber(b);
   let order: number;
@@ -484,7 +478,7 @@ function binary(op: MessagePathBinaryOperator, a: unknown, b: unknown): unknown 
     const y = truth(b);
     return x == undefined || y == undefined ? undefined : op === "and" ? x && y : x || y;
   }
-  return COMPARISONS.has(op) ? compare(op, a, b) : arithmetic(op, a, b);
+  return COMPARISONS.has(op) ? compareValues(op, a, b) : arithmetic(op, a, b);
 }
 
 /** Whether `value` is missing (`== null`) or present (`!= null`), element-wise over an array */
@@ -544,12 +538,12 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
       if (parts.some(isRange)) {
         return (message, resolveTopicArg, receiveTime) => {
           const out: unknown[] = [];
-          walk(message, parts, 0, resolveTopicArg, receiveTime, out);
+          walk(message, parts, 0, resolveTopicArg, receiveTime, out, "keep");
           return out;
         };
       }
       return (message, resolveTopicArg, receiveTime) =>
-        walk(message, parts, 0, resolveTopicArg, receiveTime, undefined);
+        walk(message, parts, 0, resolveTopicArg, receiveTime, undefined, "keep");
     }
     case "unary": {
       const operand = compileNode(node.operand, topicName);
@@ -632,16 +626,31 @@ export function evaluateExpression(
   return evaluate(message, resolveTopicArg, receiveTime);
 }
 
+/** The values `path` selects in a message on its topic; global variables must be filled in. */
+export function messagePathValues(
+  path: Pick<MessagePath, "topicName" | "messagePath">,
+  message: unknown,
+  resolveTopicArg?: ResolveTopicArg,
+  receiveTime?: ReceiveTime,
+): unknown[] {
+  const values: unknown[] = [];
+  if (path.messagePath[0]?.type === "expression") {
+    forEachExpressionValue(path, message, resolveTopicArg, receiveTime, (value) => {
+      values.push(value);
+    });
+  } else {
+    walk(message, path.messagePath, 0, resolveTopicArg, receiveTime, values, "drop");
+  }
+  return values;
+}
+
 /**
  * Call `fn` with each value of a path that starts with an expression, after the modifiers that
  * follow it: once per element of an array result (`/t.x[:] * 2`, with its index), like a slice.
  * Values that come out undefined are skipped.
  */
 export function forEachExpressionValue(
-  path: {
-    readonly topicName: string;
-    readonly messagePath: readonly MessagePathPart[];
-  },
+  path: Pick<MessagePath, "topicName" | "messagePath">,
   message: unknown,
   resolveTopicArg: ResolveTopicArg | undefined,
   receiveTime: ReceiveTime | undefined,

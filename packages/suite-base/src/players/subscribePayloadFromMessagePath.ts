@@ -6,13 +6,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import {
-  DELAY,
-  expressionTopLevelFields,
-  filterComparisons,
   MessagePath,
   parseMessagePath,
-  STAMP_FIELDS,
   topicArgsOf,
+  topLevelFields,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 
@@ -33,69 +30,29 @@ export function subscribePayloadFromMessagePath(
     return undefined;
   }
 
-  const [first] = parsedPath.messagePath;
-  if (first?.type === "expression") {
-    const fields = expressionTopLevelFields(first.expression, parsedPath.topicName);
-    const payload: SubscribePayload = {
-      topic: parsedPath.topicName,
-      preloadType: preloadType ?? "partial",
-    };
-    if (fields) {
-      payload.fields = fields;
-    }
-    if (samplingRequest) {
-      payload.samplingRequest = samplingRequest;
-    }
-    return payload;
-  }
-
-  // A modifier before the first field (e.g. `/topic.@product(width, height)`) reads arbitrary
-  // fields, so it needs the whole message.
-  const firstFieldOrModifier = parsedPath.messagePath.find(
-    (element) => element.type === "name" || element.type === "modifier",
-  );
-  // Only `.@delay` is known to read just the stamp, which spares loading whole images.
-  const firstFields =
-    firstFieldOrModifier?.type === "name"
-      ? [firstFieldOrModifier.name]
-      : firstFieldOrModifier?.type === "modifier" && firstFieldOrModifier.name === DELAY
-        ? STAMP_FIELDS
-        : undefined;
-
-  if (!firstFields) {
-    const payload: SubscribePayload = {
-      topic: parsedPath.topicName,
-      preloadType: preloadType ?? "partial",
-    };
-    if (samplingRequest) {
-      payload.samplingRequest = samplingRequest;
-    }
-    return payload;
-  }
-
-  // A filter on the message itself (`/topic{mode==2}.state`) reads its own field too
-  const fields = new Set(firstFields);
-  for (const element of parsedPath.messagePath) {
-    if (element === firstFieldOrModifier) {
-      break;
-    }
-    if (element.type === "filter") {
-      for (const comparison of filterComparisons(element)) {
-        if (comparison.path[0] != undefined) {
-          fields.add(comparison.path[0]);
-        }
-      }
-    }
-  }
-  const payload: SubscribePayload = {
+  const fields = topLevelFields(parsedPath);
+  return {
     topic: parsedPath.topicName,
     preloadType: preloadType ?? "partial",
-    fields: [...fields],
+    ...(fields && { fields }),
+    ...(samplingRequest && { samplingRequest }),
   };
-  if (samplingRequest) {
-    payload.samplingRequest = samplingRequest;
-  }
-  return payload;
+}
+
+/**
+ * Subscriptions for reading `paths`, and other topics they pair with. Their messages keep the
+ * header, for values placed by its stamp.
+ */
+export function stampedSubscribePayloads(paths: readonly string[]): SubscribePayload[] {
+  return paths.flatMap((path) => {
+    const payload = subscribePayloadFromMessagePath(path);
+    return payload
+      ? [
+          payload.fields ? { ...payload, fields: [...payload.fields, "header"] } : payload,
+          ...topicArgSubscribePayloads(parseMessagePath(path)),
+        ]
+      : [];
+  });
 }
 
 /**
