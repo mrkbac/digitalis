@@ -364,6 +364,31 @@ describe("TimestampDatasetsBuilderImpl", () => {
         ).toBeUndefined();
         expect(thinned.getViewportDatasets(viewport).approximateSeries).toBeUndefined();
       });
+
+      it("keeps a fast oscillation from showing up as a slow one in the spectrum", () => {
+        // GIVEN a slow sine of amplitude 3 and a stronger fast one the thinned rows can't show
+        const builder = new TimestampDatasetsBuilderImpl(500);
+        builder.applyAction({ type: "update-series-config", seriesItems: [seriesItem("0")] });
+        const wave = (x: number) =>
+          3 * Math.sin(2 * Math.PI * 0.002 * x) + 5 * Math.sin(2 * Math.PI * 0.37 * x);
+        for (let i = 0; i < count; i += 100) {
+          builder.applyAction({
+            type: "append-current",
+            series: key,
+            items: items(range(i, i + 100), wave),
+          });
+        }
+
+        const { data } = builder.getViewportDatasets({ ...viewport, analysis: { mode: "fft" } })
+          .datasetsByConfigIndex[0]!;
+
+        // THEN only the slow one has a peak
+        const highest = (points: typeof data) => Math.max(...points.map(({ y }) => y));
+        const isSlow = ({ x }: { x: number }) => Math.abs(x - 0.002) < 0.0005;
+        expect(highest(data.filter(isSlow))).toBeGreaterThan(2.5);
+        expect(highest(data.filter(isSlow))).toBeLessThan(3.1);
+        expect(highest(data.filter((point) => !isSlow(point)))).toBeLessThan(0.3);
+      });
     });
 
     it("starts unthinned again after current data is reset", () => {
