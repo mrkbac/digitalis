@@ -213,5 +213,6 @@ export class WebExtensionLoader extends IdbExtensionLoader {
     // Forget the folder first so it cannot reactivate after the package is removed.
     await (await this.#db).delete("directories", id);
     await super.uninstallExtension(id);
+    this.directoryCount = (await this.directories()).length;
   }
 }

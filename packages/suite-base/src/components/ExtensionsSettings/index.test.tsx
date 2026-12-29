@@ -13,6 +13,7 @@ import type { Mock } from "vitest";
 import { AsyncState } from "@digitalis/hooks";
 import useExtensionSettings from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionSettings";
 import { UseExtensionSettingsHook } from "@digitalis/suite-base/components/ExtensionsSettings/types";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
 
@@ -119,6 +120,31 @@ describe("ExtensionsSettings", () => {
     loader.directoryCount = 1;
     rerender(<ExtensionsSettings />);
     expect(screen.getByRole("button", { name: "reloadExtensionFolders" })).toBeInTheDocument();
+  });
+
+  it("keeps a running install when a search hides its extension for a while", async () => {
+    const installExtensions = vi.fn();
+    (useExtensionCatalog as Mock).mockImplementation((selector) =>
+      selector({ installedExtensions: [], installExtensions }),
+    );
+    // A download that never ends
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => await new Promise(() => {})),
+    );
+    const available = [entry("3", "Marketplace extension")];
+    setUpHook({ installedGroups: [], availableEntries: available });
+    const { rerender } = render(<ExtensionsSettings />);
+    fireEvent.click(screen.getByRole("button", { name: "Install" }));
+
+    setUpHook({ installedGroups: [], availableEntries: [], debouncedFilterText: "other" });
+    rerender(<ExtensionsSettings />);
+    expect(screen.queryByText("Marketplace extension")).not.toBeInTheDocument();
+    setUpHook({ installedGroups: [], availableEntries: available });
+    rerender(<ExtensionsSettings />);
+
+    expect(screen.getByRole("button", { name: "Installing..." })).toBeDisabled();
+    vi.unstubAllGlobals();
   });
 
   it("handles search bar input", async () => {

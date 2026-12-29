@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
+
 import { ExtensionActionButton } from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionActionButton/ExtensionActionButton";
 import { ExtensionListProps } from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionList/types";
-import { useExtensionOperations } from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionOperations";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { List, ListItem, ListItemButton, Typography } from "@digitalis/suite-base/ui";
 
@@ -14,11 +15,11 @@ export default function ExtensionList({
   title,
   entries,
   installed,
+  operations,
   selectExtension,
 }: Readonly<ExtensionListProps>): React.JSX.Element {
   const narrow = useNarrowWindow();
-  const { handleInstall, handleUninstall, operationStatusOf, isOperating } =
-    useExtensionOperations();
+  const { handleInstall, handleUninstall, operationStatusOf, isOperating } = operations;
 
   return (
     <section>
@@ -33,7 +34,7 @@ export default function ExtensionList({
           <ListItem
             key={extension.id}
             disablePadding
-            className={classes.item}
+            className={cx(classes.item, narrow && classes.narrow)}
             data-testid="extension-list-entry"
           >
             <ListItemButton
@@ -47,11 +48,10 @@ export default function ExtensionList({
                   {extension.name}
                 </Typography>
                 <Typography component="span" variant="body2" color="textSecondary">
-                  {[extension.version, extension.publisher]
+                  {/* Some publishers write "v1.0.0", others "1.0.0" */}
+                  {[(extension.version || "").replace(/^v(?=\d)/i, ""), extension.publisher]
                     .filter(Boolean)
-                    .join(" · ")
-                    // Some publishers write "v1.0.0", others "1.0.0"
-                    .replace(/^v(?=\d)/i, "")}
+                    .join(" · ")}
                 </Typography>
               </div>
               {extension.description && (

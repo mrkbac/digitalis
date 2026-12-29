@@ -8,6 +8,21 @@
   align-items: flex-start;
 }
 
+/* Phone: the texts take the whole width, and the button has a row of its own */
+.narrow {
+  flex-direction: column;
+  align-items: stretch;
+  padding-bottom: 16px;
+
+  & > .action {
+    padding: 4px 16px 0;
+  }
+
+  & > .action > :global(.ui-Button) {
+    min-width: 128px;
+  }
+}
+
 .entry {
   flex-direction: column;
   align-items: stretch;

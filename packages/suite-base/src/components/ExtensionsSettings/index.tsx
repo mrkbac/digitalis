@@ -9,10 +9,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ExtensionDetails } from "@digitalis/suite-base/components/ExtensionDetails";
+import { useExtensionOperations } from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionOperations";
 import useExtensionSettings from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionSettings";
 import { FocusedExtension } from "@digitalis/suite-base/components/ExtensionsSettings/types";
 import SearchBar from "@digitalis/suite-base/components/SearchBar/SearchBar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { Alert, AlertTitle, Button, Typography } from "@digitalis/suite-base/ui";
 
 import ExtensionList from "./components/ExtensionList/ExtensionList";
@@ -24,6 +26,9 @@ export default function ExtensionsSettings(): React.ReactElement {
   const { t } = useTranslation("extensionsSettings");
   const { directoryLoader, directoryError, directoryBusy, updateDirectories } =
     useDirectoryExtensions();
+
+  const operations = useExtensionOperations();
+  const buttonSize = useNarrowWindow() ? "large" : "small";
 
   const [focusedExtension, setFocusedExtension] = useState<FocusedExtension | undefined>();
 
@@ -73,7 +78,8 @@ export default function ExtensionsSettings(): React.ReactElement {
             <Stack direction="row" gap={1}>
               {(directoryLoader.directoryCount ?? 0) > 0 && (
                 <Button
-                  size="small"
+                  size={buttonSize}
+                  className={classes.folderButton}
                   disabled={directoryBusy}
                   onClick={async () => {
                     await updateDirectories("reload");
@@ -83,7 +89,8 @@ export default function ExtensionsSettings(): React.ReactElement {
                 </Button>
               )}
               <Button
-                size="small"
+                size={buttonSize}
+                className={classes.folderButton}
                 variant="outlined"
                 disabled={directoryBusy}
                 title={t("extensionFolderHelp")}
@@ -133,6 +140,7 @@ export default function ExtensionsSettings(): React.ReactElement {
           title={namespace === "org" ? t("fromOrganization") : t("installed")}
           entries={entries}
           installed
+          operations={operations}
           selectExtension={setFocusedExtension}
         />
       ))}
@@ -141,6 +149,7 @@ export default function ExtensionsSettings(): React.ReactElement {
           title={t("available")}
           entries={availableEntries}
           installed={false}
+          operations={operations}
           selectExtension={setFocusedExtension}
         />
       )}

@@ -8,6 +8,7 @@ import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import ExtensionList from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionList/ExtensionList";
+import { useExtensionOperations } from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionOperations";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
@@ -43,13 +44,23 @@ describe("ExtensionList", () => {
     );
   }
 
-  const list = (entries: ExtensionMarketplaceDetail[], { installed = false } = {}) => (
+  const List = ({
+    entries,
+    installed,
+  }: {
+    entries: ExtensionMarketplaceDetail[];
+    installed: boolean;
+  }) => (
     <ExtensionList
+      operations={useExtensionOperations()}
       title="Heading"
       entries={entries}
       installed={installed}
       selectExtension={selectExtension}
     />
+  );
+  const list = (entries: ExtensionMarketplaceDetail[], { installed = false } = {}) => (
+    <List entries={entries} installed={installed} />
   );
 
   beforeEach(() => {

@@ -173,8 +173,11 @@ it("forgets the extension folder on uninstall", async () => {
   const loader = new WebExtensionLoader();
   await loader.loadExtensionFromDirectory!();
   // When
+  await loader.getExtensions();
+  expect(loader.directoryCount).toBe(1);
   await loader.uninstallExtension("test.example");
   // Then
+  expect(loader.directoryCount).toBe(0);
   expect(await loader.getExtensions()).toEqual([]);
 });
 

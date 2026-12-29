@@ -9,6 +9,12 @@
   background-color: var(--background-paper);
 }
 
+.folderButton {
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}
+
 .empty {
   padding: 8px 16px;
 }
