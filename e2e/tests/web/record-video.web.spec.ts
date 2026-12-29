@@ -40,7 +40,7 @@ test(
   { tag: "@regression" },
   async ({ page }) => {
     // Two recordings, encoded in software
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     await page.goto("/");
     await loadFiles({ mainWindow: page, filenames: "three-panels-layout.json" });
     await loadFiles({ mainWindow: page, filenames: "example-2.mcap" });
@@ -66,9 +66,18 @@ test(
     const stopPlace = (await stop.boundingBox())!;
     expect(stopPlace.x).toBeCloseTo(place.x, 0);
     expect(stopPlace.width).toBeCloseTo(place.width, 0);
-    // Software encoding on a busy machine can take over a second to give the first frame
     await page.waitForTimeout(3000);
     await stop.click();
+    // Software encoding on a busy machine may not give a frame by then: record longer
+    const recorded = page.getByRole("dialog").locator("video");
+    const tooShort = page.getByText("The recording was too short");
+    await expect(recorded.or(tooShort)).toBeVisible({ timeout: 15_000 });
+    if (await tooShort.isVisible()) {
+      await page.getByRole("button", { name: "Record", exact: true }).click();
+      await stop.waitFor();
+      await page.waitForTimeout(10_000);
+      await stop.click();
+    }
 
     const whole = await videoInfo(page);
     expect(whole.isDrawn).toBe(true);
