@@ -6,13 +6,13 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
 ![Digitalis with a drive recording: 3D view, camera images, map and plots](https://raw.githubusercontent.com/mrkbac/digitalis/licht/resources/screenshot.png)
 
 - **Starts with fitting panels:** the first layout is made for the recording you open.
-- **Live robots:** connect to a foxglove_bridge or rosbridge. Saved robots are one click away in the
-  Digitalis side panel.
+- **Live robots:** connect to a foxglove_bridge or rosbridge. Saved robots are one click away, below
+  the file list.
 - **Large files:** the app reads only the parts it needs, never the whole file into memory.
 - **Over SSH:** in a Remote - SSH, container or WSL window the recording is read on that machine. For
   an `.mcap` file only the topics on screen are sent to you. `localhost` is the robot you are logged in to,
   with no ports to set up.
-- **Compare:** select two or more `.mcap` files in the side panel and open them side by side, or as one.
+- **Compare:** select two or more `.mcap` files in the file list and open them side by side, or as one.
 - **Offline:** the extension contains the whole app. Only map backgrounds need the internet.
 - **Private:** your recordings are never uploaded.
 

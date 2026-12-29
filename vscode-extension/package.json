@@ -148,12 +148,6 @@
         "category": "Digitalis"
       },
       {
-        "command": "digitalis.refreshRecordings",
-        "title": "Refresh Recordings",
-        "category": "Digitalis",
-        "icon": "$(refresh)"
-      },
-      {
         "command": "digitalis.openInBrowser",
         "title": "Open in Browser",
         "category": "Digitalis",
@@ -195,11 +189,6 @@
           "command": "digitalis.editRobots",
           "when": "view == digitalis.robots",
           "group": "navigation@2"
-        },
-        {
-          "command": "digitalis.refreshRecordings",
-          "when": "view == digitalis.recordings",
-          "group": "navigation"
         }
       ],
       "view/item/context": [
@@ -207,21 +196,6 @@
           "command": "digitalis.removeRobot",
           "when": "viewItem == robot",
           "group": "inline"
-        },
-        {
-          "command": "digitalis.openTogether",
-          "when": "viewItem == recording.mcap && listMultiSelection",
-          "group": "navigation@1"
-        },
-        {
-          "command": "digitalis.compare",
-          "when": "viewItem == recording.mcap && listMultiSelection",
-          "group": "navigation@2"
-        },
-        {
-          "command": "digitalis.openInBrowser",
-          "when": "viewItem =~ /^recording/ && !listMultiSelection",
-          "group": "navigation@3"
         }
       ],
       "commandPalette": [
@@ -243,26 +217,12 @@
         }
       ]
     },
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "digitalis",
-          "title": "Digitalis",
-          "icon": "icon.svg"
-        }
-      ]
-    },
     "views": {
-      "digitalis": [
+      "explorer": [
         {
           "id": "digitalis.robots",
           "name": "Robots",
-          "icon": "icon.svg"
-        },
-        {
-          "id": "digitalis.recordings",
-          "name": "Recordings",
-          "icon": "icon.svg"
+          "visibility": "collapsed"
         }
       ]
     },
@@ -270,16 +230,6 @@
       {
         "view": "digitalis.robots",
         "contents": "See a robot live, over its foxglove_bridge or rosbridge.\n[Connect to Robot…](command:digitalis.addRobot)"
-      },
-      {
-        "view": "digitalis.recordings",
-        "contents": "MCAP and ROS bag files of the open folder appear here.\n[Open Sample Recording](command:digitalis.openSample)",
-        "when": "workspaceFolderCount != 0"
-      },
-      {
-        "view": "digitalis.recordings",
-        "contents": "Open a folder with MCAP or ROS bag files.\n[Open Folder](command:vscode.openFolder)\n[Open Sample Recording](command:digitalis.openSample)",
-        "when": "workspaceFolderCount == 0"
       }
     ],
     "configuration": {
@@ -288,7 +238,7 @@
         "digitalis.robots": {
           "type": "array",
           "default": [],
-          "markdownDescription": "Robots in the Digitalis side panel. In a remote window, `ws://` addresses are as seen from that machine.",
+          "markdownDescription": "Robots in the Robots section below the file list. In a remote window, `ws://` addresses are as seen from that machine.",
           "items": {
             "type": "object",
             "required": [
@@ -298,7 +248,7 @@
             "properties": {
               "name": {
                 "type": "string",
-                "description": "Shown in the side panel and as the tab's title."
+                "description": "Shown in the Robots section and as the tab's title."
               },
               "url": {
                 "type": "string",
@@ -340,8 +290,7 @@
               "altText": "Digitalis"
             },
             "completionEvents": [
-              "onCommand:digitalis.openSample",
-              "onView:digitalis.recordings"
+              "onCommand:digitalis.openSample"
             ]
           },
           {
@@ -359,7 +308,7 @@
           {
             "id": "compare",
             "title": "Compare recordings",
-            "description": "Select two or more recordings in the side panel, right-click and choose Compare Side by Side.\n[Show Side Panel](command:workbench.view.extension.digitalis)",
+            "description": "Select two or more recordings in the file list, right-click and choose Compare Side by Side.\n[Show Files](command:workbench.view.explorer)",
             "media": {
               "image": "app/trace-icon-192.png",
               "altText": "Digitalis"
