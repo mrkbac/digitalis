@@ -19,7 +19,7 @@ export enum ColorModeConfig {
 
 /** Number fields are `| undefined`: clearing one in the settings sidebar stores undefined. */
 export type GaugeConfig = {
-  displayMode: "arc" | "slider" | "roll" | "pitch";
+  style: "dial" | "bar" | "roll" | "pitch";
   angleUnit: "degrees" | "radians";
   angleRange: number | undefined;
   warningAngle: number | undefined;

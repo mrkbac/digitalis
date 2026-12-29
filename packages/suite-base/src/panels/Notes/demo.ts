@@ -5,7 +5,7 @@ import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/Panel
 import type { NotesConfig } from "./types";
 
 const config: NotesConfig = {
-  text: [
+  markdown: [
     "# Test run 12",
     "",
     "Drive **row 3**, then turn into row 4.",

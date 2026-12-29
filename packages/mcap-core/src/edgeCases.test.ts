@@ -5,6 +5,7 @@ import { ChunkCursor, ChunkMessageIndex } from "./ChunkCursor.ts";
 import McapByteReader from "./McapByteReader.ts";
 import { McapIndexedReader } from "./McapIndexedReader.ts";
 import { McapRecordBuilder } from "./McapRecordBuilder.ts";
+import { checkChunk } from "./McapRecoveryScanner.ts";
 import { McapWriter } from "./McapWriter.ts";
 import { TempBuffer } from "./TempBuffer.ts";
 import { Opcode } from "./constants.ts";
@@ -26,6 +27,16 @@ describe("ChunkCursor", () => {
         ],
       });
       const indexes = builder.buffer;
+      const records = new McapRecordBuilder();
+      for (const logTime of [5n, 25n]) {
+        records.writeMessage({
+          channelId: 1,
+          sequence: 0,
+          logTime,
+          publishTime: logTime,
+          data: new Uint8Array(),
+        });
+      }
       const cursor = new ChunkCursor({
         chunkIndex: {
           messageStartTime: 10n,
@@ -48,11 +59,127 @@ describe("ChunkCursor", () => {
         read: async (offset: bigint, size: bigint) =>
           indexes.subarray(Number(offset), Number(offset + size)),
       };
-      await expect(cursor.loadMessageIndexes(readable, async () => view(indexes))).rejects.toThrow(
-        "earlier than chunk messageStartTime",
-      );
+      await expect(
+        cursor.loadMessageIndexes(readable, async () => view(records.buffer)),
+      ).rejects.toThrow("earlier than chunk messageStartTime");
     },
   );
+});
+
+it("doesn't load a chunk to index it when none of its channels is read", async () => {
+  const cursor = new ChunkCursor({
+    chunkIndex: {
+      messageStartTime: 0n,
+      messageEndTime: 0n,
+      chunkStartOffset: 0n,
+      chunkLength: 0n,
+      messageIndexOffsets: new Map([[1, 0n]]),
+      messageIndexLength: 0n,
+      compression: "",
+      compressedSize: 4n,
+      uncompressedSize: 4n,
+    },
+    relevantChannels: new Set([2]),
+    startingAt: undefined,
+    endingAt: undefined,
+    reverse: false,
+  });
+  const loadChunk = vi.fn();
+  await cursor.loadMessageIndexes({ size: vi.fn(), read: vi.fn() }, loadChunk);
+  expect(loadChunk).not.toHaveBeenCalled();
+  expect(cursor.messageIndex().logTimes).toHaveLength(0);
+});
+
+it("reads only the requested channels of a chunk whose message index is damaged", async () => {
+  // Given messages on channels 1 and 2, but an index of channel 1 only, with a byte after it
+  const records = new McapRecordBuilder();
+  for (const channelId of [1, 2]) {
+    records.writeMessage({
+      channelId,
+      sequence: 0,
+      logTime: 1n,
+      publishTime: 1n,
+      data: new Uint8Array(),
+    });
+  }
+  const indexes = new Uint8Array(1 + 8 + 2 + 4 + 16 + 1);
+  const cached = new Map<bigint, ChunkMessageIndex>();
+  const cache = {
+    getChunkMessageIndex: (key: bigint) => cached.get(key),
+    setChunkMessageIndex: (key: bigint, index: ChunkMessageIndex) => void cached.set(key, index),
+  };
+  const loadChunk = vi.fn(async () => view(records.buffer));
+
+  // When it is read twice, the second time from the cache
+  const channels = [];
+  for (let i = 0; i < 2; i++) {
+    const cursor = new ChunkCursor({
+      chunkIndex: {
+        messageStartTime: 1n,
+        messageEndTime: 1n,
+        chunkStartOffset: 0n,
+        chunkLength: 0n,
+        messageIndexOffsets: new Map([[1, 100n]]),
+        messageIndexLength: BigInt(indexes.byteLength),
+        compression: "",
+        compressedSize: BigInt(records.length),
+        uncompressedSize: BigInt(records.length),
+      },
+      relevantChannels: new Set([1]),
+      startingAt: undefined,
+      endingAt: undefined,
+      reverse: false,
+    });
+    const readable = { size: vi.fn(), read: async () => indexes };
+    await cursor.loadMessageIndexes(readable, loadChunk, undefined, cache);
+    while (cursor.hasMoreMessages()) {
+      const { channelIds } = cursor.messageIndex();
+      channels.push(channelIds[cursor.popMessage()]);
+    }
+  }
+
+  // Then
+  expect(channels).toEqual([1, 1]);
+  expect(loadChunk).toHaveBeenCalledTimes(1);
+});
+
+it("finds a message index that lacks one of its chunk's messages", async () => {
+  const buffer = new TempBuffer();
+  const writer = new McapWriter({ writable: buffer });
+  await writer.start({ profile: "", library: "" });
+  const channelId = await writer.registerChannel({
+    topic: "/a",
+    schemaId: 0,
+    messageEncoding: "json",
+    metadata: new Map(),
+  });
+  for (const logTime of [1n, 2n]) {
+    await writer.addMessage({
+      channelId,
+      sequence: 0,
+      logTime,
+      publishTime: logTime,
+      data: new Uint8Array([1]),
+    });
+  }
+  await writer.end();
+  const [chunk] = (await McapIndexedReader.Initialize({ readable: buffer })).chunkIndexes;
+  expect(await checkChunk(buffer, {}, chunk!)).toBeUndefined();
+
+  const indexStart = Number(chunk!.messageIndexOffsets.get(channelId));
+  const bytes = view(buffer.get());
+  // The first entry twice: 16 bytes each, after opcode, record length, channel id, entries length
+  const second = buffer.get().slice(indexStart + 31, indexStart + 47);
+  buffer.get().copyWithin(indexStart + 31, indexStart + 15, indexStart + 31);
+  expect((await checkChunk(buffer, {}, chunk!))?.message).toMatch(/doesn't match/);
+  buffer.get().set(second, indexStart + 31);
+
+  // One entry less
+  bytes.setBigUint64(indexStart + 1, 6n + 16n, true);
+  bytes.setUint32(indexStart + 11, 16, true);
+  const shorter = { ...chunk!, messageIndexLength: chunk!.messageIndexLength - 16n };
+
+  expect((await checkChunk(buffer, {}, shorter))?.message).toMatch(/1 of 2 messages/);
 });
 
 describe("ChunkMessageIndex.scan", () => {

@@ -81,8 +81,8 @@ import { plottableFields } from "./utils/plottableFields";
 const labelOr = (label: string | undefined, fallback: string): string =>
   label != undefined && label !== "" ? label : fallback;
 
-/** Dash pattern telling compared recordings apart: A solid, B dashed, … */
-const SIDE_DASHES: (readonly number[] | undefined)[] = [undefined, [6, 4], [2, 3], [8, 3, 2, 3]];
+/** Dash pattern telling compared recordings apart, whatever the series' line style: A solid, B dashed, … */
+const SIDE_DASHES: (readonly number[])[] = [[], [6, 4], [2, 3], [8, 3, 2, 3]];
 
 const isTopicPlotPath = (path: PlotPath) => !isReferenceLinePlotPathType(path);
 const noApproximateSeries: readonly number[] = [];
@@ -98,8 +98,8 @@ const Plot = (props: PlotProps): React.JSX.Element => {
       ...(path.timestampPath != undefined && {
         timestampPath: sidePath(path.timestampPath, side.prefix),
       }),
-      ...(path.xValue != undefined && {
-        xValue: sidePath(path.xValue, side.prefix),
+      ...(path.xValuePath != undefined && {
+        xValuePath: sidePath(path.xValuePath, side.prefix),
       }),
     });
   }, [props.config.paths]);

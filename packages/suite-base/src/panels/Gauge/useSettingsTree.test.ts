@@ -123,7 +123,7 @@ describe("useSettingsTree", () => {
 it("shows angle settings only for inclinometers", () => {
   const { result } = renderHook(() =>
     useSettingsTree({
-      config: GaugeBuilder.config({ displayMode: "roll" }),
+      config: GaugeBuilder.config({ style: "roll" }),
       error: undefined,
     }),
   );
@@ -139,7 +139,7 @@ it("shows angle settings only for inclinometers", () => {
 it("reports invalid angle thresholds in settings", () => {
   const { result } = renderHook(() =>
     useSettingsTree({
-      config: GaugeBuilder.config({ displayMode: "roll", warningAngle: 50 }),
+      config: GaugeBuilder.config({ style: "roll", warningAngle: 50 }),
       error: undefined,
     }),
   );
@@ -151,7 +151,7 @@ it.each([[{ minValue: 5, maxValue: 5 }], [{ minValue: undefined, maxValue: 5 }]]
   (limits) => {
     const { result } = renderHook(() =>
       useSettingsTree({
-        config: { ...GaugeBuilder.config({ displayMode: "slider" }), ...limits },
+        config: { ...GaugeBuilder.config({ style: "bar" }), ...limits },
         error: undefined,
       }),
     );

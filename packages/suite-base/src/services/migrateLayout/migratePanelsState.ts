@@ -12,13 +12,17 @@ import { normalizeTabs } from "@digitalis/suite-base/util/tabLayout";
 
 import { migrateLegacyToNew3DPanels } from "./migrateLegacyToNew3DPanels";
 import { migrateLegacyToNewImagePanels } from "./migrateLegacyToNewImagePanels";
+import { migrateMarkdownPanels } from "./migrateMarkdownPanels";
 import { migrateMosaicLayout } from "./migrateMosaicLayout";
+import { migrateSettingNames } from "./migrateSettingNames";
 
 /**
  * Layout data version written by this app. Version 2 stores the layout as a tree of tab groups
- * (`LayoutNode`); older apps refuse to open it instead of misreading it.
+ * (`LayoutNode`), version 3 has Foxglove's setting names. Older apps refuse to open a newer version
+ * instead of misreading it: they would fill in defaults under the former names, which then replace
+ * the settings here.
  */
-export const LAYOUT_VERSION = 2;
+export const LAYOUT_VERSION = 3;
 
 /**
  * Perform any necessary migrations on old layout data.
@@ -33,6 +37,10 @@ export function migratePanelsState(data: MarkOptional<LayoutData, "configById">)
   result = migrateMosaicLayout(result);
   result = migrateLegacyToNew3DPanels(result);
   result = migrateLegacyToNewImagePanels(result);
+  result = migrateMarkdownPanels(result);
+  // Foxglove's layouts have no version, or 1
+  const isOwnLayout = (data.version ?? 0) >= 2;
+  result = { ...result, configById: migrateSettingNames(result.configById, { isOwnLayout }) };
   // Panels stacked into one group are shown as a Tab panel.
   result = normalizeTabs(result);
   result.version = Math.max(result.version ?? 0, LAYOUT_VERSION);

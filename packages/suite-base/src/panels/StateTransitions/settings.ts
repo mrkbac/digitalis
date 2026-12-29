@@ -93,7 +93,7 @@ export const makeSeriesNode = (
         value: path.arrayExpansion ?? "none",
       },
       // Rows of an expanded array are always bars.
-      display:
+      displayMode:
         (path.arrayExpansion ?? "none") === "none"
           ? {
               input: "toggle",
@@ -103,7 +103,7 @@ export const makeSeriesNode = (
                 { label: t("labels.displayBar"), value: "bar" },
                 { label: t("labels.displayStep"), value: "step" },
               ],
-              value: path.display ?? "bar",
+              value: path.displayMode ?? "bar",
             }
           : undefined,
       onPlaybackBar:
@@ -127,6 +127,7 @@ export const makeSeriesNode = (
         help: t("labels.timestampHelp"),
         options: [
           { label: t("labels.timestampReceiveTime"), value: "receiveTime" },
+          { label: t("labels.timestampPublishTime"), value: "publishTime" },
           { label: t("labels.timestampHeaderStamp"), value: "headerStamp" },
         ],
         value: path.timestampMethod,

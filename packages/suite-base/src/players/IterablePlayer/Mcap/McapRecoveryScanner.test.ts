@@ -218,6 +218,30 @@ describe("McapRecoveryScanner", () => {
     expect(recoveryAlert(scanner).tip).toMatch(/1 corrupt record/);
   });
 
+  it("reads a chunk that has bytes after its records", async () => {
+    // Given
+    const full = await makeMcap({ finish: false });
+    const { chunkStartOffset, chunkLength } = (
+      await chunkIndexes(await makeMcap({ finish: true }))
+    )[0]!;
+    const end = Number(chunkStartOffset + chunkLength);
+    const bytes = new Uint8Array([...full.slice(0, end), 0, 0, 0, ...full.slice(end)]);
+    // The record's length, after its opcode
+    new DataView(bytes.buffer).setBigUint64(
+      Number(chunkStartOffset) + 1,
+      chunkLength - 9n + 3n,
+      true,
+    );
+
+    // When
+    const scanner = await scan(bytes);
+
+    // Then
+    expect(await readValues(scanner.toReadable(readableOf(bytes), new ChunkCache()))).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+  });
+
   it("stops at garbage after the last valid record", async () => {
     // Given
     const valid = await makeMcap({ finish: false });
@@ -404,6 +428,131 @@ describe("McapIterableSource recovery", () => {
     expect(init.alerts[0]?.tip).toMatch(/could not be read/);
   });
 
+  it.each([
+    ["type", 0],
+    ["length", 3],
+  ])(
+    "reads every message when the %s of a message index record is damaged",
+    async (_field, offsetInRecord) => {
+      // Given a finished file, whose summary still lists every chunk
+      const bytes = await makeMcap({ finish: true });
+      const [messageIndexOffset] = (await chunkIndexes(bytes))[1]!.messageIndexOffsets.values();
+      bytes[Number(messageIndexOffset) + offsetInRecord]! ^= 0xff;
+
+      // When
+      const { values } = await openSource(bytes);
+
+      // Then
+      expect(values).toEqual([1, 2, 3, 4, 5]);
+    },
+  );
+
+  it("reads every message when the entries length of a message index record is damaged to 0", async () => {
+    // Given
+    const bytes = await makeMcap({ finish: true });
+    const [messageIndexOffset] = (await chunkIndexes(bytes))[1]!.messageIndexOffsets.values();
+    // Opcode, record length, channel id, then the entries length (16: one entry)
+    bytes[Number(messageIndexOffset) + 1 + 8 + 2] = 0;
+
+    // When
+    const { values } = await openSource(bytes);
+
+    // Then
+    expect(values).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it.each([
+    ["time", 0],
+    ["offset", 8],
+  ])("keeps an intact chunk whose message index has a wrong %s", async (_field, offsetInEntry) => {
+    // Given one chunk with 5 messages, and a flipped bit in its index entry for the 2nd
+    const buffer = new TempBuffer();
+    const writer = new McapWriter({ writable: buffer });
+    await writer.start({ library: "test", profile: "" });
+    const channelId = await writer.registerChannel({
+      schemaId: 0,
+      topic: TOPIC,
+      messageEncoding: "json",
+      metadata: new Map(),
+    });
+    for (let i = 1; i <= MESSAGE_COUNT; i++) {
+      const time = BigInt(i) * 1_000_000_000n;
+      await writer.addMessage({
+        channelId,
+        sequence: i,
+        logTime: time,
+        publishTime: time,
+        data: payload(i),
+      });
+    }
+    await writer.end();
+    const bytes = buffer.get().slice();
+    const [messageIndexOffset] = (await chunkIndexes(bytes))[0]!.messageIndexOffsets.values();
+    bytes[Number(messageIndexOffset) + 1 + 8 + 2 + 4 + 16 + offsetInEntry]! ^= 1;
+
+    // When
+    const { values, iteratorAlerts } = await openSource(bytes);
+
+    // Then nothing is lost
+    expect(values).toEqual([1, 2, 3, 4, 5]);
+    expect(iteratorAlerts).toEqual([
+      expect.objectContaining({ message: expect.stringMatching(/index is damaged/) }),
+    ]);
+  });
+
+  it("yields each message once when it rebuilds an index between messages of the same time", async () => {
+    // Given one chunk with 3 messages of the same time, the first one's offset past the chunk's end
+    const buffer = new TempBuffer();
+    const writer = new McapWriter({ writable: buffer });
+    await writer.start({ library: "test", profile: "" });
+    const channelId = await writer.registerChannel({
+      schemaId: 0,
+      topic: TOPIC,
+      messageEncoding: "json",
+      metadata: new Map(),
+    });
+    for (let i = 1; i <= 3; i++) {
+      await writer.addMessage({
+        channelId,
+        sequence: i,
+        logTime: 1_000_000_000n,
+        publishTime: 1_000_000_000n,
+        data: payload(i),
+      });
+    }
+    await writer.end();
+    const bytes = buffer.get().slice();
+    const [messageIndexOffset] = (await chunkIndexes(bytes))[0]!.messageIndexOffsets.values();
+    bytes[Number(messageIndexOffset) + 1 + 8 + 2 + 4 + 8 + 2] = 1;
+
+    // When
+    const { values } = await openSource(bytes);
+
+    // Then the first message comes last, after the index was rebuilt
+    expect(values).toEqual([2, 3, 1]);
+  });
+
+  it("keeps a chunk whose message index is damaged when it drops the corrupt one after it", async () => {
+    // Given a message index record that can't be parsed, next to a corrupt chunk
+    const bytes = await makeMcap({ finish: true });
+    const [messageIndexOffset] = (await chunkIndexes(bytes))[1]!.messageIndexOffsets.values();
+    bytes[Number(messageIndexOffset) + 11]! ^= 0xff;
+    bytes[await logTimeOffsetInChunk(bytes, 2)]! ^= 0xff;
+
+    // When it is read twice
+    const { values, source } = await openSource(bytes);
+    const again = [];
+    for await (const result of source.messageIterator({
+      topics: new Map([[TOPIC, PlayerBuilder.subscribePayload({ topic: TOPIC })]]),
+    })) {
+      again.push(result.type);
+    }
+
+    // Then only the corrupt chunk is gone
+    expect(values).toEqual([1, 2, 4, 5]);
+    expect(again).toHaveLength(4);
+  });
+
   it("skips a chunk found corrupt mid-read without scanning the file", async () => {
     // Given a finished file whose summary still lists a corrupt chunk
     const bytes = await makeMcap({ finish: true });
@@ -427,6 +576,31 @@ describe("McapIterableSource recovery", () => {
       again.push(result.type);
     }
     expect(again).toEqual(["message-event", "message-event", "message-event", "message-event"]);
+  });
+
+  it("skims to a topic's latest chunk when its message index is wrong", async () => {
+    // Given a file whose 4th chunk (the latest before 4.5 s) has a wrong offset in its message index
+    const bytes = await makeMcap({ finish: true });
+    const [messageIndexOffset] = (await chunkIndexes(bytes))[3]!.messageIndexOffsets.values();
+    bytes[Number(messageIndexOffset) + 1 + 8 + 2 + 4 + 8]! ^= 1;
+    const source = new McapIterableSource({ type: "file", file: new Blob([bytes]) });
+    await source.initialize();
+
+    // When
+    const times = [];
+    for await (const result of source.messageIterator({
+      topics: new Map([[TOPIC, PlayerBuilder.subscribePayload({ topic: TOPIC })]]),
+      start: { sec: 1, nsec: 0 },
+      end: { sec: 4, nsec: 500_000_000 },
+      skimInterval: { sec: 10, nsec: 0 },
+    })) {
+      if (result.type === "message-event") {
+        times.push(result.msgEvent.receiveTime.sec);
+      }
+    }
+
+    // Then
+    expect(times).toEqual([4]);
   });
 
   it("skims past a topic's latest chunk when it turns out corrupt", async () => {
@@ -546,6 +720,33 @@ describe("McapIndexedIterableSource read errors", () => {
     expect(recover).not.toHaveBeenCalled();
   });
 
+  it("yields every message after one that is gone from the rebuilt index", async () => {
+    // Given messages that look alike, of which the reader yields the first and then fails
+    const [first, ...rest] = [1n, 2n, 2n].map((logTime, i) => ({
+      type: "Message" as const,
+      channelId: 0,
+      sequence: 0,
+      logTime,
+      publishTime: 0n,
+      data: payload(i + 1),
+    }));
+    const reader = await indexedReader();
+    vi.spyOn(reader, "readMessages").mockImplementation(async function* () {
+      yield first!;
+      throw new Error("read failed");
+    });
+    const rebuilt = await indexedReader();
+    vi.spyOn(rebuilt, "readMessages").mockImplementation(async function* () {
+      yield* rest;
+    });
+    const recover = vi
+      .fn<RecoverReader>()
+      .mockResolvedValue({ reader: rebuilt, alert: undefined, conflicts: [] });
+
+    // When / Then
+    expect(await collect(new McapIndexedIterableSource(reader, { recover }))).toEqual([1, 2, 3]);
+  });
+
   it("rebuilds the index when no chunk explains a read error", async () => {
     // Given a read that keeps failing although every chunk checks out
     const reader = await indexedReader();
@@ -566,11 +767,17 @@ describe("McapIndexedIterableSource read errors", () => {
     expect(recover).toHaveBeenCalledTimes(1);
   });
 
-  it("drops no chunk when checking it can't read the file", async () => {
+  it.each([
+    ["checking it", 0],
+    ["checking it without its message index", 1],
+  ])("drops no chunk when %s can't read the file", async (_check, checksBefore) => {
     // Given a read that keeps failing, and a check that can't read the chunk either (offline)
     const reader = await indexedReader();
     failReads(reader, Infinity);
     const checkChunk = vi.fn<CheckChunk>().mockRejectedValue(new Error("offline"));
+    for (let i = 0; i < checksBefore; i++) {
+      checkChunk.mockResolvedValueOnce(new Error("wrong index"));
+    }
     const recover = vi.fn<RecoverReader>();
     const corruptChunks = new Set<bigint>();
 

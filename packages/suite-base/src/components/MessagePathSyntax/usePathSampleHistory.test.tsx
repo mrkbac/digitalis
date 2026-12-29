@@ -78,6 +78,7 @@ describe("usePathSampleHistory", () => {
     const last = hook.result.current.history["/state.mode"]?.at(2);
     expect(last).toEqual({
       receiveTime: { sec: 3, nsec: 0 },
+      publishTime: { sec: 3, nsec: 0 },
       headerStamp: undefined,
       count: 1,
       value: 3,

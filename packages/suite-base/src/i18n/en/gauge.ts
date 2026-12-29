@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 export const gauge = {
-  displayMode: "Display mode",
-  displayModeHelp:
-    "Arc for a value in a range; Slider for where a value sits between its limits; Roll or Pitch for a tilt angle.",
-  arc: "Arc",
-  slider: "Slider",
+  style: "Style",
+  styleHelp:
+    "Dial for a value in a range; Bar for where a value sits between its limits; Roll or Pitch for a tilt angle.",
+  dial: "Dial",
+  bar: "Bar",
   belowLimit: "below min",
   aboveLimit: "above max",
   roll: "Roll",
