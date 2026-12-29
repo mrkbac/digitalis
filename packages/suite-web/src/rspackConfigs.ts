@@ -451,6 +451,15 @@ export const mainConfig =
                       short_name: params.product.name,
                       background_color: palette.dark.background.default,
                       theme_color: palette.dark.appBar.main,
+                      // Itself, so a tab can tell that the app is installed (useInstallPrompt.ts).
+                      // The browser compares the full id, so this works at the homepage only.
+                      related_applications: [
+                        {
+                          platform: "webapp",
+                          url: "manifest.webmanifest",
+                          id: params.product.homepage,
+                        },
+                      ],
                     })!
                   : input,
             },
