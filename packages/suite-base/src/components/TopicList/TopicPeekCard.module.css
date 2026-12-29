@@ -1,52 +1,13 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 
-.clickThrough {
-  pointer-events: none;
-}
-
 .card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  box-sizing: border-box;
-  /* Always the same, so that it doesn't change with the values */
-  width: 364px;
-  max-width: calc(100vw - 16px);
-  margin-inline: 4px;
-  padding: 12px;
-}
-
-.topic {
-  overflow-wrap: anywhere;
-}
-
-.picture {
-  display: block;
-  width: 100%;
-  border-radius: 4px;
-}
-
-.fields {
   display: grid;
-  grid-template-columns: fit-content(45%) minmax(0, 1fr);
-  gap: 2px 12px;
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.label,
-.value {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  box-sizing: border-box;
+  width: 480px;
+  height: 340px;
+  max-width: calc(100vw - 16px);
+  max-height: 60vh;
+  margin-inline: 4px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.label {
-  color: var(--text-secondary);
-}
-
-.value {
-  font-family: var(--font-mono);
-  /* The numbers of a vector stand apart */
-  white-space: pre;
 }

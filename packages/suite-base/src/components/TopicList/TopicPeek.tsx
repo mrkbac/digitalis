@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { RefObject, Suspense, lazy, useEffect, useRef, useState } from "react";
+import { RefObject, Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 
 // Not part of startup: it decodes and draws messages
 const TopicPeekCard = lazy(async () => ({
@@ -9,7 +9,9 @@ const TopicPeekCard = lazy(async () => ({
 
 /** How long the pointer rests on a topic until its values show, and until they follow to another. */
 const OPEN_DELAY_MS = 500;
-const SWITCH_DELAY_MS = 120;
+const SWITCH_DELAY_MS = 200;
+/** How long the pointer may take from the list to the card. */
+const CLOSE_DELAY_MS = 250;
 
 type Peek = { topicName: string; row: HTMLElement; isTouch: boolean };
 
@@ -18,6 +20,9 @@ function topicRowAt(target: EventTarget | null): Omit<Peek, "isTouch"> | undefin
   const topicName = row?.querySelector<HTMLElement>("[data-topic]")?.dataset.topic;
   return row && topicName != undefined ? { row, topicName } : undefined;
 }
+
+const isInCard = (target: EventTarget | null) =>
+  (target as Element | null)?.closest('[data-testid="topic-peek"]') != undefined;
 
 /**
  * Shows a topic's current message while the pointer rests on its row, or after a tap on it. Listens
@@ -44,9 +49,11 @@ export function TopicPeek({
     let timer: ReturnType<typeof setTimeout> | undefined;
     let hoveredRow: HTMLElement | undefined;
     let isTouch = false;
+    let hasEntered = false;
 
     const show = (next: Peek | undefined) => {
       clearTimeout(timer);
+      hasEntered = false;
       shownRef.current = next;
       setPeek(next);
     };
@@ -82,7 +89,22 @@ export function TopicPeek({
         // A finger that is lifted leaves too; its tap comes after that
         if (event.pointerType !== "touch") {
           hoveredRow = undefined;
-          hide();
+          clearTimeout(timer);
+          timer = setTimeout(hide, CLOSE_DELAY_MS);
+        }
+      },
+      { signal },
+    );
+    container.ownerDocument.addEventListener(
+      "pointerover",
+      (event) => {
+        // A panel's own menus are not in the card
+        if (isInCard(event.target)) {
+          clearTimeout(timer);
+          hasEntered = true;
+        } else if (hasEntered && !container.contains(event.target as Node)) {
+          clearTimeout(timer);
+          timer = setTimeout(hide, CLOSE_DELAY_MS);
         }
       },
       { signal },
@@ -129,6 +151,11 @@ export function TopicPeek({
     };
   }, [containerRef, rows]);
 
+  const close = useCallback(() => {
+    shownRef.current = undefined;
+    setPeek(undefined);
+  }, []);
+
   return peek ? (
     <Suspense fallback={undefined}>
       <TopicPeekCard
@@ -136,10 +163,7 @@ export function TopicPeek({
         topicName={peek.topicName}
         anchorEl={peek.row}
         isTouch={peek.isTouch}
-        onClose={() => {
-          shownRef.current = undefined;
-          setPeek(undefined);
-        }}
+        onClose={close}
       />
     </Suspense>
   ) : undefined;
