@@ -13,22 +13,13 @@
   box-sizing: border-box;
   position: relative;
   height: 100%;
-  background-color: var(--background-side);
+  --row-background: var(--background-side);
+  background-color: var(--row-background);
   gap: 4px;
   padding-inline: 8px 6px;
   border-top: 1px solid var(--action-hover);
   box-shadow: 0 1px 0 0 var(--action-hover);
   user-select: none;
-
-  /*
-   * Transparent rather than hidden so keyboard users can still tab to it. Touch can't hover,
-   * so there it stays visible: it is touch's only way to the row's context menu.
-   */
-  @media (hover: hover) {
-    &:not(:hover, :focus-within) .hoverButton {
-      opacity: 0;
-    }
-  }
 
   &:not(:hover) .dragHandle {
     visibility: hidden;
@@ -37,10 +28,11 @@
   &.selected,
   &.isDragging:active {
     /* use opaque color for better drag preview */
-    background-color: color-mix(in srgb, var(--primary) 8%, var(--background-side));
+    --row-background: color-mix(in srgb, var(--primary) 8%, var(--background-side));
+    background-color: var(--row-background);
 
     :global(:where([data-color-mode="dark"])) & {
-      background-color: color-mix(in srgb, var(--primary) 16%, var(--background-side));
+      --row-background: color-mix(in srgb, var(--primary) 16%, var(--background-side));
 
       &::after {
         content: "";
@@ -57,7 +49,80 @@
   }
 }
 
-.hoverButton {
+.names {
+  flex: auto;
+  min-width: 0;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  .oneLine & {
+    display: grid;
+    /* Not a share of the row, so that the schemas of indented rows line up too */
+    grid-template-columns: minmax(0, 1fr) min(34cqi, 220px);
+    gap: 12px;
+    align-items: baseline;
+  }
+}
+
+.end {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 4px;
+}
+
+/*
+ * Floats over the end of the schema name, so that nothing moves when it comes and goes. Transparent
+ * rather than hidden so keyboard users can still tab to it. Touch can't hover, so there "Open in panel"
+ * always has room of its own (it is touch's only way to the row's context menu) and only the step
+ * buttons float.
+ */
+.actions {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+
+  @media (hover: hover) {
+    position: absolute;
+    /* Only as high as the schema name's line, so that a long topic name stays readable */
+    bottom: 1px;
+    height: 18px;
+    right: 100%;
+    padding-inline: 4px;
+    background-color: var(--row-background);
+
+    .row:not(:hover, :focus-within) &:not(:has(.steps)) {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  /* They appear with the first click of a double-click: its second one is still for the row */
+  animation: let-double-click-through 500ms step-end;
+
+  @media (hover: none) {
+    position: absolute;
+    bottom: 5px;
+    height: 18px;
+    right: 100%;
+    padding-inline: 4px;
+    background-color: var(--row-background);
+  }
+}
+
+@keyframes let-double-click-through {
+  from {
+    pointer-events: none;
+  }
 }
 
 .dragHandle {
@@ -70,6 +135,11 @@
   }
 
   @container (max-width: 280px) {
+    display: none;
+  }
+
+  /* Touch drags the row itself */
+  @media (hover: none) {
     display: none;
   }
 }
@@ -131,6 +201,11 @@
   color: var(--primary);
   display: block;
   text-align: start;
+
+  .oneLine & {
+    display: inline;
+    margin-left: 8px;
+  }
 }
 
 .navIconButton {

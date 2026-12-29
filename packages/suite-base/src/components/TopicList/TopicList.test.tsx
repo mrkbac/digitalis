@@ -22,6 +22,9 @@ vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: vi.fn().mockReturnValue({ topics: [], datatypes: {} }),
 }));
 vi.mock("@digitalis/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/hooks/useElementSize", () => ({
+  useElementSize: () => ({ ref: vi.fn(), width: 320 }),
+}));
 vi.mock("./useTopicListSearch");
 vi.mock("./useOpenMessagePathsInPanel", () => ({
   useOpenMessagePathsInPanel: () => vi.fn(),

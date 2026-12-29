@@ -6,27 +6,32 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import cx from "clsx";
+import { useTranslation } from "react-i18next";
 
-import { Divider, Paper } from "@digitalis/suite-base/ui";
+import classes from "./TopicStats.module.css";
 
-import classes from "./TopicStatsChip.module.css";
-
-export function TopicStatsChip({
+/** The topic's rate and message count, filled in by `DirectTopicStatsUpdater` */
+export function TopicStats({
   topicName,
-  selected,
+  isOneLine,
 }: {
   topicName: string;
-  selected: boolean;
+  isOneLine: boolean;
 }): React.JSX.Element {
+  const { t } = useTranslation("topicList");
   return (
-    <Paper variant="outlined" className={cx(classes.root, selected && classes.selected)}>
+    <div className={cx(classes.root, isOneLine && classes.oneLine)}>
       <div className={classes.stat} data-topic={topicName} data-topic-stat="frequency">
         &ndash;
       </div>
-      <Divider className={classes.divider} orientation="vertical" flexItem />
-      <div className={classes.stat} data-topic={topicName} data-topic-stat="count">
+      <div
+        className={classes.stat}
+        data-topic={topicName}
+        data-topic-stat="count"
+        title={t("messageCount")}
+      >
         &ndash;
       </div>
-    </Paper>
+    </div>
   );
 }
