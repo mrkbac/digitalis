@@ -209,6 +209,12 @@ export function makeConfig(
           parser: { url: false },
         },
         {
+          // Its default decoders, among them a large one without WebAssembly. ModelCache.ts sets the
+          // files we use instead.
+          test: /DRACOLoader\.js$/,
+          parser: { url: false },
+        },
+        {
           ...swcRule({ isDev, refresh: isServe }),
           resourceQuery: { not: [/raw/] },
         },

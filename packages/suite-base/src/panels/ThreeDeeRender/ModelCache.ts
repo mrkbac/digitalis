@@ -8,7 +8,6 @@
 import { MeshoptDecoder } from "meshoptimizer/decoder";
 import * as THREE from "three";
 import dracoDecoderWasmUrl from "three/examples/jsm/libs/draco/draco_decoder.wasm";
-import dracoWasmWrapperJs from "three/examples/jsm/libs/draco/draco_wasm_wrapper.js?raw";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -541,20 +540,15 @@ function toStandard(
   return standard;
 }
 
-/** A DRACOLoader that loads its decoder from the webpack bundle instead of a CDN. */
+const dracoWasmWrapperUrl = new URL(
+  "three/examples/jsm/libs/draco/draco_wasm_wrapper.js",
+  import.meta.url,
+).toString();
+
+/** A DRACOLoader with the WebAssembly decoder that point clouds use too (util/draco). */
 export function createBundledDracoLoader(manager?: THREE.LoadingManager): DRACOLoader {
-  const dracoLoader = new DRACOLoader(manager);
-  // Hack in a replacement function to load assets from the webpack bundle
-  (dracoLoader as { _loadLibrary?: (url: string, responseType: string) => unknown })[
-    "_loadLibrary"
-  ] = async function (url: string, responseType: string) {
-    if (url === "draco_wasm_wrapper.js" && responseType === "text") {
-      return dracoWasmWrapperJs;
-    } else if (url === "draco_decoder.wasm" && responseType === "arraybuffer") {
-      return await (await fetch(dracoDecoderWasmUrl)).arrayBuffer();
-    } else {
-      throw new Error(`DRACOLoader attempt to load non-bundled asset: ${url} as ${responseType}`);
-    }
-  };
-  return dracoLoader;
+  return new DRACOLoader(manager).setDecoderPath({
+    js: dracoWasmWrapperUrl,
+    wasm: dracoDecoderWasmUrl,
+  });
 }
