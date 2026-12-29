@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import Logger from "@digitalis/log";
+import { APP_VERSION } from "@digitalis/suite-base/constants/version";
 
 import {
   ASSET_LIST_FILE,
@@ -18,7 +19,7 @@ const PARALLEL_DOWNLOADS = 4;
 const TAB_DELAY_MS = 15_000;
 /** Every window holds this lock plus its version, see hasWindowOnOtherBuild */
 const BUILD_LOCK_PREFIX = "digitalis-build:";
-const OWN_BUILD_LOCK = `${BUILD_LOCK_PREFIX}${LICHTBLICK_SUITE_VERSION ?? ""}`;
+const OWN_BUILD_LOCK = `${BUILD_LOCK_PREFIX}${APP_VERSION}`;
 
 /** Network Information API: Chromium only, and not in TypeScript's DOM types. */
 type NetworkInformation = { saveData?: boolean; type?: string; effectiveType?: string };
@@ -89,7 +90,7 @@ export async function downloadOfflineCopy(): Promise<void> {
       const cachedRequests = await cache.keys();
       const isPrunable =
         hadOfflineCopy &&
-        assetList.version === LICHTBLICK_SUITE_VERSION &&
+        assetList.version === APP_VERSION &&
         !hasUpdate() &&
         !(await hasWindowOnOtherBuild());
       for (const request of cachedRequests) {
