@@ -16,6 +16,7 @@ describe("launchedPage", () => {
     expect(page("https://example.com/docs/plot").href).toBe("https://example.com/docs/plot");
     expect(launchedPage("https://other.example/?ds=x", appURL)).toBeUndefined();
     expect(launchedPage("not a URL", appURL)).toBeUndefined();
+    expect(launchedPage("https://example.com/share", appURL)).toBeUndefined();
   });
 });
 
