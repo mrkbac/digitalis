@@ -32,7 +32,8 @@ export function normalizeRosImage(message: PartialMessage<RosImage>): RosImage {
     height: message.height ?? 0,
     width: message.width ?? 0,
     encoding: message.encoding ?? "",
-    is_bigendian: message.is_bigendian ?? false,
+    // ROS sends this flag of an image as a number
+    is_bigendian: Boolean(message.is_bigendian),
     step: message.step ?? 0,
     data: normalizeImageData(message.data),
   };
