@@ -149,6 +149,7 @@ import { keepOpenSource, pwaProtocolUrl } from "@digitalis/suite-base/util/pwaPr
 import { recentFileTitle } from "@digitalis/suite-base/util/recentSources";
 import { offerPickAgain, REOPEN_LAST_FILE_KEY } from "@digitalis/suite-base/util/reopenFiles";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
+import { whenIdle } from "@digitalis/suite-base/util/whenIdle";
 
 import { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
 import { severityToBadgeColor } from "./utils";
@@ -171,9 +172,11 @@ const LazyAgentChat = lazy(
   async () => await import("@digitalis/suite-base/components/AgentChat/AgentChat"),
 );
 // Offers the agent's tools to browser agents (`window.digitalisTools`, and WebMCP).
-const LazyWebMcp = lazy(
-  async () => await import("@digitalis/suite-base/components/AgentChat/WebMcp"),
-);
+// Large, so it waits until the app has drawn.
+const LazyWebMcp = lazy(async () => {
+  await whenIdle(2000);
+  return await import("@digitalis/suite-base/components/AgentChat/WebMcp");
+});
 
 function AgentChat(): React.JSX.Element {
   return (
