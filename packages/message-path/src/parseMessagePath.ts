@@ -405,9 +405,9 @@ function functionCallProblem(path: string, offset: number): MessagePathProblem |
     return { message, loc: { start, end: offset } };
   }
   const value = path.slice(offset + 1, end).trim();
-  // A minus next to a path would become part of a name: `-/a.x`, `/a.x-2`
+  // What touches a path would become part of its name: `-/a.x`, `1//a.x`, `/a.x-2`
   const isPath =
-    path[start - 1] !== "-" &&
+    /^$|[\s(]/.test(path.charAt(start - 1)) &&
     !value.includes("-") &&
     parsePath(`(${value})`).result?.kind === "path";
   const space = /[^\s).]/.test(path.charAt(end + 1)) ? " " : "";

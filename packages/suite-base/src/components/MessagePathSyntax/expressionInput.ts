@@ -123,9 +123,13 @@ export function missingData(
   if (!topic) {
     const names = validTopics?.filter((name) => topicsByName.has(name)) ?? [...topicsByName.keys()];
     // `-/a` reads as a topic name, but was probably meant as minus `/a`
-    const isNegated = topicName.startsWith("-");
+    const isNegated = /^-(?!-)/.test(topicName);
     const name = isNegated ? topicName.slice(1) : topicName;
-    const closest = names.includes(name) ? name : closestName(name, names);
+    const closest = names.includes(name)
+      ? name
+      : name.startsWith("-")
+        ? undefined
+        : closestName(name, names);
     return {
       message: `Topic ${topicNameRepr} is not in the current data`,
       loc: topicLoc,
