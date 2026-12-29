@@ -1189,6 +1189,25 @@ describe("ImageRenderable error handling", () => {
     latePaint.resolve();
     await renderable.settleVideoDecodes();
     expect(decode).toHaveBeenCalledTimes(1);
+
+    // And when the frame arrives while its placeholder is still being made, settling waits for it
+    const placeholder = Promise.withResolvers<void>();
+    self.createImageBitmap = vi.fn(async (source: ImageBitmapSource) => {
+      await placeholder.promise;
+      return await makeBitmap(source);
+    });
+    renderable.videoPlayer!.lastImageBitmapTimestampMicros = undefined;
+    renderable.setImage(h264([0, 0, 0, 1, 0x61, 0x88, 0x84, 0x24], 6_000_000));
+    renderable.flushPendingDecodes();
+    await vi.waitFor(() => {
+      expect(self.createImageBitmap).toHaveBeenCalled();
+    });
+    const settled = renderable.settleVideoDecodes();
+    outputFrame(6000);
+    placeholder.resolve();
+    await settled;
+    expect(shownTimestamp()).toBe(6000);
+    expect(renderable.decodedImageTime).toBe(6_000_000n);
     renderable.dispose();
   });
 

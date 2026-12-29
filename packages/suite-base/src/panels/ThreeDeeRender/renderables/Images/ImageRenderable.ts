@@ -266,6 +266,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
   #activeVideoDecode: Promise<void> | undefined;
   readonly #pendingVideoDecodeQueue: PendingVideoDecode[] = [];
   #lastVideoDecode: PendingVideoDecode | undefined;
+  readonly #latePaints = new Set<Promise<void>>();
   #videoFrameHistory: VideoFrameHistoryEntry[] = [];
   #videoFrameHistoryBytes = 0;
 
@@ -699,6 +700,8 @@ export class ImageRenderable extends Renderable<ImageUserData> {
    */
   public async settleVideoDecodes(): Promise<void> {
     await this.#activeVideoDecode;
+    // Frames that arrived late during that drain are painted after it
+    await Promise.all(this.#latePaints);
   }
 
   /**
@@ -798,6 +801,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       .finally(() => {
         this.#activeVideoDecode = undefined;
       });
+    await this.#activeVideoDecode;
   }
 
   async #startDecode(
@@ -1104,7 +1108,10 @@ export class ImageRenderable extends Renderable<ImageUserData> {
             this.handleVideoPlayerError(err);
           });
           this.videoPlayer.on("lateFrame", (timestampMicros) => {
-            void this.#showLateVideoFrame(timestampMicros);
+            const latePaint = this.#showLateVideoFrame(timestampMicros).finally(() => {
+              this.#latePaints.delete(latePaint);
+            });
+            this.#latePaints.add(latePaint);
           });
           this.videoPlayer.on("warn", (msg) => {
             log.warn(msg);
