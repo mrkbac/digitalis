@@ -27,7 +27,9 @@ export function useCheckForUpdates(): (() => void) | undefined {
   }, []);
 
   const checkForUpdates = useCallback(() => {
-    checkForServiceWorkerUpdate()
+    checkForServiceWorkerUpdate(() => {
+      showToast(t("updateDownloading"), { variant: "info", autoHideDuration: 3000 });
+    })
       .then((found) => {
         showToast(t(found ? "updateReady" : "noUpdateAvailable"), {
           variant: found ? "info" : "success",

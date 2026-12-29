@@ -21,7 +21,11 @@ vi.mock("react-i18next", () => ({
 const fakeWorker = () =>
   Object.assign(new EventTarget(), { state: "installed", postMessage: vi.fn() });
 
-function mockRegistration(registration: { active?: unknown; waiting?: unknown }) {
+function mockRegistration(registration: {
+  active?: unknown;
+  installing?: unknown;
+  waiting?: unknown;
+}) {
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
     value: Object.assign(new EventTarget(), {
@@ -273,10 +277,69 @@ describe("UpdateIndicator", () => {
     vi.restoreAllMocks();
   });
 
-  it("stays hidden on the very first install", async () => {
-    mockRegistration({ waiting: fakeWorker() });
+  it("shows the download, then the update button", async () => {
+    const worker = Object.assign(fakeWorker(), { state: "installing" });
+    const registration: EventTarget & { active: unknown; installing?: unknown; waiting?: unknown } =
+      Object.assign(new EventTarget(), { active: fakeWorker() });
+    mockRegistration({});
+    Object.assign(navigator.serviceWorker, { getRegistration: async () => registration });
     renderIndicator();
-    await Promise.resolve();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId("update-download")).toBeNull();
+
+    registration.installing = worker;
+    act(() => {
+      registration.dispatchEvent(new Event("updatefound"));
+    });
+    screen.getByTestId("update-download");
+    const ring = screen.getByRole("progressbar");
+    expect(ring.getAttribute("aria-valuenow")).toBeNull();
+
+    const channel = new BroadcastChannel("digitalis-update-progress");
+    channel.postMessage(42);
+    await waitFor(() => {
+      expect(ring.getAttribute("aria-valuenow")).toBe("42");
+    });
+    channel.close();
+
+    registration.installing = undefined;
+    registration.waiting = worker;
+    worker.state = "installed";
+    act(() => {
+      worker.dispatchEvent(new Event("statechange"));
+    });
+    expect(screen.queryByTestId("update-download")).toBeNull();
+    expect(screen.getByTestId("update-indicator").dataset.updateKind).toBe("waiting");
+  });
+
+  it("hides the download again when it fails", async () => {
+    const worker = Object.assign(fakeWorker(), { state: "installing" });
+    const registration = { active: fakeWorker(), installing: worker };
+    mockRegistration({});
+    Object.assign(navigator.serviceWorker, { getRegistration: async () => registration });
+    Object.assign(registration, { addEventListener: () => {} });
+    renderIndicator();
+    await screen.findByTestId("update-download");
+
+    worker.state = "redundant";
+    act(() => {
+      worker.dispatchEvent(new Event("statechange"));
+    });
+    expect(screen.queryByTestId("update-download")).toBeNull();
+  });
+
+  it("stays hidden on the very first install", async () => {
+    mockRegistration({
+      installing: Object.assign(fakeWorker(), { state: "installing" }),
+      waiting: fakeWorker(),
+    });
+    renderIndicator();
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(screen.queryByTestId("update-indicator")).toBeNull();
+    expect(screen.queryByTestId("update-download")).toBeNull();
   });
 });

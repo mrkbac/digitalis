@@ -11,6 +11,7 @@ const file = (name: string) => `https://example.com/${name}`;
 
 let isDiskFull: boolean;
 let stores: Map<string, Set<string>>;
+let posted: number[];
 const fetchMock = vi.fn<(url: string) => Promise<Response>>();
 
 /** Dispatches the install event and returns what it waits for. */
@@ -32,6 +33,7 @@ describe("sw-offline-copy.js", () => {
   beforeAll(async () => {
     vi.stubGlobal("caches", {
       has: async (name: string) => stores.has(name),
+      keys: async () => [...stores.keys()],
       open: async (name: string) => {
         const urls = stores.get(name) ?? new Set();
         stores.set(name, urls);
@@ -48,7 +50,18 @@ describe("sw-offline-copy.js", () => {
       },
     });
     vi.stubGlobal("fetch", fetchMock);
-    Object.assign(self, { digitalisBuildFiles: BUILD_FILES });
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        public postMessage(percent: number) {
+          posted.push(percent);
+        }
+      },
+    );
+    Object.assign(self, {
+      digitalisBuildFiles: BUILD_FILES,
+      digitalisFileSizes: { "a.js": 50, "b.js": 100, "c.js": 50, "main.js": 300, "old.js": 70 },
+    });
     // @ts-expect-error plain script without types
     await import("../public/sw-offline-copy.js");
   });
@@ -59,9 +72,14 @@ describe("sw-offline-copy.js", () => {
       [RUNTIME_CACHE_NAME, new Set([file("a.js"), file("c.js")])],
     ]);
     isDiskFull = false;
+    posted = [];
     setActiveVersion({});
     fetchMock.mockReset();
     fetchMock.mockImplementation(async () => new Response(""));
+  });
+
+  afterEach(() => {
+    self.dispatchEvent(new Event("activate"));
   });
 
   afterAll(() => {
@@ -73,6 +91,38 @@ describe("sw-offline-copy.js", () => {
 
     expect(fetchMock.mock.calls).toEqual([[file("b.js")]]);
     expect(stores.get(RUNTIME_CACHE_NAME)).toContain(file("b.js"));
+  });
+
+  it("reports the progress over its own and workbox's downloads", async () => {
+    // old.js is precached already, so 400 bytes are missing: b.js and main.js
+    stores.set("workbox-precache-v2-https://example.com/", new Set([file("old.js")]));
+    fetchMock.mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      return new Response("x".repeat(url === file("main.js") ? 300 : 100));
+    });
+
+    await install();
+    await vi.waitFor(() => {
+      expect(posted.at(-1)).toBe(25);
+    });
+    // as workbox does, in its own install listener
+    await (await self.fetch(new Request(file("main.js")))).text();
+    await vi.waitFor(() => {
+      expect(posted.at(-1)).toBe(100);
+    });
+    expect(posted).toEqual([...posted].sort((a, b) => a - b));
+
+    self.dispatchEvent(new Event("activate"));
+    expect(self.fetch).toBe(fetchMock);
+  });
+
+  it("reports nothing on the first install", async () => {
+    setActiveVersion(undefined);
+
+    await install();
+
+    expect(posted).toEqual([]);
+    expect(self.fetch).toBe(fetchMock);
   });
 
   it("downloads nothing on the first install", async () => {
