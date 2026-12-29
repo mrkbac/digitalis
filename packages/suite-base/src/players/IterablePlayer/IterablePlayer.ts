@@ -241,6 +241,11 @@ export class IterablePlayer implements Player {
   #seekTarget?: Time;
   /** When the running seek started to load its messages (performance.now()); unset once loaded */
   #seekLoadStart?: number;
+  /**
+   * While paused, topics added at the shown position that still have to load: the seek backfill
+   * reads only them and is not a seek for panels, which keep what they show. Unset: a real seek.
+   */
+  #addedTopics?: TopicSelection;
   /** Stops the loading seek once a newer one has waited for SEEK_SHOW_LIMIT_MS */
   #seekLoadLimit?: ReturnType<typeof setTimeout>;
   /** Whether #messages holds a seek's messages that the listener has not been given yet */
@@ -554,6 +559,7 @@ export class IterablePlayer implements Player {
       const remainingMs = SEEK_SHOW_LIMIT_MS - (performance.now() - this.#seekLoadStart);
       if (remainingMs > 0) {
         this.#nextState = "seek-backfill";
+        this.#addedTopics = undefined;
         this.#seekLoadLimit ??= setTimeout(() => {
           this.#abort?.abort();
         }, remainingMs);
@@ -600,6 +606,9 @@ export class IterablePlayer implements Player {
       return;
     }
 
+    const addedTopics = this.#getAddedTopics(allTopics);
+    // Unless passed on below: while playing, the topics to load are not tracked
+    this.#addedTopics = undefined;
     this.#allTopics = allTopics;
     this.#generationOf.set(allTopics, generation);
     this.#preloadTopics = preloadTopics;
@@ -622,9 +631,42 @@ export class IterablePlayer implements Player {
         this.#lastRangeMillis = undefined;
 
         // Trigger a seek backfill to load any missing messages and reset the forward iterator
-        this.#setState("seek-backfill");
+        this.#setState("seek-backfill", addedTopics);
       }
     }
+  }
+
+  /**
+   * The topics to load for new subscriptions while the messages of all others are already shown, or
+   * undefined when the current moment has to load again as a whole.
+   */
+  #getAddedTopics(allTopics: TopicSelection): TopicSelection | undefined {
+    const isLoadingAdded = this.#state === "seek-backfill" && this.#addedTopics != undefined;
+    const isShown = this.#state === "idle" && this.#messagesTopics === this.#allTopics;
+    if (this.#nextState ? this.#addedTopics == undefined : !isLoadingAdded && !isShown) {
+      return undefined;
+    }
+    const added = new Map(isLoadingAdded || this.#nextState ? this.#addedTopics : undefined);
+    for (const topic of added.keys()) {
+      if (!allTopics.has(topic)) {
+        added.delete(topic);
+      }
+    }
+    for (const [topic, subscription] of allTopics) {
+      const previous = this.#allTopics.get(topic);
+      if (!previous) {
+        // The message it pairs with depends on another topic's
+        if (subscription.pairsWith) {
+          return undefined;
+        }
+        added.set(topic, subscription);
+      } else if (
+        !sameTopicSelection(new Map([[topic, previous]]), new Map([[topic, subscription]]))
+      ) {
+        return undefined;
+      }
+    }
+    return added;
   }
 
   public getInspectionIterator(
@@ -729,7 +771,7 @@ export class IterablePlayer implements Player {
   }
 
   /** Request the state to switch to newState */
-  #setState(newState: IterablePlayerState) {
+  #setState(newState: IterablePlayerState, addedTopics?: TopicSelection) {
     // nothing should override closing the player, also once closing has started
     if (this.#isClosing()) {
       return;
@@ -745,6 +787,7 @@ export class IterablePlayer implements Player {
     }
     log.debug(`Set next state: ${newState}`);
     this.#nextState = newState;
+    this.#addedTopics = addedTopics;
     this.#wakeTick?.();
     this.#abort?.abort();
     this.#abort = undefined;
@@ -1216,15 +1259,19 @@ export class IterablePlayer implements Player {
   }
 
   /**
-   * The last message per subscribed topic at `time`, and for topics read as another topic's
+   * The last message per topic in `topics` at `time`, and for topics read as another topic's
    * modifier arguments (`pairsWith`) also the one that topic's message pairs with, as playing up to
    * `time` would have delivered it
    */
-  async #getBackfillMessages(time: Time, abortSignal: AbortSignal): Promise<MessageEvent[]> {
-    const latest = await this.#backfillAt(this.#allTopics, time, abortSignal);
+  async #getBackfillMessages(
+    topics: TopicSelection,
+    time: Time,
+    abortSignal: AbortSignal,
+  ): Promise<MessageEvent[]> {
+    const latest = await this.#backfillAt(topics, time, abortSignal);
     const latestByTopic = new Map(latest.map((event) => [event.topic, event.receiveTime]));
     const pairsByTime = new Map<bigint, { time: Time; topics: TopicSelection }>();
-    for (const [topic, subscription] of this.#allTopics) {
+    for (const [topic, subscription] of topics) {
       const own = latestByTopic.get(topic);
       for (const reader of subscription.pairsWith ?? []) {
         const at = latestByTopic.get(reader);
@@ -1284,6 +1331,7 @@ export class IterablePlayer implements Player {
     const targetTime = clampTime(this.#seekTarget, this.#start, this.#end);
 
     this.#lastMessageEvent = undefined;
+    const addedTopics = this.#addedTopics;
 
     // If the backfill does not complete within 100 milliseconds, we emit with no messages to
     // indicate buffering. This provides feedback to the user that we've acknowledged their seek
@@ -1296,7 +1344,9 @@ export class IterablePlayer implements Player {
         return;
       }
       this.#presence = PlayerPresence.BUFFERING;
-      this.#messages = [];
+      if (!addedTopics) {
+        this.#messages = [];
+      }
       this.#currentTime = targetTime;
       this.#queueEmitState();
     }, 100);
@@ -1305,9 +1355,14 @@ export class IterablePlayer implements Player {
       this.#abort = new AbortController();
       // #setState() aborts and drops #abort, so keep this seek's signal
       const abortSignal = this.#abort.signal;
-      this.#seekLoadStart = performance.now();
+      // A seek must not wait for added topics, which it loads itself
+      this.#seekLoadStart = addedTopics ? undefined : performance.now();
       const topics = this.#allTopics;
-      const backfillMessages = await this.#getBackfillMessages(targetTime, abortSignal);
+      const backfillMessages = await this.#getBackfillMessages(
+        addedTopics ?? topics,
+        targetTime,
+        abortSignal,
+      );
       // An optional, source-supplied hook may expand the backfill before emit (e.g. replaying a
       // video GOP so a P/B-frame is decodable). When no hook is supplied the raw backfill is used
       // unchanged, keeping the player itself free of codec-specific knowledge.
@@ -1332,17 +1387,25 @@ export class IterablePlayer implements Player {
         return;
       }
 
-      if (this.#nextState) {
+      if (addedTopics) {
+        // The previous messages may still wait for a slow listener, and don't load again
+        await this.#queueEmitState.currentPromise;
+      }
+      if (this.#hasPendingState()) {
         return;
       }
 
       this.#messages = messages;
       this.#messagesTopics = topics;
       this.#currentTime = targetTime;
-      this.#lastSeekEmitTime = this.#isAfterShownSeek
-        ? this.#seekEmitTimeAfterShownSeek()
-        : Date.now();
-      this.#isAfterShownSeek = false;
+      if (addedTopics) {
+        this.#addedTopics &&= new Map();
+      } else {
+        this.#lastSeekEmitTime = this.#isAfterShownSeek
+          ? this.#seekEmitTimeAfterShownSeek()
+          : Date.now();
+        this.#isAfterShownSeek = false;
+      }
       this.#presence = PlayerPresence.PRESENT;
       this.#queueEmitState();
       await this.#resetPlaybackIterator();

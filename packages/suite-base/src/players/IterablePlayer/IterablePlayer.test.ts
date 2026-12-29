@@ -1941,6 +1941,122 @@ describe("IterablePlayer", () => {
     await player.isClosed;
   });
 
+  describe("changing the topics while paused", () => {
+    const playhead = { sec: 0, nsec: 5e8 };
+
+    /** A player paused at `playhead` that shows "/a"; later reads take `readMs` */
+    async function setup(readMs = 0) {
+      const source = new TestSource();
+      const reads: { topics: string[]; time: Time }[] = [];
+      let isSetUp = false;
+      vi.spyOn(source, "getBackfillMessages").mockImplementation(async ({ topics, time }) => {
+        reads.push({ topics: [...topics.keys()].toSorted(), time });
+        if (compare(time, playhead) === 0 && isSetUp) {
+          await delay(readMs);
+        }
+        return [...topics.keys()].map((topic) =>
+          messageEvent({ topic, receiveTime: { sec: 0, nsec: 1 } }),
+        );
+      });
+      const player = new IterablePlayer({ source, enablePreload: false, sourceId: "test" });
+      const frames: NonNullable<PlayerState["activeData"]>[] = [];
+      player.setSubscriptions([{ topic: "/a" }], 1);
+      player.seekPlayback(playhead);
+      player.setListener(async ({ activeData }) => {
+        if (activeData) {
+          frames.push(activeData);
+        }
+      });
+      const shown = () => frames.flatMap(({ messages }) => messages.map(({ topic }) => topic));
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/a"]);
+      });
+      await delay(0);
+      expect(reads).toEqual([{ topics: ["/a"], time: playhead }]);
+      isSetUp = true;
+      reads.length = 0;
+      frames.length = 0;
+      // A real seek would now get another time
+      mockDateNow.mockReturnValue(1000);
+      return { player, reads, frames, shown };
+    }
+
+    it("reads only an added topic and leaves what is shown", async () => {
+      const { player, reads, frames, shown } = await setup();
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/b"]);
+      });
+
+      expect(reads).toEqual([{ topics: ["/b"], time: playhead }]);
+      expect(frames.map(({ lastSeekTime }) => lastSeekTime)).toEqual(frames.map(() => 0));
+      expect(frames.at(-1)?.subscriptionGeneration).toBe(2);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("reads nothing for a removed topic", async () => {
+      const { player, reads, frames, shown } = await setup();
+
+      player.setSubscriptions([], 2);
+      await vi.waitFor(() => {
+        expect(frames.at(-1)?.subscriptionGeneration).toBe(2);
+      });
+
+      expect(reads).toEqual([]);
+      expect(shown()).toEqual([]);
+      expect(frames.at(-1)?.lastSeekTime).toBe(0);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("still loads a topic when another one follows before it is read", async () => {
+      const { player, reads, frames, shown } = await setup(20);
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      await delay(0);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3);
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/b", "/c"]);
+      });
+
+      expect(reads.map(({ topics }) => topics)).toEqual([["/b"], ["/b", "/c"]]);
+      expect(frames.at(-1)?.lastSeekTime).toBe(0);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads every topic for a seek that comes while an added one loads", async () => {
+      const { player, frames, reads, shown } = await setup(20);
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      await delay(0);
+      player.seekPlayback({ sec: 0, nsec: 7e8 });
+      await vi.waitFor(() => {
+        expect(shown().toSorted()).toEqual(["/a", "/b"]);
+      });
+
+      expect(reads.at(-1)).toEqual({ topics: ["/a", "/b"], time: { sec: 0, nsec: 7e8 } });
+      expect(frames.at(-1)?.lastSeekTime).toBe(1000);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads every topic when a shown one needs other fields", async () => {
+      const { player, frames, shown } = await setup();
+
+      player.setSubscriptions([{ topic: "/a", fields: ["x"] }, { topic: "/b" }], 2);
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/a", "/b"]);
+      });
+
+      expect(frames.at(-1)?.lastSeekTime).toBe(1000);
+      player.close();
+      await player.isClosed;
+    });
+  });
+
   it("preloads from the playhead, not from the start", async () => {
     const source = new TestSource();
     const topic = BasicBuilder.string();
