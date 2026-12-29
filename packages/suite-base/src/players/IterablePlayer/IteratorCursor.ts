@@ -13,6 +13,14 @@ import type { IMessageCursor, IteratorResult } from "./IIterableSource";
 
 const TIME_ZERO = Object.freeze({ sec: 0, nsec: 0 });
 
+/**
+ * Where a batch without a duration ends. Its receiver handles it in one go, so these keep that
+ * short, and messages read already don't wait long for ones that are slow to read.
+ */
+const MAX_BATCH_RESULTS = 512;
+const MAX_BATCH_BYTES = 1024 * 1024;
+const MAX_BATCH_READ_MS = 16;
+
 /// IteratorCursor implements a IMessageCursor interface on top of an AsyncIterable
 class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageType> {
   #iter: AsyncIterableIterator<Readonly<IteratorResult<MessageType>>>;
@@ -22,6 +30,8 @@ class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageTyp
   // next readUntil call otherwise it would be lost.
   #lastIteratorResult?: IteratorResult<MessageType>;
   #abort?: AbortSignal;
+  /** Thrown while reading a batch that had results already; the next nextBatch() throws it */
+  #error?: { cause: unknown };
 
   public constructor(
     iterator: AsyncIterableIterator<Readonly<IteratorResult<MessageType>>>,
@@ -40,7 +50,10 @@ class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageTyp
     return result.value;
   }
 
-  public async nextBatch(durationMs: number): Promise<IteratorResult<MessageType>[] | undefined> {
+  public async nextBatch(durationMs?: number): Promise<IteratorResult<MessageType>[] | undefined> {
+    if (durationMs == undefined) {
+      return await this.#nextHistoryBatch();
+    }
     const firstResult = await this.#next();
     if (!firstResult) {
       return undefined;
@@ -77,6 +90,44 @@ class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageTyp
         break;
       }
       if (result.type === "message-event" && compare(result.msgEvent.receiveTime, cutoffTime) > 0) {
+        break;
+      }
+    }
+    return results;
+  }
+
+  async #nextHistoryBatch(): Promise<IteratorResult<MessageType>[] | undefined> {
+    if (this.#error) {
+      const { cause } = this.#error;
+      this.#error = undefined;
+      throw cause;
+    }
+    let result = await this.#next();
+    if (!result) {
+      return undefined;
+    }
+    const results: IteratorResult<MessageType>[] = [];
+    const startTime = performance.now();
+    let bytes = 0;
+    while (result) {
+      results.push(result);
+      if (result.type === "alert") {
+        break;
+      }
+      if (result.type === "message-event") {
+        bytes += result.msgEvent.sizeInBytes;
+      }
+      if (
+        results.length >= MAX_BATCH_RESULTS ||
+        bytes >= MAX_BATCH_BYTES ||
+        performance.now() - startTime >= MAX_BATCH_READ_MS
+      ) {
+        break;
+      }
+      try {
+        result = await this.#next();
+      } catch (cause: unknown) {
+        this.#error = { cause };
         break;
       }
     }

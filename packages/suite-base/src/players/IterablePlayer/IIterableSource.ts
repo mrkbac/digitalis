@@ -157,9 +157,10 @@ export interface IMessageCursor<MessageType = unknown> {
    *
    * @param durationMs indicate the duration (in milliseconds) for the batch to stop waiting for
    * more messages and return. This duration tracks the receive time from the first message in the
-   * batch.
+   * batch. Leave it out to read history nobody waits to see at its time: batches then hold as many
+   * messages as can be read and handled quickly, however long they span.
    */
-  nextBatch(durationMs: number): Promise<IteratorResult<MessageType>[] | undefined>;
+  nextBatch(durationMs?: number): Promise<IteratorResult<MessageType>[] | undefined>;
 
   /**
    * Read a batch of messages through end time (inclusive) or end of cursor
