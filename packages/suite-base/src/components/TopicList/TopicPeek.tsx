@@ -73,7 +73,7 @@ export function TopicPeek({
       "pointerover",
       (event) => {
         const target = topicRowAt(event.target);
-        if (event.pointerType === "touch" || target?.row === hoveredRow) {
+        if (event.pointerType === "touch" || (target && target.row === hoveredRow)) {
           return;
         }
         hoveredRow = target?.row;

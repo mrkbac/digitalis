@@ -105,6 +105,14 @@ test("pointing at a topic shows it in its panel", { tag: "@smoke" }, async ({ pa
   await page.mouse.move(700, 5);
   await expect(peek).toBeHidden();
 
+  // When it goes from the card to a part of the list without a topic, Then it goes away too
+  await camera.hover({ position: { x: 5, y: 5 } });
+  await peek.hover();
+  const row = (await battery.boundingBox())!;
+  const lastRow = (await camera.boundingBox())!;
+  await page.mouse.move(row.x + 5, lastRow.y + 3 * lastRow.height, { steps: 5 });
+  await expect(peek).toBeHidden();
+
   // When the list changes below the pointer, Then no other topic's values stay beside the row
   await page.getByTestId("sidebar-left").getByRole("textbox").first().focus();
   await battery.hover({ position: { x: 5, y: 5 } });
@@ -116,9 +124,8 @@ test("pointing at a topic shows it in its panel", { tag: "@smoke" }, async ({ pa
 
 test("the peeked panel can be used and pinned", { tag: "@smoke" }, async ({ page }) => {
   const { battery } = await openTopics(page, { isMobile: false });
-  const panels = page.locator("[data-panel-id]");
+  const panels = page.locator('[data-panel-id]:not([data-panel-id$="!one-off"])');
   await expect(panels).not.toHaveCount(0);
-  const count = await panels.count();
   const peek = page.getByTestId("topic-peek");
   await battery.hover({ position: { x: 5, y: 5 } });
   await expect(peek).toContainText("24.5");
@@ -136,6 +143,7 @@ test("the peeked panel can be used and pinned", { tag: "@smoke" }, async ({ page
   await expect(peek).toContainText("24.5");
 
   // When it is pinned, Then the card closes and the panel is in the layout
+  const count = await panels.count();
   await peek.hover();
   await peek.getByRole("button", { name: "Pin to layout" }).click();
   await expect(peek).toBeHidden();
