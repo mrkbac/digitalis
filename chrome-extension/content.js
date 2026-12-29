@@ -7,7 +7,7 @@
 // Bridges the page to the service worker. The page opens each socket by posting
 // a MessagePort to this script; all traffic for that socket then runs over that
 // private port (structured clone, ArrayBuffers transferred), never over window.
-// The hop to the service worker is JSON, so binary frames cross it as base64.
+// The hop to the service worker copies them: Chrome has no transfer for extension messages.
 
 const OPEN_TYPE = "licht-ws-proxy:open";
 
@@ -44,15 +44,10 @@ window.addEventListener("message", (event) => {
   pagePort.postMessage({ ev: "attached" });
 
   worker.onMessage.addListener((m) => {
-    if (m.ev === "message" && m.b64 != undefined) {
-      const data = Uint8Array.fromBase64(m.b64).buffer;
-      pagePort.postMessage({ ev: "message", data }, [data]);
-      return;
-    }
     if (m.ev === "close") {
       closed = true;
     }
-    pagePort.postMessage(m);
+    pagePort.postMessage(m, m.data != undefined ? [m.data] : []);
   });
   worker.onDisconnect.addListener(() => {
     clearInterval(keepalive);
@@ -64,12 +59,7 @@ window.addEventListener("message", (event) => {
 
   pagePort.onmessage = ({ data: m }) => {
     if (m?.cmd === "send") {
-      const { data } = m;
-      if (typeof data === "string") {
-        worker.postMessage({ cmd: "send", text: data });
-      } else if (data instanceof ArrayBuffer) {
-        worker.postMessage({ cmd: "send", b64: new Uint8Array(data).toBase64() });
-      }
+      worker.postMessage(m);
     } else if (m?.cmd === "close") {
       closed = true;
       clearInterval(keepalive);
@@ -82,7 +72,6 @@ window.addEventListener("message", (event) => {
 });
 
 // HTTP relay: one MessagePort per request, from the page or from a worker's channel port.
-// Response chunks cross the worker hop as base64, like WebSocket frames.
 
 const FETCH_TYPE = "licht-http-proxy:fetch";
 const CHANNEL_TYPE = "licht-http-proxy:channel";
@@ -116,12 +105,7 @@ function relayFetch(msg, pagePort) {
   // body: this version relays request bodies (1.3 dropped them)
   pagePort.postMessage({ ev: "attached", body: true });
   worker.onMessage.addListener((m) => {
-    if (m.ev === "chunk") {
-      const data = Uint8Array.fromBase64(m.b64).buffer;
-      pagePort.postMessage({ ev: "chunk", data }, [data]);
-      return;
-    }
-    pagePort.postMessage(m);
+    pagePort.postMessage(m, m.data != undefined ? [m.data] : []);
     if (m.ev === "end" || m.ev === "error") {
       done = true;
       worker.disconnect();
@@ -147,9 +131,8 @@ function relayFetch(msg, pagePort) {
     method: msg.method,
     headers: msg.headers,
     credentials: msg.credentials,
-    // A request body is text or an ArrayBuffer; bytes cross the worker hop as base64
-    ...(typeof msg.body === "string" && { body: msg.body }),
-    ...(msg.body instanceof ArrayBuffer && { b64: new Uint8Array(msg.body).toBase64() }),
+    // Text or an ArrayBuffer
+    body: msg.body,
   });
 }
 

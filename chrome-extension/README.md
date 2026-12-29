@@ -7,7 +7,7 @@ catalogs, recordings, layouts, thumbnails and the Agent's own model servers
 (e.g. `http://gpu-box:11434/v1`), without the "Not Secure" badge.
 
 ```
-page ──MessagePort──▶ content.js ──runtime port (JSON)──▶ background.js ──ws://──▶ server
+page ──MessagePort──▶ content.js ──runtime port──▶ background.js ──ws://──▶ server
 ```
 
 The app uses it automatically when the page is `https:` and the URL is a
@@ -17,11 +17,10 @@ directly. Data source workers can't reach the content script, so the main thread
 passes each one a channel port to it.
 
 ```
-page/worker ──MessagePort──▶ content.js ──runtime port (JSON)──▶ background.js ──http://──▶ server
+page/worker ──MessagePort──▶ content.js ──runtime port──▶ background.js ──http://──▶ server
 ```
 
-Requests carry their method, headers and body (text, or bytes as base64 over the
-worker hop); the response streams back chunk by chunk, so the Agent's SSE answers
+Requests carry their method, headers and body; the response streams back chunk by chunk, so the Agent's SSE answers
 arrive as they're generated, and aborting the request cancels the server fetch.
 
 To show its state in **Extensions…**, the app asks for a socket to an empty address
@@ -68,5 +67,6 @@ remote code; data use "website content", not collected or sent to the developer.
 - Runs only on `https://digitalis.marko.im/*` and `https://licht.marko.im/*` (content script match, re-checked by the
   service worker via the sender origin).
 - Asks for no permissions; relays only `ws://` and `http://` URLs.
-- Binary frames and response bodies cross the worker hop as base64, so very
-  high-rate topics and large downloads are slower than `wss://`/`https://`.
+- Binary data crosses the worker hop as is (`message_serialization` in the manifest, Chrome 148+), but
+  Chrome copies it, so very high-rate topics and large downloads are slower than `wss://`/`https://`.
+- Chrome drops extension messages over 64 MiB, so a larger WebSocket frame never arrives.
