@@ -378,7 +378,7 @@ describe("LayoutBrowser", () => {
       // GIVEN
       const newLayout = LayoutBuilder.layout();
       mockLayoutManager.saveNewLayout = vi.fn().mockResolvedValue(newLayout);
-      render(<LayoutBrowser currentDateForStorybook={new Date("2025-01-01")} />);
+      render(<LayoutBrowser />);
 
       // WHEN - simulate createNewLayout by clicking the button
       const createBtn = screen.getByTestId("create-new-layout");

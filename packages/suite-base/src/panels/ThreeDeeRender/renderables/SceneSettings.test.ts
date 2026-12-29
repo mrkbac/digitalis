@@ -131,7 +131,6 @@ function makeRenderer(config: RendererConfig = makeDefaultConfig()): Renderer {
     config,
     interfaceMode: "3d",
     fetchAsset,
-    testOptions: {},
     customCameraModels: new Map(),
     canvas,
   });

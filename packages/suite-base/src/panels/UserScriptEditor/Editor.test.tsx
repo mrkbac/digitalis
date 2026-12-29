@@ -182,10 +182,6 @@ vi.mock(
   }),
 );
 
-vi.mock("@digitalis/suite-base/stories/inScreenshotTests", () => ({
-  default: vi.fn(() => false),
-}));
-
 // Tests
 
 describe("Editor", () => {

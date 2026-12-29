@@ -25,6 +25,7 @@ import {
 import type { GetViewportDatasetsResult } from "./IDatasetsBuilder";
 import { DataItem, PointColumns } from "./columns";
 import { buildDatasetStyle, isDerivedSeries } from "./utils";
+import { MAX_ROLLING_WINDOW } from "../constants";
 import { Dataset, ShadeSpan } from "../types";
 import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
 import type { RollingFunction } from "../utils/config";
@@ -762,7 +763,7 @@ export class TimestampDatasetsBuilderImpl {
    */
   #getY(series: Series): Float64Array {
     const modifiers = this.#streamModifiers(series);
-    const smoothing = Math.round(series.config.smoothing ?? 0);
+    const smoothing = Math.min(Math.round(series.config.smoothing ?? 0), MAX_ROLLING_WINDOW);
     const { rollingFunction = "mean" } = series.config;
     if (modifiers.modifier == undefined && smoothing <= 1) {
       series.derived = undefined;

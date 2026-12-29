@@ -1212,13 +1212,7 @@ export class ImageMode
     if (!exported) {
       return;
     }
-    const { onDownloadImage } = this.renderer.testOptions;
-    const done = onDownloadImage
-      ? exported.png.then((blob) => {
-          onDownloadImage(blob, exported.fileName);
-        })
-      : downloadPng(exported.png, exported.fileName);
-    done.catch(this.#reportExportError);
+    downloadPng(exported.png, exported.fileName).catch(this.#reportExportError);
   };
 
   #copyImage = (): void => {

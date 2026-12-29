@@ -88,7 +88,6 @@ describe("TopicMarkers.startFrame", () => {
       fetchAsset: async () => {
         throw new Error("unused");
       },
-      testOptions: {},
       customCameraModels: new Map(),
     });
     // map <- base (moving) <- arm, all rotated

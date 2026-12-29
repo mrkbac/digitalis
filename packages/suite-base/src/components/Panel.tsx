@@ -72,6 +72,7 @@ import {
   setPanelDropConfig,
 } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getSiblingGroup } from "@digitalis/suite-base/util/layoutTree";
@@ -87,7 +88,7 @@ import { DeleteIcon, SplitColumnsIcon, SplitRowsIcon, TabIcon } from "@digitalis
 const MAX_PANEL_LOGS = 1000;
 const LOG_SEVERITY: Record<PanelLogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
-/** Used in storybook when panels are renered outside of a <PanelLayout/> */
+/** For panels rendered outside of a <PanelLayout/> */
 const FALLBACK_PANEL_ID = "$unknown_id";
 
 /** Id suffix of the read-only copies of a panel that show the other compared recordings */
@@ -102,7 +103,7 @@ const panelHandledClicks = new WeakSet<Event>();
 
 /**
  * Wrap a panel in an error boundary and flex box, supplying its saved config and saveConfig.
- * Use `export default Panel(MyPanelComponent)`; stories and tests can override the saved config
+ * Use `export default Panel(MyPanelComponent)`; tests can override the saved config
  * with `<MyPanel config={…} />`.
  */
 export default function Panel<
@@ -224,11 +225,17 @@ export default function Panel<
       saveConfig(defaultConfig);
     }, [defaultConfig, saveConfig]);
 
+    const filledConfig = useMemo(
+      () => configWithDefaults(defaultConfig, savedConfig),
+      [defaultConfig, savedConfig],
+    );
+
     // PanelSettings needs useConfigById to return a complete config. If there is no saved config
     // (or it is an empty object), or if keys have been added to the default config since it was
-    // previously saved, we save the default config provided by the panel. This typically happens
-    // when a new panel is added and the layout does not yet have a config. Even if this effect gets
-    // run more than once, we only need to save the default config once.
+    // previously saved, or a saved value has the wrong type, we save the default config provided
+    // by the panel. This typically happens when a new panel is added and the layout does not yet
+    // have a config. Even if this effect gets run more than once, we only need to save the default
+    // config once.
     //
     // An empty object can occur when swapping a panel
     const savedDefaultConfig = useRef(false);
@@ -245,16 +252,16 @@ export default function Panel<
         fillDefaults(defaultConfig);
       } else if (
         Object.entries(defaultConfig).some(
-          ([key, value]) => value != undefined && !(key in savedConfig),
+          ([key, value]) => value != undefined && filledConfig[key] !== savedConfig[key],
         )
       ) {
-        fillDefaults({ ...defaultConfig, ...savedConfig });
+        fillDefaults(filledConfig);
       }
-    }, [childId, defaultConfig, savePanelConfigs, savedConfig]);
+    }, [childId, defaultConfig, filledConfig, savePanelConfigs, savedConfig]);
 
     const panelComponentConfig = useMemo(
-      () => ({ ...defaultConfig, ...savedConfig, ...overrideConfig }),
-      [savedConfig, defaultConfig, overrideConfig],
+      () => ({ ...filledConfig, ...overrideConfig }),
+      [filledConfig, overrideConfig],
     );
 
     // Open a panel next to the current panel, of the specified `panelType`.
@@ -491,8 +498,16 @@ export default function Panel<
 
     // We use two separate sets of key handlers because the panel context and exitFullScreen
     // change often and invalidate our key handlers during user interactions.
-    const { keyUpHandlers, keyDownHandlers } = useMemo(
-      () => ({
+    const { keyUpHandlers, keyDownHandlers } = useMemo(() => {
+      const showQuickActions = ({ ctrlKey, metaKey }: KeyboardEvent) => {
+        // Ctrl+` belongs to the browser or VS Code (terminal)
+        if (ctrlKey || metaKey) {
+          return false;
+        }
+        setQuickActionsKeyPressed(true);
+        return true;
+      };
+      return {
         keyUpHandlers: {
           Backquote: () => {
             setQuickActionsKeyPressed(false);
@@ -503,21 +518,16 @@ export default function Panel<
         },
         keyDownHandlers: {
           ...shortcutKeyHandlers(APP_SHORTCUTS, { "app.selectAllPanels": selectAllPanels }),
-          Backquote: () => {
-            setQuickActionsKeyPressed(true);
-          },
-          "~": () => {
-            setQuickActionsKeyPressed(true);
-          },
+          Backquote: showQuickActions,
+          "~": showQuickActions,
           Escape: () => {
             if (numSelectedPanelsIfSelected > 1) {
               setSelectedPanelIds([]);
             }
           },
         },
-      }),
-      [selectAllPanels, numSelectedPanelsIfSelected, setSelectedPanelIds],
-    );
+      };
+    }, [selectAllPanels, numSelectedPanelsIfSelected, setSelectedPanelIds]);
 
     const fullScreenKeyHandlers = useMemo(
       () => ({

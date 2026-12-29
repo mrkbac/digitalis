@@ -227,7 +227,6 @@ const defaultRendererProps = {
   config: defaultRendererConfig,
   interfaceMode: "3d" as const,
   fetchAsset,
-  testOptions: {},
   customCameraModels: new Map(),
 };
 describe("3D Renderer", () => {
@@ -882,6 +881,17 @@ describe("3D Renderer", () => {
       stopThreeAnimationLoop({} as Parameters<typeof stopThreeAnimationLoop>[0]);
     }).not.toThrow();
     warn.mockRestore();
+  });
+
+  it("leaves nothing of its panel on three's renderer, which outlives it", () => {
+    // Given
+    const [first, second] = [1, 2].map(() => ({ start: () => {}, stop: () => {} }));
+    // When
+    for (const animation of [first, second]) {
+      stopThreeAnimationLoop({ _animation: animation } as unknown as THREE_WEBGPU.WebGPURenderer);
+    }
+    // Then: the replacement is shared, so it can't reach the renderer that installed it
+    expect(first!.start).toBe(second!.start);
   });
 
   it("draws when the panel document is visible while the opener is hidden", async () => {
@@ -1610,11 +1620,8 @@ describe("3D Renderer", () => {
 
   it("does not queue animation frame when debugPicking is enabled", () => {
     // Given: A renderer with debugPicking enabled
-    const renderer = new Renderer({
-      ...defaultRendererProps,
-      canvas,
-      testOptions: { debugPicking: true },
-    });
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    renderer.debugPicking = true;
     const renderable = placeRenderable(renderer, "test-name");
     const selection = { renderable, instanceIndex: 0 };
     const animationFrameSpy = vi.spyOn(renderer, "animationFrame");
@@ -1660,6 +1667,30 @@ describe("3D Renderer", () => {
       renderer.addMessageEvent(message);
     }).not.toThrow();
 
+    renderer.dispose();
+  });
+
+  it("reports a message that can't be shown and still handles the other topics", () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    const errorAt = () => renderer.settings.errors.errors.errorAtPath(["topics", "/broken"]);
+    const broken = { ...createTFMessageEvent("a", "b", 1n, [1n], "/broken"), schemaName: "broken" };
+    const handler = vi.fn(() => {
+      throw new Error("no such layout");
+    });
+    renderer.schemaSubscriptions = new Map([
+      ["broken", [{ handler } as never]],
+      ...renderer.schemaSubscriptions,
+    ]);
+
+    renderer.addMessageEventBatch([broken, createTFMessageEvent("parent", "child", 1n, [1n])]);
+    renderer.animationFrame();
+    expect(errorAt()).toContain("no such layout");
+    expect(renderer.transformTree.hasFrame("child")).toBe(true);
+
+    handler.mockReturnValue(undefined as never);
+    renderer.addMessageEvent(broken);
+    renderer.animationFrame();
+    expect(errorAt()).toBeUndefined();
     renderer.dispose();
   });
 

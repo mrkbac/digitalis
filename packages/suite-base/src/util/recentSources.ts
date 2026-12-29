@@ -54,7 +54,7 @@ export function recentFileTitle(names: readonly string[], compare?: readonly str
   return plain ? sides.join(" vs ") : `${sides.join(" vs ")} (${files})`;
 }
 
-const REMOTE_FILE_EXTENSIONS = [".mcap", ".bag"];
+const REMOTE_FILE_EXTENSIONS = [".mcap", ".bag", ".db3", ".csv", ".tsv"];
 
 function safeDecode(value: string): string {
   try {

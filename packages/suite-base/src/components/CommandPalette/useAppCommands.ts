@@ -112,6 +112,11 @@ const SETTINGS = [
   { title: "liveHistory", tab: "general", keywords: ["record", "disk", "memory"] },
   { title: "localResourceFolders", tab: "general", keywords: ["urdf", "mesh", "package"] },
   { title: "agent", tab: "agent", keywords: ["ai", "model", "api key"] },
+  {
+    title: "browserExtension",
+    tab: "extensions",
+    keywords: ["chrome", "proxy", "ws://", "web store"],
+  },
   { title: "advanced", tab: "advanced", keywords: ["debug", "memory indicator", "sandbox"] },
   { title: "tailscaleServer", tab: "advanced", keywords: ["tailscale"] },
 ] as const satisfies readonly {
@@ -1047,7 +1052,10 @@ export function useAppCommands({ confirm }: { confirm: Confirm }): {
     );
     push(
       t("groupSettings"),
-      ...SETTINGS.map(({ title, tab, keywords }) => ({
+      // The extension's state shows only where browsers block ws://
+      ...SETTINGS.filter(
+        ({ title }) => title !== "browserExtension" || window.location.protocol === "https:",
+      ).map(({ title, tab, keywords }) => ({
         id: `settings.${title}`,
         title: tSettings(title),
         keywords,

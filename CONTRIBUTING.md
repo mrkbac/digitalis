@@ -87,9 +87,6 @@ cd digitalis
 ### Other useful commands
 
 ```sh
-# Launch Storybook for component development
-pnpm storybook
-
 # Lint all files (with auto-fix)
 pnpm lint
 
