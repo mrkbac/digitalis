@@ -154,9 +154,19 @@ test.describe("on a phone", () => {
 
     // When / Then: a tap shows them, a tap on another topic shows that one, a second tap ends it
     const peek = page.getByTestId("topic-peek");
+    await battery.tap({ position: { x: 60, y: 10 } });
+    await expect(peek).toContainText("24.5");
+    // The card lies over the other topic, which doesn't get the tap that closes it
+    const { x, y } = (await camera.boundingBox())!;
+    const card = (await peek.boundingBox())!;
+    expect(card.y).toBeLessThan(y + 20);
+    await page.touchscreen.tap(Math.max(x, card.x) + 60, y + 20);
+    await expect(peek).toBeHidden();
+    await page.waitForTimeout(300);
+    await expect(peek).toBeHidden();
     await camera.tap({ position: { x: 60, y: 10 } });
     await expect(peek).toContainText("front");
-    await peek.tap();
+    await camera.tap({ position: { x: 60, y: 10 } });
     await expect(peek).toBeHidden();
     await battery.tap({ position: { x: 60, y: 10 } });
     await expect(peek).toContainText("24.5");

@@ -59,7 +59,7 @@ export function TopicPeekCard({
       // With a mouse it only shows: what lies below it can be used right away
       className={cx(!isTouch && classes.clickThrough)}
     >
-      <Paper elevation={8} className={classes.card} data-testid="topic-peek">
+      <Paper elevation={8} className={classes.card} data-testid="topic-peek" onClick={onClose}>
         <div>
           <Typography variant="body2" className={classes.topic}>
             <TopicName name={topicName} />

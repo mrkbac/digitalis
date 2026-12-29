@@ -45,7 +45,11 @@ export function FieldValue({
   const message = useContext(LatestMessages).get(topicName)?.message;
   const { formatTime } = useAppTimeFormat();
   const format = useCallback(
-    (value: unknown) => (value == undefined ? undefined : formatPeekValue(value, formatTime, 2)),
+    (value: unknown) =>
+      value == undefined
+        ? undefined
+        : // A row has one line
+          formatPeekValue(value, formatTime, 2)?.replaceAll(/\s*\n\s*/g, " "),
     [formatTime],
   );
   const values = fieldValues(message, keys);
