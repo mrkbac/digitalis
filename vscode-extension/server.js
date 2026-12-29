@@ -6,7 +6,7 @@ const http = require("node:http");
 const path = require("node:path");
 const { pipeline } = require("node:stream/promises");
 const { promisify } = require("node:util");
-const { constants, createGzip, gzip, zstdCompress } = require("node:zlib");
+const { constants, createBrotliDecompress, gzip, zstdCompress } = require("node:zlib");
 
 const MIME_TYPES = {
   ".css": "text/css",
@@ -21,6 +21,7 @@ const MIME_TYPES = {
   ".webmanifest": "application/manifest+json",
   ".woff2": "font/woff2",
 };
+/** The package holds these app files with Brotli and the ending .br only, see build.mjs */
 const COMPRESSED = new Set([".css", ".html", ".js", ".json", ".mjs", ".svg", ".ttf", ".wasm"]);
 
 // Fast rather than small: a page is read, packed and sent while the user waits
@@ -238,13 +239,14 @@ class Server {
       res.writeHead(404).end();
       return;
     }
-    const handle = await fs.open(file, "r");
+    const extension = path.extname(file);
+    const isCompressed = COMPRESSED.has(extension);
+    const handle = await fs.open(isCompressed ? `${file}.br` : file, "r");
     try {
       if (!(await handle.stat()).isFile()) {
         res.writeHead(404).end();
         return;
       }
-      const extension = path.extname(file);
       // Same policy as the website: other sites' images load without cookies
       res.setHeader("Cross-Origin-Embedder-Policy", "credentialless");
       res.setHeader("Content-Type", MIME_TYPES[extension] ?? "application/octet-stream");
@@ -253,21 +255,20 @@ class Server {
         "Cache-Control",
         /[0-9a-f]{16}\.\w+$/.test(file) ? "max-age=31536000, immutable" : "no-cache",
       );
-      const compress =
-        COMPRESSED.has(extension) && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "");
-      if (compress) {
-        res.setHeader("Content-Encoding", "gzip");
+      const unpack = isCompressed && !/\bbr\b/.test(req.headers["accept-encoding"] ?? "");
+      if (isCompressed && !unpack) {
+        res.setHeader("Content-Encoding", "br");
       }
       if (req.method === "HEAD") {
         res.end();
         return;
       }
       const stream = handle.createReadStream({ autoClose: false });
-      await (compress ? pipeline(stream, createGzip(), res) : pipeline(stream, res));
+      await (unpack ? pipeline(stream, createBrotliDecompress(), res) : pipeline(stream, res));
     } finally {
       await handle.close();
     }
   }
 }
 
-module.exports = { Server, parseRange };
+module.exports = { COMPRESSED, Server, parseRange };
