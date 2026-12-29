@@ -107,8 +107,10 @@ class App {
     panel.webview.options = { enableScripts: true };
     panel.webview.onDidReceiveMessage(async ({ openLink, id, method, argument }) => {
       if (openLink != undefined) {
-        // As text, because VS Code changes the escapes of a Uri
-        await vscode.env.openExternal(openLink);
+        if (/^(https?|mailto):/.test(openLink)) {
+          // As text, because VS Code changes the escapes of a Uri
+          await vscode.env.openExternal(openLink);
+        }
         return;
       }
       const answer = await this.#login.answer(method, argument, closed.signal);

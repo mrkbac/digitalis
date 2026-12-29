@@ -7,19 +7,29 @@ if (window.parent !== window) {
   /** Whether the extension takes care of it */
   const openLink = (address) => {
     const url = new URL(address, window.location.href);
-    if (!/^(https?|mailto):$/.test(url.protocol)) {
+    if (url.origin === window.location.origin) {
+      // The guide's website isn't part of the extension. Never send away the address of a recording.
+      if (!/^\/(docs(\/.*)?)?$/.test(url.pathname)) {
+        return false;
+      }
+      url.href = `https://digitalis.marko.im${url.pathname}`;
+    } else if (!/^(https?|mailto):$/.test(url.protocol)) {
       return false;
     }
-    // Such as the guide's website, which isn't part of the extension
-    const isOwn = url.origin === window.location.origin;
-    const link = isOwn ? `https://digitalis.marko.im${url.pathname}${url.search}` : url.href;
-    window.parent.postMessage({ openLink: link }, "*");
+    window.parent.postMessage({ openLink: url.href }, "*");
     return true;
   };
 
   window.addEventListener("click", (event) => {
     const link = event.composedPath().find((element) => element instanceof HTMLAnchorElement);
-    if (link?.target === "_blank" && !event.defaultPrevented && openLink(link.href)) {
+    if (!link?.href || link.hasAttribute("download") || event.defaultPrevented) {
+      return;
+    }
+    // The frame can't show other websites either
+    const leavesApp = link.target === "_blank" || link.origin !== window.location.origin;
+    // A click into text that is being edited only places the cursor
+    const isEdited = link.closest("[contenteditable=true]") != undefined;
+    if (leavesApp && !isEdited && openLink(link.href)) {
       event.preventDefault();
     }
   });

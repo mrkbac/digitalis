@@ -29,15 +29,26 @@ describe("links handed to VS Code", () => {
 
   it.each([
     ["https://example.com/a?b=c#d", "https://example.com/a?b=c#d"],
-    ["/docs?a=b", "https://digitalis.marko.im/docs?a=b"],
+    ["/docs/plot", "https://digitalis.marko.im/docs/plot"],
   ])("opens a link for a new window: %s", (href, openLink) => {
     expect(click(`<a target="_blank" href="${href}"><b>Link</b></a>`)).toBe(false);
     expect(postMessage).toHaveBeenCalledExactlyOnceWith({ openLink }, "*");
   });
 
+  it("opens a link to another website that would replace the app", () => {
+    expect(click(`<a href="https://example.com/a"><b>Link</b></a>`)).toBe(false);
+    expect(postMessage).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ["a link that stays in the app", `<a href="#a"><b>Link</b></a>`],
     ["a file made by the app", `<a target="_blank" href="blob:abc"><b>Link</b></a>`],
+    ["a download", `<a target="_blank" download href="/recordings/x/a.mcap"><b>Link</b></a>`],
+    ["a recording's address", `<a target="_blank" href="/recordings/x/a.mcap"><b>Link</b></a>`],
+    [
+      "text that is being edited",
+      `<p contenteditable="true"><a target="_blank" href="https://example.com"><b>Link</b></a></p>`,
+    ],
     ["no link", `<b>Text</b>`],
   ])("leaves alone %s", (_name, html) => {
     click(html);
