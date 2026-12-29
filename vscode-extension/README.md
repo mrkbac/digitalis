@@ -24,8 +24,9 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
 - **Robots for a whole team:** put `digitalis.robots` into the project's `.vscode/settings.json`.
 - **Shortcuts:** VS Code's shortcuts work inside the app, except those the app uses itself, like
   Ctrl/Cmd+K for its command palette.
-- **Layouts** stay on this computer, because signing in doesn't work in VS Code. A second window open at
-  the same time has its own layouts.
+- **Layouts** stay on this computer until you log in from the app's account menu. They then follow your
+  account, and you see the ones your team shares. The login page opens in your browser. Without an account,
+  a second window open at the same time has its own layouts.
 - Playing camera images and point clouds over SSH needs a connection as fast as their data. `.bag`
   files are always sent with all their topics.
 

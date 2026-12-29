@@ -290,7 +290,8 @@
               "altText": "Digitalis"
             },
             "completionEvents": [
-              "onCommand:digitalis.openSample"
+              "onCommand:digitalis.openSample",
+              "onContext:activeCustomEditorId == digitalis.recording"
             ]
           },
           {
