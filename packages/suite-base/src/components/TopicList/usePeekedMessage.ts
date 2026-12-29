@@ -65,11 +65,13 @@ export function usePeekedMessage(
 
     const update = async () => {
       const pipeline = getPipeline();
-      const event = await readMessage(pipeline, { topicName, subscriberId, signal });
+      const event = isSubscribed
+        ? pipeline.getLastMessages(subscriberId)[0]
+        : await readMessage(pipeline, { topicName, signal });
       if (isClosed()) {
         return;
       }
-      if (!event && !isSubscribed) {
+      if (!event && !isSubscribed && pipeline.getInspectionIterator?.([topicName]) == undefined) {
         subscribe();
       }
       // Each read of a recording makes a new object of the same message
@@ -146,15 +148,8 @@ export function usePeekedMessage(
 
 async function readMessage(
   pipeline: MessagePipelineContext,
-  {
-    topicName,
-    subscriberId,
-    signal,
-  }: { topicName: string; subscriberId: string; signal: AbortSignal },
+  { topicName, signal }: { topicName: string; signal: AbortSignal },
 ): Promise<Immutable<MessageEvent> | undefined> {
   const currentTime = pipeline.playerState.activeData?.currentTime;
-  return (
-    pipeline.getLastMessages(subscriberId)[0] ??
-    (currentTime && (await pipeline.getMessageAtTime(topicName, currentTime, signal)))
-  );
+  return currentTime && (await pipeline.getMessageAtTime(topicName, currentTime, signal));
 }

@@ -96,8 +96,12 @@ export function TopicPeek({
       "pointerdown",
       (event) => {
         isTouch = event.pointerType === "touch";
-        // A tap on the row itself is for its click below
-        if (isTouch && shownRef.current && topicRowAt(event.target)?.row !== shownRef.current.row) {
+        // Taps on the row and on the card end it with their click: without the card, the click would
+        // go to the row below it
+        const isOutside =
+          topicRowAt(event.target)?.row !== shownRef.current?.row &&
+          (event.target as Element).closest('[data-testid="topic-peek"]') == undefined;
+        if (isTouch && shownRef.current && isOutside) {
           hide();
         }
       },

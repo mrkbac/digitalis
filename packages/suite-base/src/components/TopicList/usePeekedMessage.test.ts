@@ -16,6 +16,7 @@ const { pipeline } = vi.hoisted(() => ({
     getLastMessages: vi.fn(),
     getMessageAtTime: vi.fn(),
     getBatchIterator: vi.fn(),
+    getInspectionIterator: vi.fn(),
   },
 }));
 vi.mock("@digitalis/suite-base/components/MessagePipeline", () => {
@@ -81,8 +82,11 @@ describe("usePeekedMessage", () => {
     ]);
   });
 
-  it("says when a topic has no message", async () => {
-    // Given / When
+  it("says when a recorded topic has no message, without subscribing", async () => {
+    // Given
+    pipeline.getInspectionIterator.mockReturnValue({});
+
+    // When
     const { result } = renderHook(() => usePeekedMessage("/battery", 100));
 
     // Then
@@ -90,5 +94,8 @@ describe("usePeekedMessage", () => {
     await waitFor(() => {
       expect(result.current).toEqual({ event: undefined, picture: undefined });
     });
+    expect(pipeline.setSubscriptions).not.toHaveBeenCalled();
+    // It reads once while the time stands still
+    expect(pipeline.getMessageAtTime).toHaveBeenCalledOnce();
   });
 });
