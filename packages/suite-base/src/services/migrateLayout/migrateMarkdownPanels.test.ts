@@ -41,6 +41,25 @@ describe("migrateMarkdownPanels", () => {
     });
   });
 
+  it("opens a panel without a config as an empty note", () => {
+    const layout = { panels: ["Markdown!a"] };
+    expect(migrateMarkdownPanels({ ...DATA, layout, configById: {} })).toEqual({
+      ...DATA,
+      layout: { panels: ["Notes!a"] },
+      configById: { "Notes!a": { markdown: "" } },
+    });
+  });
+
+  it("keeps a note that has the id the Markdown panel would get", () => {
+    const layout = { panels: ["Markdown!a", "Notes!a"] };
+    const configById = { "Markdown!a": { markdown: "A" }, "Notes!a": { markdown: "B" } };
+    expect(migrateMarkdownPanels({ ...DATA, layout, configById })).toEqual({
+      ...DATA,
+      layout: { panels: ["Notes!a_", "Notes!a"] },
+      configById: { "Notes!a_": { markdown: "A" }, "Notes!a": { markdown: "B" } },
+    });
+  });
+
   it("leaves a panel that shows Markdown from messages, which Notes can't", () => {
     const data = {
       ...DATA,

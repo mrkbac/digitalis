@@ -9,6 +9,9 @@ import { getPanelTypeFromId, PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-bas
 
 type ConfigById = LayoutData["configById"];
 
+/** Whether this app saved the layout, rather than Foxglove */
+type LayoutOrigin = { isOwnLayout: boolean };
+
 /** Id written for a secondary axis that had none; the same one Plot uses for new axes. */
 const SECONDARY_AXIS_ID = "secondary";
 
@@ -36,7 +39,7 @@ function objectsIn(value: unknown): PanelConfig[] {
   return Array.isArray(value) ? value.filter((item) => _.isPlainObject(item)) : [];
 }
 
-function migratePlot(config: PanelConfig): void {
+function migratePlot(config: PanelConfig, { isOwnLayout }: LayoutOrigin): void {
   rename(config, "timeWindow", "timeWindowMode");
   rename(config, "playheadPosition", "playbackBarPosition");
   rename(config, "timestampFormat", "xAxisDisplayMethod");
@@ -62,8 +65,9 @@ function migratePlot(config: PanelConfig): void {
 
   migrateSecondaryAxis(config, paths);
 
-  // Foxglove's name for a plot of the latest message's values against each other
-  if (config.xAxisVal === "custom" && config.timeRange === "latest") {
+  // Foxglove's name for a plot of the latest message's values against each other. Former versions of
+  // this app ignored it, so a layout they saved has "custom" in use.
+  if (!isOwnLayout && config.xAxisVal === "custom" && config.timeRange === "latest") {
     config.xAxisVal = "currentCustom";
   }
   // Left in, it would change a "custom" axis picked later
@@ -337,7 +341,7 @@ function migrateImage(config: PanelConfig): void {
   }
 }
 
-const MIGRATIONS: Readonly<Record<string, (config: PanelConfig) => void>> = {
+const MIGRATIONS: Readonly<Record<string, (config: PanelConfig, origin: LayoutOrigin) => void>> = {
   Plot: migratePlot,
   StateTransitions: migrateStateTransitions,
   Gauge: migrateGauge,
@@ -354,17 +358,23 @@ const MIGRATIONS: Readonly<Record<string, (config: PanelConfig) => void>> = {
  *
  * Panels without an old name keep their identity.
  */
-export function migrateSettingNames(configById: ConfigById): ConfigById {
+export function migrateSettingNames(
+  configById: ConfigById,
+  origin: LayoutOrigin = { isOwnLayout: false },
+): ConfigById {
   return _.mapValues(configById, (config, id) => {
     if (!_.isPlainObject(config)) {
       return config;
     }
+    const type = getPanelTypeFromId(id);
     return produce(config, (draft) => {
       if (draft.lichtblickPanelTitle === "") {
         delete draft.lichtblickPanelTitle;
       }
       rename(draft, "lichtblickPanelTitle", PANEL_TITLE_CONFIG_KEY);
-      MIGRATIONS[getPanelTypeFromId(id)]?.(draft);
+      if (Object.hasOwn(MIGRATIONS, type)) {
+        MIGRATIONS[type]!(draft, origin);
+      }
     });
   });
 }
