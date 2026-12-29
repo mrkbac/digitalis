@@ -46,8 +46,8 @@ const docs: PanelDocs = {
       items: [
         ["MCAP", "`.mcap`, from your computer or a URL. Files without an index open too."],
         ["ROS 1 bag", "`.bag`, from your computer or a URL."],
-        ["ROS 2 bag", "`.db3`, from your computer."],
-        ["CSV", "`.csv` and `.tsv`, from your computer. Each file becomes a topic."],
+        ["ROS 2 bag", "`.db3`, from your computer or a URL. Not through the browser extension."],
+        ["CSV", "`.csv` and `.tsv`, from your computer or a URL. Each file becomes a topic."],
         ["CSV time", "Read from a column named like `time`, `timestamp_ms` or `stamp`."],
         ["Layout", "A `.json` layout is added to your layouts."],
         ["Extension", "A `.foxe` file is installed."],

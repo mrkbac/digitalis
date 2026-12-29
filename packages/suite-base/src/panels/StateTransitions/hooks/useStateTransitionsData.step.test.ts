@@ -33,7 +33,7 @@ describe("useStateTransitionsData step display", () => {
     const path: StateTransitionPath = {
       value: "/a.b",
       timestampMethod: "receiveTime",
-      display: "step",
+      displayMode: "step",
     };
     const result = render([path], { "/a.b": columnsOf([2, 0, 1, 2, null, 0]) });
     const lanes = result.rows[0]!.lanes!;
@@ -55,7 +55,7 @@ describe("useStateTransitionsData step display", () => {
 
   it("keeps string states in first-seen order and stacks rows below a step row", () => {
     const paths: StateTransitionPath[] = [
-      { value: "/a.s", timestampMethod: "receiveTime", display: "step" },
+      { value: "/a.s", timestampMethod: "receiveTime", displayMode: "step" },
       { value: "/a.b", timestampMethod: "receiveTime" },
     ];
     const result = render(paths, {

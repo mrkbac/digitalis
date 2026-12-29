@@ -374,6 +374,28 @@ describe("messagesToDataset", () => {
     });
   });
 
+  it("places samples at their publish time", () => {
+    const blocks = [
+      PathSampleColumns.from([
+        {
+          receiveTime: { sec: 12, nsec: 0 },
+          publishTime: { sec: 11, nsec: 500_000_000 },
+          headerStamp: undefined,
+          count: 1,
+          value: 1,
+          constantName: undefined,
+        },
+      ]),
+    ];
+    const { data } = messagesToDataset({
+      ...args,
+      startTime: { sec: 10, nsec: 0 },
+      path: { value: "/a.state", timestampMethod: "publishTime" },
+      blocks,
+    });
+    expect(data[0]?.x).toBe(1.5);
+  });
+
   it("darkens label text, not the line, when asked to", () => {
     const blocks: PathSample[][] = [
       [MessageAndDataBuilder(messageEvent, queriedDataValue, queriedDataPath, queriedDataName)],

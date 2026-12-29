@@ -46,6 +46,15 @@ describe("recentArgs", () => {
     });
   });
 
+  it("reopens files without the topics that were hidden", () => {
+    const hiddenTopics = [["/tf_static"], []];
+    expect(recentArgs({ ...recent, hiddenTopics })).toEqual({
+      type: "file",
+      handles,
+      hiddenTopics,
+    });
+  });
+
   it("reopens old recents without side names merged", () => {
     expect(recentArgs(recent).compare).toBeUndefined();
   });

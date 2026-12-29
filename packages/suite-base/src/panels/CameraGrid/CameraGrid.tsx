@@ -36,6 +36,7 @@ import {
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { Button } from "@digitalis/suite-base/ui";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { CellsIcon } from "@digitalis/theme/src/icons";
 
@@ -238,10 +239,9 @@ export function CameraGrid({
 }): React.JSX.Element {
   const { t } = useTranslation("cameraGrid");
   const { t: tButtons } = useTranslation("panelButtons");
-  const [config, setConfig] = useState<CameraGridConfig>(() => ({
-    ...DEFAULT_CONFIG,
-    ...(context.initialState as Partial<CameraGridConfig> | undefined),
-  }));
+  const [config, setConfig] = useState<CameraGridConfig>(() =>
+    configWithDefaults(DEFAULT_CONFIG, context.initialState),
+  );
   const [topics, setTopics] = useState<Immutable<Topic[]>>();
   const [maximizedTopic, setMaximizedTopic] = useState<string>();
   const [aspectVersion, bumpAspectVersion] = useReducer((n: number) => n + 1, 0);

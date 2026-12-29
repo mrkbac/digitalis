@@ -609,6 +609,36 @@ describe("PointClouds read-back history", () => {
   });
 });
 
+describe("PointClouds row padding", () => {
+  // Images turned into clouds often pad their rows, by whole points or by some bytes
+  it.each([STRIDE, 3])("skips %s bytes after each row", (padding) => {
+    const cloud = makeCloud();
+    const rowLength = 2 * STRIDE;
+    const row_step = rowLength + padding;
+    const data = new Uint8Array(2 * row_step).fill(0x40);
+    data.set(cloud.data.subarray(0, rowLength), 0);
+    data.set(cloud.data.subarray(rowLength), row_step);
+    const extension = new PointClouds({
+      ...rendererMock,
+      hud: {},
+      config: { topics: { "/points": { colorMode: "flat", colorField: "rgba" } } },
+      topics: [],
+      settings: { ...rendererMock.settings, setNodesForKey: vi.fn() },
+    } as unknown as Renderer);
+    extension.getSubscriptions()[0]!.subscription.handler({
+      topic: "/points",
+      schemaName: "sensor_msgs/PointCloud2",
+      receiveTime: { sec: 0, nsec: 0 },
+      message: { ...cloud, width: 2, height: 2, row_step, data },
+      sizeInBytes: 0,
+    });
+    const { geometry } = extension.renderables.get("/points")!
+      .children[0] as unknown as PointsRenderable;
+    expect(geometry.drawRange.count).toBe(POSITIONS.length);
+    expect(Array.from(geometry.attributes.position!.array).slice(0, 12)).toEqual(POSITIONS.flat());
+  });
+});
+
 describe("PointClouds seek", () => {
   const topic = "/points";
 

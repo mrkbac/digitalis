@@ -114,7 +114,7 @@ describe("Images", () => {
   describe("depth map RGB topic", () => {
     const config = {
       topics: {
-        "/depth": { visible: true, renderMode: "depth", rgbTopic: "/color" },
+        "/depth": { visible: true, renderMode: "pointCloud", siblingRgbTopic: "/color" },
         "/other": { visible: false },
       },
     };

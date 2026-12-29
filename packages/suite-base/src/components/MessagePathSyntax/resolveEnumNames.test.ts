@@ -6,7 +6,7 @@ import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
 import { messagePathStructures } from "./messagePathsForDatatype";
-import { resolveEnumNamesInPath } from "./resolveEnumNames";
+import { enumNameProblem, resolveEnumNamesInPath } from "./resolveEnumNames";
 import { simpleGetMessagePathDataItems } from "./simpleGetMessagePathDataItems";
 
 const datatypes: RosDatatypes = new Map([
@@ -88,5 +88,35 @@ describe("resolveEnumNamesInPath", () => {
   it("matches nothing when the enum name was never resolved", () => {
     const filter = parseMessagePath("/robot{status==MOVING}")!.messagePath[0]!;
     expect(filter.type === "filter" && filterMatches(filter, { status: 2 })).toBe(false);
+  });
+});
+
+describe("enumNameProblem", () => {
+  it("does not call a constant unknown that may share its value with another", () => {
+    const shared: RosDatatypes = new Map([
+      [
+        "robot",
+        {
+          definitions: [
+            { name: "OK", type: "uint8", isConstant: true, value: 0 },
+            { name: "READY", type: "uint8", isConstant: true, value: 0 },
+            { name: "FAULT", type: "uint8", isConstant: true, value: 1 },
+            { name: "status", type: "uint8" },
+          ],
+        },
+      ],
+    ]);
+    const problem = (path: string) =>
+      enumNameProblem(
+        parseMessagePath(path)!.messagePath,
+        messagePathStructures(shared).robot!,
+        enumValuesByDatatypeAndField(shared),
+      );
+    expect(problem("/robot{status==FAULT}")).toBeUndefined();
+    expect(problem("/robot{status==FAULTT}")?.fix).toBeUndefined();
+    expect(problem("/robot{status==OK}")).toEqual({
+      message: "OK is unknown or shares its value with another constant. Use the number",
+      loc: { start: 15, end: 17 },
+    });
   });
 });

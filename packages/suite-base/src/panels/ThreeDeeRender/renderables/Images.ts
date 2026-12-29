@@ -62,7 +62,7 @@ import { CAMERA_COLOR_MAX_DELTA, type PointCloudCameraFrame } from "./pointCloud
 import { cameraInfosEqual, normalizeCameraInfo } from "./projections";
 
 export type LayerSettingsImage = BaseSettings &
-  Pick<ImageRenderableSettings, "renderMode" | "rgbTopic" | "imageGeometry"> & {
+  Pick<ImageRenderableSettings, "renderMode" | "siblingRgbTopic" | "imageGeometry"> & {
     cameraInfoTopic: string | undefined;
     distance: number;
     planarProjectionFactor: number;
@@ -179,9 +179,9 @@ export class Images extends SceneExtension<ImageRenderable> {
 
     for (const renderable of this.renderables.values()) {
       const { renderMode } = renderable.userData.settings;
-      if (renderMode === "depth") {
+      if (renderMode === "pointCloud") {
         renderable.setPixelRatio(this.renderer.getPixelRatio());
-      } else if (renderMode === "plane" && renderable.visible) {
+      } else if (renderMode === "planeProjection" && renderable.visible) {
         this.#updatePlaneProjection(renderable, currentTime, renderFrameId, fixedFrameId);
       }
     }
@@ -332,9 +332,9 @@ export class Images extends SceneExtension<ImageRenderable> {
       sortPrefixMatchesToFront(cameraInfoOptions, imageTopic, (option) => option.value);
 
       const options =
-        config.renderMode === "plane"
+        config.renderMode === "planeProjection"
           ? { frameOptions: this.renderer.transformTree.frameList() }
-          : config.renderMode === "depth"
+          : config.renderMode === "pointCloud"
             ? { rgbTopicOptions: imageTopicOptions.filter((option) => option.value !== imageTopic) }
             : {};
       entries.push({
@@ -520,14 +520,17 @@ export class Images extends SceneExtension<ImageRenderable> {
   #isColorTopic(imageTopic: string): boolean {
     return Object.values(this.renderer.config.topics).some(
       (config: Partial<LayerSettingsImage> | undefined) =>
-        config?.visible === true && config.renderMode === "depth" && config.rgbTopic === imageTopic,
+        config?.visible === true &&
+        config.renderMode === "pointCloud" &&
+        config.siblingRgbTopic === imageTopic,
     );
   }
 
   #applyLatestColorImage(renderable: ImageRenderable): void {
-    const { renderMode, rgbTopic } = renderable.userData.settings;
-    const image = rgbTopic == undefined ? undefined : this.#latestColorImageByTopic.get(rgbTopic);
-    if (renderMode === "depth" && image) {
+    const { renderMode, siblingRgbTopic } = renderable.userData.settings;
+    const image =
+      siblingRgbTopic == undefined ? undefined : this.#latestColorImageByTopic.get(siblingRgbTopic);
+    if (renderMode === "pointCloud" && image) {
       renderable.setColorImage(image);
     }
   }
@@ -580,7 +583,7 @@ export class Images extends SceneExtension<ImageRenderable> {
       this.#latestColorImageByTopic.set(imageTopic, image);
       for (const depthRenderable of this.renderables.values()) {
         const { settings } = depthRenderable.userData;
-        if (settings.renderMode === "depth" && settings.rgbTopic === imageTopic) {
+        if (settings.renderMode === "pointCloud" && settings.siblingRgbTopic === imageTopic) {
           depthRenderable.setColorImage(image);
         }
       }

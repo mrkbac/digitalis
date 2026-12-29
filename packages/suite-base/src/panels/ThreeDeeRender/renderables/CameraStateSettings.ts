@@ -209,7 +209,17 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     // Make the canvas able to receive keyboard events and setup WASD controls
     canvas.tabIndex = 0;
     this.#aspect = aspect;
-    this.#controls.keys = DEFAULT_ORBIT_CONTROLS_CONFIG.keys;
+    canvas.addEventListener(
+      "keydown",
+      ({ ctrlKey, metaKey }) => {
+        // OrbitControls would take Ctrl+S or Cmd+W for its own keys
+        this.#controls.keys =
+          ctrlKey || metaKey
+            ? { LEFT: "none", RIGHT: "none", UP: "none", BOTTOM: "none" }
+            : DEFAULT_ORBIT_CONTROLS_CONFIG.keys;
+      },
+      { signal },
+    );
     this.#controls.listenToKeyEvents(canvas);
   }
 
@@ -291,7 +301,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
         followTf: followTfValue,
         followMode: config.followMode,
         fixedFrame: config.fixedFrame,
-        syncTimestamps: config.scene.syncTimestamps,
+        synchronize: config.synchronize,
       },
       followTfOptions,
       followTfError,
@@ -390,10 +400,10 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
           }
           draft.followMode = followMode;
         });
-      } else if (path[1] === "syncTimestamps") {
-        // Stored under `scene`, not `general`
+      } else if (path[1] === "synchronize") {
+        // Stored at the top level of config, not under `general`
         this.renderer.updateConfig((draft) => {
-          draft.scene.syncTimestamps = value === true;
+          draft.synchronize = value === true;
         });
         // Show or hide the per-topic Sync switches
         this.renderer.updateAllSettingsNodes();

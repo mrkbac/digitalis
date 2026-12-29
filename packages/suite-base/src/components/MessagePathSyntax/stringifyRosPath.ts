@@ -9,10 +9,11 @@ import {
   isFilterVariable,
   MessagePathExpression,
   MessagePathFilter,
+  MessagePathModifier,
+  MessagePathModifierArg,
   MessagePathPart,
   MessagePath,
 } from "@digitalis/message-path";
-import { Immutable } from "@digitalis/suite";
 
 type SlicePart = number | { variableName: string; startLoc: number };
 
@@ -24,7 +25,7 @@ type Slice = {
 /**
  * Return the string representation of the ros path
  */
-export function stringifyMessagePath(path: Immutable<MessagePath>): string {
+export function stringifyMessagePath(path: MessagePath): string {
   const [first, ...rest] = path.messagePath;
   const after =
     rest.map(stringifyMessagePathPart).join("") +
@@ -41,7 +42,7 @@ export function stringifyMessagePath(path: Immutable<MessagePath>): string {
   return path.topicNameRepr + head + after;
 }
 
-function stringifyMessagePathPart(part: Immutable<MessagePathPart>): string {
+function stringifyMessagePathPart(part: MessagePathPart): string {
   switch (part.type) {
     case "name":
       return `.${part.repr}`;
@@ -50,14 +51,29 @@ function stringifyMessagePathPart(part: Immutable<MessagePathPart>): string {
     case "slice":
       return sliceToString(part);
     case "modifier":
-      return `.@${part.repr}`;
+      return modifierToString(part);
     case "expression":
       return expressionToString(part.expression);
   }
   return "";
 }
 
-function sliceToString(slice: Immutable<Slice>): string {
+function modifierToString({ name, args, repr }: MessagePathModifier): string {
+  // Filled-in variables must change the string, else it stays as written
+  return repr.includes("$") ? `.@${name}(${args.map(argToString).join(", ")})` : `.@${repr}`;
+}
+
+function argToString(arg: MessagePathModifierArg): string {
+  if (typeof arg === "number") {
+    return String(arg);
+  }
+  if ("variableName" in arg) {
+    return `$${arg.variableName}`;
+  }
+  return "topicName" in arg ? [arg.topicName, ...arg.path].join(".") : arg.join(".");
+}
+
+function sliceToString(slice: Slice): string {
   if (typeof slice.start === "number" && typeof slice.end === "number") {
     if (slice.start === slice.end) {
       return `[${slice.start}]`;
@@ -79,7 +95,7 @@ function sliceToString(slice: Immutable<Slice>): string {
   return `[${startStr}:${endStr}]`;
 }
 
-function slicePartToString(slicePart: Immutable<SlicePart>): string {
+function slicePartToString(slicePart: SlicePart): string {
   if (typeof slicePart === "number") {
     if (slicePart === Infinity) {
       return "";
@@ -90,42 +106,38 @@ function slicePartToString(slicePart: Immutable<SlicePart>): string {
   return `$${slicePart.variableName}`;
 }
 
-function filterToString(filter: Immutable<MessagePathFilter>): string {
-  if (filter.logic != undefined) {
-    // From the operands, not `repr`: filled-in variables must change the string
-    return `{${logicToString(filter)}}`;
-  }
-  if (isFilterVariable(filter.value)) {
-    return `{${filter.repr}}`;
-  }
-
-  return `{${filter.path.join(".")}${filter.operator}${filterValueToString(filter.value)}}`;
+function filterToString(filter: MessagePathFilter): string {
+  // From its values, not `repr`: filled-in variables must change the string
+  return isFilterVariable(filter.value) ? `{${filter.repr}}` : `{${logicToString(filter)}}`;
 }
 
 /**
- * A filter value as the filter grammar reads it: numbers without exponents, strings in quotes
- * they don't contain (it has no escapes; a string with both kinds of quotes can't be written).
+ * `value` as written in a filter, or undefined if a filter can't hold it: numbers without
+ * exponents, strings in quotes they don't contain (filters have no escapes).
  */
-function filterValueToString(value: Immutable<MessagePathFilter["value"]>): string {
-  // A $variable not filled in
-  if (typeof value === "object" && value != undefined) {
-    return `$${value.variableName}`;
-  }
-  if (typeof value === "string") {
-    return value.includes('"') ? `'${value}'` : `"${value}"`;
-  }
-  if (typeof value === "number") {
-    if (Number.isInteger(value)) {
-      return BigInt(value).toString();
+export function filterLiteral(value: unknown): string | undefined {
+  switch (typeof value) {
+    case "string":
+      return !value.includes('"') ? `"${value}"` : !value.includes("'") ? `'${value}'` : undefined;
+    case "number": {
+      if (Number.isInteger(value)) {
+        return BigInt(value).toString();
+      }
+      // Only fractions below 1e-6 have an exponent
+      const match = /^(-?)(\d)(?:\.(\d+))?e-(\d+)$/.exec(String(value));
+      if (match) {
+        const [, sign, lead, rest = "", exponent] = match;
+        return `${sign}0.${"0".repeat(Number(exponent) - 1)}${lead}${rest}`;
+      }
+      return Number.isFinite(value) ? String(value) : undefined;
     }
-    // Only fractions below 1e-6 have an exponent; NaN and Infinity have no literal
-    const match = /^(-?)(\d)(?:\.(\d+))?e-(\d+)$/.exec(String(value));
-    if (match) {
-      const [, sign, lead, rest = "", exponent] = match;
-      return `${sign}0.${"0".repeat(Number(exponent) - 1)}${lead}${rest}`;
-    }
+    case "bigint":
+    case "boolean":
+      return String(value);
+    default:
+      // eslint-disable-next-line @digitalis/strict-equality
+      return value === null ? "null" : undefined;
   }
-  return String(value);
 }
 
 const PRECEDENCE = { or: 0, and: 1, not: 2 };
@@ -135,7 +147,7 @@ const PRECEDENCE = { or: 0, and: 1, not: 2 };
  * `minPrecedence` is that of the operator it is an operand of, one more on the right of `and` and
  * `or` (they group from the left).
  */
-function logicToString(filter: Immutable<MessagePathFilter>, minPrecedence = 0): string {
+function logicToString(filter: MessagePathFilter, minPrecedence = 0): string {
   const { logic } = filter;
   if (logic == undefined) {
     return comparisonToString(filter);
@@ -148,14 +160,17 @@ function logicToString(filter: Immutable<MessagePathFilter>, minPrecedence = 0):
   return precedence < minPrecedence ? `(${text})` : text;
 }
 
-function comparisonToString(filter: Immutable<MessagePathFilter>): string {
+function comparisonToString(filter: MessagePathFilter): string {
   const field = filter.path.join(".");
   if (filter.operator == undefined) {
     return field; // a bare field, a truth test
   }
   const { value } = filter;
-  const valueText =
-    filter.isEnum === true && typeof value === "string" ? value : filterValueToString(value);
+  const valueText = isFilterVariable(value)
+    ? `$${value.variableName}`
+    : filter.isEnum === true
+      ? String(value)
+      : (filterLiteral(value) ?? String(value));
   return `${field}${filter.operator}${valueText}`;
 }
 
@@ -186,10 +201,7 @@ const PRIMARY = 8;
  * An expression from its parsed tree, not `repr`, so filled-in variables change the string; in
  * parentheses where it binds looser than `minPrecedence`.
  */
-function expressionToString(
-  expression: Immutable<MessagePathExpression>,
-  minPrecedence = 0,
-): string {
+function expressionToString(expression: MessagePathExpression, minPrecedence = 0): string {
   let precedence = PRIMARY;
   let text: string;
   switch (expression.kind) {

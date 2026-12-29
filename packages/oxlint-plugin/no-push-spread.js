@@ -3,6 +3,7 @@
 // `arr.push(...items)` passes every item as a call argument, which throws
 // "RangeError: Maximum call stack size exceeded" once `items` reaches ~100k entries. Message
 // batches and histories get that large with long recordings, so ban the pattern outright.
+
 module.exports = {
   meta: {
     type: "problem",

@@ -83,23 +83,31 @@ describe("foxgloveGridSettingsNode", () => {
       { label: "value", value: "value" },
       { label: "height", value: "height" },
     ]);
-    for (const key of ["elevationField", "lighting", "interpolation", "showLines", "drawBehind"]) {
+    for (const key of [
+      "elevationField",
+      "useLighting",
+      "interpolationMethod",
+      "showLines",
+      "drawBehind",
+    ]) {
       expect(node.fields?.[key]?.help).toBeTruthy();
     }
   });
 
   it("disables lighting while flat and hides the line color while lines are off", () => {
     const flat = foxgloveGridSettingsNode({ name: TOPIC }, {}, ["height"]);
-    expect(flat.fields?.lighting?.disabled).toBe(true);
+    expect(flat.fields?.useLighting?.disabled).toBe(true);
     expect(flat.fields?.lineColor).toBeUndefined();
-    expect(flat.fields?.interpolation?.value).toBe(FOXGLOVE_GRID_DEFAULTS.interpolation);
+    expect(flat.fields?.interpolationMethod?.value).toBe(
+      FOXGLOVE_GRID_DEFAULTS.interpolationMethod,
+    );
 
     const elevated = foxgloveGridSettingsNode(
       { name: TOPIC },
       { elevationField: "height", showLines: true },
       ["height"],
     );
-    expect(elevated.fields?.lighting?.disabled).toBe(false);
+    expect(elevated.fields?.useLighting?.disabled).toBe(false);
     expect(elevated.fields?.lineColor?.value).toBe(FOXGLOVE_GRID_DEFAULTS.lineColor);
   });
 
@@ -155,7 +163,6 @@ describe("FoxgloveGrid", () => {
       config,
       interfaceMode: "3d",
       fetchAsset: vi.fn(),
-      testOptions: {},
       customCameraModels: new Map(),
       canvas,
     });
@@ -205,6 +212,25 @@ describe("FoxgloveGrid", () => {
 
     update("elevationField", undefined);
     expect(mesh.geometry).toBe(renderable.userData.planeGeometry);
+  });
+
+  it.each([
+    [NumericType.INT16, -32768, 32767],
+    [NumericType.INT32, -2147483648, 2147483647],
+  ])("spreads the colors over all values of a type %s field", (type, min, max) => {
+    const grid = makeGrid([0, 1, 2]);
+    grid.fields[0]!.type = type;
+    receive(grid);
+    const { uniforms } = extension.renderables.get(TOPIC)!.userData;
+    expect([uniforms.minValue.value, uniforms.maxValue.value]).toEqual([min, max]);
+  });
+
+  it("clears the error of a broken grid once a valid one arrives", () => {
+    const errorAt = () => renderer.settings.errors.errors.errorAtPath(["topics", TOPIC]);
+    receive({ ...makeGrid([0, 1, 2]), fields: [] });
+    expect(errorAt()).toMatch(/no fields/);
+    receive(makeGrid([0, 1, 2]));
+    expect(errorAt()).toBeUndefined();
   });
 
   it("hides a grid wider than the GPU's texture limit with an error until the limit allows it", () => {
@@ -270,7 +296,7 @@ describe("FoxgloveGrid", () => {
     expect(renderable.userData.texture.magFilter).toBe(THREE.NearestFilter);
     expect(material.depthTest).toBe(true);
 
-    update("interpolation", "linear");
+    update("interpolationMethod", "linear");
     expect(renderable.userData.texture.magFilter).toBe(THREE.LinearFilter);
 
     update("lineColor", "#ff000080");

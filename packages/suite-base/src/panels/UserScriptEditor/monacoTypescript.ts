@@ -3,6 +3,7 @@
 // Stands in for Monaco's bundled TypeScript (`typescriptServices.js`), see the resolve.alias in
 // rspack.ts. Monaco's TS worker then runs on the same `typescript` package as the user script
 // compiler, so the app ships one TypeScript. Only Monaco's TS worker may import this file.
+
 import ts from "typescript/lib/typescript";
 
 export const typescript = ts;

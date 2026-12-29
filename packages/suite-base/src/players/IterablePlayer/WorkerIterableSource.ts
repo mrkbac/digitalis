@@ -91,13 +91,15 @@ class WorkerIterableSourceBase<MessageType> implements IIterableSource<MessageTy
     }
 
     const cursor = this.getMessageCursor(args);
+    // No frame waits for history: 17 ms at a time, a long recording took 100,000s of round trips
+    const durationMs = args.consumptionType === "full" ? undefined : 17;
     try {
       for (;;) {
         // The fastest framerate that studio renders at is 60fps. So to render a frame studio needs
         // at minimum ~16 milliseconds of messages before it will render a frame. Here we fetch
         // batches of 17 milliseconds so that one batch fetch could result in one frame render.
         // Fetching too much in a batch means we cannot render until the batch is returned.
-        const results = await cursor.nextBatch(17 /* milliseconds */);
+        const results = await cursor.nextBatch(durationMs);
         if (!results || results.length === 0) {
           break;
         }
@@ -134,7 +136,7 @@ class WorkerIterableSourceBase<MessageType> implements IIterableSource<MessageTy
     const messageCursorPromise = this.#sourceWorkerRemote.getMessageCursor(rest, abort);
 
     const cursor: IMessageCursor<MessageType> = {
-      async nextBatch(durationMs: number) {
+      async nextBatch(durationMs?: number) {
         const messageCursor = await messageCursorPromise;
         const packed = await messageCursor.nextBatch(durationMs);
         return packed && unpackBatch(packed);

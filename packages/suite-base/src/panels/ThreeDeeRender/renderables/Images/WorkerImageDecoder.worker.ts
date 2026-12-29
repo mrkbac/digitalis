@@ -44,7 +44,7 @@ async function decodeDepth(
   const image = "format" in input ? await decodeCompressedDepth(input) : input;
   const { width, height } = image;
   const depth = new Float32Array(width * height);
-  decodeDepthImage(image, options.depthScale ?? defaultDepthScale(image.encoding), depth);
+  decodeDepthImage(image, options.customDepthScale ?? defaultDepthScale(image.encoding), depth);
   let colors: Uint8Array | undefined;
   if (options.color) {
     colors = new Uint8Array(width * height * 4);

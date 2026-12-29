@@ -124,6 +124,7 @@ export default defineConfig({
         setupFiles: [suiteBaseSetup],
         restoreMocks: true,
       }),
+      project("vscode-extension", { root: "vscode-extension", include: ["*.test.ts"] }),
       project("ci", { root: "ci", include: ["**/*.test.{ts,tsx}"] }),
     ],
   },

@@ -388,7 +388,8 @@ export class IterablePlayer implements Player {
 
     if (opt?.untilTime) {
       if (this.#currentTime && compare(opt.untilTime, this.#currentTime) <= 0) {
-        throw new Error("Invariant: playUntil time must be after the current time");
+        // Reached already: at the end of a cut, or stepping from a time shown before the latest one
+        return;
       }
       this.#untilTime = clampTime(opt.untilTime, this.#start, this.#end);
     }
@@ -895,6 +896,9 @@ export class IterablePlayer implements Player {
         this.#blockLoadingProcess = this.#startBlockLoading().catch((err: unknown) => {
           this.#setError(toError(err).message, toError(err));
         });
+        // Playback that ran out of data goes on into the new data
+        this.#isPlaying ||= this.#playedToEnd;
+        this.#playedToEnd = false;
         if (this.#nextState === "seek-backfill") {
           // The pending seek resets the playback iterator on the new range. A seek it lets finish
           // (see seekPlayback) may read messages from before they moved: stop it
@@ -915,8 +919,6 @@ export class IterablePlayer implements Player {
           // Any message may have moved (e.g. a compared recording was moved in time): panels
           // still show the old ones, so load the current moment again like a seek to it
           this.#lastMessageEvent = undefined;
-          this.#isPlaying ||= this.#playedToEnd;
-          this.#playedToEnd = false;
           this.#seekTarget = this.#currentTime;
           // A playUntil limit stays: the playhead doesn't move
           this.#lastTickMillis = undefined;
@@ -925,8 +927,6 @@ export class IterablePlayer implements Player {
         } else if (this.#state === "idle" || this.#state === "play") {
           // The current iterator ends at the old end
           this.#lastMessageEvent = undefined;
-          this.#isPlaying ||= this.#playedToEnd;
-          this.#playedToEnd = false;
           this.#setState("reset-playback-iterator");
         } else {
           // e.g. start-play reading with an iterator that ends at the old end; it resets when done
@@ -1726,6 +1726,13 @@ export class IterablePlayer implements Player {
           this.#lastTickMillis = undefined;
           this.#lastRangeMillis = undefined;
           this.#lastStamp = undefined;
+          if (this.#messagesTopics !== this.#allTopics) {
+            // Subscriptions changed at the very end: no message is left that would show the new ones
+            this.#isPlaying = false;
+            this.#seekTarget = this.#currentTime;
+            this.#setState("seek-backfill");
+            return;
+          }
           this.#setState("idle");
           return;
         }

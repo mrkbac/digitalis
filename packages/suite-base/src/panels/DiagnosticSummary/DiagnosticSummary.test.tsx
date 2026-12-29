@@ -17,7 +17,7 @@ import {
   DiagnosticSummaryConfig,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
 import { getDiagnosticId } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/util";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
 
 vi.mock("@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData");

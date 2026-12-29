@@ -10,8 +10,12 @@ import {
   MessageIteratorArgs,
 } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 
+type MergeableSource = Pick<IIterableSource, "getStart" | "getEnd" | "messageIterator">;
+
 type SourceWithTime = {
-  source: IIterableSource;
+  source: MergeableSource;
+  /** Its place in the given list */
+  order: number;
   startTime: Time;
   endTime: Time;
 };
@@ -21,35 +25,37 @@ type SequentialIteratorMergeOptions<T extends IteratorResult> = {
   iterator: AsyncIterableIterator<Readonly<IteratorResult>>;
   /** Sort key in ns: the value's time, or for an alert the last time its iterator reached */
   time: bigint;
+  order: number;
 };
 
 /**
  * Lazily merges sources in start-time order, activating each iterator only when playback reaches
  * that source's time range. This avoids starting remote reads for every file at once.
+ * Messages of the same time come in the order of `sources`.
  */
 export async function* mergeSequentialIterators<T extends IteratorResult>(
-  sources: IIterableSource[],
+  sources: MergeableSource[],
   args: MessageIteratorArgs,
 ): AsyncIterableIterator<Readonly<T>> {
   // Separate sources into those with known time ranges and those without.
   // Sources without time ranges are started immediately (conservative approach).
   const sourcesWithTime: SourceWithTime[] = [];
-  const sourcesWithoutTime: IIterableSource[] = [];
+  const sourcesWithoutTime: { source: MergeableSource; order: number }[] = [];
 
-  for (const source of sources) {
+  for (const [order, source] of sources.entries()) {
     const startTime = source.getStart?.();
     const endTime = source.getEnd?.();
     if (startTime && endTime) {
-      sourcesWithTime.push({ source, startTime, endTime });
+      sourcesWithTime.push({ source, order, startTime, endTime });
     } else {
-      sourcesWithoutTime.push(source);
+      sourcesWithoutTime.push({ source, order });
     }
   }
 
   sourcesWithTime.sort((a, b) => compare(a.startTime, b.startTime));
 
   const heap = new Heap<SequentialIteratorMergeOptions<T>>((a, b) =>
-    a.time < b.time ? -1 : a.time > b.time ? 1 : 0,
+    a.time < b.time ? -1 : a.time > b.time ? 1 : a.order - b.order,
   );
 
   // Tracks every iterator that has been activated (messageIterator() called and not yet
@@ -59,13 +65,17 @@ export async function* mergeSequentialIterators<T extends IteratorResult>(
   const activeIterators = new Set<AsyncIterableIterator<Readonly<IteratorResult>>>();
 
   /** Activate a source iterator and push its first value onto the heap if present. */
-  async function activateSource(source: IIterableSource, startTime?: bigint): Promise<void> {
+  async function activateSource(
+    source: MergeableSource,
+    order: number,
+    startTime?: bigint,
+  ): Promise<void> {
     const iterator = source.messageIterator(args);
     activeIterators.add(iterator);
     const result = await iterator.next();
     if (!(result.done ?? false)) {
       const value = result.value as T;
-      heap.push({ value, iterator, time: getTime(value) ?? startTime ?? 0n });
+      heap.push({ value, iterator, time: getTime(value) ?? startTime ?? 0n, order });
     } else {
       // Exhausted immediately (empty source): nothing left to clean up.
       activeIterators.delete(iterator);
@@ -77,8 +87,8 @@ export async function* mergeSequentialIterators<T extends IteratorResult>(
 
   /** Activate the next pending timed source. */
   async function activateNextSource(): Promise<void> {
-    const { source, startTime } = sourcesWithTime[nextSourceIndex]!;
-    await activateSource(source, toNanoSec(startTime));
+    const { source, order, startTime } = sourcesWithTime[nextSourceIndex]!;
+    await activateSource(source, order, toNanoSec(startTime));
     nextSourceIndex++;
   }
 
@@ -91,8 +101,8 @@ export async function* mergeSequentialIterators<T extends IteratorResult>(
 
   try {
     // Start sources without time info eagerly.
-    for (const source of sourcesWithoutTime) {
-      await activateSource(source);
+    for (const { source, order } of sourcesWithoutTime) {
+      await activateSource(source, order);
     }
 
     // On seek, start only sources whose range can contain queryStart; otherwise start just the
@@ -149,7 +159,7 @@ export async function* mergeSequentialIterators<T extends IteratorResult>(
       const nextResult = await node.iterator.next();
       if (!(nextResult.done ?? false)) {
         const value = nextResult.value as T;
-        heap.push({ value, iterator: node.iterator, time: getTime(value) ?? node.time });
+        heap.push({ ...node, value, time: getTime(value) ?? node.time });
       } else {
         activeIterators.delete(node.iterator);
         await activateUntilData();

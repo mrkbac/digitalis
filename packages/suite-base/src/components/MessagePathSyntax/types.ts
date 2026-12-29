@@ -30,7 +30,7 @@ export type ReducedValue = {
 export type MessagePathsForStructureArgs = {
   validTypes?: readonly string[];
   noMultiSlices?: boolean;
-  messagePath?: MessagePathPart[];
+  messagePath?: readonly MessagePathPart[];
 };
 
 export type MessagePathsForStructure = {

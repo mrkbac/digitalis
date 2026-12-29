@@ -41,6 +41,14 @@ describe("getSeriesTimestamp", () => {
     expect(getSeriesTimestamp(event, "headerStamp", undefined)).toEqual({ sec: 90, nsec: 5 });
   });
 
+  it("uses the publish time, or the receive time for data that doesn't record it", () => {
+    const publishTime = { sec: 95, nsec: 1 };
+    expect(getSeriesTimestamp({ ...event, publishTime }, "publishTime", undefined)).toEqual(
+      publishTime,
+    );
+    expect(getSeriesTimestamp(event, "publishTime", undefined)).toEqual({ sec: 100, nsec: 0 });
+  });
+
   it("reads a custom field", () => {
     const path = (field: string) => parseMessagePath(`/odom.${field}`)!;
     expect(getSeriesTimestamp(event, "customField", path("sensor_time"))).toEqual({

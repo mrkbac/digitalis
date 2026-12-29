@@ -4,7 +4,7 @@ import type { Mock } from "vitest";
 
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
-import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { MessageEvent, PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { AnalysisItem } from "./sandbox";
 import { compact, createAgentTools } from "./tools";
@@ -158,6 +158,22 @@ describe("get_overview", () => {
     expect(await overview.run({}, new AbortController().signal)).toContain(
       "Duration: 10 s\nStill indexing (Indexing this file: 40% read): the duration, end time and message counts are only those of the part indexed so far",
     );
+  });
+});
+
+describe("get_overview without data", () => {
+  it.each([
+    [PlayerPresence.INITIALIZING, "Try again in a few seconds"],
+    [PlayerPresence.NOT_PRESENT, "No data source is open"],
+    [PlayerPresence.ERROR, "No data source is open"],
+  ])("says what to do when the source is %s", async (presence, message) => {
+    const ctx = pipeline()();
+    const context = {
+      ...ctx,
+      playerState: { ...ctx.playerState, presence, activeData: undefined },
+    };
+    const overview = createAgentTools(() => context).find((t) => t.name === "get_overview")!;
+    await expect(overview.run({}, new AbortController().signal)).rejects.toThrow(message);
   });
 });
 

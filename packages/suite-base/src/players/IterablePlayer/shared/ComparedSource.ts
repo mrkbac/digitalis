@@ -217,7 +217,7 @@ export class ComparedSource<MessageType = Uint8Array> implements IIterableSource
       topic: this.#prefixed(event.topic),
       receiveTime: this.#shift(event.receiveTime),
       publishTime: event.publishTime && this.#shift(event.publishTime),
-      recordedTime: event.receiveTime,
+      recordedTime: event.recordedTime ?? event.receiveTime,
     };
   }
 

@@ -372,7 +372,12 @@ describe("MultiIterableSource", () => {
       mockInitialization(init2);
 
       const result = await multiSource.initialize();
-      expect(result.recordingFiles).toEqual([...init1.recordingFiles, ...init2.recordingFiles]);
+      expect(result.recordingFiles).toEqual(
+        [...init1.recordingFiles, ...init2.recordingFiles].map((file) => ({
+          ...file,
+          hiddenTopics: [],
+        })),
+      );
       expect(
         multiSource["mergeInitializations"]([{ ...init1 }, { ...init2, recordingFiles: undefined }])
           .recordingFiles,
@@ -682,8 +687,10 @@ describe("MultiIterableSource", () => {
 
       // Then source without getStart should sort first (fallback to sec:0)
       const sources = multiSource["sourceImpl"];
-      expect(sources[0]).toBe(sourceWithoutStart);
-      expect(sources[1]).toBe(sourceWithStart);
+      expect(sources.map((source) => source.getEnd?.())).toEqual([
+        sourceWithoutStart.getEnd(),
+        sourceWithStart.getEnd(),
+      ]);
     });
   });
 

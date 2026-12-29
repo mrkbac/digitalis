@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
-  expressionPaths,
+  flatParts,
   MessagePath,
-  MessagePathPart,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
   parseMessagePath,
@@ -67,14 +66,6 @@ export function plottableFields(
   return item?.structureType === "message" ? fieldsOf(path, item) : undefined;
 }
 
-function hasUnfinishedFilter(parts: readonly MessagePathPart[]): boolean {
-  return parts.some((part) =>
-    part.type === "expression"
-      ? [...expressionPaths(part.expression)].some((path) => hasUnfinishedFilter(path.messagePath))
-      : isUnfinishedFilter(part),
-  );
-}
-
 /**
  * The series a typed path adds, or undefined when it isn't a valid series: a number (reference
  * line, e.g. `.5` or `1e+3`), a plottable field, or a message (one series per numeric field).
@@ -90,7 +81,7 @@ export function resolvePlotPaths(
     return [path];
   }
   const parsed = parseMessagePath(path);
-  if (!parsed || hasUnfinishedFilter(parsed.messagePath)) {
+  if (!parsed || flatParts(parsed).some(isUnfinishedFilter)) {
     return undefined;
   }
   if (

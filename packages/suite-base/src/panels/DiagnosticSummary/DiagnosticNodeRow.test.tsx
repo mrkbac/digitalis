@@ -11,7 +11,7 @@ import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/ty
 import DiagnosticNodeRow, {
   NodeRowProps,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
 
 describe("DiagnosticNodeRow", () => {

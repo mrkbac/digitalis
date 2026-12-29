@@ -12,7 +12,7 @@ import {
 import { scanCacheKey } from "@digitalis/suite-base/panels/DataSourceInfo/scanCache";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
-import { AgentTool, capText, round, stringList } from "./tools";
+import { AgentTool, capText, noDataError, round, stringList } from "./tools";
 
 /** A gap this many median intervals long is worth reporting. */
 const GAP_FACTOR = 3;
@@ -153,7 +153,7 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
       const live = !isRecordingSource(playerState.capabilities);
       const data = playerState.activeData;
       if (!data) {
-        throw new Error("No data source is open");
+        throw noDataError(playerState.presence);
       }
       if (live && !playerState.capabilities.includes(PLAYER_CAPABILITIES.liveHistory)) {
         throw new Error("This live source keeps no history, so there is nothing to check.");

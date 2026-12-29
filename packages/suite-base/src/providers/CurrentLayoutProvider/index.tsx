@@ -68,9 +68,11 @@ import {
   saveLayoutHistory,
 } from "@digitalis/suite-base/services/layoutHistoryStorage";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
+import { migrateSettingNames } from "@digitalis/suite-base/services/migrateLayout/migrateSettingNames";
 import { PanelConfig, PlaybackConfig, UserScripts } from "@digitalis/suite-base/types/panels";
 import { showToast } from "@digitalis/suite-base/ui/toast";
 import { windowAppURLState } from "@digitalis/suite-base/util/appURLState";
+import { isPageReload } from "@digitalis/suite-base/util/isPageReload";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { IncompatibleLayoutVersionAlert } from "./IncompatibleLayoutVersionAlert";
@@ -84,12 +86,6 @@ type CommitOptions = {
   /** How the edit changes which values count as filled in by panels. */
   updateFilled?: (data: LayoutData) => typeof addFilledDefaults;
 };
-
-/** Whether this page load is a reload (browser reload, an update's reload) rather than a new start. */
-function isPageReload(): boolean {
-  const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-  return navigation?.type === "reload";
-}
 
 /**
  * Concrete implementation of CurrentLayoutContext.Provider which handles
@@ -237,7 +233,15 @@ export default function CurrentLayoutProvider({
           automaticData.current = isAutomatic ? layout.baseline.data : undefined;
           let data = history.current.load(
             // The steps of an automatic layout would be those of another recording
-            isAutomatic ? undefined : saved,
+            isAutomatic || saved == undefined
+              ? undefined
+              : {
+                  ...saved,
+                  entries: saved.entries.map((entry) => ({
+                    ...entry,
+                    data: migratePanelsState(entry.data),
+                  })),
+                },
             migratePanelsState(layout.working?.data ?? layout.baseline.data),
           );
           if (reverted?.id === layout.id) {
@@ -255,7 +259,9 @@ export default function CurrentLayoutProvider({
               name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
               isAutomatic,
               storedDefault: isAutomatic ? layout.baseline.data : undefined,
-              filledDefaults: layout.working?.filledDefaults,
+              filledDefaults:
+                layout.working?.filledDefaults &&
+                migrateSettingNames(layout.working.filledDefaults, { isOwnLayout: true }),
               externalEdit: true,
             },
           });
@@ -421,7 +427,9 @@ export default function CurrentLayoutProvider({
                 data,
                 name: updatedLayout.name,
                 isAutomatic: false,
-                filledDefaults: updatedLayout.working?.filledDefaults,
+                filledDefaults:
+                  updatedLayout.working?.filledDefaults &&
+                  migrateSettingNames(updatedLayout.working.filledDefaults, { isOwnLayout: true }),
                 externalEdit: true,
               },
             });

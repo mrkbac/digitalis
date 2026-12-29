@@ -73,6 +73,61 @@ describe("McapIndexedIterableSource", () => {
     expect(after.updatedRanges).toBeUndefined();
   });
 
+  it("reads the file itself once the server fails to send messages, without losing or repeating any", async () => {
+    // Given a recording and a server that breaks after two messages
+    const tempBuffer = new TempBuffer();
+    const writer = new McapWriter({ writable: tempBuffer });
+    await writer.start({ library: "", profile: "" });
+    const channelId = await writer.registerChannel({
+      messageEncoding: "json",
+      schemaId: 0,
+      metadata: new Map(),
+      topic: "/example",
+    });
+    const messages: McapTypes.Message[] = [];
+    for (let sequence = 0; sequence < 4; sequence++) {
+      const data = new Uint8Array([sequence]);
+      // All at the same time, the hardest place to continue
+      messages.push({ channelId, sequence, logTime: 5n, publishTime: 5n, data });
+      await writer.addMessage(messages.at(-1)!);
+    }
+    await writer.end();
+    const reader = await McapIndexedReader.Initialize({
+      readable: new BlobReadable(new Blob([tempBuffer.get().slice()])),
+      decompressHandlers: await loadDecompressHandlers(),
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const readFromServer = vi.fn(async function* () {
+      for (const message of messages.slice(0, 2)) {
+        yield { type: "Message" as const, ...message };
+      }
+      throw new Error("server failed");
+    });
+    const source = new McapIndexedIterableSource(reader, { readFromServer });
+    await source.initialize();
+
+    // When reading, twice
+    const topics = new Map([["/example", { topic: "/example" }]]);
+    const read = async () => {
+      const sequences: number[] = [];
+      for await (const result of source.messageIterator({ topics })) {
+        if (result.type === "message-event") {
+          sequences.push(...result.msgEvent.message);
+        }
+      }
+      return sequences;
+    };
+    const first = await read();
+    const second = await read();
+
+    // Then every message comes once, and after a second try the server isn't asked again
+    expect(first).toEqual([0, 1, 2, 3]);
+    expect(second).toEqual([0, 1, 2, 3]);
+    expect(readFromServer).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockClear();
+  });
+
   it("keeps the density of chunks indexed later that start before the known range", async () => {
     // Given a recording with one chunk per second, of which the reader first knows the later half
     const tempBuffer = new TempBuffer();
@@ -155,6 +210,38 @@ describe("McapIndexedIterableSource", () => {
         name: "metadata1",
         metadata: { key: "value" },
       },
+    ]);
+  });
+
+  it("opens a recording with a damaged metadata record and skips only that record", async () => {
+    // Given three metadata records, one with a broken string length and one indexed past the end
+    const tempBuffer = new TempBuffer();
+    const writer = new McapWriter({ writable: tempBuffer });
+    await writer.start({ library: "", profile: "" });
+    for (const name of ["good", "broken", "outside"]) {
+      await writer.addMetadata({ name, metadata: new Map([["key", "value"]]) });
+    }
+    await writer.end();
+    const bytes = tempBuffer.get().slice();
+    const reader = await McapIndexedReader.Initialize({
+      readable: new BlobReadable(new Blob([bytes])),
+    });
+    const broken = reader.metadataIndexes[1];
+    // After the opcode and the record length comes the length of the name
+    new DataView(bytes.buffer).setUint32(Number(broken!.offset) + 9, 0xffff, true);
+    const damaged = await McapIndexedReader.Initialize({
+      readable: new BlobReadable(new Blob([bytes])),
+    });
+    damaged.metadataIndexes[2]!.offset = BigInt(bytes.byteLength);
+
+    // When
+    const { metadata, alerts } = await new McapIndexedIterableSource(damaged).initialize();
+
+    // Then
+    expect(metadata).toEqual([{ name: "good", metadata: { key: "value" } }]);
+    expect(alerts.map((alert) => alert.message)).toEqual([
+      'Metadata "broken" of this file is damaged and was skipped.',
+      'Metadata "outside" of this file is damaged and was skipped.',
     ]);
   });
 

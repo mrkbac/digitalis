@@ -7,6 +7,8 @@
 
 export const topicList = {
   anErrorOccurred: "An error occurred",
+  applyFiles: "Apply",
+  cancel: "Cancel",
   clearFilter: "Clear filter",
   copyMessagePath: "Copy message path",
   copyMessagePaths: "Copy selected message paths",
@@ -14,6 +16,12 @@ export const topicList = {
   copyTopicName: "Copy topic name",
   copyTopicNames: "Copy selected topic names",
   doubleClick: "Double-click",
+  fileAppliesFromStart: "Only static transforms: used from the start",
+  filesHint: "Choose the files this topic is read from.",
+  filesNeedOne: "Choose at least one file.",
+  filesOfTopic: "Files with this topic",
+  fileCount: "{{count}} files",
+  fileCountShown: "{{shown}} of {{count}} files",
   groupTopicsByName: "Group topics by name",
   noDataSourceSelected: "No data source selected",
   noTopicsAvailable: "No topics available. ",

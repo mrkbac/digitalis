@@ -131,6 +131,14 @@ describe("toJoy", () => {
 });
 
 describe("migrateConfig", () => {
+  it("does not take the stop button of a Foxglove layout for a gamepad button", () => {
+    const stopButton = { field: "linear-x", value: 0 };
+    expect(migrateConfig({ stopButton, autoSendStopOnRelease: false })).toMatchObject({
+      ...DEFAULT_CONFIG,
+      autoSendStopOnRelease: false,
+    });
+  });
+
   it("fills missing fields with defaults", () => {
     expect(migrateConfig({ topic: "/drive", speedScale: 0.3 })).toEqual({
       ...DEFAULT_CONFIG,
@@ -138,6 +146,15 @@ describe("migrateConfig", () => {
       speedScale: 0.3,
     });
     expect(migrateConfig(undefined)).toEqual(DEFAULT_CONFIG);
+  });
+
+  it("replaces saved values of the wrong type with the defaults", () => {
+    expect(migrateConfig({ mapping: [null], enableButton: {}, publishRate: null })).toEqual(
+      DEFAULT_CONFIG,
+    );
+    const { mapping } = migrateConfig({ mapping: { "linear-x": null, "angular-z": { max: 3 } } });
+    expect(mapping["linear-x"]).toEqual(DEFAULT_CONFIG.mapping["linear-x"]);
+    expect(mapping["angular-z"]).toEqual({ ...DEFAULT_CONFIG.mapping["angular-z"], max: 3 });
   });
 
   it("keeps a cleared topic instead of falling back to the default", () => {

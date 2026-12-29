@@ -6,6 +6,7 @@
 
 import { t } from "i18next";
 
+import type { Immutable } from "@digitalis/suite";
 import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import type {
   DocumentedFields,
@@ -14,7 +15,12 @@ import type {
 
 import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 import { imageGeometryField } from "./topics";
-import type { ImageModeConfig, ImageOverlaySettings, ImageOverlayStyle } from "../IRenderer";
+import type {
+  ImageModeConfig,
+  ImageOverlaySettings,
+  ImageOverlayStyle,
+  ImageOverlayTopic,
+} from "../IRenderer";
 
 export const MIN_BRIGHTNESS = 0;
 export const MAX_BRIGHTNESS = 100;
@@ -46,12 +52,19 @@ export const DEFAULT_IMAGE_CONFIG = {
 
 export const DEFAULT_IMAGE_OVERLAY_STYLE: ImageOverlayStyle = {
   opacity: 0.5,
-  blendMode: "normal",
-  alphaMode: "alpha",
+  blendMode: "alpha",
+  pixelAlphaMode: "none",
   rotation: 0,
   flipHorizontal: false,
   flipVertical: false,
 };
+
+export function findImageOverlay(
+  config: Immutable<Pick<ImageModeConfig, "overlayTopics">>,
+  topic: string,
+): Immutable<ImageOverlayTopic> | undefined {
+  return config.overlayTopics?.find((overlay) => overlay.topic === topic);
+}
 
 const ROTATION_OPTIONS = [
   { label: "0°", value: 0 },
@@ -187,9 +200,10 @@ export function imageOverlaysRootNode(): DocumentedNode {
 /** One overlay topic; `showColorMode`: the topic is raw, so color mode settings apply */
 export function imageOverlayNode(
   topic: string,
-  settings: Partial<ImageOverlaySettings> | undefined,
+  overlay: Immutable<Partial<ImageOverlaySettings>> | undefined,
   { showColorMode, error }: { showColorMode: boolean; error?: string },
 ): DocumentedNode {
+  const settings = overlay as Partial<ImageOverlaySettings> | undefined;
   const style = { ...DEFAULT_IMAGE_OVERLAY_STYLE, ...settings };
   const fields: DocumentedFields = {
     opacity: {
@@ -207,20 +221,20 @@ export function imageOverlayNode(
       help: "Normal paints over the image; multiply darkens it; screen and additive lighten it.",
       value: style.blendMode,
       options: [
-        { label: "Normal", value: "normal" },
+        { label: "Normal", value: "alpha" },
         { label: "Multiply", value: "multiply" },
         { label: "Screen", value: "screen" },
-        { label: "Additive", value: "additive" },
+        { label: "Additive", value: "add" },
       ],
     },
-    alphaMode: {
+    pixelAlphaMode: {
       input: "select",
       label: "Transparency",
       help: "Use the overlay's alpha channel, or make its white pixels transparent.",
-      value: style.alphaMode,
+      value: style.pixelAlphaMode,
       options: [
-        { label: "Alpha channel", value: "alpha" },
-        { label: "White is transparent", value: "white" },
+        { label: "Alpha channel", value: "none" },
+        { label: "White is transparent", value: "white-transparent" },
       ],
     },
     rotation: {

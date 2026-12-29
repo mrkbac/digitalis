@@ -4,7 +4,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { namespaceTotals, topicTreeRows } from "./topicTree";
+import { namespaceTotals, topicTreeRows, withoutNoiseNamespaces } from "./topicTree";
 
 it("groups nested namespaces and collapses only their descendants", () => {
   const topics = [
@@ -72,4 +72,31 @@ it("counts an aliased topic's payload once", () => {
     () => 2,
   );
   expect(totals).toMatchObject({ count: 2, bytes: 12, scanned: 1, complete: true });
+});
+
+it("drops namespaces of one topic and namespaces that only wrap another one", () => {
+  const topics = [
+    "/robot/arm/left",
+    "/robot/arm/right",
+    "/robot/arm/right/raw",
+    "/imu/data",
+    "/a/b",
+    "/a/c",
+  ].map((name) => ({ name, schemaName: undefined }));
+
+  const rows = withoutNoiseNamespaces(topicTreeRows(topics, new Set()));
+
+  expect(
+    rows.map((row) => [row.depth, row.kind === "namespace" ? row.path : row.topic.name]),
+  ).toEqual([
+    [0, "/robot/arm"],
+    [1, "/robot/arm/left"],
+    [1, "/robot/arm/right"],
+    [1, "/robot/arm/right"],
+    [2, "/robot/arm/right/raw"],
+    [0, "/imu/data"],
+    [0, "/a"],
+    [1, "/a/b"],
+    [1, "/a/c"],
+  ]);
 });

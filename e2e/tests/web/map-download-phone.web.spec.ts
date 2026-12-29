@@ -56,7 +56,7 @@ test("saves the track as GPX and the map as a picture", { tag: "@smoke" }, async
         center: { lat: 10, lon: 20 },
         zoomLevel: 15,
         topicColors: { "/gps": "#ff0000" },
-        topicStyles: { "/gps": { pointSize: 20 } },
+        topicConfig: { "/gps": { pointSize: 40 } },
       },
     },
     globalVariables: {},

@@ -14,11 +14,12 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import type { Bag } from "@foxglove/rosbag";
 import { Time, fromSec } from "@foxglove/rostime";
 
 import permutations from "@digitalis/suite-base/test/permutations";
 
-import { getBagChunksOverlapCount } from "./bags";
+import { getBagChunksOverlapCount, latestMessageChunks } from "./bags";
 
 const expectChunkOverlaps = (
   elements: { startTime: Time; endTime: Time }[],
@@ -77,5 +78,45 @@ describe("getBagChunksOverlapCount", () => {
       [0.9, 1.9],
     ]);
     expectChunkOverlaps(elements, 3);
+  });
+});
+
+describe("latestMessageChunks", () => {
+  const chunk = (start: number, end: number, conns: number[]) =>
+    ({
+      startTime: { sec: start, nsec: 0 },
+      endTime: { sec: end, nsec: 0 },
+      connections: conns.map((conn) => ({ conn, count: 1 })),
+    }) as Bag["chunkInfos"][number];
+  const connections = new Map(
+    ["/a", "/b", "/b"].map((topic, conn) => [conn, { conn, topic }]),
+  ) as Bag["connections"];
+  const a0 = chunk(0, 10, [0]);
+  const b1 = chunk(10, 20, [1, 2]);
+  const ab2 = chunk(20, 30, [0, 1]);
+  const a3 = chunk(30, 40, [0]);
+
+  it("leaves out chunks that end before a topic's latest message", () => {
+    expect(
+      latestMessageChunks({ chunkInfos: [a0, b1, ab2, a3], connections }, new Set(["/a", "/b"]), {
+        sec: 35,
+        nsec: 0,
+      }),
+    ).toEqual([
+      // a3 may only hold later messages
+      { topic: "/a", chunkInfos: [a3, ab2] },
+      { topic: "/b", chunkInfos: [ab2, b1] },
+    ]);
+  });
+
+  it("keeps chunks that overlap the one with the latest message", () => {
+    const long = chunk(0, 26, [0]);
+
+    expect(
+      latestMessageChunks({ chunkInfos: [a0, long, ab2], connections }, new Set(["/a"]), {
+        sec: 50,
+        nsec: 0,
+      }),
+    ).toMatchObject([{ topic: "/a", chunkInfos: [ab2, long] }]);
   });
 });

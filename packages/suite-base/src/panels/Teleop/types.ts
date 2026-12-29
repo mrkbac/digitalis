@@ -43,7 +43,7 @@ export type TeleopConfig = {
   stampSource: "wallClock" | "playbackTime";
   /** undefined while the settings field is cleared: DEFAULT_PUBLISH_RATE */
   publishRate: number | undefined;
-  stopOnRelease: boolean;
+  autoSendStopOnRelease: boolean;
   mode: OnScreenControl;
   keyboard: boolean;
   gamepad: boolean;
@@ -58,8 +58,11 @@ export type TeleopConfig = {
   enableButton: ButtonSetting;
   /** Twist only: drive at full max while held */
   turboButton: ButtonSetting;
-  /** Twist only: stop and ignore input until every control is released */
-  stopButton: ButtonSetting;
+  /**
+   * Twist only: stop and ignore input until every control is released. Not `stopButton`, which in
+   * Foxglove's layouts is the field and value its on-screen stop button sends.
+   */
+  gamepadStopButton: ButtonSetting;
   speedUpButton: ButtonSetting;
   speedDownButton: ButtonSetting;
   /** Joy only: report this button as held while any control is active (teleop_twist_joy's enable) */

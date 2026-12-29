@@ -292,6 +292,8 @@ describe("VideoPlayer", () => {
   it("should show frames that arrive after their wait budget (#1360)", async () => {
     // Given an H.264 decoder that holds frames for reordering, so every output misses its waiter
     const { player, outputFrames } = setup({ trackDecodes: true });
+    const onLateFrame = vi.fn();
+    player.on("lateFrame", onLateFrame);
     await player.init({ codec: "avc1.42C01F" });
     const decodeAt = async (timestampMicros: number) => {
       const promise = player.decodeFrames([
@@ -325,6 +327,7 @@ describe("VideoPlayer", () => {
     outputFrames.get(2)?.(createFrame(2));
     outputFrames.get(1)?.(createFrame(1));
     expect(player.lastVideoFrame?.timestamp).toBe(2);
+    expect(onLateFrame.mock.calls).toEqual([[0], [2]]);
   });
 
   it("should accept older late frames again after init() starts a new stream", async () => {

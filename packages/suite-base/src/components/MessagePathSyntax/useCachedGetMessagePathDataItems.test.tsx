@@ -950,3 +950,38 @@ describe("fillInGlobalVariablesInPath", () => {
     });
   });
 });
+
+describe("getMessagePathDataItems without a schema", () => {
+  const message: MessageEvent = {
+    topic: "/foo",
+    receiveTime: { sec: 0, nsec: 0 },
+    schemaName: "",
+    sizeInBytes: 0,
+    message: {
+      name: "abc",
+      items: [
+        { id: "left", v: 1 },
+        { id: 'the "right" one', v: 2 },
+      ],
+    },
+  };
+  const topic: Topic = { name: "/foo", schemaName: undefined };
+  const itemsOf = (path: string) =>
+    getMessagePathDataItems(message, parseMessagePath(path)!, { "/foo": topic }, {}, {});
+
+  it("gives each element a path that reads it", () => {
+    const items = itemsOf("/foo.items[:].v")!;
+    expect(items.map(({ path }) => path)).toEqual([
+      '/foo.items[:]{id=="left"}.v',
+      `/foo.items[:]{id=='the "right" one'}.v`,
+    ]);
+    for (const { path, value } of items) {
+      expect(itemsOf(path)).toMatchObject([{ value }]);
+    }
+  });
+
+  it("reads no characters or fields of a string", () => {
+    expect(itemsOf("/foo.name[:]")).toEqual([]);
+    expect(itemsOf("/foo.name.length")).toEqual([]);
+  });
+});

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { parseQosProfiles } from "@foxglove/rosbag2";
-import type { MessageReadOptions, RawMessage, SqliteDb, TopicDefinition } from "@foxglove/rosbag2";
+import type { MessageReadOptions, RawMessage, TopicDefinition } from "@foxglove/rosbag2";
 import { fromNanoSec, toNanoSec } from "@foxglove/rostime";
 import type { Time } from "@foxglove/rostime";
 import type { BindableValue } from "@sqlite.org/sqlite-wasm";
 import { parse } from "yaml";
 
+import type { RemoteFile } from "./RemoteFile";
 import { openSqliteFile } from "./SqliteFile";
 
 type RowCursor = { timestamp: bigint; id?: bigint };
@@ -17,21 +17,21 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
-export class SqliteRosDb3 implements SqliteDb {
-  readonly #file: File;
+export class SqliteRosDb3 {
+  readonly #file: File | RemoteFile;
   #connection?: Awaited<ReturnType<typeof openSqliteFile>>;
   readonly #topics = new Map<bigint, TopicDefinition>();
   readonly #topicIds = new Map<string, bigint>();
 
-  public constructor(file: File) {
+  public constructor(file: File | RemoteFile) {
     this.#file = file;
   }
 
   public async open(): Promise<void> {
     const connection = await openSqliteFile(this.#file);
     try {
-      // Older ROS 2 bags do not have an offered QoS profiles column. Later columns are unused.
-      for (const [id, name, type, serializationFormat, qos] of connection.db.selectArrays(
+      // Later columns (the QoS profiles, which older bags lack) are unused.
+      for (const [id, name, type, serializationFormat] of connection.db.selectArrays(
         "SELECT * FROM topics",
       )) {
         if (
@@ -47,7 +47,7 @@ export class SqliteRosDb3 implements SqliteDb {
           name,
           type,
           serializationFormat,
-          offeredQosProfiles: parseQosProfiles(typeof qos === "string" ? qos : "[]"),
+          offeredQosProfiles: [],
         });
         this.#topicIds.set(name, topicId);
       }
@@ -113,13 +113,16 @@ export class SqliteRosDb3 implements SqliteDb {
     }
   }
 
-  public async timeRange(): Promise<[Time, Time]> {
+  /** Undefined without messages */
+  public async timeRange(): Promise<[Time, Time] | undefined> {
     const { db } = this.#opened();
     // Separate subqueries let SQLite find both bounds using timestamp_idx without a full scan.
     const [min, max] = db.selectArray(
       "SELECT (SELECT min(timestamp) FROM messages), (SELECT max(timestamp) FROM messages)",
     ) as [bigint | number | null, bigint | number | null];
-    return [fromNanoSec(BigInt(min ?? 0)), fromNanoSec(BigInt(max ?? 0))];
+    return min != undefined && max != undefined
+      ? [fromNanoSec(BigInt(min)), fromNanoSec(BigInt(max))]
+      : undefined;
   }
 
   /** Accept per-file metadata only for single-file bags with matching message bounds. */
@@ -163,7 +166,11 @@ export class SqliteRosDb3 implements SqliteDb {
     ) {
       return undefined;
     }
-    const [start, end] = await this.timeRange();
+    const range = await this.timeRange();
+    if (!range) {
+      return undefined;
+    }
+    const [start, end] = range;
     if (
       asRecord(metadata.starting_time)?.nanoseconds_since_epoch !== toNanoSec(start) ||
       asRecord(metadata.duration)?.nanoseconds !== toNanoSec(end) - toNanoSec(start)

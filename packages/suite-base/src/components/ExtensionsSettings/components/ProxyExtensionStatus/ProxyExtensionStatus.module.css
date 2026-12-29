@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.status {
+  font-weight: var(--weight-strong);
+}
+
+/* The help below starts under the word, not under the icon */
+.help {
+  padding-left: 24px;
+}

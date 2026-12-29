@@ -710,7 +710,7 @@ class CachingIterableSource<MessageType = unknown>
           ([time]) => time,
         ) - 1;
 
-      for (let i = readIdx; i >= 0; --i) {
+      for (let i = readIdx; i >= 0 && needsTopics.size > 0; --i) {
         const record = cacheBlock.items[i];
         if (record?.[1].type !== "message-event") {
           continue;
