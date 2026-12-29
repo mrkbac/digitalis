@@ -29,6 +29,7 @@ import {
   GuideSearchField,
   GuideSearchResults,
   PanelDocsView,
+  panelSlug,
   searchHits,
   useGuideSearch,
   type LoadedDocs,
@@ -36,14 +37,6 @@ import {
 } from "./PanelDocs";
 import classes from "./PanelGuideSite.module.css";
 import { GUIDE_PAGES } from "./guides";
-
-/** A page name from the panel's title: `Raw Messages` → `raw-messages`, `3D` → `3d`. */
-export function panelSlug(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
 
 /** The page a path shows: `/docs/plot` → `plot`; `/docs/` → undefined (the overview). */
 export function slugFromPath(pathname: string): string | undefined {

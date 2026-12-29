@@ -73,7 +73,10 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { MonitorSetupProvider } from "@digitalis/suite-base/components/MonitorSetupContext";
 import { OneOffPanelHost } from "@digitalis/suite-base/components/OneOffPanel/OneOffPanelHost";
-import { PanelGuide } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import {
+  PanelGuide,
+  usePanelGuideStore,
+} from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
@@ -112,6 +115,7 @@ import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import useAlertCount from "@digitalis/suite-base/hooks/useAlertCount";
 import { useAutomaticLayout } from "@digitalis/suite-base/hooks/useAutomaticLayout";
 import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
+import { useLaunchActions } from "@digitalis/suite-base/hooks/useLaunchActions";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useOfferOverview } from "@digitalis/suite-base/hooks/useOfferOverview";
@@ -138,6 +142,8 @@ import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { isPageReload } from "@digitalis/suite-base/util/isPageReload";
 import { shortcutKeyHandlers, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { lastFileToRestore } from "@digitalis/suite-base/util/lastFileSource";
+import { launchActionFromUrl, useLaunchAction } from "@digitalis/suite-base/util/launchAction";
+import { guidePageOf, isLink, launchedPage } from "@digitalis/suite-base/util/launchLink";
 import { basename, extname } from "@digitalis/suite-base/util/path";
 import { keepOpenSource, pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
 import { recentFileTitle } from "@digitalis/suite-base/util/recentSources";
@@ -270,6 +276,38 @@ function BackToOpenScreen({ workspaceShown }: { workspaceShown: boolean }): null
     },
   });
   return null;
+}
+
+/**
+ * Applies a launch of the installed app that isn't a protocol launch while the app is open: a
+ * shortcut of its icon, or a link that the browser opens in the app instead of a tab. The browser
+ * only focuses the window (focus-existing), so the app has to go to the link itself.
+ */
+function openLaunchedPage(targetURL: string, appURL: URL, { isFirst }: { isFirst: boolean }): void {
+  const page = launchedPage(targetURL, appURL);
+  // The launch that started this page comes here too, and the page is already what it asks for
+  const startURL = isFirst ? performance.getEntriesByType("navigation")[0]?.name : undefined;
+  if (page == undefined || [appURL.href, startURL].includes(page.href)) {
+    return;
+  }
+  const action = launchActionFromUrl(page);
+  const guidePage = guidePageOf(page, appURL);
+  if (action != undefined) {
+    useLaunchAction.setState({ action });
+  } else if (guidePage != undefined) {
+    // In the app, over what is open: the guide's own page takes no launches
+    usePanelGuideStore.setState({
+      open: true,
+      panelType: guidePage === "" ? undefined : guidePage,
+    });
+  } else if (isLink(page, appURL)) {
+    const isSamePage = page.pathname === appURL.pathname && page.search === appURL.search;
+    window.location.assign(page.href);
+    if (isSamePage) {
+      // Only the fragment (a shared layout) differs, which loads nothing by itself
+      window.location.reload();
+    }
+  }
 }
 
 /** Keeps the active workspace mounted while applying file and protocol launch requests. */
@@ -454,6 +492,9 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         if (url && parseAppURLState(url)) {
           window.history.replaceState(undefined, "", keepOpenSource(url, appURL).href);
           setLaunchedURL(url);
+        } else if (initialURL == undefined || !isPageReload()) {
+          // Chrome before 151 repeats the last launch after a reload
+          openLaunchedPage(targetURL, appURL, { isFirst: initialURL != undefined });
         }
       }
       // A file launch supersedes any protocol launch still waiting on its layout or seek.
@@ -475,7 +516,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         showToast("Failed to open the launched file", { variant: "error" });
       }
     });
-    return () => window.launchQueue?.setConsumer(() => {});
+    // The launch that started the page has waited for the consumer and is delivered at once. A
+    // later one is new, even for the same link.
+    const timer = setTimeout(() => {
+      initialLaunchURL.current = undefined;
+    }, 1000);
+    return () => {
+      clearTimeout(timer);
+      window.launchQueue?.setConsumer(() => {});
+    };
   }, []);
 
   // Launches from inside the app, e.g. a catalog entry with its layout, apply like a link.
@@ -638,6 +687,12 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   });
 
   const toggleColorScheme = useToggleColorScheme();
+  const openConnection = useCallback(() => {
+    dialogActions.dataSource.open("start");
+    // On a newly opened page the address field autofocuses.
+    startRef.current?.focusAddress();
+  }, [dialogActions.dataSource]);
+  useLaunchActions({ openConnection });
   const keyDownHandlers = useMemo(
     () =>
       shortcutKeyHandlers(APP_SHORTCUTS, {
@@ -654,11 +709,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             leftSidebarOpen && leftSidebarItem === "panel-settings" ? undefined : "panel-settings",
           );
         },
-        "app.openConnection": () => {
-          dialogActions.dataSource.open("start");
-          // On a newly opened page the address field autofocuses.
-          startRef.current?.focusAddress();
-        },
+        "app.openConnection": openConnection,
         "app.openFile": () => {
           void dialogActions.openFile.open().catch((err: unknown) => {
             console.error(err);
@@ -666,11 +717,11 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         },
       }),
     [
-      dialogActions.dataSource,
       dialogActions.openFile,
       focusAgent,
       leftSidebarItem,
       leftSidebarOpen,
+      openConnection,
       sidebarActions.left,
       sidebarActions.right,
       toggleColorScheme,

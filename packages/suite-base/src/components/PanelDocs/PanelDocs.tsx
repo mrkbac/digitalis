@@ -885,6 +885,14 @@ export function GuideList(props: {
   );
 }
 
+/** A page name from the panel's title: `Raw Messages` → `raw-messages`, `3D` → `3d`. */
+export function panelSlug(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
 export function PanelGuideDialog(): React.JSX.Element {
   const { t } = useTranslation("panelToolbar");
   const { t: tButtons } = useTranslation("panelButtons");
@@ -922,6 +930,8 @@ export function PanelGuideDialog(): React.JSX.Element {
   // A hidden alias (e.g. a legacy panel type) is selectable but not listed.
   const selected =
     entries.find((entry) => entry.info.type === selectedType) ??
+    // A link to a guide page names the panel by its title
+    entries.find((entry) => panelSlug(entry.info.title) === selectedType) ??
     entries.find((entry) => entry.info.hidden !== true);
 
   return (

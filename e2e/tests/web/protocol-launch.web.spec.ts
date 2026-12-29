@@ -148,3 +148,65 @@ test(
     await expect(play).toBeEnabled();
   },
 );
+
+test(
+  "follows links and icon shortcuts launched into the open app",
+  { tag: "@regression" },
+  async ({ page }) => {
+    const manifest = (await (await page.request.get("/manifest.webmanifest")).json()) as {
+      shortcuts: { url: string; icons: [{ src: string }] }[];
+    };
+    expect(manifest.shortcuts.map((shortcut) => shortcut.url)).toEqual([
+      "./?open=connect",
+      "./?open=file",
+      "./?open=last",
+    ]);
+    for (const { icons } of manifest.shortcuts) {
+      const icon = await page.request.get(`/${icons[0].src}`);
+      expect(icon.headers()["content-type"]).toBe("image/png");
+    }
+    const data = await readFile(path.resolve("e2e/fixtures/assets/example.mcap"));
+    await page.route("**/link-example.mcap", async (route) => {
+      const range = (await route.request().headerValue("range"))?.match(/^bytes=(\d+)-(\d*)$/);
+      const start = range ? Number(range[1]) : 0;
+      const end = range?.[2] ? Number(range[2]) : data.length - 1;
+      await route.fulfill({
+        status: range ? 206 : 200,
+        body: data.subarray(start, end + 1),
+        headers: {
+          "Accept-Ranges": "bytes",
+          "Content-Range": `bytes ${start}-${end}/${data.length}`,
+        },
+      });
+    });
+    await stubLaunchQueue(page);
+    await page.goto("/");
+    const isListening = async () => await page.evaluate(() => "consumeLaunch" in window);
+    const launch = async (target: string) => {
+      await expect.poll(isListening).toBe(true);
+      await page.evaluate(async (url) => {
+        await (window as TestWindow).consumeLaunch!({
+          files: [],
+          targetURL: location.origin + url,
+        });
+      }, target);
+    };
+
+    await launch(
+      `/?ds=remote-file&ds.url=${encodeURIComponent("http://localhost:8080/link-example.mcap")}`,
+    );
+    const play = page.getByRole("button", { name: "Play", exact: true });
+    await expect(play).toBeEnabled({ timeout: 30_000 });
+
+    await launch("/docs/raw-messages");
+    const guide = page.getByRole("dialog", { name: "Raw Messages" });
+    await expect(guide.getByRole("heading", { name: "Raw Messages" }).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await launch("/?open=connect");
+    await expect(page.locator("#start-address-input")).toBeFocused();
+    await launch("/?open=last");
+    await expect(page.getByTestId("DataSourceDialog")).toBeHidden();
+    await expect(play).toBeEnabled();
+  },
+);

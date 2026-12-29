@@ -2,10 +2,10 @@
 
 import { hydrateRoot } from "react-dom/client";
 
+import { panelSlug } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 import {
   PanelGuideSite,
   loadSiteEntries,
-  panelSlug,
   slugFromPath,
 } from "@digitalis/suite-base/components/PanelDocs/PanelGuideSite";
 import { initI18n } from "@digitalis/suite-base/i18n";

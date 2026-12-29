@@ -15,7 +15,8 @@ import { renderToString } from "react-dom/server";
 import { initI18n } from "@digitalis/suite-base/i18n";
 
 import rootPackage from "../../../../../package.json";
-import { PanelGuideSite, guidePageTitle, loadSiteEntries, panelSlug } from "./PanelGuideSite";
+import { panelSlug } from "./PanelDocs";
+import { PanelGuideSite, guidePageTitle, loadSiteEntries } from "./PanelGuideSite";
 import { fillShell, llmsText, sitemap } from "./staticDocs";
 
 const FONT_CSS = ["inter.css", "plex-mono.css"].map(
