@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext } from "react";
 
+import { useShallowMemo } from "@digitalis/hooks";
 import { Immutable, MessageEvent } from "@digitalis/suite";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
@@ -13,7 +14,6 @@ type MessagesByTopic = ReadonlyMap<string, Immutable<MessageEvent>>;
 
 const LatestMessages = createContext<MessagesByTopic>(new Map());
 
-const restore = (previous: MessagesByTopic | undefined): MessagesByTopic => previous ?? new Map();
 const addMessages = (
   previous: MessagesByTopic,
   events: readonly Immutable<MessageEvent>[],
@@ -22,12 +22,19 @@ const addMessages = (
 
 /** Reads the unfolded topics. Only the values render again with each message, not the list. */
 export function UnfoldedValuesProvider({
-  topics,
+  topics: requestedTopics,
   children,
 }: {
   topics: readonly string[];
   children: React.ReactNode;
 }): React.JSX.Element {
+  const topics = useShallowMemo(requestedTopics);
+  // Called again when the topics change: a folded one's message goes
+  const restore = useCallback(
+    (previous: MessagesByTopic | undefined): MessagesByTopic =>
+      new Map([...(previous ?? [])].filter(([topic]) => topics.includes(topic))),
+    [topics],
+  );
   const messages = useMessageReducer({ topics, restore, addMessages });
   return <LatestMessages.Provider value={messages}>{children}</LatestMessages.Provider>;
 }
@@ -52,7 +59,7 @@ export function FieldValue({
           formatPeekValue(value, formatTime, 2)?.replaceAll(/\s*\n\s*/g, " "),
     [formatTime],
   );
-  const values = fieldValues(message, keys);
+  const values = fieldValues(message, keys, MAX_LISTED + 1);
   const texts = values.slice(0, MAX_LISTED).map(format);
   return texts.some((text) => text != undefined)
     ? texts.map((text) => text ?? "—").join(", ") + (values.length > MAX_LISTED ? ", …" : "")

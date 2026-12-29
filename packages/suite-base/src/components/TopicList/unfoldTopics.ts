@@ -118,12 +118,13 @@ function addFields(
   }
 }
 
-/** The values of a field: one, or one of each item for a field inside a list. */
-export function fieldValues(message: unknown, keys: readonly string[]): unknown[] {
+/** The values of a field: one, or for a field inside a list those of the first `limit` items. */
+export function fieldValues(message: unknown, keys: readonly string[], limit: number): unknown[] {
   let values = [message];
   for (const key of keys) {
     values = values
-      .flatMap((value) => (Array.isArray(value) ? (value as unknown[]) : [value]))
+      .flatMap((value) => (Array.isArray(value) ? (value as unknown[]).slice(0, limit) : [value]))
+      .slice(0, limit)
       .map((value) =>
         typeof value === "object" && value != undefined
           ? (value as Record<string, unknown>)[key]

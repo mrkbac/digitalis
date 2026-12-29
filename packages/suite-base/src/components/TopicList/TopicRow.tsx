@@ -278,6 +278,7 @@ export function TopicRow({
               <IconButton
                 size="small"
                 aria-label={t("openInPanel")}
+                aria-haspopup="menu"
                 onClick={onOpenInPanelClick}
                 onMouseDown={handleButtonMouseDown}
                 onDoubleClick={handleButtonMouseDown}

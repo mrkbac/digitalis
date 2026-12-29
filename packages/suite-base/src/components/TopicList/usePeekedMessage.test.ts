@@ -82,6 +82,28 @@ describe("usePeekedMessage", () => {
     ]);
   });
 
+  it("tells a slow read from a topic without a message, and tries a failed one again", async () => {
+    // Given
+    const read = Promise.withResolvers<MessageEvent | undefined>();
+    pipeline.getInspectionIterator.mockReturnValue({});
+    pipeline.getMessageAtTime.mockReturnValueOnce(read.promise).mockResolvedValue(event);
+    const { result } = renderHook(() => usePeekedMessage("/battery", 100));
+    await waitFor(() => {
+      expect(result.current?.isLoading).toBe(true);
+    });
+
+    // When
+    read.reject(new Error("connection lost"));
+
+    // Then
+    await waitFor(
+      () => {
+        expect(result.current?.event).toBe(event);
+      },
+      { timeout: 5000 },
+    );
+  });
+
   it("says when a recorded topic has no message, without subscribing", async () => {
     // Given
     pipeline.getInspectionIterator.mockReturnValue({});
@@ -92,7 +114,7 @@ describe("usePeekedMessage", () => {
     // Then
     expect(result.current).toBeUndefined();
     await waitFor(() => {
-      expect(result.current).toEqual({ event: undefined, picture: undefined });
+      expect(result.current).toEqual({ isLoading: false, event: undefined, picture: undefined });
     });
     expect(pipeline.setSubscriptions).not.toHaveBeenCalled();
     // It reads once while the time stands still
