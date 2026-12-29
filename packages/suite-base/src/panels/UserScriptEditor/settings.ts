@@ -17,7 +17,7 @@ export function buildSettingsTree(config: Config): DocumentedNodes {
         autoFormatOnSave: {
           input: "boolean",
           label: "Auto-format on save",
-          help: "Formats the script with Prettier each time you save it.",
+          help: "Tidies the indentation and spacing each time you save the script.",
           value: config.autoFormatOnSave,
         },
       },

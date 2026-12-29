@@ -28,7 +28,6 @@ import React, { ReactElement, useCallback, useEffect, useRef } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
-import getPrettifiedCode from "@digitalis/suite-base/panels/UserScriptEditor/getPrettifiedCode";
 import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
 import { getUserScriptProjectConfig } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
@@ -85,10 +84,14 @@ const gotoSelection = (editor: monacoApi.editor.IEditor, selection?: monacoApi.I
 
 const projectConfig = getUserScriptProjectConfig();
 
-/** The typescript model at `path`, created with `code` if there is none yet. */
+/** The typescript model at `path`, indented by 2 spaces, created with `code` if there is none yet. */
 function getOrCreateModel(path: string, code: string): monacoApi.editor.ITextModel {
   const uri = monacoApi.Uri.parse(`file://${path}`);
-  return monacoApi.editor.getModel(uri) ?? monacoApi.editor.createModel(code, "typescript", uri);
+  const model =
+    monacoApi.editor.getModel(uri) ?? monacoApi.editor.createModel(code, "typescript", uri);
+  // TypeScript formats with the model's options, which Monaco otherwise guesses from the code
+  model.updateOptions({ tabSize: 2, insertSpaces: true });
+  return model;
 }
 
 // For the editor to resolve relative imports of the utilities (i.e. ./types), the user's code
@@ -123,7 +126,6 @@ const Editor = ({
   React.useEffect(() => {
     const model = getOrCreateModel(`${DEFAULT_STUDIO_SCRIPT_PREFIX}generatedTypes.ts`, typesLib);
     model.setValue(typesLib);
-    model.updateOptions({ tabSize: 2 });
   }, [typesLib]);
 
   /*
@@ -212,22 +214,6 @@ const Editor = ({
       typescript.typescriptDefaults.setEagerModelSync(true);
       typescript.javascriptDefaults.setEagerModelSync(true);
 
-      monaco.languages.registerDocumentFormattingEditProvider("typescript", {
-        provideDocumentFormattingEdits: async (model: monacoApi.editor.ITextModel) => {
-          try {
-            return [
-              {
-                range: model.getFullModelRange(),
-                text: await getPrettifiedCode(model.getValue()),
-              },
-            ];
-          } catch (err: unknown) {
-            console.error(err);
-            return [];
-          }
-        },
-      });
-
       // Load declarations and additional utility files from project config
 
       // This ensures the type defs we enforce in
@@ -255,13 +241,10 @@ const Editor = ({
         noLib: true,
       });
       projectConfig.utilityFiles.forEach((sourceFile) => {
-        getOrCreateModel(sourceFile.filePath, sourceFile.sourceCode).updateOptions({ tabSize: 2 });
+        getOrCreateModel(sourceFile.filePath, sourceFile.sourceCode);
       });
 
       const model = getOrCreateModel(scriptModelPath(script), script.code);
-
-      // Because anything else is blasphemy.
-      model.updateOptions({ tabSize: 2 });
 
       return {
         model,

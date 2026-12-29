@@ -37,10 +37,6 @@ vi.mock("monaco-editor/languages/features/typescript/register.js", () => ({
   },
 }));
 
-vi.mock("@digitalis/suite-base/panels/UserScriptEditor/getPrettifiedCode", () => ({
-  default: vi.fn(async (code: string) => code),
-}));
-
 type MockModel = {
   uri: { path: string; toString: () => string };
   value: string;
@@ -48,7 +44,6 @@ type MockModel = {
   getValue: Mock<(...args: []) => string>;
   setValue: Mock<(...args: [string]) => void>;
   updateOptions: Mock<(...args: [Record<string, unknown>]) => void>;
-  getFullModelRange: Mock<(...args: []) => Record<string, never>>;
 };
 vi.mock("monaco-editor/editor/editor.api.js", () => {
   const models = new Map<string, MockModel>();
@@ -69,7 +64,6 @@ vi.mock("monaco-editor/editor/editor.api.js", () => {
       updateOptions: vi.fn((opts) => {
         model.options = { ...model.options, ...opts };
       }),
-      getFullModelRange: vi.fn(() => ({})),
     };
     models.set(uri.path, model);
     return model;
@@ -85,9 +79,6 @@ vi.mock("monaco-editor/editor/editor.api.js", () => {
           createModel(value, language, uri),
       ),
       getModel: vi.fn((uri: { path: string; toString: () => string }) => getModel(uri)),
-    },
-    languages: {
-      registerDocumentFormattingEditProvider: vi.fn(),
     },
     Uri: {
       parse: vi.fn((value: string) => ({
@@ -425,31 +416,24 @@ describe("Editor", () => {
     expect(container.childElementCount).toBe(0);
   });
 
-  it("Given a formatting failure When the provider runs Then it returns an empty edit set", async () => {
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const getPrettifiedCode = vi.mocked(
-      (await import("@digitalis/suite-base/panels/UserScriptEditor/getPrettifiedCode")).default,
+  it("Given another script is opened When its model is created Then it is indented by 2 spaces", async () => {
+    const { rerender } = renderEditor();
+    const script = buildScript();
+    rerender(
+      <Editor
+        autoFormatOnSave
+        script={script}
+        setScriptCode={vi.fn()}
+        save={vi.fn()}
+        setScriptOverride={vi.fn()}
+        rosLib=""
+        typesLib=""
+      />,
     );
-    getPrettifiedCode.mockRejectedValueOnce(new Error("formatting failure"));
 
-    await act(async () => {
-      renderEditor();
-    });
-
-    const provider = (monacoApi.languages.registerDocumentFormattingEditProvider as Mock).mock
-      .calls[0]![1];
-    const model = monacoApi.editor.createModel(
-      "code",
-      "typescript",
-      monacoApi.Uri.parse("file:///a.ts"),
-    );
-    try {
-      const edits = await provider.provideDocumentFormattingEdits(model);
-      expect(edits).toEqual([]);
-    } finally {
-      consoleErrorSpy.mockRestore();
-    }
+    const uri = monacoApi.Uri.parse(`file://${DEFAULT_STUDIO_SCRIPT_PREFIX}${script.filePath}`);
+    const model = monacoApi.editor.getModel(uri) as unknown as MockModel;
+    expect(model.options).toEqual({ tabSize: 2, insertSpaces: true });
   });
 
   it("Given the editor receives source changes When the onChange handler fires Then the latest setter is called with new code", async () => {
