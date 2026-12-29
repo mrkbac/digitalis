@@ -225,9 +225,13 @@ function readInstalledLayoutLink(): InstalledLayoutLink | undefined {
   }
 }
 
-function writeInstalledLayoutLink(link: InstalledLayoutLink): void {
+function writeInstalledLayoutLink(link: InstalledLayoutLink | undefined): void {
   try {
-    sessionStorage.setItem(SESSION_STORAGE_LAYOUT_LINK, JSON.stringify(link) ?? "");
+    if (!link) {
+      sessionStorage.removeItem(SESSION_STORAGE_LAYOUT_LINK);
+      return;
+    }
+    sessionStorage.setItem(SESSION_STORAGE_LAYOUT_LINK, JSON.stringify(link)!);
   } catch {
     // Blocked storage: a reload installs the link's layout again
   }
@@ -862,7 +866,12 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           signal.throwIfAborted();
           // Another tab may have changed the layout the app starts with
           setSelectedLayoutId(installed.id);
+          dialogActions.dataSource.close();
           return;
+        }
+        if (isFromAddress) {
+          // Until the download is installed, a reload has to try it again
+          writeInstalledLayoutLink(undefined);
         }
         const response = await proxiedFetch(layoutUrl, { signal });
         signal.throwIfAborted();
@@ -890,7 +899,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         showToast("Failed to load layout from URL", { variant: "error" });
       }
     },
-    [installLayoutText, layoutManager, setSelectedLayoutId],
+    [dialogActions.dataSource, installLayoutText, layoutManager, setSelectedLayoutId],
   );
 
   // Load data source from URL.

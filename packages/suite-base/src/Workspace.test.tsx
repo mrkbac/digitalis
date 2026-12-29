@@ -1130,6 +1130,9 @@ describe("Workspace - fetchLayoutFromUrl", () => {
       expect(global.fetch).toHaveBeenCalledTimes(isFetched ? 1 : 0);
       // Another tab may have selected a different one
       expect(setSelectedLayoutId.mock.calls).toEqual(isFetched ? [] : [["edited-id"]]);
+      expect(mockWorkspaceActions.dialogActions.dataSource.close).toHaveBeenCalledTimes(
+        isFetched ? 0 : 1,
+      );
       expect(mockDeleteLayout).not.toHaveBeenCalled();
     },
   );
@@ -1163,6 +1166,31 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     // Then
     expect(mockParseAndInstallLayout).toHaveBeenCalledTimes(1);
     view.unmount();
+  });
+
+  it("tries a link again on a reload when opening it anew did not finish", async () => {
+    // Given
+    sessionStorage.setItem(
+      SESSION_STORAGE_LAYOUT_LINK,
+      JSON.stringify({ url: "https://example.com/my-layout.json", id: "edited-id" })!,
+    );
+    global.fetch = vi.fn().mockReturnValue(new Promise(() => {}));
+    (parseAppURLState as Mock).mockReturnValue({
+      layoutUrl: "https://example.com/my-layout.json",
+    });
+
+    // When
+    render(
+      <Workspace
+        deepLinks={["https://app.example.com/?layoutUrl=https://example.com/my-layout.json"]}
+      />,
+    );
+
+    // Then
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+    expect(sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK)).toBeNull();
   });
 
   it("keeps a sample from replacing the layout of a link", () => {
