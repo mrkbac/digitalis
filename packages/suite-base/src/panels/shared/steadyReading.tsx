@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
+
 /**
  * A number to show centered. `before` and `after` take up room but are not visible: with them the
  * last digit has the same place whatever the sign and the number of digits.
@@ -24,17 +26,22 @@ type Options = {
 const textWidth = (text: string) =>
   Array.from(text).reduce((sum, char) => sum + (/\p{Nd}/u.test(char) ? 1 : 0.5), 0);
 
-export function steadyReading(
-  value: number,
-  { min, max, decimals, suffix = "" }: Options,
-): SteadyReading {
-  const format = (number: number) =>
-    Math.abs(number).toLocaleString(undefined, {
+/** Creating a formatter takes far longer than formatting, and gauges do several per message */
+const numberFormat = _.memoize(
+  (decimals: number) =>
+    new Intl.NumberFormat(undefined, {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
       // Some languages write 1234 but 12.345, which would move the digits
       useGrouping: "always",
-    });
+    }),
+);
+
+export function steadyReading(
+  value: number,
+  { min, max, decimals, suffix = "" }: Options,
+): SteadyReading {
+  const format = (number: number) => numberFormat(decimals).format(Math.abs(number));
   const digits = format(value);
   // Room for every value below the limits. The limit itself can have a digit more (100 %), which
   // then sticks out: keeping room for it would leave all other values off center.
