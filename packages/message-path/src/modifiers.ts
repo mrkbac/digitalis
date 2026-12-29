@@ -3,6 +3,7 @@
 
 import { hasStampStructure, messageDelay } from "./delay";
 import {
+  MessagePath,
   MessagePathModifier,
   MessagePathModifierArg,
   MessagePathStructureItem,
@@ -81,8 +82,82 @@ const TURN = 2 * Math.PI;
  * `.@unwrap`: the angle (radians) moved by whole turns to within half a turn of `previous`, the
  * unwrapped angle before it.
  */
-export function unwrapAngle(angle: number, previous: number | undefined): number {
+function unwrapAngle(angle: number, previous: number | undefined): number {
   return previous == undefined ? angle : angle - TURN * Math.round((angle - previous) / TURN);
+}
+
+/** What a time-series modifier remembers of the samples before. */
+export type StreamState = {
+  hasPrev: boolean;
+  prevX: number;
+  prevY: number;
+  integral: number;
+  /** last unwrapped angle, kept across gaps so turns are not lost */
+  unwrapped?: number;
+};
+
+export function newStreamState(): StreamState {
+  return { hasPrev: false, prevX: 0, prevY: 0, integral: 0 };
+}
+
+/**
+ * Applies a time-series modifier like `.@delta`, and the scalar modifiers after it, to the samples
+ * [from, to) of `ys` at `xs` seconds and writes the results to `out`. NaN where there is none: at
+ * the first sample, or at and right after a NaN sample (a gap). `state` continues over calls.
+ */
+export function applyStreamModifier(
+  state: StreamState,
+  path: Readonly<Pick<MessagePath, "modifier" | "unwrapFirst" | "modifiersAfter">>,
+  xs: ArrayLike<number>,
+  ys: ArrayLike<number>,
+  from: number,
+  to: number,
+  out: { [index: number]: number },
+): void {
+  const { modifier, unwrapFirst, modifiersAfter = [] } = path;
+  const isUnwrapped = unwrapFirst === true || modifier === "unwrap";
+  for (let i = from; i < to; i++) {
+    const x = xs[i]!;
+    let y = ys[i]!;
+    if (isUnwrapped && Number.isFinite(y)) {
+      y = unwrapAngle(y, state.unwrapped);
+      state.unwrapped = y;
+    }
+    const valid = !Number.isNaN(x) && !Number.isNaN(y);
+    let result = Number.NaN;
+    if (valid) {
+      switch (modifier) {
+        case "derivative":
+          result =
+            state.hasPrev && x !== state.prevX ? (y - state.prevY) / (x - state.prevX) : Number.NaN;
+          break;
+        case "delta":
+          result = state.hasPrev ? y - state.prevY : Number.NaN;
+          break;
+        case "timedelta":
+          result = state.hasPrev ? x - state.prevX : Number.NaN;
+          break;
+        case "integral":
+          // Trapezoidal rule. Gaps (NaN) and infinite values contribute nothing.
+          if (state.hasPrev && Number.isFinite(y) && Number.isFinite(state.prevY)) {
+            state.integral += ((y + state.prevY) / 2) * (x - state.prevX);
+          }
+          result = state.integral;
+          break;
+        case "unwrap":
+          result = y;
+          break;
+      }
+    }
+    for (const after of modifiersAfter) {
+      const modified = Number.isNaN(result) ? result : applyModifier(result, after);
+      result = typeof modified === "number" ? modified : Number.NaN;
+    }
+    state.hasPrev = valid;
+    state.prevX = x;
+    state.prevY = y;
+    out[i] = result;
+  }
 }
 
 /** `.@max_age(0.5)` limits the age of other topics' values, see `topicArgMaxAge`. */

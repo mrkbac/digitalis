@@ -55,7 +55,7 @@ function Providers({ children }: { children: React.ReactNode }): React.JSX.Eleme
               id: "Tab!a",
               type: "Tab",
               title: "Tabs",
-              config: { lichtblickPanelTitle: "Overview" },
+              config: { foxglovePanelTitle: "Overview" },
             } as unknown as PanelContextType<PanelConfig>
           }
         >

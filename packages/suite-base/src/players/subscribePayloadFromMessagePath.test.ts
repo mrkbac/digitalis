@@ -53,7 +53,7 @@ describe("subscribePayloadFromMessagePath", () => {
   it("needs only the stamp for .@delay", () => {
     expect(subscribePayloadFromMessagePath("topic{x==1}.@delay")).toEqual({
       topic: "topic",
-      fields: ["header", "timestamp", "sec", "nsec", "nanosec", "x"],
+      fields: ["x", "header", "timestamp", "sec", "nsec", "nanosec"],
       preloadType: "partial",
     });
   });
@@ -61,16 +61,16 @@ describe("subscribePayloadFromMessagePath", () => {
   it("handles complex paths", () => {
     const result = subscribePayloadFromMessagePath("topic{x==1}.field[:].subfield");
     // The filter reads `x` of the message, so it must survive slicing
-    expect(result).toEqual({ topic: "topic", fields: ["field", "x"], preloadType: "partial" });
+    expect(result).toEqual({ topic: "topic", fields: ["x", "field"], preloadType: "partial" });
     expect(subscribePayloadFromMessagePath("topic{a.b==1}{c==$v}.field{d==2}.e")).toEqual({
       topic: "topic",
-      fields: ["field", "a", "c"],
+      fields: ["a", "c", "field"],
       preloadType: "partial",
     });
     // Every field of a filter with `not`, `and` and `or`
     expect(subscribePayloadFromMessagePath("topic{a==1 or not b.c}.field")).toEqual({
       topic: "topic",
-      fields: ["field", "a", "b"],
+      fields: ["a", "b", "field"],
       preloadType: "partial",
     });
   });

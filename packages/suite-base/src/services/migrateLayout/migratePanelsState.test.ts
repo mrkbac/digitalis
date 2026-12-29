@@ -32,6 +32,19 @@ describe("migratePanelsState", () => {
     expect(result.version).toBe(LAYOUT_VERSION + 1);
   });
 
+  it("keeps the accumulated plot of a layout this app saved, but not of a Foxglove one", () => {
+    const xAxisOf = (version: number) =>
+      migratePanelsState({
+        layout: { panels: ["Plot!1"] },
+        configById: { "Plot!1": { paths: [], xAxisVal: "custom", timeRange: "latest" } },
+        globalVariables: {},
+        playbackConfig: { speed: 1 },
+        version,
+      }).configById["Plot!1"];
+    expect(xAxisOf(2)).toEqual({ paths: [], xAxisVal: "custom" });
+    expect(xAxisOf(1)).toEqual({ paths: [], xAxisVal: "currentCustom" });
+  });
+
   it("defaults configById for a newer version", () => {
     const result = migratePanelsState({
       layout: undefined,

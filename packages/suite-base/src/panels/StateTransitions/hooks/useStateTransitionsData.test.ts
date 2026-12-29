@@ -32,7 +32,7 @@ describe("useStateTransitionsData", () => {
 
   it("keeps a bar row per path while there is no start time", () => {
     const paths: StateTransitionPath[] = [
-      { value: "path1", timestampMethod: "receiveTime", display: "step" },
+      { value: "path1", timestampMethod: "receiveTime", displayMode: "step" },
       { value: "path2", timestampMethod: "receiveTime" },
     ];
     const { result } = renderHook(() => useStateTransitionsData(paths, undefined, {}, [], false));

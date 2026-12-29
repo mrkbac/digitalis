@@ -107,7 +107,7 @@ export function messagesToDataset(
   }
   const useHeaderStamp = path.timestampMethod === "headerStamp";
   const xOf = (messages: PathSampleColumns, i: number) => {
-    const timestamp = useHeaderStamp ? messages.headerStamp(i) : messages.receiveTime(i);
+    const timestamp = messages.timestamp(i, path.timestampMethod);
     return timestamp ? toSec(subtractTimes(timestamp, startTime)) : undefined;
   };
 

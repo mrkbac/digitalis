@@ -5,7 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { McapIndexedReader, McapTypes, McapWriter, TempBuffer } from "@digitalis/mcap-core";
+import {
+  McapIndexedReader,
+  McapTypes,
+  McapWriter,
+  TempBuffer,
+  checkChunk,
+} from "@digitalis/mcap-core";
 
 import { loadDecompressHandlers } from "./decompressHandlers";
 import {
@@ -124,6 +130,20 @@ async function makeStaticTransformInput({
   };
 }
 
+// MessageIndex record: opcode, u64 record length, u16 channel id, u32 entries length
+const damagedIndexFields: [field: string, offsetInRecord: number, value: number][] = [
+  ["opcode", 0, 0xff],
+  ["record length", 1, 0xff],
+  ["entries length", 14, 0xff],
+  ["entries length (to 0)", 11, 0],
+];
+
+/** Overwrites a byte of the 2nd chunk's first message index record */
+function damageMessageIndex({ reader, buffer }: Input, offsetInRecord: number, value: number) {
+  const { chunkStartOffset, chunkLength } = reader.chunkIndexes[1]!;
+  buffer.get()[Number(chunkStartOffset + chunkLength) + offsetInRecord] = value;
+}
+
 async function runExport(input: Input, options: ExportMcapOptions) {
   const output = new TempBuffer();
   const result = await exportMcap(input.reader, input.buffer, output, options);
@@ -206,6 +226,104 @@ describe("exportMcap", () => {
     );
   });
 
+  it.each(damagedIndexFields)(
+    "rebuilds a message index whose %s is damaged",
+    async (_field, offsetInRecord, value) => {
+      const input = await makeInput({ chunkSize: 100 });
+      damageMessageIndex(input, offsetInRecord, value);
+
+      const { reader, times } = await runExport(input, {
+        topics: new Map([
+          ["/a", {}],
+          ["/b", {}],
+          ["/c", {}],
+        ]),
+        compression: "none",
+      });
+
+      for (const topic of ["/a", "/b", "/c"]) {
+        expect(times(topic)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      }
+      expect([...reader.statistics!.channelMessageCounts.values()]).toEqual([10n, 10n, 10n]);
+    },
+  );
+
+  it("copies a chunk whose data and message index are damaged, so readers still notice", async () => {
+    const input = await makeInput({ chunkSize: 100 });
+    damageMessageIndex(input, 0, 0xff);
+    const { chunkStartOffset, chunkLength } = input.reader.chunkIndexes[1]!;
+    // The chunk's last byte
+    input.buffer.get()[Number(chunkStartOffset + chunkLength) - 1]! ^= 0xff;
+    const output = new TempBuffer();
+    await exportMcap(input.reader, input.buffer, output, {
+      topics: new Map([
+        ["/a", {}],
+        ["/b", {}],
+        ["/c", {}],
+      ]),
+      compression: "none",
+    });
+    const reader = await McapIndexedReader.Initialize({ readable: output });
+    const errors = await Promise.all(
+      reader.chunkIndexes.map(async (chunk) => await checkChunk(output, {}, chunk)),
+    );
+    expect(errors.map((error) => error != undefined)).toEqual(
+      reader.chunkIndexes.map((_chunk, i) => i === 1),
+    );
+  });
+
+  it.each([true, false])(
+    "refuses to rewrite damaged data (damaged index: %s)",
+    async (isIndexDamaged) => {
+      const input = await makeInput({ chunkSize: 100 });
+      if (isIndexDamaged) {
+        damageMessageIndex(input, 0, 0xff);
+      }
+      const { chunkStartOffset, chunkLength } = input.reader.chunkIndexes[1]!;
+      input.buffer.get()[Number(chunkStartOffset + chunkLength) - 1]! ^= 0xff;
+
+      await expect(
+        runExport(input, {
+          topics: new Map(["/a", "/b", "/c"].map((topic) => [topic, { outputTopic: `${topic}2` }])),
+        }),
+      ).rejects.toThrow("Chunk CRC mismatch");
+    },
+  );
+
+  it("rewrites every message of a chunk that has bytes after its records", async () => {
+    // Given the only chunk, made 3 bytes longer
+    const input = await makeInput();
+    const chunk = input.reader.chunkIndexes[0]!;
+    const bytes = input.buffer.get();
+    const end = Number(chunk.chunkStartOffset + chunk.chunkLength);
+    const padded = new Uint8Array([...bytes.slice(0, end), 0, 0, 0, ...bytes.slice(end)]);
+    chunk.chunkLength += 3n;
+    new DataView(padded.buffer).setBigUint64(
+      Number(chunk.chunkStartOffset) + 1,
+      chunk.chunkLength - 9n,
+      true,
+    );
+    for (const [id, offset] of chunk.messageIndexOffsets) {
+      chunk.messageIndexOffsets.set(id, offset + 3n);
+    }
+
+    // When a renamed topic makes the export rewrite it
+    const { times } = await runExport(
+      { reader: input.reader, buffer: new TempBuffer(padded) },
+      { topics: new Map([["/a", { outputTopic: "/renamed" }]]) },
+    );
+
+    // Then
+    expect(times("/renamed")).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it("decimates across a chunk whose message index is damaged", async () => {
+    const input = await makeInput({ chunkSize: 100 });
+    damageMessageIndex(input, 11, 0);
+    const { times } = await runExport(input, { topics: new Map([["/b", { everyNth: 2 }]]) });
+    expect(times("/b")).toEqual([0, 2, 4, 6, 8]);
+  });
+
   it("keeps attachments outside the message range on a full-range export", async () => {
     const input = await makeInput();
     const { reader, times } = await runExport(input, {
@@ -218,6 +336,21 @@ describe("exportMcap", () => {
     expect(reader.chunkIndexes[0]!.compression).toBe("zstd");
     expect(reader.attachmentIndexes.map((a) => a.name)).toEqual(["calib.yaml"]);
     expect(reader.metadataIndexes.map((m) => m.name)).toEqual(["info"]);
+  });
+
+  it("leaves out a damaged metadata record", async () => {
+    const input = await makeInput();
+    const { offset } = input.reader.metadataIndexes[0]!;
+    // The high byte of the record's length
+    input.buffer.get()[Number(offset) + 7]! ^= 0xff;
+
+    const { reader, times } = await runExport(input, {
+      topics: new Map([["/c", {}]]),
+      includeMetadata: true,
+    });
+
+    expect(times("/c")).toHaveLength(10);
+    expect(reader.metadataIndexes).toEqual([]);
   });
 
   it("carries static transforms from before a trimmed start to the clip start", async () => {
@@ -327,6 +460,7 @@ describe("rewriteChunk", () => {
         records: new Uint8Array(0),
         compression: "zstd",
         uncompressedSize: 0n,
+        uncompressedCrc: 0,
         startTime: 0n,
         endTime: 0n,
         channels: new Map(),
@@ -337,6 +471,27 @@ describe("rewriteChunk", () => {
     );
     expect(decompress).not.toHaveBeenCalled();
     expect(result.bytes.byteLength).toBe(0);
+  });
+
+  it("rejects a record that reaches past the end of the chunk", () => {
+    // A Message record of 100 bytes that has only 10
+    const records = new Uint8Array(1 + 8 + 10);
+    records[0] = 5;
+    records[1] = 100;
+    const job: ChunkJob = {
+      records,
+      compression: "",
+      uncompressedSize: BigInt(records.byteLength),
+      uncompressedCrc: 0,
+      startTime: 0n,
+      endTime: 0n,
+      channels: new Map([[0, { topic: "/a", everyNth: 1 }]]),
+      topicCounters: new Map(),
+      outputCompression: "none",
+    };
+    expect(() =>
+      rewriteChunk(job, { decompressHandlers: {}, compressZstd: (data) => data }),
+    ).toThrow("past the end of its chunk");
   });
 });
 
@@ -368,6 +523,15 @@ describe("readMessageTimes", () => {
     });
     expect(result.messageCount).toBe(2);
   });
+
+  it.each(damagedIndexFields)(
+    "returns undefined when the %s of a message index is damaged",
+    async (_field, offsetInRecord, value) => {
+      const input = await makeInput({ chunkSize: 100 });
+      damageMessageIndex(input, offsetInRecord, value);
+      expect(await readMessageTimes(input.reader, input.buffer)).toBeUndefined();
+    },
+  );
 
   it("returns undefined without message indexes", async () => {
     const { reader, buffer } = await makeInput({ chunkSize: 100, useMessageIndex: false });

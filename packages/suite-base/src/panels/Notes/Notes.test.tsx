@@ -22,7 +22,10 @@ vi.mock("@digitalis/suite-base/hooks/useAppTimeFormat", () => ({
 
 type Playback = Omit<React.ComponentProps<typeof MockMessagePipelineProvider>, "children">;
 
-function setup(config: NotesConfig = { text: "" }, playback: Playback = { noActiveData: true }) {
+function setup(
+  config: NotesConfig = { markdown: "" },
+  playback: Playback = { noActiveData: true },
+) {
   const saveConfig = vi.fn();
   const view = (next: NotesConfig) => (
     <ThemeProvider isDark={false}>
@@ -88,7 +91,7 @@ describe("Notes", () => {
   });
 
   it("renders Markdown as formatted text without saving it again", () => {
-    const { saveConfig } = setup({ text: "# Hello\n\n- [x] done\n- [ ] todo" });
+    const { saveConfig } = setup({ markdown: "# Hello\n\n- [x] done\n- [ ] todo" });
     expect(screen.getByRole("heading", { level: 1, name: "Hello" })).toBeInTheDocument();
     const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
     expect(boxes.map((box) => box.checked)).toEqual([true, false]);
@@ -103,7 +106,7 @@ describe("Notes", () => {
     expect(saveConfig).not.toHaveBeenCalled();
     flushTimers();
     expect(saveConfig).toHaveBeenCalledTimes(1);
-    expect(saveConfig).toHaveBeenCalledWith({ text: "ab" });
+    expect(saveConfig).toHaveBeenCalledWith({ markdown: "ab" });
   });
 
   it("keeps common Markdown intact through an edit", () => {
@@ -118,51 +121,51 @@ describe("Notes", () => {
       "1. first",
       "2. second",
     ].join("\n");
-    const { saveConfig } = setup({ text });
+    const { saveConfig } = setup({ markdown: text });
     act(() => {
       editor().chain().focus("end").insertContent(" more").run();
     });
     flushTimers();
-    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+    expect(saveConfig).toHaveBeenCalledWith({ markdown: `${text} more` });
   });
 
   it("keeps images through an edit", () => {
     const text = "Before\n\n![plot](https://example.com/plot.png)\n\nAfter";
-    const { saveConfig } = setup({ text });
+    const { saveConfig } = setup({ markdown: text });
     act(() => {
       editor().chain().focus("end").insertContent(" more").run();
     });
     flushTimers();
-    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+    expect(saveConfig).toHaveBeenCalledWith({ markdown: `${text} more` });
   });
 
   it("keeps text that looks like a block as text through a save and reload", () => {
     const text = ["\\# not a heading", "\\---", "1\\. not a list", "\\- not a bullet"].join("\n\n");
-    const { saveConfig, unmount } = setup({ text });
+    const { saveConfig, unmount } = setup({ markdown: text });
     act(() => {
       editor().chain().focus("end").insertContent(" more").run();
     });
     flushTimers();
-    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+    expect(saveConfig).toHaveBeenCalledWith({ markdown: `${text} more` });
     unmount();
     // Reloading the saved note gives the same paragraphs, not blocks.
-    setup({ text: `${text} more` });
+    setup({ markdown: `${text} more` });
     expect(textbox().querySelectorAll("p")).toHaveLength(4);
     expect(textbox().querySelector("h1, hr, ol, ul, blockquote")).toBeNull();
   });
 
   it("still saves real headings and rules as blocks", () => {
     const text = "# Title\n\n---\n\nText";
-    const { saveConfig } = setup({ text });
+    const { saveConfig } = setup({ markdown: text });
     act(() => {
       editor().chain().focus("end").insertContent(" more").run();
     });
     flushTimers();
-    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+    expect(saveConfig).toHaveBeenCalledWith({ markdown: `${text} more` });
   });
 
   it("does not save when focusing a note adds the trailing paragraph", () => {
-    const { saveConfig } = setup({ text: "# Title\n" });
+    const { saveConfig } = setup({ markdown: "# Title\n" });
     act(() => {
       editor().commands.focus("end");
     });
@@ -171,12 +174,12 @@ describe("Notes", () => {
   });
 
   it("starts a new undo history when the note is replaced externally", () => {
-    const { saveConfig, update } = setup({ text: "old" });
+    const { saveConfig, update } = setup({ markdown: "old" });
     act(() => {
       editor().chain().focus("end").insertContent(" edit").run();
     });
     flushTimers();
-    update({ text: "external" });
+    update({ markdown: "external" });
     act(() => {
       editor().commands.undo();
     });
@@ -186,7 +189,7 @@ describe("Notes", () => {
   });
 
   it("copies the selection as Markdown", () => {
-    setup({ text: "# Title\n\nSome **bold** text\n\n- [x] done" });
+    setup({ markdown: "# Title\n\nSome **bold** text\n\n- [x] done" });
     const { view } = editor();
     const copy = (from: number, to: number) =>
       view.someProp("clipboardTextSerializer", (serialize) =>
@@ -200,14 +203,14 @@ describe("Notes", () => {
   });
 
   it("toggles a task's checkbox as an edit", () => {
-    const { saveConfig } = setup({ text: "- [ ] parent\n  - [x] child" });
+    const { saveConfig } = setup({ markdown: "- [ ] parent\n  - [x] child" });
     const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
     act(() => {
       fireEvent.click(boxes[1]!);
     });
     flushTimers();
     expect(saveConfig).toHaveBeenCalledWith({
-      text: "- [ ] parent\n  - [ ] child",
+      markdown: "- [ ] parent\n  - [ ] child",
     });
   });
 
@@ -218,28 +221,28 @@ describe("Notes", () => {
       fireEvent.focus(textbox());
       fireEvent.blur(textbox());
     });
-    expect(saveConfig).toHaveBeenCalledWith({ text: "draft" });
+    expect(saveConfig).toHaveBeenCalledWith({ markdown: "draft" });
   });
 
   it("flushes pending text on unmount", () => {
     const { saveConfig, unmount } = setup();
     type("draft");
     unmount();
-    expect(saveConfig).toHaveBeenCalledWith({ text: "draft" });
+    expect(saveConfig).toHaveBeenCalledWith({ markdown: "draft" });
   });
 
   it("syncs external changes without scheduling a save", () => {
-    const { saveConfig, update } = setup({ text: "old" });
-    update({ text: "# New" });
+    const { saveConfig, update } = setup({ markdown: "old" });
+    update({ markdown: "# New" });
     expect(screen.getByRole("heading", { name: "New" })).toBeInTheDocument();
     flushTimers();
     expect(saveConfig).not.toHaveBeenCalled();
   });
 
   it("cancels a stale pending save when the note is replaced externally", () => {
-    const { saveConfig, update } = setup({ text: "old" });
+    const { saveConfig, update } = setup({ markdown: "old" });
     type("draft");
-    update({ text: "external" });
+    update({ markdown: "external" });
     flushTimers();
     expect(textbox()).toHaveTextContent("external");
     expect(saveConfig).not.toHaveBeenCalled();
@@ -253,16 +256,16 @@ describe("Notes", () => {
 
     // When the user keeps typing before the saved value arrives.
     type("saved and newer");
-    update({ text: "saved" });
+    update({ markdown: "saved" });
 
     // Then the editor and pending save retain the newer text.
     expect(textbox()).toHaveTextContent("saved and newer");
     flushTimers();
-    expect(saveConfig).toHaveBeenLastCalledWith({ text: "saved and newer" });
-    update({ text: "external" });
+    expect(saveConfig).toHaveBeenLastCalledWith({ markdown: "saved and newer" });
+    update({ markdown: "external" });
     expect(textbox()).toHaveTextContent("external");
     type("another draft");
-    update({ text: "saved and newer" });
+    update({ markdown: "saved and newer" });
     expect(textbox()).toHaveTextContent("saved and newer");
   });
 
@@ -283,7 +286,7 @@ describe("Notes", () => {
     });
     document.removeEventListener("keydown", outer);
     // Then it saves and releases focus without the key reaching other handlers.
-    expect(saveConfig).toHaveBeenCalledWith({ text: "draft" });
+    expect(saveConfig).toHaveBeenCalledWith({ markdown: "draft" });
     expect(textbox()).not.toHaveFocus();
     expect(outer).not.toHaveBeenCalled();
   });
@@ -299,7 +302,7 @@ describe("Notes", () => {
 
   it("opens links only on Cmd/Ctrl+click", () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
-    setup({ text: "[docs](https://example.com/)" });
+    setup({ markdown: "[docs](https://example.com/)" });
     const link = screen.getByRole("link", { name: "docs" });
     act(() => {
       fireEvent.click(link);
@@ -347,7 +350,7 @@ describe("Notes", () => {
       // Then the command text is replaced by the block.
       expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
       flushTimers();
-      expect(saveConfig).toHaveBeenLastCalledWith({ text: "## Title" });
+      expect(saveConfig).toHaveBeenLastCalledWith({ markdown: "## Title" });
     });
 
     it("inserts a block on click", async () => {
@@ -360,7 +363,7 @@ describe("Notes", () => {
         editor().commands.insertContent("Check battery");
       });
       flushTimers();
-      expect(saveConfig).toHaveBeenLastCalledWith({ text: "- [ ] Check battery" });
+      expect(saveConfig).toHaveBeenLastCalledWith({ markdown: "- [ ] Check battery" });
     });
 
     it("inserts a table without a blank line above it", async () => {
@@ -371,7 +374,7 @@ describe("Notes", () => {
       });
       expect(textbox().querySelector("table")).toBeInTheDocument();
       flushTimers();
-      expect(saveConfig.mock.lastCall?.[0].text).toMatch(/^\|/);
+      expect(saveConfig.mock.lastCall?.[0].markdown).toMatch(/^\|/);
     });
 
     it("closes on Escape without leaving the editor", async () => {
@@ -393,7 +396,7 @@ describe("Notes", () => {
 
     it("inserts a link to the current time with its absolute time and offset", async () => {
       const { saveConfig } = setup(
-        { text: "" },
+        { markdown: "" },
         { startTime: { sec: 100, nsec: 0 }, currentTime: { sec: 112, nsec: 500_000_000 } },
       );
       await slash("time");
@@ -401,7 +404,7 @@ describe("Notes", () => {
         fireEvent.click(screen.getByRole("option", { name: "Current time" }));
       });
       flushTimers();
-      expect(saveConfig.mock.lastCall?.[0].text).toMatch(
+      expect(saveConfig.mock.lastCall?.[0].markdown).toMatch(
         /^\[0:00:12\.500\]\(#t=112\.500000000&o=12\.500000000 "clock time"\)$/,
       );
     });
@@ -414,7 +417,7 @@ describe("Notes", () => {
   });
 
   it("formats selected text from the selection toolbar", async () => {
-    const { saveConfig } = setup({ text: "make this bold" });
+    const { saveConfig } = setup({ markdown: "make this bold" });
     textbox().focus();
     act(() => {
       editor().commands.setTextSelection({ from: 11, to: 15 });
@@ -424,11 +427,11 @@ describe("Notes", () => {
       fireEvent.click(bold);
     });
     flushTimers();
-    expect(saveConfig).toHaveBeenLastCalledWith({ text: "make this **bold**" });
+    expect(saveConfig).toHaveBeenLastCalledWith({ markdown: "make this **bold**" });
   });
 
   it("adds a table row from the table menu", async () => {
-    const { saveConfig } = setup({ text: "| A | B |\n| - | - |\n| 1 | 2 |" });
+    const { saveConfig } = setup({ markdown: "| A | B |\n| - | - |\n| 1 | 2 |" });
     textbox().focus();
     act(() => {
       editor().commands.setTextSelection(4);
@@ -441,7 +444,7 @@ describe("Notes", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Insert row below" }));
     });
     flushTimers();
-    const rows = (saveConfig.mock.lastCall?.[0].text as string).split("\n");
+    const rows = (saveConfig.mock.lastCall?.[0].markdown as string).split("\n");
     expect(rows).toHaveLength(4);
   });
 });
@@ -455,7 +458,7 @@ describe("time links", () => {
   ])("seek on click to $name", ({ start, end, want }) => {
     const seekPlayback = vi.fn();
     setup(
-      { text: link },
+      { markdown: link },
       {
         seekPlayback,
         startTime: { sec: start, nsec: 0 },

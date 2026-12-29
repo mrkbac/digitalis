@@ -98,4 +98,19 @@ describe("stateReducer path", () => {
     expect(newState.latestMatchingQueriedData).toEqual(new Float32Array([2, 3]));
     expect(newState.error).toBeUndefined();
   });
+
+  it.each(["/t.items[:]{id==$id}.count * 2", "/t.counts[$i] * 2", "/t.count * $scale"])(
+    "sets pathParseError for variables inside the expression %s",
+    async (path) => {
+      const actual =
+        await vi.importActual<typeof import("@digitalis/message-path")>("@digitalis/message-path");
+      (parseMessagePath as Mock).mockImplementation(actual.parseMessagePath);
+
+      const state = stateReducer(PieChartBuilder.pieChartState(), { type: "path", path });
+
+      expect(state.pathParseError).toBe(
+        "Message paths using variables are not currently supported",
+      );
+    },
+  );
 });

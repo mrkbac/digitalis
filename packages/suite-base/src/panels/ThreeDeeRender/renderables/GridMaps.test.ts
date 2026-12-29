@@ -114,4 +114,11 @@ describe("resolveGridMapLayers", () => {
       ]),
     ).toEqual({ colorLayer: "variance", elevationLayer: undefined });
   });
+
+  it("colors a flat map by its first layer", () => {
+    expect(resolveGridMapLayers({ elevationLayer: "" }, ["height"])).toEqual({
+      colorLayer: "height",
+      elevationLayer: undefined,
+    });
+  });
 });

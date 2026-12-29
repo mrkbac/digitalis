@@ -157,7 +157,7 @@ const usePlotInteractionHandlers = ({
           ? liveTimeAgo(
               getMessagePipelineState().playerState,
               coordinator.getXValueAtPixel(pixel.x),
-              { relativeToNow: config.timestampFormat === "relativeToNow" },
+              { relativeToNow: config.xAxisDisplayMethod === "relativeToNow" },
             )
           : undefined;
       setActiveTooltip({
@@ -174,7 +174,7 @@ const usePlotInteractionHandlers = ({
     isTimeAxis,
     coordinator,
     getMessagePipelineState,
-    config.timestampFormat,
+    config.xAxisDisplayMethod,
   ]);
 
   // Extract the bounding client rect from currentTarget before calling the debounced function

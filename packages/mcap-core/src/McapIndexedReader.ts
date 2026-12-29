@@ -18,6 +18,7 @@ import type {
   MetadataIndex,
   Schema,
   Statistics,
+  TypedMcapRecord,
   TypedMcapRecords,
 } from "./types.ts";
 
@@ -733,29 +734,47 @@ export class McapIndexedReader<TReadOptions = unknown> {
   }
 
   public async *readMetadata(
-    args: { name?: string; readOptions?: TReadOptions } = {},
+    args: {
+      name?: string;
+      readOptions?: TReadOptions;
+      /** Called for a record that can't be parsed, which is then skipped. Without it, it throws. */
+      onCorrupt?: (metadataIndex: MetadataIndex, error: unknown) => void;
+    } = {},
   ): AsyncGenerator<TypedMcapRecords["Metadata"], void, void> {
-    const { name, readOptions } = args;
+    const { name, readOptions, onCorrupt } = args;
+    const size = onCorrupt ? await this.#readable.size() : undefined;
 
     for (const metadataIndex of this.metadataIndexes) {
       if (name != undefined && metadataIndex.name !== name) {
         continue;
       }
-      const metadataData = await this.#readable.read(
-        metadataIndex.offset,
-        metadataIndex.length,
-        readOptions,
-      );
-      const metadataReader = new McapByteReader(
-        new DataView(metadataData.buffer, metadataData.byteOffset, metadataData.byteLength),
-      );
-      const metadataRecord = parseRecord(metadataReader, false);
-      if (metadataRecord?.type !== "Metadata") {
-        throw this.#errorWithLibrary(
-          `Metadata data at offset ${
-            metadataIndex.offset
-          } does not point to metadata record (found ${String(metadataRecord?.type)})`,
+      const { offset, length } = metadataIndex;
+      if (onCorrupt && size != undefined && offset + length > size) {
+        onCorrupt(metadataIndex, this.#errorWithLibrary("Metadata is past the end of the file"));
+        continue;
+      }
+      const metadataData = await this.#readable.read(offset, length, readOptions);
+      let metadataRecord: TypedMcapRecord | undefined;
+      try {
+        metadataRecord = parseRecord(
+          new McapByteReader(
+            new DataView(metadataData.buffer, metadataData.byteOffset, metadataData.byteLength),
+          ),
+          false,
         );
+        if (metadataRecord?.type !== "Metadata") {
+          throw this.#errorWithLibrary(
+            `Metadata data at offset ${offset} does not point to metadata record (found ${String(
+              metadataRecord?.type,
+            )})`,
+          );
+        }
+      } catch (error) {
+        if (!onCorrupt) {
+          throw error;
+        }
+        onCorrupt(metadataIndex, error);
+        continue;
       }
       yield metadataRecord;
     }

@@ -27,6 +27,8 @@ export type ListboxAdapterChild = [
   FzfResultItem,
   AutocompleteRenderOptionState,
   AutocompleteItemRenderer | undefined,
+  /** What to draw instead of the item, if it may be wider than its text */
+  label?: React.ReactNode,
 ];
 
 /**
@@ -50,6 +52,7 @@ export function VirtualListboxAdapter(
     getScrollElement: () => scrollRef.current,
     estimateSize: () => Constants.ROW_HEIGHT,
     paddingStart: Constants.LISTBOX_PADDING,
+    paddingEnd: Constants.LISTBOX_PADDING,
     overscan: 3,
   });
 
@@ -84,14 +87,28 @@ export function VirtualListboxAdapter(
   return (
     <div ref={ref} {...rest}>
       <div style={{ visibility: "hidden", height: 0 }}>{longestChild}</div>
+      {options[0]?.[4] != undefined && (
+        <div
+          className={classes.item}
+          style={{ visibility: "hidden", height: 0, minHeight: 0, paddingBlock: 0 }}
+        >
+          {options[0][4]}
+        </div>
+      )}
       <div
         ref={scrollRef}
         className={className}
-        style={{ position: "relative", height: totalHeight, width: "100%", overflowY: "auto" }}
+        style={{
+          position: "relative",
+          height: totalHeight,
+          width: "100%",
+          padding: 0, // the virtualizer adds it
+          overflowY: "auto",
+        }}
       >
         <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
           {virtualizer.getVirtualItems().map((virtualRow) => {
-            const [optProps, item, opt, renderItem] = options[virtualRow.index]!;
+            const [optProps, item, opt, renderItem, label] = options[virtualRow.index]!;
             return (
               <div
                 key={virtualRow.key}
@@ -113,11 +130,12 @@ export function VirtualListboxAdapter(
                     opt.selected && classes.itemHighlighted,
                   )}
                 >
-                  {renderItem ? (
-                    renderItem(item.item, item.positions)
-                  ) : (
-                    <HighlightChars str={item.item} indices={item.positions} />
-                  )}
+                  {label ??
+                    (renderItem ? (
+                      renderItem(item.item, item.positions)
+                    ) : (
+                      <HighlightChars str={item.item} indices={item.positions} />
+                    ))}
                 </span>
               </div>
             );

@@ -45,7 +45,7 @@ function renderApp({ isPlaying = false, currentS = 1 } = {}) {
             initialState={{
               layout: { panels: ["Tab!t"] },
               configById: {
-                "Image!a": { lichtblickPanelTitle: "Front" },
+                "Image!a": { foxglovePanelTitle: "Front" },
                 "Tab!t": {
                   activeTabIdx: 0,
                   tabs: [
