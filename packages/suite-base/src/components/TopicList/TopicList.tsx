@@ -21,6 +21,7 @@ import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtens
 import SearchBar from "@digitalis/suite-base/components/SearchBar/SearchBar";
 import { SKELETON_ITEMS } from "@digitalis/suite-base/components/TopicList/constants";
 import { getDraggedMessagePath } from "@digitalis/suite-base/components/TopicList/getDraggedMessagePath";
+import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { MessagePathSelectionProvider } from "@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
 import {
@@ -32,6 +33,7 @@ import {
   ToggleButton,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from "@digitalis/suite-base/ui";
 import { fontSize, iconSize } from "@digitalis/theme";
 import {
@@ -110,15 +112,19 @@ export function TopicList(): React.JSX.Element {
   const soleSelectedTopic =
     soleSelectedItem?.type === "topic" ? soleSelectedItem.item.item.name : undefined;
 
-  // The virtualizer re-reads row heights only when the keys change, so they include the row type
+  const isTouch = useMediaQuery("(pointer: coarse)");
+  const { width: listWidth = 0, ref: listRef } = useElementSize<HTMLDivElement>();
+  const isOneLine = !isTouch && listWidth >= ONE_LINE_MIN_WIDTH;
+  // The virtualizer re-reads row heights only when the keys change, so they include the height
   const getItemKey = useCallback(
-    (index: number) => `${index}:${treeItems[index]?.type}`,
-    [treeItems],
+    (index: number) =>
+      `${index}:${treeItems[index]?.type}:${rowHeight(treeItems[index], isTouch, isOneLine)}`,
+    [treeItems, isTouch, isOneLine],
   );
   const virtualizer = useVirtualizer({
     count: treeItems.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (treeItems[index]?.type === "topic" ? 50 : 28),
+    estimateSize: (index) => rowHeight(treeItems[index], isTouch, isOneLine),
     getItemKey,
     overscan: 10,
   });
@@ -224,6 +230,8 @@ export function TopicList(): React.JSX.Element {
               topicResult={treeItem.item}
               label={treeItem.label}
               selected={selected}
+              isOneLine={isOneLine}
+              isOnlySelected={selected && selectedIndexes.size === 1}
               onClick={onClick}
               onDoubleClick={handleDoubleClick}
               onContextMenu={(event) => {
@@ -264,6 +272,7 @@ export function TopicList(): React.JSX.Element {
       handleContextMenu,
       handleDoubleClick,
       handleOpenInPanelClick,
+      isOneLine,
       onSelect,
       selectedIndexes,
       toggleNamespace,
@@ -315,7 +324,7 @@ export function TopicList(): React.JSX.Element {
 
   return (
     <MessagePathSelectionProvider getSelectedItems={getSelectedItemsAsDraggedMessagePaths}>
-      <div className={classes.root} onPointerEnter={prefetchOpenInSchemas}>
+      <div ref={listRef} className={classes.root} onPointerEnter={prefetchOpenInSchemas}>
         <div className={classes.searchRow}>
           <SearchBar
             id="topic-filter"
@@ -403,6 +412,20 @@ export function TopicList(): React.JSX.Element {
       )}
     </MessagePathSelectionProvider>
   );
+}
+
+/** From this width on, a topic's name, schema and numbers fit side by side. */
+const ONE_LINE_MIN_WIDTH = 520;
+
+function rowHeight(row: TopicListRow | undefined, isTouch: boolean, isOneLine: boolean): number {
+  if (row?.type !== "topic" || isOneLine) {
+    return isTouch ? 28 : 24;
+  }
+  // The original name of an aliased topic is a third line
+  if (row.item.item.aliasedFromName != undefined) {
+    return 52;
+  }
+  return isTouch ? 44 : 36;
 }
 
 function indentPx(depth: number): number {

@@ -49,6 +49,23 @@
   }
 }
 
+.names {
+  flex: auto;
+  min-width: 0;
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  .oneLine & {
+    display: grid;
+    /* Not a share of the row, so that the schemas of indented rows line up too */
+    grid-template-columns: minmax(0, 1fr) min(34cqi, 220px);
+    gap: 12px;
+    align-items: baseline;
+  }
+}
+
 .end {
   flex: none;
   position: relative;
@@ -72,12 +89,12 @@
   @media (hover: hover) {
     position: absolute;
     /* On the schema name's line */
-    bottom: 6px;
+    bottom: 0;
     right: 100%;
     padding-inline: 4px;
     background-color: var(--row-background);
 
-    .row:not(:hover, :focus-within, .selected) & {
+    .row:not(:hover, :focus-within) &:not(:has(.steps)) {
       opacity: 0;
       pointer-events: none;
     }
@@ -180,6 +197,11 @@
   color: var(--primary);
   display: block;
   text-align: start;
+
+  .oneLine & {
+    display: inline;
+    margin-left: 8px;
+  }
 }
 
 .navIconButton {

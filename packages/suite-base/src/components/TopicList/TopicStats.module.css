@@ -10,6 +10,15 @@
   }
 }
 
+.oneLine {
+  display: flex;
+  gap: 8px;
+
+  .stat {
+    min-width: 64px;
+  }
+}
+
 .stat {
   white-space: nowrap;
   text-align: end;

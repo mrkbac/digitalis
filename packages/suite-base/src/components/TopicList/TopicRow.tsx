@@ -15,7 +15,6 @@ import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars"
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
@@ -42,6 +41,8 @@ export function TopicRow({
   label,
   style,
   selected,
+  isOnlySelected,
+  isOneLine = false,
   onClick,
   onDoubleClick,
   onContextMenu,
@@ -54,6 +55,10 @@ export function TopicRow({
   label?: string;
   style: React.CSSProperties;
   selected: boolean;
+  /** Shows the buttons that step through the topic's messages. */
+  isOnlySelected: boolean;
+  /** Puts the name, schema and numbers side by side. */
+  isOneLine?: boolean;
   onClick: React.MouseEventHandler<HTMLDivElement>;
   onDoubleClick?: React.MouseEventHandler<HTMLDivElement>;
   onContextMenu: React.MouseEventHandler<HTMLDivElement>;
@@ -141,7 +146,12 @@ export function TopicRow({
   return (
     <div
       ref={dragRef}
-      className={cx(classes.row, isDragging && classes.isDragging, selected && classes.selected)}
+      className={cx(
+        classes.row,
+        isDragging && classes.isDragging,
+        selected && classes.selected,
+        isOneLine && classes.oneLine,
+      )}
       style={style}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
@@ -151,8 +161,7 @@ export function TopicRow({
       {draggedItemCount > 1 && (
         <Badge color="primary" className={classes.countBadge} badgeContent={draggedItemCount} />
       )}
-      {/* Extra Stack wrapper to enable growing without the  */}
-      <Stack flex="auto" alignItems="flex-start" overflow="clip" zeroMinWidth>
+      <div className={classes.names}>
         <Typography variant="body2" noWrap className={classes.textContent}>
           <TopicName
             name={label ?? topic.name}
@@ -196,10 +205,10 @@ export function TopicRow({
             </Typography>
           )}
         </div>
-      </Stack>
+      </div>
       <div className={classes.end}>
         <div className={classes.actions}>
-          {selected && (
+          {isOnlySelected && (
             <div className={classes.steps}>
               <Tooltip
                 title={
@@ -263,7 +272,7 @@ export function TopicRow({
             <DragIcon style={{ fontSize: iconSize.base }} />
           </div>
         </div>
-        <TopicStats topicName={topic.name} />
+        <TopicStats topicName={topic.name} isOneLine={isOneLine} />
       </div>
     </div>
   );

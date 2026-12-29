@@ -150,3 +150,24 @@ test(
     await expect(page.getByTestId("PlaybackTime-elapsed")).toContainText("0:00:01 /");
   },
 );
+
+test("topics take one line each in a wide sidebar", { tag: "@smoke" }, async ({ page }) => {
+  // Given a list of topics in a sidebar of the usual width
+  await page.goto("/");
+  await page.locator("[data-puppeteer-file-upload]").setInputFiles({
+    name: "rows.mcap",
+    mimeType: "application/octet-stream",
+    buffer: await createRecording(),
+  });
+  const sidebar = page.getByTestId("sidebar-left");
+  await sidebar.getByRole("tab", { name: "Topics", exact: true }).click();
+  const rows = sidebar.getByTestId("topic-row");
+  await expect(rows).toHaveCount(TOPICS.length);
+  const heights = async () =>
+    await rows.evaluateAll((elements) => elements.map((row) => row.getBoundingClientRect().height));
+  await expect.poll(heights).toEqual([36, 36, 36]);
+
+  // When the sidebar gets wide, as it is a share of the window, Then the rows get lower
+  await page.setViewportSize({ width: 2400, height: 800 });
+  await expect.poll(heights).toEqual([24, 24, 24]);
+});
