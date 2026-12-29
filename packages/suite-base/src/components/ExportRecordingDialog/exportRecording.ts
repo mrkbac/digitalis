@@ -62,7 +62,8 @@ export type TopicRow = {
   topic: string;
   channelIds: number[];
   schemaName: string;
-  messageCount: number;
+  /** Undefined if the file doesn't say: its statistics are optional, and so are their counts */
+  messageCount: number | undefined;
 };
 
 export type TopicEdit = {
@@ -73,16 +74,23 @@ export type TopicEdit = {
 
 /** One row per topic, with message counts summed over all channels of that topic. */
 export function getTopicRows(reader: McapIndexedReader): TopicRow[] {
+  const { statistics } = reader;
+  const counts =
+    statistics && (statistics.channelMessageCounts.size > 0 || statistics.messageCount === 0n)
+      ? statistics.channelMessageCounts
+      : undefined;
   const rows = new Map<string, TopicRow>();
   for (const channel of reader.channelsById.values()) {
     const row = rows.get(channel.topic) ?? {
       topic: channel.topic,
       channelIds: [],
       schemaName: reader.schemasById.get(channel.schemaId)?.name ?? "",
-      messageCount: 0,
+      messageCount: counts && 0,
     };
     row.channelIds.push(channel.id);
-    row.messageCount += Number(reader.statistics?.channelMessageCounts.get(channel.id) ?? 0n);
+    if (row.messageCount != undefined) {
+      row.messageCount += Number(counts?.get(channel.id) ?? 0n);
+    }
     rows.set(channel.topic, row);
   }
   return [...rows.values()].sort((a, b) => a.topic.localeCompare(b.topic));

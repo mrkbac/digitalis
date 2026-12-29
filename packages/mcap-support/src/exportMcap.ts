@@ -275,6 +275,26 @@ function chunkRuns(chunks: readonly McapTypes.ChunkIndex[]): [bigint, bigint][] 
 }
 
 /**
+ * Log times of the first and last message: from the statistics record, which is optional, or else
+ * from the chunk indexes. Undefined if there is neither.
+ */
+export function getMessageTimeRange(
+  reader: McapIndexedReader,
+): { start: bigint; end: bigint } | undefined {
+  if (reader.statistics) {
+    return { start: reader.statistics.messageStartTime, end: reader.statistics.messageEndTime };
+  }
+  let range: { start: bigint; end: bigint } | undefined;
+  for (const { messageStartTime, messageEndTime } of reader.chunkIndexes) {
+    range = {
+      start: range && range.start < messageStartTime ? range.start : messageStartTime,
+      end: range && range.end > messageEndTime ? range.end : messageEndTime,
+    };
+  }
+  return range;
+}
+
+/**
  * Writes a new MCAP file containing the messages of `reader` within a time range, keeping only
  * selected topics, optionally renaming them and decimating them.
  *
@@ -297,9 +317,9 @@ export async function exportMcap(
   const outputChunkCompression = outputCompression === "zstd" ? "zstd" : "";
   const startTime = options.startTime ?? 0n;
   const endTime = options.endTime ?? MAX_TIME;
+  const messageRange = getMessageTimeRange(reader);
   const isFullRange =
-    startTime <= (reader.statistics?.messageStartTime ?? 0n) &&
-    endTime >= (reader.statistics?.messageEndTime ?? MAX_TIME);
+    messageRange == undefined || (startTime <= messageRange.start && endTime >= messageRange.end);
 
   let processChunk = options.processChunk;
   if (!processChunk) {

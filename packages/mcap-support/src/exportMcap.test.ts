@@ -20,6 +20,7 @@ import {
   countCarriedMessages,
   countTimesInRange,
   exportMcap,
+  getMessageTimeRange,
   loadRewriteChunkDeps,
   readMessageTimes,
   rewriteChunk,
@@ -31,12 +32,14 @@ type Input = { reader: McapIndexedReader; buffer: TempBuffer };
 async function makeInput({
   chunkSize,
   useMessageIndex = true,
+  useStatistics = true,
 }: {
   chunkSize?: number;
   useMessageIndex?: boolean;
+  useStatistics?: boolean;
 } = {}): Promise<Input> {
   const buffer = new TempBuffer();
-  const writer = new McapWriter({ writable: buffer, chunkSize, useMessageIndex });
+  const writer = new McapWriter({ writable: buffer, chunkSize, useMessageIndex, useStatistics });
   await writer.start({ profile: "ros2", library: "test" });
   const schemaId = await writer.registerSchema({
     name: "std_msgs/String",
@@ -323,6 +326,26 @@ describe("exportMcap", () => {
     const { times } = await runExport(input, { topics: new Map([["/b", { everyNth: 2 }]]) });
     expect(times("/b")).toEqual([0, 2, 4, 6, 8]);
   });
+
+  it.each([true, false])(
+    "finds the message time range and keeps attachments outside it (statistics: %s)",
+    async (useStatistics) => {
+      const input = await makeInput({ chunkSize: 100, useStatistics });
+      expect(input.reader.statistics != undefined).toBe(useStatistics);
+
+      const range = getMessageTimeRange(input.reader);
+      const { reader, result } = await runExport(input, {
+        topics: new Map([["/a", {}]]),
+        startTime: range?.start,
+        endTime: range?.end,
+        includeAttachments: true,
+      });
+
+      expect(range).toEqual({ start: 0n, end: 9n });
+      expect(result.messageCount).toBe(10);
+      expect(reader.attachmentIndexes.map((a) => a.name)).toEqual(["calib.yaml"]);
+    },
+  );
 
   it("keeps attachments outside the message range on a full-range export", async () => {
     const input = await makeInput();

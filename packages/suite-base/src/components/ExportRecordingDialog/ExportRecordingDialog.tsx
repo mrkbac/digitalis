@@ -22,6 +22,7 @@ import {
   countCarriedMessages,
   countTimesInRange,
   exportMcap,
+  getMessageTimeRange,
   loadDecompressHandlers,
   readMessageTimes,
 } from "@digitalis/mcap-support";
@@ -181,8 +182,10 @@ function ExportForm({
   const { t } = useTranslation("exportRecording");
   const currentTime = useMessagePipeline(selectCurrentTime);
 
-  const recordingStart = reader.statistics?.messageStartTime ?? 0n;
-  const recordingEnd = reader.statistics?.messageEndTime ?? recordingStart;
+  const { start: recordingStart, end: recordingEnd } = useMemo(
+    () => getMessageTimeRange(reader) ?? { start: 0n, end: 0n },
+    [reader],
+  );
   const rows = useMemo(() => getTopicRows(reader), [reader]);
 
   // The range is shared with the timeline's trim handles of this workspace.
@@ -251,47 +254,38 @@ function ExportForm({
   const messageTimes = messageTimesState.value;
   const exactCounts = messageTimes != undefined;
   const rangeShare = Number(endNs - startNs) / Math.max(1, Number(recordingEnd - recordingStart));
-  const inRangeCounts = useMemo(
-    () =>
-      new Map(
-        rows.map((row) => [
-          row.topic,
-          messageTimes
-            ? row.channelIds.reduce((sum, id) => {
-                const times = messageTimes.get(id);
-                return sum + (times ? countTimesInRange(times, startNs, endNs) : 0);
-              }, 0)
-            : Math.round(row.messageCount * rangeShare),
-        ]),
-      ),
-    [rows, messageTimes, startNs, endNs, rangeShare],
-  );
-  // Earlier static transforms the export carries to the start. Only known with exact counts.
-  const carriedCounts = useMemo(
-    () =>
-      new Map(
-        rows.map((row) => [
-          row.topic,
-          messageTimes
-            ? countCarriedMessages(
-                row.topic,
-                row.channelIds.flatMap((id) => messageTimes.get(id) ?? []),
-                startNs,
-                endNs,
-              )
-            : 0,
-        ]),
-      ),
-    [rows, messageTimes, startNs, endNs],
-  );
+  // Counts are missing for a topic if neither the file's statistics nor its indexes tell them
+  const counts = useMemo(() => {
+    const byTopic = new Map<string, { total: number; inRange: number; carried: number }>();
+    for (const row of rows) {
+      if (messageTimes) {
+        const times = row.channelIds.flatMap((id) => messageTimes.get(id) ?? []);
+        byTopic.set(row.topic, {
+          total: times.reduce((sum, { length }) => sum + length, 0),
+          inRange: times.reduce(
+            (sum, channelTimes) => sum + countTimesInRange(channelTimes, startNs, endNs),
+            0,
+          ),
+          // Earlier static transforms the export carries to the start
+          carried: countCarriedMessages(row.topic, times, startNs, endNs),
+        });
+      } else if (row.messageCount != undefined) {
+        byTopic.set(row.topic, {
+          total: row.messageCount,
+          inRange: Math.round(row.messageCount * rangeShare),
+          carried: 0,
+        });
+      }
+    }
+    return byTopic;
+  }, [rows, messageTimes, startNs, endNs, rangeShare]);
   const exportedCount = (topic: string) => {
     const edit = edits.get(topic)!;
-    return edit.keep
-      ? Math.ceil(inRangeCounts.get(topic)! / edit.everyNth) + carriedCounts.get(topic)!
-      : 0;
+    const count = counts.get(topic);
+    return edit.keep && count ? Math.ceil(count.inRange / edit.everyNth) + count.carried : 0;
   };
   const totalExported = rows.reduce((sum, row) => sum + exportedCount(row.topic), 0);
-  const totalMessages = rows.reduce((sum, row) => sum + row.messageCount, 0);
+  const totalMessages = [...counts.values()].reduce((sum, { total }) => sum + total, 0);
 
   const topics = useMemo(() => toExportTopics(edits), [edits]);
   const duplicates = useMemo(() => findDuplicateOutputTopics(topics), [topics]);
@@ -459,18 +453,18 @@ function ExportForm({
             </Button>
             <Typography variant="body2" noWrap color="textSecondary">
               {t("topicsSelected", { selected: topics.size, total: rows.length })}
-              {" · "}
-              {t(
-                exactCounts
-                  ? "messagesSummary"
-                  : messageTimesState.loading
-                    ? "messagesSummaryCounting"
-                    : "messagesSummaryApprox",
-                {
-                  exported: totalExported.toLocaleString(),
-                  total: totalMessages.toLocaleString(),
-                },
-              )}
+              {counts.size > 0 &&
+                ` · ${t(
+                  exactCounts
+                    ? "messagesSummary"
+                    : messageTimesState.loading
+                      ? "messagesSummaryCounting"
+                      : "messagesSummaryApprox",
+                  {
+                    exported: totalExported.toLocaleString(),
+                    total: totalMessages.toLocaleString(),
+                  },
+                )}`}
             </Typography>
           </Stack>
 
@@ -490,13 +484,15 @@ function ExportForm({
                 {visibleRows.map((row) => {
                   const edit = edits.get(row.topic)!;
                   const output = edit.rename.trim() || row.topic;
-                  const inRange = inRangeCounts.get(row.topic)!;
+                  const count = counts.get(row.topic);
                   const exported = exportedCount(row.topic);
                   return (
                     <TableRow
                       key={row.topic}
                       hover
-                      className={exported === 0 ? classes.inactive : undefined}
+                      className={
+                        !edit.keep || (count && exported === 0) ? classes.inactive : undefined
+                      }
                     >
                       <TableCell padding="checkbox">
                         <Checkbox
@@ -514,13 +510,15 @@ function ExportForm({
                       </TableCell>
                       <TableCell className={classes.wrap}>{row.schemaName}</TableCell>
                       <TableCell align="right" className={classes.count}>
-                        {edit.keep && exported === 0 ? (
+                        {count == undefined ? (
+                          "?"
+                        ) : edit.keep && exported === 0 ? (
                           t("noneInRange")
                         ) : (
                           <Tooltip
                             title={t("countTooltip", {
-                              inRange: inRange.toLocaleString(),
-                              total: row.messageCount.toLocaleString(),
+                              inRange: count.inRange.toLocaleString(),
+                              total: count.total.toLocaleString(),
                             })}
                           >
                             <span>
@@ -528,7 +526,7 @@ function ExportForm({
                               {exported.toLocaleString()}
                               <span className={classes.countTotal}>
                                 {" / "}
-                                {row.messageCount.toLocaleString()}
+                                {count.total.toLocaleString()}
                               </span>
                             </span>
                           </Tooltip>
