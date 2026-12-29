@@ -252,6 +252,120 @@ describe("TimestampDatasetsBuilderImpl", () => {
       expect(ys.slice(1).some(Number.isNaN)).toBe(true);
     });
 
+    describe("statistics", () => {
+      // A mostly flat signal with rare spikes, which thinning prefers, and some gaps
+      const signal = (x: number) =>
+        x % 97 === 5 ? NaN : x % 61 === 0 ? 50 : 10 + Math.sin(x) + ((x * 7919) % 13) / 13;
+      const all = { min: -Infinity, max: Infinity };
+      const count = 20_000;
+
+      /** The same live data with and without thinning */
+      const buildPair = (config: SeriesItem) =>
+        [500, Infinity].map((budget) => {
+          const builder = new TimestampDatasetsBuilderImpl(budget);
+          builder.applyAction({ type: "update-series-config", seriesItems: [config] });
+          for (let i = 0; i < count; i += 100) {
+            builder.applyAction({
+              type: "append-current",
+              series: key,
+              items: items(range(i, i + 100), signal),
+            });
+          }
+          return builder;
+        }) as [TimestampDatasetsBuilderImpl, TimestampDatasetsBuilderImpl];
+
+      const expectSameStats = (
+        thinned: TimestampDatasetsBuilderImpl,
+        full: TimestampDatasetsBuilderImpl,
+      ) => {
+        const actual = thinned.getRangeStats(all)[0]!;
+        const expected = full.getRangeStats(all)[0]!;
+        expect(actual.count).toBe(expected.count);
+        for (const stat of ["min", "max", "mean", "rms", "std"] as const) {
+          expect(actual[stat]).toBeCloseTo(expected[stat], 8);
+        }
+      };
+
+      it.each([
+        ["values", {}],
+        ["differences", { path: "/topic.value.@delta" }],
+        ["smoothed values", { smoothing: 5 }],
+      ])("measures %s over every sample, not the thinned ones", (_name, overrides) => {
+        const [thinned, full] = buildPair(seriesItem("0", overrides));
+
+        expect(thinned.getCsvData()[0]!.data.length).toBeLessThanOrEqual(500);
+        expectSameStats(thinned, full);
+      });
+
+      it("counts what it can tell apart in a part of the time range", () => {
+        const [thinned, full] = buildPair(seriesItem("0"));
+        for (const builder of [thinned, full]) {
+          builder.applyAction({ type: "shift-x", delta: 1000 });
+        }
+
+        const part = { min: 4000, max: 14_000 };
+        const actual = thinned.getRangeStats(part)[0]!;
+        const expected = full.getRangeStats(part)[0]!;
+        expect(Math.abs(actual.count - expected.count)).toBeLessThan(200);
+        expect(actual.mean).toBeCloseTo(expected.mean, 1);
+      });
+
+      it("still measures every sample after smoothing was on for a while", () => {
+        const config = seriesItem("0");
+        const [thinned, full] = buildPair(config);
+
+        for (const smoothing of [5, undefined]) {
+          thinned.applyAction({
+            type: "update-series-config",
+            seriesItems: [{ ...config, smoothing }],
+          });
+          thinned.getRangeStats(all);
+        }
+
+        expectSameStats(thinned, full);
+      });
+
+      it("starts over when current data is reset", () => {
+        const [thinned] = buildPair(seriesItem("0"));
+
+        thinned.applyAction({ type: "reset-current", series: key });
+        thinned.applyAction({ type: "append-current", series: key, items: items([1, 2, 3]) });
+
+        expect(thinned.getRangeStats(all)[0]).toMatchObject({ count: 3, min: 1, max: 3, mean: 2 });
+      });
+
+      it("counts every sample in a histogram, at the right values", () => {
+        const [thinned, full] = buildPair(seriesItem("0"));
+        const analysis = { mode: "histogram", bins: 4 } as const;
+        const bins = [thinned, full].map((builder) =>
+          builder
+            .getViewportDatasets({ ...viewport, analysis })
+            .datasetsByConfigIndex[0]!.data.filter((_, i) => i % 2 === 1)
+            .slice(0, 4)
+            .map(({ y }) => y),
+        );
+
+        const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
+        expect(sum(bins[0]!)).toBe(sum(bins[1]!));
+        // 1 in 61 samples is a spike. Thinned rows alone would make it most of them.
+        expect(bins[0]![3]! / count).toBeCloseTo(1 / 61, 1);
+        expect(bins[0]![3]! / count).toBeLessThan(0.04);
+      });
+
+      it("flags the spectrum of thinned samples", () => {
+        const [thinned, full] = buildPair(seriesItem("0"));
+        const analysis = { mode: "fft" } as const;
+
+        expect(thinned.getViewportDatasets({ ...viewport, analysis }).approximateSeries).toEqual([
+          0,
+        ]);
+        expect(
+          full.getViewportDatasets({ ...viewport, analysis }).approximateSeries,
+        ).toBeUndefined();
+        expect(thinned.getViewportDatasets(viewport).approximateSeries).toBeUndefined();
+      });
+    });
+
     it("starts unthinned again after current data is reset", () => {
       const builder = new TimestampDatasetsBuilderImpl(100);
       builder.applyAction({ type: "update-series-config", seriesItems: [seriesItem("0")] });

@@ -319,8 +319,8 @@ export class CustomDatasetsBuilderImpl {
         continue;
       }
       this.#pair(series);
-      const { x, y, length } = series.points;
-      const stat = computeSeriesStats(series.config.configIndex, x, y, 0, length, xRange);
+      const { x, y, length, groups } = series.points;
+      const stat = computeSeriesStats(series.config.configIndex, x, y, 0, length, xRange, groups);
       if (stat) {
         stats.push(stat);
       }
@@ -430,7 +430,10 @@ export class CustomDatasetsBuilderImpl {
           mismatchRows.push(i);
         }
       }
-      points.x[i] = x;
+      if (!Object.is(points.x[i], x)) {
+        points.x[i] = x;
+        points.groups.setX(i, x);
+      }
       settled &&= xLength > 0 && points.compareReceive(i, xPoints, xLength - 1) <= 0;
       if (settled) {
         series.pairedUpTo = i + 1;

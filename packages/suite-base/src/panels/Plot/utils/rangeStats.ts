@@ -5,6 +5,7 @@ import { Immutable } from "@digitalis/suite";
 import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 
 import type { CsvDataset } from "../builders/IDatasetsBuilder";
+import { SampleGroups } from "./sampleGroups";
 
 export type RangeStat = {
   configIndex: number;
@@ -15,6 +16,8 @@ export type RangeStat = {
   rms: number;
   std: number;
 };
+
+const NO_GROUPS = new SampleGroups();
 
 /** Statistics of each series' samples with min <= x <= max. Series without samples are left out. */
 export function computeRangeStats(
@@ -30,7 +33,7 @@ export function computeRangeStats(
 
 /**
  * Statistics of the finite values in rows [start, end) with min <= x <= max. Undefined when there
- * are none.
+ * are none. A row counts as all samples in its group, at their mean x.
  */
 export function computeSeriesStats(
   configIndex: number,
@@ -39,6 +42,7 @@ export function computeSeriesStats(
   start: number,
   end: number,
   { min, max }: Immutable<Bounds1D>,
+  groups: SampleGroups = NO_GROUPS,
 ): RangeStat | undefined {
   let count = 0;
   let sum = 0;
@@ -50,19 +54,19 @@ export function computeSeriesStats(
   let runningMean = 0;
   let squaredDeviations = 0;
   for (let i = start; i < end; i++) {
-    const x = xs[i]!;
-    const y = ys[i]!;
-    if (!(x >= min && x <= max) || !Number.isFinite(y)) {
+    const group = groups.get(i, xs[i]!, ys[i]!);
+    const { count: n, meanX, mean } = group;
+    if (n === 0 || !(meanX >= min && meanX <= max)) {
       continue;
     }
-    count += 1;
-    sum += y;
-    sumSquares += y * y;
-    lo = y < lo ? y : lo;
-    hi = y > hi ? y : hi;
-    const delta = y - runningMean;
-    runningMean += delta / count;
-    squaredDeviations += delta * (y - runningMean);
+    count += n;
+    sum += mean * n;
+    sumSquares += group.squaredDeviations + mean * mean * n;
+    lo = group.min < lo ? group.min : lo;
+    hi = group.max > hi ? group.max : hi;
+    const delta = mean - runningMean;
+    runningMean += (delta * n) / count;
+    squaredDeviations += group.squaredDeviations + delta * (mean - runningMean) * n;
   }
   if (count === 0) {
     return undefined;
