@@ -24,6 +24,7 @@ import {
   MessageIteratorArgs,
   TopicWithDecodingInfo,
 } from "../IIterableSource";
+import type { RemoteFile } from "./RemoteFile";
 import { SqliteRosDb3 } from "./SqliteRosDb3";
 
 /** Rows of any topic a backfill page scans: bounds the synchronous SQLite work between yields */
@@ -49,7 +50,7 @@ type BagFile = {
 };
 
 export class RosDb3IterableSource implements ISerializedIterableSource {
-  #files: File[];
+  #files: (File | RemoteFile)[];
   #bag?: Rosbag2;
   /** Each file with its message count per topic */
   #dbs: BagFile[] = [];
@@ -59,7 +60,7 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
 
   public readonly sourceType = "serialized";
 
-  public constructor(files: File[]) {
+  public constructor(files: (File | RemoteFile)[]) {
     this.#files = files;
   }
 

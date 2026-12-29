@@ -6,6 +6,7 @@ import { BasicBuilder } from "@lichtblick/test-builders";
 
 import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
 
+import { RemoteFile } from "./RemoteFile";
 import { RosDb3IterableSource } from "./RosDb3IterableSource";
 import { initialize } from "./RosDb3IterableSourceWorker.worker";
 
@@ -25,12 +26,12 @@ describe("initialize", () => {
     vi.clearAllMocks();
   });
 
-  it("should initialize with multiple files", () => {
+  it("should initialize with multiple files", async () => {
     const filename1 = `${BasicBuilder.string()}.bag`;
     const filename2 = `${BasicBuilder.string()}.bag`;
     const files = [new File(["data"], filename1), new File(["data"], filename2)];
 
-    const result = initialize({ files });
+    const result = await initialize({ files });
 
     expect(RosDb3IterableSource).toHaveBeenCalledWith(files);
     expect(WorkerIterableSourceWorker).toHaveBeenCalled();
@@ -38,11 +39,11 @@ describe("initialize", () => {
     expect(result).toBeInstanceOf(WorkerIterableSourceWorker);
   });
 
-  it("should initialize with a single file", () => {
+  it("should initialize with a single file", async () => {
     const filename = `${BasicBuilder.string()}.bag`;
     const file = new File(["data"], filename);
 
-    const result = initialize({ file });
+    const result = await initialize({ file });
 
     expect(RosDb3IterableSource).toHaveBeenCalledWith([file]);
     expect(WorkerIterableSourceWorker).toHaveBeenCalled();
@@ -50,11 +51,17 @@ describe("initialize", () => {
     expect(result).toBeInstanceOf(WorkerIterableSourceWorker);
   });
 
-  it("should throw with initialized with a url", () => {
-    const url = `http://${BasicBuilder.string()}.com/${BasicBuilder.string()}.bag`;
+  it("should open remote files", async () => {
+    const files = [{ size: 1 }, { size: 2 }] as RemoteFile[];
+    vi.spyOn(RemoteFile, "open").mockImplementation(async (url) => files[Number(url)]!);
 
-    expect(() => {
-      initialize({ url });
-    }).toThrow("files required");
+    await initialize({ urls: ["0", "1"], credentials: "include" });
+
+    expect(RemoteFile.open).toHaveBeenCalledWith("0", "include");
+    expect(RosDb3IterableSource).toHaveBeenCalledWith(files);
+  });
+
+  it("should throw without files", async () => {
+    await expect(initialize({})).rejects.toThrow("files or urls required");
   });
 });

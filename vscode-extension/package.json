@@ -73,7 +73,8 @@
           "ROS bag"
         ],
         "extensions": [
-          ".bag"
+          ".bag",
+          ".db3"
         ],
         "icon": {
           "light": "./app/trace-icon-192.png",
@@ -91,9 +92,22 @@
           },
           {
             "filenamePattern": "*.bag"
+          },
+          {
+            "filenamePattern": "*.db3"
           }
         ],
         "priority": "default"
+      },
+      {
+        "viewType": "digitalis.table",
+        "displayName": "Digitalis",
+        "selector": [
+          {
+            "filenamePattern": "*.{csv,tsv}"
+          }
+        ],
+        "priority": "option"
       }
     ],
     "commands": [
@@ -132,6 +146,11 @@
         "category": "Digitalis"
       },
       {
+        "command": "digitalis.openTable",
+        "title": "Open with Digitalis",
+        "category": "Digitalis"
+      },
+      {
         "command": "digitalis.openTogether",
         "title": "Open Together",
         "category": "Digitalis"
@@ -151,8 +170,13 @@
     "menus": {
       "explorer/context": [
         {
+          "command": "digitalis.openTable",
+          "when": "resourceExtname =~ /^\\.(csv|tsv)$/i && !listMultiSelection",
+          "group": "navigation@90"
+        },
+        {
           "command": "digitalis.openTogether",
-          "when": "listMultiSelection && resourceExtname =~ /^\\.mcap$/i",
+          "when": "listMultiSelection && resourceExtname =~ /^\\.(mcap|db3)$/i",
           "group": "navigation@90"
         },
         {
@@ -162,14 +186,14 @@
         },
         {
           "command": "digitalis.openInBrowser",
-          "when": "resourceExtname =~ /^\\.(mcap|bag)$/i && !listMultiSelection",
+          "when": "resourceExtname =~ /^\\.(mcap|bag|db3)$/i && !listMultiSelection",
           "group": "navigation@92"
         }
       ],
       "editor/title": [
         {
           "command": "digitalis.openInBrowser",
-          "when": "activeCustomEditorId == digitalis.recording",
+          "when": "activeCustomEditorId =~ /^digitalis/",
           "group": "navigation"
         }
       ],
@@ -207,7 +231,11 @@
         },
         {
           "command": "digitalis.openInBrowser",
-          "when": "activeCustomEditorId == digitalis.recording"
+          "when": "activeCustomEditorId =~ /^digitalis/"
+        },
+        {
+          "command": "digitalis.openTable",
+          "when": "false"
         }
       ]
     },
@@ -278,7 +306,7 @@
           {
             "id": "recording",
             "title": "Open a recording",
-            "description": "Click an .mcap or .bag file in the file list. No recording at hand? Try a drive with camera, lidar and GPS.\n[Open Sample Recording](command:digitalis.openSample)",
+            "description": "Click an .mcap, .bag or .db3 file in the file list. No recording at hand? Try a drive with camera, lidar and GPS.\n[Open Sample Recording](command:digitalis.openSample)",
             "media": {
               "image": "app/trace-icon-192.png",
               "altText": "Digitalis"

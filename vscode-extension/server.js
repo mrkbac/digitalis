@@ -106,8 +106,9 @@ class Server {
 
   /** Makes a file, or a recording on a website, readable until `remove`. Returns its path here. */
   add(file) {
-    // The app tells the file type from the ending
-    const route = `/recordings/${randomBytes(24).toString("hex")}${path.extname(file)}`;
+    // The app tells the file type from the ending, and names the topic of a table like the file
+    const name = encodeURIComponent(path.basename(file));
+    const route = `/recordings/${randomBytes(24).toString("hex")}/${name}`;
     this.#recordings.set(route, { file });
     return route;
   }
