@@ -11,22 +11,31 @@ import { writeLastFile } from "./lastFileSource";
 const LAUNCH_ACTIONS = ["connect", "file", "last", "shared"] as const;
 export type LaunchAction = (typeof LAUNCH_ACTIONS)[number];
 
-/** The files shared to the app last. */
-export async function readSharedFiles(): Promise<FileSystemFileHandle[]> {
+/** The files of one share. Fails if there are none, e.g. because they couldn't be stored. */
+export async function readSharedFiles(
+  shareId: string | undefined,
+): Promise<FileSystemFileHandle[]> {
+  if (shareId == undefined) {
+    throw new Error("The shared files weren't stored");
+  }
   const root = await navigator.storage.getDirectory();
   // same name in public/sw-share-target.js
-  const folder = await root.getDirectoryHandle("shared-files");
+  const shares = await root.getDirectoryHandle("shared-files");
+  const folder = await shares.getDirectoryHandle(shareId);
   const handles: FileSystemFileHandle[] = [];
   for await (const handle of folder.values()) {
     if (handle.kind === "file") {
       handles.push(handle);
     }
   }
+  if (handles.length === 0) {
+    throw new Error("No files were shared");
+  }
   return handles;
 }
 
 /** The launch action that waits for the workspace to run it. */
-export const useLaunchAction = create<{ action?: LaunchAction }>(() => ({}));
+export const useLaunchAction = create<{ action?: LaunchAction; shareId?: string }>(() => ({}));
 
 /** The action in a launch URL's `open` parameter. */
 export function launchActionFromUrl(url: URL): LaunchAction | undefined {
@@ -42,9 +51,11 @@ export function takeStartAction(): void {
   const url = new URL(window.location.href);
   const action = launchActionFromUrl(url);
   if (action != undefined) {
+    const shareId = url.searchParams.get("share") ?? undefined;
     url.searchParams.delete("open");
+    url.searchParams.delete("share");
     window.history.replaceState(window.history.state, "", url.href);
     writeLastFile(undefined);
-    useLaunchAction.setState({ action });
+    useLaunchAction.setState({ action, shareId });
   }
 }

@@ -95,11 +95,16 @@ describe("useLaunchActions", () => {
         yield* handles;
       },
     }));
+    const shares = { getDirectoryHandle };
     vi.stubGlobal(
       "navigator",
-      Object.assign(navigator, { storage: { getDirectory: async () => ({ getDirectoryHandle }) } }),
+      Object.assign(navigator, {
+        storage: { getDirectory: async () => ({ getDirectoryHandle: async () => shares }) },
+      }),
     );
+    useLaunchAction.setState({ shareId: "7" });
     await launch("shared");
+    expect(getDirectoryHandle).toHaveBeenCalledWith("7");
     return { files, handles };
   };
 

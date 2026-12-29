@@ -86,9 +86,10 @@ export function useLaunchActions({
     }
     dataSource.open("start");
     if (action === "shared") {
+      const { shareId } = useLaunchAction.getState();
       void (async () => {
         try {
-          const handles = await readSharedFiles();
+          const handles = await readSharedFiles(shareId);
           const files = await Promise.all(handles.map(async (handle) => await handle.getFile()));
           // Any website can send a form to the address that receives shared files, so they must not
           // install anything

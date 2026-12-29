@@ -7,26 +7,46 @@
 const SCOPE = "https://example.com/";
 const BOUNDARY = "----boundary";
 
-let storedFiles: Map<string, Uint8Array> | undefined;
+/** The files of each share, by the name of its folder. */
+const shares = new Map<string, Map<string, Uint8Array>>();
 let isDiskFull: boolean;
 
-const folder = {
-  getFileHandle: async (name: string) => ({
-    createWritable: async () => {
-      const pieces: Uint8Array[] = [];
-      return {
-        write: async (bytes: Uint8Array) => {
-          if (isDiskFull) {
-            throw new DOMException("Quota exceeded", "QuotaExceededError");
-          }
-          pieces.push(bytes);
+const sharesFolder = {
+  async *keys() {
+    yield* [...shares.keys()];
+  },
+  removeEntry: async (id: string) => {
+    shares.delete(id);
+  },
+  getDirectoryHandle: async (id: string) => {
+    const files = new Map<string, Uint8Array>();
+    shares.set(id, files);
+    return {
+      getFileHandle: async (name: string) => ({
+        createWritable: async () => {
+          const pieces: Uint8Array[] = [];
+          return {
+            write: async (bytes: Uint8Array) => {
+              if (isDiskFull) {
+                throw new DOMException("Quota exceeded", "QuotaExceededError");
+              }
+              pieces.push(bytes);
+            },
+            abort: async () => {},
+            close: async () => files.set(name, new Uint8Array(Buffer.concat(pieces))),
+          };
         },
-        abort: async () => {},
-        close: async () => storedFiles?.set(name, new Uint8Array(Buffer.concat(pieces))),
-      };
-    },
-  }),
+      }),
+    };
+  },
 };
+
+/** The files of the share that the app is sent to. */
+function filesAt(location: string | undefined): Map<string, Uint8Array> | undefined {
+  const url = new URL(location!);
+  expect(url.href.startsWith(`${SCOPE}?open=shared`)).toBe(true);
+  return shares.get(url.searchParams.get("share") ?? "");
+}
 
 function part(name: string, content: Uint8Array | string, fileName?: string): Buffer {
   const file = fileName == undefined ? "" : `; filename="${fileName}"`;
@@ -41,14 +61,15 @@ function part(name: string, content: Uint8Array | string, fileName?: string): Bu
 /** Posts the parts in pieces of `pieceSize` bytes, and returns where the app is sent. */
 async function share(
   parts: Buffer[],
-  { pieceSize = 1000, end = `--${BOUNDARY}--\r\n` } = {},
+  { pieceSize = 1000, end = `--${BOUNDARY}--\r\n`, arrived = Promise.resolve() } = {},
 ): Promise<string | undefined> {
   const form = Buffer.concat([...parts, Buffer.from(end)]);
   const body = new ReadableStream({
-    start(controller) {
+    async start(controller) {
       for (let at = 0; at < form.length; at += pieceSize) {
         controller.enqueue(new Uint8Array(form.subarray(at, at + pieceSize)));
       }
+      await arrived;
       controller.close();
     },
   });
@@ -75,15 +96,7 @@ describe("sw-share-target.js", () => {
     Object.assign(self, { registration: { scope: SCOPE } });
     vi.stubGlobal("navigator", {
       storage: {
-        getDirectory: async () => ({
-          removeEntry: async () => {
-            storedFiles = undefined;
-          },
-          getDirectoryHandle: async () => {
-            storedFiles = new Map();
-            return folder;
-          },
-        }),
+        getDirectory: async () => ({ getDirectoryHandle: async () => sharesFolder }),
       },
     });
     // @ts-expect-error plain script without types
@@ -91,7 +104,7 @@ describe("sw-share-target.js", () => {
   });
 
   beforeEach(() => {
-    storedFiles = undefined;
+    shares.clear();
     isDiskFull = false;
   });
 
@@ -113,8 +126,7 @@ describe("sw-share-target.js", () => {
         ],
         { pieceSize: size },
       );
-      expect(location).toBe(`${SCOPE}?open=shared`);
-      expect([...storedFiles!].map(([name, bytes]) => [name, Buffer.from(bytes)])).toEqual([
+      expect([...filesAt(location)!].map(([name, bytes]) => [name, Buffer.from(bytes)])).toEqual([
         ["one.mcap", recording],
         ["empty.bag", Buffer.from("")],
         ["two.mcap", Buffer.from("two")],
@@ -123,19 +135,58 @@ describe("sw-share-target.js", () => {
   );
 
   it("takes the file name from a path", async () => {
-    await share([part("files", "a", "/document/raw:/storage/ä %22x%22.mcap")]);
-    expect([...storedFiles!.keys()]).toEqual(["ä _x_.mcap"]);
+    const location = await share([part("files", "a", "/document/raw:/storage/ä %22x%22.mcap")]);
+    expect([...filesAt(location)!.keys()]).toEqual(["ä _x_.mcap"]);
   });
 
-  it("keeps nothing of a share that failed, and still opens the app", async () => {
+  it("keeps files with the same name apart", async () => {
+    const location = await share([
+      part("files", "1", "a.mcap"),
+      part("files", "2", "a.mcap"),
+      part("files", "3", "a.mcap"),
+    ]);
+    expect(
+      [...filesAt(location)!].map(([name, bytes]) => [name, String(Buffer.from(bytes))]),
+    ).toEqual([
+      ["a.mcap", "1"],
+      ["2 a.mcap", "2"],
+      ["3 a.mcap", "3"],
+    ]);
+  });
+
+  it("keeps only the latest share", async () => {
+    await share([part("files", "1", "old.mcap")]);
+    const location = await share([part("files", "2", "new.mcap")]);
+    expect(shares.size).toBe(1);
+    expect([...filesAt(location)!.keys()]).toEqual(["new.mcap"]);
+  });
+
+  it("stores a share while an earlier one is still arriving", async () => {
+    let finishFirst = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    // The first one fails in the end, which must not touch the second
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const first = share([part("files", "1", "big.mcap")], { arrived, end: "" });
+    const second = await share([part("files", "2", "small.mcap")]);
+    expect([...filesAt(second)!.keys()]).toEqual(["small.mcap"]);
+    finishFirst();
+    expect(filesAt(await first)).toBeUndefined();
+    expect([...filesAt(second)!.keys()]).toEqual(["small.mcap"]);
+    error.mockClear();
+  });
+
+  it("keeps nothing of a share that failed, but the one before it", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const before = await share([part("files", "1", "before.mcap")]);
     isDiskFull = true;
     expect(await share([part("files", "a", "a.mcap")])).toBe(`${SCOPE}?open=shared`);
-    expect(storedFiles).toBeUndefined();
 
     isDiskFull = false;
-    await share([part("files", "a", "a.mcap")], { end: "" });
-    expect(storedFiles).toBeUndefined();
+    expect(await share([part("files", "a", "a.mcap")], { end: "" })).toBe(`${SCOPE}?open=shared`);
+    expect(shares.size).toBe(1);
+    expect([...filesAt(before)!.keys()]).toEqual(["before.mcap"]);
     expect(error).toHaveBeenCalledTimes(2);
     error.mockClear();
   });

@@ -98,22 +98,45 @@ async function writeFormFiles(body, boundary, createFile) {
   }
 }
 
+let lastShareId = 0;
+
+/**
+ * Stores the files in a folder of their own, because another share can still be arriving, and the
+ * files of the last one can be open. Returns the folder's name, undefined if that failed.
+ */
 async function receiveSharedFiles(request) {
+  // Later shares have higher numbers
+  lastShareId = Math.max(Date.now(), lastShareId + 1);
+  const shareId = lastShareId;
   const root = await navigator.storage.getDirectory();
-  // Only the latest share is kept
-  await root.removeEntry(SHARED_FILES_FOLDER, { recursive: true }).catch(() => {});
+  const shares = await root.getDirectoryHandle(SHARED_FILES_FOLDER, { create: true });
   try {
     const boundary = /boundary="?([^";]+)/i.exec(request.headers.get("content-type"))[1];
-    const folder = await root.getDirectoryHandle(SHARED_FILES_FOLDER, { create: true });
+    const folder = await shares.getDirectoryHandle(String(shareId), { create: true });
+    const names = new Set();
     await writeFormFiles(request.body, boundary, async (name) => {
-      const handle = await folder.getFileHandle(name, { create: true });
+      let freeName = name;
+      for (let count = 2; names.has(freeName); count++) {
+        freeName = `${count} ${name}`;
+      }
+      names.add(freeName);
+      const handle = await folder.getFileHandle(freeName, { create: true });
       return await handle.createWritable();
     });
   } catch (error) {
     // E.g. a full disk. The app says that there is no file to open.
     console.error("Failed to receive the shared files", error);
-    await root.removeEntry(SHARED_FILES_FOLDER, { recursive: true }).catch(() => {});
+    await shares.removeEntry(String(shareId), { recursive: true }).catch(() => {});
+    return undefined;
   }
+  // Only the latest share is kept. One that is still being written can't be removed; the next
+  // share removes it.
+  for await (const name of shares.keys()) {
+    if (Number(name) < shareId) {
+      await shares.removeEntry(name, { recursive: true }).catch(() => {});
+    }
+  }
+  return shareId;
 }
 
 self.addEventListener("fetch", (event) => {
@@ -126,8 +149,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(
-    receiveSharedFiles(request).then(() =>
-      Response.redirect(new URL("./?open=shared", self.registration.scope).href, 303),
-    ),
+    receiveSharedFiles(request)
+      .catch((error) => console.error("Failed to store the shared files", error))
+      .then((shareId) => {
+        const url = new URL("./?open=shared", self.registration.scope);
+        if (shareId != undefined) {
+          url.searchParams.set("share", shareId);
+        }
+        return Response.redirect(url.href, 303);
+      }),
   );
 });
