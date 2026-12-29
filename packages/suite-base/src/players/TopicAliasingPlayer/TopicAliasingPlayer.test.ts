@@ -577,7 +577,7 @@ describe("TopicAliasingPlayer", () => {
     ]);
   });
 
-  it("asks for the current messages when an alias is new or gets another source", async () => {
+  it("asks for all current messages when a quick look needs an alias", async () => {
     const fakePlayer = new FakePlayer();
     const player = new TopicAliasingPlayer(fakePlayer);
     player.setAliasFunctions([
@@ -599,16 +599,21 @@ describe("TopicAliasingPlayer", () => {
       }),
     );
 
-    player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }]);
-    expect(fakePlayer.wasReloadRequested).toBe(false);
-    player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/alias" }]);
-    expect(fakePlayer.wasReloadRequested).toBe(true);
-    player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/alias" }]);
-    expect(fakePlayer.wasReloadRequested).toBe(false);
-
-    // The subscribed topics stay the same
-    player.setGlobalVariables({ source: "/b" });
-    expect(fakePlayer.wasReloadRequested).toBe(true);
+    const quiet = { load: "missing" } as const;
+    player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], undefined, quiet);
+    expect(fakePlayer.requestedLoad).toBe("missing");
+    player.setSubscriptions(
+      [{ topic: "/a" }, { topic: "/b" }, { topic: "/alias" }],
+      undefined,
+      quiet,
+    );
+    expect(fakePlayer.requestedLoad).toBe("all");
+    player.setSubscriptions(
+      [{ topic: "/a" }, { topic: "/b" }, { topic: "/alias" }],
+      undefined,
+      quiet,
+    );
+    expect(fakePlayer.requestedLoad).toBe("missing");
   });
 
   it("applies new alias functions to the last state", async () => {

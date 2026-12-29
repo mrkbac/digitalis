@@ -87,6 +87,15 @@ export type InspectionIteratorOptions = {
   fields?: readonly string[];
 };
 
+export type SetSubscriptionsOptions = {
+  /**
+   * What a paused recording loads. Unset: when topics or fields changed, the current moment as a
+   * whole, as for a seek, so that all panels start over. "missing": only topics it has not sent for
+   * the current moment, so that panels keep what they show. "all": the whole moment in any case.
+   */
+  load?: "missing" | "all";
+};
+
 export interface Player {
   // The main way to get information out the player is to set a listener. This listener will be
   // called whenever the PlayerState changes, so that we can render the new state to the UI. Users
@@ -98,12 +107,11 @@ export interface Player {
   close(): void;
   // Set a new set of subscriptions/advertisers. This might trigger fetching
   // new data, which might in turn trigger a backfill of messages. `generation` numbers the call,
-  // see PlayerStateActiveData.subscriptionGeneration. While paused, a recording loads only the
-  // topics it has not sent yet; `reload` makes it send the current messages of all of them again.
+  // see PlayerStateActiveData.subscriptionGeneration.
   setSubscriptions(
     subscriptions: Immutable<SubscribePayload[]>,
     generation?: number,
-    options?: { reload?: boolean },
+    options?: SetSubscriptionsOptions,
   ): void;
   setPublishers?(publishers: AdvertiseOptions[]): void;
   // Modify a remote parameter such as a rosparam.

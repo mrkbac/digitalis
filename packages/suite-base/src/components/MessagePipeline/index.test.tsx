@@ -18,7 +18,7 @@
 
 /* eslint-disable vitest/no-conditional-expect */
 
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { PropsWithChildren, useCallback, useState } from "react";
 import { DeepPartial } from "ts-essentials";
 
@@ -34,6 +34,7 @@ import {
   MessagePipelineContext,
   MessagePipelineProvider,
   useMessagePipeline,
+  useQuietSubscriptions,
   waitForFrame,
 } from ".";
 import FakePlayer from "./FakePlayer";
@@ -611,80 +612,92 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
       expect(result.current.messageEventsBySubscriberId.get("panel")).toBeUndefined();
     });
 
-    it("asks for a video's keyframe when another panel shows it while paused", async () => {
-      const deltaFrame = {
-        topic: "/camera",
-        receiveTime: { sec: 0, nsec: 0 },
-        message: { format: "h264", data: new Uint8Array([0, 0, 0, 1, 0x41]) },
-        schemaName: "foxglove.CompressedVideo",
-        sizeInBytes: 0,
-      };
-      const player = new FakePlayer();
-      player.setCapabilities([PLAYER_CAPABILITIES.playbackControl]);
-      const { Hook, Wrapper } = makeTestHook({ player });
-      const { result } = renderHook(Hook, { wrapper: Wrapper });
-      act(() => {
-        result.current.setSubscriptions("first", [{ topic: "/camera" }]);
-      });
-      await doubleAct(async () => {
-        const activeData = await emitLatched(player, { isPlaying: false });
-        await player.emit({ activeData: { ...activeData, messages: [deltaFrame] } });
-      });
-      expect(player.wasReloadRequested).toBe(false);
+    describe("useQuietSubscriptions", () => {
+      function setup() {
+        const player = new FakePlayer();
+        player.setCapabilities([PLAYER_CAPABILITIES.playbackControl]);
+        const { Hook, Wrapper, all } = makeTestHook({ player });
+        const Pipeline = () => {
+          Hook();
+          return undefined;
+        };
+        const QuickLook = () => {
+          useQuietSubscriptions();
+          return undefined;
+        };
+        const ui = ({ isOpen }: { isOpen: boolean }) => (
+          <Wrapper>
+            <Pipeline />
+            {isOpen && <QuickLook />}
+          </Wrapper>
+        );
+        const { rerender } = render(ui({ isOpen: false }));
+        const loads: unknown[] = [];
+        const setSubscriptions = player.setSubscriptions;
+        player.setSubscriptions = (...args) => {
+          loads.push(args[2]?.load);
+          setSubscriptions(...args);
+        };
+        return {
+          player,
+          setOpen: (props: { isOpen: boolean }) => {
+            rerender(ui(props));
+          },
+          /** What the player is asked to load for the changed subscriptions */
+          subscribe: async (topicsById: Record<string, string[]>) => {
+            loads.length = 0;
+            act(() => {
+              for (const [id, topics] of Object.entries(topicsById)) {
+                all.at(-1)!.setSubscriptions(
+                  id,
+                  topics.map((topic) => ({ topic })),
+                );
+              }
+            });
+            await vi.waitFor(() => {
+              expect(loads).toHaveLength(1);
+            });
+            return loads[0];
+          },
+        };
+      }
 
-      // A second panel
-      act(() => {
-        result.current.setSubscriptions("second", [{ topic: "/camera" }]);
-      });
-      await vi.waitFor(() => {
-        expect(player.wasReloadRequested).toBe(true);
-      });
-      act(() => {
-        result.current.setSubscriptions("other", [{ topic: "/other" }]);
-      });
-      await vi.waitFor(() => {
-        expect(player.wasReloadRequested).toBe(false);
-      });
+      it("asks for missing topics only while the quick look is open and as it closes", async () => {
+        const { setOpen, subscribe } = setup();
+        expect(await subscribe({ panel: ["/a"] })).toBeUndefined();
 
-      // One that takes over at once, so that the player doesn't see the topic leave
-      act(() => {
-        result.current.setSubscriptions("first", []);
-        result.current.setSubscriptions("second", []);
-        result.current.setSubscriptions("third", [{ topic: "/camera" }]);
-      });
-      await vi.waitFor(() => {
-        expect(player.wasReloadRequested).toBe(true);
-      });
-    });
+        setOpen({ isOpen: true });
+        expect(await subscribe({ look: ["/b"] })).toBe("missing");
+        setOpen({ isOpen: false });
+        expect(await subscribe({ look: [] })).toBe("missing");
 
-    it("asks for all messages when a panel changes its topics while paused", async () => {
-      const player = new FakePlayer();
-      const { Hook, Wrapper } = makeTestHook({ player });
-      const { result } = renderHook(Hook, { wrapper: Wrapper });
-      await doubleAct(async () => {
-        await emitLatched(player, { isPlaying: false });
-      });
-      const subscribe = async (id: string, topics: string[]): Promise<boolean | undefined> => {
-        player.wasReloadRequested = undefined;
-        act(() => {
-          result.current.setSubscriptions(
-            id,
-            topics.map((topic) => ({ topic })),
-          );
+        await act(async () => {
+          await delay(150);
         });
-        await vi.waitFor(() => {
-          expect(player.wasReloadRequested).toBeDefined();
-        });
-        return player.wasReloadRequested;
-      };
+        expect(await subscribe({ panel: ["/a", "/c"] })).toBeUndefined();
+      });
 
-      // A new panel leaves the others alone, also when it goes
-      expect(await subscribe("first", ["/a"])).toBe(false);
-      expect(await subscribe("second", ["/b"])).toBe(false);
-      expect(await subscribe("second", [])).toBe(false);
-      // One that starts over with its new topics needs the kept one, too
-      expect(await subscribe("first", ["/a", "/c"])).toBe(true);
-      expect(await subscribe("second", ["/b"])).toBe(false);
+      it("asks for everything when it shows a video whose keyframe came before", async () => {
+        const { player, setOpen, subscribe } = setup();
+        await subscribe({ panel: ["/camera"] });
+        await doubleAct(async () => {
+          const activeData = await emitLatched(player, { isPlaying: false });
+          const deltaFrame = {
+            topic: "/camera",
+            receiveTime: { sec: 0, nsec: 0 },
+            message: { format: "h264", data: new Uint8Array([0, 0, 0, 1, 0x41]) },
+            schemaName: "foxglove.CompressedVideo",
+            sizeInBytes: 0,
+          };
+          await player.emit({ activeData: { ...activeData, messages: [deltaFrame] } });
+        });
+
+        setOpen({ isOpen: true });
+        expect(await subscribe({ look: ["/camera"] })).toBe("all");
+        expect(await subscribe({ look: ["/camera", "/other"] })).toBe("missing");
+        // Another one takes over at once, so that the player doesn't see the topic leave
+        expect(await subscribe({ panel: [], look: [], next: ["/camera"] })).toBe("all");
+      });
     });
 
     it("drops it for a player with playback control", async () => {

@@ -23,6 +23,7 @@ import {
   PlayerStateActiveData,
   PlayerState,
   Player,
+  SetSubscriptionsOptions,
   SubscribePayload,
   AdvertiseOptions,
   PlayerPresence,
@@ -94,15 +95,15 @@ export default class FakePlayer implements Player {
     // no-op
   }
   public subscriptionGeneration?: number;
-  public wasReloadRequested?: boolean;
+  public requestedLoad?: SetSubscriptionsOptions["load"];
   public setSubscriptions = (
     subs: SubscribePayload[],
     generation?: number,
-    options?: { reload?: boolean },
+    options?: SetSubscriptionsOptions,
   ): void => {
     this.subscriptions = subs;
     this.subscriptionGeneration = generation;
-    this.wasReloadRequested = options?.reload;
+    this.requestedLoad = options?.load;
   };
   public setCapabilities = (
     capabilities: (typeof PLAYER_CAPABILITIES)[keyof typeof PLAYER_CAPABILITIES][],
