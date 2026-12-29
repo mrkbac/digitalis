@@ -46,7 +46,7 @@ class McapLocalDataSourceFactory implements IDataSourceFactory {
         ? { recordings, compare: args.compare }
         : files.length === 1
           ? { file: files[0], handle: args.handle }
-          : { files, compare: args.compare },
+          : { files, compare: args.compare, hiddenTopics: args.hiddenTopics },
     });
 
     return new IterablePlayer({

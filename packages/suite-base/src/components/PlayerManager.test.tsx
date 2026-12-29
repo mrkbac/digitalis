@@ -180,6 +180,40 @@ describe("PlayerManager", () => {
     }
   });
 
+  it("opens files at the asked time without their hidden topics", async () => {
+    const seekPlayback = vi.fn();
+    const setSubscriptions = vi.fn();
+    const initialize = vi.fn(
+      () => ({ close: vi.fn(), seekPlayback, setSubscriptions }) as unknown as Player,
+    );
+    let selection: PlayerSelection | undefined;
+    function Probe() {
+      selection = usePlayerSelection();
+      return <></>;
+    }
+    render(
+      <PlayerManager playerSources={[source("ok", initialize)]}>
+        <Probe />
+      </PlayerManager>,
+    );
+    try {
+      await act(async () => {
+        void selection!.selectSource("ok", {
+          type: "file",
+          files: [new File(["a"], "a.mcap"), new File(["b"], "b.mcap")],
+          hiddenTopics: [["/tf_static"], []],
+          startTime: { sec: 12, nsec: 0 },
+        });
+      });
+      expect(initialize).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ hiddenTopics: [["/tf_static"], []] }),
+      );
+      expect(seekPlayback).toHaveBeenCalledExactlyOnceWith({ sec: 12, nsec: 0 });
+    } finally {
+      sessionStorage.clear();
+    }
+  });
+
   it("remembers a file without a handle for the user to pick, and doesn't reopen it", async () => {
     const ok = source("ok", () => undefined);
     let selection: PlayerSelection | undefined;
