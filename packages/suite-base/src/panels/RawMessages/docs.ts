@@ -2,10 +2,10 @@
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
-import { RAW_MESSAGES_BUTTONS } from "@digitalis/suite-base/panels/RawMessagesCommon/buttons";
-import { buildSettingsTree } from "@digitalis/suite-base/panels/RawMessagesCommon/settings";
-import type { RawMessagesVirtualPanelConfig } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
-import { RAW_MESSAGES_VIRTUAL_DEFAULT_CONFIG } from "@digitalis/suite-base/panels/RawMessagesVirtual/constants";
+import { RAW_MESSAGES_BUTTONS } from "@digitalis/suite-base/panels/RawMessages/buttons";
+import { RAW_MESSAGES_DEFAULT_CONFIG } from "@digitalis/suite-base/panels/RawMessages/constants";
+import { buildSettingsTree } from "@digitalis/suite-base/panels/RawMessages/settings";
+import type { RawMessagesPanelConfig } from "@digitalis/suite-base/panels/RawMessages/types";
 
 // Topics of the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
 export const DEMO_ODOM = WORLD.odom;
@@ -14,8 +14,7 @@ export const DEMO_DIAGNOSTICS = WORLD.diagnostics;
 const docs: PanelDocs = {
   intro: "Inspects the latest message on a topic or message path as an expandable tree.",
   buttons: Object.values(RAW_MESSAGES_BUTTONS),
-  settings: (config) =>
-    buildSettingsTree({ ...RAW_MESSAGES_VIRTUAL_DEFAULT_CONFIG, ...config }.fontSize),
+  settings: (config) => buildSettingsTree({ ...RAW_MESSAGES_DEFAULT_CONFIG, ...config }.fontSize),
   demo: async () => await import("./demo"),
   tasks: [
     {
@@ -26,7 +25,7 @@ const docs: PanelDocs = {
         "Click **Expand all** to open every field.",
         "Click **Search fields and values** to find a field by name or value.",
       ],
-      demo: { expansion: "all" } satisfies Partial<RawMessagesVirtualPanelConfig>,
+      demo: { expansion: "all" } satisfies Partial<RawMessagesPanelConfig>,
     },
     {
       title: "Show only matching array items",
@@ -40,7 +39,7 @@ const docs: PanelDocs = {
       demo: {
         topicPath: `${DEMO_DIAGNOSTICS}.status[:]{level==2}`,
         expansion: "all",
-      } satisfies Partial<RawMessagesVirtualPanelConfig>,
+      } satisfies Partial<RawMessagesPanelConfig>,
     },
     {
       title: "See what changed",
@@ -54,7 +53,7 @@ const docs: PanelDocs = {
         diffEnabled: true,
         diffMethod: "previous message",
         expansion: "all",
-      } satisfies Partial<RawMessagesVirtualPanelConfig>,
+      } satisfies Partial<RawMessagesPanelConfig>,
     },
     {
       title: "Chart a value",

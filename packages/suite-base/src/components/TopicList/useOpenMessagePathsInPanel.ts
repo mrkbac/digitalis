@@ -84,7 +84,6 @@ export function getOpenInPanels(
 ): PanelInfo[] {
   return panels.filter(
     (panel) =>
-      panel.hidden !== true &&
       paths.length > 0 &&
       (paths.length === 1 || panel.openIn?.multiple === true) &&
       paths.every((path) => acceptsPath(panel, schemas, path)),

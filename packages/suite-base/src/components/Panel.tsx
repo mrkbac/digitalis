@@ -265,7 +265,8 @@ export default function Panel<
     // Open a panel next to the current panel, of the specified `panelType`.
     // If such a panel already exists, we update it with the new props.
     const openSiblingPanel = useCallback<OpenSiblingPanel>(
-      async ({ panelType, siblingConfigCreator, updateIfExists }) => {
+      async ({ panelType: requestedType, siblingConfigCreator, updateIfExists }) => {
+        const panelType = getPanelTypeFromId(requestedType); // extensions may use a former type
         const panelsState = getCurrentLayoutState().selectedLayout?.data;
         if (!panelsState) {
           return;

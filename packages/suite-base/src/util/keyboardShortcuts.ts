@@ -5,6 +5,7 @@ import {
   formatKeyboardShortcut,
   ModifierKeys,
 } from "@digitalis/suite-base/util/formatKeyboardShortcut";
+import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
 export type KeyboardShortcutTitleKey = keyof typeof keyboardShortcuts;
 
@@ -263,7 +264,7 @@ export function panelShortcutGroups(
   ) => { title: string; shortcuts?: readonly KeyboardShortcut[] } | undefined,
   translate: (key: KeyboardShortcutTitleKey) => string,
 ): ShortcutGroup[] {
-  const types = [...new Set(panelIds.map((id) => id.split("!")[0] ?? ""))];
+  const types = [...new Set(panelIds.map(getPanelTypeFromId))];
   return types.flatMap((type) => {
     const panel = getPanel(type);
     return panel?.shortcuts != undefined && panel.shortcuts.length > 0

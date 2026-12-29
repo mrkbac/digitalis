@@ -1,0 +1,42 @@
+/** @jest-environment jsdom */
+
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL-2.0/
+
+import "@testing-library/jest-dom/vitest";
+import { RAW_MESSAGES_DEFAULT_CONFIG } from "@digitalis/suite-base/panels/RawMessages/constants";
+import RawMessagesPanelExport from "@digitalis/suite-base/panels/RawMessages/index";
+
+describe("RawMessages Panel Export", () => {
+  describe("when verifying panel registration", () => {
+    it("should export panel with correct panelType", () => {
+      // Given / When
+      const panel = RawMessagesPanelExport;
+
+      // Then
+      expect(panel.panelType).toBe("RawMessages");
+    });
+
+    it("should export panel with default config", () => {
+      // Given / When
+      const panel = RawMessagesPanelExport;
+
+      // Then
+      expect(panel.defaultConfig).toEqual(RAW_MESSAGES_DEFAULT_CONFIG);
+    });
+
+    it("should export panel as wrapped component", () => {
+      // Given / When
+      const panel = RawMessagesPanelExport;
+
+      // Then
+      expect(panel).toBeDefined();
+      expect(panel.panelType).toBeDefined();
+      expect(panel.defaultConfig).toBeDefined();
+    });
+  });
+});

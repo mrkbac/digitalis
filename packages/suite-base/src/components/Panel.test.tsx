@@ -316,6 +316,57 @@ describe("Panel", () => {
     expect(handleDrop).not.toHaveBeenCalled();
   });
 
+  it("updates the sibling panel when an extension asks for its former type", async () => {
+    let open: (() => void) | undefined;
+    function OpenerPanel(): null {
+      const { openSiblingPanel } = useContext(PanelContext)!;
+      open = () => {
+        openSiblingPanel({
+          panelType: "RawMessagesVirtual",
+          updateIfExists: true,
+          siblingConfigCreator: (config) => ({ ...config, topicPath: "/odom" }),
+        });
+      };
+      return null;
+    }
+    OpenerPanel.panelType = "Dummy";
+    OpenerPanel.defaultConfig = {};
+    const Opener = Panel(OpenerPanel);
+    const onLayoutAction = vi.fn<(action: PanelsActions) => void>();
+    const layout = {
+      direction: "row" as const,
+      sizes: [50, 50],
+      children: [{ panels: ["Dummy!a"] }, { panels: ["RawMessagesVirtual!b"] }],
+    };
+    render(
+      <PanelSetup fixture={{ layout }} onLayoutAction={onLayoutAction}>
+        <Opener childId="Dummy!a" />
+      </PanelSetup>,
+    );
+    onLayoutAction.mockClear();
+    act(() => {
+      open!();
+    });
+    await waitFor(() => {
+      expect(onLayoutAction).toHaveBeenCalled();
+    });
+    expect(onLayoutAction.mock.calls).toEqual([
+      [
+        {
+          type: "SAVE_PANEL_CONFIGS",
+          payload: {
+            configs: [
+              expect.objectContaining({
+                id: "RawMessagesVirtual!b",
+                config: expect.objectContaining({ topicPath: "/odom", diffEnabled: false }),
+              }),
+            ],
+          },
+        },
+      ],
+    ]);
+  });
+
   it("does not rerender when another panel changes", () => {
     const renderFn = vi.fn();
     const DummyPanel = getDummyPanel(renderFn);

@@ -135,6 +135,25 @@ describe("UnconnectedPanelLayout", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("shows a panel saved with a former type", async () => {
+    const RawMessages = Object.assign(() => <div>Messages</div>, {
+      panelType: "RawMessages",
+      defaultConfig: {},
+    });
+    const catalog = new MockPanelCatalog([
+      {
+        type: "RawMessages",
+        title: "Raw Messages",
+        module: async () => ({ default: Panel(RawMessages) }),
+      },
+    ]);
+    render(
+      <UnconnectedPanelLayout layout={{ panels: ["RawMessagesVirtual!a"] }} onChange={vi.fn()} />,
+      { wrapper: wrapperFor(catalog) },
+    );
+    expect(await screen.findByText("Messages")).toBeInstanceOf(HTMLElement);
+  });
+
   it("observes the replacement Dockview after dismissing a layout error", async () => {
     // Given
     const cleanup = vi.fn();

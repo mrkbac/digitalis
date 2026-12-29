@@ -54,7 +54,6 @@ const PANELS = [
   panel("Plot", { kind: "field", multiple: true }),
   panel("RawMessages", { kind: "path" }),
   panel("Watch", { kind: "path", multiple: true }),
-  panel("RawMessagesVirtual", { kind: "path" }, [], { hidden: true }),
   panel("Notes", undefined),
 ];
 
