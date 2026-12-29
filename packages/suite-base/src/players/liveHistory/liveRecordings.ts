@@ -158,27 +158,42 @@ export async function writableRecordingFolder(): Promise<FileSystemDirectoryHand
   return permission === "granted" ? folder : undefined;
 }
 
-/** Whether a recording is being written or moved. Finishing one only takes a shared lock. */
-async function isLocked(name: string): Promise<boolean> {
+/**
+ * Lock names of the recordings being written or moved. Finishing one only takes a shared lock.
+ */
+async function exclusiveLocks(): Promise<ReadonlySet<string | undefined>> {
   const { held = [] } = await navigator.locks.query();
-  return held.some(
-    (lock) => lock.name === liveRecordingLockName(name) && lock.mode === "exclusive",
-  );
+  return new Set(held.filter((lock) => lock.mode === "exclusive").map((lock) => lock.name));
 }
 
 async function listDirectory(
   directory: FileSystemDirectoryHandle,
   location: LiveRecording["location"],
 ): Promise<LiveRecording[]> {
-  const recordings: LiveRecording[] = [];
+  const files: [string, FileSystemFileHandle][] = [];
   for await (const [name, handle] of directory.entries()) {
-    if (handle.kind !== "file" || !name.startsWith("live-") || !name.endsWith(".mcap")) {
-      continue;
+    if (handle.kind === "file" && name.startsWith("live-") && name.endsWith(".mcap")) {
+      files.push([name, handle]);
     }
-    const fileHandle = handle;
-    const active = location === "browser" && (await isLocked(name));
+  }
+  // Only after the names: a recorder takes its lock before it creates the file. The other way
+  // round, a recording started in between would look finished and empty, and be deleted below.
+  const locks = location === "browser" ? await exclusiveLocks() : undefined;
+  const recordings: LiveRecording[] = [];
+  for (const [name, fileHandle] of files) {
+    const active = locks?.has(liveRecordingLockName(name)) ?? false;
+    let file: File | undefined;
     // A file being written can't be opened for reading; its size isn't known until it's done.
-    const file = active ? undefined : await fileHandle.getFile();
+    if (!active) {
+      try {
+        file = await fileHandle.getFile();
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "NotFoundError") {
+          continue; // moved or deleted since, e.g. by another tab
+        }
+        throw error;
+      }
+    }
     // Nothing to open in a recording without messages: drop it from browser storage, hide it in
     // the user's folder.
     if (file && (await isEmptyMcap(file))) {
@@ -300,7 +315,7 @@ export async function evictLiveRecordings(
         .catch((error: unknown) =>
           error instanceof DOMException && error.name === "NotFoundError" ? "gone" : "failed",
         );
-      if (result === "busy" && !(await isLocked(rec.name))) {
+      if (result === "busy" && !(await exclusiveLocks()).has(liveRecordingLockName(rec.name))) {
         // Being finished, or just done with that: the next pass deletes it, not a newer one now
         break;
       }

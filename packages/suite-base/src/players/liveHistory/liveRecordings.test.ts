@@ -16,9 +16,10 @@ import {
 } from "./liveRecordings";
 
 /** Magic, then an (empty) chunk record header: what isEmptyMcap needs to see data. */
-const WITH_CHUNK = new Uint8Array([
+const WITH_CHUNK_BYTES = new Uint8Array([
   0x89, 0x4d, 0x43, 0x41, 0x50, 0x30, 0x0d, 0x0a, 0x06, 0, 0, 0, 0, 0, 0, 0, 0,
-]).buffer;
+]);
+const WITH_CHUNK = WITH_CHUNK_BYTES.buffer;
 
 /** An in-memory directory of files with the given sizes. */
 function fakeDirectory(sizes: Record<string, number>) {
@@ -30,7 +31,12 @@ function fakeDirectory(sizes: Record<string, number>) {
           name,
           {
             kind: "file",
-            getFile: async () => ({ size, lastModified: 0, arrayBuffer: async () => WITH_CHUNK }),
+            getFile: async () => {
+              if (!files.has(name)) {
+                throw new DOMException("missing", "NotFoundError");
+              }
+              return { size, lastModified: 0, arrayBuffer: async () => WITH_CHUNK };
+            },
           },
         ] as const;
       }
@@ -172,6 +178,45 @@ describe("evictLiveRecordings", () => {
     held = [liveRecordingLockName("live-2026-01-01T00-00-00.mcap")];
     await evictLiveRecordings(100);
     expect([...files.keys()]).toEqual(["live-2026-01-01T00-00-00.mcap", "notes.txt"]);
+  });
+
+  it("asks for the locks once, however many recordings there are", async () => {
+    const query = vi.spyOn(navigator.locks, "query");
+    expect(await listLiveRecordings()).toHaveLength(3);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a recording that starts while the files are listed", async () => {
+    const name = "live-2026-01-04T00-00-00.mcap";
+    const removeEntry = vi.fn(async () => {});
+    // Only the magic and an empty header so far
+    const header = new Uint8Array([...WITH_CHUNK_BYTES.slice(0, 8), 1, 8, ...Array(15).fill(0)]);
+    vi.spyOn(navigator.storage, "getDirectory").mockResolvedValue({
+      getDirectoryHandle: async () => ({
+        async *entries() {
+          held = [liveRecordingLockName(name)];
+          yield [name, { kind: "file", getFile: async () => new File([header], name) }];
+        },
+        removeEntry,
+      }),
+    } as unknown as FileSystemDirectoryHandle);
+    expect(await listLiveRecordings()).toMatchObject([{ name, active: true }]);
+    expect(removeEntry).not.toHaveBeenCalled();
+    // Once its recorder is gone, it is an empty recording
+    vi.spyOn(navigator.locks, "query").mockResolvedValue({ held: [], pending: [] });
+    expect(await listLiveRecordings()).toEqual([]);
+    expect(removeEntry).toHaveBeenCalledWith(name);
+  });
+
+  it("lists the others when one is moved away meanwhile", async () => {
+    vi.spyOn(navigator.locks, "query").mockImplementation(async () => {
+      files.delete("live-2026-01-01T00-00-00.mcap");
+      return { held: [], pending: [] };
+    });
+    expect((await listLiveRecordings()).map(({ name }) => name)).toEqual([
+      "live-2026-01-03T00-00-00.mcap",
+      "live-2026-01-02T00-00-00.mcap",
+    ]);
   });
 
   describe("while a folder is picked", () => {
