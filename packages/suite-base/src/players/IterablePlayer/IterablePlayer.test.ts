@@ -1954,7 +1954,7 @@ describe("IterablePlayer", () => {
       source.waitForUpdate = async () => await updates.shift();
       vi.spyOn(source, "getBackfillMessages").mockImplementation(async ({ topics, time }) => {
         reads.push({ topics: [...topics.keys()].toSorted(), time });
-        if (compare(time, playhead) === 0 && isSetUp) {
+        if (isSetUp) {
           await delay(readMs);
         }
         return [...topics.keys()].map((topic) =>
@@ -2100,6 +2100,30 @@ describe("IterablePlayer", () => {
 
       expect(reads).toHaveLength(1);
       expect(frames.at(-1)?.lastSeekTime).toBe(1000);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads a topic again that was removed during a seek while playing", async () => {
+      const { player, reads, frames, shown } = await setup(20);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/b"]);
+      });
+      player.startPlayback();
+      player.seekPlayback({ sec: 0, nsec: 7e8 });
+      await delay(0);
+      player.setSubscriptions([{ topic: "/a" }], 3);
+      player.pausePlayback();
+      await vi.waitFor(() => {
+        expect(frames.at(-1)).toMatchObject({ isPlaying: false, lastSeekTime: 1000 });
+      });
+      reads.length = 0;
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 4);
+      await vi.waitFor(() => {
+        expect(reads.flatMap(({ topics }) => topics)).toContain("/b");
+      });
       player.close();
       await player.isClosed;
     });

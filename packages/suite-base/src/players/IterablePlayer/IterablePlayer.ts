@@ -647,11 +647,7 @@ export class IterablePlayer implements Player {
 
   /** Keep the shown topics that need no new load with the new subscriptions, if any */
   #updateShownTopics(allTopics: TopicSelection): void {
-    for (const topic of this.#shownTopics) {
-      if (!allTopics.has(topic)) {
-        this.#shownTopics.delete(topic);
-      }
-    }
+    this.#shownTopics = new Set([...this.#shownTopics].filter((topic) => allTopics.has(topic)));
     for (const [topic, subscription] of allTopics) {
       const previous = this.#allTopics.get(topic);
       const needsAll = previous
