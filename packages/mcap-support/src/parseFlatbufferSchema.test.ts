@@ -406,6 +406,21 @@ describe("parseFlatbufferSchema", () => {
     expect(deserialize(byteVectorBin)).toEqual({ data: new Uint8Array([1, 2, 3]) });
   });
 
+  it.each([0x7fffffff, -1])("rejects a message with a vector of %s items", (length) => {
+    const schema = new Uint8Array(fs.readFileSync(`${__dirname}/fixtures/reflection.bfbs`));
+    const { deserialize } = parseFlatbufferSchema("reflection.Schema", schema);
+    const message = schema.slice();
+    const buffer = new ByteBuffer(message);
+    /* eslint-disable no-underscore-dangle */
+    const root = buffer.__indirect(0);
+    const objects = buffer.__indirect(root + buffer.__offset(root, 4));
+    /* eslint-enable no-underscore-dangle */
+    expect(buffer.readInt32(objects)).toBe(Schema.getRootAsSchema(buffer).objectsLength());
+    buffer.writeInt32(objects, length);
+
+    expect(() => deserialize(message)).toThrow("goes past the end");
+  });
+
   it("throws when simple enum field has undefined values", () => {
     // Given
     const fakeSchema = {

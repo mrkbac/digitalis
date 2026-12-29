@@ -11,6 +11,19 @@ import { BaseType, Schema, SchemaT, FieldT, Parser, Table } from "flatbuffers_re
 
 import { MessageDefinitionMap } from "./types";
 
+/** Rejects vectors that a broken file makes longer than the data, instead of reading them forever */
+class CheckedByteBuffer extends ByteBuffer {
+  /* eslint-disable no-underscore-dangle -- flatbuffers' names */
+  public override __vector_len(offset: number): number {
+    const length = super.__vector_len(offset);
+    if (length < 0 || length > this.capacity() - this.__vector(offset)) {
+      throw new Error(`Invalid flatbuffer: a vector of ${length} items goes past the end`);
+    }
+    return length;
+  }
+  /* eslint-enable no-underscore-dangle */
+}
+
 function typeForSimpleField(type: BaseType): string {
   switch (type) {
     case BaseType.Bool:
@@ -164,7 +177,7 @@ export function parseFlatbufferSchema(
   deserialize: (buffer: ArrayBufferView) => unknown;
 } {
   const datatypes: MessageDefinitionMap = new Map();
-  const schemaBuffer = new ByteBuffer(schemaArray);
+  const schemaBuffer = new CheckedByteBuffer(schemaArray);
   const rawSchema = Schema.getRootAsSchema(schemaBuffer);
   const schema = rawSchema.unpack();
 
@@ -197,7 +210,7 @@ export function parseFlatbufferSchema(
   // schema. See discussion: <https://github.com/foxglove/studio/pull/6256>
   const toObject = parser.toObjectLambda(typeIndex, /*readDefaults=*/ true);
   const deserialize = (buffer: ArrayBufferView) => {
-    const byteBuffer = new ByteBuffer(
+    const byteBuffer = new CheckedByteBuffer(
       new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength),
     );
     const table = new Table(

@@ -16,6 +16,9 @@ import { MessageDefinitionMap } from "./types";
  * the whole channel.
  */
 function resolveType(type: unknown): unknown {
+  if (type == undefined) {
+    return "mixed"; // any value, or described by a keyword we don't read such as anyOf or $ref
+  }
   if (!Array.isArray(type)) {
     return type;
   }

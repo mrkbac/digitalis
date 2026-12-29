@@ -927,6 +927,41 @@ describe("McapIndexedReader", () => {
     }
   });
 
+  it("sorts chunks that share only a time at their ends and are out of file order", async () => {
+    const builder = new McapRecordBuilder();
+    builder.writeMagic();
+    builder.writeHeader({ profile: "", library: "" });
+    const chunkIndexes = [
+      [25n, 28n],
+      [22n, 25n],
+    ].map((logTimes) => {
+      const chunk = new ChunkBuilder({ useMessageIndex: true });
+      chunk.addChannel({
+        id: 1,
+        schemaId: 0,
+        topic: "a",
+        messageEncoding: "utf12",
+        metadata: new Map(),
+      });
+      logTimes.forEach((logTime, sequence) => {
+        const data = new Uint8Array();
+        chunk.addMessage({ channelId: 1, sequence, logTime, publishTime: 0n, data });
+      });
+      return writeChunkWithMessageIndexes(builder, chunk);
+    });
+    builder.writeDataEnd({ dataSectionCrc: 0 });
+    const summaryStart = BigInt(builder.length);
+    chunkIndexes.forEach((index) => builder.writeChunkIndex(index));
+    builder.writeFooter({ summaryStart, summaryOffsetStart: 0n, summaryCrc: 0 });
+    builder.writeMagic();
+
+    const reader = await McapIndexedReader.Initialize({ readable: makeReadable(builder.buffer) });
+    const times = (await collect(reader.readMessages())).map(({ logTime }) => logTime);
+    expect(times).toEqual([22n, 25n, 25n, 28n]);
+    const reversed = await collect(reader.readMessages({ reverse: true }));
+    expect(reversed.map(({ logTime }) => logTime)).toEqual([28n, 25n, 25n, 22n]);
+  });
+
   it("keeps time order when a chunk starts at the time one after it in the file ends", async () => {
     const builder = new McapRecordBuilder();
     builder.writeMagic();

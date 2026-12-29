@@ -448,6 +448,111 @@ describe("RosDb3IterableSource", () => {
     await source.terminate();
   });
 
+  describe("split recordings", () => {
+    async function makePart(sql: string): Promise<File> {
+      const sqlite = await initSqlite();
+      const db = new sqlite.oo1.DB();
+      db.exec(DB3_SCHEMA + sql);
+      const file = new BytesFile(sqlite.capi.sqlite3_js_db_export(db));
+      db.close();
+      return file;
+    }
+    const topicRow = (id: number, name: string) =>
+      `INSERT INTO topics VALUES (${id}, '${name}', 'std_msgs/msg/String', 'cdr', '[]');`;
+    const messageRow = (id: number, topicId: number, sec: number) =>
+      `INSERT INTO messages VALUES (${id}, ${topicId}, ${ns(sec)}, x'CAFE');`;
+
+    it("plays files in time order, whatever order they were selected in", async () => {
+      const source = new RosDb3IterableSource([
+        await makePart(topicRow(1, "/a") + messageRow(1, 1, 30) + messageRow(2, 1, 40)),
+        await makePart(topicRow(1, "/a") + messageRow(1, 1, 10) + messageRow(2, 1, 35)),
+      ]);
+      sources.push(source);
+      await source.initialize();
+      const times = [];
+      for await (const result of source.messageIterator({
+        topics: new Map([["/a", { topic: "/a" }]]),
+      })) {
+        times.push(result.type === "message-event" ? result.msgEvent.receiveTime.sec : undefined);
+      }
+      expect(times).toEqual([10, 30, 35, 40]);
+    });
+
+    it("ends playback and backfill on the same one of several messages at the same time", async () => {
+      const row = (id: number, sec: number, data: string) =>
+        `INSERT INTO messages VALUES (${id}, 1, ${ns(sec)}, x'${data}');`;
+      const source = new RosDb3IterableSource([
+        await makePart(topicRow(1, "/a") + row(1, 10, "01") + row(2, 20, "02")),
+        await makePart(topicRow(1, "/a") + row(1, 20, "03")),
+      ]);
+      sources.push(source);
+      await source.initialize();
+      const topics = new Map([["/a", { topic: "/a" }]]);
+      const played = [];
+      for await (const result of source.messageIterator({ topics })) {
+        played.push(result.type === "message-event" ? result.msgEvent.message[0] : undefined);
+      }
+      expect(played).toEqual([1, 2, 3]);
+      const last = await source.getBackfillMessages({ topics, time: { sec: 20, nsec: 0 } });
+      expect(last.map(({ message }) => message[0])).toEqual([3]);
+    });
+
+    it("lists topics that start in a later file and ignores an empty file's times", async () => {
+      const source = new RosDb3IterableSource([
+        await makePart(topicRow(1, "/a") + messageRow(1, 1, 10)),
+        await makePart(topicRow(1, "/a") + topicRow(2, "/late") + messageRow(1, 2, 20)),
+        await makePart(topicRow(1, "/a")),
+      ]);
+      sources.push(source);
+      const init = await source.initialize();
+      expect(init.topics.map((topic) => topic.name)).toEqual(["/a", "/late"]);
+      expect([init.start.sec, init.end.sec]).toEqual([10, 20]);
+    });
+
+    it("plays remote files in time order without counting their messages", async () => {
+      const parts = [
+        await makePart(topicRow(1, "/a") + topicRow(2, "/late") + messageRow(1, 2, 30)),
+        await makePart(topicRow(1, "/a") + messageRow(1, 1, 10) + messageRow(2, 1, 40)),
+        await makePart(topicRow(1, "/a")),
+      ];
+      const files = await Promise.all(
+        parts.map(async (part, i) => {
+          const bytes = new Uint8Array(await part.arrayBuffer());
+          vi.spyOn(BrowserHttpReader.prototype, "open").mockResolvedValue({ size: part.size });
+          const file = await RemoteFile.open(`https://example.com/${i}.db3`);
+          vi.spyOn(file, "read").mockImplementation((start, end) => bytes.slice(start, end).buffer);
+          return file;
+        }),
+      );
+      const scan = vi.spyOn(SqliteRosDb3.prototype, "messageCounts");
+      const source = new RosDb3IterableSource(files);
+      sources.push(source);
+      const init = await source.initialize();
+      expect(init.topics.map((topic) => topic.name)).toEqual(["/a", "/late"]);
+      expect([init.start.sec, init.end.sec]).toEqual([10, 40]);
+      expect(scan).not.toHaveBeenCalled();
+
+      const topics = new Map(["/a", "/late"].map((topic) => [topic, { topic }]));
+      const times = [];
+      for await (const result of source.messageIterator({ topics })) {
+        times.push(result.type === "message-event" ? result.msgEvent.receiveTime.sec : undefined);
+      }
+      expect(times).toEqual([10, 30, 40]);
+      const last = await source.getBackfillMessages({ topics, time: { sec: 35, nsec: 0 } });
+      expect(last.map(({ topic, receiveTime }) => [topic, receiveTime.sec])).toEqual([
+        ["/a", 10],
+        ["/late", 30],
+      ]);
+    });
+
+    it("opens a recording with unreadable QoS profiles", async () => {
+      const topic = topicRow(1, "/a").replace("[]", "- history: [");
+      const source = new RosDb3IterableSource([await makePart(topic + messageRow(1, 1, 10))]);
+      sources.push(source);
+      expect((await source.initialize()).topics).toHaveLength(1);
+    });
+  });
+
   it("closes all split file handles after initialization fails", async () => {
     const badFile = new BytesFile(new Uint8Array(4096));
     const source = new RosDb3IterableSource([new BytesFile(db3), badFile]);
@@ -510,5 +615,21 @@ describe("BlockCachedFile", () => {
       file.readInto(page, offset);
     }
     expect(fileReads).toBe(2);
+  });
+
+  it("reads each block once when many files are read in turn, at two places each", () => {
+    const files = Array.from(
+      { length: 16 },
+      () => new BlockCachedFile(new BytesFile(new Uint8Array(2 * BLOCK_SIZE))),
+    );
+    const page = new Uint8Array(4096);
+    fileReads = 0;
+    for (let offset = 0; offset < 10 * page.byteLength; offset += page.byteLength) {
+      for (const file of files) {
+        file.readInto(page, offset);
+        file.readInto(page, BLOCK_SIZE + offset);
+      }
+    }
+    expect(fileReads).toBe(32);
   });
 });
