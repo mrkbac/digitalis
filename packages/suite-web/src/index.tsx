@@ -14,6 +14,7 @@ import {
   recoverFromMissingAssets,
   reloadToLatestVersion,
 } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import { takeStartAction } from "@digitalis/suite-base/util/launchAction";
 import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
 
 import { CompatibilityBanner } from "./CompatibilityBanner";
@@ -147,6 +148,7 @@ export async function main(): Promise<void> {
     log.error("Login failed", error);
   });
   await resumeAppSession();
+  takeStartAction();
   // consider moving waitForFonts into App to display an app loading screen
   await Promise.all([fontsPromise, initI18n()]);
 

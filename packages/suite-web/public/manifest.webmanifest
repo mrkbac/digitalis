@@ -29,6 +29,23 @@
       "label": "Tracked cars and pedestrians in 3D. Data: Boreas, University of Toronto, CC BY 4.0"
     }
   ],
+  "shortcuts": [
+    {
+      "name": "Connect to robot",
+      "url": "./?open=connect",
+      "icons": [{ "src": "shortcut-connect.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Open file",
+      "url": "./?open=file",
+      "icons": [{ "src": "shortcut-file.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Last recording",
+      "url": "./?open=last",
+      "icons": [{ "src": "shortcut-last.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "file_handlers": [
     {
       "action": ".",
