@@ -4,8 +4,8 @@ const vscode = require("vscode");
 
 const { App } = require("./app");
 const { uniqueNames } = require("./names");
+const { registerRobots, savedRobots, updateRobots } = require("./robotList");
 const { isValidRobot, parseRobotAddress } = require("./robots");
-const { registerRecordings, registerRobots, savedRobots, updateRobots } = require("./sidePanel");
 
 const TAB = "digitalis.app";
 // Switching tabs must not reload the recording
@@ -91,9 +91,9 @@ exports.activate = (context) => {
     }
   };
 
-  /** Opens the recordings selected in the file list or the side panel in one tab. */
+  /** Opens the recordings selected in the file list in one tab. */
   const openSelected = async (clicked, selected, isCompared) => {
-    const files = (selected ?? [clicked]).filter(Boolean).map((item) => filePath(item.uri ?? item));
+    const files = (selected ?? [clicked]).filter(Boolean).map(filePath);
     if (files.length < 2 || !files.every((file) => /\.mcap$/i.test(file))) {
       throw new Error("Select two or more MCAP recordings. ROS bags open one at a time.");
     }
@@ -101,7 +101,6 @@ exports.activate = (context) => {
   };
 
   registerRobots(context);
-  registerRecordings(context);
 
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(
@@ -158,8 +157,7 @@ exports.activate = (context) => {
       );
     }),
     vscode.commands.registerCommand("digitalis.openInBrowser", async (clicked) => {
-      const uri =
-        clicked?.uri ?? clicked ?? vscode.window.tabGroups.activeTabGroup.activeTab?.input?.uri;
+      const uri = clicked ?? vscode.window.tabGroups.activeTabGroup.activeTab?.input?.uri;
       if (!uri) {
         return;
       }
