@@ -812,6 +812,9 @@ importers:
       '@digitalis/log':
         specifier: workspace:*
         version: link:../log
+      '@digitalis/mcap-support':
+        specifier: workspace:*
+        version: link:../mcap-support
       '@digitalis/theme':
         specifier: workspace:*
         version: link:../theme
