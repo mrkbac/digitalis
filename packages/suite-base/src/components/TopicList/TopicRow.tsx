@@ -200,7 +200,7 @@ export function TopicRow({
       <div className={classes.end}>
         <div className={classes.actions}>
           {selected && (
-            <>
+            <div className={classes.steps}>
               <Tooltip
                 title={
                   isPreviousDisabled
@@ -243,7 +243,7 @@ export function TopicRow({
                   </IconButton>
                 </span>
               </Tooltip>
-            </>
+            </div>
           )}
           {onOpenInPanelClick && (
             <Tooltip title={t("openInPanelTooltip")}>

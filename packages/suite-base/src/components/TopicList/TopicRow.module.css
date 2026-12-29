@@ -21,6 +21,10 @@
   box-shadow: 0 1px 0 0 var(--action-hover);
   user-select: none;
 
+  &:not(:hover) .dragHandle {
+    visibility: hidden;
+  }
+
   &.selected,
   &.isDragging:active {
     /* use opaque color for better drag preview */
@@ -56,10 +60,12 @@
 
 /*
  * Floats over the end of the schema name, so that nothing moves when it comes and goes. Transparent
- * rather than hidden so keyboard users can still tab to it. Touch can't hover, so there it always
- * has room of its own: it is touch's only way to the row's context menu.
+ * rather than hidden so keyboard users can still tab to it. Touch can't hover, so there "Open in panel"
+ * always has room of its own (it is touch's only way to the row's context menu) and only the step
+ * buttons float.
  */
 .actions {
+  position: relative;
   display: flex;
   align-items: center;
 
@@ -75,6 +81,18 @@
       opacity: 0;
       pointer-events: none;
     }
+  }
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+
+  @media (hover: none) {
+    position: absolute;
+    right: 100%;
+    padding-inline: 4px;
+    background-color: var(--row-background);
   }
 }
 

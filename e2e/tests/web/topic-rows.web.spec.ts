@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 
 import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
 
@@ -46,44 +46,63 @@ async function createRecording(): Promise<Buffer> {
   return Buffer.from(buffer.get());
 }
 
-test("long names don't push a topic's numbers out of line", { tag: "@smoke" }, async ({ page }) => {
-  // Given topics with short and long names and schemas
-  await page.goto("/");
-  await page.locator("[data-puppeteer-file-upload]").setInputFiles({
-    name: "rows.mcap",
-    mimeType: "application/octet-stream",
-    buffer: await createRecording(),
-  });
+const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];
 
-  // When the topic list shows them
-  const sidebar = page.getByTestId("sidebar-left");
-  await sidebar.getByRole("tab", { name: "Topics", exact: true }).click();
-  const rows = sidebar.getByTestId("topic-row");
-  await expect(rows).toHaveCount(TOPICS.length);
-  await expect(sidebar.locator('[data-topic-stat="count"]', { hasText: "200" })).toBeVisible();
+for (const [device, use] of [
+  ["a desktop", {}],
+  ["a phone", phone],
+] as const) {
+  test.describe(`on ${device}`, () => {
+    test.use(use);
+    test(
+      "long names don't push a topic's numbers out of line",
+      { tag: "@smoke" },
+      async ({ page, isMobile }) => {
+        // Given topics with short and long names and schemas
+        await page.goto("/");
+        await page.locator("[data-puppeteer-file-upload]").setInputFiles({
+          name: "rows.mcap",
+          mimeType: "application/octet-stream",
+          buffer: await createRecording(),
+        });
 
-  // Then the numbers of all rows end at the same place, inside the row
-  const ends = await rows.evaluateAll((elements) =>
-    elements.map((row) => {
-      const count = row.querySelector('[data-topic-stat="count"]')!;
-      return row.getBoundingClientRect().right - count.getBoundingClientRect().right;
-    }),
-  );
-  expect(Math.min(...ends)).toBeGreaterThan(0);
-  expect(Math.max(...ends) - Math.min(...ends)).toBeLessThan(1);
+        // When the topic list shows them
+        const sidebar = page.getByTestId("sidebar-left");
+        if (isMobile) {
+          await page.getByTestId("left-sidebar-button").click();
+        }
+        await sidebar.getByRole("tab", { name: "Topics", exact: true }).click();
+        const rows = sidebar.getByTestId("topic-row");
+        await expect(rows).toHaveCount(TOPICS.length);
+        await expect(
+          sidebar.locator('[data-topic-stat="count"]', { hasText: "200" }),
+        ).toBeVisible();
 
-  // And pointing at a row or selecting it moves neither its names nor its numbers
-  const row = rows.nth(1);
-  const boxes = async () =>
-    await row.evaluate((element) =>
-      Array.from(element.querySelectorAll("[data-topic-stat], .ui-Typography"), (part) => {
-        const { x, y, width } = part.getBoundingClientRect();
-        return { x, y, width };
-      }),
+        // Then the numbers of all rows end at the same place, inside the row
+        const ends = await rows.evaluateAll((elements) =>
+          elements.map((row) => {
+            const count = row.querySelector('[data-topic-stat="count"]')!;
+            return row.getBoundingClientRect().right - count.getBoundingClientRect().right;
+          }),
+        );
+        expect(Math.min(...ends)).toBeGreaterThan(0);
+        expect(Math.max(...ends) - Math.min(...ends)).toBeLessThan(1);
+
+        // And pointing at a row or selecting it moves neither its names nor its numbers
+        const row = rows.nth(1);
+        const boxes = async () =>
+          await row.evaluate((element) =>
+            Array.from(element.querySelectorAll("[data-topic-stat], .ui-Typography"), (part) => {
+              const { x, y, width } = part.getBoundingClientRect();
+              return { x, y, width };
+            }),
+          );
+        await page.mouse.move(0, 0);
+        const atRest = await boxes();
+        await row.click();
+        await expect(row.getByRole("button", { name: "Next message" })).toBeVisible();
+        expect(await boxes()).toEqual(atRest);
+      },
     );
-  await page.mouse.move(0, 0);
-  const atRest = await boxes();
-  await row.click();
-  await expect(row.getByRole("button", { name: "Next message" })).toBeVisible();
-  expect(await boxes()).toEqual(atRest);
-});
+  });
+}
