@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import fs from "node:fs";
+import path from "node:path";
+
+const ASSETS = path.join(import.meta.dirname, "assets");
+
+// The app waits for all six fonts before it renders, so a full one (about 107 KB) must not slip in.
+// To add characters, extend `unicode-range` in inter.css and cut the full fonts of Inter 3.19 again:
+// uvx --from 'fonttools[woff]' pyftsubset Inter-Regular.woff2 --flavor=woff2 \
+//   --layout-features='*' --unicodes=<the ranges, without spaces> --output-file=<file>
+it("keeps the Inter fonts cut to the characters the app declares", () => {
+  const files = fs.readdirSync(ASSETS).filter((file) => /^Inter-.*\.woff2$/.test(file));
+  expect(files).toHaveLength(6);
+  for (const file of files) {
+    expect(fs.statSync(path.join(ASSETS, file)).size).toBeLessThan(32_000);
+  }
+});
