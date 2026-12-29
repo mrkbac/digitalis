@@ -108,6 +108,7 @@ export default function MockCurrentLayoutProvider({
           ...selectedLayout,
           id: selectedLayout?.id ?? ("mock-id" as LayoutID),
           data: data ? panelsReducer(data, action) : undefined,
+          externalEdit: false,
           // Until the first edit, like the real provider
           isAutomatic:
             selectedLayout?.isAutomatic === true &&

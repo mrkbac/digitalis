@@ -179,6 +179,10 @@ function LayoutScriptEditor(props: Props & { layoutId: LayoutID | undefined }) {
     }
   };
 
+  // Read here, as the effects of other panels can already change the layout again
+  const isExternalEditRef = useLatest(
+    getCurrentLayoutState().selectedLayout?.externalEdit === true,
+  );
   const leaveScriptRef = useLatest(() => {
     if (editedScript?.id !== selectedNodeId) {
       saveEdits();
@@ -197,7 +201,7 @@ function LayoutScriptEditor(props: Props & { layoutId: LayoutID | undefined }) {
       };
       // Another panel can save the same script. That neither drops the edits made here nor closes a
       // library that is open over the script. Undoing or reverting the layout does drop them.
-      const isExternalEdit = getCurrentLayoutState().selectedLayout?.externalEdit === true;
+      const isExternalEdit = isExternalEditRef.current;
       setScriptBackStack(([old, ...libraries]) => {
         if (!old || old.id !== selectedNodeId) {
           return [script];
@@ -206,7 +210,7 @@ function LayoutScriptEditor(props: Props & { layoutId: LayoutID | undefined }) {
         return [isEdited ? { ...script, code: old.code } : script, ...libraries];
       });
     }
-  }, [getCurrentLayoutState, leaveScriptRef, selectedNodeId, selectedScript]);
+  }, [isExternalEditRef, leaveScriptRef, selectedNodeId, selectedScript]);
 
   const saveCode = (sourceCode: string) => {
     if (selectedNodeId != undefined && selectedScript) {

@@ -76,6 +76,17 @@ type LayoutChange = {
   externalEdit?: boolean;
 };
 
+/** Like a panel that adds its defaults to the config that a revert brought back. */
+function OtherPanel() {
+  const { getCurrentLayoutState, savePanelConfigs } = useCurrentLayoutActions();
+  useLayoutEffect(() => {
+    if (getCurrentLayoutState().selectedLayout?.externalEdit === true) {
+      savePanelConfigs({ configs: [{ id: "Other!a", config: { filled: true } }] });
+    }
+  });
+  return undefined;
+}
+
 async function setup(scripts: UserScripts, config: { selectedNodeId?: string } = {}) {
   let saved!: UserScripts;
   let setScripts!: (scripts: Partial<UserScripts>) => void;
@@ -101,7 +112,12 @@ async function setup(scripts: UserScripts, config: { selectedNodeId?: string } =
       setUserScripts(scripts);
       setIsReady(true);
     }, [setUserScripts]);
-    return isReady ? <UserScriptEditor childId="NodePlayground!a" /> : undefined;
+    return isReady ? (
+      <>
+        <OtherPanel />
+        <UserScriptEditor childId="NodePlayground!a" />
+      </>
+    ) : undefined;
   }
   // The code is loaded lazily
   await act(async () => {
