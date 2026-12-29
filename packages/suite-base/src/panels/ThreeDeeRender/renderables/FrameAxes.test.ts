@@ -293,7 +293,7 @@ describe("FrameAxes", () => {
     it("does not call saveSetting or update axis scale for reorder-node action", () => {
       // Given: FrameAxes with a specific axis scale
       renderer.updateConfig((draft) => {
-        draft.scene.transforms = { axisScale: 2.5 };
+        draft.scene.transforms = { axisSize: 2.5 };
       });
       renderer.transformTree.getOrCreateFrame("test_frame");
       renderer.emit("transformTreeUpdated", renderer);
@@ -304,11 +304,11 @@ describe("FrameAxes", () => {
       // Verify initial scale
       expect(renderable?.userData.axis.scale.x).toBe(2.5);
 
-      // When: Sending reorder-node for settings path that would change axisScale
+      // When: Sending reorder-node for settings path that would change axisSize
       const reorderAction: SettingsTreeAction = {
         action: "reorder-node",
         payload: {
-          path: ["transforms", "settings", "axisScale"],
+          path: ["transforms", "settings", "axisSize"],
           targetPath: ["transforms", "settings"],
         },
       };
@@ -316,7 +316,7 @@ describe("FrameAxes", () => {
 
       // Then: Axis scale remains unchanged (early return prevented saveSetting and setAxisScale)
       expect(renderable?.userData.axis.scale.x).toBe(2.5);
-      expect(renderer.config.scene.transforms?.axisScale).toBe(2.5);
+      expect(renderer.config.scene.transforms?.axisSize).toBe(2.5);
     });
 
     it("does not call updateConfig or toggle visibility for reorder-node action", () => {
@@ -477,7 +477,7 @@ describe("FrameAxes", () => {
       expect(setLineHeightSpy).toHaveBeenCalledWith(0.5);
     });
 
-    it("updates axis scale when axisScale setting is changed", () => {
+    it("updates axis scale when axisSize setting is changed", () => {
       // Given: FrameAxes extension with a frame
       renderer.transformTree.getOrCreateFrame("test_frame");
       renderer.emit("transformTreeUpdated", renderer);
@@ -490,7 +490,7 @@ describe("FrameAxes", () => {
       const action: SettingsTreeAction = {
         action: "update",
         payload: {
-          path: ["transforms", "settings", "axisScale"],
+          path: ["transforms", "settings", "axisSize"],
           value: 2.0,
           input: "number",
         },

@@ -30,10 +30,9 @@ function setup(locationFrame?: string) {
     visible: true,
     layers: [],
     zOffset: 0,
-    locationTopic: "/gps",
     locationFrame,
   };
-  const config = { layers: { map: layer } };
+  const config = { layers: { map: layer }, locationFixTopic: "/gps" };
   const renderer = {
     config,
     transformTree,

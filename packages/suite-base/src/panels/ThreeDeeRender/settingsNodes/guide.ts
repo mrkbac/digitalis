@@ -147,8 +147,8 @@ function topicNodes(): DocumentedNodes {
     ),
     voxelGrid: merged(
       "Voxel grid",
-      ...(["type", "gradient"] as const).map((bitColorMode) =>
-        bitVoxelGridSettingsNode(topic(""), { bitColorMode }),
+      ...(["by type", "gradient"] as const).map((colorMode) =>
+        bitVoxelGridSettingsNode(topic(""), { colorMode }),
       ),
       ...COLOR_MODES.map((colorMode) =>
         packedVoxelGridSettingsNode(topic(""), { colorMode }, fields),
@@ -164,9 +164,9 @@ function topicNodes(): DocumentedNodes {
     image: merged(
       "Image",
       imageProjectionSettingsNode(topic(""), {}, []),
-      imageProjectionSettingsNode(topic(""), { renderMode: "plane" }, []),
+      imageProjectionSettingsNode(topic(""), { renderMode: "planeProjection" }, []),
       ...COLOR_MODES.map((colorMode) =>
-        imageProjectionSettingsNode(topic(""), { renderMode: "depth", colorMode }, []),
+        imageProjectionSettingsNode(topic(""), { renderMode: "pointCloud", colorMode }, []),
       ),
     ),
     urdf: merged(
@@ -201,7 +201,7 @@ function layerNodes(): DocumentedNodes {
         ),
       ),
     ),
-    map: mapSettingsNode(MAP_DEFAULTS, [], [], [], MAP_LAYER_SOURCE_KINDS, () => undefined),
+    map: mapSettingsNode(MAP_DEFAULTS, {}, [], [], [], MAP_LAYER_SOURCE_KINDS, () => undefined),
   };
 }
 

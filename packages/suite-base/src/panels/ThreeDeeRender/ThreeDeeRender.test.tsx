@@ -559,6 +559,47 @@ describe("ThreeDeeRender", () => {
     expect(rendererConfig?.fixedFrame).toBe(customCameraState.fixedFrame);
   });
 
+  it("subscribes to the location topic that was picked last", async () => {
+    // Given a map that needs the picked topic's fixes
+    const subscribe = vi.fn();
+    const context = createMockContext({ subscribe, initialState: { locationFixTopic: "/gps/a" } });
+    const renderer = {
+      ...createMockRenderer(),
+      config: {} as Pick<RendererConfig, "locationFixTopic">,
+      schemaSubscriptions: new Map([
+        [
+          "test",
+          [{ shouldSubscribe: (topic: string) => topic === renderer.config.locationFixTopic }],
+        ],
+      ]),
+    };
+    mockedRenderer.mockImplementationOnce(function ({ config }) {
+      renderer.config = config;
+      return renderer as unknown as Renderer;
+    });
+    render(<ThreeDeeRender {...setup({}, context)} />);
+    const topics = ["/gps/a", "/gps/b"].map((name) =>
+      RenderStateBuilder.topic({ name, schemaName: "test" }),
+    );
+    act(() => {
+      context.onRender!({ topics }, vi.fn());
+    });
+    await waitFor(() => {
+      expect(subscribe).toHaveBeenLastCalledWith([expect.objectContaining({ topic: "/gps/a" })]);
+    });
+
+    // When
+    act(() => {
+      renderer.config = { ...renderer.config, locationFixTopic: "/gps/b" };
+      renderer.emit("configChange", renderer);
+    });
+
+    // Then
+    await waitFor(() => {
+      expect(subscribe).toHaveBeenLastCalledWith([expect.objectContaining({ topic: "/gps/b" })]);
+    });
+  });
+
   it("retains cached topics when subscriptions change and clears them on unmount", async () => {
     // Given
     const subscribe = vi.fn();
@@ -622,9 +663,7 @@ describe("ThreeDeeRender", () => {
         instanceId: "map",
         visible: false,
         layers: [{ id: "roads", source: "ofm-liberty", visible: true, opacity: 0.6 }],
-        locationTopic: "/gps",
         locationFrame: "base_link",
-        enuFrame: "map",
         zOffset: 2,
       };
       const grid = { layerId: "foxglove.Grid", visible: false, size: 10 };
