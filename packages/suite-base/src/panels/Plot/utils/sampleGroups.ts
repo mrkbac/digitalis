@@ -2,10 +2,11 @@
 
 /** Numbers stored per row: count, mean x, mean y, squared deviations, min, max, sample */
 const STRIDE = 7;
+const PAGE_ROWS = 1024;
 
 /** What a row stands for: itself, or a group of samples thinned down to it */
 export type SampleGroup = {
-  /** Samples with a finite value; 0 for a gap */
+  /** Samples with a finite x and y; 0 for a gap */
   count: number;
   meanX: number;
   mean: number;
@@ -22,17 +23,17 @@ export type SampleGroup = {
  * every sample. Rows nothing was folded into take no entry: they stand for their own value.
  */
 export class SampleGroups {
-  #data = new Float64Array(0);
+  /** Only live rows get groups, so the pages of preloaded rows before them stay empty */
+  #pages: (Float64Array | undefined)[] = [];
   #seed = 1;
 
   /** The group of row `i`, whose own point is (x, y) */
   public get(i: number, x: number, y: number): SampleGroup {
-    const at = i * STRIDE;
-    const count = this.#data[at] ?? 0;
-    if (count === 0) {
-      const isSample = Number.isFinite(y) && !Number.isNaN(x);
+    const page = this.#pages[Math.floor(i / PAGE_ROWS)];
+    const at = (i % PAGE_ROWS) * STRIDE;
+    if (!page || page[at] === 0) {
       return {
-        count: isSample ? 1 : 0,
+        count: Number.isFinite(x) && Number.isFinite(y) ? 1 : 0,
         meanX: x,
         mean: y,
         squaredDeviations: 0,
@@ -42,13 +43,13 @@ export class SampleGroups {
       };
     }
     return {
-      count,
-      meanX: this.#data[at + 1]!,
-      mean: this.#data[at + 2]!,
-      squaredDeviations: this.#data[at + 3]!,
-      min: this.#data[at + 4]!,
-      max: this.#data[at + 5]!,
-      sample: this.#data[at + 6]!,
+      count: page[at]!,
+      meanX: page[at + 1]!,
+      mean: page[at + 2]!,
+      squaredDeviations: page[at + 3]!,
+      min: page[at + 4]!,
+      max: page[at + 5]!,
+      sample: page[at + 6]!,
     };
   }
 
@@ -56,10 +57,11 @@ export class SampleGroups {
   public merge(from: number, to: number, xs: Float64Array, ys: Float64Array): void {
     const a = this.get(to, xs[to]!, ys[to]!);
     const b = this.get(from, xs[from]!, ys[from]!);
-    if (b.count === 0) {
+    // `setX` can leave a group without a place on the x-axis
+    if (b.count === 0 || !Number.isFinite(b.meanX)) {
       return;
     }
-    if (a.count === 0) {
+    if (a.count === 0 || !Number.isFinite(a.meanX)) {
       this.#set(to, b);
       return;
     }
@@ -79,25 +81,22 @@ export class SampleGroups {
   }
 
   #set(i: number, group: SampleGroup): void {
-    const at = i * STRIDE;
-    if (at + STRIDE > this.#data.length) {
-      const next = new Float64Array(Math.max(1024, Math.ceil((i + 1) * 1.5)) * STRIDE);
-      next.set(this.#data);
-      this.#data = next;
-    }
-    this.#data[at] = group.count;
-    this.#data[at + 1] = group.meanX;
-    this.#data[at + 2] = group.mean;
-    this.#data[at + 3] = group.squaredDeviations;
-    this.#data[at + 4] = group.min;
-    this.#data[at + 5] = group.max;
-    this.#data[at + 6] = group.sample;
+    const page = (this.#pages[Math.floor(i / PAGE_ROWS)] ??= new Float64Array(PAGE_ROWS * STRIDE));
+    const at = (i % PAGE_ROWS) * STRIDE;
+    page[at] = group.count;
+    page[at + 1] = group.meanX;
+    page[at + 2] = group.mean;
+    page[at + 3] = group.squaredDeviations;
+    page[at + 4] = group.min;
+    page[at + 5] = group.max;
+    page[at + 6] = group.sample;
   }
 
   /** Row `i` got a new point */
   public clear(i: number): void {
-    if (i * STRIDE < this.#data.length) {
-      this.#data[i * STRIDE] = 0;
+    const page = this.#pages[Math.floor(i / PAGE_ROWS)];
+    if (page) {
+      page[(i % PAGE_ROWS) * STRIDE] = 0;
     }
   }
 
@@ -105,39 +104,59 @@ export class SampleGroups {
     this.copyFrom(this, from, to);
   }
 
-  /** Rows from `end` on move to `start` */
-  public remove(start: number, end: number): void {
-    const data = this.#data;
-    data.copyWithin(start * STRIDE, end * STRIDE);
-    data.fill(0, Math.max(start * STRIDE, data.length - (end - start) * STRIDE));
-  }
-
-  /** The groups of rows [start, end), as rows from 0 on */
-  public slice(start: number, end: number): SampleGroups {
-    const out = new SampleGroups();
-    out.#data = this.#data.slice(start * STRIDE, end * STRIDE);
-    return out;
-  }
-
   /** Take over the group of row `from` of `source` */
   public copyFrom(source: SampleGroups, from: number, to: number): void {
-    if ((source.#data[from * STRIDE] ?? 0) === 0) {
+    const page = source.#pages[Math.floor(from / PAGE_ROWS)];
+    if (!page || page[(from % PAGE_ROWS) * STRIDE] === 0) {
       this.clear(to);
     } else {
       this.#set(to, source.get(from, Number.NaN, Number.NaN));
     }
   }
 
-  /** The point of row `i` moved to `x` */
-  public setX(i: number, x: number): void {
-    if (i * STRIDE < this.#data.length) {
-      this.#data[i * STRIDE + 1] = x;
+  /** Rows [end, length) move to `start` */
+  public remove(start: number, end: number, length: number): void {
+    if (this.#pages.length > 0) {
+      for (let i = end; i < length; i++) {
+        this.copyRow(i, start + i - end);
+      }
+      this.truncate(start + length - end);
     }
   }
 
+  /** Frees the memory of rows from `length` on. A new row there has to clear its group. */
+  public truncate(length: number): void {
+    const pages = Math.ceil(length / PAGE_ROWS);
+    if (pages < this.#pages.length) {
+      this.#pages.length = pages;
+    }
+  }
+
+  /** The groups of rows [start, end), as rows from 0 on */
+  public slice(start: number, end: number): SampleGroups {
+    const out = new SampleGroups();
+    if (this.#pages.length > 0) {
+      for (let i = start; i < end; i++) {
+        out.copyFrom(this, i, i - start);
+      }
+    }
+    return out;
+  }
+
+  /** The point of row `i` moved to `x` */
+  public setX(i: number, x: number): void {
+    const page = this.#pages[Math.floor(i / PAGE_ROWS)];
+    if (page) {
+      page[(i % PAGE_ROWS) * STRIDE + 1] = x;
+    }
+  }
+
+  /** Subtract `delta` from every x */
   public shiftX(delta: number): void {
-    for (let at = 1; at < this.#data.length; at += STRIDE) {
-      this.#data[at]! -= delta;
+    for (const page of this.#pages) {
+      for (let at = 1; page && at < page.length; at += STRIDE) {
+        page[at]! -= delta;
+      }
     }
   }
 }

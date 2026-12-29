@@ -309,6 +309,7 @@ export class PointColumns {
   /** Drop rows from `length` on; keeps the column capacity for new rows */
   public truncate(length: number): void {
     this.length = Math.min(length, this.length);
+    this.groups.truncate(this.length);
     if (this.#values && this.#values.length > this.length) {
       this.#values.length = this.length;
     }
@@ -347,7 +348,7 @@ export class PointColumns {
     for (const col of this.#columns()) {
       col.copyWithin(start, stop, this.length);
     }
-    this.groups.remove(start, stop);
+    this.groups.remove(start, stop, this.length);
     this.#values?.splice(start, stop - start);
     this.length -= stop - start;
   }
@@ -365,7 +366,7 @@ export class PointColumns {
     const at =
       mergeUntil > insertAt ? upperBound(this.x, insertAt, mergeUntil, items[0]!.x) : insertAt;
     const tail = this.#slice(at);
-    this.length = at;
+    this.truncate(at);
     let t = 0;
     for (const item of items) {
       while (t < mergeUntil - at && tail.x[t]! <= item.x) {
@@ -377,6 +378,26 @@ export class PointColumns {
       this.#pushRow(tail, t);
     }
     return at;
+  }
+
+  /**
+   * Merge `items`, sorted by receive time, into the rows from `at` on; existing rows come first on
+   * equal times.
+   */
+  public mergeByReceive(at: number, items: Immutable<DataItem[]>): void {
+    const tail = this.#slice(at);
+    this.truncate(at);
+    let t = 0;
+    for (const item of items) {
+      const end = tail.receiveUpperBound(item.receiveTime, t);
+      while (t < end) {
+        this.#pushRow(tail, t++);
+      }
+      this.push(item);
+    }
+    while (t < tail.length) {
+      this.#pushRow(tail, t++);
+    }
   }
 
   #pushRow(src: PointColumns, i: number): void {

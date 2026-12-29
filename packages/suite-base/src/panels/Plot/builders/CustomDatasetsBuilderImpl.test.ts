@@ -351,6 +351,17 @@ describe("CustomDatasetsBuilderImpl", () => {
       expect(actual![stat]).toBeCloseTo(expected![stat], 8);
     }
 
+    // WHEN a late message arrives
+    for (const builder of [thinned!, full!]) {
+      builder.updateData([
+        { type: "append-current", series: key, items: values([100.5], () => 1000) },
+      ]);
+    }
+    // THEN the samples behind the rows after it still count
+    const [afterLate] = thinned!.getRangeStats(all);
+    expect(afterLate!.count).toBe(expected!.count + 1);
+    expect(afterLate!.mean).toBeCloseTo(full!.getRangeStats(all)[0]!.mean, 8);
+
     // WHEN the x-axis gets other values
     thinned!.updateData([
       { type: "reset-current-x" },
