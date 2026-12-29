@@ -19,7 +19,9 @@ import { MessageDefinitionField } from "@foxglove/message-definition";
 import { Immutable } from "@digitalis/suite";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
-// Exported for tests
+/** Stands for the names of constants with the same value */
+export const SHARED_VALUE = "<multiple constants match>";
+
 /** Records a constant field under its value; returns false if the field is not a constant. */
 function collectConstant(
   constants: Record<string, string>,
@@ -29,10 +31,11 @@ function collectConstant(
     return false;
   }
   const key = field.value.toString();
-  constants[key] = constants[key] != undefined ? "<multiple constants match>" : field.name;
+  constants[key] = constants[key] != undefined ? SHARED_VALUE : field.name;
   return true;
 }
 
+// Exported for tests
 export const constantsByDatatype = (
   datatypes: Immutable<RosDatatypes>,
 ): Record<string, Record<string, string>> => {

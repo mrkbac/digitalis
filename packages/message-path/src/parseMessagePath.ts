@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { STREAM_MODIFIERS } from "./modifiers";
+import { modifierDocs, STREAM_MODIFIERS } from "./modifiers";
 import { parsePathExpression, parsePlainPath } from "./parser";
 import {
   MessagePath,
@@ -140,6 +140,22 @@ function findStreamModifier(expression: MessagePathExpression): MessagePathPart 
   return undefined;
 }
 
+/** A bare word compared with a value, like `/a.mode == AUTO`: probably text without its quotes */
+function findUnquotedText(expression: MessagePathExpression) {
+  for (const node of expressionNodes(expression)) {
+    if (
+      node.kind === "binary" &&
+      (node.op === "==" || node.op === "!=") &&
+      node.right.kind === "path" &&
+      node.right.messagePath.length === 0 &&
+      /^\w+$/.test(node.right.topicNameRepr)
+    ) {
+      return node.right;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Why `expression` is not a valid path, if it is not. Its first topic is the path's topic; other
  * topics may only be read as plain fields, like modifier arguments.
@@ -152,7 +168,20 @@ export function expressionProblem(
   if (topicName == undefined) {
     return { message: "An expression must read at least one topic" };
   }
+  const text = findUnquotedText(expression);
+  if (text) {
+    return {
+      // Quotes would be wrong for a constant of a number field, which is not known here
+      message: `${text.topicNameRepr} is not a topic. Compare with a number, or with text in quotes`,
+      loc: text.topicLoc,
+    };
+  }
   for (const path of paths) {
+    const last = path.messagePath.at(-1);
+    const isUnfinished = last == undefined || (last.type === "name" && last.name === "");
+    if (path.topicName !== topicName && isUnfinished) {
+      return { message: `Pick a field of ${path.topicNameRepr}`, loc: pathRange(path) };
+    }
     if (
       path.topicName !== topicName &&
       (path.messagePath[0]?.type !== "name" ||
@@ -270,21 +299,128 @@ function parseUncached(path: string): MessagePath | undefined {
   }
 }
 
-const BINARY_OPERATOR = /\*\*|[=!<>]=|[*%+<>]/g;
+// `-` and `/` are also part of names, but not after a space or a field
+const BINARY_OPERATOR =
+  /\*\*|[=!<>]=|[*%+<>]|(?<=[\w)\]] +)(?<!\b(?:and|or|not) +)-(?=\S)|(?<=[)\]]|\.[\w-]*\w)(?:-(?=[/(])|\/(?=[\d/($]))/g;
+const QUOTED = /(["'`])(?:(?!\1)[^\\]|\\.)*(?:\1|$)/g;
+const FILTER_OR_ARGUMENTS =
+  /\{(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^}"'])*(?:\}|$)|@\w*\([^)]*(?:\)|$)/g;
+
+const mask = (text: string) => "x".repeat(text.length);
+
+/** `operator` with the spaces it lacks at `loc` */
+function spacedOperator(path: string, { start, end }: SourceRange, operator: string): string {
+  const before = /\s/.test(path.charAt(start - 1)) ? "" : " ";
+  const after = /\s/.test(path.charAt(end)) ? "" : " ";
+  return before + operator + after;
+}
 
 /** A binary operator touching a neighbor, outside filters, modifier arguments and quotes. */
-function findUnspacedOperator(path: string): SourceRange | undefined {
-  const masked = path.replace(
-    /(["'`])(?:(?!\1)[^\\]|\\.)*(?:\1|$)|\{(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^}"'])*(?:\}|$)|@\w*\([^)]*(?:\)|$)/g,
-    (text) => "x".repeat(text.length),
-  );
+function findUnspacedOperator(path: string): MessagePathProblem | undefined {
+  const masked = path.replace(QUOTED, mask).replace(FILTER_OR_ARGUMENTS, mask);
   for (const { 0: operator, index: start } of masked.matchAll(BINARY_OPERATOR)) {
-    const end = start + operator.length;
-    if (/\S/.test(masked.charAt(start - 1)) || /\S/.test(masked.charAt(end))) {
-      return { start, end };
+    const loc = { start, end: start + operator.length };
+    if (/\S/.test(masked.charAt(start - 1)) || /\S/.test(masked.charAt(loc.end))) {
+      return {
+        message: "Put spaces around operators, like /a.x - /a.y",
+        loc,
+        fix: spacedOperator(path, loc, operator),
+      };
     }
   }
   return undefined;
+}
+
+const OPERATORS = ["==", "!=", ">=", "<=", ">", "<"];
+const OPERATORS_ELSEWHERE: Record<string, string> = {
+  "&&": "and",
+  "||": "or",
+  "^": "**",
+  "=": "==",
+  "===": "==",
+  "!==": "!=",
+  "<>": "!=",
+  "=!": "!=",
+  "=>": ">=",
+  "=<": "<=",
+};
+
+/** An operator of other languages, like `&&`. Not a `=` or `!` at the end: another may follow. */
+function findForeignOperator(path: string): MessagePathProblem | undefined {
+  const unquoted = path.replace(QUOTED, mask);
+  for (const { 0: foreign, index: start } of unquoted.matchAll(/&&|\|\||\^|[=!<>~]+/g)) {
+    const loc = { start, end: start + foreign.length };
+    if (OPERATORS.includes(foreign) || (loc.end === path.length && /^[=!]$/.test(foreign))) {
+      continue;
+    }
+    const operator = OPERATORS_ELSEWHERE[foreign];
+    // Comparisons in a filter need no spaces: `{id==1}`
+    const isInFilter = unquoted.replace(FILTER_OR_ARGUMENTS, mask)[start] !== foreign[0];
+    const isCompact = isInFilter && operator != undefined && OPERATORS.includes(operator);
+    return {
+      message: `${foreign} is not an operator here`,
+      loc,
+      fix: isCompact || operator == undefined ? operator : spacedOperator(path, loc, operator),
+    };
+  }
+  return undefined;
+}
+
+/** `abs(/a.x)` for `/a.x.@abs`. Reading ends at the bracket. */
+function functionCallProblem(path: string, offset: number): MessagePathProblem | undefined {
+  const name = path[offset] === "(" ? /[a-z_]+$/.exec(path.slice(0, offset))?.[0] : undefined;
+  const docs = name != undefined ? modifierDocs(name) : undefined;
+  if (name == undefined || !docs) {
+    return undefined;
+  }
+  const message = `Write .@${name} after the value, like ${docs.example}`;
+  const start = offset - name.length;
+  const end = closingParenthesis(path, offset);
+  if (end == undefined) {
+    return { message, loc: { start, end: offset } };
+  }
+  const value = path.slice(offset + 1, end).trim();
+  // What touches a path would become part of its name: `-/a.x`, `1//a.x`, `/a.x-2`
+  const isPath =
+    /^$|[\s(]/.test(path.charAt(start - 1)) &&
+    !value.includes("-") &&
+    parsePathExpression(`(${value})`).result?.kind === "path";
+  const space = /[^\s).]/.test(path.charAt(end + 1)) ? " " : "";
+  const fix = `${isPath ? value : `(${value})`}.@${name}${space}`;
+  return { message, loc: { start, end: end + 1 }, fix };
+}
+
+function closingParenthesis(path: string, open: number): number | undefined {
+  const unquoted = path.replace(QUOTED, mask);
+  let depth = 0;
+  for (let i = open; i < unquoted.length; i++) {
+    if (unquoted[i] === "(") {
+      depth++;
+    } else if (unquoted[i] === ")" && --depth === 0) {
+      return i;
+    }
+  }
+  return undefined;
+}
+
+const MAX_FIXES = 20;
+
+/**
+ * `problem` without its fix if that would not lead to a path that parses, also after the fixes
+ * offered next.
+ */
+export function withWorkingFix(path: string, problem: MessagePathProblem): MessagePathProblem {
+  let fixed = path;
+  let next = problem;
+  for (let i = 0; i < MAX_FIXES && next.loc && next.fix != undefined; i++) {
+    fixed = fixed.slice(0, next.loc.start) + next.fix + fixed.slice(next.loc.end);
+    const left = findSyntaxProblem(fixed);
+    if (left == undefined) {
+      return problem;
+    }
+    next = left;
+  }
+  return { ...problem, fix: undefined };
 }
 
 /**
@@ -292,6 +428,11 @@ function findUnspacedOperator(path: string): SourceRange | undefined {
  * parsed path is cached, so this parses again.
  */
 export function messagePathSyntaxError(path: string): MessagePathProblem | undefined {
+  const problem = findSyntaxProblem(path);
+  return problem && withWorkingFix(path, problem);
+}
+
+function findSyntaxProblem(path: string): MessagePathProblem | undefined {
   if (parseMessagePath(path) != undefined) {
     return undefined;
   }
@@ -318,11 +459,12 @@ export function messagePathSyntaxError(path: string): MessagePathProblem | undef
       loc: misplaced.loc,
     };
   }
-  const operator = findUnspacedOperator(path);
-  if (operator) {
-    return { message: "Put spaces around operators, like /a.x - /a.y", loc: operator };
-  }
   const offset = Math.max(plain.offset, whole.offset);
+  const misused =
+    functionCallProblem(path, offset) ?? findForeignOperator(path) ?? findUnspacedOperator(path);
+  if (misused) {
+    return misused;
+  }
   if (offset < path.length) {
     return {
       message: `Unexpected "${path[offset]}" at column ${offset + 1}`,
