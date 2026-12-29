@@ -240,6 +240,13 @@ describe("migrateSettingNames", () => {
     });
   });
 
+  it("keeps the elevation layer that a layout of this app shows", () => {
+    const config = { topics: { "/gridmap": { elevationMode: "flat", elevationLayer: "height" } } };
+    expect(migrateSettingNames({ "3D!a": config }, { isOwnLayout: true })).toEqual({
+      "3D!a": { topics: { "/gridmap": { elevationLayer: "height" } } },
+    });
+  });
+
   it("moves where the scene is on the globe out of the 3D map layer", () => {
     expect(
       migrate("3D", {

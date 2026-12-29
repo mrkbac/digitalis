@@ -1103,6 +1103,8 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     // Need to update subscriptions when layers change as URDF layers might subscribe to topics
     // shouldSubscribe values will be re-evaluated
     config.layers,
+    // The maps' location fix
+    config.locationFixTopic,
   ]);
 
   // A replacement renderer needs the current messages again, including while playback is paused.

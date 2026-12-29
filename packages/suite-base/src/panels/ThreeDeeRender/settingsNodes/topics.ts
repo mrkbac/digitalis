@@ -586,13 +586,10 @@ export function resolveGridMapLayers(
   config: Pick<Partial<LayerSettingsGridMap>, "colorLayer" | "elevationLayer">,
   layers: readonly string[],
 ): { colorLayer: string | undefined; elevationLayer: string | undefined } {
-  const elevationLayer =
-    config.elevationLayer ?? (layers.includes("elevation") ? "elevation" : undefined);
-  return {
-    colorLayer: config.colorLayer ?? elevationLayer ?? layers[0],
-    // "" is the user's explicit "None"
-    elevationLayer: elevationLayer === "" ? undefined : elevationLayer,
-  };
+  const picked = config.elevationLayer ?? (layers.includes("elevation") ? "elevation" : undefined);
+  // "" is the user's explicit "None"
+  const elevationLayer = picked === "" ? undefined : picked;
+  return { colorLayer: config.colorLayer ?? elevationLayer ?? layers[0], elevationLayer };
 }
 
 /** `layers`: the map's layer names, once a message arrived. */

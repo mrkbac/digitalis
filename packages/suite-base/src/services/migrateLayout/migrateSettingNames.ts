@@ -150,7 +150,7 @@ function migrateMap(config: PanelConfig): void {
 }
 
 /** Settings of both the 3D and the Image panel. */
-function migrateScene(config: PanelConfig): void {
+function migrateScene(config: PanelConfig, origin: LayoutOrigin): void {
   const scene = _.isPlainObject(config.scene) ? (config.scene as PanelConfig) : {};
   if (_.isPlainObject(scene.transforms)) {
     rename(scene.transforms as PanelConfig, "axisScale", "axisSize");
@@ -159,13 +159,18 @@ function migrateScene(config: PanelConfig): void {
   const topics = _.isPlainObject(config.topics) ? (config.topics as PanelConfig) : {};
   for (const [name, topic] of Object.entries(topics)) {
     if (_.isPlainObject(topic)) {
-      migrateSceneTopic(config, name, topic as PanelConfig);
+      migrateSceneTopic(config, name, topic as PanelConfig, origin);
     }
   }
   migrateSceneMaps(config);
 }
 
-function migrateSceneTopic(config: PanelConfig, name: string, topic: PanelConfig): void {
+function migrateSceneTopic(
+  config: PanelConfig,
+  name: string,
+  topic: PanelConfig,
+  { isOwnLayout }: LayoutOrigin,
+): void {
   rename(topic, "interpolation", "interpolationMethod", { nearest: "nearestNeighbor" });
   rename(topic, "lighting", "useLighting");
   rename(topic, "rgbTopic", "siblingRgbTopic");
@@ -197,8 +202,9 @@ function migrateSceneTopic(config: PanelConfig, name: string, topic: PanelConfig
     topic.gradient ??= topic.colorGradient;
   }
   delete topic.colorGradient;
-  // Here a grid map without an elevation layer is flat
-  if (topic.elevationMode === "flat") {
+  // Here a grid map without an elevation layer is flat. Former versions of this app ignored
+  // `elevationMode`, so a layout they saved has its elevation layer in use.
+  if (!isOwnLayout && topic.elevationMode === "flat") {
     topic.elevationLayer = "";
   }
   delete topic.elevationMode;
@@ -285,8 +291,8 @@ function migrateSceneMaps(config: PanelConfig): void {
   };
 }
 
-function migrateThreeDee(config: PanelConfig): void {
-  migrateScene(config);
+function migrateThreeDee(config: PanelConfig, origin: LayoutOrigin): void {
+  migrateScene(config, origin);
   if (_.isPlainObject(config.scene)) {
     const scene = config.scene as PanelConfig;
     if (scene.syncTimestamps != undefined) {
@@ -302,8 +308,8 @@ function migrateThreeDee(config: PanelConfig): void {
   }
 }
 
-function migrateImage(config: PanelConfig): void {
-  migrateScene(config);
+function migrateImage(config: PanelConfig, origin: LayoutOrigin): void {
+  migrateScene(config, origin);
   // In an Image panel this app only syncs what is drawn on the image, a setting of `imageMode`
   if (config.synchronize != undefined) {
     config.imageMode = {

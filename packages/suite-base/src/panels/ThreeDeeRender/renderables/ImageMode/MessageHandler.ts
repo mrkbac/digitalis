@@ -18,6 +18,7 @@ import {
   RawImage,
   ImageAnnotations as FoxgloveImageAnnotations,
 } from "@foxglove/schemas";
+import * as _ from "lodash-es";
 
 import { Immutable, MessageEvent } from "@digitalis/suite";
 import {
@@ -693,9 +694,13 @@ export class MessageHandler {
   }
 
   #visibleOverlays(): string[] {
-    const topics = new Set((this.#config.overlayTopics ?? []).map(({ topic }) => topic));
-    return [...topics].flatMap((topic) =>
-      this.#isOverlay(topic) && this.#availableOverlayTopics.has(topic) ? [topic] : [],
+    // The first entry of a topic counts, as in findImageOverlay
+    return _.uniqBy(this.#config.overlayTopics ?? [], "topic").flatMap(({ topic, visible }) =>
+      visible === true &&
+      topic !== this.#config.imageTopic &&
+      this.#availableOverlayTopics.has(topic)
+        ? [topic]
+        : [],
     );
   }
 
