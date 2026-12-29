@@ -380,7 +380,7 @@ function functionCallProblem(path: string, offset: number): MessagePathProblem |
     return { message, loc: { start, end: offset } };
   }
   const value = path.slice(offset + 1, end).trim();
-  const isPath = parsePathExpression(value).result?.kind === "path";
+  const isPath = parsePathExpression(`(${value})`).result?.kind === "path";
   const fix = `${isPath ? value : `(${value})`}.@${name}`;
   return { message, loc: { start, end: end + 1 }, fix };
 }

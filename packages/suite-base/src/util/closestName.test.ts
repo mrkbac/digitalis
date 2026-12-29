@@ -32,6 +32,9 @@ describe("closestName", () => {
     ["spe", ["speed"]],
     // Two are as close
     ["stat", ["state", "stats"]],
+    // The start of another one
+    ["velocity_", ["velocity", "velocity_x"]],
+    ["positions", ["position", "positions_raw"]],
     // Not wrong
     ["speed", ["Speed", "speed"]],
     ["", ["x"]],
