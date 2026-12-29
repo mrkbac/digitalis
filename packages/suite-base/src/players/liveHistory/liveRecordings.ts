@@ -183,10 +183,12 @@ async function listDirectory(
   for (const [name, fileHandle] of files) {
     const active = locks?.has(liveRecordingLockName(name)) ?? false;
     let file: File | undefined;
+    let isEmpty = false;
     // A file being written can't be opened for reading; its size isn't known until it's done.
     if (!active) {
       try {
         file = await fileHandle.getFile();
+        isEmpty = await isEmptyMcap(file);
       } catch (error) {
         if (error instanceof DOMException && error.name === "NotFoundError") {
           continue; // moved or deleted since, e.g. by another tab
@@ -196,7 +198,7 @@ async function listDirectory(
     }
     // Nothing to open in a recording without messages: drop it from browser storage, hide it in
     // the user's folder.
-    if (file && (await isEmptyMcap(file))) {
+    if (isEmpty) {
       if (location === "browser") {
         await directory.removeEntry(name).catch(() => {});
       }
