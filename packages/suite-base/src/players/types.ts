@@ -98,8 +98,13 @@ export interface Player {
   close(): void;
   // Set a new set of subscriptions/advertisers. This might trigger fetching
   // new data, which might in turn trigger a backfill of messages. `generation` numbers the call,
-  // see PlayerStateActiveData.subscriptionGeneration.
-  setSubscriptions(subscriptions: Immutable<SubscribePayload[]>, generation?: number): void;
+  // see PlayerStateActiveData.subscriptionGeneration. While paused, a recording loads only the
+  // topics it has not sent yet; `reload` makes it send the current messages of all of them again.
+  setSubscriptions(
+    subscriptions: Immutable<SubscribePayload[]>,
+    generation?: number,
+    options?: { reload?: boolean },
+  ): void;
   setPublishers?(publishers: AdvertiseOptions[]): void;
   // Modify a remote parameter such as a rosparam.
   setParameter(key: string, value: ParameterValue): void;

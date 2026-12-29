@@ -94,9 +94,15 @@ export default class FakePlayer implements Player {
     // no-op
   }
   public subscriptionGeneration?: number;
-  public setSubscriptions = (subs: SubscribePayload[], generation?: number): void => {
+  public wasReloadRequested?: boolean;
+  public setSubscriptions = (
+    subs: SubscribePayload[],
+    generation?: number,
+    options?: { reload?: boolean },
+  ): void => {
     this.subscriptions = subs;
     this.subscriptionGeneration = generation;
+    this.wasReloadRequested = options?.reload;
   };
   public setCapabilities = (
     capabilities: (typeof PLAYER_CAPABILITIES)[keyof typeof PLAYER_CAPABILITIES][],

@@ -586,6 +586,77 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
 
     // With playback the new subscriber gets the message at the current time from seek-backfill,
     // so a stale cached message must not be injected.
+    it("gives a panel that subscribes again while paused the message only once", async () => {
+      const player = new FakePlayer();
+      const { Hook, Wrapper } = makeTestHook({ player });
+      const { result } = renderHook(Hook, { wrapper: Wrapper });
+      act(() => {
+        result.current.setSubscriptions("panel", [{ topic: "/tf_static" }]);
+      });
+      await doubleAct(async () => {
+        await emitLatched(player, { isPlaying: false });
+      });
+
+      // When the panel leaves and comes back, it gets the cached message
+      act(() => {
+        result.current.setSubscriptions("panel", []);
+        result.current.setSubscriptions("panel", [{ topic: "/tf_static" }]);
+      });
+      expect(result.current.messageEventsBySubscriberId.get("panel")).toEqual([latched]);
+
+      // Then the one the player loads for it doesn't come as a second message
+      await doubleAct(async () => {
+        await emitLatched(player, { isPlaying: false });
+      });
+      expect(result.current.messageEventsBySubscriberId.get("panel")).toBeUndefined();
+    });
+
+    it("asks for a video's keyframe when another panel shows it while paused", async () => {
+      const deltaFrame = {
+        topic: "/camera",
+        receiveTime: { sec: 0, nsec: 0 },
+        message: { format: "h264", data: new Uint8Array([0, 0, 0, 1, 0x41]) },
+        schemaName: "foxglove.CompressedVideo",
+        sizeInBytes: 0,
+      };
+      const player = new FakePlayer();
+      player.setCapabilities([PLAYER_CAPABILITIES.playbackControl]);
+      const { Hook, Wrapper } = makeTestHook({ player });
+      const { result } = renderHook(Hook, { wrapper: Wrapper });
+      act(() => {
+        result.current.setSubscriptions("first", [{ topic: "/camera" }]);
+      });
+      await doubleAct(async () => {
+        const activeData = await emitLatched(player, { isPlaying: false });
+        await player.emit({ activeData: { ...activeData, messages: [deltaFrame] } });
+      });
+      expect(player.wasReloadRequested).toBe(false);
+
+      // A second panel
+      act(() => {
+        result.current.setSubscriptions("second", [{ topic: "/camera" }]);
+      });
+      await vi.waitFor(() => {
+        expect(player.wasReloadRequested).toBe(true);
+      });
+      act(() => {
+        result.current.setSubscriptions("other", [{ topic: "/other" }]);
+      });
+      await vi.waitFor(() => {
+        expect(player.wasReloadRequested).toBe(false);
+      });
+
+      // One that takes over at once, so that the player doesn't see the topic leave
+      act(() => {
+        result.current.setSubscriptions("first", []);
+        result.current.setSubscriptions("second", []);
+        result.current.setSubscriptions("third", [{ topic: "/camera" }]);
+      });
+      await vi.waitFor(() => {
+        expect(player.wasReloadRequested).toBe(true);
+      });
+    });
+
     it("drops it for a player with playback control", async () => {
       // Given a player that delivered a latched message to a panel
       const player = new FakePlayer();

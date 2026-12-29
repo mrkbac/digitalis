@@ -143,12 +143,16 @@ export class TopicAliasingPlayer implements Player {
     this.#player.close();
   }
 
-  public setSubscriptions(subscriptions: SubscribePayload[], generation?: number): void {
+  public setSubscriptions(
+    subscriptions: SubscribePayload[],
+    generation?: number,
+    options?: { reload?: boolean },
+  ): void {
     this.#subscriptions = subscriptions;
     this.#subscriptionGeneration = generation;
     this.#aliasedSubscriptions =
       this.#stateProcessor?.aliasSubscriptions(subscriptions) ?? subscriptions;
-    this.#player.setSubscriptions(this.#aliasedSubscriptions, generation);
+    this.#player.setSubscriptions(this.#aliasedSubscriptions, generation, options);
   }
 
   public setPublishers(publishers: AdvertiseOptions[]): void {

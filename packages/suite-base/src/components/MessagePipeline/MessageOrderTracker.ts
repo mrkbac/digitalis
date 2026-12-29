@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Time, isLessThan } from "@foxglove/rostime";
+import { areEqual, Time, isLessThan } from "@foxglove/rostime";
 
 import Logger from "@digitalis/log";
 import { PlayerState, MessageEvent, PlayerAlert } from "@digitalis/suite-base/players/types";
@@ -55,7 +55,7 @@ class MessageOrderTracker {
 
     const alerts: PlayerAlert[] = [];
 
-    const { messages, currentTime, lastSeekTime } = playerState.activeData;
+    const { messages, currentTime, isPlaying, lastSeekTime } = playerState.activeData;
     let didSeek = false;
 
     if (this.#lastLastSeekTime !== lastSeekTime) {
@@ -68,6 +68,15 @@ class MessageOrderTracker {
       this.#warningTimeout = this.#lastMessageTime = this.#lastCurrentTime = undefined;
       this.#lastMessages = [];
       didSeek = true;
+    }
+    if (
+      !didSeek &&
+      !isPlaying &&
+      this.#lastCurrentTime &&
+      areEqual(this.#lastCurrentTime, currentTime)
+    ) {
+      // Paused at the same time: the last messages of topics subscribed to since, however old
+      return alerts;
     }
     if (this.#lastMessages !== messages || this.#lastCurrentTime !== currentTime) {
       this.#lastMessages = messages;
