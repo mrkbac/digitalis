@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
+import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
 import {
   RecentSource,
   usePlayerSelection,
@@ -89,6 +90,17 @@ export function useLaunchActions({
         try {
           const handles = await readSharedFiles();
           const files = await Promise.all(handles.map(async (handle) => await handle.getFile()));
+          // Any website can send a form to the address that receives shared files, so they must not
+          // install anything
+          const installable = files.find((file) =>
+            [AllowedFileExtensions.FOXE, AllowedFileExtensions.JSON].some((extension) =>
+              file.name.endsWith(extension),
+            ),
+          );
+          if (installable) {
+            showToast(t("unsupportedFile", { name: installable.name }), { variant: "error" });
+            return;
+          }
           await openFilesRef.current(files, handles);
         } catch (error) {
           log.error("Failed to open the shared files", error);

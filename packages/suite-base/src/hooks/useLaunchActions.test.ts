@@ -83,12 +83,16 @@ describe("useLaunchActions", () => {
     expect(openFile.open).toHaveBeenCalledTimes(isActive ? 1 : 0);
   });
 
-  it("opens the files shared to the app", async () => {
-    const file = new File([], "example.mcap");
-    const handle = { kind: "file", name: file.name, getFile: async () => file };
+  const share = async (names: string[]) => {
+    const files = names.map((name) => new File([], name));
+    const handles = files.map((file) => ({
+      kind: "file",
+      name: file.name,
+      getFile: async () => file,
+    }));
     const getDirectoryHandle = vi.fn(async () => ({
       async *values() {
-        yield handle;
+        yield* handles;
       },
     }));
     vi.stubGlobal(
@@ -96,7 +100,17 @@ describe("useLaunchActions", () => {
       Object.assign(navigator, { storage: { getDirectory: async () => ({ getDirectoryHandle }) } }),
     );
     await launch("shared");
-    expect(openFiles).toHaveBeenCalledWith([file], [handle]);
+    return { files, handles };
+  };
+
+  it("opens the files shared to the app", async () => {
+    const { files, handles } = await share(["example.mcap"]);
+    expect(openFiles).toHaveBeenCalledWith(files, handles);
+  });
+
+  it.each(["extension.foxe", "layout.json"])("doesn't install a shared %s", async (name) => {
+    await share(["example.mcap", name]);
+    expect(openFiles).not.toHaveBeenCalled();
   });
 
   it("opens the recording opened last, not a live connection or a pinned older one", async () => {
