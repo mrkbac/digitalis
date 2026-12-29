@@ -53,6 +53,15 @@ describe("imageNormalizers", () => {
       expect(normalizeRosImage(input)).toEqual(expected);
     });
 
+    it.each([
+      [0, false],
+      [1, true],
+      [true, true],
+    ])("reads the byte order flag %s, a uint8 in ROS", (flag, expected) => {
+      const input = { is_bigendian: flag } as unknown as PartialMessage<RosImage>;
+      expect(normalizeRosImage(input).is_bigendian).toBe(expected);
+    });
+
     it("should handle partial header", () => {
       const input: PartialMessage<RosImage> = { header: { frame_id: "partial_frame" } };
       const expected: RosImage = {

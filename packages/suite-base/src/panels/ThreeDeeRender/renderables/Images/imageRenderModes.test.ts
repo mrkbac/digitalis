@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { PinholeCameraModel } from "@digitalis/den/image";
+import { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 
+import type { Image as RosImage } from "../../ros";
+import { normalizeRosImage } from "./imageNormalizers";
 import { depthColorSettings } from "./imageRenderModeSettings";
 import {
   colorizeDepth,
@@ -65,6 +68,20 @@ describe("decodeDepthImage", () => {
       0.001,
       out,
     );
+    expect(out[0]).toBe(1);
+  });
+
+  it("reads big endian depths of a ROS image, whose flag is a number", () => {
+    const image = normalizeRosImage({
+      encoding: "16UC1",
+      width: 1,
+      height: 1,
+      step: 2,
+      data: new Uint8Array([0x03, 0xe8]),
+      is_bigendian: 1,
+    } as unknown as PartialMessage<RosImage>);
+    const out = new Float32Array(1);
+    decodeDepthImage(image, 0.001, out);
     expect(out[0]).toBe(1);
   });
 
