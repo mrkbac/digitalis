@@ -28,8 +28,8 @@ function allFields(config: Partial<GaugeConfig> = {}): DocumentedNodes {
       fields: {
         // First for the order, last so shared fields keep the config's own values.
         ...own,
-        ...fields({ colorMode: ColorModeConfig.GRADIENT, displayMode: "arc" }),
-        ...fields({ displayMode: "roll" }),
+        ...fields({ colorMode: ColorModeConfig.GRADIENT, style: "dial" }),
+        ...fields({ style: "roll" }),
         ...own,
       },
     },
@@ -37,7 +37,7 @@ function allFields(config: Partial<GaugeConfig> = {}): DocumentedNodes {
 }
 
 const docs: PanelDocs = {
-  intro: "Shows one number as an arc gauge, a slider between limits, or a tilt inclinometer.",
+  intro: "Shows one number as a dial, a bar between limits, or a tilt inclinometer.",
   settings: (config) => allFields(config),
   demo: async () => await import("./demo"),
   tasks: [
@@ -52,19 +52,19 @@ const docs: PanelDocs = {
     {
       title: "Show where a value sits between limits",
       intro: "A slider marks values below min or above max.",
-      steps: ["Set **Display mode** to **Slider**."],
-      demo: { displayMode: "slider" } satisfies Partial<GaugeConfig>,
+      steps: ["Set **Style** to **Bar**."],
+      demo: { style: "bar" } satisfies Partial<GaugeConfig>,
     },
     {
       title: "Show a tilt angle",
       intro: "Watch roll or pitch against warning and critical angles.",
       steps: [
-        "Set **Display mode** to **Roll** or **Pitch**.",
+        "Set **Style** to **Roll** or **Pitch**.",
         "Set **Message path** to the angle, e.g. `/imu/tilt.roll`.",
         "Set **Input angle unit** to match the data.",
         "Set **Warning angle (°)** and **Critical angle (°)**.",
       ],
-      demo: { displayMode: "roll", path: DEMO_ROLL } satisfies Partial<GaugeConfig>,
+      demo: { style: "roll", path: DEMO_ROLL } satisfies Partial<GaugeConfig>,
     },
     {
       title: "Pick your own colors",

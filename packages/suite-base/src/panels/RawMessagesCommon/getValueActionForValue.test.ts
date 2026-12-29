@@ -14,7 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { MessagePathStructureItem } from "@digitalis/message-path";
+import { MessagePathStructureItem, parseMessagePath } from "@digitalis/message-path";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import {
   getValueActionForValue,
   getStructureItemForPath,
@@ -395,5 +396,45 @@ describe("getStructureItemForPath", () => {
       primitiveType: "uint32",
       datatype: "",
     });
+  });
+
+  it("returns paths that parse for names and strings with special characters", () => {
+    const rootValue = { "my items": [{ id: 'the "left" one', speed: 3 }] };
+
+    const paths = getValueActionForValue(
+      rootValue,
+      {
+        structureType: "message",
+        nextByName: {
+          "my items": {
+            structureType: "array",
+            next: {
+              structureType: "message",
+              nextByName: {
+                id: { structureType: "primitive", primitiveType: "string", datatype: "msgs/item" },
+                speed: {
+                  structureType: "primitive",
+                  primitiveType: "float64",
+                  datatype: "msgs/item",
+                },
+              },
+              datatype: "msgs/item",
+            },
+            datatype: "msgs/items",
+          },
+        },
+        datatype: "msgs/items",
+      },
+      ["my items", 0, "speed"],
+    )!;
+
+    expect(paths.singleSlicePath).toBe(`."my items"[:]{id=='the "left" one'}.speed`);
+    const message = { topic: "/t", receiveTime: { sec: 0, nsec: 0 }, message: rootValue };
+    expect(
+      simpleGetMessagePathDataItems(
+        { ...message, schemaName: "", sizeInBytes: 0 },
+        parseMessagePath(`/t${paths.singleSlicePath}`)!,
+      ),
+    ).toEqual([3]);
   });
 });

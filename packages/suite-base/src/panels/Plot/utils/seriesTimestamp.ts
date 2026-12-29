@@ -6,7 +6,11 @@ import { fromNanoSec, fromSec } from "@foxglove/rostime";
 import { MessagePath } from "@digitalis/message-path";
 import { Immutable, MessageEvent, Time } from "@digitalis/suite";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { getTimestampForMessage, stampToTime } from "@digitalis/suite-base/util/time";
+import {
+  getPublishTime,
+  getTimestampForMessage,
+  stampToTime,
+} from "@digitalis/suite-base/util/time";
 
 import { PlotTimestampMethod } from "./config";
 
@@ -37,6 +41,8 @@ export function getSeriesTimestamp(
   switch (method) {
     case "receiveTime":
       return event.receiveTime;
+    case "publishTime":
+      return getPublishTime(event);
     case "customField":
       return timestampPath
         ? timeFromFieldValue(simpleGetMessagePathDataItems(event, timestampPath)[0])

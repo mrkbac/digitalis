@@ -62,8 +62,8 @@ export type LayerSettingsGridMap = BaseSettings &
     colorLayer: string | undefined;
     /** "" means none was picked; undefined picks a layer named `elevation` when there is one */
     elevationLayer: string | undefined;
-    interpolation: "linear" | "nearest";
-    lighting: boolean;
+    interpolationMethod: "linear" | "nearestNeighbor";
+    useLighting: boolean;
     drawBehind: boolean;
   };
 
@@ -316,7 +316,8 @@ export class GridMaps extends SceneExtension<GridMapRenderable> {
       THREE.UnsignedByteType,
     );
     map.colorSpace = THREE.SRGBColorSpace;
-    const filter = settings.interpolation === "nearest" ? THREE.NearestFilter : THREE.LinearFilter;
+    const filter =
+      settings.interpolationMethod === "nearestNeighbor" ? THREE.NearestFilter : THREE.LinearFilter;
     map.magFilter = map.minFilter = filter;
     uniforms.map.value = map;
     uniforms.cells.value = updateTexture(
@@ -330,7 +331,7 @@ export class GridMaps extends SceneExtension<GridMapRenderable> {
     uniforms.cellCount.value.set(sizeX, sizeY);
     uniforms.cellResolution.value = resolution;
     uniforms.useElevation.value = heights != undefined ? 1 : 0;
-    uniforms.lighting.value = settings.lighting ? 1 : 0;
+    uniforms.lighting.value = settings.useLighting ? 1 : 0;
 
     const transparent = colorHasTransparency(settings);
     if (material.transparent !== transparent || material.depthTest === settings.drawBehind) {

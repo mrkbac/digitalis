@@ -387,7 +387,7 @@ describe("ChartRenderer", () => {
         };
       });
       const referenceLines: ReferenceLine[] = [
-        { value: BasicBuilder.number(), color: BasicBuilder.string() },
+        { value: BasicBuilder.number(), color: BasicBuilder.string(), lineDash: [5, 5] },
         { value: BasicBuilder.number(), color: BasicBuilder.string() },
       ];
       const { chartRenderer, action } = setup({
@@ -402,11 +402,13 @@ describe("ChartRenderer", () => {
         {
           ...DEFAULT_ANNOTATION,
           borderColor: referenceLines[0]?.color,
+          borderDash: [5, 5],
           value: referenceLines[0]?.value,
         },
         {
           ...DEFAULT_ANNOTATION,
           borderColor: referenceLines[1]?.color,
+          borderDash: [],
           value: referenceLines[1]?.value,
         },
       ]);
@@ -660,7 +662,7 @@ describe("ChartRenderer", () => {
 
   describe("threshold shading", () => {
     const series: Dataset[] = [{ data: [{ x: 0, y: 1 }] }, { data: [{ x: 0, y: 5 }] }];
-    const shadedLine = { value: 2, color: "#f00", shade: "above" as const, dashed: false };
+    const shadedLine = { value: 2, color: "#f00", shade: "above" as const };
 
     function setupShaded() {
       const getElementsAtEventForMode = vi.fn();
