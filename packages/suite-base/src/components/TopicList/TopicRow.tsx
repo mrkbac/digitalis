@@ -152,7 +152,7 @@ export function TopicRow({
         <Badge color="primary" className={classes.countBadge} badgeContent={draggedItemCount} />
       )}
       {/* Extra Stack wrapper to enable growing without the  */}
-      <Stack flex="auto" alignItems="flex-start" overflow="clip">
+      <Stack flex="auto" alignItems="flex-start" overflow="clip" zeroMinWidth>
         <Typography variant="body2" noWrap className={classes.textContent}>
           <TopicName
             name={label ?? topic.name}
