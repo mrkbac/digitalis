@@ -4,7 +4,7 @@
 import { render, screen } from "@testing-library/react";
 
 import VariableSliderPanel from "@digitalis/suite-base/panels/VariableSlider";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 
 describe("VariableSliderPanel", () => {
   it.each([

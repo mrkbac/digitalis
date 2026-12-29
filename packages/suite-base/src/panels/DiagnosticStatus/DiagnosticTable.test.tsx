@@ -8,7 +8,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
 import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
 
 import DiagnosticTable, { DiagnosticTableProps, formatValue } from "./DiagnosticTable";

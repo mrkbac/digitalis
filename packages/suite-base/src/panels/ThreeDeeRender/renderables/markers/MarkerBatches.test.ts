@@ -92,7 +92,6 @@ describe("MarkerBatches", () => {
       fetchAsset: async () => {
         throw new Error("unused");
       },
-      testOptions: {},
       customCameraModels: new Map(),
     });
     renderer.transformTree.getOrCreateFrame("map");

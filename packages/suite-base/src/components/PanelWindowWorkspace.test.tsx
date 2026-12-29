@@ -60,7 +60,7 @@ function setup() {
   return render(
     <ThemeProvider isDark>
       <WorkspaceContextProvider
-        disablePersistenceForStorybook
+        disablePersistence
         initialState={{
           sidebars: {
             left: { open: false, item: "panel-settings", size: undefined },

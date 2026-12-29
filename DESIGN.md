@@ -2,7 +2,7 @@
 
 Digitalis is an instrument. People look at it for hours to find the one second in which a robot did something odd. Everything here follows from that: **quiet chrome, bright data.** Quiet does not mean flat: the frame is a clear shape around the data, so that you always see what is a tool and what is data.
 
-The numbers live in [`packages/theme`](packages/theme/src/tokens.ts). Nothing outside that package sets a color, font size, weight, radius, shadow, icon or duration of its own; the `@digitalis/design-tokens` lint rule fails on it, except in the files that hold colors for data, such as palettes for series. To see it all rendered, open **Design language** in Storybook.
+The numbers live in [`packages/theme`](packages/theme/src/tokens.ts). Nothing outside that package sets a color, font size, weight, radius, shadow, icon or duration of its own; the `@digitalis/design-tokens` lint rule fails on it, except in the files that hold colors for data, such as palettes for series.
 
 ## Principles
 

@@ -17,7 +17,7 @@ import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
-import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/test/PanelSetup";
 
 import PanelSettings from ".";
 
