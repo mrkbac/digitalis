@@ -30,7 +30,6 @@ type SparklineProps = {
   height: number;
   timeRange: number;
   maximum?: number;
-  nowStamp?: number; // Mostly for testing.
 };
 
 function draw(
@@ -69,14 +68,14 @@ export function Sparkline(props: SparklineProps): React.JSX.Element {
         props.points,
         props.maximum ?? 0,
         props.timeRange,
-        props.nowStamp ?? Date.now(),
+        Date.now(),
         context,
         width,
         height,
         theme.palette.text.primary,
       );
     },
-    [props.maximum, props.nowStamp, props.points, props.timeRange, theme.palette],
+    [props.maximum, props.points, props.timeRange, theme.palette],
   );
   return (
     <div className={classes.root} style={{ height: props.height, width: props.width }}>
