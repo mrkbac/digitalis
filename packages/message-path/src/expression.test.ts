@@ -452,17 +452,25 @@ describe("expressions", () => {
     ["abs( (/a.x - 1) * 2 ) > 3", "((/a.x - 1) * 2).@abs > 3"],
     ["abs(/a.b{s==')'}.x)", "/a.b{s==')'}.x.@abs"],
     ["derivative(/a.x)", "/a.x.@derivative"],
-    // Text
-    ["/a.s == READY", '/a.s == "READY"'],
+    ["-abs(/a.x)", "-(/a.x).@abs"],
+    ["abs(/a.x-2)", "(/a.x-2).@abs"],
+    ["abs(/a.x)-2", "/a.x.@abs - 2"],
+    ["abs(/a.x)*2", "/a.x.@abs * 2"],
   ])("knows how to fix %s", (path, expected) => {
-    const { loc, fix } = messagePathSyntaxError(path)!;
-    expect(path.slice(0, loc!.start) + fix! + path.slice(loc!.end)).toBe(expected);
+    let fixed = path;
+    for (let i = 0; i < 5 && messagePathSyntaxError(fixed); i++) {
+      const { loc, fix } = messagePathSyntaxError(fixed)!;
+      fixed = fixed.slice(0, loc!.start) + fix! + fixed.slice(loc!.end);
+    }
+    expect(fixed).toBe(expected);
     expect(parseMessagePath(expected)).toBeDefined();
   });
 
   it.each([
     ["abs(/a.x", /^Write \.@abs after the value, like \/.*\.@abs$/],
     ["max(/a.x, /a.y)", /^Write \.@max after the value/],
+    // The field may be a number whose constant this is, so quotes may be wrong
+    ["/a.s == READY", /^READY is not a topic/],
     ["/a.x - /b", /^Pick a field of \/b$/],
     ["/a.x - /b.", /^Pick a field of \/b$/],
   ])("says what to do about %s", (path, message) => {

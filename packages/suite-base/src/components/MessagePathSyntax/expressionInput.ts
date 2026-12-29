@@ -121,14 +121,18 @@ export function missingData(
 ): MessagePathProblem | undefined {
   const topic = topicsByName.get(topicName);
   if (!topic) {
-    const closest = closestName(
-      topicName,
-      validTopics?.filter((name) => topicsByName.has(name)) ?? topicsByName.keys(),
-    );
+    const names = validTopics?.filter((name) => topicsByName.has(name)) ?? [...topicsByName.keys()];
+    // `-/a` reads as a topic name, but was probably meant as minus `/a`
+    const isNegated = topicName.startsWith("-");
+    const name = isNegated ? topicName.slice(1) : topicName;
+    const closest = names.includes(name) ? name : closestName(name, names);
     return {
       message: `Topic ${topicNameRepr} is not in the current data`,
       loc: topicLoc,
-      fix: closest != undefined ? quoteTopicNameIfNeeded(closest) : undefined,
+      fix:
+        closest != undefined
+          ? `${isNegated ? "- " : ""}${quoteTopicNameIfNeeded(closest)}`
+          : undefined,
     };
   }
   return topic.schemaName != undefined && structures[topic.schemaName] == undefined

@@ -33,6 +33,8 @@ const words = (name: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word !== "");
 
+const numbers = (text: string) => (text.match(/\d+/g) ?? []).join(" ");
+
 const digits = (text: string) => text.replace(/\D/g, "");
 
 const isDigit = (code: number) => code >= 48 && code <= 57;
@@ -63,10 +65,11 @@ function mayBeTypo(nameDigits: string, nameLetters: number, candidate: string): 
 }
 
 /** Typos between the words of a name and `candidate`, or undefined if they are more likely different names. */
-function typoCount(a: readonly string[], candidate: string): number | undefined {
+function typoCount(name: string, a: readonly string[], candidate: string): number | undefined {
   const b = words(candidate);
   if (a.join("") === b.join("")) {
-    return 0;
+    // `v1_0` is not `v10`
+    return numbers(name) === numbers(candidate) ? 0 : undefined;
   }
   if (a.length !== b.length) {
     return undefined;
@@ -80,6 +83,10 @@ function typoCount(a: readonly string[], candidate: string): number | undefined 
     const length = Math.max(word.length, other.length);
     // Short words (`x` and `y`, `min` and `max`), numbers and first letters tell names apart
     if (length < 4 || !word.startsWith(other.charAt(0)) || digits(word) !== digits(other)) {
+      return undefined;
+    }
+    // `velx` and `vely` too
+    if (word.length === other.length && word.slice(0, -1) === other.slice(0, -1)) {
       return undefined;
     }
     const distance = editDistance(word, other);
@@ -108,7 +115,7 @@ export function closestName(name: string, candidates: Iterable<string>): string 
     }
     isUnfinished ||= candidate.startsWith(name);
     const count = mayBeTypo(nameDigits, nameLetters, candidate)
-      ? typoCount(nameWords, candidate)
+      ? typoCount(name, nameWords, candidate)
       : undefined;
     if (count != undefined && count <= bestCount) {
       best = count < bestCount ? candidate : undefined;

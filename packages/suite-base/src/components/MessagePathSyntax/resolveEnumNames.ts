@@ -70,13 +70,12 @@ export function enumNameProblem(
       if (constants) {
         const names = Object.values(constants);
         if (!names.includes(value)) {
-          const fix = closestName(value, names);
-          return fix == undefined && names.includes(SHARED_VALUE)
+          return names.includes(SHARED_VALUE)
             ? {
                 message: `${value} is unknown or shares its value with another constant. Use the number`,
                 loc,
               }
-            : { message: `Unknown constant ${value}`, loc, fix };
+            : { message: `Unknown constant ${value}`, loc, fix: closestName(value, names) };
         }
       } else if (item?.structureType === "primitive" && item.primitiveType === "string") {
         return { message: "Text needs quotes", loc, fix: `"${value}"` };

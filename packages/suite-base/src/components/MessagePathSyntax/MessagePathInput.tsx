@@ -969,9 +969,8 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         ) : (
           "Add spaces around the operator"
         ),
-      // A topic that is not in the data now may still be right, and a word at the end may become
-      // a topic or `true`
-      isCertain: issue?.error != undefined && !(isAtEnd && found.fix === JSON.stringify(typed)),
+      // A topic that is not in the data now may still be right
+      isCertain: issue?.error != undefined,
     };
   }, [disableAutocomplete, issue, path, autocompleteRange]);
 
