@@ -12,19 +12,23 @@ import { selectPlayerName } from "@digitalis/suite-base/components/MessagePipeli
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 
 /**
- * DocumentTitleAdapter sets the document title based on the currently selected player
+ * DocumentTitleAdapter sets the document title based on the currently selected player.
+ * Without one the page keeps its own title, which search engines show.
  */
 export default function DocumentTitleAdapter(): React.JSX.Element {
   const playerName = useMessagePipeline(selectPlayerName);
 
   useEffect(() => {
     if (!playerName) {
-      window.document.title = APP_CONFIG.productName;
       return;
     }
+    const pageTitle = window.document.title;
     window.document.title = navigator.userAgent.includes("Mac")
       ? playerName
       : `${playerName} – ${APP_CONFIG.productName}`;
+    return () => {
+      window.document.title = pageTitle;
+    };
   }, [playerName]);
 
   return <></>;
