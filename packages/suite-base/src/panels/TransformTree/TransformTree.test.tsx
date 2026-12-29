@@ -5,7 +5,7 @@
 import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
-import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/test/PanelSetup";
 
 import TransformTree from "./index";
 
