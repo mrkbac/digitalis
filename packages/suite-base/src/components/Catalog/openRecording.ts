@@ -15,6 +15,17 @@ import {
  * Larger ones would keep the page busy for too long.
  */
 const MAX_SCAN_BYTES = 64 * 1024 * 1024;
+/** Scanned in one go; the page can respond in between. */
+const SCAN_STEP_BYTES = 1024n * 1024n;
+
+async function isCutOffInHeader(file: Blob): Promise<boolean> {
+  const start = MCAP_MAGIC.length + 9; // the header record's opcode and length
+  if (file.size < start) {
+    return true;
+  }
+  const length = new DataView(await file.slice(start - 8, start).arrayBuffer());
+  return BigInt(file.size) < BigInt(start) + length.getBigUint64(0, true);
+}
 
 /**
  * A reader on a recording's summary. For an MCAP without a usable one (written without, or cut off)
@@ -40,10 +51,12 @@ export async function openRecording(
   }
   const scanner = new McapRecoveryScanner(decompressHandlers);
   try {
-    await scanner.scan(readable);
+    while (await scanner.scan(readable, SCAN_STEP_BYTES)) {
+      await new Promise((resolve) => setTimeout(resolve));
+    }
   } catch (err: unknown) {
-    if (scanner.offset === 0n) {
-      return undefined; // cut off inside its header
+    if (scanner.offset === 0n && (await isCutOffInHeader(file))) {
+      return undefined;
     }
     throw err; // e.g. the file can't be read right now
   }
