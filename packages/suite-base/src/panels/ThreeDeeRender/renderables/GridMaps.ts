@@ -84,7 +84,7 @@ export function gridMapSize(gridMap: GridMap): GridMapSize {
 }
 
 /**
- * Unwraps one layer into `out` (sizeX * sizeY), indexed `ty * sizeX + tx` with x and y growing
+ * Unwraps one layer into an array of sizeX * sizeY, indexed `ty * sizeX + tx` with x and y growing
  * along the map's +x and +y axes. Layers are Eigen matrices (row index along -x, column index
  * along -y, both from the map's max corner) stored in a circular buffer that starts at
  * (`outer_start_index`, `inner_start_index`). Returns an error message for a malformed layer.
@@ -94,8 +94,7 @@ export function decodeGridMapLayer(
   { sizeX, sizeY }: GridMapSize,
   startX: number,
   startY: number,
-  out: Float32Array,
-): string | undefined {
+): Float32Array | string {
   const dims = array.layout.dim;
   // Default storage is column-major: dim[0] walks columns, dim[1] rows (stride = rows)
   const rowMajor = dims[0]?.label === "row_index";
@@ -105,9 +104,11 @@ export function decodeGridMapLayer(
   const offset = array.layout.data_offset;
   const { data } = array;
   const outerSize = rowMajor ? sizeX : sizeY;
-  if (data.length < offset + (outerSize - 1) * innerStride + innerSize) {
+  // Before allocating: a broken size can ask for gigabytes, or be NaN
+  if (!(data.length >= offset + (outerSize - 1) * innerStride + innerSize)) {
     return `layer has ${data.length} values, expected ${sizeX * sizeY} for ${sizeX}x${sizeY} cells`;
   }
+  const out = new Float32Array(sizeX * sizeY);
   for (let ty = 0; ty < sizeY; ty++) {
     const bj = (sizeY - 1 - ty + startY) % sizeY;
     for (let tx = 0; tx < sizeX; tx++) {
@@ -117,7 +118,7 @@ export function decodeGridMapLayer(
         : data[offset + bj * innerStride + bi]!;
     }
   }
-  return undefined;
+  return out;
 }
 
 // ---- Rendering ----
@@ -280,15 +281,13 @@ export class GridMaps extends SceneExtension<GridMapRenderable> {
       if (!array) {
         return `Layer "${layer}" is not in this message`;
       }
-      const out = new Float32Array(sizeX * sizeY);
-      const message = decodeGridMapLayer(
+      const values = decodeGridMapLayer(
         array,
         size,
         gridMap.outer_start_index,
         gridMap.inner_start_index,
-        out,
       );
-      return message != undefined ? `Layer "${layer}": ${message}` : out;
+      return typeof values === "string" ? `Layer "${layer}": ${values}` : values;
     };
     const colors = decode(colorLayer);
     const heights = decode(elevationLayer);

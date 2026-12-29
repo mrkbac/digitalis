@@ -104,10 +104,11 @@ class Server {
     }
   }
 
-  /** Makes a recording readable until `remove` and returns its path on this server. */
+  /** Makes a file, or a recording on a website, readable until `remove`. Returns its path here. */
   add(file) {
-    // The app tells the file type from the ending
-    const route = `/recordings/${randomBytes(24).toString("hex")}${path.extname(file)}`;
+    // The app tells the file type from the ending, and names the topic of a table like the file
+    const name = encodeURIComponent(path.basename(file));
+    const route = `/recordings/${randomBytes(24).toString("hex")}/${name}`;
     this.#recordings.set(route, { file });
     return route;
   }
@@ -139,6 +140,8 @@ class Server {
       await this.#sendMessages(recording, req, res);
     } else if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405).end();
+    } else if (recording?.file.startsWith("https://")) {
+      await this.#passOn(recording.file, req, res);
     } else {
       await (recording == undefined
         ? this.#sendAppFile(pathname, req, res)
@@ -205,6 +208,28 @@ class Server {
     } finally {
       await handle.close();
     }
+  }
+
+  /** A recording on a website that doesn't answer pages from here. */
+  async #passOn(url, req, res) {
+    const aborted = new AbortController();
+    res.on("close", () => {
+      aborted.abort();
+    });
+    const { range } = req.headers;
+    const response = await fetch(url, {
+      method: req.method,
+      headers: range == undefined ? {} : { Range: range },
+      signal: aborted.signal,
+    });
+    for (const name of ["accept-ranges", "content-length", "content-range", "etag"]) {
+      const value = response.headers.get(name);
+      if (value != undefined) {
+        res.setHeader(name, value);
+      }
+    }
+    res.writeHead(response.status);
+    await (response.body ? pipeline(response.body, res) : res.end());
   }
 
   async #sendAppFile(pathname, req, res) {

@@ -9,6 +9,7 @@ export const appSettings = {
   about: "About",
   advanced: "Advanced",
   agent: "Agent",
+  browserExtension: "Browser extension",
   colorScheme: "Color scheme",
   compactPanels: "Compact panels",
   compactPanelsDescription:

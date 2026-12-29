@@ -679,6 +679,7 @@ export class FoxgloveGrid extends SceneExtension<FoxgloveGridRenderable> {
       return false;
     }
 
+    this.renderer.settings.errors.removeFromTopic(topic, INVALID_LICHTBLICK_GRID);
     return true;
   }
 
@@ -1017,8 +1018,8 @@ const NumericTypeMinMaxValueMap: Record<NumericType, [number, number]> = {
   [NumericType.UINT16]: [0, 65535],
   [NumericType.UINT32]: [0, Math.pow(2, 32) - 1],
   [NumericType.INT8]: [-128, 127],
-  [NumericType.INT16]: [-Math.pow(2, 16 - 1), -Math.pow(2, 16 - 1) - 1],
-  [NumericType.INT32]: [-Math.pow(2, 32 - 1), -Math.pow(2, 32 - 1) - 1],
+  [NumericType.INT16]: [-Math.pow(2, 15), Math.pow(2, 15) - 1],
+  [NumericType.INT32]: [-Math.pow(2, 31), Math.pow(2, 31) - 1],
   [NumericType.FLOAT32]: [0, 1.0],
   [NumericType.FLOAT64]: [0, 1.0],
   [NumericType.FLOAT16]: [0, 1.0],

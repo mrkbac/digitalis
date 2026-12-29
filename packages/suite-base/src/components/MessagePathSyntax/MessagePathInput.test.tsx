@@ -537,6 +537,46 @@ describe("MessagePathInput Component", () => {
       expect(options.map((option) => option.textContent)).toEqual(["/b"]);
     });
 
+    it("lists topics of the prioritized schema first", async () => {
+      mockTopics = [
+        { name: "/a", schemaName: "pkg/A" },
+        { name: "/b", schemaName: "pkg/B" },
+      ];
+      mockDatatypes = new Map();
+
+      renderComponent({ path: "", prioritizedDatatype: "pkg/B" });
+      const input = screen.getByRole("combobox");
+      fireEvent.click(input);
+      fireEvent.focus(input);
+
+      const options = await screen.findAllByRole("option");
+      expect(options.map((option) => option.textContent)).toEqual(["/b", "/a"]);
+    });
+
+    it.each(["/a.items[$]", "/a.items[$:]", "/a.items[:$]", "/a.items[:]{id==$}"])(
+      "suggests the layout's variables in %s",
+      async (path) => {
+        (useGlobalVariables as Mock).mockReturnValue({ globalVariables: { row: 1, col: 2 } });
+        mockTopics = [{ name: "/a", schemaName: "pkg/A" }];
+        mockDatatypes = new Map([
+          ["pkg/A", { definitions: [{ name: "items", type: "pkg/Item", isArray: true }] }],
+          ["pkg/Item", { definitions: [{ name: "id", type: "int32" }] }],
+        ]);
+
+        try {
+          renderComponent({ path });
+          const input = screen.getByRole("combobox");
+          fireEvent.click(input);
+          fireEvent.focus(input);
+
+          const options = await screen.findAllByRole("option");
+          expect(options.map((option) => option.textContent)).toEqual(["$row", "$col"]);
+        } finally {
+          (useGlobalVariables as Mock).mockReturnValue({ globalVariables: {} });
+        }
+      },
+    );
+
     it("colors topic segments in topic suggestions but not in field suggestions", async () => {
       // Given
       mockTopics = [{ name: "/camera/front", schemaName: "custom/Type" }];

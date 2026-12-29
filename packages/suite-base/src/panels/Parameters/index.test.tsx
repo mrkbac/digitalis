@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 
 import { ParameterValue } from "@digitalis/suite";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 
 import { ParameterEditor } from "./ParameterEditor";
 import Parameters, { ParametersConfig } from "./index";

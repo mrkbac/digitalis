@@ -12,7 +12,7 @@ import { PanelTimeRange } from "@digitalis/suite-base/context/TimelineInteractio
 import type { StateTransitionPath } from "@digitalis/suite-base/panels/StateTransitions/types";
 import { Topic } from "@digitalis/suite-base/players/types";
 import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import type { FindState } from "./PinnedState/types";

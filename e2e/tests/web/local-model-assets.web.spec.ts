@@ -163,7 +163,8 @@ test("loads local URDF meshes, materials and textures and reloads when folder gr
     buffer: Buffer.from(JSON.stringify(layout)),
   });
   const canvas = page.getByTestId("panel-mouseenter-container 3D!local-assets").locator("canvas");
-  await expect(canvas).toBeVisible();
+  // Software WebGL on CI can take longer than the default five seconds to load the panel.
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
   // When
   await page.locator("#app-menu-button").click();
   await page.getByTestId("menu-item-settings").click();
@@ -171,7 +172,7 @@ test("loads local URDF meshes, materials and textures and reloads when folder gr
   await expect(page.getByText("local-model-assets — 1 ROS package", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeHidden();
-  // Then: software WebGL on CI can take longer than the default five-second assertion budget.
+  // Then
   await expect
     .poll(async () => (await coloredPixels(canvas)).red, { timeout: 15_000 })
     .toBeGreaterThan(100);

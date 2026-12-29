@@ -240,7 +240,8 @@ describe("feature export", () => {
       ...feature,
       geometry: { type: "Point", coordinates },
     }));
-    const features = [feature, noPlace, ...noNumbers];
+    const noParts = { ...noPlace, geometry: { type: "GeometryCollection" } };
+    const features = [feature, noPlace, ...noNumbers, noParts, null];
     const geojson = JSON.stringify({ type: "FeatureCollection", features });
     const message = {
       topic: "/zones",

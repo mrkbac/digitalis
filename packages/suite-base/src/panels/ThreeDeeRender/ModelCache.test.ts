@@ -39,6 +39,38 @@ describe("ModelCache", () => {
   });
 });
 
+describe("STL", () => {
+  const createStl = (triangles: number, claimed = triangles) => {
+    const stl = new Uint8Array(84 + triangles * 50);
+    new DataView(stl.buffer).setUint32(80, claimed, true);
+    return stl;
+  };
+
+  it.each([
+    ["is cut off", createStl(1, 2)],
+    ["is something else", "<!doctype html><title>Not found</title>".padEnd(100, " ")],
+    ["is too short", "Not found"],
+  ])("reports a file that %s", async (_name, data) => {
+    const { cache } = cacheWithAssets({ "file:///a.stl": data });
+    const error = vi.fn();
+    expect(await cache.load("file:///a.stl", {}, error)).toBeUndefined();
+    expect(error).toHaveBeenCalledWith(new Error("Not an STL file, or only a part of one"));
+  });
+
+  it.each([
+    ["binary", createStl(2)],
+    [
+      "text",
+      "solid\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid",
+    ],
+  ])("loads a %s file", async (_name, data) => {
+    const { cache } = cacheWithAssets({ "file:///a.stl": data });
+    const error = vi.fn();
+    expect(await cache.load("file:///a.stl", {}, error)).toBeDefined();
+    expect(error).not.toHaveBeenCalled();
+  });
+});
+
 const TRIANGLE = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
 const triangleGltf = (uri: string) => ({
   asset: { version: "2.0" },

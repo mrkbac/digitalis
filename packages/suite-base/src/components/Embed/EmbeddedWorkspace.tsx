@@ -199,7 +199,7 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
   });
 
   return (
-    <WorkspaceContextProvider initialState={workspaceState} disablePersistenceForStorybook>
+    <WorkspaceContextProvider initialState={workspaceState} disablePersistence>
       <AppConfigurationContext.Provider value={appConfiguration}>
         <UserScriptStateProvider>
           <TimelineInteractionStateProvider>
