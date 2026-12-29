@@ -17,17 +17,31 @@ import type { UserScripts } from "@digitalis/suite-base/types/panels";
 import type Editor from "./Editor";
 import UserScriptEditor from "./index";
 
+type EditorProps = ComponentProps<typeof Editor>;
+
+const mocks = vi.hoisted(() => ({
+  /** What the loaded editor does to save. Without it, the editor is still loading. */
+  editorSave: undefined as ((save: EditorProps["save"]) => void) | undefined,
+}));
+
 vi.mock("./Editor", () => ({
-  default: ({ script, setScriptCode }: ComponentProps<typeof Editor>) => (
-    <textarea
-      aria-label="Code"
-      readOnly={script?.readOnly}
-      value={script?.code ?? ""}
-      onChange={(event) => {
-        setScriptCode(event.target.value);
-      }}
-    />
-  ),
+  default: function MockEditor({ script, setScriptCode, save, saveRef }: EditorProps) {
+    useLayoutEffect(() => {
+      if (saveRef) {
+        saveRef.current = mocks.editorSave && (() => mocks.editorSave?.(save));
+      }
+    });
+    return (
+      <textarea
+        aria-label="Code"
+        readOnly={script?.readOnly}
+        value={script?.code ?? ""}
+        onChange={(event) => {
+          setScriptCode(event.target.value);
+        }}
+      />
+    );
+  },
 }));
 
 beforeEach(() => {
@@ -43,6 +57,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  mocks.editorSave = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -141,6 +156,7 @@ describe("UserScriptEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(saved().one?.sourceCode).toBe("faster");
+    expect(scriptButton()).toHaveTextContent("readers.ts");
   });
 
   it("saves the edits when another script is opened, also from a helper file", async () => {
@@ -157,6 +173,28 @@ describe("UserScriptEditor", () => {
 
     expect(code()).toHaveValue("battery code");
     expect(saved().one?.sourceCode).toBe("faster");
+  });
+
+  it("saves a cleared script when another one is opened", async () => {
+    const { saved } = await setup(SCRIPTS);
+    edit("");
+
+    fireEvent.click(scriptButton());
+    await pick("battery");
+
+    expect(saved().one?.sourceCode).toBe("");
+  });
+
+  it("saves through the editor once it is loaded", async () => {
+    mocks.editorSave = (save) => {
+      save("faster, formatted", "one");
+    };
+    const { saved } = await setup(SCRIPTS);
+    edit("faster");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(saved().one?.sourceCode).toBe("faster, formatted");
   });
 
   it("goes back from a helper file to the unsaved edits", async () => {
@@ -203,6 +241,7 @@ describe("UserScriptEditor", () => {
 
     await rename("robot", "Escape");
     expect(scriptButton()).toHaveTextContent("speed");
+    expect(scriptButton()).toHaveFocus();
 
     await rename(" ", "Enter");
     expect(scriptButton()).toHaveTextContent("speed");

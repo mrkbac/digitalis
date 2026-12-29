@@ -64,6 +64,7 @@ test("edits a user script on a phone", { tag: "@smoke" }, async ({ page }) => {
   await page.keyboard.type("speed");
   await page.keyboard.press("Enter");
   await expect(scriptButton).toHaveText("speed");
+  await expect(scriptButton).toBeFocused();
 
   // And the alerts open and close with their tab
   const alerts = page.getByRole("tab", { name: "Alerts" });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
@@ -58,9 +58,20 @@ export function ScriptToolbar({
   const { t } = useTranslation("scriptEditor");
   const [openMenu, setOpenMenu] = useState<"scripts" | "helperFiles">();
   const [newScriptAnchor, setNewScriptAnchor] = useState<HTMLElement>();
-  const [isRenaming, setIsRenaming] = useState(false);
+  const [renamedScriptId, setRenamedScriptId] = useState<string>();
+  // Opening another script ends it
+  const isRenaming = renamedScriptId === selectedScriptId;
   const [confirm, confirmModal] = useConfirm();
   const scriptButtonRef = useRef<HTMLButtonElement>(null);
+
+  // The button that takes the place of the name's field also takes its focus
+  const isFocusReturned = useRef(false);
+  useLayoutEffect(() => {
+    if (!isRenaming && isFocusReturned.current) {
+      isFocusReturned.current = false;
+      scriptButtonRef.current?.focus();
+    }
+  }, [isRenaming]);
 
   const scriptsTitle = usePanelButtonTitle(USER_SCRIPTS_BUTTONS.scripts);
   const renameTitle = usePanelButtonTitle(USER_SCRIPTS_BUTTONS.rename);
@@ -95,8 +106,11 @@ export function ScriptToolbar({
         <RenameField
           name={scriptName}
           onRename={renameScript}
+          onFinishWithKey={() => {
+            isFocusReturned.current = true;
+          }}
           onClose={() => {
-            setIsRenaming(false);
+            setRenamedScriptId(undefined);
           }}
         />
       ) : (
@@ -143,8 +157,6 @@ export function ScriptToolbar({
         open={openMenu === "scripts"}
         anchorEl={scriptButtonRef.current}
         onClose={closeMenu}
-        // Renaming and the dialog take the focus themselves
-        disableRestoreFocus
         className={classes.menu}
         slotProps={{ list: { dense: true } }}
       >
@@ -169,7 +181,7 @@ export function ScriptToolbar({
             className={classes.item}
             onClick={() => {
               closeMenu();
-              setIsRenaming(true);
+              setRenamedScriptId(selectedScriptId);
             }}
           >
             <USER_SCRIPTS_BUTTONS.rename.icon />
@@ -239,10 +251,13 @@ export function ScriptToolbar({
 function RenameField({
   name,
   onRename,
+  onFinishWithKey,
   onClose,
 }: {
   name: string;
   onRename: (name: string) => void;
+  /** Before it closes; else the focus went elsewhere. */
+  onFinishWithKey: () => void;
   onClose: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("scriptEditor");
@@ -270,8 +285,12 @@ function RenameField({
       onKeyDown={(event) => {
         const shortcut = findShortcut(USER_SCRIPTS_SHORTCUTS, event);
         if (shortcut?.id === "userScripts.cancelRename") {
+          onFinishWithKey();
           onClose();
         } else if (shortcut?.id === "userScripts.rename") {
+          // It would press the button that gets the focus
+          event.preventDefault();
+          onFinishWithKey();
           finish();
         }
       }}

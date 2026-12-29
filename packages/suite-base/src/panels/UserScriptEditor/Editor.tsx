@@ -24,7 +24,7 @@ import { EditorMenu } from "./EditorMenu";
 import { QuickPick } from "./QuickPick";
 import { SearchPanel } from "./SearchPanel";
 import { TouchBar } from "./TouchBar";
-import { saveScript } from "./codemirror/actions";
+import { finishSaving, saveScript } from "./codemirror/actions";
 import { typesChanged } from "./codemirror/diagnostics";
 import { type EditorHost, type Pick, scriptFile } from "./codemirror/host";
 import { searchPanelHost } from "./codemirror/searchPanel";
@@ -43,7 +43,8 @@ type Props = {
   rosLib: string;
   typesLib: string;
 
-  save: (code: string) => void;
+  /** Saves the script with this id, which may no longer be the one that shows. */
+  save: (code: string, scriptId: string | undefined) => void;
   /** Set to what saves the shown script as the editor's own command does, formatting included. */
   saveRef?: RefObject<(() => void) | undefined>;
   setScriptOverride: (script: Script) => void;
@@ -117,6 +118,7 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
       if (saveRef) {
         saveRef.current = undefined;
       }
+      finishSaving(view);
       view.destroy();
       void language.removeFile(ownPath);
       release();
@@ -131,20 +133,23 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
       return;
     }
     const { view, language } = editor;
-    const { filePath, code, readOnly, selection } = script;
+    const { id, filePath, code, readOnly, selection } = script;
+    // Names can change, and a new script may get the name of a deleted one
+    const file = id ?? filePath;
 
-    if (shownFile.current !== filePath) {
+    if (shownFile.current !== file) {
+      finishSaving(view);
       if (shownFile.current != undefined) {
         closedFiles.current.set(shownFile.current, {
           state: view.state,
           scroll: view.scrollSnapshot(),
         });
       }
-      shownFile.current = filePath;
+      shownFile.current = file;
       reported.current = [];
       const host: EditorHost = {
         save: (saved) => {
-          latest.current.save(saved);
+          latest.current.save(saved, id);
         },
         isFormattedOnSave: () => latest.current.autoFormatOnSave,
         openFile: ({ path, from, to }) => {
@@ -163,7 +168,7 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
           setPick(next);
         },
       };
-      const closed = closedFiles.current.get(filePath);
+      const closed = closedFiles.current.get(file);
       view.setState(
         closed?.state ??
           EditorState.create({

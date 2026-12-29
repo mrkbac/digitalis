@@ -97,7 +97,7 @@ describe("Editor", () => {
     type("a+1");
     pressSave(view);
     await waitFor(() => {
-      expect(save).toHaveBeenCalledWith("const a = 1;\na+1");
+      expect(save).toHaveBeenCalledWith("const a = 1;\na+1", undefined);
     });
   });
 
@@ -108,7 +108,7 @@ describe("Editor", () => {
     await waitFor(() => {
       expect(save).toHaveBeenCalledTimes(1);
     });
-    expect(save).toHaveBeenCalledWith("const a = 1;\nif (a > 1) {\n  log(a);\n}");
+    expect(save).toHaveBeenCalledWith("const a = 1;\nif (a > 1) {\n  log(a);\n}", undefined);
     expect(code()).toBe("const a = 1;\nif (a > 1) {\n  log(a);\n}");
   });
 
@@ -120,7 +120,7 @@ describe("Editor", () => {
     act(() => saveRef.current?.());
 
     await waitFor(() => {
-      expect(save).toHaveBeenCalledExactlyOnceWith("const a = 1;\nconst b = 2;");
+      expect(save).toHaveBeenCalledExactlyOnceWith("const a = 1;\nconst b = 2;", undefined);
     });
   });
 
@@ -133,8 +133,46 @@ describe("Editor", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    expect(save).toHaveBeenCalledWith(SCRIPT.code);
+    expect(save).toHaveBeenCalledWith(SCRIPT.code, undefined);
     vi.mocked(console.error).mockRestore();
+  });
+
+  it("saves the right script when another file opens before the formatter answers", async () => {
+    let answer!: (edits: []) => void;
+    (mocks.language as ScriptLanguage).format = async () =>
+      await new Promise((resolve) => {
+        answer = resolve;
+      });
+    const { view, save, type, openScript } = renderEditor({
+      autoFormatOnSave: true,
+      script: { ...SCRIPT, id: "one" },
+    });
+    pressSave(view);
+    type("more");
+
+    openScript({ filePath: "/lib.ts", code: "library", readOnly: true });
+    await act(async () => {
+      answer([]);
+    });
+
+    expect(save).toHaveBeenCalledExactlyOnceWith(`${SCRIPT.code}more`, "one");
+  });
+
+  it("keeps the history when a script is renamed, not for another one with its name", () => {
+    const script = { ...SCRIPT, id: "one" };
+    const { view, type, code, openScript } = renderEditor({ script });
+    type("typed");
+    openScript({ ...script, filePath: "renamed", code: code() });
+    act(() => {
+      undo(view);
+    });
+    expect(code()).toBe(SCRIPT.code);
+
+    openScript({ ...SCRIPT, id: "two", filePath: "renamed", code: "new" });
+    act(() => {
+      undo(view);
+    });
+    expect(code()).toBe("new");
   });
 
   it("neither edits nor saves a library", () => {

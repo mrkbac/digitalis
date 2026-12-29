@@ -16,6 +16,11 @@
       min-height: 36px;
     }
 
+    /* iOS zooms in on fields with smaller text */
+    & .rename {
+      font-size: 1rem;
+    }
+
     & :global(.ui-IconButton) {
       min-width: 36px;
     }

@@ -165,26 +165,35 @@ function UserScriptEditor(props: Props) {
 
   useLayoutEffect(() => {
     if (selectedScript) {
-      setScriptBackStack([
-        { filePath: selectedScript.name, code: selectedScript.sourceCode, readOnly: false },
+      const script: Script = {
+        id: selectedNodeId,
+        filePath: selectedScript.name,
+        code: selectedScript.sourceCode,
+        readOnly: false,
+      };
+      // Saving it leaves a file open that was opened from it
+      setScriptBackStack((old) => [
+        script,
+        ...(old.at(0)?.id === selectedNodeId ? old.slice(1) : []),
       ]);
     }
-  }, [selectedScript]);
+  }, [selectedNodeId, selectedScript]);
 
   const saveCode = useCallback(
-    (sourceCode: string) => {
-      if (selectedNodeId != undefined && selectedScript && sourceCode !== "") {
-        setUserScripts({ [selectedNodeId]: { ...selectedScript, sourceCode } });
+    (sourceCode: string, id: string | undefined) => {
+      const script = id != undefined ? userScripts[id] : undefined;
+      if (id != undefined && script) {
+        setUserScripts({ [id]: { ...script, sourceCode } });
       }
     },
-    [selectedScript, selectedNodeId, setUserScripts],
+    [setUserScripts, userScripts],
   );
 
   const saveEdits = useCallback(() => {
     if (!isSaved) {
-      saveCode(editedCode);
+      saveCode(editedCode, selectedNodeId);
     }
-  }, [editedCode, isSaved, saveCode]);
+  }, [editedCode, isSaved, saveCode, selectedNodeId]);
 
   const addNewScript = (sourceCode: string) => {
     saveEdits();
@@ -257,8 +266,6 @@ function UserScriptEditor(props: Props) {
     <Stack fullHeight>
       <PanelToolbar>
         <ScriptToolbar
-          // Another script ends renaming
-          key={selectedNodeId}
           userScripts={userScripts}
           selectedScriptId={selectedNodeId}
           shownScript={currentScript}
@@ -356,8 +363,12 @@ function UserScriptEditor(props: Props) {
               scriptId={selectedNodeId}
               isOpen={isBottomBarOpen}
               onOpen={() => {
-                // A string is a percentage
-                bottomBarRef.current?.resize("35");
+                const bar = bottomBarRef.current;
+                if (bar) {
+                  const { inPixels, asPercentage } = bar.getSize();
+                  const height = (100 * inPixels) / asPercentage;
+                  bar.resize(Math.max(0.35 * height, 2 * BOTTOM_BAR_HEIGHT));
+                }
               }}
               onClose={() => {
                 bottomBarRef.current?.collapse();
