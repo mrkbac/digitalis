@@ -31,7 +31,15 @@ class Login {
       vscode.window.registerUriHandler({
         handleUri: (uri) => {
           const state = new URLSearchParams(uri.query).get("state");
-          this.#waiting.get(state)?.(uri.toString(true));
+          const resolve = this.#waiting.get(state);
+          if (resolve) {
+            resolve(uri.toString(true));
+          } else {
+            // Its tab was closed or the window reloaded
+            void vscode.window.showWarningMessage(
+              "Digitalis no longer waited for this login. Please log in again from the app.",
+            );
+          }
         },
       }),
       context.secrets.onDidChange(async ({ key }) => {
@@ -47,18 +55,21 @@ class Login {
     );
   }
 
-  /** Runs what loginHost.js asked for. */
-  async answer(method, argument) {
+  /** Runs what loginHost.js asked for in a tab that aborts `closed`. */
+  async answer(method, argument, closed) {
     try {
       switch (method) {
         case "redirectUri":
           return { result: await this.#redirectUri() };
         case "openLogin":
-          return { result: await this.#openLogin(argument) };
+          return { result: await this.#openLogin(argument, closed) };
         case "readTokens":
           return { result: await this.#context.secrets.get(TOKENS_KEY) };
         case "writeTokens":
           await this.#writeTokens(argument);
+          return {};
+        case "showError":
+          void vscode.window.showErrorMessage(argument);
           return {};
         default:
           throw new Error(`Unknown request: ${method}`);
@@ -110,8 +121,8 @@ class Login {
     return (await vscode.env.asExternalUri(uri)).toString(true);
   }
 
-  /** The address the login page led back to, or undefined if the user cancelled. */
-  async #openLogin(address) {
+  /** The address the login page led back to, or undefined if the user cancelled or closed the tab. */
+  async #openLogin(address, closed) {
     const { protocol, searchParams } = new URL(address);
     const state = searchParams.get("state");
     if (!/^https?:$/.test(protocol) || !state) {
@@ -126,15 +137,14 @@ class Login {
       async (_progress, cancellation) =>
         await new Promise((resolve, reject) => {
           this.#waiting.set(state, resolve);
-          cancellation.onCancellationRequested(() => {
+          const cancel = () => {
             resolve(undefined);
-          });
-          // As text: a Uri decodes the address
-          vscode.env.openExternal(address).then((isOpen) => {
-            if (!isOpen) {
-              resolve(undefined);
-            }
-          }, reject);
+          };
+          cancellation.onCancellationRequested(cancel);
+          closed.addEventListener("abort", cancel);
+          // As text: a Uri decodes the address. False can mean that the user copied it instead, so
+          // that isn't the end.
+          vscode.env.openExternal(address).then(undefined, reject);
         }).finally(() => this.#waiting.delete(state)),
     );
   }

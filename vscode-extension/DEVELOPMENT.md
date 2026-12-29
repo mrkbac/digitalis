@@ -7,6 +7,7 @@
 - `server.js` serves the app and the open recordings on `127.0.0.1`, each recording at an address that
   can't be guessed.
 - `app.js` builds the app's address for a source (recordings, a robot, the sample) and shows it in a tab.
+  `tab.js` is the page around the app.
   VS Code forwards the server's port when the window is remote. Connections to a robot then go through a
   port of the remote machine, so any `ws://` address that works there works in the app.
 - `extension.js` has the commands and tabs, `robotList.js` the saved robots below the file list.

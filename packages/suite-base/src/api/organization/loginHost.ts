@@ -15,6 +15,7 @@ export type LoginHost = {
   /** The tokens that all windows of the program share. */
   readTokens: () => Promise<string | undefined>;
   writeTokens: (tokens: string | undefined) => Promise<void>;
+  showError: (message: string) => Promise<void>;
 };
 
 declare global {

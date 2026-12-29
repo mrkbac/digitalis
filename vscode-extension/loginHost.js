@@ -37,5 +37,8 @@ if (editor?.startsWith("vscode-webview://")) {
     writeTokens: async (tokens) => {
       await ask("writeTokens", tokens);
     },
+    showError: async (message) => {
+      await ask("showError", message);
+    },
   };
 }

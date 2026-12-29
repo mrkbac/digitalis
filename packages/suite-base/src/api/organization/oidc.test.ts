@@ -204,6 +204,7 @@ describe("login through the program that shows the app", () => {
   const reload = vi.fn();
   const fetchMock = vi.fn<(url: string | URL, init?: RequestInit) => Promise<Response>>();
   let shared: string | undefined;
+  const showError = vi.fn(async () => undefined);
   let openLogin: (url: string) => string | undefined;
 
   const stored = (accessToken: string, refreshToken: string, expiresAt: number) =>
@@ -221,6 +222,7 @@ describe("login through the program that shows the app", () => {
     localStorage.clear();
     sessionStorage.clear();
     shared = undefined;
+    showError.mockClear();
     reload.mockClear();
     vi.stubGlobal("location", { href: "http://127.0.0.1:47616/", search: "", reload });
     vi.stubGlobal("digitalisLoginHost", {
@@ -230,6 +232,7 @@ describe("login through the program that shows the app", () => {
       writeTokens: async (tokens: string | undefined) => {
         shared = tokens;
       },
+      showError,
     });
     fetchMock.mockReset().mockImplementation(async (url) =>
       String(url).endsWith("/token")
@@ -261,18 +264,19 @@ describe("login through the program that shows the app", () => {
     expect(body.get("redirect_uri")).toBe(EDITOR);
     expect(body.get("code")).toBe("c");
     expect(reload).toHaveBeenCalledOnce();
-    localStorage.clear();
+    expect(localStorage).toHaveLength(0);
     await expect((await openTab()).getAccessToken()).resolves.toBe("token");
   });
 
   it.each([
-    ["was cancelled", undefined],
-    ["has another state", `${EDITOR}&code=c&state=other`],
-  ])("stays logged out when the login %s", async (_name, answer) => {
+    ["was cancelled", undefined, 0],
+    ["has another state", `${EDITOR}&code=c&state=other`, 1],
+  ])("stays logged out when the login %s", async (_name, answer, errors) => {
     openLogin = () => answer;
     await (await openTab()).startLogin(oidc);
     expect(shared).toBeUndefined();
     expect(reload).not.toHaveBeenCalled();
+    expect(showError).toHaveBeenCalledTimes(errors);
   });
 
   it("uses the tokens of another window that refreshed them first", async () => {
@@ -285,7 +289,17 @@ describe("login through the program that shows the app", () => {
     expect(JSON.parse(shared!)).toMatchObject({ refreshToken: "refresh-2" });
   });
 
-  it("logs out without leaving the page", async () => {
+  it.each([
+    ["answers", async () => new Response(), 0],
+    [
+      "is out of reach",
+      async () => {
+        throw new TypeError("Failed to fetch");
+      },
+      1,
+    ],
+  ])("logs out without leaving the page when the server %s", async (_name, respond, warnings) => {
+    fetchMock.mockImplementation(respond);
     shared = stored("token", "refresh-1", Date.now() + 3_600_000);
     const page = await openTab();
     await page.getAccessToken();
@@ -295,5 +309,7 @@ describe("login through the program that shows the app", () => {
     });
     expect(shared).toBeUndefined();
     expect(String(fetchMock.mock.lastCall![0])).toBe("https://idp.example/logout?id_token_hint=id");
+    expect(console.warn).toHaveBeenCalledTimes(warnings);
+    vi.mocked(console.warn).mockClear();
   });
 });
