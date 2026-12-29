@@ -106,4 +106,10 @@ export const openDialog = {
   pickAgain: "This browser can’t reopen {{title}} by itself. Choose it again to continue.",
   chooseFile: "Choose file",
   dismiss: "Dismiss",
+  installTitle: "Install Digitalis as an app",
+  installHint: "Its own window, works offline, and opens MCAP and bag files from your computer.",
+  installHintMobile: "Full screen, on your home screen, and works offline.",
+  installHintIos: "Full screen and offline: tap Share, then Add to Home Screen.",
+  installHintMacSafari: "Its own window and offline: choose File, then Add to Dock.",
+  install: "Install",
 };

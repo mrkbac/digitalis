@@ -1,7 +1,7 @@
 {
   "name": "Digitalis",
   "short_name": "Digitalis",
-  "description": "Visualize and debug robotics data",
+  "description": "Open MCAP files and ROS bags in your browser, or connect to a live robot. Free and open source, no account needed.",
   "id": ".",
   "start_url": ".",
   "scope": ".",
@@ -12,6 +12,22 @@
   "icons": [
     { "src": "trace-icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "trace-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "screenshots": [
+    {
+      "src": "link-preview.jpg",
+      "sizes": "1280x640",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "A drive through Toronto in 3D, camera and map. Data: Boreas, University of Toronto, CC BY 4.0. Imagery: Esri"
+    },
+    {
+      "src": "install-phone.jpg",
+      "sizes": "1076x1722",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Tracked cars and pedestrians in 3D. Data: Boreas, University of Toronto, CC BY 4.0"
+    }
   ],
   "file_handlers": [
     {

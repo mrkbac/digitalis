@@ -36,15 +36,21 @@ const subscribe = (listener: () => void) => {
   };
 };
 
+/** Whether this window is the installed app. */
+export function isInstalledApp(): boolean {
+  return (
+    window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)")
+      .matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
 /**
  * Returns a function that shows the browser's "Install app" dialog, or undefined when the app
  * can't be installed right now (already installed, unsupported browser).
  */
 export function useInstallPrompt(): (() => void) | undefined {
   const event = useSyncExternalStore(subscribe, () => deferredPrompt);
-  const installed =
-    window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)")
-      .matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const installed = isInstalledApp();
   return useMemo(
     () =>
       event && !installed
