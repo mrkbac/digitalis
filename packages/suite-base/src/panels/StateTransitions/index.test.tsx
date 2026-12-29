@@ -17,6 +17,7 @@ import {
 import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import { usePathSampleHistory } from "@digitalis/suite-base/components/MessagePathSyntax/usePathSampleHistory";
 import { panelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
+import { panelIdsByTopic, usePanelTopicsStore } from "@digitalis/suite-base/components/panelTopics";
 import { MAX_SAMPLES_PER_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
 import { SamplesByPath } from "@digitalis/suite-base/panels/StateTransitions/types";
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
@@ -114,7 +115,8 @@ vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useChartScalesAndBo
     sizeElement: mockChartElement.current,
   }),
 }));
-vi.mock("@digitalis/suite-base/components/PanelContext", () => ({
+vi.mock("@digitalis/suite-base/components/PanelContext", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@digitalis/suite-base/components/PanelContext")>()),
   default: React.createContext({ id: "StateTransitions!test" }),
   usePanelContext: () => ({ setMessagePathDropConfig: vi.fn() }),
 }));
@@ -248,6 +250,21 @@ describe("StateTransitions", () => {
 
     // Then
     expect(screen.getByTestId("time-based-chart")).toHaveAttribute("data-annotation-count", "0");
+  });
+
+  it("counts as a reader of its topics when range data is active", () => {
+    mockUseDecodedMessageRange.mockReturnValue([
+      { "/a.x": PathSampleColumns.from([buildMessageAndData("/a.x")]) },
+    ]);
+
+    const { unmount } = renderPanel({
+      paths: [{ value: "/a.x", timestampMethod: "receiveTime" }],
+    });
+
+    const topics = () => [...panelIdsByTopic(usePanelTopicsStore.getState().readers).keys()];
+    expect(topics()).toEqual(["/a"]);
+    unmount();
+    expect(topics()).toEqual([]);
   });
 
   it("should pass empty array to usePathSampleHistory when range data is active", () => {

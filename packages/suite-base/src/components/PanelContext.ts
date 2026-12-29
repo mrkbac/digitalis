@@ -14,6 +14,9 @@ import { PanelConfig } from "@digitalis/suite-base/types/panels";
 const PanelContext = React.createContext<PanelContextType<PanelConfig> | undefined>(undefined);
 PanelContext.displayName = "PanelContext";
 
+/** Id suffix of the read-only copies of a panel that show the other compared recordings */
+export const COPY_ID_SUFFIX = "@compare-copy";
+
 export function usePanelContext(): PanelContextType<PanelConfig> {
   const context = React.useContext(PanelContext);
   if (!context) {

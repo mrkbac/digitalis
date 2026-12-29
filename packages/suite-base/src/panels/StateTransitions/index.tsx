@@ -48,6 +48,7 @@ import {
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import Stack from "@digitalis/suite-base/components/Stack";
 import TimeBasedChart from "@digitalis/suite-base/components/TimeBasedChart";
+import { useNoteRangeTopics } from "@digitalis/suite-base/components/panelTopics";
 import { PathLegend } from "@digitalis/suite-base/panels/StateTransitions/PathLegend";
 import classes from "@digitalis/suite-base/panels/StateTransitions/StateTransitions.module.css";
 import { parseCondition } from "@digitalis/suite-base/panels/StateTransitions/condition";
@@ -165,6 +166,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
     [paths],
   );
 
+  useNoteRangeTopics(topics);
   const loadedPathsRef = useRef(new Set<string>());
   const decodedMessages = useDecodedMessageRange(
     isPlayerPresent ? topics : EMPTY_TOPICS,

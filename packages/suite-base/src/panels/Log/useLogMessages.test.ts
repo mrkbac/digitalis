@@ -3,14 +3,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { act, renderHook } from "@testing-library/react";
+import { createElement, PropsWithChildren } from "react";
 import type { Mock } from "vitest";
 
 import { RingBuffer } from "@digitalis/den/collection";
 import { MessageEvent, SubscribeMessageRangeArgs } from "@digitalis/suite";
 import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { panelIdsByTopic, usePanelTopicsStore } from "@digitalis/suite-base/components/panelTopics";
+import { PanelContextType } from "@digitalis/suite-base/components/types";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
 
 import { normalizeLogEvent } from "./conversion";
 import { NormalizedLogMessage } from "./types";
@@ -158,6 +163,22 @@ describe("useLogMessages", () => {
 
     expect(result.current.items.map((m) => m.message)).toEqual(["/a@1", "/b@2", "/a@3"]);
     expect(result.current.loading).toBe(false);
+  });
+
+  it("counts as a reader of the topics whose range it reads", () => {
+    withRange();
+    const wrapper = ({ children }: PropsWithChildren) =>
+      createElement(
+        PanelContext.Provider,
+        { value: { id: "Log!a" } as PanelContextType<PanelConfig> },
+        children,
+      );
+    const { unmount } = renderHook(() => useLogMessages(TOPICS), { wrapper });
+
+    const topics = () => [...panelIdsByTopic(usePanelTopicsStore.getState().readers).keys()];
+    expect(topics()).toEqual(["/a", "/b"]);
+    unmount();
+    expect(topics()).toEqual([]);
   });
 
   it("merges batches arriving out of order across flushes", async () => {

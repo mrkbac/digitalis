@@ -94,6 +94,8 @@ test("pointing at a topic shows it in its panel", { tag: "@smoke" }, async ({ pa
   await expect(panelIn("RawMessages")).toBeVisible();
   await expect(peek).toContainText("24.5");
   await expect(peek).toContainText("ok");
+  // And the panels that read it are named
+  await expect(battery.getByRole("img", { name: /^Read by .+/ })).toBeVisible();
   await battery.getByRole("button", { name: "Next message" }).click();
   await expect(peek).toContainText("25.5");
 
