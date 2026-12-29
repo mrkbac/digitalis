@@ -135,9 +135,16 @@ it("restores panels saved under former setting names", () => {
       {
         panelId: "Notes!a",
         bounds: { left: 0, top: 0, width: 100, height: 100 },
-        configs: { "Notes!a": { text: "Hi" } },
+        configs: {
+          "Notes!a": { text: "Hi" },
+          // This app ignored Foxglove's `timeRange`, so the plot was an accumulated one
+          "Plot!a": { paths: [], xAxisVal: "custom", timeRange: "latest" },
+        },
       },
     ])!,
   );
-  expect(readMonitorSetup("former-names")[0]?.configs).toEqual({ "Notes!a": { markdown: "Hi" } });
+  expect(readMonitorSetup("former-names")[0]?.configs).toEqual({
+    "Notes!a": { markdown: "Hi" },
+    "Plot!a": { paths: [], xAxisVal: "custom" },
+  });
 });

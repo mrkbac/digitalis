@@ -261,7 +261,7 @@ export default function CurrentLayoutProvider({
               storedDefault: isAutomatic ? layout.baseline.data : undefined,
               filledDefaults:
                 layout.working?.filledDefaults &&
-                migrateSettingNames(layout.working.filledDefaults),
+                migrateSettingNames(layout.working.filledDefaults, { isOwnLayout: true }),
               externalEdit: true,
             },
           });
@@ -429,7 +429,7 @@ export default function CurrentLayoutProvider({
                 isAutomatic: false,
                 filledDefaults:
                   updatedLayout.working?.filledDefaults &&
-                  migrateSettingNames(updatedLayout.working.filledDefaults),
+                  migrateSettingNames(updatedLayout.working.filledDefaults, { isOwnLayout: true }),
                 externalEdit: true,
               },
             });
