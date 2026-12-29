@@ -15,6 +15,7 @@ import {
   reloadToLatestVersion,
 } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 import { takeStartAction } from "@digitalis/suite-base/util/launchAction";
+import { removeStartScreen } from "@digitalis/suite-base/util/startScreen";
 import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
 
 import { CompatibilityBanner } from "./CompatibilityBanner";
@@ -23,6 +24,7 @@ import { canRenderApp } from "./canRenderApp";
 import { cacheAsset, keepOfflineCopy } from "./offlineCopy";
 import { ownFileUrl, watchPageStyleSheets } from "./pageStyleSheets";
 import { resumeAppSession } from "./resumeAppSession";
+import "./startScreen.css";
 
 const log = Logger.getLogger(__filename);
 
@@ -124,6 +126,7 @@ export async function main(): Promise<void> {
   const banner = <CompatibilityBanner isDismissable={canRender} />;
 
   if (!canRender) {
+    removeStartScreen();
     const root = createRoot(rootEl);
     root.render(
       <LogAfterRender>

@@ -33,6 +33,7 @@ import {
 import * as palette from "@digitalis/theme/src/palette.ts";
 
 import { ASSET_LIST_FILE, type AssetList, HASHED_FILE, RUNTIME_CACHE_NAME } from "./assetCache.ts";
+import { startScreen } from "./startScreen.ts";
 // Match the worker runtime to the versioned static WASM across web deployments.
 const { version } = createRequire(import.meta.url)("@ai-ecoverse/wasm-tailscale/package.json") as {
   version: string;
@@ -151,7 +152,7 @@ const STARTUP_LINKS_PLACEHOLDER = "<!-- startup files -->";
 /**
  * Tells the page about every startup file, so that they download at once. Otherwise the browser
  * learns of most of them only when the main script has arrived and run. Low priority: the page's
- * own styles and scripts go first.
+ * own styles and scripts, and the fonts of the start screen (startScreen.ts), go first.
  */
 const startupLinksPlugin: RspackPluginInstance = {
   apply: (compiler) => {
@@ -161,13 +162,20 @@ const startupLinksPlugin: RspackPluginInstance = {
       if (!html.includes(STARTUP_LINKS_PLACEHOLDER)) {
         throw new Error("index.html has no place for the links to the startup files");
       }
+      const fonts = compilation
+        .getAssets()
+        .map(({ name }) => name)
+        .filter((name) => name.endsWith(".woff2") && !/Italic|Mono/.test(name))
+        .map(
+          (name) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${name}">`,
+        );
       const links = [...startupAssets(compilation).keys()]
         .filter((name) => /\.(js|css)$/.test(name) && !html.includes(`"${name}"`))
         .map(
           (name) =>
             `<link rel="preload" as="${name.endsWith(".js") ? "script" : "style"}" fetchpriority="low" href="${name}">`,
         );
-      await writeFile(file, html.replace(STARTUP_LINKS_PLACEHOLDER, links.join("")));
+      await writeFile(file, html.replace(STARTUP_LINKS_PLACEHOLDER, [...fonts, ...links].join("")));
     });
   },
 };
@@ -607,6 +615,9 @@ export const mainConfig =
         body {
           margin: 0;
         }
+        #start-screen {
+          visibility: hidden;
+        }
         #root {
           height: 100dvh;
           background-color: ${palette.light.background.default};
@@ -627,6 +638,7 @@ export const mainConfig =
     </head>
     <body>
       <div id="root"></div>
+      ${startScreen(params.product.name)}
     </body>
   </html>
   `,

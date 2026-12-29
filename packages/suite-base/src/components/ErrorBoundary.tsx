@@ -9,6 +9,7 @@ import { Component, ErrorInfo, PropsWithChildren, ReactNode } from "react";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { Button, Link, Typography } from "@digitalis/suite-base/ui";
+import { removeStartScreen } from "@digitalis/suite-base/util/startScreen";
 
 import ErrorDisplay from "./ErrorDisplay";
 
@@ -26,6 +27,7 @@ export default class ErrorBoundary extends Component<PropsWithChildren<Props>, S
   };
 
   public override componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
+    removeStartScreen();
     this.setState({ currentError: { error, errorInfo } });
   }
 
