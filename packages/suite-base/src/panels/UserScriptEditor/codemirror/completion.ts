@@ -121,8 +121,8 @@ const completeAnySnippet = ifNotIn(
   ),
 );
 
-const completeSnippet: CompletionSource = (context) =>
-  context.state.readOnly ? null : completeAnySnippet(context);
+const completeSnippet: CompletionSource = async (context) =>
+  context.state.readOnly ? null : await completeAnySnippet(context);
 
 const compareText = (a: string, b: string, otherwise: number) =>
   a === b ? otherwise : a.localeCompare(b);
