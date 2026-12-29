@@ -50,4 +50,21 @@ test("edits a user script on a phone", { tag: "@smoke" }, async ({ page }) => {
   await page.getByRole("button", { name: "Save script" }).tap();
   await expect(lines.nth(1)).toHaveText("log(point.y);");
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+  // And the script gets its name in the row above the code
+  const scriptButton = page.getByTestId("script-menu-button");
+  await scriptButton.tap();
+  await page.getByRole("menuitem", { name: "Rename" }).tap();
+  await expect(page.getByLabel("Script name")).toBeFocused();
+  await page.keyboard.type("speed");
+  await page.keyboard.press("Enter");
+  await expect(scriptButton).toHaveText("speed");
+
+  // And the alerts open and close with their tab
+  const alerts = page.getByRole("tab", { name: "Alerts" });
+  const noAlerts = page.getByText("No alerts to display.");
+  await alerts.tap();
+  await expect(noAlerts).toBeInViewport();
+  await alerts.tap();
+  await expect(noAlerts).toBeHidden();
 });

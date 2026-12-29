@@ -2,7 +2,7 @@
 
 import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
-/** Rename keys are bound from here by ScriptListItem. The others are display only: commands of the editor. */
+/** Rename keys are bound from here by ScriptToolbar. The others are display only: commands of the editor. */
 export const USER_SCRIPTS_SHORTCUTS = [
   { id: "userScripts.save", titleKey: "userScriptsSave", keys: [{ key: "s", mod: true }] },
   { id: "userScripts.commands", titleKey: "userScriptsCommands", keys: [{ key: "F1" }] },
@@ -10,7 +10,6 @@ export const USER_SCRIPTS_SHORTCUTS = [
     id: "userScripts.rename",
     titleKey: "userScriptsRename",
     keys: [{ key: "Enter" }],
-    mouse: [{ action: "double-click" }],
   },
   {
     id: "userScripts.cancelRename",

@@ -58,22 +58,6 @@
     object-fit: cover;
   }
 
-  .ui-CardHeader {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px;
-  }
-
-  .ui-CardHeader-content {
-    flex: 1 1 auto;
-  }
-
-  .ui-CardHeader-action {
-    flex: 0 0 auto;
-    margin-bottom: -4px;
-  }
-
   .ui-AppBar {
     display: flex;
     flex-direction: column;

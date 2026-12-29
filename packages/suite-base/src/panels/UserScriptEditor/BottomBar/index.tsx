@@ -24,20 +24,19 @@ import {
 } from "@digitalis/suite-base/context/UserScriptStateContext";
 import DiagnosticsSection from "@digitalis/suite-base/panels/UserScriptEditor/BottomBar/DiagnosticsSection";
 import LogsSection from "@digitalis/suite-base/panels/UserScriptEditor/BottomBar/LogsSection";
-import { USER_SCRIPTS_SHORTCUTS } from "@digitalis/suite-base/panels/UserScriptEditor/shortcuts";
 import { Diagnostic, UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 import { Badge, Button, Divider, Paper, Tab, Tabs } from "@digitalis/suite-base/ui";
-import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import classes from "./index.module.css";
 
 type Props = {
   diagnostics: readonly Diagnostic[];
-  isSaved: boolean;
   logs: readonly UserScriptLog[];
-  scriptId?: string;
-  onChangeTab: () => void;
-  save: () => void;
+  scriptId: string;
+  /** Else only the tabs show, none of them selected. */
+  isOpen: boolean;
+  onOpen: () => void;
+  onClose: () => void;
 };
 
 type BottomBarModes = "logs" | "diagnostics";
@@ -46,18 +45,23 @@ const selectUserScriptActions = (store: UserScriptStore) => store.actions;
 
 const BottomBar = ({
   diagnostics,
-  isSaved,
   logs,
   scriptId,
-  onChangeTab,
-  save,
+  isOpen,
+  onOpen,
+  onClose,
 }: Props): ReactElement => {
   const [bottomBarDisplay, setBottomBarDisplay] = useState<BottomBarModes>("diagnostics");
 
   const { clearUserScriptLogs } = useUserScriptState(selectUserScriptActions);
 
-  const handleChange = (_event: React.SyntheticEvent, value: BottomBarModes) => {
+  const handleClick = (value: BottomBarModes) => {
     setBottomBarDisplay(value);
+    if (!isOpen) {
+      onOpen();
+    } else if (value === bottomBarDisplay) {
+      onClose();
+    }
   };
 
   return (
@@ -73,8 +77,7 @@ const BottomBar = ({
         <Tabs
           className={classes.tabs}
           textColor="inherit"
-          value={bottomBarDisplay}
-          onChange={handleChange}
+          value={isOpen ? bottomBarDisplay : false}
         >
           <Tab
             label={
@@ -89,7 +92,9 @@ const BottomBar = ({
             }
             value="diagnostics"
             data-testid="np-errors"
-            onClick={onChangeTab}
+            onClick={() => {
+              handleClick("diagnostics");
+            }}
           />
           <Tab
             label={
@@ -104,45 +109,30 @@ const BottomBar = ({
             }
             value="logs"
             data-testid="np-logs"
-            onClick={onChangeTab}
+            onClick={() => {
+              handleClick("logs");
+            }}
           />
         </Tabs>
-        <Stack direction="row" alignItems="center" gap={0.5} fullHeight>
-          {bottomBarDisplay === "logs" && (
-            <Button
-              size="small"
-              color="inherit"
-              data-testid="np-logs-clear"
-              disabled={logs.length === 0}
-              onClick={() => {
-                if (scriptId != undefined) {
-                  clearUserScriptLogs(scriptId);
-                }
-              }}
-            >
-              Clear logs
-            </Button>
-          )}
+        {isOpen && bottomBarDisplay === "logs" && (
           <Button
             size="small"
-            color="primary"
-            variant="contained"
-            disabled={isSaved}
-            title={shortcutLabel(USER_SCRIPTS_SHORTCUTS, "userScripts.save")}
+            color="inherit"
+            data-testid="np-logs-clear"
+            disabled={logs.length === 0}
             onClick={() => {
-              if (scriptId != undefined) {
-                save();
-                clearUserScriptLogs(scriptId);
-              }
+              clearUserScriptLogs(scriptId);
             }}
           >
-            {isSaved ? "Saved" : "Save"}
+            Clear logs
           </Button>
-        </Stack>
+        )}
       </Stack>
       <Divider />
-      {bottomBarDisplay === "diagnostics" && <DiagnosticsSection diagnostics={diagnostics} />}
-      {bottomBarDisplay === "logs" && <LogsSection logs={logs} />}
+      {isOpen && bottomBarDisplay === "diagnostics" && (
+        <DiagnosticsSection diagnostics={diagnostics} />
+      )}
+      {isOpen && bottomBarDisplay === "logs" && <LogsSection logs={logs} />}
     </Paper>
   );
 };

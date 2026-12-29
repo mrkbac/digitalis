@@ -25,7 +25,7 @@ import {
 import { SettingsTreeAction } from "@digitalis/suite";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import Panel from "@digitalis/suite-base/components/Panel";
-import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
@@ -38,7 +38,6 @@ import {
   useUserScriptState,
 } from "@digitalis/suite-base/context/UserScriptStateContext";
 import BottomBar from "@digitalis/suite-base/panels/UserScriptEditor/BottomBar";
-import { Sidebar } from "@digitalis/suite-base/panels/UserScriptEditor/Sidebar";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig, UserScripts } from "@digitalis/suite-base/types/panels";
 import { Button, CircularProgress, Divider, Link, Typography } from "@digitalis/suite-base/ui";
@@ -47,6 +46,8 @@ import { useTheme } from "@digitalis/theme";
 import { AddIcon } from "@digitalis/theme/src/icons";
 
 import Config from "./Config";
+import { NewScriptMenu } from "./NewScriptMenu";
+import { ScriptToolbar } from "./ScriptToolbar";
 import { USER_SCRIPTS_BUTTONS } from "./buttons";
 import classes from "./index.module.css";
 import { Script } from "./script";
@@ -56,48 +57,15 @@ const Editor = React.lazy(
   async () => await import("@digitalis/suite-base/panels/UserScriptEditor/Editor"),
 );
 
-const skeletonBody = `\
-// The ./types module provides helper types for your Input events and messages.
-import { Input, Message } from "./types";
-
-// Your script can output well-known message types, any of your custom message types, or
-// complete custom message types.
-//
-// Use \`Message\` to access types from the schemas defined in your data source:
-// type Twist = Message<"geometry_msgs/Twist">;
-//
-// Import from the @foxglove/schemas package to use foxglove schema types:
-// import { Pose, LocationFix } from "@foxglove/schemas";
-//
-// Conventionally, it's common to make a _type alias_ for your script's output type
-// and use that type name as the return type for your script function.
-// Here we've called the type \`Output\` but you can pick any type name.
-type Output = {
-  hello: string;
-};
-
-// These are the topics your script "subscribes" to. Studio will invoke your script function
-// when any message is received on one of these topics.
-export const inputs = ["/input/topic"];
-
-// Any output your script produces is "published" to this topic. Published messages are only visible within Studio, not to your original data source.
-export const output = "/studio_script/output_topic";
-
-// This function is called with messages from your input topics.
-// The first argument is an event with the topic, receive time, and message.
-// Use the \`Input<...>\` helper to get the correct event type for your input topic messages.
-export default function script(event: Input<"/input/topic">): Output {
-  return {
-    hello: "world!",
-  };
-};`;
-
 type Props = {
   config: Config;
   saveConfig: SaveConfig<Config>;
 };
 
-const WelcomeScreen = ({ addNewNode }: { addNewNode: (code?: string) => void }) => {
+/** Before there is a script. */
+function WelcomeScreen({ addNewScript }: { addNewScript: (code: string) => void }) {
+  const title = usePanelButtonTitle(USER_SCRIPTS_BUTTONS.newScript);
+  const [anchorEl, setAnchorEl] = useState<HTMLElement>();
   return (
     <EmptyState className={classes.emptyState}>
       <div className={classes.welcome}>
@@ -114,18 +82,25 @@ const WelcomeScreen = ({ addNewNode }: { addNewNode: (code?: string) => void }) 
           <Button
             color="inherit"
             variant="contained"
-            onClick={() => {
-              addNewNode();
+            onClick={(event) => {
+              setAnchorEl(event.currentTarget);
             }}
             startIcon={<AddIcon />}
           >
-            New script
+            {title}
           </Button>
+          <NewScriptMenu
+            anchorEl={anchorEl}
+            onClose={() => {
+              setAnchorEl(undefined);
+            }}
+            addNewScript={addNewScript}
+          />
         </Stack>
       </div>
     </EmptyState>
   );
-};
+}
 
 const EMPTY_USER_NODES: UserScripts = Object.freeze({});
 
@@ -133,35 +108,37 @@ const selectUserScripts = (state: LayoutState) =>
   state.selectedLayout?.data?.userNodes ?? EMPTY_USER_NODES;
 
 const selectState = (store: UserScriptStore) => store.state;
+const selectActions = (store: UserScriptStore) => store.actions;
+
+/** The tabs below the code, without what they show. */
+const BOTTOM_BAR_HEIGHT = 38;
 
 function UserScriptEditor(props: Props) {
   const { config, saveConfig } = props;
   const theme = useTheme();
-  const { autoFormatOnSave = false, selectedNodeId } = config;
+  const { autoFormatOnSave = false } = config;
   const updatePanelSettingsTree = usePanelSettingsTreeUpdate();
 
   const userScripts = useCurrentLayoutSelector(selectUserScripts);
   const { scriptStates: userScriptStates, rosLib, typesLib } = useUserScriptState(selectState);
+  const { clearUserScriptLogs } = useUserScriptState(selectActions);
 
   const { setUserScripts } = useCurrentLayoutActions();
 
-  const selectedNodeDiagnostics =
-    (selectedNodeId != undefined ? userScriptStates[selectedNodeId]?.diagnostics : undefined) ?? [];
+  // A new panel has none selected, and another panel may have deleted the selected one
+  const selectedNodeId =
+    config.selectedNodeId != undefined && userScripts[config.selectedNodeId]
+      ? config.selectedNodeId
+      : Object.keys(userScripts)[0];
   const selectedScript = selectedNodeId != undefined ? userScripts[selectedNodeId] : undefined;
+  const { diagnostics = [], logs = [] } =
+    (selectedNodeId != undefined ? userScriptStates[selectedNodeId] : undefined) ?? {};
+  /** The selected script as it is being edited, below the read-only files opened from it. */
   const [scriptBackStack, setScriptBackStack] = useState<Script[]>([]);
-  // Holds the currently active script
-  const currentScript =
-    scriptBackStack.length > 0 ? scriptBackStack[scriptBackStack.length - 1] : undefined;
-  const isCurrentScriptSelectedNode =
-    !!selectedScript && !!currentScript && currentScript.filePath === selectedScript.name;
-  const isNodeSaved =
-    !isCurrentScriptSelectedNode || currentScript.code === selectedScript.sourceCode;
-  const selectedNodeLogs =
-    (selectedNodeId != undefined ? userScriptStates[selectedNodeId]?.logs : undefined) ?? [];
-
-  const inputTitle = currentScript
-    ? currentScript.filePath + (currentScript.readOnly ? " (READONLY)" : "")
-    : "script name";
+  const currentScript = scriptBackStack.at(-1);
+  const editedCode = scriptBackStack.at(0)?.code;
+  const isSaved =
+    !selectedScript || editedCode == undefined || editedCode === selectedScript.sourceCode;
 
   const prefersDarkMode = theme.palette.mode === "dark";
 
@@ -194,44 +171,32 @@ function UserScriptEditor(props: Props) {
     }
   }, [selectedScript]);
 
-  const saveCurrentNode = useCallback(() => {
-    if (
-      selectedNodeId != undefined &&
-      selectedScript &&
-      currentScript &&
-      isCurrentScriptSelectedNode
-    ) {
-      setUserScripts({
-        [selectedNodeId]: { ...selectedScript, sourceCode: currentScript.code },
-      });
-    }
-  }, [currentScript, isCurrentScriptSelectedNode, selectedScript, selectedNodeId, setUserScripts]);
-
-  const addNewNode = useCallback(
-    (code?: string) => {
-      saveCurrentNode();
-      const newScriptId = randomUUID();
-      const sourceCode = code ?? skeletonBody;
-      setUserScripts({
-        [newScriptId]: {
-          sourceCode,
-          name: `${newScriptId.split("-")[0]}`,
-        },
-      });
-      saveConfig({ selectedNodeId: newScriptId });
-    },
-    [saveConfig, saveCurrentNode, setUserScripts],
-  );
-
-  const saveNode = useCallback(
-    (script: string | undefined) => {
-      if (selectedNodeId == undefined || script == undefined || script === "" || !selectedScript) {
-        return;
+  const saveCode = useCallback(
+    (sourceCode: string) => {
+      if (selectedNodeId != undefined && selectedScript && sourceCode !== "") {
+        setUserScripts({ [selectedNodeId]: { ...selectedScript, sourceCode } });
       }
-      setUserScripts({ [selectedNodeId]: { ...selectedScript, sourceCode: script } });
     },
     [selectedScript, selectedNodeId, setUserScripts],
   );
+
+  const saveEdits = useCallback(() => {
+    if (!isSaved) {
+      saveCode(editedCode);
+    }
+  }, [editedCode, isSaved, saveCode]);
+
+  const addNewScript = (sourceCode: string) => {
+    saveEdits();
+    const names = new Set(Object.values(userScripts).map(({ name }) => name));
+    let number = 1;
+    while (names.has(`Script ${number}`)) {
+      number++;
+    }
+    const id = randomUUID();
+    setUserScripts({ [id]: { sourceCode, name: `Script ${number}` } });
+    saveConfig({ selectedNodeId: id });
+  };
 
   const setScriptOverride = useCallback(
     (script: Script, maxDepth?: number) => {
@@ -262,19 +227,11 @@ function UserScriptEditor(props: Props) {
     [scriptBackStack],
   );
 
-  const saveOnLeave = useCallback(() => {
-    if (isNodeSaved) {
-      return;
-    }
-    // automatically save script on panel leave
-    saveCurrentNode();
-  }, [isNodeSaved, saveCurrentNode]);
-
   // The cleanup function below should only run when this component unmounts.
   // We're using a ref here so that the cleanup useEffect doesn't run whenever one of the callback
   // dependencies changes, only when the component unmounts and with the most up-to-date callback.
-  const saveOnLeaveRef = useRef(saveOnLeave);
-  saveOnLeaveRef.current = saveOnLeave;
+  const saveOnLeaveRef = useRef(saveEdits);
+  saveOnLeaveRef.current = saveEdits;
   useEffect(() => {
     return () => {
       saveOnLeaveRef.current();
@@ -283,116 +240,124 @@ function UserScriptEditor(props: Props) {
 
   const bottomBarRef = useRef<PanelImperativeHandle>(null);
 
-  const onChangeBottomBarTab = useCallback(() => {
-    bottomBarRef.current?.expand();
-  }, []);
+  const [isBottomBarOpen, setIsBottomBarOpen] = useState(false);
+
+  if (selectedNodeId == undefined) {
+    return (
+      <Stack fullHeight>
+        <PanelToolbar />
+        <Divider />
+        <WelcomeScreen addNewScript={addNewScript} />
+      </Stack>
+    );
+  }
 
   return (
     <Stack fullHeight>
-      <PanelToolbar />
-      <Divider />
-      <Stack direction="row" fullHeight overflow="hidden">
-        <Sidebar
-          selectScript={(scriptId) => {
-            saveCurrentNode();
-            saveConfig({ selectedNodeId: scriptId });
+      <PanelToolbar>
+        <ScriptToolbar
+          // Another script ends renaming
+          key={selectedNodeId}
+          userScripts={userScripts}
+          selectedScriptId={selectedNodeId}
+          shownScript={currentScript}
+          isSaved={isSaved}
+          typesLib={typesLib}
+          save={() => {
+            saveEdits();
+            clearUserScriptLogs(selectedNodeId);
           }}
-          deleteScript={(scriptId) => {
-            if (scriptId !== selectedNodeId) {
-              // keep unsaved edits of the open script; it stays selected
-              saveCurrentNode();
-              setUserScripts({ [scriptId]: undefined });
+          goBack={goBack}
+          selectScript={(id) => {
+            if (id === selectedNodeId) {
+              setScriptBackStack(scriptBackStack.slice(0, 1));
               return;
             }
-            setUserScripts({ [scriptId]: undefined });
-            saveConfig({
-              selectedNodeId: Object.keys(userScripts).find((id) => id !== scriptId),
-            });
+            saveEdits();
+            saveConfig({ selectedNodeId: id });
           }}
-          selectedScriptId={selectedNodeId}
-          userScripts={userScripts}
-          script={currentScript}
-          typesLib={typesLib}
-          setScriptOverride={setScriptOverride}
-          setUserScripts={setUserScripts}
-          selectedScript={selectedScript}
-          addNewScript={addNewNode}
+          addNewScript={addNewScript}
+          renameScript={(name) => {
+            if (selectedScript) {
+              setUserScripts({
+                [selectedNodeId]: { name, sourceCode: editedCode ?? selectedScript.sourceCode },
+              });
+            }
+          }}
+          deleteScript={() => {
+            setUserScripts({ [selectedNodeId]: undefined });
+          }}
+          openHelperFile={(script) => {
+            setScriptOverride(script, 2);
+          }}
         />
-        <Stack
-          flexGrow={1}
-          fullHeight
-          overflow="hidden"
-          style={{
-            backgroundColor: theme.palette.background[prefersDarkMode ? "paper" : "default"],
-          }}
-        >
-          {scriptBackStack.length > 1 && (
-            <Stack direction="row" alignItems="center" gap={1}>
-              <PanelIconButton
-                button={USER_SCRIPTS_BUTTONS.goBack}
-                data-testid="go-back"
-                onClick={goBack}
-              />
-              {selectedNodeId != undefined && selectedScript && (
-                <div style={{ position: "relative" }}>{inputTitle}</div>
-              )}
-            </Stack>
-          )}
-
-          <PanelGroup orientation="vertical">
-            {selectedNodeId == undefined && <WelcomeScreen addNewNode={addNewNode} />}
-            <ResizablePanel>
-              <Suspense
-                fallback={
-                  <Stack
-                    direction="row"
-                    flex="auto"
-                    alignItems="center"
-                    justifyContent="center"
-                    fullHeight
-                    fullWidth
-                    style={{
-                      backgroundColor:
-                        theme.palette.background[prefersDarkMode ? "default" : "paper"],
-                    }}
-                  >
-                    <CircularProgress size={28} />
-                  </Stack>
-                }
-              >
-                <Editor
-                  autoFormatOnSave={autoFormatOnSave}
-                  script={currentScript}
-                  setScriptCode={setScriptCode}
-                  setScriptOverride={setScriptOverride}
-                  rosLib={rosLib}
-                  typesLib={typesLib}
-                  save={saveNode}
-                />
-              </Suspense>
-            </ResizablePanel>
-            <PanelResizeHandle className={classes.resizeHandle} />
-            <ResizablePanel
-              collapsible
-              collapsedSize={0}
-              // strings are percentages, numbers pixels
-              defaultSize="30"
-              style={{ minHeight: "38px" }}
-              panelRef={bottomBarRef}
+      </PanelToolbar>
+      <Divider />
+      <Stack
+        flex="auto"
+        overflow="hidden"
+        style={{
+          backgroundColor: theme.palette.background[prefersDarkMode ? "paper" : "default"],
+        }}
+      >
+        <PanelGroup orientation="vertical">
+          <ResizablePanel>
+            <Suspense
+              fallback={
+                <Stack
+                  direction="row"
+                  flex="auto"
+                  alignItems="center"
+                  justifyContent="center"
+                  fullHeight
+                  fullWidth
+                  style={{
+                    backgroundColor:
+                      theme.palette.background[prefersDarkMode ? "default" : "paper"],
+                  }}
+                >
+                  <CircularProgress size={28} />
+                </Stack>
+              }
             >
-              <BottomBar
-                diagnostics={selectedNodeDiagnostics}
-                isSaved={isNodeSaved}
-                logs={selectedNodeLogs}
-                scriptId={selectedNodeId}
-                onChangeTab={onChangeBottomBarTab}
-                save={() => {
-                  saveNode(currentScript?.code);
-                }}
+              <Editor
+                autoFormatOnSave={autoFormatOnSave}
+                script={currentScript}
+                setScriptCode={setScriptCode}
+                setScriptOverride={setScriptOverride}
+                rosLib={rosLib}
+                typesLib={typesLib}
+                save={saveCode}
               />
-            </ResizablePanel>
-          </PanelGroup>
-        </Stack>
+            </Suspense>
+          </ResizablePanel>
+          <PanelResizeHandle className={classes.resizeHandle} />
+          <ResizablePanel
+            collapsible
+            collapsedSize={BOTTOM_BAR_HEIGHT}
+            minSize={2 * BOTTOM_BAR_HEIGHT}
+            defaultSize={BOTTOM_BAR_HEIGHT}
+            groupResizeBehavior="preserve-pixel-size"
+            panelRef={bottomBarRef}
+            onResize={({ inPixels }) => {
+              setIsBottomBarOpen(inPixels > BOTTOM_BAR_HEIGHT + 1);
+            }}
+          >
+            <BottomBar
+              diagnostics={diagnostics}
+              logs={logs}
+              scriptId={selectedNodeId}
+              isOpen={isBottomBarOpen}
+              onOpen={() => {
+                // A string is a percentage
+                bottomBarRef.current?.resize("35");
+              }}
+              onClose={() => {
+                bottomBarRef.current?.collapse();
+              }}
+            />
+          </ResizablePanel>
+        </PanelGroup>
       </Stack>
     </Stack>
   );

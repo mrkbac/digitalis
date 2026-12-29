@@ -14,6 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import explained from "./explained.ts.template";
 import locationFix from "./locationFix.ts.template";
 import marker from "./marker.ts.template";
 import multipleInputs from "./multipleInputs.ts.template";
@@ -21,9 +22,14 @@ import skeleton from "./skeleton.ts.template";
 
 export default [
   {
-    name: "Skeleton",
-    description: "An empty script",
+    name: "Empty script",
+    description: "Only what every script needs",
     template: skeleton,
+  },
+  {
+    name: "Empty script with comments",
+    description: "Explains each part",
+    template: explained,
   },
   {
     name: "Markers",
@@ -31,12 +37,12 @@ export default [
     template: marker,
   },
   {
-    name: "Multiple Inputs",
+    name: "Multiple inputs",
     description: "A script that receives inputs on multiple topics",
     template: multipleInputs,
   },
   {
-    name: "GPS Location",
+    name: "GPS location",
     description: "A script that publishes foxglove.LocationFix",
     template: locationFix,
   },

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import cx from "clsx";
-import type { ComponentPropsWithRef, ElementType, ReactNode } from "react";
+import type { ComponentPropsWithRef, ElementType } from "react";
 
 import { ButtonBase, type ButtonBaseProps } from "./Buttons";
-import { Typography } from "./Typography";
 import "./Paper.css";
 
 export type PaperProps = Omit<ComponentPropsWithRef<"div">, "ref"> & {
@@ -65,32 +64,6 @@ export function CardMedia({
   className?: string;
 }): React.JSX.Element {
   return <img {...rest} src={image} className={cx("ui-CardMedia", className)} />;
-}
-
-export function CardHeader({
-  action,
-  className,
-  subheader,
-  title,
-  ...rest
-}: Omit<ComponentPropsWithRef<"div">, "title"> & {
-  action?: ReactNode;
-  subheader?: ReactNode;
-  title?: ReactNode;
-}): React.JSX.Element {
-  return (
-    <div {...rest} className={cx("ui-CardHeader", className)}>
-      <div className="ui-CardHeader-content">
-        <Typography variant="h6">{title}</Typography>
-        {subheader != undefined && (
-          <Typography variant="body2" color="textSecondary">
-            {subheader}
-          </Typography>
-        )}
-      </div>
-      {action != undefined && <div className="ui-CardHeader-action">{action}</div>}
-    </div>
-  );
 }
 
 /** A bar across the page. */

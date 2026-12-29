@@ -188,7 +188,7 @@ export const keyboardShortcuts = {
   transformTreeNudgeValue: "Change an offset value by one step (with Shift: 10 steps)",
   userScriptsCommands: "Show every command of the script editor",
   userScriptsSave: "Save and run the script",
-  userScriptsRename: "Rename a script",
+  userScriptsRename: "Finish renaming a script",
   userScriptsCancelRename: "Cancel renaming",
   watchOpenInPlot: "Open a row in a Plot panel (on its name)",
   watchAddPath: "Add the typed path as a row, or confirm an edited path",

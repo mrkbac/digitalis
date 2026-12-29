@@ -61,8 +61,8 @@ test("formats every opened user script when it is saved", { tag: "@smoke" }, asy
   await formatBySaving();
 
   // And the script opened after it gets the same indentation
-  await page.getByTestId("node-explorer").click();
-  await page.getByText("second-script").click();
+  await page.getByTestId("script-menu-button").click();
+  await page.getByRole("menuitem", { name: "second-script" }).click();
   await expect.poll(shownCode).not.toBe(FORMATTED);
   await formatBySaving();
 });
