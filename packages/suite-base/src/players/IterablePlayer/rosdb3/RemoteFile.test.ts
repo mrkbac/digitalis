@@ -68,7 +68,7 @@ describe("RemoteFile", () => {
   it("tries once more, then says what is wrong", async () => {
     const file = await RemoteFile.open("https://example.com/a.db3");
     status = 503;
-    expect(() => file.read(0, 5)).toThrow("The connection to <https://example.com/a.db3> was lost");
+    expect(() => file.read(0, 5)).toThrow("the server answered with status 503");
     expect(ranges).toEqual(["bytes=0-4", "bytes=0-4"]);
     expect(file.error).toBeDefined();
     status = 206;

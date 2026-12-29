@@ -175,6 +175,8 @@ describe("RosDb3IterableSource", () => {
     const rareAt = async (sec: number) => {
       const topics = new Map([["/rare", { topic: "/rare" }]]);
       const [message] = await source.getBackfillMessages({ topics, time: { sec, nsec: 0 } });
+      // As the worker does with it
+      structuredClone(message, { transfer: message ? [message.message.buffer] : [] });
       return message?.receiveTime.sec;
     };
     await expect(rareAt(149)).resolves.toBe(101);

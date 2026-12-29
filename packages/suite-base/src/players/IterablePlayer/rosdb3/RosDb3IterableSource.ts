@@ -273,6 +273,7 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
     // message or the file's start is reached, yielding between pages even when none matched
     const latest = new Map<string, MessageEvent<Uint8Array>>();
     const seekTimestamp = toNanoSec(time);
+    const deadline = Date.now() + REMOTE_BACKFILL_MS;
     for (const file of this.#dbs) {
       // Per file: a split recording's files may overlap in time
       const requested = [...topics.keys()].filter((topic) => file.topics.has(topic));
@@ -281,6 +282,7 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
           file,
           requested,
           seekTimestamp,
+          deadline,
           abortSignal,
         )) {
           const prev = latest.get(message.topic);
@@ -300,9 +302,9 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
     { db, isRemote, lastMessages }: BagFile,
     topics: string[],
     seekTimestamp: bigint,
+    deadline: number,
     abortSignal: AbortSignal | undefined,
   ): Promise<MessageEvent<Uint8Array>[]> {
-    const deadline = isRemote ? Date.now() + REMOTE_BACKFILL_MS : Infinity;
     const missing = new Set(topics);
     const found = new Map<string, MessageEvent<Uint8Array> | undefined>();
     let next: { timestamp: bigint; id?: bigint } | undefined = { timestamp: seekTimestamp };
@@ -326,7 +328,7 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
       }
       await yieldToWorker();
       abortSignal?.throwIfAborted();
-      if (Date.now() > deadline) {
+      if (isRemote && Date.now() > deadline) {
         break;
       }
       const page = db.backfillPage(
@@ -357,6 +359,9 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
         lastMessages.set(topic, { through: seekTimestamp, message });
       }
     }
-    return [...found.values()].filter((message) => message != undefined);
+    // Copies, because the worker transfers the data away
+    return [...found.values()]
+      .filter((event) => event != undefined)
+      .map((event) => ({ ...event, message: event.message.slice() }));
   }
 }

@@ -10,6 +10,8 @@ export class RemoteFile {
   readonly #url: string;
   readonly #credentials: RequestCredentials | undefined;
   public readonly size: number;
+  /** Of the last answer, 0 without one */
+  #status = 0;
   /** Why the last read failed */
   public error: Error | undefined;
 
@@ -30,15 +32,18 @@ export class RemoteFile {
     // Once more, since connections drop
     const data = this.#request(start, end) ?? this.#request(start, end);
     if (!data) {
-      this.error = new Error(
-        `The connection to <${this.#url}> was lost, or the file changed. Open it again.`,
-      );
+      const reason =
+        this.#status >= 400
+          ? `the server answered with status ${this.#status}`
+          : "the connection was lost, or the file changed";
+      this.error = new Error(`Couldn't read <${this.#url}>: ${reason}. Open it again.`);
       throw this.error;
     }
     return data;
   }
 
   #request(start: number, end: number): ArrayBuffer | undefined {
+    this.#status = 0;
     const request = new XMLHttpRequest();
     request.open("GET", this.#url, false);
     request.timeout = TIMEOUT_MS;
@@ -50,9 +55,11 @@ export class RemoteFile {
     } catch {
       return undefined;
     }
+    this.#status = request.status;
     const data = request.response as ArrayBuffer | null;
     const range = request.getResponseHeader("Content-Range");
-    const isSameSize = range == undefined || range.endsWith(`/${this.size}`);
+    const isSameSize =
+      range == undefined || range.endsWith("/*") || range.endsWith(`/${this.size}`);
     return request.status === 206 && data?.byteLength === end - start && isSameSize
       ? data
       : undefined;
