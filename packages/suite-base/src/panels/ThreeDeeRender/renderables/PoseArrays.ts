@@ -14,8 +14,6 @@ import { SettingsTreeAction } from "@digitalis/suite";
 import { AXIS_LENGTH } from "@digitalis/suite-base/panels/ThreeDeeRender/settings";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import { Axis } from "./Axis";
-import { createArrowMarker } from "./Poses";
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
@@ -46,7 +44,9 @@ import {
 } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose, Pose } from "../transforms";
+import { Axis } from "./Axis";
 import { normalizeMarker } from "./Markers";
+import { createArrowMarker } from "./Poses";
 import { RenderableArrow } from "./markers/RenderableArrow";
 import { RenderableLineStrip } from "./markers/RenderableLineStrip";
 
@@ -157,13 +157,11 @@ export class PoseArrays extends SceneExtension<PoseArrayRenderable> {
     const handler = this.handleSettingsAction;
     const entries: SettingsTreeEntry[] = [];
     for (const topic of this.renderer.topics ?? []) {
-      if (
-        !(
-          topicIsConvertibleToSchema(topic, POSE_ARRAY_DATATYPES) ||
-          topicIsConvertibleToSchema(topic, NAV_PATH_DATATYPES) ||
-          topicIsConvertibleToSchema(topic, POSES_IN_FRAME_DATATYPES)
-        )
-      ) {
+      if (!(
+        topicIsConvertibleToSchema(topic, POSE_ARRAY_DATATYPES) ||
+        topicIsConvertibleToSchema(topic, NAV_PATH_DATATYPES) ||
+        topicIsConvertibleToSchema(topic, POSES_IN_FRAME_DATATYPES)
+      )) {
         continue;
       }
       const config = (configTopics[topic.name] ?? {}) as Partial<LayerSettingsPoseArray>;

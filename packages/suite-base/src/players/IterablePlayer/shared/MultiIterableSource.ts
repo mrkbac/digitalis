@@ -31,10 +31,10 @@ import {
   GetBackfillMessagesArgs,
   ISerializedIterableSource,
 } from "../IIterableSource";
+import type { McapIterableSource } from "../Mcap/McapIterableSource";
 import { ComparedSource, compareLabel } from "./ComparedSource";
 import { FileTopicsSource, hasOnlyStaticTransforms, topicsWithMessages } from "./FileTopicsSource";
 import { HydratedSourcePool } from "./HydratedSourcePool";
-import type { McapIterableSource } from "../Mcap/McapIterableSource";
 
 const log = Logger.getLogger(__filename);
 

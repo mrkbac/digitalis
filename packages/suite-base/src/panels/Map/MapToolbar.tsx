@@ -605,13 +605,11 @@ export function MapToolbar(props: Props): React.JSX.Element {
     const timer = setTimeout(() => {
       saveMeasurements(
         measurements
-          .map(
-            ({ tool: usedTool, points, closed }): SavedMeasurement => ({
-              tool: usedTool,
-              points,
-              ...(closed ? { closed } : {}),
-            }),
-          )
+          .map(({ tool: usedTool, points, closed }): SavedMeasurement => ({
+            tool: usedTool,
+            points,
+            ...(closed ? { closed } : {}),
+          }))
           .filter(isWorthSaving),
       );
     }, SAVE_DELAY_MS);

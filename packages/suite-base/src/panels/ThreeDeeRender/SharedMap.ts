@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { t } from "i18next";
-import type { CustomLayerInterface, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { MercatorCoordinate } from "maplibre-gl";
+import type { CustomLayerInterface, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import * as THREE from "three";
 
 import type { HUDItem } from "./HUDItemManager";

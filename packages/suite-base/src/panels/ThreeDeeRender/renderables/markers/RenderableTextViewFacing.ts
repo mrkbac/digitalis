@@ -7,10 +7,10 @@
 
 import { Label } from "@foxglove/three-text/webgpu";
 
-import { RenderableMarker } from "./RenderableMarker";
 import type { Renderer } from "../../Renderer";
 import { DARK_LABEL_BACKGROUND, getLuminance, SRGBToLinear } from "../../color";
 import { Marker } from "../../ros";
+import { RenderableMarker } from "./RenderableMarker";
 
 export class RenderableTextViewFacing extends RenderableMarker {
   public readonly label: Label;

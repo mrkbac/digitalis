@@ -8,12 +8,12 @@
 import * as Comlink from "@foxglove/comlink";
 import type { RawImage } from "@foxglove/schemas";
 
+import type { Image as RosImage } from "../../ros";
 import type { CompressedImageTypes } from "./ImageTypes";
 import { decodeCompressedDepth } from "./decodeCompressedDepth";
 import { decodeRawImage, RawImageOptions } from "./decodeImage";
 import { DecodedDepth, DepthDecodeOptions } from "./imageRenderModeSettings";
 import { colorizeDepth, decodeDepthImage, defaultDepthScale } from "./imageRenderModes";
-import type { Image as RosImage } from "../../ros";
 
 /** Also returns the unpacked depth image, which holds the values behind the colors. */
 async function decodeCompressedDepthImage(

@@ -50,7 +50,6 @@ import {
   Transform,
   TransformTree,
 } from "../transforms";
-import { Axis } from "./Axis";
 import {
   ADJUST_STEPS,
   applyOffset,
@@ -75,6 +74,7 @@ import {
   withFrameOffset,
 } from "../transforms/transformOffsets";
 import { useUnattachedFramesStore } from "../transforms/unattachedFrames";
+import { Axis } from "./Axis";
 import { makeLinePickingMaterial } from "./markers/materials";
 
 export type LayerSettingsTransform = BaseSettings & {

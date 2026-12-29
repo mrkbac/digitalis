@@ -205,59 +205,60 @@ test.describe("on a phone", () => {
     });
   }
 
-  test("one finger pauses following, two keep it", { tag: "@regression" }, async ({
-    page,
-    context,
-  }) => {
-    // Given a recording, followed in the Map panel
-    await openMap(page);
-    const cdp = await context.newCDPSession(page);
-    await expectCentered(page);
-    const { x, y } = await middle(page);
+  test(
+    "one finger pauses following, two keep it",
+    { tag: "@regression" },
+    async ({ page, context }) => {
+      // Given a recording, followed in the Map panel
+      await openMap(page);
+      const cdp = await context.newCDPSession(page);
+      await expectCentered(page);
+      const { x, y } = await middle(page);
 
-    // When pinching out off the robot, with the last finger slipping as it lifts
-    const at = (spread: number) => [
-      { x: x + 60 - spread, y: y + 80 },
-      { x: x + 60 + spread, y: y + 80 },
-    ];
-    const before = await markers(page);
-    await touch(cdp, "Start", at(30));
-    for (let spread = 32; spread <= 60; spread += 2) {
-      await touch(cdp, "Move", at(spread));
-      await page.waitForTimeout(16);
-    }
-    await touch(cdp, "End", at(60).slice(0, 1));
-    await touch(cdp, "Move", [{ x: x + 3, y: y + 84 }]);
-    await touch(cdp, "End", []);
+      // When pinching out off the robot, with the last finger slipping as it lifts
+      const at = (spread: number) => [
+        { x: x + 60 - spread, y: y + 80 },
+        { x: x + 60 + spread, y: y + 80 },
+      ];
+      const before = await markers(page);
+      await touch(cdp, "Start", at(30));
+      for (let spread = 32; spread <= 60; spread += 2) {
+        await touch(cdp, "Move", at(spread));
+        await page.waitForTimeout(16);
+      }
+      await touch(cdp, "End", at(60).slice(0, 1));
+      await touch(cdp, "Move", [{ x: x + 3, y: y + 84 }]);
+      await touch(cdp, "End", []);
 
-    // Then the map is zoomed in and still follows
-    await page.waitForTimeout(500);
-    await expect(recenter(page)).toBeDisabled();
-    await expectCentered(page);
+      // Then the map is zoomed in and still follows
+      await page.waitForTimeout(500);
+      await expect(recenter(page)).toBeDisabled();
+      await expectCentered(page);
 
-    const zoomed = await markers(page);
-    expect(zoomed.base!.y - zoomed.robot!.y).toBeGreaterThan(
-      1.5 * (before.base!.y - before.robot!.y),
-    );
+      const zoomed = await markers(page);
+      expect(zoomed.base!.y - zoomed.robot!.y).toBeGreaterThan(
+        1.5 * (before.base!.y - before.robot!.y),
+      );
 
-    // When dragging with one finger while playing
-    await page.getByRole("button", { name: "Play", exact: true }).tap();
-    await touch(cdp, "Start", [{ x, y }]);
-    for (let dy = 10; dy <= 120; dy += 10) {
-      await touch(cdp, "Move", [{ x: x - dy / 2, y: y + dy }]);
-      await page.waitForTimeout(16);
-    }
-    await page.waitForTimeout(300);
-    await touch(cdp, "End", []);
+      // When dragging with one finger while playing
+      await page.getByRole("button", { name: "Play", exact: true }).tap();
+      await touch(cdp, "Start", [{ x, y }]);
+      for (let dy = 10; dy <= 120; dy += 10) {
+        await touch(cdp, "Move", [{ x: x - dy / 2, y: y + dy }]);
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(300);
+      await touch(cdp, "End", []);
 
-    // Then the map stays where the finger left it
-    await expect(recenter(page)).toBeEnabled();
-    await page.waitForTimeout(700);
-    expect((await markers(page)).robot!.y).toBeGreaterThan(100);
+      // Then the map stays where the finger left it
+      await expect(recenter(page)).toBeEnabled();
+      await page.waitForTimeout(700);
+      expect((await markers(page)).robot!.y).toBeGreaterThan(100);
 
-    // And the button follows the robot again
-    await recenter(page).tap();
-    await expectCentered(page);
-    await expect(recenter(page)).toBeDisabled();
-  });
+      // And the button follows the robot again
+      await recenter(page).tap();
+      await expectCentered(page);
+      await expect(recenter(page)).toBeDisabled();
+    },
+  );
 });

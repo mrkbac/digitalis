@@ -11,10 +11,10 @@ import { Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
 import { Marker, MarkerType } from "../ros";
+import { Point, Pose } from "../transforms/geometry";
 import { normalizeMarker } from "./Markers";
 import { RenderableArrow } from "./markers/RenderableArrow";
 import { RenderableSphere } from "./markers/RenderableSphere";
-import { Point, Pose } from "../transforms/geometry";
 
 const UNIT_X = new THREE.Vector3(1, 0, 0);
 const tempVec3 = new THREE.Vector3();

@@ -2,8 +2,8 @@
 
 import TextContent from "@digitalis/suite-base/components/TextContent";
 
-import { changelogBody } from "./changelogBody";
 import changelog from "../../../../../CHANGELOG.md";
+import { changelogBody } from "./changelogBody";
 
 /** The repository's CHANGELOG.md, bundled at build time. */
 export default function Changelog(): React.JSX.Element {

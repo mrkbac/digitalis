@@ -202,14 +202,12 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     if (query.trim() === "") {
       return byKind;
     }
-    const asRecordings = byKind.map(
-      (recent): CatalogRecording => ({
-        ...catalogMatch(recent, catalogByName),
-        id: recent.id,
-        name: recent.name ?? splitRecentTitle(recent.title).primary,
-        source: { type: "remote-file", url: recent.title },
-      }),
-    );
+    const asRecordings = byKind.map((recent): CatalogRecording => ({
+      ...catalogMatch(recent, catalogByName),
+      id: recent.id,
+      name: recent.name ?? splitRecentTitle(recent.title).primary,
+      source: { type: "remote-file", url: recent.title },
+    }));
     const matches = new Set(filterRecordings(asRecordings, query, timeZone).map((r) => r.id));
     return byKind.filter((recent) => matches.has(recent.id));
   }, [recentSources, kind, query, catalogByName, view, timeZone]);

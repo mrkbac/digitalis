@@ -7,6 +7,7 @@
 
 import cx from "clsx";
 import { CSSProperties, PropsWithChildren } from "react";
+
 import "./Stack.css";
 
 /** `theme.spacing`: steps of 8 px. */

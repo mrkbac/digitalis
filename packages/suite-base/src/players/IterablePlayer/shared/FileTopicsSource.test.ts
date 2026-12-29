@@ -6,8 +6,8 @@ import { MessageEvent, TopicSelection } from "@digitalis/suite-base/players/type
 import InitializationSourceBuilder from "@digitalis/suite-base/testing/builders/InitializationSourceBuilder";
 
 import { IIterableSource, Initialization } from "../IIterableSource";
-import { MultiIterableSource } from "./MultiIterableSource";
 import type { McapIterableSource } from "../Mcap/McapIterableSource";
+import { MultiIterableSource } from "./MultiIterableSource";
 
 type Log = { topic: string; sec: number; from: string };
 
@@ -17,15 +17,13 @@ function fileSource(
   logs: readonly Log[],
   waitForUpdate?: () => Promise<Initialization | undefined>,
 ) {
-  const events = logs.map(
-    ({ topic, sec, from }): MessageEvent<Uint8Array> => ({
-      topic,
-      receiveTime: at(sec),
-      message: new TextEncoder().encode(from),
-      schemaName: "Schema",
-      sizeInBytes: 1,
-    }),
-  );
+  const events = logs.map(({ topic, sec, from }): MessageEvent<Uint8Array> => ({
+    topic,
+    receiveTime: at(sec),
+    message: new TextEncoder().encode(from),
+    schemaName: "Schema",
+    sizeInBytes: 1,
+  }));
   const start = at(Math.min(...logs.map(({ sec }) => sec)));
   const end = at(Math.max(...logs.map(({ sec }) => sec)));
   const topics = [...new Set(logs.map(({ topic }) => topic))];

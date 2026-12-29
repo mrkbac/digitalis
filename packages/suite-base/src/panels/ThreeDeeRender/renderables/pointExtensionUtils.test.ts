@@ -11,6 +11,10 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
+import { DynamicBufferGeometry } from "../DynamicBufferGeometry";
+import type { BaseUserData } from "../Renderable";
+import type { Renderer } from "../Renderer";
+import { makePose, Transform, TransformTree } from "../transforms";
 import {
   createGeometry,
   createPointBuffers,
@@ -22,10 +26,6 @@ import {
   keepDecayingTopics,
   pointStyle,
 } from "./pointExtensionUtils";
-import { DynamicBufferGeometry } from "../DynamicBufferGeometry";
-import type { BaseUserData } from "../Renderable";
-import type { Renderer } from "../Renderer";
-import { makePose, Transform, TransformTree } from "../transforms";
 
 type SettingsTreeFieldWithOptions = SettingsTreeField & {
   options: { label: string; value: string };

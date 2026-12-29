@@ -25,7 +25,6 @@ import * as THREE from "three";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 
-import { TopicEntities } from "./TopicEntities";
 import type { AnyRendererSubscription } from "../IRenderer";
 import type { Renderer } from "../Renderer";
 import { PartialMessage, PartialMessageEvent, SceneExtension } from "../SceneExtension";
@@ -43,6 +42,7 @@ import { LayerSettingsEntity } from "../settings";
 import { SCENE_ENTITY_DEFAULTS, sceneEntitySettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";
+import { TopicEntities } from "./TopicEntities";
 import { PrimitivePool } from "./primitives/PrimitivePool";
 
 const SCENE_ENTITIES_DEFAULT_SETTINGS = SCENE_ENTITY_DEFAULTS;

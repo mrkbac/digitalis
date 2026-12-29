@@ -117,7 +117,7 @@ async function decodeGray16Png(png: Uint8Array): Promise<{
 
   // Image data may be split over several IDAT chunks that together form one zlib stream
   const idat: Uint8Array[] = [];
-  for (let offset = 33; offset + 8 <= png.length; ) {
+  for (let offset = 33; offset + 8 <= png.length;) {
     const length = view.getUint32(offset);
     const type = view.getUint32(offset + 4);
     if (type === 0x49444154 /* IDAT */) {

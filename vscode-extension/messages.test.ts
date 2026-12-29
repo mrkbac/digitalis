@@ -7,13 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
 
-import { openMessages } from "./messages";
-import { Server } from "./server";
 import {
   decodeMessagePage,
   type MessagePageRequest,
   readMessagePages,
 } from "../packages/suite-base/src/players/IterablePlayer/Mcap/messagePages";
+import { openMessages } from "./messages";
+import { Server } from "./server";
 
 const loadLz4 = async () => () => {
   throw new Error("Not compressed with LZ4");

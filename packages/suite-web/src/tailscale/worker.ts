@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@ai-ecoverse/wasm-tailscale/wasm_exec.js";
-
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 
 import type { IPN } from "./ipnTypes";

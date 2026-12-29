@@ -44,7 +44,9 @@ export type BaseUserData = ChildUserData & {
 export class Renderable<
   TUserData extends ChildUserData = BaseUserData,
   TRenderer extends Renderer | undefined = Renderer,
-> extends THREE.Object3D {
+>
+  extends THREE.Object3D
+{
   /** Allow this Renderable to be selected during picking and shown in the Object Details view */
   public readonly pickable: boolean = true;
   /**

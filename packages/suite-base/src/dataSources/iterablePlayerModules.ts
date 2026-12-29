@@ -3,9 +3,6 @@
 
 // The iterable player stack shared by the file and remote-file sources, as one lazily loaded
 // chunk (see playerModules.ts).
-export {
-  IterablePlayer,
-  WorkerIterableSource,
-} from "@digitalis/suite-base/players/IterablePlayer";
+export { IterablePlayer, WorkerIterableSource } from "@digitalis/suite-base/players/IterablePlayer";
 export { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
 export { expandVideoSeekBackfill } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";

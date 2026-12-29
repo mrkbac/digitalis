@@ -3,8 +3,8 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 
-import { getPixelForXValue } from "./getPixelForXValue";
 import type { Scale } from "../types";
+import { getPixelForXValue } from "./getPixelForXValue";
 
 describe("getPixelForXValue", () => {
   const scale: Scale = { left: 0, right: 100, min: 0, max: 50 };
