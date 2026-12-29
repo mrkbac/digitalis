@@ -840,6 +840,25 @@ describe("personal layouts across devices", () => {
       },
     );
 
+    it("stay saved when they are saved while a sync brings an older version", async () => {
+      const { manager, remote, sync } = device();
+      const { id } = await share(manager);
+      const edit = layoutData();
+      await manager.updateLayout({ id, name: undefined, data: edit });
+      changeElsewhere(id, { data: layoutData() });
+      // The save comes after the sync has read their version.
+      const getLayouts = remote.getLayouts.bind(remote);
+      vi.spyOn(remote, "getLayouts").mockImplementationOnce(async () => {
+        const layouts = await getLayouts();
+        await manager.overwriteLayout({ id });
+        return layouts;
+      });
+
+      await sync();
+      expect(server.layouts.get(id)?.data).toEqual(edit);
+      expect((await manager.getLayout(id))?.baseline.data).toEqual(edit);
+    });
+
     it("stay when the layout was opened while it syncs", async () => {
       const [laptop, phone] = [device(), device()];
       const { id } = await share(laptop.manager);

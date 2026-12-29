@@ -1240,7 +1240,12 @@ export default class LayoutManager implements ILayoutManager {
           case "update-baseline": {
             const { remoteLayout } = operation;
             const localLayout = await local.get(operation.localLayout.id);
-            if (!localLayout) {
+            const plannedSync = operation.localLayout.syncInfo;
+            if (
+              !localLayout ||
+              // Saved since the sync was planned, so newer than what the sync has.
+              localLayout.syncInfo?.lastRemoteSavedAt !== plannedSync.lastRemoteSavedAt
+            ) {
               break;
             }
             log.debug(`Updating baseline for ${localLayout.id}`);

@@ -390,16 +390,23 @@ describe("UserScriptEditor", () => {
     expect(saved()).toEqual(reverted);
   });
 
-  it("drops the edits when the revert also changes the panel's settings", async () => {
-    const { saved, setLayout } = await setup(SCRIPTS);
-    edit("faster");
+  it.each(["reverted", "speed code"])(
+    "drops the edits when the revert to %j also changes the panel's settings",
+    async (sourceCode) => {
+      const { saved, setLayout } = await setup(SCRIPTS);
+      edit("faster");
 
-    const reverted = { ...SCRIPTS, one: { name: "speed", sourceCode: "reverted" } };
-    setLayout({ userNodes: reverted, panelConfig: { autoFormatOnSave: true }, externalEdit: true });
+      const reverted = { ...SCRIPTS, one: { name: "speed", sourceCode } };
+      setLayout({
+        userNodes: reverted,
+        panelConfig: { autoFormatOnSave: true },
+        externalEdit: true,
+      });
 
-    expect(code()).toHaveValue("reverted");
-    expect(saved()).toEqual(reverted);
-  });
+      expect(code()).toHaveValue(sourceCode);
+      expect(saved()).toEqual(reverted);
+    },
+  );
 
   it("keeps the edits when only a change of the panel's settings is undone", async () => {
     const { saved, setLayout } = await setup(SCRIPTS);
