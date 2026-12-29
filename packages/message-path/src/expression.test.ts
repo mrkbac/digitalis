@@ -471,6 +471,8 @@ describe("expressions", () => {
     ["max(/a.x, /a.y)", /^Write \.@max after the value/],
     // The field may be a number whose constant this is, so quotes may be wrong
     ["/a.s == READY", /^READY is not a topic/],
+    ["1/abs(/a.x)", /^Write \.@abs after the value/],
+    ["2abs(/a.x)", /^Write \.@abs after the value/],
     ["/a.x - /b", /^Pick a field of \/b$/],
     ["/a.x - /b.", /^Pick a field of \/b$/],
   ])("says what to do about %s", (path, message) => {

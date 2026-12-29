@@ -31,6 +31,9 @@ describe("closestName", () => {
     ["speed", ["velocity"]],
     ["spe", ["speed"]],
     ["velx", ["vely"]],
+    ["velx1", ["vely1"]],
+    ["wheelspeedfl", ["wheelspeedrl"]],
+    ["temp12a", ["temp1a2"]],
     ["joint_1_12", ["joint_11_2"]],
     ["/cam_1/0", ["/cam/10"]],
     // Two are as close

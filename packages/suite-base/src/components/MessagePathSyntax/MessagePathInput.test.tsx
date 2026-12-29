@@ -619,14 +619,17 @@ describe("MessagePathInput Component", () => {
       expect(onChange.mock.lastCall![0]).toBe("/odom.velocity");
     });
 
-    it.each(["/odom.speed", "/odom.velocity.@nope", "/other.velocity", "/odom.items[0].x"])(
-      "does not guess for %s",
-      (path) => {
-        const { title } = openList(path);
-        expect(title).not.toBeNull();
-        expect(title).not.toContain("Did you mean");
-      },
-    );
+    it.each([
+      "/odom.speed",
+      "--/odom.velocity",
+      "/odom.velocity.@nope",
+      "/other.velocity",
+      "/odom.items[0].x",
+    ])("does not guess for %s", (path) => {
+      const { title } = openList(path);
+      expect(title).not.toBeNull();
+      expect(title).not.toContain("Did you mean");
+    });
 
     it("leaves a name that is still being typed to the list", () => {
       expect(openList("/odom.velocit").first).toBe(".velocity");

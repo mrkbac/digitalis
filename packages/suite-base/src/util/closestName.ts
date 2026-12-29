@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
-/** How many letters are missing, extra, wrong or swapped with their neighbor between two words. */
+const isVowel = (char: string) => "aeiou".includes(char);
+
+/**
+ * How many letters are missing, extra, wrong or swapped with their neighbor between two words. A
+ * wrong vowel is a likely typo, another wrong letter tells names apart (`posx1`, `wheelfl`): 2.
+ */
 function editDistance(a: string, b: string): number {
   let beforePrevious: number[] = [];
   let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const row = [i];
     for (let j = 1; j <= b.length; j++) {
-      const isSame = a[i - 1] === b[j - 1];
-      let distance = Math.min(
-        previous[j]! + 1,
-        row[j - 1]! + 1,
-        previous[j - 1]! + (isSame ? 0 : 1),
-      );
+      const [charA, charB] = [a[i - 1]!, b[j - 1]!];
+      const wrong = charA === charB ? 0 : isVowel(charA) && isVowel(charB) ? 1 : 2;
+      let distance = Math.min(previous[j]! + 1, row[j - 1]! + 1, previous[j - 1]! + wrong);
       if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
         distance = Math.min(distance, beforePrevious[j - 2]! + 1);
       }
@@ -82,18 +84,13 @@ function typoCount(name: string, a: readonly string[], candidate: string): numbe
     }
     const length = Math.max(word.length, other.length);
     // Short words (`x` and `y`, `min` and `max`), numbers and first letters tell names apart
-    if (length < 4 || !word.startsWith(other.charAt(0)) || digits(word) !== digits(other)) {
+    if (length < 4 || !word.startsWith(other.charAt(0)) || numbers(word) !== numbers(other)) {
       return undefined;
     }
-    // `velx` and `vely` too
-    if (word.length === other.length && word.slice(0, -1) === other.slice(0, -1)) {
+    if (editDistance(word, other) > 1) {
       return undefined;
     }
-    const distance = editDistance(word, other);
-    if (distance > (length < 8 ? 1 : 2)) {
-      return undefined;
-    }
-    total += distance;
+    total++;
   }
   return total <= MAX_TYPOS ? total : undefined;
 }
