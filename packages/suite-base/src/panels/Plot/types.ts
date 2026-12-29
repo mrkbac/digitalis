@@ -20,7 +20,12 @@ import { CurrentCustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/
 import { CustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CustomDatasetsBuilder";
 import { IndexDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/IndexDatasetsBuilder";
 import { TimestampDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/TimestampDatasetsBuilder";
-import { PlotConfig, PlotPath, PlotXAxisVal } from "@digitalis/suite-base/panels/Plot/utils/config";
+import {
+  PlotConfig,
+  PlotPath,
+  PlotXAxisVal,
+  PlotYAxis,
+} from "@digitalis/suite-base/panels/Plot/utils/config";
 import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
@@ -82,8 +87,8 @@ export type ReferenceLine = {
   /** "x" draws a vertical line */
   scaleID?: "x" | "y" | "y2";
   label?: string;
-  /** Unset is dashed */
-  dashed?: boolean;
+  /** Dash pattern in pixels (on, off, …); unset is solid */
+  lineDash?: readonly number[];
   width?: number;
   /** Fill between series on the line's axis and the line where they are above or below it */
   shade?: "above" | "below";
@@ -284,6 +289,7 @@ export type MakeSeriesNode = {
   /** Cross-message modifiers like `.@derivative` need a time axis */
   supportsStreamModifiers: boolean;
   index: number;
+  axis: PlotYAxis;
   canDelete: boolean;
   canReorder: boolean;
   t: TFunction<"plot">;
@@ -295,6 +301,7 @@ export type MakeSeriesNode = {
 
 export type MakeRootSeriesNode = {
   paths: PlotPath[];
+  secondaryAxes: PlotConfig["secondaryAxes"];
   supportsStreamModifiers: boolean;
   t: TFunction<"plot">;
   xAxisVal?: PlotXAxisVal;

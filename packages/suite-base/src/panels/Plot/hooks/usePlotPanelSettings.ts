@@ -19,7 +19,25 @@ import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/Pane
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
-import { PlotConfig, PlotLegendDisplay } from "../utils/config";
+import {
+  PlotConfig,
+  PlotLegendDisplay,
+  PlotSecondaryAxis,
+  PlotYAxis,
+  SECONDARY_AXIS_ID,
+} from "../utils/config";
+
+function ensureSecondaryAxis(draft: PlotConfig): PlotSecondaryAxis {
+  draft.secondaryAxes ??= [];
+  return (draft.secondaryAxes[0] ??= { id: SECONDARY_AXIS_ID });
+}
+
+function setSeriesAxis(draft: PlotConfig, index: number, axis: PlotYAxis): void {
+  const series = draft.paths[index];
+  if (series) {
+    series.yAxisId = axis === "secondary" ? ensureSecondaryAxis(draft).id : undefined;
+  }
+}
 
 export function handleUpdateAction({ draft, path, value }: HandleUpdateAction): void {
   if (path[0] === "paths") {
@@ -29,9 +47,13 @@ export function handleUpdateAction({ draft, path, value }: HandleUpdateAction): 
 
     if (path[2] === "visible") {
       _.set(draft, [...path.slice(0, 2), "enabled"], value);
+    } else if (path[2] === "yAxisId") {
+      setSeriesAxis(draft, Number(path[1]), value as PlotYAxis);
     } else {
       _.set(draft, path, value);
     }
+  } else if (path[0] === "secondaryAxis") {
+    _.set(ensureSecondaryAxis(draft), path.slice(1), value);
   } else if (_.isEqual(path, ["legend", "legendDisplay"])) {
     draft.legendDisplay = value as PlotLegendDisplay;
     draft.showLegend = true;

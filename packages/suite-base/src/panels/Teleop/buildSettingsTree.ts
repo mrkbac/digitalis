@@ -143,10 +143,10 @@ export function buildSettingsTreeTeleop(
           min: 0,
           help: "How often the command is repeated while a control is held",
         },
-        stopOnRelease: {
+        autoSendStopOnRelease: {
           label: "Stop on release",
           input: "boolean",
-          value: config.stopOnRelease,
+          value: config.autoSendStopOnRelease,
           help: "Publish a zero command when every control is released",
         },
         ...(isJoy && {
@@ -222,9 +222,9 @@ export function buildSettingsTreeTeleop(
               config.turboButton,
               "Drive at full max speed while held",
             ),
-            stopButton: buttonField(
+            gamepadStopButton: buttonField(
               "Stop button",
-              config.stopButton,
+              config.gamepadStopButton,
               "Stop and ignore input until every control is released",
             ),
             speedUpButton: buttonField("Speed up", config.speedUpButton, "Raise speed by 10%"),

@@ -194,8 +194,8 @@ describe("TeleopPanel", () => {
       expect(publish).not.toHaveBeenCalled();
     });
 
-    it("skips the zero command on release when stopOnRelease is off", () => {
-      const { publish } = setup({ stopOnRelease: false });
+    it("skips the zero command on release when autoSendStopOnRelease is off", () => {
+      const { publish } = setup({ autoSendStopOnRelease: false });
       fireEvent.click(screen.getByText("UP"));
       publish.mockClear();
       fireEvent.click(screen.getByText("RELEASE"));
@@ -390,16 +390,16 @@ describe("TeleopPanel", () => {
       expect(publish).toHaveBeenCalledWith("/cmd", ZERO);
     });
 
-    it("stops on focus loss even when stopOnRelease is off", () => {
-      const { publish, root } = setup({ stopOnRelease: false });
+    it("stops on focus loss even when autoSendStopOnRelease is off", () => {
+      const { publish, root } = setup({ autoSendStopOnRelease: false });
       fireEvent.keyDown(root, { key: "w" });
       publish.mockClear();
       fireEvent.blur(window);
       expect(publish).toHaveBeenCalledWith("/cmd", ZERO);
     });
 
-    it("stops the robot when unmounted while driving, even if stopOnRelease is off", () => {
-      const { publish, unmount } = setup({ stopOnRelease: false });
+    it("stops the robot when unmounted while driving, even if autoSendStopOnRelease is off", () => {
+      const { publish, unmount } = setup({ autoSendStopOnRelease: false });
       fireEvent.click(screen.getByText("UP"));
       fireEvent.click(screen.getByText("RELEASE"));
       publish.mockClear();

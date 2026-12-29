@@ -98,14 +98,14 @@ type Props = { config: NotesConfig; saveConfig: SaveConfig<NotesConfig> };
 /** Layout notes edited as formatted text and stored as Markdown, with autosave. */
 export function Notes({ config, saveConfig }: Props): React.JSX.Element {
   const { t } = useTranslation("notes");
-  const textRef = useRef(config.text);
+  const textRef = useRef(config.markdown);
 
   useNotesSettings(config, saveConfig);
 
   const lastSavedRef = useRef<string | undefined>(undefined);
   const save = useDebouncedCallback((text: string) => {
     lastSavedRef.current = text;
-    saveConfig({ text });
+    saveConfig({ markdown: text });
   }, SAVE_DEBOUNCE_MS);
   useEffect(
     () => () => {
@@ -163,7 +163,7 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
       Markdown,
       MarkdownClipboard,
     ],
-    content: config.text,
+    content: config.markdown,
     contentType: "markdown",
     // A note is only saved when a transaction changes its Markdown, so opening or focusing it
     // (which adds the trailing paragraph) never rewrites it.
@@ -225,17 +225,17 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
   });
 
   useEffect(() => {
-    const isSaveEcho = config.text === lastSavedRef.current;
+    const isSaveEcho = config.markdown === lastSavedRef.current;
     lastSavedRef.current = undefined;
     if (isSaveEcho) {
       return;
     }
-    if (textRef.current === config.text) {
+    if (textRef.current === config.markdown) {
       return;
     }
     save.cancel();
-    textRef.current = config.text;
-    editor.commands.setContent(config.text, {
+    textRef.current = config.markdown;
+    editor.commands.setContent(config.markdown, {
       contentType: "markdown",
       emitUpdate: false,
     });
@@ -244,7 +244,7 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
     editor.view.updateState(
       EditorState.create({ doc: state.doc, plugins: state.plugins, selection: state.selection }),
     );
-  }, [config.text, editor, save]);
+  }, [config.markdown, editor, save]);
 
   return (
     <Stack fullHeight>

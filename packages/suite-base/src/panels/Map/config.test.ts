@@ -25,7 +25,7 @@ const nodeAction = (id: string, path: string[]): SettingsTreeAction => ({
 
 describe("normalizeConfig", () => {
   it("replaces saved values of the wrong type with the defaults", () => {
-    const damaged = { layers: "osm", projection: null, disabledTopics: {}, topicStyles: [] };
+    const damaged = { layers: "osm", projection: null, disabledTopics: {}, topicConfig: [] };
     expect(normalizeConfig(damaged)).toEqual(normalizeConfig({}));
   });
 
@@ -70,6 +70,52 @@ describe("normalizeConfig", () => {
     ]);
   });
 
+  it("reads the map and layers of a Foxglove layout", () => {
+    const config = normalizeConfig({
+      layer: "satellite",
+      zoomLevel: 17,
+      layers: [
+        { type: "seamark", enabled: true, opacity: 1 },
+        { type: "custom", enabled: false, opacity: 0.5, customTileUrl: "https://t/{z}/{x}/{y}" },
+      ],
+    });
+    expect(config.zoomLevel).toBe(16);
+    expect(config.layers).toEqual([
+      {
+        id: "layer-1",
+        source: "custom",
+        visible: false,
+        opacity: 0.5,
+        custom: { kind: "raster", url: "https://t/{z}/{x}/{y}" },
+      },
+      { id: "base", source: "esri-imagery", visible: true, opacity: 1 },
+    ]);
+    expect(normalizeConfig(config)).toEqual(config);
+  });
+
+  it("shows the base map of a Foxglove layout without layers over it", () => {
+    const config = normalizeConfig({ layer: "satellite", zoomLevel: 17, layers: [] });
+    expect(config).toMatchObject({ zoomLevel: 16, layers: [{ source: "esri-imagery" }] });
+    expect(normalizeConfig({ zoomLevel: 17, layers: [] })).toMatchObject({
+      zoomLevel: 17,
+      layers: [],
+    });
+  });
+
+  it("reads which part of a track a Foxglove layout shows", () => {
+    const topicConfig = {
+      "/a": { historyMode: "none", pointSize: 8 },
+      "/b": { historyMode: "previous", timeWindowSeconds: 5 },
+      "/c": { historyMode: "all", timeWindowSeconds: 5 },
+      "/broken": null,
+    };
+    expect(normalizeConfig({ topicConfig }).topicConfig).toEqual({
+      "/a": { history: "none", pointSize: 8 },
+      "/b": { timeWindowSeconds: 5 },
+      "/c": {},
+    });
+  });
+
   it("converts Leaflet zoom levels once", () => {
     expect(normalizeConfig({ layer: "map", zoomLevel: 17 }).zoomLevel).toBe(16);
     const layers = [{ id: "a", source: "osm", visible: true, opacity: 1 }];
@@ -108,11 +154,13 @@ describe("applySettingsAction", () => {
   });
 
   it("sets a trail length and goes back to the whole track when it is emptied or 0", () => {
-    const path = ["topics", "/gps", "trailSeconds"];
+    const path = ["topics", "/gps", "timeWindowSeconds"];
     const trail = apply(base, update(path, 30));
-    expect(trail.topicStyles["/gps"]?.trailSeconds).toBe(30);
-    expect(apply(trail, update(path, undefined)).topicStyles["/gps"]?.trailSeconds).toBe(undefined);
-    expect(apply(trail, update(path, 0)).topicStyles["/gps"]?.trailSeconds).toBe(undefined);
+    expect(trail.topicConfig["/gps"]?.timeWindowSeconds).toBe(30);
+    expect(apply(trail, update(path, undefined)).topicConfig["/gps"]?.timeWindowSeconds).toBe(
+      undefined,
+    );
+    expect(apply(trail, update(path, 0)).topicConfig["/gps"]?.timeWindowSeconds).toBe(undefined);
   });
 
   it("adds, reorders, and deletes layers", () => {
@@ -208,7 +256,7 @@ describe("applySettingsAction", () => {
     expect(config.disabledTopics).toEqual(["/gps"]);
     expect(config.followTopic).toBe("");
     config = apply(config, update(["topics", "/gps", "history"], "line"));
-    expect(config.topicStyles["/gps"]).toEqual({ history: "line" });
+    expect(config.topicConfig["/gps"]).toEqual({ history: "line" });
   });
 
   it("hides and shows all topics", () => {
@@ -306,7 +354,7 @@ describe("buildSettingsTree", () => {
   it("accepts math modifiers in the color value path", () => {
     const tree = buildSettingsTree(
       normalizeConfig({
-        topicStyles: { "/gps": { colorBy: "path", colorPath: "/speed.data.@mul(3.6)" } },
+        topicConfig: { "/gps": { colorBy: "path", colorPath: "/speed.data.@mul(3.6)" } },
       }),
       [{ name: "/gps", schemaName: "sensor_msgs/NavSatFix" }],
       [],
@@ -325,7 +373,7 @@ describe("buildSettingsTree", () => {
     ["/speed.data.@derivative.@mul($scale)", "@derivative works across messages"],
   ])("rejects %s in the color value path, which the track can't evaluate", (colorPath, error) => {
     const tree = buildSettingsTree(
-      normalizeConfig({ topicStyles: { "/gps": { colorBy: "path", colorPath } } }),
+      normalizeConfig({ topicConfig: { "/gps": { colorBy: "path", colorPath } } }),
       [{ name: "/gps", schemaName: "sensor_msgs/NavSatFix" }],
       [],
       new Map(),

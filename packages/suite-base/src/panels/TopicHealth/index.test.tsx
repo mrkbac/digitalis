@@ -9,9 +9,12 @@
 import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Profiler } from "react";
-import { composeStories } from "storybook-react-rsbuild";
 
-import * as stories from "./index.stories";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
+
+import TopicHealth from ".";
 
 // jsdom has no layout, so render every row
 vi.mock("@tanstack/react-virtual", () => ({
@@ -34,7 +37,80 @@ vi.mock("@tanstack/react-virtual", () => ({
   }),
 }));
 
-const { Recording, CountsOnly } = composeStories(stories);
+const TOPICS: Topic[] = [
+  { schemaName: "sensor_msgs/Imu", name: "/imu" },
+  { schemaName: "sensor_msgs/NavSatFix", name: "/gps" },
+  { schemaName: "tf2_msgs/TFMessage", name: "/tf" },
+  { schemaName: "sensor_msgs/PointCloud2", name: "/lidar/front/points" },
+  { schemaName: "sensor_msgs/PointCloud2", name: "/lidar/rear/points" },
+  { schemaName: "sensor_msgs/CompressedImage", name: "/camera/front/image" },
+  { schemaName: "sensor_msgs/CameraInfo", name: "/camera/front/camera_info" },
+  { schemaName: "diagnostic_msgs/DiagnosticArray", name: "/diagnostics" },
+];
+
+const at = (sec: number) => ({ sec, nsec: 0 });
+const STATS = new Map<string, TopicStats>([
+  ["/imu", { numMessages: 2001, firstMessageTime: at(0), lastMessageTime: at(20) }],
+  ["/gps", { numMessages: 101, firstMessageTime: at(0), lastMessageTime: at(10) }],
+  ["/tf", { numMessages: 1001, firstMessageTime: at(0), lastMessageTime: at(20) }],
+  ["/lidar/front/points", { numMessages: 201, firstMessageTime: at(0), lastMessageTime: at(20) }],
+  ["/lidar/rear/points", { numMessages: 121, firstMessageTime: at(0), lastMessageTime: at(20) }],
+  ["/camera/front/image", { numMessages: 601, firstMessageTime: at(0), lastMessageTime: at(20) }],
+  [
+    "/camera/front/camera_info",
+    { numMessages: 601, firstMessageTime: at(0), lastMessageTime: at(20) },
+  ],
+  ["/diagnostics", { numMessages: 21, firstMessageTime: at(0), lastMessageTime: at(20) }],
+]);
+
+function Recording() {
+  return (
+    <PanelSetup
+      fixture={{
+        topics: TOPICS,
+        capabilities: [PLAYER_CAPABILITIES.playbackControl],
+        activeData: {
+          startTime: at(0),
+          endTime: at(20),
+          currentTime: at(15),
+          topicStats: STATS,
+        },
+      }}
+    >
+      <TopicHealth
+        overrideConfig={{
+          tolerancePercent: 20,
+          topics: {
+            "/lidar/rear/points": { expectedHz: 10 },
+            "/lidar/front/points": { expectedHz: 10 },
+          },
+        }}
+      />
+    </PanelSetup>
+  );
+}
+
+/** Indexed MCAP sources report only message counts, without first/last times. */
+function CountsOnly() {
+  return (
+    <PanelSetup
+      fixture={{
+        topics: TOPICS,
+        capabilities: [PLAYER_CAPABILITIES.playbackControl],
+        activeData: {
+          startTime: at(0),
+          endTime: at(20),
+          currentTime: at(15),
+          topicStats: new Map(
+            [...STATS].map(([name, stat]) => [name, { numMessages: stat.numMessages }]),
+          ),
+        },
+      }}
+    >
+      <TopicHealth overrideConfig={{ topics: { "/lidar/rear/points": { expectedHz: 10 } } }} />
+    </PanelSetup>
+  );
+}
 
 /** The topic's name in the table, which opens it in Raw Messages. */
 const topicButton = (topic: string) =>

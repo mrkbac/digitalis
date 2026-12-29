@@ -31,7 +31,7 @@ export function Inclinometer({
   const theme = useTheme();
   const { t } = useTranslation("gauge");
   const clipId = useId();
-  const { displayMode, angleUnit } = config;
+  const { style, angleUnit } = config;
   const angles = validAngles(config);
   const validRange = angles != undefined;
   // Invalid thresholds draw an empty 40° dial: no reading, no colored bands.
@@ -56,7 +56,7 @@ export function Inclinometer({
       : Math.abs(degrees) >= warningAngle
         ? theme.palette.warning.main
         : theme.palette.success.main;
-  const label = t(displayMode === "pitch" ? "pitch" : "roll");
+  const label = t(style === "pitch" ? "pitch" : "roll");
   const ticks = Array.from({ length: 17 }, (_, index) => ((index - 8) * range) / 8);
   const muted = theme.palette.text.secondary;
 
@@ -190,7 +190,7 @@ export function Inclinometer({
           strokeLinejoin="round"
           strokeLinecap="round"
         >
-          {displayMode === "roll" ? (
+          {style === "roll" ? (
             <>
               <path d="M 136 160 V 143 L 142 132 H 178 L 184 143 V 160 Z M 141 143 H 179 M 145 136 H 175 V 143 H 145 Z M 141 153 H 148 M 172 153 H 179" />
               <path d="M 137 160 V 168 H 146 V 160 M 174 160 V 168 H 183 V 160" />

@@ -67,28 +67,6 @@ export type MutablePose = {
 
 type Colors = readonly Color[];
 
-export type PointField = Readonly<{
-  name: string;
-  offset: number;
-  datatype: number;
-  count: number;
-}>;
-
-export type PointCloud2 = StampedMessage & {
-  fields: readonly PointField[];
-  height: number;
-  width: number;
-  is_bigendian: boolean;
-  point_step: number; // Length of point in bytes
-  row_step: number; // Length of row in bytes
-  data: Uint8Array;
-  is_dense: boolean | number;
-  // this is appended by scene builder
-  type: 102;
-  // this is appended by scene builder
-  pose?: MutablePose;
-};
-
 export type VelodynePacket = Readonly<{
   stamp: Time;
   data: Uint8Array; // 1206 bytes

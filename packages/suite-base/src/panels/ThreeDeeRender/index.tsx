@@ -25,13 +25,12 @@ import { ThreeDeeRender } from "./ThreeDeeRender";
 import { InitPanelArgs, InterfaceMode } from "./types";
 
 function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
-  const { crash, interfaceMode, testOptions, customCameraModels, logError } = args;
+  const { crash, interfaceMode, customCameraModels, logError } = args;
   return createSyncRoot(
     <CaptureErrorBoundary onError={crash}>
       <ThreeDeeRender
         context={context}
         interfaceMode={interfaceMode}
-        testOptions={testOptions}
         customCameraModels={customCameraModels}
         logError={logError}
       />
@@ -43,8 +42,6 @@ function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
 type Props = {
   config: Record<string, unknown>;
   saveConfig: SaveConfig<Record<string, unknown>>;
-  onDownloadImage?: (blob: Blob, fileName: string) => void;
-  debugPicking?: boolean;
 };
 
 function ThreeDeeRenderAdapter(interfaceMode: InterfaceMode, props: Props) {
@@ -71,14 +68,10 @@ function ThreeDeeRenderAdapter(interfaceMode: InterfaceMode, props: Props) {
       initPanel.bind(undefined, {
         crash,
         interfaceMode,
-        testOptions: {
-          onDownloadImage: props.onDownloadImage,
-          debugPicking: props.debugPicking,
-        },
         customCameraModels,
         logError,
       }),
-    [crash, interfaceMode, props.onDownloadImage, props.debugPicking, customCameraModels, logError],
+    [crash, interfaceMode, customCameraModels, logError],
   );
 
   return (

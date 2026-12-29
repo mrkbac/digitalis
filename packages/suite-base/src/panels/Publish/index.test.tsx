@@ -9,7 +9,7 @@ import type { Mock } from "vitest";
 
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import PublishBuilder from "@digitalis/suite-base/testing/builders/PublishBuilder";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 

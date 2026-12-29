@@ -24,7 +24,7 @@ const data: LayoutData = {
   userNodes: {},
   playbackConfig: { speed: 1 },
   layout: { panels: [PANEL] },
-  version: 2,
+  version: 3,
 };
 
 /** The provider, the adapter that saves edits and the real layout manager, with two layouts. */

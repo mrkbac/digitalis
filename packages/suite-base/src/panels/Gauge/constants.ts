@@ -22,7 +22,7 @@ export const DATA_TYPES = [
 ];
 
 export const DEFAULT_CONFIG: GaugeConfig = {
-  displayMode: "arc",
+  style: "dial",
   angleUnit: "degrees",
   angleRange: 40,
   warningAngle: 20,

@@ -114,8 +114,6 @@
     "react-markdown": "10.1.0",
     "react-resizable-panels": "4.28.1",
     "remark-gfm": "4.0.1",
-    "storybook": "11.1.0",
-    "storybook-react-rsbuild": "4.0.2",
     "style-loader": "4.0.0",
     "three": "0.188.0",
     "ts-essentials": "10.2.1",

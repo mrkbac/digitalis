@@ -32,45 +32,14 @@ export class ChunkMessageIndex {
 
   /** Parses a chunk's message index section (the MessageIndex records of all its channels). */
   public static parse(view: DataView, chunkIndex: ChunkIndex): ChunkMessageIndex {
-    // Pass 1: find the entry lists and count the entries
-    const lists: { channelId: number; start: number; count: number }[] = [];
-    let total = 0;
-    let pos = 0;
-    while (view.byteLength - pos >= 9) {
-      const opcode = view.getUint8(pos);
-      const recordLength = view.getBigUint64(pos + 1, true);
-      const start = pos + 9;
-      if (recordLength > BigInt(view.byteLength - start)) {
-        break;
-      }
-      const end = start + Number(recordLength);
-      if (opcode === Opcode.MESSAGE_INDEX) {
-        if (end - start < 6) {
-          throw new Error(`MessageIndex record at offset ${pos} is too short`);
-        }
-        const length = view.getUint32(start + 2, true);
-        if (length % 16 !== 0 || length > end - start - 6) {
-          throw new Error(
-            `MessageIndex record at offset ${pos} has invalid records length ${length}`,
-          );
-        }
-        if (length > 0) {
-          lists.push({
-            channelId: view.getUint16(start, true),
-            start: start + 6,
-            count: length / 16,
-          });
-          total += length / 16;
-        }
-      }
-      pos = end;
+    const lists = messageIndexLists(view, chunkIndex);
+    if (!lists) {
+      throw new Error(`Message index of chunk at offset ${chunkIndex.chunkStartOffset} is damaged`);
     }
-    if (pos !== view.byteLength) {
-      throw new Error(`${view.byteLength - pos} bytes remaining in message index section`);
-    }
+    const total = lists.reduce((sum, { count }) => sum + count, 0);
 
-    // Pass 2: copy the entries out in file order, noting whether that order is sorted (one
-    // channel, or channels that don't overlap in time)
+    // Copy the entries out in file order, noting whether that order is sorted (one channel, or
+    // channels that don't overlap in time)
     const logTimes = new BigUint64Array(total);
     const words = new Uint32Array(logTimes.buffer);
     const offsets = new Float64Array(total);
@@ -93,6 +62,18 @@ export class ChunkMessageIndex {
       }
     }
     return ChunkMessageIndex.#sorted(logTimes, offsets, channelIds, chunkIndex, sorted);
+  }
+
+  /** Undefined if the index is damaged; the chunk's own records still say where its messages are. */
+  public static tryParse(bytes: Uint8Array, chunkIndex: ChunkIndex): ChunkMessageIndex | undefined {
+    try {
+      return ChunkMessageIndex.parse(
+        new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+        chunkIndex,
+      );
+    } catch {
+      return undefined;
+    }
   }
 
   /**
@@ -152,11 +133,7 @@ export class ChunkMessageIndex {
     const total = logTimes.length;
     const words = new Uint32Array(logTimes.buffer);
     if (!sorted) {
-      const order = new Uint32Array(total);
-      for (let j = 0; j < total; j++) {
-        order[j] = j;
-      }
-      order.sort((a, b) => compareEntries(words, offsets, a, b));
+      const order = sortedOrder(words, offsets);
       const sortedLogTimes = new BigUint64Array(total);
       const sortedWords = new Uint32Array(sortedLogTimes.buffer);
       const sortedOffsets = new Float64Array(total);
@@ -193,6 +170,86 @@ export class ChunkMessageIndex {
     }
     return new ChunkMessageIndex(logTimes, offsets, channelIds);
   }
+}
+
+/** The entries (u64 log time, u64 offset) of one MessageIndex record, at `start` in its section */
+type MessageIndexList = { channelId: number; start: number; count: number };
+
+/**
+ * Finds the entries of each record in a chunk's message index section, without reading them.
+ * Undefined if the section is damaged.
+ */
+export function messageIndexLists(
+  view: DataView,
+  chunkIndex: ChunkIndex,
+): MessageIndexList[] | undefined {
+  const lists: MessageIndexList[] = [];
+  const missingChannels = new Set(chunkIndex.messageIndexOffsets.keys());
+  let pos = 0;
+  while (view.byteLength - pos >= 9) {
+    const opcode = view.getUint8(pos);
+    const recordLength = view.getBigUint64(pos + 1, true);
+    const start = pos + 9;
+    if (recordLength > BigInt(view.byteLength - start)) {
+      return undefined;
+    }
+    pos = start + Number(recordLength);
+    if (opcode !== Opcode.MESSAGE_INDEX) {
+      continue;
+    }
+    if (recordLength < 6n) {
+      return undefined;
+    }
+    const channelId = view.getUint16(start, true);
+    const length = view.getUint32(start + 2, true);
+    // A list that doesn't fill its record lost entries. (Or a later version of the spec appended a
+    // field, but then scanning the chunk instead is only slower.)
+    if (length % 16 !== 0 || length !== pos - start - 6) {
+      return undefined;
+    }
+    missingChannels.delete(channelId);
+    lists.push({ channelId, start: start + 6, count: length / 16 });
+  }
+  return pos === view.byteLength && missingChannels.size === 0 ? lists : undefined;
+}
+
+/** The positions of the entries, ordered by logTime, then by offset */
+function sortedOrder(words: Uint32Array, offsets: Float64Array): Uint32Array {
+  // Recorders mostly write a chunk's messages in time order, so ordering by offset is enough. That
+  // sorts plain numbers (the offset above the position), 2 to 4 times faster than compareEntries.
+  return orderByOffset(words, offsets) ?? orderByComparing(words, offsets);
+}
+
+/** Undefined if the messages aren't in time order in the chunk */
+function orderByOffset(words: Uint32Array, offsets: Float64Array): Uint32Array | undefined {
+  const total = offsets.length;
+  const keys = new BigUint64Array(total);
+  const keyWords = new Uint32Array(keys.buffer);
+  for (let i = 0; i < total; i++) {
+    const offset = offsets[i]!;
+    if (offset > 0xffffffff) {
+      return undefined;
+    }
+    keyWords[2 * i + LO] = i;
+    keyWords[2 * i + HI] = offset;
+  }
+  keys.sort();
+  const order = new Uint32Array(total);
+  for (let i = 0; i < total; i++) {
+    order[i] = keyWords[2 * i + LO]!;
+    if (i > 0 && compareEntries(words, offsets, order[i - 1]!, order[i]!) > 0) {
+      return undefined;
+    }
+  }
+  return order;
+}
+
+function orderByComparing(words: Uint32Array, offsets: Float64Array): Uint32Array {
+  const order = new Uint32Array(offsets.length);
+  for (let i = 0; i < order.length; i++) {
+    order[i] = i;
+  }
+  return order.sort((a, b) => compareEntries(words, offsets, a, b));
 }
 
 /** Orders entries `a` and `b` by logTime, then by offset */
@@ -321,8 +378,9 @@ export class ChunkCursor {
   }
 
   /**
-   * Loads the chunk's message index. A chunk without message indexes (allowed by the spec) is
-   * indexed by scanning its records, which `loadChunk` loads.
+   * Loads the chunk's message index. A chunk without message indexes (allowed by the spec), or whose
+   * messageIndexLength was set to 0 because they are wrong, is indexed by scanning its records,
+   * which `loadChunk` loads.
    */
   public async loadMessageIndexes<TReadOptions>(
     readable: IReadable<TReadOptions>,
@@ -330,7 +388,16 @@ export class ChunkCursor {
     readOptions?: TReadOptions,
     cache?: ChunkMessageIndexCache,
   ): Promise<void> {
-    if (this.chunkIndex.messageIndexOffsets.size === 0 && this.chunkIndex.uncompressedSize > 0n) {
+    const { messageIndexOffsets, messageIndexLength, uncompressedSize } = this.chunkIndex;
+    const mayBeRelevant =
+      messageIndexOffsets.size === 0 ||
+      !this.#relevantChannels ||
+      [...messageIndexOffsets.keys()].some((id) => this.#relevantChannels!.has(id));
+    if (
+      (messageIndexOffsets.size === 0 || messageIndexLength === 0n) &&
+      mayBeRelevant &&
+      uncompressedSize > 0n
+    ) {
       // Keyed by the chunk's start offset, which no message index section can have
       const key = this.chunkIndex.chunkStartOffset;
       let index = cache?.getChunkMessageIndex?.(key);
@@ -355,9 +422,6 @@ export class ChunkCursor {
         allRelevant = false;
       }
     }
-    if (allRelevant) {
-      this.#relevantChannels = undefined;
-    }
     if (messageIndexStartOffset == undefined || !anyRelevant) {
       this.#index = new ChunkMessageIndex(
         new BigUint64Array(0),
@@ -367,22 +431,26 @@ export class ChunkCursor {
       return;
     }
 
-    let index = cache?.getChunkMessageIndex?.(messageIndexStartOffset);
+    // The index from a scan is keyed as above. It has the messages of every channel in the chunk,
+    // also of any that messageIndexOffsets doesn't list.
+    const scanKey = this.chunkIndex.chunkStartOffset;
+    let scanned = cache?.getChunkMessageIndex?.(scanKey);
+    let index = scanned ?? cache?.getChunkMessageIndex?.(messageIndexStartOffset);
     if (!index) {
       const bytes = await readable.read(
         messageIndexStartOffset,
         this.chunkIndex.messageIndexLength,
         readOptions,
       );
-      index = ChunkMessageIndex.parse(
-        new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
-        this.chunkIndex,
-      );
-      cache?.setChunkMessageIndex?.(
-        messageIndexStartOffset,
-        index,
-        this.chunkIndex.chunkStartOffset,
-      );
+      index = ChunkMessageIndex.tryParse(bytes, this.chunkIndex);
+      if (!index) {
+        scanned = ChunkMessageIndex.scan(await loadChunk(this.chunkIndex), this.chunkIndex);
+        index = scanned;
+      }
+      cache?.setChunkMessageIndex?.(scanned ? scanKey : messageIndexStartOffset, index, scanKey);
+    }
+    if (allRelevant && !scanned) {
+      this.#relevantChannels = undefined;
     }
     this.#setIndex(index);
   }

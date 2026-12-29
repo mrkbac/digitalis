@@ -5,6 +5,7 @@ import { crc32 } from "@foxglove/crc";
 import * as _ from "lodash-es";
 
 import type { ChunkCache } from "./ChunkCache.ts";
+import { ChunkMessageIndex } from "./ChunkCursor.ts";
 import McapByteReader from "./McapByteReader.ts";
 import type { McapIndexedReader } from "./McapIndexedReader.ts";
 import { McapRecordBuilder } from "./McapRecordBuilder.ts";
@@ -342,13 +343,17 @@ export class McapRecoveryScanner {
     if (
       compressionLength < 0 ||
       chunkView.getUint8(0) !== Opcode.CHUNK ||
-      recordsAt > bytes.byteLength ||
-      BigInt(recordsAt) + chunkView.getBigUint64(recordsAt - 8, true) !== chunkIndex.chunkLength
+      recordsAt > bytes.byteLength
     ) {
       throw changed();
     }
+    const recordsEnd = recordsAt + Number(chunkView.getBigUint64(recordsAt - 8, true));
+    // A record may have bytes after its last field; the scan accepts them too (see parseRecord)
+    if (recordsEnd > bytes.byteLength) {
+      throw changed();
+    }
     const compression = new TextDecoder().decode(bytes.subarray(41, 41 + compressionLength));
-    const compressed = bytes.subarray(recordsAt);
+    const compressed = bytes.subarray(recordsAt, recordsEnd);
     const records = decompress(
       this.#decompressHandlers,
       compression,
@@ -673,14 +678,16 @@ export class McapRecoveryScanner {
  * Why the chunk can't be read as its index describes it (it doesn't parse or decompress, fails its
  * CRC, or its message indexes point at anything but its messages), or undefined if it can. Reads
  * and decompresses only this chunk. A failing read (e.g. the network) throws instead: it doesn't
- * make the chunk corrupt. An index pointing outside the file does.
+ * make the chunk corrupt. An index pointing outside the file does. With a messageIndexLength of 0,
+ * checks whether the chunk can be read without its message indexes.
  */
 export async function checkChunk(
   readable: McapTypes.IReadable,
   decompressHandlers: McapTypes.DecompressHandlers,
   chunkIndex: McapTypes.ChunkIndex,
 ): Promise<Error | undefined> {
-  const offsets = [...chunkIndex.messageIndexOffsets.values()];
+  const offsets =
+    chunkIndex.messageIndexLength > 0n ? [...chunkIndex.messageIndexOffsets.values()] : [];
   const indexStart = offsets.reduce<bigint | undefined>(
     (a, b) => (a == undefined || b < a ? b : a),
     undefined,
@@ -713,26 +720,22 @@ export async function checkChunk(
         logTime: view.getBigUint64(offset + LOG_TIME_OFFSET, true),
       });
     });
-    if (!indexBytes) {
-      return undefined;
+    // Without an index, or with one that can't be parsed, ChunkCursor scans the chunk
+    const index =
+      (indexBytes && ChunkMessageIndex.tryParse(indexBytes, chunkIndex)) ??
+      ChunkMessageIndex.scan(view, chunkIndex);
+    if (index.logTimes.length !== messages.size) {
+      throw new Error(
+        `Message index of chunk at offset ${chunkIndex.chunkStartOffset} lists ${index.logTimes.length} of ${messages.size} messages`,
+      );
     }
-    const indexes = reader(indexBytes);
-    for (let record; (record = parseRecord(indexes, true)); ) {
-      if (record.type !== "MessageIndex") {
-        continue;
-      }
-      for (const [logTime, offset] of record.records) {
-        const message = messages.get(Number(offset));
-        if (
-          message?.channelId !== record.channelId ||
-          message.logTime !== logTime ||
-          logTime < chunkIndex.messageStartTime ||
-          logTime > chunkIndex.messageEndTime
-        ) {
-          throw new Error(
-            `Message index of chunk at offset ${chunkIndex.chunkStartOffset} doesn't match it`,
-          );
-        }
+    for (const [i, logTime] of index.logTimes.entries()) {
+      const message = messages.get(index.offsets[i]!);
+      messages.delete(index.offsets[i]!); // so that a repeated entry doesn't match
+      if (message?.channelId !== index.channelIds[i] || message?.logTime !== logTime) {
+        throw new Error(
+          `Message index of chunk at offset ${chunkIndex.chunkStartOffset} doesn't match it`,
+        );
       }
     }
     return undefined;
@@ -744,7 +747,7 @@ export async function checkChunk(
 /** A chunk's records, decompressed and checked against its CRC */
 export function decompressChunk(
   handlers: McapTypes.DecompressHandlers,
-  chunk: McapTypes.Chunk,
+  chunk: Pick<McapTypes.Chunk, "compression" | "records" | "uncompressedCrc" | "uncompressedSize">,
 ): Uint8Array {
   const records = decompress(handlers, chunk.compression, chunk.records, chunk.uncompressedSize);
   if (chunk.uncompressedCrc !== 0 && crc32(records) !== chunk.uncompressedCrc) {

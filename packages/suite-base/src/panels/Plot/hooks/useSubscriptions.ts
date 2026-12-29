@@ -66,7 +66,7 @@ const useSubscriptions = (config: PlotConfig, subscriberId: string): void => {
     // A series' own x path is read from the same messages, so its fields must be subscribed too.
     if (xAxisVal === "custom") {
       for (const item of paths) {
-        const parsedXPath = item.xValue ? parseMessagePath(item.xValue) : undefined;
+        const parsedXPath = item.xValuePath ? parseMessagePath(item.xValuePath) : undefined;
         pushAll(subscriptions, topicArgSubscribePayloads(parsedXPath, preloadType));
         const xSub =
           parsedXPath &&
