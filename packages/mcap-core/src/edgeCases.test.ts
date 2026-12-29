@@ -38,6 +38,7 @@ describe("ChunkCursor", () => {
           compressedSize: 0n,
           uncompressedSize: 0n,
         },
+        position: 0,
         relevantChannels: undefined,
         startingAt: undefined,
         endingAt: undefined,

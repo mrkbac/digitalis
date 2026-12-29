@@ -947,7 +947,6 @@ describe("McapIndexedReader", () => {
       chunk.addChannel(channel);
       for (const logTime of logTimes) {
         chunk.addMessage({
-          type: "Message",
           channelId: 1,
           sequence: 0,
           logTime,
