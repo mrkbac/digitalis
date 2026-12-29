@@ -252,6 +252,8 @@ export type ChunkMessageIndexCache = {
 
 type ChunkCursorParams = {
   chunkIndex: ChunkIndex;
+  /** The chunk's place in the order the read reaches chunks */
+  position: number;
   relevantChannels: Set<number> | undefined;
   startingAt: bigint | undefined;
   endingAt: bigint | undefined;
@@ -267,6 +269,7 @@ type ChunkCursorParams = {
  */
 export class ChunkCursor {
   public readonly chunkIndex: ChunkIndex;
+  public readonly position: number;
 
   #relevantChannels?: Set<number>;
   #startingAt: bigint | undefined;
@@ -282,6 +285,7 @@ export class ChunkCursor {
 
   public constructor(params: ChunkCursorParams) {
     this.chunkIndex = params.chunkIndex;
+    this.position = params.position;
     this.#relevantChannels = params.relevantChannels;
     this.#startingAt = params.startingAt;
     this.#endingAt = params.endingAt;

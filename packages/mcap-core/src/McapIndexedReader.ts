@@ -131,8 +131,9 @@ export class McapIndexedReader<TReadOptions = unknown> {
 
   #messageStartTime: bigint | undefined;
   #messageEndTime: bigint | undefined;
-  /** Chunk indexes sorted for a forward read, and the running max of their end times; built on use */
-  #chunksByTime: { chunks: ChunkIndex[]; maxEnd: bigint[] } | undefined;
+  /** Built on use */
+  #forwardOrder: ReadOrder | undefined;
+  #reverseOrder: ReadOrder | undefined;
   #attachmentStartTime: bigint | undefined;
   #attachmentEndTime: bigint | undefined;
 
@@ -187,7 +188,8 @@ export class McapIndexedReader<TReadOptions = unknown> {
     // Loops, not push(...): a spread of a long list overflows the call stack. Each input is
     // copied first, so passing this reader's own arrays doesn't loop forever.
     for (const chunk of Array.from(added.chunkIndexes ?? [])) {
-      this.#chunksByTime = undefined;
+      this.#forwardOrder = undefined;
+      this.#reverseOrder = undefined;
       this.#chunkIndexes.push(chunk);
       this.#addChunkTimes(chunk);
     }
@@ -212,7 +214,8 @@ export class McapIndexedReader<TReadOptions = unknown> {
   /** Replaces the chunk indexes (e.g. to drop corrupt chunks), and the message time range with them */
   public setChunkIndexes(chunkIndexes: readonly ChunkIndex[]): void {
     this.#chunkIndexes = [...chunkIndexes];
-    this.#chunksByTime = undefined;
+    this.#forwardOrder = undefined;
+    this.#reverseOrder = undefined;
     this.#messageStartTime = undefined;
     this.#messageEndTime = undefined;
     for (const chunk of chunkIndexes) {
@@ -226,19 +229,9 @@ export class McapIndexedReader<TReadOptions = unknown> {
    * look up many small windows (skimming) otherwise scan every chunk of a long file each time.
    */
   public chunksInTimeRange(start: bigint, end: bigint): ChunkIndex[] {
-    if (!this.#chunksByTime) {
-      const chunks = [...this.#chunkIndexes];
-      sortChunksForRead(chunks, false);
-      const maxEnd: bigint[] = [];
-      for (const chunk of chunks) {
-        const prev = maxEnd[maxEnd.length - 1];
-        maxEnd.push(prev != undefined && prev > chunk.messageEndTime ? prev : chunk.messageEndTime);
-      }
-      this.#chunksByTime = { chunks, maxEnd };
-    }
-    const { chunks, maxEnd } = this.#chunksByTime;
+    const { chunks, reach } = (this.#forwardOrder ??= createReadOrder(this.#chunkIndexes, false));
     // Before `from`, no chunk ends at or after `start`; from `to` on, every chunk starts after `end`
-    const from = firstIndex(maxEnd.length, (i) => maxEnd[i]! >= start);
+    const from = firstIndex(reach.length, (i) => reach[i]! >= start);
     const to = firstIndex(chunks.length, (i) => chunks[i]!.messageStartTime > end);
     const result: ChunkIndex[] = [];
     for (let i = from; i < to; i++) {
@@ -581,38 +574,39 @@ export class McapIndexedReader<TReadOptions = unknown> {
     let relevantChannels: Set<number> | undefined;
     if (topics) {
       relevantChannels = new Set();
+      const topicSet = new Set(topics);
       for (const channel of this.channelsById.values()) {
-        if (topics.includes(channel.topic)) {
+        if (topicSet.has(channel.topic)) {
           relevantChannels.add(channel.id);
         }
       }
     }
 
-    let chunksOrdered = true;
-    let prevChunkEndTime: bigint | undefined;
-    const chunksInRange = this.chunksInTimeRange(startingAt, endingAt);
-    for (const chunkIndex of chunksInRange) {
-      if (chunksOrdered && prevChunkEndTime != undefined) {
-        chunksOrdered = chunkIndex.messageStartTime >= prevChunkEndTime;
-      }
-      prevChunkEndTime = chunkIndex.messageEndTime;
-    }
     // In the order the read reaches them, so cursors join the heap only once they can hold the
-    // next message: a long read of a file with many chunks (playback from the start, every seek)
-    // otherwise built a cursor for each chunk up front and paid for a heap of all of them.
-    sortChunksForRead(chunksInRange, reverse);
+    // next message, and a read that stops early (the latest message of a topic, on every seek)
+    // costs nothing for the chunks it doesn't get to.
+    const { chunks, reach } = reverse
+      ? (this.#reverseOrder ??= createReadOrder(this.#chunkIndexes, true))
+      : (this.#forwardOrder ??= createReadOrder(this.#chunkIndexes, false));
+    const isPastRange = (chunk: ChunkIndex) =>
+      reverse ? chunk.messageEndTime < startingAt : chunk.messageStartTime > endingAt;
+    const isWanted = (chunk: ChunkIndex) =>
+      chunk.messageStartTime <= endingAt &&
+      chunk.messageEndTime >= startingAt &&
+      mayHoldChannels(chunk, relevantChannels);
+    // Before this one, every chunk is outside the time range
+    let nextChunk = firstIndex(reach.length, (i) =>
+      reverse ? reach[i]! <= endingAt : reach[i]! >= startingAt,
+    );
     const chunkCursors = new Heap<ChunkCursor>((a, b) => a.compare(b));
-    let nextChunk = 0;
 
     const readAhead = this.#chunkCache?.readAhead;
-    // Built on first use, after the first message is out: sorting a huge file's chunks takes a while
-    let plan: ReadAheadPlan | undefined;
 
     // Holds the decompressed chunk data for "active" chunks. Items are added below when a chunk
     // cursor becomes active (i.e. when we first need to access messages from the chunk) and removed
     // when the cursor is removed from the heap.
     const chunkViewCache = new Map<bigint, DataView>();
-    let loadAheadFrom: ChunkIndex | undefined;
+    let loadAheadFrom: ChunkCursor | undefined;
     const chunkReader = new McapByteReader(new DataView(new ArrayBuffer(0)));
     // A chunk without message indexes is loaded to scan it, and kept for its messages. Declared
     // outside the loop: a closure over the loop's variables would allocate on every message.
@@ -627,21 +621,31 @@ export class McapIndexedReader<TReadOptions = unknown> {
     for (;;) {
       // Add the chunks whose first message (last, for a reverse read) may come before the heap's
       // next one. Ties join too: the heap orders them by file offset.
-      for (let first = chunkCursors.peek(); nextChunk < chunksInRange.length; ) {
-        const chunkIndex = chunksInRange[nextChunk]!;
+      for (let first = chunkCursors.peek(); nextChunk < chunks.length; ) {
+        const chunkIndex = chunks[nextChunk]!;
         if (
-          first &&
-          (reverse
-            ? chunkIndex.messageEndTime < first.sortTime()
-            : chunkIndex.messageStartTime > first.sortTime())
+          (first &&
+            (reverse
+              ? chunkIndex.messageEndTime < first.sortTime()
+              : chunkIndex.messageStartTime > first.sortTime())) ||
+          isPastRange(chunkIndex)
         ) {
           break;
         }
-        chunkCursors.push(
-          new ChunkCursor({ chunkIndex, relevantChannels, startingAt, endingAt, reverse }),
-        );
-        nextChunk++;
-        first = chunkCursors.peek();
+        const position = nextChunk++;
+        if (isWanted(chunkIndex)) {
+          chunkCursors.push(
+            new ChunkCursor({
+              chunkIndex,
+              position,
+              relevantChannels,
+              startingAt,
+              endingAt,
+              reverse,
+            }),
+          );
+          first = chunkCursors.peek();
+        }
       }
       const cursor = chunkCursors.peek();
       if (!cursor) {
@@ -654,7 +658,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
         if (cursor.hasMoreMessages()) {
           chunkCursors.replace(cursor);
           if (chunkViewCache.has(chunkOffset)) {
-            loadAheadFrom = cursor.chunkIndex;
+            loadAheadFrom = cursor;
           }
         } else {
           chunkCursors.pop();
@@ -671,7 +675,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
         });
         // Not yet: loading ahead before this chunk's first message is out would delay it (e.g. the
         // first message after a seek, which may need other chunks' message indexes read first)
-        loadAheadFrom = cursor.chunkIndex;
+        loadAheadFrom = cursor;
         chunkViewCache.set(chunkOffset, chunkView);
       }
 
@@ -706,20 +710,22 @@ export class McapIndexedReader<TReadOptions = unknown> {
         : record;
 
       if (loadAheadFrom && readAhead) {
-        plan ??= readAheadPlan(chunksInRange, relevantChannels);
-        this.#loadAhead(readAhead, plan, loadAheadFrom, {
-          validateCrcs: validateCrcs ?? true,
-          readOptions,
-        });
+        const ahead: ChunkIndex[] = [];
+        for (let i = loadAheadFrom.position + 1; ahead.length < readAhead.chunks; i++) {
+          const chunk = chunks[i];
+          if (!chunk || isPastRange(chunk)) {
+            break;
+          }
+          if (isWanted(chunk)) {
+            ahead.push(chunk);
+          }
+        }
+        this.#loadAhead(readAhead, ahead, { validateCrcs: validateCrcs ?? true, readOptions });
         loadAheadFrom = undefined;
       }
 
       if (cursor.hasMoreMessages()) {
-        // There is no need to reorganize the heap when chunks are ordered and not overlapping.
-        // We can simply keep on reading messages from the current chunk.
-        if (!chunksOrdered) {
-          chunkCursors.replace(cursor);
-        }
+        chunkCursors.replace(cursor);
       } else {
         chunkCursors.pop();
         chunkViewCache.delete(cursor.chunkIndex.chunkStartOffset);
@@ -843,20 +849,13 @@ export class McapIndexedReader<TReadOptions = unknown> {
     return view;
   }
 
-  /** Starts loading the chunks after `current` in `plan` that aren't cached or loading yet */
+  /** Starts loading those of `chunks` that aren't cached or loading yet */
   #loadAhead(
     readAhead: ChunkReadAhead,
-    plan: ReadAheadPlan,
-    current: ChunkIndex,
+    chunks: readonly ChunkIndex[],
     options: { validateCrcs: boolean; readOptions?: TReadOptions },
   ): void {
-    const position = plan.position.get(current.chunkStartOffset);
-    if (position == undefined) {
-      return;
-    }
-    const last = Math.min(position + readAhead.chunks, plan.chunks.length - 1);
-    for (let i = position + 1; i <= last; i++) {
-      const chunkIndex = plan.chunks[i]!;
+    for (const chunkIndex of chunks) {
       const offset = chunkIndex.chunkStartOffset;
       if (this.#loadingAhead.has(offset) || this.#chunkCache?.get(offset)) {
         continue;
@@ -991,42 +990,44 @@ export class McapIndexedReader<TReadOptions = unknown> {
   }
 }
 
-type ReadAheadPlan = {
-  /** The chunks a read will load, in the order it reaches them */
+type ReadOrder = {
+  /** All chunks, in the order a read reaches them */
   chunks: ChunkIndex[];
-  position: Map<bigint, number>;
+  /** Running maximum of the chunks' end times (minimum of their start times, for a reverse read) */
+  reach: bigint[];
 };
 
-/**
- * The chunks in a read's time range that hold a message on a channel it wants, in the order the
- * read reaches them. `chunksInRange` is in that order already (see `sortChunksForRead`).
- */
-function readAheadPlan(
-  chunksInRange: readonly ChunkIndex[],
-  relevantChannels: Set<number> | undefined,
-): ReadAheadPlan {
-  const chunks: ChunkIndex[] = [];
-  for (const chunkIndex of chunksInRange) {
-    // A chunk without message indexes may hold any channel
-    if (relevantChannels && chunkIndex.messageIndexOffsets.size > 0) {
-      let relevant = false;
-      for (const channelId of chunkIndex.messageIndexOffsets.keys()) {
-        if (relevantChannels.has(channelId)) {
-          relevant = true;
-          break;
-        }
-      }
-      if (!relevant) {
-        continue;
-      }
+function createReadOrder(chunkIndexes: readonly ChunkIndex[], reverse: boolean): ReadOrder {
+  const chunks = [...chunkIndexes];
+  sortChunksForRead(chunks, reverse);
+  const reach: bigint[] = [];
+  for (const { messageStartTime, messageEndTime } of chunks) {
+    const time = reverse ? messageStartTime : messageEndTime;
+    const prev = reach[reach.length - 1];
+    reach.push(prev != undefined && (reverse ? prev < time : prev > time) ? prev : time);
+  }
+  return { chunks, reach };
+}
+
+/** False if the chunk holds no message on these channels (undefined: any channel) */
+function mayHoldChannels(
+  { messageIndexOffsets }: ChunkIndex,
+  channels: ReadonlySet<number> | undefined,
+): boolean {
+  // A chunk without message indexes may hold any channel
+  if (!channels || messageIndexOffsets.size === 0) {
+    return true;
+  }
+  const [fewer, more] =
+    channels.size < messageIndexOffsets.size
+      ? [channels, messageIndexOffsets]
+      : [messageIndexOffsets, channels];
+  for (const id of fewer.keys()) {
+    if (more.has(id)) {
+      return true;
     }
-    chunks.push(chunkIndex);
   }
-  const position = new Map<bigint, number>();
-  for (const [i, chunk] of chunks.entries()) {
-    position.set(chunk.chunkStartOffset, i);
-  }
-  return { chunks, position };
+  return false;
 }
 
 /**
@@ -1037,7 +1038,7 @@ function sortChunksForRead(chunks: ChunkIndex[], reverse: boolean): void {
   if (reverse) {
     chunks.reverse();
   }
-  // Ties go by file offset, like the merge heap: a read-ahead plan in another order would skip
+  // Ties go by file offset, like the merge heap: reading ahead in another order would skip
   // the chunk the read reaches next
   const compare = (a: ChunkIndex, b: ChunkIndex) => {
     const byTime = reverse
