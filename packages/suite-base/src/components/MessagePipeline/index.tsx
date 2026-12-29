@@ -174,15 +174,23 @@ export function MessagePipelineProvider({ children, player }: ProviderProps): Re
   const debouncedPlayerSetSubscriptions = useMemo(() => {
     let sentTopics = new Set<string>();
     return _.debounce(() => {
-      const { subscriptionGeneration, topicsWithoutKeyframe, public: state } = store.getState();
-      // The player loads a topic that is new to it anyway
-      const needsReload = [...topicsWithoutKeyframe].some((topic) => sentTopics.has(topic));
-      sentTopics = new Set(state.subscriptions.map(({ topic }) => topic));
+      const {
+        hasChangedSubscriber,
+        subscriptionGeneration,
+        topicsWithoutKeyframe,
+        public: state,
+      } = store.getState();
+      const topics = new Set(state.subscriptions.map(({ topic }) => topic));
+      const needsReload =
+        (hasChangedSubscriber && !_.isEqual(topics, sentTopics)) ||
+        // The player loads a topic that is new to it anyway
+        [...topicsWithoutKeyframe].some((topic) => sentTopics.has(topic));
+      sentTopics = topics;
       player?.setSubscriptions(state.subscriptions, subscriptionGeneration, {
         reload: needsReload,
       });
-      if (topicsWithoutKeyframe.size > 0) {
-        store.setState({ topicsWithoutKeyframe: new Set() });
+      if (hasChangedSubscriber || topicsWithoutKeyframe.size > 0) {
+        store.setState({ hasChangedSubscriber: false, topicsWithoutKeyframe: new Set() });
       }
     });
   }, [player, store]);
