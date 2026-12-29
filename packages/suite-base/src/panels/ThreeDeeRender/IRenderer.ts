@@ -86,13 +86,6 @@ export type ImageOverlaySettings = Partial<ColorModeSettings> &
     visible: boolean;
   };
 
-/** Arguments that can be passed to the renderer for local testing */
-export type TestOptions = {
-  /** Override default downloading behavior, used for Storybook */
-  onDownloadImage?: (blob: Blob, fileName: string) => void;
-  debugPicking?: boolean;
-};
-
 /** Settings pertaining to Image mode */
 export type ImageModeConfig = Partial<ColorModeSettings> & {
   /** Image topic to display */

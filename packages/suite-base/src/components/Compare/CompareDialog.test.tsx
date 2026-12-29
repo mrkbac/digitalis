@@ -35,7 +35,7 @@ const selection = {
 function renderDialog() {
   render(
     <ThemeProvider isDark={false}>
-      <WorkspaceContextProvider disablePersistenceForStorybook>
+      <WorkspaceContextProvider disablePersistence>
         <PlayerSelectionContext.Provider value={selection}>
           <CompareDialog />
         </PlayerSelectionContext.Provider>

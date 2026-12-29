@@ -55,9 +55,8 @@ const HEAVY_MODULES = [
   },
 ];
 
-// Tests, stories and test helpers never reach the app bundle (story helpers like
-// stories/PanelSetup do: the panel guide demo uses it, so those are linted)
-const EXEMPT_FILE = /\.(test|stories)\.tsx?$|\/(testing|test)\//;
+// Tests and test helpers never reach the app bundle
+const EXEMPT_FILE = /\.test\.tsx?$|\/(testing|test)\//;
 
 /** Map an import source to the form HEAVY_MODULES matches against. */
 function normalizeSource(source, filename) {

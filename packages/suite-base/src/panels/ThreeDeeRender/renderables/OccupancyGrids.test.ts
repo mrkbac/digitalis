@@ -69,7 +69,6 @@ describe("OccupancyGrids texture", () => {
       fetchAsset: async () => {
         throw new Error("unused");
       },
-      testOptions: {},
       customCameraModels: new Map(),
     });
     const extension = renderer.sceneExtensions.get(OccupancyGrids.extensionId) as OccupancyGrids;

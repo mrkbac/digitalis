@@ -26,7 +26,7 @@ import { TopicAliasFunctions } from "@digitalis/suite-base/players/TopicAliasing
 import { runningSandboxes } from "@digitalis/suite-base/providers/helpers/extensionSandbox/runningSandboxes";
 import { buildSandboxedContributionPoints } from "@digitalis/suite-base/providers/helpers/extensionSandbox/sandboxedContributionPoints";
 import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
 import { Namespace } from "@digitalis/suite-base/types";
 import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
