@@ -4,7 +4,6 @@ import * as _ from "lodash-es";
 
 import { type McapIndexedReader, McapTypes } from "@digitalis/mcap-core";
 import { parseChannel } from "@digitalis/mcap-support";
-import { NavSatFixMsg } from "@digitalis/suite-base/panels/Map/types";
 
 import {
   CompressedFrame,
@@ -118,19 +117,23 @@ export async function sampleRecording(
       .slice(0, MAX_IMAGE_TOPICS)
       .map(([topic]) => topic);
   const imageChannels = all.filter((c) => cameraTopics.includes(c.topic));
-  const channels = [...gpsChannels, ...imageChannels];
 
+  const deserializers = new Map<number, (data: ArrayBufferView) => unknown>();
+  const channels = [...gpsChannels, ...imageChannels].filter((c) => {
+    try {
+      const schema = reader.schemasById.get(c.schemaId);
+      const { deserialize } = parseChannel({ messageEncoding: c.messageEncoding, schema });
+      deserializers.set(c.id, deserialize);
+      return true;
+    } catch (err: unknown) {
+      if (imageTopics) {
+        throw err; // asked for
+      }
+      return false; // the other topics can still be shown
+    }
+  });
   const gpsTopics = new Set(gpsChannels.map((c) => c.topic));
   const topics = [...new Set(channels.map((c) => c.topic))];
-  const deserializers = new Map(
-    channels.map((c) => [
-      c.id,
-      parseChannel({
-        messageEncoding: c.messageEncoding,
-        schema: reader.schemasById.get(c.schemaId),
-      }).deserialize,
-    ]),
-  );
   const points = new Map<string, [number, number][]>([...gpsTopics].map((t) => [t, []]));
   const frames = new Map<string, SampledFrame[]>(cameraTopics.map((t) => [t, []]));
 
@@ -156,9 +159,12 @@ export async function sampleRecording(
       if (done.has(topic)) {
         continue;
       }
-      const decoded = deserializers.get(message.channelId)!(message.data);
+      const decoded = deserializers.get(message.channelId)?.(message.data);
+      if (decoded == undefined) {
+        continue; // another channel of a topic, in an encoding that can't be read
+      }
       if (gpsTopics.has(topic)) {
-        const point = toPoint(decoded as Partial<NavSatFixMsg>);
+        const point = toPoint(decoded);
         if (!point) {
           continue; // a later fix in this chunk may be valid
         }
@@ -189,7 +195,8 @@ export async function sampleRecording(
     }
     let messages = 0;
     for await (const message of reader.readMessages({ topics: [topic] })) {
-      const frame = toVideoFrame(deserializers.get(message.channelId)!(message.data));
+      const decoded = deserializers.get(message.channelId)?.(message.data);
+      const frame = decoded == undefined ? undefined : toVideoFrame(decoded);
       if (frame) {
         topicFrames.push({ logTime: message.logTime, frame });
         break;

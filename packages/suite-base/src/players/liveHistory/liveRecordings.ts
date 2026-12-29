@@ -158,11 +158,11 @@ export async function writableRecordingFolder(): Promise<FileSystemDirectoryHand
   return permission === "granted" ? folder : undefined;
 }
 
-async function isLocked(name: string, by: "recorder" | "finisher" = "recorder"): Promise<boolean> {
+/** Whether a recording is being written or moved. Finishing one only takes a shared lock. */
+async function isLocked(name: string): Promise<boolean> {
   const { held = [] } = await navigator.locks.query();
   return held.some(
-    (lock) =>
-      lock.name === liveRecordingLockName(name) && (lock.mode === "shared") === (by === "finisher"),
+    (lock) => lock.name === liveRecordingLockName(name) && lock.mode === "exclusive",
   );
 }
 
@@ -300,8 +300,9 @@ export async function evictLiveRecordings(
         .catch((error: unknown) =>
           error instanceof DOMException && error.name === "NotFoundError" ? "gone" : "failed",
         );
-      if (result === "busy" && (await isLocked(rec.name, "finisher"))) {
-        break; // done in a moment: the next pass deletes it, instead of a newer one now
+      if (result === "busy" && !(await isLocked(rec.name))) {
+        // Being finished, or just done with that: the next pass deletes it, not a newer one now
+        break;
       }
       if (result === "removed" || result === "gone") {
         total -= rec.sizeBytes;

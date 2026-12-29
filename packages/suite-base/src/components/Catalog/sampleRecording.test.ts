@@ -38,6 +38,7 @@ const image = (format: string) => ({ format, data: "AQI=" });
 /** One message per chunk; each message is [topic, logTime in s, payload]. */
 async function readerFor(
   messages: [topic: string, sec: number, payload: unknown][],
+  { encodings = {} }: { encodings?: Record<string, string> } = {},
 ): Promise<McapIndexedReader> {
   const buffer = new TempBuffer();
   const writer = new McapWriter({ writable: buffer, chunkSize: 1 });
@@ -70,7 +71,7 @@ async function readerFor(
           : topic.includes("video")
             ? videoSchema
             : schemas.image,
-        messageEncoding: "json",
+        messageEncoding: encodings[topic] ?? "json",
         metadata: new Map(),
       });
       channels.set(topic, channelId);
@@ -115,6 +116,23 @@ describe("sampleRecording", () => {
       ]),
     );
     expect([...frames.keys()]).toEqual(["/cam", "/video/a"]);
+  });
+
+  it("shows the readable topics beside one in an unsupported encoding", async () => {
+    const reader = await readerFor(
+      [
+        ["/video", 1, video("key")],
+        ["/cam", 2, image("jpeg")],
+        ["/gps", 3, fix(48, 11)],
+      ],
+      { encodings: { "/video": "avro" } },
+    );
+    const { frames, tracks } = await sampleRecording(reader);
+    expect(frames.get("/cam")).toHaveLength(1);
+    expect(frames.get("/video")).toEqual([]);
+    expect(tracks).toHaveLength(1);
+    // Asked for by name, it says why there is nothing
+    await expect(sampleRecording(reader, { imageTopics: ["/video"] })).rejects.toThrow();
   });
 
   it("finds a keyframe that no sampled chunk holds", async () => {

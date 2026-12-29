@@ -174,6 +174,19 @@ describe("summarizeMcap", () => {
     await expect(summarizeMcap(new Blob([new Uint8Array(200)]), NOW_MS)).rejects.toThrow();
   });
 
+  it("fails, instead of reporting no summary, when the header can't be read right now", async () => {
+    const file = await writeMcap([t0], { summary: false });
+    const slice = file.slice.bind(file);
+    // Everything behind the magic and the header's length
+    file.slice = (start = 0, end = file.size) => {
+      if (end <= 17) {
+        return slice(start, end);
+      }
+      throw new DOMException("unreadable", "NotReadableError");
+    };
+    await expect(summarizeMcap(file, NOW_MS)).rejects.toThrow("unreadable");
+  });
+
   it("makes a thumbnail from the middle frame of the first image topic", async () => {
     const buffer = new TempBuffer();
     const writer = new McapWriter({ writable: buffer, chunkSize: 1 });

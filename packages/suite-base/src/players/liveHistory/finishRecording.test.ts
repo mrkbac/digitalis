@@ -166,6 +166,7 @@ describe("finishRecording", () => {
     for (const damage of [
       new Uint8Array(20), // a hole
       new Uint8Array([6, 0, 0, 0, 0, 0, 0, 0, 0x7f]), // a chunk with a damaged length
+      new Uint8Array([6, 0, 0, 1, 0, 0, 0, 0, 0]), // one that could be of a cut-off chunk
       new Uint8Array([0x0f]), // passes for the end of the data
       new Uint8Array([0x0f, 4, 0, 0, 0, 0, 0, 0, 0]), // even with a fitting length
       new Uint8Array([0x02]), // passes for the footer
