@@ -95,6 +95,11 @@ export type MessagePipelineInternalState = {
    * shows nothing without the frames since the keyframe, which the player sends only on a reload.
    */
   topicsWithoutKeyframe: ReadonlySet<string>;
+  /**
+   * Since then, a panel changed its topics while paused. It may start over with them, so it needs
+   * the messages of those it kept, too. A new panel only needs what the player has not sent yet.
+   */
+  hasChangedSubscriber: boolean;
   /** Function to call when react render has completed with the latest state */
   renderDone?: () => void;
 
@@ -132,6 +137,7 @@ export function createMessagePipelineStore({
     subscriptionsById: new Map(),
     subscriptionGeneration: 0,
     topicsWithoutKeyframe: new Set(),
+    hasChangedSubscriber: false,
     subscriptionsByGeneration: new Map(),
     subscriberIdsByTopic: new Map(),
     lastMessageEventByTopic: new Map(),
@@ -148,6 +154,7 @@ export function createMessagePipelineStore({
         allPublishers: [],
         subscriptionsById: new Map(),
         topicsWithoutKeyframe: new Set(),
+        hasChangedSubscriber: false,
         subscriptionsByGeneration: new Map(),
         subscriberIdsByTopic: new Map(),
         lastMessageEventByTopic: new Map(),
@@ -434,9 +441,16 @@ function updateSubscriberAction(
       newMessagesBySubscriberId ?? prevState.public.messageEventsBySubscriberId,
   };
 
+  const isChanged =
+    prevSubsForId != undefined &&
+    action.payloads.length > 0 &&
+    prevState.public.playerState.activeData?.isPlaying === false &&
+    !_.isEqual(prevTopics, new Set(action.payloads.map(({ topic }) => topic)));
+
   return {
     ...prevState,
     lastMessageEventByTopic,
+    hasChangedSubscriber: prevState.hasChangedSubscriber || isChanged,
     topicsWithoutKeyframe:
       withoutKeyframe.length > 0
         ? new Set([

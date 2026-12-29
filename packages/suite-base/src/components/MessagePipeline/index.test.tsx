@@ -657,6 +657,36 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
       });
     });
 
+    it("asks for all messages when a panel changes its topics while paused", async () => {
+      const player = new FakePlayer();
+      const { Hook, Wrapper } = makeTestHook({ player });
+      const { result } = renderHook(Hook, { wrapper: Wrapper });
+      await doubleAct(async () => {
+        await emitLatched(player, { isPlaying: false });
+      });
+      const subscribe = async (id: string, topics: string[]): Promise<boolean | undefined> => {
+        player.wasReloadRequested = undefined;
+        act(() => {
+          result.current.setSubscriptions(
+            id,
+            topics.map((topic) => ({ topic })),
+          );
+        });
+        await vi.waitFor(() => {
+          expect(player.wasReloadRequested).toBeDefined();
+        });
+        return player.wasReloadRequested;
+      };
+
+      // A new panel leaves the others alone, also when it goes
+      expect(await subscribe("first", ["/a"])).toBe(false);
+      expect(await subscribe("second", ["/b"])).toBe(false);
+      expect(await subscribe("second", [])).toBe(false);
+      // One that starts over with its new topics needs the kept one, too
+      expect(await subscribe("first", ["/a", "/c"])).toBe(true);
+      expect(await subscribe("second", ["/b"])).toBe(false);
+    });
+
     it("drops it for a player with playback control", async () => {
       // Given a player that delivered a latched message to a panel
       const player = new FakePlayer();

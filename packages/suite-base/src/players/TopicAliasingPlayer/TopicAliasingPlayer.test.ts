@@ -577,6 +577,40 @@ describe("TopicAliasingPlayer", () => {
     ]);
   });
 
+  it("asks for the current messages when an alias is new or gets another source", async () => {
+    const fakePlayer = new FakePlayer();
+    const player = new TopicAliasingPlayer(fakePlayer);
+    player.setAliasFunctions([
+      {
+        extensionId: "some-id",
+        aliasFunction: ({ globalVariables }) => [
+          { sourceTopicName: globalVariables["source"] as string, name: "/alias" },
+        ],
+      },
+    ]);
+    player.setGlobalVariables({ source: "/a" });
+    player.setListener(async () => {});
+    await fakePlayer.emit(
+      mockPlayerState(undefined, {
+        topics: [
+          { name: "/a", schemaName: "any.schema" },
+          { name: "/b", schemaName: "any.schema" },
+        ],
+      }),
+    );
+
+    player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }]);
+    expect(fakePlayer.wasReloadRequested).toBe(false);
+    player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/alias" }]);
+    expect(fakePlayer.wasReloadRequested).toBe(true);
+    player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/alias" }]);
+    expect(fakePlayer.wasReloadRequested).toBe(false);
+
+    // The subscribed topics stay the same
+    player.setGlobalVariables({ source: "/b" });
+    expect(fakePlayer.wasReloadRequested).toBe(true);
+  });
+
   it("applies new alias functions to the last state", async () => {
     const fakePlayer = new FakePlayer();
     const player = new TopicAliasingPlayer(fakePlayer);
