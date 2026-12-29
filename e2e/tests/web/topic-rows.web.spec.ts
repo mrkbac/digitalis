@@ -99,6 +99,10 @@ for (const [device, use] of [
 
         // And pointing at a row or selecting it moves neither its names nor its numbers
         const row = rows.nth(1);
+        // A panel that starts to read its topic adds a mark. A phone shows another panel.
+        if (!isMobile) {
+          await expect(row.getByRole("img", { name: /^Read by .+/ })).toBeVisible();
+        }
         const boxes = async () =>
           await row.evaluate((element) =>
             Array.from(element.querySelectorAll("[data-topic-stat], .ui-Typography"), (part) => {
