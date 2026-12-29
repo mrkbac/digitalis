@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { toSec } from "@foxglove/rostime";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { defaultRangeExtractor, Range, useVirtualizer } from "@tanstack/react-virtual";
 import cx from "clsx";
 import { TFunction } from "i18next";
 import * as _ from "lodash-es";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useDeepMemo } from "@digitalis/hooks";
@@ -18,6 +18,7 @@ import {
 } from "@digitalis/suite-base/PanelAPI";
 import { CopyNameMenu } from "@digitalis/suite-base/components/CopyNameMenu";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { FilterBar, FilterCount, FilterField } from "@digitalis/suite-base/components/FilterBar";
 import { useMessagePipelineBatchedWhenHidden } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
@@ -60,7 +61,7 @@ import { formatSeconds } from "@digitalis/suite-base/panels/TopicHealth/health";
 import { SubscribePayload } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
-import { Tooltip } from "@digitalis/suite-base/ui";
+import { Tooltip, useMediaQuery } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { iconSize } from "@digitalis/theme";
 import { ChevronRightIcon, ExpandMoreIcon, WarningIcon } from "@digitalis/theme/src/icons";
@@ -82,6 +83,7 @@ import {
   ATTACHED_TOPIC,
   buildRows,
   EMPTY_TRANSFORM_STATE,
+  filterRows,
   measureBetween,
   mergeEntries,
   TransformState,
@@ -131,6 +133,12 @@ const tableMinWidth = (maxDepth: number) =>
 
 /** The value columns for the stacked rows of touch screens, which are grids instead of table rows */
 const VALUE_GRID_COLUMNS = VALUE_COLUMNS.map(columnWidth).join(" ");
+
+// Rows not rendered yet are taken to be this high; the stacked ones are for a name of one line
+const ROW_HEIGHT = 22;
+const STACKED_ROW_HEIGHT = 56;
+/** Widest panel with stacked rows on touch screens, as in TransformTree.module.css */
+const STACKED_MAX_WIDTH = 1100;
 
 /** Fixed decimals so decimal points line up in a right-aligned column; no "-0.000". */
 function formatFixed(value: number, digits: number): string {
@@ -364,7 +372,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   const collapsed = useMemo(() => new Set(config.collapsed), [config.collapsed]);
   // Attached frames never go stale
   const rowStaticTopics = useMemo(() => new Set([...staticTopics, ATTACHED_TOPIC]), [staticTopics]);
-  const rows = useMemo(
+  const treeRows = useMemo(
     () => buildRows({ current, known, now, collapsed, staticTopics: rowStaticTopics }),
     [current, known, now, collapsed, rowStaticTopics],
   );
@@ -373,7 +381,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   const allRows = useMemo(
     () =>
       collapsed.size === 0
-        ? rows
+        ? treeRows
         : buildRows({
             current,
             known,
@@ -381,7 +389,15 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
             collapsed: NO_COLLAPSED,
             staticTopics: rowStaticTopics,
           }),
-    [rows, collapsed.size, current, known, now, rowStaticTopics],
+    [treeRows, collapsed.size, current, known, now, rowStaticTopics],
+  );
+  const [query, setQuery] = useState("");
+  const { rows, matchCount } = useMemo(
+    () =>
+      query.trim() === ""
+        ? { rows: treeRows, matchCount: allRows.length }
+        : filterRows(allRows, query),
+    [allRows, query, treeRows],
   );
   const frameNames = useMemo(() => allRows.map((row) => row.frame).sort(), [allRows]);
   const roots = useMemo(
@@ -476,16 +492,34 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
 
   // Only the rows in view are rendered: most of them change with every transform message
   const scrollRef = useRef<HTMLDivElement>(null);
+  const isTouch = useMediaQuery("(hover: none)");
+  // Also when out of view: the selected row, and the row last focused, which would lose the focus.
+  // Its neighbors are where Tab goes next.
+  const [focusedFrame, setFocusedFrame] = useState<string | undefined>();
+  const keptIndexes = useMemo(() => {
+    const focused = rows.findIndex((row) => row.frame === focusedFrame);
+    const selected = rows.findIndex((row) => row.frame === selectedFrame);
+    return [...(focused >= 0 ? [focused - 1, focused, focused + 1] : []), selected].filter(
+      (index) => index >= 0 && index < rows.length,
+    );
+  }, [focusedFrame, rows, selectedFrame]);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 22,
+    estimateSize: (): number =>
+      isTouch && (virtualizer.scrollRect?.width ?? 0) <= STACKED_MAX_WIDTH
+        ? STACKED_ROW_HEIGHT
+        : ROW_HEIGHT,
     overscan: 10,
+    rangeExtractor: useCallback(
+      (range: Range) =>
+        [...new Set([...defaultRangeExtractor(range), ...keptIndexes])].sort((a, b) => a - b),
+      [keptIndexes],
+    ),
     getItemKey: (index) => rows[index]!.frame,
     measureElement: (element) => element.getBoundingClientRect().height,
   });
   const virtualRows = virtualizer.getVirtualItems();
-  const padTop = virtualRows[0]?.start ?? 0;
   const padBottom = virtualizer.getTotalSize() - (virtualRows.at(-1)?.end ?? 0);
 
   let body: React.ReactNode;
@@ -493,7 +527,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
     body = <EmptyState>{t("noTransformTopics")}</EmptyState>;
   } else if (visibleTopics.length === 0) {
     body = <EmptyState>{t("allTopicsHidden")}</EmptyState>;
-  } else if (rows.length === 0) {
+  } else if (allRows.length === 0) {
     body = <EmptyState>{t("waitingForTransforms")}</EmptyState>;
   } else {
     body = (
@@ -549,6 +583,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
         <div className={classes.scroll} ref={scrollRef}>
           <table
             className={classes.table}
+            aria-rowcount={rows.length + 1}
             style={
               {
                 minWidth: tableMinWidth(maxDepth),
@@ -565,7 +600,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
               ))}
             </colgroup>
             <thead>
-              <tr>
+              <tr aria-rowindex={1}>
                 <th>{t("columns.frame")}</th>
                 {VALUE_COLUMNS.map((column) => (
                   <th key={column.key} className={cx(column.groupStart && classes.groupStart)}>
@@ -577,40 +612,44 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {padTop > 0 && <tr aria-hidden style={{ height: padTop, padding: 0, border: 0 }} />}
-              {virtualRows.map(({ index }) => {
+            <tbody
+              onFocus={(event) => {
+                setFocusedFrame(event.target.closest("tr")?.dataset.copyName);
+              }}
+            >
+              {virtualRows.map(({ index, start }, i) => {
                 const row = rows[index]!;
+                const gap = start - (virtualRows[i - 1]?.end ?? 0);
                 return (
-                  <FrameTableRow
-                    key={row.frame}
-                    ref={virtualizer.measureElement}
-                    index={index}
-                    row={row}
-                    collapsed={collapsed.has(row.frame)}
-                    onToggle={toggleCollapsed}
-                    offset={
-                      offsets.showOriginal === true ? undefined : frameOffset(offsets, row.frame)
-                    }
-                    adjusted={frameOffset(offsets, row.frame) != undefined}
-                    selected={row.frame === selectedFrame}
-                    onSelect={selectFrame}
-                    convention={convention}
-                    measureEnd={
-                      row.frame === measurement.from
-                        ? "from"
-                        : row.frame === measurement.to
-                          ? "to"
-                          : undefined
-                    }
-                    onMeasure={setMeasureEnd}
-                    className={cx(row.warnings.length > 0 && classes.warningRow)}
-                  />
+                  <Fragment key={row.frame}>
+                    {gap > 0 && <SpacerRow height={gap} />}
+                    <FrameTableRow
+                      ref={virtualizer.measureElement}
+                      index={index}
+                      row={row}
+                      collapsed={collapsed.has(row.frame)}
+                      onToggle={toggleCollapsed}
+                      offset={
+                        offsets.showOriginal === true ? undefined : frameOffset(offsets, row.frame)
+                      }
+                      adjusted={frameOffset(offsets, row.frame) != undefined}
+                      selected={row.frame === selectedFrame}
+                      onSelect={selectFrame}
+                      convention={convention}
+                      measureEnd={
+                        row.frame === measurement.from
+                          ? "from"
+                          : row.frame === measurement.to
+                            ? "to"
+                            : undefined
+                      }
+                      onMeasure={setMeasureEnd}
+                      className={cx(row.warnings.length > 0 && classes.warningRow)}
+                    />
+                  </Fragment>
                 );
               })}
-              {padBottom > 0 && (
-                <tr aria-hidden style={{ height: padBottom, padding: 0, border: 0 }} />
-              )}
+              {padBottom > 0 && <SpacerRow height={padBottom} />}
             </tbody>
           </table>
         </div>
@@ -687,6 +726,11 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   return (
     <Stack fullHeight overflow="hidden">
       <PanelToolbar />
+      <FilterBar>
+        <FilterField label={t("filterFrames")} value={query} onChange={setQuery} />
+        {/* Counts the roots too, unlike the frame count below, so not shown next to it all the time */}
+        {query.trim() !== "" && <FilterCount shown={matchCount} total={allRows.length} />}
+      </FilterBar>
       <CopyNameMenu label={tMenu("copyFrameName")} />
       {unattached.length > 0 && (
         <div className={classes.unattached} title={t("attach.unattachedHelp")}>
@@ -713,6 +757,11 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
       {body}
     </Stack>
   );
+}
+
+/** Takes the height of the rows that are not rendered */
+function SpacerRow({ height }: { height: number }): React.JSX.Element {
+  return <tr aria-hidden style={{ height, padding: 0, border: 0 }} />;
 }
 
 // Rows are rebuilt on every update, so compare them by value: unchanged rows skip rendering.
@@ -810,6 +859,8 @@ const FrameTableRow = memo(function FrameTableRowImpl({
     <tr
       ref={ref}
       data-index={index}
+      // Counted from 1, after the header
+      aria-rowindex={index + 2}
       data-copy-name={row.frame}
       className={cx(
         className,

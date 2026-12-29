@@ -12,6 +12,7 @@ import {
   addTransformState,
   buildRows,
   EMPTY_TRANSFORM_STATE,
+  filterRows,
   measureBetween,
   mergeEntries,
   withAttachedFrames,
@@ -346,5 +347,34 @@ describe("withAttachedFrames", () => {
       },
     };
     expect(withAttachedFrames(recorded, offsets, 5)).toBe(recorded);
+  });
+});
+
+describe("filterRows", () => {
+  const all = rows(
+    addTransformEvents(new Map(), [
+      rosTf("/tf", 1, [
+        ["map", "arm"],
+        ["arm", "arm_camera"],
+        ["arm", "arm_joint"],
+        ["map", "base"],
+        ["base", "head"],
+        ["head", "head_Camera"],
+        ["base", "wheel"],
+      ]),
+    ]),
+    1,
+  );
+  const names = (query: string) => filterRows(all, query).rows.map((row) => row.frame);
+
+  it("should keep the ancestors of each match, but not its siblings or children", () => {
+    expect(names("camera")).toEqual(["map", "arm", "arm_camera", "base", "head", "head_Camera"]);
+    expect(names("head_")).toEqual(["map", "base", "head", "head_Camera"]);
+    expect(names("base")).toEqual(["map", "base"]);
+    expect(names("nothing")).toEqual([]);
+  });
+
+  it("should count the matches without the ancestors shown for them", () => {
+    expect(filterRows(all, "camera").matchCount).toBe(2);
   });
 });
