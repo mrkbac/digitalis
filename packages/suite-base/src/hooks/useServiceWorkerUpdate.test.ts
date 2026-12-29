@@ -51,12 +51,16 @@ function mockRegistration(finalState: string | undefined) {
 describe("checkForServiceWorkerUpdate", () => {
   it("resolves false when there is no update", async () => {
     mockRegistration(undefined);
-    await expect(checkForServiceWorkerUpdate()).resolves.toBe(false);
+    const onDownload = vi.fn();
+    await expect(checkForServiceWorkerUpdate(onDownload)).resolves.toBe(false);
+    expect(onDownload).not.toHaveBeenCalled();
   });
 
   it("downloads the update without applying it", async () => {
     const registration = mockRegistration("installed");
-    await expect(checkForServiceWorkerUpdate()).resolves.toBe(true);
+    const onDownload = vi.fn();
+    await expect(checkForServiceWorkerUpdate(onDownload)).resolves.toBe(true);
+    expect(onDownload).toHaveBeenCalledTimes(1);
     expect(registration.waiting?.postMessage).not.toHaveBeenCalled();
   });
 

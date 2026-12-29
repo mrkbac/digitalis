@@ -13,7 +13,7 @@ import {
   rspack,
 } from "@rspack/core";
 import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
-import { writeFile } from "fs/promises";
+import { stat, writeFile } from "fs/promises";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -48,7 +48,7 @@ const STARTUP_JS_BUDGET_BYTES = 2_430_000;
  * Unhashed scripts in public/ that the service worker imports, in this order, before workbox's own
  * fetch listener: view-link-redirect.js redirects /<org>/view links before the app-shell fallback,
  * sw-worker-owners.js remembers which window created each worker, sw-offline-copy.js downloads the
- * lazy files of an update. packages/suite-web/.cloudflare/_headers keeps
+ * lazy files of an update and reports the download's progress. packages/suite-web/.cloudflare/_headers keeps
  * them uncached so new deploys reach them.
  */
 const SW_IMPORT_SCRIPTS = ["view-link-redirect.js", "sw-worker-owners.js", "sw-offline-copy.js"];
@@ -237,8 +237,21 @@ export const mainConfig =
                   HASHED_FILE.test(`/${name}`) && !startup.has(name) && !name.endsWith(".woff2"),
               ),
             };
+            // for the update's download progress: the lazy files and the precached ones
+            const fileSizes = Object.fromEntries(
+              await Promise.all(
+                names
+                  .filter((name) => HASHED_FILE.test(`/${name}`))
+                  .map(async (name) => {
+                    const { size } = await stat(path.join(params.outputPath, name));
+                    return [name, size] as const;
+                  }),
+              ),
+            );
             // A script, so the service worker always has the list of its own build
-            const fileList = `self.digitalisBuildFiles = ${JSON.stringify(assetList.files) ?? "[]"};`;
+            const fileList =
+              `self.digitalisBuildFiles = ${JSON.stringify(assetList.files) ?? "[]"};` +
+              `self.digitalisFileSizes = ${JSON.stringify(fileSizes) ?? "{}"};`;
             const fileListHash = createHash("sha256").update(fileList).digest("hex").slice(0, 16);
             const fileListScript = `build-files.${fileListHash}.js`;
             await writeFile(path.join(params.outputPath, fileListScript), fileList);

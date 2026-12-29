@@ -35,6 +35,8 @@ export const appBar = {
   installApp: "Install app",
   noUpdateAvailable: "You're on the latest version.",
   updateCheckFailed: "Couldn't check for updates.",
+  updateDownloading: "Downloading new version",
+  updateDownloadingDescription: "Keep working. You choose when to switch.",
   updateReady: "New version downloaded. Click the orange update button in the top bar to switch.",
   updateAvailable: "New version available",
   updateAvailableDescription: "Reload to update. You'll be right back where you are.",

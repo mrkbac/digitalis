@@ -13,8 +13,9 @@ const log = Logger.getLogger(__filename);
  * Ask the browser to fetch the service worker now instead of waiting for its periodic check.
  * Only downloads the update: it is applied when the user clicks the update button in the app bar.
  * Resolves false when no update is available; rejects when the update fails to install.
+ * `onDownload` is called when there is an update that still has to download.
  */
-export async function checkForServiceWorkerUpdate(): Promise<boolean> {
+export async function checkForServiceWorkerUpdate(onDownload?: () => void): Promise<boolean> {
   const registration = await navigator.serviceWorker.getRegistration();
   if (!registration) {
     return false;
@@ -23,6 +24,9 @@ export async function checkForServiceWorkerUpdate(): Promise<boolean> {
   // update() resolves once the new script is fetched, before it has finished precaching
   const installing = registration.installing;
   if (installing) {
+    if (registration.active) {
+      onDownload?.();
+    }
     await new Promise<void>((resolve, reject) => {
       const onStateChange = () => {
         if (installing.state === "installing") {
@@ -293,19 +297,29 @@ export function recoverFromMissingAssets(): void {
   container.startMessages();
 }
 
-export type ServiceWorkerUpdate = {
-  /**
-   * "waiting": a new version is downloaded; updating activates it and reloads this window.
-   * "activated": another window already switched to it; this one still runs the old build and
-   * updating just reloads it.
-   */
-  kind: "waiting" | "activated";
-  update: () => void;
-};
+/** Same name in the service worker (suite-web's public/sw-offline-copy.js), which posts to it. */
+const PROGRESS_CHANNEL = "digitalis-update-progress";
+
+export type ServiceWorkerUpdate =
+  | {
+      kind: "downloading";
+      /** 0 to 100; undefined until the service worker reports it */
+      percent: number | undefined;
+    }
+  | {
+      /**
+       * "waiting": a new version is downloaded; updating activates it and reloads this window.
+       * "activated": another window already switched to it; this one still runs the old build and
+       * updating just reloads it.
+       */
+      kind: "waiting" | "activated";
+      update: () => void;
+    };
 
 /**
- * Returns the available update, or undefined while there is none. Never updates on its own, so the
- * user is never interrupted: other windows keep running the old build until the user clicks there.
+ * Returns the available update, or the one being downloaded, or undefined while there is none.
+ * Never updates on its own, so the user is never interrupted: other windows keep running the old
+ * build until the user clicks there.
  * (A lazy chunk the new deploy removed reloads a window earlier, see reloadToLatestVersion.)
  * Before reloading it saves the session (setSaveSessionBeforeReload); the reload restores it:
  * layout (local storage), data source and time (URL), the open file (session storage, see
@@ -316,6 +330,8 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdate | undefined {
   const [waiting, setWaiting] = useState<ServiceWorker | undefined>();
   // another window may have updated before this mounted (or before a remount)
   const [activatedElsewhere, setActivatedElsewhere] = useState(() => controllerChangedElsewhere);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [percent, setPercent] = useState<number | undefined>();
 
   useEffect(() => {
     const container = navigator.serviceWorker as ServiceWorkerContainer | undefined;
@@ -346,12 +362,20 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdate | undefined {
       if (registration?.waiting && registration.active) {
         setWaiting(registration.waiting);
       }
+      setIsDownloading(registration?.installing != undefined && registration.active != undefined);
     };
     const watch = (worker: ServiceWorker | null) => {
       worker?.addEventListener("statechange", check, { signal });
     };
     const onUpdateFound = () => {
       watch(registration?.installing ?? null);
+      setPercent(undefined);
+      check();
+    };
+
+    const progress = new BroadcastChannel(PROGRESS_CHANNEL);
+    progress.onmessage = (event: MessageEvent<number>) => {
+      setPercent(event.data);
     };
 
     container
@@ -372,6 +396,7 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdate | undefined {
 
     return () => {
       listeners.abort();
+      progress.close();
     };
   }, []);
 
@@ -385,14 +410,15 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdate | undefined {
       },
     };
   }
-  return activatedElsewhere
-    ? {
-        kind: "activated",
-        update: () => {
-          startUpdate(undefined);
-        },
-      }
-    : undefined;
+  if (activatedElsewhere) {
+    return {
+      kind: "activated",
+      update: () => {
+        startUpdate(undefined);
+      },
+    };
+  }
+  return isDownloading ? { kind: "downloading", percent } : undefined;
 }
 
 /**

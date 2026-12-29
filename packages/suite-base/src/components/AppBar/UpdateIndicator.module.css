@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.download {
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+
+  & > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.ring {
+  border-radius: 50%;
+  /* the part still to come */
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--app-bar-text) 20%, transparent);
+}
+
+.percent {
+  font-variant-numeric: tabular-nums;
+}
