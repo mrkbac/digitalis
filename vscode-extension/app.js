@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-const { randomBytes } = require("node:crypto");
 const path = require("node:path");
 const vscode = require("vscode");
 
@@ -9,6 +8,7 @@ const { forwardTo } = require("./forward");
 const { uniqueNames } = require("./names");
 const { parseRobotAddress } = require("./robots");
 const { Server } = require("./server");
+const { tabHtml } = require("./tab");
 
 const PORT_KEY = "port";
 /** Layouts and settings belong to the server's address, so the first window keeps its port. */
@@ -22,9 +22,6 @@ async function loadLz4() {
   await decompress.isLoaded;
   return decompress;
 }
-
-/** Text that is safe inside a `<script>` */
-const toScript = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
 
 /**
  * The app with something open in it, for a tab or the browser. What is open is a "source":
@@ -40,8 +37,11 @@ class App {
   /** By address, the server that passes it on to the user's computer */
   #forwards = new Map();
 
-  constructor(context) {
+  #login;
+
+  constructor(context, login) {
     this.#context = context;
+    this.#login = login;
   }
 
   /** The app's address with the source open, reachable from the user's computer. */
@@ -93,18 +93,24 @@ class App {
 
   /** Shows a source in a tab, also after the window was reloaded. */
   async show(panel, source) {
-    let isClosed = false;
+    const closed = new AbortController();
     let opened;
     panel.onDidDispose(() => {
-      isClosed = true;
+      closed.abort();
       opened?.dispose();
     });
     opened = await this.open(source);
-    if (isClosed) {
+    if (closed.signal.aborted) {
       opened.dispose();
       return;
     }
     panel.webview.options = { enableScripts: true };
+    panel.webview.onDidReceiveMessage(async ({ id, method, argument }) => {
+      const answer = await this.#login.answer(method, argument, closed.signal);
+      if (!closed.signal.aborted) {
+        await panel.webview.postMessage({ id, ...answer });
+      }
+    });
     panel.webview.html = tabHtml(opened.url, source);
   }
 
@@ -165,39 +171,6 @@ class App {
     const scheme = external.scheme === "https" ? "wss" : "ws";
     return `${scheme}://${external.authority}${pathname}${search}`;
   }
-}
-
-function tabHtml(url, source) {
-  const { origin } = new URL(url);
-  const src = url.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
-  const nonce = randomBytes(16).toString("hex");
-  return `<!doctype html>
-<html>
-  <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; frame-src ${origin};" />
-    <style>
-      html, body, iframe { width: 100%; height: 100%; margin: 0; padding: 0; border: 0; display: block; overflow: hidden; }
-      /* The app's "system" color scheme follows the frame's, which is VS Code's */
-      iframe { color-scheme: dark; }
-      .vscode-light iframe, .vscode-high-contrast-light iframe { color-scheme: light; }
-    </style>
-  </head>
-  <body>
-    <iframe src="${src}" allow="autoplay; clipboard-read; clipboard-write; fullscreen"></iframe>
-    <script nonce="${nonce}">
-      // VS Code opens the tab with it again after a restart
-      acquireVsCodeApi().setState(${toScript(source)});
-      // VS Code takes the shortcuts it sees in this page, and the app sends those it doesn't use (keys.js)
-      const app = document.querySelector("iframe").contentWindow;
-      window.addEventListener("message", ({ source, data }) => {
-        if (source === app && data?.unusedKey) {
-          const { type, init } = data.unusedKey;
-          window.dispatchEvent(new KeyboardEvent(type, init));
-        }
-      });
-    </script>
-  </body>
-</html>`;
 }
 
 module.exports = { App };
