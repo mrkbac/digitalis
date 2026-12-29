@@ -67,6 +67,7 @@ import { useTopicFiles } from "./topicFiles";
 import { unfoldTopics } from "./unfoldTopics";
 import { useMultiSelection } from "./useMultiSelection";
 import { useOpenMessagePathsInPanel, usePrefetchOpenInSchemas } from "./useOpenMessagePathsInPanel";
+import { usePanelNamesByTopic } from "./usePanelNamesByTopic";
 import { useTopicListSearch } from "./useTopicListSearch";
 
 // Only needed on right-click: kept out of the startup bundle
@@ -190,6 +191,7 @@ export function TopicList(): React.JSX.Element {
   >(undefined);
 
   const topicFiles = useTopicFiles();
+  const panelNamesByTopic = usePanelNamesByTopic();
   const [filesMenu, setFilesMenu] = useState<
     { topic: string; position: PopoverPosition } | undefined
   >(undefined);
@@ -284,6 +286,7 @@ export function TopicList(): React.JSX.Element {
               key={key}
               style={style}
               topicResult={treeItem.item}
+              panelNames={panelNamesByTopic.get(treeItem.item.item.name)}
               unfolding={treeItem.unfolding}
               onToggleUnfolded={() => {
                 toggleUnfolded(quoteTopicNameIfNeeded(treeItem.item.item.name));
@@ -340,6 +343,7 @@ export function TopicList(): React.JSX.Element {
       handleOpenInPanelClick,
       isOneLine,
       onSelect,
+      panelNamesByTopic,
       selectedIndexes,
       toggleNamespace,
       toggleUnfolded,

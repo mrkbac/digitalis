@@ -230,6 +230,13 @@
   max-width: 100%;
 }
 
+.readBy {
+  flex: none;
+  display: flex;
+  align-self: center;
+  color: var(--text-secondary);
+}
+
 .files {
   flex: none;
   /* 24 px high to press without moving the lines */

@@ -20,11 +20,12 @@ import { Topic } from "@digitalis/suite-base/players/types";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 import { Badge, IconButton, Tooltip, Typography } from "@digitalis/suite-base/ui";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { iconSize } from "@digitalis/theme";
+import { fontSize, iconSize } from "@digitalis/theme";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DragIcon,
+  LayoutIcon,
   OpenInNewIcon,
 } from "@digitalis/theme/src/icons";
 
@@ -51,6 +52,7 @@ export function TopicRow({
   onOpenInPanelClick,
   files,
   onFilesClick,
+  panelNames,
   unfolding,
   onToggleUnfolded,
 }: {
@@ -71,6 +73,8 @@ export function TopicRow({
   /** The opened files that have this topic, when several do */
   files?: readonly TopicFile[];
   onFilesClick?: React.MouseEventHandler<HTMLButtonElement>;
+  /** The panels that read the topic */
+  panelNames?: string;
   unfolding?: Unfolding;
   /** Shows or hides the topic's fields below it. */
   onToggleUnfolded?: () => void;
@@ -211,6 +215,13 @@ export function TopicRow({
                 offset={topic.name.length + 1}
               />
             </Typography>
+          )}
+          {panelNames != undefined && (
+            <Tooltip title={t("readBy", { panels: panelNames })}>
+              <span role="img" className={classes.readBy}>
+                <LayoutIcon style={{ fontSize: fontSize.small }} />
+              </span>
+            </Tooltip>
           )}
         </div>
       </div>

@@ -20,9 +20,9 @@ import { useShallowMemo } from "@digitalis/hooks";
 import Log from "@digitalis/log";
 import {
   MessagePipelineContext,
-  useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
 } from "@digitalis/suite-base/components/MessagePipeline";
+import { useSetSubscriptions } from "@digitalis/suite-base/components/panelTopics";
 import useShouldNotChangeOften from "@digitalis/suite-base/hooks/useShouldNotChangeOften";
 import {
   MessageEvent,
@@ -73,10 +73,6 @@ type Params<T> = {
    */
   addMessages?: MessagesReducer<T>;
 };
-
-function selectSetSubscriptions(ctx: MessagePipelineContext) {
-  return ctx.setSubscriptions;
-}
 
 export function useMessageReducer<T>(props: Params<T>): T {
   const [id] = useState(() => randomUUID());
@@ -129,7 +125,7 @@ export function useMessageReducer<T>(props: Params<T>): T {
     });
   }, [preloadType, requestedTopics]);
 
-  const setSubscriptions = useMessagePipeline(selectSetSubscriptions);
+  const setSubscriptions = useSetSubscriptions();
   useEffect(() => {
     setSubscriptions(id, subscriptions);
   }, [id, setSubscriptions, subscriptions]);

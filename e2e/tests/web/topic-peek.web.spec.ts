@@ -92,6 +92,9 @@ test("pointing at a topic shows its current values", { tag: "@smoke" }, async ({
   const peek = page.getByTestId("topic-peek");
   await expect(peek).toContainText("24.5");
   await expect(peek).toContainText("ok");
+  // And the panels that read it are named
+  await expect(peek).toContainText("Read by");
+  await expect(battery.getByRole("img", { name: /^Read by .+/ })).toBeVisible();
   await battery.getByRole("button", { name: "Next message" }).click();
   await expect(peek).toContainText("25.5");
 

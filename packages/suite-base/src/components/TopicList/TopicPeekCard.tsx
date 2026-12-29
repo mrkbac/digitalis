@@ -11,6 +11,7 @@ import { Paper, Popper, Typography } from "@digitalis/suite-base/ui";
 
 import classes from "./TopicPeekCard.module.css";
 import { messageToPeekFields } from "./peekFields";
+import { usePanelNamesByTopic } from "./usePanelNamesByTopic";
 import { usePeekedMessage } from "./usePeekedMessage";
 
 /** Width of the picture, as in the CSS */
@@ -36,6 +37,7 @@ export function TopicPeekCard({
     (ctx) => ctx.sortedTopics.find(({ name }) => name === topicName)?.schemaName,
   );
   const peeked = usePeekedMessage(topicName, PICTURE_WIDTH);
+  const panelNames = usePanelNamesByTopic().get(topicName);
   const message = peeked?.event?.message;
   const picture = peeked?.picture;
   const { fields, moreCount } = useMemo(
@@ -68,6 +70,11 @@ export function TopicPeekCard({
             {schemaName}
           </Typography>
         </div>
+        {panelNames != undefined && (
+          <Typography variant="caption" color="textSecondary">
+            {t("readBy", { panels: panelNames })}
+          </Typography>
+        )}
         {picture && <Picture bitmap={picture} />}
         {message == undefined ? (
           <Typography variant="body2" color="textSecondary">
