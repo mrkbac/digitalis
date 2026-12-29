@@ -20,6 +20,8 @@
  * Windows users (a race in Chromium's DirectWrite font cache, see theme/src/typography.ts), so the
  * app must not render before this resolves. Start it early: the faces are separate files.
  *
+ * The start screen of index.html may: no worker runs yet, and that race needs several.
+ *
  * Italic faces come after the others and aren't waited for: hardly any text uses them, and workers,
  * which that race needs, never do.
  */

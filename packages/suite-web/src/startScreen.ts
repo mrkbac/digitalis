@@ -22,7 +22,7 @@ const icon = (path: string) => `<svg viewBox="0 0 24 24"><path d="${path}"/></sv
 
 function logo(productName: string): string {
   const { color, viewBox, shape, signal, gaps } = LOGO_MARK;
-  return `<svg class="logo" viewBox="0 0 136 34"><g transform="translate(1 0) scale(0.425)"><mask id="start-logo" maskUnits="userSpaceOnUse" width="${viewBox}" height="${viewBox}" stroke="black" fill="none"><rect width="${viewBox}" height="${viewBox}" fill="white" stroke="none"/><path d="${signal.d}" stroke-width="${signal.strokeWidth}" stroke-linejoin="round"/><path d="${gaps.d}" stroke-width="${gaps.strokeWidth}"/></mask><path fill="${color}" d="${shape}" mask="url(#start-logo)"/></g><text x="42" y="25" font-size="24" font-weight="700" letter-spacing="-0.8">${productName}</text></svg>`;
+  return `<svg class="logo" viewBox="0 0 136 34"><g transform="translate(1 0) scale(0.425)"><mask id="start-logo" maskUnits="userSpaceOnUse" x="0" y="0" width="${viewBox}" height="${viewBox}" stroke="black" fill="none"><rect width="${viewBox}" height="${viewBox}" fill="white" stroke="none"/><path d="${signal.d}" stroke-width="${signal.strokeWidth}" stroke-linejoin="round"/><path d="${gaps.d}" stroke-width="${gaps.strokeWidth}"/></mask><path fill="${color}" d="${shape}" mask="url(#start-logo)"/></g><text x="42" y="25" font-size="24" font-weight="700" letter-spacing="-0.8">${productName}</text></svg>`;
 }
 
 const card = (path: string, title: string, hint: string) =>
@@ -31,7 +31,7 @@ const card = (path: string, title: string, hint: string) =>
 /**
  * Picks what the app will show before anything is drawn, from what Workspace.tsx, Start.tsx and
  * ColorSchemeThemeProvider.tsx look at: a link or a reload that opens a recording gets the app bar
- * only, the embed page nothing.
+ * only, the embed page and the guide nothing.
  */
 const SCRIPT = `
 (() => {
@@ -44,7 +44,7 @@ const SCRIPT = `
     if (sessionStorage.getItem(${JSON.stringify(SESSION_STORAGE_LAST_FILE_SOURCE)}) != null) page = "bar";
   } catch {}
   if (params.has("ds") || params.has("catalog")) page = "bar";
-  if (location.pathname === "/embed") page = "none";
+  if (location.pathname === "/embed" || location.pathname.startsWith("/docs")) page = "none";
   screen.dataset.page = page;
   screen.dataset.colorMode =
     scheme === "dark" || (scheme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";

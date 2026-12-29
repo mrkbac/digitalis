@@ -44,6 +44,7 @@
     padding-right: calc(100% - env(titlebar-area-x) - env(titlebar-area-width));
     background: var(--app-bar);
     color: var(--app-bar-text);
+    -webkit-app-region: drag;
   }
 
   & .logo {
@@ -63,6 +64,7 @@
     background: var(--background-strip);
     box-shadow: var(--elevation-sheet);
     color: var(--text-secondary);
+    line-height: normal;
 
     & svg {
       font-size: var(--icon-small);

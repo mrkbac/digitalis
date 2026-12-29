@@ -5,6 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 /** Texts that both the start screen of index.html and the app's start page show. */
 const TEXTS = [
   "Open a recording or connect",
+  "Search or run a command",
   "Overview",
   "Live recordings",
   "Open local file(s)...",
@@ -55,8 +56,8 @@ for (const viewport of [
     const startScreen = page.locator("#start-screen");
     await expect(startScreen).toBeVisible();
     const before = await textPositions(page);
-    // A narrow window has no title
-    expect(Object.keys(before).length).toBeGreaterThanOrEqual(TEXTS.length - 1);
+    // A phone has neither the title nor the search in the app bar
+    expect(Object.keys(before)).toHaveLength(TEXTS.length - (viewport.width < 600 ? 2 : 0));
 
     release();
     await expect(page.getByTestId("open-empty-workspace")).toBeVisible();
