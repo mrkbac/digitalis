@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@digitalis/log": "workspace:*",
+    "@digitalis/mcap-support": "workspace:*",
     "@digitalis/theme": "workspace:*",
     "@lichtblick/test-builders": "1.0.1",
     "@rspack/core": "2.3.7",
