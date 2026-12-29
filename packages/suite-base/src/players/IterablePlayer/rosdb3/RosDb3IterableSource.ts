@@ -31,7 +31,7 @@ import { SqliteRosDb3 } from "./SqliteRosDb3";
 const BACKFILL_PAGE_ROWS = 4096;
 /** Fewer for a remote file, where each row can be a download */
 const REMOTE_BACKFILL_PAGE_ROWS = 32;
-/** How long a backfill searches a remote file for topics that were last sent long before the seek */
+/** How long a backfill searches each remote file for topics that were last sent long before the seek */
 const REMOTE_BACKFILL_MS = 3000;
 
 /** Lets the worker take a superseding seek's abort message: SQLite reads synchronously */
@@ -273,7 +273,6 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
     // message or the file's start is reached, yielding between pages even when none matched
     const latest = new Map<string, MessageEvent<Uint8Array>>();
     const seekTimestamp = toNanoSec(time);
-    const deadline = Date.now() + REMOTE_BACKFILL_MS;
     for (const file of this.#dbs) {
       // Per file: a split recording's files may overlap in time
       const requested = [...topics.keys()].filter((topic) => file.topics.has(topic));
@@ -282,7 +281,6 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
           file,
           requested,
           seekTimestamp,
-          deadline,
           abortSignal,
         )) {
           const prev = latest.get(message.topic);
@@ -302,9 +300,10 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
     { db, isRemote, lastMessages }: BagFile,
     topics: string[],
     seekTimestamp: bigint,
-    deadline: number,
     abortSignal: AbortSignal | undefined,
   ): Promise<MessageEvent<Uint8Array>[]> {
+    // Per file: the last messages of the others are in files that must be read, too
+    const deadline = isRemote ? Date.now() + REMOTE_BACKFILL_MS : Infinity;
     const missing = new Set(topics);
     const found = new Map<string, MessageEvent<Uint8Array> | undefined>();
     let next: { timestamp: bigint; id?: bigint } | undefined = { timestamp: seekTimestamp };
@@ -328,7 +327,7 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
       }
       await yieldToWorker();
       abortSignal?.throwIfAborted();
-      if (isRemote && Date.now() > deadline) {
+      if (Date.now() > deadline) {
         break;
       }
       const page = db.backfillPage(

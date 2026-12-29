@@ -207,6 +207,27 @@ describe("RosDb3IterableSource", () => {
     await expect(source.getBackfillMessages(args)).resolves.toHaveLength(1);
   });
 
+  it("reads every remote file, also when the search in the first one takes too long", async () => {
+    vi.spyOn(BrowserHttpReader.prototype, "open").mockResolvedValue({ size: db3.byteLength });
+    const files = await Promise.all(
+      ["1", "2"].map(async (name) => await RemoteFile.open(`https://example.com/${name}.db3`)),
+    );
+    for (const file of files) {
+      vi.spyOn(file, "read").mockImplementation((start, end) => db3.slice(start, end).buffer);
+    }
+    const source = new RosDb3IterableSource(files);
+    sources.push(source);
+    await source.initialize();
+    const pages = vi.spyOn(SqliteRosDb3.prototype, "backfillPage");
+    let time = 0;
+    vi.spyOn(Date, "now").mockImplementation(() => (time += 1000));
+    await source.getBackfillMessages({
+      topics: new Map([["/empty", { topic: "/empty" }]]),
+      time: { sec: 149, nsec: 0 },
+    });
+    expect(new Set(pages.mock.contexts).size).toBe(2);
+  });
+
   it("uses the latest embedded topic counts without scanning messages", async () => {
     const scan = vi.spyOn(SqliteRosDb3.prototype, "messageCounts");
     const source = new RosDb3IterableSource([new BytesFile(await makeDb3({ metadata }))]);
