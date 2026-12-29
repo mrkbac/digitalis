@@ -44,8 +44,8 @@ describe("useLaunchActions", () => {
   const openFile = { open: vi.fn(async () => {}) };
   const openConnection = vi.fn();
   const selectRecent = vi.fn();
-  const setRecents = (recentSources: RecentSource[]) => {
-    (usePlayerSelection as Mock).mockReturnValue({ recentSources, selectRecent });
+  const setRecents = (recentSources: RecentSource[], { recentsLoaded = true } = {}) => {
+    (usePlayerSelection as Mock).mockReturnValue({ recentSources, recentsLoaded, selectRecent });
   };
   const setActivation = ({ isActive }: { isActive: boolean }) => {
     vi.stubGlobal("navigator", Object.assign(navigator, { userActivation: { isActive } }));
@@ -88,7 +88,7 @@ describe("useLaunchActions", () => {
   });
 
   it("waits for the recents, which load after the app starts", async () => {
-    setRecents([]);
+    setRecents([], { recentsLoaded: false });
     const { rerender } = await launch("last");
     expect(selectRecent).not.toHaveBeenCalled();
     setRecents(RECENTS);
@@ -96,6 +96,15 @@ describe("useLaunchActions", () => {
       rerender();
     });
     expect(selectRecent.mock.calls).toEqual([["file"]]);
+  });
+
+  it("shows the Open screen once when there is no recording", async () => {
+    setRecents([]);
+    const { rerender } = await launch("last");
+    expect(dataSource.open.mock.calls).toEqual([["start"]]);
+    setRecents(RECENTS.filter((recent) => recent.id === "robot"));
+    rerender();
+    expect(dataSource.open).toHaveBeenCalledTimes(1);
   });
 
   it("offers the file when the browser has to ask for permission first", async () => {

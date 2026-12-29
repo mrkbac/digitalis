@@ -653,6 +653,28 @@ describe("Workspace - session-based MCAP resolution", () => {
     );
   });
 
+  it("applies the launch that started the app again when it comes later", async () => {
+    vi.useFakeTimers();
+    try {
+      const setConsumer = vi.fn();
+      window.launchQueue = { setConsumer };
+      const url = protocolCallback("ds=remote-file&ds.url=https://example.com/data.mcap");
+      (parseAppURLState as Mock).mockReturnValue({
+        ds: "remote-file",
+        dsParams: { url: "https://example.com/data.mcap" },
+      });
+      render(<Workspace deepLinks={[url]} />);
+      expect(mockSelectSource).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+        await setConsumer.mock.calls[0]![0]({ files: [], targetURL: url });
+      });
+      expect(mockSelectSource).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("routes repeated protocol launches in the existing workspace and preserves ordinary launches", async () => {
     const setConsumer = vi.fn();
     window.launchQueue = { setConsumer };

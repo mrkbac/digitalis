@@ -206,6 +206,8 @@ export interface PlayerSelection {
 
   /** Recently selected sources, pinned first then most recent first */
   recentSources: readonly RecentSource[];
+  /** True once the stored recents have been read into `recentSources` */
+  recentsLoaded?: boolean;
 }
 
 const PlayerSelectionContext = createContext<PlayerSelection>({

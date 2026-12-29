@@ -28,7 +28,7 @@ function lastRecording(recents: readonly RecentSource[]): RecentSource | undefin
  */
 export function useLaunchActions({ openConnection }: { openConnection: () => void }): void {
   const action = useLaunchAction((state) => state.action);
-  const { recentSources, selectRecent } = usePlayerSelection();
+  const { recentSources, recentsLoaded = false, selectRecent } = usePlayerSelection();
   const { dataSource, openFile } = useWorkspaceActions().dialogActions;
 
   useEffect(() => {
@@ -36,18 +36,19 @@ export function useLaunchActions({ openConnection }: { openConnection: () => voi
       return;
     }
     if (action === "last") {
-      const recent = lastRecording(recentSources);
-      if (recent == undefined) {
-        // The recents load after the app starts; without any, the Open screen stays
-        dataSource.open("start");
+      if (!recentsLoaded) {
         return;
       }
       useLaunchAction.setState({ action: undefined });
-      if (recent.current === true) {
+      const recent = lastRecording(recentSources);
+      if (recent?.current === true) {
         dataSource.close();
         return;
       }
       dataSource.open("start");
+      if (recent == undefined) {
+        return;
+      }
       const reopen = () => {
         void selectRecent(recent.id);
       };
@@ -74,5 +75,5 @@ export function useLaunchActions({ openConnection }: { openConnection: () => voi
         console.error(err);
       });
     }
-  }, [action, dataSource, openConnection, openFile, recentSources, selectRecent]);
+  }, [action, dataSource, openConnection, openFile, recentSources, recentsLoaded, selectRecent]);
 }

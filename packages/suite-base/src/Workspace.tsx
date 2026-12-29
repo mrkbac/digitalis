@@ -296,7 +296,10 @@ function openLaunchedPage(targetURL: string, appURL: URL, { isFirst }: { isFirst
     useLaunchAction.setState({ action });
   } else if (guidePage != undefined) {
     // In the app, over what is open: the guide's own page takes no launches
-    usePanelGuideStore.getState().show(guidePage === "" ? undefined : guidePage);
+    usePanelGuideStore.setState({
+      open: true,
+      panelType: guidePage === "" ? undefined : guidePage,
+    });
   } else if (isLink(page, appURL)) {
     const isSamePage = page.pathname === appURL.pathname && page.search === appURL.search;
     window.location.assign(page.href);
@@ -512,7 +515,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         showToast("Failed to open the launched file", { variant: "error" });
       }
     });
-    return () => window.launchQueue?.setConsumer(() => {});
+    // The launch that started the page has waited for the consumer and is delivered at once. A
+    // later one is new, even for the same link.
+    const timer = setTimeout(() => {
+      initialLaunchURL.current = undefined;
+    }, 1000);
+    return () => {
+      clearTimeout(timer);
+      window.launchQueue?.setConsumer(() => {});
+    };
   }, []);
 
   // Launches from inside the app, e.g. a catalog entry with its layout, apply like a link.

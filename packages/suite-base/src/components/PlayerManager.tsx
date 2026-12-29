@@ -790,6 +790,7 @@ export default function PlayerManager(
       selectedWithCookies,
       availableSources: playerSources,
       recentSources,
+      recentsLoaded,
     }),
     [
       selectSource,
@@ -806,6 +807,7 @@ export default function PlayerManager(
       selectedWithCookies,
       playerSources,
       recentSources,
+      recentsLoaded,
     ],
   );
 
