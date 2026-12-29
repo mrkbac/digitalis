@@ -30,7 +30,7 @@
   display: grid;
   grid-template:
     "tools fixed" auto
-    "symbols symbols" auto / minmax(0, 8fr) minmax(90px, 3fr);
+    "symbols symbols" auto / minmax(0, 8fr) minmax(60px, 2fr);
 
   /* A phone on its side has room for one row only, but a wide one */
   @media (max-height: 450px) {

@@ -34,32 +34,29 @@ const mockUseUserScriptState = useUserScriptState as MockedFunction<typeof useUs
 
 type SetupProps = {
   diagnostics?: readonly Diagnostic[];
-  isSaved?: boolean;
+  isOpen?: boolean;
   logs?: readonly UserScriptLog[];
   scriptId?: string;
-  onChangeTab?: () => void;
-  save?: () => void;
 };
 
 function setup(props: SetupProps = {}) {
-  const onChangeTab = props.onChangeTab ?? vi.fn();
-  const save = props.save ?? vi.fn();
-  const scriptId = "scriptId" in props ? props.scriptId : BasicBuilder.string();
+  const onOpen = vi.fn();
+  const onClose = vi.fn();
 
   const utils = render(
     <ThemeProvider isDark={false}>
       <BottomBar
         diagnostics={props.diagnostics ?? []}
-        isSaved={props.isSaved ?? false}
         logs={props.logs ?? []}
-        scriptId={scriptId}
-        onChangeTab={onChangeTab}
-        save={save}
+        scriptId={props.scriptId ?? BasicBuilder.string()}
+        isOpen={props.isOpen ?? true}
+        onOpen={onOpen}
+        onClose={onClose}
       />
     </ThemeProvider>,
   );
 
-  return { ...utils, onChangeTab, save };
+  return { ...utils, onOpen, onClose };
 }
 
 describe("BottomBar", () => {
@@ -98,62 +95,26 @@ describe("BottomBar", () => {
     expect(screen.queryByTestId("diagnostics-section")).not.toBeInTheDocument();
   });
 
-  it("should call onChangeTab when a tab is clicked", () => {
-    // Given
-    const { onChangeTab } = setup();
+  it("shows only the tabs while it is closed, and opens at the clicked one", () => {
+    const { onOpen } = setup({ isOpen: false });
+    expect(screen.queryByTestId("diagnostics-section")).not.toBeInTheDocument();
+    for (const tab of screen.getAllByRole("tab")) {
+      expect(tab).toHaveAttribute("aria-selected", "false");
+    }
 
-    // When
+    fireEvent.click(screen.getByTestId("np-errors"));
+
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("closes with a click on the open tab, not with one on the other", () => {
+    const { onClose } = setup();
+
     fireEvent.click(screen.getByTestId("np-logs"));
+    expect(onClose).not.toHaveBeenCalled();
 
-    // Then
-    expect(onChangeTab).toHaveBeenCalledTimes(1);
-  });
-
-  it("should render the Save label when the script is not saved", () => {
-    // Given
-    // isSaved false
-
-    // When
-    setup({ isSaved: false });
-
-    // Then
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
-  });
-
-  it("should render the Saved label and disable the button when the script is saved", () => {
-    // Given
-    // isSaved true
-
-    // When
-    setup({ isSaved: true });
-
-    // Then
-    expect(screen.getByRole("button", { name: "Saved" })).toBeDisabled();
-  });
-
-  it("should save and clear logs when the Save button is clicked with a scriptId", () => {
-    // Given
-    const scriptId = BasicBuilder.string();
-    const { save } = setup({ scriptId, isSaved: false });
-
-    // When
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    // Then
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(mockClearUserScriptLogs).toHaveBeenCalledWith(scriptId);
-  });
-
-  it("should not save when the Save button is clicked without a scriptId", () => {
-    // Given
-    const { save } = setup({ scriptId: undefined, isSaved: false });
-
-    // When
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    // Then
-    expect(save).not.toHaveBeenCalled();
-    expect(mockClearUserScriptLogs).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("np-logs"));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("should disable the Clear logs button when there are no logs", () => {

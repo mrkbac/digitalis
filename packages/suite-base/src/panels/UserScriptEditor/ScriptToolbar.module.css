@@ -1,0 +1,154 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+
+  /* On a phone this row is all there is above the code */
+  @media (pointer: coarse) {
+    min-height: 44px;
+
+    & button,
+    & .rename {
+      min-height: 36px;
+    }
+
+    /* iOS zooms in on fields with smaller text */
+    & .rename {
+      font-size: 1rem;
+    }
+
+    & :global(.ui-IconButton) {
+      min-width: 36px;
+    }
+  }
+}
+
+/* The tools stand at the right, as in every panel (DESIGN.md) */
+.script,
+.rename {
+  margin-right: auto;
+}
+
+.script {
+  flex-shrink: 1;
+  gap: 4px;
+  min-width: 0;
+  max-width: 320px;
+  padding: 4px 6px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-base);
+  font-weight: var(--weight-medium);
+  line-height: 16px;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--action-hover);
+    }
+  }
+
+  & svg {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-size: 16px;
+  }
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.readOnly {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-weight: var(--weight-regular);
+}
+
+.rename {
+  flex: 0 1 240px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: var(--radius-control);
+  background-color: var(--action-focus);
+  font-size: var(--font-base);
+  font-weight: var(--weight-medium);
+}
+
+/* As wide with "Saved" as with "Save" */
+.save {
+  min-width: 64px;
+
+  /* The name needs the room of a narrow toolbar more than a button with nothing to save */
+  @container (max-width: 319.95px) {
+    min-width: 0;
+    padding-inline: 6px;
+
+    &:disabled {
+      display: none;
+    }
+  }
+}
+
+.menu {
+  max-width: min(320px, calc(100vw - 16px));
+
+  & :global(.ui-MenuItem) {
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+}
+
+.item {
+  gap: 8px;
+  padding-inline: 8px;
+
+  & svg {
+    flex-shrink: 0;
+    font-size: 16px;
+  }
+}
+
+.itemName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.unchecked {
+  visibility: hidden;
+}
+
+.template {
+  display: block;
+  padding-inline: 8px;
+}
+
+.description {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+  line-height: 16px;
+  white-space: normal;
+}
+
+.hint {
+  padding: 4px 8px 8px;
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+  line-height: 16px;
+
+  & code {
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+}

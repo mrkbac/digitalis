@@ -2,7 +2,15 @@
 
 import { Compartment, EditorSelection, EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  ReactElement,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { useLatest } from "@digitalis/hooks";
@@ -16,6 +24,7 @@ import { EditorMenu } from "./EditorMenu";
 import { QuickPick } from "./QuickPick";
 import { SearchPanel } from "./SearchPanel";
 import { TouchBar } from "./TouchBar";
+import { saveScript } from "./codemirror/actions";
 import { typesChanged } from "./codemirror/diagnostics";
 import { type EditorHost, type Pick, scriptFile } from "./codemirror/host";
 import { searchPanelHost } from "./codemirror/searchPanel";
@@ -35,6 +44,8 @@ type Props = {
   typesLib: string;
 
   save: (code: string) => void;
+  /** Set to what saves the shown script as the editor's own command does, formatting included. */
+  saveRef?: RefObject<(() => void) | undefined>;
   setScriptOverride: (script: Script) => void;
 };
 
@@ -99,14 +110,24 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
     const parent = codeRef.current!;
     const view = new EditorView({ parent, root: parent.ownerDocument });
     setEditor({ view, language });
+    const saveRef = latest.current.saveRef;
+    if (saveRef) {
+      saveRef.current = () => {
+        saveScript(view);
+      };
+    }
     return () => {
+      if (saveRef) {
+        saveRef.current = undefined;
+      }
       view.destroy();
       void language.removeFile(ownPath);
       release();
       setEditor(undefined);
       shownFile.current = undefined;
+      openScript.current = undefined;
     };
-  }, [ownPath]);
+  }, [latest, ownPath]);
 
   const isDarkRef = useLatest(isDark);
   useLayoutEffect(() => {
@@ -114,8 +135,9 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
       return;
     }
     const { view, language } = editor;
-    const { filePath, readOnly, selection } = script;
-    const file = script.id ?? filePath;
+    const { id, filePath, readOnly, selection } = script;
+    // Names can change, and a new script may get the name of a deleted one
+    const file = id ?? filePath;
     const code = readOnly && filePath === GENERATED_TYPES_PATH ? typesLib : script.code;
 
     if (shownFile.current !== file) {

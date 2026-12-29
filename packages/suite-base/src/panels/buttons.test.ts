@@ -10,6 +10,7 @@ import { getBuiltin } from "./index";
 /** The order of DESIGN.md, "Panels: where things are", by title. */
 const TOOL_ORDER = [
   // Go
+  "Go back",
   "Previous match",
   "Next match",
   // View
@@ -35,6 +36,7 @@ const TOOL_ORDER = [
   // Add
   "Add panel",
   "New tab",
+  "New script",
   "Publish",
 ];
 

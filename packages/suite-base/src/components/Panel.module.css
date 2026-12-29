@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 
 .perfInfo {
+  /* What it covers can still be pressed */
+  pointer-events: none;
   position: absolute;
   bottom: 2px;
   left: 3px;

@@ -14,7 +14,7 @@ const docs: PanelDocs = {
       title: "Compute a new topic",
       intro: "Derive a value once, then show it in any panel, e.g. a Plot.",
       steps: [
-        "Click **New script**.",
+        "Click **New script** and select **Empty script**.",
         'Set `inputs` to the topics to read, e.g. `["/odom"]`.',
         "Set `output` to a new topic, e.g. `/studio_script/speed`.",
         'Change the `Input<"/input/topic">` type to your topic, e.g. `Input<"/odom">`.',
@@ -25,8 +25,8 @@ const docs: PanelDocs = {
     },
     {
       title: "Start from an example",
-      intro: "Templates show markers, multiple inputs and GPS output.",
-      steps: ["Click **Templates**.", "Select one to create a new script from it."],
+      intro: "The examples show markers, multiple inputs and GPS output.",
+      steps: ["Click **New script**.", "Select an example to create a script from it."],
     },
     {
       title: "Debug a script",
@@ -43,7 +43,7 @@ const docs: PanelDocs = {
     {
       title: "Scripts",
       items: [
-        ["Utilities", "Import them by relative path, e.g. `./pointClouds.ts`."],
+        ["Helper files", "Import them by relative path, e.g. `./pointClouds.ts`."],
         ["One output", "A script can read many topics but publishes on one."],
       ],
     },
