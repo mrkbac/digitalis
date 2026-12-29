@@ -162,7 +162,7 @@ export function stepSettingsPaths(
  * A page of the guide: a panel's, or one about something else (e.g. message paths), which has no
  * `module`.
  */
-export type GuidePage = Pick<PanelInfo, "type" | "title" | "hidden" | "docs" | "shortcuts"> &
+export type GuidePage = Pick<PanelInfo, "type" | "title" | "docs" | "shortcuts"> &
   Partial<Pick<PanelInfo, "module">>;
 
 /** One live panel at the top of the guide page, on synthetic data. */
@@ -792,7 +792,7 @@ export async function loadPanelDocs(
   });
 }
 
-/** The search words and the listed (not hidden) panels they match. */
+/** The search words and the panels they match. */
 export function useGuideSearch(entries: readonly LoadedDocs[]): {
   query: string;
   setQuery: (query: string) => void;
@@ -802,11 +802,7 @@ export function useGuideSearch(entries: readonly LoadedDocs[]): {
   const [query, setQuery] = useState("");
   const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
   const visible = useMemo(
-    () =>
-      entries.filter(
-        (entry) =>
-          entry.info.hidden !== true && words.every((word) => entry.haystack.includes(word)),
-      ),
+    () => entries.filter((entry) => words.every((word) => entry.haystack.includes(word))),
     [entries, words],
   );
   return { query, setQuery, words, visible };
@@ -927,12 +923,11 @@ export function PanelGuideDialog(): React.JSX.Element {
     setListOpen(false);
   };
 
-  // A hidden alias (e.g. a legacy panel type) is selectable but not listed.
   const selected =
     entries.find((entry) => entry.info.type === selectedType) ??
     // A link to a guide page names the panel by its title
     entries.find((entry) => panelSlug(entry.info.title) === selectedType) ??
-    entries.find((entry) => entry.info.hidden !== true);
+    entries[0];
 
   return (
     <Dialog

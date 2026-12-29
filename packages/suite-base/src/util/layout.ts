@@ -31,8 +31,12 @@ export function getPanelIdForType(type: string): string {
   return `${type}!${rnd}`;
 }
 
+/** Former panel types in saved layouts, by the type that replaced them with the same settings. */
+const PANEL_TYPE_ALIASES = new Map([["RawMessagesVirtual", "RawMessages"]]);
+
 export function getPanelTypeFromId(id: string): string {
-  return id.split("!")[0] ?? "";
+  const type = id.split("!")[0] ?? "";
+  return PANEL_TYPE_ALIASES.get(type) ?? type;
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {

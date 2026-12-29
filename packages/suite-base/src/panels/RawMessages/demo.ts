@@ -2,11 +2,11 @@
 
 import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 import { world } from "@digitalis/suite-base/components/PanelDocs/demoWorld";
-import type { RawMessagesVirtualPanelConfig } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import type { RawMessagesPanelConfig } from "@digitalis/suite-base/panels/RawMessages/types";
 
 import { DEMO_ODOM } from "./docs";
 
-const config: Partial<RawMessagesVirtualPanelConfig> = { topicPath: DEMO_ODOM };
+const config: Partial<RawMessagesPanelConfig> = { topicPath: DEMO_ODOM };
 
 const demo: PanelDemo = {
   caption: "The demo robot's latest odometry message, driving into the next row.",

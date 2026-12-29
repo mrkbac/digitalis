@@ -100,9 +100,7 @@ it("renders the static panel guide", async () => {
   };
 
   // Cloudflare Pages serves `plot.html` as `plot`.
-  const slugs = entries.flatMap(({ info }) =>
-    info.hidden !== true ? [panelSlug(info.title)] : [],
-  );
+  const slugs = entries.map(({ info }) => panelSlug(info.title));
   const files: Record<string, string> = {
     "docs/index.html": render(
       undefined,
@@ -118,13 +116,11 @@ it("renders the static panel guide", async () => {
     "robots.txt": `User-agent: *\nAllow: /\n\nSitemap: ${rootPackage.homepage}sitemap.xml\n`,
   };
   for (const { info, docs } of entries) {
-    if (info.hidden !== true) {
-      files[`docs/${panelSlug(info.title)}.html`] = render(
-        panelSlug(info.title),
-        info.title,
-        docs.intro,
-      );
-    }
+    files[`docs/${panelSlug(info.title)}.html`] = render(
+      panelSlug(info.title),
+      info.title,
+      docs.intro,
+    );
   }
 
   if (out != undefined) {

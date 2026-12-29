@@ -70,8 +70,8 @@ import { PLOT_SHORTCUTS } from "./Plot/shortcuts";
 import plotThumbnail from "./Plot/thumbnail.svg?url";
 import { PUBLISH_SHORTCUTS } from "./Publish/shortcuts";
 import publishThumbnail from "./Publish/thumbnail.svg?url";
+import { RAW_MESSAGES_SHORTCUTS } from "./RawMessages/shortcuts";
 import rawMessagesThumbnail from "./RawMessages/thumbnail.svg?url";
-import { RAW_MESSAGES_SHORTCUTS } from "./RawMessagesVirtual/shortcuts";
 import stackThumbnail from "./Stack/thumbnail.svg?url";
 import { STATE_TRANSITIONS_SHORTCUTS } from "./StateTransitions/shortcuts";
 import stateTransitionsThumbnail from "./StateTransitions/thumbnail.svg?url";
@@ -306,19 +306,6 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     docs: async () => await import("./RawMessages/docs"),
     shortcuts: RAW_MESSAGES_SHORTCUTS,
     hasCustomToolbar: true,
-  },
-  {
-    // Alias of Raw Messages for layouts saved with this type; not offered in the panel list.
-    title: t("rawMessages"),
-    type: "RawMessagesVirtual",
-    icon: DataObjectIcon,
-    description: t("rawMessagesDescription"),
-    thumbnail: rawMessagesThumbnail,
-    module: async () => await import("./RawMessagesVirtual"),
-    docs: async () => await import("./RawMessages/docs"),
-    shortcuts: RAW_MESSAGES_SHORTCUTS,
-    hasCustomToolbar: true,
-    hidden: true,
   },
   {
     title: t("audio"),

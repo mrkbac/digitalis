@@ -12,7 +12,7 @@
     "./src/hooks/useInstallPrompt.ts",
     "./src/panels/Map/maplibre.ts",
     "./src/panels/PieChart/PieChart.tsx",
-    "./src/panels/RawMessagesCommon/utils.tsx",
+    "./src/panels/RawMessages/utils.tsx",
     "./src/panels/ThreeDeeRender/LineMaterialWithAlphaVertex.ts",
     "./src/panels/ThreeDeeRender/color.ts",
     "./src/panels/ThreeDeeRender/foxglove.ts",

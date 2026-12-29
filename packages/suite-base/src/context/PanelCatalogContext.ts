@@ -51,9 +51,6 @@ export type PanelInfo = {
    */
   oneOff?: boolean;
 
-  /** Keep the panel loadable from saved layouts but don't offer it in the panel list. */
-  hidden?: boolean;
-
   /** Keyboard shortcuts, listed in the shortcut overlay (`?`) when the panel is in the layout. */
   shortcuts?: readonly KeyboardShortcut[];
 

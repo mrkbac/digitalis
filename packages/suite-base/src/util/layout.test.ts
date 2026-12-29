@@ -24,6 +24,10 @@ describe("layout", () => {
     expect(getPanelTypeFromId(id)).toEqual("Plot");
   });
 
+  it("opens panels saved as RawMessagesVirtual as Raw Messages", () => {
+    expect(getPanelTypeFromId("RawMessagesVirtual!a")).toEqual("RawMessages");
+  });
+
   describe("validateLayoutData", () => {
     it("rejects a malformed layout tree", () => {
       expect(() => validateLayoutData({ ...validData(), layout: { direction: "row" } })).toThrow(

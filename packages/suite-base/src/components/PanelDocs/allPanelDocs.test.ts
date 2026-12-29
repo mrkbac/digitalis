@@ -10,9 +10,7 @@ const namesSettingsRow = (step: string) =>
   step.includes("**Settings ›") || /^(Set|Turn on|Turn off|Pick|Choose) \*\*/.test(step);
 
 describe("every panel's guide", () => {
-  const panels = getBuiltin(sharedI18nObject.getFixedT(null, "panels")).filter(
-    (info) => info.hidden !== true,
-  );
+  const panels = getBuiltin(sharedI18nObject.getFixedT(null, "panels"));
 
   // Named by type: titles are translated, and i18n isn't set up while the tests are collected.
   beforeAll(async () => {

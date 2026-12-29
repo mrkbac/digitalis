@@ -563,7 +563,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     checkedType(stringArg(input, "panel_type"));
   const checkedType = (type: string): string => {
     const panel = panelCatalog.getPanelByType(type);
-    if (!panel || panel.hidden === true) {
+    if (!panel) {
       throw new Error(`Unknown panel type ${type}. get_panel_types lists them.`);
     }
     return type;
@@ -675,7 +675,6 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     run: async () =>
       panelCatalog
         .getPanels()
-        .filter((panel) => panel.hidden !== true)
         .map((panel) => {
           const kind = panel.openIn?.kind;
           const what = kind === "path" ? "any message path" : `${kind}s`;
