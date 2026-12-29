@@ -362,7 +362,10 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdate | undefined {
       if (registration?.waiting && registration.active) {
         setWaiting(registration.waiting);
       }
-      setIsDownloading(registration?.installing != undefined && registration.active != undefined);
+      // by its state: a worker that failed may still be listed as installing here
+      setIsDownloading(
+        registration?.installing?.state === "installing" && registration.active != undefined,
+      );
     };
     const watch = (worker: ServiceWorker | null) => {
       worker?.addEventListener("statechange", check, { signal });

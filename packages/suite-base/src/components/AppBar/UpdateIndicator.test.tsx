@@ -316,14 +316,14 @@ describe("UpdateIndicator", () => {
 
   it("hides the download again when it fails", async () => {
     const worker = Object.assign(fakeWorker(), { state: "installing" });
-    const registration = { active: fakeWorker(), installing: worker as unknown };
+    const registration = { active: fakeWorker(), installing: worker };
     mockRegistration({});
     Object.assign(navigator.serviceWorker, { getRegistration: async () => registration });
     Object.assign(registration, { addEventListener: () => {} });
     renderIndicator();
     await screen.findByTestId("update-download");
 
-    registration.installing = undefined;
+    worker.state = "redundant";
     act(() => {
       worker.dispatchEvent(new Event("statechange"));
     });
@@ -331,7 +331,10 @@ describe("UpdateIndicator", () => {
   });
 
   it("stays hidden on the very first install", async () => {
-    mockRegistration({ installing: fakeWorker(), waiting: fakeWorker() });
+    mockRegistration({
+      installing: Object.assign(fakeWorker(), { state: "installing" }),
+      waiting: fakeWorker(),
+    });
     renderIndicator();
     await act(async () => {
       await Promise.resolve();
