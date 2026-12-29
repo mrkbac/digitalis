@@ -17,6 +17,7 @@ import {
   Layout,
   LayoutBaseline,
 } from "@digitalis/suite-base/services/ILayoutStorage";
+import { LAYOUT_VERSION } from "@digitalis/suite-base/services/migrateLayout/migratePanelsState";
 
 function makeLayout(id: string, name: string): Layout {
   const baseline: LayoutBaseline = {
@@ -98,6 +99,33 @@ describe("IdbLayoutStorage", () => {
       expect(target.filter((l) => l.name === "Default")).toHaveLength(1);
       expect(target.map((l) => l.id)).toEqual(["remote-default"]);
       expect(source).toHaveLength(0);
+    });
+
+    it("drops a duplicate of a layout that an earlier app version stored", async () => {
+      const storage = new IdbLayoutStorage();
+      const local = makeLayout("local-notes", "Notes");
+      local.baseline.data = {
+        ...local.baseline.data,
+        configById: { "Notes!a": { markdown: "hello" } },
+        version: LAYOUT_VERSION,
+      };
+      const earlier = makeLayout("remote-notes", "Notes");
+      earlier.baseline.data = {
+        ...local.baseline.data,
+        configById: { "Notes!a": { text: "hello" } },
+        version: 2,
+      };
+      await storage.put("local", local);
+      await storage.put("remote-default-layouts", earlier);
+
+      await storage.importLayouts({
+        fromNamespace: "local",
+        toNamespace: "remote-default-layouts",
+      });
+
+      const target = await storage.list("remote-default-layouts");
+      expect(target.map((l) => l.id)).toEqual(["remote-notes"]);
+      expect(await storage.list("local")).toHaveLength(0);
     });
 
     it("imports a same-named layout with different data under a new name", async () => {

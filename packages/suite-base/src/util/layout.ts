@@ -17,7 +17,7 @@ import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/a
 import { isLayoutNode, isMosaicNode } from "@digitalis/suite-base/util/layoutTree";
 
 /** Key injected into panel configs for user-selected title (overrides setDefaultPanelTitle) */
-export const PANEL_TITLE_CONFIG_KEY = "lichtblickPanelTitle";
+export const PANEL_TITLE_CONFIG_KEY = "foxglovePanelTitle";
 
 // given a panel type, create a unique id for a panel
 // with the type embedded within the id

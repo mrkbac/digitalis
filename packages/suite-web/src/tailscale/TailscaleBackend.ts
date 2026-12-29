@@ -3,7 +3,8 @@
 import type { LiveConnectionBackend } from "@digitalis/suite-base/players/LiveConnectionBackend";
 import WorkerMessageSocket from "@digitalis/suite-base/players/WorkerMessageSocket";
 
-import type { SessionStatus } from "./worker";
+import { getPageSecret } from "./profile";
+import type { Command, SessionStatus, WorkerMessage } from "./worker";
 
 /** One client of a control server's shared Tailscale node. Each stream gets its own message channel. */
 export class TailscaleBackend implements LiveConnectionBackend {
@@ -35,8 +36,16 @@ export class TailscaleBackend implements LiveConnectionBackend {
     this.#worker.onerror = () => {
       receive({ state: "Failed", error: "tailscaleFailed", peers: [] });
     };
-    this.#worker.port.onmessage = ({ data }: MessageEvent<SessionStatus>) => {
-      receive(data);
+    this.#worker.port.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
+      if (data === "secret") {
+        void getPageSecret(server)
+          .catch(() => undefined)
+          .then((secret) => {
+            this.#worker.port.postMessage({ secret } satisfies Command);
+          });
+      } else {
+        receive(data);
+      }
     };
     this.#worker.port.postMessage("start");
     window.addEventListener("pagehide", this.#onPageHide);

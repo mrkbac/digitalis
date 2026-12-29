@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { Time } from "@foxglove/rostime";
 import { createContext, useContext } from "react";
 
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
@@ -24,6 +25,8 @@ export type DataSourceFactoryInitializeArgs = {
   // Compare `files` (or `recordings`) side by side instead of merging them into one recording: the side name of
   // each file, in order. Files with the same side name are merged into one side.
   compare?: readonly string[];
+  /** See FileDataSourceArgs.hiddenTopics */
+  hiddenTopics?: readonly (readonly string[])[];
   /** Remote recordings, in source order. The single-URL form can still pass params.url. */
   urls?: readonly string[];
   params?: Record<string, string | undefined>;
@@ -134,6 +137,10 @@ type FileDataSourceArgs = {
   // Compare the files side by side instead of merging them into one recording: the side name of
   // each file, in order (see DataSourceFactoryInitializeArgs.compare)
   compare?: readonly string[];
+  /** Merged files only: the topics to leave out of each file, in order */
+  hiddenTopics?: readonly (readonly string[])[];
+  /** Open at this time instead of the start */
+  startTime?: Time;
 };
 
 type ConnectionDataSourceArgs = {
@@ -141,6 +148,10 @@ type ConnectionDataSourceArgs = {
   /** Remote recordings, in source order. The single-URL form can still pass params.url. */
   urls?: readonly string[];
   params?: Record<string, string | undefined>;
+  /** See FileDataSourceArgs.hiddenTopics */
+  hiddenTopics?: readonly (readonly string[])[];
+  /** Open at this time instead of the start */
+  startTime?: Time;
   /** The caller brings its own layout (e.g. a link): a sample source doesn't switch to its own. */
   keepLayout?: boolean;
 };

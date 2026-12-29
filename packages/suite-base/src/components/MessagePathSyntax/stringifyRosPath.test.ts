@@ -124,6 +124,18 @@ describe("stringifyRosPath", () => {
     expect(semantics(parseMessagePath(text))).toEqual(semantics(filled));
   });
 
+  it("writes modifiers and enum names so that a different path is a different text", () => {
+    const write = (path: string, variables: Record<string, number>) =>
+      stringifyMessagePath(fillInGlobalVariablesInPath(parseMessagePath(path)!, variables));
+    expect(write("/a.x.@mul($k)", { k: 2 })).toEqual("/a.x.@mul(2)");
+    expect(write("/a.x.@derivative.@add(y.z, $k)", { k: 2 })).toEqual(
+      "/a.x.@derivative.@add(y.z, 2)",
+    );
+    expect(write("(/a.x - 1).@sub(/b.v.x, $k)", {})).toEqual("(/a.x - 1).@sub(/b.v.x, NaN)");
+    expect(write("/a{mode==AUTO}.x", {})).toEqual("/a{mode==AUTO}.x");
+    expect(write('/a{mode=="AUTO"}.x', {})).toEqual('/a{mode=="AUTO"}.x');
+  });
+
   it("writes expressions from their current values, so a variable change shows", () => {
     const parsed = parseMessagePath("/a.items[:]{id==$id and on}.v * $k")!;
     const write = (variables: Record<string, number>) =>

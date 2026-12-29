@@ -52,7 +52,10 @@ export class ChunkCache {
     this.#set(`i${chunkStartOffset}`, data);
   }
 
-  /** For McapIndexedReader's `chunkCache` option. Keyed by the message index section's offset. */
+  /**
+   * For McapIndexedReader's `chunkCache` option. Keyed by the message index
+   * section's offset, or by the chunk's for an index from a scan.
+   */
   public getChunkMessageIndex(messageIndexStartOffset: bigint): ChunkMessageIndex | undefined {
     const index = this.#get(`m${messageIndexStartOffset}`);
     return index instanceof DataView ? undefined : index;

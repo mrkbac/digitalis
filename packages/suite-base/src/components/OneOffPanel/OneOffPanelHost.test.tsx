@@ -9,7 +9,7 @@ import CurrentLayoutContext, {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import { OneOffPanelHost } from "./OneOffPanelHost";

@@ -5,8 +5,11 @@ import { RemoteFile } from "./RemoteFile";
 
 /** Bytes read at a time */
 export const BLOCK_SIZE = 1024 * 1024;
-/** Blocks kept, shared by every open file */
-const MAX_BLOCKS = 8;
+/**
+ * Blocks kept, shared by every open file. Files recorded in parallel are read in turn, by playback
+ * and by preloading: with fewer blocks than that, each message would read its block again.
+ */
+const MAX_BLOCKS = 64;
 
 // Most recently used last
 const blocks = new Map<string, Uint8Array>();

@@ -88,7 +88,7 @@ import { DeleteIcon, SplitColumnsIcon, SplitRowsIcon, TabIcon } from "@digitalis
 const MAX_PANEL_LOGS = 1000;
 const LOG_SEVERITY: Record<PanelLogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
-/** Used in storybook when panels are renered outside of a <PanelLayout/> */
+/** For panels rendered outside of a <PanelLayout/> */
 const FALLBACK_PANEL_ID = "$unknown_id";
 
 /** Id suffix of the read-only copies of a panel that show the other compared recordings */
@@ -103,7 +103,7 @@ const panelHandledClicks = new WeakSet<Event>();
 
 /**
  * Wrap a panel in an error boundary and flex box, supplying its saved config and saveConfig.
- * Use `export default Panel(MyPanelComponent)`; stories and tests can override the saved config
+ * Use `export default Panel(MyPanelComponent)`; tests can override the saved config
  * with `<MyPanel config={…} />`.
  */
 export default function Panel<

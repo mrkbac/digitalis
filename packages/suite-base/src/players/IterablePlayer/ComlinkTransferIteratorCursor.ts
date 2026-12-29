@@ -25,7 +25,7 @@ class ComlinkTransferIteratorCursor<MessageType = Uint8Array> {
     this.#cursor = cursor;
   }
 
-  public async nextBatch(durationMs: number): Promise<PackedBatch<MessageType> | undefined> {
+  public async nextBatch(durationMs?: number): Promise<PackedBatch<MessageType> | undefined> {
     return transferPacked(await this.#cursor.nextBatch(durationMs));
   }
 

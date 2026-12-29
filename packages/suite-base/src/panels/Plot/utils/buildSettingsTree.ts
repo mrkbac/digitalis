@@ -14,14 +14,18 @@ import type { MakeRootSeriesNode, MakeSeriesNode } from "@digitalis/suite-base/p
 import {
   getPlotMode,
   getTimeWindow,
+  isOnSecondaryAxis,
   isReferenceLinePlotPathType,
   PlotConfig,
+  PlotLineStyle,
+  PlotYAxis,
   PlotPath,
   plotPathDisplayName,
   yBound,
 } from "@digitalis/suite-base/panels/Plot/utils/config";
 import { PLOTABLE_ROS_TYPES, ROS2_TIME_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import type {
+  DocumentedField,
   DocumentedFields,
   DocumentedNode,
   DocumentedNodes,
@@ -32,6 +36,7 @@ const makeSeriesNode = ({
   canDelete,
   canReorder,
   index,
+  axis,
   path,
   supportsStreamModifiers,
   t,
@@ -90,14 +95,42 @@ const makeSeriesNode = ({
         placeholder: "auto",
       },
       ...(isReferenceLine
-        ? referenceLineFields(path, t, shadeSeriesOptions)
-        : seriesFields(path, t, xAxisVal)),
+        ? referenceLineFields(path, axis, t, shadeSeriesOptions)
+        : seriesFields(path, axis, t, xAxisVal)),
     },
   };
 };
 
+function lineStyleField(value: PlotLineStyle, t: MakeSeriesNode["t"]): DocumentedField {
+  return {
+    input: "select",
+    label: t("lineStyle"),
+    help: t("lineStyleHelp"),
+    options: [
+      { label: t("solid"), value: "solid" },
+      { label: t("dashed"), value: "dashed" },
+      { label: t("dotted"), value: "dotted" },
+    ],
+    value,
+  };
+}
+
+/** Its values are the axes, not their ids: see setSeriesAxis */
+function yAxisField(axis: PlotYAxis, t: MakeSeriesNode["t"]): DocumentedField {
+  return {
+    input: "select",
+    label: t("yAxis"),
+    help: t("seriesAxisHelp"),
+    options: [
+      { label: t("primary"), value: "primary" },
+      { label: t("secondary"), value: "secondary" },
+    ],
+    value: axis,
+  };
+}
+
 /** Settings of a series drawn as a line */
-function lineFields(path: PlotPath, t: MakeSeriesNode["t"]): DocumentedFields {
+function lineFields(path: PlotPath, axis: PlotYAxis, t: MakeSeriesNode["t"]): DocumentedFields {
   return {
     showLine: {
       input: "boolean",
@@ -105,7 +138,8 @@ function lineFields(path: PlotPath, t: MakeSeriesNode["t"]): DocumentedFields {
       help: t("showLineHelp"),
       value: path.showLine ?? true,
     },
-    interpolation: {
+    lineStyle: lineStyleField(path.lineStyle ?? "solid", t),
+    lineInterpolation: {
       input: "select",
       label: t("interpolation"),
       help: t("interpolationHelp"),
@@ -113,24 +147,16 @@ function lineFields(path: PlotPath, t: MakeSeriesNode["t"]): DocumentedFields {
         { label: t("linear"), value: "linear" },
         { label: t("step"), value: "step" },
       ],
-      value: path.interpolation ?? "linear",
+      value: path.lineInterpolation ?? "linear",
     },
-    axis: {
-      input: "select",
-      label: t("yAxis"),
-      help: t("seriesAxisHelp"),
-      options: [
-        { label: t("primary"), value: "primary" },
-        { label: t("secondary"), value: "secondary" },
-      ],
-      value: path.axis ?? "primary",
-    },
+    yAxisId: yAxisField(axis, t),
   };
 }
 
 /** Settings of a series that are not shared with reference lines */
 function seriesFields(
   path: PlotPath,
+  axis: PlotYAxis,
   t: MakeSeriesNode["t"],
   xAxisVal: MakeSeriesNode["xAxisVal"],
 ): DocumentedFields {
@@ -149,13 +175,14 @@ function seriesFields(
         value: path.drawAs ?? "line",
       },
     }),
-    ...(!isShading && lineFields(path, t)),
+    ...(!isShading && lineFields(path, axis, t)),
     timestampMethod: {
       input: "select",
       label: t("timestamp"),
       help: t("timestampMethodHelp"),
       options: [
         { label: t("receiveTime"), value: "receiveTime" },
+        { label: t("publishTime"), value: "publishTime" },
         { label: t("headerStamp"), value: "headerStamp" },
         { label: t("customField"), value: "customField" },
       ],
@@ -199,13 +226,13 @@ function seriesFields(
       }),
     }),
     ...(xAxisVal === "custom" && {
-      xValue: {
+      xValuePath: {
         input: "messagepath",
         label: t("xValue"),
         help: t("xValueHelp"),
         supportsMathModifiers: true,
         validTypes: PLOTABLE_ROS_TYPES,
-        value: path.xValue ?? "",
+        value: path.xValuePath ?? "",
         error: xValueError(path, t),
       },
     }),
@@ -219,6 +246,7 @@ function seriesFields(
  */
 function referenceLineFields(
   path: PlotPath,
+  axis: PlotYAxis,
   t: MakeSeriesNode["t"],
   shadeSeriesOptions: MakeSeriesNode["shadeSeriesOptions"],
 ): DocumentedFields {
@@ -237,23 +265,9 @@ function referenceLineFields(
       value: path.referenceLineAxis ?? "y",
     },
     ...(horizontal && {
-      axis: {
-        input: "select",
-        label: t("yAxis"),
-        help: t("seriesAxisHelp"),
-        options: [
-          { label: t("primary"), value: "primary" },
-          { label: t("secondary"), value: "secondary" },
-        ],
-        value: path.axis ?? "primary",
-      },
+      yAxisId: yAxisField(axis, t),
     }),
-    referenceLineDashed: {
-      input: "boolean",
-      label: t("dashed"),
-      help: t("dashedHelp"),
-      value: path.referenceLineDashed ?? true,
-    },
+    lineStyle: lineStyleField(path.lineStyle ?? "dashed", t),
     ...(horizontal &&
       shadeSeriesOptions && {
         referenceLineShade: {
@@ -318,11 +332,11 @@ function timestampPathError(path: PlotPath, t: MakeSeriesNode["t"]): string | un
 
 /** A series' own x path is read from the same messages as its y path, so it must share the topic. */
 function xValueError(path: PlotPath, t: MakeSeriesNode["t"]): string | undefined {
-  const xValue = path.xValue?.trim();
-  if (!xValue) {
+  const xValuePath = path.xValuePath?.trim();
+  if (!xValuePath) {
     return undefined;
   }
-  const xTopic = parseMessagePath(xValue)?.topicName;
+  const xTopic = parseMessagePath(xValuePath)?.topicName;
   const yTopic = parseMessagePath(path.value)?.topicName;
   return xTopic != undefined && yTopic != undefined && xTopic !== yTopic
     ? t("xValueTopicError")
@@ -331,6 +345,7 @@ function xValueError(path: PlotPath, t: MakeSeriesNode["t"]): string | undefined
 
 const makeRootSeriesNode = ({
   paths,
+  secondaryAxes,
   supportsStreamModifiers,
   t,
   xAxisVal,
@@ -347,6 +362,7 @@ const makeRootSeriesNode = ({
               canReorder: false,
               path: DEFAULT_PLOT_PATH,
               index: 0,
+              axis: "primary",
               supportsStreamModifiers,
               t,
               xAxisVal,
@@ -360,6 +376,7 @@ const makeRootSeriesNode = ({
             canDelete: true,
             canReorder: true,
             index,
+            axis: isOnSecondaryAxis({ secondaryAxes }, path) ? "secondary" : "primary",
             path,
             supportsStreamModifiers,
             t,
@@ -407,10 +424,11 @@ export function buildSettingsTree(config: PlotConfig, t: TFunction<"plot">): Doc
   const maxYError =
     minY != undefined && maxY != undefined && minY >= maxY ? t("maxYError") : undefined;
 
+  const secondaryAxis = config.secondaryAxes?.[0];
   const maxY2Error =
-    config.minY2Value != undefined &&
-    config.maxY2Value != undefined &&
-    config.minY2Value >= config.maxY2Value
+    secondaryAxis?.min != undefined &&
+    secondaryAxis.max != undefined &&
+    secondaryAxis.min >= secondaryAxis.max
       ? t("maxYError")
       : undefined;
 
@@ -498,11 +516,11 @@ export function buildSettingsTree(config: PlotConfig, t: TFunction<"plot">): Doc
           value: maxY,
           placeholder: "auto",
         },
-        showYAxisGrid: {
+        showYAxisGridLines: {
           label: t("showGridLines"),
           help: t("showGridLinesHelp"),
           input: "boolean",
-          value: config.showYAxisGrid ?? true,
+          value: config.showYAxisGridLines ?? true,
         },
         yAxisLogScale: {
           label: t("logScale"),
@@ -512,48 +530,49 @@ export function buildSettingsTree(config: PlotConfig, t: TFunction<"plot">): Doc
         },
       },
     },
-    y2Axis: {
+    // Edits go to `secondaryAxes`, see handleUpdateAction
+    secondaryAxis: {
       label: t("secondaryYAxis"),
       defaultExpansionState: "collapsed",
       fields: {
-        y2AxisLabel: {
+        label: {
           label: t("axisLabel"),
           help: t("axisLabelHelp"),
           input: "string",
-          value: config.y2AxisLabel,
+          value: secondaryAxis?.label,
         },
-        showY2AxisLabels: {
+        showTickLabels: {
           label: t("showLabels"),
           help: t("showLabelsHelp"),
           input: "boolean",
-          value: config.showY2AxisLabels ?? true,
+          value: secondaryAxis?.showTickLabels ?? true,
         },
-        minY2Value: {
+        min: {
           label: t("min"),
           help: t("minHelp"),
           input: "number",
-          value: config.minY2Value,
+          value: secondaryAxis?.min,
           placeholder: "auto",
         },
-        maxY2Value: {
+        max: {
           label: t("max"),
           help: t("maxHelp"),
           input: "number",
           error: maxY2Error,
-          value: config.maxY2Value,
+          value: secondaryAxis?.max,
           placeholder: "auto",
         },
-        showY2AxisGrid: {
+        showGridLines: {
           label: t("showGridLines"),
           help: t("showGridLinesHelp"),
           input: "boolean",
-          value: config.showY2AxisGrid ?? false,
+          value: secondaryAxis?.showGridLines ?? false,
         },
-        y2AxisLogScale: {
+        logScale: {
           label: t("logScale"),
           help: t("logScaleHelp"),
           input: "boolean",
-          value: config.y2AxisLogScale ?? false,
+          value: secondaryAxis?.logScale ?? false,
         },
       },
     },
@@ -608,6 +627,7 @@ export function buildSettingsTree(config: PlotConfig, t: TFunction<"plot">): Doc
     },
     paths: makeRootSeriesNode({
       paths: config.paths,
+      secondaryAxes: config.secondaryAxes,
       supportsStreamModifiers: config.xAxisVal === "timestamp",
       t,
       xAxisVal: config.xAxisVal,
@@ -691,14 +711,14 @@ function xRangeFields(
     return {
       ...minMax,
       ...(isPathXAxis && {
-        axisScales: {
+        axisScalesMode: {
           label: t("axisScales"),
           help: t("axisScalesHelp"),
           input: "select",
-          value: config.axisScales ?? "independent",
+          value: config.axisScalesMode ?? "independent",
           options: [
             { label: t("independent"), value: "independent" },
-            { label: t("equalScales"), value: "equal" },
+            { label: t("equalScales"), value: "lockedScales" },
           ],
         },
       }),
@@ -707,18 +727,18 @@ function xRangeFields(
 
   const timeWindow = getTimeWindow(config);
   return {
-    timestampFormat: {
+    xAxisDisplayMethod: {
       label: t("timestampFormat"),
       help: t("timestampFormatHelp"),
       input: "select",
-      value: config.timestampFormat ?? "relative",
+      value: config.xAxisDisplayMethod ?? "relative",
       options: [
         { label: t("relative"), value: "relative" },
         { label: t("absolute"), value: "absolute" },
         { label: t("relativeToNow"), value: "relativeToNow" },
       ],
     },
-    timeWindow: {
+    timeWindowMode: {
       label: t("timeWindow"),
       help: t("timeWindowHelp"),
       input: "select",
@@ -738,11 +758,11 @@ function xRangeFields(
         placeholder: String(DEFAULT_SLIDING_WINDOW_SECONDS),
         value: config.followingViewWidth,
       },
-      playheadPosition: {
+      playbackBarPosition: {
         label: t("playheadPosition"),
         help: t("playheadPositionHelp"),
         input: "select",
-        value: config.playheadPosition ?? "right",
+        value: config.playbackBarPosition ?? "right",
         options: [
           { label: t("rightEdge"), value: "right" },
           { label: t("center"), value: "center" },

@@ -47,7 +47,7 @@ const docs: PanelDocs = {
       intro: "A step line shows the order of states and how long each lasted.",
       steps: ["Set **Display** to **Step**."],
       demo: {
-        paths: [series(DEMO_MODE, { display: "step" })],
+        paths: [series(DEMO_MODE, { displayMode: "step" })],
       } satisfies Partial<StateTransitionConfig>,
     },
     {

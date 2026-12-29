@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { MessageDefinition } from "@foxglove/message-definition";
-import { ROS2_TO_DEFINITIONS, Rosbag2 } from "@foxglove/rosbag2";
+import { ROS2_TO_DEFINITIONS, type TopicDefinition } from "@foxglove/rosbag2";
 import { stringify } from "@foxglove/rosmsg";
 import { Time, add as addTime, compare, toNanoSec } from "@foxglove/rostime";
 
@@ -26,6 +26,7 @@ import {
 } from "../IIterableSource";
 import { RemoteFile } from "./RemoteFile";
 import { SqliteRosDb3 } from "./SqliteRosDb3";
+import { mergeSequentialIterators } from "../shared/utils/mergeSequentialIterators";
 
 /** Rows of any topic a backfill page scans: bounds the synchronous SQLite work between yields */
 const BACKFILL_PAGE_ROWS = 4096;
@@ -55,13 +56,15 @@ type BagFile = {
   isRemote: boolean;
   topics: ReadonlySet<string>;
   lastMessages: Map<string, LastMessage>;
+  /** Undefined for a file without messages: the last one of a split recording can be empty */
+  start: Time | undefined;
+  end: Time | undefined;
 };
 
 export class RosDb3IterableSource implements ISerializedIterableSource {
   #files: (File | RemoteFile)[];
-  #bag?: Rosbag2;
-  /** Each file with its message count per topic */
-  #dbs: BagFile[] = [];
+  /** The opened files; undefined until initialized and after terminate() */
+  #dbs?: BagFile[];
   #start: Time = { sec: 0, nsec: 0 };
   #end: Time = { sec: 0, nsec: 0 };
   #textEncoder = new TextEncoder();
@@ -74,12 +77,15 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
 
   public async initialize(): Promise<Initialization> {
     const dbs = this.#files.map((file) => new SqliteRosDb3(file));
-    const bag = new Rosbag2(dbs);
     try {
-      await bag.open();
-      return await this.#initializeBag(bag, dbs);
+      for (const db of dbs) {
+        await db.open();
+      }
+      return await this.#initializeFiles(dbs);
     } catch (error) {
-      await bag.close();
+      for (const db of dbs) {
+        await db.close();
+      }
       throw this.#causeOf(error);
     }
   }
@@ -93,9 +99,11 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
     return files.find((file) => file.error)?.error ?? error;
   }
 
-  async #initializeBag(bag: Rosbag2, dbs: SqliteRosDb3[]): Promise<Initialization> {
-    const [start, end] = await bag.timeRange();
-    const topicDefs = await bag.readTopics();
+  async #initializeFiles(dbs: SqliteRosDb3[]): Promise<Initialization> {
+    let start: Time | undefined;
+    let end: Time | undefined;
+    // From all files: one written later can have topics that the first one doesn't know yet
+    const topicDefs = new Map<string, TopicDefinition>();
     // Per file, so a backfill skips files without the topics it looks for
     const messageCounts = new Map<string, number>();
     const databases: BagFile[] = [];
@@ -110,27 +118,31 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
       const counts = metadataCounts ?? scannedCounts ?? new Map<string, number>();
       isCounted &&= metadataCounts != undefined || scannedCounts != undefined;
       // Embedded metadata can be stale. Only scanning the messages table proves a topic is empty.
-      const names = scannedCounts
-        ? scannedCounts.keys()
-        : (await db.readTopics()).map((topic) => topic.name);
+      const fileTopics = await db.readTopics();
+      const names = scannedCounts ? scannedCounts.keys() : fileTopics.map((topic) => topic.name);
+      const [fileStart, fileEnd] = (await db.timeRange()) ?? [];
       databases.push({
         db,
         isRemote: this.#files[i] instanceof RemoteFile,
         topics: new Set(names),
         lastMessages: new Map(),
+        start: fileStart,
+        end: fileEnd,
       });
+      for (const topic of fileTopics) {
+        if (!topicDefs.has(topic.name)) {
+          topicDefs.set(topic.name, topic);
+        }
+      }
+      if (fileStart && fileEnd) {
+        start = start && compare(start, fileStart) <= 0 ? start : fileStart;
+        end = end && compare(end, fileEnd) >= 0 ? end : fileEnd;
+      }
       for (const [topic, count] of counts) {
         messageCounts.set(topic, (messageCounts.get(topic) ?? 0) + count);
       }
     }
-    let hasAnyMessages = false;
-    for (const count of messageCounts.values()) {
-      if (count > 0) {
-        hasAnyMessages = true;
-        break;
-      }
-    }
-    if (isCounted && !hasAnyMessages) {
+    if (!start || !end) {
       throw new Error("Bag contains no messages");
     }
 
@@ -140,7 +152,7 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
     // ROS 2 .db3 files do not contain message definitions, so we can only support well-known ROS types.
     const datatypes: RosDatatypes = new Map([...ROS2_TO_DEFINITIONS, ...basicDatatypes]);
 
-    for (const topicDef of topicDefs) {
+    for (const topicDef of topicDefs.values()) {
       const numMessages = messageCounts.get(topicDef.name);
 
       const topic: TopicWithDecodingInfo = {
@@ -192,7 +204,6 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
       }
     }
 
-    this.#bag = bag;
     this.#dbs = databases;
     this.#start = start;
     this.#end = end;
@@ -212,53 +223,62 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
   public async *messageIterator(
     opt: MessageIteratorArgs,
   ): AsyncIterableIterator<Readonly<IteratorResult<Uint8Array>>> {
-    if (this.#bag == undefined) {
+    if (this.#dbs == undefined) {
       throw new Error(`Rosbag2DataProvider is not initialized`);
     }
-
-    const topics = opt.topics;
-    if (topics.size === 0) {
+    if (opt.topics.size === 0) {
       return;
     }
+    // In time order over all files, whatever order they were selected in
+    yield* mergeSequentialIterators<IteratorResult<Uint8Array>>(
+      this.#dbs.map((file) => ({
+        getStart: () => file.start,
+        getEnd: () => file.end,
+        messageIterator: () => this.#readFile(file.db, opt),
+      })),
+      opt,
+    );
+  }
 
+  async *#readFile(
+    db: SqliteRosDb3,
+    opt: MessageIteratorArgs,
+  ): AsyncIterableIterator<Readonly<IteratorResult<Uint8Array>>> {
     const start = opt.start ?? this.#start;
     const end = opt.end ?? this.#end;
 
     // Add 1 nsec to the end time because rosbag2 treats the time range as non-inclusive
     // of the exact end time.
     const inclusiveEndTime = addTime(end, { sec: 0, nsec: 1 });
-    const topicNames = Array.from(topics.keys());
-    for (const { db } of this.#dbs) {
-      // Iterate the files in selection order, like Rosbag2, with iterator cleanup on early return.
-      const messages = db.readMessages({
-        startTime: start,
-        endTime: inclusiveEndTime,
-        topics: topicNames,
-      });
-      try {
-        for await (const msg of messages) {
-          yield {
-            type: "message-event",
-            msgEvent: {
-              topic: msg.topic.name,
-              receiveTime: msg.timestamp,
-              message: msg.data,
-              sizeInBytes: msg.data.byteLength,
-              schemaName: msg.topic.type,
-            },
-          };
-        }
-      } catch (error) {
-        throw this.#causeOf(error);
+    const messages = db.readMessages({
+      startTime: start,
+      endTime: inclusiveEndTime,
+      topics: Array.from(opt.topics.keys()),
+    });
+    try {
+      for await (const msg of messages) {
+        yield {
+          type: "message-event",
+          msgEvent: {
+            topic: msg.topic.name,
+            receiveTime: msg.timestamp,
+            message: msg.data,
+            sizeInBytes: msg.data.byteLength,
+            schemaName: msg.topic.type,
+          },
+        };
       }
+    } catch (error) {
+      throw this.#causeOf(error);
     }
   }
 
   public async terminate(): Promise<void> {
-    const bag = this.#bag;
-    this.#bag = undefined;
-    this.#dbs = [];
-    await bag?.close();
+    const dbs = this.#dbs ?? [];
+    this.#dbs = undefined;
+    for (const { db } of dbs) {
+      await db.close();
+    }
   }
 
   public async getBackfillMessages({
@@ -266,7 +286,7 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
     time,
     abortSignal,
   }: GetBackfillMessagesArgs): Promise<MessageEvent<Uint8Array>[]> {
-    if (this.#bag == undefined) {
+    if (this.#dbs == undefined) {
       throw new Error(`Rosbag2DataProvider is not initialized`);
     }
     // .db3 files only index time: read back from `time` in pages of rows until every topic has a

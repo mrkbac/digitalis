@@ -10,7 +10,7 @@ import {
   useTrimStore,
 } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 
 import Scrubber from "./Scrubber";
 

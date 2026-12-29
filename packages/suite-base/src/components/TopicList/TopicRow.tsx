@@ -32,6 +32,7 @@ import {
 import classes from "./TopicRow.module.css";
 import { TopicStatsChip } from "./TopicStatsChip";
 import { TOPIC_LIST_SHORTCUTS } from "./shortcuts";
+import type { TopicFile } from "./topicFiles";
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";
 
 const selectSubscriptions = (ctx: MessagePipelineContext) => ctx.subscriptions;
@@ -45,6 +46,8 @@ export function TopicRow({
   onDoubleClick,
   onContextMenu,
   onOpenInPanelClick,
+  files,
+  onFilesClick,
 }: {
   topicResult: FzfResultItem<Topic>;
   /** Shown instead of the full topic name; must be a suffix of it (tree mode). */
@@ -56,6 +59,9 @@ export function TopicRow({
   onContextMenu: React.MouseEventHandler<HTMLDivElement>;
   /** Shows the "Open in" menu below the clicked button. */
   onOpenInPanelClick?: React.MouseEventHandler<HTMLButtonElement>;
+  /** The opened files that have this topic, when several do */
+  files?: readonly TopicFile[];
+  onFilesClick?: React.MouseEventHandler<HTMLButtonElement>;
 }): React.JSX.Element {
   const { t } = useTranslation("topicList");
 
@@ -93,6 +99,8 @@ export function TopicRow({
     () => isNavigationDisabled || !canNavigateNext,
     [isNavigationDisabled, canNavigateNext],
   );
+
+  const shownFiles = files?.filter((file) => file.isShown).length ?? 0;
 
   const item: DraggedMessagePath = useMemo(
     () => ({
@@ -144,7 +152,7 @@ export function TopicRow({
         <Badge color="primary" className={classes.countBadge} badgeContent={draggedItemCount} />
       )}
       {/* Extra Stack wrapper to enable growing without the  */}
-      <Stack flex="auto" alignItems="flex-start" overflow="hidden">
+      <Stack flex="auto" alignItems="flex-start" overflow="clip">
         <Typography variant="body2" noWrap className={classes.textContent}>
           <TopicName
             name={label ?? topic.name}
@@ -157,20 +165,36 @@ export function TopicRow({
             </Typography>
           )}
         </Typography>
-        {topic.schemaName != undefined && (
-          <Typography
-            variant="caption"
-            noWrap
-            className={classes.textContent}
-            color="textSecondary"
-          >
-            <HighlightChars
-              str={topic.schemaName}
-              indices={topicResult.positions}
-              offset={topic.name.length + 1}
-            />
-          </Typography>
-        )}
+        <div className={classes.details}>
+          {topic.schemaName != undefined && (
+            <Typography
+              variant="caption"
+              noWrap
+              className={classes.textContent}
+              color="textSecondary"
+            >
+              <HighlightChars
+                str={topic.schemaName}
+                indices={topicResult.positions}
+                offset={topic.name.length + 1}
+              />
+            </Typography>
+          )}
+          {files && (
+            <button
+              type="button"
+              className={cx(classes.files, shownFiles < files.length && classes.someFiles)}
+              aria-haspopup="dialog"
+              onClick={onFilesClick}
+              onMouseDown={handleButtonMouseDown}
+              onDoubleClick={handleButtonMouseDown}
+            >
+              {shownFiles < files.length
+                ? t("fileCountShown", { shown: shownFiles, count: files.length })
+                : t("fileCount", { count: files.length })}
+            </button>
+          )}
+        </div>
       </Stack>
       <Stack direction="column" alignItems="flex-end" gap={0.5}>
         <TopicStatsChip selected={selected} topicName={topic.name} />

@@ -227,7 +227,6 @@ const defaultRendererProps = {
   config: defaultRendererConfig,
   interfaceMode: "3d" as const,
   fetchAsset,
-  testOptions: {},
   customCameraModels: new Map(),
 };
 describe("3D Renderer", () => {
@@ -383,7 +382,7 @@ describe("3D Renderer", () => {
       renderer.animationFrame();
       const { cameraState, scene } = renderer.config;
       expect(cameraState.distance).toBeCloseTo((Math.sqrt(0.75) * 1.1) / Math.sin(Math.PI / 8));
-      expect(scene.transforms?.axisScale).toBeCloseTo(Math.sqrt(cameraState.distance / 20), 1);
+      expect(scene.transforms?.axisSize).toBeCloseTo(Math.sqrt(cameraState.distance / 20), 1);
       expect(configChange).toHaveBeenLastCalledWith(renderer, { isAutomatic: true });
 
       now += 5000;
@@ -438,12 +437,12 @@ describe("3D Renderer", () => {
     it("keeps an axis scale set before the first data", async () => {
       const renderer = await create();
       renderer.updateConfig((draft) => {
-        draft.scene.transforms = { axisScale: 2 };
+        draft.scene.transforms = { axisSize: 2 };
       });
       show(renderer, "arm", 1);
       renderer.animationFrame();
       expect(renderer.config.cameraState.distance).toBeLessThan(20);
-      expect(renderer.config.scene.transforms?.axisScale).toBe(2);
+      expect(renderer.config.scene.transforms?.axisSize).toBe(2);
       renderer.dispose();
     });
   });
@@ -1621,11 +1620,8 @@ describe("3D Renderer", () => {
 
   it("does not queue animation frame when debugPicking is enabled", () => {
     // Given: A renderer with debugPicking enabled
-    const renderer = new Renderer({
-      ...defaultRendererProps,
-      canvas,
-      testOptions: { debugPicking: true },
-    });
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    renderer.debugPicking = true;
     const renderable = placeRenderable(renderer, "test-name");
     const selection = { renderable, instanceIndex: 0 };
     const animationFrameSpy = vi.spyOn(renderer, "animationFrame");

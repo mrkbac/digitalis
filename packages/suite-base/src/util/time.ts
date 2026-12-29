@@ -21,7 +21,7 @@ import { Header, StampedMessage } from "@digitalis/suite-base/types/Messages";
 
 type MarkerArray = Readonly<{ markers: readonly { header: Header }[] }>;
 
-export type TimestampMethod = "receiveTime" | "headerStamp";
+export type TimestampMethod = "receiveTime" | "publishTime" | "headerStamp";
 
 export function formatTimeRaw(stamp: Time): string {
   if (stamp.sec < 0 || stamp.nsec < 0) {
@@ -56,6 +56,11 @@ export function stampToTime(stamp: unknown): Time | undefined {
     return stamp as Time;
   }
   return typeof nanosec === "number" ? { sec, nsec: nanosec } : undefined;
+}
+
+/** When a message was published; data sources that don't record it only have the receive time. */
+export function getPublishTime(event: Readonly<{ receiveTime: Time; publishTime?: Time }>): Time {
+  return event.publishTime ?? event.receiveTime;
 }
 
 export function getTimestampForMessage(message: unknown): Time | undefined {

@@ -30,7 +30,7 @@ describe("imageProjectionSettingsNode render modes", () => {
   });
 
   it("offers the fixed frame and the given frames for plane projection", () => {
-    const node = imageProjectionSettingsNode(topic, { renderMode: "plane" }, [], {
+    const node = imageProjectionSettingsNode(topic, { renderMode: "planeProjection" }, [], {
       frameOptions: [{ label: "map", value: "map" }],
     });
     const frameField = node.fields!.projectionFrameId!;
@@ -44,19 +44,19 @@ describe("imageProjectionSettingsNode render modes", () => {
   });
 
   it("shows depth fields and color modes without an RGB topic", () => {
-    const node = imageProjectionSettingsNode(topic, { renderMode: "depth" }, [], {
+    const node = imageProjectionSettingsNode(topic, { renderMode: "pointCloud" }, [], {
       rgbTopicOptions: [{ label: "/camera/color", value: "/camera/color" }],
     });
     const fields = node.fields!;
     expect(Object.keys(fields)).toEqual(
-      expect.arrayContaining(["depthDistanceType", "pointSize", "depthScale", "rgbTopic"]),
+      expect.arrayContaining(["distanceType", "pointSize", "customDepthScale", "siblingRgbTopic"]),
     );
-    expect(fields.depthDistanceType!.value).toBe("z");
+    expect(fields.distanceType!.value).toBe("zAxis");
     expect(fields.colorMode!.value).toBe("colormap");
     const colorModes = fields.colorMode!.input === "select" ? fields.colorMode!.options : [];
     expect(colorModes.map((o) => o.value).sort()).toEqual(["colormap", "flat", "gradient"]);
     expect(fields.minValue).toBeDefined();
-    const rgbField = fields.rgbTopic!;
+    const rgbField = fields.siblingRgbTopic!;
     expect(rgbField.input === "select" && rgbField.options.map((o) => o.value)).toEqual([
       undefined,
       "/camera/color",
@@ -64,7 +64,7 @@ describe("imageProjectionSettingsNode render modes", () => {
   });
 
   it("hides the color fields when an RGB topic colors the points", () => {
-    const keys = fieldKeys({ renderMode: "depth", rgbTopic: "/camera/color" });
+    const keys = fieldKeys({ renderMode: "pointCloud", siblingRgbTopic: "/camera/color" });
     expect(keys).not.toContain("colorMode");
     expect(keys).not.toContain("flatColor");
   });

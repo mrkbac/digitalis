@@ -66,11 +66,13 @@ export function Autocomplete(
   const {
     className,
     value = stateValue,
+    correction,
     disabled,
     filterText = value ?? "",
     items,
     onChange: onChangeCallback,
     onSelect: onSelectCallback,
+    onSelectCorrection,
     placeholder,
     readOnly,
     renderItem,
@@ -90,11 +92,30 @@ export function Autocomplete(
     });
   }, [items]);
 
-  const autocompleteItems = useMemo(() => {
+  const matches = useMemo(() => {
     return filterText ? fzf.find(filterText) : fzfUnfiltered;
   }, [filterText, fzf, fzfUnfiltered]);
 
-  const hasError = props.hasError ?? (autocompleteItems.length === 0 && value?.length !== 0);
+  const correctedValue = correction?.value;
+  const correctedItem = correction?.item;
+  const isCertain = correction?.isCertain === true;
+  const correctionOption = useMemo(
+    () =>
+      correctedValue == undefined ||
+      (!isCertain && matches.some(({ item }) => item === correctedItem))
+        ? undefined
+        : itemToFzfResult(correctedValue),
+    [correctedValue, correctedItem, isCertain, matches],
+  );
+  const autocompleteItems = useMemo(
+    () =>
+      correctionOption
+        ? [correctionOption, ...matches.filter(({ item }) => item !== correctedItem)]
+        : matches,
+    [correctionOption, correctedItem, matches],
+  );
+
+  const hasError = props.hasError ?? (matches.length === 0 && value?.length !== 0);
 
   const setSelectionRange = useCallback((selectionStart: number, selectionEnd: number): void => {
     inputRef.current?.focus();
@@ -135,16 +156,22 @@ export function Autocomplete(
     (_event: SyntheticEvent, selectedValue: null | string | FzfResultItem): void => {
       if (selectedValue != undefined && typeof selectedValue !== "string") {
         setValue(undefined);
-        onSelectCallback(selectedValue.item, { setSelectionRange, focus, blur });
+        const autocomplete = { setSelectionRange, focus, blur };
+        if (selectedValue === correctionOption) {
+          onSelectCorrection?.(autocomplete);
+        } else {
+          onSelectCallback(selectedValue.item, autocomplete);
+        }
       }
     },
-    [onSelectCallback, blur, focus, setSelectionRange],
+    [onSelectCallback, onSelectCorrection, correctionOption, blur, focus, setSelectionRange],
   );
 
   return (
     <UiAutocomplete
       className={cx(className, classes.root)}
       getOptionLabel={getOptionLabel}
+      autoHighlight={isCertain}
       disableCloseOnSelect
       disabled={disabled}
       freeSolo
@@ -173,7 +200,9 @@ export function Autocomplete(
             }),
             htmlInput: {
               ...params.slotProps.htmlInput,
+              onBeforeInput: props.onBeforeInput,
               "aria-invalid": hasError,
+              "aria-description": hasError ? props.errorText : props.warningText,
               ...(renderValue && { renderValue }),
             },
           }}
@@ -202,6 +231,7 @@ export function Autocomplete(
           option,
           state,
           renderItem,
+          option === correctionOption ? correction?.label : undefined,
         ] satisfies ListboxAdapterChild as React.ReactNode;
       }}
       size="small"

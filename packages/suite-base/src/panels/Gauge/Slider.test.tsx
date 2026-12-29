@@ -10,7 +10,7 @@ import { DEFAULT_CONFIG } from "./constants";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-const config = { ...DEFAULT_CONFIG, displayMode: "slider" as const, minValue: 10, maxValue: 20 };
+const config = { ...DEFAULT_CONFIG, style: "bar" as const, minValue: 10, maxValue: 20 };
 const label = () => screen.getByRole("img").getAttribute("aria-label");
 
 describe("Slider", () => {
