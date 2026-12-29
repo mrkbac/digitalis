@@ -40,8 +40,11 @@ class App {
   /** By address, the server that passes it on to the user's computer */
   #forwards = new Map();
 
-  constructor(context) {
+  #login;
+
+  constructor(context, login) {
     this.#context = context;
+    this.#login = login;
   }
 
   /** The app's address with the source open, reachable from the user's computer. */
@@ -105,6 +108,9 @@ class App {
       return;
     }
     panel.webview.options = { enableScripts: true };
+    panel.webview.onDidReceiveMessage(async ({ id, method, argument }) => {
+      await panel.webview.postMessage({ id, ...(await this.#login.answer(method, argument)) });
+    });
     panel.webview.html = tabHtml(opened.url, source);
   }
 
@@ -186,13 +192,19 @@ function tabHtml(url, source) {
     <iframe src="${src}" allow="autoplay; clipboard-read; clipboard-write; fullscreen"></iframe>
     <script nonce="${nonce}">
       // VS Code opens the tab with it again after a restart
-      acquireVsCodeApi().setState(${toScript(source)});
-      // VS Code takes the shortcuts it sees in this page, and the app sends those it doesn't use (keys.js)
+      const vscode = acquireVsCodeApi();
+      vscode.setState(${toScript(source)});
       const app = document.querySelector("iframe").contentWindow;
-      window.addEventListener("message", ({ source, data }) => {
-        if (source === app && data?.unusedKey) {
+      window.addEventListener("message", ({ source, origin, data }) => {
+        if (source !== app) {
+          // The extension's answer to a loginRequest
+          app.postMessage({ loginAnswer: data }, ${toScript(origin)});
+        } else if (origin === ${toScript(origin)} && data?.unusedKey) {
+          // VS Code takes the shortcuts it sees in this page, and the app sends those it doesn't use (keys.js)
           const { type, init } = data.unusedKey;
           window.dispatchEvent(new KeyboardEvent(type, init));
+        } else if (origin === ${toScript(origin)} && data?.loginRequest) {
+          vscode.postMessage(data.loginRequest);
         }
       });
     </script>

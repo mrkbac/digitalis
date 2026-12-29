@@ -9,6 +9,7 @@ import Logger from "@digitalis/log";
 import { base64Url } from "@digitalis/suite-base/util/base64Url";
 
 import { Schemas } from "./client";
+import { type LoginHost, loginHost } from "./loginHost";
 
 const log = Logger.getLogger(__filename);
 
@@ -36,7 +37,12 @@ type Tokens = Endpoints & {
   idToken?: string;
 };
 
-type PendingLogin = Endpoints & { state: string; verifier: string; returnTo: string };
+type PendingLogin = Endpoints & {
+  state: string;
+  verifier: string;
+  returnTo: string;
+  redirectUri: string;
+};
 
 type TokenResponse = {
   access_token: string;
@@ -90,7 +96,23 @@ export async function startSilentLogin(
 
 /** Redirects to the identity provider. Comes back to the current page after login. */
 export async function startLogin(oidc: Schemas["OidcConfiguration"]): Promise<void> {
-  window.location.assign(await authorizationUrl(oidc));
+  const host = loginHost();
+  if (!host) {
+    window.location.assign(await authorizationUrl(oidc));
+    return;
+  }
+  const url = await authorizationUrl(oidc, { redirect_uri: await host.redirectUri() });
+  const pending = readJson<PendingLogin>(sessionStorage, PENDING_KEY);
+  sessionStorage.removeItem(PENDING_KEY);
+  const answer = await host.openLogin(url);
+  const params = new URL(answer ?? url).searchParams;
+  if (
+    answer != undefined &&
+    pending?.state === params.get("state") &&
+    (await finishLogin(pending, params))
+  ) {
+    window.location.reload();
+  }
 }
 
 /** Remembers a new login for `completeLoginRedirect` and returns the URL that starts it. */
@@ -110,6 +132,7 @@ async function authorizationUrl(
     state,
     verifier,
     returnTo: window.location.href,
+    redirectUri: extraParams.redirect_uri ?? redirectUri(),
   };
   sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending) ?? "");
 
@@ -117,7 +140,7 @@ async function authorizationUrl(
   url.search = new URLSearchParams({
     response_type: "code",
     client_id: oidc.clientId,
-    redirect_uri: redirectUri(),
+    redirect_uri: pending.redirectUri,
     scope: oidc.scopes.join(" "),
     state,
     code_challenge: await sha256Base64Url(verifier),
@@ -141,34 +164,39 @@ export async function completeLoginRedirect(): Promise<void> {
   }
   sessionStorage.removeItem(PENDING_KEY);
   window.history.replaceState(window.history.state, "", pending.returnTo);
+  await finishLogin(pending, params);
+}
 
+/** Exchanges the code in the identity provider's answer for tokens. False if there is none. */
+async function finishLogin(pending: PendingLogin, params: URLSearchParams): Promise<boolean> {
   const code = params.get("code");
   if (code == undefined) {
-    if (params.get("error") === "login_required") {
-      // A silent login found no session: the user logs in with the button.
-      return;
+    // "login_required": a silent login found no session, so the user logs in with the button
+    if (params.get("error") !== "login_required") {
+      log.warn("Login was not completed:", params.get("error"), params.get("error_description"));
     }
-    log.warn("Login was not completed:", params.get("error"), params.get("error_description"));
-    return;
+    return false;
   }
   const iss = params.get("iss");
   if (iss != undefined && iss !== pending.issuer) {
     log.error("Login response came from an unexpected issuer:", iss);
-    return;
+    return false;
   }
   const response = await requestTokens(pending, {
     grant_type: "authorization_code",
     code,
-    redirect_uri: redirectUri(),
+    redirect_uri: pending.redirectUri,
     code_verifier: pending.verifier,
   });
-  saveTokens(pending, response, undefined);
+  await saveTokens(pending, response, undefined);
+  return true;
 }
 
 let refreshing: Promise<string | undefined> | undefined;
 
 /** The current access token, refreshed when needed; undefined when not logged in. */
 export async function getAccessToken(): Promise<string | undefined> {
+  await loadHostTokens();
   const token = storedToken();
   if (typeof token !== "object") {
     return token;
@@ -177,6 +205,19 @@ export async function getAccessToken(): Promise<string | undefined> {
     refreshing = undefined;
   });
   return await refreshing;
+}
+
+/** Another window may have logged in or out, or refreshed the tokens. */
+async function loadHostTokens(): Promise<void> {
+  const host = loginHost();
+  if (host) {
+    const tokens = await host.readTokens();
+    if (tokens == undefined) {
+      localStorage.removeItem(TOKENS_KEY);
+    } else {
+      localStorage.setItem(TOKENS_KEY, tokens);
+    }
+  }
 }
 
 type RefreshableTokens = Tokens & { refreshToken: string };
@@ -202,6 +243,7 @@ function storedToken(): string | undefined | RefreshableTokens {
 // tokens the previous one stored.
 async function refreshOncePerBrowser(): Promise<string | undefined> {
   const run = async () => {
+    await loadHostTokens();
     const token = storedToken();
     return typeof token === "object" ? await refresh(token, token.refreshToken) : token;
   };
@@ -214,6 +256,13 @@ async function refreshOncePerBrowser(): Promise<string | undefined> {
 export function logout(): void {
   const tokens = readJson<Tokens>(localStorage, TOKENS_KEY);
   localStorage.removeItem(TOKENS_KEY);
+  const host = loginHost();
+  if (host) {
+    void logoutWithHost(host, tokens).finally(() => {
+      window.location.reload();
+    });
+    return;
+  }
   // Stay logged out, instead of logging in again on the way back.
   sessionStorage.setItem(SILENT_LOGIN_KEY, String(Date.now()));
   if (tokens?.endSessionEndpoint == undefined) {
@@ -229,17 +278,34 @@ export function logout(): void {
   window.location.assign(url.toString());
 }
 
+/** Ends this login only: the browser stays logged in, because the user may use the website there. */
+async function logoutWithHost(host: LoginHost, tokens: Tokens | undefined): Promise<void> {
+  await host.writeTokens(undefined);
+  if (tokens?.endSessionEndpoint != undefined && tokens.idToken != undefined) {
+    const url = new URL(tokens.endSessionEndpoint);
+    url.searchParams.set("id_token_hint", tokens.idToken);
+    await fetch(url, { mode: "no-cors", credentials: "omit" });
+  }
+}
+
 async function refresh(tokens: Tokens, refreshToken: string): Promise<string | undefined> {
   try {
     const response = await requestTokens(tokens, {
       grant_type: "refresh_token",
       refresh_token: refreshToken,
     });
-    return saveTokens(tokens, response, refreshToken).accessToken;
+    return (await saveTokens(tokens, response, refreshToken)).accessToken;
   } catch (error) {
     if (error instanceof TokenRequestError && error.status >= 400 && error.status < 500) {
+      await loadHostTokens();
+      const current = readJson<Tokens>(localStorage, TOKENS_KEY);
+      if (current != undefined && current.refreshToken !== refreshToken) {
+        // Another window of the program refreshed them first
+        return current.accessToken;
+      }
       // The refresh token was revoked or expired: the user has to log in again.
       localStorage.removeItem(TOKENS_KEY);
+      await loginHost()?.writeTokens(undefined);
     } else {
       log.warn("Token refresh failed, keeping tokens for the next attempt", error);
     }
@@ -269,11 +335,11 @@ async function requestTokens(
   return (await response.json()) as TokenResponse;
 }
 
-function saveTokens(
+async function saveTokens(
   endpoints: Endpoints,
   response: TokenResponse,
   previousRefreshToken: string | undefined,
-): Tokens {
+): Promise<Tokens> {
   const previous = readJson<Tokens>(localStorage, TOKENS_KEY);
   const tokens: Tokens = {
     issuer: endpoints.issuer,
@@ -285,7 +351,9 @@ function saveTokens(
     refreshToken: response.refresh_token ?? previousRefreshToken,
     idToken: response.id_token ?? previous?.idToken,
   };
-  localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens) ?? "");
+  const text = JSON.stringify(tokens) ?? "";
+  localStorage.setItem(TOKENS_KEY, text);
+  await loginHost()?.writeTokens(text);
   return tokens;
 }
 

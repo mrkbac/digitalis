@@ -4,4 +4,5 @@ messages.ts
 *.test.*
 .gitignore
 keys.js
+loginHost.js
 DEVELOPMENT.md

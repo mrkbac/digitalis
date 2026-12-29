@@ -3,6 +3,7 @@
 const vscode = require("vscode");
 
 const { App } = require("./app");
+const { Login } = require("./login");
 const { uniqueNames } = require("./names");
 const { isValidRobot, parseRobotAddress } = require("./robots");
 const { registerRecordings, registerRobots, savedRobots, updateRobots } = require("./sidePanel");
@@ -73,7 +74,7 @@ async function pickRobot() {
 }
 
 exports.activate = (context) => {
-  const app = new App(context);
+  const app = new App(context, new Login(context));
 
   const openTab = async (title, source) => {
     const panel = vscode.window.createWebviewPanel(

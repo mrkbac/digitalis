@@ -53,6 +53,12 @@
     }
   },
   "contributes": {
+    "authentication": [
+      {
+        "id": "digitalis",
+        "label": "Digitalis"
+      }
+    ],
     "languages": [
       {
         "id": "mcap",
