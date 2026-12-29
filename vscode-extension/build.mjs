@@ -11,7 +11,7 @@ const dist = path.join(import.meta.dirname, "dist");
 const web = path.join(root, "web/.webpack");
 
 // The web build without what a recording viewer never loads
-const LEFT_OUT = /^(docs|sw.*\.js|workbox-.*)$|\.map$/;
+const LEFT_OUT = /^(docs|sw.*\.js|workbox-.*|link-preview\.jpg|robots\.txt|sitemap\.xml)$|\.map$/;
 
 await rm(app, { recursive: true, force: true });
 await rm(dist, { recursive: true, force: true });

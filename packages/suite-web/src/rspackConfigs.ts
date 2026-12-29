@@ -107,11 +107,24 @@ const startupBudgetPlugin: RspackPluginInstance = {
   },
 };
 
+/** What search engines and chat apps show for a link to the page. */
+function linkPreview(page: { title: string; description: string; url: string; homepage: string }) {
+  return `<link rel="canonical" href="${page.url}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="${page.title}">
+    <meta property="og:description" content="${page.description}">
+    <meta property="og:url" content="${page.url}">
+    <meta property="og:image" content="${page.homepage}link-preview.jpg">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="640">
+    <meta name="twitter:card" content="summary_large_image">`;
+}
+
 /**
  * The page `pnpm docs:build` fills with each pre-rendered guide page: the app entry's scripts,
  * and placeholders for the page's title, description, styles and markup.
  */
-function docsShell(productName: string) {
+function docsShell(product: ProductInfo) {
   return new rspack.HtmlRspackPlugin({
     filename: "docs/_shell.html",
     chunks: ["main"],
@@ -123,7 +136,8 @@ function docsShell(productName: string) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>%TITLE%</title>
     <meta name="description" content="%DESCRIPTION%">
-    <meta name="application-name" content="${productName}">
+    <meta name="application-name" content="${product.name}">
+    ${linkPreview({ title: "%TITLE%", description: "%DESCRIPTION%", url: `${product.homepage}%PATH%`, homepage: product.homepage })}
     <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
     <script>
       global = globalThis;
@@ -196,6 +210,9 @@ export const mainConfig =
     const isDev = argv.mode === "development";
     const isServe = argv.env?.RSPACK_SERVE ?? false;
 
+    const title = `${params.product.name}: open MCAP files and ROS bags in your browser`;
+    const description =
+      "View robot recordings and live data in 3D, on maps, in plots and camera images. Opens MCAP and ROS bags, connects to ROS. Free, open source, no account.";
     const plugins: RspackPluginInstance[] = [];
 
     // "?raw" imports feed source text to the user script type checker and must stay untouched
@@ -428,7 +445,7 @@ export const mainConfig =
             })),
           ],
         }),
-        ...(params.panelGuide === true ? [docsShell(params.product.name)] : []),
+        ...(params.panelGuide === true ? [docsShell(params.product)] : []),
         new rspack.HtmlRspackPlugin({
           chunks: ["main"],
           // Minifying would strip the default layout placeholder comment below
@@ -440,7 +457,9 @@ export const mainConfig =
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
       <meta name="apple-mobile-web-app-capable" content="yes">
-      <title>${params.product.name}</title>
+      <title>${title}</title>
+      <meta name="description" content="${description}">
+      ${linkPreview({ title, description, url: params.product.homepage, homepage: params.product.homepage })}
       <link rel="manifest" href="manifest.webmanifest" />
       <meta name="theme-color" media="(prefers-color-scheme: light)" content="${palette.light.appBar.main}" />
       <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${palette.dark.appBar.main}" />
