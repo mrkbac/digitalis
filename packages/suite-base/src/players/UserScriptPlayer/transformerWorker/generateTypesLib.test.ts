@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import getPrettifiedCode from "@digitalis/suite-base/panels/UserScriptEditor/getPrettifiedCode";
 import { ScriptData } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 
 import { generateTypesInterface, generateTypesLib } from "./generateTypesLib";
@@ -30,7 +29,7 @@ const baseNodeData: ScriptData = {
 
 describe("generateTypesLib", () => {
   describe("generateDatatypesInterface", () => {
-    it("should generate basic Datatypes interface", async () => {
+    it("should generate basic Datatypes interface", () => {
       const src = generateTypesInterface(
         new Map(
           Object.entries({
@@ -49,10 +48,9 @@ describe("generateTypesLib", () => {
       const { diagnostics } = compile({ ...baseNodeData, sourceCode: src });
       expect(diagnostics).toEqual([]);
 
-      const prettified = await getPrettifiedCode(src);
-      expect(prettified).toMatchSnapshot();
+      expect(src).toMatchSnapshot();
     });
-    it("should generate type with backslash", async () => {
+    it("should generate type with backslash", () => {
       const src = generateTypesInterface(
         new Map(
           Object.entries({
@@ -66,10 +64,9 @@ describe("generateTypesLib", () => {
       const { diagnostics } = compile({ ...baseNodeData, sourceCode: src });
       expect(diagnostics).toEqual([]);
 
-      const prettified = await getPrettifiedCode(src);
-      expect(prettified).toMatchSnapshot();
+      expect(src).toMatchSnapshot();
     });
-    it("should generate multiple datatypes in Datatypes interface", async () => {
+    it("should generate multiple datatypes in Datatypes interface", () => {
       const src = generateTypesInterface(
         new Map(
           Object.entries({
@@ -86,12 +83,11 @@ describe("generateTypesLib", () => {
       const { diagnostics } = compile({ ...baseNodeData, sourceCode: src });
       expect(diagnostics).toEqual([]);
 
-      const prettified = await getPrettifiedCode(src);
-      expect(prettified).toMatchSnapshot();
+      expect(src).toMatchSnapshot();
     });
   });
 
-  it("should generate types lib", async () => {
+  it("should generate types lib", () => {
     const src = generateTypesLib({
       topics: [
         {
@@ -108,17 +104,15 @@ describe("generateTypesLib", () => {
       ),
     });
 
-    const prettified = await getPrettifiedCode(src);
-
     const { diagnostics } = compile({ ...baseNodeData, sourceCode: src });
     expect(diagnostics).toEqual([]);
 
-    expect(prettified).toMatchSnapshot();
+    expect(src).toMatchSnapshot();
   });
 
   // A topic may reference a datatype which is not yet known (hasn't been subscribed or won't be)
   // The types library must still compile.
-  it("should work when a datatype is not known", async () => {
+  it("should work when a datatype is not known", () => {
     const src = generateTypesLib({
       topics: [
         {
@@ -139,11 +133,9 @@ describe("generateTypesLib", () => {
       ),
     });
 
-    const prettified = await getPrettifiedCode(src);
-
     const { diagnostics } = compile({ ...baseNodeData, sourceCode: src });
     expect(diagnostics).toEqual([]);
 
-    expect(prettified).toMatchSnapshot();
+    expect(src).toMatchSnapshot();
   });
 });
