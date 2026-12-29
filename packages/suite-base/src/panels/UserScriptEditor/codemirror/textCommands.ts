@@ -17,6 +17,7 @@ import clipboard from "@digitalis/suite-base/util/clipboard";
 import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
 
 import type { TextRange } from "../scriptLanguage/types";
+import { scriptFile } from "./host";
 
 /** Edits the text of each selection, or of the word at a cursor. */
 const transformText =
@@ -285,7 +286,11 @@ export async function pasteText(view: EditorView): Promise<void> {
   if (!own) {
     throw new Error("This page has no access to the clipboard");
   }
+  const file = view.state.facet(scriptFile);
   const text = await own.readText();
+  if (view.state.facet(scriptFile) !== file) {
+    return; // Another file was opened while the browser asked for permission
+  }
   view.dispatch(view.state.replaceSelection(text), {
     userEvent: "input.paste",
     scrollIntoView: true,

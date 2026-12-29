@@ -59,8 +59,11 @@ export function ScriptToolbar({
   const [openMenu, setOpenMenu] = useState<"scripts" | "helperFiles">();
   const [newScriptAnchor, setNewScriptAnchor] = useState<HTMLElement>();
   const [renamedScriptId, setRenamedScriptId] = useState<string>();
-  // Opening another script ends it
   const isRenaming = renamedScriptId === selectedScriptId;
+  if (renamedScriptId != undefined && !isRenaming) {
+    // Another script was opened
+    setRenamedScriptId(undefined);
+  }
   const [confirm, confirmModal] = useConfirm();
   const scriptButtonRef = useRef<HTMLButtonElement>(null);
 

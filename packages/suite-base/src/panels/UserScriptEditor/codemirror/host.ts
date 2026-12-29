@@ -24,7 +24,8 @@ export type Pick = {
 
 /** What the code area asks of the panel around it. */
 export type EditorHost = {
-  save: (code: string) => void;
+  /** Saves this file, also when another one has been opened since. */
+  save: () => void;
   isFormattedOnSave: () => boolean;
   /** Opens another file, read-only. */
   openFile: (location: Location) => void;

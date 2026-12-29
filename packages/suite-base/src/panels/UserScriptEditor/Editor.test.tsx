@@ -64,7 +64,7 @@ function renderEditor(props: Partial<ComponentProps<typeof Editor>> = {}) {
       />
     );
   }
-  render(
+  const { unmount } = render(
     <ThemeProvider isDark={false}>
       <Panel />
     </ThemeProvider>,
@@ -72,6 +72,7 @@ function renderEditor(props: Partial<ComponentProps<typeof Editor>> = {}) {
   const view = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!)!;
   return {
     view,
+    unmount,
     save,
     setScriptOverride,
     openScript: (script: Script) => {
@@ -98,7 +99,7 @@ describe("Editor", () => {
     type("a+1");
     pressSave(view);
     await waitFor(() => {
-      expect(save).toHaveBeenCalledWith("const a = 1;\na+1", undefined);
+      expect(save).toHaveBeenCalledWith("const a = 1;\na+1");
     });
   });
 
@@ -109,7 +110,7 @@ describe("Editor", () => {
     await waitFor(() => {
       expect(save).toHaveBeenCalledTimes(1);
     });
-    expect(save).toHaveBeenCalledWith("const a = 1;\nif (a > 1) {\n  log(a);\n}", undefined);
+    expect(save).toHaveBeenCalledWith("const a = 1;\nif (a > 1) {\n  log(a);\n}");
     expect(code()).toBe("const a = 1;\nif (a > 1) {\n  log(a);\n}");
   });
 
@@ -121,7 +122,7 @@ describe("Editor", () => {
     act(() => saveRef.current?.());
 
     await waitFor(() => {
-      expect(save).toHaveBeenCalledExactlyOnceWith("const a = 1;\nconst b = 2;", undefined);
+      expect(save).toHaveBeenCalledExactlyOnceWith("const a = 1;\nconst b = 2;");
     });
   });
 
@@ -134,29 +135,27 @@ describe("Editor", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    expect(save).toHaveBeenCalledWith(SCRIPT.code, undefined);
+    expect(save).toHaveBeenCalledWith(SCRIPT.code);
     vi.mocked(console.error).mockRestore();
   });
 
-  it("saves the right script when another file opens before the formatter answers", async () => {
+  it("saves nothing after it was closed, as the panel has saved the newest text", async () => {
     let answer!: (edits: []) => void;
     (mocks.language as ScriptLanguage).format = async () =>
       await new Promise((resolve) => {
         answer = resolve;
       });
-    const { view, save, type, openScript } = renderEditor({
-      autoFormatOnSave: true,
-      script: { ...SCRIPT, id: "one" },
-    });
+    const { view, save, type, openScript, unmount } = renderEditor({ autoFormatOnSave: true });
+    openScript({ filePath: "/library.ts", code: "library", readOnly: true });
+    openScript(SCRIPT);
+    type("newer");
     pressSave(view);
-    type("more");
-
-    openScript({ filePath: "/lib.ts", code: "library", readOnly: true });
+    unmount();
     await act(async () => {
       answer([]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
     });
-
-    expect(save).toHaveBeenCalledExactlyOnceWith(`${SCRIPT.code}more`, "one");
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("keeps the history when a script is renamed, not for another one with its name", () => {
@@ -247,6 +246,27 @@ describe("Editor", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     expect(code()).toBe("// const a = 1;\n");
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { opened: { filePath: "/library.ts", code: "library", readOnly: true }, saves: 1 },
+    // The panel itself saves the script before it opens another one
+    { opened: { filePath: "other", code: "other", readOnly: false }, saves: 0 },
+  ])("saves only the newest text of the script once $opened.code is open", async (testCase) => {
+    let answer!: (edits: []) => void;
+    (mocks.language as ScriptLanguage).format = async () =>
+      await new Promise((resolve) => {
+        answer = resolve;
+      });
+    const { view, save, openScript, type } = renderEditor({ autoFormatOnSave: true });
+    pressSave(view);
+    type("later");
+    openScript(testCase.opened);
+    await act(async () => {
+      answer([]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(save.mock.calls).toEqual(Array(testCase.saves).fill(["const a = 1;\nlater"]));
   });
 
   it("opens the list of one command from that of another", () => {

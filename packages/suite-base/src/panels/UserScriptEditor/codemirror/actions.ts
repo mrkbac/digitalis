@@ -285,48 +285,33 @@ export const organizeImports: Command = (view) =>
 /** Saving must not wait for a type checker that is stuck or still loading. */
 const FORMAT_LIMIT = 3000;
 
-/** Saves that wait for the formatter. */
-const pendingSaves = new WeakMap<EditorView, () => void>();
-
-/** Saves without waiting for the formatter any longer, before the view shows another file. */
-export function finishSaving(view: EditorView): void {
-  pendingSaves.get(view)?.();
-}
-
 /** Formats first where that is turned on. */
 export const saveScript: Command = (view) => {
-  const host = view.state.facet(scriptFile)?.host;
-  if (!host) {
+  const file = view.state.facet(scriptFile);
+  if (!file) {
     return false;
   }
   if (view.state.readOnly) {
     return true;
   }
-  const save = () => {
-    pendingSaves.delete(view);
-    host.save(view.state.doc.toString());
-  };
+  const { doc } = view.state;
+  const { host } = file;
   if (!host.isFormattedOnSave()) {
-    save();
+    host.save();
     return true;
   }
-  const { doc } = view.state;
-  pendingSaves.set(view, save);
-  const isPending = () => pendingSaves.get(view) === save;
   void promiseTimeout(
     ask(view.state, async (language, path) => await language.format(path)),
     FORMAT_LIMIT,
   )
     .then((edits) => {
-      if (isPending() && view.state.doc === doc) {
+      if (view.state.doc === doc) {
         applyEdits(view, edits ?? [], "input.format");
       }
     })
     .catch(console.error)
     .finally(() => {
-      if (isPending()) {
-        save();
-      }
+      host.save();
     });
   return true;
 };

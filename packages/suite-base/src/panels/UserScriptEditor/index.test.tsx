@@ -70,8 +70,10 @@ const selectScripts = (state: LayoutState) => state.selectedLayout?.data?.userNo
 
 async function setup(scripts: UserScripts, config: { selectedNodeId?: string } = {}) {
   let saved!: UserScripts;
+  let setScripts!: (scripts: Partial<UserScripts>) => void;
   function Panel() {
     const { setUserScripts } = useCurrentLayoutActions();
+    setScripts = setUserScripts;
     saved = useCurrentLayoutSelector(selectScripts) ?? {};
     const [isReady, setIsReady] = useState(false);
     useLayoutEffect(() => {
@@ -88,7 +90,14 @@ async function setup(scripts: UserScripts, config: { selectedNodeId?: string } =
       </PanelSetup>,
     );
   });
-  return { saved: () => saved };
+  return {
+    saved: () => saved,
+    setScripts: (changed: Partial<UserScripts>) => {
+      act(() => {
+        setScripts(changed);
+      });
+    },
+  };
 }
 
 const code = () => screen.getByLabelText<HTMLTextAreaElement>("Code");
@@ -187,7 +196,7 @@ describe("UserScriptEditor", () => {
 
   it("saves through the editor once it is loaded", async () => {
     mocks.editorSave = (save) => {
-      save("faster, formatted", "one");
+      save("faster, formatted");
     };
     const { saved } = await setup(SCRIPTS);
     edit("faster");
@@ -250,6 +259,21 @@ describe("UserScriptEditor", () => {
     expect(scriptButton()).toHaveTextContent("robot");
     expect(saved().one).toEqual({ name: "robot", sourceCode: "faster" });
     expect(code()).toHaveValue("faster");
+  });
+
+  it("saves the edits when a deleted script comes back and is selected again", async () => {
+    const { saved, setScripts } = await setup(SCRIPTS, { selectedNodeId: "two" });
+    fireEvent.click(scriptButton());
+    await pick("Rename");
+    setScripts({ two: undefined });
+    expect(screen.queryByLabelText("Script name")).not.toBeInTheDocument();
+    edit("faster");
+
+    setScripts({ two: SCRIPTS.two });
+
+    expect(code()).toHaveValue("battery code");
+    expect(screen.queryByLabelText("Script name")).not.toBeInTheDocument();
+    expect(saved().one?.sourceCode).toBe("faster");
   });
 
   it("asks before it deletes a script, then opens another one", async () => {

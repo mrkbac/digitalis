@@ -22,6 +22,7 @@ import {
   Panel as ResizablePanel,
 } from "react-resizable-panels";
 
+import { useLatest } from "@digitalis/hooks";
 import { SettingsTreeAction } from "@digitalis/suite";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import Panel from "@digitalis/suite-base/components/Panel";
@@ -136,9 +137,10 @@ function UserScriptEditor(props: Props) {
   /** The selected script as it is being edited, below the read-only files opened from it. */
   const [scriptBackStack, setScriptBackStack] = useState<Script[]>([]);
   const currentScript = scriptBackStack.at(-1);
-  const editedCode = scriptBackStack.at(0)?.code;
-  const isSaved =
-    !selectedScript || editedCode == undefined || editedCode === selectedScript.sourceCode;
+  const editedScript = scriptBackStack.at(0);
+  // While the selection changes, it is still the script that was selected before
+  const storedScript = editedScript?.id != undefined ? userScripts[editedScript.id] : undefined;
+  const isSaved = !storedScript || editedScript?.code === storedScript.sourceCode;
 
   const prefersDarkMode = theme.palette.mode === "dark";
 
@@ -163,7 +165,20 @@ function UserScriptEditor(props: Props) {
     });
   }, [actionHandler, config, updatePanelSettingsTree]);
 
+  const saveEdits = () => {
+    if (!isSaved && editedScript?.id != undefined) {
+      setUserScripts({ [editedScript.id]: { ...storedScript, sourceCode: editedScript.code } });
+    }
+  };
+
+  const leaveScriptRef = useLatest(() => {
+    if (editedScript?.id !== selectedNodeId) {
+      saveEdits();
+    }
+  });
   useLayoutEffect(() => {
+    // Undoing a change of the layout can select another script
+    leaveScriptRef.current();
     if (selectedScript) {
       const script: Script = {
         id: selectedNodeId,
@@ -171,29 +186,18 @@ function UserScriptEditor(props: Props) {
         code: selectedScript.sourceCode,
         readOnly: false,
       };
-      // Saving it leaves a file open that was opened from it
-      setScriptBackStack((old) => [
-        script,
-        ...(old.at(0)?.id === selectedNodeId ? old.slice(1) : []),
-      ]);
+      // A script that is saved while a library is open over it leaves the library open
+      setScriptBackStack((stack) =>
+        stack[0]?.id === selectedNodeId ? [script, ...stack.slice(1)] : [script],
+      );
     }
-  }, [selectedNodeId, selectedScript]);
+  }, [leaveScriptRef, selectedNodeId, selectedScript]);
 
-  const saveCode = useCallback(
-    (sourceCode: string, id: string | undefined) => {
-      const script = id != undefined ? userScripts[id] : undefined;
-      if (id != undefined && script) {
-        setUserScripts({ [id]: { ...script, sourceCode } });
-      }
-    },
-    [setUserScripts, userScripts],
-  );
-
-  const saveEdits = useCallback(() => {
-    if (!isSaved) {
-      saveCode(editedCode, selectedNodeId);
+  const saveCode = (sourceCode: string) => {
+    if (selectedNodeId != undefined && selectedScript) {
+      setUserScripts({ [selectedNodeId]: { ...selectedScript, sourceCode } });
     }
-  }, [editedCode, isSaved, saveCode, selectedNodeId]);
+  };
 
   const addNewScript = (sourceCode: string) => {
     saveEdits();
@@ -293,7 +297,10 @@ function UserScriptEditor(props: Props) {
           renameScript={(name) => {
             if (selectedScript) {
               setUserScripts({
-                [selectedNodeId]: { name, sourceCode: editedCode ?? selectedScript.sourceCode },
+                [selectedNodeId]: {
+                  name,
+                  sourceCode: editedScript?.code ?? selectedScript.sourceCode,
+                },
               });
             }
           }}
