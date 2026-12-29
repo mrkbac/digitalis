@@ -94,25 +94,34 @@ exports.activate = (context) => {
   /** Opens the recordings selected in the file list in one tab. */
   const openSelected = async (clicked, selected, isCompared) => {
     const files = (selected ?? [clicked]).filter(Boolean).map(filePath);
-    if (files.length < 2 || !files.every((file) => /\.mcap$/i.test(file))) {
-      throw new Error("Select two or more MCAP recordings. ROS bags open one at a time.");
+    const isAll = (type) => files.every((file) => type.test(file));
+    if (files.length < 2 || !(isAll(/\.mcap$/i) || (isAll(/\.db3$/i) && !isCompared))) {
+      throw new Error(
+        "Select two or more .mcap files. The .db3 files of one bag can be opened together, too.",
+      );
     }
     await openTab(uniqueNames(files).join(isCompared ? " vs " : ", "), { files, isCompared });
   };
 
   registerRobots(context);
 
-  context.subscriptions.push(
-    vscode.window.registerCustomEditorProvider(
-      "digitalis.recording",
-      {
-        openCustomDocument: (uri) => ({ uri, dispose: () => {} }),
-        resolveCustomEditor: async ({ uri }, panel) => {
-          await app.show(panel, { files: [filePath(uri)] });
+  // The second one is for tables, which open as text unless the user asks for Digitalis
+  for (const viewType of ["digitalis.recording", "digitalis.table"]) {
+    context.subscriptions.push(
+      vscode.window.registerCustomEditorProvider(
+        viewType,
+        {
+          openCustomDocument: (uri) => ({ uri, dispose: () => {} }),
+          resolveCustomEditor: async ({ uri }, panel) => {
+            await app.show(panel, { files: [filePath(uri)] });
+          },
         },
-      },
-      { webviewOptions: TAB_OPTIONS, supportsMultipleEditorsPerDocument: true },
-    ),
+        { webviewOptions: TAB_OPTIONS, supportsMultipleEditorsPerDocument: true },
+      ),
+    );
+  }
+
+  context.subscriptions.push(
     vscode.window.registerWebviewPanelSerializer(TAB, {
       deserializeWebviewPanel: async (panel, source) => {
         await app.show(panel, source ?? {});
@@ -123,6 +132,9 @@ exports.activate = (context) => {
     }),
     vscode.commands.registerCommand("digitalis.openSample", async () => {
       await openTab("Sample Recording", { sample: true });
+    }),
+    vscode.commands.registerCommand("digitalis.openTable", async (uri) => {
+      await vscode.commands.executeCommand("vscode.openWith", uri, "digitalis.table");
     }),
     vscode.commands.registerCommand("digitalis.openTogether", async (clicked, selected) => {
       await openSelected(clicked, selected, false);

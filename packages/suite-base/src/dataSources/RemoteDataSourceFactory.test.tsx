@@ -7,7 +7,7 @@ import type { Mock } from "vitest";
 
 import { DataSourceFactoryInitializeArgs } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { sourceURLState } from "@digitalis/suite-base/hooks/useStateToURLSynchronization";
-import { IterablePlayer } from "@digitalis/suite-base/players/IterablePlayer";
+import { IterablePlayer, WorkerIterableSource } from "@digitalis/suite-base/players/IterablePlayer";
 import { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
 import { expandVideoSeekBackfill } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
@@ -17,6 +17,7 @@ import RemoteDataSourceFactory from "./RemoteDataSourceFactory";
 
 vi.mock("@digitalis/suite-base/players/IterablePlayer", () => ({
   IterablePlayer: vi.fn(),
+  WorkerIterableSource: vi.fn(),
 }));
 
 vi.mock("@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource", () => ({
@@ -61,6 +62,9 @@ describe("RemoteDataSourceFactory", () => {
 
   const mockSource = { mock: "workerSource" };
   (WorkerSerializedIterableSource as Mock).mockImplementation(function () {
+    return mockSource;
+  });
+  (WorkerIterableSource as Mock).mockImplementation(function () {
     return mockSource;
   });
 
@@ -284,14 +288,31 @@ describe("RemoteDataSourceFactory", () => {
     );
   });
 
-  it.each([".db3", ".ulg", ".csv"])(
-    "should explain that %s files can't be opened from a URL",
-    async (ext) => {
-      const mockArgs = setupArgs({ url: `https://example.com/test${ext}` });
+  it("should explain that other files can't be opened from a URL", async () => {
+    await expect(
+      factory.initialize(setupArgs({ url: "https://example.com/test.ulg" })),
+    ).rejects.toThrow(".ulg files can't be opened from a URL");
+  });
 
-      await expect(factory.initialize(mockArgs)).rejects.toThrow(
-        `${ext} files can't be opened from a URL yet`,
-      );
-    },
-  );
+  it.each([
+    [".db3", WorkerSerializedIterableSource],
+    [".csv", WorkerIterableSource],
+    [".TSV", WorkerIterableSource],
+  ])("opens %s files", async (ext, source) => {
+    const url = `https://example.com/test${ext}`;
+    await expect(factory.initialize(setupArgs({ url }))).resolves.toBe(mockPlayer);
+    expect(source).toHaveBeenCalledExactlyOnceWith({
+      initWorker: expect.any(Function),
+      initArgs: { url },
+    });
+  });
+
+  it("compares only .mcap files", async () => {
+    await expect(
+      factory.initialize({
+        urls: ["https://example.com/1.db3", "https://example.com/2.db3"],
+        params: { compare: "true" },
+      }),
+    ).rejects.toThrow("Only .mcap files can be compared.");
+  });
 });
