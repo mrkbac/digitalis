@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { toSec } from "@foxglove/rostime";
+import { Time, toSec } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
 import * as Foxglove from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
@@ -11,6 +11,7 @@ import {
   parseTimeStr,
 } from "@digitalis/suite-base/util/formatTime";
 import { COMPRESSED_VIDEO_DATATYPES } from "@digitalis/suite-base/util/foxgloveSchemas";
+import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
 import { trackSpanMeters } from "./track";
 import { CatalogRecording } from "./types";
@@ -238,13 +239,21 @@ export function filterRecordings(
   return recordings.filter((r) => predicates.every((predicate) => predicate(r)));
 }
 
+/** When a recording was made, or undefined when that is unknown (e.g. it only has sim time). */
+export function wallStart(r: CatalogRecording): Time | undefined {
+  return r.start && isAbsoluteTime(r.start) ? r.start : r.recordedAt;
+}
+
 export type SortKey = "name" | "start" | "duration" | "size" | "messages" | "topics";
 export type CatalogSort = { key: SortKey; desc: boolean };
 export const DEFAULT_CATALOG_SORT: CatalogSort = { key: "start", desc: true };
 
 const SORT_VALUES: Record<SortKey, (r: CatalogRecording) => string | number | undefined> = {
   name: (r) => r.name.toLowerCase(),
-  start: (r) => (r.start ? toSec(r.start) : undefined),
+  start: (r) => {
+    const start = wallStart(r) ?? r.start;
+    return start ? toSec(start) : undefined;
+  },
   duration: durationSec,
   size: (r) => r.size,
   messages: (r) => r.messages,

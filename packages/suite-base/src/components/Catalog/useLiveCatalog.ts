@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { fromDate } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -46,8 +47,9 @@ const fileOfRecording = (rec: LiveRecording): FolderFile => ({
 
 /** The machine is the title; the file name stays below it as the path. */
 function asLive(recording: CatalogRecording): CatalogRecording {
-  const { machine } = parseLiveRecordingName(recording.name);
-  return machine ? { ...recording, name: machine, machine } : recording;
+  const { machine, start } = parseLiveRecordingName(recording.name);
+  const recordedAt = start && fromDate(start);
+  return machine ? { ...recording, name: machine, machine, recordedAt } : recording;
 }
 
 /**

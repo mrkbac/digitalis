@@ -61,8 +61,10 @@ test(
     await page.getByRole("button", { name: "Live recordings", exact: true }).click();
 
     // THEN
-    const row = page.getByRole("button", { name: /robot\.local/ }).last();
-    await expect(row).toContainText("1:30");
+    const row = page.getByRole("button", { name: /robot · 1:30/ }).last();
+    await expect(row).toBeVisible();
+    // The list has most of a phone's screen
+    expect((await row.boundingBox())!.y).toBeLessThan(260);
     await expect(page.getByText("No summary")).toBeHidden();
     // Finished on disk, behind the unchanged messages
     const stored = await page.evaluate(async (name) => {

@@ -15,6 +15,7 @@ import {
   refreshRecordingFolder,
 } from "@digitalis/suite-base/components/RecordingFolderButtons";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import {
   formatLiveHistoryMemory,
   liveHistorySettings,
@@ -51,6 +52,7 @@ export function LiveRecordingsList({
   onOpened,
 }: Props): React.JSX.Element {
   const { t } = useTranslation("liveRecordings");
+  const narrow = useNarrowWindow();
   const diskMiB = useStore(liveHistorySettings, (state) => state.diskMiB);
   const [localQuery, setLocalQuery] = useState("");
   const query = queryProp ?? localQuery;
@@ -139,11 +141,14 @@ export function LiveRecordingsList({
         await liveCatalog.open(recording, options);
         onOpened?.();
       },
-      pickFolder: async () => {
-        run(liveCatalog.pickFolder);
-      },
+      // In a narrow window the folder's own buttons are enough
+      pickFolder: narrow
+        ? undefined
+        : async () => {
+            run(liveCatalog.pickFolder);
+          },
     }),
-    [liveCatalog, recordingActions, onOpened, run],
+    [liveCatalog, recordingActions, onOpened, run, narrow],
   );
 
   const { browserBytes } = liveCatalog;
@@ -158,26 +163,38 @@ export function LiveRecordingsList({
     status = t("recordingOff");
   }
 
+  if (recordingNow !== "") {
+    status ??= t("recordingNow", { machines: recordingNow });
+  }
+  const budget =
+    diskMiB > 0
+      ? t("budget", {
+          used: formatByteSize(browserBytes),
+          budget: formatLiveHistoryMemory(diskMiB),
+        })
+      : undefined;
+  const folderButtons = supportsRecordingFolder() && <RecordingFolderButtons onError={setError} />;
+
   return (
     <Stack gap={0.5} flex={1} style={{ minHeight: 0 }}>
-      <Stack direction="row" alignItems="center" gap={1}>
-        <Typography variant="caption" color="textSecondary" style={{ flex: "auto" }}>
-          {status ?? (recordingNow !== "" ? t("recordingNow", { machines: recordingNow }) : "")}
-        </Typography>
-        {diskMiB > 0 && (
-          <Typography
-            variant="caption"
-            color="textSecondary"
-            title={t("budgetHint", { factor: HELD_FOR_FOLDER_BUDGETS })}
-          >
-            {t("budget", {
-              used: formatByteSize(browserBytes),
-              budget: formatLiveHistoryMemory(diskMiB),
-            })}
+      {/* A narrow window has the storage and the folder in the catalog's own line */}
+      {(!narrow || status != undefined) && (
+        <Stack direction="row" alignItems="center" gap={1}>
+          <Typography variant="caption" color="textSecondary" style={{ flex: "auto" }}>
+            {status}
           </Typography>
-        )}
-        {supportsRecordingFolder() && <RecordingFolderButtons onError={setError} />}
-      </Stack>
+          {!narrow && budget != undefined && (
+            <Typography
+              variant="caption"
+              color="textSecondary"
+              title={t("budgetHint", { factor: HELD_FOR_FOLDER_BUDGETS })}
+            >
+              {budget}
+            </Typography>
+          )}
+          {!narrow && folderButtons}
+        </Stack>
+      )}
       {error != undefined && (
         <Typography variant="body2" color="error">
           {error}
@@ -201,6 +218,8 @@ export function LiveRecordingsList({
         query={query}
         lastOpenedByName={lastOpenedByName}
         onQueryChange={onQueryChange}
+        info={budget}
+        extraOptions={folderButtons}
       />
     </Stack>
   );

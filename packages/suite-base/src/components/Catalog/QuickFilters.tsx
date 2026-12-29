@@ -7,6 +7,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { Chip } from "@digitalis/suite-base/ui";
 
+import { machineLabels } from "./catalogViews";
 import { filterRecordings } from "./search";
 import { CatalogRecording } from "./types";
 
@@ -51,9 +52,9 @@ export function QuickFilters({ recordings, query, onQueryChange }: Props): React
   const available = useMemo(
     () => [
       // One chip per machine live recordings came from, so a robot's sessions are one click away.
-      ...[...new Set(recordings.flatMap((r) => (r.machine ? [r.machine] : [])))]
+      ...[...machineLabels(recordings.flatMap((r) => (r.machine ? [r.machine] : [])))]
         .sort()
-        .map((machine) => ({ key: machine, label: machine, term: `machine=${machine}` })),
+        .map(([machine, label]) => ({ key: machine, label, term: `machine=${machine}` })),
       ...FILTERS.map((filter) => ({
         key: filter.label,
         label: t(filter.label),

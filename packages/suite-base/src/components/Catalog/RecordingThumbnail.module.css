@@ -3,9 +3,15 @@
 .thumbnail {
   flex-shrink: 0;
   width: 72px;
-  height: 40.5px;
+  aspect-ratio: 16 / 9;
   border-radius: var(--radius-control);
   background-color: var(--action-hover);
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-disabled);
 }
 
 .preview {

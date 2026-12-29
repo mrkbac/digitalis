@@ -26,6 +26,30 @@
   max-width: 240px;
 }
 
+.info {
+  flex: 1;
+  min-width: 0;
+}
+
+/* One line however many there are; it scrolls sideways. Keeps its place while they load. */
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  & > * {
+    flex: none;
+  }
+}
+
+.options {
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+}
+
 .spacer {
   flex: 1;
 }
@@ -46,8 +70,18 @@
 
 /* Name on top, start · duration · size below. */
 .stackedRow {
-  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   gap: 12px;
+  padding: 0px;
+
+  &.bodyRow {
+    height: 68px;
+  }
+
+  & > :first-child,
+  & > :first-child > * {
+    width: 96px;
+  }
 }
 
 .stackedCaption {

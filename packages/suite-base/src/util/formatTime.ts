@@ -138,6 +138,23 @@ export function formatTime(stamp: Time, timezone?: string): string {
   return p ? timePart(p) : invalidText(stamp);
 }
 
+/** "Dec 26, 9:34 AM" for lists and captions; with the year when it isn't the one of `now`. */
+export function formatShort(stamp: Time, timezone?: string, now = new Date()): string {
+  const p = stampParts(stamp, timezone);
+  if (!p) {
+    return invalidText(stamp);
+  }
+  const timeZone = timezone ?? guessTimezone();
+  return toDate(stamp).toLocaleString("en-US", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    year: p.year === dateParts(now, timeZone).year ? undefined : "numeric",
+  });
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** h:mm:ss.SSS, with a day count in front once it reaches a day, e.g. "106d 7:02:04.300". */

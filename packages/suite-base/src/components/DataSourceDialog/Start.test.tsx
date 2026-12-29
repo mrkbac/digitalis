@@ -205,6 +205,28 @@ describe("Start Component", () => {
     vi.clearAllMocks();
   });
 
+  it("leaves a phone's page to the list, except for the way back to an open source", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const { unmount } = setup();
+    expect(screen.getByRole("button", { name: "openEmptyWorkspace" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "tabRecordings" }));
+    expect(screen.getByTestId("live-recordings")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "openEmptyWorkspace" })).toBeNull();
+    unmount();
+
+    hasPlayer = true;
+    render(<Start />);
+    fireEvent.click(screen.getByRole("button", { name: "tabRecordings" }));
+    expect(screen.getByRole("button", { name: "backToWorkspace" })).toBeTruthy();
+    hasPlayer = false;
+    vi.unstubAllGlobals();
+  });
+
   it("enters an empty workspace from the footer, or goes back to an open source", () => {
     const close = vi.fn();
     (useWorkspaceActions as Mock).mockReturnValue({

@@ -86,9 +86,11 @@ export const catalog = {
   shownCount: "{{shown}} of {{total}} shown",
   size: "Size",
   speedUp: "{{factor}}×",
+  sortBy: "Sort by",
   start: "Start",
   useUploadPicker: "Use upload picker",
   topics: "Topics",
+  viewOptions: "View",
   withGps_one: "{{count}} of {{total}} with GPS",
   withGps_other: "{{count}} of {{total}} with GPS",
 };

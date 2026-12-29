@@ -37,6 +37,16 @@ describe("formatTime.format", () => {
   });
 });
 
+describe("formatTime.formatShort", () => {
+  const stamp = { sec: Date.UTC(2025, 11, 31, 23, 30, 45) / 1000, nsec: 5 };
+
+  it("leaves out the current year, as the time zone has it", () => {
+    const now = new Date("2026-06-01T00:00:00Z");
+    expect(formatTime.formatShort(stamp, "UTC", now)).toBe("Dec 31, 2025, 11:30 PM");
+    expect(formatTime.formatShort(stamp, "Europe/Berlin", now)).toBe("Jan 1, 12:30 AM");
+  });
+});
+
 describe("formatTime.formatDate", () => {
   it("formats date based on provided timezone", () => {
     expect(formatTime.formatDate({ sec: 1, nsec: 0 }, "Asia/Bangkok")).toBe("1970-01-01");

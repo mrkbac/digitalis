@@ -69,6 +69,8 @@ export type CatalogRecording = CatalogSummary & {
   size?: number;
   /** The machine a live recording came from ("robot.local:8765"). */
   machine?: string;
+  /** When a live recording was made; its messages may have other times (e.g. sim time). */
+  recordedAt?: Time;
   dataset?: string;
   session?: string;
   episode?: string;
