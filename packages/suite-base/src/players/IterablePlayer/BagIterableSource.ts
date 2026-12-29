@@ -16,7 +16,7 @@ import { MessageEvent, PlayerAlert, TopicStats } from "@digitalis/suite-base/pla
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
 import CachedFilelike from "@digitalis/suite-base/util/CachedFilelike";
-import { getBagChunksOverlapCount } from "@digitalis/suite-base/util/bags";
+import { getBagChunksOverlapCount, latestMessageChunks } from "@digitalis/suite-base/util/bags";
 
 import {
   GetBackfillMessagesArgs,
@@ -188,7 +188,7 @@ export class BagIterableSource implements ISerializedIterableSource {
   }
 
   async *#messageIterator(
-    opt: MessageIteratorArgs & { reverse: boolean },
+    opt: MessageIteratorArgs & { reverse: boolean; chunkInfos?: Bag["chunkInfos"] },
   ): AsyncGenerator<Readonly<IteratorResult<Uint8Array>>> {
     const original = this.#bag;
     if (!original) {
@@ -215,6 +215,10 @@ export class BagIterableSource implements ISerializedIterableSource {
       bag.chunkInfos = original.chunkInfos;
       bag.startTime = original.startTime;
       bag.endTime = original.endTime;
+    }
+    if (opt.chunkInfos) {
+      // Shares everything else with the bag, also the last chunk it decompressed
+      bag = Object.assign(Object.create(bag) as Bag, { chunkInfos: opt.chunkInfos });
     }
     const end = opt.end;
 
@@ -268,15 +272,20 @@ export class BagIterableSource implements ISerializedIterableSource {
     topics,
     time,
   }: GetBackfillMessagesArgs): Promise<MessageEvent<Uint8Array>[]> {
+    if (!this.#bag) {
+      throw new Error("Invariant: uninitialized");
+    }
     const messages: MessageEvent<Uint8Array>[] = [];
-    for (const entry of topics.entries()) {
+    const latestChunks = latestMessageChunks(this.#bag, topics, time);
+    for (const { topic, chunkInfos } of latestChunks) {
       // NOTE: An iterator is made for each topic to get the latest message on that topic.
       // An single iterator for all the topics could result in iterating through many
       // irrelevant messages to get to an older message on a topic.
       for await (const result of this.#messageIterator({
-        topics: new Map([entry]),
+        topics: new Map([[topic, topics.get(topic)!]]),
         start: time,
         reverse: true,
+        chunkInfos,
       })) {
         if (result.type === "message-event") {
           messages.push(result.msgEvent);
