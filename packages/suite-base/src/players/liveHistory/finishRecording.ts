@@ -9,6 +9,7 @@ import {
   type McapTypes,
   checkChunk,
   openCachedMcapReader,
+  recordLengthMatches,
 } from "@digitalis/mcap-core";
 import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
@@ -34,29 +35,6 @@ const ENDING_OPCODES: ReadonlySet<number> = new Set([
 ]);
 
 /**
- * Whether the length of a chunk or message index agrees with the length of the records inside it,
- * as far as that was written. A damaged length could reach over intact records.
- */
-function hasMatchingLength(view: DataView, at: number, opcode: number, length: bigint): boolean {
-  const start = at + 9;
-  if (opcode === Opcode.MESSAGE_INDEX) {
-    const recordsAt = start + 6; // behind the channel id and the records' length
-    return (
-      recordsAt > view.byteLength || length === 6n + BigInt(view.getUint32(recordsAt - 4, true))
-    );
-  }
-  const compressionAt = start + 32; // behind the times, the size, the CRC and the name's length
-  if (compressionAt > view.byteLength) {
-    return true;
-  }
-  const recordsAt = compressionAt + view.getUint32(compressionAt - 4, true) + 8;
-  return (
-    recordsAt > view.byteLength ||
-    length === BigInt(recordsAt - start) + view.getBigUint64(recordsAt - 8, true)
-  );
-}
-
-/**
  * Whether what is behind the last complete record of the data can go: the start of one record, a
  * cut-off summary, or zeros (space reserved for a write that never came). Anything else could be
  * hiding intact records.
@@ -79,7 +57,7 @@ function isCutOffEnd(tail: Uint8Array): boolean {
     if (length > MAX_RECORD_BYTES || (opcode === Opcode.DATA_END && length !== 4n)) {
       return false;
     }
-    if (isDataRecord && !hasMatchingLength(view, at, opcode, length)) {
+    if (!recordLengthMatches(tail.subarray(at))) {
       return false;
     }
     at += 9 + Number(length);
@@ -121,6 +99,7 @@ export async function finishRecording(
   if (
     scanner.recoveredChunkCount() === 0 ||
     corruptRecords > 0 ||
+    scanner.oversizedRecords > 0 ||
     skippedMessages > 0 ||
     scanner.conflicts.length > 0 ||
     BigInt(file.size) - scanner.offset > MAX_CUT_OFF_BYTES

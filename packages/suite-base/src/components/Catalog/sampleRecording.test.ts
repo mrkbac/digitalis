@@ -124,13 +124,16 @@ describe("sampleRecording", () => {
         ["/video", 1, video("key")],
         ["/cam", 2, image("jpeg")],
         ["/gps", 3, fix(48, 11)],
+        ["/gps/other", 4, fix(48, 11)],
       ],
-      { encodings: { "/video": "avro" } },
+      { encodings: { "/video": "avro", "/gps/other": "avro" } },
     );
     const { frames, tracks } = await sampleRecording(reader);
     expect(frames.get("/cam")).toHaveLength(1);
     expect(frames.get("/video")).toEqual([]);
     expect(tracks).toHaveLength(1);
+    const asked = await sampleRecording(reader, { imageTopics: ["/cam"] });
+    expect(asked.frames.get("/cam")).toHaveLength(1);
     // Asked for by name, it says why there is nothing
     await expect(sampleRecording(reader, { imageTopics: ["/video"] })).rejects.toThrow();
   });
