@@ -13,6 +13,9 @@ import {
 import { type Command, type EditorView } from "@codemirror/view";
 import * as _ from "lodash-es";
 
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
+
 import type { TextRange } from "../scriptLanguage/types";
 
 /** Edits the text of each selection, or of the word at a cursor. */
@@ -262,9 +265,27 @@ export const unfoldRecursively: Command = (view) => {
   return true;
 };
 
+/** The one of the window the editor is in: browsers refuse that of a window without the focus. */
+function clipboardOf(view: EditorView): Clipboard | undefined {
+  const { navigator } = view.dom.ownerDocument.defaultView ?? window;
+  // Missing on pages without https
+  return mightActuallyBePartial(navigator).clipboard;
+}
+
+/** Copies from the menu, where the browser sends no copy event. */
+export async function copyText(view: EditorView, text: string): Promise<void> {
+  const own = clipboardOf(view);
+  await (own ? own.writeText(text) : clipboard.copy(text));
+  view.focus();
+}
+
 /** Pastes from the menu, where the browser sends no paste event. */
 export async function pasteText(view: EditorView): Promise<void> {
-  const text = await navigator.clipboard.readText();
+  const own = clipboardOf(view);
+  if (!own) {
+    throw new Error("This page has no access to the clipboard");
+  }
+  const text = await own.readText();
   view.dispatch(view.state.replaceSelection(text), {
     userEvent: "input.paste",
     scrollIntoView: true,

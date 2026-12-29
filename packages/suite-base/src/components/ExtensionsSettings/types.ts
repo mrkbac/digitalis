@@ -21,8 +21,10 @@ export type UseExtensionSettingsHook = {
   marketplaceEntries: AsyncState<ExtensionMarketplaceDetail[]>;
   refreshMarketplaceEntries: () => Promise<ExtensionMarketplaceDetail[]>;
   undebouncedFilterText: string;
-  namespacedData: EntryGroupedData[];
-  groupedMarketplaceData: EntryGroupedData[];
+  /** Installed extensions that match the search, by namespace. */
+  installedGroups: EntryGroupedData[];
+  /** Marketplace extensions that match the search and aren't installed. */
+  availableEntries: Immutable<ExtensionMarketplaceDetail>[];
   debouncedFilterText: string;
 };
 
@@ -48,6 +50,8 @@ export type ExtensionActionButtonProps = {
   operationStatus: OperationStatus;
   /** Defaults to "small"; a phone list uses "large" for a touch-size target. */
   size?: "small" | "large";
+  /** Defaults to "contained"; a list has too many of them to fill each one. */
+  variant?: "contained" | "outlined";
 };
 
 export const ExtensionActionsLabel = {

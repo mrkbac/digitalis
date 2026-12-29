@@ -24,6 +24,13 @@ describe("takeStartAction", () => {
     expect(readLastFile()).toBeUndefined();
   });
 
+  it("takes the id of the shared files", () => {
+    window.history.replaceState(undefined, "", "/?open=shared&share=7");
+    takeStartAction();
+    expect(useLaunchAction.getState()).toEqual({ action: "shared", shareId: "7" });
+    expect(window.location.search).toBe("");
+  });
+
   it.each(["/", "/?open=nonsense", "/?ds=remote-file"])("leaves %s as it is", (address) => {
     window.history.replaceState(undefined, "", address);
     takeStartAction();

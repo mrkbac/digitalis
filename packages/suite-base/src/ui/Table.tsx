@@ -3,10 +3,7 @@
 import cx from "clsx";
 import { type ComponentPropsWithRef, createContext, useContext } from "react";
 
-import { ButtonBase, type ButtonBaseProps, IconButton } from "./Buttons";
-import { MenuItem } from "./Menu";
-import { Select, type SelectChangeEvent } from "./Select";
-import { Typography } from "./Typography";
+import { ButtonBase, type ButtonBaseProps } from "./Buttons";
 import "./Table.css";
 
 const HeadContext = createContext(false);
@@ -139,83 +136,5 @@ export function TableSortLabel({
         <path d={ARROW} />
       </svg>
     </ButtonBase>
-  );
-}
-
-export function TablePagination({
-  count,
-  onPageChange,
-  onRowsPerPageChange,
-  page,
-  rowsPerPage,
-  rowsPerPageOptions,
-}: {
-  count: number;
-  onPageChange: (page: number) => void;
-  onRowsPerPageChange: (rowsPerPage: number) => void;
-  /** Counted from 0. */
-  page: number;
-  rowsPerPage: number;
-  /** Empty to leave out the choice. */
-  rowsPerPageOptions: readonly number[];
-}): React.JSX.Element {
-  return (
-    <div className="ui-TablePagination">
-      {rowsPerPageOptions.length > 1 && (
-        <>
-          <Typography variant="body2">Rows per page:</Typography>
-          <Select
-            variant="standard"
-            size="small"
-            className="ui-TablePagination-select"
-            SelectDisplayProps={{ "aria-label": "Rows per page" }}
-            value={rowsPerPage}
-            onChange={(event: SelectChangeEvent<number>) => {
-              onRowsPerPageChange(event.target.value);
-            }}
-          >
-            {rowsPerPageOptions.map((option) => (
-              <MenuItem key={option} value={option}>
-                {option}
-              </MenuItem>
-            ))}
-          </Select>
-        </>
-      )}
-      <Typography variant="body2">
-        {count === 0 ? 0 : page * rowsPerPage + 1}–{Math.min(count, (page + 1) * rowsPerPage)} of{" "}
-        {count}
-      </Typography>
-      <div className="ui-TablePagination-actions">
-        <IconButton
-          aria-label="Go to previous page"
-          title="Go to previous page"
-          disabled={page === 0}
-          onClick={() => {
-            onPageChange(page - 1);
-          }}
-        >
-          <Arrow path="M15.41 16.09l-4.58-4.59 4.58-4.59L14 5.5l-6 6 6 6z" />
-        </IconButton>
-        <IconButton
-          aria-label="Go to next page"
-          title="Go to next page"
-          disabled={(page + 1) * rowsPerPage >= count}
-          onClick={() => {
-            onPageChange(page + 1);
-          }}
-        >
-          <Arrow path="M8.59 16.34l4.58-4.59-4.58-4.59L10 5.75l6 6-6 6z" />
-        </IconButton>
-      </div>
-    </div>
-  );
-}
-
-function Arrow({ path }: { path: string }) {
-  return (
-    <svg className="ui-SvgIcon" viewBox="0 0 24 24" aria-hidden>
-      <path d={path} />
-    </svg>
   );
 }

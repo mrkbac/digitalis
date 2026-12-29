@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 
 import Logger from "@digitalis/log";
 import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
@@ -12,6 +13,7 @@ import {
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useInstallingExtensionsState } from "@digitalis/suite-base/hooks/useInstallingExtensionsState";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { extname } from "@digitalis/suite-base/util/path";
 
 type UseHandleFiles = {
@@ -42,6 +44,7 @@ export function useHandleFiles({
   });
 
   const { parseAndInstallLayout } = useLayoutTransfer();
+  const { t } = useTranslation("openDialog");
 
   const handleFiles = useCallback(
     async (files: File[], handles?: FileSystemFileHandle[]) => {
@@ -91,10 +94,13 @@ export function useHandleFiles({
           selectSource(source.id, { type: "file", handles: otherHandles });
         } else if (source) {
           selectSource(source.id, { type: "file", files: otherFiles });
+        } else {
+          // Drops are filtered before, but any file can be shared to the installed app
+          showToast(t("unsupportedFile", { name: otherFiles[0]!.name }), { variant: "error" });
         }
       }
     },
-    [availableSources, installFoxeExtensions, parseAndInstallLayout, pause, selectSource],
+    [availableSources, installFoxeExtensions, parseAndInstallLayout, pause, selectSource, t],
   );
 
   return { handleFiles };

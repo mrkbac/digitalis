@@ -1,43 +1,58 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 
-.selectedCount {
-  align-self: center;
-  padding-block: 8px;
+.title {
+  padding: 8px 16px 4px;
 }
 
-.table {
-  table-layout: fixed;
+.item {
+  align-items: flex-start;
+}
 
-  & td,
-  & th {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+/* Phone: the texts take the whole width, and the button has a row of its own */
+.narrow {
+  flex-direction: column;
+  align-items: stretch;
+  padding-bottom: 16px;
+
+  & > .action {
+    padding: 4px 16px 0;
+  }
+
+  & > .action > :global(.ui-Button) {
+    min-width: 128px;
   }
 }
 
-.row {
-  cursor: pointer;
-}
-
-/* Phone: one entry per row, every field on its own line, nothing cut off */
-.narrowItem {
-  display: block;
-}
-
-.narrowEntry {
+.entry {
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
-  padding-block: 12px;
+  padding-inline: 12px;
   overflow-wrap: anywhere;
 }
 
-.narrowAction {
-  padding-inline: 16px;
-  padding-bottom: 12px;
+/* Version and publisher follow the name, or go below it where there is no room */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+
+.action {
+  flex-shrink: 0;
+  padding: 6px 16px 6px 4px;
 
   &:empty {
     display: none;
+  }
+
+  /* As wide as "Uninstalling...", so that the text beside it never moves */
+  & > :global(.ui-Button) {
+    min-width: 104px;
+
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
   }
 }

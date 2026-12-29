@@ -3,6 +3,8 @@
 /**
  * The page a launch of the installed app asks for. A Foxglove-style view link (`/<org>/view?…`)
  * is the app's own page with the same query, as public/view-link-redirect.js redirects it.
+ * Undefined for the address that receives shared files: public/sw-share-target.js answers it, and
+ * it is no page.
  */
 export function launchedPage(targetURL: string, appURL: URL): URL | undefined {
   const url = URL.parse(targetURL);
@@ -10,6 +12,9 @@ export function launchedPage(targetURL: string, appURL: URL): URL | undefined {
     return undefined;
   }
   const scope = new URL(".", appURL).pathname;
+  if (url.pathname === `${scope}share`) {
+    return undefined;
+  }
   if (url.pathname.startsWith(scope) && /^[^/]+\/view\/?$/.test(url.pathname.slice(scope.length))) {
     url.pathname = scope;
   }

@@ -10,6 +10,7 @@ import { type ComponentProps, useState } from "react";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import Editor from "./Editor";
+import { GENERATED_TYPES_PATH } from "./generatedTypesPath";
 import type { Script } from "./script";
 import type { ScriptLanguage } from "./scriptLanguage/types";
 import { createTypescriptLanguage } from "./scriptLanguage/typescriptLanguage";
@@ -246,5 +247,57 @@ describe("Editor", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     expect(code()).toBe("// const a = 1;\n");
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("opens the list of one command from that of another", () => {
+    const { view, code } = renderEditor({ script: { ...SCRIPT, code: "one\ntwo\nthree" } });
+    fireEvent.keyDown(view.contentDOM, { key: "F1", keyCode: 112 });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "go to line" } });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    const field = screen.getByRole("combobox");
+    expect(field).toHaveValue("");
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: "2" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(view.state.selection.main.head).toBe(4);
+    expect(code()).toBe("one\ntwo\nthree");
+  });
+
+  it("completes nothing in a library", async () => {
+    const completions = vi.spyOn(mocks.language as ScriptLanguage, "completions");
+    const { view } = renderEditor({ script: { ...SCRIPT, code: "al", readOnly: true } });
+    act(() => {
+      view.dispatch({ selection: { anchor: 2 } });
+    });
+    fireEvent.keyDown(view.contentDOM, { key: " ", keyCode: 32, ctrlKey: true });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(completions).not.toHaveBeenCalled();
+    expect(document.querySelector(".cm-tooltip-autocomplete")).toBeNull();
+  });
+
+  it("shows the current generated types and leaves those of the type checker alone", async () => {
+    const { view, code } = renderEditor({
+      script: { filePath: GENERATED_TYPES_PATH, code: "old", readOnly: true },
+      typesLib: "export type A = 1;",
+    });
+    expect(code()).toBe("export type A = 1;");
+    const setFile = vi.spyOn(mocks.language as ScriptLanguage, "setFile");
+    fireEvent.keyDown(view.contentDOM, { key: "F12", keyCode: 123 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(setFile).not.toHaveBeenCalled();
+  });
+
+  it("takes over shorter code with Windows line ends", () => {
+    const { view, openScript, code } = renderEditor();
+    act(() => {
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+    });
+    openScript({ ...SCRIPT, code: "a\r\nb\r\nc" });
+    expect(code()).toBe("a\nb\nc");
+    expect(view.state.selection.main.head).toBe(5);
   });
 });

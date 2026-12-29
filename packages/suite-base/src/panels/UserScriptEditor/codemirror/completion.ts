@@ -89,6 +89,9 @@ function toCompletion(item: CompletionItem, context: CompletionContext): ScriptC
 
 const completeScript: CompletionSource = async (context): Promise<CompletionResult | null> => {
   const { state, pos } = context;
+  if (state.readOnly) {
+    return null;
+  }
   const word = context.matchBefore(/[A-Za-z_$][\w$]*/);
   const isInString = syntaxTree(state).resolveInner(pos, -1).name === "String";
   const isAfterTrigger = /[."'`/]$/.test(state.sliceDoc(Math.max(0, pos - 1), pos));
@@ -111,12 +114,15 @@ const completeScript: CompletionSource = async (context): Promise<CompletionResu
   };
 };
 
-const completeSnippet = ifNotIn(
+const completeAnySnippet = ifNotIn(
   ["PropertyName", ".", "?.", "String", "TemplateString", "LineComment", "BlockComment", "JSXText"],
   completeFromList(
     typescriptSnippets.map((option) => ({ ...option, type: "snippet", boost: -10 })),
   ),
 );
+
+const completeSnippet: CompletionSource = async (context) =>
+  context.state.readOnly ? null : await completeAnySnippet(context);
 
 const compareText = (a: string, b: string, otherwise: number) =>
   a === b ? otherwise : a.localeCompare(b);

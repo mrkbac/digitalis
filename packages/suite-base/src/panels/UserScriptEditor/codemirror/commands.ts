@@ -43,6 +43,7 @@ import type { Command, KeyBinding } from "@codemirror/view";
 import { t } from "i18next";
 
 import type { scriptEditorCommands } from "@digitalis/suite-base/i18n/en/scriptEditorCommands";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import {
   formatKeyboardShortcut,
   type ModifierKeys,
@@ -65,6 +66,7 @@ import { openReplacePanel } from "./searchPanel";
 import {
   addCursorsToLineEnds,
   copiedText,
+  copyText,
   deleteDuplicateLines,
   expandSelection,
   foldBlockComments,
@@ -128,21 +130,31 @@ const changeAllOccurrences: Command = (view) => {
 const selectAllOfWord: Command = (view) =>
   selectNextOccurrence(view) && (selectSelectionMatches(view) || true);
 
+function showClipboardError(error: unknown): void {
+  console.warn(error);
+  showToast(t("scriptEditor:clipboardFailed"), { variant: "error" });
+}
+
 const copy: Command = (view) => {
-  void navigator.clipboard.writeText(copiedText(view.state).text);
+  void copyText(view, copiedText(view.state).text).catch(showClipboardError);
   return true;
 };
 
 const cut: Command = (view) => {
+  const { doc } = view.state;
   const { text, ranges } = copiedText(view.state);
-  void navigator.clipboard.writeText(text).then(() => {
-    view.dispatch({ changes: ranges, userEvent: "delete.cut" });
-  });
+  void copyText(view, text)
+    .then(() => {
+      if (view.state.doc === doc) {
+        view.dispatch({ changes: ranges, userEvent: "delete.cut" });
+      }
+    })
+    .catch(showClipboardError);
   return true;
 };
 
 const paste: Command = (view) => {
-  void pasteText(view).catch(console.error);
+  void pasteText(view).catch(showClipboardError);
   return true;
 };
 

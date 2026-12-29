@@ -45,3 +45,6 @@
 /sw-offline-copy.js
     ! Cache-Control
     Cache-Control: no-cache
+/sw-share-target.js
+    ! Cache-Control
+    Cache-Control: no-cache

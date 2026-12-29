@@ -54,7 +54,8 @@ export async function ask<T>(
   }
   // The worker takes calls in order, so the next one sees this text
   const [, result] = await Promise.all([
-    file.language.setFile(file.path, state.doc.toString()),
+    // Libraries belong to the type checker, which has the current ones
+    state.readOnly ? undefined : file.language.setFile(file.path, state.doc.toString()),
     call(file.language, file.path),
   ]);
   return result;
