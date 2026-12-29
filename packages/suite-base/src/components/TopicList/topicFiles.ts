@@ -87,7 +87,7 @@ export function useChooseTopicFiles(): (topic: string, shown: ReadonlySet<number
     usePlayerSelection();
   return useCallback(
     (topic, shown) => {
-      const { activeData } = getPipeline().playerState;
+      const { activeData, urlState } = getPipeline().playerState;
       if (!activeData?.recordingFiles || !selectedSource || !selectedRecordings) {
         return;
       }
@@ -96,10 +96,15 @@ export function useChooseTopicFiles(): (topic: string, shown: ReadonlySet<number
         startTime: activeData.currentTime,
       };
       if (selectedSource.type === "connection") {
+        // The name a link gave the recording
+        const name = urlState?.parameters?.name;
         void selectSource(selectedSource.id, {
           type: "connection",
           urls: selectedRecordings.filter((recording) => typeof recording === "string"),
-          params: selectedWithCookies === true ? { includeCredentials: "true" } : {},
+          params: {
+            ...(selectedWithCookies === true && { includeCredentials: "true" }),
+            ...(typeof name === "string" && { name }),
+          },
           ...options,
         });
         return;

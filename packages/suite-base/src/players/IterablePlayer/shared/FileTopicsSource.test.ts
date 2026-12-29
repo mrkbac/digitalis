@@ -81,13 +81,17 @@ function fileSource(
   return source;
 }
 
-async function open(files: IIterableSource<Uint8Array>[], hiddenTopics?: string[][]) {
+async function open(
+  files: IIterableSource<Uint8Array>[],
+  hiddenTopics?: string[][],
+  compare?: string[],
+) {
   const remaining = [...files];
   const SourceConstructor = vi.fn(function () {
     return remaining.shift();
   }) as unknown as typeof McapIterableSource;
   const source = new MultiIterableSource(
-    { type: "files", files: files.map(() => new Blob()), hiddenTopics },
+    { type: "files", files: files.map(() => new Blob()), hiddenTopics, compare },
     SourceConstructor,
   );
   return { source, init: await source.initialize() };
@@ -185,6 +189,41 @@ describe("files opened together", () => {
 
     expect([init.start, init.end]).toEqual([at(10), at(20)]);
     expect(init.recordingFiles?.[1]?.appliesFromStart).toBe(true);
+    // The recording reports only counts, so the time of the last of all messages isn't known
+    expect(init.topicStats.get("/tf_static")).toEqual({ numMessages: 2 });
+  });
+
+  it("keeps the log time of static transforms moved to the start in a comparison", async () => {
+    const { source } = await open([recording(), correction(9999), recording()], undefined, [
+      "a",
+      "a",
+      "b",
+    ]);
+    const recorded: (Time | undefined)[] = [];
+    for await (const result of source.messageIterator({ topics: select("/a/tf_static") })) {
+      if (result.type === "message-event") {
+        recorded.push(result.msgEvent.recordedTime);
+      }
+    }
+    expect(recorded).toEqual([at(10), at(9999)]);
+  });
+
+  it("doesn't move static transforms to the start of a file without messages", async () => {
+    const empty = fileSource([]);
+    const initialize = async () =>
+      InitializationSourceBuilder.initialization({
+        start: at(0),
+        end: at(0),
+        topics: [],
+        topicStats: new Map(),
+      });
+    const { source } = await open([
+      recording(),
+      correction(9999),
+      { ...empty, initialize, getStart: () => at(0), getEnd: () => at(0) },
+    ]);
+
+    expect(await read(source, select("/tf_static"))).toContain("/tf_static fixed @10");
   });
 
   it("reads everything again when a file moved to the start has grown", async () => {

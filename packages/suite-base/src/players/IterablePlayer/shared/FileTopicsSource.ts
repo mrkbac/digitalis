@@ -15,11 +15,16 @@ import {
   MessageIteratorArgs,
 } from "../IIterableSource";
 
-/** Whether static transforms are all a file holds, e.g. a small file that corrects a recording */
-export function hasOnlyStaticTransforms(init: Initialization): boolean {
-  const names = filterMap(init.topics, ({ name }) =>
+/** The topics a file has messages of */
+export function topicsWithMessages(init: Initialization): string[] {
+  return filterMap(init.topics, ({ name }) =>
     init.topicStats.get(name)?.numMessages === 0 ? undefined : name,
   );
+}
+
+/** Whether static transforms are all a file holds, e.g. a small file that corrects a recording */
+export function hasOnlyStaticTransforms(init: Initialization): boolean {
+  const names = topicsWithMessages(init);
   return names.length > 0 && names.every(defaultIsStaticTransformTopic);
 }
 
@@ -62,11 +67,11 @@ export class FileTopicsSource implements IIterableSource<Uint8Array> {
   public mapInit(init: Initialization): Initialization {
     const pinnedTo = this.#pinnedTo;
     const isShown = ([topic]: [string, unknown]) => !this.#hidden.has(topic);
+    // Without times: files often report only counts, and merged with those the times of this file
+    // would pass for the times of all messages of the topic
     const pinStats = ([topic, stats]: [string, TopicStats]): [string, TopicStats] => [
       topic,
-      pinnedTo && stats.numMessages > 0
-        ? { ...stats, firstMessageTime: pinnedTo, lastMessageTime: pinnedTo }
-        : stats,
+      pinnedTo ? { numMessages: stats.numMessages } : stats,
     ];
     return {
       ...init,

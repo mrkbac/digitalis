@@ -32,7 +32,7 @@ import {
   ISerializedIterableSource,
 } from "../IIterableSource";
 import { ComparedSource, compareLabel } from "./ComparedSource";
-import { FileTopicsSource, hasOnlyStaticTransforms } from "./FileTopicsSource";
+import { FileTopicsSource, hasOnlyStaticTransforms, topicsWithMessages } from "./FileTopicsSource";
 import { HydratedSourcePool } from "./HydratedSourcePool";
 import type { McapIterableSource } from "../Mcap/McapIterableSource";
 
@@ -321,7 +321,10 @@ export class MultiIterableSource implements ISerializedIterableSource {
       return false;
     }
     const isStatic = this.#inits.map(hasOnlyStaticTransforms);
-    const others = this.#inits.filter((_, index) => !isStatic[index]!);
+    // A file without messages has no times to go by
+    const others = this.#inits.filter(
+      (init, index) => !isStatic[index]! && topicsWithMessages(init).length > 0,
+    );
     const start = others.map((init) => init.start).sort(compare)[0];
     const end = others
       .map((init) => init.end)
