@@ -71,7 +71,7 @@ export function TopicPeekCard({
         {picture && <Picture bitmap={picture} />}
         {message == undefined ? (
           <Typography variant="body2" color="textSecondary">
-            {t("noMessageYet")}
+            {t(peeked.isLoading ? "waitingForData" : "noMessageYet")}
           </Typography>
         ) : (
           <div className={classes.fields}>

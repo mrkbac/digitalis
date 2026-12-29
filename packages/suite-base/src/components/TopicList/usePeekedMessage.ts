@@ -22,18 +22,22 @@ const log = Logger.getLogger(__filename);
 /** Often enough to follow, slow enough to read */
 const UPDATE_INTERVAL_MS = 200;
 
-/** A topic without a message for this long says so */
+/** After this long without a message, the card shows and says so */
 const WAIT_LIMIT_MS = 600;
 
 export type PeekedMessage = {
+  /** The first read still runs, e.g. of a recording on a slow server */
+  isLoading: boolean;
   /** Undefined when the topic has no message up to the current time */
   event: Immutable<MessageEvent> | undefined;
   picture: ImageBitmap | undefined;
 };
 
+const NO_MESSAGE: PeekedMessage = { isLoading: false, event: undefined, picture: undefined };
+
 /**
  * The topic's message at the current time, kept up to date. Undefined until the first one, or until
- * it took so long that there may be none. A recording is read on the side, as a subscription makes it
+ * it took too long. A recording is read on the side, as a subscription makes it
  * load the current moment again for all panels. Only a topic that can't be read that way, such as a
  * user script's, is subscribed there too.
  */
@@ -62,6 +66,7 @@ export function usePeekedMessage(
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last: PeekedMessage | undefined;
     let lastTime: unknown;
+    let isLoading = true;
 
     const update = async () => {
       const pipeline = getPipeline();
@@ -96,7 +101,7 @@ export function usePeekedMessage(
         return;
       }
       // Between two keyframes of a live video, the last picture stays
-      last = { event, picture: picture ?? (event && last?.picture) };
+      last = { isLoading: false, event, picture: picture ?? (event && last?.picture) };
       setPeeked(last);
     };
 
@@ -112,9 +117,15 @@ export function usePeekedMessage(
         lastTime = currentTime;
         try {
           await update();
-        } catch (error) {
+          isLoading = false;
           if (!isClosed()) {
-            log.warn(`Can't read the current message of a topic: ${String(error)}`);
+            setPeeked((current) => (current?.isLoading === true ? NO_MESSAGE : current));
+          }
+        } catch (error) {
+          // Try again, also while the time stands still
+          lastTime = undefined;
+          if (!isClosed()) {
+            log.debug("Can't read the current message of a topic", error);
           }
         }
       }
@@ -129,7 +140,7 @@ export function usePeekedMessage(
       subscribe();
     }
     const waitTimer = setTimeout(() => {
-      setPeeked((current) => current ?? { event: undefined, picture: undefined });
+      setPeeked((current) => current ?? { ...NO_MESSAGE, isLoading });
     }, WAIT_LIMIT_MS);
     void run();
     return () => {

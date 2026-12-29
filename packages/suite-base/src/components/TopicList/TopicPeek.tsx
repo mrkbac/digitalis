@@ -111,8 +111,14 @@ export function TopicPeek({
       "click",
       (event) => {
         const target = topicRowAt(event.target);
-        if (isTouch && target && !(event.target as Element).closest("button")) {
-          show(target.row === shownRef.current?.row ? undefined : { ...target, isTouch });
+        if (isTouch && target) {
+          const button = (event.target as Element).closest("button");
+          if (!button) {
+            show(target.row === shownRef.current?.row ? undefined : { ...target, isTouch });
+          } else if (button.ariaHasPopup != undefined) {
+            // Its menu needs the room; the step buttons go on showing the values
+            hide();
+          }
         }
       },
       { signal },
