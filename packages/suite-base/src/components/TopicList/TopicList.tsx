@@ -6,7 +6,16 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { MouseEvent, Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
+import {
+  MouseEvent,
+  Suspense,
+  lazy,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useDebounce } from "use-debounce";
 
@@ -21,6 +30,7 @@ import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtens
 import SearchBar from "@digitalis/suite-base/components/SearchBar/SearchBar";
 import { SKELETON_ITEMS } from "@digitalis/suite-base/components/TopicList/constants";
 import { getDraggedMessagePath } from "@digitalis/suite-base/components/TopicList/getDraggedMessagePath";
+import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { MessagePathSelectionProvider } from "@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
 import {
@@ -32,6 +42,7 @@ import {
   ToggleButton,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from "@digitalis/suite-base/ui";
 import { fontSize, iconSize } from "@digitalis/theme";
 import {
@@ -46,12 +57,14 @@ import { MessagePathRow } from "./MessagePathRow";
 import { SelectedTopicKeys } from "./SelectedTopicKeys";
 import { TopicFilesPopover } from "./TopicFilesPopover";
 import classes from "./TopicList.module.css";
+import { TopicPeek } from "./TopicPeek";
 import { TopicRow } from "./TopicRow";
 import rowClasses from "./TopicRow.module.css";
 import { groupTopicListItems, TopicListRow } from "./groupTopicListItems";
 import { useTopicFiles } from "./topicFiles";
 import { useMultiSelection } from "./useMultiSelection";
 import { useOpenMessagePathsInPanel, usePrefetchOpenInSchemas } from "./useOpenMessagePathsInPanel";
+import { usePanelNamesByTopic } from "./usePanelNamesByTopic";
 import { useTopicListSearch } from "./useTopicListSearch";
 
 // Only needed on right-click: kept out of the startup bundle
@@ -110,17 +123,31 @@ export function TopicList(): React.JSX.Element {
   const soleSelectedTopic =
     soleSelectedItem?.type === "topic" ? soleSelectedItem.item.item.name : undefined;
 
-  // The virtualizer re-reads row heights only when the keys change, so they include the row type
+  const isTouch = useMediaQuery("(pointer: coarse)");
+  const { width: listWidth = 0, ref: listRef } = useElementSize<HTMLDivElement>();
+  const density = isTouch ? "touch" : listWidth >= ONE_LINE_MIN_WIDTH ? "oneLine" : "twoLines";
+  const isOneLine = density === "oneLine";
   const getItemKey = useCallback(
     (index: number) => `${index}:${treeItems[index]?.type}`,
-    [treeItems],
+    // The virtualizer re-reads all row heights when this function changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [treeItems, density],
   );
   const virtualizer = useVirtualizer({
     count: treeItems.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (treeItems[index]?.type === "topic" ? 50 : 28),
+    estimateSize: (index) => rowHeight(treeItems[index], density),
     getItemKey,
     overscan: 10,
+  });
+
+  // Rows of another height would leave other topics in view: keep the first one where it is
+  const firstRow = useRef({ index: 0, density });
+  useLayoutEffect(() => {
+    if (firstRow.current.density !== density) {
+      virtualizer.scrollToIndex(firstRow.current.index, { align: "start" });
+    }
+    firstRow.current = { index: virtualizer.range?.startIndex ?? 0, density };
   });
 
   const [contextMenuState, setContextMenuState] = useState<
@@ -128,6 +155,7 @@ export function TopicList(): React.JSX.Element {
   >(undefined);
 
   const topicFiles = useTopicFiles();
+  const panelNamesByTopic = usePanelNamesByTopic();
   const [filesMenu, setFilesMenu] = useState<
     { topic: string; position: PopoverPosition } | undefined
   >(undefined);
@@ -222,8 +250,11 @@ export function TopicList(): React.JSX.Element {
               key={key}
               style={style}
               topicResult={treeItem.item}
+              panelNames={panelNamesByTopic.get(treeItem.item.item.name)}
               label={treeItem.label}
               selected={selected}
+              isOneLine={isOneLine}
+              isOnlySelected={selected && selectedIndexes.size === 1}
               onClick={onClick}
               onDoubleClick={handleDoubleClick}
               onContextMenu={(event) => {
@@ -264,7 +295,9 @@ export function TopicList(): React.JSX.Element {
       handleContextMenu,
       handleDoubleClick,
       handleOpenInPanelClick,
+      isOneLine,
       onSelect,
+      panelNamesByTopic,
       selectedIndexes,
       toggleNamespace,
       topicFiles,
@@ -315,7 +348,7 @@ export function TopicList(): React.JSX.Element {
 
   return (
     <MessagePathSelectionProvider getSelectedItems={getSelectedItemsAsDraggedMessagePaths}>
-      <div className={classes.root} onPointerEnter={prefetchOpenInSchemas}>
+      <div ref={listRef} className={classes.root} onPointerEnter={prefetchOpenInSchemas}>
         <div className={classes.searchRow}>
           <SearchBar
             id="topic-filter"
@@ -365,6 +398,7 @@ export function TopicList(): React.JSX.Element {
                 }),
               )}
             </div>
+            <TopicPeek containerRef={scrollRef} rows={treeItems} />
           </div>
         ) : (
           <EmptyState>
@@ -403,6 +437,23 @@ export function TopicList(): React.JSX.Element {
       )}
     </MessagePathSelectionProvider>
   );
+}
+
+/** From this width on, a topic's name, schema and numbers fit side by side. */
+const ONE_LINE_MIN_WIDTH = 520;
+
+function rowHeight(
+  row: TopicListRow | undefined,
+  density: "touch" | "twoLines" | "oneLine",
+): number {
+  if (row?.type !== "topic" || density === "oneLine") {
+    return density === "touch" ? 28 : 24;
+  }
+  // The original name of an aliased topic is a third line
+  if (row.item.item.aliasedFromName != undefined) {
+    return 52;
+  }
+  return density === "touch" ? 44 : 36;
 }
 
 function indentPx(depth: number): number {

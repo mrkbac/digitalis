@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.card {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  box-sizing: border-box;
+  width: 480px;
+  height: 340px;
+  max-width: calc(100vw - 16px);
+  max-height: 60vh;
+  margin-inline: 4px;
+  overflow: hidden;
+}

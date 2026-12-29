@@ -5,7 +5,7 @@ import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topi
 
 import { MAP_BUTTONS } from "./buttons";
 import { buildSettingsTree, normalizeConfig, type Config } from "./config";
-import { MAP_SCHEMAS } from "./support";
+import { MAP_SCHEMAS, PLACE_SCHEMAS } from "./support";
 
 // The demo's GPS topic (demo.ts), kept here so the docs chunk doesn't pull in the demo.
 export const DEMO_TOPIC = WORLD.gps;
@@ -19,6 +19,7 @@ const docs: PanelDocs = {
   intro:
     "Shows GPS tracks, odometry, planned paths and GeoJSON on a map, with terrain, custom tile layers, and measuring tools.",
   schemas: MAP_SCHEMAS,
+  defaultForSchemas: PLACE_SCHEMAS,
   buttons: Object.values(MAP_BUTTONS),
   settings: (config) =>
     buildSettingsTree(

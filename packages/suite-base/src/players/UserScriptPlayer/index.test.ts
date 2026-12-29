@@ -1076,6 +1076,38 @@ describe("UserScriptPlayer", () => {
       expect(fakePlayer.subscriptions).toEqual([{ topic: "/np_input" }]);
     });
 
+    it("asks for all current messages when a quick look needs a script's inputs", async () => {
+      const fakePlayer = new FakePlayer();
+      const player = new UserScriptPlayer(fakePlayer, defaultUserScriptActions);
+      player.setListener(async () => {});
+      await player.setUserScripts({
+        nodeId: { name: `${DEFAULT_STUDIO_SCRIPT_PREFIX}1`, sourceCode: nodeUserCode },
+      });
+      await fakePlayer.emit({
+        activeData: {
+          ...basicPlayerState,
+          topics: [
+            { name: "/np_input", schemaName: "foo" },
+            { name: "/other", schemaName: "foo" },
+          ],
+        },
+      });
+      const output = { topic: `${DEFAULT_STUDIO_SCRIPT_PREFIX}1` };
+
+      // An input that a panel shows already is not sent again on its own
+      const loads: unknown[] = [];
+      for (const subscriptions of [
+        [{ topic: "/np_input" }],
+        [{ topic: "/np_input" }, output],
+        [{ topic: "/np_input" }, output, { topic: "/other" }],
+      ]) {
+        player.setSubscriptions(subscriptions, undefined, { load: "missing" });
+        await delay(0);
+        loads.push(fakePlayer.requestedLoad);
+      }
+      expect(loads).toEqual(["missing", "all", "missing"]);
+    });
+
     it("does not subscribe to all fields when user node is unused", async () => {
       const fakePlayer = new FakePlayer();
       const userScriptPlayer = new UserScriptPlayer(fakePlayer, defaultUserScriptActions);

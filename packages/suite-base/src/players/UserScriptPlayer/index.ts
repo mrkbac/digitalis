@@ -53,6 +53,7 @@ import {
   PlayerStateActiveData,
   Progress,
   PublishPayload,
+  SetSubscriptionsOptions,
   SubscribePayload,
   Topic,
   InspectionIteratorOptions,
@@ -308,6 +309,8 @@ export default class UserScriptPlayer implements Player {
         ),
       ),
   );
+  /** Inputs of the scripts and converters that subscribers read, by output topic */
+  #shownScriptInputs = new Map<string, readonly string[]>();
   #userScriptIdsNeedUpdate = new Set<string>();
 
   #protectedState = new MutexLocked<ProtectedState>({
@@ -1369,14 +1372,18 @@ export default class UserScriptPlayer implements Player {
     });
   }
 
-  public setSubscriptions(subscriptions: SubscribePayload[], generation?: number): void {
+  public setSubscriptions(
+    subscriptions: SubscribePayload[],
+    generation?: number,
+    options?: SetSubscriptionsOptions,
+  ): void {
     this.#subscriptions = subscriptions;
     this.#subscriptionGeneration = generation;
     this.#protectedState
       .runExclusive(async (state) => {
         this.#pruneLastMessages(
           state,
-          this.#setSubscriptionsUnlocked(subscriptions, state, generation),
+          this.#setSubscriptionsUnlocked(subscriptions, state, generation, options),
         );
       })
       .catch((err: unknown) => {
@@ -1408,10 +1415,26 @@ export default class UserScriptPlayer implements Player {
     subscriptions: SubscribePayload[],
     state: ProtectedState,
     generation = this.#subscriptionGeneration,
+    options?: SetSubscriptionsOptions,
   ): Immutable<SubscribePayload[]> {
     this.#scriptSubscriptions = getPreloadTypes(subscriptions);
+    // A script or converter that nobody read before, or with other inputs, needs the messages of all
+    // its inputs, also of those that are already shown
+    const previousInputs = this.#shownScriptInputs;
+    this.#shownScriptInputs = new Map(
+      withDependencies(state.scriptRegistrations, Object.keys(this.#scriptSubscriptions)).map(
+        ({ output, inputs }) => [output.name, inputs],
+      ),
+    );
+    const needsInputs = [...this.#shownScriptInputs].some(
+      ([output, inputs]) => !_.isEqual(inputs, previousInputs.get(output)),
+    );
     const remapped = remapVirtualSubscriptions(subscriptions, state.inputsByOutputTopic);
-    this.#player.setSubscriptions(remapped, generation);
+    this.#player.setSubscriptions(
+      remapped,
+      generation,
+      options?.load === "missing" && needsInputs ? { load: "all" } : options,
+    );
     return remapped;
   }
 

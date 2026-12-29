@@ -190,6 +190,8 @@ export type PanelDocs = {
   schemas?: Iterable<string>;
   /** Schemas a topic needs to be opened in a new panel of this kind ("Open in"); else `schemas`. */
   openInSchemas?: Iterable<string>;
+  /** Those of them that a topic opens in this panel by default, not only on request; else all. */
+  defaultForSchemas?: Iterable<string>;
   /** The panel's declared buttons, in the order it draws them. */
   buttons?: readonly PanelButton[];
   /**

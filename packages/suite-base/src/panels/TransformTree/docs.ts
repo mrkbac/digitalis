@@ -3,10 +3,10 @@
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
+import { TRANSFORM_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/schemas";
 
 import { TRANSFORM_TREE_BUTTONS } from "./buttons";
 import { buildSettingsTree, DEFAULT_ROTATION_CONVENTION, resolveTopics } from "./settings";
-import { TRANSFORM_SCHEMAS } from "./transforms";
 import type { TransformTreeConfig } from "./types";
 
 // The topic of the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.

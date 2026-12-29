@@ -44,3 +44,18 @@ it("shows the new topic's stats in a row reused for it while paused", async () =
     expect(getByTestId("count").textContent).toBe("29");
   });
 });
+
+it("shows how old the last message is on a live topic without a rate", () => {
+  const stats = new Map([["/map", { numMessages: 1, lastReceivedMs: Date.now() - 65_000 }]]);
+  (useMessagePipeline as Mock).mockImplementation((selector: unknown) =>
+    selector === selectTopicStatsOrEmpty ? stats : [],
+  );
+  const { getByTestId } = render(
+    <div>
+      <span data-testid="rate" data-topic="/map" data-topic-stat="frequency" />
+      <DirectTopicStatsUpdater />
+    </div>,
+  );
+  expect(getByTestId("rate").textContent).toMatch(/^1 ?m(in\.?)? ago$/);
+  expect(getByTestId("rate").dataset.stale).toBe("false");
+});

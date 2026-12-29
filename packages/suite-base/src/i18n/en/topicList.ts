@@ -23,6 +23,7 @@ export const topicList = {
   fileCount: "{{count}} files",
   fileCountShown: "{{shown}} of {{count}} files",
   groupTopicsByName: "Group topics by name",
+  messageCount: "Number of messages",
   noDataSourceSelected: "No data source selected",
   noTopicsAvailable: "No topics available. ",
   openIn: "Open in",
@@ -30,6 +31,7 @@ export const topicList = {
   openInPanelTooltip: "Open in panel (double-click the topic to open it in the default one)",
   noTopicsOrDatatypesMatching: "No topics or datatypes matching",
   searchBarPlaceholder: "Filter by topic or schema name…",
+  readBy: "Read by {{panels}}",
   waitingForConnection: "Waiting for connection",
   waitingForData: "Waiting for data…",
 };

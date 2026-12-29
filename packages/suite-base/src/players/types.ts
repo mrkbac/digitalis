@@ -87,6 +87,15 @@ export type InspectionIteratorOptions = {
   fields?: readonly string[];
 };
 
+export type SetSubscriptionsOptions = {
+  /**
+   * What a paused recording loads. Unset: when topics or fields changed, the current moment as a
+   * whole, as for a seek, so that all panels start over. "missing": only topics it has not sent for
+   * the current moment, so that panels keep what they show. "all": the whole moment in any case.
+   */
+  load?: "missing" | "all";
+};
+
 export interface Player {
   // The main way to get information out the player is to set a listener. This listener will be
   // called whenever the PlayerState changes, so that we can render the new state to the UI. Users
@@ -99,7 +108,11 @@ export interface Player {
   // Set a new set of subscriptions/advertisers. This might trigger fetching
   // new data, which might in turn trigger a backfill of messages. `generation` numbers the call,
   // see PlayerStateActiveData.subscriptionGeneration.
-  setSubscriptions(subscriptions: Immutable<SubscribePayload[]>, generation?: number): void;
+  setSubscriptions(
+    subscriptions: Immutable<SubscribePayload[]>,
+    generation?: number,
+    options?: SetSubscriptionsOptions,
+  ): void;
   setPublishers?(publishers: AdvertiseOptions[]): void;
   // Modify a remote parameter such as a rosparam.
   setParameter(key: string, value: ParameterValue): void;
@@ -411,6 +424,8 @@ export type TopicStats = {
   // Timestamp of the last observed message on this topic. Only set for static data sources such as
   // local files or servers that provide a fixed set of data.
   lastMessageTime?: Time;
+  // When the last message arrived, as `Date.now()`. Only set for live connections.
+  lastReceivedMs?: number;
 };
 
 type RosTypedArray =

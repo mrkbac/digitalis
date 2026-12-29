@@ -704,6 +704,7 @@ export default class RosbridgePlayer implements Player {
               this.#providerTopicsStats.set(topicName, stats);
             }
             stats.numMessages++;
+            stats.lastReceivedMs = Date.now();
             this.#topicsStatsChanged = true;
           }
         } catch (error) {

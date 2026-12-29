@@ -1,28 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ReactNode, Suspense, useMemo } from "react";
+import { ReactNode } from "react";
 
-import { useGuaranteedContext } from "@digitalis/hooks";
-import EmptyState from "@digitalis/suite-base/components/EmptyState";
-import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
-import { lazyPanel } from "@digitalis/suite-base/components/PanelLayout";
-import { PanelWindowWorkspace } from "@digitalis/suite-base/components/PanelWindowWorkspace";
-import CurrentLayoutContext from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
-import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 // Not those of BackClosable: Back for quick panels is the host's own (useBackCloses).
 // eslint-disable-next-line no-restricted-imports
-import { CircularProgress, type CloseReason, Dialog, Popover } from "@digitalis/suite-base/ui";
+import { type CloseReason, Dialog, Popover } from "@digitalis/suite-base/ui";
 
+import { OneOffPanel } from "./OneOffPanel";
 import classes from "./OneOffPanelHost.module.css";
-import {
-  OneOffPanelContext,
-  closeOneOffPanel,
-  oneOffLayout,
-  oneOffPanelId,
-  useOneOffPanels,
-} from "./oneOffPanels";
+import { closeOneOffPanel, useOneOffPanels } from "./oneOffPanels";
 
 const EDITABLE = "input,textarea,select,[contenteditable=true],.monaco-editor";
 
@@ -42,42 +30,9 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
   const narrow = useNarrowWindow();
   // A phone shows it as a page: Back closes it, not the source under it
   useBackCloses({ open: true, onClose: closeOneOffPanel });
-  const { type } = info;
-  const layout = useGuaranteedContext(CurrentLayoutContext);
-  const overlay = useMemo(() => oneOffLayout(layout, type, closeOneOffPanel), [layout, type]);
-  const addPanel = useAddPanel();
-  const actions = useMemo(
-    () => ({
-      pin: () => {
-        addPanel({ type, config: useOneOffPanels.getState().configs[type] });
-        closeOneOffPanel();
-      },
-      close: closeOneOffPanel,
-    }),
-    [addPanel, type],
-  );
-  const PanelComponent = lazyPanel(info.module);
-  const panelId = oneOffPanelId(type);
-
   const body = (
     <div className={classes.body} role="dialog" aria-label={info.title}>
-      <OneOffPanelContext.Provider value={actions}>
-        <CurrentLayoutContext.Provider value={overlay}>
-          <PanelWindowWorkspace width={640} rootId={panelId}>
-            <ErrorBoundary>
-              <Suspense
-                fallback={
-                  <EmptyState>
-                    <CircularProgress size={28} />
-                  </EmptyState>
-                }
-              >
-                <PanelComponent childId={panelId} />
-              </Suspense>
-            </ErrorBoundary>
-          </PanelWindowWorkspace>
-        </CurrentLayoutContext.Provider>
-      </OneOffPanelContext.Provider>
+      <OneOffPanel info={info} width={640} onClose={closeOneOffPanel} />
     </div>
   );
 

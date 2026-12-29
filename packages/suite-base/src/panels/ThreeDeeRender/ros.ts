@@ -410,6 +410,7 @@ export const LOCATION_SCHEMAS = new Set([
   "foxglove_msgs/LocationFix",
   "foxglove_msgs/msg/LocationFix",
   "foxglove.LocationFix",
+  "foxglove::LocationFix",
 ]);
 
 // Expand ROS1 dataTypes into their variations for ROS2 and protobufs

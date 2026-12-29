@@ -72,6 +72,7 @@ function setup(options: SetupOptions = {}) {
       topicResult={topicResult}
       style={{}}
       selected={true}
+      isOnlySelected
       onClick={vi.fn()}
       onContextMenu={vi.fn()}
     />,

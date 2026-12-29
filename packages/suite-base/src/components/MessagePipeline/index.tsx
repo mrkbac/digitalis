@@ -69,6 +69,27 @@ export function useOptionalMessagePipelineGetter(): (() => MessagePipelineContex
   return useMemo(() => (store ? () => store.getState().public : undefined), [store]);
 }
 
+/** Longer than it takes until a panel that closed is gone from the subscriptions */
+const QUIET_END_DELAY_MS = 100;
+
+/**
+ * For a panel shown for a quick look: while it is open and as it closes, a paused recording loads
+ * only topics it has not sent yet, and the other panels keep what they show. Otherwise any change of
+ * subscriptions loads the current moment again for all panels, which some rely on.
+ */
+export function useQuietSubscriptions(): void {
+  const store = useGuaranteedContext(ContextInternal);
+  useEffect(() => {
+    const add = (count: number) => {
+      store.setState((state) => ({ quietSubscriberCount: state.quietSubscriberCount + count }));
+    };
+    add(1);
+    return () => {
+      setTimeout(add, QUIET_END_DELAY_MS, -1);
+    };
+  }, [store]);
+}
+
 export function useMessagePipeline<T>(selector: (arg0: MessagePipelineContext) => T): T {
   const store = useGuaranteedContext(ContextInternal);
   return useStoreWithEqualityFn(
@@ -172,9 +193,25 @@ export function MessagePipelineProvider({ children, player }: ProviderProps): Re
   //
   // The delay of 0ms is intentional as we only want to give one timeout cycle to batch updates
   const debouncedPlayerSetSubscriptions = useMemo(() => {
+    let sentTopics = new Set<string>();
     return _.debounce(() => {
-      const { subscriptionGeneration, public: state } = store.getState();
-      player?.setSubscriptions(state.subscriptions, subscriptionGeneration);
+      const {
+        quietSubscriberCount,
+        subscriptionGeneration,
+        topicsWithoutKeyframe,
+        public: state,
+      } = store.getState();
+      // The player loads a topic that is new to it anyway
+      const needsKeyframe = [...topicsWithoutKeyframe].some((topic) => sentTopics.has(topic));
+      sentTopics = new Set(state.subscriptions.map(({ topic }) => topic));
+      player?.setSubscriptions(
+        state.subscriptions,
+        subscriptionGeneration,
+        quietSubscriberCount > 0 ? { load: needsKeyframe ? "all" : "missing" } : undefined,
+      );
+      if (topicsWithoutKeyframe.size > 0) {
+        store.setState({ topicsWithoutKeyframe: new Set() });
+      }
     });
   }, [player, store]);
 

@@ -50,7 +50,7 @@ function verifyPanels(panels: readonly PanelInfo[]): void {
 
 const MAX_SUGGESTIONS = 8;
 
-/** How many of `topics` each panel can show, by panel type, from the schemas in the panels' docs. */
+/** How many of `topics` each panel shows well, by panel type, from the schemas in the panels' docs. */
 function useTopicCountsByPanelType(
   topics: readonly Topic[] | undefined,
 ): ReadonlyMap<string, number> {
@@ -67,10 +67,10 @@ function useTopicCountsByPanelType(
         return;
       }
       const newCounts = new Map<string, number>();
-      for (const [type, schemas] of schemasByType) {
+      for (const [type, { byDefault }] of schemasByType) {
         let count = 0;
         for (const topic of topics) {
-          if (topic.schemaName != undefined && schemas.has(topic.schemaName)) {
+          if (topic.schemaName != undefined && byDefault.has(topic.schemaName)) {
             count++;
           }
         }

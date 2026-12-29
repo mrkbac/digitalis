@@ -19,6 +19,7 @@ import {
   Player,
   PlayerState,
   PublishPayload,
+  SetSubscriptionsOptions,
   SubscribePayload,
   InspectionIteratorOptions,
 } from "@digitalis/suite-base/players/types";
@@ -73,6 +74,8 @@ export class TopicAliasingPlayer implements Player {
   #completedRemoteRequest = 0;
   #remoteResolution: Promise<void> | undefined;
   #isClosed = false;
+
+  #shownAliases = new Map<string, readonly string[]>();
 
   #lastPlayerState?: PlayerState;
   #reemitQueued = false;
@@ -143,12 +146,39 @@ export class TopicAliasingPlayer implements Player {
     this.#player.close();
   }
 
-  public setSubscriptions(subscriptions: SubscribePayload[], generation?: number): void {
+  public setSubscriptions(
+    subscriptions: SubscribePayload[],
+    generation?: number,
+    options?: SetSubscriptionsOptions,
+  ): void {
     this.#subscriptions = subscriptions;
     this.#subscriptionGeneration = generation;
     this.#aliasedSubscriptions =
       this.#stateProcessor?.aliasSubscriptions(subscriptions) ?? subscriptions;
-    this.#player.setSubscriptions(this.#aliasedSubscriptions, generation);
+    const needsAliases = this.#updateShownAliases();
+    this.#player.setSubscriptions(
+      this.#aliasedSubscriptions,
+      generation,
+      options?.load === "missing" && needsAliases ? { load: "all" } : options,
+    );
+  }
+
+  /**
+   * Remember the source topics of the subscribed aliases. Returns whether one is new or has another
+   * source: the player may have sent the source's current message already, but not as this alias.
+   */
+  #updateShownAliases(): boolean {
+    const previous = this.#shownAliases;
+    this.#shownAliases = new Map(
+      this.#subscriptions.flatMap(({ topic }) => {
+        const sources =
+          this.#stateProcessor?.aliasSubscriptions([{ topic }]).map((sub) => sub.topic) ?? [];
+        return sources.some((source) => source !== topic) ? [[topic, sources] as const] : [];
+      }),
+    );
+    return [...this.#shownAliases].some(
+      ([topic, sources]) => !_.isEqual(sources, previous.get(topic)),
+    );
   }
 
   public setPublishers(publishers: AdvertiseOptions[]): void {
@@ -351,6 +381,7 @@ export class TopicAliasingPlayer implements Player {
   #resetSubscriptions() {
     const aliasedSubscriptions =
       this.#stateProcessor?.aliasSubscriptions(this.#subscriptions) ?? this.#subscriptions;
+    this.#updateShownAliases();
     if (!_.isEqual(this.#aliasedSubscriptions, aliasedSubscriptions)) {
       this.#aliasedSubscriptions = aliasedSubscriptions;
       this.#player.setSubscriptions(aliasedSubscriptions, this.#subscriptionGeneration);

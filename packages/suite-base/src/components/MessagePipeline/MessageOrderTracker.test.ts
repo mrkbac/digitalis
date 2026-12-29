@@ -93,5 +93,16 @@ describe("MessagePipeline/MessageOrderTracker", () => {
       const alerts = orderTracker.update(playerState);
       expect(alerts).toEqual([]);
     });
+
+    it("accepts an older message of a topic added while paused", () => {
+      const orderTracker = new MessageOrderTracker();
+      const shown = playerStateWithMessages([message(8, 9)]);
+      orderTracker.update(shown);
+      const added = {
+        ...shown,
+        activeData: { ...shown.activeData!, messages: [message(1, 2)] },
+      };
+      expect(orderTracker.update(added)).toEqual([]);
+    });
   });
 });

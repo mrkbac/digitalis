@@ -133,6 +133,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("ROSDiagnosticSummary"),
     type: "DiagnosticSummary",
+    openIn: { kind: "topic", multiple: true, config: (topics) => ({ topics }) },
     icon: MedicalIcon,
     description: t("ROSDiagnosticSummaryDescription"),
     thumbnail: diagnosticSummaryThumbnail,
@@ -221,6 +222,12 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("map"),
     type: "map",
+    // It shows every GPS topic by itself, but odometry and paths only when they are turned on
+    openIn: {
+      kind: "topic",
+      multiple: true,
+      config: (topics) => ({ shownFramedTopics: topics }),
+    },
     icon: MapIcon,
     keywords: ["gps", "navsat", "geo"],
     description: t("mapDescription"),

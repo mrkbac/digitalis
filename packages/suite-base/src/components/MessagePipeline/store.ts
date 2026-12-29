@@ -7,6 +7,7 @@
 
 import { compare, Time } from "@foxglove/rostime";
 import i18next from "i18next";
+import * as _ from "lodash-es";
 import { RefObject } from "react";
 import { createStore, StoreApi } from "zustand";
 import { shallow } from "zustand/shallow";
@@ -14,6 +15,7 @@ import { shallow } from "zustand/shallow";
 import { Condvar } from "@digitalis/den/async";
 import { Immutable, MessageEvent } from "@digitalis/suite";
 import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
+import { isPreviewFrame } from "@digitalis/suite-base/components/PlaybackControls/scrubPreview";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { subscriptionCovers } from "@digitalis/suite-base/players/subscriptionEquality";
 import {
@@ -48,6 +50,8 @@ export function defaultPlayerState(player?: Player): PlayerState {
 type CachedMessageEvent = {
   messageEvent: MessageEvent;
   fields: Immutable<SubscribePayload>["fields"];
+  /** Given to a panel that subscribed after it was emitted */
+  isHandedOut?: boolean;
 };
 
 export type MessagePipelineInternalState = {
@@ -86,6 +90,13 @@ export type MessagePipelineInternalState = {
    * the whole message), so a panel that needs more fields never gets a sliced message.
    */
   lastMessageEventByTopic: Map<string, CachedMessageEvent>;
+  /**
+   * Since the player got the last subscriptions, video topics whose cached frame a panel got: it
+   * shows nothing without the frames since the keyframe. Only filled for quiet subscriptions.
+   */
+  topicsWithoutKeyframe: ReadonlySet<string>;
+  /** While above 0, subscription changes leave the other panels alone (see useQuietSubscriptions) */
+  quietSubscriberCount: number;
   /** Function to call when react render has completed with the latest state */
   renderDone?: () => void;
 
@@ -122,6 +133,8 @@ export function createMessagePipelineStore({
     allPublishers: [],
     subscriptionsById: new Map(),
     subscriptionGeneration: 0,
+    topicsWithoutKeyframe: new Set(),
+    quietSubscriberCount: 0,
     subscriptionsByGeneration: new Map(),
     subscriberIdsByTopic: new Map(),
     lastMessageEventByTopic: new Map(),
@@ -137,6 +150,8 @@ export function createMessagePipelineStore({
         publishersById: {},
         allPublishers: [],
         subscriptionsById: new Map(),
+        topicsWithoutKeyframe: new Set(),
+        quietSubscriberCount: 0,
         subscriptionsByGeneration: new Map(),
         subscriberIdsByTopic: new Map(),
         lastMessageEventByTopic: new Map(),
@@ -391,10 +406,17 @@ function updateSubscriberAction(
     const cached = newTopicsForId.has(payload.topic)
       ? lastMessageFor({ ...prevState, lastMessageEventByTopic }, payload)
       : undefined;
-    if (cached) {
+    const entry = lastMessageEventByTopic.get(payload.topic);
+    if (cached && entry) {
+      lastMessageEventByTopic.set(payload.topic, { ...entry, isHandedOut: true });
       messagesForSubscriber.push(cached);
     }
   }
+
+  const withoutKeyframe =
+    canSeekBackfill && prevState.quietSubscriberCount > 0
+      ? messagesForSubscriber.filter((message) => !isPreviewFrame(message))
+      : [];
 
   let newMessagesBySubscriberId;
 
@@ -420,6 +442,13 @@ function updateSubscriberAction(
   return {
     ...prevState,
     lastMessageEventByTopic,
+    topicsWithoutKeyframe:
+      withoutKeyframe.length > 0
+        ? new Set([
+            ...prevState.topicsWithoutKeyframe,
+            ...withoutKeyframe.map(({ topic }) => topic),
+          ])
+        : prevState.topicsWithoutKeyframe,
     subscriptionsById,
     subscriptionGeneration,
     subscriberIdsByTopic,
@@ -487,7 +516,29 @@ function updatePlayerStateAction(
     const coveredFor = (subs: Immutable<SubscribePayload[]> | undefined, topic: string) =>
       subs?.some((sub) => subscriptionCovers({ topic, fields: fieldsByTopic.get(topic) }, sub)) ??
       false;
+    // A frame of a paused player at the same position holds the last messages of topics subscribed
+    // to since. Whoever subscribed got the cached ones already (see updateSubscriberAction).
+    const isSamePosition =
+      nextData?.isPlaying === false &&
+      previousData?.lastSeekTime === nextData.lastSeekTime &&
+      compare(previousData.currentTime, nextData.currentTime) === 0;
+    const countByTopic = isSamePosition ? _.countBy(messages, "topic") : {};
     for (const messageEvent of messages) {
+      const cached = lastMessageEventByTopic.get(messageEvent.topic);
+      if (
+        cached?.isHandedOut === true &&
+        // Several are a video's frames since its last keyframe, which are needed together
+        countByTopic[messageEvent.topic] === 1 &&
+        subscriptionCovers(
+          { topic: messageEvent.topic, fields: cached.fields },
+          { topic: messageEvent.topic, fields: fieldsByTopic.get(messageEvent.topic) },
+        ) &&
+        compare(cached.messageEvent.receiveTime, messageEvent.receiveTime) === 0 &&
+        // An edited script's output has the same time but other values
+        _.isEqual(cached.messageEvent.message, messageEvent.message)
+      ) {
+        continue;
+      }
       // Save the last message on every topic to send the last message
       // to newly subscribed panels.
       lastMessageEventByTopic.set(messageEvent.topic, {

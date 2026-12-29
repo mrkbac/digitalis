@@ -18,10 +18,8 @@ import memoizeWeak from "memoize-weak";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Immutable } from "@digitalis/suite";
-import {
-  MessagePipelineContext,
-  useMessagePipeline,
-} from "@digitalis/suite-base/components/MessagePipeline";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { useSetSubscriptions } from "@digitalis/suite-base/components/panelTopics";
 import {
   MessageEvent,
   MessageBlock as PlayerMessageBlock,
@@ -66,13 +64,7 @@ const filterBlockByTopics = memoizeWeak(
 const useSubscriptionsForBlocks = (subscriptions: Immutable<SubscribePayload[]>) => {
   const [id] = useState(() => randomUUID());
 
-  const setSubscriptions = useMessagePipeline(
-    useCallback(
-      ({ setSubscriptions: pipelineSetSubscriptions }: MessagePipelineContext) =>
-        pipelineSetSubscriptions,
-      [],
-    ),
-  );
+  const setSubscriptions = useSetSubscriptions();
 
   useEffect(() => {
     setSubscriptions(id, subscriptions);

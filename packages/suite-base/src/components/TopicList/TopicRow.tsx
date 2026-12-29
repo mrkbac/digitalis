@@ -15,22 +15,22 @@ import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars"
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 import { Badge, IconButton, Tooltip, Typography } from "@digitalis/suite-base/ui";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { iconSize } from "@digitalis/theme";
+import { fontSize, iconSize } from "@digitalis/theme";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DragIcon,
+  LayoutIcon,
   OpenInNewIcon,
 } from "@digitalis/theme/src/icons";
 
 import classes from "./TopicRow.module.css";
-import { TopicStatsChip } from "./TopicStatsChip";
+import { TopicStats } from "./TopicStats";
 import { TOPIC_LIST_SHORTCUTS } from "./shortcuts";
 import type { TopicFile } from "./topicFiles";
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";
@@ -42,18 +42,25 @@ export function TopicRow({
   label,
   style,
   selected,
+  isOnlySelected,
+  isOneLine = false,
   onClick,
   onDoubleClick,
   onContextMenu,
   onOpenInPanelClick,
   files,
   onFilesClick,
+  panelNames,
 }: {
   topicResult: FzfResultItem<Topic>;
   /** Shown instead of the full topic name; must be a suffix of it (tree mode). */
   label?: string;
   style: React.CSSProperties;
   selected: boolean;
+  /** Shows the buttons that step through the topic's messages. */
+  isOnlySelected: boolean;
+  /** Puts the name, schema and numbers side by side. */
+  isOneLine?: boolean;
   onClick: React.MouseEventHandler<HTMLDivElement>;
   onDoubleClick?: React.MouseEventHandler<HTMLDivElement>;
   onContextMenu: React.MouseEventHandler<HTMLDivElement>;
@@ -62,6 +69,8 @@ export function TopicRow({
   /** The opened files that have this topic, when several do */
   files?: readonly TopicFile[];
   onFilesClick?: React.MouseEventHandler<HTMLButtonElement>;
+  /** The panels that read the topic */
+  panelNames?: string;
 }): React.JSX.Element {
   const { t } = useTranslation("topicList");
 
@@ -141,7 +150,12 @@ export function TopicRow({
   return (
     <div
       ref={dragRef}
-      className={cx(classes.row, isDragging && classes.isDragging, selected && classes.selected)}
+      className={cx(
+        classes.row,
+        isDragging && classes.isDragging,
+        selected && classes.selected,
+        isOneLine && classes.oneLine,
+      )}
       style={style}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
@@ -151,8 +165,7 @@ export function TopicRow({
       {draggedItemCount > 1 && (
         <Badge color="primary" className={classes.countBadge} badgeContent={draggedItemCount} />
       )}
-      {/* Extra Stack wrapper to enable growing without the  */}
-      <Stack flex="auto" alignItems="flex-start" overflow="clip">
+      <div className={classes.names}>
         <Typography variant="body2" noWrap className={classes.textContent}>
           <TopicName
             name={label ?? topic.name}
@@ -166,20 +179,7 @@ export function TopicRow({
           )}
         </Typography>
         <div className={classes.details}>
-          {topic.schemaName != undefined && (
-            <Typography
-              variant="caption"
-              noWrap
-              className={classes.textContent}
-              color="textSecondary"
-            >
-              <HighlightChars
-                str={topic.schemaName}
-                indices={topicResult.positions}
-                offset={topic.name.length + 1}
-              />
-            </Typography>
-          )}
+          {/* First, so that the row's buttons don't cover it */}
           {files && (
             <button
               type="button"
@@ -194,71 +194,97 @@ export function TopicRow({
                 : t("fileCount", { count: files.length })}
             </button>
           )}
+          {topic.schemaName != undefined && (
+            <Typography
+              variant="caption"
+              noWrap
+              className={classes.textContent}
+              color="textSecondary"
+            >
+              <HighlightChars
+                str={topic.schemaName}
+                indices={topicResult.positions}
+                offset={topic.name.length + 1}
+              />
+            </Typography>
+          )}
+          {panelNames != undefined && (
+            <Tooltip title={t("readBy", { panels: panelNames })}>
+              <span role="img" className={classes.readBy}>
+                <LayoutIcon style={{ fontSize: fontSize.small }} />
+              </span>
+            </Tooltip>
+          )}
         </div>
-      </Stack>
-      <Stack direction="column" alignItems="flex-end" gap={0.5}>
-        <TopicStatsChip selected={selected} topicName={topic.name} />
-        <Stack direction="row" gap={0.5} alignItems="center">
-          <Tooltip
-            title={
-              isPreviousDisabled
-                ? ""
-                : `Previous message (${shortcutLabel(TOPIC_LIST_SHORTCUTS, "topicList.previousMessage")})`
-            }
-          >
-            <span>
+      </div>
+      <div className={classes.end}>
+        <div className={classes.actions}>
+          {isOnlySelected && (
+            <div className={classes.steps}>
+              <Tooltip
+                title={
+                  isPreviousDisabled
+                    ? ""
+                    : `Previous message (${shortcutLabel(TOPIC_LIST_SHORTCUTS, "topicList.previousMessage")})`
+                }
+              >
+                <span>
+                  <IconButton
+                    size="small"
+                    aria-label="Previous message"
+                    onClick={seekToPreviousMessage}
+                    onMouseDown={handleButtonMouseDown}
+                    onDoubleClick={handleButtonMouseDown}
+                    disabled={isPreviousDisabled}
+                    className={classes.navIconButton}
+                  >
+                    <ChevronLeftIcon style={{ fontSize: iconSize.base }} />
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Tooltip
+                title={
+                  isNextDisabled
+                    ? ""
+                    : `Next message (${shortcutLabel(TOPIC_LIST_SHORTCUTS, "topicList.nextMessage")})`
+                }
+              >
+                <span>
+                  <IconButton
+                    size="small"
+                    aria-label="Next message"
+                    onClick={seekToNextMessage}
+                    onMouseDown={handleButtonMouseDown}
+                    onDoubleClick={handleButtonMouseDown}
+                    disabled={isNextDisabled}
+                    className={classes.navIconButton}
+                  >
+                    <ChevronRightIcon style={{ fontSize: iconSize.base }} />
+                  </IconButton>
+                </span>
+              </Tooltip>
+            </div>
+          )}
+          {onOpenInPanelClick && (
+            <Tooltip title={t("openInPanelTooltip")}>
               <IconButton
                 size="small"
-                aria-label="Previous message"
-                onClick={seekToPreviousMessage}
+                aria-label={t("openInPanel")}
+                aria-haspopup="menu"
+                onClick={onOpenInPanelClick}
                 onMouseDown={handleButtonMouseDown}
                 onDoubleClick={handleButtonMouseDown}
-                disabled={isPreviousDisabled}
                 className={classes.navIconButton}
               >
-                <ChevronLeftIcon style={{ fontSize: iconSize.base }} />
+                <OpenInNewIcon style={{ fontSize: iconSize.base }} />
               </IconButton>
-            </span>
-          </Tooltip>
-          <Tooltip
-            title={
-              isNextDisabled
-                ? ""
-                : `Next message (${shortcutLabel(TOPIC_LIST_SHORTCUTS, "topicList.nextMessage")})`
-            }
-          >
-            <span>
-              <IconButton
-                size="small"
-                aria-label="Next message"
-                onClick={seekToNextMessage}
-                onMouseDown={handleButtonMouseDown}
-                onDoubleClick={handleButtonMouseDown}
-                disabled={isNextDisabled}
-                className={classes.navIconButton}
-              >
-                <ChevronRightIcon style={{ fontSize: iconSize.base }} />
-              </IconButton>
-            </span>
-          </Tooltip>
-        </Stack>
-      </Stack>
-      {onOpenInPanelClick && (
-        <Tooltip title={t("openInPanelTooltip")}>
-          <IconButton
-            size="small"
-            aria-label={t("openInPanel")}
-            onClick={onOpenInPanelClick}
-            onMouseDown={handleButtonMouseDown}
-            onDoubleClick={handleButtonMouseDown}
-            className={cx(classes.navIconButton, classes.hoverButton)}
-          >
-            <OpenInNewIcon style={{ fontSize: iconSize.base }} />
-          </IconButton>
-        </Tooltip>
-      )}
-      <div data-testid="TopicListDragHandle" className={classes.dragHandle}>
-        <DragIcon style={{ fontSize: iconSize.base }} />
+            </Tooltip>
+          )}
+          <div data-testid="TopicListDragHandle" className={classes.dragHandle}>
+            <DragIcon style={{ fontSize: iconSize.base }} />
+          </div>
+        </div>
+        <TopicStats topicName={topic.name} isOneLine={isOneLine} />
       </div>
     </div>
   );

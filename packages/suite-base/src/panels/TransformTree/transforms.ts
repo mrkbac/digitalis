@@ -10,18 +10,11 @@ import {
   TF_DATATYPES,
   TRANSFORM_STAMPED_DATATYPES,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import { TRANSFORM_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/schemas";
 import { Quaternion, Vector3 } from "@digitalis/suite-base/util/geometry";
 import { stampToTime } from "@digitalis/suite-base/util/time";
 
 import { TransformSample } from "./types";
-
-/** Every schema the panel reads transforms from. */
-export const TRANSFORM_SCHEMAS: ReadonlySet<string> = new Set([
-  ...TF_DATATYPES,
-  ...TRANSFORM_STAMPED_DATATYPES,
-  ...FRAME_TRANSFORM_DATATYPES,
-  ...FRAME_TRANSFORMS_DATATYPES,
-]);
 
 export function isTransformSchema(schemaName: string | undefined): boolean {
   return schemaName != undefined && TRANSFORM_SCHEMAS.has(schemaName);
