@@ -15,9 +15,11 @@ import {
 import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
 import { readFile, stat, writeFile } from "fs/promises";
 import { createHash } from "node:crypto";
+import { statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { brotliCompressSync, constants, zstdCompress } from "node:zlib";
 import path from "path";
 import { generateSW } from "workbox-build";
 
@@ -34,7 +36,8 @@ import { ASSET_LIST_FILE, type AssetList, HASHED_FILE, RUNTIME_CACHE_NAME } from
 const { version } = createRequire(import.meta.url)("@ai-ecoverse/wasm-tailscale/package.json") as {
   version: string;
 };
-const tailscaleAsset = `tailscale/client-${version}.wasm.gz`;
+const tailscaleWasm = fileURLToPath(import.meta.resolve("@ai-ecoverse/wasm-tailscale/main.wasm"));
+const tailscaleAsset = `tailscale/client-${version}.wasm.zst`;
 
 /**
  * Upper bound for the JS the web app loads before its first render: the entry chunk plus the
@@ -474,14 +477,21 @@ export const mainConfig =
 
       plugins: [
         ...plugins,
-        new rspack.DefinePlugin({ TAILSCALE_WASM_ASSET: JSON.stringify(tailscaleAsset) }),
+        new rspack.DefinePlugin({
+          TAILSCALE_WASM_ASSET: JSON.stringify(tailscaleAsset),
+          TAILSCALE_WASM_SIZE: statSync(tailscaleWasm).size,
+        }),
         ...(appConfig.plugins ?? []),
         new rspack.CopyRspackPlugin({
           patterns: [
             {
-              from: fileURLToPath(import.meta.resolve("@ai-ecoverse/wasm-tailscale/main.wasm")),
+              from: tailscaleWasm,
               to: tailscaleAsset,
-              transform: (input) => gzipSync(input),
+              // Level 19 takes 14 s, on a thread beside the build, and is 2 MB smaller than gzip
+              transform: async (input) =>
+                await promisify(zstdCompress)(input, {
+                  params: { [constants.ZSTD_c_compressionLevel]: isDev ? 3 : 19 },
+                }),
             },
             ...["LICENSE", "THIRD-PARTY-NOTICES.md"].map((name) => ({
               from: path.join(

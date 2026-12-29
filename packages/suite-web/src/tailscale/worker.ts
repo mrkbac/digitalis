@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@ai-ecoverse/wasm-tailscale/wasm_exec.js";
+import { loadZstdDecompress } from "@digitalis/mcap-support/src/zstd";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 
 import type { IPN } from "./ipnTypes";
@@ -8,6 +9,8 @@ import { openProfile, forgetProfile } from "./profile";
 import { attachStream } from "./stream";
 
 declare const TAILSCALE_WASM_ASSET: string;
+/** Unpacked, in bytes */
+declare const TAILSCALE_WASM_SIZE: number;
 
 export type SessionStatus = {
   state: string;
@@ -178,14 +181,15 @@ async function start() {
     update({ error: serverError, user });
     return;
   }
-  const response = await fetch(new URL(TAILSCALE_WASM_ASSET, scope.location.href));
-  if (!response.ok || !response.body) {
+  const [response, decompress] = await Promise.all([
+    fetch(new URL(TAILSCALE_WASM_ASSET, scope.location.href)),
+    loadZstdDecompress(),
+  ]);
+  if (!response.ok) {
     throw new Error("Unable to load Tailscale");
   }
   const go = new Go();
-  const wasm = await new Response(
-    response.body.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer();
+  const wasm = decompress(new Uint8Array(await response.arrayBuffer()), TAILSCALE_WASM_SIZE);
   const { instance } = await WebAssembly.instantiate(wasm, go.importObject);
   void go.run(instance).catch(() => {
     if (!stale()) {
