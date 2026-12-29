@@ -27,6 +27,7 @@ import { useLegendCount } from "@digitalis/suite-base/components/SettingsTreeEdi
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 import { fontSansSerif, themes } from "@digitalis/theme";
 import { PieChartIcon } from "@digitalis/theme/src/icons";
 
@@ -143,10 +144,9 @@ export function buildChartConfig(
 export function PieChart({ context }: PieChartProps): React.JSX.Element {
   const { legendCount } = useLegendCount();
 
-  const [config, setConfig] = useState<PieChartConfig>(() => ({
-    ...DEFAULT_CONFIG,
-    ...(context.initialState as Partial<PieChartConfig>),
-  }));
+  const [config, setConfig] = useState<PieChartConfig>(() =>
+    configWithDefaults(DEFAULT_CONFIG, context.initialState),
+  );
 
   const [state, dispatch] = useReducer(
     stateReducer,

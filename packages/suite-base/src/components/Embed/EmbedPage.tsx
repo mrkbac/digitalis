@@ -8,6 +8,10 @@ import CssBaseline from "@digitalis/suite-base/components/CssBaseline";
 import EmbeddedWorkspace, {
   EmbeddedLayout,
 } from "@digitalis/suite-base/components/Embed/EmbeddedWorkspace";
+import {
+  applyKeybindings,
+  unsupportedCommands,
+} from "@digitalis/suite-base/components/Embed/embedKeybindings";
 import { createEmbedPlayer, playbackOf } from "@digitalis/suite-base/components/Embed/embedPlayer";
 import {
   EmbedChannel,
@@ -23,13 +27,12 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { useMediaQuery } from "@digitalis/suite-base/ui";
 import { validateLayoutData } from "@digitalis/suite-base/util/layout";
-
-const EMPTY_LAYOUT: EmbeddedLayout = { configById: {}, layout: undefined, globalVariables: {} };
 
 /** A layout file as the app imports one: checked, older formats converted. Throws if invalid. */
 function importLayout(data: unknown): LayoutData {
@@ -39,18 +42,31 @@ function importLayout(data: unknown): LayoutData {
 function readStored(key: string): LayoutData | undefined {
   try {
     const stored = localStorage.getItem(key);
-    return stored == undefined ? undefined : importLayout(JSON.parse(stored));
+    const layout = stored == undefined ? undefined : importLayout(JSON.parse(stored));
+    // Without panels: stored by an earlier version for a host that gave no layout
+    return layout?.layout == undefined ? undefined : layout;
   } catch {
     // Blocked storage or a broken entry: the host's layout replaces it.
     return undefined;
   }
 }
 
-/** The layout a host selects: the one it stored under `storageKey` before, unless forced. */
+function forget(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Storage is blocked: nothing was stored.
+  }
+}
+
+/**
+ * The layout a host selects: the one it stored under `storageKey` before, unless forced. Undefined
+ * without either, for panels that fit the data source.
+ */
 export function pickLayout(
   params: EmbedLayoutParams,
   origin: string,
-): { key: string; layout: EmbeddedLayout } {
+): { key: string; layout: EmbeddedLayout | undefined } {
   if (params.layout != undefined) {
     throw new Error("Typed layouts are not supported; pass an exported layout as opaqueLayout");
   }
@@ -58,7 +74,7 @@ export function pickLayout(
   const key = `embed.layout:${JSON.stringify([origin, params.storageKey])}`;
   const stored = params.force === true ? undefined : readStored(key);
   const given = params.opaqueLayout == undefined ? undefined : importLayout(params.opaqueLayout);
-  return { key, layout: stored ?? given ?? EMPTY_LAYOUT };
+  return { key, layout: stored ?? given };
 }
 
 type Playback = {
@@ -72,13 +88,19 @@ type Playback = {
 type Controls = {
   run: number;
   layout: () => LayoutData | undefined;
-  setLayout: (layout: EmbeddedLayout) => void;
+  /** Whether the panels are still those made for the source, so the next source gets its own. */
+  isAutomatic: () => boolean;
+  /** Undefined for panels that fit the source. */
+  setLayout: (layout: EmbeddedLayout | undefined) => void;
   setSettings: (state: "open" | "closed") => void;
+  toggleSettings: () => void;
   /** Set once the player can play; the host's playback commands wait for it. */
   playback?: Playback;
 };
 
-const selectLayoutData = (state: LayoutState) => state.selectedLayout?.data;
+/** The layout once it is someone's, not just made for the open source. */
+const selectOwnLayout = ({ selectedLayout }: LayoutState) =>
+  selectedLayout?.isAutomatic === true ? undefined : selectedLayout?.data;
 
 /** Inside the workspace: carries out the host's commands and stores the layout as it changes. */
 function Driver(props: {
@@ -95,7 +117,7 @@ function Driver(props: {
   const pause = useMessagePipeline((ctx) => ctx.pausePlayback);
   const playUntil = useMessagePipeline((ctx) => ctx.playUntil);
   const present = useMessagePipeline((ctx) => ctx.playerState.presence === PlayerPresence.PRESENT);
-  const layout = useCurrentLayoutSelector(selectLayoutData);
+  const layout = useCurrentLayoutSelector(selectOwnLayout);
   const layoutActions = useCurrentLayoutActions();
   const { sidebarActions } = useWorkspaceActions();
 
@@ -116,8 +138,16 @@ function Driver(props: {
     controls.current = {
       run,
       layout: () => layoutActions.getCurrentLayoutState().selectedLayout?.data,
+      isAutomatic: () => layoutActions.getCurrentLayoutState().selectedLayout?.isAutomatic === true,
       // Replaces the open layout in place, so the player and its position stay.
       setLayout: (next) => {
+        if (!next) {
+          if (layoutActions.getCurrentLayoutState().selectedLayout?.isAutomatic !== true) {
+            // The built-in panels, which useAutomaticLayout replaces at once
+            layoutActions.showAutomaticLayout(defaultLayout);
+          }
+          return;
+        }
         // The tree first and trimmed last: saving configs trims against the tree in the store.
         layoutActions.changePanelLayout({ layout: next.layout, trimConfigById: false });
         layoutActions.savePanelConfigs({
@@ -139,6 +169,9 @@ function Driver(props: {
       },
       setSettings: (state) => {
         sidebarActions.left.setOpen(state === "open");
+      },
+      toggleSettings: () => {
+        sidebarActions.left.setOpen((open) => !open);
       },
       playback,
     };
@@ -168,8 +201,10 @@ type Shown = {
   /** Bumped to open another source: the workspace starts over with a new player. */
   run: number;
   source?: EmbedDataSource;
+  /** The connection of a live source that the host page owns. */
+  parentPort?: MessagePort;
   /** The layout the next workspace opens with. */
-  layout: EmbeddedLayout;
+  layout: EmbeddedLayout | undefined;
   settingsOpen: boolean;
 };
 
@@ -183,7 +218,7 @@ type Shown = {
  */
 export function EmbedPage(): React.JSX.Element {
   const isDark = useMediaQuery("(prefers-color-scheme: dark)");
-  const [shown, setShown] = useState<Shown>({ run: 0, layout: EMPTY_LAYOUT, settingsOpen: false });
+  const [shown, setShown] = useState<Shown>({ run: 0, layout: undefined, settingsOpen: false });
   const controls = useRef<Controls>(undefined);
   const pending = useRef<((playback: Playback) => void)[]>([]);
   const storageKey = useRef<string>(undefined);
@@ -191,6 +226,7 @@ export function EmbedPage(): React.JSX.Element {
 
   useEffect(() => {
     let run = 0;
+    let endKeybindings: (() => void) | undefined;
     /** The current source's workspace, once it is mounted. */
     const live = () => (controls.current?.run === run ? controls.current : undefined);
     const whenPlayable = (command: (playback: Playback) => void) => {
@@ -202,14 +238,21 @@ export function EmbedPage(): React.JSX.Element {
       }
     };
     const embed = new EmbedChannel(window.parent, {
-      setDataSource: (source) => {
+      setDataSource: (source, parentPort) => {
         // A new source keeps the layout as the user changed it.
-        const layout = live()?.layout();
+        const workspace = live();
+        const layout = workspace?.isAutomatic() === true ? undefined : workspace?.layout();
         // Commands queued for the old source don't carry over.
         pending.current.length = 0;
         run += 1;
         const next = run;
-        setShown((prev) => ({ ...prev, run: next, source, layout: layout ?? prev.layout }));
+        setShown((prev) => ({
+          ...prev,
+          run: next,
+          source,
+          parentPort,
+          layout: workspace ? layout : prev.layout,
+        }));
       },
       selectLayout: (params, origin) => {
         try {
@@ -220,6 +263,9 @@ export function EmbedPage(): React.JSX.Element {
             workspace.setLayout(layout);
           } else {
             setShown((prev) => ({ ...prev, layout }));
+          }
+          if (!layout) {
+            forget(key); // forced, else there was nothing stored
           }
         } catch (error) {
           embed.error(error instanceof Error ? error.message : String(error));
@@ -232,6 +278,21 @@ export function EmbedPage(): React.JSX.Element {
         live()?.setSettings(sidebars.left);
         const open = sidebars.left === "open";
         setShown((prev) => ({ ...prev, settingsOpen: open }));
+      },
+      setKeybindings: (keybindings) => {
+        endKeybindings?.();
+        endKeybindings = applyKeybindings(keybindings, {
+          onCustom: (id) => {
+            embed.keybindingTriggered(id);
+          },
+          toggleSettings: () => live()?.toggleSettings(),
+        });
+        const unsupported = unsupportedCommands(keybindings);
+        if (unsupported.length > 0) {
+          embed.error(
+            `Keybindings for these commands are not supported: ${unsupported.join(", ")}`,
+          );
+        }
       },
       getLayout: () => controls.current?.layout(),
       seek: (time) => {
@@ -260,10 +321,11 @@ export function EmbedPage(): React.JSX.Element {
     embed.start();
     return () => {
       window.removeEventListener("message", embed.handle);
+      endKeybindings?.();
     };
   }, []);
 
-  const { run, source, layout, settingsOpen } = shown;
+  const { run, source, parentPort, layout, settingsOpen } = shown;
   const playback = source ? playbackOf(source) : { autoplay: false };
   return (
     <ThemeProvider isDark={isDark}>
@@ -276,7 +338,7 @@ export function EmbedPage(): React.JSX.Element {
                 return undefined;
               }
               try {
-                return await createEmbedPlayer(source);
+                return await createEmbedPlayer(source, parentPort);
               } catch (error) {
                 channel.current?.error(error instanceof Error ? error.message : String(error));
                 return undefined;

@@ -112,7 +112,10 @@ async function openMap(page: Page, kind: "raster" | "vector", port: number, key:
 
 /** The color in the middle of the map. */
 async function mapColor(page: Page): Promise<string> {
-  const box = (await page.locator("canvas.maplibregl-canvas").boundingBox())!;
+  const box = await page.locator("canvas.maplibregl-canvas").boundingBox();
+  if (!box) {
+    return "other"; // Still opening
+  }
   // Whole pixels: WebKit blends the edge of a clip between two pixels with transparency
   const x = Math.round(box.x + box.width / 2);
   const y = Math.round(box.y + box.height / 2);
@@ -129,6 +132,26 @@ async function mapColor(page: Page): Promise<string> {
   }, data);
 }
 
+/** How many tiles and styles the app has saved. */
+async function savedCount(page: Page): Promise<number> {
+  return await page.evaluate(
+    async () =>
+      await new Promise<number>((resolve, reject) => {
+        const opening = indexedDB.open("digitalis-map-cache");
+        opening.onerror = () => {
+          reject(opening.error!);
+        };
+        opening.onsuccess = () => {
+          const count = opening.result.transaction("meta").objectStore("meta").count();
+          count.onsuccess = () => {
+            opening.result.close();
+            resolve(count.result);
+          };
+        };
+      }),
+  );
+}
+
 for (const kind of ["raster", "vector"] as const) {
   test(`shows seen ${kind} map areas offline and loads the rest once back online`, {
     tag: "@regression",
@@ -137,17 +160,30 @@ for (const kind of ["raster", "vector"] as const) {
     const server = await startTileServer(requests);
     const port = Number((server.address() as AddressInfo).port);
     const color = async () => await mapColor(page);
+    const storable = (urls: string[]) => urls.filter((url) => !url.startsWith("/icons"));
     const notice = page.getByText("Offline: only map areas seen before are shown");
+    // Appears 3 s after opening, over the zoom buttons
+    const offer = page.getByRole("dialog").filter({ hasText: "This layout shows nothing" });
+    await page.addLocatorHandler(offer, async () => {
+      await offer.getByRole("button", { name: "Dismiss" }).click();
+    });
     try {
       // Given a map area that was seen once
       await openMap(page, kind, port, "secret");
       await expect.poll(color, { timeout: 20_000 }).toBe("green");
+      // The middle can be green before the tiles at the edges have arrived
+      const unsaved = async () => {
+        const saved = await savedCount(page);
+        return new Set(storable(requests)).size - saved;
+      };
+      await expect.poll(unsaved).toBe(0);
       const seen = requests.length;
 
       // When the app opens again with the same API key, Then no tile downloads again
       await openMap(page, kind, port, "secret");
       await expect.poll(color, { timeout: 20_000 }).toBe("green");
-      expect(requests.slice(seen).filter((url) => !/^\/(style|icons)/.test(url))).toEqual([]);
+      const again = storable(requests.slice(seen)).filter((url) => !url.startsWith("/style"));
+      expect(again).toEqual([]);
 
       // When zooming in offline, Then the seen zoom level is stretched and a notice says why
       await context.setOffline(true);

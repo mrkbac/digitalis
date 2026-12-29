@@ -5,6 +5,7 @@ import { MessagePipelineContext } from "@digitalis/suite-base/components/Message
 import { alertUser } from "./agentStatus";
 import {
   AgentTool,
+  noDataError,
   numberArg,
   optionalString,
   parseJsonText,
@@ -102,9 +103,10 @@ export function createWatchTools(
       const path = stringArg(input, "path");
       // Without a source there's no time to start from, and the message replayed on subscribe
       // would fire the watch at once.
-      const now = getPipeline().playerState.activeData?.currentTime;
+      const { activeData, presence } = getPipeline().playerState;
+      const now = activeData?.currentTime;
       if (now == undefined) {
-        throw new Error("No data source is open");
+        throw noDataError(presence);
       }
       const watch = addWatch({
         path,

@@ -42,7 +42,7 @@ export class LineMaterialWithAlphaVertex extends THREE.Line2NodeMaterial {
     this.blending = blending;
     this.vertexColors = vertexColors;
 
-    if (vertexColors && builder.geometry.hasAttribute("instanceColorStart")) {
+    if (vertexColors && builder.geometry?.hasAttribute("instanceColorStart") === true) {
       // Picked per vertex and interpolated, so colors blend along the segment instead of switching
       // halfway
       const isStart = positionGeometry.y.lessThan(0.5);

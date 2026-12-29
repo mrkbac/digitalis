@@ -36,6 +36,7 @@ export function initialize(args: IterableSourceInitializeArgs): WorkerIterableSo
       type: "url",
       url: args.url,
       credentials: args.credentials,
+      messagePages: args.messagePages,
     });
     const wrapped = new WorkerIterableSourceWorker(source);
     return Comlink.proxy(wrapped);

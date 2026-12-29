@@ -60,6 +60,18 @@ export function parseCertificateHash(fragment: string): Uint8Array<ArrayBuffer> 
   return Uint8Array.fromHex(hex);
 }
 
+/**
+ * The WebSocket address of the bridge behind a link with a certificate hash: bridges print those and
+ * serve both on one port number. Undefined for other addresses, whose certificate is a real one.
+ */
+export function webSocketUrlOf(url: string): string | undefined {
+  const parsed = URL.parse(url);
+  // URLs drop their scheme's default port, which differs for ws://
+  return parsed?.hash.toLowerCase().startsWith("#sha256=") === true
+    ? `ws://${parsed.hostname}:${parsed.port || "443"}`
+    : undefined;
+}
+
 export class RecordLengthError extends Error {
   public constructor(length: number) {
     super(`WebTransport record of ${length} bytes exceeds the ${MAX_RECORD_BYTES} byte limit`);

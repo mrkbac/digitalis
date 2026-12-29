@@ -196,8 +196,9 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
       target.document.title = title;
     }
   }, [target, title]);
-  const pip = (window as Window & { documentPictureInPicture?: DocumentPiP })
-    .documentPictureInPicture;
+  const pip = (
+    window as Omit<Window, "documentPictureInPicture"> & { documentPictureInPicture?: DocumentPiP }
+  ).documentPictureInPicture;
 
   useEffect(() => {
     const close = () => {

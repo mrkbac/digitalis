@@ -29,6 +29,7 @@ import {
   useCurrentLayoutActions,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { useTimelineInteractionState } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
@@ -119,6 +120,29 @@ describe("Panel", () => {
         payload: { configs: [{ id: childId, config: { someString } }] },
       },
     ]);
+  });
+
+  it("replaces a saved value of the wrong type with the default", () => {
+    const renderFn = vi.fn();
+    const DummyPanel = getDummyPanel(renderFn);
+    const childId = "Dummy!1my2ydk";
+
+    const actions: PanelsActions[] = [];
+    render(
+      <PanelSetup
+        fixture={{ savedProps: { [childId]: { someString: 5, someNumber: 42 } } }}
+        onLayoutAction={(action) => actions.push(action)}
+      >
+        <DummyPanel childId={childId} />
+      </PanelSetup>,
+    );
+
+    const config = { someNumber: 42, someString: "hello world" };
+    expect(renderFn.mock.calls[0]).toEqual([{ config, saveConfig: expect.any(Function) }]);
+    expect(actions.at(-1)).toEqual({
+      type: "SAVE_PANEL_CONFIGS",
+      payload: { configs: [{ id: childId, config }], fillsDefaults: true },
+    });
   });
 
   it("merges saved config with defaultConfig when defaultConfig has new keys", async () => {
@@ -1007,6 +1031,20 @@ describe("Panel", () => {
       });
     });
 
+    it("takes backtick but leaves Ctrl+backtick to the browser or VS Code", () => {
+      const KeyboardPanel = getKeyboardPanel(vi.fn());
+      render(
+        <PanelSetup>
+          <KeyboardPanel childId="KeyboardDummy!test4" />
+        </PanelSetup>,
+      );
+      // fireEvent returns false when the key was taken
+      const press = (init: KeyboardEventInit) => fireEvent.keyDown(document, init);
+      expect(press({ key: "`", code: "Backquote" })).toBe(false);
+      expect(press({ key: "`", code: "Backquote", ctrlKey: true })).toBe(true);
+      expect(press({ key: "~", code: "Backquote", ctrlKey: true, shiftKey: true })).toBe(true);
+    });
+
     it("When releasing backtick Then quick actions overlay disappears", async () => {
       // Given
       const renderFn = vi.fn();
@@ -1059,6 +1097,51 @@ describe("Panel", () => {
       expect(screen.getByTestId("panel-id")).toBeInTheDocument();
       expect(screen.getByTestId("config-value")).toBeInTheDocument();
     });
+  });
+
+  it("keeps a pressed panel in a Tab focused when the browser then focuses the container around it", () => {
+    const Inner = Panel(
+      Object.assign(() => <canvas data-testid="canvas" />, {
+        panelType: "Inner",
+        defaultConfig: {},
+      }),
+    );
+    const Outer = Panel(
+      Object.assign(
+        () => (
+          <>
+            <button data-testid="tab" />
+            <div data-testid="container" tabIndex={-1}>
+              <Inner childId="Inner!a" />
+            </div>
+          </>
+        ),
+        { panelType: "Outer", defaultConfig: {} },
+      ),
+    );
+    let focused: string | undefined;
+    function FocusedPanel() {
+      focused = useTimelineInteractionState((store) => store.focusedPanelId);
+      return null;
+    }
+    render(
+      <PanelSetup>
+        <FocusedPanel />
+        <Outer childId="Outer!a" />
+      </PanelSetup>,
+    );
+
+    fireEvent.pointerDown(screen.getByTestId("canvas"));
+    act(() => {
+      screen.getByTestId("container").focus();
+    });
+    expect(focused).toBe("Inner!a");
+
+    // What belongs to the Tab itself still focuses it
+    act(() => {
+      screen.getByTestId("tab").focus();
+    });
+    expect(focused).toBe("Outer!a");
   });
 
   describe("Given a panel with selection functionality", () => {

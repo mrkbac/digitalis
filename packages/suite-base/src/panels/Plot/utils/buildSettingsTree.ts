@@ -8,6 +8,7 @@ import { builtinMessagePathField } from "@digitalis/suite-base/components/Settin
 import {
   DEFAULT_PLOT_PATH,
   DEFAULT_SLIDING_WINDOW_SECONDS,
+  MAX_ROLLING_WINDOW,
 } from "@digitalis/suite-base/panels/Plot/constants";
 import type { MakeRootSeriesNode, MakeSeriesNode } from "@digitalis/suite-base/panels/Plot/types";
 import {
@@ -177,6 +178,7 @@ function seriesFields(
         help: t("rollingWindowHelp"),
         value: path.smoothing,
         min: 0,
+        max: MAX_ROLLING_WINDOW,
         step: 1,
         precision: 0,
         placeholder: t("off"),

@@ -78,7 +78,7 @@ import { cameraOnTheWay } from "./cameraGlide";
 import { DARK_OUTLINE, LIGHT_OUTLINE, stringToRgb } from "./color";
 import { HOVER_PICK_THROTTLE_MS } from "./constants";
 import { FRAME_TRANSFORMS_DATATYPES, FRAME_TRANSFORM_DATATYPES } from "./foxglove";
-import { getGpuDevice } from "./gpuDevice";
+import { getGpuDevice, onGpuDeviceLost } from "./gpuDevice";
 import { LAYER_DEFAULT, LAYER_PICK_ONLY, LAYER_SELECTED } from "./layers";
 import {
   normalizeFrameTransform,
@@ -208,22 +208,19 @@ const tempTransform = Transform.Identity();
 export function stopThreeAnimationLoop(gl: THREE.WebGPURenderer): () => void {
   const internals = gl as unknown as {
     _animation?: { start?: () => void; stop?: () => void } | null;
-    _nodes?: { nodeFrame?: { update?: () => void; frameId?: number } } | null;
   };
-  const { _animation: animation, _nodes: nodes } = internals;
-  const nodeFrame = nodes?.nodeFrame;
+  const { _animation: animation } = internals;
   // Private three API: if a three upgrade renames it, keep rendering with the loop running
-  if (animation?.stop == undefined || nodeFrame?.update == undefined) {
+  if (animation?.stop == undefined) {
     log.warn("three.js internals changed; its idle animation loop keeps running");
     return () => {};
   }
   animation.stop();
-  animation.start = () => {};
+  // Not a function made here: inlined into a method of Renderer by the minifier, it would keep that
+  // renderer alive as long as three's (see Renderer.dispose)
+  animation.start = _.noop;
   return () => {
-    nodeFrame.update?.();
-    // GPU timestamp queries are keyed by frame, as three's loop did
-    // Read-only in three's types; three's own loop writes it the same way
-    (gl.info as { frame: number }).frame = nodeFrame.frameId ?? gl.info.frame;
+    gl.updateFrame();
   };
 }
 
@@ -242,6 +239,7 @@ type StaticTransform = {
  * `WebGLRenderingContext`, and `SettingsTree`.
  */
 const TEXTURE_TOO_LARGE = "TEXTURE_TOO_LARGE";
+const UNREADABLE_MESSAGE = "UNREADABLE_MESSAGE";
 const POINTS_NOT_DRAWN = "POINTS_NOT_DRAWN";
 
 /** Settings path of the renderable `object` belongs to; children may carry an empty one */
@@ -282,7 +280,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
   /** GPU milliseconds of the last measured frame (render + compute), when stats are enabled */
   public gpuTimeMs: number | undefined;
   #measuringGpu = false;
-  #framesSinceGpuMeasure = 0;
   /** Resolves once the GPU is ready to draw (or failed to start; see gpuError) */
   public readonly ready: Promise<void>;
   /** Why WebGPU could not start, if it couldn't (also emitted as `gpuUnsupported`) */
@@ -398,6 +395,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     until: number;
     nextCheck: number;
   };
+  #stopWatchingDevice?: () => void;
+  #forgetDeviceErrors?: () => void;
   /** Advances three's node frame; once per drawn frame (see stopThreeAnimationLoop) */
   #advanceNodeFrame = (): void => {};
   #historyRepaintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -469,8 +468,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
       stencil: true,
       // Fixed at creation; the panel recreates the renderer when this setting changes
       logarithmicDepthBuffer: config.scene.logDepth === true,
-      // GPU time per frame for the stats overlay; fixed at creation like logDepth
-      trackTimestamp: config.scene.enableStats === true,
     });
     this.ready = this.#initGpu();
     this.gl.autoClear = false;
@@ -666,8 +663,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
       // The renderer copied its parameters; hand it the shared device before it creates its own
       (this.gl.backend as unknown as { parameters: { device?: GPUDevice } }).parameters.device =
         device;
-      // Installed before init, which subscribes to the device's loss: a device that is already
-      // lost reports it during startup, before the panel may have subscribed to `gpuLost`
+      // Installed first: a device that is already lost reports it at once, before the panel may
+      // have subscribed to `gpuLost`
       const threeOnDeviceLost = this.gl.onDeviceLost;
       this.gl.onDeviceLost = (info) => {
         // three marks itself lost and skips further draws
@@ -679,7 +676,23 @@ export class Renderer extends EventEmitter<RendererEvents> {
           this.emit("gpuLost", this);
         }
       };
+      this.#stopWatchingDevice = onGpuDeviceLost(device, (info) => {
+        const { message, reason } = info;
+        this.gl.onDeviceLost({ api: "WebGPU", message, reason, originalEvent: info });
+      });
       await this.gl.init();
+      // three put a handler on the shared device that holds its renderer. Another panel's may have
+      // replaced it by the time this one closes.
+      const onError = device.onuncapturederror;
+      this.#forgetDeviceErrors = () => {
+        if (device.onuncapturederror === onError) {
+          device.onuncapturederror = null;
+        }
+      };
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set while awaiting init
+      if (this.#disposed) {
+        this.#forgetDeviceErrors();
+      }
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- set while awaiting init
       if (this.#disposed || this.gpuLost) {
         return;
@@ -730,21 +743,27 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   /**
-   * Reads back the GPU time of the frames drawn since the last readback (timestamps resolve a few
-   * frames late and cover every frame since) and averages it per frame.
+   * Draws a frame and measures its GPU time, unless the last measurement is still on its way: three
+   * reads it back when the next frame is drawn.
    */
-  async #measureGpuTime(): Promise<void> {
-    this.#measuringGpu = true;
-    const frames = this.#framesSinceGpuMeasure;
-    this.#framesSinceGpuMeasure = 0;
+  #drawTimed(draw: () => void): void {
+    if (this.#measuringGpu) {
+      draw();
+      return;
+    }
+    const timer = new THREE.GPUTimer(this.gl);
+    timer.begin();
     try {
-      const [render, compute] = await Promise.all([
-        this.gl.resolveTimestampsAsync("render"),
-        this.gl.resolveTimestampsAsync("compute"),
-      ]);
-      if (frames > 0 && (render != undefined || compute != undefined)) {
-        this.gpuTimeMs = ((render ?? 0) + (compute ?? 0)) / frames;
-      }
+      draw();
+    } finally {
+      void this.#readGpuTime(timer);
+    }
+  }
+
+  async #readGpuTime(timer: THREE.GPUTimer): Promise<void> {
+    this.#measuringGpu = true;
+    try {
+      this.gpuTimeMs = (await timer.end())?.delta ?? this.gpuTimeMs;
     } finally {
       this.#measuringGpu = false;
     }
@@ -815,11 +834,10 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#picker.dispose();
     this.pointRaster.dispose();
     this.input.dispose();
-    // The shared device's loss reaction keeps three's renderer alive; this callback must not keep
-    // the whole panel (scene, extensions, messages) alive with it.
-    // three's renderer shell and canvas stay retained until device loss: three subscribes to the
-    // device's loss promise, which can't be unsubscribed
-    this.gl.onDeviceLost = () => {};
+    this.#stopWatchingDevice?.();
+    this.#forgetDeviceErrors?.();
+    // three may still hold its renderer, which must not hold this one
+    this.gl.onDeviceLost = _.noop;
     // Rejects when startup failed, which was already reported
     this.gl.dispose().catch((error: unknown) => {
       log.debug(error);
@@ -2344,23 +2362,23 @@ export class Renderer extends EventEmitter<RendererEvents> {
     if (draw) {
       // Only the draw's own cost shrinks with the resolution, not the scene updates before it
       this.#sceneDrawStart = performance.now();
-      if (this.sharedMap) {
-        this.sharedMap.render(renderFrameId, fixedFrameId);
+      const drawFrameScene = () => {
+        if (this.sharedMap) {
+          this.sharedMap.render(renderFrameId, fixedFrameId);
+        } else {
+          this.#drawScene();
+        }
+      };
+      if (this.config.scene.enableStats === true) {
+        this.#drawTimed(drawFrameScene);
       } else {
-        this.#drawScene();
+        drawFrameScene();
       }
     }
 
     this.#disposeReplaced();
 
     this.emit("endFrame", currentTime, this);
-    if (draw && this.config.scene.enableStats === true) {
-      this.#framesSinceGpuMeasure++;
-      if (!this.#measuringGpu) {
-        void this.#measureGpuTime();
-      }
-    }
-
     this.gl.info.reset();
     return draw;
   };
@@ -2429,6 +2447,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   /** iterates through all subscription message queues, processes them, and calls their handler for each message in the frame */
   #handleSubscriptionQueues(): void {
+    const errorByTopic = new Map<string, string | undefined>();
     // Topics before schemas
     for (const subscriptionMap of [this.topicSubscriptions, this.schemaSubscriptions]) {
       for (const subscriptions of subscriptionMap.values()) {
@@ -2440,9 +2459,23 @@ export class Renderer extends EventEmitter<RendererEvents> {
           const processedQueue = filterQueue ? filterQueue(queue) : queue;
           subscription.queue = undefined;
           for (const messageEvent of processedQueue) {
-            subscription.handler(messageEvent);
+            const { topic } = messageEvent;
+            try {
+              subscription.handler(messageEvent);
+              errorByTopic.set(topic, errorByTopic.get(topic));
+            } catch (error: unknown) {
+              // One broken message must not take the other topics and the frame with it
+              errorByTopic.set(topic, `Can't show this message: ${toError(error).message}`);
+            }
           }
         }
+      }
+    }
+    for (const [topic, message] of errorByTopic) {
+      if (message != undefined) {
+        this.settings.errors.addToTopic(topic, UNREADABLE_MESSAGE, message);
+      } else {
+        this.settings.errors.removeFromTopic(topic, UNREADABLE_MESSAGE);
       }
     }
   }

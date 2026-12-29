@@ -10,6 +10,7 @@ import { LARGE_BUFFER_BYTES } from "./bufferCourier";
 import { installFrameHarness } from "./frameTestHarness";
 import { disposeUnusedSandboxes, runningSandboxes } from "./runningSandboxes";
 import { buildSandboxedContributionPoints } from "./sandboxedContributionPoints";
+import { hasUnanswered } from "./unansweredSettings";
 
 const extension = ExtensionBuilder.extensionInfo({ id: "acme.test", qualifiedName: "acme.test" });
 
@@ -492,6 +493,115 @@ describe("buildSandboxedContributionPoints", () => {
       await vi.waitFor(() => {
         expect(context.saveState).toHaveBeenCalledWith(4);
       });
+    });
+
+    it("keeps what was typed in a setting while the panel's answers are behind", async () => {
+      const { context } = await setupPanel(`
+        const show = (value) => context.updatePanelSettingsEditor({
+          nodes: { general: { fields: { name: { input: "string", label: "Name", value } } } },
+          actionHandler: ({ payload }) => {
+            if (payload.value !== "refused") {
+              show(payload.value === "ABC" ? "changed" : payload.value);
+            }
+          },
+        });
+        show("");`);
+      const update = vi.mocked(context.updatePanelSettingsEditor);
+      await vi.waitFor(() => {
+        expect(update).toHaveBeenCalled();
+      });
+      const shown = () =>
+        update.mock.calls.map(([tree]) => tree.nodes.general?.fields?.name?.value);
+      const type = (value: string) => {
+        update.mock.lastCall![0].actionHandler({
+          action: "update",
+          payload: { path: ["general", "name"], input: "string", value },
+        });
+      };
+
+      // Three letters before the first answer: each answer finds newer text in the field
+      type("a");
+      type("ab");
+      type("abc");
+      await vi.waitFor(() => {
+        expect(update).toHaveBeenCalledTimes(7);
+      });
+      expect(shown()).toEqual(["", "a", "ab", "abc", "abc", "abc", "abc"]);
+
+      // The panel has the last word
+      type("ABC");
+      expect(shown().at(-1)).toBe("ABC");
+      await vi.waitFor(
+        () => {
+          expect(shown().at(-1)).toBe("changed");
+        },
+        { timeout: 3000 },
+      );
+      type("refused");
+      expect(shown().at(-1)).toBe("refused");
+      await vi.waitFor(
+        () => {
+          expect(shown().at(-1)).toBe("changed");
+        },
+        { timeout: 3000 },
+      );
+    });
+
+    it("tells the panel's own settings from values it hasn't answered", async () => {
+      const { context, panelElement } = await setupPanel(
+        `
+        if (!context.initialState) {
+          const input = "string";
+          context.updatePanelSettingsEditor({
+            nodes: {
+              "a\\nb": { visible: true, fields: { c: { input, label: "1", value: "" } } },
+              a: { fields: { "b\\nc": { input, label: "2", value: "" } } },
+            },
+            actionHandler: () => {},
+          });
+          context.saveState({ isStarted: true });
+        }`,
+        { initialState: undefined },
+      );
+      const update = vi.mocked(context.updatePanelSettingsEditor);
+      await vi.waitFor(() => {
+        expect(context.saveState).toHaveBeenCalled();
+      });
+      const last = () => update.mock.lastCall![0];
+      const shown = () => [
+        last().nodes["a\nb"]?.fields?.c?.value,
+        last().nodes.a?.fields?.["b\nc"]?.value,
+      ];
+      const change = (path: string[], value: string) => {
+        last().actionHandler({ action: "update", payload: { path, input: "string", value } });
+      };
+
+      // A row's visibility shows nothing until the panel answers
+      last().actionHandler({
+        action: "update",
+        payload: { path: ["a\nb", "visible"], input: "boolean", value: false },
+      });
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(hasUnanswered(last())).toBe(false);
+
+      // The value the field already has
+      change(["a", "b\nc"], "");
+      expect(hasUnanswered(last())).toBe(true);
+
+      // Keys that only differ in where they are split
+      change(["a\nb", "c"], "first");
+      change(["a", "b\nc"], "second");
+      expect(shown()).toEqual(["first", "second"]);
+
+      // jsdom restarts a frame that is moved: nobody answers the old frame's values anymore
+      const parent = document.createElement("div");
+      document.body.append(parent);
+      parent.append(panelElement.querySelector("iframe")!);
+      await vi.waitFor(() => {
+        expect(hasUnanswered(last())).toBe(false);
+      });
+      expect(shown()).toEqual(["", ""]);
+      parent.remove();
     });
 
     it("lets the extension abort an asset request", async () => {

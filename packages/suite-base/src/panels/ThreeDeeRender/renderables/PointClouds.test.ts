@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import * as THREE from "three/webgpu";
+
 import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import { LayerErrors } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { LAYER_DEFAULT, LAYER_SELECTED } from "@digitalis/suite-base/panels/ThreeDeeRender/layers";
 import { MISSING_TRANSFORM } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/transforms";
 import { PointCloud2, PointFieldType } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
@@ -14,7 +17,8 @@ import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePo
 import { createStixelMaterial, PointCloudHistoryRenderable, PointClouds } from "./PointClouds";
 import { getColorConverter } from "./colorMode";
 import { DecayPointRing } from "./pointClouds/DecayPointRing";
-import { DECAY_LIMITED } from "./pointExtensionUtils";
+import { RasterPoints } from "./pointClouds/RasterPoints";
+import { DECAY_LIMITED, type PointsRenderable } from "./pointExtensionUtils";
 import { normalizeCameraInfo } from "./projections";
 
 vi.mock("@digitalis/suite-base/panels/ThreeDeeRender/updatePose", () => ({
@@ -602,5 +606,142 @@ describe("PointClouds read-back history", () => {
     expect(extension.addHistoricalMessage(messageEvent)).toBeUndefined();
     expect(addMessageEvent).not.toHaveBeenCalled();
     expect(extension.renderables.size).toBe(0);
+  });
+});
+
+describe("PointClouds row padding", () => {
+  // Images turned into clouds often pad their rows, by whole points or by some bytes
+  it.each([STRIDE, 3])("skips %s bytes after each row", (padding) => {
+    const cloud = makeCloud();
+    const rowLength = 2 * STRIDE;
+    const row_step = rowLength + padding;
+    const data = new Uint8Array(2 * row_step).fill(0x40);
+    data.set(cloud.data.subarray(0, rowLength), 0);
+    data.set(cloud.data.subarray(rowLength), row_step);
+    const extension = new PointClouds({
+      ...rendererMock,
+      hud: {},
+      config: { topics: { "/points": { colorMode: "flat", colorField: "rgba" } } },
+      topics: [],
+      settings: { ...rendererMock.settings, setNodesForKey: vi.fn() },
+    } as unknown as Renderer);
+    extension.getSubscriptions()[0]!.subscription.handler({
+      topic: "/points",
+      schemaName: "sensor_msgs/PointCloud2",
+      receiveTime: { sec: 0, nsec: 0 },
+      message: { ...cloud, width: 2, height: 2, row_step, data },
+      sizeInBytes: 0,
+    });
+    const { geometry } = extension.renderables.get("/points")!
+      .children[0] as unknown as PointsRenderable;
+    expect(geometry.drawRange.count).toBe(POSITIONS.length);
+    expect(Array.from(geometry.attributes.position!.array).slice(0, 12)).toEqual(POSITIONS.flat());
+  });
+});
+
+describe("PointClouds seek", () => {
+  const topic = "/points";
+
+  function setup(pointShape: "circle" | "cube" = "circle") {
+    const afterDraw: { dispose: () => void }[] = [];
+    const extension = new PointClouds({
+      ...rendererMock,
+      hud: {},
+      config: {
+        topics: { [topic]: { colorMode: "flat", colorField: "intensity", pointShape } },
+      },
+      topics: [],
+      disposeAfterDraw: (object: { dispose: () => void }) => afterDraw.push(object),
+      settings: { ...rendererMock.settings, setNodesForKey: vi.fn() },
+    } as unknown as Renderer);
+    const handler = extension.getSubscriptions()[0]!.subscription.handler;
+    const show = (message: PointCloud2) => {
+      handler({
+        topic,
+        schemaName: "sensor_msgs/PointCloud2",
+        receiveTime: { sec: 5, nsec: 0 },
+        message,
+        sizeInBytes: 0,
+      });
+      const renderable = latest();
+      renderable.syncPoints();
+      return renderable;
+    };
+    const latest = () => extension.renderables.get(topic)!.children[0] as PointsRenderable;
+    const pointsOf = (renderable: PointsRenderable) =>
+      renderable.children.find((child) => child instanceof RasterPoints)!;
+    const endFrame = () => {
+      for (const object of afterDraw.splice(0)) {
+        object.dispose();
+      }
+    };
+    return { extension, show, pointsOf, endFrame };
+  }
+
+  it.each(["circle", "cube"] as const)(
+    "shows the scan at the new time with the buffers of the one before (%s)",
+    (shape) => {
+      const { extension, show, pointsOf, endFrame } = setup(shape);
+      const before = show(makeCloud());
+      const { geometry } = before;
+      const points = pointsOf(before);
+      const disposePoints = vi.spyOn(points, "dispose");
+      const disposeGeometry = vi.spyOn(geometry, "dispose");
+      points.traverse((object) => {
+        object.layers.set(LAYER_SELECTED);
+      });
+
+      extension.removeAllRenderables();
+      expect(extension.renderables.size).toBe(0);
+      expect(points.parent).toBeNull();
+
+      const moved = makeCloud();
+      new DataView(moved.data.buffer).setFloat32(0, 42, true);
+      const after = show(moved);
+      endFrame();
+
+      expect(after).not.toBe(before);
+      expect(after.geometry).toBe(geometry);
+      expect(pointsOf(after)).toBe(points);
+      points.traverse((object) => {
+        expect(object.layers.mask).toBe(1 << LAYER_DEFAULT);
+      });
+      expect(points.children.some((child) => child instanceof THREE.Mesh)).toBe(shape === "cube");
+      expect(points.drawCount).toBe(POSITIONS.length);
+      expect(points.positionAttribute().array[0]).toBe(42);
+      expect(disposePoints).not.toHaveBeenCalled();
+      expect(disposeGeometry).not.toHaveBeenCalled();
+
+      extension.dispose();
+      expect(disposePoints).toHaveBeenCalled();
+      expect(disposeGeometry).toHaveBeenCalled();
+    },
+  );
+
+  it("frees the buffers after a frame without a scan, or at once when it is torn down", () => {
+    const { extension, show, pointsOf, endFrame } = setup();
+    const dispose = vi.spyOn(pointsOf(show(makeCloud())), "dispose");
+    extension.removeAllRenderables();
+    expect(dispose).not.toHaveBeenCalled();
+    endFrame();
+    expect(dispose).toHaveBeenCalledTimes(1);
+
+    const next = vi.spyOn(pointsOf(show(makeCloud())), "dispose");
+    extension.removeAllRenderables();
+    extension.dispose();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the newest buffers through several seeks before a frame", () => {
+    const { extension, show, pointsOf, endFrame } = setup();
+    const points = pointsOf(show(makeCloud()));
+    const dispose = vi.spyOn(points, "dispose");
+    extension.removeAllRenderables();
+    extension.removeAllRenderables();
+    expect(pointsOf(show(makeCloud()))).toBe(points);
+    extension.removeAllRenderables();
+    expect(pointsOf(show(makeCloud()))).toBe(points);
+    endFrame();
+    expect(dispose).not.toHaveBeenCalled();
   });
 });

@@ -248,7 +248,8 @@ export function decodePackedVoxelGrid(
   }
   const { cell_stride, row_stride, slice_stride, column_count: cols, row_count: rows } = grid;
   const { x: sizeX, y: sizeY, z: sizeZ } = grid.cell_size;
-  const slices = slice_stride > 0 ? Math.floor(grid.data.byteLength / slice_stride) : 0;
+  // A grid without columns can still claim billions of rows
+  const slices = slice_stride > 0 && cols > 0 ? Math.floor(grid.data.byteLength / slice_stride) : 0;
   const view = new DataView(grid.data.buffer, grid.data.byteOffset, grid.data.byteLength);
 
   if (settings.colorMode === "rgba-fields") {
@@ -648,15 +649,18 @@ export class VoxelGrids extends SceneExtension<VoxelGridRenderable> {
           supportsPackedRgbModes: false,
           supportsRgbaFieldsMode: true,
         });
-        this.renderer.updateConfig((draft) => {
-          const updated: Partial<LayerSettingsVoxelGrid> = {
-            ...userSettings,
-            colorField: auto.colorField,
-            colorMode: userSettings.colorMode ?? auto.colorMode,
-            colorMap: userSettings.colorMap ?? auto.colorMap,
-          };
-          draft.topics[topic] = updated;
-        });
+        this.renderer.updateConfig(
+          (draft) => {
+            const updated: Partial<LayerSettingsVoxelGrid> = {
+              ...userSettings,
+              colorField: auto.colorField,
+              colorMode: userSettings.colorMode ?? auto.colorMode,
+              colorMap: userSettings.colorMap ?? auto.colorMap,
+            };
+            draft.topics[topic] = updated;
+          },
+          { isAutomatic: true },
+        );
         const renderable = this.renderables.get(topic);
         if (renderable) {
           renderable.userData.settings = {
