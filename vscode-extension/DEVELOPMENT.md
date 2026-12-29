@@ -9,7 +9,7 @@
 - `app.js` builds the app's address for a source (recordings, a robot, the sample) and shows it in a tab.
   VS Code forwards the server's port when the window is remote. Connections to a robot then go through a
   port of the remote machine, so any `ws://` address that works there works in the app.
-- `extension.js` has the commands and tabs, `sidePanel.js` the lists of robots and recordings.
+- `extension.js` has the commands and tabs, `robotList.js` the saved robots below the file list.
 - `messages.ts` reads messages for the app in a remote window, instead of sending parts of the file. If
   that fails, the app reads the file itself.
 - `keys.js` runs in the app's page and hands the shortcuts that the app doesn't use to VS Code.
