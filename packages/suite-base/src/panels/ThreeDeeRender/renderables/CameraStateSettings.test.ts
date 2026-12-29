@@ -124,7 +124,6 @@ const defaultRendererProps = {
   config: defaultRendererConfig,
   interfaceMode: "3d" as const,
   fetchAsset,
-  testOptions: {},
   customCameraModels: new Map(),
 };
 
@@ -168,6 +167,21 @@ describe("CameraStateSettings", () => {
       });
       expect(cameraStateSettings.settingsNodes()).toHaveLength(2);
     });
+  });
+
+  it("moves the camera with WASD but not with Ctrl or Cmd held", () => {
+    // Given
+    const handler = new CameraStateSettings(renderer, canvas, 1);
+    const press = (init: KeyboardEventInit) => {
+      canvas.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", ...init }));
+      return Object.values(mockOrbitControls.keys);
+    };
+    // When / Then
+    expect(press({ metaKey: true })).not.toContain("KeyW");
+    expect(press({ shiftKey: true })).toContain("KeyW");
+    expect(press({ ctrlKey: true })).not.toContain("KeyW");
+    expect(press({})).toContain("KeyW");
+    handler.dispose();
   });
 
   it("bounds map zoom-out while keeping ordinary and orthographic cameras unbounded", () => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { rspack } from "@rspack/core";
-import { cp, rm } from "node:fs/promises";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -19,6 +19,15 @@ await cp(web, app, {
   recursive: true,
   filter: (file) => !LEFT_OUT.test(path.relative(web, file)),
 });
+
+// Before the app's own script, so that no key is missed while it loads
+await cp(path.join(import.meta.dirname, "keys.js"), path.join(app, "keys.js"));
+const indexFile = path.join(app, "index.html");
+const index = await readFile(indexFile, "utf8");
+if (!index.includes("<head>")) {
+  throw new Error("The web build's index.html has no <head>");
+}
+await writeFile(indexFile, index.replace("<head>", '<head><script src="keys.js"></script>'));
 
 // The part that reads recordings, from the app's own MCAP code
 const compiler = rspack({

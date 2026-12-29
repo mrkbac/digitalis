@@ -129,6 +129,18 @@ describe("formatTime.formatTime", () => {
   });
 });
 
+describe("times a message can hold but a date can't", () => {
+  it.each([
+    { sec: 1.7e15, nsec: 0 },
+    { sec: Number.MAX_SAFE_INTEGER, nsec: 0 },
+    { sec: NaN, nsec: 0 },
+  ])("shows a placeholder for %o", (stamp) => {
+    expect(formatTime.format(stamp, "UTC")).toBe("(invalid time)");
+    expect(formatTime.formatDate(stamp, "UTC")).toBe("(invalid time)");
+    expect(formatTime.formatTime(stamp, "UTC")).toBe("(invalid time)");
+  });
+});
+
 describe("formatTime.parseTimeStr", () => {
   it("returns undefined if the input string is formatted incorrectly", () => {
     expect(formatTime.parseTimeStr("")).toEqual(undefined);

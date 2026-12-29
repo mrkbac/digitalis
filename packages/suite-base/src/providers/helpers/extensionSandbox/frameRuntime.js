@@ -753,8 +753,8 @@
   for (const type of ["keydown", "keyup"]) {
     window.addEventListener(type, (event) => {
       if (!event.defaultPrevented && !isEditable(event.target)) {
-        const { key, code, ctrlKey, metaKey, shiftKey, altKey, repeat } = event;
-        call("key", type, { key, code, ctrlKey, metaKey, shiftKey, altKey, repeat });
+        const { key, code, keyCode, ctrlKey, metaKey, shiftKey, altKey, repeat } = event;
+        call("key", type, { key, code, keyCode, ctrlKey, metaKey, shiftKey, altKey, repeat });
         // The app decides what the key does; without this Space would also scroll the frame
         if (key === " ") {
           event.preventDefault();

@@ -140,16 +140,16 @@ function hasOnlyNumbers(coordinates: unknown): boolean {
     : typeof coordinates === "number" && isFinite(coordinates);
 }
 
-function isWritable(geometry: Geometry): boolean {
-  return geometry.type === "GeometryCollection"
-    ? geometry.geometries.every(isWritable)
-    : hasOnlyNumbers(geometry.coordinates);
+function isWritable(geometry: Geometry | null): boolean {
+  return geometry?.type === "GeometryCollection"
+    ? Array.isArray(geometry.geometries) && geometry.geometries.every(isWritable)
+    : hasOnlyNumbers(geometry?.coordinates);
 }
 
 export function geoJsonToExport(message: GeoJsonMessage, color: string): ExportFeature[] {
   return filterMap(parseGeoJSON(message.message.geojson), ({ feature, style }) => {
     // The specification allows features without a place
-    if ((feature.geometry as Geometry | null) == undefined || !isWritable(feature.geometry)) {
+    if (!isWritable(feature.geometry)) {
       return undefined;
     }
     const name: unknown = feature.properties?.name;

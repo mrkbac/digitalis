@@ -56,40 +56,38 @@ describe("decodeGridMapLayer", () => {
     ["row-major", true, 0, 0],
     ["row-major, wrapped", true, 2, 1],
   ])("unwraps %s storage", (_name, rowMajor, startX, startY) => {
-    const out = new Float32Array(sizeX * sizeY);
-    expect(
-      decodeGridMapLayer(
-        layer({ rowMajor, startX, startY }),
-        { sizeX, sizeY },
-        startX,
-        startY,
-        out,
-      ),
-    ).toBeUndefined();
-    expect(Array.from(out)).toEqual(expected);
+    const array = layer({ rowMajor, startX, startY });
+    const out = decodeGridMapLayer(array, { sizeX, sizeY }, startX, startY);
+    expect(out).toEqual(new Float32Array(expected));
   });
 
   it("reads the default column-major layout when dims are missing", () => {
-    const out = new Float32Array(sizeX * sizeY);
     const { data } = layer({ rowMajor: false, startX: 0, startY: 0 });
-    decodeGridMapLayer({ layout: { dim: [], data_offset: 0 }, data }, { sizeX, sizeY }, 0, 0, out);
-    expect(Array.from(out)).toEqual(expected);
+    const array = { layout: { dim: [], data_offset: 0 }, data };
+    const out = decodeGridMapLayer(array, { sizeX, sizeY }, 0, 0);
+    expect(out).toEqual(new Float32Array(expected));
   });
 
   it("honors data_offset", () => {
-    const out = new Float32Array(sizeX * sizeY);
     const array = layer({ rowMajor: false, startX: 0, startY: 0 });
     array.layout.data_offset = 2;
     array.data = [99, 99, ...array.data];
-    decodeGridMapLayer(array, { sizeX, sizeY }, 0, 0, out);
-    expect(Array.from(out)).toEqual(expected);
+    const out = decodeGridMapLayer(array, { sizeX, sizeY }, 0, 0);
+    expect(out).toEqual(new Float32Array(expected));
   });
 
   it("rejects a layer with too few values", () => {
-    const out = new Float32Array(sizeX * sizeY);
     const array = layer({ rowMajor: false, startX: 0, startY: 0 });
     array.data = array.data.slice(1);
-    expect(decodeGridMapLayer(array, { sizeX, sizeY }, 0, 0, out)).toMatch(/expected 6/);
+    expect(decodeGridMapLayer(array, { sizeX, sizeY }, 0, 0)).toMatch(/expected 6/);
+  });
+
+  it.each([1e9, Infinity, NaN])("rejects a map that claims %s cells along x", (claimed) => {
+    const array = layer({ rowMajor: false, startX: 0, startY: 0 });
+    array.layout.dim = [];
+    expect(decodeGridMapLayer(array, { sizeX: claimed, sizeY }, 0, 0)).toMatch(
+      /layer has 6 values/,
+    );
   });
 });
 

@@ -215,7 +215,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
     setHoverInfo(undefined);
   }, [clearHoverValue, hoverComponentId]);
 
-  // Clean up the hover value when we are unmounted -- important for storybook.
+  // Clean up the hover value when we are unmounted.
   useEffect(() => onHoverOut, [onHoverOut]);
 
   // At the pointer. A new object for each move and preview, so that the tooltip follows.

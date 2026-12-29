@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { proxyExtension } from "@digitalis/suite-base/players/proxyExtension";
 import { PROXY_ORIGINS, isLoopback } from "@digitalis/suite-base/players/wsProxyOrigins";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -32,9 +33,6 @@ type FromProxy =
 /** The extension isn't installed, doesn't run here, or was removed: fetch directly from now on. */
 class ProxyMissingError extends Error {}
 
-// Set once a request finds no extension. Direct fetches then still work when the user allowed
-// insecure content for the site. Installing the extension needs a page reload, which resets this.
-let extensionMissing = false;
 // In a worker: the port to the content script that the main thread passed in
 let workerChannel: MessagePort | undefined;
 
@@ -44,7 +42,7 @@ const pageOrigin = (): string | undefined =>
 /** True when this page can use the proxy and the browser would block the URL as mixed content. */
 export function needsHttpProxy(url: string, origin: string | undefined = pageOrigin()): boolean {
   if (
-    extensionMissing ||
+    proxyExtension.isMissing ||
     origin == undefined ||
     !origin.startsWith("https:") ||
     !PROXY_ORIGINS.has(origin) ||
@@ -142,7 +140,7 @@ async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
     const attachTimeout = setTimeout(() => {
       // A content script that answers late would otherwise fetch it on top of the direct fallback
       port.postMessage({ cmd: "abort" });
-      extensionMissing = true;
+      proxyExtension.isMissing = true;
       fail(new ProxyMissingError("HTTP proxy extension unavailable"));
     }, ATTACH_TIMEOUT_MS);
     signal?.addEventListener("abort", onAbort, { once: true });
@@ -202,7 +200,7 @@ async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
           break;
         case "error":
           if (msg.missing === true) {
-            extensionMissing = true;
+            proxyExtension.isMissing = true;
             fail(new ProxyMissingError(msg.message));
           } else {
             // Same type fetch() rejects with for network and CORS failures
@@ -216,6 +214,6 @@ async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
 
 /** Test hook: forget an earlier attach timeout and worker channel. */
 export function resetHttpProxyForTests(): void {
-  extensionMissing = false;
+  proxyExtension.isMissing = false;
   workerChannel = undefined;
 }

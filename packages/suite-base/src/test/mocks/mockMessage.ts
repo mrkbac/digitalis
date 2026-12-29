@@ -8,7 +8,7 @@
 import { MessageEvent } from "@digitalis/suite";
 
 /**
- * Helper function for generating mock messages for tests and stories.
+ * Helper function for generating mock messages for tests.
  *
  * @param message the message body
  * @param fields fields in the message object to override

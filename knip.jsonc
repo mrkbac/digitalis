@@ -35,10 +35,6 @@
         "e2e/**/*.spec.ts",
         "e2e/tests/*/web-{setup,teardown}.ts"
       ],
-      "storybook": {
-        "config": ".storybook/main.ts",
-        "entry": [".storybook/preview.tsx", "packages/**/*.stories.tsx"]
-      },
       // The root config only holds `projects`; their setup files are entries in each workspace
       "vitest": false
     },

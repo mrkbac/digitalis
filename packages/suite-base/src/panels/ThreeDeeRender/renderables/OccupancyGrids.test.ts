@@ -69,7 +69,6 @@ describe("OccupancyGrids texture", () => {
       fetchAsset: async () => {
         throw new Error("unused");
       },
-      testOptions: {},
       customCameraModels: new Map(),
     });
     const extension = renderer.sceneExtensions.get(OccupancyGrids.extensionId) as OccupancyGrids;
@@ -156,6 +155,13 @@ describe("OccupancyGrids texture", () => {
     send([0, 99, -1]);
     expect(texture.version).toBeGreaterThan(version);
     expect(texels(renderable())[1]).toEqual([2, 2, 2, 255]);
+  });
+
+  it("reports a size that doesn't fit the data without making room for it", () => {
+    const { send, renderable } = setup({ colorMode: "map" });
+    send([0, 100], 2 ** 32 - 1);
+    expect(renderer.settings.errors.errors.errorAtPath(["topics", TOPIC])).toMatch(/data length/);
+    expect(renderable()).toBeUndefined();
   });
 
   it("clears the invalid-grid error once a valid grid arrives", () => {

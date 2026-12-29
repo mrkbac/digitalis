@@ -33,7 +33,7 @@ import {
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { AdvertiseOptions, PlayerPresence } from "@digitalis/suite-base/players/types";
 import * as PanelStateContextProvider from "@digitalis/suite-base/providers/PanelStateContextProvider";
-import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/test/PanelSetup";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 

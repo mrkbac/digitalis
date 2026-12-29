@@ -72,6 +72,7 @@ import { migrateSettingNames } from "@digitalis/suite-base/services/migrateLayou
 import { PanelConfig, PlaybackConfig, UserScripts } from "@digitalis/suite-base/types/panels";
 import { showToast } from "@digitalis/suite-base/ui/toast";
 import { windowAppURLState } from "@digitalis/suite-base/util/appURLState";
+import { isPageReload } from "@digitalis/suite-base/util/isPageReload";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { IncompatibleLayoutVersionAlert } from "./IncompatibleLayoutVersionAlert";
@@ -85,12 +86,6 @@ type CommitOptions = {
   /** How the edit changes which values count as filled in by panels. */
   updateFilled?: (data: LayoutData) => typeof addFilledDefaults;
 };
-
-/** Whether this page load is a reload (browser reload, an update's reload) rather than a new start. */
-function isPageReload(): boolean {
-  const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-  return navigation?.type === "reload";
-}
 
 /**
  * Concrete implementation of CurrentLayoutContext.Provider which handles

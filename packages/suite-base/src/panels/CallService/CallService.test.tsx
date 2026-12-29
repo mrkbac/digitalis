@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
-import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/test/PanelSetup";
 
 import CallServicePanel from "./index";
 import { Config } from "./types";
