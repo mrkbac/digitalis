@@ -21,17 +21,17 @@ const MAX_BATCH_RESULTS = 512;
 const MAX_BATCH_BYTES = 1024 * 1024;
 const MAX_BATCH_READ_MS = 16;
 
+type ReadResult<MessageType> = globalThis.IteratorResult<Readonly<IteratorResult<MessageType>>>;
+
 /// IteratorCursor implements a IMessageCursor interface on top of an AsyncIterable
 class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageType> {
   #iter: AsyncIterableIterator<Readonly<IteratorResult<MessageType>>>;
-  // readUntil reads from the iterator inclusive of end time. To do this, it reads from the iterator
-  // until it receives a receiveTime after end time to signal it has received all the messages
-  // inclusive of end time. Since iterators are read once, this last result must be stored for the
-  // next readUntil call otherwise it would be lost.
-  #lastIteratorResult?: IteratorResult<MessageType>;
+  /**
+   * A read whose outcome no caller got yet; the next call starts with it. Either a batch ended while
+   * it was pending or because it failed, or readUntil() found its result to be past the end time.
+   */
+  #keptRead?: Promise<ReadResult<MessageType>>;
   #abort?: AbortSignal;
-  /** Thrown while reading a batch that had results already; the next nextBatch() throws it */
-  #error?: { cause: unknown };
 
   public constructor(
     iterator: AsyncIterableIterator<Readonly<IteratorResult<MessageType>>>,
@@ -41,12 +41,18 @@ class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageTyp
     this.#abort = abort;
   }
 
+  async #read(): Promise<ReadResult<MessageType>> {
+    const read = this.#keptRead ?? this.#iter.next();
+    this.#keptRead = undefined;
+    return await read;
+  }
+
   async #next(): Promise<IteratorResult<MessageType> | undefined> {
     if (this.#abort?.aborted === true) {
       return undefined;
     }
 
-    const result = await this.#iter.next();
+    const result = await this.#read();
     return result.value;
   }
 
@@ -97,41 +103,56 @@ class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageTyp
   }
 
   async #nextHistoryBatch(): Promise<IteratorResult<MessageType>[] | undefined> {
-    if (this.#error) {
-      const { cause } = this.#error;
-      this.#error = undefined;
-      throw cause;
-    }
-    let result = await this.#next();
-    if (!result) {
+    const firstResult = await this.#next();
+    if (!firstResult) {
       return undefined;
     }
-    const results: IteratorResult<MessageType>[] = [];
+    const batch = { results: [firstResult], isEnded: false };
+    const timeout = Promise.withResolvers<void>();
+    const timer = setTimeout(timeout.resolve, MAX_BATCH_READ_MS);
+    // One race per batch: racing every read doubles the time spent here
+    await Promise.race([this.#fillHistoryBatch(batch), timeout.promise]);
+    clearTimeout(timer);
+    batch.isEnded = true;
+    return batch.results;
+  }
+
+  /** Adds results until the batch is full. A read that fails or outlasts the batch is kept. */
+  async #fillHistoryBatch(batch: {
+    results: IteratorResult<MessageType>[];
+    isEnded: boolean;
+  }): Promise<void> {
     const startTime = performance.now();
     let bytes = 0;
-    while (result) {
-      results.push(result);
-      if (result.type === "alert") {
-        break;
-      }
+    let result = batch.results[0];
+    while (result && result.type !== "alert") {
       if (result.type === "message-event") {
         bytes += result.msgEvent.sizeInBytes;
       }
       if (
-        results.length >= MAX_BATCH_RESULTS ||
+        batch.results.length >= MAX_BATCH_RESULTS ||
         bytes >= MAX_BATCH_BYTES ||
-        performance.now() - startTime >= MAX_BATCH_READ_MS
+        // The timeout can't fire while reads resolve without leaving the microtask queue
+        performance.now() - startTime >= MAX_BATCH_READ_MS ||
+        this.#abort?.aborted === true
       ) {
-        break;
+        return;
       }
+      const read = this.#iter.next();
+      this.#keptRead = read;
       try {
-        result = await this.#next();
-      } catch (cause: unknown) {
-        this.#error = { cause };
-        break;
+        result = (await read).value;
+      } catch {
+        return;
+      }
+      if (batch.isEnded) {
+        return;
+      }
+      this.#keptRead = undefined;
+      if (result) {
+        batch.results.push(result);
       }
     }
-    return results;
   }
 
   public async readUntil(end: Time): ReturnType<IMessageCursor<MessageType>["readUntil"]> {
@@ -144,28 +165,9 @@ class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageTyp
 
     const results: IteratorResult<MessageType>[] = [];
 
-    // if the last result is still past end time, return empty results
-    if (
-      this.#lastIteratorResult?.type === "stamp" &&
-      compare(this.#lastIteratorResult.stamp, end) >= 0
-    ) {
-      return results;
-    }
-
-    if (
-      this.#lastIteratorResult?.type === "message-event" &&
-      compare(this.#lastIteratorResult.msgEvent.receiveTime, end) > 0
-    ) {
-      return results;
-    }
-
-    if (this.#lastIteratorResult) {
-      results.push(this.#lastIteratorResult);
-      this.#lastIteratorResult = undefined;
-    }
-
     for (;;) {
-      const result = await this.#iter.next();
+      const read = this.#read();
+      const result = await read;
       if (this.#abort?.aborted === true) {
         return undefined;
       }
@@ -176,11 +178,11 @@ class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageTyp
 
       const value = result.value;
       if (value.type === "stamp" && compare(value.stamp, end) >= 0) {
-        this.#lastIteratorResult = value;
+        this.#keptRead = read;
         break;
       }
       if (value.type === "message-event" && compare(value.msgEvent.receiveTime, end) > 0) {
-        this.#lastIteratorResult = value;
+        this.#keptRead = read;
         break;
       }
       results.push(value);
@@ -190,6 +192,7 @@ class IteratorCursor<MessageType = unknown> implements IMessageCursor<MessageTyp
   }
 
   public async end(): ReturnType<IMessageCursor<MessageType>["end"]> {
+    this.#keptRead = undefined;
     await this.#iter.return?.();
   }
 }
