@@ -96,7 +96,9 @@ exports.activate = (context) => {
     const files = (selected ?? [clicked]).filter(Boolean).map(filePath);
     const isAll = (type) => files.every((file) => type.test(file));
     if (files.length < 2 || !(isAll(/\.mcap$/i) || (isAll(/\.db3$/i) && !isCompared))) {
-      throw new Error("Select two or more .mcap files. Only .mcap files can be compared.");
+      throw new Error(
+        "Select two or more .mcap files. The .db3 files of one bag can be opened together, too.",
+      );
     }
     await openTab(uniqueNames(files).join(isCompared ? " vs " : ", "), { files, isCompared });
   };

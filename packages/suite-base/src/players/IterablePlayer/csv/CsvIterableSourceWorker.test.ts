@@ -26,6 +26,20 @@ describe("initialize", () => {
     await expect(file!.text()).resolves.toBe("time,speed\n1,2\n");
   });
 
+  it("explains why a server can't be read", async () => {
+    vi.stubGlobal("location", new URL("https://app.example/"));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.mode === "no-cors") {
+          return new Response();
+        }
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    await expect(initialize({ url: "https://example.com/100%.csv" })).rejects.toThrow(/CORS/);
+  });
+
   it("reports a missing file", async () => {
     vi.stubGlobal(
       "fetch",

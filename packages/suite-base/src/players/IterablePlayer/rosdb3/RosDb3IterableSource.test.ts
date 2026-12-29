@@ -3,7 +3,10 @@
 
 import initSqlite from "@sqlite.org/sqlite-wasm";
 
+import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
+
 import { BLOCK_SIZE, BlockCachedFile } from "./BlockCachedFile";
+import { RemoteFile } from "./RemoteFile";
 import { RosDb3IterableSource } from "./RosDb3IterableSource";
 import { SqliteRosDb3 } from "./SqliteRosDb3";
 
@@ -134,6 +137,37 @@ describe("RosDb3IterableSource", () => {
     sources.push(source);
     return { source, init };
   }
+
+  it("opens a remote file without reading all of it, and says when it can't be read", async () => {
+    vi.spyOn(BrowserHttpReader.prototype, "open").mockResolvedValue({ size: db3.byteLength });
+    const file = await RemoteFile.open("https://example.com/a.db3");
+    const scan = vi.spyOn(SqliteRosDb3.prototype, "messageCounts");
+    let isLost = false;
+    vi.spyOn(file, "read").mockImplementation((start, end) => {
+      if (isLost) {
+        file.error = new Error("The connection was lost");
+        throw file.error;
+      }
+      return db3.slice(start, end).buffer;
+    });
+    const source = new RosDb3IterableSource([file]);
+    sources.push(source);
+    const { topics, topicStats } = await source.initialize();
+    expect(topics.map(({ name }) => name)).toContain("/fast");
+    expect(topicStats.size).toBe(0);
+    expect(scan).not.toHaveBeenCalled();
+
+    isLost = true;
+    const messages = source.messageIterator({ topics: new Map([["/fast", { topic: "/fast" }]]) });
+    const readAll = async () => {
+      for await (const _message of messages) {
+        // Until it fails
+      }
+    };
+    await expect(readAll()).rejects.toThrow("The connection was lost");
+    // SQLite's own report
+    vi.mocked(console.warn).mockClear();
+  });
 
   it("uses the latest embedded topic counts without scanning messages", async () => {
     const scan = vi.spyOn(SqliteRosDb3.prototype, "messageCounts");

@@ -24,7 +24,7 @@ import {
   MessageIteratorArgs,
   TopicWithDecodingInfo,
 } from "../IIterableSource";
-import type { RemoteFile } from "./RemoteFile";
+import { RemoteFile } from "./RemoteFile";
 import { SqliteRosDb3 } from "./SqliteRosDb3";
 
 /** Rows of any topic a backfill page scans: bounds the synchronous SQLite work between yields */
@@ -72,8 +72,18 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
       return await this.#initializeBag(bag, dbs);
     } catch (error) {
       await bag.close();
-      throw error;
+      throw this.#causeOf(error);
     }
+  }
+
+  /** SQLite only says "disk I/O error" when a remote file couldn't be read. */
+  #causeOf(error: unknown): unknown {
+    for (const file of this.#files) {
+      if (file instanceof RemoteFile && file.error) {
+        return file.error;
+      }
+    }
+    return error;
   }
 
   async #initializeBag(bag: Rosbag2, dbs: SqliteRosDb3[]): Promise<Initialization> {
@@ -82,13 +92,20 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
     // Per file, so a backfill skips files without the topics it looks for
     const messageCounts = new Map<string, number>();
     const databases: BagFile[] = [];
-    for (const db of dbs) {
+    let isCounted = true;
+    for (const [i, db] of dbs.entries()) {
       const metadataCounts = await db.embeddedMessageCounts();
-      const counts = metadataCounts ?? (await db.messageCounts());
+      // Counting reads the whole file, which would download it
+      const scannedCounts =
+        metadataCounts || this.#files[i] instanceof RemoteFile
+          ? undefined
+          : await db.messageCounts();
+      const counts = metadataCounts ?? scannedCounts ?? new Map<string, number>();
+      isCounted &&= metadataCounts != undefined || scannedCounts != undefined;
       // Embedded metadata can be stale. Only scanning the messages table proves a topic is empty.
-      const names = metadataCounts
-        ? (await db.readTopics()).map((topic) => topic.name)
-        : counts.keys();
+      const names = scannedCounts
+        ? scannedCounts.keys()
+        : (await db.readTopics()).map((topic) => topic.name);
       databases.push({ db, topics: new Set(names), emptyThrough: new Map() });
       for (const [topic, count] of counts) {
         messageCounts.set(topic, (messageCounts.get(topic) ?? 0) + count);
@@ -101,7 +118,7 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
         break;
       }
     }
-    if (!hasAnyMessages) {
+    if (isCounted && !hasAnyMessages) {
       throw new Error("Bag contains no messages");
     }
 
@@ -120,7 +137,8 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
         messageEncoding: topicDef.serializationFormat,
       };
 
-      if (numMessages != undefined) {
+      // The count of only some files would be wrong
+      if (isCounted && numMessages != undefined) {
         topicStats.set(topicDef.name, { numMessages });
       }
 
@@ -200,21 +218,26 @@ export class RosDb3IterableSource implements ISerializedIterableSource {
     const topicNames = Array.from(topics.keys());
     for (const { db } of this.#dbs) {
       // Iterate the files in selection order, like Rosbag2, with iterator cleanup on early return.
-      for await (const msg of db.readMessages({
+      const messages = db.readMessages({
         startTime: start,
         endTime: inclusiveEndTime,
         topics: topicNames,
-      })) {
-        yield {
-          type: "message-event",
-          msgEvent: {
-            topic: msg.topic.name,
-            receiveTime: msg.timestamp,
-            message: msg.data,
-            sizeInBytes: msg.data.byteLength,
-            schemaName: msg.topic.type,
-          },
-        };
+      });
+      try {
+        for await (const msg of messages) {
+          yield {
+            type: "message-event",
+            msgEvent: {
+              topic: msg.topic.name,
+              receiveTime: msg.timestamp,
+              message: msg.data,
+              sizeInBytes: msg.data.byteLength,
+              schemaName: msg.topic.type,
+            },
+          };
+        }
+      } catch (error) {
+        throw this.#causeOf(error);
       }
     }
   }

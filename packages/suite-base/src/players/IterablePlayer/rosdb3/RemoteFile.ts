@@ -7,6 +7,8 @@ export class RemoteFile {
   readonly #url: string;
   readonly #credentials: RequestCredentials | undefined;
   public readonly size: number;
+  /** Why the last read failed */
+  public error: Error | undefined;
 
   private constructor(url: string, credentials: RequestCredentials | undefined, size: number) {
     this.#url = url;
@@ -21,16 +23,34 @@ export class RemoteFile {
 
   /** Blocks until the bytes from `start` up to `end` are there. */
   public read(start: number, end: number): ArrayBuffer {
+    this.error = undefined;
+    // Once more, since connections drop
+    const data = this.#request(start, end) ?? this.#request(start, end);
+    if (!data) {
+      this.error = new Error(
+        `The connection to <${this.#url}> was lost, or the file changed. Open it again.`,
+      );
+      throw this.error;
+    }
+    return data;
+  }
+
+  #request(start: number, end: number): ArrayBuffer | undefined {
     const request = new XMLHttpRequest();
     request.open("GET", this.#url, false);
     request.responseType = "arraybuffer";
     request.withCredentials = this.#credentials === "include";
     request.setRequestHeader("Range", `bytes=${start}-${end - 1}`);
-    request.send();
-    const data = request.response as ArrayBuffer | null;
-    if (request.status !== 206 || data?.byteLength !== end - start) {
-      throw new Error(`Fetching remote file failed. Status code: ${request.status}.`);
+    try {
+      request.send();
+    } catch {
+      return undefined;
     }
-    return data;
+    const data = request.response as ArrayBuffer | null;
+    const range = request.getResponseHeader("Content-Range");
+    const isSameSize = range == undefined || range.endsWith(`/${this.size}`);
+    return request.status === 206 && data?.byteLength === end - start && isSameSize
+      ? data
+      : undefined;
   }
 }

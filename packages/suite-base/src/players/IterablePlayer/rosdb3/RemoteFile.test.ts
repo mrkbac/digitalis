@@ -8,9 +8,11 @@ describe("RemoteFile", () => {
   const ranges: string[] = [];
   const open = vi.fn();
   let status: number;
+  let size: number;
 
   beforeEach(() => {
     status = 206;
+    size = bytes.byteLength;
     ranges.length = 0;
     vi.stubGlobal("FileReaderSync", vi.fn());
     vi.stubGlobal(
@@ -32,6 +34,9 @@ describe("RemoteFile", () => {
         public open = open;
         public setRequestHeader(_name: string, value: string) {
           this.#range = value;
+        }
+        public getResponseHeader() {
+          return `${this.#range.replace("=", " ")}/${size}`;
         }
         public send() {
           ranges.push(this.#range);
@@ -60,9 +65,20 @@ describe("RemoteFile", () => {
     ]);
   });
 
-  it("fails when the server stops answering ranges", async () => {
+  it("tries once more, then says what is wrong", async () => {
     const file = await RemoteFile.open("https://example.com/a.db3");
-    status = 200;
-    expect(() => file.read(0, 5)).toThrow("Status code: 200");
+    status = 503;
+    expect(() => file.read(0, 5)).toThrow("The connection to <https://example.com/a.db3> was lost");
+    expect(ranges).toEqual(["bytes=0-4", "bytes=0-4"]);
+    expect(file.error).toBeDefined();
+    status = 206;
+    file.read(0, 5);
+    expect(file.error).toBeUndefined();
+  });
+
+  it("doesn't mix a file with a changed one", async () => {
+    const file = await RemoteFile.open("https://example.com/a.db3");
+    size += 1;
+    expect(() => file.read(0, 5)).toThrow("the file changed");
   });
 });

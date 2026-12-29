@@ -5,19 +5,23 @@ import * as Comlink from "@foxglove/comlink";
 
 import { IterableSourceInitializeArgs } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
+import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
+import { recordingName } from "@digitalis/suite-base/util/compareSides";
 import { proxiedFetch, setHttpProxyChannel } from "@digitalis/suite-base/util/httpProxy";
-import { basename } from "@digitalis/suite-base/util/path";
 
 import { CsvIterableSource } from "./CsvIterableSource";
 
 /** Every row is read to find the columns' types, so a remote file is downloaded first. */
 async function download(url: string, credentials?: RequestCredentials): Promise<File> {
-  const response = await proxiedFetch(url, { credentials });
+  const response = await proxiedFetch(url, { credentials }).catch(async (error: unknown) => {
+    // Fails the same way, but explains it
+    await new BrowserHttpReader(url, { credentials }).open();
+    throw error;
+  });
   if (!response.ok) {
     throw new Error(`Fetching remote file failed. <${url}> Status code: ${response.status}.`);
   }
-  const name = decodeURIComponent(basename(new URL(url).pathname));
-  return new File([await response.blob()], name);
+  return new File([await response.blob()], recordingName(url));
 }
 
 export async function initialize(
