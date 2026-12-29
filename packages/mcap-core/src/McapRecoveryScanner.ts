@@ -615,7 +615,7 @@ export class McapRecoveryScanner {
     const chunkIndexes: McapTypes.ChunkIndex[] = [];
     for (const [i, chunk] of this.#chunkIndexes.entries()) {
       const indexAt = chunk.chunkStartOffset + chunk.chunkLength;
-      const stored = await this.#storedMessageIndexes(base, indexAt);
+      const stored = await this.#storedMessageIndexes(base, indexAt, chunk);
       if ([...chunk.messageIndexOffsets.keys()].every((id) => stored.offsets.has(id))) {
         chunkIndexes.push({
           ...chunk,
@@ -644,23 +644,28 @@ export class McapRecoveryScanner {
     return end;
   }
 
-  /** Where the message index records right behind a chunk are, by channel */
+  /** Where the message index records right behind `chunk` are, by channel; read all at once */
   async #storedMessageIndexes(
     base: McapTypes.IReadable,
     start: bigint,
+    chunk: McapTypes.ChunkIndex,
   ): Promise<{ offsets: Map<number, bigint>; length: bigint }> {
+    const available = this.offset - start;
+    const bytes = await base.read(
+      start,
+      chunk.messageIndexLength < available ? chunk.messageIndexLength : available,
+    );
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const offsets = new Map<number, bigint>();
-    let at = start;
-    while (at + MESSAGE_INDEX_BASE_BYTES <= this.offset) {
-      const head = await base.read(at, MESSAGE_INDEX_BASE_BYTES);
-      if (head[0] !== Opcode.MESSAGE_INDEX) {
-        break;
-      }
-      const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
-      offsets.set(view.getUint16(9, true), at);
-      at += RECORD_PREFIX_LENGTH + view.getBigUint64(1, true);
+    let at = 0;
+    while (
+      at + Number(MESSAGE_INDEX_BASE_BYTES) <= bytes.byteLength &&
+      view.getUint8(at) === Opcode.MESSAGE_INDEX
+    ) {
+      offsets.set(view.getUint16(at + 9, true), start + BigInt(at));
+      at += Number(RECORD_PREFIX_LENGTH + view.getBigUint64(at + 1, true));
     }
-    return { offsets, length: at - start };
+    return { offsets, length: BigInt(at) };
   }
 
   /** DataEnd, summary, footer and magic, to be placed at `at` */

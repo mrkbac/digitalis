@@ -20,23 +20,48 @@ const MAX_CUT_OFF_BYTES = 1024n * 1024n;
 /** A longer record than this is a damaged length, not one the recorder was writing. */
 const MAX_RECORD_BYTES = 256n * 1024n * 1024n;
 
+/** What follows the last chunk in a finished file; none of them hold messages. */
+const ENDING_OPCODES: ReadonlySet<number> = new Set([
+  Opcode.DATA_END,
+  Opcode.SCHEMA,
+  Opcode.CHANNEL,
+  Opcode.STATISTICS,
+  Opcode.CHUNK_INDEX,
+  Opcode.ATTACHMENT_INDEX,
+  Opcode.METADATA_INDEX,
+  Opcode.SUMMARY_OFFSET,
+  Opcode.FOOTER,
+]);
+
 /**
- * Whether nothing but the start of one record is behind the last complete one, or zeros (space
- * reserved for a write that never came). Anything else could be hiding intact records.
+ * Whether what is behind the last complete record of the data can go: the start of one record, a
+ * cut-off summary, or zeros (space reserved for a write that never came). Anything else could be
+ * hiding intact records.
  */
-function isCutOffRecord(tail: Uint8Array): boolean {
+function isCutOffEnd(tail: Uint8Array): boolean {
   if (tail.every((byte) => byte === 0)) {
     return true;
   }
-  const opcodes: number[] = [Opcode.CHUNK, Opcode.MESSAGE_INDEX, Opcode.DATA_END];
-  if (!opcodes.includes(tail[0]!)) {
-    return false;
-  }
-  if (tail.byteLength < 9) {
-    return true;
-  }
   const view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
-  return view.getBigUint64(1, true) <= MAX_RECORD_BYTES;
+  for (let at = 0; at < tail.byteLength;) {
+    const opcode = tail[at]!;
+    const isDataRecord = opcode === Opcode.CHUNK || opcode === Opcode.MESSAGE_INDEX;
+    if (at === 0 ? !isDataRecord && opcode !== Opcode.DATA_END : !ENDING_OPCODES.has(opcode)) {
+      return false;
+    }
+    if (at + 9 > tail.byteLength) {
+      return true;
+    }
+    const length = view.getBigUint64(at + 1, true);
+    if (length > MAX_RECORD_BYTES || (opcode === Opcode.DATA_END && length !== 4n)) {
+      return false;
+    }
+    at += 9 + Number(length);
+    if (opcode === Opcode.FOOTER) {
+      return tail.byteLength - at < MCAP_MAGIC.length; // the closing magic was cut off
+    }
+  }
+  return true;
 }
 
 /** Whether the file ends the way a finished MCAP does. Reads only its last bytes. */
@@ -66,21 +91,19 @@ export async function finishRecording(
   const original = new BlobReadable(file);
   const scanner = new McapRecoveryScanner(decompressHandlers);
   await scanner.scan(original);
-  const { corruptRecords, skippedMessages, unreadableBytes } = scanner.losses();
+  const { corruptRecords, skippedMessages } = scanner.losses();
   if (
     scanner.recoveredChunkCount() === 0 ||
     corruptRecords > 0 ||
     skippedMessages > 0 ||
     scanner.conflicts.length > 0 ||
-    unreadableBytes > MAX_CUT_OFF_BYTES
+    BigInt(file.size) - scanner.offset > MAX_CUT_OFF_BYTES
   ) {
     return false;
   }
 
   const offset = Number(scanner.offset);
-  // A complete scan ends at a footer section that was cut off; it is written anew
-  const tail = new Uint8Array(await file.slice(offset).arrayBuffer());
-  if (!scanner.complete && !isCutOffRecord(tail)) {
+  if (!isCutOffEnd(new Uint8Array(await file.slice(offset).arrayBuffer()))) {
     return false;
   }
   const end = (await scanner.toFileEnd(original)).slice();
