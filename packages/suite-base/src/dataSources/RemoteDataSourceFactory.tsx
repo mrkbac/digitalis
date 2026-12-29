@@ -154,6 +154,7 @@ class RemoteDataSourceFactory implements IDataSourceFactory {
             urls: [...urls],
             credentials,
             compare,
+            hiddenTopics: args.hiddenTopics,
             ...(compareOffsets != undefined && { compareOffsets }),
           };
     const source = DESERIALIZED.has(extension)

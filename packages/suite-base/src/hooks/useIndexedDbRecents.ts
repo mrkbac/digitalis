@@ -56,6 +56,8 @@ type RecentFileRecord = RecentRecordCommon & {
   // Side name of each of `handles` when they were compared side by side (see
   // FileDataSourceArgs.compare). A file in several sides repeats its handle. Missing: merged.
   compare?: string[];
+  /** See FileDataSourceArgs.hiddenTopics */
+  hiddenTopics?: readonly (readonly string[])[];
 };
 
 // Make sure users with old recents can still use them

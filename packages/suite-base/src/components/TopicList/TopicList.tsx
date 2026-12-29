@@ -44,10 +44,12 @@ import {
 
 import { MessagePathRow } from "./MessagePathRow";
 import { SelectedTopicKeys } from "./SelectedTopicKeys";
+import { TopicFilesPopover } from "./TopicFilesPopover";
 import classes from "./TopicList.module.css";
 import { TopicRow } from "./TopicRow";
 import rowClasses from "./TopicRow.module.css";
 import { groupTopicListItems, TopicListRow } from "./groupTopicListItems";
+import { useTopicFiles } from "./topicFiles";
 import { useMultiSelection } from "./useMultiSelection";
 import { useOpenMessagePathsInPanel, usePrefetchOpenInSchemas } from "./useOpenMessagePathsInPanel";
 import { useTopicListSearch } from "./useTopicListSearch";
@@ -124,6 +126,12 @@ export function TopicList(): React.JSX.Element {
   const [contextMenuState, setContextMenuState] = useState<
     { position: PopoverPosition; items: DraggedMessagePath[] } | undefined
   >(undefined);
+
+  const topicFiles = useTopicFiles();
+  const [filesMenu, setFilesMenu] = useState<
+    { topic: string; position: PopoverPosition } | undefined
+  >(undefined);
+  const filesMenuFiles = filesMenu && topicFiles.get(filesMenu.topic);
 
   const latestTreeItems = useLatest(treeItems);
 
@@ -224,6 +232,15 @@ export function TopicList(): React.JSX.Element {
               onOpenInPanelClick={(event) => {
                 handleOpenInPanelClick(event, index);
               }}
+              files={topicFiles.get(treeItem.item.item.name)}
+              onFilesClick={(event) => {
+                event.stopPropagation();
+                const rect = event.currentTarget.getBoundingClientRect();
+                setFilesMenu({
+                  topic: treeItem.item.item.name,
+                  position: { left: rect.left, top: rect.bottom },
+                });
+              }}
             />
           );
         case "schema":
@@ -250,6 +267,7 @@ export function TopicList(): React.JSX.Element {
       onSelect,
       selectedIndexes,
       toggleNamespace,
+      topicFiles,
       treeItems,
     ],
   );
@@ -361,6 +379,16 @@ export function TopicList(): React.JSX.Element {
         )}
         <DirectTopicStatsUpdater interval={6} />
       </div>
+      {filesMenu && filesMenuFiles && (
+        <TopicFilesPopover
+          topic={filesMenu.topic}
+          files={filesMenuFiles}
+          anchorPosition={filesMenu.position}
+          onClose={() => {
+            setFilesMenu(undefined);
+          }}
+        />
+      )}
       {contextMenuState && (
         <Suspense fallback={undefined}>
           <ContextMenu

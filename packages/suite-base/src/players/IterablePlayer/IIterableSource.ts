@@ -274,6 +274,8 @@ export type IterableSourceInitializeArgs = {
   // Entries with the same name are merged into one side (see MultiSource).
   compare?: readonly string[];
   compareOffsets?: readonly number[];
+  /** Topics left out of each of `files`/`urls`, in order, when they are merged */
+  hiddenTopics?: readonly (readonly string[])[];
   // Fetch credentials for `url`/`urls`, e.g. "include" to send cookies (`ds.includeCredentials`)
   credentials?: RequestCredentials;
   // The server of `url` can send just the messages of some topics (see Mcap/messagePages.ts)

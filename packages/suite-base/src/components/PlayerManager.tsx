@@ -330,6 +330,10 @@ export default function PlayerManager(
         initArgs: DataSourceFactoryInitializeArgs,
       ): Promise<{ player: Player | undefined } | undefined> => {
         const newPlayer = await foundSource.initialize(initArgs);
+        if (args?.startTime) {
+          // Kept until the player has read the recording's range
+          newPlayer?.seekPlayback?.(args.startTime);
+        }
         if (initArgs.transport && !newPlayer) {
           throw new Error("Unable to initialize player");
         }
@@ -489,6 +493,7 @@ export default function PlayerManager(
             const initialized = await initializePlayer({
               params: args.params,
               ...(args.urls != undefined && { urls: args.urls }),
+              hiddenTopics: args.hiddenTopics,
               transport,
             });
             transport = undefined; // The initialized player owns its backend.
@@ -597,7 +602,7 @@ export default function PlayerManager(
                 multiFile && foundSource.supportsCompare === true ? args.compare : undefined;
               const initialized = await initializePlayer(
                 mixed
-                  ? { recordings: files, compare }
+                  ? { recordings: files, compare, hiddenTopics: args.hiddenTopics }
                   : {
                       file: multiFile ? undefined : localFiles[0],
                       handle: multiFile
@@ -605,6 +610,7 @@ export default function PlayerManager(
                         : (handles?.[0] as FileSystemFileHandle | undefined),
                       files: multiFile ? localFiles : undefined,
                       compare,
+                      hiddenTopics: args.hiddenTopics,
                     },
               );
               if (!initialized) {
@@ -626,6 +632,7 @@ export default function PlayerManager(
                   title,
                   handles,
                   compare: compare ? [...compare] : undefined,
+                  ...(args.hiddenTopics && { hiddenTopics: args.hiddenTopics }),
                 });
                 setCurrentRecentId(recentId);
                 writeLastFile({ sourceId: foundSource.id, title, recentId });
