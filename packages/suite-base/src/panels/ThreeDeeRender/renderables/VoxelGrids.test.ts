@@ -125,6 +125,15 @@ describe("decodePackedVoxelGrid", () => {
     };
   }
 
+  it("draws nothing, at once, for a grid without columns that claims billions of rows", () => {
+    const grid = { ...makeGrid([1, 2]), column_count: 0, row_stride: 0, row_count: 2 ** 32 - 1 };
+    const out = new VoxelBuffer();
+    const start = performance.now();
+    decodePackedVoxelGrid(grid, settings({ colorField: "value" }), out);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(out.count).toBe(0);
+  });
+
   it("skips empty cells and walks slices, rows, then columns", () => {
     // Given cells with values 1, 0 (empty), NaN (empty) and 3
     const out = new VoxelBuffer();

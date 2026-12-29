@@ -92,4 +92,19 @@ describe("PointRaster", () => {
     expect(points.map(splatRadius)).toEqual(radii);
     raster.dispose();
   });
+
+  it("keeps points in front of the 2D camera on its first frame", () => {
+    const renderer = new THREE.WebGPURenderer();
+    const scene = new THREE.Scene();
+    const raster = new PointRaster(renderer, scene, { logDepth: false });
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 5000);
+
+    raster.prepare(camera);
+
+    // The passes drop points outside WebGPU's depth range of 0 to 1
+    const depth = new THREE.Vector3(0, 0, -5).applyMatrix4(camera.projectionMatrix).z;
+    expect(depth).toBeGreaterThanOrEqual(0);
+    expect(depth).toBeLessThanOrEqual(1);
+    raster.dispose();
+  });
 });

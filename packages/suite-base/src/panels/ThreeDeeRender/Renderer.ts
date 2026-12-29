@@ -216,7 +216,9 @@ export function stopThreeAnimationLoop(gl: THREE.WebGPURenderer): () => void {
     return () => {};
   }
   animation.stop();
-  animation.start = () => {};
+  // Not a function made here: inlined into a method of Renderer by the minifier, it would keep that
+  // renderer alive as long as three's (see Renderer.dispose)
+  animation.start = _.noop;
   return () => {
     gl.updateFrame();
   };
@@ -237,6 +239,7 @@ type StaticTransform = {
  * `WebGLRenderingContext`, and `SettingsTree`.
  */
 const TEXTURE_TOO_LARGE = "TEXTURE_TOO_LARGE";
+const UNREADABLE_MESSAGE = "UNREADABLE_MESSAGE";
 const POINTS_NOT_DRAWN = "POINTS_NOT_DRAWN";
 
 /** Settings path of the renderable `object` belongs to; children may carry an empty one */
@@ -834,7 +837,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#stopWatchingDevice?.();
     this.#forgetDeviceErrors?.();
     // three may still hold its renderer, which must not hold this one
-    this.gl.onDeviceLost = () => {};
+    this.gl.onDeviceLost = _.noop;
     // Rejects when startup failed, which was already reported
     this.gl.dispose().catch((error: unknown) => {
       log.debug(error);
@@ -2444,6 +2447,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   /** iterates through all subscription message queues, processes them, and calls their handler for each message in the frame */
   #handleSubscriptionQueues(): void {
+    const errorByTopic = new Map<string, string | undefined>();
     // Topics before schemas
     for (const subscriptionMap of [this.topicSubscriptions, this.schemaSubscriptions]) {
       for (const subscriptions of subscriptionMap.values()) {
@@ -2455,9 +2459,23 @@ export class Renderer extends EventEmitter<RendererEvents> {
           const processedQueue = filterQueue ? filterQueue(queue) : queue;
           subscription.queue = undefined;
           for (const messageEvent of processedQueue) {
-            subscription.handler(messageEvent);
+            const { topic } = messageEvent;
+            try {
+              subscription.handler(messageEvent);
+              errorByTopic.set(topic, errorByTopic.get(topic));
+            } catch (error: unknown) {
+              // One broken message must not take the other topics and the frame with it
+              errorByTopic.set(topic, `Can't show this message: ${toError(error).message}`);
+            }
           }
         }
+      }
+    }
+    for (const [topic, message] of errorByTopic) {
+      if (message != undefined) {
+        this.settings.errors.addToTopic(topic, UNREADABLE_MESSAGE, message);
+      } else {
+        this.settings.errors.removeFromTopic(topic, UNREADABLE_MESSAGE);
       }
     }
   }

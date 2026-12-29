@@ -133,11 +133,7 @@ export class ChunkMessageIndex {
     const total = logTimes.length;
     const words = new Uint32Array(logTimes.buffer);
     if (!sorted) {
-      const order = new Uint32Array(total);
-      for (let j = 0; j < total; j++) {
-        order[j] = j;
-      }
-      order.sort((a, b) => compareEntries(words, offsets, a, b));
+      const order = sortedOrder(words, offsets);
       const sortedLogTimes = new BigUint64Array(total);
       const sortedWords = new Uint32Array(sortedLogTimes.buffer);
       const sortedOffsets = new Float64Array(total);
@@ -215,6 +211,45 @@ export function messageIndexLists(
     lists.push({ channelId, start: start + 6, count: length / 16 });
   }
   return pos === view.byteLength && missingChannels.size === 0 ? lists : undefined;
+}
+
+/** The positions of the entries, ordered by logTime, then by offset */
+function sortedOrder(words: Uint32Array, offsets: Float64Array): Uint32Array {
+  // Recorders mostly write a chunk's messages in time order, so ordering by offset is enough. That
+  // sorts plain numbers (the offset above the position), 2 to 4 times faster than compareEntries.
+  return orderByOffset(words, offsets) ?? orderByComparing(words, offsets);
+}
+
+/** Undefined if the messages aren't in time order in the chunk */
+function orderByOffset(words: Uint32Array, offsets: Float64Array): Uint32Array | undefined {
+  const total = offsets.length;
+  const keys = new BigUint64Array(total);
+  const keyWords = new Uint32Array(keys.buffer);
+  for (let i = 0; i < total; i++) {
+    const offset = offsets[i]!;
+    if (offset > 0xffffffff) {
+      return undefined;
+    }
+    keyWords[2 * i + LO] = i;
+    keyWords[2 * i + HI] = offset;
+  }
+  keys.sort();
+  const order = new Uint32Array(total);
+  for (let i = 0; i < total; i++) {
+    order[i] = keyWords[2 * i + LO]!;
+    if (i > 0 && compareEntries(words, offsets, order[i - 1]!, order[i]!) > 0) {
+      return undefined;
+    }
+  }
+  return order;
+}
+
+function orderByComparing(words: Uint32Array, offsets: Float64Array): Uint32Array {
+  const order = new Uint32Array(offsets.length);
+  for (let i = 0; i < order.length; i++) {
+    order[i] = i;
+  }
+  return order.sort((a, b) => compareEntries(words, offsets, a, b));
 }
 
 /** Orders entries `a` and `b` by logTime, then by offset */
