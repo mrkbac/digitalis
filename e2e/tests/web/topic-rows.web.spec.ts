@@ -13,12 +13,12 @@ const TOPICS = [
   { topic: "/a/topic/whose/name/is/longer/than/the/sidebar/is/wide", schema: "Points" },
 ];
 
-async function createRecording(): Promise<Buffer> {
+async function createRecording(topics = TOPICS): Promise<Buffer> {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const buffer = new TempBuffer();
   const writer = new McapWriter({ writable: buffer });
   await writer.start({ profile: "", library: "" });
-  for (const [index, { topic, schema }] of TOPICS.entries()) {
+  for (const [index, { topic, schema }] of topics.entries()) {
     const schemaId = await writer.registerSchema({
       name: schema,
       encoding: "jsonschema",
@@ -31,7 +31,7 @@ async function createRecording(): Promise<Buffer> {
       metadata: new Map(),
     });
     // 2, 20 and 200 messages: their counts differ in width
-    for (let sequence = 0; sequence < 2 * 10 ** index; sequence++) {
+    for (let sequence = 0; sequence < 2 * 10 ** (index % 3); sequence++) {
       const time = BigInt(1_000 + sequence) * 1_000_000_000n;
       await writer.addMessage({
         channelId,
@@ -150,6 +150,40 @@ test(
     await expect(page.getByTestId("PlaybackTime-elapsed")).toContainText("0:00:01 /");
   },
 );
+
+test("a wide sidebar keeps the first topic in view", { tag: "@smoke" }, async ({ page }) => {
+  // Given a long list, scrolled down
+  await page.goto("/");
+  await page.locator("[data-puppeteer-file-upload]").setInputFiles({
+    name: "rows.mcap",
+    mimeType: "application/octet-stream",
+    buffer: await createRecording(
+      Array.from({ length: 200 }, (_, i) => ({ topic: `/t${1000 + i}`, schema: "Status" })),
+    ),
+  });
+  const sidebar = page.getByTestId("sidebar-left");
+  await sidebar.getByRole("tab", { name: "Topics", exact: true }).click();
+  const rows = sidebar.getByTestId("topic-row");
+  await expect(rows.first()).toBeVisible();
+  const list = rows.first().locator("xpath=../..");
+  await list.evaluate((element) => {
+    element.scrollTop = 36 * 100;
+  });
+  const first = async () =>
+    await list.evaluate((element) => {
+      const { top } = element.getBoundingClientRect();
+      const row = Array.from(element.querySelectorAll('[data-testid="topic-row"]')).find(
+        (candidate) => candidate.getBoundingClientRect().bottom > top + 2,
+      );
+      return /\/t(\d+)/.exec(row?.textContent ?? "")?.[1];
+    });
+  await expect.poll(first).toBe("1100");
+
+  // When the rows get lower, Then the same topic is at the top
+  await page.setViewportSize({ width: 2400, height: 800 });
+  await expect.poll(async () => (await rows.first().boundingBox())?.height).toBe(24);
+  await expect.poll(first).toBe("1100");
+});
 
 test("topics take one line each in a wide sidebar", { tag: "@smoke" }, async ({ page }) => {
   // Given a list of topics in a sidebar of the usual width

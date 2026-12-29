@@ -6,7 +6,16 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { MouseEvent, Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
+import {
+  MouseEvent,
+  Suspense,
+  lazy,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useDebounce } from "use-debounce";
 
@@ -116,9 +125,10 @@ export function TopicList(): React.JSX.Element {
   const { width: listWidth = 0, ref: listRef } = useElementSize<HTMLDivElement>();
   const density = isTouch ? "touch" : listWidth >= ONE_LINE_MIN_WIDTH ? "oneLine" : "twoLines";
   const isOneLine = density === "oneLine";
-  // The virtualizer re-reads row heights only when the keys change, so they include the height
   const getItemKey = useCallback(
-    (index: number) => `${index}:${treeItems[index]?.type}:${rowHeight(treeItems[index], density)}`,
+    (index: number) => `${index}:${treeItems[index]?.type}`,
+    // The virtualizer re-reads all row heights when this function changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [treeItems, density],
   );
   const virtualizer = useVirtualizer({
@@ -127,6 +137,15 @@ export function TopicList(): React.JSX.Element {
     estimateSize: (index) => rowHeight(treeItems[index], density),
     getItemKey,
     overscan: 10,
+  });
+
+  // Rows of another height would leave other topics in view: keep the first one where it is
+  const firstRow = useRef({ index: 0, density });
+  useLayoutEffect(() => {
+    if (firstRow.current.density !== density) {
+      virtualizer.scrollToIndex(firstRow.current.index, { align: "start" });
+    }
+    firstRow.current = { index: virtualizer.range?.startIndex ?? 0, density };
   });
 
   const [contextMenuState, setContextMenuState] = useState<

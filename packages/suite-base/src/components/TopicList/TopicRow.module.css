@@ -84,12 +84,14 @@
 .actions {
   position: relative;
   display: flex;
+  align-self: stretch;
   align-items: center;
 
   @media (hover: hover) {
     position: absolute;
-    /* On the schema name's line */
-    bottom: 0;
+    /* Only as high as the schema name's line, so that a long topic name stays readable */
+    bottom: 1px;
+    height: 18px;
     right: 100%;
     padding-inline: 4px;
     background-color: var(--row-background);
@@ -109,6 +111,8 @@
 
   @media (hover: none) {
     position: absolute;
+    bottom: 5px;
+    height: 18px;
     right: 100%;
     padding-inline: 4px;
     background-color: var(--row-background);
