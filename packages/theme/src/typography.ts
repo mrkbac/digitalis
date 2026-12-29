@@ -20,7 +20,7 @@ interface CustomTypographyOptions {
 // ends up crashing in DWriteFontFamily::GetFirstMatchingFont() or DWriteFont::Create().
 //
 // https://bugs.chromium.org/p/chromium/issues/detail?id=1261577
-export const fontSansSerif = "'Inter'";
+export const fontSansSerif = "'Digitalis Sans'";
 export const fontMonospace = "'IBM Plex Mono'";
 
 export const fontFeatureSettings = [
