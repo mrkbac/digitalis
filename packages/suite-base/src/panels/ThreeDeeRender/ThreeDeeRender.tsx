@@ -1144,8 +1144,8 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
     /*
      * NOTE AROUND SEEK HANDLING
-     * Seeking MUST be handled even if there is no change in current time.  When there is a subscription
-     * change while paused, the player goes into `seek-backfill` which sets didSeek to true.
+     * Seeking MUST be handled even if there is no change in current time.  A subscription
+     * change while paused can load the current moment again, which sets didSeek to true.
      *
      * We cannot early return here when there is no change in current time due to that, otherwise it would
      * handle seek next time the current time changes and clear the backfilled messages and transforms.

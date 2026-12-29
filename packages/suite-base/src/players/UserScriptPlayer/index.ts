@@ -308,7 +308,7 @@ export default class UserScriptPlayer implements Player {
         ),
       ),
   );
-  #userScriptIdsNeedUpdate = new Set<string>();
+  #scriptIdsNeedInputs = new Set<string>();
 
   #protectedState = new MutexLocked<ProtectedState>({
     userScripts: {},
@@ -459,7 +459,7 @@ export default class UserScriptPlayer implements Player {
         const newScript = userScripts[scriptId];
         if (prevScript && newScript && prevScript.sourceCode !== newScript.sourceCode) {
           // if source code of a user script changed then we need to mark it for re-processing input messages
-          this.#userScriptIdsNeedUpdate.add(scriptId);
+          this.#scriptIdsNeedInputs.add(scriptId);
         }
       }
       state.userScripts = userScripts;
@@ -1223,13 +1223,13 @@ export default class UserScriptPlayer implements Player {
         const allDatatypes = this.#getDatatypes(datatypes, this.#memoizedScriptDatatypes);
 
         /**
-         * if scripts have been updated we need to add their previous input messages
+         * if scripts have been updated or are newly read we need to add their previous input messages
          * to our list of messages to be parsed so that subscribers can refresh with
          * the new output topic messages
          */
         const inputTopicsForRecompute = new Set<string>();
 
-        for (const userScriptId of this.#userScriptIdsNeedUpdate) {
+        for (const userScriptId of this.#scriptIdsNeedInputs) {
           const scriptRegistration = state.scriptRegistrations.find(
             ({ scriptId }) => scriptId === userScriptId,
           );
@@ -1263,7 +1263,7 @@ export default class UserScriptPlayer implements Player {
           }
         }
 
-        this.#userScriptIdsNeedUpdate.clear();
+        this.#scriptIdsNeedInputs.clear();
 
         for (const message of messages) {
           this.#lastMessageByInputTopic.set(message.topic, message);
@@ -1409,7 +1409,20 @@ export default class UserScriptPlayer implements Player {
     state: ProtectedState,
     generation = this.#subscriptionGeneration,
   ): Immutable<SubscribePayload[]> {
+    const previous = this.#scriptSubscriptions;
     this.#scriptSubscriptions = getPreloadTypes(subscriptions);
+    if (
+      state.lastPlayerStateActiveData?.isPlaying === false &&
+      isRecordingSource(this.#playerState?.capabilities ?? [])
+    ) {
+      // A paused player sends only the inputs nobody read before: run on the shown ones too
+      const added = Object.keys(this.#scriptSubscriptions).filter(
+        (topic) => previous[topic] == undefined,
+      );
+      for (const { scriptId } of withDependencies(state.scriptRegistrations, added)) {
+        this.#scriptIdsNeedInputs.add(scriptId);
+      }
+    }
     const remapped = remapVirtualSubscriptions(subscriptions, state.inputsByOutputTopic);
     this.#player.setSubscriptions(remapped, generation);
     return remapped;

@@ -586,6 +586,31 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
 
     // With playback the new subscriber gets the message at the current time from seek-backfill,
     // so a stale cached message must not be injected.
+    it("gives a panel that subscribes again while paused the message only once", async () => {
+      const player = new FakePlayer();
+      const { Hook, Wrapper } = makeTestHook({ player });
+      const { result } = renderHook(Hook, { wrapper: Wrapper });
+      act(() => {
+        result.current.setSubscriptions("panel", [{ topic: "/tf_static" }]);
+      });
+      await doubleAct(async () => {
+        await emitLatched(player, { isPlaying: false });
+      });
+
+      // When the panel leaves and comes back, it gets the cached message
+      act(() => {
+        result.current.setSubscriptions("panel", []);
+        result.current.setSubscriptions("panel", [{ topic: "/tf_static" }]);
+      });
+      expect(result.current.messageEventsBySubscriberId.get("panel")).toEqual([latched]);
+
+      // Then the one the player loads for it doesn't come as a second message
+      await doubleAct(async () => {
+        await emitLatched(player, { isPlaying: false });
+      });
+      expect(result.current.messageEventsBySubscriberId.get("panel")).toBeUndefined();
+    });
+
     it("drops it for a player with playback control", async () => {
       // Given a player that delivered a latched message to a panel
       const player = new FakePlayer();

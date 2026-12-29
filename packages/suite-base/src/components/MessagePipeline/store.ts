@@ -7,6 +7,7 @@
 
 import { compare, Time } from "@foxglove/rostime";
 import i18next from "i18next";
+import * as _ from "lodash-es";
 import { RefObject } from "react";
 import { createStore, StoreApi } from "zustand";
 import { shallow } from "zustand/shallow";
@@ -48,6 +49,8 @@ export function defaultPlayerState(player?: Player): PlayerState {
 type CachedMessageEvent = {
   messageEvent: MessageEvent;
   fields: Immutable<SubscribePayload>["fields"];
+  /** Given to a panel that subscribed after it was emitted */
+  isHandedOut?: boolean;
 };
 
 export type MessagePipelineInternalState = {
@@ -391,7 +394,9 @@ function updateSubscriberAction(
     const cached = newTopicsForId.has(payload.topic)
       ? lastMessageFor({ ...prevState, lastMessageEventByTopic }, payload)
       : undefined;
-    if (cached) {
+    const entry = lastMessageEventByTopic.get(payload.topic);
+    if (cached && entry) {
+      lastMessageEventByTopic.set(payload.topic, { ...entry, isHandedOut: true });
       messagesForSubscriber.push(cached);
     }
   }
@@ -487,7 +492,29 @@ function updatePlayerStateAction(
     const coveredFor = (subs: Immutable<SubscribePayload[]> | undefined, topic: string) =>
       subs?.some((sub) => subscriptionCovers({ topic, fields: fieldsByTopic.get(topic) }, sub)) ??
       false;
+    // A frame of a paused player at the same position holds the last messages of topics subscribed
+    // to since. Whoever subscribed got the cached ones already (see updateSubscriberAction).
+    const isSamePosition =
+      nextData?.isPlaying === false &&
+      previousData?.lastSeekTime === nextData.lastSeekTime &&
+      compare(previousData.currentTime, nextData.currentTime) === 0;
+    const countByTopic = isSamePosition ? _.countBy(messages, "topic") : {};
     for (const messageEvent of messages) {
+      const cached = lastMessageEventByTopic.get(messageEvent.topic);
+      if (
+        cached?.isHandedOut === true &&
+        // Several are a video's frames since its last keyframe, which are needed together
+        countByTopic[messageEvent.topic] === 1 &&
+        subscriptionCovers(
+          { topic: messageEvent.topic, fields: cached.fields },
+          { topic: messageEvent.topic, fields: fieldsByTopic.get(messageEvent.topic) },
+        ) &&
+        compare(cached.messageEvent.receiveTime, messageEvent.receiveTime) === 0 &&
+        // An edited script's output has the same time but other values
+        _.isEqual(cached.messageEvent.message, messageEvent.message)
+      ) {
+        continue;
+      }
       // Save the last message on every topic to send the last message
       // to newly subscribed panels.
       lastMessageEventByTopic.set(messageEvent.topic, {

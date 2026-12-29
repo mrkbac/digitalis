@@ -1949,6 +1949,9 @@ describe("IterablePlayer", () => {
       const source = new TestSource();
       const reads: { topics: string[]; time: Time }[] = [];
       let isSetUp = false;
+      const updated = Promise.withResolvers<Initialization | undefined>();
+      const updates = [updated.promise];
+      source.waitForUpdate = async () => await updates.shift();
       vi.spyOn(source, "getBackfillMessages").mockImplementation(async ({ topics, time }) => {
         reads.push({ topics: [...topics.keys()].toSorted(), time });
         if (compare(time, playhead) === 0 && isSetUp) {
@@ -1978,7 +1981,11 @@ describe("IterablePlayer", () => {
       frames.length = 0;
       // A real seek would now get another time
       mockDateNow.mockReturnValue(1000);
-      return { player, reads, frames, shown };
+      const initial = await source.initialize();
+      const update = () => {
+        updated.resolve(initial);
+      };
+      return { player, reads, frames, shown, update };
     }
 
     it("reads only an added topic and leaves what is shown", async () => {
@@ -1999,13 +2006,17 @@ describe("IterablePlayer", () => {
     it("reads nothing for a removed topic", async () => {
       const { player, reads, frames, shown } = await setup();
 
-      player.setSubscriptions([], 2);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
       await vi.waitFor(() => {
-        expect(frames.at(-1)?.subscriptionGeneration).toBe(2);
+        expect(shown()).toEqual(["/b"]);
+      });
+      player.setSubscriptions([{ topic: "/a" }], 3);
+      await vi.waitFor(() => {
+        expect(frames.at(-1)?.subscriptionGeneration).toBe(3);
       });
 
-      expect(reads).toEqual([]);
-      expect(shown()).toEqual([]);
+      expect(reads.map(({ topics }) => topics)).toEqual([["/b"]]);
+      expect(shown()).toEqual(["/b"]);
       expect(frames.at(-1)?.lastSeekTime).toBe(0);
       player.close();
       await player.isClosed;
@@ -2038,6 +2049,42 @@ describe("IterablePlayer", () => {
       });
 
       expect(reads.at(-1)).toEqual({ topics: ["/a", "/b"], time: { sec: 0, nsec: 7e8 } });
+      expect(frames.at(-1)?.lastSeekTime).toBe(1000);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads every topic when its messages move while an added one loads", async () => {
+      const { player, frames, shown, update } = await setup(20);
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      await delay(0);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3);
+      update();
+      await vi.waitFor(() => {
+        expect(shown().toSorted()).toEqual(["/a", "/b", "/c"]);
+      });
+
+      expect(frames.at(-1)?.lastSeekTime).toBe(1000);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads every topic after one was added during playback", async () => {
+      const { player, frames, shown } = await setup();
+
+      // Playback shows only messages of /b from here on, and it has none
+      player.startPlayback();
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      player.pausePlayback();
+      await vi.waitFor(() => {
+        expect(frames.at(-1)?.isPlaying).toBe(false);
+      });
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3);
+      await vi.waitFor(() => {
+        expect(shown().toSorted()).toEqual(["/a", "/b", "/c"]);
+      });
+
       expect(frames.at(-1)?.lastSeekTime).toBe(1000);
       player.close();
       await player.isClosed;
