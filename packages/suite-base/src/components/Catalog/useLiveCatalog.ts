@@ -49,7 +49,7 @@ const fileOfRecording = (rec: LiveRecording): FolderFile => ({
 function asLive(recording: CatalogRecording): CatalogRecording {
   const { machine, start } = parseLiveRecordingName(recording.name);
   const recordedAt = start && fromDate(start);
-  return machine ? { ...recording, name: machine, machine, recordedAt } : recording;
+  return { ...recording, name: machine ?? recording.name, machine, recordedAt };
 }
 
 /**
