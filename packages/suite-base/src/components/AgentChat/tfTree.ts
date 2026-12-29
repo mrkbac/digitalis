@@ -159,7 +159,7 @@ export function describeTfTree(
       shown = [];
     } else {
       const ancestors = new Set<string>();
-      for (let p = entries.get(focus)?.parent; p != undefined && !ancestors.has(p); ) {
+      for (let p = entries.get(focus)?.parent; p != undefined && !ancestors.has(p);) {
         ancestors.add(p);
         p = entries.get(p)?.parent;
       }

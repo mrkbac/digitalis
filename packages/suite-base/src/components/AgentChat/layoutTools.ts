@@ -298,25 +298,24 @@ export function trackLayoutChanges(
   changes: LayoutChange[],
 ): AgentTool[] {
   const current = () => actions.getCurrentLayoutState().selectedLayout?.data;
-  const tracked = tools.map(
-    (tool): AgentTool =>
-      tool.confirm == undefined || tool.keepsLayout === true
-        ? tool
-        : {
-            ...tool,
-            run: async (input, signal) => {
-              const before = current();
-              try {
-                return await tool.run(input, signal);
-              } finally {
-                const after = current();
-                if (before != undefined && after != undefined && after !== before) {
-                  changes.push({ before, after });
-                  changes.splice(0, changes.length - HISTORY_LIMIT);
-                }
+  const tracked = tools.map((tool): AgentTool =>
+    tool.confirm == undefined || tool.keepsLayout === true
+      ? tool
+      : {
+          ...tool,
+          run: async (input, signal) => {
+            const before = current();
+            try {
+              return await tool.run(input, signal);
+            } finally {
+              const after = current();
+              if (before != undefined && after != undefined && after !== before) {
+                changes.push({ before, after });
+                changes.splice(0, changes.length - HISTORY_LIMIT);
               }
-            },
+            }
           },
+        },
   );
 
   /**

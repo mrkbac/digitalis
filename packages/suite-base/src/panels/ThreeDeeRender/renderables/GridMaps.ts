@@ -33,7 +33,6 @@ import * as THREE from "three/webgpu";
 import { SettingsTreeAction } from "@digitalis/suite";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import { colorHasTransparency, getColorConverter } from "./colorMode";
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
@@ -54,6 +53,7 @@ import {
   resolveGridMapLayers,
 } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
+import { colorHasTransparency, getColorConverter } from "./colorMode";
 
 export type LayerSettingsGridMap = BaseSettings &
   ColorModeSettings & {

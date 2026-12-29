@@ -11,9 +11,9 @@ import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilde
 import delay from "@digitalis/suite-base/util/delay";
 
 import { IIterableSource, Initialization, ISerializedIterableSource } from "../IIterableSource";
+import type { McapIterableSource } from "../Mcap/McapIterableSource";
 import { HydratedSourcePool, SourceHydrator } from "./HydratedSourcePool";
 import { MIN_UPDATE_INTERVAL_MS, MultiIterableSource, MultiSource } from "./MultiIterableSource";
-import type { McapIterableSource } from "../Mcap/McapIterableSource";
 
 const DEFAULT_READ_AHEAD_BUFFER_BYTES = 1024 * 1024 * 2;
 

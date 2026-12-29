@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { render, screen } from "@testing-library/react";
-
 import "@testing-library/jest-dom/vitest";
 
 import EmptyState from "@digitalis/suite-base/components/EmptyState";

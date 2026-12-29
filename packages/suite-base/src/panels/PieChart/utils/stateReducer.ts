@@ -9,8 +9,8 @@ import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSynta
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { toPieValues } from "./toPieValues";
 import type { PieChartState, PieChartAction } from "../types";
+import { toPieValues } from "./toPieValues";
 
 export function stateReducer(state: PieChartState, action: PieChartAction): PieChartState {
   switch (action.type) {

@@ -84,20 +84,16 @@ describe("structureAllItemsByPath", () => {
   it("should return correct structure with valid input", () => {
     populateMockMessagePathStructuresForDataype();
 
-    (messagePathsForStructure as Mock).mockImplementation(
-      (): MessagePathsForStructure => [
-        {
-          path: `.${mockPropertyKey}`,
-          terminatingStructureItem:
-            mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
-        },
-        {
-          path: `.${mockPropertyKey}_2`,
-          terminatingStructureItem:
-            mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
-        },
-      ],
-    );
+    (messagePathsForStructure as Mock).mockImplementation((): MessagePathsForStructure => [
+      {
+        path: `.${mockPropertyKey}`,
+        terminatingStructureItem: mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
+      },
+      {
+        path: `.${mockPropertyKey}_2`,
+        terminatingStructureItem: mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
+      },
+    ]);
 
     const result = structureAllItemsByPath({
       noMultiSlices: mockNoMultiSlices,
@@ -113,25 +109,20 @@ describe("structureAllItemsByPath", () => {
   it("should return correct structure removing duplicated and empty item.paths", () => {
     populateMockMessagePathStructuresForDataype();
 
-    (messagePathsForStructure as Mock).mockImplementation(
-      (): MessagePathsForStructure => [
-        {
-          path: `.${mockPropertyKey}`,
-          terminatingStructureItem:
-            mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
-        },
-        {
-          path: `.${mockPropertyKey}`, // Duplicated should be ignored
-          terminatingStructureItem:
-            mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
-        },
-        {
-          path: "", // Empty path should be ignored
-          terminatingStructureItem:
-            mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
-        },
-      ],
-    );
+    (messagePathsForStructure as Mock).mockImplementation((): MessagePathsForStructure => [
+      {
+        path: `.${mockPropertyKey}`,
+        terminatingStructureItem: mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
+      },
+      {
+        path: `.${mockPropertyKey}`, // Duplicated should be ignored
+        terminatingStructureItem: mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
+      },
+      {
+        path: "", // Empty path should be ignored
+        terminatingStructureItem: mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
+      },
+    ]);
 
     const result = structureAllItemsByPath({
       noMultiSlices: mockNoMultiSlices,
@@ -148,15 +139,12 @@ describe("structureAllItemsByPath", () => {
     mockMessagePathStructuresForDataype = {
       [topic.schemaName!]: mockMessagePathStructureItemMessage,
     };
-    (messagePathsForStructure as Mock).mockImplementation(
-      (): MessagePathsForStructure => [
-        {
-          path: `.${mockPropertyKey}`,
-          terminatingStructureItem:
-            mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
-        },
-      ],
-    );
+    (messagePathsForStructure as Mock).mockImplementation((): MessagePathsForStructure => [
+      {
+        path: `.${mockPropertyKey}`,
+        terminatingStructureItem: mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
+      },
+    ]);
 
     const result = structureAllItemsByPath({
       messagePathStructuresForDataype: mockMessagePathStructuresForDataype,
@@ -178,15 +166,12 @@ describe("structureAllItemsByPath", () => {
     mockMessagePathStructuresForDataype = {
       [sharedSchemaName]: mockMessagePathStructureItemMessage,
     };
-    (messagePathsForStructure as Mock).mockImplementation(
-      (): MessagePathsForStructure => [
-        {
-          path: `.${mockPropertyKey}`,
-          terminatingStructureItem:
-            mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
-        },
-      ],
-    );
+    (messagePathsForStructure as Mock).mockImplementation((): MessagePathsForStructure => [
+      {
+        path: `.${mockPropertyKey}`,
+        terminatingStructureItem: mockMessagePathStructureItemMessage.nextByName[mockPropertyKey]!,
+      },
+    ]);
 
     const result = structureAllItemsByPath({
       messagePathStructuresForDataype: mockMessagePathStructuresForDataype,

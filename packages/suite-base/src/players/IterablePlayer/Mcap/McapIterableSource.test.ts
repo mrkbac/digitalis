@@ -15,12 +15,12 @@ import { loadDecompressHandlers } from "@digitalis/mcap-support";
 import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
-import { McapIndexedIterableSource } from "./McapIndexedIterableSource";
-import { McapIterableSource, TAIL_POLL_MS } from "./McapIterableSource";
-import { RemoteFileReadable } from "./RemoteFileReadable";
 import { SharedRangeReads } from "../SharedRangeReads";
 import { HydratedSourcePool } from "../shared/HydratedSourcePool";
 import { MultiIterableSource } from "../shared/MultiIterableSource";
+import { McapIndexedIterableSource } from "./McapIndexedIterableSource";
+import { McapIterableSource, TAIL_POLL_MS } from "./McapIterableSource";
+import { RemoteFileReadable } from "./RemoteFileReadable";
 
 vi.mock("./RemoteFileReadable");
 
@@ -443,7 +443,7 @@ describe("McapIterableSource", () => {
     gate.resolve();
     let last = init;
     const updatedRanges = [];
-    for (let update; (update = await source.waitForUpdate()); ) {
+    for (let update; (update = await source.waitForUpdate());) {
       // Each update grows the reader in place and says which time range is new
       expect(update.updatedRanges).toBeDefined();
       updatedRanges.push(...(update.updatedRanges ?? []));
@@ -496,7 +496,7 @@ describe("McapIterableSource", () => {
     a.gate.resolve();
     b.gate.resolve();
     let last = init;
-    for (let update; (update = await source.waitForUpdate()); ) {
+    for (let update; (update = await source.waitForUpdate());) {
       last = update;
     }
 
@@ -1481,7 +1481,7 @@ describe("McapIterableSource chunk cache", () => {
         source.messageIterator({ topics: subscribe(names), start: init.start, end: init.end }),
       );
       let messages = 0;
-      for (let done = 0; done < readers.length; ) {
+      for (let done = 0; done < readers.length;) {
         done = 0;
         for (const reader of readers) {
           const result = await reader.next();

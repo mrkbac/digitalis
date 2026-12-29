@@ -11,7 +11,7 @@ import { openHttpProxyChannel } from "@digitalis/suite-base/util/httpProxy";
 
 import type { TileInfo } from "./geotiff/TileRenderer";
 
-type GeoTiffService = typeof import("./geotiff/geotiff.worker")["service"];
+type GeoTiffService = (typeof import("./geotiff/geotiff.worker"))["service"];
 
 /** A GeoTIFF that is drawn as map tiles. */
 export type GeoTiffTiles = TileInfo & {

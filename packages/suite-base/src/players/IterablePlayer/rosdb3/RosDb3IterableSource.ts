@@ -24,9 +24,9 @@ import {
   MessageIteratorArgs,
   TopicWithDecodingInfo,
 } from "../IIterableSource";
+import { mergeSequentialIterators } from "../shared/utils/mergeSequentialIterators";
 import { RemoteFile } from "./RemoteFile";
 import { SqliteRosDb3 } from "./SqliteRosDb3";
-import { mergeSequentialIterators } from "../shared/utils/mergeSequentialIterators";
 
 /** Rows of any topic a backfill page scans: bounds the synchronous SQLite work between yields */
 const BACKFILL_PAGE_ROWS = 4096;

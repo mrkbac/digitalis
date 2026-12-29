@@ -40,11 +40,9 @@ export type ModifierDocs<Name extends string = string> = {
 
 /** Checks each modifier's docs against its own name, which a plain Record can't. */
 export function defineModifiers<Extra>() {
-  return <Name extends string>(
-    modifiers: {
-      [N in Name]: ModifierDocs<N> & Extra;
-    },
-  ): Record<string, ModifierDocs & Extra> => modifiers;
+  return <Name extends string>(modifiers: {
+    [N in Name]: ModifierDocs<N> & Extra;
+  }): Record<string, ModifierDocs & Extra> => modifiers;
 }
 
 /**

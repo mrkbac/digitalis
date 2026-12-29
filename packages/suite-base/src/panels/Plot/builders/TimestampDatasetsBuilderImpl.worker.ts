@@ -9,9 +9,9 @@ import * as Comlink from "@foxglove/comlink";
 
 import { Immutable } from "@digitalis/suite";
 
+import { packDataset, packedBuffers } from "../utils/packedDataset";
 import type { Viewport } from "./IDatasetsBuilder";
 import { TimestampDatasetsBuilderImpl } from "./TimestampDatasetsBuilderImpl";
-import { packDataset, packedBuffers } from "../utils/packedDataset";
 
 const builder = new TimestampDatasetsBuilderImpl();
 const getUnpackedDatasets = builder.getViewportDatasets.bind(builder);

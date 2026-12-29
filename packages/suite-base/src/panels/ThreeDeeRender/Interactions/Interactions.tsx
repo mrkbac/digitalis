@@ -24,14 +24,14 @@ import ExpandingToolbar, {
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { Tab, Tabs, Typography } from "@digitalis/suite-base/ui";
 
+import type { PickedRenderable } from "../Picker";
+import { THREE_DEE_BUTTONS } from "../buttons";
+import { Pose } from "../transforms";
 import classes from "./Interactions.module.css";
 import ObjectDetails from "./ObjectDetails";
 import { PlacementDetails } from "./PlacementDetails";
 import TopicLink from "./TopicLink";
 import { InteractionData } from "./types";
-import type { PickedRenderable } from "../Picker";
-import { THREE_DEE_BUTTONS } from "../buttons";
-import { Pose } from "../transforms";
 
 export type SelectionObject = {
   object: {

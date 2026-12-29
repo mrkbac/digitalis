@@ -2,8 +2,8 @@
 
 import { type Page, expect, test } from "@playwright/test";
 
-import config from "./playwright.config";
 import { loadFiles } from "../../fixtures/load-files";
+import config from "./playwright.config";
 
 const project = config.projects![0];
 test.use({
@@ -35,56 +35,58 @@ async function videoInfo(page: Page) {
   });
 }
 
-test("records the layout and a single panel as videos", { tag: "@regression" }, async ({
-  page,
-}) => {
-  // Two recordings, encoded in software
-  test.setTimeout(60_000);
-  await page.goto("/");
-  await loadFiles({ mainWindow: page, filenames: "three-panels-layout.json" });
-  await loadFiles({ mainWindow: page, filenames: "example-2.mcap" });
-  const button = page.getByTestId("record-video-button");
-  await expect(button).toBeEnabled();
-  // The button can be ready before the panels are
-  await expect(page.getByTestId("workspace-panels").locator("[data-panel-id]")).toHaveCount(3);
-  const layout = (await page.getByTestId("workspace-panels").boundingBox())!;
-  const panelBoxes = async () =>
-    await page
-      .getByTestId("workspace-panels")
-      .locator("[data-panel-id]")
-      .evaluateAll((panels) => panels.map((panel) => panel.getBoundingClientRect().toJSON()));
-  const boxes = await panelBoxes();
-  const place = (await button.boundingBox())!;
+test(
+  "records the layout and a single panel as videos",
+  { tag: "@regression" },
+  async ({ page }) => {
+    // Two recordings, encoded in software
+    test.setTimeout(60_000);
+    await page.goto("/");
+    await loadFiles({ mainWindow: page, filenames: "three-panels-layout.json" });
+    await loadFiles({ mainWindow: page, filenames: "example-2.mcap" });
+    const button = page.getByTestId("record-video-button");
+    await expect(button).toBeEnabled();
+    // The button can be ready before the panels are
+    await expect(page.getByTestId("workspace-panels").locator("[data-panel-id]")).toHaveCount(3);
+    const layout = (await page.getByTestId("workspace-panels").boundingBox())!;
+    const panelBoxes = async () =>
+      await page
+        .getByTestId("workspace-panels")
+        .locator("[data-panel-id]")
+        .evaluateAll((panels) => panels.map((panel) => panel.getBoundingClientRect().toJSON()));
+    const boxes = await panelBoxes();
+    const place = (await button.boundingBox())!;
 
-  await button.click();
-  await page.getByRole("button", { name: "Until I stop" }).click();
-  await page.getByRole("button", { name: "Record", exact: true }).click();
-  const stop = page.getByRole("button", { name: "Stop recording and keep the video" });
-  await expect(page.getByTestId("play-button")).toHaveAccessibleName("Pause");
-  // Stop takes the button's place.
-  const stopPlace = (await stop.boundingBox())!;
-  expect(stopPlace.x).toBeCloseTo(place.x, 0);
-  expect(stopPlace.width).toBeCloseTo(place.width, 0);
-  // Software encoding on a busy machine can take over a second to give the first frame
-  await page.waitForTimeout(3000);
-  await stop.click();
+    await button.click();
+    await page.getByRole("button", { name: "Until I stop" }).click();
+    await page.getByRole("button", { name: "Record", exact: true }).click();
+    const stop = page.getByRole("button", { name: "Stop recording and keep the video" });
+    await expect(page.getByTestId("play-button")).toHaveAccessibleName("Pause");
+    // Stop takes the button's place.
+    const stopPlace = (await stop.boundingBox())!;
+    expect(stopPlace.x).toBeCloseTo(place.x, 0);
+    expect(stopPlace.width).toBeCloseTo(place.width, 0);
+    // Software encoding on a busy machine can take over a second to give the first frame
+    await page.waitForTimeout(3000);
+    await stop.click();
 
-  const whole = await videoInfo(page);
-  expect(whole.isDrawn).toBe(true);
-  expect(whole.width / whole.height).toBeCloseTo(layout.width / layout.height, 1);
-  await expect(page.getByTestId("play-button")).toHaveAttribute("title", "Play");
+    const whole = await videoInfo(page);
+    expect(whole.isDrawn).toBe(true);
+    expect(whole.width / whole.height).toBeCloseTo(layout.width / layout.height, 1);
+    await expect(page.getByTestId("play-button")).toHaveAttribute("title", "Play");
 
-  await page.getByRole("button", { name: "Record again" }).click();
-  await page.getByRole("button", { name: "9:16" }).click();
-  await page.getByRole("button", { name: "5 s", exact: true }).click();
-  await page.getByRole("button", { name: "Record", exact: true }).click();
-  const download = page.getByRole("button", { name: "Download video" });
-  await expect(download).toBeVisible({ timeout: 15_000 });
-  expect(await videoInfo(page)).toEqual({ width: 720, height: 1280, isDrawn: true });
-  // The panels are back in their places.
-  await expect.poll(panelBoxes).toEqual(boxes);
+    await page.getByRole("button", { name: "Record again" }).click();
+    await page.getByRole("button", { name: "9:16" }).click();
+    await page.getByRole("button", { name: "5 s", exact: true }).click();
+    await page.getByRole("button", { name: "Record", exact: true }).click();
+    const download = page.getByRole("button", { name: "Download video" });
+    await expect(download).toBeVisible({ timeout: 15_000 });
+    expect(await videoInfo(page)).toEqual({ width: 720, height: 1280, isDrawn: true });
+    // The panels are back in their places.
+    await expect.poll(panelBoxes).toEqual(boxes);
 
-  const downloaded = page.waitForEvent("download");
-  await download.click();
-  expect((await downloaded).suggestedFilename()).toMatch(/^clip-.*\.(mp4|webm)$/);
-});
+    const downloaded = page.waitForEvent("download");
+    await download.click();
+    expect((await downloaded).suggestedFilename()).toMatch(/^clip-.*\.(mp4|webm)$/);
+  },
+);

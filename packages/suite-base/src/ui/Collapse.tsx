@@ -4,6 +4,7 @@ import { Accordion as BaseAccordion } from "@base-ui/react/accordion";
 import { Collapsible } from "@base-ui/react/collapsible";
 import cx from "clsx";
 import type { ComponentPropsWithRef, ReactNode } from "react";
+
 import "./Collapse.css";
 
 /** Slides its children open and shut. They are gone while it is shut. */

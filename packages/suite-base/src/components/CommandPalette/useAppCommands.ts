@@ -756,18 +756,16 @@ export function useAppCommands({ confirm }: { confirm: Confirm }): {
         },
       ];
       const panelCommands = (idPrefix: string, onPick: (id: string) => void) => () =>
-        panelIds.map(
-          (id): Command => ({
-            id: `${idPrefix}.${id}`,
-            ...panelLabel(id),
-            // Renamed panels stay findable by their type, e.g. "plot".
-            keywords: [panelLabel(id).detail ?? "", getPanelTypeFromId(id)],
-            run: () => {
-              onPick(id);
-            },
-            actions: () => panelActions(`${idPrefix}.${id}`, id),
-          }),
-        );
+        panelIds.map((id): Command => ({
+          id: `${idPrefix}.${id}`,
+          ...panelLabel(id),
+          // Renamed panels stay findable by their type, e.g. "plot".
+          keywords: [panelLabel(id).detail ?? "", getPanelTypeFromId(id)],
+          run: () => {
+            onPick(id);
+          },
+          actions: () => panelActions(`${idPrefix}.${id}`, id),
+        }));
       const catalogCommand = (info: PanelInfo) =>
         addPanelCommand(`panel.add.${info.type}`, info.type, info.config, {
           title: info.title,

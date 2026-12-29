@@ -118,7 +118,7 @@ export function rewriteChunk(job: ChunkJob, deps: RewriteChunkDeps): ChunkResult
   let messageStartTime: bigint | undefined;
   let messageEndTime = 0n;
 
-  for (let offset = 0; offset + RECORD_PREFIX <= records.byteLength; ) {
+  for (let offset = 0; offset + RECORD_PREFIX <= records.byteLength;) {
     const opcode = view.getUint8(offset);
     const recordLength = RECORD_PREFIX + Number(view.getBigUint64(offset + 1, true));
     const start = offset;

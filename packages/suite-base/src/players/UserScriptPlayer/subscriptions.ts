@@ -54,12 +54,10 @@ export function remapVirtualSubscriptions(
 
   // Pair all subscriptions with their user script input topics (if any)
   const payloadInputsPairs = subscriptions
-    .map(
-      (v): SubscriberInputs => [
-        v,
-        inputsByOutputTopic.has(v.topic) ? [...new Set(sourceInputs(v.topic))] : undefined,
-      ],
-    )
+    .map((v): SubscriberInputs => [
+      v,
+      inputsByOutputTopic.has(v.topic) ? [...new Set(sourceInputs(v.topic))] : undefined,
+    ])
     .filter(([, topics]) => topics?.length !== 0);
 
   // A modifier argument read by a virtual topic pairs with that topic's inputs

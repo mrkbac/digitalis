@@ -44,6 +44,11 @@ import {
   ImageMarkerArray as RosImageMarkerArray,
 } from "@digitalis/suite-base/types/Messages";
 
+import { PartialMessageEvent } from "../../SceneExtension";
+import { SYNC_BYTES_PER_TOPIC, SYNC_WINDOW_NS } from "../../TimestampSynchronizer";
+import { CompressedImage as RosCompressedImage, Image as RosImage, CameraInfo } from "../../ros";
+import { findImageOverlay } from "../../settingsNodes/imageMode";
+import { t3D } from "../../t3D";
 import { normalizeAnnotations } from "./annotations/normalizeAnnotations";
 import { Annotation } from "./annotations/types";
 import {
@@ -55,11 +60,6 @@ import {
   WAITING_FOR_SYNC_NOTICE_HUD_ID,
   WAITING_FOR_SYNC_EMPTY_HUD_ID,
 } from "./constants";
-import { PartialMessageEvent } from "../../SceneExtension";
-import { SYNC_BYTES_PER_TOPIC, SYNC_WINDOW_NS } from "../../TimestampSynchronizer";
-import { CompressedImage as RosCompressedImage, Image as RosImage, CameraInfo } from "../../ros";
-import { findImageOverlay } from "../../settingsNodes/imageMode";
-import { t3D } from "../../t3D";
 
 type NormalizedAnnotations = {
   // required for setting the original message on the renderable

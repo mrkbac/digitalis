@@ -157,7 +157,7 @@ describe("TransformTree", () => {
     const frame = tfTree.frame("b")!;
     const newest = BigInt(count - 1) * step;
     const times: bigint[] = [];
-    for (let t: bigint | undefined = newest; t != undefined; ) {
+    for (let t: bigint | undefined = newest; t != undefined;) {
       times.push(t);
       t = t > 0n ? latestTimeAtOrBefore(frame, t - 1n) : undefined;
     }
@@ -238,7 +238,7 @@ describe("TransformTree", () => {
     }
     const frame = tfTree.frame("b")!;
     let kept = 0;
-    for (let t: bigint | undefined = 20n * sec; t != undefined && t >= 10n * sec; ) {
+    for (let t: bigint | undefined = 20n * sec; t != undefined && t >= 10n * sec;) {
       kept++;
       t = latestTimeAtOrBefore(frame, t - 1n);
     }
@@ -388,7 +388,7 @@ describe("TransformTree", () => {
       }
       const frame = tfTree.frame("b")!;
       const times: bigint[] = [];
-      for (let t: bigint | undefined = 300n * sec; t != undefined; ) {
+      for (let t: bigint | undefined = 300n * sec; t != undefined;) {
         times.push(t);
         t = t > 0n ? latestTimeAtOrBefore(frame, t - 1n) : undefined;
       }

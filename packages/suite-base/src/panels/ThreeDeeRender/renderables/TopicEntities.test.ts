@@ -13,10 +13,10 @@ import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
 
-import { TopicEntities } from "./TopicEntities";
 import { RendererConfig } from "../IRenderer";
 import { LAYER_DEFAULT, LAYER_PICK_ONLY } from "../layers";
 import { makePose } from "../transforms";
+import { TopicEntities } from "./TopicEntities";
 import { MarkerBatches } from "./markers/MarkerBatches";
 import { PrimitivePool } from "./primitives/PrimitivePool";
 

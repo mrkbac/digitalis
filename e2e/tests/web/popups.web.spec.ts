@@ -26,73 +26,85 @@ async function openWithLayout(page: Page, configById: Record<string, unknown>): 
   await expect(new PlayerControls(page).getPlayButton()).toBeEnabled();
 }
 
-test("a file dropped over an open recording always arrives", {
-  tag: "@regression",
-}, async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "only Chromium lets a test drag a file from outside");
-  await openWithLayout(page, { "Notes!a": {} });
-  await page.evaluate(() => {
-    document.addEventListener(
-      "drop",
-      () => {
-        document.body.dataset.drops = `${Number(document.body.dataset.drops ?? 0) + 1}`;
-      },
-      true,
-    );
-  });
-  const devTools = await page.context().newCDPSession(page);
-  const data = {
-    items: [],
-    files: [path.resolve("e2e/fixtures/assets/example.mcap")],
-    dragOperationsMask: 1,
-  };
-  for (let round = 1; round <= 3; round++) {
-    const drag = async (type: "dragEnter" | "dragOver" | "drop", x: number) => {
-      await devTools.send("Input.dispatchDragEvent", { type, x, y: 400, data });
+test(
+  "a file dropped over an open recording always arrives",
+  {
+    tag: "@regression",
+  },
+  async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chromium lets a test drag a file from outside");
+    await openWithLayout(page, { "Notes!a": {} });
+    await page.evaluate(() => {
+      document.addEventListener(
+        "drop",
+        () => {
+          document.body.dataset.drops = `${Number(document.body.dataset.drops ?? 0) + 1}`;
+        },
+        true,
+      );
+    });
+    const devTools = await page.context().newCDPSession(page);
+    const data = {
+      items: [],
+      files: [path.resolve("e2e/fixtures/assets/example.mcap")],
+      dragOperationsMask: 1,
     };
-    await drag("dragEnter", 600);
-    for (let step = 0; step < 8; step++) {
-      await drag("dragOver", 600 + step);
+    for (let round = 1; round <= 3; round++) {
+      const drag = async (type: "dragEnter" | "dragOver" | "drop", x: number) => {
+        await devTools.send("Input.dispatchDragEvent", { type, x, y: 400, data });
+      };
+      await drag("dragEnter", 600);
+      for (let step = 0; step < 8; step++) {
+        await drag("dragOver", 600 + step);
+      }
+      await expect(page.getByText("Drop a file here")).toBeVisible();
+      await drag("dragOver", 620);
+      await drag("drop", 620);
+      await expect(page.locator("body")).toHaveAttribute("data-drops", `${round}`);
+      await expect(page.getByText("Drop a file here")).toBeHidden();
     }
-    await expect(page.getByText("Drop a file here")).toBeVisible();
-    await drag("dragOver", 620);
-    await drag("drop", 620);
-    await expect(page.locator("body")).toHaveAttribute("data-drops", `${round}`);
-    await expect(page.getByText("Drop a file here")).toBeHidden();
-  }
-});
+  },
+);
 
-test("a click next to an open list closes only the list", {
-  tag: "@regression",
-}, async ({ page }) => {
-  await openWithLayout(page, { "Notes!a": {} });
-  await page.getByTestId("AppMenuButton").click();
-  await page.getByRole("menuitem", { name: /^Settings/ }).click();
-  const dialog = page
-    .getByRole("dialog", { name: /settings/i })
-    .or(page.locator("#app-settings-dialog"));
-  const tab = dialog.getByRole("tab", { name: "Extensions" });
-  const place = (await tab.boundingBox())!;
-  await dialog.getByRole("combobox").last().click();
-  await expect(page.getByRole("listbox")).toBeVisible();
-  await page.mouse.click(place.x + 10, place.y + 10);
-  await expect(page.getByRole("listbox")).toBeHidden();
-  await expect(tab).toHaveAttribute("aria-selected", "false");
-});
+test(
+  "a click next to an open list closes only the list",
+  {
+    tag: "@regression",
+  },
+  async ({ page }) => {
+    await openWithLayout(page, { "Notes!a": {} });
+    await page.getByTestId("AppMenuButton").click();
+    await page.getByRole("menuitem", { name: /^Settings/ }).click();
+    const dialog = page
+      .getByRole("dialog", { name: /settings/i })
+      .or(page.locator("#app-settings-dialog"));
+    const tab = dialog.getByRole("tab", { name: "Extensions" });
+    const place = (await tab.boundingBox())!;
+    await dialog.getByRole("combobox").last().click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.mouse.click(place.x + 10, place.y + 10);
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await expect(tab).toHaveAttribute("aria-selected", "false");
+  },
+);
 
-test("the Compare dialog makes way while a recording is picked", {
-  tag: "@regression",
-}, async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: /^Compare/ }).click();
-  const title = page.getByRole("heading", { name: "Compare recordings" });
-  await expect(title).toBeVisible();
-  await page
-    .getByRole("button", { name: /Pick a recording the way/ })
-    .first()
-    .click();
-  await expect(title).toBeHidden();
-});
+test(
+  "the Compare dialog makes way while a recording is picked",
+  {
+    tag: "@regression",
+  },
+  async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Compare/ }).click();
+    const title = page.getByRole("heading", { name: "Compare recordings" });
+    await expect(title).toBeVisible();
+    await page
+      .getByRole("button", { name: /Pick a recording the way/ })
+      .first()
+      .click();
+    await expect(title).toBeHidden();
+  },
+);
 
 test("a context menu fades out where it was", { tag: "@regression" }, async ({ page }) => {
   await openWithLayout(page, { "Plot!a": { paths: [] } });
@@ -144,38 +156,46 @@ test("the list of hidden tabs closes in one piece", { tag: "@regression" }, asyn
   expect(await heightsWhileClosing(page)).toHaveLength(1);
 });
 
-test("a click next to a menu leaves the focus on its button", {
-  tag: "@regression",
-}, async ({ page }) => {
-  await openWithLayout(page, { "Notes!a": {} });
-  const button = page.getByTestId("panel-menu");
-  await button.click();
-  await expect(page.getByRole("menu")).toBeVisible();
-  await page.mouse.click(300, 700);
-  await expect(page.getByRole("menu")).toBeHidden();
-  await expect(button).toBeFocused();
-});
+test(
+  "a click next to a menu leaves the focus on its button",
+  {
+    tag: "@regression",
+  },
+  async ({ page }) => {
+    await openWithLayout(page, { "Notes!a": {} });
+    const button = page.getByTestId("panel-menu");
+    await button.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.mouse.click(300, 700);
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(button).toBeFocused();
+  },
+);
 
-test("Tab leaves a field with an open list for the next one", {
-  tag: "@regression",
-}, async ({ page }) => {
-  await openWithLayout(page, { "Publish!a": {} });
-  const topic = page.getByRole("combobox", { name: "Topic", exact: true });
-  await topic.click();
-  await expect(topic).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Tab");
-  await expect(topic).toHaveAttribute("aria-expanded", "false");
-  // Still in the settings, right after the field
-  const isAfter = await topic.evaluate((field) => {
-    const focused = document.activeElement!;
-    const sidebar = field.closest('[data-testid="sidebar-left"]');
-    return (
-      sidebar?.contains(focused) === true &&
-      (field.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    );
-  });
-  expect(isAfter).toBe(true);
-});
+test(
+  "Tab leaves a field with an open list for the next one",
+  {
+    tag: "@regression",
+  },
+  async ({ page }) => {
+    await openWithLayout(page, { "Publish!a": {} });
+    const topic = page.getByRole("combobox", { name: "Topic", exact: true });
+    await topic.click();
+    await expect(topic).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Tab");
+    await expect(topic).toHaveAttribute("aria-expanded", "false");
+    // Still in the settings, right after the field
+    const isAfter = await topic.evaluate((field) => {
+      const focused = document.activeElement!;
+      const sidebar = field.closest('[data-testid="sidebar-left"]');
+      return (
+        sidebar?.contains(focused) === true &&
+        (field.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      );
+    });
+    expect(isAfter).toBe(true);
+  },
+);
 
 test.describe("on a phone", () => {
   const { defaultBrowserType: _browser, isMobile: _isMobile, ...phone } = devices["Pixel 7"];
