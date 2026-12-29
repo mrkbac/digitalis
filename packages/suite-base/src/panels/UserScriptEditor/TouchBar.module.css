@@ -19,6 +19,11 @@
   text-align: left;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+
+  /* A phone on its side has only a few lines left above the keyboard */
+  @media (max-height: 450px) {
+    display: none;
+  }
 }
 
 .row {

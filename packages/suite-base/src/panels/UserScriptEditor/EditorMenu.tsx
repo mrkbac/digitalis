@@ -36,8 +36,11 @@ export function EditorMenu({
   return (
     <Menu
       open={position != undefined}
-      onClose={onClose}
-      // The commands put the focus where it belongs
+      onClose={() => {
+        onClose();
+        view.focus();
+      }}
+      // Not to what had the focus before: the commands may move it on
       disableRestoreFocus
       anchorEl={view.dom}
       anchorReference="anchorPosition"

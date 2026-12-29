@@ -283,6 +283,8 @@ const layout = EditorView.theme({
   "@media (pointer: coarse)": {
     "&": { fontSize: "var(--font-reading)" },
     ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { minHeight: "40px" },
+    // Without room beside the list it would lie over the items to tap
+    ".cm-completionInfo-right-narrow, .cm-completionInfo-left-narrow": { visibility: "hidden" },
   },
   "@supports (-webkit-touch-callout: none)": { "&": { fontSize: "var(--font-title)" } },
   // Floats over the code like VS Code's, unless that would cover it all
