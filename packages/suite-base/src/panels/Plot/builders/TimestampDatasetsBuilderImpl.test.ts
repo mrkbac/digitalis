@@ -321,6 +321,14 @@ describe("TimestampDatasetsBuilderImpl", () => {
     expect(data.map((item) => item.value)).toEqual([1, 1.5, 2, 3, 4]);
   });
 
+  it("averages everything so far with a window too large to allocate", () => {
+    const builder = build([seriesItem("0", { smoothing: 1e308 })]);
+    builder.applyAction({ type: "append-full", series: key, items: items([1, 2, 3, 4, 5]) });
+
+    const data = builder.getCsvData()[0]!.data;
+    expect(data.map((item) => item.y)).toEqual([1, 1.5, 2, 2.5, 3]);
+  });
+
   it.each(["rms", "stdDev", "outliers"] as const)(
     "computes the rolling %s from each window's samples",
     (rollingFunction) => {

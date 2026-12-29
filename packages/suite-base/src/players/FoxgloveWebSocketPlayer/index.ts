@@ -58,6 +58,7 @@ import {
   supportsLiveRecording,
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { MessageSizeEstimator } from "@digitalis/suite-base/players/messageMemoryEstimation";
+import { PROXY_MISSING_REASON } from "@digitalis/suite-base/players/proxyExtension";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -78,7 +79,7 @@ import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDataty
 import rosDatatypesToMessageDefinition from "@digitalis/suite-base/util/rosDatatypesToMessageDefinition";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { isMixedContentWs, PROXY_MISSING_REASON } from "./ExtensionProxySocket";
+import { isMixedContentWs } from "./ExtensionProxySocket";
 import { JsonMessageWriter } from "./JsonMessageWriter";
 import {
   FALLBACK_PUBLICATION_ENCODING,

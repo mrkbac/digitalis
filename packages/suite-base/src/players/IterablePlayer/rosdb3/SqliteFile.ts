@@ -7,12 +7,13 @@ import sqlite3InitModule, {
 } from "@sqlite.org/sqlite-wasm";
 
 import { BlockCachedFile } from "./BlockCachedFile";
+import type { RemoteFile } from "./RemoteFile";
 
 const VFS_NAME = "rosbag-file";
 type Connection = { db: Database; capi: Sqlite3Static["capi"] };
 let sqlite: ReturnType<typeof initialize> | undefined;
 
-export async function openSqliteFile(file: File): Promise<Connection> {
+export async function openSqliteFile(file: File | RemoteFile): Promise<Connection> {
   sqlite ??= initialize().catch((error: unknown) => {
     sqlite = undefined;
     throw error;
@@ -97,7 +98,7 @@ async function initialize() {
 
   return {
     capi,
-    open(file: File) {
+    open(file: File | RemoteFile) {
       openingFile = new BlockCachedFile(file);
       let db;
       try {
