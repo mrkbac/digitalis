@@ -7,7 +7,8 @@
 const editor = window.location.ancestorOrigins?.[0];
 if (editor?.startsWith("vscode-webview://")) {
   const waiting = new Map();
-  let lastId = 0;
+  // Not from 0: after a reload, answers to the page before must not match
+  let lastId = Date.now();
 
   const ask = async (method, argument) =>
     await new Promise((resolve, reject) => {

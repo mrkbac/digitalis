@@ -53,9 +53,9 @@ loader._load = (request, ...rest) => (request === "vscode" ? vscode : load(reque
 const { Login } = Module.createRequire(import.meta.url)("./login.js");
 
 const LOGIN_PAGE = "https://idp.example/authorize?state=s1";
-const tokensOf = (sub: string) =>
+const tokensOf = (sub: string, name = "Ada") =>
   JSON.stringify({
-    idToken: `h.${Buffer.from(JSON.stringify({ sub, name: "Ada" })).toString("base64url")}.s`,
+    idToken: `h.${Buffer.from(JSON.stringify({ sub, name })).toString("base64url")}.s`,
     endSessionEndpoint: "https://idp.example/logout",
   });
 
@@ -159,6 +159,23 @@ describe("Login", () => {
     // Refreshed
     await login.answer("writeTokens", tokensOf("u1"));
     expect(fired).toHaveBeenCalledOnce();
+    await login.answer("writeTokens", tokensOf("u1", "Grace"));
+    const renamed = { ...session, account: { id: "u1", label: "Grace" } };
+    expect(fired).toHaveBeenLastCalledWith({ added: [renamed], removed: [session], changed: [] });
+  });
+
+  it("tells VS Code about a login that something else already asked for", async () => {
+    secrets.set("tokens", tokensOf("u1"));
+    await login.getSessions();
+    await listeners.secret({ key: "tokens" });
+    expect(fired).toHaveBeenCalledOnce();
+  });
+
+  it("passes on errors without a message", async () => {
+    openExternal.mockRejectedValueOnce(undefined);
+    await expect(login.answer("openLogin", LOGIN_PAGE, tab.signal)).resolves.toEqual({
+      error: "undefined",
+    });
   });
 
   it("logs out from VS Code's account menu, also when the server is out of reach", async () => {

@@ -17,8 +17,8 @@ function accountOf(idToken) {
 class Login {
   #context;
   #changed = new vscode.EventEmitter();
-  /** What VS Code knows as signed in */
-  #sessions = [];
+  /** The sessions that VS Code was last told about */
+  #sessions;
   /** By `state` of the login, the function that gets the address it led back to */
   #waiting = new Map();
   /** Ends the login that waits in this window */
@@ -28,6 +28,8 @@ class Login {
 
   constructor(context) {
     this.#context = context;
+    // The keyring may be locked
+    this.#sessions = this.getSessions().catch(() => []);
     context.subscriptions.push(
       this.#changed,
       vscode.window.registerUriHandler({
@@ -46,9 +48,12 @@ class Login {
       }),
       context.secrets.onDidChange(async ({ key }) => {
         if (key === TOKENS_KEY) {
-          const removed = this.#sessions;
-          const added = await this.getSessions();
-          if (removed[0]?.account.id !== added[0]?.account.id) {
+          const before = this.#sessions;
+          this.#sessions = this.getSessions();
+          const [removed, added] = await Promise.all([before, this.#sessions]);
+          const [old, current] = [removed[0]?.account, added[0]?.account];
+          // A new name, too: VS Code doesn't rename an account that is only reported as changed
+          if (old?.id !== current?.id || old?.label !== current?.label) {
             this.#changed.fire({ added, removed, changed: [] });
           }
         }
@@ -77,18 +82,16 @@ class Login {
           throw new Error(`Unknown request: ${method}`);
       }
     } catch (error) {
-      return { error: error.message };
+      return { error: error instanceof Error ? error.message : String(error) };
     }
   }
 
   async getSessions() {
     const tokens = JSON.parse((await this.#context.secrets.get(TOKENS_KEY)) ?? "{}");
-    this.#sessions =
-      tokens.idToken == undefined
-        ? []
-        : // Other extensions can ask for the session, and have no business with the token
-          [{ id: "digitalis", account: accountOf(tokens.idToken), scopes: [], accessToken: "" }];
-    return this.#sessions;
+    return tokens.idToken == undefined
+      ? []
+      : // Other extensions can ask for the session, and have no business with the token
+        [{ id: "digitalis", account: accountOf(tokens.idToken), scopes: [], accessToken: "" }];
   }
 
   async createSession() {
