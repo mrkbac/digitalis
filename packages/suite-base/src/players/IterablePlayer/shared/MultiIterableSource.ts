@@ -311,23 +311,42 @@ export class MultiIterableSource implements ISerializedIterableSource {
   }
 
   /**
-   * A file with nothing but static transforms applies from the start of the other files. Returns
-   * whether any file moved.
+   * A file with nothing but static transforms applies from the start of the other files. It keeps
+   * its times when they are within the other files' and another file has the same topic: whoever
+   * made it may have placed its messages to come after the ones they replace. Returns whether any
+   * file moved.
    */
   #pinStaticTransforms(): boolean {
     if (!this.#files) {
       return false;
     }
     const isStatic = this.#inits.map(hasOnlyStaticTransforms);
-    const start = this.#inits
-      .filter((_, index) => !isStatic[index]!)
-      .reduce<Time | undefined>(
-        (min, init) => (min && compare(min, init.start) <= 0 ? min : init.start),
-        undefined,
+    const others = this.#inits.filter((_, index) => !isStatic[index]!);
+    const start = others.map((init) => init.start).sort(compare)[0];
+    const end = others
+      .map((init) => init.end)
+      .sort(compare)
+      .at(-1);
+    const topics = this.#files.map(
+      (file, index) => new Set(file.mapInit(this.#inits[index]!).topics.map(({ name }) => name)),
+    );
+    const keepsTimes = (index: number) => {
+      const init = this.#inits[index]!;
+      return (
+        !isStatic[index]! ||
+        (start != undefined &&
+          end != undefined &&
+          compare(init.start, start) >= 0 &&
+          compare(init.end, end) <= 0 &&
+          topics.some(
+            (names, other) =>
+              other !== index && [...names].some((name) => topics[index]!.has(name)),
+          ))
       );
+    };
     let moved = false;
     this.#files.forEach((file, index) => {
-      moved = file.pinTo(isStatic[index]! ? start : undefined) || moved;
+      moved = file.pinTo(keepsTimes(index) ? undefined : start) || moved;
     });
     return moved;
   }
@@ -355,8 +374,12 @@ export class MultiIterableSource implements ISerializedIterableSource {
         }
         this.#inits[index] = init;
         this.#changed = true;
-        this.#updatedRanges = this.#updatedRanges &&
-          init.updatedRanges && [...this.#updatedRanges, ...init.updatedRanges];
+        // The ranges are those of the file's own times, which a moved file isn't read at
+        this.#updatedRanges =
+          this.#files?.[index]?.isPinned() === true
+            ? undefined
+            : this.#updatedRanges &&
+              init.updatedRanges && [...this.#updatedRanges, ...init.updatedRanges];
         this.#wake?.();
       }
     } catch (error) {

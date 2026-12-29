@@ -602,7 +602,7 @@ export default function PlayerManager(
                 multiFile && foundSource.supportsCompare === true ? args.compare : undefined;
               const initialized = await initializePlayer(
                 mixed
-                  ? { recordings: files, compare }
+                  ? { recordings: files, compare, hiddenTopics: args.hiddenTopics }
                   : {
                       file: multiFile ? undefined : localFiles[0],
                       handle: multiFile

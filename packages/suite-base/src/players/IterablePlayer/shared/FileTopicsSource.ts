@@ -43,6 +43,10 @@ export class FileTopicsSource implements IIterableSource<Uint8Array> {
     this.waitForUpdate = source.waitForUpdate?.bind(source);
   }
 
+  public isPinned(): boolean {
+    return this.#pinnedTo != undefined;
+  }
+
   /** Returns whether this moved the messages */
   public pinTo(time: Time | undefined): boolean {
     const before = this.#pinnedTo;

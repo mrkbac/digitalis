@@ -165,6 +165,42 @@ describe("files opened together", () => {
     },
   );
 
+  it("lets a static transform logged within the recording override the one before it", async () => {
+    const { source, init } = await open([recording(), correction(15)]);
+
+    expect(init.recordingFiles?.[1]?.appliesFromStart).toBeUndefined();
+    expect(await read(source, select("/tf_static"))).toEqual([
+      "/tf_static wrong @10",
+      "/tf_static fixed @15",
+    ]);
+    const messages = await source.getBackfillMessages({
+      topics: select("/tf_static"),
+      time: at(18),
+    });
+    expect(messages.map(show)).toEqual(["/tf_static fixed @15"]);
+  });
+
+  it("keeps the recording's range next to static transforms logged after it", async () => {
+    const { init } = await open([recording(), correction(9999)]);
+
+    expect([init.start, init.end]).toEqual([at(10), at(20)]);
+    expect(init.recordingFiles?.[1]?.appliesFromStart).toBe(true);
+  });
+
+  it("reads everything again when a file moved to the start has grown", async () => {
+    const growing = await correction(9999).initialize();
+    const updates = [{ ...growing, updatedRanges: [{ start: at(9999), end: at(9999) }] }];
+    const { source, init } = await open([
+      recording(),
+      fileSource([{ topic: "/tf_static", sec: 9999, from: "fixed" }], async () => updates.shift()),
+    ]);
+    expect(init.recordingFiles?.[1]?.appliesFromStart).toBe(true);
+
+    const update = await source.waitForUpdate();
+    expect(update?.end).toEqual(at(20));
+    expect(update?.updatedRanges).toBeUndefined();
+  });
+
   it("keeps the times when every file holds only static transforms", async () => {
     const { source, init } = await open([correction(5), correction(9)]);
 
