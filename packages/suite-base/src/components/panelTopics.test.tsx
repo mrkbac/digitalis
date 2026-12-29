@@ -7,7 +7,12 @@ import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { PanelContextType } from "@digitalis/suite-base/components/types";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
 
-import { panelIdsByTopic, usePanelTopicsStore, useSetSubscriptions } from "./panelTopics";
+import {
+  ListedTopicName,
+  panelIdsByTopic,
+  usePanelTopicsStore,
+  useSetSubscriptions,
+} from "./panelTopics";
 
 const setSubscriptions = vi.hoisted(() => vi.fn());
 vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
@@ -54,6 +59,30 @@ describe("useSetSubscriptions", () => {
     expect(readTopics()).toEqual({ "/odom": ["Plot!a"] });
     act(() => {
       plot.result.current("2", []);
+    });
+  });
+
+  it("names the topics as the list does while recordings are compared", () => {
+    // Given
+    const Panel = inPanel("Plot!a@compare-copy");
+    const { result } = renderHook(() => useSetSubscriptions(), {
+      wrapper: ({ children }) => (
+        <ListedTopicName.Provider value={(topic) => `/b${topic}`}>
+          <Panel>{children}</Panel>
+        </ListedTopicName.Provider>
+      ),
+    });
+
+    // When
+    act(() => {
+      result.current("1", [{ topic: "/odom" }]);
+    });
+
+    // Then
+    expect(readTopics()).toEqual({ "/b/odom": ["Plot!a"] });
+    expect(setSubscriptions).toHaveBeenLastCalledWith("1", [{ topic: "/odom" }]);
+    act(() => {
+      result.current("1", []);
     });
   });
 
