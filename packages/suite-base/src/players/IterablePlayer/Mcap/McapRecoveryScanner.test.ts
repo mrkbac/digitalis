@@ -721,14 +721,14 @@ describe("McapIndexedIterableSource read errors", () => {
   });
 
   it("yields every message after one that is gone from the rebuilt index", async () => {
-    // Given messages that only differ in time, of which the reader yields the first and then fails
-    const [first, ...rest] = [1n, 2n, 3n].map((logTime) => ({
+    // Given messages that look alike, of which the reader yields the first and then fails
+    const [first, ...rest] = [1n, 2n, 2n].map((logTime, i) => ({
       type: "Message" as const,
       channelId: 0,
       sequence: 0,
       logTime,
       publishTime: 0n,
-      data: payload(Number(logTime)),
+      data: payload(i + 1),
     }));
     const reader = await indexedReader();
     vi.spyOn(reader, "readMessages").mockImplementation(async function* () {

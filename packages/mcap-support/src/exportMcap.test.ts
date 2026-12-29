@@ -472,6 +472,27 @@ describe("rewriteChunk", () => {
     expect(decompress).not.toHaveBeenCalled();
     expect(result.bytes.byteLength).toBe(0);
   });
+
+  it("rejects a record that reaches past the end of the chunk", () => {
+    // A Message record of 100 bytes that has only 10
+    const records = new Uint8Array(1 + 8 + 10);
+    records[0] = 5;
+    records[1] = 100;
+    const job: ChunkJob = {
+      records,
+      compression: "",
+      uncompressedSize: BigInt(records.byteLength),
+      uncompressedCrc: 0,
+      startTime: 0n,
+      endTime: 0n,
+      channels: new Map([[0, { topic: "/a", everyNth: 1 }]]),
+      topicCounters: new Map(),
+      outputCompression: "none",
+    };
+    expect(() =>
+      rewriteChunk(job, { decompressHandlers: {}, compressZstd: (data) => data }),
+    ).toThrow("past the end of its chunk");
+  });
 });
 
 describe("readMessageTimes", () => {
