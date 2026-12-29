@@ -25,6 +25,7 @@ import {
   useMessagePipeline,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import { MessagePipelineInternalState } from "@digitalis/suite-base/components/MessagePipeline/store";
+import { ListedTopicName } from "@digitalis/suite-base/components/panelTopics";
 import { CompareSide } from "@digitalis/suite-base/players/types";
 import { shortcutKeyHandlers, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
@@ -216,7 +217,12 @@ export function SideScope({
   // Made from the store showing every side, so scopes don't nest
   const root = compare?.rootStore ?? base;
   const store = useMemo(() => createSideStore(root, side.view), [root, side.view]);
-  return <ContextInternal.Provider value={store}>{children}</ContextInternal.Provider>;
+  const toListedName = useCallback((topic: string) => side.view.toSide(topic), [side.view]);
+  return (
+    <ContextInternal.Provider value={store}>
+      <ListedTopicName.Provider value={toListedName}>{children}</ListedTopicName.Provider>
+    </ContextInternal.Provider>
+  );
 }
 
 /** The time in `side`'s own recording at `stamp` on the shared timeline */

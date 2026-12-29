@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as _ from "lodash-es";
-import { useCallback, useContext } from "react";
+import { createContext, useCallback, useContext } from "react";
 import { create } from "zustand";
 
 import {
   MessagePipelineContext,
   useMessagePipeline,
 } from "@digitalis/suite-base/components/MessagePipeline";
-import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import PanelContext, { COPY_ID_SUFFIX } from "@digitalis/suite-base/components/PanelContext";
 
 type Reader = { panelId: string; topics: readonly string[] };
 
@@ -31,6 +31,9 @@ function setReader(subscriberId: string, reader: Reader | undefined): void {
   usePanelTopicsStore.setState({ readers: next });
 }
 
+/** The topic list's name of a topic that a panel reads: they differ while recordings are compared. */
+export const ListedTopicName = createContext((topic: string) => topic);
+
 const selectSetSubscriptions = (ctx: MessagePipelineContext) => ctx.setSubscriptions;
 
 /**
@@ -39,16 +42,17 @@ const selectSetSubscriptions = (ctx: MessagePipelineContext) => ctx.setSubscript
  */
 export function useSetSubscriptions(): MessagePipelineContext["setSubscriptions"] {
   const setSubscriptions = useMessagePipeline(selectSetSubscriptions);
-  const panelId = useContext(PanelContext)?.id;
+  const panelId = useContext(PanelContext)?.id.replace(COPY_ID_SUFFIX, "");
+  const toListedName = useContext(ListedTopicName);
   return useCallback(
     (subscriberId, payloads) => {
       setSubscriptions(subscriberId, payloads);
       if (panelId != undefined) {
-        const topics = _.uniq(payloads.map(({ topic }) => topic)).sort();
+        const topics = _.uniq(payloads.map(({ topic }) => toListedName(topic))).sort();
         setReader(subscriberId, topics.length > 0 ? { panelId, topics } : undefined);
       }
     },
-    [panelId, setSubscriptions],
+    [panelId, setSubscriptions, toListedName],
   );
 }
 
