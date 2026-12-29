@@ -48,7 +48,10 @@ import {
   updateInspection,
 } from "@digitalis/suite-base/panels/DataSourceInfo/inspection";
 import { scanCacheKey } from "@digitalis/suite-base/panels/DataSourceInfo/scanCache";
-import { TopicTreeRow, topicTreeRows } from "@digitalis/suite-base/panels/DataSourceInfo/topicTree";
+import {
+  topicTreeRows,
+  withoutNoiseNamespaces,
+} from "@digitalis/suite-base/panels/DataSourceInfo/topicTree";
 import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
@@ -519,28 +522,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
             rank(left) !== rank(right) ? rank(left) - rank(right) : byName(left, right)
         : byName,
     );
-    // Single-topic namespaces and namespaces that only wrap one deeper namespace add noise; drop
-    // them and re-indent by the remaining ancestors.
-    const namespaces = tree.flatMap((row) => (row.kind === "namespace" ? [row] : []));
-    const kept = namespaces
-      .filter(
-        (row) =>
-          row.count > 1 &&
-          !namespaces.some(
-            (child) => child.count === row.count && child.path.startsWith(`${row.path}/`),
-          ),
-      )
-      .map((row) => row.path);
-    const keptSet = new Set(kept);
-    const depth = (name: string) =>
-      kept.filter((path) => name !== path && name.startsWith(`${path}/`)).length;
-    return tree.flatMap((row): TopicTreeRow[] =>
-      row.kind === "namespace"
-        ? keptSet.has(row.path)
-          ? [{ ...row, depth: depth(row.path) }]
-          : []
-        : [{ ...row, depth: depth(row.topic.name) }],
-    );
+    return withoutNoiseNamespaces(tree);
   }, [collapsed, config.sortByStatus, rows, visibleTopics]);
 
   // Only the rows in view are rendered: a source with hundreds of topics updates every second

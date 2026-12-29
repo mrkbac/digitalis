@@ -18,6 +18,7 @@ import {
   RawImage,
   ImageAnnotations as FoxgloveImageAnnotations,
 } from "@foxglove/schemas";
+import * as _ from "lodash-es";
 
 import { Immutable, MessageEvent } from "@digitalis/suite";
 import {
@@ -57,6 +58,7 @@ import {
 import { PartialMessageEvent } from "../../SceneExtension";
 import { SYNC_BYTES_PER_TOPIC, SYNC_WINDOW_NS } from "../../TimestampSynchronizer";
 import { CompressedImage as RosCompressedImage, Image as RosImage, CameraInfo } from "../../ros";
+import { findImageOverlay } from "../../settingsNodes/imageMode";
 import { t3D } from "../../t3D";
 
 type NormalizedAnnotations = {
@@ -75,7 +77,7 @@ type SynchronizationItem = {
 
 type Config = Pick<
   ImageModeConfig,
-  "synchronize" | "annotations" | "overlays" | "calibrationTopic" | "imageTopic"
+  "synchronize" | "annotations" | "overlayTopics" | "calibrationTopic" | "imageTopic"
 >;
 
 type MessageHandlerState = {
@@ -256,7 +258,9 @@ export class MessageHandler {
   }
 
   #isOverlay(topic: string): boolean {
-    return topic !== this.#config.imageTopic && this.#config.overlays?.[topic]?.visible === true;
+    return (
+      topic !== this.#config.imageTopic && findImageOverlay(this.#config, topic)?.visible === true
+    );
   }
 
   #addImageToTree(normalizedImageMessage: MessageEvent<AnyImage>) {
@@ -420,7 +424,7 @@ export class MessageHandler {
         if (topic != undefined) {
           slot.overlaysByTopic?.delete(topic);
         }
-        if (previous && newConfig.overlays?.[previous.topic]?.visible === true) {
+        if (previous && findImageOverlay(newConfig, previous.topic)?.visible === true) {
           (slot.overlaysByTopic ??= new Map()).set(previous.topic, previous);
           return 0;
         }
@@ -468,9 +472,9 @@ export class MessageHandler {
       }
     }
 
-    if (newConfig.overlays !== this.#config.overlays) {
+    if (newConfig.overlayTopics !== this.#config.overlayTopics) {
       const hidden = (topic: string) =>
-        newConfig.overlays?.[topic]?.visible !== true || topic === newConfig.imageTopic;
+        findImageOverlay(newConfig, topic)?.visible !== true || topic === newConfig.imageTopic;
       for (const topic of this.#lastReceivedMessages.overlaysByTopic?.keys() ?? []) {
         if (hidden(topic)) {
           this.#lastReceivedMessages.overlaysByTopic!.delete(topic);
@@ -690,8 +694,9 @@ export class MessageHandler {
   }
 
   #visibleOverlays(): string[] {
-    return Object.entries(this.#config.overlays ?? {}).flatMap(([topic, settings]) =>
-      settings?.visible === true &&
+    // The first entry of a topic counts, as in findImageOverlay
+    return _.uniqBy(this.#config.overlayTopics ?? [], "topic").flatMap(({ topic, visible }) =>
+      visible === true &&
       topic !== this.#config.imageTopic &&
       this.#availableOverlayTopics.has(topic)
         ? [topic]

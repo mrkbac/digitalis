@@ -36,7 +36,12 @@ export function urlsOf(args: {
 
 /** Reopens a file recent as it was opened: compared side by side when it was */
 export function recentArgs(recent: FileRecent): Extract<DataSourceArgs, { type: "file" }> {
-  return { type: "file", handles: recent.handles, compare: recent.compare };
+  return {
+    type: "file",
+    handles: recent.handles,
+    compare: recent.compare,
+    hiddenTopics: recent.hiddenTopics,
+  };
 }
 
 /**

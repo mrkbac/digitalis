@@ -49,6 +49,8 @@ type FrameWaiter = {
 
 export type VideoPlayerEventTypes = {
   frame: (frame: VideoFrame) => void;
+  /** A frame arrived after its decode call gave up waiting; it is now `lastVideoFrame`. */
+  lateFrame: (timestampMicros: number) => void;
   debug: (message: string) => void;
   warn: (message: string) => void;
   error: (error: Error) => void;
@@ -118,6 +120,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
           ) {
             this.#cacheDisplayFrame(videoFrame);
             this.#hasUnclaimedLateFrame = true;
+            this.emit("lateFrame", timestampMicros);
           }
           videoFrame.close();
           return;

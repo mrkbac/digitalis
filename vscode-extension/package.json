@@ -53,6 +53,12 @@
     }
   },
   "contributes": {
+    "authentication": [
+      {
+        "id": "digitalis",
+        "label": "Digitalis"
+      }
+    ],
     "languages": [
       {
         "id": "mcap",
@@ -312,7 +318,8 @@
               "altText": "Digitalis"
             },
             "completionEvents": [
-              "onCommand:digitalis.openSample"
+              "onCommand:digitalis.openSample",
+              "onContext:activeCustomEditorId == digitalis.recording"
             ]
           },
           {

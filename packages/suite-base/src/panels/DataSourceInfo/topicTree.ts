@@ -85,6 +85,35 @@ export function topicTreeRows(
   return rows;
 }
 
+/**
+ * Drops the rows of single-topic namespaces and of namespaces that only wrap one deeper namespace,
+ * and indents the others by the namespaces that remain.
+ */
+export function withoutNoiseNamespaces(rows: readonly TopicTreeRow[]): TopicTreeRow[] {
+  const result: TopicTreeRow[] = [];
+  // The remaining namespaces around a row, which come before it in the tree
+  const around: { path: string; depth: number }[] = [];
+  for (const [index, row] of rows.entries()) {
+    while (around.length > 0 && around.at(-1)!.depth >= row.depth) {
+      around.pop();
+    }
+    if (row.kind === "topic") {
+      // A topic that is a namespace as well is on the same level as that namespace
+      const isNamespace = around.at(-1)?.path === row.topic.name;
+      result.push({ ...row, depth: around.length - (isNamespace ? 1 : 0) });
+      continue;
+    }
+    const next = rows[index + 1];
+    const isWrapper =
+      next?.kind === "namespace" && next.depth > row.depth && next.count === row.count;
+    if (row.count > 1 && !isWrapper) {
+      result.push({ ...row, depth: around.length });
+      around.push({ path: row.path, depth: row.depth });
+    }
+  }
+  return result;
+}
+
 /** Unscanned descendants never silently become zero-sized complete totals. */
 export function namespaceTotals(
   topics: readonly Topic[],

@@ -1294,12 +1294,15 @@ function createCircleAnnotations(atTimes: bigint[]): ImageAnnotations {
 }
 
 describe("MessageHandler: image overlays", () => {
-  const overlays = { mask: { visible: true }, depth: { visible: true } };
+  const overlayTopics = [
+    { id: "a", topic: "mask", visible: true },
+    { id: "b", topic: "depth", visible: true },
+  ];
 
   it("keeps the latest overlay per topic without synchronization", () => {
     const hud = new HUDItemManager(() => {});
     const messageHandler = new MessageHandler(
-      { synchronize: false, imageTopic: "image", overlays },
+      { synchronize: false, imageTopic: "image", overlayTopics },
       hud,
     );
     messageHandler.handleRawImage(wrapInMessageEvent<RawImage>("image", "foxglove.RawImage", 0n));
@@ -1313,7 +1316,7 @@ describe("MessageHandler: image overlays", () => {
     messageHandler.setConfig({
       synchronize: false,
       imageTopic: "image",
-      overlays: { mask: { visible: false } },
+      overlayTopics: [{ id: "a", topic: "mask", visible: false }],
     });
     expect(messageHandler.getRenderStateAndUpdateHUD().overlaysByTopic?.size).toBe(0);
   });
@@ -1321,7 +1324,7 @@ describe("MessageHandler: image overlays", () => {
   it("only shows an image when every visible overlay has its timestamp", () => {
     const hud = new HUDItemManager(() => {});
     const messageHandler = new MessageHandler(
-      { synchronize: true, imageTopic: "image", overlays },
+      { synchronize: true, imageTopic: "image", overlayTopics },
       hud,
     );
     messageHandler.setAvailableOverlayTopics(["image", "mask", "depth"]);
@@ -1351,7 +1354,7 @@ describe("MessageHandler: image overlays", () => {
   it("does not wait for overlay topics the source doesn't have", () => {
     const hud = new HUDItemManager(() => {});
     const messageHandler = new MessageHandler(
-      { synchronize: true, imageTopic: "image", overlays },
+      { synchronize: true, imageTopic: "image", overlayTopics },
       hud,
     );
     messageHandler.setAvailableOverlayTopics(["image", "mask"]);

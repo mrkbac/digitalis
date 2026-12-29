@@ -5,11 +5,10 @@ import { useEffect } from "react";
 import { create } from "zustand";
 
 import {
-  expressionNodes,
-  expressionPaths,
+  compareValues,
   filterComparisons,
-  isFilterVariable,
-  MessagePathModifierArg,
+  flatParts,
+  hasVariables,
   MessagePath,
 } from "@digitalis/message-path";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
@@ -83,26 +82,7 @@ function compareTrue(value: unknown, compare: Compare): boolean {
     typeof value === "string" && typeof compare.value !== "string" && (op === "==" || op === "!=")
       ? String(compare.value)
       : compare.value;
-  // A bigint field against a number compares exactly: JS compares the two without rounding.
-  const numeric =
-    (typeof value === "number" || typeof value === "bigint") && typeof target === "number";
-  if (!numeric && typeof value !== typeof target) {
-    return false;
-  }
-  const [a, b] = [value, target] as [number | string, number | string];
-  // <= and >= are exact across bigint and number, where === is always false; NaN fails both.
-  const equal = numeric ? a <= b && a >= b : value === target;
-  switch (op) {
-    case "==":
-      return equal;
-    case "!=":
-      return !equal;
-    default:
-      if (typeof value === "boolean") {
-        return false;
-      }
-      return op === ">" ? a > b : op === ">=" ? a >= b : op === "<" ? a < b : a <= b;
-  }
+  return compareValues(op, value, target) === true;
 }
 
 /** The values of one message that make the watch true: the path's, filtered by the compare. */
@@ -195,40 +175,14 @@ export function addWatch(
   if (parsed.modifier != undefined || (parsed.modifiersAfter?.length ?? 0) > 0) {
     throw new Error(`Watches can't apply time-series modifiers like @derivative: ${input.path}`);
   }
-  // The path's own parts and those of each path an expression reads
-  const operandParts = parsed.messagePath.flatMap((part) =>
-    part.type === "expression"
-      ? [...expressionPaths(part.expression)].flatMap((operand) => operand.messagePath)
-      : [part],
-  );
   // Variables need filling in per message, which watches don't do: the path would throw or never
   // match.
-  const isVariableArg = (arg: MessagePathModifierArg) =>
-    typeof arg === "object" && "variableName" in arg;
-  const expressionNodeList = parsed.messagePath.flatMap((part) =>
-    part.type === "expression" ? [...expressionNodes(part.expression)] : [],
-  );
-  const usesVariable =
-    operandParts.some(
-      (part) =>
-        (part.type === "filter" &&
-          filterComparisons(part).some((comparison) => isFilterVariable(comparison.value))) ||
-        (part.type === "slice" &&
-          (typeof part.start === "object" || typeof part.end === "object")) ||
-        (part.type === "modifier" && part.args.some(isVariableArg)),
-    ) ||
-    expressionNodeList.some(
-      (node) =>
-        node.kind === "variable" ||
-        (node.kind === "modified" &&
-          node.modifiers.some((modifier) => modifier.args.some(isVariableArg))),
-    );
-  if (usesVariable) {
+  if (hasVariables(parsed)) {
     throw new Error(`Watches can't use $variables; put the value in the path: ${input.path}`);
   }
   // Watches don't look enum names up in the schema; unresolved, one never matches, so under `not`
   // it would match every message.
-  const enumComparison = operandParts
+  const enumComparison = flatParts(parsed)
     .flatMap((part) => (part.type === "filter" ? filterComparisons(part) : []))
     .find((comparison) => comparison.isEnum === true);
   if (enumComparison) {

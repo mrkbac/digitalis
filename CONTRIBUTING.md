@@ -206,7 +206,7 @@ panels/
 Before pushing, ensure your changes pass all checks:
 
 ```sh
-pnpm format                 # Formatting (Biome)
+pnpm format                 # Formatting (oxfmt)
 pnpm lint                   # Linting (oxlint)
 pnpm test                   # Unit tests (Vitest)
 pnpm typecheck              # TypeScript type checking
@@ -266,7 +266,7 @@ Code quality is enforced through automated tooling. All checks run in CI and mus
 
 ### Formatting
 
-- **Biome** is used for code formatting with a `lineWidth` of **100** characters (see `biome.json`).
+- **oxfmt** formats the code with a `printWidth` of **100** characters and sorts imports (see `.oxfmtrc.json`).
 - Run `pnpm format` to auto-format locally; `pnpm format:ci` checks formatting in CI.
 
 ### Linting

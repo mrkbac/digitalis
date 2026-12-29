@@ -369,6 +369,8 @@ describe("buildSettingsTree", () => {
     ["/speed.data.@mul($scale)", "Variables"],
     ["/speed.items[$i].data", "Variables"],
     ["/speed.items[:]{id==$id}.data", "Variables"],
+    ["/speed.items[:]{id==$id}.data * 3.6", "Variables"],
+    ["/speed.data * $scale", "Variables"],
     ["/speed.data.@derivative", "@derivative works across messages"],
     ["/speed.data.@derivative.@mul($scale)", "@derivative works across messages"],
   ])("rejects %s in the color value path, which the track can't evaluate", (colorPath, error) => {

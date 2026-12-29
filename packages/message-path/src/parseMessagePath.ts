@@ -14,8 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import { filterComparisons, isFilterVariable } from "./filterMatches";
 import { modifierDocs, STREAM_MODIFIERS } from "./modifiers";
-import { parsePathExpression, parsePlainPath } from "./parser";
+import { parsePath } from "./parser";
 import {
   MessagePath,
   MessagePathExpression,
@@ -93,29 +94,66 @@ export function* expressionPaths(
   }
 }
 
-/** A copy of `expression` with each path replaced by `fn(path)` */
-export function mapExpressionPaths(
+/** The parts of each path an expression reads and the modifiers of its groups, in reading order */
+export function expressionParts(expression: MessagePathExpression): MessagePathPart[] {
+  return [...expressionNodes(expression)].flatMap((node) =>
+    node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [],
+  );
+}
+
+/** All parts of `path`, with those inside an expression instead of the expression itself */
+export function flatParts(
+  path: Pick<MessagePath, "messagePath" | "modifiersAfter">,
+): MessagePathPart[] {
+  return [...path.messagePath, ...(path.modifiersAfter ?? [])].flatMap((part) =>
+    part.type === "expression" ? expressionParts(part.expression) : [part],
+  );
+}
+
+/** Whether `path` reads global variables, which must be filled in before it is evaluated */
+export function hasVariables(path: Pick<MessagePath, "messagePath" | "modifiersAfter">): boolean {
+  return (
+    path.messagePath.some(
+      (part) =>
+        part.type === "expression" &&
+        [...expressionNodes(part.expression)].some((node) => node.kind === "variable"),
+    ) ||
+    flatParts(path).some((part) => {
+      switch (part.type) {
+        case "filter":
+          return filterComparisons(part).some(({ value }) => isFilterVariable(value));
+        case "slice":
+          return typeof part.start === "object" || typeof part.end === "object";
+        case "modifier":
+          return part.args.some((arg) => typeof arg === "object" && "variableName" in arg);
+        case "name":
+        case "expression":
+          return false;
+      }
+    })
+  );
+}
+
+/** A copy of `expression` with each node replaced by `fn(node)`, operands before their operators */
+export function mapExpression(
   expression: MessagePathExpression,
-  fn: (
-    path: Extract<MessagePathExpression, { kind: "path" }>,
-  ) => Extract<MessagePathExpression, { kind: "path" }>,
+  fn: (node: MessagePathExpression) => MessagePathExpression,
 ): MessagePathExpression {
   switch (expression.kind) {
-    case "path":
-      return fn(expression);
     case "unary":
-      return { ...expression, operand: mapExpressionPaths(expression.operand, fn) };
+      return fn({ ...expression, operand: mapExpression(expression.operand, fn) });
     case "binary":
-      return {
+      return fn({
         ...expression,
-        left: mapExpressionPaths(expression.left, fn),
-        right: mapExpressionPaths(expression.right, fn),
-      };
+        left: mapExpression(expression.left, fn),
+        right: mapExpression(expression.right, fn),
+      });
     case "modified":
-      return { ...expression, expression: mapExpressionPaths(expression.expression, fn) };
+      return fn({ ...expression, expression: mapExpression(expression.expression, fn) });
+    case "path":
     case "literal":
     case "variable":
-      return expression;
+      return fn(expression);
   }
 }
 
@@ -126,18 +164,6 @@ export function pathRange(path: {
 }): SourceRange | undefined {
   const start = path.topicLoc;
   return start && { start: start.start, end: (path.messagePath.at(-1)?.loc ?? start).end };
-}
-
-function findStreamModifier(expression: MessagePathExpression): MessagePathPart | undefined {
-  for (const node of expressionNodes(expression)) {
-    const parts =
-      node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
-    const found = parts.find(isStreamModifier);
-    if (found) {
-      return found;
-    }
-  }
-  return undefined;
 }
 
 /** A bare word compared with a value, like `/a.mode == AUTO`: probably text without its quotes */
@@ -197,7 +223,7 @@ export function expressionProblem(
       return { message, loc: pathRange(path) };
     }
   }
-  const stream = findStreamModifier(expression);
+  const stream = expressionParts(expression).find(isStreamModifier);
   return (
     stream && {
       message:
@@ -207,14 +233,13 @@ export function expressionProblem(
   );
 }
 
-/** Parse `path` as an expression like `/a.x - /a.y`, once it failed to parse as a plain path. */
-function parseExpression(path: string): MessagePath | undefined {
-  const expression = parsePathExpression(path).result;
+/** The message path of `path`, whose time-series modifiers are still among its parts. */
+function parseParts(path: string): MessagePath | undefined {
+  const expression = parsePath(path).result;
   if (!expression) {
     return undefined;
   }
   if (expression.kind === "path") {
-    // A plain path with surrounding spaces or parentheses
     const { topicName, topicNameRepr, topicLoc, messagePath } = expression;
     return { topicName, topicNameRepr, topicLoc, messagePath, modifier: undefined };
   }
@@ -271,7 +296,7 @@ function partAfterStreamProblem(parts: readonly MessagePathPart[]): MessagePathP
 
 function parseUncached(path: string): MessagePath | undefined {
   try {
-    const result = parsePlainPath(path).result ?? parseExpression(path);
+    const result = parseParts(path);
     // A time-series modifier like `.@derivative` is computed across messages. At most one is
     // allowed (two if the first is `.@unwrap`), and only modifiers may follow it. Inputs check that those are scalar.
     const parts = result?.messagePath ?? [];
@@ -384,7 +409,7 @@ function functionCallProblem(path: string, offset: number): MessagePathProblem |
   const isPath =
     /^$|[\s(]/.test(path.charAt(start - 1)) &&
     !value.includes("-") &&
-    parsePathExpression(`(${value})`).result?.kind === "path";
+    parsePath(`(${value})`).result?.kind === "path";
   const space = /[^\s).]/.test(path.charAt(end + 1)) ? " " : "";
   const fix = `${isPath ? value : `(${value})`}.@${name}${space}`;
   return { message, loc: { start, end: end + 1 }, fix };
@@ -436,16 +461,13 @@ function findSyntaxProblem(path: string): MessagePathProblem | undefined {
   if (parseMessagePath(path) != undefined) {
     return undefined;
   }
-  const plain = parsePlainPath(path);
-  const whole = parsePathExpression(path);
-  const expression = whole.result;
+  const { result: expression, offset, unclosed } = parsePath(path);
   const parts =
-    plain.result?.messagePath ??
-    (expression?.kind === "path"
+    expression?.kind === "path"
       ? expression.messagePath
       : expression?.kind === "modified"
         ? expression.modifiers
-        : []);
+        : [];
   const inner = expression?.kind === "modified" ? expression.expression : expression;
   const problem = inner && inner.kind !== "path" ? expressionProblem(inner) : undefined;
   if (problem) {
@@ -459,7 +481,6 @@ function findSyntaxProblem(path: string): MessagePathProblem | undefined {
       loc: misplaced.loc,
     };
   }
-  const offset = Math.max(plain.offset, whole.offset);
   const misused =
     functionCallProblem(path, offset) ?? findForeignOperator(path) ?? findUnspacedOperator(path);
   if (misused) {
@@ -472,10 +493,11 @@ function findSyntaxProblem(path: string): MessagePathProblem | undefined {
     };
   }
   const trimmedEnd = path.trimEnd().length;
-  for (const { unclosed: start } of [plain, whole]) {
-    if (start != undefined) {
-      return { message: `"${path[start]}" is not closed`, loc: { start, end: trimmedEnd } };
-    }
+  if (unclosed != undefined) {
+    return {
+      message: `"${path[unclosed]}" is not closed`,
+      loc: { start: unclosed, end: trimmedEnd },
+    };
   }
   // The end is missing: point at the last word, e.g. the operator in `/a.x -`
   const start = path.slice(0, trimmedEnd).search(/\S+$/);

@@ -7,7 +7,8 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
 
 - **Starts with fitting panels:** the first layout is made for the recording you open.
 - **Live robots:** connect to a foxglove_bridge or rosbridge. Saved robots are one click away, below
-  the file list.
+  the file list. Robots in your Tailscale network open without Tailscale installed: log in from the
+  app's account menu.
 - **Large files:** the app reads only the parts it needs, never the whole file into memory.
 - **Over SSH:** in a Remote - SSH, container or WSL window the recording is read on that machine. For
   an `.mcap` file only the topics on screen are sent to you. `localhost` is the robot you are logged in to,
@@ -25,8 +26,9 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
 - **Robots for a whole team:** put `digitalis.robots` into the project's `.vscode/settings.json`.
 - **Shortcuts:** VS Code's shortcuts work inside the app, except those the app uses itself, like
   Ctrl/Cmd+K for its command palette.
-- **Layouts** stay on this computer, because signing in doesn't work in VS Code. A second window open at
-  the same time has its own layouts.
+- **Layouts** stay on this computer until you log in from the app's account menu. They then follow your
+  account, and you see the ones your team shares. The login page opens in your browser. Without an account,
+  a second window open at the same time has its own layouts.
 - Playing camera images and point clouds over SSH needs a connection as fast as their data. Files
   other than `.mcap` are sent with all their topics.
 

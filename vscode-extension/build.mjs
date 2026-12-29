@@ -11,7 +11,7 @@ const dist = path.join(import.meta.dirname, "dist");
 const web = path.join(root, "web/.webpack");
 
 // The web build without what a recording viewer never loads
-const LEFT_OUT = /^(docs|tailscale|sw.*\.js|workbox-.*)$|\.map$/;
+const LEFT_OUT = /^(docs|sw.*\.js|workbox-.*)$|\.map$/;
 
 await rm(app, { recursive: true, force: true });
 await rm(dist, { recursive: true, force: true });
@@ -21,13 +21,22 @@ await cp(web, app, {
 });
 
 // Before the app's own script, so that no key is missed while it loads
-await cp(path.join(import.meta.dirname, "keys.js"), path.join(app, "keys.js"));
+const ADDED = ["keys.js", "links.js", "loginHost.js"];
+for (const file of ADDED) {
+  await cp(path.join(import.meta.dirname, file), path.join(app, file));
+}
 const indexFile = path.join(app, "index.html");
 const index = await readFile(indexFile, "utf8");
 if (!index.includes("<head>")) {
   throw new Error("The web build's index.html has no <head>");
 }
-await writeFile(indexFile, index.replace("<head>", '<head><script src="keys.js"></script>'));
+await writeFile(
+  indexFile,
+  index.replace(
+    "<head>",
+    `<head>${ADDED.map((file) => `<script src="${file}"></script>`).join("")}`,
+  ),
+);
 
 // The part that reads recordings, from the app's own MCAP code
 const compiler = rspack({

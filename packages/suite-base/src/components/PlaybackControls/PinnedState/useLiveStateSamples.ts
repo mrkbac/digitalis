@@ -4,7 +4,6 @@ import { Time, add, subtract, toSec } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 import { useEffect, useMemo, useState } from "react";
 
-import { filterMap } from "@digitalis/den/collection";
 import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { parseMessagePath } from "@digitalis/message-path";
@@ -18,11 +17,8 @@ import {
 import { selectSetSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { MAX_SAMPLES_PER_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
-import {
-  subscribePayloadFromMessagePath,
-  topicArgSubscribePayloads,
-} from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
-import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
+import { stampedSubscribePayloads } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import type { StateSamples } from "./types";
@@ -55,14 +51,7 @@ export function useLiveStateSamples(
   const [subscriberId] = useState(() => randomUUID());
   // The server only sends topics someone subscribes to: the panel may be hidden or closed
   useEffect(() => {
-    setSubscriptions(subscriberId, [
-      ...filterMap(paths, (path): SubscribePayload | undefined => {
-        const payload = subscribePayloadFromMessagePath(path);
-        // For series placed by header stamp
-        return payload?.fields ? { ...payload, fields: [...payload.fields, "header"] } : payload;
-      }),
-      ...paths.flatMap((path) => topicArgSubscribePayloads(parseMessagePath(path))),
-    ]);
+    setSubscriptions(subscriberId, stampedSubscribePayloads(paths));
     return () => {
       setSubscriptions(subscriberId, []);
     };

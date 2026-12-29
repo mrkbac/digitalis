@@ -4,6 +4,7 @@ export const transformTree = {
   noTransformTopics: "No transform topics found. Waiting for tf, tf_static or FrameTransform data.",
   allTopicsHidden: "All transform topics are hidden. Show one in the panel settings.",
   waitingForTransforms: "Waiting for transforms…",
+  filterFrames: "Filter frames",
   frameCount_one: "{{count}} frame",
   frameCount_other: "{{count}} frames",
   staticCount: "{{count}} static",

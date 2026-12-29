@@ -1767,13 +1767,13 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
     view.state = cameraState;
     // Less than the view, to stay visible next to something small
-    const scalesAxes = this.config.scene.transforms?.axisScale === view.axisScale;
+    const scalesAxes = this.config.scene.transforms?.axisSize === view.axisScale;
     const axisScale = _.round(Math.sqrt(cameraState.distance / view.initial.distance), 2);
     this.updateConfig(
       (draft) => {
         draft.cameraState = cameraState;
         if (scalesAxes) {
-          (draft.scene.transforms ??= {}).axisScale = axisScale;
+          (draft.scene.transforms ??= {}).axisSize = axisScale;
         }
       },
       { isAutomatic: true },
@@ -1995,14 +1995,14 @@ export class Renderer extends EventEmitter<RendererEvents> {
    */
   #syncedTopics(): Set<string> {
     const topics = new Set<string>();
-    if (this.config.scene.syncTimestamps !== true) {
+    if (this.config.synchronize !== true) {
       return topics;
     }
     for (const [topic, settings] of Object.entries(this.config.topics)) {
       const schemaName = this.topicsByName?.get(topic)?.schemaName;
       if (
-        settings?.sync === true &&
-        settings.visible === true &&
+        this.config.syncedTopics?.[topic] === true &&
+        settings?.visible === true &&
         schemaName != undefined &&
         !TRANSFORM_SCHEMAS.some((schemas) => schemas.has(schemaName))
       ) {
@@ -2016,7 +2016,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #addSyncField = (key: string, entry: SettingsTreeEntry): SettingsTreeEntry => {
     const [root, topic] = entry.path;
     if (
-      this.config.scene.syncTimestamps !== true ||
+      this.config.synchronize !== true ||
       root !== "topics" ||
       topic == undefined ||
       entry.path.length !== 2 ||
@@ -2024,7 +2024,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
     ) {
       return entry;
     }
-    const settings = this.config.topics[topic];
     return {
       ...entry,
       node: {
@@ -2035,7 +2034,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
             label: i18next.t("threeDee:syncTopic"),
             help: i18next.t("threeDee:syncTopicHelp"),
             input: "boolean",
-            value: settings?.sync ?? false,
+            value: this.config.syncedTopics?.[topic] ?? false,
           },
         },
       },
@@ -2722,9 +2721,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
     const [, topic, field] = action.payload.path;
     if (action.action === "update" && topic != undefined && field === "sync") {
-      const sync = action.payload.value === true;
+      const isSynced = action.payload.value === true;
       this.updateConfig((draft) => {
-        draft.topics[topic] = { ...draft.topics[topic], sync };
+        (draft.syncedTopics ??= {})[topic] = isSynced;
       });
       this.updateAllSettingsNodes();
     }

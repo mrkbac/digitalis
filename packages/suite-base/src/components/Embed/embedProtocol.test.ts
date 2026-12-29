@@ -4,6 +4,7 @@
 
 // The contract: the published embed SDK, unchanged, drives this page's side of the protocol.
 // Bump the pinned SDK version to check a new release.
+
 import { FoxgloveViewer, type ParentTransportFactory } from "@foxglove/embed";
 
 import { createParentTransportBackend } from "@digitalis/suite-base/players/parentTransportBackend";

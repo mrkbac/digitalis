@@ -15,7 +15,6 @@
 //   You may not use this file except in compliance with the License.
 
 import type {
-  MessagePath,
   MessagePathBinaryOperator,
   MessagePathExpression,
   MessagePathFilter,
@@ -47,9 +46,9 @@ const NUMBER_START = new RegExp(
   "y",
 );
 
-export type ParseAttempt<T> = {
+export type ParseAttempt = {
   /** Undefined if the text does not parse */
-  result: T | undefined;
+  result: MessagePathExpression | undefined;
   /** How far the text could be read: the offset of the error, or the end if more is missing */
   offset: number;
   /** Where the innermost bracket or quote still open at the end of the text was opened */
@@ -58,17 +57,13 @@ export type ParseAttempt<T> = {
 
 class ParseError extends Error {}
 
-/** `/some/topic.field[0:2]{id==1}.@abs` */
-export function parsePlainPath(text: string): ParseAttempt<MessagePath> {
-  return new PathParser(text).run((parser) => parser.plainPath());
-}
-
 /**
+ * A path like `/some/topic.field[0:2]{id==1}.@abs`, or an expression over paths like
  * `/motor.commanded - /motor.measured` or `/imu.status == "ready"`. Binary operators need spaces
  * around them: `-` and `/` are also part of names.
  */
-export function parsePathExpression(text: string): ParseAttempt<MessagePathExpression> {
-  return new PathParser(text).run((parser) => parser.wholeExpression());
+export function parsePath(text: string): ParseAttempt {
+  return new PathParser(text).parse();
 }
 
 /**
@@ -87,21 +82,32 @@ class PathParser {
     this.#text = text;
   }
 
-  public run<T>(rule: (parser: PathParser) => T): ParseAttempt<T> {
-    let result: T | undefined;
+  public parse(): ParseAttempt {
+    // Alone, a path may also have a topic that reads as something else in an expression: `2d/scan.x`
+    const result =
+      this.#whole(() => this.#path(/[\w/-]+/y)) ?? this.#whole(() => this.#spacedExpression());
+    return result
+      ? { result, offset: this.#text.length, unclosed: undefined }
+      : { result, offset: this.#furthest, unclosed: this.#unclosed };
+  }
+
+  /** What `rule` reads if that is the whole text */
+  #whole<T>(rule: () => T): T | undefined {
+    this.#pos = 0;
+    this.#open.length = 0;
     try {
-      result = rule(this);
-      if (this.#pos < this.#text.length) {
-        this.#fail();
+      const result = rule();
+      if (this.#pos === this.#text.length) {
+        return result;
       }
+      this.#expected();
     } catch (error: unknown) {
       // RangeError: nested too deeply
       if (!(error instanceof ParseError || error instanceof RangeError)) {
         throw error;
       }
-      return { result: undefined, offset: this.#furthest, unclosed: this.#unclosed };
     }
-    return { result, offset: this.#text.length, unclosed: undefined };
+    return undefined;
   }
 
   // Reading text
@@ -238,27 +244,23 @@ class PathParser {
     );
   }
 
-  #topic(name: () => string): Pick<MessagePath, "topicName" | "topicNameRepr" | "topicLoc"> {
+  // Paths
+
+  /** A topic, quoted or read by `unquoted`, and the parts after it */
+  #path(unquoted: RegExp): MessagePathExpression {
     const start = this.#pos;
-    const topicName = name();
+    const topicName = this.#name(unquoted);
     const end = this.#pos;
-    return { topicName, topicNameRepr: this.#text.slice(start, end), topicLoc: { start, end } };
-  }
-
-  // Plain paths
-
-  public plainPath(): MessagePath {
-    const topic = this.#topic(() => {
-      switch (this.#text[this.#pos]) {
-        case '"':
-          return this.#quotedName();
-        case "`":
-          return this.#backtickName();
-        default:
-          return this.#match(/[\w/-]+/y) || this.#fail();
-      }
-    });
-    return { ...topic, messagePath: this.#messagePath(), modifier: undefined };
+    if (end === start) {
+      this.#fail();
+    }
+    return {
+      kind: "path",
+      topicName,
+      topicNameRepr: this.#text.slice(start, end),
+      topicLoc: { start, end },
+      messagePath: this.#messagePath(),
+    };
   }
 
   /** The parts after a topic. A final `.` adds an empty name, so autocomplete shows the fields. */
@@ -276,7 +278,7 @@ class PathParser {
         parts.push(this.#modifier());
       } else {
         this.#pos++;
-        const name = this.#name();
+        const name = this.#name(/[\w-]+/y);
         const end = this.#pos;
         parts.push({
           type: "name",
@@ -297,15 +299,15 @@ class PathParser {
     }
   }
 
-  /** A field name, or nothing */
-  #name(): string {
+  /** A quoted name, or what `unquoted` reads, which may be nothing */
+  #name(unquoted: RegExp): string {
     switch (this.#text[this.#pos]) {
       case '"':
         return this.#quotedName();
       case "`":
         return this.#backtickName();
       default:
-        return this.#match(/[\w-]+/y);
+        return this.#match(unquoted);
     }
   }
 
@@ -505,7 +507,7 @@ class PathParser {
 
   // Expressions
 
-  public wholeExpression(): MessagePathExpression {
+  #spacedExpression(): MessagePathExpression {
     this.#spaces();
     const expression = this.#expression();
     this.#spaces();
@@ -590,28 +592,12 @@ class PathParser {
       this.#fail();
     }
     this.#pos = start;
-    return { kind: "path", ...this.#pathInExpression() };
-  }
-
-  #pathInExpression(): Omit<Extract<MessagePathExpression, { kind: "path" }>, "kind"> {
-    const { topicName, topicNameRepr, topicLoc } = this.#topic(() => this.#topicInExpression());
-    return { topicName, topicNameRepr, topicLoc, messagePath: this.#messagePath() };
-  }
-
-  #topicInExpression(): string {
-    switch (this.#text[this.#pos]) {
-      case '"':
-        return this.#quotedName();
-      case "`":
-        return this.#backtickName();
-      default:
-        return this.#match(/[a-zA-Z_/][\w/-]*/y) || this.#fail();
-    }
+    return this.#path(/[a-zA-Z_/][\w/-]*/y);
   }
 
   /** `(a - b)`, and the modifiers after it */
   #group(): MessagePathExpression {
-    const expression = this.#enclosed("(", ")", () => this.wholeExpression());
+    const expression = this.#enclosed("(", ")", () => this.#spacedExpression());
     const end = this.#pos;
     const modifiers: MessagePathModifier[] = [];
     while (this.#text[this.#pos] === ".") {

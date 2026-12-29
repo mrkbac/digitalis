@@ -43,10 +43,10 @@ class McapLocalDataSourceFactory implements IDataSourceFactory {
       initWorker: createMcapSourceWorker,
       // A single file is opened on its own, so it can follow the file while it grows
       initArgs: recordings
-        ? { recordings, compare: args.compare }
+        ? { recordings, compare: args.compare, hiddenTopics: args.hiddenTopics }
         : files.length === 1
           ? { file: files[0], handle: args.handle }
-          : { files, compare: args.compare },
+          : { files, compare: args.compare, hiddenTopics: args.hiddenTopics },
     });
 
     return new IterablePlayer({
