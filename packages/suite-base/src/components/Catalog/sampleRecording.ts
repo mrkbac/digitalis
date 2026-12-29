@@ -126,7 +126,7 @@ export async function sampleRecording(
       deserializers.set(c.id, deserialize);
       return true;
     } catch (err: unknown) {
-      if (imageTopics) {
+      if (imageTopics?.includes(c.topic) === true) {
         throw err; // asked for
       }
       return false; // the other topics can still be shown

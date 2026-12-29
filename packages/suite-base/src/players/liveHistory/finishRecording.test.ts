@@ -179,6 +179,21 @@ describe("finishRecording", () => {
     }
   });
 
+  it("leaves a recording alone when a damaged length reaches over chunks into reserved space", async () => {
+    const { reader } = await readAll(await record({ finish: true }));
+    const chunk = reader.chunkIndexes[1]!;
+    const lengths = [chunk.chunkStartOffset, [...chunk.messageIndexOffsets.values()][0]!];
+    for (const at of lengths) {
+      const bytes = new Uint8Array(
+        await new Blob([await record({ finish: false }), new Uint8Array(100_000)]).arrayBuffer(),
+      );
+      bytes[Number(at) + 3]! ^= 1; // 64 KiB longer
+      const { state, handle } = fakeFile(bytes);
+      await expect(finishRecording(handle)).resolves.toBe(false);
+      expect(state.writes).toBe(0);
+    }
+  });
+
   it("drops zeros that were reserved behind the last record", async () => {
     const bytes = await record({ finish: false });
     const { state, handle } = fakeFile(

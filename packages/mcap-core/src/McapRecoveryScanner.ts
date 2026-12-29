@@ -76,6 +76,11 @@ export class McapRecoveryScanner {
   public complete = false;
   public chunkCount = 0;
   public corruptRecords = 0;
+  /**
+   * Chunks and message indexes longer than what is in them. That is allowed, but no writer does it:
+   * more likely the length is damaged, and the scan skipped the records it reached over.
+   */
+  public oversizedRecords = 0;
   public messageCount = 0n;
   /** Messages outside chunks; the in-memory index only covers chunked messages */
   public unchunkedMessageCount = 0;
@@ -259,6 +264,15 @@ export class McapRecoveryScanner {
           this.#addRecord(bytes, this.offset);
         } catch {
           this.corruptRecords++;
+        }
+        if (!recordLengthMatches(bytes)) {
+          this.oversizedRecords++;
+        }
+      } else if (opcode === Opcode.MESSAGE_INDEX) {
+        const length = recordEnd - this.offset;
+        const start = length < MESSAGE_INDEX_BASE_BYTES ? length : MESSAGE_INDEX_BASE_BYTES;
+        if (!recordLengthMatches(await this.#read(readable, size, this.offset, start))) {
+          this.oversizedRecords++;
         }
       }
       this.offset = recordEnd;
@@ -739,6 +753,30 @@ export class McapRecoveryScanner {
     this.#readBuffer = { offset, bytes };
     return bytes.subarray(0, Number(length));
   }
+}
+
+/**
+ * Whether the length of a chunk or message index agrees with the length of the records inside it,
+ * as far as `bytes` (from the start of the record) goes. True for any other record.
+ */
+export function recordLengthMatches(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < Number(RECORD_PREFIX_LENGTH)) {
+    return true;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const end = 9n + view.getBigUint64(1, true);
+  if (bytes[0] === Opcode.MESSAGE_INDEX) {
+    const recordsAt = 15; // behind the channel id and the records' length
+    return recordsAt > bytes.byteLength || end === 15n + BigInt(view.getUint32(11, true));
+  }
+  if (bytes[0] !== Opcode.CHUNK || bytes.byteLength < 41) {
+    return true;
+  }
+  const recordsAt = 41 + view.getUint32(37, true) + 8; // behind the compression and their length
+  return (
+    recordsAt > bytes.byteLength ||
+    end === BigInt(recordsAt) + view.getBigUint64(recordsAt - 8, true)
+  );
 }
 
 /**
