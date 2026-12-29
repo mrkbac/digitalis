@@ -21,6 +21,8 @@ class Login {
   #sessions = [];
   /** By `state` of the login, the function that gets the address it led back to */
   #waiting = new Map();
+  /** Ends the login that waits in this window */
+  #cancel;
 
   onDidChangeSessions = this.#changed.event;
 
@@ -140,6 +142,9 @@ class Login {
           const cancel = () => {
             resolve(undefined);
           };
+          // The user started again instead of finishing
+          this.#cancel?.();
+          this.#cancel = cancel;
           cancellation.onCancellationRequested(cancel);
           closed.addEventListener("abort", cancel);
           // As text: a Uri decodes the address. False can mean that the user copied it instead, so

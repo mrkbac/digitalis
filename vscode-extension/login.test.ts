@@ -133,6 +133,12 @@ describe("Login", () => {
     expect(showWarningMessage).toHaveBeenCalledOnce();
   });
 
+  it("ends the login that waits when the user starts again", async () => {
+    const first = login.answer("openLogin", LOGIN_PAGE, tab.signal);
+    void login.answer("openLogin", LOGIN_PAGE.replace("s1", "s2"), tab.signal);
+    await expect(first).resolves.toEqual({ result: undefined });
+  });
+
   it.each(["file:///etc/passwd?state=s1", "https://idp.example/"])(
     "doesn't open %s",
     async (url) => {

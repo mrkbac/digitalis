@@ -271,8 +271,10 @@ describe("login through the program that shows the app", () => {
   it.each([
     ["was cancelled", undefined, 0],
     ["has another state", `${EDITOR}&code=c&state=other`, 1],
+    ["was refused", `${EDITOR}&error=login_required`, 1],
   ])("stays logged out when the login %s", async (_name, answer, errors) => {
-    openLogin = () => answer;
+    openLogin = (url) =>
+      answer?.replace("&error", `&state=${new URL(url).searchParams.get("state")}&error`);
     await (await openTab()).startLogin(oidc);
     expect(shared).toBeUndefined();
     expect(reload).not.toHaveBeenCalled();

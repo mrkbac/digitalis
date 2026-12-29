@@ -117,9 +117,10 @@ async function loginWithHost(host: LoginHost, oidc: Schemas["OidcConfiguration"]
     if (params.get("state") !== pending.state) {
       throw new Error("The answer belongs to another login.");
     }
-    if (await finishLogin(pending, params)) {
-      window.location.reload();
+    if (!(await finishLogin(pending, params))) {
+      throw new Error(params.get("error_description") ?? "The login page refused.");
     }
+    window.location.reload();
   } catch (error) {
     await host.showError(`Couldn't log in: ${toError(error).message}`);
   }
