@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, type Locator, type Page, test } from "@playwright/test";
 
 const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];
 test.use(phone);
@@ -10,12 +10,11 @@ const SCRIPT = `const point = { x: 1, y: 2 };
 export {};
 `;
 
-test("edits a user script on a phone", { tag: "@smoke" }, async ({ page }) => {
-  // Given an open script
+async function openScript(page: Page, sourceCode: string): Promise<void> {
   const layout = {
     configById: { "NodePlayground!a": { selectedNodeId: "one", autoFormatOnSave: true } },
     globalVariables: {},
-    userNodes: { one: { name: "script", sourceCode: SCRIPT } },
+    userNodes: { one: { name: "script", sourceCode } },
     playbackConfig: { speed: 1 },
     layout: "NodePlayground!a",
   };
@@ -25,6 +24,11 @@ test("edits a user script on a phone", { tag: "@smoke" }, async ({ page }) => {
   const layoutUrl = encodeURIComponent("http://localhost:8080/user-script-layout.json");
   await page.goto(`/?layoutUrl=${layoutUrl}`);
   await page.getByRole("button", { name: "Run scripts" }).tap();
+}
+
+test("edits a user script on a phone", { tag: "@smoke" }, async ({ page }) => {
+  // Given an open script
+  await openScript(page, SCRIPT);
 
   // When code is typed with the keys above the on-screen keyboard and a completion is tapped
   const lines = page.locator(".cm-content .cm-line");
@@ -69,3 +73,33 @@ test("edits a user script on a phone", { tag: "@smoke" }, async ({ page }) => {
   await alerts.tap();
   await expect(noAlerts).toBeHidden();
 });
+
+test(
+  "keeps the edited line in view when a problem shows",
+  { tag: "@regression" },
+  async ({ page }) => {
+    // Given the cursor in the last line that is fully in view
+    await openScript(page, Array.from({ length: 80 }, (_, i) => `const v${i} = ${i};`).join("\n"));
+    const code = page.locator(".cm-scroller");
+    const activeLine = page.locator(".cm-activeLine").first();
+    await page.locator(".cm-content .cm-line").first().tap();
+    const bottomOf = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!;
+      return box.y + box.height;
+    };
+    const { height } = (await activeLine.boundingBox())!;
+    while ((await bottomOf(code)) - (await bottomOf(activeLine)) > height * 1.5) {
+      await page.keyboard.press("ArrowDown");
+    }
+
+    // When a mistake there makes the problem show above the keys
+    await page.keyboard.press("End");
+    await page.keyboard.type("unknown");
+    await expect(page.getByRole("button", { name: /ts\(\d+\)/ })).toBeVisible();
+
+    // Then the line moves up with it
+    await expect
+      .poll(async () => (await bottomOf(code)) - (await bottomOf(activeLine)))
+      .toBeGreaterThanOrEqual(-1);
+  },
+);
