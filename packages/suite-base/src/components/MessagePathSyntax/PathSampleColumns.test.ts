@@ -5,6 +5,7 @@ import { PathSample, PathSampleColumns } from "./PathSampleColumns";
 
 const sample = (sec: number, value: unknown, extra: Partial<PathSample> = {}): PathSample => ({
   receiveTime: { sec, nsec: 7 },
+  publishTime: { sec, nsec: 7 },
   headerStamp: undefined,
   count: 1,
   value,
@@ -25,6 +26,16 @@ describe("PathSampleColumns", () => {
     const columns = PathSampleColumns.from(samples);
     expect(columns.toArray()).toEqual([...samples.slice(0, 5), sample(6, undefined)]);
     expect(columns.at(6)).toBeUndefined();
+  });
+
+  it("keeps the publish time apart from the receive time, also when putting history in front", () => {
+    const earlier = PathSampleColumns.from([sample(1, "a", { publishTime: { sec: 0, nsec: 3 } })]);
+    const later = PathSampleColumns.from([sample(2, "b", { publishTime: undefined })]);
+    const merged = PathSampleColumns.concat(earlier, later);
+    expect(merged.timestamp(0, "publishTime")).toEqual({ sec: 0, nsec: 3 });
+    expect(merged.timestamp(0, "receiveTime")).toEqual({ sec: 1, nsec: 7 });
+    expect(merged.timestamp(1, "publishTime")).toEqual({ sec: 2, nsec: 7 });
+    expect(merged.timestamp(1, "headerStamp")).toBeUndefined();
   });
 
   it("thins repeats first, keeping every change and the newest sample", () => {

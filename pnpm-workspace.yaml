@@ -6,11 +6,9 @@ packages:
 # Don't install missing peers: the default would pull in webpack (we build with rspack).
 autoInstallPeers: false
 
-# None of these needs its install script: esbuild (only used by Storybook) only checks itself, and
-# cbor-x and msgpackr run without their native add-ons.
+# Neither needs its install script: cbor-x and msgpackr run without their native add-ons.
 allowBuilds:
   cbor-extract: false
-  esbuild: false
   msgpackr-extract: false
 
 overrides:

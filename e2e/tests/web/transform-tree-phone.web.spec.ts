@@ -86,18 +86,24 @@ test("shows long frame names of a deep tree in full on a phone", { tag: "@smoke"
     buffer: await createRecording(),
   });
 
-  const rows = page.locator("tbody tr");
-  await expect(rows).toHaveCount(FRAMES.length);
+  const table = page.locator("table");
+  // All frames and the header; only the rows in view are in the page
+  await expect(table).toHaveAttribute("aria-rowcount", String(FRAMES.length + 1));
 
   // Then every name is inside the screen and not cut off, also when scrolled to the last column
-  const table = page.locator("table");
   const width = page.viewportSize()!.width;
   for (const scrollLeft of [0, 10_000]) {
     await table.evaluate((element, left) => {
-      element.parentElement!.scrollLeft = left;
+      element.parentElement!.scrollTo({ left, top: 0 });
     }, scrollLeft);
     for (const frame of FRAMES) {
       const name = table.getByText(frame, { exact: true });
+      // Down to this row, which brings the next ones into the page
+      await name.evaluate((element) => {
+        const scroller = element.closest("table")!.parentElement!;
+        scroller.scrollTop +=
+          element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 100;
+      });
       const box = (await name.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
@@ -110,9 +116,10 @@ test("shows long frame names of a deep tree in full on a phone", { tag: "@smoke"
 
   // And the buttons below a name still set the ends of a measurement
   await table.evaluate((element) => {
-    element.parentElement!.scrollLeft = 0;
+    element.parentElement!.scrollTo({ left: 0, top: 0 });
   });
-  await rows.nth(1).getByRole("button", { name: "Measure from here" }).tap();
-  await rows.nth(2).getByRole("button", { name: "Measure to here" }).tap();
+  const row = (frame: string) => table.locator(`tr[data-copy-name="${frame}"]`);
+  await row(FRAMES[1]).getByRole("button", { name: "Measure from here" }).tap();
+  await row(FRAMES[2]).getByRole("button", { name: "Measure to here" }).tap();
   await expect(page.getByText("Distance", { exact: true })).toBeVisible();
 });

@@ -4,21 +4,28 @@
 import {
   FLOAT64_STRUCTURE,
   isNumericStructure,
+  isTopicArg,
   parseMessagePath,
+  expressionNodes,
   expressionPaths,
   expressionPathStructure,
   pathRange,
   MessagePath,
   MessagePathExpression,
+  MessagePathModifier,
   MessagePathPart,
   MessagePathProblem,
+  modifierDocs,
   modifierResultStructure,
+  quoteTopicNameIfNeeded,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
+  SourceRange,
 } from "@digitalis/message-path";
 import { Topic } from "@digitalis/suite-base/players/types";
+import { closestName } from "@digitalis/suite-base/util/closestName";
 
-import { traversalProblemRange, traverseStructure } from "./messagePathsForDatatype";
+import { modifierFix, traversalProblem, traverseStructure } from "./messagePathsForDatatype";
 import { stringifyMessagePath } from "./stringifyRosPath";
 
 /**
@@ -43,9 +50,28 @@ export function firstOperandTopic(path: string): string | undefined {
   return parseMessagePath(`${path.slice(0, start)}0${")".repeat(groups)}`)?.topicName;
 }
 
-function scanOperands(path: string): { start: number; groups: number } {
+/**
+ * Offset of the modifier name being typed after a group, e.g. 16 in `(/a.x - /b.x).@a`, and whether
+ * the group is the whole expression, so that a time-series modifier may follow.
+ */
+export function groupModifierStart(path: string): { start: number; isWhole: boolean } | undefined {
+  const { closed } = scanOperands(path);
+  const typed =
+    closed && /^(?:\.@[\w-]+(?:\([^()]*\))?)*\.@(?=[\w-]*$)/.exec(path.slice(closed.end))?.[0];
+  return typed != undefined
+    ? { start: closed!.end + typed.length, isWhole: path.slice(0, closed!.start).trim() === "" }
+    : undefined;
+}
+
+function scanOperands(path: string): {
+  start: number;
+  groups: number;
+  /** The group closed last */
+  closed?: SourceRange;
+} {
   let start = 0;
-  let groups = 0; // open grouping parentheses
+  const groups: number[] = []; // where the open grouping parentheses are
+  let closed: SourceRange | undefined;
   let quote: string | undefined;
   let nesting = 0; // brackets, braces and modifier arguments
   for (let i = 0; i < path.length; i++) {
@@ -68,35 +94,53 @@ function scanOperands(path: string): { start: number; groups: number } {
         nesting++;
       } else {
         start = i + 1;
-        groups++;
+        groups.push(i);
       }
     } else if (char === ")") {
       if (nesting > 0) {
         nesting--;
       } else {
-        groups = Math.max(0, groups - 1);
+        closed = { start: groups.pop() ?? 0, end: i + 1 };
       }
     } else if (char === " " && nesting === 0) {
       start = i + 1;
     }
   }
-  return { start, groups };
+  return { start, groups: groups.length, closed };
 }
 
 /**
  * What is missing from the data source to check the fields of a path. Undefined for a topic that
  * has no schema: nothing is missing, but its fields can't be checked either.
  */
-export function missingDataText(
-  { topicNameRepr }: Pick<MessagePath, "topicNameRepr">,
-  topic: Topic | undefined,
+export function missingData(
+  { topicName, topicNameRepr, topicLoc }: Omit<MessagePath, "modifier">,
+  topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItem>,
-): string | undefined {
+  validTopics?: readonly string[],
+): MessagePathProblem | undefined {
+  const topic = topicsByName.get(topicName);
   if (!topic) {
-    return `Topic ${topicNameRepr} is not in the current data`;
+    const names = validTopics?.filter((name) => topicsByName.has(name)) ?? [...topicsByName.keys()];
+    // `-/a` reads as a topic name, but was probably meant as minus `/a`
+    const isNegated = /^-(?!-)/.test(topicName);
+    const name = isNegated ? topicName.slice(1) : topicName;
+    const closest = names.includes(name)
+      ? name
+      : name.startsWith("-")
+        ? undefined
+        : closestName(name, names);
+    return {
+      message: `Topic ${topicNameRepr} is not in the current data`,
+      loc: topicLoc,
+      fix:
+        closest != undefined
+          ? `${isNegated ? "- " : ""}${quoteTopicNameIfNeeded(closest)}`
+          : undefined,
+    };
   }
   return topic.schemaName != undefined && structures[topic.schemaName] == undefined
-    ? `The schema ${topic.schemaName} is not loaded, so the fields can't be checked`
+    ? { message: `The schema ${topic.schemaName} is not loaded, so the fields can't be checked` }
     : undefined;
 }
 
@@ -105,18 +149,107 @@ export function isUnfinishedFilter(part: MessagePathPart): boolean {
   return part.type === "filter" && part.operator == undefined && part.logic == undefined;
 }
 
+/** What is missing after `.@` or `.@mul` */
+function unfinishedModifierText({ name, repr }: MessagePathModifier): string | undefined {
+  if (repr === "") {
+    return "Pick a function";
+  }
+  const examples = modifierDocs(name)?.suggest ?? [];
+  return repr === name && examples.length > 0 && examples.every((example) => example.includes("("))
+    ? `.@${name} needs a value, like .@${examples[0]}`
+    : undefined;
+}
+
+/** Why `part` does not fit `item`, or why no item fits it if that is undefined. */
+export function partProblemText(
+  part: Exclude<MessagePathPart, { type: "expression" }>,
+  item?: MessagePathStructureItem,
+): string {
+  switch (part.type) {
+    case "name":
+      return part.repr === ""
+        ? "Pick a field"
+        : item?.structureType === "array"
+          ? `Pick an element before .${part.repr}, like [0] or [:]`
+          : `No such field: .${part.repr}`;
+    case "slice":
+      return "Only arrays can be indexed with [ ]";
+    case "filter":
+      return isUnfinishedFilter(part)
+        ? `The filter {${part.repr}} is not finished`
+        : `The filter {${part.repr}} does not fit this field`;
+    case "modifier":
+      return (
+        unfinishedModifierText(part) ??
+        `.@${part.repr} is unknown${item ? " or does not fit this field" : ""}`
+      );
+  }
+}
+
 /** Why `parts` are wrong whatever they apply to, for when the structure before them is not known. */
-export function certainProblem(parts: readonly MessagePathPart[]): MessagePathProblem | undefined {
+export function certainProblem(
+  parts: readonly MessagePathPart[],
+  options: { streamModifiers: boolean },
+): MessagePathProblem | undefined {
   for (const part of parts) {
     if (part.type === "filter" && isUnfinishedFilter(part)) {
-      return { message: `The filter {${part.repr}} is not finished`, loc: part.loc };
+      return { message: partProblemText(part), loc: part.loc };
     }
     if (part.type === "modifier" && modifierResultStructure(part, undefined) == undefined) {
-      return { message: `.@${part.repr} is unknown`, loc: part.loc };
+      const fix = modifierFix(part, undefined, options);
+      return { message: partProblemText(part), loc: part.loc, fix };
     }
   }
   return undefined;
 }
+
+/** An unknown field of another topic in a modifier, like `/b.y` in `/a.x.@add(/b.y)`. */
+export function modifierArgProblem(
+  text: string,
+  { messagePath, modifiersAfter = [] }: MessagePath,
+  topicsByName: ReadonlyMap<string, Topic>,
+  structures: Record<string, MessagePathStructureItem>,
+): MessagePathProblem | undefined {
+  const parts = messagePath.flatMap((part) =>
+    part.type !== "expression"
+      ? [part]
+      : [...expressionNodes(part.expression)].flatMap((node) =>
+          node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [],
+        ),
+  );
+  for (const part of [...parts, ...modifiersAfter]) {
+    if (part.type !== "modifier" || !part.loc) {
+      continue;
+    }
+    let end = part.loc.start;
+    for (const arg of part.args.filter(isTopicArg)) {
+      const name = `${arg.topicName}.${arg.path.join(".")}`;
+      const start = text.indexOf(name, end);
+      end = start + name.length;
+      const structure = structures[topicsByName.get(arg.topicName)?.schemaName ?? ""];
+      const argPath = parseMessagePath(name);
+      if (!structure || !argPath) {
+        continue;
+      }
+      const traversal = traverseStructure(structure, argPath.messagePath);
+      if (!traversal.valid || traversal.structureItem == undefined) {
+        const { loc, fix } = traversalProblem(argPath, traversal, structure, {
+          streamModifiers: false,
+          noArithmetic: true,
+        });
+        return {
+          message: `No such field: ${name}`,
+          loc: loc && { start: start + loc.start, end: start + loc.end },
+          fix,
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+// Time-series modifiers go after an expression, not on its operands
+const NO_STREAM = { streamModifiers: false };
 
 const NUMBERS: MessagePathStructureItem = {
   structureType: "array",
@@ -149,9 +282,10 @@ export function checkExpressionPath(
   path: MessagePath,
   topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItemMessage>,
+  options: { streamModifiers: boolean; validTopics?: readonly string[] } = NO_STREAM,
 ):
   | { problem: MessagePathProblem }
-  | { structure: MessagePathStructureItem; unchecked?: string }
+  | { structure: MessagePathStructureItem; unchecked?: MessagePathProblem }
   | undefined {
   const [part] = path.messagePath;
   if (part?.type !== "expression") {
@@ -160,15 +294,15 @@ export function checkExpressionPath(
   const arrays = new Set<MessagePathExpression>();
   const maybeArrays = new Set<MessagePathExpression>();
   // Kept until the end, so an error in another operand is reported first
-  let unchecked: string | undefined;
+  let unchecked: MessagePathProblem | undefined;
   for (const operand of expressionPaths(part.expression)) {
     const topic = topicsByName.get(operand.topicName);
     if (topic?.schemaName == undefined || structures[topic.schemaName] == undefined) {
-      const problem = certainProblem(operand.messagePath);
+      const problem = certainProblem(operand.messagePath, NO_STREAM);
       if (problem != undefined) {
         return { problem };
       }
-      unchecked ??= missingDataText(operand, topic, structures);
+      unchecked ??= missingData(operand, topicsByName, structures, options.validTopics);
       // Fields of other topics are always single values
       if (operand.topicName === path.topicName && mayGiveArray(operand.messagePath)) {
         maybeArrays.add(operand);
@@ -181,11 +315,16 @@ export function checkExpressionPath(
     const loc = pathRange(operand);
     // A missing last field traverses validly to nothing
     if (!valid || structureItem == undefined) {
+      const misfit = traversal.msgPathPart;
+      const message =
+        structureItem != undefined && misfit != undefined && misfit.type !== "expression"
+          ? partProblemText(misfit, structureItem)
+          : operand.messagePath.at(-1)?.type === "name" && name.endsWith(".")
+            ? "Pick a field"
+            : `No such field: ${name}`;
+      const structure = structures[topic.schemaName];
       return {
-        problem: {
-          message: `No such field: ${name}`,
-          loc: traversalProblemRange(operand, traversal),
-        },
+        problem: { message, ...traversalProblem(operand, traversal, structure, NO_STREAM) },
       };
     }
     const element = structureItem.structureType === "array" ? structureItem.next : structureItem;
@@ -225,5 +364,26 @@ export function checkExpressionPath(
     path,
     (operand) => arrays.has(operand) || maybeArrays.has(operand),
   );
-  return "structure" in ofArray ? { ...ofArray, unchecked } : ofArray;
+  if ("structure" in ofArray) {
+    return { ...ofArray, unchecked };
+  }
+  const { problem } = ofArray;
+  const isProblem = (other: MessagePathPart): other is MessagePathModifier =>
+    other.type === "modifier" && other.loc === problem.loc;
+  const outer = path.messagePath.find(isProblem);
+  const modifier =
+    outer ??
+    [...expressionNodes(part.expression)]
+      .flatMap((node) => (node.kind === "modified" ? node.modifiers : []))
+      .find(isProblem);
+  if (!modifier) {
+    return ofArray;
+  }
+  return {
+    problem: {
+      ...problem,
+      message: unfinishedModifierText(modifier) ?? problem.message,
+      fix: modifierFix(modifier, FLOAT64_STRUCTURE, outer ? options : NO_STREAM),
+    },
+  };
 }

@@ -4,6 +4,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
+
 import { MessageDefinition } from "@foxglove/message-definition";
 import { ros1 } from "@foxglove/rosmsg-msgs-common";
 import * as _ from "lodash-es";
@@ -239,7 +240,7 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
   // re-registered on every config change.
   const latest = useLatest({ config, enabled });
 
-  // whether the last message sent moved the robot; cleanup stops it even when stopOnRelease
+  // whether the last message sent moved the robot; cleanup stops it even when autoSendStopOnRelease
   // skipped the zero
   const lastPublishedActive = useRef(false);
   const publishCommand = useCallback(
@@ -318,7 +319,7 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
     activeRef.current = active;
     if (active && !wasActive) {
       publishCommand(next);
-    } else if (!active && wasActive && cfg.stopOnRelease) {
+    } else if (!active && wasActive && cfg.autoSendStopOnRelease) {
       publishStop();
     }
   }, [latest, publishCommand, publishStop]);
@@ -328,7 +329,7 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
   const [releaseCount, setReleaseCount] = useState(0);
   // Used when the window loses focus or the tab is hidden. The gamepad is cleared too, because
   // polling pauses in a hidden tab and would otherwise keep its last state. Always ends with a
-  // stop, even when stopOnRelease is off: we no longer see what the operator is doing.
+  // stop, even when autoSendStopOnRelease is off: we no longer see what the operator is doing.
   const releaseAll = useCallback(() => {
     // inputs vanish because we lost sight of them, not because the operator let go, so an engaged
     // Stop stays engaged until the controls are seen in neutral again
@@ -468,7 +469,7 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
             changeSpeed(-0.1);
           }
         }
-        if (cfg.messageType !== "Joy" && pressed(cfg.stopButton)) {
+        if (cfg.messageType !== "Joy" && pressed(cfg.gamepadStopButton)) {
           emergencyStop();
         } else {
           updateCommand();

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ContributeCommandsContext } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
+import { CompareProvider } from "@digitalis/suite-base/components/Compare/CompareContext";
 import {
   TrimStoreContext,
   createTrimStore,
@@ -17,6 +18,7 @@ import {
 import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
+import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/PanelPlayerState";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { UserScriptStateProvider } from "@digitalis/suite-base/context/UserScriptStateContext";
@@ -25,6 +27,7 @@ import {
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useAutomaticLayout } from "@digitalis/suite-base/hooks/useAutomaticLayout";
 import { PlayerPresence, type Player } from "@digitalis/suite-base/players/types";
 import AlertsContextProvider from "@digitalis/suite-base/providers/AlertsContextProvider";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
@@ -68,6 +71,7 @@ function Content(props: {
   keyboardScope: "page" | "workspace";
 }): React.JSX.Element {
   useSeekOnReady(props.startTime);
+  const isLayoutPending = useAutomaticLayout();
   const { t } = useTranslation("panelSettings");
   const settingsOpen = useWorkspaceStore(WorkspaceStoreSelectors.selectPanelSettingsOpen);
   const { sidebarActions } = useWorkspaceActions();
@@ -109,7 +113,7 @@ function Content(props: {
           </div>
         )}
         <div className={classes.layout}>
-          <PanelLayout key={playerId} />
+          {isLayoutPending ? <PanelPlayerState /> : <PanelLayout key={playerId} />}
         </div>
       </div>
       {play && pause && seek && (
@@ -131,8 +135,11 @@ function Content(props: {
 export type EmbeddedWorkspaceProps = {
   /** Called once per mount; the embed closes the player when it unmounts. */
   createPlayer: () => Player | Promise<Player | undefined>;
-  /** The starting layout; key the embed to start over with another. */
-  layout: EmbeddedLayout;
+  /**
+   * The starting layout; key the embed to start over with another. Undefined for panels that fit
+   * the data source.
+   */
+  layout: EmbeddedLayout | undefined;
   /** Whether the panel settings start open. */
   settingsOpen?: boolean;
   settingsWidth?: number;
@@ -176,7 +183,7 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
       mounted = false;
     };
   }, []);
-  const [initialLayout] = useState(() => toLayoutData(layout));
+  const [initialLayout] = useState(() => (layout ? toLayoutData(layout) : {}));
   const [trimStore] = useState(createTrimStore);
   // In memory only: an embed never changes the user's stored app settings, but its own controls
   // (e.g. the timeline preview menu) must still see each other's changes.
@@ -192,11 +199,14 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
   });
 
   return (
-    <WorkspaceContextProvider initialState={workspaceState} disablePersistenceForStorybook>
+    <WorkspaceContextProvider initialState={workspaceState} disablePersistence>
       <AppConfigurationContext.Provider value={appConfiguration}>
         <UserScriptStateProvider>
           <TimelineInteractionStateProvider>
-            <MockCurrentLayoutProvider initialState={initialLayout}>
+            <MockCurrentLayoutProvider
+              initialState={initialLayout}
+              isAutomatic={layout == undefined}
+            >
               <PanelStateContextProvider>
                 <AlertsContextProvider>
                   <EventsProvider>
@@ -205,12 +215,14 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
                         <MessagePipelineProvider player={player}>
                           <TrimStoreContext.Provider value={trimStore}>
                             <ContributeCommandsContext.Provider value={false}>
-                              <Content
-                                settingsWidth={settingsWidth}
-                                startTime={startTime}
-                                keyboardScope={keyboardScope}
-                              />
-                              {children}
+                              <CompareProvider>
+                                <Content
+                                  settingsWidth={settingsWidth}
+                                  startTime={startTime}
+                                  keyboardScope={keyboardScope}
+                                />
+                                {children}
+                              </CompareProvider>
                             </ContributeCommandsContext.Provider>
                           </TrimStoreContext.Provider>
                         </MessagePipelineProvider>

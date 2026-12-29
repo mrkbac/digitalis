@@ -24,6 +24,11 @@ import Panel from "@digitalis/suite-base/components/Panel";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import {
+  STEADY_DIGITS,
+  SteadyText,
+  steadyReading,
+} from "@digitalis/suite-base/panels/shared/steadyReading";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { Slider, Typography } from "@digitalis/suite-base/ui";
@@ -73,6 +78,10 @@ type Props = {
   saveConfig: SaveConfig<VariableSliderConfig>;
 };
 
+const formatLimit = (value: number) =>
+  value.toLocaleString(undefined, { maximumFractionDigits: 6 });
+const countDecimals = (value: number) => Math.min(6, String(value).split(".")[1]?.length ?? 0);
+
 function VariableSliderPanel(props: Props): React.JSX.Element {
   const { config, saveConfig } = props;
   const { sliderProps, globalVariableName } = config;
@@ -108,9 +117,16 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
     [setSliderValue, updateVariableDebounced],
   );
 
+  const shownValue = sliderValue as number;
+  // As many decimals as any step of the slider needs, or a value set elsewhere
+  const decimals = Math.max(...[min, max, step, shownValue].map(countDecimals));
+
+  // A value set elsewhere can be finer than what is worth keeping room for
+  const isRounded = Number(shownValue.toFixed(decimals)) !== shownValue;
+
   const marks = [
-    { value: min, label: String(min) },
-    { value: max, label: String(max) },
+    { value: min, label: formatLimit(min) },
+    { value: max, label: formatLimit(max) },
   ];
 
   return (
@@ -131,11 +147,15 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
           max={max}
           step={step}
           marks={marks}
-          value={sliderValue as number}
+          value={shownValue}
           onChange={sliderOnChange}
         />
-        <Typography variant="h5" style={{ marginTop: theme.spacing(-2) }}>
-          {sliderValue}
+        <Typography variant="h5" style={{ ...STEADY_DIGITS, marginTop: theme.spacing(-2) }}>
+          {isRounded ? (
+            String(shownValue)
+          ) : (
+            <SteadyText as="span" reading={steadyReading(shownValue, { min, max, decimals })} />
+          )}
         </Typography>
       </Stack>
     </Stack>

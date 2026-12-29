@@ -149,7 +149,8 @@ export async function parseGeodata(content: ArrayBuffer, maxBytes = MAX_BYTES): 
 function isGeometry(geometry: Geometry | null): geometry is Geometry {
   return (
     GEOMETRY_TYPES.has(geometry?.type) &&
-    (geometry?.type !== "GeometryCollection" || geometry.geometries.every(isGeometry))
+    (geometry?.type !== "GeometryCollection" ||
+      (Array.isArray(geometry.geometries) && geometry.geometries.every(isGeometry)))
   );
 }
 

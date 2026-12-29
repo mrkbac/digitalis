@@ -5,7 +5,10 @@
 // that follows openapi.yaml (revisions, ETags, list versions).
 
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
-import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
+import {
+  defaultLayout,
+  isUntouchedDefault,
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
 import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
@@ -466,6 +469,33 @@ describe("personal layouts across devices", () => {
     });
     await laptop.sync();
     expect(await laptop.contents()).toEqual(all);
+  });
+
+  it("recognizes layouts on the server that an earlier app version saved", async () => {
+    const laptop = device();
+    const stored = await laptop.create("Default", defaultLayout);
+    const notes = await laptop.create("Notes", {
+      ...layoutData(),
+      configById: { "Notes!a": { markdown: "hello" } },
+    });
+    await laptop.sync();
+    server.layouts.get(stored.id)!.data.version = 2;
+    Object.assign(server.layouts.get(notes.id)!.data, {
+      version: 2,
+      configById: { "Notes!a": { text: "hello" } },
+    });
+
+    const phone = device();
+    const opened = await phone.manager.getLayout(stored.id);
+    expect(opened && isUntouchedDefault(opened)).toBe(true);
+
+    const tablet = device();
+    await tablet.create("Notes", notes.baseline.data);
+    await tablet.sync();
+    expect((await tablet.manager.getLayouts()).map(({ id }) => id).sort()).toEqual(
+      [stored.id, notes.id].sort(),
+    );
+    expect(server.layouts.size).toBe(2);
   });
 
   it("only reads with read-only access and keeps changes on the device", async () => {

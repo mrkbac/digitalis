@@ -7,7 +7,7 @@ import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/docume
 
 import { NotesConfig } from "./types";
 
-export const defaultConfig: NotesConfig = { text: "" };
+export const defaultConfig: NotesConfig = { markdown: "" };
 
 export function buildSettingsTree(
   config: Pick<NotesConfig, "fontSize">,

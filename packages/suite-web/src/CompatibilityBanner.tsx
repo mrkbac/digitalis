@@ -80,7 +80,7 @@ export function CompatibilityBanner({
 }: {
   /** False when the app can't start: the banner then fills the page and can't be closed */
   isDismissable: boolean;
-  /** Stories set it; the app uses the feature check */
+  /** Tests set it; the app uses the feature check */
   supported?: boolean;
 }): React.JSX.Element | null {
   const [showBanner, setShowBanner] = useState(true);

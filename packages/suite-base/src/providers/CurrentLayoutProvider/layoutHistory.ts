@@ -60,6 +60,16 @@ export function fillsDefaults(data: LayoutData, action: PanelsActions): boolean 
   );
 }
 
+/** Showing another tab of a Tab panel, without a change to its tabs. */
+export function onlySwitchesTabs(action: PanelsActions): boolean {
+  return (
+    action.type === "SAVE_PANEL_CONFIGS" &&
+    action.payload.configs.every(
+      ({ id, config }) => isTabPanel(id) && _.isEqual(Object.keys(config), ["activeTabIdx"]),
+    )
+  );
+}
+
 /**
  * Where a closed panel could go back, best first: as a tab next to one of its former tab mates,
  * else beside its former neighbour in the split. Each placement is anchored on a panel id, so the

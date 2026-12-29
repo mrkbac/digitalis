@@ -12,6 +12,7 @@ export const plot = {
   addReferenceLine: "Add reference line",
   allSeriesOnAxis: "All series on its axis",
   dashed: "Dashed",
+  dotted: "Dotted",
   none: "None",
   shade: "Shade",
   shadeAbove: "Where series are above",
@@ -52,6 +53,7 @@ export const plot = {
   left: "Left",
   legend: "Legend",
   lineSize: "Line size",
+  lineStyle: "Line style",
   linear: "Linear",
   logScale: "Log scale",
   markerA: "P1",
@@ -69,6 +71,7 @@ export const plot = {
   playheadPosition: "Playhead position",
   position: "Position",
   primary: "Primary",
+  publishTime: "Publish Time",
   receiveTime: "Receive Time",
   relative: "Relative",
   relativeToNow: "Relative to now",
@@ -87,6 +90,7 @@ export const plot = {
   showValues: "Show values",
   sliding: "Sliding",
   stdDev: "Std dev",
+  solid: "Solid",
   step: "Step",
   syncWithOtherPlots: "Sync with other plots",
   timeWindow: "Time window",
@@ -124,13 +128,13 @@ export const plot = {
   axisLabelHelp: "Title drawn along the axis.",
   axisScalesHelp: "1:1 gives both axes the same units per pixel, e.g. for X/Y positions.",
   colorHelp: "Line and point color.",
-  dashedHelp: "Draws the line dashed.",
   displayHelp:
     "Plots each series over time, as its frequency spectrum, or as a histogram of its values.",
   histogramBinsHelp: "Number of histogram bins; empty picks a count automatically.",
   interpolationHelp: "Linear connects points directly; step holds each value until the next one.",
   legendPositionHelp:
     "Where the legend is drawn: over the plot, beside it, above it, or not at all.",
+  lineStyleHelp: "Draws the line solid, dashed or dotted.",
   lineSizeHelp: "Line width; empty uses the default.",
   drawAsHelp:
     "Shading colors the plot's background while the value isn't 0 (false), or in a color per value. Paths can hold conditions, like /a.x > 2.",
@@ -160,7 +164,7 @@ export const plot = {
   timestampFieldHelp: "Field of the same message that holds its time.",
   timestampFormatHelp: "Seconds since the start, wall-clock time, or seconds before the playhead.",
   timestampMethodHelp:
-    "Which time places each message: receive time, header stamp, or a field of the message.",
+    "Which time places each message: receive time, publish time, header stamp, or a field of the message.",
   windowSizeHelp: "Width of the sliding window in seconds.",
   xAxisPathHelp: "Message path whose values are the X coordinates.",
   xAxisValueHelp:

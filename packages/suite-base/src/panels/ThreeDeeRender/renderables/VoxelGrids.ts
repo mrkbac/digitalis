@@ -37,6 +37,8 @@ import {
 } from "../ros";
 import { bestColorByField, NEEDS_MIN_MAX } from "../settingsNodes/colorMode";
 import {
+  bitVoxelColorMode,
+  packedVoxelSettings,
   bitVoxelGridSettingsNode,
   LayerSettingsVoxelGrid,
   packedVoxelGridSettingsNode,
@@ -122,10 +124,11 @@ function bitColorTable(
   levels: number,
 ): (ColorRGBA | undefined)[] {
   const table: (ColorRGBA | undefined)[] = new Array(levels * 4).fill(undefined);
-  if (settings.bitColorMode === "type") {
+  const colorMode = bitVoxelColorMode(settings);
+  if (colorMode === "by type") {
     const marked = linearColor(settings.markedColor);
     const present = linearColor(settings.presentColor);
-    const both = linearColor(settings.markedPresentColor);
+    const both = linearColor(settings.markedAndPresentColor);
     for (let z = 0; z < levels; z++) {
       table[z * 4 + 1] = marked;
       table[z * 4 + 2] = present;
@@ -137,8 +140,8 @@ function bitColorTable(
   const converter = getColorConverter(
     {
       ...settings,
-      colorMode: settings.bitColorMode === "gradient" ? "gradient" : "colormap",
-      colorMap: "rainbow",
+      colorMode: colorMode === "gradient" ? "gradient" : "colormap",
+      colorMap: colorMode === "turbo" ? "turbo" : "rainbow",
       explicitAlpha: 1,
     },
     0,
@@ -238,9 +241,10 @@ const tempColor = makeRgba();
  */
 export function decodePackedVoxelGrid(
   grid: VoxelGrid,
-  settings: LayerSettingsVoxelGrid,
+  layerSettings: LayerSettingsVoxelGrid,
   out: VoxelBuffer,
 ): string | undefined {
+  const { colorMode, ...settings } = packedVoxelSettings(layerSettings);
   out.reset();
   const error = validatePackedVoxelGrid(grid);
   if (error) {
@@ -248,10 +252,11 @@ export function decodePackedVoxelGrid(
   }
   const { cell_stride, row_stride, slice_stride, column_count: cols, row_count: rows } = grid;
   const { x: sizeX, y: sizeY, z: sizeZ } = grid.cell_size;
-  const slices = slice_stride > 0 ? Math.floor(grid.data.byteLength / slice_stride) : 0;
+  // A grid without columns can still claim billions of rows
+  const slices = slice_stride > 0 && cols > 0 ? Math.floor(grid.data.byteLength / slice_stride) : 0;
   const view = new DataView(grid.data.buffer, grid.data.byteOffset, grid.data.byteLength);
 
-  if (settings.colorMode === "rgba-fields") {
+  if (colorMode === "rgba-fields") {
     const red = channelReader(grid, "red");
     const green = channelReader(grid, "green");
     const blue = channelReader(grid, "blue");
@@ -297,10 +302,7 @@ export function decodePackedVoxelGrid(
 
   let minValue = settings.minValue;
   let maxValue = settings.maxValue;
-  if (
-    NEEDS_MIN_MAX.includes(settings.colorMode) &&
-    (minValue == undefined || maxValue == undefined)
-  ) {
+  if (NEEDS_MIN_MAX.includes(colorMode) && (minValue == undefined || maxValue == undefined)) {
     // Auto range over the occupied cells
     let min = Infinity;
     let max = -Infinity;
@@ -318,11 +320,7 @@ export function decodePackedVoxelGrid(
     minValue ??= min === Infinity ? 0 : min;
     maxValue ??= max === -Infinity ? 1 : max;
   }
-  const converter = getColorConverter(
-    { ...settings, colorMode: settings.colorMode },
-    minValue ?? 0,
-    maxValue ?? 1,
-  );
+  const converter = getColorConverter({ ...settings, colorMode }, minValue ?? 0, maxValue ?? 1);
 
   for (let z = 0; z < slices; z++) {
     for (let y = 0; y < rows; y++) {
@@ -643,20 +641,23 @@ export class VoxelGrids extends SceneExtension<VoxelGridRenderable> {
       const userSettings = (this.renderer.config.topics[topic] ??
         {}) as Partial<LayerSettingsVoxelGrid>;
       if (userSettings.colorField == undefined && fields.length > 0) {
-        const auto = { ...VOXEL_GRID_DEFAULTS, ...userSettings };
+        const auto = packedVoxelSettings({ ...VOXEL_GRID_DEFAULTS, ...userSettings });
         autoSelectColorSettings(auto, fields, {
           supportsPackedRgbModes: false,
           supportsRgbaFieldsMode: true,
         });
-        this.renderer.updateConfig((draft) => {
-          const updated: Partial<LayerSettingsVoxelGrid> = {
-            ...userSettings,
-            colorField: auto.colorField,
-            colorMode: userSettings.colorMode ?? auto.colorMode,
-            colorMap: userSettings.colorMap ?? auto.colorMap,
-          };
-          draft.topics[topic] = updated;
-        });
+        this.renderer.updateConfig(
+          (draft) => {
+            const updated: Partial<LayerSettingsVoxelGrid> = {
+              ...userSettings,
+              colorField: auto.colorField,
+              colorMode: userSettings.colorMode ?? auto.colorMode,
+              colorMap: userSettings.colorMap ?? auto.colorMap,
+            };
+            draft.topics[topic] = updated;
+          },
+          { isAutomatic: true },
+        );
         const renderable = this.renderables.get(topic);
         if (renderable) {
           renderable.userData.settings = {

@@ -73,12 +73,8 @@ export type LayerSettingsMap = CustomLayerSettings & {
   /** The Map panel's layer stack, top-most first. */
   layers: MapLayer[];
   zOffset: number;
-  /** Location fix topic; undefined picks the first one. */
-  locationTopic?: string;
   /** Override the location fix's frame, for recordings without a frame_id. */
   locationFrame?: string;
-  /** Frame whose XY plane is east/north; undefined uses the fixed frame. */
-  enuFrame?: string;
 };
 
 const DEFAULT_SETTINGS = MAP_DEFAULTS;
@@ -530,8 +526,7 @@ export class Maps extends SceneExtension<MapRenderable> {
           filterQueue: onlyLastByTopicMessage,
           shouldSubscribe: (topic) =>
             [...this.renderables.values()].some(
-              (r) =>
-                r.userData.settings.visible && this.#locationTopic(r.userData.settings) === topic,
+              (r) => r.userData.settings.visible && this.#locationTopic() === topic,
             ),
         },
       },
@@ -544,9 +539,9 @@ export class Maps extends SceneExtension<MapRenderable> {
     this.#anchors.clear();
   }
 
-  #locationTopic(settings: LayerSettingsMap): string | undefined {
+  #locationTopic(): string | undefined {
     return (
-      settings.locationTopic ??
+      this.renderer.config.locationFixTopic ??
       this.renderer.topics?.find((topic) => topicIsConvertibleToSchema(topic, LOCATION_SCHEMAS))
         ?.name
     );
@@ -614,8 +609,8 @@ export class Maps extends SceneExtension<MapRenderable> {
   ): void {
     for (const [instanceId, renderable] of this.renderables) {
       const settings = renderable.userData.settings;
-      const enuFrame = settings.enuFrame ?? fixedFrameId;
-      const event = this.#fixes.get(this.#locationTopic(settings) ?? "");
+      const enuFrame = this.renderer.config.enuFrameId ?? fixedFrameId;
+      const event = this.#fixes.get(this.#locationTopic() ?? "");
       let anchor = this.#anchors.get(instanceId);
       if (event && anchor?.enuFrame !== enuFrame) {
         anchor = this.#makeAnchor(event, enuFrame, fixedFrameId, settings.locationFrame);
@@ -680,6 +675,7 @@ export class Maps extends SceneExtension<MapRenderable> {
         node: {
           ...mapSettingsNode(
             config,
+            this.renderer.config,
             locationTopics.map((topic) => topic.name),
             this.renderer.coordinateFrameList,
             saved,
@@ -731,9 +727,16 @@ export class Maps extends SceneExtension<MapRenderable> {
       return; // Custom layer order is handled by the renderer.
     }
     if (isOwnField) {
-      this.saveSetting(path, action.payload.value);
-      if (["enuFrame", "locationFrame", "locationTopic"].includes(path[2]!)) {
-        this.#anchors.delete(instanceId);
+      const field = path[2]!;
+      if (field === "locationFixTopic" || field === "enuFrameId") {
+        // Where the scene is on the globe, so not a setting of one map
+        this.saveSetting([field], action.payload.value);
+        this.#anchors.clear();
+      } else {
+        this.saveSetting(path, action.payload.value);
+        if (field === "locationFrame") {
+          this.#anchors.delete(instanceId);
+        }
       }
     } else {
       // Everything else edits the layer stack, exactly like the Map panel.

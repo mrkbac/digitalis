@@ -5,6 +5,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
+
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
@@ -26,7 +27,7 @@ import { TopicAliasFunctions } from "@digitalis/suite-base/players/TopicAliasing
 import { runningSandboxes } from "@digitalis/suite-base/providers/helpers/extensionSandbox/runningSandboxes";
 import { buildSandboxedContributionPoints } from "@digitalis/suite-base/providers/helpers/extensionSandbox/sandboxedContributionPoints";
 import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
 import { Namespace } from "@digitalis/suite-base/types";
 import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";

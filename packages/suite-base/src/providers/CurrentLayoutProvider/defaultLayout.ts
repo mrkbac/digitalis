@@ -64,7 +64,7 @@ export const defaultLayout: LayoutData =
       ],
       sizes: [70, 30],
     },
-    version: 2,
+    version: 4,
   } satisfies LayoutData);
 
 /** The 3D panel of the built-in default before its grid changed, still stored for most people. */
@@ -96,13 +96,16 @@ export function hasDefaultPanels(data: LayoutData): boolean {
   );
 }
 
+/** Whether the default follows the open recording. One set up by whoever hosts the app does not. */
+export const canFollowRecordings = staticDefaultLayout == undefined;
+
 /**
  * Whether nobody made anything of this layout yet: it is the built-in default, without a single
  * edit but the playback speed. Its panels may then follow what the open recording holds (see useAutomaticLayout).
  */
 export function isUntouchedDefault(layout: Layout): boolean {
   return (
-    staticDefaultLayout == undefined &&
+    canFollowRecordings &&
     !layoutIsShared(layout) &&
     hasDefaultPanels(layout.baseline.data) &&
     (layout.working == undefined || hasDefaultPanels(layout.working.data))

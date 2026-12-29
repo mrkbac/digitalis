@@ -5,30 +5,24 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { IconButton, Paper } from "@digitalis/suite-base/ui";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { iconSize } from "@digitalis/theme";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
-import type { InputEvents } from "./Input";
 import classes from "./PixelReadout.module.css";
 import type { Renderer } from "./Renderer";
 import type { ImagePixel } from "./renderables/ImageMode/types";
 import type { PixelValue } from "./renderables/Images/pixelValue";
+import { IMAGE_SHORTCUTS } from "./shortcuts";
 
 /** While images play, the numbers change at most this often, so they stay readable and cheap */
-const PLAYBACK_INTERVAL_MS = 100;
-const HOVER_INTERVAL_MS = 33;
-/** A touch held longer than this opens the image menu instead of picking a pixel */
-const LONG_PRESS_MS = 500;
-/** Clicking this close to the marker removes it */
-const UNPIN_PX = { mouse: 6, touch: 16 };
+const REFRESH_INTERVAL_MS = 100;
 const MIN_MARKER_PX = 11;
 
 type Reading = {
-  pixel: ImagePixel;
   /** The last value read; it keeps the layout while no image is shown */
   value: PixelValue | undefined;
   isCurrent: boolean;
-  isPinned: boolean;
 };
 
 /** Widest text of each number type, so the readout never changes size with the value */
@@ -41,7 +35,7 @@ function formatNumberValue({ value, encoding }: Extract<PixelValue, { type: "num
   return String(encoding === "32FC1" ? Number(value.toPrecision(7)) : value);
 }
 
-function PixelValueRow({ value, isCurrent }: Pick<Reading, "value" | "isCurrent">) {
+function PixelValueRow({ value, isCurrent }: Reading) {
   if (!value) {
     return <div className={classes.row}>–</div>;
   }
@@ -75,47 +69,36 @@ function PixelValueRow({ value, isCurrent }: Pick<Reading, "value" | "isCurrent"
 }
 
 /**
- * Shows the color or depth of the image pixel under the mouse, or of the one picked with a click or
- * tap, which stays marked and is read again as images arrive.
+ * Marks an image pixel and shows its color or depth, read again as images arrive. Opened from the
+ * image's menu; takes no clicks or drags from the image.
  */
 export function PixelReadout({
   renderer,
-  canvas,
-  isInspecting,
+  pixel,
+  onClose,
 }: {
   renderer: Renderer;
-  canvas: HTMLCanvasElement | null;
-  /** Clicks select objects instead */
-  isInspecting: boolean;
+  pixel: ImagePixel;
+  onClose: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("threeDee");
-  const [reading, setReading] = useState<Reading>();
+  const [reading, setReading] = useState<Reading>({ value: undefined, isCurrent: false });
   const markerRef = useRef<HTMLDivElement>(null);
-  const unpinRef = useRef<() => void>(undefined);
-  const isInspectingRef = useRef(isInspecting);
-  useEffect(() => {
-    isInspectingRef.current = isInspecting;
-  }, [isInspecting]);
 
   useEffect(() => {
     const imageMode = renderer.getImageMode();
-    if (!imageMode || !canvas) {
+    if (!imageMode) {
       return;
     }
-    let pinned: ImagePixel | undefined;
-    let pinnedBeforeTap: ImagePixel | undefined;
-    let hoverCoords: { x: number; y: number } | undefined;
-    let pressedAt = 0;
     let lastRefresh = -Infinity;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let timerDue = Infinity;
 
     const moveMarker = () => {
       const marker = markerRef.current;
       if (!marker) {
         return;
       }
-      const position = pinned && imageMode.pixelOnCanvas(pinned);
+      const position = imageMode.pixelOnCanvas(pixel);
       marker.style.display = position ? "" : "none";
       if (position) {
         const size = Math.max(position.size, MIN_MARKER_PX);
@@ -125,115 +108,53 @@ export function PixelReadout({
     };
 
     const refresh = () => {
-      clearTimeout(timer);
-      timerDue = Infinity;
+      timer = undefined;
       lastRefresh = performance.now();
       const image = imageMode.shownImage();
-      if (pinned && image && !_.isEqual(image, _.omit(pinned, "x", "y"))) {
-        pinned = undefined; // another topic or size: the same coordinates mean something else
+      if (image && !_.isEqual(image, _.omit(pixel, "x", "y"))) {
+        onClose(); // another topic or size: the same coordinates mean something else
+        return;
       }
-      const pixel =
-        pinned ??
-        (hoverCoords && !isInspectingRef.current ? imageMode.pixelAt(hoverCoords) : undefined);
-      const value = pixel && imageMode.readPixel(pixel);
+      const value = imageMode.readPixel(pixel);
       setReading((previous) => {
-        const next = pixel && {
-          pixel,
-          value: value ?? previous?.value,
-          isCurrent: value != undefined,
-          isPinned: pinned != undefined,
-        };
+        const next = { value: value ?? previous.value, isCurrent: value != undefined };
         return _.isEqual(previous, next) ? previous : next;
       });
-      moveMarker();
-    };
-
-    const refreshWithin = (intervalMs: number) => {
-      const due = lastRefresh + intervalMs;
-      const wait = due - performance.now();
-      if (wait <= 0) {
-        refresh();
-      } else if (due < timerDue) {
-        clearTimeout(timer);
-        timerDue = due;
-        timer = setTimeout(refresh, wait);
-      }
     };
 
     const onEndFrame = () => {
-      if (pinned) {
-        moveMarker();
-      }
-      if (pinned || hoverCoords) {
-        refreshWithin(PLAYBACK_INTERVAL_MS);
-      }
+      moveMarker();
+      timer ??= setTimeout(
+        refresh,
+        Math.max(0, lastRefresh + REFRESH_INTERVAL_MS - performance.now()),
+      );
     };
-    const onMouseDown: InputEvents["mousedown"] = (_coords, _world, event) => {
-      pressedAt = event.timeStamp;
-    };
-    const onMouseMove: InputEvents["mousemove"] = ({ x, y }, _world, event) => {
-      if ((event as PointerEvent).pointerType !== "touch") {
-        hoverCoords = { x, y };
-        if (!pinned) {
-          refreshWithin(HOVER_INTERVAL_MS);
-        }
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        // Only the panel under the pointer reacts, and not while typing somewhere
+        renderer.gl.domElement.parentElement?.matches(":hover") === true &&
+        target?.tagName !== "INPUT" &&
+        target?.tagName !== "TEXTAREA" &&
+        target?.isContentEditable !== true &&
+        findShortcut(IMAGE_SHORTCUTS, event)?.id === "image.stopReadingPixel"
+      ) {
+        onClose();
       }
-    };
-    const onPointerLeave = () => {
-      if (hoverCoords) {
-        hoverCoords = undefined;
-        refresh();
-      }
-    };
-    const onClick: InputEvents["click"] = (coords, _world, event) => {
-      const isTouch = (event as PointerEvent).pointerType === "touch";
-      if (isInspectingRef.current || (isTouch && event.timeStamp - pressedAt > LONG_PRESS_MS)) {
-        return;
-      }
-      pinnedBeforeTap = pinned;
-      const marker = pinned && imageMode.pixelOnCanvas(pinned);
-      const isOnMarker =
-        marker != undefined &&
-        Math.hypot(marker.x - coords.x, marker.y - coords.y) <=
-          Math.max(marker.size / 2, isTouch ? UNPIN_PX.touch : UNPIN_PX.mouse);
-      pinned = isOnMarker ? undefined : imageMode.pixelAt(coords);
-      refresh();
-    };
-    // The first tap of a double tap, which zooms, was not meant to pick a pixel
-    const onDoubleTap = () => {
-      if (!isInspectingRef.current) {
-        pinned = pinnedBeforeTap;
-        refresh();
-      }
-    };
-    unpinRef.current = () => {
-      pinned = undefined;
-      hoverCoords = undefined;
-      refresh();
     };
 
-    const { input } = renderer;
-    input.on("mousedown", onMouseDown);
-    input.on("mousemove", onMouseMove);
-    input.on("click", onClick);
-    input.on("doubletap", onDoubleTap);
+    moveMarker();
+    refresh();
     renderer.on("endFrame", onEndFrame);
-    canvas.addEventListener("pointerleave", onPointerLeave);
+    const { ownerWindow } = renderer;
+    ownerWindow.addEventListener("keydown", onKeyDown);
     return () => {
       clearTimeout(timer);
-      input.off("mousedown", onMouseDown);
-      input.off("mousemove", onMouseMove);
-      input.off("click", onClick);
-      input.off("doubletap", onDoubleTap);
       renderer.off("endFrame", onEndFrame);
-      canvas.removeEventListener("pointerleave", onPointerLeave);
-      pinned = undefined;
-      moveMarker();
-      setReading(undefined);
+      ownerWindow.removeEventListener("keydown", onKeyDown);
     };
-  }, [renderer, canvas]);
+  }, [onClose, pixel, renderer]);
 
-  const pixel = reading?.pixel;
   return (
     <div className={classes.root}>
       <div
@@ -242,31 +163,27 @@ export function PixelReadout({
         style={{ display: "none" }}
         data-testid="pixel-marker"
       />
-      {reading && pixel && (
-        <div className={classes.container}>
-          <Paper className={classes.readout} elevation={4} data-testid="pixel-readout">
-            <div className={classes.header}>
-              <div data-testid="pixel-position">
-                <span className={classes.name}>x</span>{" "}
-                {String(pixel.x).padEnd(String(pixel.width).length)}{" "}
-                <span className={classes.name}>y</span>{" "}
-                {String(pixel.y).padEnd(String(pixel.height).length)}
-              </div>
-              <IconButton
-                className={classes.close}
-                size="small"
-                aria-label={t("pixelReadoutClose")}
-                // Keeps its room, so picking a pixel doesn't resize the readout
-                style={{ visibility: reading.isPinned ? undefined : "hidden" }}
-                onClick={() => unpinRef.current?.()}
-              >
-                <CloseIcon style={{ fontSize: iconSize.base }} />
-              </IconButton>
+      <div className={classes.container}>
+        <Paper className={classes.readout} elevation={4} data-testid="pixel-readout">
+          <div className={classes.header}>
+            <div data-testid="pixel-position">
+              <span className={classes.name}>x</span>{" "}
+              {String(pixel.x).padEnd(String(pixel.width).length)}{" "}
+              <span className={classes.name}>y</span>{" "}
+              {String(pixel.y).padEnd(String(pixel.height).length)}
             </div>
-            <PixelValueRow value={reading.value} isCurrent={reading.isCurrent} />
-          </Paper>
-        </div>
-      )}
+            <IconButton
+              className={classes.close}
+              size="small"
+              aria-label={t("pixelReadoutClose")}
+              onClick={onClose}
+            >
+              <CloseIcon style={{ fontSize: iconSize.base }} />
+            </IconButton>
+          </div>
+          <PixelValueRow value={reading.value} isCurrent={reading.isCurrent} />
+        </Paper>
+      </div>
     </div>
   );
 }

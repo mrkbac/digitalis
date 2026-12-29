@@ -4,9 +4,9 @@
 import type { Mock } from "vitest";
 
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { PROXY_MISSING_REASON } from "@digitalis/suite-base/players/proxyExtension";
 import { PlayerState } from "@digitalis/suite-base/players/types";
 
-import { PROXY_MISSING_REASON } from "./ExtensionProxySocket";
 import FoxgloveWebSocketPlayer from "./index";
 import { encodePlaybackControlRequest, parseBinaryMessage } from "./protocol/protocol";
 

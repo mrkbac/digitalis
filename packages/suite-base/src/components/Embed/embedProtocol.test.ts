@@ -4,6 +4,7 @@
 
 // The contract: the published embed SDK, unchanged, drives this page's side of the protocol.
 // Bump the pinned SDK version to check a new release.
+
 import { FoxgloveViewer, type ParentTransportFactory } from "@foxglove/embed";
 
 import { createParentTransportBackend } from "@digitalis/suite-base/players/parentTransportBackend";
@@ -19,6 +20,7 @@ function handlers(): EmbedHandlers {
     setDataSource: vi.fn(),
     selectLayout: vi.fn(),
     setSidebars: vi.fn(),
+    setKeybindings: vi.fn(),
     getLayout: vi.fn(() => ({ configById: { "Map!a": {} } })),
     seek: vi.fn(),
     play: vi.fn(),
@@ -193,16 +195,28 @@ describe("EmbedChannel with the embed SDK", () => {
     expect(errors).toEqual(['Files of type ".txt" are not supported']);
   });
 
-  it("reports keybinding overrides as unsupported", async () => {
-    const { viewer, start } = connect();
-    const errors: string[] = [];
-    viewer.addEventListener("error", (event) => errors.push(event.detail));
+  it("passes on the host's keys and calls its handlers", async () => {
+    const handler = vi.fn();
+    const { viewer, channel, page, start } = connect({
+      keybindings: [
+        { key: "s", modifiers: ["Control"], handler },
+        { key: "p", command: "player.togglePlayback" },
+      ],
+    });
     await start();
+
+    expect(page.setKeybindings).toHaveBeenCalledTimes(1);
+    const { overrides, custom } = vi.mocked(page.setKeybindings).mock.lastCall![0];
+    expect(overrides).toEqual([
+      { id: "player.togglePlayback", binding: { key: "p", modifiers: undefined } },
+    ]);
+    channel.keybindingTriggered(custom![0]!.id);
+    await settle();
+    expect(handler).toHaveBeenCalledTimes(1);
 
     viewer.setKeybindings([]);
     await settle();
-
-    expect(errors).toEqual(["Keybinding overrides are not supported"]);
+    expect(page.setKeybindings).toHaveBeenLastCalledWith({ overrides: [], custom: [] });
   });
 
   it("ignores messages from other windows and origins", async () => {

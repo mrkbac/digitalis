@@ -1,7 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Vitest reads `@jest-environment jsdom` docblocks; knip maps them to this package
-  "ignoreDependencies": ["jest-environment-jsdom"],
+  "ignoreDependencies": [
+    "jest-environment-jsdom",
+    // Given to the extension by VS Code
+    "vscode"
+  ],
   // Exports only used in their own file are fine
   "ignoreExportsUsedInFile": true,
   "ignoreIssues": {
@@ -24,15 +28,13 @@
         "functions/*.ts",
         // Loaded by Chrome from chrome-extension/manifest.json
         "chrome-extension/*.js",
+        // Loaded by VS Code, and run by `pnpm vscode:package`
+        "vscode-extension/{*.{js,mjs,test.ts},messages.ts}",
         "lint-test.ts",
         "vitest.config.mts",
         "e2e/**/*.spec.ts",
         "e2e/tests/*/web-{setup,teardown}.ts"
       ],
-      "storybook": {
-        "config": ".storybook/main.ts",
-        "entry": [".storybook/preview.tsx", "packages/**/*.stories.tsx"]
-      },
       // The root config only holds `projects`; their setup files are entries in each workspace
       "vitest": false
     },

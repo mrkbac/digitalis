@@ -97,6 +97,7 @@ import {
   CameraInfo,
 } from "../../ros";
 import {
+  findImageOverlay,
   DEFAULT_IMAGE_OVERLAY_STYLE,
   imageModeSettingsNode,
   imageOverlayNode,
@@ -616,7 +617,7 @@ export class ImageMode
     imageTopics: { value: string }[],
     imageTopicName: string | undefined,
   ): SettingsTreeEntry[] {
-    const overlays = this.renderer.config.imageMode.overlays as ImageModeConfig["overlays"];
+    const { imageMode } = this.renderer.config;
     const entries: SettingsTreeEntry[] = [
       { path: ["imageOverlays"], node: imageOverlaysRootNode() },
     ];
@@ -629,7 +630,7 @@ export class ImageMode
       entries.push({
         path,
         node: {
-          ...imageOverlayNode(topic, overlays?.[topic], {
+          ...imageOverlayNode(topic, findImageOverlay(imageMode, topic), {
             showColorMode:
               topicInfo != undefined &&
               topicIsConvertibleToSchema(topicInfo, SUPPORTED_RAW_IMAGE_SCHEMAS),
@@ -643,15 +644,13 @@ export class ImageMode
   }
 
   #overlaySettings(topic: string, order: number): ImageRenderableSettings {
-    const settings = (this.renderer.config.imageMode.overlays as ImageModeConfig["overlays"])?.[
-      topic
-    ];
+    const settings = findImageOverlay(this.renderer.config.imageMode, topic);
     const style = { ...DEFAULT_IMAGE_OVERLAY_STYLE, ...settings };
     return {
       ...IMAGE_RENDERABLE_DEFAULT_SETTINGS,
       // Decode options; the style goes under `overlay`
       colorMode: settings?.colorMode ?? "gradient",
-      gradient: settings?.gradient ?? DEFAULT_IMAGE_CONFIG.gradient,
+      gradient: [...(settings?.gradient ?? DEFAULT_IMAGE_CONFIG.gradient)],
       colorMap: settings?.colorMap ?? DEFAULT_IMAGE_CONFIG.colorMap,
       minValue: settings?.minValue,
       maxValue: settings?.maxValue,
@@ -659,7 +658,7 @@ export class ImageMode
       overlay: {
         opacity: style.opacity,
         blendMode: style.blendMode,
-        alphaMode: style.alphaMode,
+        pixelAlphaMode: style.pixelAlphaMode,
         rotation: style.rotation,
         flipHorizontal: style.flipHorizontal,
         flipVertical: style.flipVertical,
@@ -674,13 +673,19 @@ export class ImageMode
       return;
     }
     this.renderer.updateConfig((draft) => {
-      draft.imageMode.overlays ??= {};
-      const settings = (draft.imageMode.overlays[topic] ??= {});
-      (settings as Record<string, unknown>)[field] = value;
+      const overlays = (draft.imageMode.overlayTopics ??= []);
+      let settings = overlays.find((overlay) => overlay.topic === topic);
+      if (!settings) {
+        // Drawn over the ones added before
+        const order = Math.max(-1, ...overlays.map((overlay, index) => overlay.order ?? index)) + 1;
+        settings = { id: topic, topic, order };
+        overlays.push(settings);
+      }
+      _.set(settings, field, value);
     });
     const config = this.getImageModeSettings();
     this.messageHandler.setConfig(config);
-    if (config.overlays?.[topic]?.visible !== true) {
+    if (findImageOverlay(config, topic)?.visible !== true) {
       this.#removeOverlay(topic);
       this.renderer.settings.errors.remove(["imageOverlays", topic], MISSING_SYNCHRONIZED_OVERLAY);
     }
@@ -819,8 +824,8 @@ export class ImageMode
   };
 
   protected imageShouldSubscribe = (topic: string): boolean => {
-    const { imageTopic, overlays } = this.renderer.config.imageMode;
-    return imageTopic === topic || overlays?.[topic]?.visible === true;
+    const { imageMode } = this.renderer.config;
+    return imageMode.imageTopic === topic || findImageOverlay(imageMode, topic)?.visible === true;
   };
 
   #updateFromMessageState = (
@@ -895,8 +900,9 @@ export class ImageMode
       return;
     }
     if (!overlay) {
-      // Stacked in the order the overlays were added to the layout
-      const order = Object.keys(this.renderer.config.imageMode.overlays ?? {}).indexOf(topic);
+      const { overlayTopics = [] } = this.renderer.config.imageMode;
+      const index = overlayTopics.findIndex((candidate) => candidate.topic === topic);
+      const order = overlayTopics[index]?.order ?? index;
       overlay = this.initRenderable(topic, {
         receiveTime: 0n,
         messageTime: 0n,
@@ -1212,13 +1218,7 @@ export class ImageMode
     if (!exported) {
       return;
     }
-    const { onDownloadImage } = this.renderer.testOptions;
-    const done = onDownloadImage
-      ? exported.png.then((blob) => {
-          onDownloadImage(blob, exported.fileName);
-        })
-      : downloadPng(exported.png, exported.fileName);
-    done.catch(this.#reportExportError);
+    downloadPng(exported.png, exported.fileName).catch(this.#reportExportError);
   };
 
   #copyImage = (): void => {
@@ -1247,6 +1247,7 @@ export class ImageMode
     const { width, height } = this.renderer.input.canvasSize;
     tempNdc.set((cursorCoords.x / width) * 2 - 1, 1 - (cursorCoords.y / height) * 2);
     tempRaycaster.setFromCamera(tempNdc, this.#camera);
+    tempRaycaster.layers.mask = mesh.layers.mask; // a selected image is on a layer of its own
     // The mesh's uv is what the shader samples, so this holds for any lens, rotation or flip
     const uv = tempRaycaster.intersectObject(mesh, false)[0]?.uv;
     return (

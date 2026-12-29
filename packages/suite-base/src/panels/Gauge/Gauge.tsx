@@ -19,19 +19,19 @@ import {
 import { useReplacePathDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 
 import { ArcGauge } from "./ArcGauge";
 import { Inclinometer } from "./Inclinometer";
 import { Slider } from "./Slider";
-import { GaugeConfig, GaugeProps } from "./types";
+import { GaugeProps } from "./types";
 import { useSettingsTree } from "./useSettingsTree";
 
 /** Restores saved Gauge settings over defaults so older layouts retain their arc display. */
 export function Gauge({ context }: GaugeProps): React.JSX.Element {
-  const [config, setConfig] = useState(() => ({
-    ...DEFAULT_CONFIG,
-    ...(context.initialState as Partial<GaugeConfig>),
-  }));
+  const [config, setConfig] = useState(() =>
+    configWithDefaults(DEFAULT_CONFIG, context.initialState),
+  );
 
   const [state, dispatch] = useReducer(stateReducer, config, initialState);
 
@@ -74,12 +74,15 @@ export function Gauge({ context }: GaugeProps): React.JSX.Element {
     onRender,
   });
 
+  // Another path or other limits start with a new text size
+  const key = `${config.path} ${config.minValue} ${config.maxValue}`;
+
   return (
     <ThemeProvider isDark={colorScheme === "dark"}>
-      {config.displayMode === "slider" ? (
-        <Slider config={config} value={state.latestMatchingQueriedData} />
-      ) : config.displayMode === "arc" ? (
-        <ArcGauge config={config} value={state.latestMatchingQueriedData} />
+      {config.style === "bar" ? (
+        <Slider key={key} config={config} value={state.latestMatchingQueriedData} />
+      ) : config.style === "dial" ? (
+        <ArcGauge key={key} config={config} value={state.latestMatchingQueriedData} />
       ) : (
         <Inclinometer config={config} value={state.latestMatchingQueriedData} />
       )}

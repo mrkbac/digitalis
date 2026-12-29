@@ -27,9 +27,10 @@ const docs: PanelDocs = {
       intro:
         "Browsers block `ws://` to other machines from an https page. The extension relays it.",
       steps: [
-        "In **Your browser blocked the connection**, click **Open in Chrome Web Store**.",
+        "Choose **Extensions…** in the app menu.",
+        "Under **Browser extension**, click **Open in Chrome Web Store**.",
         "Add the extension to your browser.",
-        "Click **Reload and retry**.",
+        "Click **Reload page**. It now says **Installed and working**.",
       ],
     },
     {
@@ -70,7 +71,7 @@ const docs: PanelDocs = {
         ["Proxy extension", "For Chrome, Edge and other Chromium browsers, version 140 or newer."],
         [
           "Installed from a zip file before",
-          "Remove that copy. With two copies, every message arrives twice.",
+          "Remove that copy. With two copies, every message arrives twice, and **Browser extension** says **Installed twice**.",
         ],
         ["What it can do", "It runs only on Digitalis and asks for no permissions."],
         [
@@ -84,6 +85,15 @@ const docs: PanelDocs = {
       title: "WebTransport",
       items: [
         ["Bridge", "Needs one that supports WebTransport."],
+        [
+          "ws:// addresses",
+          "They switch to WebTransport by themselves if the bridge offers it. Nothing is lost.",
+        ],
+        [
+          "Links with #sha256=",
+          "They try WebSocket on the same port if WebTransport can't connect.",
+        ],
+        ["When it stays on WebSocket", "UDP is blocked, or the browser has no WebTransport."],
         [
           "#sha256=",
           "The certificate's SHA-256 hash, as 64 hex digits. Needed for self-signed certificates.",

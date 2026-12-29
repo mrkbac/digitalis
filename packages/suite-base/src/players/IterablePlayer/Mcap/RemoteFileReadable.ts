@@ -16,6 +16,7 @@ import { abortable } from "@digitalis/suite-base/util/abortable";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 import { BatchingReadable } from "./BatchingReadable";
+import type { MessagePageRequest } from "./messagePages";
 
 export type RemoteFileReadableOptions = {
   credentials?: RequestCredentials;
@@ -232,6 +233,23 @@ export class RemoteFileReadable {
       // The server ignored the range; don't download the whole file
       controller.abort();
       return undefined;
+    }
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
+  /** One page of messages, from a server that reads the recording itself */
+  public async fetchPage(request: MessagePageRequest, signal?: AbortSignal): Promise<Uint8Array> {
+    const version = this.#remoteReader.identifier();
+    const response = await proxiedFetch(this.#url, {
+      method: "POST",
+      // Messages of another version wouldn't fit the index read on open
+      headers: version == undefined ? {} : { "If-Match": version },
+      body: JSON.stringify(request),
+      credentials: this.#credentials,
+      signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Reading messages failed. Status code: ${response.status}.`);
     }
     return new Uint8Array(await response.arrayBuffer());
   }

@@ -8,12 +8,8 @@
 import { produce } from "immer";
 import * as _ from "lodash-es";
 
-import {
-  filterComparisons,
-  MessagePath,
-  parseMessagePath,
-  topicArgsOf,
-} from "@digitalis/message-path";
+import { filterMap } from "@digitalis/den/collection";
+import { hasVariables, MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { SettingsTreeAction, Topic } from "@digitalis/suite";
 import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
@@ -23,6 +19,7 @@ import type {
   DocumentedNodes,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { showHideAllValue, topicListNode } from "@digitalis/suite-base/panels/shared/topicList";
+import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 import type { Units } from "./geo";
@@ -40,11 +37,12 @@ export type HistoryStyle = "points" | "line" | "both" | "none";
 export type ColorBy = "topic" | "speed" | "path";
 /** What the values of a heading path mean: compass is clockwise from north, yaw counterclockwise from east. */
 export type HeadingFormat = "compass-deg" | "compass-rad" | "yaw-deg" | "yaw-rad";
-export type TopicStyle = {
+export type TopicConfig = {
   history?: HistoryStyle;
+  /** Diameter in pixels */
   pointSize?: number;
   /** Draw only this many seconds of the track before the current time; undefined = all of it. */
-  trailSeconds?: number;
+  timeWindowSeconds?: number;
   accuracy?: boolean;
   /** Color the track by the topic color, ground speed, or a numeric message path. */
   colorBy?: ColorBy;
@@ -82,18 +80,26 @@ export type Config = {
    */
   shownFramedTopics: string[];
   topicColors: Record<string, string>;
-  topicStyles: Record<string, TopicStyle>;
+  topicConfig: Record<string, TopicConfig>;
   measurements: SavedMeasurement[];
 };
 
-/** Fields written by the Leaflet version of this panel. */
-type LegacyConfig = {
+/**
+ * Fields read from layouts of other origin. Foxglove's Map, like this panel's Leaflet version, has a
+ * base map (`layer`) and draws `layers` over it. This panel's `layers` hold the base map too, and
+ * more kinds of sources and options than Foxglove's types can name, so they keep their own form.
+ */
+type ImportedConfig = Omit<Partial<Config>, "layers" | "topicConfig"> & {
   layer?: string;
   customTileUrl?: string;
   maxNativeZoom?: number;
+  layers?: (MapLayer | FoxgloveLayer)[];
+  topicConfig?: Record<string, TopicConfig & { historyMode?: string }>;
 };
 
-export const DEFAULT_POINT_SIZE = 3;
+type FoxgloveLayer = { type: string; enabled?: boolean; opacity?: number; customTileUrl?: string };
+
+export const DEFAULT_POINT_SIZE = 6;
 
 /** MapLibre copies this onto the move events of the camera moves made to follow a topic. */
 const FOLLOW_MOVE = "lichtblickFollowMove";
@@ -120,7 +126,61 @@ export function shouldSaveView(event: object, config: Pick<Config, "followTopic"
   return !isFollowMove(event) || config.followTopic === "";
 }
 
-function migrateLayers(legacy: LegacyConfig): MapLayer[] {
+function isFoxgloveLayer(layer: MapLayer | FoxgloveLayer): layer is FoxgloveLayer {
+  return "type" in layer && !("source" in layer);
+}
+
+/** Undefined for the kinds of map this panel has no source for. */
+function convertFoxgloveLayer(layer: FoxgloveLayer, index: number): MapLayer | undefined {
+  const base = {
+    id: `layer-${index}`,
+    visible: layer.enabled ?? true,
+    opacity: layer.opacity ?? 1,
+  };
+  switch (layer.type) {
+    case "street":
+      return { ...base, source: "osm" };
+    case "satellite":
+      return { ...base, source: "esri-imagery" };
+    case "custom":
+      return {
+        ...base,
+        source: "custom",
+        custom: { kind: "raster", url: layer.customTileUrl ?? "" },
+      };
+    default:
+      return undefined;
+  }
+}
+
+/** The layers of this panel, or undefined for a layout of another origin. */
+function ownLayers(config: ImportedConfig): MapLayer[] | undefined {
+  const { layer: baseMap, layers } = config;
+  if (layers == undefined || (baseMap != undefined && layers.length === 0)) {
+    return undefined;
+  }
+  const own = layers.filter((layer): layer is MapLayer => !isFoxgloveLayer(layer));
+  return own.length === layers.length ? own : undefined;
+}
+
+function convertTopicConfig(config: ImportedConfig): Config["topicConfig"] {
+  return _.mapValues(_.pickBy(config.topicConfig, _.isPlainObject), ({ historyMode, ...style }) => {
+    if (historyMode === "none") {
+      return { ...style, history: "none" as const };
+    }
+    // Only the other modes cut the track to the time window
+    return historyMode === "all" ? _.omit(style, "timeWindowSeconds") : style;
+  });
+}
+
+function migrateLayers(legacy: ImportedConfig): MapLayer[] {
+  const overlays = filterMap(legacy.layers ?? [], (layer, index) =>
+    isFoxgloveLayer(layer) ? convertFoxgloveLayer(layer, index) : undefined,
+  );
+  return [...overlays, ...migrateBaseLayer(legacy)];
+}
+
+function migrateBaseLayer(legacy: ImportedConfig): MapLayer[] {
   const base = { id: "base", visible: true, opacity: 1 };
   switch (legacy.layer) {
     case "map":
@@ -146,30 +206,37 @@ function migrateLayers(legacy: LegacyConfig): MapLayer[] {
 }
 
 export function normalizeConfig(initial: unknown): Config {
-  const config = (initial ?? {}) as Partial<Config> & LegacyConfig;
+  const saved = (initial ?? {}) as ImportedConfig;
+  const config = { ...saved, layers: Array.isArray(saved.layers) ? saved.layers : undefined };
+  const layers = ownLayers(config);
+  const defaults: Omit<Config, "center" | "zoomLevel" | "bearing" | "pitch"> = {
+    layers: layers ?? migrateLayers(config),
+    projection: "mercator",
+    units: "metric",
+    followTopic: "",
+    followMode: "center",
+    smoothFollow: false,
+    allowRotation: true,
+    showScale: true,
+    showCursorCoordinates: false,
+    disabledTopics: [],
+    shownFramedTopics: [],
+    topicColors: {},
+    topicConfig: convertTopicConfig(config),
+    measurements: [],
+  };
+  // The two that are converted come from the defaults
+  const names = _.without(Object.keys(defaults), "layers", "topicConfig");
   return {
     center: config.center,
     // Leaflet zoom levels are one higher than MapLibre's (256 vs. 512 px tiles) for the same scale.
     zoomLevel:
-      config.layers == undefined && config.layer != undefined && config.zoomLevel != undefined
+      layers == undefined && config.layer != undefined && config.zoomLevel != undefined
         ? config.zoomLevel - 1
         : config.zoomLevel,
     bearing: config.bearing,
     pitch: config.pitch,
-    layers: config.layers ?? migrateLayers(config),
-    projection: config.projection ?? "mercator",
-    units: config.units ?? "metric",
-    followTopic: config.followTopic ?? "",
-    followMode: config.followMode ?? "center",
-    smoothFollow: config.smoothFollow ?? false,
-    allowRotation: config.allowRotation ?? true,
-    showScale: config.showScale ?? true,
-    showCursorCoordinates: config.showCursorCoordinates ?? false,
-    disabledTopics: config.disabledTopics ?? [],
-    shownFramedTopics: config.shownFramedTopics ?? [],
-    topicColors: config.topicColors ?? {},
-    topicStyles: config.topicStyles ?? {},
-    measurements: config.measurements ?? [],
+    ...configWithDefaults(defaults, _.omitBy(_.pick(config, names), _.isUndefined)),
   };
 }
 
@@ -228,16 +295,9 @@ export function unsupportedValuePath(path: MessagePath): string | undefined {
   if (topicArgsOf(path).length > 0) {
     return "Fields of other topics can't be used in the path; use a field of this path's own topic";
   }
-  const isVariable = (value: unknown) => typeof value === "object" && value != undefined;
-  const hasVariable = path.messagePath.some((part) =>
-    part.type === "slice"
-      ? isVariable(part.start) || isVariable(part.end)
-      : part.type === "filter"
-        ? filterComparisons(part).some((comparison) => isVariable(comparison.value))
-        : part.type === "modifier" &&
-          part.args.some((arg) => isVariable(arg) && "variableName" in arg),
-  );
-  return hasVariable ? "Variables ($name) aren't supported here; use a fixed value" : undefined;
+  return hasVariables(path)
+    ? "Variables ($name) aren't supported here; use a fixed value"
+    : undefined;
 }
 
 function valuePathError(path: string | undefined): string | undefined {
@@ -248,7 +308,7 @@ function valuePathError(path: string | undefined): string | undefined {
   return parsed ? unsupportedValuePath(parsed) : "Invalid message path";
 }
 
-function colorScaleFields(style: TopicStyle): DocumentedFields {
+function colorScaleFields(style: TopicConfig): DocumentedFields {
   return {
     colorPath:
       style.colorBy === "path"
@@ -291,7 +351,7 @@ function topicNode(
   placement: Placement | undefined,
 ): DocumentedNode {
   const color = config.topicColors[topic.name];
-  const style = config.topicStyles[topic.name] ?? {};
+  const style = config.topicConfig[topic.name] ?? {};
   const isNav = isPositionSchema(topic.schemaName);
   const isFramed = isFramedSchema(topic.schemaName);
   return {
@@ -388,12 +448,12 @@ function topicNode(
               help: "Yaw turns counterclockwise from east, as in ROS. Compass turns clockwise from north.",
             }
           : undefined,
-      trailSeconds:
+      timeWindowSeconds:
         isNav && style.history !== "none"
           ? {
               label: "Trail (seconds)",
               input: "number",
-              value: style.trailSeconds,
+              value: style.timeWindowSeconds,
               min: 0,
               placeholder: "whole track",
               help: "Draws only the last seconds before the current time. Leave empty for the whole track.",
@@ -405,9 +465,9 @@ function topicNode(
             input: "number",
             value: style.pointSize ?? DEFAULT_POINT_SIZE,
             min: 1,
-            max: 20,
+            max: 40,
             step: 1,
-            help: "Radius in pixels of the track points and current position; lines scale with it.",
+            help: "Diameter in pixels of the track points and current position; lines scale with it.",
           }
         : undefined,
       accuracy:
@@ -533,7 +593,7 @@ function updateTopic(draft: Config, path: readonly string[], value: unknown) {
   if (topic == undefined) {
     return;
   }
-  const style = (draft.topicStyles[topic] ??= {});
+  const style = (draft.topicConfig[topic] ??= {});
   switch (path[2]) {
     case "coloring":
       if (value === "Custom") {
@@ -553,8 +613,8 @@ function updateTopic(draft: Config, path: readonly string[], value: unknown) {
     case "pointSize":
       style.pointSize = typeof value === "number" ? value : undefined;
       break;
-    case "trailSeconds":
-      style.trailSeconds = typeof value === "number" && value > 0 ? value : undefined;
+    case "timeWindowSeconds":
+      style.timeWindowSeconds = typeof value === "number" && value > 0 ? value : undefined;
       break;
     case "accuracy":
       style.accuracy = value === true;

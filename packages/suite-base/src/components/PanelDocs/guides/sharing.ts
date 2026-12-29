@@ -50,6 +50,9 @@ const docs: PanelDocs = {
         ["In your own site", "Use the `@foxglove/embed` package."],
         ["Address", "Point it at `https://digitalis.marko.im/embed`."],
         ["Control", "Your page can set the data, layout and time, and play or pause."],
+        ["Layout", "Without one, the panels fit the data that your page opens."],
+        ["Keys", "Your page can move the viewer's keys and add its own with `keybindings`."],
+        ["Several files", "Are merged. `compare: true` shows them side by side."],
         [
           "Your own connection",
           "Give a live source a `transport` function. Your page then sends the data, e.g. from a simulation.",

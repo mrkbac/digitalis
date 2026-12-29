@@ -63,6 +63,20 @@ describe("scanCacheKey", () => {
     expect(scanCacheKey([{ ...a, topicPrefix: "/x" }])).not.toBe(scanCacheKey([a]));
   });
 
+  it("changes with the topics read from each file and a file moved to the start", () => {
+    const a = { identity: "file a.mcap 1 100" };
+    const b = { identity: "file b.mcap 1 200" };
+    const keys = [
+      [a, b],
+      [{ ...a, hiddenTopics: ["/x"] }, b],
+      [a, { ...b, hiddenTopics: ["/x"] }],
+      [a, { ...b, appliesFromStart: true }],
+    ].map((files) => scanCacheKey(files));
+    expect(new Set(keys).size).toBe(keys.length);
+    // Nothing hidden: the key from before topics could be hidden, so stored scans stay valid
+    expect(scanCacheKey([{ ...a, hiddenTopics: [] }, b])).toBe(keys[0]);
+  });
+
   it("changes when a compared file's offset moves its aligned time range", () => {
     const side = (startSec: number) => ({
       identity: "file b.mcap 1 200",

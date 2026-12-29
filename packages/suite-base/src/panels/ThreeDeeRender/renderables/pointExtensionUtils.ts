@@ -73,7 +73,7 @@ export function pointStyle<T extends LayerSettingsPointExtension>(settings: T): 
     square: shape === "square",
     pointSize: settings.pointSize,
     cubeSize: settings.cubeSize,
-    outline: settings.showOutlines === true,
+    outline: settings.cubeOutline === true,
     transparent: colorHasTransparency(settings),
     encoding: pointCloudColorEncoding(settings),
   };

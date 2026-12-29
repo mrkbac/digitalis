@@ -10,7 +10,7 @@ import { DEFAULT_CONFIG } from "./constants";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-const config = { ...DEFAULT_CONFIG, displayMode: "slider" as const, minValue: 10, maxValue: 20 };
+const config = { ...DEFAULT_CONFIG, style: "bar" as const, minValue: 10, maxValue: 20 };
 const label = () => screen.getByRole("img").getAttribute("aria-label");
 
 describe("Slider", () => {
@@ -21,7 +21,7 @@ describe("Slider", () => {
   });
 
   it.each([
-    [5, "5.00", "belowLimit", 20],
+    [5, "5.0", "belowLimit", 20],
     [25, "25.0", "aboveLimit", 300],
   ])("pins %s to the end and flags it", (value, readout, status, x) => {
     const { container } = render(<Slider config={config} value={value} />);
@@ -46,8 +46,8 @@ describe("Slider with cleared settings", () => {
   // A cleared number field in the settings sidebar stores undefined despite the config type.
   it.each(["minValue", "maxValue"])("renders without a marker when %s is cleared", (key) => {
     const { container } = render(<Slider config={{ ...config, [key]: undefined }} value={12} />);
-    // The readout keeps its trailing zero so it doesn't change width as the value changes.
-    expect(label()).toBe("12.0");
+    // Two decimals: without limits nothing says how large the values get
+    expect(label()).toBe("12.00");
     expect(container.querySelector("circle")).toBeNull();
   });
 });

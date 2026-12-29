@@ -10,6 +10,7 @@ import {
 } from "@digitalis/message-path";
 import { traverseStructure } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import { resolveEnumNamesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/resolveEnumNames";
+import { stringifyMessagePath } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
@@ -131,14 +132,6 @@ export type CompileResult = {
   enumNames: ReadonlyMap<string, EnumNames>;
 };
 
-/** Stable key of a parsed path. Filter values like `{mode==1}` parse to bigints. */
-function pathKey(path: MessagePath): string {
-  return JSON.stringify(path, (_key, value: unknown) =>
-    // An object so `1n` differs from the number 1 and the string "1n"
-    typeof value === "bigint" ? { bigint: value.toString() } : value,
-  )!;
-}
-
 export function compileRows(
   rows: readonly WatchRow[],
   globalVariables: GlobalVariables,
@@ -163,7 +156,7 @@ export function compileRows(
       schema.enumValues,
       schema.schemaNames.get(filled.topicName),
     );
-    compiled.push({ id: row.id, path, key: pathKey(path) });
+    compiled.push({ id: row.id, path, key: stringifyMessagePath(path) });
     const names = enumNamesForPath(path, schema);
     if (names) {
       enumNames.set(row.id, names);

@@ -4,6 +4,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
+
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
 export enum ColorMapConfig {
@@ -19,7 +20,7 @@ export enum ColorModeConfig {
 
 /** Number fields are `| undefined`: clearing one in the settings sidebar stores undefined. */
 export type GaugeConfig = {
-  displayMode: "arc" | "slider" | "roll" | "pitch";
+  style: "dial" | "bar" | "roll" | "pitch";
   angleUnit: "degrees" | "radians";
   angleRange: number | undefined;
   warningAngle: number | undefined;

@@ -16,6 +16,7 @@
 
 // Import only the TypeScript language: the bare "monaco-editor" entry registers ~80 languages and
 // the CSS/HTML/JSON language services with their workers.
+
 import "monaco-editor/languages/definitions/typescript/register.js";
 // @ts-expect-error ICodeEditorService does not have type information in the monaco-editor package
 import { ICodeEditorService } from "monaco-editor/editor/browser/services/codeEditorService";
@@ -30,7 +31,6 @@ import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
 import getPrettifiedCode from "@digitalis/suite-base/panels/UserScriptEditor/getPrettifiedCode";
 import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
 import { getUserScriptProjectConfig } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
-import inScreenshotTests from "@digitalis/suite-base/stories/inScreenshotTests";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
 import { basename } from "@digitalis/suite-base/util/path";
@@ -227,14 +227,6 @@ const Editor = ({
           }
         },
       });
-
-      // Disable validation in screenshots to avoid flaky tests
-      if (inScreenshotTests()) {
-        typescript.typescriptDefaults.setDiagnosticsOptions({
-          noSyntaxValidation: true,
-          noSemanticValidation: true,
-        });
-      }
 
       // Load declarations and additional utility files from project config
 

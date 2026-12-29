@@ -295,18 +295,20 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
     let anyFrameVisible = false;
     let order = 1;
+    // Looking up a label takes microseconds, and thousands of frames have a dozen each
+    const translate = _.memoize(t);
     for (const { label, value: frameId } of this.renderer.coordinateFrameList) {
       const frameKey = `frame:${frameId}`;
       const tfConfig = this.#getRenderableSettingsWithDefaults(configTransforms[frameKey] ?? {});
       anyFrameVisible ||= tfConfig.visible;
       const frame = this.renderer.transformTree.frame(frameId);
       const offset = this.#offsetFor(frameId);
-      const fields = this.#buildFrameFields(frame, offset);
+      const fields = this.#buildFrameFields(frame, offset, translate);
       tempTfPath[1] = frameKey;
       children[frameKey] = {
         label: offset ? `${label} (${t("threeDee:adjusted")})` : label,
         fields,
-        actions: this.#frameActions(frame, offset),
+        actions: this.#frameActions(frame, offset, translate),
         visible: tfConfig.visible,
         order: order++,
         defaultExpansionState: "collapsed",
@@ -384,7 +386,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
     // Compute the label offset based on the axis length and label size. We want the label
     // to float a little above the up axis arrow, proportional to the height of the label
-    const axisScale = this.renderer.config.scene.transforms?.axisScale ?? DEFAULT_AXIS_SCALE;
+    const axisScale = this.renderer.config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE;
     const axisLength = AXIS_LENGTH * axisScale;
     const fixedLabelSize = this.renderer.config.scene.transforms?.labelSize;
     const labelScale = this.renderer.config.scene.labelScaleFactor ?? DEFAULT_LABEL_SCALE_FACTOR;
@@ -624,7 +626,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       } else if (setting === "labelSize") {
         const labelSize = value as number | undefined;
         this.#setLabelSize(labelSize ?? 0);
-      } else if (setting === "axisScale") {
+      } else if (setting === "axisSize") {
         const axisScale = value as number | undefined;
         this.setAxisScale(axisScale ?? DEFAULT_AXIS_SCALE);
       } else if (setting === "lineWidth") {
@@ -719,7 +721,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
     // Three arrow axis
     const axis = new Axis(frameId, this.renderer);
-    const axisScale = config.scene.transforms?.axisScale ?? DEFAULT_AXIS_SCALE;
+    const axisScale = config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE;
     axis.scale.set(axisScale, axisScale, axisScale);
 
     // Create a scene graph object to hold the axis, a text label, and a line to
@@ -768,7 +770,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   /** Recorded transform (parent_T_child) at the current time, without any offset */
   #recorded(frame: CoordinateFrame | undefined): { position: Vec3; rotation: Quat } | undefined {
     const currentTime = this.renderer.currentTime;
-    if (!frame || !frame.findClosestTransforms(tempLower, tempUpper, currentTime, MAX_DURATION)) {
+    if (!(frame?.findClosestTransforms(tempLower, tempUpper, currentTime, MAX_DURATION) ?? false)) {
       return undefined;
     }
     // A preloaded history can hold transforms after currentTime too, so interpolate
@@ -783,6 +785,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   #buildFrameFields(
     frame: CoordinateFrame | undefined,
     offset: FrameOffset | undefined,
+    translate: typeof t,
   ): DocumentedFields {
     const parentFrameId = frame?.parent()?.id;
     const config = this.renderer.config;
@@ -798,6 +801,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
         { parentFrameId: undefined, age: undefined, historySize: 0, parentOptions },
         config,
         undefined,
+        translate,
       );
     }
 
@@ -840,12 +844,14 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       },
       config,
       step,
+      translate,
     );
   }
 
   #frameActions(
     frame: CoordinateFrame | undefined,
     offset: FrameOffset | undefined,
+    translate: typeof t,
   ): SettingsTreeNodeAction[] | undefined {
     if (frame?.parent() == undefined) {
       return undefined;
@@ -856,25 +862,25 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       actions.push({
         type: "action",
         id: "adjust-with-keyboard",
-        label: t("threeDee:adjustWithKeyboard"),
+        label: translate("threeDee:adjustWithKeyboard"),
       });
       if (offset) {
         actions.push({
           type: "action",
           id: "reset-adjustment",
-          label: t("threeDee:resetAdjustment"),
+          label: translate("threeDee:resetAdjustment"),
         });
       }
       actions.push({ type: "divider" });
     }
     actions.push(
-      { type: "action", id: "copy-urdf", label: t("threeDee:copyAsUrdf") },
+      { type: "action", id: "copy-urdf", label: translate("threeDee:copyAsUrdf") },
       {
         type: "action",
         id: "copy-static-transform-publisher",
-        label: t("threeDee:copyAsStaticTransformPublisher"),
+        label: translate("threeDee:copyAsStaticTransformPublisher"),
       },
-      { type: "action", id: "copy-yaml", label: t("threeDee:copyAsYaml") },
+      { type: "action", id: "copy-yaml", label: translate("threeDee:copyAsYaml") },
     );
     return actions;
   }

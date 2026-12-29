@@ -60,7 +60,7 @@ export function makeWorkspaceContextInitialState(): WorkspaceContextStore {
 
 function createWorkspaceContextStore(
   initialState?: Partial<WorkspaceContextStore>,
-  options?: { disablePersistenceForStorybook?: boolean },
+  options?: { disablePersistence?: boolean },
 ): StoreApi<WorkspaceContextStore> {
   const stateCreator = () => {
     const store: WorkspaceContextStore = {
@@ -69,7 +69,7 @@ function createWorkspaceContextStore(
     };
     return store;
   };
-  if (options?.disablePersistenceForStorybook === true) {
+  if (options?.disablePersistence === true) {
     return createStore<WorkspaceContextStore>()(stateCreator);
   }
   return createStore<WorkspaceContextStore>()(
@@ -93,14 +93,12 @@ function createWorkspaceContextStore(
 
 export default function WorkspaceContextProvider(props: {
   children?: ReactNode;
-  disablePersistenceForStorybook?: boolean;
+  disablePersistence?: boolean;
   initialState?: Partial<WorkspaceContextStore>;
 }): React.JSX.Element {
-  const { children, initialState, disablePersistenceForStorybook } = props;
+  const { children, initialState, disablePersistence } = props;
 
-  const [store] = useState(() =>
-    createWorkspaceContextStore(initialState, { disablePersistenceForStorybook }),
-  );
+  const [store] = useState(() => createWorkspaceContextStore(initialState, { disablePersistence }));
 
   return <WorkspaceContext.Provider value={store}>{children}</WorkspaceContext.Provider>;
 }

@@ -115,10 +115,10 @@ describe("ImageMode image overlays", () => {
   it("creates, stacks, restyles and removes overlay renderables", () => {
     const renderer = makeRenderer({
       imageTopic: "/image",
-      overlays: {
-        "/mask": { visible: true, opacity: 0.25, blendMode: "multiply" },
-        "/depth": { visible: true, colorMode: "colormap" },
-      },
+      overlayTopics: [
+        { id: "a", topic: "/mask", visible: true, opacity: 0.25, blendMode: "multiply" },
+        { id: "b", topic: "/depth", visible: true, colorMode: "colormap" },
+      ],
     });
     const imageMode = new TestImageMode(renderer);
     const sub = imageMode
@@ -303,7 +303,10 @@ describe("ImageMode overlay dropped as the image", () => {
       {
         synchronize,
         imageTopic: front,
-        overlays: { [front]: { visible: true }, [rear]: { visible: true } },
+        overlayTopics: [
+          { id: "a", topic: front, visible: true },
+          { id: "b", topic: rear, visible: true },
+        ],
       },
       [front, rear],
     );
@@ -433,6 +436,10 @@ describe("ImageMode image geometry", () => {
     imageMode.handleResize(100, 100, 1);
     imageMode.getActiveCamera().updateMatrixWorld();
     const pixel = { topic: "/image", width: 3840, height: 2160, x: 3740, y: 2000 };
+    expect(imageMode.pixelAt(imageMode.pixelOnCanvas(pixel)!)).toEqual(pixel);
+
+    // Selecting the image moves it to another layer
+    image.userData.mesh.layers.set(1);
     expect(imageMode.pixelAt(imageMode.pixelOnCanvas(pixel)!)).toEqual(pixel);
   });
 

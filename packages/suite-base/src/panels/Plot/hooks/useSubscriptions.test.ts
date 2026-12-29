@@ -174,7 +174,7 @@ describe("useSubscriptions", () => {
       // WHEN subscribing
       const { subscriberId } = setup({
         config: {
-          paths: [PlotBuilder.path({ value: "/pose.y", xValue: "/pose.x" })],
+          paths: [PlotBuilder.path({ value: "/pose.y", xValuePath: "/pose.x" })],
           xAxisPath: undefined,
           xAxisVal: "custom",
         },

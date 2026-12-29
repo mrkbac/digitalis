@@ -52,6 +52,7 @@ import {
 } from "@digitalis/suite-base/services/layoutHistoryStorage";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import { showToast } from "@digitalis/suite-base/ui/toast";
 
 // Each test starts without a saved layout history.
@@ -198,7 +199,7 @@ describe("CurrentLayoutProvider", () => {
       globalVariables: { var: "hello" },
       userNodes: { node1: { name: "node", sourceCode: "node()" } },
       playbackConfig: { speed: 0.1 },
-      version: 2,
+      version: 4,
     };
     const condvar = new Condvar();
     const layoutStorageGetCalledWait = condvar.wait();
@@ -385,6 +386,42 @@ describe("CurrentLayoutProvider", () => {
       result.current.actions.redoLayoutChange();
     });
     expect(config()).toEqual({ "ExamplePanel!1": { foo: "changed" } });
+  });
+
+  it("undoes to a step saved under former setting names", async () => {
+    const layoutData = (config: PanelConfig): LayoutData => ({
+      ...TEST_LAYOUT,
+      layout: { panels: ["Gauge!1"] },
+      configById: { "Gauge!1": config },
+    });
+    const layout = {
+      id: "example",
+      name: "Test layout",
+      baseline: { data: layoutData({ displayMode: "slider" }), updatedAt: "2026-01-01T00:00:00Z" },
+    };
+    mockLayoutManager.getLayouts.mockResolvedValue([layout]);
+    mockLayoutManager.getLayout.mockResolvedValue(layout);
+    mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: "example" });
+    vi.mocked(loadLayoutHistory).mockResolvedValueOnce({
+      entries: [
+        { data: layoutData({ displayMode: "roll" }), savedAt: 1, kind: "opened" },
+        { data: layoutData({ displayMode: "slider" }), savedAt: 2, kind: "opened" },
+      ],
+      index: 1,
+    });
+
+    const { result } = renderTest({ mockLayoutManager, mockUserProfile });
+    await act(async () => {
+      await result.current.childMounted;
+    });
+    const config = () => result.current.layoutState.selectedLayout?.data?.configById;
+    await waitFor(() => {
+      expect(config()).toEqual({ "Gauge!1": { style: "bar" } });
+    });
+    act(() => {
+      result.current.actions.undoLayoutChange();
+    });
+    expect(config()).toEqual({ "Gauge!1": { style: "roll" } });
   });
 
   it("takes a rename of the open layout without losing its undo history", async () => {
@@ -1559,7 +1596,7 @@ describe("CurrentLayoutProvider", () => {
 
       it("shows what another tab saved instead of storing the automatic panels over it", async () => {
         const { actions, layoutManager, selected, stored } = await start();
-        const saved = { ...TEST_LAYOUT, version: 2 };
+        const saved = { ...TEST_LAYOUT, version: 4 };
         await act(async () => {
           await layoutManager.updateLayout({
             id: "default" as LayoutID,
@@ -1580,7 +1617,7 @@ describe("CurrentLayoutProvider", () => {
 
       it("shows another tab's unsaved edits instead of storing a speed change over them", async () => {
         const { actions, layoutManager, selected, stored } = await start();
-        const edited = { ...TEST_LAYOUT, version: 2 };
+        const edited = { ...TEST_LAYOUT, version: 4 };
         await act(async () => {
           await layoutManager.updateLayout({
             id: "default" as LayoutID,
@@ -1632,6 +1669,32 @@ describe("CurrentLayoutProvider", () => {
           isAutomatic: true,
           data: { playbackConfig: { speed: 3 } },
         });
+      });
+
+      it("stays automatic when another tab is shown, but not when tabs change", async () => {
+        const { actions, selected, stored } = await start();
+        const tabs = [{ title: "A" }, { title: "B" }];
+        const save = (config: PanelConfig) => {
+          act(() => {
+            actions.savePanelConfigs({ configs: [{ id: "Tab!auto1", config }] });
+          });
+        };
+        act(() => {
+          actions.showAutomaticLayout({
+            ...AUTOMATIC,
+            layout: { panels: ["Tab!auto1"] },
+            configById: { "Tab!auto1": { activeTabIdx: 0, tabs } },
+          });
+        });
+        save({ activeTabIdx: 1 });
+        expect(selected()).toMatchObject({
+          isAutomatic: true,
+          data: { configById: { "Tab!auto1": { activeTabIdx: 1, tabs } } },
+        });
+        expect((await stored())?.working).toBeUndefined();
+
+        save({ activeTabIdx: 0, tabs: tabs.slice(0, 1) });
+        expect(selected()?.isAutomatic).toBe(false);
       });
 
       it("keeps an automatic layout out of the stored history until the first edit", async () => {

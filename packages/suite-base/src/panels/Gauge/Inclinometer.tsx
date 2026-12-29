@@ -4,9 +4,15 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
+
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  STEADY_DIGITS,
+  SteadyText,
+  steadyReading,
+} from "@digitalis/suite-base/panels/shared/steadyReading";
 import { useTheme } from "@digitalis/theme";
 
 import { toNumber, validAngles } from "./limits";
@@ -26,7 +32,7 @@ export function Inclinometer({
   const theme = useTheme();
   const { t } = useTranslation("gauge");
   const clipId = useId();
-  const { displayMode, angleUnit } = config;
+  const { style, angleUnit } = config;
   const angles = validAngles(config);
   const validRange = angles != undefined;
   // Invalid thresholds draw an empty 40° dial: no reading, no colored bands.
@@ -43,6 +49,7 @@ export function Inclinometer({
   const degrees = angleUnit === "radians" ? (numericValue * 180) / Math.PI : numericValue;
   const hasValue = Number.isFinite(degrees) && validRange;
   const angle = hasValue ? Math.max(-range, Math.min(range, degrees)) : 0;
+  const reading = steadyReading(degrees, { min: -range, max: range, decimals: 1, suffix: "°" });
   const color = !hasValue
     ? theme.palette.text.disabled
     : Math.abs(degrees) >= criticalAngle
@@ -50,7 +57,7 @@ export function Inclinometer({
       : Math.abs(degrees) >= warningAngle
         ? theme.palette.warning.main
         : theme.palette.success.main;
-  const label = t(displayMode === "pitch" ? "pitch" : "roll");
+  const label = t(style === "pitch" ? "pitch" : "roll");
   const ticks = Array.from({ length: 17 }, (_, index) => ((index - 8) * range) / 8);
   const muted = theme.palette.text.secondary;
 
@@ -91,7 +98,7 @@ export function Inclinometer({
       width="100%"
       height="100%"
       role="img"
-      aria-label={`${label}: ${hasValue ? `${degrees.toFixed(1)}°` : "—"}${validRange ? "" : ` ${t("invalidAngles")}`}`}
+      aria-label={`${label}: ${hasValue ? reading.text : "—"}${validRange ? "" : ` ${t("invalidAngles")}`}`}
       style={{ color: theme.palette.text.primary, fontFamily: theme.typography.fontFamily }}
     >
       <defs>
@@ -107,9 +114,9 @@ export function Inclinometer({
         fontSize="30"
         fontWeight="600"
         letterSpacing="-0.5"
-        style={{ fontVariantNumeric: "tabular-nums" }}
+        style={STEADY_DIGITS}
       >
-        {hasValue ? `${degrees.toFixed(1)}°` : "—"}
+        {hasValue ? <SteadyText as="tspan" reading={reading} /> : "—"}
       </text>
       <g opacity={hasValue ? 1 : 0.4}>
         <circle cx="160" cy="150" r="99" fill={theme.palette.action.hover} />
@@ -184,7 +191,7 @@ export function Inclinometer({
           strokeLinejoin="round"
           strokeLinecap="round"
         >
-          {displayMode === "roll" ? (
+          {style === "roll" ? (
             <>
               <path d="M 136 160 V 143 L 142 132 H 178 L 184 143 V 160 Z M 141 143 H 179 M 145 136 H 175 V 143 H 145 Z M 141 153 H 148 M 172 153 H 179" />
               <path d="M 137 160 V 168 H 146 V 160 M 174 160 V 168 H 183 V 160" />

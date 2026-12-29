@@ -9,6 +9,7 @@
 import { fromNanoSec } from "@foxglove/rostime";
 import { FrameTransform, FrameTransforms } from "@foxglove/schemas";
 import { BasicBuilder } from "@lichtblick/test-builders";
+import { produce } from "immer";
 import * as THREE from "three";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
@@ -226,7 +227,6 @@ const defaultRendererProps = {
   config: defaultRendererConfig,
   interfaceMode: "3d" as const,
   fetchAsset,
-  testOptions: {},
   customCameraModels: new Map(),
 };
 describe("3D Renderer", () => {
@@ -283,6 +283,67 @@ describe("3D Renderer", () => {
     vi.unstubAllGlobals();
   });
 
+  it("marks the colors it picks for a scan as its own choice, not as an edit", async () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    await renderer.ready;
+    const configChange = vi.fn();
+    renderer.on("configChange", configChange);
+    const header = { seq: 0, stamp: { sec: 0, nsec: 0 }, frame_id: "lidar" };
+    const cloud = {
+      header,
+      height: 1,
+      width: 1,
+      is_bigendian: false,
+      point_step: 16,
+      row_step: 16,
+      is_dense: true,
+      fields: ["x", "y", "z", "intensity"].map((name, i) => ({
+        name,
+        offset: i * 4,
+        datatype: 7,
+        count: 1,
+      })),
+      data: new Uint8Array(16),
+    };
+    const scan = {
+      header,
+      angle_min: 0,
+      angle_max: 1,
+      angle_increment: 1,
+      time_increment: 0,
+      scan_time: 0,
+      range_min: 0,
+      range_max: 10,
+      ranges: [1, 2],
+      intensities: [1, 2],
+    };
+    for (const [topic, schemaName, message] of [
+      ["/cloud", "sensor_msgs/PointCloud2", cloud],
+      ["/scan", "sensor_msgs/LaserScan", scan],
+    ] as const) {
+      renderer.config = produce(renderer.config, (draft) => {
+        draft.topics[topic] = { visible: true };
+      });
+      configChange.mockClear();
+      for (const extension of renderer.sceneExtensions.values()) {
+        for (const entry of extension.getSubscriptions()) {
+          if (entry.type === "schema" && entry.schemaNames.has(schemaName)) {
+            entry.subscription.handler({
+              topic,
+              schemaName,
+              message,
+              receiveTime: { sec: 0, nsec: 0 },
+              sizeInBytes: 0,
+            } as never);
+          }
+        }
+      }
+      expect(renderer.config.topics[topic]).toMatchObject({ colorField: "intensity" });
+      expect(configChange.mock.calls).toEqual([[renderer, { isAutomatic: true }]]);
+    }
+    renderer.dispose();
+  });
+
   describe("first view", () => {
     const show = (renderer: Renderer, name: string, size: number) => {
       const extension = new SceneExtension(name, renderer);
@@ -321,7 +382,7 @@ describe("3D Renderer", () => {
       renderer.animationFrame();
       const { cameraState, scene } = renderer.config;
       expect(cameraState.distance).toBeCloseTo((Math.sqrt(0.75) * 1.1) / Math.sin(Math.PI / 8));
-      expect(scene.transforms?.axisScale).toBeCloseTo(Math.sqrt(cameraState.distance / 20), 1);
+      expect(scene.transforms?.axisSize).toBeCloseTo(Math.sqrt(cameraState.distance / 20), 1);
       expect(configChange).toHaveBeenLastCalledWith(renderer, { isAutomatic: true });
 
       now += 5000;
@@ -376,12 +437,12 @@ describe("3D Renderer", () => {
     it("keeps an axis scale set before the first data", async () => {
       const renderer = await create();
       renderer.updateConfig((draft) => {
-        draft.scene.transforms = { axisScale: 2 };
+        draft.scene.transforms = { axisSize: 2 };
       });
       show(renderer, "arm", 1);
       renderer.animationFrame();
       expect(renderer.config.cameraState.distance).toBeLessThan(20);
-      expect(renderer.config.scene.transforms?.axisScale).toBe(2);
+      expect(renderer.config.scene.transforms?.axisSize).toBe(2);
       renderer.dispose();
     });
   });
@@ -820,6 +881,17 @@ describe("3D Renderer", () => {
       stopThreeAnimationLoop({} as Parameters<typeof stopThreeAnimationLoop>[0]);
     }).not.toThrow();
     warn.mockRestore();
+  });
+
+  it("leaves nothing of its panel on three's renderer, which outlives it", () => {
+    // Given
+    const [first, second] = [1, 2].map(() => ({ start: () => {}, stop: () => {} }));
+    // When
+    for (const animation of [first, second]) {
+      stopThreeAnimationLoop({ _animation: animation } as unknown as THREE_WEBGPU.WebGPURenderer);
+    }
+    // Then: the replacement is shared, so it can't reach the renderer that installed it
+    expect(first!.start).toBe(second!.start);
   });
 
   it("draws when the panel document is visible while the opener is hidden", async () => {
@@ -1548,11 +1620,8 @@ describe("3D Renderer", () => {
 
   it("does not queue animation frame when debugPicking is enabled", () => {
     // Given: A renderer with debugPicking enabled
-    const renderer = new Renderer({
-      ...defaultRendererProps,
-      canvas,
-      testOptions: { debugPicking: true },
-    });
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    renderer.debugPicking = true;
     const renderable = placeRenderable(renderer, "test-name");
     const selection = { renderable, instanceIndex: 0 };
     const animationFrameSpy = vi.spyOn(renderer, "animationFrame");
@@ -1598,6 +1667,30 @@ describe("3D Renderer", () => {
       renderer.addMessageEvent(message);
     }).not.toThrow();
 
+    renderer.dispose();
+  });
+
+  it("reports a message that can't be shown and still handles the other topics", () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    const errorAt = () => renderer.settings.errors.errors.errorAtPath(["topics", "/broken"]);
+    const broken = { ...createTFMessageEvent("a", "b", 1n, [1n], "/broken"), schemaName: "broken" };
+    const handler = vi.fn(() => {
+      throw new Error("no such layout");
+    });
+    renderer.schemaSubscriptions = new Map([
+      ["broken", [{ handler } as never]],
+      ...renderer.schemaSubscriptions,
+    ]);
+
+    renderer.addMessageEventBatch([broken, createTFMessageEvent("parent", "child", 1n, [1n])]);
+    renderer.animationFrame();
+    expect(errorAt()).toContain("no such layout");
+    expect(renderer.transformTree.hasFrame("child")).toBe(true);
+
+    handler.mockReturnValue(undefined as never);
+    renderer.addMessageEvent(broken);
+    renderer.animationFrame();
+    expect(errorAt()).toBeUndefined();
     renderer.dispose();
   });
 
