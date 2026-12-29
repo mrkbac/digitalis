@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as _ from "lodash-es";
-import { createContext, useCallback, useContext } from "react";
+import { createContext, useCallback, useContext, useEffect, useId } from "react";
 import { create } from "zustand";
 
 import {
@@ -37,25 +37,54 @@ export const ListedTopicName = createContext((topic: string) => topic);
 
 const selectSetSubscriptions = (ctx: MessagePipelineContext) => ctx.setSubscriptions;
 
-/**
- * The message pipeline's `setSubscriptions`, which also notes the topics for the panel it is called
- * in, if any, so that the topic list can name the panels that read a topic. A peek isn't noted: it
- * comes from the list itself.
- */
-export function useSetSubscriptions(): MessagePipelineContext["setSubscriptions"] {
-  const setSubscriptions = useMessagePipeline(selectSetSubscriptions);
+/** Notes what a subscriber reads for the panel it is called in, if any. */
+function useNoteTopics(): (subscriberId: string, topics: readonly string[]) => void {
   const panelId = useContext(PanelContext)?.id.replace(COPY_ID_SUFFIX, "");
+  // Not a peek: it comes from the topic list itself
   const isPeek = useContext(OneOffPanelContext)?.isPeek === true;
   const toListedName = useContext(ListedTopicName);
   return useCallback(
-    (subscriberId, payloads) => {
-      setSubscriptions(subscriberId, payloads);
+    (subscriberId, topics) => {
       if (panelId != undefined && !isPeek) {
-        const topics = _.uniq(payloads.map(({ topic }) => toListedName(topic))).sort();
-        setReader(subscriberId, topics.length > 0 ? { panelId, topics } : undefined);
+        const names = _.uniq(topics.map((topic) => toListedName(topic))).sort();
+        setReader(subscriberId, names.length > 0 ? { panelId, topics: names } : undefined);
       }
     },
-    [isPeek, panelId, setSubscriptions, toListedName],
+    [isPeek, panelId, toListedName],
+  );
+}
+
+/**
+ * The message pipeline's `setSubscriptions`, which also notes the topics for the panel it is called
+ * in, if any, so that the topic list can name the panels that read a topic.
+ */
+export function useSetSubscriptions(): MessagePipelineContext["setSubscriptions"] {
+  const setSubscriptions = useMessagePipeline(selectSetSubscriptions);
+  const noteTopics = useNoteTopics();
+  return useCallback(
+    (subscriberId, payloads) => {
+      setSubscriptions(subscriberId, payloads);
+      noteTopics(
+        subscriberId,
+        payloads.map(({ topic }) => topic),
+      );
+    },
+    [noteTopics, setSubscriptions],
+  );
+}
+
+/** Notes the topics of a panel that ends its subscription once it has read a recording's range. */
+export function useNoteRangeTopics(topics: readonly string[]): void {
+  const subscriberId = useId();
+  const noteTopics = useNoteTopics();
+  useEffect(() => {
+    noteTopics(subscriberId, topics);
+  }, [noteTopics, subscriberId, topics]);
+  useEffect(
+    () => () => {
+      noteTopics(subscriberId, []);
+    },
+    [noteTopics, subscriberId],
   );
 }
 

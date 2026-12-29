@@ -11,6 +11,7 @@ import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import {
   ListedTopicName,
   panelIdsByTopic,
+  useNoteRangeTopics,
   usePanelTopicsStore,
   useSetSubscriptions,
 } from "./panelTopics";
@@ -32,6 +33,27 @@ const readTopics = () => {
   const topics = panelIdsByTopic(usePanelTopicsStore.getState().readers);
   return Object.fromEntries([...topics].map(([topic, ids]) => [topic, [...ids]]));
 };
+
+describe("useNoteRangeTopics", () => {
+  it("notes the topics until the panel is gone, without subscribing", () => {
+    // Given
+    setSubscriptions.mockClear();
+    const { rerender, unmount } = renderHook(
+      ({ topics }) => {
+        useNoteRangeTopics(topics);
+      },
+      { wrapper: inPanel("Log!a"), initialProps: { topics: ["/rosout"] } },
+    );
+    expect(readTopics()).toEqual({ "/rosout": ["Log!a"] });
+
+    // When / Then
+    rerender({ topics: ["/log"] });
+    expect(readTopics()).toEqual({ "/log": ["Log!a"] });
+    unmount();
+    expect(readTopics()).toEqual({});
+    expect(setSubscriptions).not.toHaveBeenCalled();
+  });
+});
 
 describe("useSetSubscriptions", () => {
   it("notes the topics that each panel reads, until it stops", () => {

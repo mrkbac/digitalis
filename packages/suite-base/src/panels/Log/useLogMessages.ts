@@ -17,6 +17,7 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { LiveHistoryRead } from "@digitalis/suite-base/components/PanelExtensionAdapter/LiveHistoryRead";
+import { useNoteRangeTopics } from "@digitalis/suite-base/components/panelTopics";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { clearLogStrings, normalizeLogEvent } from "./conversion";
@@ -262,6 +263,7 @@ export function useLogMessages(topics: readonly string[]): {
   const playerId = useMessagePipeline(selectPlayerId);
   const ready = useMessagePipeline(selectReady);
   const subscribeMessageRange = useSubscribeMessageRange();
+  useNoteRangeTopics(topics);
 
   const [range, setRange] = useState<RangeState>(EMPTY_RANGE);
   const [loadingTopics, setLoadingTopics] = useState<ReadonlySet<string>>(new Set());
