@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { closeCompletion, completionStatus } from "@codemirror/autocomplete";
 import { type EditorState, StateEffect, StateField } from "@codemirror/state";
 import {
   type Command,
@@ -147,7 +148,10 @@ const signatureField = StateField.define<ShownSignature | undefined>({
     ),
 });
 
-async function updateSignature(view: EditorView): Promise<void> {
+async function updateSignature(
+  view: EditorView,
+  { isRequested }: { isRequested: boolean },
+): Promise<void> {
   const { state } = view;
   const { head } = state.selection.main;
   const help = await ask(state, async (language, path) => await language.signatureHelp(path, head));
@@ -155,7 +159,8 @@ async function updateSignature(view: EditorView): Promise<void> {
     return;
   }
   const shown = view.state.field(signatureField);
-  if (help || shown) {
+  // Closed while waiting for the answer
+  if (shown != undefined || (help != undefined && isRequested)) {
     view.dispatch({
       effects: setSignature.of(
         help && {
@@ -182,12 +187,12 @@ const signatureOnTyping = EditorView.updateListener.of((update) => {
     update.state.field(signatureField) ||
     (isTyped && /[(,<]/.test(update.state.sliceDoc(Math.max(0, head - 2), head)))
   ) {
-    void updateSignature(update.view);
+    void updateSignature(update.view, { isRequested: isTyped });
   }
 });
 
 export const showSignature: Command = (view) => {
-  void updateSignature(view);
+  void updateSignature(view, { isRequested: true });
   return true;
 };
 
@@ -198,6 +203,18 @@ export const closeSignature: Command = (view) => {
   view.dispatch({ effects: setSignature.of(undefined) });
   return true;
 };
+
+export function hasPopup(state: EditorState): boolean {
+  return (
+    completionStatus(state) === "active" ||
+    state.field(signatureField) != undefined ||
+    state.field(hoverAtCursor) != undefined
+  );
+}
+
+/** Closes the completions and hints together. */
+export const closePopups: Command = (view) =>
+  [closeCompletion, closeSignature, closeHover].map((close) => close(view)).includes(true);
 
 const moveSignature =
   (step: 1 | -1): Command =>

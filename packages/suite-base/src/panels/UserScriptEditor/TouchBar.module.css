@@ -26,16 +26,36 @@
   }
 }
 
-.row {
-  display: flex;
+.rows {
+  display: grid;
+  grid-template:
+    "tools fixed" auto
+    "symbols symbols" auto / minmax(0, 1fr) auto;
+
+  /* A phone on its side has room for one row only, but a wide one */
+  @media (max-height: 450px) {
+    grid-template: "tools symbols fixed" auto / auto minmax(0, 1fr) auto;
+  }
 }
 
-.keys {
+.tools,
+.symbols {
   display: flex;
-  flex: 1;
-  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.tools {
+  grid-area: tools;
+}
+
+.symbols {
+  grid-area: symbols;
+}
+
+.fixed {
+  display: flex;
+  grid-area: fixed;
 }
 
 .key {
@@ -44,6 +64,11 @@
   height: 44px;
   color: var(--text-secondary);
   font-size: var(--font-title);
+  -webkit-touch-callout: none;
+
+  &[aria-disabled="true"] {
+    opacity: var(--action-disabled-opacity);
+  }
 
   &:active {
     background-color: var(--action-selected);

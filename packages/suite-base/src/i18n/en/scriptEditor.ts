@@ -2,6 +2,7 @@
 
 export const scriptEditor = {
   cannotRename: "This name can't be renamed here",
+  closePopups: "Close hints and lists",
   closeSearch: "Close",
   commandsPlaceholder: "Run an editor command",
   definitionsPlaceholder: "Go to one of the definitions",

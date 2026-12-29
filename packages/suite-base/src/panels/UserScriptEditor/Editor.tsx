@@ -21,6 +21,7 @@ import { type EditorHost, type Pick, scriptFile } from "./codemirror/host";
 import { searchPanelHost } from "./codemirror/searchPanel";
 import { scriptEditorSetup } from "./codemirror/setup";
 import { scriptEditorTheme } from "./codemirror/theme";
+import { closePopups } from "./codemirror/typeInfo";
 import { GENERATED_TYPES_PATH } from "./generatedTypesPath";
 import { acquireScriptLanguage } from "./scriptLanguage/acquireScriptLanguage";
 import type { ScriptLanguage } from "./scriptLanguage/types";
@@ -213,6 +214,23 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
       <div
         ref={codeRef}
         className={classes.code}
+        onMouseDown={(event) => {
+          // A tap on a hint must not take the focus, or the keyboard would close
+          if (isTouch && (event.target as Element).closest(".cm-tooltip")) {
+            event.preventDefault();
+          }
+        }}
+        onClick={(event) => {
+          // A tap closes hints, on them or elsewhere in the code, but not one on their buttons
+          if (
+            isTouch &&
+            editor &&
+            (event.target as Element).closest(".cm-tooltip, .cm-content") &&
+            !(event.target as Element).closest("li, button, a")
+          ) {
+            closePopups(editor.view);
+          }
+        }}
         onContextMenu={(event) => {
           // A long press selects text, with the phone's own menu
           if (!isTouch && editor?.view.contentDOM.contains(event.target as Node) === true) {
@@ -244,7 +262,16 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
         <>
           {searchElement &&
             createPortal(<SearchPanel view={editor.view} state={state} />, searchElement)}
-          {isTouch && <TouchBar view={editor.view} state={state} />}
+          {isTouch && (
+            <TouchBar
+              view={editor.view}
+              state={state}
+              isPicking={pick != undefined}
+              onClosePick={() => {
+                setPick(undefined);
+              }}
+            />
+          )}
           <EditorMenu
             view={editor.view}
             position={menuPosition}

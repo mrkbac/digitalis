@@ -39,6 +39,13 @@ test("edits a user script on a phone", { tag: "@smoke" }, async ({ page }) => {
   await expect(lines.nth(1)).toHaveText("log(point.y)");
   await expect(page.locator(".cm-content")).toBeFocused();
 
+  // And a list closes without closing the keyboard
+  await page.getByRole("button", { name: "Command palette" }).tap();
+  await expect(page.getByRole("combobox")).toBeFocused();
+  await page.getByRole("button", { name: "Close hints and lists" }).tap();
+  await expect(page.getByRole("combobox")).toBeHidden();
+  await expect(page.locator(".cm-content")).toBeFocused();
+
   // And saving tidies it
   await page.getByRole("button", { name: "Save script" }).tap();
   await expect(lines.nth(1)).toHaveText("log(point.y);");
