@@ -30,6 +30,7 @@ import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButto
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
+  type LayoutID,
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
@@ -108,14 +109,18 @@ const EMPTY_USER_NODES: UserScripts = Object.freeze({});
 const selectUserScripts = (state: LayoutState) =>
   state.selectedLayout?.data?.userNodes ?? EMPTY_USER_NODES;
 
+/** None while a layout loads, which has the data of the one before it. */
+const selectLayoutId = ({ selectedLayout }: LayoutState) =>
+  selectedLayout?.loading === true ? undefined : selectedLayout?.id;
+
 const selectState = (store: UserScriptStore) => store.state;
 const selectActions = (store: UserScriptStore) => store.actions;
 
 /** The tabs below the code, without what they show. */
 const BOTTOM_BAR_HEIGHT = 38;
 
-function UserScriptEditor(props: Props) {
-  const { config, saveConfig } = props;
+function LayoutScriptEditor(props: Props & { layoutId: LayoutID | undefined }) {
+  const { config, saveConfig, layoutId } = props;
   const theme = useTheme();
   const { autoFormatOnSave = false } = config;
   const updatePanelSettingsTree = usePanelSettingsTreeUpdate();
@@ -124,7 +129,7 @@ function UserScriptEditor(props: Props) {
   const { scriptStates: userScriptStates, rosLib, typesLib } = useUserScriptState(selectState);
   const { clearUserScriptLogs } = useUserScriptState(selectActions);
 
-  const { setUserScripts } = useCurrentLayoutActions();
+  const { setUserScripts, getCurrentLayoutState } = useCurrentLayoutActions();
 
   // A new panel has none selected, and another panel may have deleted the selected one
   const selectedNodeId =
@@ -166,11 +171,18 @@ function UserScriptEditor(props: Props) {
   }, [actionHandler, config, updatePanelSettingsTree]);
 
   const saveEdits = () => {
+    if (selectLayoutId(getCurrentLayoutState()) !== layoutId) {
+      return; // Another layout was opened, and a copy has scripts with the same ids
+    }
     if (!isSaved && editedScript?.id != undefined) {
       setUserScripts({ [editedScript.id]: { ...storedScript, sourceCode: editedScript.code } });
     }
   };
 
+  // Read here, as the effects of other panels can already change the layout again
+  const isExternalEditRef = useLatest(
+    getCurrentLayoutState().selectedLayout?.externalEdit === true,
+  );
   const leaveScriptRef = useLatest(() => {
     if (editedScript?.id !== selectedNodeId) {
       saveEdits();
@@ -184,14 +196,21 @@ function UserScriptEditor(props: Props) {
         id: selectedNodeId,
         filePath: selectedScript.name,
         code: selectedScript.sourceCode,
+        savedCode: selectedScript.sourceCode,
         readOnly: false,
       };
-      // A script that is saved while a library is open over it leaves the library open
-      setScriptBackStack((stack) =>
-        stack[0]?.id === selectedNodeId ? [script, ...stack.slice(1)] : [script],
-      );
+      // Another panel can save the same script. That neither drops the edits made here nor closes a
+      // library that is open over the script. Undoing or reverting the layout does drop them.
+      const isExternalEdit = isExternalEditRef.current;
+      setScriptBackStack(([old, ...libraries]) => {
+        if (!old || old.id !== selectedNodeId) {
+          return [script];
+        }
+        const isEdited = !isExternalEdit && old.code !== old.savedCode;
+        return [isEdited ? { ...script, code: old.code } : script, ...libraries];
+      });
     }
-  }, [leaveScriptRef, selectedNodeId, selectedScript]);
+  }, [isExternalEditRef, leaveScriptRef, selectedNodeId, selectedScript]);
 
   const saveCode = (sourceCode: string) => {
     if (selectedNodeId != undefined && selectedScript) {
@@ -386,6 +405,12 @@ function UserScriptEditor(props: Props) {
       </Stack>
     </Stack>
   );
+}
+
+/** Opening another layout can leave the panel mounted, but the edits belong to the old one. */
+function UserScriptEditor(props: Props) {
+  const layoutId = useCurrentLayoutSelector(selectLayoutId);
+  return <LayoutScriptEditor key={layoutId} {...props} layoutId={layoutId} />;
 }
 
 export default Panel(

@@ -79,14 +79,9 @@ export default function MockCurrentLayoutProvider({
   }, []);
 
   const setCurrentLayout = useCallback(
-    (newLayout: SelectedLayout | undefined) => {
+    (newLayout: SelectedLayout | LayoutState["selectedLayout"]) => {
       setLayoutState({
-        selectedLayout: {
-          data: newLayout?.data,
-          id: "mock-id" as LayoutID,
-          edited: newLayout?.edited,
-          name: newLayout?.name,
-        },
+        selectedLayout: { data: undefined, id: "mock-id" as LayoutID, ...newLayout },
       });
     },
     [setLayoutState],
@@ -113,6 +108,7 @@ export default function MockCurrentLayoutProvider({
           ...selectedLayout,
           id: selectedLayout?.id ?? ("mock-id" as LayoutID),
           data: data ? panelsReducer(data, action) : undefined,
+          externalEdit: false,
           // Until the first edit, like the real provider
           isAutomatic:
             selectedLayout?.isAutomatic === true &&
