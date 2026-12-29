@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { rspack } from "@rspack/core";
-import { cp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { promisify } from "node:util";
+import { brotliCompress, constants } from "node:zlib";
+
+import { COMPRESSED } from "./server.js";
 
 const root = path.join(import.meta.dirname, "..");
 const app = path.join(import.meta.dirname, "app");
@@ -37,6 +41,19 @@ await writeFile(
     "<head>",
     `<head>${ADDED.map((file) => `<script src="${file}"></script>`).join("")}`,
   ),
+);
+
+// Less than half the size once installed, and server.js sends the files as they are
+const compress = promisify(brotliCompress);
+await Promise.all(
+  (await readdir(app, { recursive: true }))
+    .filter((name) => COMPRESSED.has(path.extname(name)))
+    .map(async (name) => {
+      const file = path.join(app, name);
+      const params = { [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS };
+      await writeFile(`${file}.br`, await compress(await readFile(file), { params }));
+      await rm(file);
+    }),
 );
 
 // The part that reads recordings, from the app's own MCAP code

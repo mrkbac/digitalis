@@ -3,6 +3,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { brotliCompressSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Server } from "./server";
@@ -15,7 +16,8 @@ describe("Server", () => {
   beforeEach(async () => {
     folder = await fs.mkdtemp(path.join(os.tmpdir(), "digitalis-vscode-"));
     await fs.mkdir(path.join(folder, "app"));
-    await fs.writeFile(path.join(folder, "app", "index.html"), "<p>app</p>");
+    await fs.writeFile(path.join(folder, "app", "index.html.br"), brotliCompressSync("<p>app</p>"));
+    await fs.writeFile(path.join(folder, "app", "icon.png"), "icon");
     await fs.writeFile(path.join(folder, "example.mcap"), "0123456789");
     server = new Server(path.join(folder, "app"));
     base = `http://127.0.0.1:${await server.listen(0)}`;
@@ -102,9 +104,19 @@ describe("Server", () => {
   });
 
   it("serves the app and nothing outside its folder", async () => {
-    expect(await (await fetch(base)).text()).toBe("<p>app</p>");
+    const response = await fetch(base, { headers: { "accept-encoding": "gzip, br" } });
+    expect(response.headers.get("content-encoding")).toBe("br");
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await response.text()).toBe("<p>app</p>");
+    expect(await (await fetch(`${base}/icon.png`)).text()).toBe("icon");
     expect((await fetch(`${base}/..%2fexample.mcap`)).status).toBe(404);
     expect((await fetch(`${base}/missing.js`)).status).toBe(404);
+  });
+
+  it("unpacks the app for a client that doesn't know Brotli", async () => {
+    const response = await fetch(base, { headers: { "accept-encoding": "gzip" } });
+    expect(response.headers.get("content-encoding")).toBeNull();
+    expect(await response.text()).toBe("<p>app</p>");
   });
 
   it("takes a free port when the wanted one is in use", async () => {
