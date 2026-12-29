@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, Page, test } from "@playwright/test";
 
 import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
 
@@ -44,6 +44,15 @@ async function createRecording(topics = TOPICS): Promise<Buffer> {
   }
   await writer.end();
   return Buffer.from(buffer.get());
+}
+
+/** Not by a wider window: the sidebar's width follows that only until it is drawn again. */
+async function widenSidebar(page: Page) {
+  const { x, width, y, height } = (await page.getByTestId("sidebar-left").boundingBox())!;
+  await page.mouse.move(x + width + 1, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(640, y + height / 2, { steps: 5 });
+  await page.mouse.up();
 }
 
 const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];
@@ -182,7 +191,7 @@ test("a wide sidebar keeps the first topic in view", { tag: "@smoke" }, async ({
   await expect.poll(first).toBe("1100");
 
   // When the rows get lower, Then the same topic is at the top
-  await page.setViewportSize({ width: 2400, height: 800 });
+  await widenSidebar(page);
   await expect.poll(async () => (await rows.first().boundingBox())?.height).toBe(24);
   await expect.poll(first).toBe("1100");
 });
@@ -203,7 +212,7 @@ test("topics take one line each in a wide sidebar", { tag: "@smoke" }, async ({ 
     await rows.evaluateAll((elements) => elements.map((row) => row.getBoundingClientRect().height));
   await expect.poll(heights).toEqual([36, 36, 36]);
 
-  // When the sidebar gets wide, as it is a share of the window, Then the rows get lower
-  await page.setViewportSize({ width: 2400, height: 800 });
+  // When the sidebar gets wide, Then the rows get lower
+  await widenSidebar(page);
   await expect.poll(heights).toEqual([24, 24, 24]);
 });
