@@ -19,7 +19,6 @@ import { SESSION_STORAGE_LAYOUT_LINK } from "@digitalis/suite-base/constants/bro
 import {
   CurrentLayoutActions,
   useCurrentLayoutActions,
-  useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useEvents } from "@digitalis/suite-base/context/EventsContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
@@ -951,7 +950,6 @@ describe("Workspace - fetchLayoutFromUrl", () => {
   afterEach(() => {
     useAppLaunch.setState({ url: undefined, canSelect: undefined });
     vi.mocked(isPageReload).mockReturnValue(false);
-    vi.mocked(useCurrentLayoutSelector).mockReturnValue(undefined);
     sessionStorage.clear();
   });
 
@@ -1043,6 +1041,12 @@ describe("Workspace - fetchLayoutFromUrl", () => {
         // Anyone can make a link: its user scripts need approval.
         { untrusted: true, from: "link" },
       );
+    });
+    await waitFor(() => {
+      expect(JSON.parse(sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK) ?? "null")).toEqual({
+        url: "https://example.com/my-layout.json",
+        id: "new-layout-id",
+      });
     });
   });
 
@@ -1161,30 +1165,24 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     view.unmount();
   });
 
-  it("does not remember a layout for a link that is still downloading", async () => {
-    // Given a link opened anew, with the app starting on another layout
-    sessionStorage.setItem(
-      SESSION_STORAGE_LAYOUT_LINK,
-      JSON.stringify({ url: "https://example.com/my-layout.json", id: "link-id" })!,
-    );
-    vi.mocked(useCurrentLayoutSelector).mockReturnValue("other-id");
+  it("keeps a sample from replacing the layout of a link", () => {
+    // Given
+    const selectSource = vi.fn().mockResolvedValue(true);
+    (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource });
     global.fetch = vi.fn().mockReturnValue(new Promise(() => {}));
     (parseAppURLState as Mock).mockReturnValue({
+      ds: "sample-demo",
       layoutUrl: "https://example.com/my-layout.json",
     });
 
     // When
-    const view = render(
-      <Workspace
-        deepLinks={["https://app.example.com/?layoutUrl=https://example.com/my-layout.json"]}
-      />,
-    );
-    await act(async () => {});
+    render(<Workspace deepLinks={["https://app.example.com/?ds=sample-demo"]} />);
 
     // Then
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect(sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK)).toBeNull();
-    view.unmount();
+    expect(selectSource).toHaveBeenCalledWith(
+      "sample-demo",
+      expect.objectContaining({ keepLayout: true }),
+    );
   });
 
   it("keeps the address's link when a launch inside the app brings another layout", async () => {
@@ -1207,25 +1205,6 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     // Then
     expect(mockParseAndInstallLayout).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK)).toBe(link);
-    view.unmount();
-  });
-
-  it("remembers the layout a tab with a layout link switched to", () => {
-    // Given
-    sessionStorage.setItem(
-      SESSION_STORAGE_LAYOUT_LINK,
-      JSON.stringify({ url: "https://example.com/my-layout.json", id: "link-id" })!,
-    );
-    vi.mocked(useCurrentLayoutSelector).mockReturnValue("other-id");
-
-    // When
-    const view = render(<Workspace />);
-
-    // Then
-    expect(JSON.parse(sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK)!)).toEqual({
-      url: "https://example.com/my-layout.json",
-      id: "other-id",
-    });
     view.unmount();
   });
 
