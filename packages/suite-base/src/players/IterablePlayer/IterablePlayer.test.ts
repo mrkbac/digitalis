@@ -1941,7 +1941,7 @@ describe("IterablePlayer", () => {
     await player.isClosed;
   });
 
-  describe("changing the topics while paused", () => {
+  describe("loading only missing topics while paused", () => {
     const playhead = { sec: 0, nsec: 5e8 };
 
     /** A player paused at `playhead` that shows "/a"; later reads take `readMs` */
@@ -1991,7 +1991,7 @@ describe("IterablePlayer", () => {
     it("reads only an added topic and leaves what is shown", async () => {
       const { player, reads, frames, shown } = await setup();
 
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
       await vi.waitFor(() => {
         expect(shown()).toEqual(["/b"]);
       });
@@ -2006,11 +2006,11 @@ describe("IterablePlayer", () => {
     it("reads nothing for a removed topic", async () => {
       const { player, reads, frames, shown } = await setup();
 
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
       await vi.waitFor(() => {
         expect(shown()).toEqual(["/b"]);
       });
-      player.setSubscriptions([{ topic: "/a" }], 3);
+      player.setSubscriptions([{ topic: "/a" }], 3, { load: "missing" });
       await vi.waitFor(() => {
         expect(frames.at(-1)?.subscriptionGeneration).toBe(3);
       });
@@ -2025,9 +2025,11 @@ describe("IterablePlayer", () => {
     it("still loads a topic when another one follows before it is read", async () => {
       const { player, reads, frames, shown } = await setup(20);
 
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
       await delay(0);
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3, {
+        load: "missing",
+      });
       await vi.waitFor(() => {
         expect(shown()).toEqual(["/b", "/c"]);
       });
@@ -2041,7 +2043,7 @@ describe("IterablePlayer", () => {
     it("loads every topic for a seek that comes while an added one loads", async () => {
       const { player, frames, reads, shown } = await setup(20);
 
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
       await delay(0);
       player.seekPlayback({ sec: 0, nsec: 7e8 });
       await vi.waitFor(() => {
@@ -2057,9 +2059,11 @@ describe("IterablePlayer", () => {
     it("loads every topic when its messages move while an added one loads", async () => {
       const { player, frames, shown, update } = await setup(20);
 
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
       await delay(0);
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3, {
+        load: "missing",
+      });
       update();
       await vi.waitFor(() => {
         expect(shown().toSorted()).toEqual(["/a", "/b", "/c"]);
@@ -2075,12 +2079,14 @@ describe("IterablePlayer", () => {
 
       // Playback shows only messages of /b from here on, and it has none
       player.startPlayback();
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
       player.pausePlayback();
       await vi.waitFor(() => {
         expect(frames.at(-1)?.isPlaying).toBe(false);
       });
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3, {
+        load: "missing",
+      });
       await vi.waitFor(() => {
         expect(shown().toSorted()).toEqual(["/a", "/b", "/c"]);
       });
@@ -2093,7 +2099,7 @@ describe("IterablePlayer", () => {
     it("loads every topic again when asked to", async () => {
       const { player, reads, frames, shown } = await setup();
 
-      player.setSubscriptions([{ topic: "/a" }], 2, { reload: true });
+      player.setSubscriptions([{ topic: "/a" }], 2, { load: "all" });
       await vi.waitFor(() => {
         expect(shown()).toEqual(["/a"]);
       });
@@ -2106,21 +2112,21 @@ describe("IterablePlayer", () => {
 
     it("loads a topic again that was removed during a seek while playing", async () => {
       const { player, reads, frames, shown } = await setup(20);
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
       await vi.waitFor(() => {
         expect(shown()).toEqual(["/b"]);
       });
       player.startPlayback();
       player.seekPlayback({ sec: 0, nsec: 7e8 });
       await delay(0);
-      player.setSubscriptions([{ topic: "/a" }], 3);
+      player.setSubscriptions([{ topic: "/a" }], 3, { load: "missing" });
       player.pausePlayback();
       await vi.waitFor(() => {
         expect(frames.at(-1)).toMatchObject({ isPlaying: false, lastSeekTime: 1000 });
       });
       reads.length = 0;
 
-      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 4);
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 4, { load: "missing" });
       await vi.waitFor(() => {
         expect(reads.flatMap(({ topics }) => topics)).toContain("/b");
       });
@@ -2131,7 +2137,9 @@ describe("IterablePlayer", () => {
     it("loads every topic when a shown one needs other fields", async () => {
       const { player, frames, shown } = await setup();
 
-      player.setSubscriptions([{ topic: "/a", fields: ["x"] }, { topic: "/b" }], 2);
+      player.setSubscriptions([{ topic: "/a", fields: ["x"] }, { topic: "/b" }], 2, {
+        load: "missing",
+      });
       await vi.waitFor(() => {
         expect(shown()).toEqual(["/a", "/b"]);
       });

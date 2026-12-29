@@ -332,7 +332,7 @@ export default function MockMessagePipelineProvider(
         subscriptionsById: new Map(),
         subscriptionGeneration: 0,
         topicsWithoutKeyframe: new Set(),
-        hasChangedSubscriber: false,
+        quietSubscriberCount: 0,
         subscriptionsByGeneration: new Map(),
         subscriberIdsByTopic: new Map(),
         lastMessageEventByTopic: new Map(),

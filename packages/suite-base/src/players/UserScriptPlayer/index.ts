@@ -53,6 +53,7 @@ import {
   PlayerStateActiveData,
   Progress,
   PublishPayload,
+  SetSubscriptionsOptions,
   SubscribePayload,
   Topic,
   InspectionIteratorOptions,
@@ -1374,7 +1375,7 @@ export default class UserScriptPlayer implements Player {
   public setSubscriptions(
     subscriptions: SubscribePayload[],
     generation?: number,
-    options?: { reload?: boolean },
+    options?: SetSubscriptionsOptions,
   ): void {
     this.#subscriptions = subscriptions;
     this.#subscriptionGeneration = generation;
@@ -1414,7 +1415,7 @@ export default class UserScriptPlayer implements Player {
     subscriptions: SubscribePayload[],
     state: ProtectedState,
     generation = this.#subscriptionGeneration,
-    { reload = false }: { reload?: boolean } = {},
+    options?: SetSubscriptionsOptions,
   ): Immutable<SubscribePayload[]> {
     this.#scriptSubscriptions = getPreloadTypes(subscriptions);
     // A script or converter that nobody read before, or with other inputs, needs the messages of all
@@ -1429,7 +1430,11 @@ export default class UserScriptPlayer implements Player {
       ([output, inputs]) => !_.isEqual(inputs, previousInputs.get(output)),
     );
     const remapped = remapVirtualSubscriptions(subscriptions, state.inputsByOutputTopic);
-    this.#player.setSubscriptions(remapped, generation, { reload: reload || needsInputs });
+    this.#player.setSubscriptions(
+      remapped,
+      generation,
+      options?.load === "missing" && needsInputs ? { load: "all" } : options,
+    );
     return remapped;
   }
 

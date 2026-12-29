@@ -44,6 +44,7 @@ import {
   RecordingFileInfo,
   CompareSide,
   MessageEvent,
+  SetSubscriptionsOptions,
   SubscribePayload,
   Topic,
   TopicSelection,
@@ -242,7 +243,7 @@ export class IterablePlayer implements Player {
   /** When the running seek started to load its messages (performance.now()); unset once loaded */
   #seekLoadStart?: number;
   /**
-   * Topics whose last messages at the playhead were emitted. A subscription change while paused
+   * Topics whose last messages at the playhead were emitted. Subscribing with `load: "missing"`
    * loads only the others, which is no seek for panels: they keep what they show. Empty: the
    * current moment has to load as a whole. Reset it with a new Set, so that a running load notices.
    */
@@ -574,7 +575,7 @@ export class IterablePlayer implements Player {
   public setSubscriptions(
     newSubscriptions: SubscribePayload[],
     generation?: number,
-    { reload = false }: { reload?: boolean } = {},
+    { load }: SetSubscriptionsOptions = {},
   ): void {
     log.debug("set subscriptions", newSubscriptions);
     this.#subscriptions = applySamplingGuardToSubscriptions(newSubscriptions);
@@ -604,7 +605,7 @@ export class IterablePlayer implements Player {
 
     // If there are no changes to topics there's no reason to perform a "seek" to trigger loading
     if (
-      (!reload || this.#isPlaying) &&
+      (load !== "all" || this.#isPlaying) &&
       sameTopicSelection(allTopics, this.#allTopics) &&
       sameTopicSelection(preloadTopics, this.#preloadTopics)
     ) {
@@ -612,11 +613,11 @@ export class IterablePlayer implements Player {
       return;
     }
 
-    if (reload || (this.#state !== "idle" && this.#state !== "seek-backfill")) {
-      // E.g. a tick that ends after a pause still moves the playhead
-      this.#shownTopics = new Set();
-    } else {
+    if (load === "missing" && (this.#state === "idle" || this.#state === "seek-backfill")) {
       this.#updateShownTopics(allTopics);
+    } else {
+      // Also in other states: e.g. a tick that ends after a pause still moves the playhead
+      this.#shownTopics = new Set();
     }
     this.#allTopics = allTopics;
     this.#generationOf.set(allTopics, generation);

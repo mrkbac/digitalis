@@ -19,6 +19,7 @@ import {
   Player,
   PlayerState,
   PublishPayload,
+  SetSubscriptionsOptions,
   SubscribePayload,
   InspectionIteratorOptions,
 } from "@digitalis/suite-base/players/types";
@@ -148,14 +149,18 @@ export class TopicAliasingPlayer implements Player {
   public setSubscriptions(
     subscriptions: SubscribePayload[],
     generation?: number,
-    options?: { reload?: boolean },
+    options?: SetSubscriptionsOptions,
   ): void {
     this.#subscriptions = subscriptions;
     this.#subscriptionGeneration = generation;
     this.#aliasedSubscriptions =
       this.#stateProcessor?.aliasSubscriptions(subscriptions) ?? subscriptions;
-    const reload = this.#updateShownAliases() || options?.reload === true;
-    this.#player.setSubscriptions(this.#aliasedSubscriptions, generation, { reload });
+    const needsAliases = this.#updateShownAliases();
+    this.#player.setSubscriptions(
+      this.#aliasedSubscriptions,
+      generation,
+      options?.load === "missing" && needsAliases ? { load: "all" } : options,
+    );
   }
 
   /**
@@ -376,10 +381,10 @@ export class TopicAliasingPlayer implements Player {
   #resetSubscriptions() {
     const aliasedSubscriptions =
       this.#stateProcessor?.aliasSubscriptions(this.#subscriptions) ?? this.#subscriptions;
-    const reload = this.#updateShownAliases();
-    if (reload || !_.isEqual(this.#aliasedSubscriptions, aliasedSubscriptions)) {
+    this.#updateShownAliases();
+    if (!_.isEqual(this.#aliasedSubscriptions, aliasedSubscriptions)) {
       this.#aliasedSubscriptions = aliasedSubscriptions;
-      this.#player.setSubscriptions(aliasedSubscriptions, this.#subscriptionGeneration, { reload });
+      this.#player.setSubscriptions(aliasedSubscriptions, this.#subscriptionGeneration);
     }
   }
 }

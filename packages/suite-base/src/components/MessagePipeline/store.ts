@@ -92,14 +92,11 @@ export type MessagePipelineInternalState = {
   lastMessageEventByTopic: Map<string, CachedMessageEvent>;
   /**
    * Since the player got the last subscriptions, video topics whose cached frame a panel got: it
-   * shows nothing without the frames since the keyframe, which the player sends only on a reload.
+   * shows nothing without the frames since the keyframe. Only filled for quiet subscriptions.
    */
   topicsWithoutKeyframe: ReadonlySet<string>;
-  /**
-   * Since then, a panel changed its topics while paused. It may start over with them, so it needs
-   * the messages of those it kept, too. A new panel only needs what the player has not sent yet.
-   */
-  hasChangedSubscriber: boolean;
+  /** While above 0, subscription changes leave the other panels alone (see useQuietSubscriptions) */
+  quietSubscriberCount: number;
   /** Function to call when react render has completed with the latest state */
   renderDone?: () => void;
 
@@ -137,7 +134,7 @@ export function createMessagePipelineStore({
     subscriptionsById: new Map(),
     subscriptionGeneration: 0,
     topicsWithoutKeyframe: new Set(),
-    hasChangedSubscriber: false,
+    quietSubscriberCount: 0,
     subscriptionsByGeneration: new Map(),
     subscriberIdsByTopic: new Map(),
     lastMessageEventByTopic: new Map(),
@@ -154,7 +151,7 @@ export function createMessagePipelineStore({
         allPublishers: [],
         subscriptionsById: new Map(),
         topicsWithoutKeyframe: new Set(),
-        hasChangedSubscriber: false,
+        quietSubscriberCount: 0,
         subscriptionsByGeneration: new Map(),
         subscriberIdsByTopic: new Map(),
         lastMessageEventByTopic: new Map(),
@@ -416,9 +413,10 @@ function updateSubscriberAction(
     }
   }
 
-  const withoutKeyframe = canSeekBackfill
-    ? messagesForSubscriber.filter((message) => !isPreviewFrame(message))
-    : [];
+  const withoutKeyframe =
+    canSeekBackfill && prevState.quietSubscriberCount > 0
+      ? messagesForSubscriber.filter((message) => !isPreviewFrame(message))
+      : [];
 
   let newMessagesBySubscriberId;
 
@@ -441,16 +439,9 @@ function updateSubscriberAction(
       newMessagesBySubscriberId ?? prevState.public.messageEventsBySubscriberId,
   };
 
-  const isChanged =
-    prevSubsForId != undefined &&
-    action.payloads.length > 0 &&
-    prevState.public.playerState.activeData?.isPlaying === false &&
-    !_.isEqual(prevTopics, new Set(action.payloads.map(({ topic }) => topic)));
-
   return {
     ...prevState,
     lastMessageEventByTopic,
-    hasChangedSubscriber: prevState.hasChangedSubscriber || isChanged,
     topicsWithoutKeyframe:
       withoutKeyframe.length > 0
         ? new Set([
