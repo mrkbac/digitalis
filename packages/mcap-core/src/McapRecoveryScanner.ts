@@ -604,8 +604,70 @@ export class McapRecoveryScanner {
     });
   }
 
+  /**
+   * The bytes that finish `base` as a regular indexed file when they replace everything from
+   * `offset` on. Every complete record stays where it is. A last chunk that was cut off from its
+   * message indexes gets new ones; throws if an earlier chunk lacks some, since nothing can be
+   * inserted there.
+   */
+  public async toFileEnd(base: McapTypes.IReadable): Promise<Uint8Array> {
+    let rebuilt = new Uint8Array();
+    const chunkIndexes: McapTypes.ChunkIndex[] = [];
+    for (const [i, chunk] of this.#chunkIndexes.entries()) {
+      const indexAt = chunk.chunkStartOffset + chunk.chunkLength;
+      const stored = await this.#storedMessageIndexes(base, indexAt);
+      if ([...chunk.messageIndexOffsets.keys()].every((id) => stored.offsets.has(id))) {
+        chunkIndexes.push({
+          ...chunk,
+          messageIndexOffsets: stored.offsets,
+          messageIndexLength: stored.length,
+        });
+        continue;
+      }
+      if (i < this.#chunkIndexes.length - 1) {
+        throw new Error(`Chunk at offset ${chunk.chunkStartOffset} has no message indexes`);
+      }
+      const { messageIndexes: view } = await this.#rebuildChunk(base, chunk);
+      rebuilt = new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice();
+      const virtualAt = LIVE_INDEX_AT + BigInt(i) * INDEX_STRIDE;
+      chunkIndexes.push({
+        ...chunk,
+        messageIndexOffsets: new Map(
+          [...chunk.messageIndexOffsets].map(([id, at]) => [id, at - virtualAt + this.offset]),
+        ),
+      });
+    }
+    const summary = this.#buildSummary(this.offset + BigInt(rebuilt.byteLength), chunkIndexes);
+    const end = new Uint8Array(rebuilt.byteLength + summary.byteLength);
+    end.set(rebuilt);
+    end.set(summary, rebuilt.byteLength);
+    return end;
+  }
+
+  /** Where the message index records right behind a chunk are, by channel */
+  async #storedMessageIndexes(
+    base: McapTypes.IReadable,
+    start: bigint,
+  ): Promise<{ offsets: Map<number, bigint>; length: bigint }> {
+    const offsets = new Map<number, bigint>();
+    let at = start;
+    while (at + MESSAGE_INDEX_BASE_BYTES <= this.offset) {
+      const head = await base.read(at, MESSAGE_INDEX_BASE_BYTES);
+      if (head[0] !== Opcode.MESSAGE_INDEX) {
+        break;
+      }
+      const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+      offsets.set(view.getUint16(9, true), at);
+      at += RECORD_PREFIX_LENGTH + view.getBigUint64(1, true);
+    }
+    return { offsets, length: at - start };
+  }
+
   /** DataEnd, summary, footer and magic, to be placed at `at` */
-  #buildSummary(at: bigint): Uint8Array {
+  #buildSummary(
+    at: bigint,
+    chunkIndexes: readonly McapTypes.ChunkIndex[] = this.#chunkIndexes,
+  ): Uint8Array {
     const builder = new McapRecordBuilder();
     builder.writeDataEnd({ dataSectionCrc: 0 });
     const summaryStart = at + BigInt(builder.length);
@@ -615,7 +677,7 @@ export class McapRecoveryScanner {
     for (const channel of this.#channels.values()) {
       builder.writeChannel(channel);
     }
-    for (const chunkIndex of this.#chunkIndexes) {
+    for (const chunkIndex of chunkIndexes) {
       builder.writeChunkIndex(chunkIndex);
     }
     for (const attachmentIndex of this.#attachmentIndexes) {

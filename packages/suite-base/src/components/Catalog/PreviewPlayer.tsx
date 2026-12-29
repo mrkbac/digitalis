@@ -20,7 +20,7 @@ import { PauseIcon, PlayIcon } from "@digitalis/theme/src/icons";
 
 import classes from "./PreviewPlayer.module.css";
 import type { PreviewFrame } from "./preview";
-import { isCompressedImageSchema } from "./thumbnail";
+import { isPreviewSchema } from "./thumbnail";
 import { CatalogRecording, PREVIEW_FPS } from "./types";
 
 type Props = {
@@ -35,7 +35,7 @@ export function PreviewPlayer({ recording, loadPreview }: Props): React.JSX.Elem
   const imageTopics = useMemo(
     () =>
       (recording.topics ?? [])
-        .filter((topic) => isCompressedImageSchema(topic.schema))
+        .filter((topic) => isPreviewSchema(topic.schema))
         .map((topic) => topic.name)
         .sort(),
     [recording.topics],

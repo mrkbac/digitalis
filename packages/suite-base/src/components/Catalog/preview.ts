@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { BlobReadable, ChunkCache, openCachedMcapReader } from "@digitalis/mcap-core";
 import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
+import { openRecording } from "./openRecording";
 import { SampledFrame, sampleRecording } from "./sampleRecording";
 import { renderThumbnail } from "./thumbnail";
 
@@ -44,11 +44,10 @@ export async function renderPreviews(
 
 /** Preview of one image topic, for topics the index skipped. */
 export async function previewMcap(file: Blob, topic: string): Promise<PreviewFrame[]> {
-  const reader = await openCachedMcapReader({
-    readable: new BlobReadable(file),
-    decompressHandlers: await loadDecompressHandlers(),
-    chunkCache: new ChunkCache(),
-  });
+  const reader = await openRecording(file, await loadDecompressHandlers());
+  if (!reader) {
+    return [];
+  }
   const { frames } = await sampleRecording(reader, { imageTopics: [topic] });
   const origin = reader.statistics?.messageStartTime;
   return (await renderPreviews(frames, origin))[topic] ?? [];

@@ -5,6 +5,7 @@ import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { finishedLiveRecordingFile } from "@digitalis/suite-base/players/liveHistory/finishLiveRecording";
 import {
   chooseRecordingFolder,
   listLiveRecordings,
@@ -40,7 +41,7 @@ const pathOf = (rec: LiveRecording) => `${rec.location}/${rec.name}`;
 
 const fileOfRecording = (rec: LiveRecording): FolderFile => ({
   path: pathOf(rec),
-  getFile: rec.file,
+  getFile: async () => await finishedLiveRecordingFile(rec),
 });
 
 /** The machine is the title; the file name stays below it as the path. */
