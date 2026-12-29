@@ -8,6 +8,7 @@ import "@testing-library/jest-dom/vitest";
 
 import {
   type LayoutState,
+  type SelectedLayout,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
@@ -71,9 +72,18 @@ const selectScripts = (state: LayoutState) => state.selectedLayout?.data?.userNo
 async function setup(scripts: UserScripts, config: { selectedNodeId?: string } = {}) {
   let saved!: UserScripts;
   let setScripts!: (scripts: Partial<UserScripts>) => void;
+  let openLayout!: (scripts: UserScripts) => void;
   function Panel() {
-    const { setUserScripts } = useCurrentLayoutActions();
+    const actions = useCurrentLayoutActions();
+    const { setUserScripts, getCurrentLayoutState } = actions;
+    const { setCurrentLayout } = actions as unknown as {
+      setCurrentLayout: (layout: SelectedLayout) => void;
+    };
     setScripts = setUserScripts;
+    openLayout = (userNodes) => {
+      const { data } = getCurrentLayoutState().selectedLayout!;
+      setCurrentLayout({ data: { ...data!, userNodes } });
+    };
     saved = useCurrentLayoutSelector(selectScripts) ?? {};
     const [isReady, setIsReady] = useState(false);
     useLayoutEffect(() => {
@@ -92,6 +102,12 @@ async function setup(scripts: UserScripts, config: { selectedNodeId?: string } =
   });
   return {
     saved: () => saved,
+    /** Opens a copy of the layout, which keeps the ids of the panel and the scripts. */
+    openCopy: (userNodes: UserScripts) => {
+      act(() => {
+        openLayout(userNodes);
+      });
+    },
     setScripts: (changed: Partial<UserScripts>) => {
       act(() => {
         setScripts(changed);
@@ -292,6 +308,33 @@ describe("UserScriptEditor", () => {
 
     setScripts({ one: { name: "robot", sourceCode: "saved elsewhere" } });
     expect(code()).toHaveValue("saved elsewhere");
+  });
+
+  it("keeps the edits out of a copy of the layout", async () => {
+    const { saved, openCopy } = await setup(SCRIPTS);
+    edit("faster");
+    const copy = { ...SCRIPTS, one: { name: "speed", sourceCode: "copy" } };
+
+    openCopy(copy);
+    expect(code()).toHaveValue("copy");
+    fireEvent.click(scriptButton());
+    await pick("battery");
+
+    expect(saved()).toEqual(copy);
+  });
+
+  it("keeps the edits below a helper file when another panel saves the script", async () => {
+    const { setScripts } = await setup(SCRIPTS);
+    edit("faster");
+    fireEvent.click(scriptButton());
+    await pick("Helper files");
+    await pick("readers.ts");
+
+    setScripts({ one: { name: "speed", sourceCode: "saved elsewhere" } });
+    expect(scriptButton()).toHaveTextContent("readers.ts");
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+
+    expect(code()).toHaveValue("faster");
   });
 
   it("asks before it deletes a script, then opens another one", async () => {
