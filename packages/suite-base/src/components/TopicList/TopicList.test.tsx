@@ -26,6 +26,7 @@ vi.mock("@digitalis/suite-base/hooks/useElementSize", () => ({
   useElementSize: () => ({ ref: vi.fn(), width: 320 }),
 }));
 vi.mock("./useTopicListSearch");
+vi.mock("./usePanelNamesByTopic", () => ({ usePanelNamesByTopic: () => new Map() }));
 vi.mock("./useOpenMessagePathsInPanel", () => ({
   useOpenMessagePathsInPanel: () => vi.fn(),
   usePrefetchOpenInSchemas: () => vi.fn(),

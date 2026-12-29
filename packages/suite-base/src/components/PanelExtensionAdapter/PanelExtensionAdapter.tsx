@@ -50,6 +50,7 @@ import {
   EditorSettingsTree,
   EditorSettingsTreeAction,
 } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import { useSetSubscriptions } from "@digitalis/suite-base/components/panelTopics";
 import { useAlertsActions } from "@digitalis/suite-base/context/AlertsContext";
 import { useAppConfiguration } from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
@@ -206,15 +207,9 @@ function PanelExtensionAdapter(
   const messagePipelineContext =
     useMessagePipeline(visible ? selectContext : selectNothing) ?? getMessagePipelineContext();
 
-  const {
-    playerState,
-    pauseFrame,
-    setSubscriptions,
-    seekPlayback,
-    getMetadata,
-    sortedTopics,
-    sortedServices,
-  } = messagePipelineContext;
+  const { playerState, pauseFrame, seekPlayback, getMetadata, sortedTopics, sortedServices } =
+    messagePipelineContext;
+  const setSubscriptions = useSetSubscriptions();
 
   const { capabilities, profile: dataSourceProfile, presence: playerPresence } = playerState;
 
@@ -1249,10 +1244,11 @@ function PanelExtensionAdapter(
       abandonRenderRef.current = undefined;
       panelElement.remove();
       advertisements.clear();
-      getMessagePipelineContext().setSubscriptions(panelId, []);
+      setSubscriptions(panelId, []);
       getMessagePipelineContext().setPublishers(panelId, []);
     };
   }, [
+    setSubscriptions,
     initPanel,
     layoutPanelId,
     panelId,

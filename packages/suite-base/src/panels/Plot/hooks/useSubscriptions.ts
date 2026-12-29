@@ -1,15 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 
 import { filterMap, pushAll } from "@digitalis/den/collection";
 import { parseMessagePath } from "@digitalis/message-path";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import {
-  MessagePipelineContext,
-  useMessagePipeline,
-} from "@digitalis/suite-base/components/MessagePipeline";
+import { useSetSubscriptions } from "@digitalis/suite-base/components/panelTopics";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   PlotConfig,
@@ -24,13 +21,7 @@ const useSubscriptions = (config: PlotConfig, subscriberId: string): void => {
   const { paths, xAxisVal } = config;
   const { globalVariables } = useGlobalVariables();
 
-  const setSubscriptions = useMessagePipeline(
-    useCallback(
-      ({ setSubscriptions: pipelineSetSubscriptions }: MessagePipelineContext) =>
-        pipelineSetSubscriptions,
-      [],
-    ),
-  );
+  const setSubscriptions = useSetSubscriptions();
 
   // We could subscribe in the chart renderer, but doing it with react effects is easier for
   // managing the lifecycle of the subscriptions. The renderer will correlate input message data to

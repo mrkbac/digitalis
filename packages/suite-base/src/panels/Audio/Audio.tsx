@@ -11,7 +11,6 @@ import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   MessagePipelineContext,
-  useMessagePipeline,
   useMessagePipelineGetter,
   useMessagePipelineSubscribe,
 } from "@digitalis/suite-base/components/MessagePipeline";
@@ -20,6 +19,7 @@ import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { useSetSubscriptions } from "@digitalis/suite-base/components/panelTopics";
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import {
   useDefaultPanelTitle,
@@ -37,8 +37,6 @@ import { AUDIO_BUTTONS } from "./buttons";
 import { AUDIO_SCHEMAS, extractAudioChunk, FORMAT_LABELS } from "./decode";
 import { buildSettingsTree, settingsUpdate } from "./settings";
 import { AudioConfig } from "./types";
-
-const selectSetSubscriptions = (ctx: MessagePipelineContext) => ctx.setSubscriptions;
 
 type Props = {
   config: AudioConfig;
@@ -120,7 +118,7 @@ export function Audio({ config, saveConfig }: Props): React.JSX.Element {
 
   // Subscribe
   const [subscriberId] = useState(() => randomUUID());
-  const setSubscriptions = useMessagePipeline(selectSetSubscriptions);
+  const setSubscriptions = useSetSubscriptions();
   useEffect(() => {
     setSubscriptions(subscriberId, topic ? [{ topic, preloadType: "partial" }] : []);
   }, [setSubscriptions, subscriberId, topic]);
