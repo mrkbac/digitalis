@@ -478,6 +478,25 @@ describe("RosDb3IterableSource", () => {
       expect(times).toEqual([10, 30, 35, 40]);
     });
 
+    it("ends playback and backfill on the same one of several messages at the same time", async () => {
+      const row = (id: number, sec: number, data: string) =>
+        `INSERT INTO messages VALUES (${id}, 1, ${ns(sec)}, x'${data}');`;
+      const source = new RosDb3IterableSource([
+        await makePart(topicRow(1, "/a") + row(1, 10, "01") + row(2, 20, "02")),
+        await makePart(topicRow(1, "/a") + row(1, 20, "03")),
+      ]);
+      sources.push(source);
+      await source.initialize();
+      const topics = new Map([["/a", { topic: "/a" }]]);
+      const played = [];
+      for await (const result of source.messageIterator({ topics })) {
+        played.push(result.type === "message-event" ? result.msgEvent.message[0] : undefined);
+      }
+      expect(played).toEqual([1, 2, 3]);
+      const last = await source.getBackfillMessages({ topics, time: { sec: 20, nsec: 0 } });
+      expect(last.map(({ message }) => message[0])).toEqual([3]);
+    });
+
     it("lists topics that start in a later file and ignores an empty file's times", async () => {
       const source = new RosDb3IterableSource([
         await makePart(topicRow(1, "/a") + messageRow(1, 1, 10)),
