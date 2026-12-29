@@ -11,6 +11,7 @@ import { PanelConfig } from "@digitalis/suite-base/types/panels";
 /**
  * A panel opened from the app bar for a quick look or action, without adding it to the layout.
  * Its config lives here for the session (keyed by panel type), never in the layout or its history.
+ * A second panel of a type can be shown elsewhere under a key such as `Plot!peek`.
  */
 type OneOffPanels = {
   open?: { type: string; anchorEl?: HTMLElement };

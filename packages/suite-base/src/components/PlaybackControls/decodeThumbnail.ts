@@ -25,17 +25,15 @@ import {
 } from "./scrubPreview";
 
 /**
- * Decode an image message into a thumbnail. Load it with import(): the 3D
+ * Decode an image message into a thumbnail. Imported with import() by useScrubPreview: the 3D
  * image decoders pull in three (~270 KB), which must stay out of the startup bundle.
  */
 export async function decodeThumbnail(
   { schemaName, message }: Immutable<MessageEvent>,
   workerRef: { current: WorkerImageDecoder | undefined },
-  /** In CSS pixels */
-  width = THUMBNAIL_WIDTH,
 ): Promise<ImageBitmap | undefined> {
   const getWorker = () => (workerRef.current ??= new WorkerImageDecoder());
-  const resizeWidth = Math.round(width * window.devicePixelRatio);
+  const resizeWidth = Math.round(THUMBNAIL_WIDTH * window.devicePixelRatio);
   if (COMPRESSED_IMAGE_SCHEMAS.has(schemaName)) {
     const image = normalizeCompressedImage(
       message as PartialMessage<{ format: string; data: Uint8Array }>,

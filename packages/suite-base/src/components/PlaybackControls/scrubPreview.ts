@@ -5,10 +5,8 @@ import { compare, subtract, Time, toSec } from "@foxglove/rostime";
 
 import { isVideoKeyframe } from "@digitalis/den/video";
 import { Immutable, MessageEvent } from "@digitalis/suite";
-import type { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
 import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 import { normalizeCompressedVideo } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
-import { readVideoGopForSeekTarget } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";
 import { BlockCache } from "@digitalis/suite-base/players/types";
 
 import * as foxglove from "../../panels/ThreeDeeRender/foxglove";
@@ -73,28 +71,6 @@ export function isPreviewFrame({ schemaName, message }: Immutable<MessageEvent>)
   }
   const { format, data } = normalizeCompressedVideo(message as PartialMessage<never>);
   return isVideoKeyframe(format, data);
-}
-
-async function* emptyIterator(): AsyncIterableIterator<never> {}
-
-/** The message itself, or for a video frame between keyframes the keyframe before it, if any. */
-export async function readPreviewFrame(
-  message: Immutable<MessageEvent>,
-  getBatchIterator: MessagePipelineContext["getBatchIterator"],
-  signal: AbortSignal,
-): Promise<Immutable<MessageEvent> | undefined> {
-  if (isPreviewFrame(message)) {
-    return message;
-  }
-  const gop = await readVideoGopForSeekTarget(
-    message,
-    {
-      messageIterator: ({ start, end }) =>
-        getBatchIterator(message.topic, { start, end }) ?? emptyIterator(),
-    },
-    () => signal,
-  );
-  return gop[0];
 }
 
 export function timeBucket(stamp: Time, start: Time, end: Time, count = BUCKET_COUNT): number {

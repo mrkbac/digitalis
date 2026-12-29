@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { RefObject, Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import {
+  RefObject,
+  Suspense,
+  SyntheticEvent,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 // Not part of startup: it decodes and draws messages
 const TopicPeekCard = lazy(async () => ({
@@ -21,11 +30,8 @@ function topicRowAt(target: EventTarget | null): Omit<Peek, "isTouch"> | undefin
   return row && topicName != undefined ? { row, topicName } : undefined;
 }
 
-const isInCard = (target: EventTarget | null) =>
-  (target as Element | null)?.closest('[data-testid="topic-peek"]') != undefined;
-
 /**
- * Shows a topic's current message while the pointer rests on its row, or after a tap on it. Listens
+ * Shows a topic in its panel while the pointer rests on its row, or after a tap on it. Listens
  * on the list instead of in each row, so that the rows don't render when it comes and goes.
  */
 export function TopicPeek({
@@ -38,6 +44,8 @@ export function TopicPeek({
 }): React.JSX.Element | undefined {
   const [peek, setPeek] = useState<Peek>();
   const shownRef = useRef<Peek>(undefined);
+  // React passes on events of the panel's own menus and dialogs too, before the document gets them
+  const cardEventRef = useRef<Event>(undefined);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -98,8 +106,7 @@ export function TopicPeek({
     container.ownerDocument.addEventListener(
       "pointerover",
       (event) => {
-        // A panel's own menus are not in the card
-        if (isInCard(event.target)) {
+        if (event === cardEventRef.current) {
           clearTimeout(timer);
           hasEntered = true;
         } else if (hasEntered && !container.contains(event.target as Node)) {
@@ -118,16 +125,21 @@ export function TopicPeek({
       "pointerdown",
       (event) => {
         isTouch = event.pointerType === "touch";
+      },
+      { signal, capture: true },
+    );
+    container.ownerDocument.addEventListener(
+      "pointerdown",
+      (event) => {
         // Taps on the row and on the card end it with their click: without the card, the click would
         // go to the row below it
         const isOutside =
-          topicRowAt(event.target)?.row !== shownRef.current?.row &&
-          (event.target as Element).closest('[data-testid="topic-peek"]') == undefined;
+          topicRowAt(event.target)?.row !== shownRef.current?.row && event !== cardEventRef.current;
         if (isTouch && shownRef.current && isOutside) {
           hide();
         }
       },
-      { signal, capture: true },
+      { signal },
     );
     container.addEventListener(
       "click",
@@ -155,6 +167,9 @@ export function TopicPeek({
     shownRef.current = undefined;
     setPeek(undefined);
   }, []);
+  const onPointerEvent = useCallback((event: SyntheticEvent) => {
+    cardEventRef.current = event.nativeEvent;
+  }, []);
 
   return peek ? (
     <Suspense fallback={undefined}>
@@ -164,6 +179,7 @@ export function TopicPeek({
         anchorEl={peek.row}
         isTouch={peek.isTouch}
         onClose={close}
+        onPointerEvent={onPointerEvent}
       />
     </Suspense>
   ) : undefined;

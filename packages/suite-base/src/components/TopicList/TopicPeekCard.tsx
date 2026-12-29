@@ -1,24 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import * as _ from "lodash-es";
+import { SyntheticEvent, useEffect, useState } from "react";
 
-import { useGuaranteedContext } from "@digitalis/hooks";
-import EmptyState from "@digitalis/suite-base/components/EmptyState";
-import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { OneOffPanel } from "@digitalis/suite-base/components/OneOffPanel/OneOffPanel";
 import {
-  OneOffPanelContext,
-  oneOffLayout,
   oneOffPanelId,
   useOneOffPanels,
 } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
-import { lazyPanel } from "@digitalis/suite-base/components/PanelLayout";
-import { PanelWindowWorkspace } from "@digitalis/suite-base/components/PanelWindowWorkspace";
-import CurrentLayoutContext from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
-import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
 import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
-import { CircularProgress, Paper, Popper } from "@digitalis/suite-base/ui";
+import { Paper, Popper } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import classes from "./TopicPeekCard.module.css";
@@ -29,6 +22,10 @@ import {
 } from "./useOpenMessagePathsInPanel";
 
 const WIDTH = 480;
+/** Names the topic in the card. In the layout, the panel keeps its usual title. */
+const CARD_CONFIG_KEYS = [PANEL_TITLE_CONFIG_KEY];
+/** Not the config of the app bar's quick panel of that type */
+const configKeyOf = (type: string) => `${type}!peek`;
 
 /** A topic beside its row, in the panel that a double-click opens it in. */
 export function TopicPeekCard({
@@ -36,11 +33,14 @@ export function TopicPeekCard({
   anchorEl,
   isTouch,
   onClose,
+  onPointerEvent,
 }: {
   topicName: string;
   anchorEl: HTMLElement;
   isTouch: boolean;
   onClose: () => void;
+  /** Of the card, and of the menus and dialogs its panel opens elsewhere in the document */
+  onPointerEvent: (event: SyntheticEvent) => void;
 }): React.JSX.Element | undefined {
   const panelCatalog = usePanelCatalog();
   const schemaName = useMessagePipeline(
@@ -50,6 +50,7 @@ export function TopicPeekCard({
 
   useEffect(() => {
     let isClosed = false;
+    let configKey: string | undefined;
     const panels = panelCatalog.getPanels();
     const path = {
       path: topicName,
@@ -68,14 +69,19 @@ export function TopicPeekCard({
         type === "RawMessages"
           ? { topicPath: topicName, expansion: "all" }
           : { [PANEL_TITLE_CONFIG_KEY]: topicName, ...next?.openIn?.config?.([topicName]) };
-      useOneOffPanels.setState(({ configs }) => ({ configs: { ...configs, [type]: config } }));
+      const key = (configKey = configKeyOf(type));
+      useOneOffPanels.setState(({ configs }) => ({ configs: { ...configs, [key]: config } }));
       if (type !== "RawMessages" && !next?.openIn?.config) {
-        queuePanelDrop(oneOffPanelId(type), [path]);
+        queuePanelDrop(oneOffPanelId(key), [path]);
       }
       setInfo(next);
     });
     return () => {
       isClosed = true;
+      const key = configKey;
+      if (key != undefined) {
+        useOneOffPanels.setState(({ configs }) => ({ configs: _.omit(configs, key) }));
+      }
     };
   }, [panelCatalog, schemaName, topicName]);
 
@@ -86,53 +92,23 @@ export function TopicPeekCard({
       onClose={onClose}
       placement={isTouch ? "bottom-start" : "right-start"}
     >
-      <Paper elevation={8} className={classes.card} data-testid="topic-peek">
-        {info && <PeekedPanel info={info} onClose={onClose} />}
+      <Paper
+        elevation={8}
+        className={classes.card}
+        data-testid="topic-peek"
+        onPointerOver={onPointerEvent}
+        onPointerDown={onPointerEvent}
+      >
+        {info && (
+          <OneOffPanel
+            info={info}
+            configKey={configKeyOf(info.type)}
+            width={WIDTH}
+            unpinnedConfigKeys={CARD_CONFIG_KEYS}
+            onClose={onClose}
+          />
+        )}
       </Paper>
     </Popper>
-  );
-}
-
-function PeekedPanel({
-  info,
-  onClose,
-}: {
-  info: PanelInfo;
-  onClose: () => void;
-}): React.JSX.Element {
-  const { type } = info;
-  const layout = useGuaranteedContext(CurrentLayoutContext);
-  const overlay = useMemo(() => oneOffLayout(layout, type, onClose), [layout, onClose, type]);
-  const addPanel = useAddPanel();
-  const actions = useMemo(
-    () => ({
-      pin: () => {
-        addPanel({ type, config: useOneOffPanels.getState().configs[type] });
-        onClose();
-      },
-      close: onClose,
-    }),
-    [addPanel, onClose, type],
-  );
-  const PanelComponent = lazyPanel(info.module);
-  const panelId = oneOffPanelId(type);
-  return (
-    <OneOffPanelContext.Provider value={actions}>
-      <CurrentLayoutContext.Provider value={overlay}>
-        <PanelWindowWorkspace width={WIDTH} rootId={panelId}>
-          <ErrorBoundary>
-            <Suspense
-              fallback={
-                <EmptyState>
-                  <CircularProgress size={28} />
-                </EmptyState>
-              }
-            >
-              <PanelComponent childId={panelId} />
-            </Suspense>
-          </ErrorBoundary>
-        </PanelWindowWorkspace>
-      </CurrentLayoutContext.Provider>
-    </OneOffPanelContext.Provider>
   );
 }
