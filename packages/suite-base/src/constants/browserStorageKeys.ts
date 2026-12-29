@@ -22,5 +22,5 @@ export const SESSION_STORAGE_LICHTBLICK_WORKSPACE = "fox.workspace";
 export const SESSION_STORAGE_LAST_FILE_SOURCE = "lichtblick.lastFileSource";
 /** Per tab: the sidebar a narrow window shows as a page ("left", "right" or "") */
 export const SESSION_STORAGE_NARROW_SIDEBAR = "digitalis.narrowSidebar";
-/** The layout link this tab installed last, and the layout the tab shows: a reload keeps it. */
+/** Per tab: the installed layout link of the address and the layout shown; a reload keeps it. */
 export const SESSION_STORAGE_LAYOUT_LINK = "digitalis.layoutLink";

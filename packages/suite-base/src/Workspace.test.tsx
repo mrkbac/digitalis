@@ -948,6 +948,13 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     setupWorkspaceMocks();
   });
 
+  afterEach(() => {
+    useAppLaunch.setState({ url: undefined, canSelect: undefined });
+    vi.mocked(isPageReload).mockReturnValue(false);
+    vi.mocked(useCurrentLayoutSelector).mockReturnValue(undefined);
+    sessionStorage.clear();
+  });
+
   it("does not install or delete layouts when an earlier download resolves after a new launch", async () => {
     const pending = Promise.withResolvers<{ ok: boolean; text: () => Promise<string> }>();
     const setConsumer = vi.fn();
@@ -1120,8 +1127,6 @@ describe("Workspace - fetchLayoutFromUrl", () => {
       // Another tab may have selected a different one
       expect(setSelectedLayoutId.mock.calls).toEqual(isFetched ? [] : [["edited-id"]]);
       expect(mockDeleteLayout).not.toHaveBeenCalled();
-      vi.mocked(isPageReload).mockReturnValue(false);
-      sessionStorage.clear();
     },
   );
 
@@ -1154,9 +1159,55 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     // Then
     expect(mockParseAndInstallLayout).toHaveBeenCalledTimes(1);
     view.unmount();
-    useAppLaunch.setState({ url: undefined, canSelect: undefined });
-    vi.mocked(isPageReload).mockReturnValue(false);
-    sessionStorage.clear();
+  });
+
+  it("does not remember a layout for a link that is still downloading", async () => {
+    // Given a link opened anew, with the app starting on another layout
+    sessionStorage.setItem(
+      SESSION_STORAGE_LAYOUT_LINK,
+      JSON.stringify({ url: "https://example.com/my-layout.json", id: "link-id" })!,
+    );
+    vi.mocked(useCurrentLayoutSelector).mockReturnValue("other-id");
+    global.fetch = vi.fn().mockReturnValue(new Promise(() => {}));
+    (parseAppURLState as Mock).mockReturnValue({
+      layoutUrl: "https://example.com/my-layout.json",
+    });
+
+    // When
+    const view = render(
+      <Workspace
+        deepLinks={["https://app.example.com/?layoutUrl=https://example.com/my-layout.json"]}
+      />,
+    );
+    await act(async () => {});
+
+    // Then
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK)).toBeNull();
+    view.unmount();
+  });
+
+  it("keeps the address's link when a launch inside the app brings another layout", async () => {
+    // Given
+    const link = JSON.stringify({ url: "https://example.com/my-layout.json", id: "link-id" })!;
+    sessionStorage.setItem(SESSION_STORAGE_LAYOUT_LINK, link);
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, text: async () => "{}" });
+    (parseAppURLState as Mock).mockReturnValue(undefined);
+    const view = render(<Workspace />);
+
+    // When
+    (parseAppURLState as Mock).mockReturnValue({ layoutUrl: "https://example.com/catalog.json" });
+    await act(async () => {
+      useAppLaunch.setState({
+        url: new URL("https://app.example.com/?layoutUrl=https://example.com/catalog.json"),
+        canSelect: undefined,
+      });
+    });
+
+    // Then
+    expect(mockParseAndInstallLayout).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK)).toBe(link);
+    view.unmount();
   });
 
   it("remembers the layout a tab with a layout link switched to", () => {
@@ -1176,8 +1227,6 @@ describe("Workspace - fetchLayoutFromUrl", () => {
       id: "other-id",
     });
     view.unmount();
-    vi.mocked(useCurrentLayoutSelector).mockReturnValue(undefined);
-    sessionStorage.clear();
   });
 
   it("should not delete existing layouts if parseAndInstallLayout returns undefined", async () => {

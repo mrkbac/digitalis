@@ -214,7 +214,7 @@ function writeNarrowSidebar(page: "left" | "right" | "" | undefined): void {
   }
 }
 
-/** The layout link this tab installed last, and the layout the tab shows since */
+/** The layout link in the address, once installed, and the layout this tab shows since */
 type InstalledLayoutLink = { url: string; id: LayoutID };
 
 function readInstalledLayoutLink(): InstalledLayoutLink | undefined {
@@ -223,6 +223,14 @@ function readInstalledLayoutLink(): InstalledLayoutLink | undefined {
     return stored != undefined ? (JSON.parse(stored) as InstalledLayoutLink) : undefined;
   } catch {
     return undefined;
+  }
+}
+
+function clearInstalledLayoutLink(): void {
+  try {
+    sessionStorage.removeItem(SESSION_STORAGE_LAYOUT_LINK);
+  } catch {
+    // Blocked storage has no link
   }
 }
 
@@ -306,6 +314,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const layoutManager = useLayoutManager();
   const { parseAndInstallLayout } = useLayoutTransfer();
   const { setSelectedLayoutId } = useCurrentLayoutActions();
+  // Read before the effect below stores the layout the app starts with
+  const [linkBeforeReload] = useState(() =>
+    isPageReload() ? readInstalledLayoutLink() : undefined,
+  );
   const selectedLayoutId = useCurrentLayoutSelector((state) => state.selectedLayout?.id);
   // A reload with a layout link keeps the layout this tab shows, also after switching to another one
   useEffect(() => {
@@ -704,8 +716,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         dsParams: Record<string, string> | undefined;
         urls?: readonly string[];
         layoutUrl?: string;
-        /** After a reload: the layout this tab showed for the link in the address */
-        installedLayout?: InstalledLayoutLink;
+        /** Whether a reload asks for this again, unlike a launch inside the app */
+        isFromAddress?: boolean;
         canSelect?: () => boolean;
       }
     | undefined
@@ -716,7 +728,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           dsParams: targetUrlState.dsParams,
           urls: targetUrlState.dsParamsArray?.urls,
           layoutUrl: targetUrlState.layoutUrl,
-          installedLayout: isPageReload() ? readInstalledLayoutLink() : undefined,
+          isFromAddress: true,
         }
       : undefined,
   );
@@ -836,7 +848,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   /** Only the current launch may install a downloaded layout or replace saved copies. */
   const fetchLayoutFromUrl = useCallback(
-    async (layoutUrl: string, installed: InstalledLayoutLink | undefined) => {
+    async (layoutUrl: string, { isFromAddress }: { isFromAddress: boolean }) => {
       if (layoutUrl === "") {
         return;
       }
@@ -864,13 +876,18 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       const { signal } = controller;
       try {
         if (
-          installed?.url === layoutUrl &&
-          (await layoutManager.getLayouts()).some((layout) => layout.id === installed.id)
+          isFromAddress &&
+          linkBeforeReload?.url === layoutUrl &&
+          (await layoutManager.getLayouts()).some((layout) => layout.id === linkBeforeReload.id)
         ) {
           signal.throwIfAborted();
           // Another tab may have changed the layout the app starts with
-          setSelectedLayoutId(installed.id);
+          setSelectedLayoutId(linkBeforeReload.id);
           return;
+        }
+        if (isFromAddress) {
+          // Until the download is installed, a reload has to try it again
+          clearInstalledLayoutLink();
         }
         const response = await proxiedFetch(layoutUrl, { signal });
         signal.throwIfAborted();
@@ -887,7 +904,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         const text = await response.text();
         signal.throwIfAborted();
         const layout = await installLayoutText(text, filename, signal);
-        if (layout) {
+        if (layout && isFromAddress) {
           writeInstalledLayoutLink({ url: layoutUrl, id: layout.id });
         }
       } catch (error) {
@@ -898,7 +915,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         showToast("Failed to load layout from URL", { variant: "error" });
       }
     },
-    [installLayoutText, layoutManager, setSelectedLayoutId],
+    [installLayoutText, layoutManager, linkBeforeReload, setSelectedLayoutId],
   );
 
   // Load data source from URL.
@@ -910,10 +927,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     let shouldUpdate = false;
 
     // Apply any available data source args
-    const { ds, dsParams, urls, layoutUrl, installedLayout, canSelect } = unappliedSourceArgs;
+    const { ds, dsParams, urls, layoutUrl, isFromAddress = false, canSelect } = unappliedSourceArgs;
     const applyLayout = () => {
       if (layoutUrl) {
-        fetchLayoutFromUrl(layoutUrl, installedLayout).catch((error: unknown) => {
+        fetchLayoutFromUrl(layoutUrl, { isFromAddress }).catch((error: unknown) => {
           log.error("Failed to fetch layout from URL", error);
         });
       }
