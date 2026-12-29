@@ -5,7 +5,7 @@ import { LiveTopicRates } from "./LiveTopicRates";
 const stats = (numMessages: number) => new Map([["/topic", { numMessages }]]);
 
 /** Feeds `hz` messages per second until `untilMs`, one sample per message. */
-function publish(rates: LiveTopicRates, hz: number, fromMs: number, untilMs: number, count = 0) {
+function publish(rates: LiveTopicRates, hz: number, fromMs: number, untilMs: number, count = 10) {
   let n = count;
   for (let t = fromMs; t <= untilMs; t += 1000 / hz) {
     rates.update(t, stats(++n));
@@ -40,6 +40,15 @@ describe("LiveTopicRates", () => {
     // and recovers when messages arrive again
     rates.update(6000, stats(n + 1));
     expect(rates.update(6100, stats(n + 2)).get("/topic")!.stale).toBe(false);
+  });
+
+  it("doesn't call a topic with few messages stale", () => {
+    const rates = new LiveTopicRates();
+    rates.update(0, stats(1));
+    expect(rates.update(60_000, stats(1)).get("/topic")).toEqual({ hz: undefined, stale: false });
+    // nor when it comes again
+    rates.update(61_000, stats(2));
+    expect(rates.update(300_000, stats(2)).get("/topic")).toEqual({ hz: undefined, stale: false });
   });
 
   it("waits twice the usual interval for slow topics", () => {
