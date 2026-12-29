@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import type { Feature, FeatureCollection, GeoJSON } from "geojson";
+import type { Feature, GeoJSON } from "geojson";
 
 import { filterMap } from "@digitalis/den/collection";
 import { MessageEvent } from "@digitalis/suite";
@@ -260,10 +260,9 @@ export function featuresOf(object: GeoJSON): StyledFeature[] {
     case "Feature":
       return [{ feature: object, style: (object.properties?.style ?? {}) as GeoJsonStyle }];
     case "FeatureCollection":
-      return ((object as Partial<FeatureCollection>).features ?? []).map((feature) => ({
-        feature,
-        style: (feature.properties?.style ?? {}) as GeoJsonStyle,
-      }));
+      return filterMap((object as { features?: (Feature | null)[] }).features ?? [], (feature) =>
+        feature ? { feature, style: (feature.properties?.style ?? {}) as GeoJsonStyle } : undefined,
+      );
     default:
       return [{ feature: { type: "Feature", geometry: object, properties: {} }, style: {} }];
   }

@@ -16,6 +16,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { Alert, AlertTitle, Button, Typography } from "@digitalis/suite-base/ui";
 
 import ExtensionList from "./components/ExtensionList/ExtensionList";
+import { ProxyExtensionStatus } from "./components/ProxyExtensionStatus/ProxyExtensionStatus";
 import { useDirectoryExtensions } from "./hooks/useDirectoryExtensions";
 import classes from "./index.module.css";
 
@@ -61,6 +62,12 @@ export default function ExtensionsSettings(): React.ReactElement {
 
   return (
     <Stack gap={1}>
+      <ProxyExtensionStatus />
+      <Stack paddingX={2}>
+        <Typography component="div" variant="overline" color="textSecondary">
+          {t("digitalisExtensions")}
+        </Typography>
+      </Stack>
       {directoryLoader && (
         <Stack gap={1} paddingX={2}>
           <Stack direction="row" gap={1}>

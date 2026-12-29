@@ -93,11 +93,12 @@ function typoCount(a: readonly string[], candidate: string): number | undefined 
 
 /**
  * The one of `candidates` that `name` is most likely a typo of. Undefined when nothing is really
- * close, two are equally close, or `name` is one of them.
+ * close, two are equally close, `name` is one of them, or it is the start of another one.
  */
 export function closestName(name: string, candidates: Iterable<string>): string | undefined {
   let best: string | undefined;
   let bestCount = Infinity;
+  let isUnfinished = false;
   const nameWords = words(name);
   const nameDigits = digits(name);
   const nameLetters = letterCount(name);
@@ -105,6 +106,7 @@ export function closestName(name: string, candidates: Iterable<string>): string 
     if (candidate === name) {
       return undefined;
     }
+    isUnfinished ||= candidate.startsWith(name);
     const count = mayBeTypo(nameDigits, nameLetters, candidate)
       ? typoCount(nameWords, candidate)
       : undefined;
@@ -113,5 +115,6 @@ export function closestName(name: string, candidates: Iterable<string>): string 
       bestCount = count;
     }
   }
-  return best;
+  // `velocity_` may become `velocity_x`, so it isn't a typo of `velocity`
+  return isUnfinished && best?.startsWith(name) !== true ? undefined : best;
 }

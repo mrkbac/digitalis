@@ -448,6 +448,7 @@ describe("expressions", () => {
     // Function calls
     ["abs(/a.x)", "/a.x.@abs"],
     ["1 + sqrt(/a.x ** 2)", "1 + (/a.x ** 2).@sqrt"],
+    ["/a.x * sqrt(2)", "/a.x * (2).@sqrt"],
     ["abs( (/a.x - 1) * 2 ) > 3", "((/a.x - 1) * 2).@abs > 3"],
     ["abs(/a.b{s==')'}.x)", "/a.b{s==')'}.x.@abs"],
     ["derivative(/a.x)", "/a.x.@derivative"],

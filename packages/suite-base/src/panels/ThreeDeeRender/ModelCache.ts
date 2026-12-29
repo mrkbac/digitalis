@@ -209,6 +209,15 @@ export class ModelCache {
   }
 
   #loadSTL(url: string, buffer: ArrayBuffer, meshUpAxis: MeshUpAxis): LoadedModel {
+    // three.js would first make room for all triangles that the file claims, maybe gigabytes
+    const isText = this.#textDecoder
+      .decode(new Uint8Array(buffer).subarray(0, 10))
+      .includes("solid");
+    const triangles = buffer.byteLength < 84 ? Infinity : new DataView(buffer).getUint32(80, true);
+    if (!isText && buffer.byteLength < 84 + triangles * 50) {
+      throw new Error("Not an STL file, or only a part of one");
+    }
+
     // STL files do not reference any external assets, no LoadingManager needed
     const stlLoader = new STLLoader();
     const bufferGeometry = stlLoader.parse(buffer);

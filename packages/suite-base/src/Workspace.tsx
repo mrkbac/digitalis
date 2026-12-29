@@ -91,7 +91,14 @@ import VariablesList from "@digitalis/suite-base/components/VariablesList";
 import { WorkspaceDialogs } from "@digitalis/suite-base/components/WorkspaceDialogs";
 import { useAnyPanelWindowOpen } from "@digitalis/suite-base/components/panelWindowStore";
 import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
-import { SESSION_STORAGE_NARROW_SIDEBAR } from "@digitalis/suite-base/constants/browserStorageKeys";
+import {
+  SESSION_STORAGE_LAYOUT_LINK,
+  SESSION_STORAGE_NARROW_SIDEBAR,
+} from "@digitalis/suite-base/constants/browserStorageKeys";
+import {
+  LayoutID,
+  useCurrentLayoutActions,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { EventsStore, useEvents } from "@digitalis/suite-base/context/EventsContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
@@ -128,6 +135,7 @@ import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import useBroadcast from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { recordingName } from "@digitalis/suite-base/util/compareSides";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import { isPageReload } from "@digitalis/suite-base/util/isPageReload";
 import { shortcutKeyHandlers, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { lastFileToRestore } from "@digitalis/suite-base/util/lastFileSource";
 import { basename, extname } from "@digitalis/suite-base/util/path";
@@ -205,6 +213,30 @@ function writeNarrowSidebar(page: "left" | "right" | "" | undefined): void {
   }
 }
 
+/** The layout link this tab installed from the address, and the layout made from it */
+type InstalledLayoutLink = { url: string; id: LayoutID };
+
+function readInstalledLayoutLink(): InstalledLayoutLink | undefined {
+  try {
+    const stored = sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK);
+    return stored != undefined ? (JSON.parse(stored) as InstalledLayoutLink) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeInstalledLayoutLink(link: InstalledLayoutLink | undefined): void {
+  try {
+    if (!link) {
+      sessionStorage.removeItem(SESSION_STORAGE_LAYOUT_LINK);
+      return;
+    }
+    sessionStorage.setItem(SESSION_STORAGE_LAYOUT_LINK, JSON.stringify(link)!);
+  } catch {
+    // Blocked storage: a reload installs the link's layout again
+  }
+}
+
 /** The app state a launch link asks for (a PWA protocol launch carries it in `protocol`). */
 function deepLinkUrlState(deepLink: string) {
   const url = new URL(deepLink);
@@ -276,6 +308,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   const layoutManager = useLayoutManager();
   const { parseAndInstallLayout } = useLayoutTransfer();
+  const { setSelectedLayoutId } = useCurrentLayoutActions();
 
   const { dialogActions, sidebarActions } = useWorkspaceActions();
   const isLayoutPending = useAutomaticLayout();
@@ -666,6 +699,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         dsParams: Record<string, string> | undefined;
         urls?: readonly string[];
         layoutUrl?: string;
+        /** Whether a reload asks for this again, unlike a launch inside the app */
+        isFromAddress?: boolean;
         canSelect?: () => boolean;
       }
     | undefined
@@ -676,6 +711,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           dsParams: targetUrlState.dsParams,
           urls: targetUrlState.dsParamsArray?.urls,
           layoutUrl: targetUrlState.layoutUrl,
+          isFromAddress: true,
         }
       : undefined,
   );
@@ -795,7 +831,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   /** Only the current launch may install a downloaded layout or replace saved copies. */
   const fetchLayoutFromUrl = useCallback(
-    async (layoutUrl: string) => {
+    async (layoutUrl: string, { isFromAddress }: { isFromAddress: boolean }) => {
       if (layoutUrl === "") {
         return;
       }
@@ -822,6 +858,21 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       layoutRequest.current = controller;
       const { signal } = controller;
       try {
+        const installed = isFromAddress && isPageReload() ? readInstalledLayoutLink() : undefined;
+        if (
+          installed?.url === layoutUrl &&
+          (await layoutManager.getLayouts()).some((layout) => layout.id === installed.id)
+        ) {
+          signal.throwIfAborted();
+          // Another tab may have changed the layout the app starts with
+          setSelectedLayoutId(installed.id);
+          dialogActions.dataSource.close();
+          return;
+        }
+        if (isFromAddress) {
+          // Until the download is installed, a reload has to try it again
+          writeInstalledLayoutLink(undefined);
+        }
         const response = await proxiedFetch(layoutUrl, { signal });
         signal.throwIfAborted();
         if (!response.ok) {
@@ -836,7 +887,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           rawFilename != undefined && rawFilename !== "" ? rawFilename : "layout.json";
         const text = await response.text();
         signal.throwIfAborted();
-        await installLayoutText(text, filename, signal);
+        const layout = await installLayoutText(text, filename, signal);
+        if (layout && isFromAddress) {
+          writeInstalledLayoutLink({ url: layoutUrl, id: layout.id });
+        }
       } catch (error) {
         if (signal.aborted) {
           return;
@@ -845,7 +899,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         showToast("Failed to load layout from URL", { variant: "error" });
       }
     },
-    [installLayoutText],
+    [dialogActions.dataSource, installLayoutText, layoutManager, setSelectedLayoutId],
   );
 
   // Load data source from URL.
@@ -857,10 +911,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     let shouldUpdate = false;
 
     // Apply any available data source args
-    const { ds, dsParams, urls, layoutUrl, canSelect } = unappliedSourceArgs;
+    const { ds, dsParams, urls, layoutUrl, isFromAddress = false, canSelect } = unappliedSourceArgs;
     const applyLayout = () => {
       if (layoutUrl) {
-        fetchLayoutFromUrl(layoutUrl).catch((error: unknown) => {
+        fetchLayoutFromUrl(layoutUrl, { isFromAddress }).catch((error: unknown) => {
           log.error("Failed to fetch layout from URL", error);
         });
       }
@@ -877,7 +931,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           params: dsParams,
           ...(urls != undefined && { urls }),
           // The link's layout is what the sender wants shown, not the sample's own.
-          ...(installed && { keepLayout: true }),
+          ...((installed || layoutUrl) && { keepLayout: true }),
         });
         const link = {
           selection: getSelectionCount?.(),

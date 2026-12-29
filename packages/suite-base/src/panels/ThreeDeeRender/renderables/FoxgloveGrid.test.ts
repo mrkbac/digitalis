@@ -207,6 +207,25 @@ describe("FoxgloveGrid", () => {
     expect(mesh.geometry).toBe(renderable.userData.planeGeometry);
   });
 
+  it.each([
+    [NumericType.INT16, -32768, 32767],
+    [NumericType.INT32, -2147483648, 2147483647],
+  ])("spreads the colors over all values of a type %s field", (type, min, max) => {
+    const grid = makeGrid([0, 1, 2]);
+    grid.fields[0]!.type = type;
+    receive(grid);
+    const { uniforms } = extension.renderables.get(TOPIC)!.userData;
+    expect([uniforms.minValue.value, uniforms.maxValue.value]).toEqual([min, max]);
+  });
+
+  it("clears the error of a broken grid once a valid one arrives", () => {
+    const errorAt = () => renderer.settings.errors.errors.errorAtPath(["topics", TOPIC]);
+    receive({ ...makeGrid([0, 1, 2]), fields: [] });
+    expect(errorAt()).toMatch(/no fields/);
+    receive(makeGrid([0, 1, 2]));
+    expect(errorAt()).toBeUndefined();
+  });
+
   it("hides a grid wider than the GPU's texture limit with an error until the limit allows it", () => {
     const wide = makeGrid([]);
     wide.column_count = 9000;
