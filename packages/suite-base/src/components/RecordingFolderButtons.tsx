@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { createStore, useStore } from "zustand";
@@ -37,7 +38,11 @@ export async function refreshRecordingFolder(): Promise<void> {
     name: handle.name,
     permission: await handle.queryPermission({ mode: "readwrite" }),
   };
-  if (generation === refreshGeneration) {
+  // Subscribers rescan the recordings, so only tell them about a change
+  if (
+    generation === refreshGeneration &&
+    !_.isEqual(folder, recordingFolderState.getState().folder)
+  ) {
     recordingFolderState.setState({ folder });
   }
 }

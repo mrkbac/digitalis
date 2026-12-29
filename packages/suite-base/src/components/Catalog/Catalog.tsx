@@ -4,10 +4,11 @@
 import { subtract } from "@foxglove/rostime";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import cx from "clsx";
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatByteSize } from "@digitalis/den/format";
+import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
@@ -30,21 +31,27 @@ import {
   Tooltip,
   Typography,
 } from "@digitalis/suite-base/ui";
-import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
+import { formatDurationCompact, formatShort } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
-import { FolderOpenIcon, SyncIcon } from "@digitalis/theme/src/icons";
+import { ExpandMoreIcon, FolderOpenIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
 import classes from "./Catalog.module.css";
 import { CatalogEvents, formatCatalogTime } from "./CatalogEvents";
 import { QuickFilters } from "./QuickFilters";
 import { RecordingDetails } from "./RecordingDetails";
-import { RecordingThumbnail, formatStart, recordingCaption } from "./RecordingThumbnail";
+import {
+  RecordingThumbnail,
+  formatStart,
+  lengthCaption,
+  recordingCaption,
+} from "./RecordingThumbnail";
 import { useRegisterAgentCatalog } from "./agentCatalogs";
 import {
   CatalogSection,
   GROUP_SECTIONS,
   groupName,
+  machineLabels,
   timelineBar,
   timelineRange,
   TimelineClock,
@@ -55,14 +62,16 @@ import {
   SortKey,
   filterRecordings,
   sortRecordings,
+  wallStart,
 } from "./search";
 import { Bounds, boundsIntersect, pickTrack, trackBounds } from "./track";
-import { CatalogBackend } from "./types";
+import { CatalogBackend, CatalogRecording } from "./types";
 
 // MapLibre is large; load it only when the map is shown.
 const CatalogMap = lazy(async () => await import("./CatalogMap"));
 
 const ROW_HEIGHT = 52;
+const PHONE_ROW_HEIGHT = 68;
 const NARROW_LIST_WIDTH = 900;
 // Below this width (a phone) even the compact columns leave no room for names: rows stack instead.
 const STACKED_LIST_WIDTH = 640;
@@ -83,6 +92,9 @@ type Props = {
   /** Set by a page that needs the table's order; otherwise the catalog keeps its own. */
   sort?: CatalogSort;
   onSortChange?: (sort: CatalogSort) => void;
+  /** In a narrow window: more about the catalog beside the count, and more buttons in its options. */
+  info?: string;
+  extraOptions?: React.ReactNode;
 };
 
 /** Every recording of a catalog: a local folder, live recordings or a catalog URL. */
@@ -96,6 +108,8 @@ export default function Catalog({
   sections = true,
   sort: sortProp,
   onSortChange,
+  info,
+  extraOptions,
 }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation("catalog");
   const { timeZone } = useAppTimeFormat();
@@ -103,6 +117,7 @@ export default function Catalog({
   useRegisterAgentCatalog(folder);
 
   const [selectedId, setSelectedId] = useState<string>();
+  const [optionsAnchor, setOptionsAnchor] = useState<HTMLElement>();
   const [dragging, setDragging] = useState(false);
   const [localView, setView] = useState<"list" | "grid" | "map">(initialView);
   const [section, setSection] = useState<CatalogSection>("recordings");
@@ -181,6 +196,14 @@ export default function Catalog({
     [recordings],
   );
 
+  const machines = useMemo(
+    () => machineLabels(recordings.flatMap((r) => (r.machine != undefined ? [r.machine] : []))),
+    [recordings],
+  );
+  // A live recording is named by its machine
+  const isLive = (r: CatalogRecording) => r.machine != undefined && r.name === r.machine;
+  const titleOf = (r: CatalogRecording) => (isLive(r) ? machines.get(r.name) : undefined) ?? r.name;
+
   const selected = recordings.find((r) => r.id === selectedId);
   const loadSelectedPreview = useMemo(
     () =>
@@ -190,9 +213,12 @@ export default function Catalog({
     [folder, selected],
   );
   const narrowWindow = useNarrowWindow();
+  if (!narrowWindow && optionsAnchor != undefined) {
+    setOptionsAnchor(undefined);
+  }
   // Below this width the full set of columns squeezes names to nothing.
-  const [narrow, setNarrow] = useState(false);
-  const [stacked, setStacked] = useState(false);
+  const [narrow, setNarrow] = useState(narrowWindow);
+  const [stacked, setStacked] = useState(narrowWindow);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) {
@@ -227,12 +253,18 @@ export default function Catalog({
   }
   const topicTerm = /(?:^|\s)topic:(\S+)/i.exec(query)?.[1];
 
+  // Elsewhere, rows keep their height as selecting one stacks them: they'd move under the pointer
+  const phoneRows = stacked && narrowWindow;
+  const rowHeight = phoneRows && section !== "timeline" ? PHONE_ROW_HEIGHT : ROW_HEIGHT;
   const virtualizer = useVirtualizer({
     count: timelineRows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: 10,
   });
+  useLayoutEffect(() => {
+    virtualizer.measure();
+  }, [virtualizer, rowHeight]);
 
   const sortLabel = (key: SortKey, label: string) => (
     <TableSortLabel
@@ -323,163 +355,258 @@ export default function Catalog({
     );
   }
 
+  const countText =
+    query.trim() === "" && !area
+      ? t("recordingCount", { count: recordings.length })
+      : t("shownCount", { shown: shown.length, total: recordings.length });
+  const canRescan = progress == undefined && folder.rescan != undefined;
+  const closeOptions = () => {
+    setOptionsAnchor(undefined);
+  };
+  const selectSection = (value: CatalogSection) => {
+    setSection(value);
+    setGroup(undefined);
+    setSelectedId(undefined);
+  };
+
+  const folderButton = folder.pickFolder && (
+    <Tooltip title={t("changeFolder")}>
+      <Button
+        size="small"
+        color="inherit"
+        startIcon={<FolderOpenIcon fontSize="small" />}
+        className={classes.folderButton}
+        onClick={() => void folder.pickFolder?.()}
+      >
+        <span className={classes.folderName}>{folder.name}</span>
+      </Button>
+    </Tooltip>
+  );
+  const quickFilters = onQueryChange && (section === "recordings" || section === "timeline") && (
+    <QuickFilters recordings={recordings} query={query} onQueryChange={onQueryChange} />
+  );
+  const areaChip = area && section === "recordings" && (
+    <Chip
+      size="small"
+      color="primary"
+      label={t("inMapArea")}
+      onDelete={() => {
+        setArea(undefined);
+      }}
+    />
+  );
+  const groupChip = group != undefined && (
+    <Chip
+      size={narrowWindow ? "small" : undefined}
+      label={group}
+      onDelete={() => {
+        setGroup(undefined);
+        setSelectedId(undefined);
+      }}
+    />
+  );
+  const gpsSelect = view === "map" && gpsTopics.length > 1 && (
+    <Select
+      size="small"
+      value={gpsTopic ?? ""}
+      onChange={(event) => {
+        setGpsTopic(event.target.value === "" ? undefined : event.target.value);
+      }}
+    >
+      <MenuItem value="">{t("gpsTopicAuto")}</MenuItem>
+      {gpsTopics.map((topic) => (
+        <MenuItem key={topic} value={topic}>
+          <TopicName name={topic} />
+        </MenuItem>
+      ))}
+    </Select>
+  );
+  const viewSwitch = viewProp == undefined && section === "recordings" && (
+    <ToggleButtonGroup
+      size="small"
+      value={view}
+      onChange={(_event, value: "list" | "grid" | "map" | null) => {
+        if (value) {
+          setView(value);
+          closeOptions();
+        }
+      }}
+    >
+      <ToggleButton value="list">{t("listView")}</ToggleButton>
+      <ToggleButton value="grid">{t("gridView")}</ToggleButton>
+      <ToggleButton value="map">{t("mapView")}</ToggleButton>
+    </ToggleButtonGroup>
+  );
+  const sectionSwitch = sections && (
+    <ToggleButtonGroup
+      size="small"
+      value={section}
+      aria-label={t("catalogSections")}
+      onChange={(_event, value: CatalogSection | null) => {
+        if (value) {
+          selectSection(value);
+          closeOptions();
+        }
+      }}
+    >
+      <ToggleButton value="recordings">{t("recordings")}</ToggleButton>
+      <ToggleButton value="timeline">{t("timeline")}</ToggleButton>
+      <ToggleButton value="devices">{t("devices")}</ToggleButton>
+      <ToggleButton value="events">{t("events")}</ToggleButton>
+      <ToggleButton value="datasets">{t("datasets")}</ToggleButton>
+      {recordings.some((r) => r.session) && (
+        <ToggleButton value="sessions">{t("sessions")}</ToggleButton>
+      )}
+      {recordings.some((r) => r.episode) && (
+        <ToggleButton value="episodes">{t("episodes")}</ToggleButton>
+      )}
+    </ToggleButtonGroup>
+  );
+  const clockSwitch = section === "timeline" && absoluteRange && relativeRange && (
+    <ToggleButtonGroup
+      size="small"
+      value={clock}
+      aria-label={t("timelineClock")}
+      onChange={(_event, value: TimelineClock | null) => {
+        if (value != undefined) {
+          setClock(value);
+        }
+      }}
+    >
+      <ToggleButton value="wall">{t("wallClockTime")}</ToggleButton>
+      <ToggleButton value="relative">{t("relativeTime")}</ToggleButton>
+    </ToggleButtonGroup>
+  );
+
   return (
     <Stack
       className={cx(classes.root, classes.dropZone, dragging && classes.dragging)}
       {...dropProps}
     >
-      {/* One line: folder, count, filters, then the view's controls. */}
-      <div className={classes.header}>
-        {folder.pickFolder ? (
-          <Tooltip title={t("changeFolder")}>
-            <Button
-              size="small"
-              color="inherit"
-              startIcon={<FolderOpenIcon fontSize="small" />}
-              className={classes.folderButton}
-              onClick={() => void folder.pickFolder?.()}
-            >
-              <span className={classes.folderName}>{folder.name}</span>
-            </Button>
-          </Tooltip>
-        ) : (
-          <Typography variant="subtitle2" noWrap className={classes.folderName}>
-            {folder.name}
-          </Typography>
-        )}
-        <Typography variant="body2" noWrap color="textSecondary">
-          {query.trim() === "" && !area
-            ? t("recordingCount", { count: recordings.length })
-            : t("shownCount", {
-                shown: shown.length,
-                total: recordings.length,
-              })}
-        </Typography>
-        {progress && (
+      {narrowWindow ? (
+        // Little room: one line and the filters, the rest behind a button. The details, a page of
+        // their own there, need none of it.
+        !detailsOnly && (
           <>
-            <Typography variant="body2" noWrap color="textSecondary">
-              {t("indexing", progress)}
-            </Typography>
-            <LinearProgress
-              className={classes.progress}
-              variant="determinate"
-              value={progress.total === 0 ? 100 : (progress.done / progress.total) * 100}
-            />
+            <div className={classes.header}>
+              {folderButton}
+              <Typography variant="body2" noWrap color="textSecondary" className={classes.info}>
+                {progress ? t("indexing", progress) : [countText, info].filter(Boolean).join(" · ")}
+              </Typography>
+              {gpsSelect}
+              <Button
+                size="small"
+                color="inherit"
+                aria-haspopup="dialog"
+                aria-expanded={optionsAnchor != undefined}
+                onClick={(event) => {
+                  setOptionsAnchor(event.currentTarget);
+                }}
+              >
+                {t("viewOptions")}
+                <ExpandMoreIcon fontSize="small" />
+              </Button>
+            </div>
+            <div className={classes.chips}>
+              {section !== "recordings" && (
+                <Chip
+                  size="small"
+                  color="primary"
+                  label={t(section)}
+                  onDelete={() => {
+                    selectSection("recordings");
+                  }}
+                />
+              )}
+              {groupChip}
+              {areaChip}
+              {clockSwitch}
+              {quickFilters}
+            </div>
+            <Popover
+              open={optionsAnchor != undefined}
+              anchorEl={optionsAnchor}
+              onClose={closeOptions}
+              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+              transformOrigin={{ vertical: "top", horizontal: "right" }}
+            >
+              <div role="dialog" aria-label={t("viewOptions")} className={classes.options}>
+                {viewSwitch}
+                {sectionSwitch}
+                <div className={classes.stackedSort} role="group" aria-label={t("sortBy")}>
+                  {sortLabel("name", t("name"))}
+                  {sortLabel("start", t("start"))}
+                  {sortLabel("duration", t("duration"))}
+                  {sortLabel("size", t("size"))}
+                </div>
+                <Stack direction="row" gap={1} flexWrap="wrap">
+                  <Button
+                    size="small"
+                    startIcon={<SyncIcon fontSize="small" />}
+                    disabled={!canRescan}
+                    onClick={() => {
+                      closeOptions();
+                      void folder.rescan?.();
+                    }}
+                  >
+                    {t("rescan")}
+                  </Button>
+                  {extraOptions}
+                </Stack>
+              </div>
+            </Popover>
           </>
-        )}
-        {onQueryChange && (section === "recordings" || section === "timeline") && (
-          <QuickFilters recordings={recordings} query={query} onQueryChange={onQueryChange} />
-        )}
-        {area && section === "recordings" && (
-          <Chip
-            size="small"
-            color="primary"
-            label={t("inMapArea")}
-            onDelete={() => {
-              setArea(undefined);
-            }}
-          />
-        )}
-        <div className={classes.spacer} />
-        {view === "map" && gpsTopics.length > 1 && (
-          <Select
-            size="small"
-            value={gpsTopic ?? ""}
-            onChange={(event) => {
-              setGpsTopic(event.target.value === "" ? undefined : event.target.value);
-            }}
-          >
-            <MenuItem value="">{t("gpsTopicAuto")}</MenuItem>
-            {gpsTopics.map((topic) => (
-              <MenuItem key={topic} value={topic}>
-                <TopicName name={topic} />
-              </MenuItem>
-            ))}
-          </Select>
-        )}
-        {viewProp == undefined && section === "recordings" && (
-          <ToggleButtonGroup
-            size="small"
-            value={view}
-            onChange={(_event, value: "list" | "grid" | "map" | null) => {
-              if (value) {
-                setView(value);
-                // The details would hide the view just picked
-                if (detailsOnly) {
-                  setSelectedId(undefined);
-                }
-              }
-            }}
-          >
-            <ToggleButton value="list">{t("listView")}</ToggleButton>
-            <ToggleButton value="grid">{t("gridView")}</ToggleButton>
-            <ToggleButton value="map">{t("mapView")}</ToggleButton>
-          </ToggleButtonGroup>
-        )}
-        <Tooltip title={t("rescanDescription")}>
-          <span>
-            <IconButton
-              size="small"
-              aria-label={t("rescan")}
-              disabled={progress != undefined || folder.rescan == undefined}
-              onClick={() => void folder.rescan?.()}
-            >
-              <SyncIcon fontSize="small" />
-            </IconButton>
-          </span>
-        </Tooltip>
-      </div>
-      {sections && (
-        <div className={classes.header}>
-          <ToggleButtonGroup
-            size="small"
-            value={section}
-            aria-label={t("catalogSections")}
-            onChange={(_event, value: CatalogSection | null) => {
-              if (value) {
-                setSection(value);
-                setGroup(undefined);
-                setSelectedId(undefined);
-              }
-            }}
-          >
-            <ToggleButton value="recordings">{t("recordings")}</ToggleButton>
-            <ToggleButton value="timeline">{t("timeline")}</ToggleButton>
-            <ToggleButton value="devices">{t("devices")}</ToggleButton>
-            <ToggleButton value="events">{t("events")}</ToggleButton>
-            <ToggleButton value="datasets">{t("datasets")}</ToggleButton>
-            {recordings.some((r) => r.session) && (
-              <ToggleButton value="sessions">{t("sessions")}</ToggleButton>
+        )
+      ) : (
+        <>
+          {/* One line: folder, count, filters, then the view's controls. */}
+          <div className={classes.header}>
+            {folderButton ?? (
+              <Typography variant="subtitle2" noWrap className={classes.folderName}>
+                {folder.name}
+              </Typography>
             )}
-            {recordings.some((r) => r.episode) && (
-              <ToggleButton value="episodes">{t("episodes")}</ToggleButton>
+            <Typography variant="body2" noWrap color="textSecondary">
+              {countText}
+            </Typography>
+            {progress && (
+              <>
+                <Typography variant="body2" noWrap color="textSecondary">
+                  {t("indexing", progress)}
+                </Typography>
+                <LinearProgress
+                  className={classes.progress}
+                  variant="determinate"
+                  value={progress.total === 0 ? 100 : (progress.done / progress.total) * 100}
+                />
+              </>
             )}
-          </ToggleButtonGroup>
-          {group != undefined && (
-            <Chip
-              label={group}
-              onDelete={() => {
-                setGroup(undefined);
-                setSelectedId(undefined);
-              }}
-            />
+            {quickFilters}
+            {areaChip}
+            <div className={classes.spacer} />
+            {gpsSelect}
+            {viewSwitch}
+            <Tooltip title={t("rescanDescription")}>
+              <span>
+                <IconButton
+                  size="small"
+                  aria-label={t("rescan")}
+                  disabled={!canRescan}
+                  onClick={() => void folder.rescan?.()}
+                >
+                  <SyncIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </div>
+          {sections && (
+            <div className={classes.header}>
+              {sectionSwitch}
+              {groupChip}
+              {clockSwitch}
+            </div>
           )}
-          {section === "timeline" && absoluteRange && relativeRange && (
-            <ToggleButtonGroup
-              size="small"
-              value={clock}
-              aria-label={t("timelineClock")}
-              onChange={(_event, value: TimelineClock | null) => {
-                if (value != undefined) {
-                  setClock(value);
-                }
-              }}
-            >
-              <ToggleButton value="wall">{t("wallClockTime")}</ToggleButton>
-              <ToggleButton value="relative">{t("relativeTime")}</ToggleButton>
-            </ToggleButtonGroup>
-          )}
-        </div>
+        </>
       )}
       {errorAlert}
       <Stack direction="row" className={cx(classes.body, detailsOnly && classes.detailsOnly)}>
@@ -535,8 +662,8 @@ export default function Catalog({
               >
                 <AnimatedThumbnail recording={r} className={classes.cardThumbnail} scrub />
                 <Stack direction="row" alignItems="center" gap={1} style={{ minWidth: 0 }}>
-                  <Typography variant="body2" noWrap>
-                    {r.name}
+                  <Typography variant="body2" noWrap title={r.name}>
+                    {titleOf(r)}
                   </Typography>
                   {r.error != undefined && (
                     <Tooltip title={r.error}>
@@ -571,7 +698,7 @@ export default function Catalog({
                   </Stack>
                 )}
               </div>
-            ) : stacked ? (
+            ) : phoneRows ? undefined : stacked ? (
               <div className={cx(classes.row, classes.headRow, classes.stackedRow)}>
                 <span />
                 <div className={classes.stackedSort}>
@@ -627,7 +754,7 @@ export default function Catalog({
                         onDoubleClick={() => void open(r)}
                       >
                         <Typography noWrap variant="body2" title={r.name}>
-                          {r.name}
+                          {titleOf(r)}
                         </Typography>
                         <Tooltip title={recordingCaption(r, timeZone)}>
                           <div className={classes.timelineTrack}>
@@ -654,6 +781,15 @@ export default function Catalog({
                   ]
                     .filter(Boolean)
                     .join(" · ");
+                  // Stacked, a machine's recordings are told apart by when they were made
+                  const start = wallStart(r);
+                  const [title, below] =
+                    stacked && start
+                      ? phoneRows && isLive(r)
+                        ? [formatShort(start, timeZone), titleOf(r)]
+                        : [titleOf(r), formatShort(start, timeZone)]
+                      : [titleOf(r)];
+                  const length = lengthCaption(r);
                   const duration =
                     r.start && r.end ? formatDurationCompact(subtract(r.end, r.start)) : "–";
                   const size = r.size != undefined ? formatByteSize(r.size) : "–";
@@ -665,6 +801,7 @@ export default function Catalog({
                         classes.bodyRow,
                         compact && classes.compactRow,
                         stacked && classes.stackedRow,
+                        phoneRows && classes.phoneRow,
                         r.id === selectedId && classes.selectedRow,
                       )}
                       style={{ transform: `translateY(${item.start}px)` }}
@@ -676,8 +813,8 @@ export default function Catalog({
                       <RecordingThumbnail recording={r} />
                       <Stack style={{ minWidth: 0 }}>
                         <Stack direction="row" alignItems="center" gap={1} style={{ minWidth: 0 }}>
-                          <Typography variant="body2" noWrap>
-                            {r.name}
+                          <Typography variant="body2" noWrap title={r.name}>
+                            {title}
                           </Typography>
                           {r.error != undefined && (
                             <Tooltip title={r.error}>
@@ -696,17 +833,17 @@ export default function Catalog({
                           )}
                         </Stack>
                         {stacked ? (
-                          // The start gives way (ending in "…") before duration and size do.
+                          // What is below gives way (ending in "…") before duration and size do.
                           <Typography
                             variant="caption"
                             color="textSecondary"
                             className={classes.stackedCaption}
-                            title={recordingCaption(r, timeZone)}
+                            title={formatStart(r, timeZone)}
                           >
-                            <span>{formatStart(r, timeZone)}</span>
+                            <span>{below}</span>
                             <span>
-                              {" · "}
-                              {duration} · {size}
+                              {below != undefined && length !== "" && " · "}
+                              {length}
                             </span>
                           </Typography>
                         ) : (

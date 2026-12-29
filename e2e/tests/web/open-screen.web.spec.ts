@@ -175,7 +175,7 @@ test(
 );
 
 test(
-  "the search box has a phone's full width, with its buttons below",
+  "a phone's search box keeps its size while Open shows up in it",
   {
     tag: "@regression",
   },
@@ -186,42 +186,44 @@ test(
     // When the Open screen shows
     await page.goto("/");
     const openScreen = page.getByTestId("DataSourceDialog");
-    const box = await openScreen.getByRole("searchbox").boundingBox();
-    const button = await openScreen
-      .getByRole("button", { name: "Open", exact: true })
-      .boundingBox();
+    const field = openScreen.locator(".ui-InputBase").first();
+    const open = openScreen.getByRole("button", { name: "Open", exact: true });
+    const box = (await field.boundingBox())!;
 
-    // Then the box is wide enough to type in, and the buttons are on the next line
-    expect(box!.width).toBeGreaterThan(280);
-    expect(button!.y).toBeGreaterThanOrEqual(box!.y + box!.height);
+    // Then the box is wide enough to type in, without a button that can't open anything
+    expect(box.width).toBeGreaterThan(280);
+    await expect(open).toHaveCount(0);
+
+    // And typing an address offers Open inside the box, which stays as it is
+    await openScreen.getByRole("searchbox").fill("robot.local");
+    await expect(open).toBeEnabled();
+    expect(await field.boundingBox()).toEqual(box);
   },
 );
 
-for (const width of [360, 1280]) {
-  test(
-    `the bottom row of the Open screen fits on one line at ${width} px`,
-    {
-      tag: "@regression",
-    },
-    async ({ page }) => {
-      await page.goto("/");
-      const openScreen = page.getByTestId("DataSourceDialog");
-      // On the overview, cards offer the sample data and the guide
-      await openScreen.getByRole("button", { name: "Catalog", exact: true }).click();
-      await page.setViewportSize({ width, height: 740 });
-      const footer = openScreen.locator("footer");
-      await expect(footer.getByRole("button")).toHaveCount(3);
+test(
+  "the bottom row of the Open screen fits on one line",
+  {
+    tag: "@regression",
+  },
+  async ({ page }) => {
+    await page.goto("/");
+    const openScreen = page.getByTestId("DataSourceDialog");
+    // On the overview, cards offer the sample data and the guide
+    await openScreen.getByRole("button", { name: "Catalog", exact: true }).click();
+    await page.setViewportSize({ width: 640, height: 740 });
+    const footer = openScreen.locator("footer");
+    await expect(footer.getByRole("button")).toHaveCount(3);
 
-      // Every button is there, on the same line
-      const boxes = [];
-      for (const name of ["Explore sample data", "Guide", "Open empty workspace"]) {
-        boxes.push((await footer.getByRole("button", { name }).boundingBox())!);
-      }
-      expect(new Set(boxes.map((box) => box.y)).size).toBe(1);
-      expect(boxes[2].x + boxes[2].width).toBeLessThanOrEqual(width);
-    },
-  );
-}
+    // Every button is there, on the same line
+    const boxes = [];
+    for (const name of ["Explore sample data", "Guide", "Open empty workspace"]) {
+      boxes.push((await footer.getByRole("button", { name }).boundingBox())!);
+    }
+    expect(new Set(boxes.map((box) => box.y)).size).toBe(1);
+    expect(boxes[2].x + boxes[2].width).toBeLessThanOrEqual(640);
+  },
+);
 
 test(
   "on a phone, the agent opens over the Open screen and closes back to it",

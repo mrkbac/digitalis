@@ -7,12 +7,15 @@ import { useTranslation } from "react-i18next";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { Button, IconButton, TextField, Typography } from "@digitalis/suite-base/ui";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { PreviewPlayer } from "./PreviewPlayer";
 import classes from "./RecordingDetails.module.css";
+import { formatStart, lengthCaption } from "./RecordingThumbnail";
 import type { PreviewFrame } from "./preview";
+import { wallStart } from "./search";
 import { CatalogRecording } from "./types";
 
 export function RecordingDetails({
@@ -33,6 +36,7 @@ export function RecordingDetails({
   actions?: React.ReactNode;
 }): React.JSX.Element {
   const { t } = useTranslation("catalog");
+  const { timeZone } = useAppTimeFormat();
   const [filter, setFilter] = useState(initialFilter);
 
   const durationSec =
@@ -61,6 +65,11 @@ export function RecordingDetails({
           <CloseIcon fontSize="small" />
         </IconButton>
       </Stack>
+      <Typography variant="body2" color="textSecondary">
+        {[wallStart(recording) && formatStart(recording, timeZone), lengthCaption(recording)]
+          .filter(Boolean)
+          .join(" · ")}
+      </Typography>
       {recording.description != undefined && (
         <Typography variant="body2" color="textSecondary">
           {recording.description}

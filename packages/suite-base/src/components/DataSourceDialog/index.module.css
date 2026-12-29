@@ -27,10 +27,6 @@
   font-weight: var(--weight-strong);
   white-space: nowrap;
   flex: none;
-
-  @media (max-width:599.95px) {
-    order: -2;
-  }
 }
 
 .tabRow {

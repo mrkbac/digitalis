@@ -15,6 +15,7 @@ import {
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import {
   Button,
   IconButton,
@@ -67,6 +68,7 @@ export function OpenUrlInput({
   const { t } = useTranslation("openDialog");
   const { availableSources, recentSources, selectRecent, selectSource } = usePlayerSelection();
   const { dialogActions } = useWorkspaceActions();
+  const narrow = useNarrowWindow();
   const showCompare = useShowCompareDialog();
   const picking = useSourcePick((state) => state.pick != undefined);
 
@@ -220,6 +222,22 @@ export function OpenUrlInput({
     </Typography>
   ) : undefined;
 
+  const canOpen =
+    isCatalog || (connects ? source != undefined && !hasFieldErrors : topMatch != undefined);
+  // A phone has no room beside the box: Open takes the place of the help once it can open something
+  const opensInBox = isLarge && narrow;
+  const openButton = (
+    <Button
+      className={classes.button}
+      variant="contained"
+      size="small"
+      disabled={!canOpen}
+      onClick={open}
+    >
+      {t("open")}
+    </Button>
+  );
+
   return (
     <Stack gap={0.5}>
       {/* Buttons stretch to the box's height so the row lines up. */}
@@ -243,16 +261,22 @@ export function OpenUrlInput({
             input: {
               endAdornment: (
                 <InputAdornment position="end" className={classes.adornment}>
-                  {hint}
-                  <Tooltip
-                    title={help}
-                    placement="bottom-end"
-                    classes={{ tooltip: classes.helpTooltip }}
-                  >
-                    <IconButton size="small" edge="end" aria-label={t("searchHelp")}>
-                      <InfoIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
+                  {opensInBox && canOpen ? (
+                    openButton
+                  ) : (
+                    <>
+                      {hint}
+                      <Tooltip
+                        title={help}
+                        placement="bottom-end"
+                        classes={{ tooltip: classes.helpTooltip }}
+                      >
+                        <IconButton size="small" edge="end" aria-label={t("searchHelp")}>
+                          <InfoIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </>
+                  )}
                 </InputAdornment>
               ),
             },
@@ -271,17 +295,7 @@ export function OpenUrlInput({
             }
           }}
         />
-        <Button
-          className={classes.button}
-          variant="contained"
-          size="small"
-          disabled={
-            isCatalog ? false : connects ? !source || hasFieldErrors : topMatch == undefined
-          }
-          onClick={open}
-        >
-          {t("open")}
-        </Button>
+        {!opensInBox && openButton}
         {!isLarge && (
           <Button
             className={classes.button}

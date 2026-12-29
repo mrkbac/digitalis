@@ -62,3 +62,30 @@ export function timelineBar(
   const right = end && isAbsoluteTime(end) === isAbsoluteTime(range.start) ? position(end) : left;
   return { left: `${left}%`, width: `${Math.max(0, right - left)}%` };
 }
+
+const HOST = /^(?<label>[a-z][a-z0-9-]*)(?:\.[a-z0-9-]+)*(?<port>:\d+)?$/i;
+const DEFAULT_PORT = ":8765";
+
+/**
+ * Short names for machines: "robot-1" for "robot-1.local:8765". Those that would share one keep
+ * their address, as do IP addresses.
+ */
+export function machineLabels(machines: Iterable<string>): Map<string, string> {
+  const labels = new Map<string, string>();
+  const uses = new Map<string, number>();
+  for (const machine of new Set(machines)) {
+    const { label, port } = HOST.exec(machine)?.groups ?? {};
+    const short =
+      label != undefined
+        ? label + (port != undefined && port !== DEFAULT_PORT ? port : "")
+        : machine.replace(/^([\d.]+):8765$/, "$1");
+    labels.set(machine, short);
+    uses.set(short, (uses.get(short) ?? 0) + 1);
+  }
+  for (const [machine, short] of labels) {
+    if (uses.get(short)! > 1) {
+      labels.set(machine, machine);
+    }
+  }
+  return labels;
+}

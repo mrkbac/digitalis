@@ -2,31 +2,38 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract } from "@foxglove/rostime";
+import cx from "clsx";
 
 import { formatByteSize } from "@digitalis/den/format";
 import { Tooltip } from "@digitalis/suite-base/ui";
-import { format, formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
-import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
+import { format, formatDurationCompact, formatShort } from "@digitalis/suite-base/util/formatTime";
+import { ImageOffIcon } from "@digitalis/theme/src/icons";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
 import classes from "./RecordingThumbnail.module.css";
+import { wallStart } from "./search";
 import { CatalogRecording } from "./types";
 
 /** The start as a date, or "–" when it is unknown or not a wall-clock time (e.g. sim time). */
 export function formatStart(r: CatalogRecording, timezone?: string): string {
-  return r.start && isAbsoluteTime(r.start) ? format(r.start, timezone) : "–";
+  const start = wallStart(r);
+  return start ? format(start, timezone) : "–";
 }
 
-/** "start · duration · size", leaving out what isn't known. */
-export function recordingCaption(r: CatalogRecording, timezone?: string): string {
-  const start = formatStart(r, timezone);
+/** "duration · size", leaving out what isn't known. */
+export function lengthCaption(r: CatalogRecording): string {
   return [
-    start !== "–" ? start : undefined,
     r.start && r.end ? formatDurationCompact(subtract(r.end, r.start)) : undefined,
     r.size != undefined ? formatByteSize(r.size) : undefined,
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+/** "start · duration · size", leaving out what isn't known. */
+export function recordingCaption(r: CatalogRecording, timezone?: string): string {
+  const start = wallStart(r);
+  return [start && formatShort(start, timezone), lengthCaption(r)].filter(Boolean).join(" · ");
 }
 
 /**
@@ -39,7 +46,11 @@ export function RecordingThumbnail({
   recording: CatalogRecording;
 }): React.JSX.Element {
   if (recording.thumbnail == undefined) {
-    return <span className={classes.thumbnail} />;
+    return (
+      <span className={cx(classes.thumbnail, classes.empty)}>
+        <ImageOffIcon fontSize="small" />
+      </span>
+    );
   }
   return (
     <Tooltip

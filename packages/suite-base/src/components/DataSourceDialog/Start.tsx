@@ -217,6 +217,10 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   const isWelcome = folder.name == undefined;
   const showCards = isWelcome && view === "all";
 
+  // On a phone the other views leave the whole page to their list, except for the way back to an
+  // open source.
+  const showExtras = !narrow || view === "all" || hasPlayer;
+
   const searching = query.trim() !== "" || kind !== "all";
   const visibleRecents =
     view === "recent" || searching
@@ -258,7 +262,11 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   return (
     <Stack className={cx(classes.page, isWelcome && classes.welcome)}>
       {isWelcome && (
-        <Typography variant="h1" component="h1" className={classes.hero}>
+        <Typography
+          variant="h1"
+          component="h1"
+          className={narrow ? "ui-visuallyHidden" : classes.hero}
+        >
           {t("startTitle")}
         </Typography>
       )}
@@ -508,42 +516,44 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       )}
 
       {/* Someone who has opened something knows what the app is for. */}
-      {recentSources.length > 0 && <InstallOffer />}
+      {showExtras && recentSources.length > 0 && <InstallOffer />}
 
-      <footer className={classes.footer}>
-        {!showCards && (
-          <>
-            <Button
-              size="small"
-              onClick={() => {
-                dialogActions.dataSource.open("demo");
-              }}
-            >
-              {t("exploreSampleData")}
-            </Button>
-            <Button
-              size="small"
-              onClick={() => {
-                usePanelGuideStore.getState().show();
-              }}
-            >
-              {t("openPanelGuide")}
-            </Button>
-          </>
-        )}
-        <div className={classes.spacer} />
-        {/* The workspace is a separate step: enter it without data to set up layouts. */}
-        <Button
-          size="small"
-          variant="outlined"
-          data-testid="open-empty-workspace"
-          onClick={() => {
-            dialogActions.dataSource.close();
-          }}
-        >
-          {t(hasPlayer ? "backToWorkspace" : "openEmptyWorkspace")}
-        </Button>
-      </footer>
+      {showExtras && (
+        <footer className={classes.footer}>
+          {!showCards && (
+            <>
+              <Button
+                size="small"
+                onClick={() => {
+                  dialogActions.dataSource.open("demo");
+                }}
+              >
+                {t("exploreSampleData")}
+              </Button>
+              <Button
+                size="small"
+                onClick={() => {
+                  usePanelGuideStore.getState().show();
+                }}
+              >
+                {t("openPanelGuide")}
+              </Button>
+            </>
+          )}
+          <div className={classes.spacer} />
+          {/* The workspace is a separate step: enter it without data to set up layouts. */}
+          <Button
+            size="small"
+            variant="outlined"
+            data-testid="open-empty-workspace"
+            onClick={() => {
+              dialogActions.dataSource.close();
+            }}
+          >
+            {t(hasPlayer ? "backToWorkspace" : "openEmptyWorkspace")}
+          </Button>
+        </footer>
+      )}
     </Stack>
   );
 }

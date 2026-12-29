@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { filterRecordings, parsePeriod, recordingKinds } from "./search";
+import { filterRecordings, parsePeriod, recordingKinds, sortRecordings } from "./search";
 import { CatalogRecording } from "./types";
 
 const day = (iso: string) => ({ sec: Date.parse(iso) / 1000, nsec: 0 });
@@ -204,4 +204,23 @@ describe("filterRecordings", () => {
   ])("%j matches %j", (query, expected) => {
     expect(ids(query)).toEqual(expected);
   });
+});
+
+it("sorts and finds a live recording with sim time by when it was made", () => {
+  const simulated: CatalogRecording = {
+    id: "sim",
+    name: "robot-1.local:8765",
+    source: { type: "local-file", path: "browser/live.mcap" },
+    start: { sec: 5, nsec: 0 },
+    recordedAt: day("2026-10-10T10:00:00Z"),
+  };
+  const sorted = sortRecordings([simulated, ...recordings.slice(0, 2)], {
+    key: "start",
+    desc: false,
+  });
+  expect(sorted.map((r) => r.id)).toEqual(["a", "sim", "b"]);
+  const found = (query: string) => filterRecordings([simulated], query, "UTC").map((r) => r.id);
+  expect(found("since:2026-10-10")).toEqual(["sim"]);
+  expect(found("since:2026-10-11")).toEqual([]);
+  expect(found("until:2026-10-09")).toEqual([]);
 });

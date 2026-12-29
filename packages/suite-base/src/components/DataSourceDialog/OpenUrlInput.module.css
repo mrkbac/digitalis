@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 
-.row {
+.row:not(.large) {
   @media (max-width:599.95px) {
     flex-wrap: wrap;
   }
@@ -22,8 +22,10 @@
   min-width: 0;
 
   /* On a phone the buttons leave no room for the box: they go below it */
-  @media (max-width:599.95px) {
-    flex-basis: 100%;
+  .row:not(.large) > & {
+    @media (max-width:599.95px) {
+      flex-basis: 100%;
+    }
   }
 
   /* Match the buttons' height, which the row stretches to */

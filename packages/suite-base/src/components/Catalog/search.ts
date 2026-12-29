@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { toSec } from "@foxglove/rostime";
+import { Time, toSec } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
 import * as Foxglove from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
@@ -11,6 +11,7 @@ import {
   parseTimeStr,
 } from "@digitalis/suite-base/util/formatTime";
 import { COMPRESSED_VIDEO_DATATYPES } from "@digitalis/suite-base/util/foxgloveSchemas";
+import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
 import { trackSpanMeters } from "./track";
 import { CatalogRecording } from "./types";
@@ -188,10 +189,10 @@ function filterPredicate(
       }
       // `until:2026-11-27` keeps recordings from any instant of that day
       return key === "since"
-        ? (r) => r.end != undefined && toSec(r.end) * 1000 >= period.start
+        ? (r) => (endMs(r) ?? -Infinity) >= period.start
         : period.endInclusive
-          ? (r) => r.start != undefined && toSec(r.start) * 1000 <= period.end
-          : (r) => r.start != undefined && toSec(r.start) * 1000 < period.end;
+          ? (r) => (startMs(r) ?? Infinity) <= period.end
+          : (r) => (startMs(r) ?? Infinity) < period.end;
     }
     case "duration": {
       const sec = parseAmount(value, DURATION_UNITS);
@@ -238,13 +239,30 @@ export function filterRecordings(
   return recordings.filter((r) => predicates.every((predicate) => predicate(r)));
 }
 
+/** When a recording was made, or undefined when that is unknown (e.g. it only has sim time). */
+export function wallStart(r: CatalogRecording): Time | undefined {
+  return r.start && isAbsoluteTime(r.start) ? r.start : r.recordedAt;
+}
+
+function startMs(r: CatalogRecording): number | undefined {
+  const start = wallStart(r) ?? r.start;
+  return start && toSec(start) * 1000;
+}
+
+function endMs(r: CatalogRecording): number | undefined {
+  const start = wallStart(r);
+  return start === r.start || start == undefined
+    ? r.end && toSec(r.end) * 1000
+    : toSec(start) * 1000 + (durationSec(r) ?? 0) * 1000;
+}
+
 export type SortKey = "name" | "start" | "duration" | "size" | "messages" | "topics";
 export type CatalogSort = { key: SortKey; desc: boolean };
 export const DEFAULT_CATALOG_SORT: CatalogSort = { key: "start", desc: true };
 
 const SORT_VALUES: Record<SortKey, (r: CatalogRecording) => string | number | undefined> = {
   name: (r) => r.name.toLowerCase(),
-  start: (r) => (r.start ? toSec(r.start) : undefined),
+  start: startMs,
   duration: durationSec,
   size: (r) => r.size,
   messages: (r) => r.messages,

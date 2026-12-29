@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { timelineBar, timelineRange } from "./catalogViews";
+import { machineLabels, timelineBar, timelineRange } from "./catalogViews";
 import { CatalogRecording } from "./types";
 
 const recording: CatalogRecording = {
@@ -23,4 +23,25 @@ it("keeps relative and wall-clock recordings on different scales and preserves s
     left: "0%",
     width: "0%",
   });
+});
+
+it("shortens machine addresses, except where two would look the same", () => {
+  expect([
+    ...machineLabels([
+      "robot-1.local:8765",
+      "robot-1.local:8765",
+      "robot-2.local:9090",
+      "arm.lab.example:8765",
+      "arm.local:8765",
+      "192.168.1.5:8765",
+      "192.168.1.5:9090",
+    ]),
+  ]).toEqual([
+    ["robot-1.local:8765", "robot-1"],
+    ["robot-2.local:9090", "robot-2:9090"],
+    ["arm.lab.example:8765", "arm.lab.example:8765"],
+    ["arm.local:8765", "arm.local:8765"],
+    ["192.168.1.5:8765", "192.168.1.5"],
+    ["192.168.1.5:9090", "192.168.1.5:9090"],
+  ]);
 });
