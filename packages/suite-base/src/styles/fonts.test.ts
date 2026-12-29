@@ -6,7 +6,7 @@ import path from "node:path";
 const ASSETS = path.join(import.meta.dirname, "assets");
 
 // The app waits for its fonts before it renders, so a full one (over 100 KB) must not slip in
-it("keeps the fonts cut to the characters the app declares", () => {
+it("ships only a few small font files", () => {
   const files = fs.readdirSync(ASSETS).filter((file) => file.endsWith(".woff2"));
   expect(files).toHaveLength(6);
   for (const file of files) {

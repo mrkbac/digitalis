@@ -28,7 +28,8 @@ FILES = {
     "DigitalisSans": "IBMPlexSans%5Bwdth,wght%5D.ttf",
     "DigitalisSans-Italic": "IBMPlexSans-Italic%5Bwdth,wght%5D.ttf",
 }
-FEATURES = ["ccmp", "kern", "locl", "mark", "mkmk", "zero"]
+FEATURES = ["kern", "zero"]
+COPYRIGHT = 0
 
 
 def characters() -> set[int]:
@@ -54,9 +55,9 @@ def create(name: str) -> None:
     font = instancer.instantiateVariableFont(TTFont(buffer), {"wdth": 100, "wght": WEIGHTS[name]})
 
     for record in font["name"].names:
-        if record.nameID in (1, 3, 4, 6, 16, 25):
-            text = FAMILY.replace(" ", "") if record.nameID == 6 else FAMILY
-            record.string = text + ("-Italic" if name.endswith("Italic") else "")
+        if record.nameID != COPYRIGHT:
+            name_text = record.toUnicode().replace("IBM Plex Sans", FAMILY)
+            record.string = name_text.replace("IBMPlexSans", FAMILY.replace(" ", ""))
     font.flavor = "woff2"
     font.save(ASSETS / f"{name}.woff2")
 
