@@ -26,7 +26,6 @@ export default (env: unknown, argv: RspackArgv): Configuration => {
       alias: {
         ...appConfig.resolve?.alias,
         "@foxglove/wasm-lz4$": path.resolve(import.meta.dirname, "src/perf/wasmStub.ts"),
-        "@foxglove/wasm-bz2$": path.resolve(import.meta.dirname, "src/perf/wasmStub.ts"),
       },
       fallback: {},
     },

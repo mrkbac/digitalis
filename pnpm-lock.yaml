@@ -426,9 +426,6 @@ importers:
       '@foxglove/schemas':
         specifier: 2.4.0
         version: 2.4.0
-      '@foxglove/wasm-bz2':
-        specifier: 0.3.0
-        version: 0.3.0
       '@foxglove/wasm-lz4':
         specifier: 1.1.1
         version: 1.1.1
@@ -610,9 +607,6 @@ importers:
       '@foxglove/velodyne-cloud':
         specifier: 1.0.1
         version: 1.0.1
-      '@foxglove/wasm-bz2':
-        specifier: 0.3.0
-        version: 0.3.0
       '@foxglove/wasm-lz4':
         specifier: 1.1.1
         version: 1.1.1
@@ -1627,9 +1621,6 @@ packages:
   '@foxglove/velodyne-cloud@1.0.1':
     resolution: {integrity: sha512-Oa7KiQtQ2dEvXDeZh1yw/VxEVlwkkpOdEe9CV/D6/Ld8jX2ZW5hOXCRn9oSYmPebf+dZ/CXl0ThKgrTgwBKSig==}
     engines: {node: '>= 14'}
-
-  '@foxglove/wasm-bz2@0.3.0':
-    resolution: {integrity: sha512-MP18X3TbeoGT3Kfke7KrYin+5zESfcPnsdD2gaVviN1xzteoDDfVTZbVmbdfGrIV/qAAhBhBVbRcrN25rWSNOQ==}
 
   '@foxglove/wasm-lz4@1.1.1':
     resolution: {integrity: sha512-KqdQ3Qi23ML2QOHk+XLuDGganCoeh70RoGsxjpnKsRv5+n9uBaPTYR82vHoB2zC0R3GzPqT7Eb8x+XDaA/j0qA==}
@@ -6583,10 +6574,6 @@ snapshots:
       three: 0.188.0
 
   '@foxglove/velodyne-cloud@1.0.1': {}
-
-  '@foxglove/wasm-bz2@0.3.0':
-    dependencies:
-      tslib: 2.9.1
 
   '@foxglove/wasm-lz4@1.1.1': {}
 

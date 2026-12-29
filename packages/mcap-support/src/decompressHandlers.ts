@@ -7,6 +7,7 @@
 
 import { McapTypes } from "@digitalis/mcap-core";
 
+import { loadBz2Decompress } from "./bz2";
 import { loadZstdDecompress } from "./zstd";
 
 let handlersPromise: Promise<McapTypes.DecompressHandlers> | undefined;
@@ -20,13 +21,13 @@ export async function loadDecompressHandlers(): Promise<McapTypes.DecompressHand
 
 // eslint-disable-next-line no-underscore-dangle
 async function _loadDecompressHandlers(): Promise<McapTypes.DecompressHandlers> {
-  const [decompressZstd, decompressLZ4, bzip2] = await Promise.all([
+  const [decompressZstd, decompressLZ4, decompressBz2] = await Promise.all([
     loadZstdDecompress(),
     import("@foxglove/wasm-lz4").then(async (mod) => {
       await mod.default.isLoaded;
       return mod.default;
     }),
-    import("@foxglove/wasm-bz2").then(async (mod) => await mod.default.init()),
+    loadBz2Decompress(),
   ]);
 
   return {
@@ -35,10 +36,7 @@ async function _loadDecompressHandlers(): Promise<McapTypes.DecompressHandlers> 
       return view(decompressed);
     },
 
-    bz2: (buffer, decompressedSize): Uint8Array => {
-      const decompressed = bzip2.decompress(buffer, Number(decompressedSize), { small: false });
-      return view(decompressed);
-    },
+    bz2: (buffer, decompressedSize): Uint8Array => decompressBz2(buffer, Number(decompressedSize)),
 
     zstd: (buffer, decompressedSize): Uint8Array =>
       decompressZstd(buffer, Number(decompressedSize)),
