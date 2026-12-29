@@ -88,8 +88,9 @@ describe("fieldValues", () => {
     const message = { header: { frame_id: "map" }, hits: [{ range: 1 }, { range: 2 }] };
 
     // When / Then
-    expect(fieldValues(message, ["header", "frame_id"])).toEqual(["map"]);
-    expect(fieldValues(message, ["hits", "range"])).toEqual([1, 2]);
-    expect(fieldValues(undefined, ["header", "frame_id"])).toEqual([undefined]);
+    expect(fieldValues(message, ["header", "frame_id"], 5)).toEqual(["map"]);
+    expect(fieldValues(message, ["hits", "range"], 5)).toEqual([1, 2]);
+    expect(fieldValues(message, ["hits", "range"], 1)).toEqual([1]);
+    expect(fieldValues(undefined, ["header", "frame_id"], 5)).toEqual([undefined]);
   });
 });
