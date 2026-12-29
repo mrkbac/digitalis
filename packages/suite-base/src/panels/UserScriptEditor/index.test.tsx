@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { type ComponentProps, useLayoutEffect, useState } from "react";
 import "@testing-library/jest-dom/vitest";
 
+import { PanelRemounter } from "@digitalis/suite-base/components/PanelRemounter";
 import {
   type LayoutID,
   type LayoutState,
@@ -72,6 +73,7 @@ const selectScripts = (state: LayoutState) => state.selectedLayout?.data?.userNo
 type LayoutChange = {
   id?: string;
   userNodes?: UserScripts;
+  panelConfig?: Record<string, unknown>;
   loading?: boolean;
   externalEdit?: boolean;
 };
@@ -98,11 +100,17 @@ async function setup(scripts: UserScripts, config: { selectedNodeId?: string } =
       setCurrentLayout: (layout: LayoutState["selectedLayout"]) => void;
     };
     setScripts = setUserScripts;
-    setLayout = ({ id, userNodes, ...changed }) => {
+    setLayout = ({ id, userNodes, panelConfig, ...changed }) => {
       const old = getCurrentLayoutState().selectedLayout!;
       setCurrentLayout({
         id: (id ?? old.id) as LayoutID,
-        data: { ...old.data!, ...(userNodes && { userNodes }) },
+        data: {
+          ...old.data!,
+          ...(userNodes && { userNodes }),
+          ...(panelConfig && {
+            configById: { ...old.data!.configById, "NodePlayground!a": panelConfig },
+          }),
+        },
         ...changed,
       });
     };
@@ -115,7 +123,9 @@ async function setup(scripts: UserScripts, config: { selectedNodeId?: string } =
     return isReady ? (
       <>
         <OtherPanel />
-        <UserScriptEditor childId="NodePlayground!a" />
+        <PanelRemounter id="NodePlayground!a">
+          <UserScriptEditor childId="NodePlayground!a" />
+        </PanelRemounter>
       </>
     ) : undefined;
   }
@@ -378,6 +388,27 @@ describe("UserScriptEditor", () => {
     await pick("battery");
 
     expect(saved()).toEqual(reverted);
+  });
+
+  it("drops the edits when the revert also changes the panel's settings", async () => {
+    const { saved, setLayout } = await setup(SCRIPTS);
+    edit("faster");
+
+    const reverted = { ...SCRIPTS, one: { name: "speed", sourceCode: "reverted" } };
+    setLayout({ userNodes: reverted, panelConfig: { autoFormatOnSave: true }, externalEdit: true });
+
+    expect(code()).toHaveValue("reverted");
+    expect(saved()).toEqual(reverted);
+  });
+
+  it("keeps the edits when only a change of the panel's settings is undone", async () => {
+    const { saved, setLayout } = await setup(SCRIPTS);
+    edit("faster");
+
+    setLayout({ panelConfig: { autoFormatOnSave: true }, externalEdit: true });
+
+    expect(code()).toHaveValue("faster");
+    expect(saved().one?.sourceCode).toBe("faster");
   });
 
   it("asks before it deletes a script, then opens another one", async () => {
