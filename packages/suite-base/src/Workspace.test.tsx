@@ -126,9 +126,12 @@ vi.mock("@digitalis/suite-base/components/VariablesList", () => ({
   __esModule: true,
   default: () => undefined,
 }));
-vi.mock("@digitalis/suite-base/components/AgentChat/WebMcp", () => ({
-  __esModule: true,
-  default: () => undefined,
+// Only WebMcp waits for this. It isn't tested here, and would load at a random moment of any test,
+// which React reports as an error.
+vi.mock("@digitalis/suite-base/util/whenIdle", () => ({
+  whenIdle: async () => {
+    await new Promise(() => {});
+  },
 }));
 vi.mock("@digitalis/suite-base/components/WorkspaceDialogs", () => ({
   WorkspaceDialogs: () => undefined,
