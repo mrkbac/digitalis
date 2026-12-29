@@ -16,13 +16,13 @@ import {
   normalizeRosImage,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
 
+import * as foxglove from "../../panels/ThreeDeeRender/foxglove";
 import {
   COMPRESSED_IMAGE_SCHEMAS,
   RAW_IMAGE_SCHEMAS,
   THUMBNAIL_WIDTH,
   VIDEO_SCHEMAS,
 } from "./scrubPreview";
-import * as foxglove from "../../panels/ThreeDeeRender/foxglove";
 
 /**
  * Decode an image message into a thumbnail. Imported with import() by useScrubPreview: the 3D

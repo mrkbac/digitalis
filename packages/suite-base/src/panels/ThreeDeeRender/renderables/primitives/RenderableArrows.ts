@@ -9,12 +9,12 @@ import { toNanoSec } from "@foxglove/rostime";
 import { ArrowPrimitive, SceneEntity } from "@foxglove/schemas";
 import * as THREE from "three";
 
-import { InstancedPart, RenderablePrimitive } from "./RenderablePrimitive";
 import type { Renderer } from "../../Renderer";
 import { makeRgba, rgbToThreeColor, stringToRgba } from "../../color";
 import { LayerSettingsEntity } from "../../settings";
 import type { Pose } from "../../transforms";
 import { MeshStandardMaterialWithInstanceOpacity } from "../materials/MeshStandardMaterialWithInstanceOpacity";
+import { InstancedPart, RenderablePrimitive } from "./RenderablePrimitive";
 
 const tempColor = new THREE.Color();
 const tempVec3 = new THREE.Vector3();

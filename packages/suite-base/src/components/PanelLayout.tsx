@@ -84,15 +84,16 @@ import {
 } from "@digitalis/suite-base/util/observeContainerSize";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
+import { useInstallingExtensionsStore } from "../hooks/useInstallingExtensionsStore";
 import ErrorBoundary from "./ErrorBoundary";
 import classes from "./PanelLayout.module.css";
 import { PanelRemounter } from "./PanelRemounter";
 import { getForeignPanelId } from "./PanelTab";
 import { PanelWindow, PanelWindowContext } from "./PanelWindow";
 import { UnknownPanel } from "./UnknownPanel";
-import { clearJunctionHover, startSashDrag, updateJunctionHover } from "./sashIntersection";
 import "dockview-react/dist/styles/dockview.css";
-import { useInstallingExtensionsStore } from "../hooks/useInstallingExtensionsStore";
+
+import { clearJunctionHover, startSashDrag, updateJunctionHover } from "./sashIntersection";
 
 type PanelComponents = ReadonlyMap<string, React.ComponentType<{ childId: string }>>;
 

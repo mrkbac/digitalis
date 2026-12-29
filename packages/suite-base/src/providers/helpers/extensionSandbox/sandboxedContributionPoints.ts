@@ -199,14 +199,12 @@ export async function buildSandboxedContributionPoints(
       sandbox: runtime.id,
       resolveRemotely: async (args) => await runtime.aliases(index, args),
     })),
-    topicConverters: topicConverters.map(
-      (args, index): InstalledTopicConverter => ({
-        ...origin,
-        converter: { ...args, create: runsInSandbox } as InstalledTopicConverter["converter"],
-        sandbox: runtime.id,
-        createRemotely: () => runtime.createTopicConverter(index),
-      }),
-    ),
+    topicConverters: topicConverters.map((args, index): InstalledTopicConverter => ({
+      ...origin,
+      converter: { ...args, create: runsInSandbox } as InstalledTopicConverter["converter"],
+      sandbox: runtime.id,
+      createRemotely: () => runtime.createTopicConverter(index),
+    })),
     panelSettings,
     cameraModels: createCameraModels(extension, runtime, cameraModels),
     dataLoaders: createDataLoaders(extension, loaders),

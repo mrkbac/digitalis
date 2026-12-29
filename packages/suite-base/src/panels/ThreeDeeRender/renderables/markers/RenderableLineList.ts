@@ -9,6 +9,10 @@ import * as THREE from "three";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineSegments2 } from "three/examples/jsm/lines/webgpu/LineSegments2.js";
 
+import type { LineMaterialWithAlphaVertex } from "../../LineMaterialWithAlphaVertex";
+import type { Renderer } from "../../Renderer";
+import { Marker } from "../../ros";
+import { setLinePositions } from "../../setLinePositions";
 import { RenderableMarker } from "./RenderableMarker";
 import {
   makeLineMaterial,
@@ -16,10 +20,6 @@ import {
   makeLinePickingMaterial,
   markerHasTransparency,
 } from "./materials";
-import type { LineMaterialWithAlphaVertex } from "../../LineMaterialWithAlphaVertex";
-import type { Renderer } from "../../Renderer";
-import { Marker } from "../../ros";
-import { setLinePositions } from "../../setLinePositions";
 
 export class RenderableLineList extends RenderableMarker {
   #geometry: LineSegmentsGeometry;

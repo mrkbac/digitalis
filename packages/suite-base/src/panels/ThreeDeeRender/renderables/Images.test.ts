@@ -5,9 +5,9 @@ import * as THREE from "three";
 
 import type { ICameraModel } from "@digitalis/suite";
 
-import { Images } from "./Images";
 import type { Renderer } from "../Renderer";
 import { makePose } from "../transforms";
+import { Images } from "./Images";
 import type { ImageRenderable } from "./Images/ImageRenderable";
 
 function hiddenRenderable() {

@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom";
-
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import EventEmitter from "eventemitter3";
 

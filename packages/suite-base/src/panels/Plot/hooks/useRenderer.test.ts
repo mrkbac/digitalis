@@ -8,8 +8,8 @@ import { renderHook } from "@testing-library/react";
 
 import { Theme, themes } from "@digitalis/theme";
 
-import useRenderer from "./useRenderer";
 import { OffscreenCanvasRenderer } from "../OffscreenCanvasRenderer";
+import useRenderer from "./useRenderer";
 
 vi.mock("../OffscreenCanvasRenderer", () => {
   return {

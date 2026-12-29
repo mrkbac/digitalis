@@ -48,14 +48,6 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import {
-  grayLinear,
-  plasmaLinear,
-  rainbowLinear,
-  turboLinear,
-  viridisLinear,
-} from "./colorMapNodes";
-import { autoSelectColorSettings, getColorConverter } from "./colorMode";
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
@@ -71,6 +63,14 @@ import { normalizeByteArray, normalizePose, normalizeTime } from "../normalizeMe
 import { BaseSettings } from "../settings";
 import { FOXGLOVE_GRID_DEFAULTS, foxgloveGridSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
+import {
+  grayLinear,
+  plasmaLinear,
+  rainbowLinear,
+  turboLinear,
+  viridisLinear,
+} from "./colorMapNodes";
+import { autoSelectColorSettings, getColorConverter } from "./colorMode";
 import { FieldReader, getReader } from "./pointClouds/fieldReaders";
 
 type GridColorModeSettings = ColorModeSettings & {

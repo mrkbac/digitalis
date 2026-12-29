@@ -13,13 +13,13 @@ import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRende
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
 
 import { RendererConfig } from "../IRenderer";
+import { FOXGLOVE_GRID_DEFAULTS, foxgloveGridSettingsNode } from "../settingsNodes/topics";
 import {
   FoxgloveGrid,
   LayerSettingsFoxgloveGrid,
   NO_ELEVATION,
   fillElevation,
 } from "./FoxgloveGrid";
-import { FOXGLOVE_GRID_DEFAULTS, foxgloveGridSettingsNode } from "../settingsNodes/topics";
 import { getReader } from "./pointClouds/fieldReaders";
 
 vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));

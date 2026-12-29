@@ -412,7 +412,8 @@ export function TextField({
   for (const [name, value] of Object.entries(rest)) {
     (/^(data-|aria-|onMouse|onPointer|onClick|onDoubleClick|onContextMenu|role$|hidden$)/.test(name)
       ? outer
-      : field)[name] = value;
+      : field
+    )[name] = value;
   }
   return (
     <FormControl

@@ -122,7 +122,7 @@ export function windowModelContext(
   const call = async (name: string, input: Record<string, unknown> = {}) => {
     // Only while none are offered (between withdrawing and offering them again): a misspelled
     // name fails at once.
-    for (const end = Date.now() + REREGISTER_WAIT_MS; tools.size === 0 && Date.now() < end; ) {
+    for (const end = Date.now() + REREGISTER_WAIT_MS; tools.size === 0 && Date.now() < end;) {
       await delay(50);
     }
     return await get(name).execute(input, { signal: new AbortController().signal });

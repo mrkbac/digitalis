@@ -128,18 +128,16 @@ export function useLayoutTemplateCommands(): Command[] {
   const { previews, create } = useLayoutTemplates();
   return useMemo(
     () =>
-      previews.map(
-        (preview): Command => ({
-          id: `layout.template.${preview.template.id}`,
-          title: t("fromTemplateCommand", { name: t(preview.template.id) }),
-          group: tPalette("groupLayout"),
-          detail: topicSummary(preview.result, t),
-          keywords: ["create", "starter"],
-          run: async () => {
-            await create(preview);
-          },
-        }),
-      ),
+      previews.map((preview): Command => ({
+        id: `layout.template.${preview.template.id}`,
+        title: t("fromTemplateCommand", { name: t(preview.template.id) }),
+        group: tPalette("groupLayout"),
+        detail: topicSummary(preview.result, t),
+        keywords: ["create", "starter"],
+        run: async () => {
+          await create(preview);
+        },
+      })),
     [create, previews, t, tPalette],
   );
 }

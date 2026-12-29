@@ -21,6 +21,13 @@ import {
 import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { lowerBound, upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
+import { MAX_ROLLING_WINDOW } from "../constants";
+import { Dataset, ShadeSpan } from "../types";
+import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
+import type { RollingFunction } from "../utils/config";
+import { Datum, OriginalValue } from "../utils/datum";
+import { computeSeriesStats, RangeStat } from "../utils/rangeStats";
+import { buildShadeSpans } from "../utils/shading";
 import {
   CsvDataset,
   PlotAnalysis,
@@ -31,13 +38,6 @@ import {
 import type { GetViewportDatasetsResult } from "./IDatasetsBuilder";
 import { DataItem, PointColumns } from "./columns";
 import { buildDatasetStyle, isDerivedSeries } from "./utils";
-import { MAX_ROLLING_WINDOW } from "../constants";
-import { Dataset, ShadeSpan } from "../types";
-import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
-import type { RollingFunction } from "../utils/config";
-import { Datum, OriginalValue } from "../utils/datum";
-import { computeSeriesStats, RangeStat } from "../utils/rangeStats";
-import { buildShadeSpans } from "../utils/shading";
 
 const EMPTY_PATHS: ReadonlySet<string> = new Set();
 

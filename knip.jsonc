@@ -4,7 +4,7 @@
   "ignoreDependencies": [
     "jest-environment-jsdom",
     // Given to the extension by VS Code
-    "vscode"
+    "vscode",
   ],
   // Exports only used in their own file are fine
   "ignoreExportsUsedInFile": true,
@@ -13,12 +13,12 @@
     // Loaded as `?raw` source into the user script editor, so their exports are the public API
     "packages/suite-base/src/players/UserScriptPlayer/transformerWorker/typescript/userUtils/*.ts": [
       "exports",
-      "types"
-    ]
+      "types",
+    ],
   },
   "rules": {
     // Enums mirror message and protocol constants, so unused members are expected
-    "enumMembers": "off"
+    "enumMembers": "off",
   },
   "workspaces": {
     ".": {
@@ -33,10 +33,10 @@
         "lint-test.ts",
         "vitest.config.mts",
         "e2e/**/*.spec.ts",
-        "e2e/tests/*/web-{setup,teardown}.ts"
+        "e2e/tests/*/web-{setup,teardown}.ts",
       ],
       // The root config only holds `projects`; their setup files are entries in each workspace
-      "vitest": false
+      "vitest": false,
     },
     "benchmark": {
       "entry": [
@@ -45,10 +45,10 @@
         // Bundled and run by ci/perf-budget.ts
         "rspack.perf.config.ts",
         "src/perf/{cases,wasmStub}.ts",
-        "**/*.test.{ts,tsx}"
+        "**/*.test.{ts,tsx}",
       ],
       // Rspack configs build on suite-base's makeConfig, which owns the loaders
-      "rspack": false
+      "rspack": false,
     },
     "packages/suite-base": {
       "entry": [
@@ -58,7 +58,7 @@
         "src/components/PanelDocs/staticDocs.setup.ts",
         "src/test/mocks/fileMock.ts",
         // Monaco's TypeScript modules, aliased in rspack.ts
-        "src/panels/UserScriptEditor/monacoTypescript{,Libs}.ts"
+        "src/panels/UserScriptEditor/monacoTypescript{,Libs}.ts",
       ],
       // Named as strings in rspack.ts (loaders and the Buffer polyfill)
       "ignoreDependencies": [
@@ -70,12 +70,12 @@
         "@tiptap/extension-bubble-menu",
         // Loaded as `?raw` files that the packages don't export (extensionFrame.ts)
         "react-18",
-        "react-dom-18"
-      ]
+        "react-dom-18",
+      ],
     },
     "packages/theme": {
       // Its shapes go through ci/create-icons.py into iconPaths.ts
-      "ignoreDependencies": ["lucide-react"]
+      "ignoreDependencies": ["lucide-react"],
     },
     "packages/suite-web": {
       "entry": [
@@ -84,14 +84,14 @@
         // The Cloudflare Worker, see wrangler.jsonc
         "src/worker.ts",
         // Loaded into the generated service worker by workbox importScripts (rspackConfigs.ts)
-        "public/view-link-redirect.js"
+        "public/view-link-redirect.js",
       ],
       // Rspack configs build on suite-base's makeConfig, which owns the loaders
-      "rspack": false
+      "rspack": false,
     },
     "packages/oxlint-plugin": {
       // JSDoc-only `import("estree")` types, provided by oxlint
-      "ignoreDependencies": ["estree"]
-    }
-  }
+      "ignoreDependencies": ["estree"],
+    },
+  },
 }

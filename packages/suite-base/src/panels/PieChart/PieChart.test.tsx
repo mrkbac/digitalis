@@ -8,7 +8,6 @@
 
 import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
-
 import "@testing-library/jest-dom/vitest";
 
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";

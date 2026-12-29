@@ -6,7 +6,6 @@
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { render as renderWithoutTheme, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-
 import "@testing-library/jest-dom/vitest";
 
 import Sidebars from "@digitalis/suite-base/components/Sidebars";

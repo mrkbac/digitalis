@@ -524,7 +524,7 @@ class PathParser {
     operand: () => MessagePathExpression,
   ): MessagePathExpression {
     let left = operand();
-    for (let op; (op = this.#spacedWord(operators)); ) {
+    for (let op; (op = this.#spacedWord(operators));) {
       left = { kind: "binary", op, left, right: operand() };
     }
     return left;
