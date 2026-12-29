@@ -11,7 +11,6 @@ import { docSections } from "@digitalis/suite-base/components/PanelDocs/PanelDoc
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import {
   getDefaultPanelType,
-  getOpenInPanels,
   loadOpenInSchemas,
 } from "@digitalis/suite-base/components/TopicList/useOpenMessagePathsInPanel";
 import { trustApprovedScriptEdit } from "@digitalis/suite-base/components/useTrustedUserScripts";
@@ -619,7 +618,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     const type =
       panelType != undefined
         ? checkedType(panelType)
-        : getDefaultPanelType(getOpenInPanels(panels, await loadOpenInSchemas(panels), paths));
+        : getDefaultPanelType(panels, await loadOpenInSchemas(panels), paths);
     const openIn = panelCatalog.getPanelByType(type)?.openIn;
     const whole = paths.find((p) => p.isTopic);
     if (openIn?.kind === "field" && whole) {

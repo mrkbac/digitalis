@@ -63,7 +63,7 @@ export function ContextMenu(props: {
       if (!cancelled) {
         const offered = getOpenInPanels(panels, schemas, messagePaths);
         // The double-click default goes first
-        const defaultType = getDefaultPanelType(offered);
+        const defaultType = getDefaultPanelType(panels, schemas, messagePaths);
         setOpenIn({
           panels: _.sortBy(offered, (panel) => (panel.type === defaultType ? 0 : 1)),
           defaultType,

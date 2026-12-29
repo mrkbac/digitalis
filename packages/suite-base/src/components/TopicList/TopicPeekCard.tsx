@@ -18,11 +18,7 @@ import { Paper, Popper } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import classes from "./TopicPeekCard.module.css";
-import {
-  getDefaultPanelType,
-  getOpenInPanels,
-  loadOpenInSchemas,
-} from "./useOpenMessagePathsInPanel";
+import { getDefaultPanelType, loadOpenInSchemas } from "./useOpenMessagePathsInPanel";
 
 const WIDTH = 480;
 /** Not the config of the app bar's quick panel of that type */
@@ -65,7 +61,7 @@ export function TopicPeekCard({
       if (isClosed) {
         return;
       }
-      const type = getDefaultPanelType(getOpenInPanels(panels, schemas, [path]));
+      const type = getDefaultPanelType(panels, schemas, [path]);
       const next = panelCatalog.getPanelByType(type);
       const config =
         type === "RawMessages"
