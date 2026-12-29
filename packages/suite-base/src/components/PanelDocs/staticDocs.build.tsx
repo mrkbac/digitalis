@@ -13,6 +13,7 @@ import fs from "node:fs";
 import { renderToString } from "react-dom/server";
 
 import { initI18n } from "@digitalis/suite-base/i18n";
+import { basename } from "@digitalis/suite-base/util/path";
 
 import rootPackage from "../../../../../package.json";
 import { panelSlug } from "./PanelDocs";
@@ -69,9 +70,13 @@ function usedStyles(html: string): string {
   const used = new Set(
     [...html.matchAll(/ class="([^"]+)"/g)].flatMap(([, names]) => names!.split(/\s+/)),
   );
-  const components = Object.values(COMPONENT_CSS).filter((css) =>
-    [...css.matchAll(/\.([A-Za-z][\w-]*)/g)].some(([, name]) => used.has(name!)),
-  );
+  // A CSS module applies through its own classes (`cssModuleName`). It may also name shared ones,
+  // like `.ui-Button`, only to adjust them inside its component.
+  const components = Object.entries(COMPONENT_CSS).flatMap(([file, css]) => {
+    const own = file.endsWith(".module.css") ? `${basename(file, ".module.css")}_` : "";
+    const names = [...css.matchAll(/\.([A-Za-z][\w-]*)/g)].map(([, name]) => name!);
+    return names.some((name) => name.startsWith(own) && used.has(name)) ? [css] : [];
+  });
   const css = [...Object.values(PAGE_CSS), ...components].join("\n");
   return `<style>${css.replace(/\/\*.*?\*\//gs, "").replace(/\s+/g, " ")}</style>`;
 }
@@ -140,5 +145,8 @@ it("renders the static panel guide", async () => {
   // Nor would a wrapper that ThemeProvider draws only inside of another one
   expect(files["docs/plot.html"]).not.toContain('style="display:contents"');
   expect(files["docs/plot.html"]).toMatch(/<style>[^<]*\.PanelGuideSite_page_\w+/);
+  // Shared styles are there, but not those of components that the page doesn't have
+  expect(files["docs/plot.html"]).toContain(".ui-ButtonBase");
+  expect(files["docs/plot.html"]).not.toContain(".ChatHistory_");
   // Renders every page, which takes longer than the default 5 s on a busy machine.
 }, 60_000);
