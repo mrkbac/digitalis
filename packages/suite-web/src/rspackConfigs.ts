@@ -47,6 +47,9 @@ const tailscaleAsset = `tailscale/client-${version}.wasm.zst`;
  */
 const STARTUP_JS_BUDGET_BYTES = 2_430_000;
 
+/** The script that changes with every build: the version and the list of chunk files. */
+const RUNTIME_CHUNK = "main-runtime";
+
 /** Upper bound for what a new visitor downloads before the app shows: scripts, styles and fonts. */
 const STARTUP_DOWNLOAD_BUDGET_BYTES = 1_000_000;
 
@@ -284,6 +287,19 @@ export const mainConfig =
               );
             }
             const startup = startupAssets(compilation);
+            for (const name of startup.keys()) {
+              if (
+                name.endsWith(".js") &&
+                !name.startsWith(`${RUNTIME_CHUNK}.`) &&
+                (await readFile(path.join(params.outputPath, name), "utf8")).includes(
+                  params.version,
+                )
+              ) {
+                throw new Error(
+                  `${name} contains the version, so every update downloads it again. Import APP_VERSION from constants/version.ts instead.`,
+                );
+              }
+            }
             const assetList: AssetList = {
               version: params.version,
               files: names.filter(
@@ -433,7 +449,26 @@ export const mainConfig =
       // the modules they hold) change with it. A page still loading the previous build then asks
       // for chunk files that no longer exist (404, "Chunk is from another build"). Without split
       // chunks every async chunk keeps its name across lazy compiles.
-      ...(isServe && { optimization: { splitChunks: false } }),
+      optimization: {
+        ...appConfig.optimization,
+        // Kept out of the main script, so that an update doesn't download it again
+        ...(isServe
+          ? { splitChunks: false }
+          : {
+              runtimeChunk: { name: RUNTIME_CHUNK },
+              splitChunks: {
+                ...appConfig.optimization?.splitChunks,
+                cacheGroups: {
+                  version: {
+                    test: /[\\/]constants[\\/]version\.ts$/,
+                    chunks: (chunk) => chunk.name === "main",
+                    name: RUNTIME_CHUNK,
+                    enforce: true,
+                  },
+                },
+              },
+            }),
+      },
 
       target: "web",
       context: params.contextPath,

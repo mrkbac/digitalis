@@ -6,9 +6,10 @@
  * Centralizes all environment variables and build-time constants.
  */
 
+import { APP_VERSION } from "./version";
+
 // Global variables defined by webpack DefinePlugin
 declare const API_URL: string | undefined;
-declare const LICHTBLICK_SUITE_VERSION: string | undefined;
 declare const LICHTBLICK_PRODUCT_NAME: string | undefined;
 declare const LICHTBLICK_REPOSITORY_URL: string | undefined;
 
@@ -21,7 +22,7 @@ export const APP_CONFIG = {
   /**
    * Application version
    */
-  version: LICHTBLICK_SUITE_VERSION ?? "unknown",
+  version: APP_VERSION,
 
   /**
    * App name shown in the UI (root package.json `productName`)
