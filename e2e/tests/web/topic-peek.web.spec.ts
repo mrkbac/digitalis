@@ -80,6 +80,8 @@ async function openTopics(page: Page, { isMobile }: { isMobile: boolean }) {
 test("pointing at a topic shows its current values", { tag: "@smoke" }, async ({ page }) => {
   // Given a topic that a panel reads, so that its messages can be stepped through
   const { battery, camera } = await openTopics(page, { isMobile: false });
+  // The panels that fit the recording open first
+  await expect(page.getByTestId(/^panel-mouseenter-container/)).not.toHaveCount(0);
   await battery.dblclick({ position: { x: 5, y: 5 } });
   await page.mouse.move(700, 5);
 
