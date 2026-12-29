@@ -18,6 +18,7 @@ import type { Mock } from "vitest";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
 import { useCatalogUrl } from "@digitalis/suite-base/components/Catalog/useCatalogUrl";
+import { LOCAL_STORAGE_START_HAS_FOLDER } from "@digitalis/suite-base/constants/browserStorageKeys";
 import {
   IDataSourceFactory,
   RecentSource,
@@ -283,6 +284,29 @@ describe("Start Component", () => {
     expect(screen.getByTestId("catalog")).toBeInTheDocument();
     show({ isRestoring: true });
     expect(title()).toBeInTheDocument();
+  });
+
+  it("offers to open a folder when the last one never answers", () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem(LOCAL_STORAGE_START_HAS_FOLDER, "true");
+      setup();
+      vi.mocked(usePlayerSelection).mockReturnValue({
+        ...vi.mocked(usePlayerSelection)(),
+        recentsLoaded: false,
+      });
+      vi.mocked(useCatalogFolder).mockReturnValue({ recordings: [], isRestoring: true } as never);
+      cleanup();
+      render(<Start />);
+      expect(screen.queryByTestId("catalog")).not.toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByTestId("catalog")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "startTitle" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lists recents by file name and opens them", () => {

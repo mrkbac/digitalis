@@ -89,6 +89,9 @@ function catalogMatch(
 /** After this long opening a recent, it says so and offers another try. */
 const RECENT_SLOW_MS = 8000;
 
+/** The page waits this long for the stored recents and folder: a detached drive never answers. */
+const MAX_RESTORE_MS = 1000;
+
 /**
  * The start page: open anything (URL, files, folder), and search recent sources and the
  * recordings of a local folder in one place.
@@ -220,6 +223,16 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   const [expectsFolder] = useState(
     () => localStorage.getItem(LOCAL_STORAGE_START_HAS_FOLDER) != undefined,
   );
+  const [hasWaited, setHasWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setHasWaited(true);
+    }, MAX_RESTORE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  const isRestoring = folder.isRestoring && !hasWaited;
   const hasFolder = folder.name != undefined;
   useEffect(() => {
     if (hasFolder) {
@@ -228,7 +241,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       localStorage.removeItem(LOCAL_STORAGE_START_HAS_FOLDER);
     }
   }, [hasFolder, folder.isRestoring]);
-  const isWelcome = !hasFolder && !(expectsFolder && folder.isRestoring);
+  const isWelcome = !hasFolder && !(expectsFolder && isRestoring);
   const showCards = isWelcome && view === "all";
 
   // On a phone the other views leave the whole page to their list, except for the way back to an
@@ -247,8 +260,8 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   const showOverview =
     view === "all" &&
     // What stands above it first, or the list moves down
-    recentsLoaded &&
-    !folder.isRestoring &&
+    (recentsLoaded || hasWaited) &&
+    !isRestoring &&
     sources.find((source) => source.id === DEFAULT_CATALOG)?.hidden !== true &&
     !(narrow && folder.name == undefined);
 
