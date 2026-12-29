@@ -597,4 +597,20 @@ describe("BlockCachedFile", () => {
     }
     expect(fileReads).toBe(2);
   });
+
+  it("reads each block once when many files are read in turn, at two places each", () => {
+    const files = Array.from(
+      { length: 16 },
+      () => new BlockCachedFile(new BytesFile(new Uint8Array(2 * BLOCK_SIZE))),
+    );
+    const page = new Uint8Array(4096);
+    fileReads = 0;
+    for (let offset = 0; offset < 10 * page.byteLength; offset += page.byteLength) {
+      for (const file of files) {
+        file.readInto(page, offset);
+        file.readInto(page, BLOCK_SIZE + offset);
+      }
+    }
+    expect(fileReads).toBe(32);
+  });
 });
