@@ -47,7 +47,10 @@ export function folderId(list: () => Promise<FolderFile[]>): string {
   return id;
 }
 
-export function useCatalogFolder(slot?: string): CatalogBackend {
+export function useCatalogFolder(slot?: string): CatalogBackend & {
+  /** Until it is known whether the last folder opens by itself */
+  isRestoring: boolean;
+} {
   const { selectSource } = usePlayerSelection();
 
   const [name, setName] = useState<string>();
@@ -63,7 +66,11 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
   const scanIdRef = useRef(0);
   const isMounted = useMountedState();
 
-  const { value: lastFolder } = useAsync(async () => await loadLastFolder(slot), [slot]);
+  const { value: lastFolder, loading: isLoadingLastFolder } = useAsync(
+    async () => await loadLastFolder(slot),
+    [slot],
+  );
+  const [isCheckingAccess, setIsCheckingAccess] = useState(true);
 
   const scan = useCallback(
     async (
@@ -146,11 +153,17 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
       ) {
         await openDirectory(lastFolder);
       }
-    })().catch((err: unknown) => {
-      if (!controller.signal.aborted) {
-        setError(String(err));
-      }
-    });
+    })()
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(String(err));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsCheckingAccess(false);
+        }
+      });
     return () => {
       controller.abort();
     };
@@ -331,6 +344,8 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
   return {
     loadPreview: loadRecordingPreview,
     name,
+    isRestoring:
+      name == undefined && (isLoadingLastFolder || (lastFolder != undefined && isCheckingAccess)),
     lastFolder,
     recordings,
     progress,

@@ -13,6 +13,9 @@ export const LOCAL_STORAGE_PANEL_LOGS_HEIGHT = "studio.panel-logs-height";
 /** The synced settings of each account used in this browser, see services/settingsSync */
 export const LOCAL_STORAGE_SYNCED_SETTINGS = "studio.synced-settings";
 
+/** Set while the start page shows a folder's recordings, so the next start lays them out at once */
+export const LOCAL_STORAGE_START_HAS_FOLDER = "digitalis.start-has-folder";
+
 export const LOCAL_STORAGE_MONITOR_SETUP = "studio.monitor-setup.";
 
 // Session storage keys

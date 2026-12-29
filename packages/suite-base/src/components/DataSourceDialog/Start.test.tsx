@@ -4,7 +4,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
-import { act, render as renderWithoutTheme, screen, fireEvent } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render as renderWithoutTheme,
+  screen,
+  fireEvent,
+} from "@testing-library/react";
 import { createRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Mock } from "vitest";
@@ -243,6 +249,40 @@ describe("Start Component", () => {
     fireEvent.click(screen.getByRole("button", { name: "backToWorkspace" }));
     expect(close).toHaveBeenCalledTimes(2);
     hasPlayer = false;
+  });
+
+  it("shows the last folder's page from the start, so that nothing moves once it has opened", () => {
+    setup();
+    const folder = { recordings: [], open: mockOpenRecording };
+    const title = () => screen.queryByRole("heading", { name: "startTitle" });
+    const show = (state: object) => {
+      vi.mocked(useCatalogFolder).mockReturnValue({ ...folder, ...state } as never);
+      cleanup();
+      const { rerender } = render(<Start />);
+      return (next: object) => {
+        vi.mocked(useCatalogFolder).mockReturnValue({ ...folder, ...next } as never);
+        rerender(<Start />);
+      };
+    };
+
+    // The first time nothing tells that a folder is coming
+    let update = show({ isRestoring: true });
+    expect(title()).toBeInTheDocument();
+    expect(screen.queryByTestId("catalog")).not.toBeInTheDocument();
+    update({ isRestoring: false, name: "drives" });
+    expect(title()).not.toBeInTheDocument();
+    expect(screen.getByTestId("catalog")).toBeInTheDocument();
+
+    // The next start knows
+    update = show({ isRestoring: true });
+    expect(title()).not.toBeInTheDocument();
+    expect(screen.queryByTestId("catalog")).not.toBeInTheDocument();
+    // The browser no longer lets the app read it
+    update({ isRestoring: false });
+    expect(title()).toBeInTheDocument();
+    expect(screen.getByTestId("catalog")).toBeInTheDocument();
+    show({ isRestoring: true });
+    expect(title()).toBeInTheDocument();
   });
 
   it("lists recents by file name and opens them", () => {
