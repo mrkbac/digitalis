@@ -72,7 +72,7 @@ export default function KeyListener(props: KeyListenerProps): ReactElement {
         target instanceof HTMLTextAreaElement ||
         (target instanceof HTMLElement &&
           (target.contentEditable === "true" || target.isContentEditable)) ||
-        (target instanceof HTMLElement && target.closest(".monaco-editor"))
+        (target instanceof HTMLElement && target.closest(".cm-editor"))
       ) {
         // The user is typing in an editable field; ignore the event.
         return;

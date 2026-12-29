@@ -352,7 +352,7 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
             if (
               el?.nodeType === 1 &&
               (el.isContentEditable ||
-                el.closest("input,textarea,[contenteditable=true],.monaco-editor"))
+                el.closest("input,textarea,[contenteditable=true],.cm-editor"))
             ) {
               return;
             }

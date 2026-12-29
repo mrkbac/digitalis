@@ -5,20 +5,23 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import * as monacoApi from "monaco-editor/editor/editor.api.js";
 import { SyntheticEvent, useCallback, useState } from "react";
 
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
+import { getUserScriptProjectConfig } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
 import { UserScript, UserScripts } from "@digitalis/suite-base/types/panels";
 import { Divider, Paper, Tab, Tabs } from "@digitalis/suite-base/ui";
 
 import { USER_SCRIPTS_BUTTONS } from "../buttons";
+import { GENERATED_TYPES_PATH } from "../generatedTypesPath";
 import { ScriptsList } from "./ScriptsList";
 import { Templates } from "./Templates";
 import { Utilities } from "./Utilities";
 import classes from "./index.module.css";
+
+const { utilityFiles } = getUserScriptProjectConfig();
 
 type TabOption =
   | false // false means no tab is selected
@@ -36,6 +39,8 @@ type SidebarProps = {
   selectedScriptId?: string;
   selectedScript?: UserScript;
   script?: Script;
+  /** The types of the opened data source, as a module. */
+  typesLib: string;
 };
 
 export function Sidebar({
@@ -47,6 +52,7 @@ export function Sidebar({
   setScriptOverride,
   setUserScripts,
   script,
+  typesLib,
   addNewScript: addNewNode,
 }: SidebarProps): React.JSX.Element {
   const scriptsTitle = usePanelButtonTitle(USER_SCRIPTS_BUTTONS.scripts);
@@ -56,22 +62,15 @@ export function Sidebar({
 
   const gotoUtils = useCallback(
     (filePath: string) => {
-      const monacoFilePath = monacoApi.Uri.parse(`file://${filePath}`);
-      const requestedModel = monacoApi.editor.getModel(monacoFilePath);
-      if (!requestedModel) {
-        return;
+      const code =
+        filePath === GENERATED_TYPES_PATH
+          ? typesLib
+          : utilityFiles.find((file) => file.filePath === filePath)?.sourceCode;
+      if (code != undefined) {
+        setScriptOverride({ filePath, code, readOnly: true }, 2);
       }
-      setScriptOverride(
-        {
-          filePath: requestedModel.uri.path,
-          code: requestedModel.getValue(),
-          readOnly: true,
-          selection: undefined,
-        },
-        2,
-      );
     },
-    [setScriptOverride],
+    [setScriptOverride, typesLib],
   );
 
   const handleClose = () => {

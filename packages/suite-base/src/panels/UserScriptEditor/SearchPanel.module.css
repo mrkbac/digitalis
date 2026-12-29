@@ -1,0 +1,107 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  box-sizing: border-box;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  max-width: 100%;
+}
+
+.expand {
+  align-self: stretch;
+  border-radius: var(--radius-item);
+}
+
+.rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.field {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+  height: 28px;
+  padding-inline: 8px 2px;
+  border-radius: var(--radius-control);
+  background-color: var(--input-fill);
+  font-family: var(--font-mono);
+
+  @media (pointer: coarse) {
+    max-width: none;
+    height: 40px;
+  }
+
+  /* Safari on phones zooms into a field with smaller text */
+  @supports (-webkit-touch-callout: none) {
+    font-size: 1rem;
+  }
+}
+
+/* Moves below the field as one where both don't fit side by side */
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.status {
+  min-width: 72px;
+  padding-inline: 6px;
+  color: var(--text-secondary);
+  font-size: var(--font-base);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.toggle {
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 4px;
+  border-radius: var(--radius-item);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+
+  &:hover {
+    background-color: var(--action-hover);
+    color: var(--text-primary);
+  }
+
+  &[aria-pressed="true"] {
+    background-color: var(--selected-focus);
+    color: var(--primary);
+  }
+
+  @media (pointer: coarse) {
+    min-width: 32px;
+    height: 36px;
+  }
+}
+
+.action {
+  height: 28px;
+  padding-inline: 8px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-base);
+
+  &:hover {
+    background-color: var(--action-hover);
+  }
+
+  @media (pointer: coarse) {
+    height: 40px;
+  }
+}

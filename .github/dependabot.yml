@@ -14,7 +14,7 @@ updates:
     labels: [dependabot]
     target-branch: "licht"
     ignore:
-      # User scripts and Monaco need the compiler's JavaScript build (typescript/lib), which 7 doesn't
+      # User scripts need the compiler's JavaScript build (typescript/lib), which 7 doesn't
       # have. The type check already runs on 7 (tsrs).
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
@@ -42,9 +42,11 @@ updates:
       rspack:
         patterns:
           - "@rspack/*"
-      monaco-editor:
+      codemirror:
         patterns:
-          - "monaco-editor"
+          - "@codemirror/*"
+          - "@lezer/*"
+          - "@replit/codemirror-*"
 
   - package-ecosystem: "github-actions"
     # "/" only covers .github/workflows

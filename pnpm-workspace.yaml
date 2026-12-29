@@ -16,8 +16,6 @@ overrides:
   # omgidl-serialization pins cdr 3.5.0, rosbag2 asks for schemas ^1.
   "@foxglove/omgidl-serialization>@foxglove/cdr": 3.5.1
   "@foxglove/rosbag2>@foxglove/schemas": 2.4.0
-  # Keep Monaco on the same patched DOMPurify as the application.
-  "dompurify@<3.5.2": 3.5.2
   # Workbox uses only globSync, retained in v14 (GHSA-3g3m-2fjr-6pw4).
   "workbox-build@7.4.1>glob": 14.0.6
 

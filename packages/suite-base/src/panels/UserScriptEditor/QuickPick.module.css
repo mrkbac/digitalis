@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: absolute;
+  z-index: 20;
+  top: 4px;
+  left: 50%;
+  translate: -50% 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(480px, calc(100% - 16px));
+  max-height: min(400px, calc(100% - 8px));
+  padding: 4px;
+}
+
+.field {
+  flex-shrink: 0;
+  height: 28px;
+  padding-inline: 8px;
+  border-radius: var(--radius-control);
+  background-color: var(--input-fill);
+
+  @media (pointer: coarse) {
+    height: 40px;
+  }
+
+  /* Safari on phones zooms into a field with smaller text */
+  @supports (-webkit-touch-callout: none) {
+    font-size: 1rem;
+  }
+}
+
+.list {
+  overflow-y: auto;
+  padding-block: 4px 0;
+}
+
+.item {
+  gap: 12px;
+
+  @media (pointer: coarse) {
+    min-height: 40px;
+  }
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-small);
+}
+
+.empty {
+  padding: 8px;
+  color: var(--text-secondary);
+}

@@ -95,7 +95,7 @@ function matchesBinding(
 function isEditable({ target }: Event): boolean {
   return (
     target instanceof HTMLElement &&
-    (target.isContentEditable || target.closest("input, textarea, .monaco-editor") != undefined)
+    (target.isContentEditable || target.closest("input, textarea, .cm-editor") != undefined)
   );
 }
 

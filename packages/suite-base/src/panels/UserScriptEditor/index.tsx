@@ -312,6 +312,7 @@ function UserScriptEditor(props: Props) {
           selectedScriptId={selectedNodeId}
           userScripts={userScripts}
           script={currentScript}
+          typesLib={typesLib}
           setScriptOverride={setScriptOverride}
           setUserScripts={setUserScripts}
           selectedScript={selectedScript}

@@ -232,16 +232,16 @@ describe("KeyListener", () => {
       div.remove();
     });
 
-    it("should ignore events from monaco-editor elements", () => {
+    it("should ignore events from cm-editor elements", () => {
       // Given
       const key = "a";
       const keyDownHandlers = { [key]: mockHandler };
       setup({ global: true, keyDownHandlers });
-      const monacoEditor = document.createElement("div");
-      monacoEditor.className = "monaco-editor";
+      const codeEditor = document.createElement("div");
+      codeEditor.className = "cm-editor";
       const innerElement = document.createElement("div");
-      monacoEditor.appendChild(innerElement);
-      document.body.appendChild(monacoEditor);
+      codeEditor.appendChild(innerElement);
+      document.body.appendChild(codeEditor);
 
       // When
       const event = new KeyboardEvent("keydown", { key, bubbles: true });
@@ -249,7 +249,7 @@ describe("KeyListener", () => {
 
       // Then
       expect(mockHandler).not.toHaveBeenCalled();
-      monacoEditor.remove();
+      codeEditor.remove();
     });
   });
 
