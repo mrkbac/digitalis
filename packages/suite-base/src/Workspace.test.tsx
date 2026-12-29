@@ -16,6 +16,11 @@ import {
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
 import { SESSION_STORAGE_LAYOUT_LINK } from "@digitalis/suite-base/constants/browserStorageKeys";
+import {
+  CurrentLayoutActions,
+  useCurrentLayoutActions,
+  useCurrentLayoutSelector,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useEvents } from "@digitalis/suite-base/context/EventsContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
@@ -1090,13 +1095,17 @@ describe("Workspace - fetchLayoutFromUrl", () => {
       ]);
       sessionStorage.setItem(
         SESSION_STORAGE_LAYOUT_LINK,
-        JSON.stringify({ url: installed, id: "edited-id" }) ?? "",
+        JSON.stringify({ url: installed, id: "edited-id" })!,
       );
       global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
       (parseAppURLState as Mock).mockReturnValue({
         layoutUrl: "https://example.com/my-layout.json",
       });
       vi.mocked(isPageReload).mockReturnValue(true);
+      const setSelectedLayoutId = vi.fn();
+      vi.mocked(useCurrentLayoutActions).mockReturnValue({
+        setSelectedLayoutId,
+      } as unknown as CurrentLayoutActions);
 
       // When
       render(
@@ -1108,11 +1117,68 @@ describe("Workspace - fetchLayoutFromUrl", () => {
 
       // Then
       expect(global.fetch).toHaveBeenCalledTimes(isFetched ? 1 : 0);
+      // Another tab may have selected a different one
+      expect(setSelectedLayoutId.mock.calls).toEqual(isFetched ? [] : [["edited-id"]]);
       expect(mockDeleteLayout).not.toHaveBeenCalled();
       vi.mocked(isPageReload).mockReturnValue(false);
       sessionStorage.clear();
     },
   );
+
+  it("downloads a layout again when it is opened after a reload without its link", async () => {
+    // Given
+    mockGetLayouts.mockResolvedValue([
+      { id: "edited-id", name: "my-layout", permission: "CREATOR_WRITE", from: "link" },
+    ]);
+    sessionStorage.setItem(
+      SESSION_STORAGE_LAYOUT_LINK,
+      JSON.stringify({ url: "https://example.com/my-layout.json", id: "edited-id" })!,
+    );
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, text: async () => "{}" });
+    (parseAppURLState as Mock).mockReturnValue({});
+    vi.mocked(isPageReload).mockReturnValue(true);
+    const view = render(<Workspace deepLinks={["https://app.example.com/"]} />);
+    await act(async () => {});
+
+    // When
+    (parseAppURLState as Mock).mockReturnValue({
+      layoutUrl: "https://example.com/my-layout.json",
+    });
+    await act(async () => {
+      useAppLaunch.setState({
+        url: new URL("https://app.example.com/?layoutUrl=https://example.com/my-layout.json"),
+        canSelect: undefined,
+      });
+    });
+
+    // Then
+    expect(mockParseAndInstallLayout).toHaveBeenCalledTimes(1);
+    view.unmount();
+    useAppLaunch.setState({ url: undefined, canSelect: undefined });
+    vi.mocked(isPageReload).mockReturnValue(false);
+    sessionStorage.clear();
+  });
+
+  it("remembers the layout a tab with a layout link switched to", () => {
+    // Given
+    sessionStorage.setItem(
+      SESSION_STORAGE_LAYOUT_LINK,
+      JSON.stringify({ url: "https://example.com/my-layout.json", id: "link-id" })!,
+    );
+    vi.mocked(useCurrentLayoutSelector).mockReturnValue("other-id");
+
+    // When
+    const view = render(<Workspace />);
+
+    // Then
+    expect(JSON.parse(sessionStorage.getItem(SESSION_STORAGE_LAYOUT_LINK)!)).toEqual({
+      url: "https://example.com/my-layout.json",
+      id: "other-id",
+    });
+    view.unmount();
+    vi.mocked(useCurrentLayoutSelector).mockReturnValue(undefined);
+    sessionStorage.clear();
+  });
 
   it("should not delete existing layouts if parseAndInstallLayout returns undefined", async () => {
     // Given
