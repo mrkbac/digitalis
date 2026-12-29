@@ -14,7 +14,7 @@ import { messageToPeekFields } from "./peekFields";
 import { usePeekedMessage } from "./usePeekedMessage";
 
 /** Width of the picture, as in the CSS */
-const PICTURE_WIDTH = 320;
+const PICTURE_WIDTH = 340;
 const MAX_FIELDS = 14;
 const MAX_FIELDS_WITH_PICTURE = 6;
 

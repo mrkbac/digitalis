@@ -10,7 +10,7 @@
   gap: 8px;
   box-sizing: border-box;
   /* Always the same, so that it doesn't change with the values */
-  width: 344px;
+  width: 364px;
   max-width: calc(100vw - 16px);
   margin-inline: 4px;
   padding: 12px;
