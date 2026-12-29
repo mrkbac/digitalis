@@ -7,6 +7,7 @@ import type { Time } from "@foxglove/rostime";
 import type { BindableValue } from "@sqlite.org/sqlite-wasm";
 import { parse } from "yaml";
 
+import type { RemoteFile } from "./RemoteFile";
 import { openSqliteFile } from "./SqliteFile";
 
 type RowCursor = { timestamp: bigint; id?: bigint };
@@ -18,12 +19,12 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 }
 
 export class SqliteRosDb3 implements SqliteDb {
-  readonly #file: File;
+  readonly #file: File | RemoteFile;
   #connection?: Awaited<ReturnType<typeof openSqliteFile>>;
   readonly #topics = new Map<bigint, TopicDefinition>();
   readonly #topicIds = new Map<string, bigint>();
 
-  public constructor(file: File) {
+  public constructor(file: File | RemoteFile) {
     this.#file = file;
   }
 
