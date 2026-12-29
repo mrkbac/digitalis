@@ -57,37 +57,63 @@ it("retries startup after the browser profile could not be opened", async () => 
   }
 });
 
-it("asks also a page that connects later for the secret, and takes the first answer", async () => {
-  const { scope } = stubRuntime();
-  const secret = vi.fn();
-  vi.mocked(openProfile).mockImplementationOnce(async (_server, requestPageSecret) => {
-    secret(new Uint8Array(await requestPageSecret()));
-    throw new Error("stop here");
-  });
-  const first = new MessageChannel();
-  const second = new MessageChannel();
-  onTestFinished(() => {
-    for (const channel of [first, second]) {
-      channel.port1.close();
-      channel.port2.close();
-    }
-    vi.unstubAllGlobals();
-  });
-  await import("./worker");
-  for (const { port1, port2 } of [first, second]) {
-    const messages: unknown[] = [];
-    port2.onmessage = ({ data }) => {
-      messages.push(data);
-    };
-    scope.onconnect({ ports: [port1] });
-    port2.postMessage("start");
-    await vi.waitFor(() => {
-      expect(messages).toContain("secret");
+describe("while the worker needs a page's secret", () => {
+  /** Two pages, which have both been asked, and what became of the request. */
+  async function askTwoPages() {
+    const { scope } = stubRuntime();
+    const outcome = vi.fn();
+    vi.mocked(openProfile).mockImplementationOnce(async (_server, requestPageSecret) => {
+      outcome(
+        await requestPageSecret().then(
+          (secret) => [...new Uint8Array(secret)],
+          () => "refused",
+        ),
+      );
+      throw new Error("stop here");
     });
+    const first = new MessageChannel();
+    const second = new MessageChannel();
+    onTestFinished(() => {
+      for (const channel of [first, second]) {
+        channel.port1.close();
+        channel.port2.close();
+      }
+      vi.unstubAllGlobals();
+    });
+    await import("./worker");
+    // The second one connects when the first has already been asked
+    for (const { port1, port2 } of [first, second]) {
+      const messages: unknown[] = [];
+      port2.onmessage = ({ data }) => {
+        messages.push(data);
+      };
+      scope.onconnect({ ports: [port1] });
+      port2.postMessage("start");
+      await vi.waitFor(() => {
+        expect(messages).toContain("secret");
+      });
+    }
+    return { first: first.port2, second: second.port2, outcome };
   }
-  second.port2.postMessage({ secret: Uint8Array.of(1, 2).buffer });
-  await vi.waitFor(() => {
-    expect(secret).toHaveBeenCalledWith(Uint8Array.of(1, 2));
+
+  it("takes the answer of one page after the other failed", async () => {
+    const { first, second, outcome } = await askTwoPages();
+    first.postMessage({ secret: undefined });
+    await sleep(20);
+    expect(outcome).not.toHaveBeenCalled();
+    second.postMessage({ secret: Uint8Array.of(1, 2).buffer });
+    await vi.waitFor(() => {
+      expect(outcome).toHaveBeenCalledExactlyOnceWith([1, 2]);
+    });
+  });
+
+  it("gives up once no page can answer any more: one failed, the other closed", async () => {
+    const { first, second, outcome } = await askTwoPages();
+    first.postMessage({ secret: undefined });
+    second.postMessage("release");
+    await vi.waitFor(() => {
+      expect(outcome).toHaveBeenCalledExactlyOnceWith("refused");
+    });
   });
 });
 

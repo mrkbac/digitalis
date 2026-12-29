@@ -79,11 +79,11 @@ async function openKey(
 ): Promise<CryptoKey> {
   const id = profileKey(server);
   const usages: KeyUsage[] = ["encrypt", "decrypt"];
+  const saved = await db.get("keys", id);
+  if (saved) {
+    return saved;
+  }
   if ((await db.count("keys", pageKey(server))) === 0) {
-    const saved = await db.get("keys", id);
-    if (saved) {
-      return saved;
-    }
     const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, usages);
     try {
       await db.put("keys", key, id);

@@ -47,7 +47,8 @@ let signingOut: Promise<void> | undefined;
 let node: IPN | undefined;
 let profile: Awaited<ReturnType<typeof openProfile>> | undefined;
 let nodeState = "";
-let secretRequest: PromiseWithResolvers<ArrayBuffer> | undefined;
+/** `asked` are the pages that can still answer. */
+let secretRequest: (PromiseWithResolvers<ArrayBuffer> & { asked: Set<MessagePort> }) | undefined;
 // Bumped on each (re)start; callbacks of a replaced Go runtime see a newer value and go quiet.
 let generation = 0;
 // How long a Headscale server may take from the node's start to a sign-in page or a connection
@@ -143,11 +144,19 @@ async function checkServer(origin: string): Promise<SessionStatus["error"]> {
 
 /** Asks every page, also those that connect while waiting: one of them can close before it answers. */
 async function requestPageSecret(): Promise<ArrayBuffer> {
-  secretRequest = Promise.withResolvers<ArrayBuffer>();
-  for (const client of clients.keys()) {
+  const request = { ...Promise.withResolvers<ArrayBuffer>(), asked: new Set(clients.keys()) };
+  secretRequest = request;
+  for (const client of request.asked) {
     client.postMessage("secret");
   }
-  return await secretRequest.promise;
+  return await request.promise;
+}
+
+function noSecretFrom(client: MessagePort) {
+  if (secretRequest?.asked.delete(client) === true && secretRequest.asked.size === 0) {
+    secretRequest.reject(new Error("No page can store a key"));
+    secretRequest = undefined;
+  }
 }
 
 async function start() {
@@ -274,6 +283,7 @@ scope.onconnect = ({ ports }) => {
   clients.set(client, streams);
   function release() {
     clients.delete(client);
+    noSecretFrom(client);
     for (const stream of streams) {
       stream.abort();
     }
@@ -338,6 +348,7 @@ scope.onconnect = ({ ports }) => {
         }
         client.postMessage(status);
         if (secretRequest) {
+          secretRequest.asked.add(client);
           client.postMessage("secret");
         }
         if (node && status.error === "tailscaleStorageError") {
@@ -355,10 +366,10 @@ scope.onconnect = ({ ports }) => {
     } else if ("secret" in data) {
       if (data.secret) {
         secretRequest?.resolve(data.secret);
+        secretRequest = undefined;
       } else {
-        secretRequest?.reject(new Error("The page can't store a key"));
+        noSecretFrom(client);
       }
-      secretRequest = undefined;
     } else if (node && !signedOut) {
       const abort = new AbortController();
       streams.add(abort);
