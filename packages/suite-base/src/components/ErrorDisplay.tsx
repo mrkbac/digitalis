@@ -13,22 +13,8 @@ import { fontWeight } from "@digitalis/theme";
 
 import classes from "./ErrorDisplay.module.css";
 
-/**
- * Remove source locations (which often include file hashes) so storybook screenshots can be
- * deterministic.
- */
-function sanitizeStack(stack: string) {
-  return stack.replace(/\s+\(.+\)$/gm, "").replace(/\s+https?:\/\/.+$/gm, "");
-}
-
-function ErrorStacktrace({
-  stack,
-  hideSourceLocations,
-}: {
-  stack: string;
-  hideSourceLocations: boolean;
-}) {
-  const lines = (hideSourceLocations ? sanitizeStack(stack) : stack)
+function ErrorStacktrace({ stack }: { stack: string }) {
+  const lines = stack
     .trim()
     .replace(/^\s*at /gm, "")
     .split("\n")
@@ -58,14 +44,12 @@ type ErrorDisplayProps = {
   errorInfo?: ErrorInfo;
   content?: React.JSX.Element;
   actions?: React.JSX.Element;
-  showErrorDetails?: boolean;
-  hideErrorSourceLocations?: boolean;
 };
 
 function ErrorDisplay(props: ErrorDisplayProps): React.JSX.Element {
-  const { error, errorInfo, hideErrorSourceLocations = false } = props;
+  const { error, errorInfo } = props;
 
-  const [showErrorDetails, setShowErrorDetails] = useState(props.showErrorDetails ?? false);
+  const [showErrorDetails, setShowErrorDetails] = useState(false);
 
   const errorDetails = useMemo(() => {
     if (!showErrorDetails) {
@@ -81,22 +65,16 @@ function ErrorDisplay(props: ErrorDisplayProps): React.JSX.Element {
     return (
       <div>
         <Typography style={{ fontWeight: fontWeight.strong }}>Error stack:</Typography>
-        <ErrorStacktrace
-          stack={stackWithoutMessage}
-          hideSourceLocations={hideErrorSourceLocations}
-        />
+        <ErrorStacktrace stack={stackWithoutMessage} />
         {errorInfo && (
           <>
             <Typography style={{ fontWeight: fontWeight.strong }}>Component stack:</Typography>
-            <ErrorStacktrace
-              stack={`${errorInfo.componentStack}`}
-              hideSourceLocations={hideErrorSourceLocations}
-            />
+            <ErrorStacktrace stack={`${errorInfo.componentStack}`} />
           </>
         )}
       </div>
     );
-  }, [error, errorInfo, hideErrorSourceLocations, showErrorDetails]);
+  }, [error, errorInfo, showErrorDetails]);
 
   return (
     <div className={classes.grid}>

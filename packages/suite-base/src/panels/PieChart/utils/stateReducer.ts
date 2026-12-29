@@ -4,7 +4,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2025 Takayuki Honda <takayuki.honda@tier4.jp>
 // SPDX-License-Identifier: MPL-2.0
 
-import { filterComparisons, isFilterVariable, parseMessagePath } from "@digitalis/message-path";
+import { hasVariables, parseMessagePath } from "@digitalis/message-path";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { toError } from "@digitalis/suite-base/util/toError";
@@ -60,18 +60,7 @@ export function stateReducer(state: PieChartState, action: PieChartAction): PieC
 
       try {
         newPath = parseMessagePath(action.path);
-        if (
-          newPath?.messagePath.some(
-            (part) =>
-              (part.type === "filter" &&
-                filterComparisons(part).some((comparison) => isFilterVariable(comparison.value))) ||
-              (part.type === "modifier" &&
-                part.args.some((arg) => typeof arg === "object" && "variableName" in arg)) ||
-              (part.type === "slice" &&
-                (typeof part.start === "object" || typeof part.end === "object")),
-          ) ??
-          false
-        ) {
+        if (newPath && hasVariables(newPath)) {
           pathParseError = "Message paths using variables are not currently supported";
         }
       } catch (err: unknown) {

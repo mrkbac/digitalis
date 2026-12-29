@@ -14,10 +14,8 @@
   },
   "ignorePatterns": [
     "**/.webpack/**",
-    "**/.storybook/**",
     "**/dist/**",
     "packages/**/wasm/*.js",
-    "storybook-static/**",
     "**/coverage/**",
     "**/*.gen.ts"
   ],
@@ -222,17 +220,6 @@
         "additionalHooks": "^(useAsync|useAsyncFn|useAsyncRetry|useCallbackWithToast)$"
       }
     ],
-    "import-js/order": [
-      "error",
-      {
-        "alphabetize": {
-          "order": "asc"
-        },
-        "newlines-between": "always",
-        "groups": [["builtin", "external"], ["internal"], ["parent", "sibling", "index"]]
-      }
-    ],
-    "import-js/no-useless-path-segments": "error",
     "@digitalis/design-tokens": "error",
     "@digitalis/license-header": "error",
     "@digitalis/heavy-imports": "error",
@@ -533,38 +520,16 @@
         "**/*.test.js",
         "**/*.spec.ts",
         "**/*.spec.tsx",
-        "**/*.spec.js",
-        "**/*.stories.tsx"
+        "**/*.spec.js"
       ],
       "rules": {
         "typescript/no-explicit-any": "off"
       }
     },
     {
-      "files": ["**/*.stories.tsx"],
-      "rules": {
-        "react/forbid-component-props": "off"
-      }
-    },
-    {
       "files": ["packages/suite-base/src/testing/**"],
       "rules": {
         "typescript/no-extraneous-class": "off"
-      }
-    },
-    {
-      "files": ["**/*.stories.tsx"],
-      "rules": {
-        "import/no-anonymous-default-export": "off",
-        "storybook/await-interactions": "error",
-        "storybook/context-in-play-function": "error",
-        "storybook/default-exports": "error",
-        "storybook/hierarchy-separator": "warn",
-        "storybook/no-redundant-story-name": "warn",
-        "storybook/prefer-pascal-case": "warn",
-        "storybook/story-exports": "error",
-        "storybook/use-storybook-expect": "error",
-        "storybook/use-storybook-testing-library": "error"
       }
     },
     {
@@ -578,12 +543,11 @@
       "rules": {
         "typescript/strict-boolean-expressions": "off",
         "@digitalis/no-getters-setters": "off",
-        "import-js/order": "off",
         "typescript/no-unnecessary-condition": "off"
       }
     },
     {
-      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.stories.tsx"],
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "@digitalis/no-object-url": "off"
       }
@@ -632,15 +596,7 @@
     },
     {
       // Data, tests and the source of the design language itself
-      "files": [
-        "packages/theme/**",
-        "**/stories/**",
-        "**/*.test.ts",
-        "**/*.test.tsx",
-        "**/*.stories.tsx",
-        "benchmark/**",
-        "e2e/**"
-      ],
+      "files": ["packages/theme/**", "**/*.test.ts", "**/*.test.tsx", "benchmark/**", "e2e/**"],
       "rules": { "@digitalis/design-tokens": "off" }
     },
     {
@@ -664,13 +620,8 @@
   },
   "jsPlugins": [
     {
-      "name": "import-js",
-      "specifier": "eslint-plugin-import"
-    },
-    {
       "name": "@digitalis",
       "specifier": "./packages/oxlint-plugin/index.js"
-    },
-    "eslint-plugin-storybook"
+    }
   ]
 }

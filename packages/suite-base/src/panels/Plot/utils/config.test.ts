@@ -40,7 +40,7 @@ describe("getTimeWindow", () => {
   const base = { paths: [] } as unknown as PlotConfig;
 
   it("uses the configured time window", () => {
-    expect(getTimeWindow({ ...base, timeWindow: "automatic", followingViewWidth: 5 })).toBe(
+    expect(getTimeWindow({ ...base, timeWindowMode: "automatic", followingViewWidth: 5 })).toBe(
       "automatic",
     );
   });

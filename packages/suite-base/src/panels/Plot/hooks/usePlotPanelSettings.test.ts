@@ -37,6 +37,28 @@ describe("handleUpdateAction", () => {
     expect(input.draft.paths[0]).toEqual({ ...DEFAULT_PLOT_PATH, [input.path[2]!]: input.value });
   });
 
+  it("keeps the axis of an imported layout when moving series on and off it", () => {
+    const draft = PlotBuilder.config({
+      paths: [PlotBuilder.path(), PlotBuilder.path()],
+      secondaryAxes: [{ id: "right", label: "m" }],
+    });
+    handleUpdateAction({ draft, path: ["paths", "1", "yAxisId"], value: "secondary" });
+    expect(draft.paths.map((path) => path.yAxisId)).toEqual([undefined, "right"]);
+    handleUpdateAction({ draft, path: ["paths", "1", "yAxisId"], value: "primary" });
+    expect(draft.paths[1]!.yAxisId).toBeUndefined();
+    expect(draft.secondaryAxes).toEqual([{ id: "right", label: "m" }]);
+  });
+
+  it("adds the secondary axis for its first series or setting", () => {
+    const draft = PlotBuilder.config({ paths: [], secondaryAxes: undefined });
+    handleUpdateAction({ draft, path: ["paths", "0", "yAxisId"], value: "secondary" });
+    expect(draft.secondaryAxes).toEqual([{ id: draft.paths[0]!.yAxisId }]);
+
+    const other = PlotBuilder.config({ paths: [], secondaryAxes: undefined });
+    handleUpdateAction({ draft: other, path: ["secondaryAxis", "min"], value: 3 });
+    expect(other.secondaryAxes).toEqual([{ id: "secondary", min: 3 }]);
+  });
+
   it("should update path when has visible", () => {
     const initialConfig = PlotBuilder.config({ paths: [] });
     const input: HandleUpdateAction = {

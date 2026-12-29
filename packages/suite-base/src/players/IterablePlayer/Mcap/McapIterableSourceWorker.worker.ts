@@ -26,6 +26,7 @@ export function initialize(args: IterableSourceInitializeArgs): WorkerIterableSo
         type: "files",
         files: (args.files ?? args.recordings)!,
         compare: args.compare,
+        hiddenTopics: args.hiddenTopics,
       },
       McapIterableSource,
     );
@@ -47,6 +48,7 @@ export function initialize(args: IterableSourceInitializeArgs): WorkerIterableSo
         urls: args.urls,
         credentials: args.credentials,
         compare: args.compare,
+        hiddenTopics: args.hiddenTopics,
         compareOffsets: args.compareOffsets,
       },
       McapIterableSource,

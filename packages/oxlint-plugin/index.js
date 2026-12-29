@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Custom lint rules, loaded by oxlint as a JS plugin (see .oxlintrc.json `jsPlugins`).
+
 module.exports = {
   meta: { name: "@digitalis" },
   rules: {

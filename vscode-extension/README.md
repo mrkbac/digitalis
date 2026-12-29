@@ -1,44 +1,39 @@
 # Digitalis for VS Code
 
-Opens `.mcap` and `.bag` recordings in a VS Code editor tab with the whole Digitalis app.
+Click an `.mcap`, `.bag` or `.db3` recording, or connect to a live robot, and it opens in an editor tab, with 3D,
+camera images, maps, plots and all other panels of [Digitalis](https://digitalis.marko.im/).
 
+![Digitalis with a drive recording: 3D view, camera images, map and plots](https://raw.githubusercontent.com/mrkbac/digitalis/licht/resources/screenshot.png)
+
+- **Starts with fitting panels:** the first layout is made for the recording you open.
+- **Live robots:** connect to a foxglove_bridge or rosbridge. Saved robots are one click away, below
+  the file list. Robots in your Tailscale network open without Tailscale installed: log in from the
+  app's account menu.
 - **Large files:** the app reads only the parts it needs, never the whole file into memory.
-- **Remote folders:** with Remote - SSH, a container or WSL, the recording is read on that machine.
-  Install the extension there too (VS Code offers it as "Install in SSH: …").
-- **Over a network:** for `.mcap` files in a remote window, that machine unpacks the recording and sends
-  only the topics that the open panels show.
-- **Offline:** the extension contains the app. Only map backgrounds need the internet.
-- **Private:** recordings are served to this computer only and are never uploaded.
+- **Over SSH:** in a Remote - SSH, container or WSL window the recording is read on that machine. For
+  an `.mcap` file only the topics on screen are sent to you. `localhost` is the robot you are logged in to,
+  with no ports to set up.
+- **Compare:** select two or more `.mcap` files in the file list and open them side by side, or as one.
+- **Offline:** the extension contains the whole app. Only map backgrounds need the internet.
+- **Private:** your recordings are never uploaded.
 
-**Open in Browser with Digitalis** (tab bar and file menu) opens the same recording in your browser.
-It works while the VS Code window stays open.
+## Good to know
 
-## How it works
+- **CSV and TSV:** right-click the file and choose "Open with Digitalis" to plot its columns.
+- **Remote windows:** install the extension there too. VS Code offers it as "Install in SSH: …".
+- **Open in Browser with Digitalis** (tab bar and file menu) opens the same recording in your browser.
+  It works while the VS Code window stays open.
+- **Robots for a whole team:** put `digitalis.robots` into the project's `.vscode/settings.json`.
+- **Shortcuts:** VS Code's shortcuts work inside the app, except those the app uses itself, like
+  Ctrl/Cmd+K for its command palette.
+- **Layouts** stay on this computer until you log in from the app's account menu. They then follow your
+  account, and you see the ones your team shares. The login page opens in your browser. Without an account,
+  a second window open at the same time has its own layouts.
+- Playing camera images and point clouds over SSH needs a connection as fast as their data. Files
+  other than `.mcap` are sent with all their topics.
 
-`server.js` serves the app and the open recordings on `127.0.0.1`, each recording at an address that
-can't be guessed. In a remote window the app asks it for messages (`messages.ts`) instead of parts of
-the file; if that fails, the app reads the file itself. `extension.js` shows the app in a custom editor. VS Code forwards the server's port
-when the window is remote.
+Something doesn't work? [Tell us on GitHub](https://github.com/mrkbac/digitalis/issues).
 
-## Limits
-
-- Signing in doesn't work, so layouts stay on this computer.
-- Layouts belong to the server's port. The first window always gets the same one; a second window
-  open at the same time has its own layouts.
-- Playing camera images and point clouds over SSH needs a connection as fast as their data. `.bag`
-  files are always sent with all their topics.
-- While the app has the keyboard, it gets the shortcuts, not VS Code.
-
-## Build and install
-
-```sh
-pnpm web:build:prod
-pnpm vscode:package
-code --install-extension vscode-extension/digitalis.vsix
-```
-
-## Release
-
-Raise `version` in `package.json`, merge, then run the workflow "Release VS Code extension". It publishes
-to Open VSX (secret `OVSX_PAT`) and to the VS Code Marketplace, whose Trusted Publishing policy names
-`release-vscode.yml`.
+The recording in the picture is adapted from the
+[Boreas dataset](https://www.boreas.utias.utoronto.ca/) (CC BY 4.0, Keenan Burnett et al., University of
+Toronto).

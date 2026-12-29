@@ -79,9 +79,9 @@ export function Gauge({ context }: GaugeProps): React.JSX.Element {
 
   return (
     <ThemeProvider isDark={colorScheme === "dark"}>
-      {config.displayMode === "slider" ? (
+      {config.style === "bar" ? (
         <Slider key={key} config={config} value={state.latestMatchingQueriedData} />
-      ) : config.displayMode === "arc" ? (
+      ) : config.style === "dial" ? (
         <ArcGauge key={key} config={config} value={state.latestMatchingQueriedData} />
       ) : (
         <Inclinometer config={config} value={state.latestMatchingQueriedData} />

@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
 import { t, TFunction } from "i18next";
@@ -129,6 +130,7 @@ describe("makeSeriesNode", () => {
       help: "labels.timestampHelp",
       options: [
         { label: "labels.timestampReceiveTime", value: "receiveTime" },
+        { label: "labels.timestampPublishTime", value: "publishTime" },
         { label: "labels.timestampHeaderStamp", value: "headerStamp" },
       ],
       value: seriesNode.path.timestampMethod,

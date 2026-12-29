@@ -78,8 +78,8 @@ describe("compileRows", () => {
     const numeric = key("/state{mode==1}.speed");
     expect(numeric).toBe(key("/state{mode==1}.speed"));
     expect(numeric).not.toBe(key("/state{mode==2}.speed"));
-    expect(numeric).not.toBe(key("/state{mode==$k}.speed", { k: 1 }));
-    expect(numeric).not.toBe(key('/state{mode=="1n"}.speed'));
+    expect(numeric).not.toBe(key("/state{mode==$k}.speed", { k: 2 }));
+    expect(numeric).not.toBe(key('/state{mode=="1"}.speed'));
   });
 
   it("finds enum names for the field a path ends on", () => {

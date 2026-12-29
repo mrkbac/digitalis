@@ -370,6 +370,10 @@ export type RecordingFileInfo = {
   /** Time range of this file's messages. */
   start?: Time;
   end?: Time;
+  /** Topics of this file that are left out, see DataSourceArgs.hiddenTopics */
+  hiddenTopics?: readonly string[];
+  /** Holds only static transforms, which apply from the start of the other files */
+  appliesFromStart?: boolean;
   library: string;
   /** Read through the file's own complete index (not rebuilt, not still being written) */
   footerIndexed?: boolean;

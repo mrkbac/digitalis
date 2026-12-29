@@ -24,6 +24,10 @@ Requests carry their method, headers and body (text, or bytes as base64 over the
 worker hop); the response streams back chunk by chunk, so the Agent's SSE answers
 arrive as they're generated, and aborting the request cancels the server fetch.
 
+To show its state in **Extensions…**, the app asks for a socket to an empty address
+(`players/proxyExtension.ts`). The extension must keep answering that with `attached`, `error` and
+`close`.
+
 HTTP requests run from the extension's origin (`chrome-extension://<id>`), so the
 server still needs CORS headers allowing that origin or `*`
 (`Access-Control-Allow-Origin`, and `Access-Control-Expose-Headers` for

@@ -14,19 +14,20 @@ import type {
 import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 import { type BaseSettings, rgbaToCssString } from "../settings";
 
+/** The shared color modes, without the point-cloud-only packed ones. */
+type PackedVoxelColorMode = Exclude<ColorModeSettings["colorMode"], "rgb" | "rgba">;
+
 /** How bit-packed (ROS) voxel grids are colored. */
-export type BitVoxelColorMode = "type" | "gradient" | "rainbow";
+export type BitVoxelColorMode = "by type" | "gradient" | "rainbow" | "turbo";
 
 export type LayerSettingsVoxelGrid = BaseSettings &
-  // Packed-field grids: the shared color mode settings, without the point-cloud-only packed modes
-  ColorModeSettings & {
-    colorMode: Exclude<ColorModeSettings["colorMode"], "rgb" | "rgba">;
+  Omit<ColorModeSettings, "colorMode"> & {
+    colorMode: PackedVoxelColorMode | BitVoxelColorMode;
     frameLocked: boolean;
     useLighting: boolean;
     drawBehind: boolean;
     // Bit-packed grids
-    bitColorMode: BitVoxelColorMode;
-    markedPresentColor: string;
+    markedAndPresentColor: string;
     presentColor: string;
     markedColor: string;
   };
@@ -47,8 +48,7 @@ export const VOXEL_GRID_DEFAULTS: LayerSettingsVoxelGrid = {
   explicitAlpha: 1,
   minValue: undefined,
   maxValue: undefined,
-  bitColorMode: "type",
-  markedPresentColor: rgbaToCssString({ r: 1, g: 0.25, b: 0.25, a: 1 }),
+  markedAndPresentColor: rgbaToCssString({ r: 1, g: 0.25, b: 0.25, a: 1 }),
   // One-bit voxels are often whole unobserved columns, so they start hidden
   presentColor: rgbaToCssString({ r: 0.6, g: 0.6, b: 0.6, a: 0 }),
   markedColor: rgbaToCssString({ r: 1, g: 0.75, b: 0.25, a: 0 }),
@@ -77,31 +77,51 @@ function sharedFields(settings: LayerSettingsVoxelGrid): DocumentedFields {
   };
 }
 
+/** The color mode of a bit-packed grid: "by type" until one is picked. */
+export function bitVoxelColorMode({
+  colorMode,
+}: Pick<LayerSettingsVoxelGrid, "colorMode">): BitVoxelColorMode {
+  return colorMode === "gradient" || colorMode === "rainbow" || colorMode === "turbo"
+    ? colorMode
+    : "by type";
+}
+
+/** The settings of a packed-field grid. */
+export function packedVoxelSettings(
+  settings: LayerSettingsVoxelGrid,
+): Omit<LayerSettingsVoxelGrid, "colorMode"> & { colorMode: PackedVoxelColorMode } {
+  const { colorMode } = settings;
+  const isBitMode = colorMode === "by type" || colorMode === "rainbow" || colorMode === "turbo";
+  return { ...settings, colorMode: isBitMode ? "colormap" : colorMode };
+}
+
 /** Settings for bit-packed (ROS costmap) voxel grids. */
 export function bitVoxelGridSettingsNode(
   topic: Pick<Topic, "name">,
   config: Partial<LayerSettingsVoxelGrid>,
 ): DocumentedNode {
   const settings = { ...VOXEL_GRID_DEFAULTS, ...config };
+  const colorMode = bitVoxelColorMode(settings);
   const fields: DocumentedFields = {
-    bitColorMode: {
+    colorMode: {
       label: t("threeDee:colorMode"),
       help: t("threeDee:voxelBitColorModeHelp"),
       input: "select",
-      value: settings.bitColorMode,
+      value: colorMode,
       options: [
-        { label: t("threeDee:voxelByType"), value: "type" },
+        { label: t("threeDee:voxelByType"), value: "by type" },
         { label: t("threeDee:gradient"), value: "gradient" },
         { label: "Rainbow", value: "rainbow" },
+        { label: "Turbo", value: "turbo" },
       ],
     },
   };
-  if (settings.bitColorMode === "type") {
-    fields.markedPresentColor = {
+  if (colorMode === "by type") {
+    fields.markedAndPresentColor = {
       label: t("threeDee:voxelMarkedPresent"),
       help: t("threeDee:voxelMarkedPresentHelp"),
       input: "rgba",
-      value: settings.markedPresentColor,
+      value: settings.markedAndPresentColor,
     };
     fields.presentColor = {
       label: t("threeDee:voxelPresent"),
@@ -115,7 +135,7 @@ export function bitVoxelGridSettingsNode(
       input: "rgba",
       value: settings.markedColor,
     };
-  } else if (settings.bitColorMode === "gradient") {
+  } else if (colorMode === "gradient") {
     fields.gradient = {
       label: t("threeDee:gradient"),
       help: t("threeDee:voxelHeightGradientHelp"),
@@ -141,7 +161,7 @@ export function packedVoxelGridSettingsNode(
   const settings = { ...VOXEL_GRID_DEFAULTS, ...config };
   const colorFields = colorModeSettingsFields({
     msgFields,
-    config: { ...config, colorMode: settings.colorMode },
+    config: packedVoxelSettings(settings),
     defaults: VOXEL_GRID_DEFAULTS,
     modifiers: { supportsPackedRgbModes: false, supportsRgbaFieldsMode: true },
   });

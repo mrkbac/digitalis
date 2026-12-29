@@ -424,7 +424,7 @@ export class ChartRenderer {
           scaleID: config.scaleID ?? "y",
           borderColor: config.color,
           ...(config.width != undefined && { borderWidth: config.width }),
-          ...(config.dashed === false && { borderDash: [] }),
+          borderDash: [...(config.lineDash ?? [])],
           value: config.value,
           label: config.label
             ? {

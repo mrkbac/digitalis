@@ -465,7 +465,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     ),
   );
   const hasTrail = enabledTopics.some(
-    ({ name }) => config.topicStyles[name]?.trailSeconds != undefined,
+    ({ name }) => config.topicConfig[name]?.timeWindowSeconds != undefined,
   );
   const hasTrailRef = useLatest(hasTrail);
   const currentTimeRef = useRef<number | undefined>(undefined);
@@ -648,7 +648,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     [
       ...new Set(
         enabledTopics.flatMap((topic) => {
-          const style = config.topicStyles[topic.name];
+          const style = config.topicConfig[topic.name];
           return [
             ...(style?.colorBy === "path" && style.colorPath ? [style.colorPath] : []),
             ...(style?.headingPath ? [style.headingPath] : []),
@@ -1104,7 +1104,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     }[] = [];
     for (const store of visibleTracks) {
       const { topic } = store;
-      const style = config.topicStyles[topic];
+      const style = config.topicConfig[topic];
       const colorBy = style?.colorBy ?? "topic";
       if (colorBy === "topic") {
         continue;
@@ -1131,7 +1131,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       });
     }
     return { colorValues: values, legends: legendList };
-  }, [config.topicStyles, config.units, pathSamples, visibleTracks]);
+  }, [config.topicConfig, config.units, pathSamples, visibleTracks]);
 
   const currentMessages = useMemo(
     () => [...placed.nav.values()].flat().filter((m) => enabledNames.has(m.topic)),
@@ -1149,7 +1149,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       if (!current) {
         continue;
       }
-      const style = config.topicStyles[topic];
+      const style = config.topicConfig[topic];
       if (style?.headingPath) {
         // Without a value there is no arrow: the direction of travel could be wrong and look right
         const samples = pathSamples.stores.get(style.headingPath);
@@ -1175,7 +1175,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       }
     }
     return result;
-  }, [config.topicStyles, pathSamples, placed.nav, placedTracks]);
+  }, [config.topicConfig, pathSamples, placed.nav, placedTracks]);
 
   // Refs for event handlers, which map feature indices back to messages.
   const currentRef = useLatest(currentMessages);
@@ -1647,15 +1647,15 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     }
     // Hidden histories take no share of the budget.
     const drawn = visibleTracks.filter(
-      (store) => (config.topicStyles[store.topic]?.history ?? "points") !== "none",
+      (store) => (config.topicConfig[store.topic]?.history ?? "points") !== "none",
     );
     const budget = TRACK_POINT_BUDGET / Math.max(1, drawn.length);
     return drawn.map((store) => {
-      const style = config.topicStyles[store.topic] ?? {};
+      const style = config.topicConfig[store.topic] ?? {};
       const history = style.history ?? "points";
-      // Points overlap heavily at half their radius apart; lines only need a pixel.
+      // Points overlap heavily at a quarter of their diameter apart; lines only need a pixel.
       const minPixels =
-        history === "line" ? 1 : Math.max(1, (style.pointSize ?? DEFAULT_POINT_SIZE) / 2);
+        history === "line" ? 1 : Math.max(1, (style.pointSize ?? DEFAULT_POINT_SIZE) / 4);
       const options = { ...thinView, minPixels, budget };
       const cached = thinCache.current.get(store);
       const result =
@@ -1683,7 +1683,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         runs: result.runs,
       };
     });
-  }, [config.topicStyles, thinView, visibleTracks]);
+  }, [config.topicConfig, thinView, visibleTracks]);
 
   const drawnTracks = useMemo(
     () =>
@@ -1698,18 +1698,18 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   // Trails change on every playback tick, so they have sources of their own: whole tracks are only
   // sent to the map again when they change.
   const wholeTracks = useMemo(
-    () => drawnTracks.filter(({ style }) => style.trailSeconds == undefined),
+    () => drawnTracks.filter(({ style }) => style.timeWindowSeconds == undefined),
     [drawnTracks],
   );
   const trailTracks = useMemo(
-    () => drawnTracks.filter(({ style }) => style.trailSeconds != undefined),
+    () => drawnTracks.filter(({ style }) => style.timeWindowSeconds != undefined),
     [drawnTracks],
   );
   const trails = useMemo(
     () =>
       trailTime == undefined
         ? []
-        : trailTracks.map((track) => cutToTrail(track, trailTime, track.style.trailSeconds!)),
+        : trailTracks.map((track) => cutToTrail(track, trailTime, track.style.timeWindowSeconds!)),
     [trailTime, trailTracks],
   );
   const trackGenerations = useRef<TrackGenerations>({ next: 1, tracks: new Map() });
@@ -1720,12 +1720,12 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     const { markers, accuracy } = currentFeatures(
       currentMessages,
       colors,
-      config.topicStyles,
+      config.topicConfig,
       headings,
     );
     setOverlay(OVERLAY.current, markers);
     setOverlay(OVERLAY.accuracy, accuracy);
-  }, [colors, config.topicStyles, currentMessages, headings, setOverlay]);
+  }, [colors, config.topicConfig, currentMessages, headings, setOverlay]);
 
   useEffect(() => {
     setOverlay(OVERLAY.geojson, geoJsonFeatures(geoMessages, colors));
@@ -1754,13 +1754,13 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
                 geometry: { type: "Point", coordinates: best.store.lngLat(best.index) },
                 properties: {
                   c: darkColor(base),
-                  r: config.topicStyles[best.store.topic]?.pointSize ?? DEFAULT_POINT_SIZE,
+                  r: (config.topicConfig[best.store.topic]?.pointSize ?? DEFAULT_POINT_SIZE) / 2,
                 },
               },
             ]
           : [],
     });
-  }, [colors, config.topicStyles, previewTime, setOverlay, visibleTracks]);
+  }, [colors, config.topicConfig, previewTime, setOverlay, visibleTracks]);
 
   const saveMeasurements = useCallback((measurements: Config["measurements"]) => {
     // Only starting to draw, or undoing all of it, leaves the layout as it was

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { EventEmitter } from "eventemitter3";
 import * as _ from "lodash-es";
@@ -249,7 +250,7 @@ describe("PlotCoordinator", () => {
       it("should stretch an automatic x-axis to the current time once it runs past the data, as on a live source", async () => {
         // GIVEN a timestamp plot with an automatic time window over data from 0 s to 15 s
         plotCoordinator.handleConfig(
-          PlotBuilder.config({ xAxisVal: "timestamp", timeWindow: "automatic", paths: [] }),
+          PlotBuilder.config({ xAxisVal: "timestamp", timeWindowMode: "automatic", paths: [] }),
           "light",
           {},
         );
@@ -292,7 +293,7 @@ describe("PlotCoordinator", () => {
           PlotBuilder.config({
             xAxisVal: "timestamp",
             followingViewWidth: 4,
-            timestampFormat: "relativeToNow",
+            xAxisDisplayMethod: "relativeToNow",
             paths: [],
           }),
           "light",
@@ -323,9 +324,9 @@ describe("PlotCoordinator", () => {
         plotCoordinator.handleConfig(
           PlotBuilder.config({
             xAxisVal: "timestamp",
-            timeWindow: "sliding",
+            timeWindowMode: "sliding",
             followingViewWidth: 4,
-            playheadPosition: "center",
+            playbackBarPosition: "center",
             paths: [],
           }),
           "light",
@@ -347,7 +348,7 @@ describe("PlotCoordinator", () => {
         // GIVEN a sliding time window without a size
         plotCoordinator.handleConfig(
           {
-            ...PlotBuilder.config({ xAxisVal: "timestamp", timeWindow: "sliding", paths: [] }),
+            ...PlotBuilder.config({ xAxisVal: "timestamp", timeWindowMode: "sliding", paths: [] }),
             followingViewWidth: undefined,
           },
           "light",
@@ -370,7 +371,7 @@ describe("PlotCoordinator", () => {
         plotCoordinator.handleConfig(
           PlotBuilder.config({
             xAxisVal: "timestamp",
-            timeWindow: "automatic",
+            timeWindowMode: "automatic",
             minXValue: 100,
             maxXValue: 200,
             paths: [],
@@ -1595,9 +1596,10 @@ describe("PlotCoordinator", () => {
     it("sends log scales and reference line orientation and labels", () => {
       const config = PlotBuilder.config({
         yAxisLogScale: true,
+        secondaryAxes: [{ id: "right", label: "m/s", showGridLines: true }],
         paths: [
           PlotBuilder.path({ value: "2", enabled: true, referenceLineAxis: "x", label: " go " }),
-          PlotBuilder.path({ value: "4", enabled: true, axis: "secondary", label: "" }),
+          PlotBuilder.path({ value: "4", enabled: true, yAxisId: "right", label: "" }),
         ],
       });
       vi.spyOn(plotCoordinator as any, "queueDispatchRender").mockImplementation(() => {});
@@ -1607,6 +1609,12 @@ describe("PlotCoordinator", () => {
       const action = plotCoordinator["updateAction"];
       expect(action.yLogScale).toBe(true);
       expect(action.y2LogScale).toBe(false);
+      expect(action.y2Axis).toEqual({
+        display: true,
+        showLabels: true,
+        label: "m/s",
+        showGrid: true,
+      });
       expect(action.referenceLines).toMatchObject([
         { value: 2, scaleID: "x", label: "go" },
         { value: 4, scaleID: "y2", label: undefined },
@@ -1617,7 +1625,7 @@ describe("PlotCoordinator", () => {
       const line = PlotBuilder.path({
         value: "3",
         enabled: true,
-        referenceLineDashed: false,
+        lineStyle: "solid",
         lineSize: 2,
         referenceLineShade: "above",
         referenceLineShadeSeries: "/a.b",
@@ -1639,12 +1647,12 @@ describe("PlotCoordinator", () => {
       );
       const lines = plotCoordinator["updateAction"].referenceLines;
       expect(lines?.[0]).toMatchObject({
-        dashed: false,
+        lineDash: undefined,
         width: 2,
         shade: "above",
         shadeSeries: [0, 3],
       });
-      expect(lines?.[1]).toMatchObject({ shade: undefined, shadeSeries: undefined });
+      expect(lines?.[1]).toMatchObject({ lineDash: [5, 5], shade: undefined });
 
       plotCoordinator.handleConfig(
         PlotBuilder.config({ xAxisVal: "timestamp", plotMode: "histogram", paths }),
@@ -1691,7 +1699,7 @@ describe("PlotCoordinator", () => {
       const config = PlotBuilder.config({
         xAxisVal: "timestamp",
         plotMode: "fft",
-        timeWindow: "fixed",
+        timeWindowMode: "fixed",
         minXValue: 1,
         maxXValue: 3,
         minYValue: -1,
@@ -1754,6 +1762,22 @@ describe("PlotCoordinator", () => {
       expect(series[0].configIndex).toBe(0);
       expect(series[1].configIndex).toBe(1);
       expect(series[0].key).not.toEqual(series[1].key);
+    });
+
+    it("draws the first compared recording solid, whatever the series' line style", () => {
+      (parseMessagePath as Mock).mockReturnValue({ topicName: "/a" });
+      (fillInGlobalVariablesInPath as Mock).mockImplementation((parsed) => parsed);
+      (stringifyMessagePath as Mock).mockImplementation((parsed) => parsed.topicName ?? "");
+      const path = PlotBuilder.path({ value: "/a.b", lineStyle: "dashed", lineDash: undefined });
+
+      plotCoordinator.handleConfig(
+        PlotBuilder.config({ paths: [path, { ...path, lineDash: [] }] }),
+        "light",
+        {},
+      );
+
+      const series = (datasetsBuilder.setSeries as Mock).mock.calls[0]?.[0];
+      expect(series).toMatchObject([{ lineDash: [5, 5] }, { lineDash: [] }]);
     });
 
     it("should dispatch render and queue downsample", async () => {
@@ -1913,9 +1937,9 @@ describe("PlotCoordinator", () => {
     const sliding = (playheadPosition?: "center") =>
       PlotBuilder.config({
         xAxisVal: "timestamp",
-        timeWindow: "sliding",
+        timeWindowMode: "sliding",
         followingViewWidth: 4,
-        playheadPosition,
+        playbackBarPosition: playheadPosition,
         paths: [],
       });
 
@@ -1944,7 +1968,7 @@ describe("PlotCoordinator", () => {
     it("should not follow with a fixed time window", () => {
       // GIVEN a timestamp plot with a fixed time window
       plotCoordinator.handleConfig(
-        PlotBuilder.config({ xAxisVal: "timestamp", timeWindow: "fixed", paths: [] }),
+        PlotBuilder.config({ xAxisVal: "timestamp", timeWindowMode: "fixed", paths: [] }),
         "light",
         {},
       );
@@ -2221,7 +2245,7 @@ describe("PlotCoordinator", () => {
       const config = PlotBuilder.config({
         xAxisVal: "timestamp",
         plotMode: "fft",
-        timeWindow: "fixed",
+        timeWindowMode: "fixed",
         minXValue: 1,
         maxXValue: 3,
         paths: [],

@@ -32,7 +32,7 @@ import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContex
 import { useTimelineInteractionState } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 
 type DummyConfig = { someString: string };
 type DummyProps = { config: DummyConfig; saveConfig: (arg0: Partial<DummyConfig>) => void };
@@ -1029,6 +1029,20 @@ describe("Panel", () => {
         expect(screen.getByTestId("panel-id")).toHaveTextContent(childId);
         expect(screen.getByTestId("config-value")).toBeInTheDocument();
       });
+    });
+
+    it("takes backtick but leaves Ctrl+backtick to the browser or VS Code", () => {
+      const KeyboardPanel = getKeyboardPanel(vi.fn());
+      render(
+        <PanelSetup>
+          <KeyboardPanel childId="KeyboardDummy!test4" />
+        </PanelSetup>,
+      );
+      // fireEvent returns false when the key was taken
+      const press = (init: KeyboardEventInit) => fireEvent.keyDown(document, init);
+      expect(press({ key: "`", code: "Backquote" })).toBe(false);
+      expect(press({ key: "`", code: "Backquote", ctrlKey: true })).toBe(true);
+      expect(press({ key: "~", code: "Backquote", ctrlKey: true, shiftKey: true })).toBe(true);
     });
 
     it("When releasing backtick Then quick actions overlay disappears", async () => {

@@ -17,6 +17,14 @@ import { remoteCompareNames } from "@digitalis/suite-base/util/compareSides";
 import { extname } from "@digitalis/suite-base/util/path";
 import { urlsOf } from "@digitalis/suite-base/util/recentSources";
 
+const createCsvWorker = () =>
+  new Worker(
+    new URL(
+      "@digitalis/suite-base/players/IterablePlayer/csv/CsvIterableSourceWorker.worker",
+      import.meta.url,
+    ),
+  );
+
 const initWorkers: Record<string, () => Worker> = {
   ".bag": () => {
     return new Worker(
@@ -27,11 +35,26 @@ const initWorkers: Record<string, () => Worker> = {
     );
   },
   ".mcap": createMcapSourceWorker,
+  ".db3": () =>
+    new Worker(
+      new URL(
+        "@digitalis/suite-base/players/IterablePlayer/rosdb3/RosDb3IterableSourceWorker.worker",
+        import.meta.url,
+      ),
+    ),
+  ".csv": createCsvWorker,
+  ".tsv": createCsvWorker,
 };
+
+/** Their workers send messages that are already deserialized */
+const DESERIALIZED = new Set([".csv", ".tsv"]);
 
 const fileTypesAllowed: AllowedFileExtensions[] = [
   AllowedFileExtensions.BAG,
   AllowedFileExtensions.MCAP,
+  AllowedFileExtensions.DB3,
+  AllowedFileExtensions.CSV,
+  AllowedFileExtensions.TSV,
 ];
 
 function parseCompareOffsets(value: string | undefined, sideCount: number): number[] | undefined {
@@ -78,8 +101,12 @@ class RemoteDataSourceFactory implements IDataSourceFactory {
   public prefetch = loadIterablePlayer;
 
   public async initialize(args: DataSourceFactoryInitializeArgs): Promise<Player | undefined> {
-    const { IterablePlayer, WorkerSerializedIterableSource, expandVideoSeekBackfill } =
-      await loadIterablePlayer();
+    const {
+      IterablePlayer,
+      WorkerIterableSource,
+      WorkerSerializedIterableSource,
+      expandVideoSeekBackfill,
+    } = await loadIterablePlayer();
     const urls = urlsOf(args);
     if (urls.length === 0) {
       return;
@@ -103,7 +130,7 @@ class RemoteDataSourceFactory implements IDataSourceFactory {
     const initWorker = initWorkers[extension];
     if (initWorker == undefined) {
       throw new Error(
-        `${extension === "" ? "Files without an extension" : `${extension} files`} can't be opened from a URL yet. Open .bag or .mcap files from a URL, or open the file from disk.`,
+        `${extension === "" ? "Files without an extension" : `${extension} files`} can't be opened from a URL. Open the file from disk.`,
       );
     }
 
@@ -112,6 +139,9 @@ class RemoteDataSourceFactory implements IDataSourceFactory {
     // `ds.compareNames` is that list with commas in names escaped (see encodeCompareNames).
     const { compare: compareParam, compareNames } = params;
     const compare = remoteCompareNames(urls, params);
+    if (compare != undefined && extension !== ".mcap") {
+      throw new Error("Only .mcap files can be compared.");
+    }
     const compareOffsets =
       compare == undefined
         ? undefined
@@ -124,9 +154,12 @@ class RemoteDataSourceFactory implements IDataSourceFactory {
             urls: [...urls],
             credentials,
             compare,
+            hiddenTopics: args.hiddenTopics,
             ...(compareOffsets != undefined && { compareOffsets }),
           };
-    const source = new WorkerSerializedIterableSource({ initWorker, initArgs });
+    const source = DESERIALIZED.has(extension)
+      ? new WorkerIterableSource({ initWorker, initArgs })
+      : new WorkerSerializedIterableSource({ initWorker, initArgs });
 
     return new IterablePlayer({
       source,

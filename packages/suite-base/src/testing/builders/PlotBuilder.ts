@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
 
 import { Datum, HoverElement } from "@digitalis/suite-base/panels/Plot/types";
@@ -53,7 +54,7 @@ export default class PlotBuilder {
   public static config(props: Partial<PlotConfig> = {}): PlotConfig {
     return defaults<PlotConfig>(props, {
       followingViewWidth: BasicBuilder.number(),
-      lichtblickPanelTitle: BasicBuilder.string(),
+      foxglovePanelTitle: BasicBuilder.string(),
       isSynced: BasicBuilder.boolean(),
       legendDisplay: "floating",
       maxXValue: BasicBuilder.number(),

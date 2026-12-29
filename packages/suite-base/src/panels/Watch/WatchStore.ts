@@ -2,7 +2,12 @@
 
 import { toSec } from "@foxglove/rostime";
 
-import { applyModifier, MessagePath, unwrapAngle } from "@digitalis/message-path";
+import {
+  applyStreamModifier,
+  MessagePath,
+  newStreamState,
+  StreamState,
+} from "@digitalis/message-path";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
@@ -28,12 +33,8 @@ export type RowState = {
   history: Float64Array;
   historyStart: number;
   historyCount: number;
-  // Time-series modifier state (`.@derivative` etc.)
-  prevTime?: number;
-  prevY?: number;
-  integral: number;
-  /** Last unwrapped angle, for `.@unwrap` */
-  unwrapped?: number;
+  /** Previous samples, for `.@derivative` etc. */
+  stream: StreamState;
 };
 
 function createState(): RowState {
@@ -42,7 +43,7 @@ function createState(): RowState {
     history: new Float64Array(HISTORY_SIZE),
     historyStart: 0,
     historyCount: 0,
-    integral: 0,
+    stream: newStreamState(),
   };
 }
 
@@ -63,54 +64,6 @@ function pushHistory(state: RowState, y: number): void {
     state.history[state.historyStart] = y;
     state.historyStart = (state.historyStart + 1) % HISTORY_SIZE;
   }
-}
-
-/** Apply a time-series modifier like `.@derivative` using the row's previous sample. */
-function applyStreamModifier(
-  path: MessagePath,
-  state: RowState,
-  input: unknown,
-  time: number,
-): unknown {
-  if (typeof input !== "number") {
-    throw new Error(`.@${path.modifier} needs a number, got ${typeof input}`);
-  }
-  let value = input;
-  if (path.unwrapFirst || path.modifier === "unwrap") {
-    value = unwrapAngle(input, state.unwrapped);
-    // A NaN sample must not lose the turns counted so far
-    state.unwrapped = Number.isFinite(value) ? value : state.unwrapped;
-  }
-  const { prevTime, prevY } = state;
-  const hasPrev = prevTime != undefined && prevY != undefined;
-  let result: number | undefined;
-  switch (path.modifier) {
-    case "derivative":
-      result = hasPrev && time !== prevTime ? (value - prevY) / (time - prevTime) : undefined;
-      break;
-    case "delta":
-      result = hasPrev ? value - prevY : undefined;
-      break;
-    case "timedelta":
-      result = hasPrev ? time - prevTime : undefined;
-      break;
-    case "integral":
-      if (hasPrev) {
-        state.integral += ((value + prevY) / 2) * (time - prevTime);
-      }
-      result = state.integral;
-      break;
-    case "unwrap":
-      result = value;
-      break;
-  }
-  state.prevTime = time;
-  state.prevY = value;
-  let out: unknown = result;
-  for (const modifier of path.modifiersAfter ?? []) {
-    out = out == undefined ? undefined : applyModifier(out, modifier);
-  }
-  return out;
 }
 
 /**
@@ -238,7 +191,13 @@ export class WatchStore {
       }
       let value = items.length === 1 ? items[0] : items;
       if (row.path.modifier != undefined) {
-        value = applyStreamModifier(row.path, state, value, toSec(event.receiveTime));
+        if (typeof value !== "number" && typeof value !== "bigint") {
+          throw new Error(`.@${row.path.modifier} needs a number, got ${typeof value}`);
+        }
+        const out = [Number.NaN];
+        const time = toSec(event.receiveTime);
+        applyStreamModifier(state.stream, row.path, [time], [Number(value)], 0, 1, out);
+        value = Number.isNaN(out[0]) ? undefined : out[0];
       }
       state.value = value;
       state.error = undefined;

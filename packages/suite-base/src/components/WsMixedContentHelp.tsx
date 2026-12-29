@@ -5,6 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { canInstallProxyExtension } from "@digitalis/suite-base/players/proxyExtension";
 import { PROXY_EXTENSION_URL, PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
 import { Button, Link, Typography } from "@digitalis/suite-base/ui";
 import { iconSize } from "@digitalis/theme";
@@ -59,6 +60,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
   const origin = window.location.origin;
   const chromiumBased = browser === "chromium" || browser === "edge";
   const extensionRunsHere = PROXY_ORIGINS.has(origin);
+  const canInstall = canInstallProxyExtension();
   const settingsScheme = browser === "edge" ? "edge" : "chrome";
   const extensionSite = [...PROXY_ORIGINS][0]!;
 
@@ -72,7 +74,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
         />
       </Typography>
 
-      {chromiumBased && extensionRunsHere && (
+      {canInstall && extensionRunsHere && (
         <Stack gap={0.5}>
           <Typography variant="inherit" className={classes.heading}>
             {t("extensionHeading")}
@@ -94,7 +96,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
           </Typography>
         </Stack>
       )}
-      {chromiumBased && !extensionRunsHere && (
+      {canInstall && !extensionRunsHere && (
         <Typography variant="inherit">
           <Trans
             t={t}
@@ -112,7 +114,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
 
       <Stack gap={0.5}>
         <Typography variant="inherit" className={classes.heading}>
-          {t(chromiumBased && extensionRunsHere ? "orAllowHeading" : "allowHeading")}
+          {t(canInstall && extensionRunsHere ? "orAllowHeading" : "allowHeading")}
         </Typography>
         {chromiumBased && (
           <Typography variant="inherit">

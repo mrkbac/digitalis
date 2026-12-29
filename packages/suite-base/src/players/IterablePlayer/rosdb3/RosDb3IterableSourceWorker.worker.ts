@@ -10,12 +10,22 @@ import * as Comlink from "@foxglove/comlink";
 import { IterableSourceInitializeArgs } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
 
+import { RemoteFile } from "./RemoteFile";
 import { RosDb3IterableSource } from "./RosDb3IterableSource";
 
-export function initialize(args: IterableSourceInitializeArgs): WorkerIterableSourceWorker {
-  const files = args.file ? [args.file] : args.files;
+export async function initialize(
+  args: IterableSourceInitializeArgs,
+): Promise<WorkerIterableSourceWorker> {
+  const urls = args.urls ?? (args.url != undefined ? [args.url] : undefined);
+  const files = args.file
+    ? [args.file]
+    : (args.files ??
+      (urls &&
+        (await Promise.all(
+          urls.map(async (url) => await RemoteFile.open(url, args.credentials)),
+        ))));
   if (!files) {
-    throw new Error("files required");
+    throw new Error("files or urls required");
   }
   const source = new RosDb3IterableSource(files);
   const wrapped = new WorkerIterableSourceWorker(source);

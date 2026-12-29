@@ -28,10 +28,14 @@ const store = createKeyValueStore("source-info-scans", "scans");
  * being written or indexed) or the source has no files. The same files in any order match.
  * Compared files also key on their aligned time range: every scanned time (first and last
  * message, gaps, buckets) moves with the compare offset, so another alignment is another scan.
+ * So is another choice of the topics read from each file.
  */
 export function scanCacheKey(
   files:
-    | readonly Pick<RecordingFileInfo, "identity" | "topicPrefix" | "start" | "end">[]
+    | readonly Pick<
+        RecordingFileInfo,
+        "identity" | "topicPrefix" | "start" | "end" | "hiddenTopics" | "appliesFromStart"
+      >[]
     | undefined,
 ): string | undefined {
   if (!files || files.length === 0 || files.some((file) => file.identity == undefined)) {
@@ -44,7 +48,14 @@ export function scanCacheKey(
         // The prefix decides the topic names when recordings are compared. Uncompared files keep
         // the key they had before alignment was part of it, so their stored scans stay valid.
         file.topicPrefix == undefined
-          ? [file.identity, ""]
+          ? [
+              file.identity,
+              "",
+              ...(file.appliesFromStart === true ? ["from start"] : []),
+              ...(file.hiddenTopics && file.hiddenTopics.length > 0
+                ? [[...file.hiddenTopics].sort()]
+                : []),
+            ]
           : [file.identity, file.topicPrefix, time(file.start), time(file.end)],
       )
       .sort(),

@@ -101,13 +101,13 @@ export interface ImageRenderableSettings extends Partial<ColorModeSettings> {
   projectionFrameId?: string;
   /** Plane mode: farthest a pixel lands from the camera, in meters; absent means angle-based */
   projectionDistance?: number;
-  depthDistanceType?: DepthDistanceType;
+  distanceType?: DepthDistanceType;
   /** Depth mode: point size in pixels */
   pointSize?: number;
   /** Depth mode: meters per raw depth unit; absent means by encoding */
-  depthScale?: number;
+  customDepthScale?: number;
   /** Depth mode: image topic that colors the points */
-  rgbTopic?: string;
+  siblingRgbTopic?: string;
   /**
    * Drawn over another image with this style, on that image's geometry (its camera model); `order`
    * stacks overlays. Fixed for the renderable's lifetime: set it before the first update.
@@ -265,6 +265,8 @@ export class ImageRenderable extends Renderable<ImageUserData> {
   // is actually decoded and painted, instead of resuming play before the image is ready.
   #activeVideoDecode: Promise<void> | undefined;
   readonly #pendingVideoDecodeQueue: PendingVideoDecode[] = [];
+  #lastVideoDecode: PendingVideoDecode | undefined;
+  readonly #latePaints = new Set<Promise<void>>();
   #videoFrameHistory: VideoFrameHistoryEntry[] = [];
   #videoFrameHistoryBytes = 0;
 
@@ -398,11 +400,11 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       this.userData.material = undefined;
       this.#materialNeedsUpdate = true;
       this.#geometryNeedsUpdate = true;
-      if (prevMode === "depth") {
+      if (prevMode === "pointCloud") {
         this.#removeDepthCloud();
       }
     }
-    if (prevSettings.rgbTopic !== newSettings.rgbTopic) {
+    if (prevSettings.siblingRgbTopic !== newSettings.siblingRgbTopic) {
       this.#depthCloud?.setColorImage(undefined);
     }
     if (prevSettings.cameraInfoTopic !== newSettings.cameraInfoTopic) {
@@ -438,8 +440,8 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       prevSettings.maxValue !== newSettings.maxValue ||
       prevSettings.explicitAlpha !== newSettings.explicitAlpha ||
       prevMode !== newMode ||
-      prevSettings.depthScale !== newSettings.depthScale ||
-      prevSettings.rgbTopic !== newSettings.rgbTopic
+      prevSettings.customDepthScale !== newSettings.customDepthScale ||
+      prevSettings.siblingRgbTopic !== newSettings.siblingRgbTopic
     ) {
       this.userData.settings = newSettings;
       // Decode the current image again, which takes into account the new options
@@ -457,7 +459,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     this.userData.image = image;
 
     const seq = ++this.#receivedImageSequenceNumber;
-    if (this.userData.settings.renderMode === "depth") {
+    if (this.userData.settings.renderMode === "pointCloud") {
       void this.#startDepthDecode(image, seq);
       return;
     }
@@ -527,13 +529,13 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       }
       const settings = this.userData.settings;
       const result = await (this.decoder ??= new WorkerImageDecoder()).decodeDepth(image, {
-        depthScale: settings.depthScale,
-        color: settings.rgbTopic == undefined ? depthColorSettings(settings) : undefined,
+        customDepthScale: settings.customDepthScale,
+        color: settings.siblingRgbTopic == undefined ? depthColorSettings(settings) : undefined,
       });
       if (
         this.isDisposed() ||
         this.#displayedImageSequenceNumber > seq ||
-        this.userData.settings.renderMode !== "depth"
+        this.userData.settings.renderMode !== "pointCloud"
       ) {
         return;
       }
@@ -567,7 +569,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       if (
         this.isDisposed() ||
         this.#colorImageDisplayedSeq > seq ||
-        this.userData.settings.renderMode !== "depth"
+        this.userData.settings.renderMode !== "pointCloud"
       ) {
         this.#releaseBitmap(decoded);
         return;
@@ -698,6 +700,8 @@ export class ImageRenderable extends Renderable<ImageUserData> {
    */
   public async settleVideoDecodes(): Promise<void> {
     await this.#activeVideoDecode;
+    // Frames that arrived late during that drain are painted after it
+    await Promise.all(this.#latePaints);
   }
 
   /**
@@ -730,6 +734,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       if (pendingDecode == undefined) {
         break;
       }
+      this.#lastVideoDecode = pendingDecode;
       // Decode every frame so the P-frame reference chain stays intact, but only paint a frame
       // when no newer frame has been received. During a seek-while-playing catch-up the decoder
       // works off a backlog (the replayed GOP plus frames that arrived while decoding) faster
@@ -759,16 +764,60 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     }
   }
 
+  /**
+   * Shows the newest requested frame when it arrives after its decode gave up waiting. While
+   * paused no later frame would replace the placeholder (or older picture) shown instead.
+   */
+  async #showLateVideoFrame(timestampMicros: number): Promise<void> {
+    await this.#activeVideoDecode;
+    const last = this.#lastVideoDecode;
+    const player = this.videoPlayer;
+    if (
+      last == undefined ||
+      player == undefined ||
+      this.#videoFirstMessageTime == undefined ||
+      this.#activeVideoDecode != undefined ||
+      last.seq !== this.#lastQueuedVideoSeq ||
+      player.lastVideoFrame?.timestamp !== timestampMicros ||
+      player.lastImageBitmapTimestampMicros === timestampMicros
+    ) {
+      return;
+    }
+    const messageTime = toNanoSec((last.image as CompressedVideo).timestamp);
+    if (BigInt(timestampMicros) !== (messageTime - this.#videoFirstMessageTime) / 1000n) {
+      return;
+    }
+    this.#activeVideoDecode = this.#startDecode(
+      last.image,
+      last.seq,
+      last.resizeWidth,
+      last.onDecoded,
+      { decode: async () => await latestVideoBitmap(player, last.resizeWidth) },
+    )
+      // Frames queued meanwhile (a seek) belong to this drain: a seek waits for it to settle
+      .then(async () => {
+        await this.#drainPendingVideoDecodes();
+      })
+      .finally(() => {
+        this.#activeVideoDecode = undefined;
+      });
+    await this.#activeVideoDecode;
+  }
+
   async #startDecode(
     image: AnyImage,
     seq: number,
     resizeWidth?: number,
     onDecoded?: () => void,
-    options?: { skipRender?: boolean },
+    options?: {
+      skipRender?: boolean;
+      decode?: () => Promise<ImageBitmap | ImageData | undefined>;
+    },
   ): Promise<void> {
     try {
       const skipRender = options?.skipRender ?? false;
-      const result = await this.decodeImage(image, resizeWidth, { skipRender });
+      const result = await (options?.decode?.() ??
+        this.decodeImage(image, resizeWidth, { skipRender }));
       if (result == undefined) {
         // A video frame decoded only to keep the decoder's reference chain: nothing to show.
         return;
@@ -1058,6 +1107,12 @@ export class ImageRenderable extends Renderable<ImageUserData> {
           this.videoPlayer.on("error", (err) => {
             this.handleVideoPlayerError(err);
           });
+          this.videoPlayer.on("lateFrame", (timestampMicros) => {
+            const latePaint = this.#showLateVideoFrame(timestampMicros).finally(() => {
+              this.#latePaints.delete(latePaint);
+            });
+            this.#latePaints.add(latePaint);
+          });
           this.videoPlayer.on("warn", (msg) => {
             log.warn(msg);
           });
@@ -1156,17 +1211,18 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     }
 
     const settings = this.userData.settings;
-    const depthMode = settings.renderMode === "depth";
-    if (this.userData.mesh && (depthMode || settings.renderMode !== "plane")) {
+    const depthMode = settings.renderMode === "pointCloud";
+    if (this.userData.mesh && (depthMode || settings.renderMode !== "planeProjection")) {
       this.userData.mesh.visible = !depthMode;
     }
     if (depthMode && this.#depthCloud && this.userData.cameraModel) {
       this.#depthCloud.updateRays(this.userData.cameraModel);
       this.#depthCloud.updateSettings({
         pointSize: settings.pointSize ?? DEFAULT_DEPTH_POINT_SIZE,
-        distanceType: settings.depthDistanceType ?? "z",
+        distanceType: settings.distanceType ?? "zAxis",
         transparent:
-          settings.rgbTopic == undefined && colorHasTransparency(depthColorSettings(settings)),
+          settings.siblingRgbTopic == undefined &&
+          colorHasTransparency(depthColorSettings(settings)),
       });
     }
     this.#isUpdating = false;
@@ -1178,7 +1234,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     this.userData.geometry?.dispose();
     this.userData.geometry = undefined;
     const geometry =
-      this.userData.settings.renderMode === "plane"
+      this.userData.settings.renderMode === "planeProjection"
         ? createGeometry(this.userData.cameraModel, PLANE_RAYS, 0)
         : createGeometry(this.userData.cameraModel, this.userData.settings);
     this.userData.geometry = geometry;
@@ -1280,9 +1336,9 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     const u = this.#uniforms;
     overlayUvTransform(u.uvTransform.value, overlay);
     u.opacity.value = THREE.MathUtils.clamp(overlay.opacity, 0, 1);
-    u.whiteTransparent.value = overlay.alphaMode === "white" ? 1 : 0;
+    u.whiteTransparent.value = overlay.pixelAlphaMode === "white-transparent" ? 1 : 0;
     u.blendMode.value =
-      overlay.blendMode === "normal" ? 0 : overlay.blendMode === "multiply" ? 1 : 2;
+      overlay.blendMode === "alpha" ? 0 : overlay.blendMode === "multiply" ? 1 : 2;
     const [src, dst] = OVERLAY_BLEND_FACTORS[overlay.blendMode];
     if (material.blendSrc !== src || material.blendDst !== dst || !material.transparent) {
       // Keep the canvas alpha: the image under the overlay is opaque
@@ -1331,7 +1387,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     } else {
       material.colorNode = vec4(linear, texel.a);
     }
-    if (this.userData.settings.renderMode === "plane") {
+    if (this.userData.settings.renderMode === "planeProjection") {
       // positionGeometry is the pixel's ray in the camera frame, scaled to z = 1; extend it to the
       // projection plane, or to maxDistance
       material.positionNode = Fn(() => {
@@ -1390,13 +1446,13 @@ let tempColor = { r: 0, g: 0, b: 0, a: 0 };
 
 const COLOR_IMAGE_ERR_KEY = "DepthColorImage";
 
-/** [src, dst] color factors; the shader outputs the overlay color premultiplied for all but normal */
+/** [src, dst] color factors; the shader outputs the overlay color premultiplied for all but alpha */
 const OVERLAY_BLEND_FACTORS: Record<ImageOverlayStyle["blendMode"], [number, number]> = {
-  normal: [THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor],
+  alpha: [THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor],
   // shader: mix(1, color, alpha), so transparent parts leave the image unchanged
   multiply: [THREE.ZeroFactor, THREE.SrcColorFactor],
   screen: [THREE.OneFactor, THREE.OneMinusSrcColorFactor],
-  additive: [THREE.OneFactor, THREE.OneFactor],
+  add: [THREE.OneFactor, THREE.OneFactor],
 };
 
 /**

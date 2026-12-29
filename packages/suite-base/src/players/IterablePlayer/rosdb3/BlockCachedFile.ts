@@ -1,10 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-/** Bytes FileReaderSync reads at a time */
+import { RemoteFile } from "./RemoteFile";
+
+/** Bytes read at a time */
 export const BLOCK_SIZE = 1024 * 1024;
-/** Blocks kept, shared by every open file */
-const MAX_BLOCKS = 8;
+/**
+ * Blocks kept, shared by every open file. Files recorded in parallel are read in turn, by playback
+ * and by preloading: with fewer blocks than that, each message would read its block again.
+ */
+const MAX_BLOCKS = 64;
 
 // Most recently used last
 const blocks = new Map<string, Uint8Array>();
@@ -12,12 +17,12 @@ let nextFileId = 0;
 
 /** Batches synchronous file I/O when SQLite requests one page at a time. */
 export class BlockCachedFile {
-  readonly #file: File;
+  readonly #file: File | RemoteFile;
   readonly #id = nextFileId++;
   readonly #reader = new FileReaderSync();
   public readonly size: number;
 
-  public constructor(file: File) {
+  public constructor(file: File | RemoteFile) {
     this.#file = file;
     this.size = file.size;
   }
@@ -45,8 +50,11 @@ export class BlockCachedFile {
       blocks.delete(key);
     } else {
       const start = index * BLOCK_SIZE;
+      const end = Math.min(start + BLOCK_SIZE, this.size);
       block = new Uint8Array(
-        this.#reader.readAsArrayBuffer(this.#file.slice(start, start + BLOCK_SIZE)),
+        this.#file instanceof RemoteFile
+          ? this.#file.read(start, end)
+          : this.#reader.readAsArrayBuffer(this.#file.slice(start, end)),
       );
       if (blocks.size >= MAX_BLOCKS) {
         blocks.delete(blocks.keys().next().value!);

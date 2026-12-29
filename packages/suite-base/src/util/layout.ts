@@ -13,11 +13,12 @@
 //   This source code is licensed under the Apache License, Version 2.0,
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
+
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { isLayoutNode, isMosaicNode } from "@digitalis/suite-base/util/layoutTree";
 
 /** Key injected into panel configs for user-selected title (overrides setDefaultPanelTitle) */
-export const PANEL_TITLE_CONFIG_KEY = "lichtblickPanelTitle";
+export const PANEL_TITLE_CONFIG_KEY = "foxglovePanelTitle";
 
 // given a panel type, create a unique id for a panel
 // with the type embedded within the id

@@ -224,6 +224,33 @@ export function buildRows({
 }
 
 /**
+ * The rows whose frame name contains `query`, with their ancestors. `rows` must hold the whole tree,
+ * so that frames below collapsed ones are found too; the result is therefore always expanded.
+ */
+export function filterRows(
+  rows: readonly FrameRow[],
+  query: string,
+): { rows: FrameRow[]; matchCount: number } {
+  const needle = query.trim().toLowerCase();
+  const filtered: FrameRow[] = [];
+  let matchCount = 0;
+  // Backwards through the depth-first rows, the next shallower row is the parent
+  let childDepth = 0;
+  for (const row of rows.toReversed()) {
+    const isMatch = row.frame.toLowerCase().includes(needle);
+    if (isMatch || row.depth < childDepth) {
+      // Nothing to collapse while filtering
+      filtered.push({ ...row, hasChildren: false });
+      childDepth = row.depth;
+    }
+    if (isMatch) {
+      matchCount++;
+    }
+  }
+  return { rows: filtered.reverse(), matchCount };
+}
+
+/**
  * Pose of `to` expressed in `from`, composing each frame's transform up to their common root.
  * `transformOf` gives the transform that is shown for an entry (e.g. with its offset applied).
  */

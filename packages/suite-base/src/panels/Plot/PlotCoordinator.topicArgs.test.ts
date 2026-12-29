@@ -156,9 +156,10 @@ describe("PlotCoordinator with topics using each other's values", () => {
     coordinator.handleConfig(
       PlotBuilder.config({
         xAxisVal: "custom",
+        secondaryAxes: [{ id: "right" }],
         paths: [
           { ...path, value: "/a.y" },
-          { ...path, value: "/a.z", axis: "secondary" },
+          { ...path, value: "/a.z", yAxisId: "right" },
           { ...path, value: "/a.w" },
         ],
       }),

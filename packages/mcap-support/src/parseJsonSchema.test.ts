@@ -288,6 +288,22 @@ describe("parseJsonSchema", () => {
     );
   });
 
+  it("leaves out fields whose schema names no type", () => {
+    const { datatypes } = parseJsonSchema(
+      {
+        type: "object",
+        properties: {
+          x: { type: "number" },
+          list: { type: "array" },
+          anyList: { type: "array", items: {} },
+          maybe: { anyOf: [{ type: "number" }, { type: "null" }] },
+        },
+      },
+      "X",
+    );
+    expect(datatypes.get("X")?.definitions).toEqual([{ name: "x", type: "float64" }]);
+  });
+
   it("skips null items of a nullable object array when postprocessing", () => {
     const { postprocessValue } = parseJsonSchema(
       {

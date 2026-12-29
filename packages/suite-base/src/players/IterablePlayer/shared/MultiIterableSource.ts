@@ -32,6 +32,7 @@ import {
   ISerializedIterableSource,
 } from "../IIterableSource";
 import { ComparedSource, compareLabel } from "./ComparedSource";
+import { FileTopicsSource, hasOnlyStaticTransforms, topicsWithMessages } from "./FileTopicsSource";
 import { HydratedSourcePool } from "./HydratedSourcePool";
 import type { McapIterableSource } from "../Mcap/McapIterableSource";
 
@@ -55,6 +56,8 @@ export type MultiSource = (
   compare?: readonly string[];
   /** Initial offsets in seconds, in order of first appearance of each side. */
   compareOffsets?: readonly number[];
+  /** Topics left out of each file/URL, in order, when they are merged */
+  hiddenTopics?: readonly (readonly string[])[];
 };
 
 // Default total cache budget for remote sources, matching the single-file default.
@@ -117,6 +120,8 @@ export class MultiIterableSource implements ISerializedIterableSource {
   #urgent = false;
   // When comparing: one source per side, and the time all sides are aligned to start at
   #compared: ComparedSource[] | undefined;
+  // When merging: the files in order, around the readers that `#inits` came from
+  #files: FileTopicsSource[] | undefined;
   #compareStart: Time | undefined;
   // The last setCompareOffsets request applied, published with the sides
   #compareRequest: number | undefined;
@@ -275,10 +280,17 @@ export class MultiIterableSource implements ISerializedIterableSource {
   public async initialize(): Promise<Initialization> {
     const initializations: Initialization[] = await this.loadMultipleSources();
 
-    const resultInit: Initialization = this.mergeInitializations(initializations);
-
+    if (!this.#compared) {
+      this.#files = this.sourceImpl.map(
+        (source, index) => new FileTopicsSource(source, this.dataSource.hiddenTopics?.[index]),
+      );
+      this.sourceImpl = [...this.#files];
+    }
     this.#inits = initializations;
     this.#sources = [...this.sourceImpl];
+    this.#pinStaticTransforms();
+
+    const resultInit: Initialization = this.#mergeInits();
     if (this.#compared) {
       // Offsets can change at any time, so a comparison never stops updating
       this.#updating += 1;
@@ -298,6 +310,56 @@ export class MultiIterableSource implements ISerializedIterableSource {
     return resultInit;
   }
 
+  /**
+   * A file with nothing but static transforms applies from the start of the other files. It keeps
+   * its times when they are within the other files' and another file has the same topic: whoever
+   * made it may have placed its messages to come after the ones they replace. Returns whether any
+   * file moved.
+   */
+  #pinStaticTransforms(): boolean {
+    if (!this.#files) {
+      return false;
+    }
+    const isStatic = this.#inits.map(hasOnlyStaticTransforms);
+    // A file without messages has no times to go by
+    const others = this.#inits.filter(
+      (init, index) => !isStatic[index]! && topicsWithMessages(init).length > 0,
+    );
+    const start = others.map((init) => init.start).sort(compare)[0];
+    const end = others
+      .map((init) => init.end)
+      .sort(compare)
+      .at(-1);
+    const topics = this.#files.map(
+      (file, index) => new Set(file.mapInit(this.#inits[index]!).topics.map(({ name }) => name)),
+    );
+    const keepsTimes = (index: number) => {
+      const init = this.#inits[index]!;
+      return (
+        !isStatic[index]! ||
+        (start != undefined &&
+          end != undefined &&
+          compare(init.start, start) >= 0 &&
+          compare(init.end, end) <= 0 &&
+          topics.some(
+            (names, other) =>
+              other !== index && [...names].some((name) => topics[index]!.has(name)),
+          ))
+      );
+    };
+    let moved = false;
+    this.#files.forEach((file, index) => {
+      moved = file.pinTo(keepsTimes(index) ? undefined : start) || moved;
+    });
+    return moved;
+  }
+
+  #mergeInits(): Initialization {
+    return this.mergeInitializations(
+      this.#files?.map((file, index) => file.mapInit(this.#inits[index]!)) ?? this.#inits,
+    );
+  }
+
   #sortSources(): void {
     this.sourceImpl.sort((a, b) => {
       const aStart = a.getStart?.() ?? { sec: 0, nsec: 0 };
@@ -315,8 +377,12 @@ export class MultiIterableSource implements ISerializedIterableSource {
         }
         this.#inits[index] = init;
         this.#changed = true;
-        this.#updatedRanges = this.#updatedRanges &&
-          init.updatedRanges && [...this.#updatedRanges, ...init.updatedRanges];
+        // The ranges are those of the file's own times, which a moved file isn't read at
+        this.#updatedRanges =
+          this.#files?.[index]?.isPinned() === true
+            ? undefined
+            : this.#updatedRanges &&
+              init.updatedRanges && [...this.#updatedRanges, ...init.updatedRanges];
         this.#wake?.();
       }
     } catch (error) {
@@ -354,8 +420,11 @@ export class MultiIterableSource implements ISerializedIterableSource {
     this.#lastUpdate = Date.now();
     this.#changed = false;
     this.#urgent = false;
+    if (this.#pinStaticTransforms()) {
+      this.#updatedRanges = undefined;
+    }
     this.#sortSources();
-    const merged = this.mergeInitializations(this.#inits);
+    const merged = this.#mergeInits();
     merged.updatedRanges = this.#updatedRanges;
     this.#updatedRanges = [];
     return merged;

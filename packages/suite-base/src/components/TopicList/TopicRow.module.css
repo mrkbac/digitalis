@@ -95,6 +95,38 @@
   max-width: 100%;
 }
 
+.details {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.files {
+  flex: none;
+  /* 24 px high to press without moving the lines */
+  padding: 4px;
+  margin: -4px;
+  border: none;
+  border-radius: var(--radius-item);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-small);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--action-hover);
+    color: var(--text-primary);
+  }
+}
+
+.someFiles {
+  color: var(--primary);
+}
+
 .aliasedTopicName {
   color: var(--primary);
   display: block;

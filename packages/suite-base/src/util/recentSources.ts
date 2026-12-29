@@ -36,7 +36,12 @@ export function urlsOf(args: {
 
 /** Reopens a file recent as it was opened: compared side by side when it was */
 export function recentArgs(recent: FileRecent): Extract<DataSourceArgs, { type: "file" }> {
-  return { type: "file", handles: recent.handles, compare: recent.compare };
+  return {
+    type: "file",
+    handles: recent.handles,
+    compare: recent.compare,
+    hiddenTopics: recent.hiddenTopics,
+  };
 }
 
 /**
@@ -54,7 +59,7 @@ export function recentFileTitle(names: readonly string[], compare?: readonly str
   return plain ? sides.join(" vs ") : `${sides.join(" vs ")} (${files})`;
 }
 
-const REMOTE_FILE_EXTENSIONS = [".mcap", ".bag"];
+const REMOTE_FILE_EXTENSIONS = [".mcap", ".bag", ".db3", ".csv", ".tsv"];
 
 function safeDecode(value: string): string {
   try {
