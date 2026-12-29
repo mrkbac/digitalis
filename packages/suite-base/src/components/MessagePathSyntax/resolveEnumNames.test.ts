@@ -113,7 +113,7 @@ describe("enumNameProblem", () => {
         enumValuesByDatatypeAndField(shared),
       );
     expect(problem("/robot{status==FAULT}")).toBeUndefined();
-    expect(problem("/robot{status==FAULTT}")?.fix).toBe("FAULT");
+    expect(problem("/robot{status==FAULTT}")?.fix).toBeUndefined();
     expect(problem("/robot{status==OK}")).toEqual({
       message: "OK is unknown or shares its value with another constant. Use the number",
       loc: { start: 15, end: 17 },

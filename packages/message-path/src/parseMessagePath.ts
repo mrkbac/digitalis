@@ -197,9 +197,9 @@ export function expressionProblem(
   const text = findUnquotedText(expression);
   if (text) {
     return {
-      message: `${text.topicNameRepr} is not a topic`,
+      // Quotes would be wrong for a constant of a number field, which is not known here
+      message: `${text.topicNameRepr} is not a topic. Compare with a number, or with text in quotes`,
       loc: text.topicLoc,
-      fix: JSON.stringify(text.topicNameRepr),
     };
   }
   for (const path of paths) {
@@ -405,8 +405,13 @@ function functionCallProblem(path: string, offset: number): MessagePathProblem |
     return { message, loc: { start, end: offset } };
   }
   const value = path.slice(offset + 1, end).trim();
-  const isPath = parsePath(`(${value})`).result?.kind === "path";
-  const fix = `${isPath ? value : `(${value})`}.@${name}`;
+  // A minus next to a path would become part of a name: `-/a.x`, `/a.x-2`
+  const isPath =
+    path[start - 1] !== "-" &&
+    !value.includes("-") &&
+    parsePath(`(${value})`).result?.kind === "path";
+  const space = /[^\s).]/.test(path.charAt(end + 1)) ? " " : "";
+  const fix = `${isPath ? value : `(${value})`}.@${name}${space}`;
   return { message, loc: { start, end: end + 1 }, fix };
 }
 

@@ -571,7 +571,7 @@ describe("MessagePathInput Component", () => {
       ["/odom.items[:]{mode==«MOVNG»}.size * 2", "«MOVING»", "Did you mean MOVING?"],
       ["/odom.items[:]{label==«box»}.size", '«"box"»', 'Did you mean "box"?'],
       ["/odom.velocity * «$treshold»", "«$threshold»", "Did you mean $threshold?"],
-      ["/odom.frame == «MAP»", '«"MAP"»', 'Did you mean "MAP"?'],
+      ["«-/odom».velocity", "«- /odom»", "Add spaces around the operator"],
       ["/odom.velocity > 1 «&&» 2 > 1", "«and»", "Did you mean and?"],
       ["/odom.velocity«-2»", "« - 2»", "Add spaces around the operator"],
       ["/odom.velocity«*»3.6", "« * »", "Add spaces around the operator"],
@@ -659,16 +659,6 @@ describe("MessagePathInput Component", () => {
         "Topic /odmo is not in the current data",
       );
     });
-
-    it.each(["/odom.velocity == pla", "/odom.velocity == tru"])(
-      "does not quote the unfinished word in %s with Enter",
-      async (path) => {
-        const { user, input, first, onChange } = openList(path);
-        expect(first).toMatch(/^Did you mean "/);
-        await user.type(input, "{Enter}");
-        expect(onChange).not.toHaveBeenCalled();
-      },
-    );
 
     it.each([
       ["/odom.velocity.@add(/state.velocity)", null],
