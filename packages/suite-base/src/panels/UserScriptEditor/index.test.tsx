@@ -131,6 +131,18 @@ describe("UserScriptEditor", () => {
     expect(screen.getByRole("button", { name: "Saved" })).toBeDisabled();
   });
 
+  it("saves the edits with its button while a helper file shows", async () => {
+    const { saved } = await setup(SCRIPTS);
+    edit("faster");
+    fireEvent.click(scriptButton());
+    await pick("Helper files");
+    await pick("readers.ts");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(saved().one?.sourceCode).toBe("faster");
+  });
+
   it("saves the edits when another script is opened, also from a helper file", async () => {
     const { saved } = await setup(SCRIPTS);
     edit("faster");

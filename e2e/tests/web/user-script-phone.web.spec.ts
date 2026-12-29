@@ -47,7 +47,8 @@ test("edits a user script on a phone", { tag: "@smoke" }, async ({ page }) => {
   await expect(page.locator(".cm-content")).toBeFocused();
 
   // And saving tidies it
-  await page.getByRole("button", { name: "Save script" }).tap();
+  await page.getByRole("button", { name: "Save", exact: true }).tap();
+  await expect(page.locator(".cm-content")).toBeFocused();
   await expect(lines.nth(1)).toHaveText("log(point.y);");
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
 

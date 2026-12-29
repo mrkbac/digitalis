@@ -112,6 +112,18 @@ describe("Editor", () => {
     expect(code()).toBe("const a = 1;\nif (a > 1) {\n  log(a);\n}");
   });
 
+  it("formats too when it is saved from outside", async () => {
+    const saveRef = { current: undefined as (() => void) | undefined };
+    const { save, type } = renderEditor({ autoFormatOnSave: true, saveRef });
+    type("const   b=2");
+
+    act(() => saveRef.current?.());
+
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith("const a = 1;\nconst b = 2;");
+    });
+  });
+
   it("saves the script as it is when the formatter never answers", async () => {
     (mocks.language as ScriptLanguage).format = async () => await new Promise(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});

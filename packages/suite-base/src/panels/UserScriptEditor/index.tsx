@@ -238,6 +238,7 @@ function UserScriptEditor(props: Props) {
     };
   }, []);
 
+  const saveRef = useRef<() => void>(undefined);
   const bottomBarRef = useRef<PanelImperativeHandle>(null);
 
   const [isBottomBarOpen, setIsBottomBarOpen] = useState(false);
@@ -264,8 +265,13 @@ function UserScriptEditor(props: Props) {
           isSaved={isSaved}
           typesLib={typesLib}
           save={() => {
-            saveEdits();
             clearUserScriptLogs(selectedNodeId);
+            // The editor formats first, but may still be loading or show another file
+            if (saveRef.current && currentScript?.readOnly === false) {
+              saveRef.current();
+            } else {
+              saveEdits();
+            }
           }}
           goBack={goBack}
           selectScript={(id) => {
@@ -328,6 +334,7 @@ function UserScriptEditor(props: Props) {
                 rosLib={rosLib}
                 typesLib={typesLib}
                 save={saveCode}
+                saveRef={saveRef}
               />
             </Suspense>
           </ResizablePanel>

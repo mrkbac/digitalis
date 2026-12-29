@@ -130,6 +130,10 @@ export function ScriptToolbar({
         variant="contained"
         disabled={isSaved}
         title={shortcutLabel(USER_SCRIPTS_SHORTCUTS, "userScripts.save")}
+        // The keyboard of a phone would close if the code lost the focus
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
         onClick={save}
       >
         {isSaved ? t("saved") : t("save")}

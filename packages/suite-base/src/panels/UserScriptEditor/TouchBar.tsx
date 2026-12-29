@@ -16,7 +16,6 @@ import {
   ListIcon,
   MoreHorizontalIcon,
   NavigateIcon,
-  SaveIcon,
   SearchIcon,
   UndoIcon,
 } from "@digitalis/theme/src/icons";
@@ -214,7 +213,6 @@ export function TouchBar({
             <CloseIcon fontSize="small" />
           </ToolKey>
           {renderTool({ id: "commandPalette", icon: <MoreHorizontalIcon fontSize="small" /> })}
-          {!state.readOnly && renderTool({ id: "save", icon: <SaveIcon fontSize="small" /> })}
         </div>
         {!state.readOnly && (
           <div className={classes.symbols}>
