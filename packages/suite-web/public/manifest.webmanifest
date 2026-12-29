@@ -15,11 +15,11 @@
   ],
   "screenshots": [
     {
-      "src": "install-desktop.jpg",
-      "sizes": "1600x1000",
+      "src": "link-preview.jpg",
+      "sizes": "1280x640",
       "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "A robot arm in 3D beside its three cameras. Data: DROID, Alexander Khazatsky et al., CC BY 4.0"
+      "label": "A drive through Toronto in 3D, camera and map. Data: Boreas, University of Toronto, CC BY 4.0. Imagery: Esri"
     },
     {
       "src": "install-phone.jpg",

@@ -14,8 +14,12 @@ const DISMISSED_KEY = "digitalis.install-offer.dismissed";
 
 /** The browsers of Apple can install the app too, but only from their own menu. */
 function appleHint(): "installHintIos" | "installHintMacSafari" | undefined {
-  // A frame can't be installed, and a web view inside another app names no "Safari"
-  if (isInstalledApp() || window.top !== window || !navigator.userAgent.includes("Safari/")) {
+  // Without HTTPS it wouldn't work offline, and a frame can't be installed
+  if (isInstalledApp() || !window.isSecureContext || window.top !== window) {
+    return undefined;
+  }
+  // A web view inside another app names no "Safari"
+  if (!navigator.userAgent.includes("Safari/")) {
     return undefined;
   }
   // An iPad says it is a Mac, but no Mac has a touch screen
@@ -23,14 +27,15 @@ function appleHint(): "installHintIos" | "installHintMacSafari" | undefined {
   if (/iPhone|iPad/.test(navigator.userAgent) || (isMac && navigator.maxTouchPoints > 1)) {
     return "installHintIos";
   }
-  // Only Safari has "Version/", and it has web apps since version 17
+  // Only Safari has "Version/". It has web apps since macOS 14, which every Mac with Safari 26 has;
+  // older versions also ran on macOS 13, and Safari doesn't tell which it is.
   const version = /Version\/(\d+)/.exec(navigator.userAgent)?.[1];
-  return isMac && Number(version) >= 17 ? "installHintMacSafari" : undefined;
+  return isMac && Number(version) >= 26 ? "installHintMacSafari" : undefined;
 }
 
 /**
  * Offers to install the app, once the browser allows it. Whatever the answer is, it doesn't ask
- * again; the app menu keeps the action.
+ * again. Where the browser lets a page install it, the app menu keeps the action.
  */
 export function InstallOffer(): React.JSX.Element | undefined {
   const { t } = useTranslation("openDialog");

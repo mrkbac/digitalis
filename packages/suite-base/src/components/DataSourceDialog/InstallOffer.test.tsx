@@ -39,6 +39,7 @@ describe("InstallOffer", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
+    vi.stubGlobal("isSecureContext", true);
   });
 
   afterEach(() => {
@@ -98,11 +99,18 @@ describe("InstallOffer", () => {
 
   it.each([
     ["a browser that can't", FIREFOX, {}],
-    ["Safari before web apps", MAC_SAFARI.replace("27.0", "16.6"), {}],
+    ["Safari that may lack web apps", MAC_SAFARI.replace("27.0", "18.6"), {}],
     ["a web view in another iPhone app", IPHONE.replace(/ Version.*/, " Mobile/15E148"), {}],
     ["the installed app on an iPhone", IPHONE, { standalone: true as const }],
   ])("shows nothing in %s", (_name, userAgent, more) => {
     pretendBrowser(userAgent, more);
+    render(<InstallOffer />);
+    expect(offer()).not.toBeInTheDocument();
+  });
+
+  it("doesn't promise offline use without HTTPS", () => {
+    pretendBrowser(IPHONE);
+    vi.stubGlobal("isSecureContext", false);
     render(<InstallOffer />);
     expect(offer()).not.toBeInTheDocument();
   });

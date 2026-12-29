@@ -16,6 +16,16 @@
   & + footer {
     margin-top: 0;
   }
+
+  @media (pointer: coarse) {
+    padding-block: 4px;
+
+    & :global(.ui-Button),
+    & :global(.ui-IconButton) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
 }
 
 .logo {
