@@ -5,7 +5,7 @@
 
 import { act, renderHook } from "@testing-library/react";
 
-import { useInstallPrompt } from "./useInstallPrompt";
+import { checkDirectInstall, useInstallPrompt } from "./useInstallPrompt";
 
 describe("useInstallPrompt", () => {
   beforeEach(() => {
@@ -111,5 +111,42 @@ describe("useInstallPrompt", () => {
     });
     expect(prompt).toHaveBeenCalledTimes(1);
     expect(result.current).toBeUndefined();
+  });
+
+  describe("with navigator.install", () => {
+    const install = vi.fn(async () => {});
+    const check = async (
+      installedApps: unknown[],
+      { canonical = window.location.origin }: { canonical?: string } = {},
+    ) => {
+      document.head.innerHTML = `<link rel="canonical" href="${canonical}/">`;
+      vi.stubGlobal("navigator", { install, getInstalledRelatedApps: async () => installedApps });
+      const { result } = renderHook(() => useInstallPrompt());
+      await act(checkDirectInstall);
+      return result;
+    };
+
+    it("offers install without waiting for the event, again after a dismissal", async () => {
+      const result = await check([]);
+      act(() => {
+        result.current?.();
+      });
+      expect(install).toHaveBeenCalledTimes(1);
+      expect(result.current).toBeDefined();
+      act(() => {
+        window.dispatchEvent(new Event("appinstalled"));
+      });
+      expect(result.current).toBeUndefined();
+    });
+
+    it("waits for the event where the browser can't tell whether the app is installed", async () => {
+      const result = await check([], { canonical: "https://example.com" });
+      expect(result.current).toBeUndefined();
+    });
+
+    it("offers nothing in a tab when the app is installed", async () => {
+      const result = await check([{ platform: "webapp" }]);
+      expect(result.current).toBeUndefined();
+    });
   });
 });

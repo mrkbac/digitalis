@@ -8,15 +8,48 @@ type BeforeInstallPromptEvent = Event & {
   prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+/** https://developer.mozilla.org/en-US/docs/Web/API/Navigator/install (Chromium 158, computers only) */
+type InstallNavigator = Navigator & {
+  install?: () => Promise<unknown>;
+  getInstalledRelatedApps?: () => Promise<readonly unknown[]>;
+};
+
 let deferredPrompt: BeforeInstallPromptEvent | undefined;
+/** The page may open the dialog itself, without waiting for `beforeinstallprompt`. */
+let canInstallDirectly = false;
 const listeners = new Set<() => void>();
 
-const setDeferredPrompt = (event: BeforeInstallPromptEvent | undefined) => {
-  deferredPrompt = event;
+const notify = () => {
   listeners.forEach((listener) => {
     listener();
   });
 };
+const setDeferredPrompt = (event: BeforeInstallPromptEvent | undefined) => {
+  deferredPrompt = event;
+  notify();
+};
+
+/**
+ * `navigator.install` exists in a tab of an installed app too, where it offers to open the app. The
+ * manifest lists the app as related to itself, so the browser can tell whether it is installed: only
+ * under the address the build is made for, the canonical one.
+ */
+export async function checkDirectInstall(): Promise<void> {
+  const { install, getInstalledRelatedApps } = navigator as InstallNavigator;
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+  if (
+    !install ||
+    !getInstalledRelatedApps ||
+    window.top !== window ||
+    canonical == undefined ||
+    new URL(canonical).origin !== window.location.origin
+  ) {
+    return;
+  }
+  const installed = await getInstalledRelatedApps.call(navigator);
+  canInstallDirectly = installed.length === 0;
+  notify();
+}
 
 // Registered at import time: the browser fires this once, possibly before any component mounts.
 if (typeof window !== "undefined") {
@@ -25,8 +58,11 @@ if (typeof window !== "undefined") {
     setDeferredPrompt(event as BeforeInstallPromptEvent);
   });
   window.addEventListener("appinstalled", () => {
+    canInstallDirectly = false;
     setDeferredPrompt(undefined);
   });
+  // Where it fails, the event above still offers the installation
+  checkDirectInstall().catch(() => {});
 }
 
 const subscribe = (listener: () => void) => {
@@ -50,24 +86,22 @@ export function isInstalledApp(): boolean {
  */
 export function useInstallPrompt(): (() => void) | undefined {
   const event = useSyncExternalStore(subscribe, () => deferredPrompt);
+  const isDirect = useSyncExternalStore(subscribe, () => canInstallDirectly);
   const installed = isInstalledApp();
-  return useMemo(
-    () =>
-      event && !installed
-        ? () => {
-            // the event can only prompt once; the browser fires a new one if the user dismisses it
-            setDeferredPrompt(undefined);
-            // Keep the installability event as the gate, including on browsers with Web Install.
-            const browser = navigator as Navigator & { install?: () => Promise<unknown> };
-            const prompt =
-              typeof browser.install === "function" ? browser.install() : event.prompt();
-            void prompt.catch((error: unknown) => {
-              if (!(error instanceof DOMException && error.name === "AbortError")) {
-                console.error("App installation failed", error);
-              }
-            });
-          }
-        : undefined,
-    [event, installed],
-  );
+  return useMemo(() => {
+    if (installed || !(isDirect || event)) {
+      return undefined;
+    }
+    return () => {
+      // the event can only prompt once; the browser fires a new one if the user dismisses it
+      setDeferredPrompt(undefined);
+      const browser = navigator as InstallNavigator;
+      const prompt = browser.install ? browser.install() : event?.prompt();
+      prompt?.catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          console.error("App installation failed", error);
+        }
+      });
+    };
+  }, [event, installed, isDirect]);
 }
