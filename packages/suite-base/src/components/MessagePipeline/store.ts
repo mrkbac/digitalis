@@ -90,8 +90,11 @@ export type MessagePipelineInternalState = {
    * the whole message), so a panel that needs more fields never gets a sliced message.
    */
   lastMessageEventByTopic: Map<string, CachedMessageEvent>;
-  /** The next setSubscriptions of the player asks for all current messages again */
-  needsReload: boolean;
+  /**
+   * Since the player got the last subscriptions, video topics whose cached frame a panel got: it
+   * shows nothing without the frames since the keyframe, which the player sends only on a reload.
+   */
+  topicsWithoutKeyframe: ReadonlySet<string>;
   /** Function to call when react render has completed with the latest state */
   renderDone?: () => void;
 
@@ -128,7 +131,7 @@ export function createMessagePipelineStore({
     allPublishers: [],
     subscriptionsById: new Map(),
     subscriptionGeneration: 0,
-    needsReload: false,
+    topicsWithoutKeyframe: new Set(),
     subscriptionsByGeneration: new Map(),
     subscriberIdsByTopic: new Map(),
     lastMessageEventByTopic: new Map(),
@@ -144,7 +147,7 @@ export function createMessagePipelineStore({
         publishersById: {},
         allPublishers: [],
         subscriptionsById: new Map(),
-        needsReload: false,
+        topicsWithoutKeyframe: new Set(),
         subscriptionsByGeneration: new Map(),
         subscriberIdsByTopic: new Map(),
         lastMessageEventByTopic: new Map(),
@@ -406,13 +409,9 @@ function updateSubscriberAction(
     }
   }
 
-  // Topics that others show are not loaded again, but a video frame between keyframes shows nothing
-  // without those before it
-  const needsReload =
-    canSeekBackfill &&
-    messagesForSubscriber.some(
-      (message) => prevState.subscriberIdsByTopic.has(message.topic) && !isPreviewFrame(message),
-    );
+  const withoutKeyframe = canSeekBackfill
+    ? messagesForSubscriber.filter((message) => !isPreviewFrame(message))
+    : [];
 
   let newMessagesBySubscriberId;
 
@@ -438,7 +437,13 @@ function updateSubscriberAction(
   return {
     ...prevState,
     lastMessageEventByTopic,
-    needsReload: prevState.needsReload || needsReload,
+    topicsWithoutKeyframe:
+      withoutKeyframe.length > 0
+        ? new Set([
+            ...prevState.topicsWithoutKeyframe,
+            ...withoutKeyframe.map(({ topic }) => topic),
+          ])
+        : prevState.topicsWithoutKeyframe,
     subscriptionsById,
     subscriptionGeneration,
     subscriberIdsByTopic,

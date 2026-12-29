@@ -1084,7 +1084,13 @@ describe("UserScriptPlayer", () => {
         nodeId: { name: `${DEFAULT_STUDIO_SCRIPT_PREFIX}1`, sourceCode: nodeUserCode },
       });
       await fakePlayer.emit({
-        activeData: { ...basicPlayerState, topics: [{ name: "/np_input", schemaName: "foo" }] },
+        activeData: {
+          ...basicPlayerState,
+          topics: [
+            { name: "/np_input", schemaName: "foo" },
+            { name: "/other", schemaName: "foo" },
+          ],
+        },
       });
       const output = { topic: `${DEFAULT_STUDIO_SCRIPT_PREFIX}1` };
 
@@ -1100,6 +1106,15 @@ describe("UserScriptPlayer", () => {
         reloads.push(fakePlayer.wasReloadRequested);
       }
       expect(reloads).toEqual([false, true, false]);
+
+      // The same goes for a script that reads another input now
+      await player.setUserScripts({
+        nodeId: {
+          name: `${DEFAULT_STUDIO_SCRIPT_PREFIX}1`,
+          sourceCode: nodeUserCode.replace("/np_input", "/other"),
+        },
+      });
+      expect(fakePlayer.wasReloadRequested).toBe(true);
     });
 
     it("does not subscribe to all fields when user node is unused", async () => {

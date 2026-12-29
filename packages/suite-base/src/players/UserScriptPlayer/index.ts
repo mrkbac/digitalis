@@ -308,6 +308,8 @@ export default class UserScriptPlayer implements Player {
         ),
       ),
   );
+  /** Inputs of the scripts and converters that subscribers read, by output topic */
+  #shownScriptInputs = new Map<string, readonly string[]>();
   #userScriptIdsNeedUpdate = new Set<string>();
 
   #protectedState = new MutexLocked<ProtectedState>({
@@ -1414,16 +1416,20 @@ export default class UserScriptPlayer implements Player {
     generation = this.#subscriptionGeneration,
     { reload = false }: { reload?: boolean } = {},
   ): Immutable<SubscribePayload[]> {
-    const previous = this.#scriptSubscriptions;
     this.#scriptSubscriptions = getPreloadTypes(subscriptions);
-    // A script or converter that nobody read before needs the messages of all its inputs, also of
-    // those that are already shown
-    const isScriptAdded = state.scriptRegistrations.some(
-      ({ output }) =>
-        previous[output.name] == undefined && this.#scriptSubscriptions[output.name] != undefined,
+    // A script or converter that nobody read before, or with other inputs, needs the messages of all
+    // its inputs, also of those that are already shown
+    const previousInputs = this.#shownScriptInputs;
+    this.#shownScriptInputs = new Map(
+      withDependencies(state.scriptRegistrations, Object.keys(this.#scriptSubscriptions)).map(
+        ({ output, inputs }) => [output.name, inputs],
+      ),
+    );
+    const needsInputs = [...this.#shownScriptInputs].some(
+      ([output, inputs]) => !_.isEqual(inputs, previousInputs.get(output)),
     );
     const remapped = remapVirtualSubscriptions(subscriptions, state.inputsByOutputTopic);
-    this.#player.setSubscriptions(remapped, generation, { reload: reload || isScriptAdded });
+    this.#player.setSubscriptions(remapped, generation, { reload: reload || needsInputs });
     return remapped;
   }
 

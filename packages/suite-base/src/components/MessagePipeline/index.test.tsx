@@ -611,7 +611,7 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
       expect(result.current.messageEventsBySubscriberId.get("panel")).toBeUndefined();
     });
 
-    it("asks for a video's keyframe when a second panel shows it while paused", async () => {
+    it("asks for a video's keyframe when another panel shows it while paused", async () => {
       const deltaFrame = {
         topic: "/camera",
         receiveTime: { sec: 0, nsec: 0 },
@@ -632,8 +632,25 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
       });
       expect(player.wasReloadRequested).toBe(false);
 
+      // A second panel
       act(() => {
         result.current.setSubscriptions("second", [{ topic: "/camera" }]);
+      });
+      await vi.waitFor(() => {
+        expect(player.wasReloadRequested).toBe(true);
+      });
+      act(() => {
+        result.current.setSubscriptions("other", [{ topic: "/other" }]);
+      });
+      await vi.waitFor(() => {
+        expect(player.wasReloadRequested).toBe(false);
+      });
+
+      // One that takes over at once, so that the player doesn't see the topic leave
+      act(() => {
+        result.current.setSubscriptions("first", []);
+        result.current.setSubscriptions("second", []);
+        result.current.setSubscriptions("third", [{ topic: "/camera" }]);
       });
       await vi.waitFor(() => {
         expect(player.wasReloadRequested).toBe(true);

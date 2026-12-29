@@ -244,7 +244,7 @@ export class IterablePlayer implements Player {
   /**
    * Topics whose last messages at the playhead were emitted. A subscription change while paused
    * loads only the others, which is no seek for panels: they keep what they show. Empty: the
-   * current moment has to load as a whole.
+   * current moment has to load as a whole. Reset it with a new Set, so that a running load notices.
    */
   #shownTopics = new Set<string>();
   /** Stops the loading seek once a newer one has waited for SEEK_SHOW_LIMIT_MS */
@@ -546,7 +546,7 @@ export class IterablePlayer implements Player {
     }
 
     this.#seekTarget = targetTime;
-    this.#shownTopics.clear();
+    this.#shownTopics = new Set();
     this.#untilTime = undefined;
     this.#lastTickMillis = undefined;
     this.#lastRangeMillis = undefined;
@@ -614,7 +614,7 @@ export class IterablePlayer implements Player {
 
     if (reload || (this.#state !== "idle" && this.#state !== "seek-backfill")) {
       // E.g. a tick that ends after a pause still moves the playhead
-      this.#shownTopics.clear();
+      this.#shownTopics = new Set();
     } else {
       this.#updateShownTopics(allTopics);
     }
@@ -660,7 +660,7 @@ export class IterablePlayer implements Player {
           // on shows only the topic's messages from then on, not its last one.
           this.#isPlaying || subscription.pairsWith != undefined;
       if (needsAll) {
-        this.#shownTopics.clear();
+        this.#shownTopics = new Set();
         return;
       }
     }
@@ -925,7 +925,7 @@ export class IterablePlayer implements Player {
         if (this.#isClosing()) {
           return;
         }
-        this.#shownTopics.clear();
+        this.#shownTopics = new Set();
         // Preloaded blocks are kept, except where the source has new messages
         const keepBlocks =
           update.updatedRanges != undefined &&
@@ -1329,10 +1329,11 @@ export class IterablePlayer implements Player {
 
     this.#lastMessageEvent = undefined;
     const topics = this.#allTopics;
-    const isSeek = this.#shownTopics.size === 0;
+    const shownTopics = this.#shownTopics;
+    const isSeek = shownTopics.size === 0;
     const topicsToLoad = isSeek
       ? topics
-      : new Map([...topics].filter(([topic]) => !this.#shownTopics.has(topic)));
+      : new Map([...topics].filter(([topic]) => !shownTopics.has(topic)));
 
     // If the backfill does not complete within 100 milliseconds, we emit with no messages to
     // indicate buffering. This provides feedback to the user that we've acknowledged their seek
@@ -1398,8 +1399,10 @@ export class IterablePlayer implements Player {
       this.#messages = messages;
       this.#messagesTopics = topics;
       this.#currentTime = targetTime;
-      // Playback that started meanwhile may have changed the subscriptions
-      this.#shownTopics = new Set(topics === this.#allTopics ? topics.keys() : undefined);
+      // Unless reset meanwhile, e.g. by a source update or a topic added after playback started
+      if (this.#shownTopics === shownTopics) {
+        this.#shownTopics = new Set(topics.keys());
+      }
       if (isSeek) {
         this.#lastSeekEmitTime = this.#isAfterShownSeek
           ? this.#seekEmitTimeAfterShownSeek()
@@ -1715,7 +1718,7 @@ export class IterablePlayer implements Player {
       }
       tickEnd = lastRead.receiveTime;
       // Another topic's message at that time may not be read yet
-      this.#shownTopics.clear();
+      this.#shownTopics = new Set();
     }
 
     // Wait on any active emit state to finish as part of this tick
@@ -1726,7 +1729,7 @@ export class IterablePlayer implements Player {
     this.#currentTime = tickEnd;
     if (this.#playbackSkimInterval) {
       // It leaves out messages
-      this.#shownTopics.clear();
+      this.#shownTopics = new Set();
     }
     this.#messages = msgEvents;
     this.#messagesTopics = this.#playbackTopics;
