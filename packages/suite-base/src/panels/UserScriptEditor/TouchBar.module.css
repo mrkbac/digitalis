@@ -30,7 +30,7 @@
   display: grid;
   grid-template:
     "tools fixed" auto
-    "symbols symbols" auto / minmax(0, 1fr) auto;
+    "symbols symbols" auto / minmax(0, 8fr) minmax(90px, 3fr);
 
   /* A phone on its side has room for one row only, but a wide one */
   @media (max-height: 450px) {
@@ -55,6 +55,7 @@
 
 .fixed {
   display: flex;
+  justify-content: flex-end;
   grid-area: fixed;
 }
 
@@ -73,6 +74,14 @@
   &:active {
     background-color: var(--action-selected);
   }
+}
+
+/* All the tools fit side by side on a common phone */
+.tools > .key,
+.fixed > .key {
+  flex: 1 0 30px;
+  min-width: 30px;
+  max-width: 56px;
 }
 
 .symbol {
