@@ -18,14 +18,20 @@ import { imageKind, isRawImage } from "@digitalis/suite-base/panels/CameraGrid/l
 import { makeTile } from "@digitalis/suite-base/panels/CameraGrid/types";
 import { ALLOWED_DATATYPES as DIAGNOSTIC_DATATYPES } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 import { SUPPORTED_DATATYPES as LOG_DATATYPES } from "@digitalis/suite-base/panels/Log/conversion";
-import { isFixSchema, isGeoJSONSchema } from "@digitalis/suite-base/panels/Map/support";
+import { PLACE_SCHEMAS } from "@digitalis/suite-base/panels/Map/support";
 import * as foxglove from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
 import * as ros from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import {
+  CLOUD_SCHEMAS,
+  GRID_SCHEMAS,
+  ODOMETRY_SCHEMAS,
+  SCENE_SCHEMAS,
+  TRANSFORM_SCHEMAS,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/schemas";
 import { newRow } from "@digitalis/suite-base/panels/Watch/config";
 import { DEFAULT_GRID_LAYERS } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
-import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
 import {
   getPanelIdForType,
   getPanelTypeFromId,
@@ -90,43 +96,10 @@ type Panel = { type: string; config: Record<string, unknown> };
 
 const union = (...sets: ReadonlySet<string>[]) => new Set(sets.flatMap((set) => [...set]));
 
-const CLOUD_DATATYPES = union(
-  ros.POINTCLOUD_DATATYPES,
-  foxglove.POINTCLOUD_DATATYPES,
-  // Decoded into the ones above
-  addFoxgloveSchema(new Set<string>(), "foxglove.CompressedPointCloud"),
-  new Set(["point_cloud_interfaces/msg/CompressedPointCloud2"]),
-);
-const GRID_DATATYPES = union(ros.OCCUPANCY_GRID_DATATYPES, foxglove.GRID_DATATYPES);
-const SCENE_DATATYPES = union(
-  CLOUD_DATATYPES,
-  GRID_DATATYPES,
-  ros.LASERSCAN_DATATYPES,
-  ros.VELODYNE_SCAN_DATATYPES,
-  ros.VOXEL_GRID_DATATYPES,
-  ros.MARKER_DATATYPES,
-  ros.MARKER_ARRAY_DATATYPES,
-  ros.NAV_PATH_DATATYPES,
-  ros.POSE_STAMPED_DATATYPES,
-  ros.POSE_WITH_COVARIANCE_STAMPED_DATATYPES,
-  ros.POSE_ARRAY_DATATYPES,
-  ros.POLYGON_STAMPED_DATATYPES,
-  foxglove.LASERSCAN_DATATYPES,
-  foxglove.VOXEL_GRID_DATATYPES,
-  foxglove.SCENE_UPDATE_DATATYPES,
-  foxglove.POSE_IN_FRAME_DATATYPES,
-  foxglove.POSES_IN_FRAME_DATATYPES,
-);
-const TF_DATATYPES = union(
-  ros.TF_DATATYPES,
-  ros.TRANSFORM_STAMPED_DATATYPES,
-  foxglove.FRAME_TRANSFORM_DATATYPES,
-  foxglove.FRAME_TRANSFORMS_DATATYPES,
-);
 /** Schemas a dedicated panel shows better than a plot; the signals template leaves them out. */
 const NON_SIGNAL_DATATYPES = union(
-  SCENE_DATATYPES,
-  TF_DATATYPES,
+  SCENE_SCHEMAS,
+  TRANSFORM_SCHEMAS,
   ros.IMAGE_DATATYPES,
   ros.COMPRESSED_IMAGE_DATATYPES,
   ros.CAMERA_INFO_DATATYPES,
@@ -140,11 +113,6 @@ const NON_SIGNAL_DATATYPES = union(
   LOG_DATATYPES,
   new Set(DIAGNOSTIC_DATATYPES),
 );
-
-const ODOMETRY_DATATYPES = union(ros.ODOMETRY_DATATYPES, foxglove.ODOMETRY_DATATYPES);
-
-/** What the map shows by itself. Odometry and paths start hidden there. */
-const isPlaceSchema = (schema: string) => isFixSchema(schema) || isGeoJSONSchema(schema);
 
 const MAX_PLOTS = 4;
 const MAX_SERIES_PER_PLOT = 6;
@@ -247,9 +215,9 @@ const camera: LayoutTemplate = {
 const navigation: LayoutTemplate = {
   id: "navigation",
   build: (topics) => {
-    const scene = namesWithSchema(topics, (schema) => SCENE_DATATYPES.has(schema));
-    const tf = namesWithSchema(topics, (schema) => TF_DATATYPES.has(schema));
-    const gps = namesWithSchema(topics, isPlaceSchema);
+    const scene = namesWithSchema(topics, (schema) => SCENE_SCHEMAS.has(schema));
+    const tf = namesWithSchema(topics, (schema) => TRANSFORM_SCHEMAS.has(schema));
+    const gps = namesWithSchema(topics, (schema) => PLACE_SCHEMAS.has(schema));
     const data = makeLayout((add) =>
       split(
         "row",
@@ -468,20 +436,20 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
     const named = (schemas: ReadonlySet<string>) =>
       namesWithSchema(topics, (schema) => schemas.has(schema));
 
-    const grid = pickGrid(named(GRID_DATATYPES));
-    const clouds = pickClouds(named(CLOUD_DATATYPES));
+    const grid = pickGrid(named(GRID_SCHEMAS));
+    const clouds = pickClouds(named(CLOUD_SCHEMAS));
     const objects = namesWithSchema(
       topics,
       (schema) =>
-        SCENE_DATATYPES.has(schema) &&
-        !CLOUD_DATATYPES.has(schema) &&
-        !GRID_DATATYPES.has(schema) &&
+        SCENE_SCHEMAS.has(schema) &&
+        !CLOUD_SCHEMAS.has(schema) &&
+        !GRID_SCHEMAS.has(schema) &&
         // The same scans as a cloud, which costs less to draw
         !(clouds.length > 0 && ros.VELODYNE_SCAN_DATATYPES.has(schema)),
     );
-    const tf = named(TF_DATATYPES);
+    const tf = named(TRANSFORM_SCHEMAS);
     const placed = [...clouds, ...(grid != undefined ? [grid] : []), ...objects];
-    const scene = placed.length > 0 ? placed : named(ODOMETRY_DATATYPES);
+    const scene = placed.length > 0 ? placed : named(ODOMETRY_SCHEMAS);
     const model = topics.filter((topic) => topic.name === "/robot_description");
 
     const cameras = pickCameras(
@@ -491,7 +459,7 @@ export const OVERVIEW_TEMPLATE: LayoutTemplate = {
       })),
       { withRaw: !isLive },
     );
-    const places = namesWithSchema(topics, isPlaceSchema);
+    const places = namesWithSchema(topics, (schema) => PLACE_SCHEMAS.has(schema));
     const logs = named(LOG_DATATYPES);
     const diag = namesWithSchema(topics, (schema) => DIAGNOSTIC_DATATYPES.includes(schema));
 
@@ -625,7 +593,7 @@ export function showsNothingFrom(
   const configs = JSON.stringify(layout.configById) ?? "";
   return topics.every(
     ({ name, schemaName }) =>
-      (schemaName != undefined && TF_DATATYPES.has(schemaName)) ||
+      (schemaName != undefined && TRANSFORM_SCHEMAS.has(schemaName)) ||
       !(
         subscribedTopics.has(name) ||
         // The name itself, not a longer one that contains it

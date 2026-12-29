@@ -2,11 +2,9 @@
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
-import { COMPRESSED_VIDEO_DATATYPES } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 import { THREE_DEE_BUTTONS } from "./buttons";
-import * as foxglove from "./foxglove";
-import * as ros from "./ros";
+import { THREE_DEE_DEFAULT_SCHEMAS, THREE_DEE_SCHEMAS } from "./schemas";
 import { threeDeeGuideSettings } from "./settingsNodes/guide";
 import type { LayerSettingsPointExtension } from "./settingsNodes/topics";
 
@@ -15,42 +13,8 @@ export const DEMO_POINTS_TOPIC = WORLD.lidar;
 
 const docs: PanelDocs = {
   intro: "Renders robots, point clouds, markers, maps, images, and transforms in one 3D scene.",
-  schemas: [
-    ros.TF_DATATYPES,
-    ros.TRANSFORM_STAMPED_DATATYPES,
-    ros.MARKER_DATATYPES,
-    ros.MARKER_ARRAY_DATATYPES,
-    ros.OCCUPANCY_GRID_DATATYPES,
-    ros.VOXEL_GRID_DATATYPES,
-    ros.GRID_MAP_DATATYPES,
-    ros.POINTCLOUD_DATATYPES,
-    ros.LASERSCAN_DATATYPES,
-    ros.VELODYNE_SCAN_DATATYPES,
-    ros.POSE_STAMPED_DATATYPES,
-    ros.POSE_WITH_COVARIANCE_STAMPED_DATATYPES,
-    ros.POSE_ARRAY_DATATYPES,
-    ros.NAV_PATH_DATATYPES,
-    ros.POLYGON_STAMPED_DATATYPES,
-    ros.CAMERA_INFO_DATATYPES,
-    ros.IMAGE_DATATYPES,
-    ros.COMPRESSED_IMAGE_DATATYPES,
-    ros.JOINTSTATE_DATATYPES,
-    ros.URDF_TOPIC_SCHEMAS,
-    ros.LOCATION_SCHEMAS,
-    foxglove.FRAME_TRANSFORM_DATATYPES,
-    foxglove.FRAME_TRANSFORMS_DATATYPES,
-    foxglove.POINTCLOUD_DATATYPES,
-    foxglove.LASERSCAN_DATATYPES,
-    foxglove.RAW_IMAGE_DATATYPES,
-    foxglove.COMPRESSED_IMAGE_DATATYPES,
-    foxglove.CAMERA_CALIBRATION_DATATYPES,
-    foxglove.SCENE_UPDATE_DATATYPES,
-    foxglove.POSE_IN_FRAME_DATATYPES,
-    foxglove.POSES_IN_FRAME_DATATYPES,
-    foxglove.GRID_DATATYPES,
-    foxglove.VOXEL_GRID_DATATYPES,
-    COMPRESSED_VIDEO_DATATYPES,
-  ].flatMap((set) => [...set]),
+  schemas: THREE_DEE_SCHEMAS,
+  defaultForSchemas: THREE_DEE_DEFAULT_SCHEMAS,
   buttons: Object.values(THREE_DEE_BUTTONS),
   settings: threeDeeGuideSettings,
   demo: async () => await import("./demo"),

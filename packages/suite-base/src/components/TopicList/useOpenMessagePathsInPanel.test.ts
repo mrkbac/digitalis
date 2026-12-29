@@ -2,6 +2,9 @@
 
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { getBuiltin } from "@digitalis/suite-base/panels";
+import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { OVERVIEW_TEMPLATE } from "@digitalis/suite-base/util/layoutTemplates";
 
 import {
   getDefaultPanelType,
@@ -110,8 +113,51 @@ describe("getOpenInPanels / getDefaultPanelType", () => {
     ["unknown topics", [topic("/foo", "foo/Bar"), topic("/b", "foo/Bar")], ["Watch"], "Watch"],
     ["nothing", [], [], "RawMessages"],
   ])("%s", async (_name, paths, expectedPanels, expectedDefault) => {
-    const offered = getOpenInPanels(PANELS, await loadOpenInSchemas(PANELS), paths);
-    expect(offered.map((p) => p.type)).toEqual(expectedPanels);
-    expect(getDefaultPanelType(offered)).toBe(expectedDefault);
+    const schemas = await loadOpenInSchemas(PANELS);
+    expect(getOpenInPanels(PANELS, schemas, paths).map((p) => p.type)).toEqual(expectedPanels);
+    expect(getDefaultPanelType(PANELS, schemas, paths)).toBe(expectedDefault);
+  });
+});
+
+describe("the built-in panels' defaults", () => {
+  const builtin = getBuiltin(((key: string) => key) as never);
+
+  it.each([
+    ["sensor_msgs/msg/PointCloud2", "3D"],
+    ["foxglove.CompressedPointCloud", "3D"],
+    ["point_cloud_interfaces/msg/CompressedPointCloud2", "3D"],
+    ["sensor_msgs/msg/LaserScan", "3D"],
+    ["grid_map_msgs/msg/GridMap", "3D"],
+    ["nav_msgs/msg/Path", "3D"],
+    ["nav_msgs/msg/Odometry", "3D"],
+    ["sensor_msgs/msg/NavSatFix", "map"],
+    ["foxglove.LocationFix", "map"],
+    ["foxglove::LocationFix", "map"],
+    ["foxglove.LocationFixes", "map"],
+    ["foxglove.GeoJSON", "map"],
+    ["sensor_msgs/msg/Image", "Image"],
+    ["foxglove.CompressedVideo", "Image"],
+    ["diagnostic_msgs/msg/DiagnosticArray", "DiagnosticSummary"],
+    ["rcl_interfaces/msg/Log", "RosOut"],
+    ["std_msgs/msg/String", "RawMessages"],
+  ])("a %s topic opens in %s, as in the overview", async (schemaName, expected) => {
+    const path = topic("/a", schemaName);
+    const schemas = await loadOpenInSchemas(builtin);
+
+    expect(getDefaultPanelType(builtin, schemas, [path])).toBe(expected);
+    const overview = OVERVIEW_TEMPLATE.build([{ name: "/a", schemaName }], new Map()).data;
+    expect(Object.keys(overview.configById).map(getPanelTypeFromId)).toEqual([expected]);
+  });
+
+  it.each([
+    ["std_msgs/msg/String", "3D"],
+    ["sensor_msgs/msg/JointState", "3D"],
+    ["foxglove.LocationFix", "3D"],
+    ["nav_msgs/msg/Odometry", "map"],
+  ])("a %s topic is still offered to %s", async (schemaName, type) => {
+    const schemas = await loadOpenInSchemas(builtin);
+    const offered = getOpenInPanels(builtin, schemas, [topic("/a", schemaName)]);
+
+    expect(offered.map((p) => p.type)).toContain(type);
   });
 });

@@ -15,6 +15,7 @@ import {
   POSES_IN_FRAME_DATATYPES,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
 import {
+  LOCATION_SCHEMAS,
   NAV_PATH_DATATYPES,
   ODOMETRY_DATATYPES as ROS_ODOMETRY_DATATYPES,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
@@ -119,17 +120,16 @@ const PATH_SCHEMAS: ReadonlySet<string> = new Set([
   ...POSES_IN_FRAME_DATATYPES,
 ]);
 
-/** Schemas the Map panel reads. */
-export const MAP_SCHEMAS: ReadonlySet<string> = new Set([
-  "sensor_msgs/NavSatFix",
-  "sensor_msgs/msg/NavSatFix",
-  "ros.sensor_msgs.NavSatFix",
-  "foxglove_msgs/LocationFix",
-  "foxglove_msgs/msg/LocationFix",
-  "foxglove.LocationFix",
-  "foxglove::LocationFix",
+/** Places on the Earth, which the Map panel shows by itself. Odometry and paths start hidden. */
+export const PLACE_SCHEMAS: ReadonlySet<string> = new Set([
+  ...LOCATION_SCHEMAS,
   ...LOCATION_FIXES_SCHEMAS,
   ...GEOJSON_SCHEMAS,
+]);
+
+/** Schemas the Map panel reads. */
+export const MAP_SCHEMAS: ReadonlySet<string> = new Set([
+  ...PLACE_SCHEMAS,
   ...ODOMETRY_SCHEMAS,
   ...PATH_SCHEMAS,
 ]);
