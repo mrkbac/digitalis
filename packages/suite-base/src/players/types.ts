@@ -17,8 +17,8 @@
 import { Time } from "@foxglove/rostime";
 
 import type { IWritable } from "@digitalis/mcap-core";
-import type { MessageEvent as SuiteMessageEvent, Metadata, ParameterValue } from "@digitalis/suite";
 import { Immutable } from "@digitalis/suite";
+import type { MessageEvent as SuiteMessageEvent, Metadata, ParameterValue } from "@digitalis/suite";
 import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {

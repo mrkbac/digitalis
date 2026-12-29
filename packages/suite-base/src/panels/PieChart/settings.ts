@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import type { DocumentedFields, DocumentedNodes } from "../shared/documentedSettings";
 import { SUPPORTED_DATA_TYPES } from "./constants";
 import type { PieChartConfig } from "./types";
-import type { DocumentedFields, DocumentedNodes } from "../shared/documentedSettings";
 
 export function buildSettingsTree(
   config: PieChartConfig,

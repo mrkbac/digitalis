@@ -12,6 +12,8 @@ import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/
 import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { PlayerState } from "@digitalis/suite-base/players/types";
 
+import { resolveChartDatum } from "../utils/datum";
+import { computeRangeStats, RangeStat } from "../utils/rangeStats";
 import {
   CsvDataset,
   GetViewportDatasetsResult,
@@ -22,8 +24,6 @@ import {
 } from "./IDatasetsBuilder";
 import { CurrentFrameSeriesItem } from "./types";
 import { buildCsvDatasets, buildViewportDatasets, lastMatchingTopic, setSeries } from "./utils";
-import { resolveChartDatum } from "../utils/datum";
-import { computeRangeStats, RangeStat } from "../utils/rangeStats";
 
 export class IndexDatasetsBuilder implements IDatasetsBuilder {
   #seriesByKey = new Map<SeriesConfigKey, CurrentFrameSeriesItem>();

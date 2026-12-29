@@ -622,7 +622,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
     for (;;) {
       // Add the chunks whose first message (last, for a reverse read) may come before the heap's
       // next one. Ties join too: the heap orders them by file offset.
-      for (let first = chunkCursors.peek(); nextChunk < chunks.length; ) {
+      for (let first = chunkCursors.peek(); nextChunk < chunks.length;) {
         const chunkIndex = chunks[nextChunk]!;
         if (
           (first &&

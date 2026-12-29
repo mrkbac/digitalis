@@ -10,10 +10,10 @@ import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
 
-import { OccupancyGridRenderable, OccupancyGrids } from "./OccupancyGrids";
 import { RendererConfig } from "../IRenderer";
 import { SRGBToLinear } from "../color";
 import { OccupancyGrid } from "../ros";
+import { OccupancyGridRenderable, OccupancyGrids } from "./OccupancyGrids";
 
 vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));
 vi.mock(

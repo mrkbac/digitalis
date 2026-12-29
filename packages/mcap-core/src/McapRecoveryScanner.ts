@@ -785,7 +785,7 @@ function walkChunk(
   const schemas: McapTypes.Schema[] = [];
   const channels: McapTypes.Channel[] = [];
   const view = new DataView(records.buffer, records.byteOffset, records.byteLength);
-  for (let offset = 0; offset < records.byteLength; ) {
+  for (let offset = 0; offset < records.byteLength;) {
     if (offset + 9 > records.byteLength) {
       throw new Error("Chunk ends in the middle of a record");
     }

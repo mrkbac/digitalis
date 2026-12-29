@@ -27,11 +27,11 @@ import {
 import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePose";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
-import { colorHasTransparency } from "./colorMode";
 import { LAYER_DEFAULT } from "../layers";
+import type { LayerSettingsPointExtension } from "../settingsNodes/topics";
+import { colorHasTransparency } from "./colorMode";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
-import type { LayerSettingsPointExtension } from "../settingsNodes/topics";
 
 /**
  * Creates a THREE.Points object for a point cloud and scan messages

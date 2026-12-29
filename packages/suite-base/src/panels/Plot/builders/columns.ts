@@ -120,7 +120,7 @@ export class PointColumns {
     // next kept message, so lines still break where the data does.
     let gapStart = -1;
     let gapEnd = -1;
-    for (let read = start; read < end; ) {
+    for (let read = start; read < end;) {
       let groupEnd = read + 1;
       while (groupEnd < end && this.sameReceive(groupEnd, read)) {
         groupEnd++;

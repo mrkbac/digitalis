@@ -13,6 +13,7 @@ import {
 import H265FrameBuilder from "@digitalis/suite-base/testing/builders/H265FrameBuilder";
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
+import { Image as RosImage } from "../../ros";
 import { CompressedImageTypes, CompressedVideo } from "./ImageTypes";
 import {
   decodeCompressedImageToBitmap,
@@ -23,7 +24,6 @@ import {
   emptyVideoFrame,
 } from "./decodeImage";
 import { PreparedVideoFrameStatus } from "./types";
-import { Image as RosImage } from "../../ros";
 
 afterEach(() => {
   vi.restoreAllMocks();

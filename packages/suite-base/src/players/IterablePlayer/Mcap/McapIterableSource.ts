@@ -22,6 +22,14 @@ import { loadDecompressHandlers } from "@digitalis/mcap-support";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { toError } from "@digitalis/suite-base/util/toError";
 
+import {
+  IteratorResult,
+  Initialization,
+  MessageIteratorArgs,
+  GetBackfillMessagesArgs,
+  ISerializedIterableSource,
+} from "../IIterableSource";
+import { HydratedSourcePool, SourceHydrator } from "../shared/HydratedSourcePool";
 import { leaseDecompressPool } from "./DecompressPool";
 import { CheckChunk, McapIndexedIterableSource, RecoverReader } from "./McapIndexedIterableSource";
 import { McapUnindexedIterableSource } from "./McapUnindexedIterableSource";
@@ -34,14 +42,6 @@ import {
   estimateReaderWeightBytes,
 } from "./readerWeight";
 import { conflictAlerts, liveRecoveryAlerts, recoveryAlert } from "./recoveryAlerts";
-import {
-  IteratorResult,
-  Initialization,
-  MessageIteratorArgs,
-  GetBackfillMessagesArgs,
-  ISerializedIterableSource,
-} from "../IIterableSource";
-import { HydratedSourcePool, SourceHydrator } from "../shared/HydratedSourcePool";
 
 export type McapSource =
   // `handle`: follow the file while it is still being written (see McapIterableSource)

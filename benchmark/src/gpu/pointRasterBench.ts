@@ -22,9 +22,8 @@ export type PointRasterBenchResult = {
 export async function runPointRasterBench(
   params: URLSearchParams,
 ): Promise<PointRasterBenchResult> {
-  const { PerspectiveCamera, RenderTarget, Scene, Vector2, WebGPURenderer } = await import(
-    "three/webgpu"
-  );
+  const { PerspectiveCamera, RenderTarget, Scene, Vector2, WebGPURenderer } =
+    await import("three/webgpu");
   const frames = Number(params.get("frames") ?? 60);
   const pointSize = Number(params.get("size") ?? 1.5);
 

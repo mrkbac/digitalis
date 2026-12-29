@@ -7,7 +7,6 @@ import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
-
 import "@testing-library/jest-dom/vitest";
 
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";

@@ -3,14 +3,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom";
-
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import EventEmitter from "eventemitter3";
 import * as THREE from "three";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-import { PlacementDetails } from "./PlacementDetails";
 import type { PickedRenderable } from "../Picker";
 import { Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
@@ -18,6 +16,7 @@ import { RendererContext } from "../RendererContext";
 import { PlacementRecording, recordLookup, recordPlacement } from "../placement";
 import { makePose, Pose, Transform, TransformTree } from "../transforms";
 import { updatePose } from "../updatePose";
+import { PlacementDetails } from "./PlacementDetails";
 
 const MS = 1_000_000n;
 

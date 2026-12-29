@@ -56,6 +56,12 @@ import {
 import { RosValue } from "@digitalis/suite-base/players/types";
 import { toError } from "@digitalis/suite-base/util/toError";
 
+import { CameraInfo } from "../../ros";
+import {
+  DEFAULT_PLANAR_PROJECTION_FACTOR,
+  DEFAULT_PROJECTION_DISTANCE,
+} from "../../settingsNodes/topics";
+import { DECODE_IMAGE_ERR_KEY, IMAGE_TOPIC_PATH } from "../ImageMode/constants";
 import { DepthCloud } from "./DepthCloud";
 import { AnyImage, CompressedVideo } from "./ImageTypes";
 import { isCompressedDepthFormat } from "./decodeCompressedDepth";
@@ -76,12 +82,6 @@ import {
 import { planeProjectionMaxDistance } from "./imageRenderModes";
 import { isNumberEncoding, PixelValue, readColorPixel, readNumberPixel } from "./pixelValue";
 import { PreparedVideoFrame, PreparedVideoFrameStatus } from "./types";
-import { CameraInfo } from "../../ros";
-import {
-  DEFAULT_PLANAR_PROJECTION_FACTOR,
-  DEFAULT_PROJECTION_DISTANCE,
-} from "../../settingsNodes/topics";
-import { DECODE_IMAGE_ERR_KEY, IMAGE_TOPIC_PATH } from "../ImageMode/constants";
 
 const log = Logger.getLogger(__filename);
 export interface ImageRenderableSettings extends Partial<ColorModeSettings> {

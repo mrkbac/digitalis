@@ -19,7 +19,6 @@ import { stringToRgba } from "../color";
 import { vec3TupleApproxEquals } from "../math";
 import { ColorRGBA, Marker, MarkerType, Vector3 } from "../ros";
 import { CustomLayerSettings } from "../settings";
-import { normalizeMarker } from "./Markers";
 import {
   GRID_DEFAULTS,
   GRID_LAYER_ID,
@@ -27,6 +26,7 @@ import {
   NEW_GRID_SETTINGS,
 } from "../settingsNodes/layers";
 import { makePose, xyzrpyToPose } from "../transforms";
+import { normalizeMarker } from "./Markers";
 import { RenderableLineList } from "./markers/RenderableLineList";
 
 const log = Logger.getLogger(__filename);

@@ -9,7 +9,6 @@ import * as THREE from "three/webgpu";
 import { SettingsTreeAction } from "@digitalis/suite";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import { autoSelectColorSettings, getColorConverter } from "./colorMode";
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
@@ -47,6 +46,7 @@ import {
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose, Pose } from "../transforms";
 import { normalizePackedElementField, numericTypeWidth } from "./FoxgloveGrid";
+import { autoSelectColorSettings, getColorConverter } from "./colorMode";
 import { FieldReader, getReader } from "./pointClouds/fieldReaders";
 
 /**

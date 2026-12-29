@@ -64,7 +64,7 @@ export function decodeLzw(input: Uint8Array, sizeHint: number): Uint8Array<Array
       output[size++] = code;
     } else {
       // Byte by byte: the last byte may be one that this loop writes
-      for (let from = starts[code]!, end = size + length; size < end; ) {
+      for (let from = starts[code]!, end = size + length; size < end;) {
         output[size++] = output[from++]!;
       }
     }
@@ -295,7 +295,7 @@ export function hasExif(jpeg: Uint8Array): boolean {
   const APP1 = 0xe1;
   const START_OF_SCAN = 0xda;
   // Segments: 0xff, type, length (2 bytes, with themselves)
-  for (let at = 2; at + 3 < jpeg.length && jpeg[at] === 0xff; ) {
+  for (let at = 2; at + 3 < jpeg.length && jpeg[at] === 0xff;) {
     const type = jpeg[at + 1]!;
     if (type === 0xff) {
       at++; // Padding

@@ -21,7 +21,6 @@ import { palette } from "@digitalis/theme";
 
 import { RendererConfig } from "../IRenderer";
 import { Transform, TransformTree } from "../transforms";
-import { FrameAxes, setFrameOffsets } from "./FrameAxes";
 import {
   rpyDegreesToQuat,
   TRANSFORM_OFFSETS_VARIABLE,
@@ -29,6 +28,7 @@ import {
   Vec3,
 } from "../transforms/transformOffsets";
 import { allUnattachedFrames, useUnattachedFramesStore } from "../transforms/unattachedFrames";
+import { FrameAxes, setFrameOffsets } from "./FrameAxes";
 
 vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));
 

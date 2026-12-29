@@ -22,10 +22,10 @@ function readAsMcapStream(data: Uint8Array) {
   const reader = bytes(data);
   parseMagic(reader);
   const records: TypedMcapRecord[] = [];
-  for (let rec; (rec = parseRecord(reader, true)); ) {
+  for (let rec; (rec = parseRecord(reader, true));) {
     if (rec.type === "Chunk") {
       const chunk = bytes(rec.records);
-      for (let inner; (inner = parseRecord(chunk, true)); ) {
+      for (let inner; (inner = parseRecord(chunk, true));) {
         records.push(inner);
       }
       if (chunk.bytesRemaining() !== 0) {

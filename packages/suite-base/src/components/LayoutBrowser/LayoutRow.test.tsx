@@ -6,8 +6,8 @@
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
-
 import "@testing-library/jest-dom/vitest";
+
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import * as LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
 import {

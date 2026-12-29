@@ -19,7 +19,7 @@ export async function isEmptyMcap(file: Blob): Promise<boolean> {
   // Records follow the magic: opcode (1), content length (8), content; a finished file ends with
   // the magic again. Anything that doesn't add up exactly counts as data, since an empty file gets
   // deleted.
-  for (let offset = MCAP_MAGIC.length; offset < bytes.length; ) {
+  for (let offset = MCAP_MAGIC.length; offset < bytes.length;) {
     if (
       offset > MCAP_MAGIC.length &&
       offset + MCAP_MAGIC.length === bytes.length &&
