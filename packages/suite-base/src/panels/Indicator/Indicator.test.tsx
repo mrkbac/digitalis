@@ -24,7 +24,7 @@ import {
   IndicatorProps,
   IndicatorStyle,
 } from "@digitalis/suite-base/panels/Indicator/types";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import IndicatorBuilder from "@digitalis/suite-base/testing/builders/IndicatorBuilder";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 

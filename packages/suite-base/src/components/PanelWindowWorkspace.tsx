@@ -35,7 +35,7 @@ const EMPTY_ITEMS = new Map<string, SidebarItem>();
 export function PanelWindowWorkspace(props: Props): ReactNode {
   const layout = useContext(CurrentLayoutContext);
   const workspace = useContext(WorkspaceContext);
-  // Standalone panels in tests/stories need no workspace chrome.
+  // Standalone panels in tests need no workspace chrome.
   if (!layout || !workspace || props.rootId == undefined) {
     return props.children;
   }
