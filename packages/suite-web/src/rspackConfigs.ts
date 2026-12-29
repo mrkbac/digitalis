@@ -194,6 +194,9 @@ const devServer: DevServer = {
     "cross-origin-embedder-policy": "credentialless",
   },
 
+  // Pages such as /embed are the app's own index.html, as in production
+  historyApiFallback: true,
+
   client: {
     overlay:
       process.env.DISABLE_OVERLAY === "true"

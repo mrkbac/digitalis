@@ -34,6 +34,8 @@
         "vitest.config.mts",
         "e2e/**/*.spec.ts",
         "e2e/tests/*/web-{setup,teardown}.ts",
+        // Imported by the index.html next to it
+        "e2e/fixtures/embed-robot/robot.ts",
       ],
       // The root config only holds `projects`; their setup files are entries in each workspace
       "vitest": false,

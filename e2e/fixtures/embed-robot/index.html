@@ -1,0 +1,48 @@
+<!doctype html>
+<title>A page with a robot of its own</title>
+<div id="viewer" style="position: fixed; inset: 0"></div>
+<script type="module">
+  // Someone else's web page: it owns the connection to its robot, and shows it with the embed SDK
+  import { FoxgloveViewer } from "@foxglove/embed";
+
+  import { connectToRobot } from "./robot";
+
+  const layout = {
+    configById: {
+      "Plot!speed": {
+        paths: [{ value: "/speed.data", enabled: true, timestampMethod: "receiveTime" }],
+        showLegend: true,
+        showPlotValuesInLegend: true,
+        legendDisplay: "left",
+      },
+      "Teleop!drive": { topic: "/cmd_vel" },
+      "RawMessages!state": { topicPath: "/state.data" },
+    },
+    layout: {
+      direction: "row",
+      children: ["Plot!speed", "Teleop!drive", "RawMessages!state"].map((id) => ({
+        panels: [id],
+      })),
+      sizes: [40, 30, 30],
+    },
+    globalVariables: {},
+    userNodes: {},
+    playbackConfig: { speed: 1 },
+    version: 2,
+  };
+  const viewer = new FoxgloveViewer({
+    parent: document.getElementById("viewer"),
+    src: new URLSearchParams(location.search).get("src"),
+    orgSlug: undefined,
+    initialDataSource: {
+      type: "live",
+      protocol: "foxglove-websocket",
+      url: "robot://host-page",
+      transport: connectToRobot,
+    },
+    initialLayoutParams: { storageKey: "robot", opaqueLayout: layout },
+  });
+  viewer.addEventListener("error", ({ detail }) => {
+    document.title = `Error: ${detail}`;
+  });
+</script>
