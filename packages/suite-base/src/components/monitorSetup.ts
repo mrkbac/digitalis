@@ -116,7 +116,9 @@ export function readMonitorSetup(key: string): SavedMonitor[] {
       );
     });
     return setup.map((item) =>
-      item.configs ? { ...item, configs: migrateSettingNames(item.configs) } : item,
+      item.configs
+        ? { ...item, configs: migrateSettingNames(item.configs, { isOwnLayout: true }) }
+        : item,
     );
   } catch {
     return [];
