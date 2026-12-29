@@ -149,6 +149,7 @@ import { keepOpenSource, pwaProtocolUrl } from "@digitalis/suite-base/util/pwaPr
 import { recentFileTitle } from "@digitalis/suite-base/util/recentSources";
 import { offerPickAgain, REOPEN_LAST_FILE_KEY } from "@digitalis/suite-base/util/reopenFiles";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
+import { removeStartScreen } from "@digitalis/suite-base/util/startScreen";
 import { whenIdle } from "@digitalis/suite-base/util/whenIdle";
 
 import { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
@@ -316,6 +317,7 @@ function openLaunchedPage(targetURL: string, appURL: URL, { isFirst }: { isFirst
 /** Keeps the active workspace mounted while applying file and protocol launch requests. */
 function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(removeStartScreen, []);
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
   const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
