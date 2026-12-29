@@ -611,6 +611,35 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
       expect(result.current.messageEventsBySubscriberId.get("panel")).toBeUndefined();
     });
 
+    it("asks for a video's keyframe when a second panel shows it while paused", async () => {
+      const deltaFrame = {
+        topic: "/camera",
+        receiveTime: { sec: 0, nsec: 0 },
+        message: { format: "h264", data: new Uint8Array([0, 0, 0, 1, 0x41]) },
+        schemaName: "foxglove.CompressedVideo",
+        sizeInBytes: 0,
+      };
+      const player = new FakePlayer();
+      player.setCapabilities([PLAYER_CAPABILITIES.playbackControl]);
+      const { Hook, Wrapper } = makeTestHook({ player });
+      const { result } = renderHook(Hook, { wrapper: Wrapper });
+      act(() => {
+        result.current.setSubscriptions("first", [{ topic: "/camera" }]);
+      });
+      await doubleAct(async () => {
+        const activeData = await emitLatched(player, { isPlaying: false });
+        await player.emit({ activeData: { ...activeData, messages: [deltaFrame] } });
+      });
+      expect(player.wasReloadRequested).toBe(false);
+
+      act(() => {
+        result.current.setSubscriptions("second", [{ topic: "/camera" }]);
+      });
+      await vi.waitFor(() => {
+        expect(player.wasReloadRequested).toBe(true);
+      });
+    });
+
     it("drops it for a player with playback control", async () => {
       // Given a player that delivered a latched message to a panel
       const player = new FakePlayer();

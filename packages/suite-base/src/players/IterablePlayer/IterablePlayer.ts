@@ -571,7 +571,11 @@ export class IterablePlayer implements Player {
     this.#setState("seek-backfill");
   }
 
-  public setSubscriptions(newSubscriptions: SubscribePayload[], generation?: number): void {
+  public setSubscriptions(
+    newSubscriptions: SubscribePayload[],
+    generation?: number,
+    { reload = false }: { reload?: boolean } = {},
+  ): void {
     log.debug("set subscriptions", newSubscriptions);
     this.#subscriptions = applySamplingGuardToSubscriptions(newSubscriptions);
     this.#samplingEnabled = this.#subscriptions.some(
@@ -600,6 +604,7 @@ export class IterablePlayer implements Player {
 
     // If there are no changes to topics there's no reason to perform a "seek" to trigger loading
     if (
+      (!reload || this.#isPlaying) &&
       sameTopicSelection(allTopics, this.#allTopics) &&
       sameTopicSelection(preloadTopics, this.#preloadTopics)
     ) {
@@ -607,7 +612,12 @@ export class IterablePlayer implements Player {
       return;
     }
 
-    this.#updateShownTopics(allTopics);
+    if (reload || (this.#state !== "idle" && this.#state !== "seek-backfill")) {
+      // E.g. a tick that ends after a pause still moves the playhead
+      this.#shownTopics.clear();
+    } else {
+      this.#updateShownTopics(allTopics);
+    }
     this.#allTopics = allTopics;
     this.#generationOf.set(allTopics, generation);
     this.#preloadTopics = preloadTopics;
@@ -646,8 +656,8 @@ export class IterablePlayer implements Player {
       const previous = this.#allTopics.get(topic);
       const needsAll = previous
         ? !sameTopicSelection(new Map([[topic, previous]]), new Map([[topic, subscription]]))
-        : // Playback shows only the topic's messages from now on, not its last one. What a topic
-          // pairs with depends on another topic's message.
+        : // What a topic pairs with depends on another topic's message. Playback that is about to go
+          // on shows only the topic's messages from then on, not its last one.
           this.#isPlaying || subscription.pairsWith != undefined;
       if (needsAll) {
         this.#shownTopics.clear();
@@ -1704,6 +1714,8 @@ export class IterablePlayer implements Player {
         return;
       }
       tickEnd = lastRead.receiveTime;
+      // Another topic's message at that time may not be read yet
+      this.#shownTopics.clear();
     }
 
     // Wait on any active emit state to finish as part of this tick

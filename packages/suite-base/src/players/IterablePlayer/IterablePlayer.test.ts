@@ -2090,6 +2090,20 @@ describe("IterablePlayer", () => {
       await player.isClosed;
     });
 
+    it("loads every topic again when asked to", async () => {
+      const { player, reads, frames, shown } = await setup();
+
+      player.setSubscriptions([{ topic: "/a" }], 2, { reload: true });
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/a"]);
+      });
+
+      expect(reads).toHaveLength(1);
+      expect(frames.at(-1)?.lastSeekTime).toBe(1000);
+      player.close();
+      await player.isClosed;
+    });
+
     it("loads every topic when a shown one needs other fields", async () => {
       const { player, frames, shown } = await setup();
 

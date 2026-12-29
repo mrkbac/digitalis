@@ -331,6 +331,7 @@ export default function MockMessagePipelineProvider(
         allPublishers: [],
         subscriptionsById: new Map(),
         subscriptionGeneration: 0,
+        needsReload: false,
         subscriptionsByGeneration: new Map(),
         subscriberIdsByTopic: new Map(),
         lastMessageEventByTopic: new Map(),

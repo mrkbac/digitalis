@@ -308,7 +308,7 @@ export default class UserScriptPlayer implements Player {
         ),
       ),
   );
-  #scriptIdsNeedInputs = new Set<string>();
+  #userScriptIdsNeedUpdate = new Set<string>();
 
   #protectedState = new MutexLocked<ProtectedState>({
     userScripts: {},
@@ -459,7 +459,7 @@ export default class UserScriptPlayer implements Player {
         const newScript = userScripts[scriptId];
         if (prevScript && newScript && prevScript.sourceCode !== newScript.sourceCode) {
           // if source code of a user script changed then we need to mark it for re-processing input messages
-          this.#scriptIdsNeedInputs.add(scriptId);
+          this.#userScriptIdsNeedUpdate.add(scriptId);
         }
       }
       state.userScripts = userScripts;
@@ -1223,13 +1223,13 @@ export default class UserScriptPlayer implements Player {
         const allDatatypes = this.#getDatatypes(datatypes, this.#memoizedScriptDatatypes);
 
         /**
-         * if scripts have been updated or are newly read we need to add their previous input messages
+         * if scripts have been updated we need to add their previous input messages
          * to our list of messages to be parsed so that subscribers can refresh with
          * the new output topic messages
          */
         const inputTopicsForRecompute = new Set<string>();
 
-        for (const userScriptId of this.#scriptIdsNeedInputs) {
+        for (const userScriptId of this.#userScriptIdsNeedUpdate) {
           const scriptRegistration = state.scriptRegistrations.find(
             ({ scriptId }) => scriptId === userScriptId,
           );
@@ -1263,7 +1263,7 @@ export default class UserScriptPlayer implements Player {
           }
         }
 
-        this.#scriptIdsNeedInputs.clear();
+        this.#userScriptIdsNeedUpdate.clear();
 
         for (const message of messages) {
           this.#lastMessageByInputTopic.set(message.topic, message);
@@ -1369,14 +1369,18 @@ export default class UserScriptPlayer implements Player {
     });
   }
 
-  public setSubscriptions(subscriptions: SubscribePayload[], generation?: number): void {
+  public setSubscriptions(
+    subscriptions: SubscribePayload[],
+    generation?: number,
+    options?: { reload?: boolean },
+  ): void {
     this.#subscriptions = subscriptions;
     this.#subscriptionGeneration = generation;
     this.#protectedState
       .runExclusive(async (state) => {
         this.#pruneLastMessages(
           state,
-          this.#setSubscriptionsUnlocked(subscriptions, state, generation),
+          this.#setSubscriptionsUnlocked(subscriptions, state, generation, options),
         );
       })
       .catch((err: unknown) => {
@@ -1408,23 +1412,18 @@ export default class UserScriptPlayer implements Player {
     subscriptions: SubscribePayload[],
     state: ProtectedState,
     generation = this.#subscriptionGeneration,
+    { reload = false }: { reload?: boolean } = {},
   ): Immutable<SubscribePayload[]> {
     const previous = this.#scriptSubscriptions;
     this.#scriptSubscriptions = getPreloadTypes(subscriptions);
-    if (
-      state.lastPlayerStateActiveData?.isPlaying === false &&
-      isRecordingSource(this.#playerState?.capabilities ?? [])
-    ) {
-      // A paused player sends only the inputs nobody read before: run on the shown ones too
-      const added = Object.keys(this.#scriptSubscriptions).filter(
-        (topic) => previous[topic] == undefined,
-      );
-      for (const { scriptId } of withDependencies(state.scriptRegistrations, added)) {
-        this.#scriptIdsNeedInputs.add(scriptId);
-      }
-    }
+    // A script or converter that nobody read before needs the messages of all its inputs, also of
+    // those that are already shown
+    const isScriptAdded = state.scriptRegistrations.some(
+      ({ output }) =>
+        previous[output.name] == undefined && this.#scriptSubscriptions[output.name] != undefined,
+    );
     const remapped = remapVirtualSubscriptions(subscriptions, state.inputsByOutputTopic);
-    this.#player.setSubscriptions(remapped, generation);
+    this.#player.setSubscriptions(remapped, generation, { reload: reload || isScriptAdded });
     return remapped;
   }
 

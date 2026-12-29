@@ -15,6 +15,7 @@ import { shallow } from "zustand/shallow";
 import { Condvar } from "@digitalis/den/async";
 import { Immutable, MessageEvent } from "@digitalis/suite";
 import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
+import { isPreviewFrame } from "@digitalis/suite-base/components/PlaybackControls/scrubPreview";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { subscriptionCovers } from "@digitalis/suite-base/players/subscriptionEquality";
 import {
@@ -89,6 +90,8 @@ export type MessagePipelineInternalState = {
    * the whole message), so a panel that needs more fields never gets a sliced message.
    */
   lastMessageEventByTopic: Map<string, CachedMessageEvent>;
+  /** The next setSubscriptions of the player asks for all current messages again */
+  needsReload: boolean;
   /** Function to call when react render has completed with the latest state */
   renderDone?: () => void;
 
@@ -125,6 +128,7 @@ export function createMessagePipelineStore({
     allPublishers: [],
     subscriptionsById: new Map(),
     subscriptionGeneration: 0,
+    needsReload: false,
     subscriptionsByGeneration: new Map(),
     subscriberIdsByTopic: new Map(),
     lastMessageEventByTopic: new Map(),
@@ -140,6 +144,7 @@ export function createMessagePipelineStore({
         publishersById: {},
         allPublishers: [],
         subscriptionsById: new Map(),
+        needsReload: false,
         subscriptionsByGeneration: new Map(),
         subscriberIdsByTopic: new Map(),
         lastMessageEventByTopic: new Map(),
@@ -401,6 +406,14 @@ function updateSubscriberAction(
     }
   }
 
+  // Topics that others show are not loaded again, but a video frame between keyframes shows nothing
+  // without those before it
+  const needsReload =
+    canSeekBackfill &&
+    messagesForSubscriber.some(
+      (message) => prevState.subscriberIdsByTopic.has(message.topic) && !isPreviewFrame(message),
+    );
+
   let newMessagesBySubscriberId;
 
   if (messagesForSubscriber.length > 0) {
@@ -425,6 +438,7 @@ function updateSubscriberAction(
   return {
     ...prevState,
     lastMessageEventByTopic,
+    needsReload: prevState.needsReload || needsReload,
     subscriptionsById,
     subscriptionGeneration,
     subscriberIdsByTopic,

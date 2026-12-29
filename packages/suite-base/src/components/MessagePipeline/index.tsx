@@ -173,8 +173,13 @@ export function MessagePipelineProvider({ children, player }: ProviderProps): Re
   // The delay of 0ms is intentional as we only want to give one timeout cycle to batch updates
   const debouncedPlayerSetSubscriptions = useMemo(() => {
     return _.debounce(() => {
-      const { subscriptionGeneration, public: state } = store.getState();
-      player?.setSubscriptions(state.subscriptions, subscriptionGeneration);
+      const { needsReload, subscriptionGeneration, public: state } = store.getState();
+      player?.setSubscriptions(state.subscriptions, subscriptionGeneration, {
+        reload: needsReload,
+      });
+      if (needsReload) {
+        store.setState({ needsReload: false });
+      }
     });
   }, [player, store]);
 

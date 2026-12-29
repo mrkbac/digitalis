@@ -956,50 +956,6 @@ describe("UserScriptPlayer", () => {
         ]);
       });
 
-      it("runs a newly shown output on the input a paused player doesn't send again", async () => {
-        const fakePlayer = new FakePlayer();
-        fakePlayer.setCapabilities([PLAYER_CAPABILITIES.playbackControl]);
-        const userScriptPlayer = new UserScriptPlayer(fakePlayer, defaultUserScriptActions);
-        const emitted: (readonly MessageEvent[])[] = [];
-        userScriptPlayer.setListener(async (state) => {
-          emitted.push(state.activeData?.messages ?? []);
-        });
-        // A panel shows one of the script's two inputs
-        userScriptPlayer.setSubscriptions([{ topic: "/np_input" }]);
-        await save(
-          userScriptPlayer,
-          `
-          export const inputs = ["/np_input", "/other"];
-          export const output = "${DEFAULT_STUDIO_SCRIPT_PREFIX}1";
-          const seen = new Set<string>();
-          export default (event: { topic: string }): { value: string } | undefined => {
-            seen.add(event.topic);
-            return seen.size === 2 ? { value: "both" } : undefined;
-          };
-        `,
-        );
-        const activeData: PlayerStateActiveData = {
-          ...basicPlayerState,
-          isPlaying: false,
-          currentTime: upstreamFirst.receiveTime,
-          messages: [upstreamFirst],
-          topics: [
-            { name: "/np_input", schemaName: "foo" },
-            { name: "/other", schemaName: "foo" },
-          ],
-          datatypes: new Map(Object.entries({ foo: { definitions: [] } })),
-        };
-        await fakePlayer.emit({ activeData });
-
-        // When a panel shows the output, the player sends only the other input
-        userScriptPlayer.setSubscriptions([{ topic: "/np_input" }, output]);
-        await fakePlayer.emit({ activeData: { ...activeData, messages: [other] } });
-
-        expect(outputValues(emitted.at(-1)!.filter((m) => m.topic === output.topic))).toEqual([
-          "both",
-        ]);
-      });
-
       it("reruns on a new input that another panel already shows", async () => {
         const { userScriptPlayer, lastOutput } = await setupPaused();
         await save(userScriptPlayer, scriptCode("v2", "/other"));
@@ -1118,6 +1074,32 @@ describe("UserScriptPlayer", () => {
       userScriptPlayer.setSubscriptions(topicNames.map((topic) => ({ topic })));
       await delay(10); // wait for subscriptions to take effect
       expect(fakePlayer.subscriptions).toEqual([{ topic: "/np_input" }]);
+    });
+
+    it("asks for all current messages when a script's output is newly shown", async () => {
+      const fakePlayer = new FakePlayer();
+      const player = new UserScriptPlayer(fakePlayer, defaultUserScriptActions);
+      player.setListener(async () => {});
+      await player.setUserScripts({
+        nodeId: { name: `${DEFAULT_STUDIO_SCRIPT_PREFIX}1`, sourceCode: nodeUserCode },
+      });
+      await fakePlayer.emit({
+        activeData: { ...basicPlayerState, topics: [{ name: "/np_input", schemaName: "foo" }] },
+      });
+      const output = { topic: `${DEFAULT_STUDIO_SCRIPT_PREFIX}1` };
+
+      // An input that a panel shows already is not sent again on its own
+      const reloads: unknown[] = [];
+      for (const subscriptions of [
+        [{ topic: "/np_input" }],
+        [{ topic: "/np_input" }, output],
+        [{ topic: "/np_input" }, output, { topic: "/other" }],
+      ]) {
+        player.setSubscriptions(subscriptions);
+        await delay(0);
+        reloads.push(fakePlayer.wasReloadRequested);
+      }
+      expect(reloads).toEqual([false, true, false]);
     });
 
     it("does not subscribe to all fields when user node is unused", async () => {
