@@ -71,4 +71,19 @@ test("long names don't push a topic's numbers out of line", { tag: "@smoke" }, a
   );
   expect(Math.min(...ends)).toBeGreaterThan(0);
   expect(Math.max(...ends) - Math.min(...ends)).toBeLessThan(1);
+
+  // And pointing at a row or selecting it moves neither its names nor its numbers
+  const row = rows.nth(1);
+  const boxes = async () =>
+    await row.evaluate((element) =>
+      Array.from(element.querySelectorAll("[data-topic-stat], .ui-Typography"), (part) => {
+        const { x, y, width } = part.getBoundingClientRect();
+        return { x, y, width };
+      }),
+    );
+  await page.mouse.move(0, 0);
+  const atRest = await boxes();
+  await row.click();
+  await expect(row.getByRole("button", { name: "Next message" })).toBeVisible();
+  expect(await boxes()).toEqual(atRest);
 });

@@ -5,28 +5,26 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import cx from "clsx";
+import { useTranslation } from "react-i18next";
 
-import { Divider, Paper } from "@digitalis/suite-base/ui";
+import classes from "./TopicStats.module.css";
 
-import classes from "./TopicStatsChip.module.css";
-
-export function TopicStatsChip({
-  topicName,
-  selected,
-}: {
-  topicName: string;
-  selected: boolean;
-}): React.JSX.Element {
+/** The topic's rate over its message count, filled in by `DirectTopicStatsUpdater` */
+export function TopicStats({ topicName }: { topicName: string }): React.JSX.Element {
+  const { t } = useTranslation("topicList");
   return (
-    <Paper variant="outlined" className={cx(classes.root, selected && classes.selected)}>
+    <div className={classes.root}>
       <div className={classes.stat} data-topic={topicName} data-topic-stat="frequency">
         &ndash;
       </div>
-      <Divider className={classes.divider} orientation="vertical" flexItem />
-      <div className={classes.stat} data-topic={topicName} data-topic-stat="count">
+      <div
+        className={classes.stat}
+        data-topic={topicName}
+        data-topic-stat="count"
+        title={t("messageCount")}
+      >
         &ndash;
       </div>
-    </Paper>
+    </div>
   );
 }

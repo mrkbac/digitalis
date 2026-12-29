@@ -13,34 +13,22 @@
   box-sizing: border-box;
   position: relative;
   height: 100%;
-  background-color: var(--background-side);
+  --row-background: var(--background-side);
+  background-color: var(--row-background);
   gap: 4px;
   padding-inline: 8px 6px;
   border-top: 1px solid var(--action-hover);
   box-shadow: 0 1px 0 0 var(--action-hover);
   user-select: none;
 
-  /*
-   * Transparent rather than hidden so keyboard users can still tab to it. Touch can't hover,
-   * so there it stays visible: it is touch's only way to the row's context menu.
-   */
-  @media (hover: hover) {
-    &:not(:hover, :focus-within) .hoverButton {
-      opacity: 0;
-    }
-  }
-
-  &:not(:hover) .dragHandle {
-    visibility: hidden;
-  }
-
   &.selected,
   &.isDragging:active {
     /* use opaque color for better drag preview */
-    background-color: color-mix(in srgb, var(--primary) 8%, var(--background-side));
+    --row-background: color-mix(in srgb, var(--primary) 8%, var(--background-side));
+    background-color: var(--row-background);
 
     :global(:where([data-color-mode="dark"])) & {
-      background-color: color-mix(in srgb, var(--primary) 16%, var(--background-side));
+      --row-background: color-mix(in srgb, var(--primary) 16%, var(--background-side));
 
       &::after {
         content: "";
@@ -57,7 +45,37 @@
   }
 }
 
-.hoverButton {
+.end {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 4px;
+}
+
+/*
+ * Floats over the end of the schema name, so that nothing moves when it comes and goes. Transparent
+ * rather than hidden so keyboard users can still tab to it. Touch can't hover, so there it always
+ * has room of its own: it is touch's only way to the row's context menu.
+ */
+.actions {
+  display: flex;
+  align-items: center;
+
+  @media (hover: hover) {
+    position: absolute;
+    /* On the schema name's line */
+    bottom: 6px;
+    right: 100%;
+    padding-inline: 4px;
+    background-color: var(--row-background);
+
+    .row:not(:hover, :focus-within, .selected) & {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
 }
 
 .dragHandle {
@@ -70,6 +88,11 @@
   }
 
   @container (max-width: 280px) {
+    display: none;
+  }
+
+  /* Touch drags the row itself */
+  @media (hover: none) {
     display: none;
   }
 }

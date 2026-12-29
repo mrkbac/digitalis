@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  flex: none;
+  /* Fits "1000.00 Hz" and "9,999,999", so nothing beside it moves while the values change */
+  min-width: 64px;
+
+  @container (max-width: 180px) {
+    display: none;
+  }
+}
+
+.stat {
+  white-space: nowrap;
+  text-align: end;
+  font-size: var(--font-small);
+  line-height: 16px;
+  color: var(--text-secondary);
+  font-feature-settings: 'tnum','calt' 0, 'tnum';
+
+  &[data-topic-stat="frequency"] {
+    color: var(--text-primary);
+  }
+
+  &[data-stale="true"] {
+    color: var(--warning);
+  }
+}

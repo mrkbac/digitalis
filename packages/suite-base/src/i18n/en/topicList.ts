@@ -23,6 +23,7 @@ export const topicList = {
   fileCount: "{{count}} files",
   fileCountShown: "{{shown}} of {{count}} files",
   groupTopicsByName: "Group topics by name",
+  messageCount: "Number of messages",
   noDataSourceSelected: "No data source selected",
   noTopicsAvailable: "No topics available. ",
   openIn: "Open in",
