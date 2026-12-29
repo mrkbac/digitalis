@@ -166,7 +166,7 @@ export function TopicRow({
           )}
         </Typography>
         <div className={classes.details}>
-          {/* First, so that the row's buttons never cover it */}
+          {/* First, so that the row's buttons don't cover it */}
           {files && (
             <button
               type="button"

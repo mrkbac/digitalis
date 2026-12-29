@@ -87,12 +87,20 @@
 .steps {
   display: flex;
   align-items: center;
+  /* They appear with the first click of a double-click: its second one is still for the row */
+  animation: let-double-click-through 500ms step-end;
 
   @media (hover: none) {
     position: absolute;
     right: 100%;
     padding-inline: 4px;
     background-color: var(--row-background);
+  }
+}
+
+@keyframes let-double-click-through {
+  from {
+    pointer-events: none;
   }
 }
 

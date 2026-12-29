@@ -106,3 +106,47 @@ for (const [device, use] of [
     );
   });
 }
+
+test(
+  "a double-click where the step buttons appear goes to the topic",
+  { tag: "@smoke" },
+  async ({ page }) => {
+    // Given a topic that a panel reads, so that its step buttons work
+    await page.goto("/");
+    await page.locator("[data-puppeteer-file-upload]").setInputFiles({
+      name: "rows.mcap",
+      mimeType: "application/octet-stream",
+      buffer: await createRecording(),
+    });
+    const sidebar = page.getByTestId("sidebar-left");
+    await sidebar.getByRole("tab", { name: "Topics", exact: true }).click();
+    const row = sidebar.getByTestId("topic-row").filter({ hasText: "/camera/front/image" });
+    const panels = page.getByTestId(/^panel-mouseenter-container/);
+    await expect(sidebar.locator('[data-topic-stat="count"]', { hasText: "200" })).toBeVisible();
+    const before = await panels.count();
+    await row.dblclick({ position: { x: 5, y: 5 } });
+    await expect(panels).toHaveCount(before + 1);
+    const next = row.getByRole("button", { name: "Next message" });
+    await expect(next).toBeEnabled();
+    const box = (await next.boundingBox())!;
+
+    // When another topic is selected and this one is double-clicked where "Next message" appears
+    await sidebar.getByTestId("topic-row").filter({ hasText: "/status" }).click();
+    await expect(next).toBeHidden();
+    const isOnButton = page.evaluate(
+      async () =>
+        await new Promise<boolean>((resolve) => {
+          const onDoubleClick = (event: MouseEvent) => {
+            resolve((event.target as Element).closest("button") != undefined);
+          };
+          document.addEventListener("dblclick", onDoubleClick, { capture: true, once: true });
+        }),
+    );
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 30 });
+
+    // Then the row gets it, and the button works right after
+    expect(await isOnButton).toBe(false);
+    await next.click();
+    await expect(page.getByTestId("PlaybackTime-elapsed")).toContainText("0:00:01 /");
+  },
+);
