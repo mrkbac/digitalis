@@ -6,7 +6,8 @@ import path from "node:path";
 const ASSETS = path.join(import.meta.dirname, "assets");
 
 // The app waits for all six fonts before it renders, so a full one (about 107 KB) must not slip in.
-// To add characters, extend `unicode-range` in inter.css and cut the full fonts of Inter 3.19 again:
+// To add characters, extend `unicode-range` in inter.css and cut the full fonts again. They are in
+// the web folder of the Inter 3.19 release (the files here are already cut):
 // uvx --from 'fonttools[woff]' pyftsubset Inter-Regular.woff2 --flavor=woff2 \
 //   --layout-features='*' --unicodes=<the ranges, without spaces> --output-file=<file>
 it("keeps the Inter fonts cut to the characters the app declares", () => {
