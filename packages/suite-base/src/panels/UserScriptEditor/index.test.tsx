@@ -276,6 +276,24 @@ describe("UserScriptEditor", () => {
     expect(saved().one?.sourceCode).toBe("faster");
   });
 
+  it("keeps unsaved edits when another panel saves or renames the script", async () => {
+    const { saved, setScripts } = await setup(SCRIPTS);
+    setScripts({ one: { name: "speed", sourceCode: "saved elsewhere" } });
+    expect(code()).toHaveValue("saved elsewhere");
+
+    edit("faster");
+    setScripts({ one: { name: "robot", sourceCode: "saved elsewhere again" } });
+    setScripts({ one: { name: "robot", sourceCode: "and again" } });
+    expect(code()).toHaveValue("faster");
+    expect(scriptButton()).toHaveTextContent("robot");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(saved().one).toEqual({ name: "robot", sourceCode: "faster" });
+
+    setScripts({ one: { name: "robot", sourceCode: "saved elsewhere" } });
+    expect(code()).toHaveValue("saved elsewhere");
+  });
+
   it("asks before it deletes a script, then opens another one", async () => {
     const { saved } = await setup(SCRIPTS, { selectedNodeId: "two" });
     const askToDelete = async () => {

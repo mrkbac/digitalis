@@ -184,12 +184,18 @@ function UserScriptEditor(props: Props) {
         id: selectedNodeId,
         filePath: selectedScript.name,
         code: selectedScript.sourceCode,
+        savedCode: selectedScript.sourceCode,
         readOnly: false,
       };
-      // A script that is saved while a library is open over it leaves the library open
-      setScriptBackStack((stack) =>
-        stack[0]?.id === selectedNodeId ? [script, ...stack.slice(1)] : [script],
-      );
+      setScriptBackStack(([old, ...libraries]) => {
+        if (!old || old.id !== selectedNodeId) {
+          return [script];
+        }
+        // Another panel can save the same script. That neither drops the edits made here nor
+        // closes a library that is open over the script.
+        const isEdited = old.code !== old.savedCode;
+        return [isEdited ? { ...script, code: old.code } : script, ...libraries];
+      });
     }
   }, [leaveScriptRef, selectedNodeId, selectedScript]);
 

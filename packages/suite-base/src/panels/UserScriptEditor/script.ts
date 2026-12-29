@@ -21,6 +21,8 @@ export type Script = {
   id?: string;
   filePath: string;
   code: string;
+  /** The code in the layout when it was last read. Of a user script. */
+  savedCode?: string;
   readOnly: boolean;
   /** Selected when the file opens. */
   selection?: TextRange;
