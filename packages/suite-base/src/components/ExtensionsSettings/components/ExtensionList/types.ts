@@ -5,14 +5,9 @@ import { Immutable } from "@digitalis/suite";
 import { FocusedExtension } from "@digitalis/suite-base/components/ExtensionsSettings/types";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 
-export const initialPagination = {
-  pageIndex: 0,
-  pageSize: 10,
-};
-
 export type ExtensionListProps = {
-  namespace: string;
+  title: string;
   entries: Immutable<ExtensionMarketplaceDetail>[];
-  filterText: string;
+  installed: boolean;
   selectExtension: (newFocusedExtension: FocusedExtension) => void;
 };

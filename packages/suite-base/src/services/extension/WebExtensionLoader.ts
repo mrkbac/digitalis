@@ -112,6 +112,7 @@ export class WebExtensionLoader extends IdbExtensionLoader {
   }
 
   public directoryErrors: string[] = [];
+  public directoryCount = 0;
 
   public loadExtensionFromDirectory?: () => Promise<void>;
 
@@ -169,7 +170,9 @@ export class WebExtensionLoader extends IdbExtensionLoader {
         return await this.readDirectoryInfo(entry);
       }),
     );
-    return [...packages, ...infos.filter((info) => info != undefined)];
+    const loaded = infos.filter((info) => info != undefined);
+    this.directoryCount = loaded.length;
+    return [...packages, ...loaded];
   }
 
   public override async getExtension(id: string): Promise<ExtensionInfo | undefined> {

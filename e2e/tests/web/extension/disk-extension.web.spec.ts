@@ -59,7 +59,7 @@ test(
     await page.getByRole("button", { name: "Load extension folder" }).click();
     // Then
     await expect.poll(async () => await extensionStorage(page)).toBe('[["version","1"]]');
-    await expect(page.getByRole("cell", { name: "Disk test", exact: true })).toBeVisible();
+    await expect(page.getByText("Disk test", { exact: true })).toBeVisible();
     await page.evaluate(() => {
       localStorage.removeItem("extension-storage.e2e.disk-test");
     });
@@ -83,13 +83,13 @@ test(
     await page.keyboard.press("Escape");
     await page.getByTestId("AppMenuButton").click();
     await page.getByRole("menuitem", { name: "Extensions…", exact: true }).click();
-    await page.getByRole("button", { name: "Reload disk extensions" }).click();
+    await page.getByRole("button", { name: "Reload folders" }).click();
     await expect.poll(async () => await extensionStorage(page)).toBe('[["version","2"]]');
     const row = page
-      .getByRole("row")
-      .filter({ has: page.getByRole("cell", { name: "Disk test", exact: true }) });
+      .getByTestId("extension-list-entry")
+      .filter({ has: page.getByText("Disk test", { exact: true }) });
     await row.getByRole("button", { name: "Uninstall", exact: true }).click();
-    await expect(page.getByRole("cell", { name: "Disk test", exact: true })).toHaveCount(0);
+    await expect(page.getByText("Disk test", { exact: true })).toHaveCount(0);
     expect(
       await page.evaluate(async () => {
         const dir = await (
@@ -164,6 +164,6 @@ test(
     // Then
     await expect(page.getByPlaceholder("Search extensions...")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: "Load extension folder" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Reload disk extensions" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reload folders" })).toHaveCount(0);
   },
 );

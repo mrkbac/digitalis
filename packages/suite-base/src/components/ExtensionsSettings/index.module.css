@@ -4,8 +4,11 @@
   position: sticky;
   top: 0;
   z-index: 1;
+  /* The search bar brings 4px of its own, which lines it up with the text at 16px */
+  padding-inline: 12px;
+  background-color: var(--background-paper);
 }
 
-.searchBarPadding {
-  padding-bottom: 12px;
+.empty {
+  padding: 8px 16px;
 }

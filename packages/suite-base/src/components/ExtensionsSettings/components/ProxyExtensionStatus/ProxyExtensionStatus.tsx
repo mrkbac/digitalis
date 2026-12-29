@@ -136,7 +136,7 @@ export function ProxyExtensionStatus(): React.JSX.Element | undefined {
 
   return (
     <Stack gap={1} paddingX={2} paddingBottom={2} data-testid="proxy-extension-status">
-      <Typography component="div" variant="overline" color="textSecondary">
+      <Typography component="h2" variant="h4">
         {tSettings("browserExtension")}
       </Typography>
       <Typography variant="body2" color="textSecondary">

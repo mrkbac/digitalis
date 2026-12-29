@@ -14,6 +14,7 @@ import { AsyncState } from "@digitalis/hooks";
 import useExtensionSettings from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionSettings";
 import { UseExtensionSettingsHook } from "@digitalis/suite-base/components/ExtensionsSettings/types";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
 
 import ExtensionsSettings from "./index";
 
@@ -37,9 +38,22 @@ vi.mock("@digitalis/suite-base/components/ExtensionDetails", () => ({
   },
 }));
 
+const directory = vi.hoisted((): { loader: unknown } => ({ loader: undefined }));
+vi.mock("./hooks/useDirectoryExtensions", () => ({
+  useDirectoryExtensions: () => ({
+    directoryLoader: directory.loader,
+    directoryError: undefined,
+    directoryBusy: false,
+    updateDirectories: vi.fn(),
+  }),
+}));
+
 describe("ExtensionsSettings", () => {
   const mockSetUndebouncedFilterText = vi.fn();
   const mockRefreshMarketplaceEntries = vi.fn();
+
+  const entry = (id: string, name: string) =>
+    ExtensionBuilder.extensionMarketplaceDetail({ id, name });
 
   function setUpHook(props?: Partial<UseExtensionSettingsHook>) {
     (useExtensionSettings as Mock).mockReturnValue({
@@ -47,25 +61,14 @@ describe("ExtensionsSettings", () => {
       marketplaceEntries: { error: undefined },
       refreshMarketplaceEntries: mockRefreshMarketplaceEntries,
       undebouncedFilterText: "",
-      namespacedData: [
+      installedGroups: [
         {
-          namespace: "org",
-          entries: [
-            {
-              id: "1",
-              name: "Extension",
-              description: "Description of Extension 1",
-              publisher: "Publisher 1",
-              version: "1.0.0",
-              qualifiedName: "org.extension1",
-              homepage: BasicBuilder.string(),
-              license: BasicBuilder.string(),
-            },
-          ],
+          namespace: "local",
+          entries: [entry("1", "Extension")],
         },
-        { namespace: "Org2", entries: [] },
+        { namespace: "org", entries: [entry("2", "Organization extension")] },
       ],
-      groupedMarketplaceData: [{ namespace: "MarketPlace", entries: [] }],
+      availableEntries: [entry("3", "Marketplace extension")],
       debouncedFilterText: "",
       ...props,
     });
@@ -73,6 +76,7 @@ describe("ExtensionsSettings", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    directory.loader = undefined;
     setUpHook();
 
     (useTranslation as Mock).mockReturnValue({
@@ -85,9 +89,36 @@ describe("ExtensionsSettings", () => {
 
     expect(screen.getByTestId("SearchBarComponent")).toBeInTheDocument();
 
-    expect(screen.getByText("org")).toBeInTheDocument();
-    expect(screen.getByText("Org2")).toBeInTheDocument();
-    expect(screen.getByText("MarketPlace")).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(headings).toEqual(["installed 1", "fromOrganization 1", "available 1"]);
+  });
+
+  it.each([
+    { debouncedFilterText: "nothing like it", message: "noExtensionsFound" },
+    { debouncedFilterText: "", message: "noExtensionsAvailable" },
+  ])("says $message instead of showing empty lists", ({ debouncedFilterText, message }) => {
+    setUpHook({
+      installedGroups: [],
+      availableEntries: [],
+      debouncedFilterText,
+      marketplaceEntries: { loading: false, value: [] },
+    });
+    render(<ExtensionsSettings />);
+
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryAllByRole("heading", { level: 3 })).toEqual([]);
+  });
+
+  it("offers to reload folders only when one is loaded", () => {
+    const loader = { loadExtensionFromDirectory: vi.fn(), directoryCount: 0 };
+    directory.loader = loader;
+    const { rerender } = render(<ExtensionsSettings />);
+    expect(screen.getByRole("button", { name: "loadExtensionFolder" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "reloadExtensionFolders" })).toBeNull();
+
+    loader.directoryCount = 1;
+    rerender(<ExtensionsSettings />);
+    expect(screen.getByRole("button", { name: "reloadExtensionFolders" })).toBeInTheDocument();
   });
 
   it("handles search bar input", async () => {
