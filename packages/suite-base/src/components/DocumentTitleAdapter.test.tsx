@@ -14,12 +14,17 @@ it("shows the open source, and the page's own title without one", () => {
       <DocumentTitleAdapter />
     </MockMessagePipelineProvider>
   );
-  const { rerender } = render(ui());
+  const { rerender, unmount } = render(ui());
   expect(document.title).toBe("Digitalis: open MCAP files");
 
   rerender(ui("drive.mcap"));
   expect(document.title).toContain("drive.mcap");
 
   rerender(ui());
+  expect(document.title).toBe("Digitalis: open MCAP files");
+
+  // And also when the app closes with a source still open, as after a crash
+  rerender(ui("drive.mcap"));
+  unmount();
   expect(document.title).toBe("Digitalis: open MCAP files");
 });
