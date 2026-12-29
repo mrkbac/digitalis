@@ -70,6 +70,8 @@ const SHADE_DIRECTIONS = [
 /** No point here */
 const EMPTY = 0;
 
+type RasterCamera = THREE.PerspectiveCamera | THREE.OrthographicCamera;
+
 type SetPasses = {
   version: number;
   screenVersion: number;
@@ -183,7 +185,7 @@ export class PointRaster {
    * Rasterizes the visible point sets for `camera` into the screen buffers. Call right before
    * drawing the scene with the same camera.
    */
-  public prepare(camera: THREE.Camera): void {
+  public prepare(camera: RasterCamera): void {
     this.#rasterize(camera, undefined);
     this.preparedLayers = camera.layers.mask;
   }
@@ -194,13 +196,13 @@ export class PointRaster {
    * sets a pick must see through can't take part at all. Call right before picking; the next
    * prepare() rasterizes for display again.
    */
-  public preparePick(camera: THREE.Camera, hidden: ReadonlySet<THREE.Object3D>): void {
+  public preparePick(camera: RasterCamera, hidden: ReadonlySet<THREE.Object3D>): void {
     this.#rasterize(camera, hidden);
     this.preparedLayers = -1;
   }
 
   /** `pickHidden`: rasterize for a pick that skips these objects (see preparePick) */
-  #rasterize(camera: THREE.Camera, pickHidden: ReadonlySet<THREE.Object3D> | undefined): void {
+  #rasterize(camera: RasterCamera, pickHidden: ReadonlySet<THREE.Object3D> | undefined): void {
     const renderer = this.#renderer;
     const size = renderer.getDrawingBufferSize(this.#size);
     const width = Math.max(1, size.x);
@@ -214,6 +216,12 @@ export class PointRaster {
         .maxStorageBufferBindingSize ?? Infinity;
     this.#width.value = width;
     this.#height.value = height;
+    // The camera's first render would switch it to WebGPU clip space, but the points are culled with
+    // its projection before that. In a 2D view that would drop them all from the first frame
+    if (camera.coordinateSystem !== renderer.coordinateSystem) {
+      camera.coordinateSystem = renderer.coordinateSystem;
+      camera.updateProjectionMatrix();
+    }
     this.#projection.value.copy(camera.projectionMatrix);
     this.#isOrthographic.value =
       (camera as Partial<THREE.OrthographicCamera>).isOrthographicCamera === true ? 1 : 0;
