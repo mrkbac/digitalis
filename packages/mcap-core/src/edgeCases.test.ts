@@ -69,6 +69,7 @@ describe("ChunkCursor", () => {
 
 it("doesn't load a chunk to index it when none of its channels is read", async () => {
   const cursor = new ChunkCursor({
+    position: 0,
     chunkIndex: {
       messageStartTime: 0n,
       messageEndTime: 0n,
@@ -115,6 +116,7 @@ it("reads only the requested channels of a chunk whose message index is damaged"
   const channels = [];
   for (let i = 0; i < 2; i++) {
     const cursor = new ChunkCursor({
+      position: 0,
       chunkIndex: {
         messageStartTime: 1n,
         messageEndTime: 1n,
