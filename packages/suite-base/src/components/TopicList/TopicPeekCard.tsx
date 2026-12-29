@@ -3,7 +3,10 @@
 import * as _ from "lodash-es";
 import { SyntheticEvent, useEffect, useState } from "react";
 
-import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import {
+  useMessagePipeline,
+  useQuietSubscriptions,
+} from "@digitalis/suite-base/components/MessagePipeline";
 import { OneOffPanel } from "@digitalis/suite-base/components/OneOffPanel/OneOffPanel";
 import {
   oneOffPanelId,
@@ -22,8 +25,6 @@ import {
 } from "./useOpenMessagePathsInPanel";
 
 const WIDTH = 480;
-/** Names the topic in the card. In the layout, the panel keeps its usual title. */
-const CARD_CONFIG_KEYS = [PANEL_TITLE_CONFIG_KEY];
 /** Not the config of the app bar's quick panel of that type */
 const configKeyOf = (type: string) => `${type}!peek`;
 
@@ -42,6 +43,7 @@ export function TopicPeekCard({
   /** Of the card, and of the menus and dialogs its panel opens elsewhere in the document */
   onPointerEvent: (event: SyntheticEvent) => void;
 }): React.JSX.Element | undefined {
+  useQuietSubscriptions();
   const panelCatalog = usePanelCatalog();
   const schemaName = useMessagePipeline(
     (ctx) => ctx.sortedTopics.find(({ name }) => name === topicName)?.schemaName,
@@ -104,7 +106,7 @@ export function TopicPeekCard({
             info={info}
             configKey={configKeyOf(info.type)}
             width={WIDTH}
-            unpinnedConfigKeys={CARD_CONFIG_KEYS}
+            isPeek
             onClose={onClose}
           />
         )}

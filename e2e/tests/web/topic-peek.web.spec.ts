@@ -77,7 +77,7 @@ async function openTopics(page: Page, { isMobile }: { isMobile: boolean }) {
   };
 }
 
-test("pointing at a topic shows its current values", { tag: "@smoke" }, async ({ page }) => {
+test("pointing at a topic shows it in its panel", { tag: "@smoke" }, async ({ page }) => {
   // Given a topic that a panel reads, so that its messages can be stepped through
   const { battery, camera } = await openTopics(page, { isMobile: false });
   // The panels that fit the recording open first
@@ -90,15 +90,16 @@ test("pointing at a topic shows its current values", { tag: "@smoke" }, async ({
 
   // Then its values show, and follow the current time
   const peek = page.getByTestId("topic-peek");
+  const panelIn = (type: string) => peek.locator(`[data-panel-id^="${type}!"]`);
+  await expect(panelIn("RawMessages")).toBeVisible();
   await expect(peek).toContainText("24.5");
   await expect(peek).toContainText("ok");
   await battery.getByRole("button", { name: "Next message" }).click();
   await expect(peek).toContainText("25.5");
 
-  // And a camera topic shows its picture
+  // And a camera topic shows in the Image panel
   await camera.hover({ position: { x: 5, y: 5 } });
-  await expect(peek).toContainText("front");
-  await expect(peek.locator("canvas")).toBeVisible();
+  await expect(panelIn("Image")).toBeVisible();
 
   // When the pointer leaves the list, Then it goes away
   await page.mouse.move(700, 5);
@@ -113,32 +114,59 @@ test("pointing at a topic shows its current values", { tag: "@smoke" }, async ({
   await expect(peek.filter({ hasText: "voltage" })).toHaveCount(0);
 });
 
+test("the peeked panel can be used and pinned", { tag: "@smoke" }, async ({ page }) => {
+  const { battery } = await openTopics(page, { isMobile: false });
+  const panels = page.locator("[data-panel-id]");
+  await expect(panels).not.toHaveCount(0);
+  const count = await panels.count();
+  const peek = page.getByTestId("topic-peek");
+  await battery.hover({ position: { x: 5, y: 5 } });
+  await expect(peek).toContainText("24.5");
+
+  // When the pointer goes into the card and on to a list its panel opens, Then the card stays
+  await peek.getByText("24.5").hover();
+  await peek.getByRole("combobox").first().fill("/battery.");
+  const option = page.getByRole("option", { name: "voltage" });
+  await option.hover();
+  await page.waitForTimeout(500);
+  await expect(option).toBeVisible();
+  await expect(peek).toBeVisible();
+  await option.click();
+  await expect(option).toBeHidden();
+  await expect(peek).toContainText("24.5");
+
+  // When it is pinned, Then the card closes and the panel is in the layout
+  await peek.hover();
+  await peek.getByRole("button", { name: "Pin to layout" }).click();
+  await expect(peek).toBeHidden();
+  await expect(panels).toHaveCount(count + 1);
+});
+
 const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];
 
 test.describe("on a phone", () => {
   test.use(phone);
-  test("tapping a topic shows its current values", { tag: "@smoke" }, async ({ page }) => {
+  test("tapping a topic shows it in its panel", { tag: "@smoke" }, async ({ page }) => {
     // Given
     const { battery, camera } = await openTopics(page, { isMobile: true });
 
-    // When / Then: a tap shows them, a tap on another topic shows that one, a second tap ends it
+    // When / Then: a tap shows it, a tap on another topic shows that one, a second tap ends it
     const peek = page.getByTestId("topic-peek");
     await battery.tap({ position: { x: 20, y: 10 } });
     await expect(peek).toContainText("24.5");
-    // The card lies over the other topic, which doesn't get the tap that closes it
-    const { x, y } = (await camera.boundingBox())!;
-    const card = (await peek.boundingBox())!;
-    expect(card.y).toBeLessThan(y + 20);
-    await page.touchscreen.tap(Math.max(x, card.x) + 60, y + 20);
+    // Its panel can be used: a tap in it doesn't close it, nor reach the topic below
+    await peek.getByRole("button", { name: "Next message" }).tap();
+    await expect(peek).toContainText("25.5");
+    await peek.getByRole("button", { name: "Close" }).tap();
     await expect(peek).toBeHidden();
     await page.waitForTimeout(300);
     await expect(peek).toBeHidden();
     await camera.tap({ position: { x: 20, y: 10 } });
-    await expect(peek).toContainText("front");
+    await expect(peek.locator('[data-panel-id^="Image!"]')).toBeVisible();
     await camera.tap({ position: { x: 20, y: 10 } });
     await expect(peek).toBeHidden();
     await battery.tap({ position: { x: 20, y: 10 } });
-    await expect(peek).toContainText("24.5");
+    await expect(peek).toContainText("25.5");
     await battery.tap({ position: { x: 20, y: 10 } });
     await expect(peek).toBeHidden();
   });

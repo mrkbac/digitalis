@@ -19,9 +19,15 @@ type OneOffPanels = {
 };
 
 /** Set for a panel shown one-off: its toolbar offers pin and close instead of layout actions. */
-export const OneOffPanelContext = createContext<{ pin: () => void; close: () => void } | undefined>(
-  undefined,
-);
+export const OneOffPanelContext = createContext<
+  | {
+      pin: () => void;
+      close: () => void;
+      /** Too small for a settings sidebar, and gone when the pointer leaves: pin it to set it up */
+      isPeek: boolean;
+    }
+  | undefined
+>(undefined);
 
 export const useOneOffPanels = create<OneOffPanels>()(() => ({ configs: {} }));
 

@@ -12,6 +12,7 @@ import CurrentLayoutContext from "@digitalis/suite-base/context/CurrentLayoutCon
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
 import { CircularProgress } from "@digitalis/suite-base/ui";
+import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import { OneOffPanelContext, oneOffLayout, oneOffPanelId, useOneOffPanels } from "./oneOffPanels";
 
@@ -20,15 +21,15 @@ export function OneOffPanel({
   info,
   configKey = info.type,
   width,
-  unpinnedConfigKeys,
+  isPeek = false,
   onClose,
 }: {
   info: PanelInfo;
   configKey?: string;
   /** What it starts at, to size its settings sidebar */
   width: number;
-  /** Config that only makes sense outside the layout */
-  unpinnedConfigKeys?: readonly string[];
+  /** A small card for a topic, titled with it. In the layout, the panel gets its usual title. */
+  isPeek?: boolean;
   onClose: () => void;
 }): ReactNode {
   const { type } = info;
@@ -42,12 +43,16 @@ export function OneOffPanel({
     () => ({
       pin: () => {
         const config = useOneOffPanels.getState().configs[configKey];
-        addPanel({ type, config: config && _.omit(config, unpinnedConfigKeys ?? []) });
+        addPanel({
+          type,
+          config: isPeek && config ? _.omit(config, PANEL_TITLE_CONFIG_KEY) : config,
+        });
         onClose();
       },
       close: onClose,
+      isPeek,
     }),
-    [addPanel, configKey, onClose, type, unpinnedConfigKeys],
+    [addPanel, configKey, onClose, type, isPeek],
   );
   const PanelComponent = lazyPanel(info.module);
   const panelId = oneOffPanelId(configKey);
