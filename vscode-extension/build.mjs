@@ -16,7 +16,7 @@ const web = path.join(root, "web/.webpack");
 
 // The web build without what a recording viewer never loads
 const LEFT_OUT =
-  /^(docs|sw.*\.js|workbox-.*|link-preview\.jpg|install-.*\.jpg|shortcut-.*\.png|robots\.txt|sitemap\.xml)$|\.map$/;
+  /^(docs|sw.*\.js|workbox-.*|link-preview\.jpg|install-.*\.jpg|(shortcut|maskable)-.*\.png|robots\.txt|sitemap\.xml)$|\.map$/;
 
 await rm(app, { recursive: true, force: true });
 await rm(dist, { recursive: true, force: true });
