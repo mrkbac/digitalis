@@ -20,7 +20,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "clean": "node -e \"const fs = require('node:fs'); for (const p of fs.globSync(['.webpack', '*/.webpack', 'packages/*/.webpack', 'dist', 'packages/*/dist', '{.,.storybook,e2e,benchmark,benchmark/src,packages/*}/tsconfig.tsbuildinfo', 'storybook-screenshots', 'storybook-static', 'coverage'])) fs.rmSync(p, { recursive: true, force: true })\"",
+    "clean": "node -e \"const fs = require('node:fs'); for (const p of fs.globSync(['.webpack', '*/.webpack', 'packages/*/.webpack', 'dist', 'packages/*/dist', '{.,e2e,benchmark,benchmark/src,packages/*}/tsconfig.tsbuildinfo', 'coverage'])) fs.rmSync(p, { recursive: true, force: true })\"",
     "vscode:package": "node vscode-extension/build.mjs && cd vscode-extension && pnpm dlx @vscode/vsce@4.1.1 package --no-dependencies --out digitalis.vsix",
     "web:build:dev": "rspack build --mode development --config packages/suite-web/rspack.config.ts",
     "web:build:prod": "rspack build --mode production --config packages/suite-web/rspack.config.ts && pnpm docs:build",
@@ -48,16 +48,13 @@
     "test:e2e:summary": "node e2e/ci-helpers/generate-test-summary.ts",
     "perf:budget": "node --expose-gc ci/perf-budget.ts",
     "panel-thumbnails": "node ci/panel-thumbnails.ts",
-    "storybook": "storybook dev --port 9009 --config-dir .storybook",
-    "storybook:build": "storybook build --config-dir .storybook --stats-json",
-    "typecheck": "tsrs --build --builders 1 . .storybook benchmark benchmark/src e2e vscode-extension packages/*/tsconfig.json"
+    "typecheck": "tsrs --build --builders 1 . benchmark benchmark/src e2e vscode-extension packages/*/tsconfig.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@digitalis/den": "workspace:*",
     "@digitalis/mcap-core": "workspace:*",
     "@playwright/test": "1.66.1",
-    "@rsbuild/core": "2.3.10",
     "@rspack/cli": "2.3.7",
     "@rspack/core": "2.3.7",
     "@rspack/dev-server": "2.2.5",
@@ -69,16 +66,12 @@
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
     "eslint-plugin-import": "2.32.0",
-    "eslint-plugin-storybook": "11.1.0",
     "jsdom": "31.3.0",
     "knip": "6.58.0",
     "openapi-typescript": "7.13.0",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
-    "react": "19.3.1",
     "spdx-satisfies": "6.0.1",
-    "storybook": "11.1.0",
-    "storybook-react-rsbuild": "4.0.2",
     "tsrs": "7.1.0",
     "typescript": "6.0.3",
     "vite": "8.4.6",

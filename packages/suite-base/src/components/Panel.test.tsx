@@ -32,7 +32,7 @@ import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContex
 import { useTimelineInteractionState } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 
 type DummyConfig = { someString: string };
 type DummyProps = { config: DummyConfig; saveConfig: (arg0: Partial<DummyConfig>) => void };

@@ -265,7 +265,7 @@ export default function MockMessagePipelineProvider(
         const promisesToWaitFor = promisesToWaitForRef.current;
         if (promisesToWaitFor.length > 0) {
           await pauseFrameForPromises(promisesToWaitFor);
-          // normally in the player listener this comes before the await, but when working with stories this hasn't been enough
+          // normally in the player listener this comes before the await, but here this hasn't been enough
           // so for this case we'll wait until all promises have resolved before clearing them
           promisesToWaitForRef.current = [];
         }

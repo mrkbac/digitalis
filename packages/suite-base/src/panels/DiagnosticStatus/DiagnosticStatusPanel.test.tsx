@@ -14,7 +14,7 @@ import {
   useDiagnosticsPanelData,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
 import { DiagnosticsById } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
 
 import DiagnosticStatusPanel from "./DiagnosticStatusPanel";

@@ -6,7 +6,6 @@ benchmark/.artifacts/
 benchmark/.perf/
 dist/
 node_modules/
-storybook-static/
 tmp/
 # vitest --coverage
 coverage/

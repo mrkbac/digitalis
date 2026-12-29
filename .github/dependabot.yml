@@ -22,11 +22,6 @@ updates:
     # Define groups of dependencies to be updated together
     # https://github.blog/changelog/2023-06-30-grouped-version-updates-for-dependabot-public-beta/
     groups:
-      storybook:
-        patterns:
-          - "storybook"
-          - "eslint-plugin-storybook"
-          - "storybook-react-rsbuild"
       oxlint:
         patterns:
           - "oxlint"
@@ -47,7 +42,6 @@ updates:
       rspack:
         patterns:
           - "@rspack/*"
-          - "@rsbuild/core"
       monaco-editor:
         patterns:
           - "monaco-editor"

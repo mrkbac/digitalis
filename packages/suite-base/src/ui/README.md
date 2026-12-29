@@ -1,8 +1,7 @@
 # Our components
 
 The controls of the app: buttons, fields, menus, dialogs, lists, tables. Import them from
-`@digitalis/suite-base/ui`. How they should look is in [`DESIGN.md`](../../../../DESIGN.md);
-Storybook shows them under "Design language".
+`@digitalis/suite-base/ui`. How they should look is in [`DESIGN.md`](../../../../DESIGN.md).
 
 ## Who does what
 
