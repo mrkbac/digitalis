@@ -54,6 +54,27 @@ const PAYLOAD_V5 = Uint8Array.from(
   ),
   (c) => c.charCodeAt(0),
 );
+// An 8 x 64 scan (see scanPoint()) encoded by upstream Cloudini 1.6.0 with its lidar model (wire
+// format V07): x, y, z float32 at 1 mm resolution. As V06 it would be more than twice as large.
+const PAYLOAD_V7 = Uint8Array.from(
+  atob(
+    [
+      "Q0xPVURJTklfVjA3CnZlcnNpb246IDcKd2lkdGg6IDY0CmhlaWdodDogOApwb2ludF9zdGVwOiAxMgplbmNvZGluZ19vcHQ6IExP",
+      "U1NZCmNvbXByZXNzaW9uX29wdDogWlNURApmaWVsZHM6CiAgLSBuYW1lOiB4CiAgICBvZmZzZXQ6IDAKICAgIHR5cGU6IEZMT0FU",
+      "MzIKICAgIHJlc29sdXRpb246IDAuMDAxCiAgLSBuYW1lOiB5CiAgICBvZmZzZXQ6IDQKICAgIHR5cGU6IEZMT0FUMzIKICAgIHJl",
+      "c29sdXRpb246IDAuMDAxCiAgLSBuYW1lOiB6CiAgICBvZmZzZXQ6IDgKICAgIHR5cGU6IEZMT0FUMzIKICAgIHJlc29sdXRpb246",
+      "IDAuMDAxCgAWAgAAKLUv/WCsAzAAAAIBQAAAAYQCACQEQAgMAAQGAQXd////fwHrovEPAeyV9QGF2/cPAZCJuAGlqPwPAZrneoeK",
+      "/w8Bkrc9gYCAEAEBk7c9m+d6kYm4Ab0EBABSyQjqBmK2ZQ2U9AgAQksnK4BH6ZojBgARM0QGiIiIrAMSM1Do7r/BT10dMBJZ1oiM",
+      "yMArpST7PnunlAPvb78pXSn/dd27r/+7dv3W9tv+fd8aOVBkPY6JkgCTHAM9aZCZU2gVBWGFFyqiWW4hNXmAn2uwSRpI/LIcEAQ3",
+      "2ckObiDIcjyTSAVscg38ZEJirqFZ1IMXViiHVjmGvCQCeo7BJIkgumY9oAhyMqAUgDsgYIJhrNYDgwmAB/ZCPEBg5ksisJxbGhR+",
+      "0d/AgIDyJjQNuCBkGljAqdxAxfGMjbnFhDc+odcGcxDY4EDfgOL0WjCx6oJfoC48r7RFzgFAGfYehwlc/MS7RdgDrYSgLxz5iieQ",
+      "H76F6zRFK7Hxf22QhJGBieI8oNi+12LkDFwEACQDDQ0MDQ0KDQ0NDQ4QDQ0EDRAMDQ0ODQ4NDA0MDRAQDQ4MCg0KDgwKDQ0QDRAO",
+      "CgwNDAopIMACG5J5H8yBXMPAQB7y4DQoFKADdsCJEuCQbQQLrr1HgUQS2FXgMQFNwabsyHAF2+riHd/IJQChl+mPKGDQPXIUuqEM",
+      "kIKbYcWIdcDvCGqcbcTCWgIJAAAA",
+    ].join(""),
+  ),
+  (c) => c.charCodeAt(0),
+);
 const POINTS = 200;
 const STEP = 20;
 
@@ -66,6 +87,17 @@ function cloud(i: number) {
     intensity: Math.fround((i % 17) / 16),
     ring: i % 16,
   };
+}
+
+function scanPoint(row: number, column: number) {
+  const azimuth = (2 * Math.PI * column) / 64;
+  const elevation = (row - 4) * 0.03;
+  const range = 10 + 3 * Math.sin(3 * azimuth);
+  return [
+    range * Math.cos(elevation) * Math.cos(azimuth),
+    range * Math.cos(elevation) * Math.sin(azimuth),
+    range * Math.sin(elevation),
+  ] as const;
 }
 
 function message(overrides: Record<string, unknown> = {}) {
@@ -128,6 +160,17 @@ describe("cloudini", () => {
     expect(maxXyzError).toBeLessThanOrEqual(0.0005 + 1e-6);
     expect(maxIntensityError).toBeLessThan(0.001);
     expect(read(50)).toMatchObject({ x: NaN, y: NaN, z: NaN });
+  });
+
+  it("decodes the lidar model of V7 within half the resolution", () => {
+    const data = decodeCloudini(PAYLOAD_V7, 8 * 64 * 12);
+    const xyz = new Float32Array(data.slice().buffer);
+    const errors = Array.from(
+      xyz,
+      (value, i) => value - scanPoint(Math.floor(i / 192), Math.floor(i / 3) % 64)[i % 3]!,
+    );
+    const maxError = Math.max(...errors.map(Math.abs));
+    expect(maxError).toBeLessThanOrEqual(0.0005 + 2e-6);
   });
 
   it("rejects a payload whose size does not match the message", () => {
