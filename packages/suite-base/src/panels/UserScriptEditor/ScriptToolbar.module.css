@@ -22,6 +22,12 @@
   }
 }
 
+/* The tools stand at the right, as in every panel (DESIGN.md) */
+.script,
+.rename {
+  margin-right: auto;
+}
+
 .script {
   flex-shrink: 1;
   gap: 4px;
@@ -76,7 +82,6 @@
 /* As wide with "Saved" as with "Save" */
 .save {
   min-width: 64px;
-  margin-left: auto;
 
   /* The name needs the room of a narrow toolbar more than a button with nothing to save */
   @container (max-width: 319.95px) {
