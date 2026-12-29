@@ -341,6 +341,11 @@ async function refresh(tokens: Tokens, refreshToken: string): Promise<string | u
       grant_type: "refresh_token",
       refresh_token: refreshToken,
     });
+    await loadHostTokens();
+    if (readTokens() == undefined) {
+      // The user logged out in another window meanwhile
+      return undefined;
+    }
     return (await saveTokens(tokens, response, refreshToken)).accessToken;
   } catch (error) {
     if (error instanceof TokenRequestError && error.status >= 400 && error.status < 500) {

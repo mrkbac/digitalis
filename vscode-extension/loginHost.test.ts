@@ -50,6 +50,17 @@ describe("login through the extension", () => {
     await expect(answer).resolves.toBe("tokens");
   });
 
+  it("doesn't take answers to the page before a reload", async () => {
+    const lastId = () => parent.postMessage.mock.lastCall![0].loginRequest.id;
+    vi.useFakeTimers();
+    void (await load(EDITOR))!.readTokens();
+    const before = lastId();
+    vi.advanceTimersByTime(100);
+    void (await load(EDITOR))!.readTokens();
+    expect(lastId()).not.toBe(before);
+    vi.useRealTimers();
+  });
+
   it("passes on what went wrong", async () => {
     const answer = (await load(EDITOR))!.readTokens();
     const { id } = parent.postMessage.mock.lastCall![0].loginRequest;

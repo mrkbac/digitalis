@@ -291,6 +291,16 @@ describe("login through the program that shows the app", () => {
     expect(JSON.parse(shared!)).toMatchObject({ refreshToken: "refresh-2" });
   });
 
+  it("stays logged out when another window logs out during a refresh", async () => {
+    shared = stored("old", "refresh-1", 0);
+    fetchMock.mockImplementation(async () => {
+      shared = undefined;
+      return Response.json({ access_token: "new", refresh_token: "refresh-2" });
+    });
+    await expect((await openTab()).getAccessToken()).resolves.toBeUndefined();
+    expect(shared).toBeUndefined();
+  });
+
   it.each([
     ["answers", async () => new Response(), 0],
     [
