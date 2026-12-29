@@ -14,6 +14,7 @@ import {
   Opcode,
   messageIndexLists,
   checkChunk,
+  decompressChunk,
   parseRecord,
 } from "@digitalis/mcap-core";
 
@@ -61,6 +62,8 @@ export type ChunkJob = {
   records: Uint8Array;
   compression: string;
   uncompressedSize: bigint;
+  /** 0 if not computed */
+  uncompressedCrc: number;
   startTime: bigint;
   endTime: bigint;
   /** Kept channel id -> decimation. Messages of other channels are dropped. */
@@ -104,16 +107,8 @@ const HISTORY_BATCH_BYTES = 1024 * 1024;
  * When no message is kept, `bytes` is empty but `topicSeen` still counts what was seen.
  */
 export function rewriteChunk(job: ChunkJob, deps: RewriteChunkDeps): ChunkResult {
-  let records = job.records;
-  // Empty chunks have no compressed frame; zstd throws on empty input.
-  if (job.compression !== "" && records.byteLength > 0) {
-    const decompress = deps.decompressHandlers[job.compression];
-    if (!decompress) {
-      throw new Error(`Unsupported chunk compression: ${job.compression}`);
-    }
-    records = decompress(job.records, job.uncompressedSize);
-  }
-
+  // Throws on a wrong CRC: the rewritten chunk would look intact
+  const records = decompressChunk(deps.decompressHandlers, job);
   const view = new DataView(records.buffer, records.byteOffset, records.byteLength);
   const out = new Uint8Array(records.byteLength);
   let outLength = 0;
@@ -128,6 +123,9 @@ export function rewriteChunk(job: ChunkJob, deps: RewriteChunkDeps): ChunkResult
     const recordLength = RECORD_PREFIX + Number(view.getBigUint64(offset + 1, true));
     const start = offset;
     offset += recordLength;
+    if (offset > records.byteLength) {
+      throw new Error("A record reaches past the end of its chunk");
+    }
     if (opcode !== Opcode.MESSAGE) {
       continue;
     }
@@ -404,6 +402,7 @@ export async function exportMcap(
         records: records.buffer,
         compression: "",
         uncompressedSize: BigInt(records.length),
+        uncompressedCrc: 0,
         startTime,
         endTime: startTime,
         channels,
@@ -547,12 +546,6 @@ export async function exportMcap(
         await writeNext();
       }
     }
-    // Its messages can't be trusted, and the rewritten chunk would look intact
-    if (isDataDamaged) {
-      throw new Error(
-        `The recording is damaged: can't change the chunk at ${chunk.chunkStartOffset}`,
-      );
-    }
     // Parsed rather than taken from the end: other bytes may follow the records
     const record = parseRecord(
       new McapByteReader(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)),
@@ -565,6 +558,7 @@ export async function exportMcap(
       records: record.records,
       compression: chunk.compression,
       uncompressedSize: chunk.uncompressedSize,
+      uncompressedCrc: record.uncompressedCrc,
       startTime,
       endTime,
       channels: jobChannels,

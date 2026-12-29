@@ -731,6 +731,7 @@ export async function checkChunk(
     }
     for (const [i, logTime] of index.logTimes.entries()) {
       const message = messages.get(index.offsets[i]!);
+      messages.delete(index.offsets[i]!); // so that a repeated entry doesn't match
       if (message?.channelId !== index.channelIds[i] || message?.logTime !== logTime) {
         throw new Error(
           `Message index of chunk at offset ${chunkIndex.chunkStartOffset} doesn't match it`,
@@ -746,7 +747,7 @@ export async function checkChunk(
 /** A chunk's records, decompressed and checked against its CRC */
 export function decompressChunk(
   handlers: McapTypes.DecompressHandlers,
-  chunk: McapTypes.Chunk,
+  chunk: Pick<McapTypes.Chunk, "compression" | "records" | "uncompressedCrc" | "uncompressedSize">,
 ): Uint8Array {
   const records = decompress(handlers, chunk.compression, chunk.records, chunk.uncompressedSize);
   if (chunk.uncompressedCrc !== 0 && crc32(records) !== chunk.uncompressedCrc) {

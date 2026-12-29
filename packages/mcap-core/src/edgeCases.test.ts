@@ -166,9 +166,15 @@ it("finds a message index that lacks one of its chunk's messages", async () => {
   const [chunk] = (await McapIndexedReader.Initialize({ readable: buffer })).chunkIndexes;
   expect(await checkChunk(buffer, {}, chunk!)).toBeUndefined();
 
-  // One entry less: 16 bytes
   const indexStart = Number(chunk!.messageIndexOffsets.get(channelId));
   const bytes = view(buffer.get());
+  // The first entry twice: 16 bytes each, after opcode, record length, channel id, entries length
+  const second = buffer.get().slice(indexStart + 31, indexStart + 47);
+  buffer.get().copyWithin(indexStart + 31, indexStart + 15, indexStart + 31);
+  expect((await checkChunk(buffer, {}, chunk!))?.message).toMatch(/doesn't match/);
+  buffer.get().set(second, indexStart + 31);
+
+  // One entry less
   bytes.setBigUint64(indexStart + 1, 6n + 16n, true);
   bytes.setUint32(indexStart + 11, 16, true);
   const shorter = { ...chunk!, messageIndexLength: chunk!.messageIndexLength - 16n };

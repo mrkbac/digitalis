@@ -720,6 +720,33 @@ describe("McapIndexedIterableSource read errors", () => {
     expect(recover).not.toHaveBeenCalled();
   });
 
+  it("yields every message after one that is gone from the rebuilt index", async () => {
+    // Given messages that only differ in time, of which the reader yields the first and then fails
+    const [first, ...rest] = [1n, 2n, 3n].map((logTime) => ({
+      type: "Message" as const,
+      channelId: 0,
+      sequence: 0,
+      logTime,
+      publishTime: 0n,
+      data: payload(Number(logTime)),
+    }));
+    const reader = await indexedReader();
+    vi.spyOn(reader, "readMessages").mockImplementation(async function* () {
+      yield first!;
+      throw new Error("read failed");
+    });
+    const rebuilt = await indexedReader();
+    vi.spyOn(rebuilt, "readMessages").mockImplementation(async function* () {
+      yield* rest;
+    });
+    const recover = vi
+      .fn<RecoverReader>()
+      .mockResolvedValue({ reader: rebuilt, alert: undefined, conflicts: [] });
+
+    // When / Then
+    expect(await collect(new McapIndexedIterableSource(reader, { recover }))).toEqual([1, 2, 3]);
+  });
+
   it("rebuilds the index when no chunk explains a read error", async () => {
     // Given a read that keeps failing although every chunk checks out
     const reader = await indexedReader();

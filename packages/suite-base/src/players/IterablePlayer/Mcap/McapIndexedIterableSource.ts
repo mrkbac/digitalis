@@ -259,8 +259,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
           : args.reverse === true
             ? { ...args, endingAt: lastTime }
             : { ...args, startingAt: lastTime };
-      const isResumed = lastTime != undefined;
-      const skip = _.countBy(yieldedAtLastTime, messageKey);
+      let skip = lastTime == undefined ? undefined : _.countBy(yieldedAtLastTime, messageKey);
       const reader = this.#reader;
       const chunkIndexes = reader.chunkIndexes;
       const readFromServer = this.#readFromServer;
@@ -341,14 +340,17 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
           }
           const message = result.value;
           if (message.logTime === lastTime) {
-            const key = isResumed ? messageKey(message) : "";
-            const left = skip[key] ?? 0;
-            if (left > 0) {
-              skip[key] = left - 1; // already yielded before the reader was swapped
-              continue;
+            if (skip) {
+              const key = messageKey(message);
+              const left = skip[key] ?? 0;
+              if (left > 0) {
+                skip[key] = left - 1; // already yielded before the reader was swapped
+                continue;
+              }
             }
           } else {
             lastTime = message.logTime;
+            skip = undefined;
             yieldedAtLastTime.length = 0;
           }
           const { channelId, sequence, publishTime } = message;

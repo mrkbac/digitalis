@@ -272,18 +272,23 @@ describe("exportMcap", () => {
     );
   });
 
-  it("refuses to rewrite a chunk whose data and message index are damaged", async () => {
-    const input = await makeInput({ chunkSize: 100 });
-    damageMessageIndex(input, 0, 0xff);
-    const { chunkStartOffset, chunkLength } = input.reader.chunkIndexes[1]!;
-    input.buffer.get()[Number(chunkStartOffset + chunkLength) - 1]! ^= 0xff;
+  it.each([true, false])(
+    "refuses to rewrite damaged data (damaged index: %s)",
+    async (isIndexDamaged) => {
+      const input = await makeInput({ chunkSize: 100 });
+      if (isIndexDamaged) {
+        damageMessageIndex(input, 0, 0xff);
+      }
+      const { chunkStartOffset, chunkLength } = input.reader.chunkIndexes[1]!;
+      input.buffer.get()[Number(chunkStartOffset + chunkLength) - 1]! ^= 0xff;
 
-    await expect(
-      runExport(input, {
-        topics: new Map(["/a", "/b", "/c"].map((topic) => [topic, { outputTopic: `${topic}2` }])),
-      }),
-    ).rejects.toThrow("The recording is damaged");
-  });
+      await expect(
+        runExport(input, {
+          topics: new Map(["/a", "/b", "/c"].map((topic) => [topic, { outputTopic: `${topic}2` }])),
+        }),
+      ).rejects.toThrow("Chunk CRC mismatch");
+    },
+  );
 
   it("rewrites every message of a chunk that has bytes after its records", async () => {
     // Given the only chunk, made 3 bytes longer
@@ -455,6 +460,7 @@ describe("rewriteChunk", () => {
         records: new Uint8Array(0),
         compression: "zstd",
         uncompressedSize: 0n,
+        uncompressedCrc: 0,
         startTime: 0n,
         endTime: 0n,
         channels: new Map(),
