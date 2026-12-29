@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 #
-# Rebuilds bz2.wasm: libbzip2's decompressor (https://sourceware.org/bzip2/) plus bz2.c, compiled
-# with zig's clang and wasi-libc. Needs curl and zig 0.17.x. The output is committed, so this only
-# runs when bzip2, bz2.c or the flags change.
+# Rebuilds bz2.wasm: libbzip2's decompressor (bzip2-1.0.6 license, https://sourceware.org/bzip2/)
+# plus bz2.c, compiled with zig's clang and wasi-libc. Needs curl and zig 0.17.x. The output is
+# committed, so this only runs when bzip2, bz2.c or the flags change.
 set -eu
 
 BZIP2_VERSION=1.0.8
