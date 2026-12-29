@@ -28,7 +28,8 @@ class Login {
 
   constructor(context) {
     this.#context = context;
-    this.#sessions = this.getSessions();
+    // The keyring may be locked
+    this.#sessions = this.getSessions().catch(() => []);
     context.subscriptions.push(
       this.#changed,
       vscode.window.registerUriHandler({
@@ -51,10 +52,9 @@ class Login {
           this.#sessions = this.getSessions();
           const [removed, added] = await Promise.all([before, this.#sessions]);
           const [old, current] = [removed[0]?.account, added[0]?.account];
-          if (old?.id !== current?.id) {
+          // A new name, too: VS Code doesn't rename an account that is only reported as changed
+          if (old?.id !== current?.id || old?.label !== current?.label) {
             this.#changed.fire({ added, removed, changed: [] });
-          } else if (old?.label !== current?.label) {
-            this.#changed.fire({ added: [], removed: [], changed: added });
           }
         }
       }),

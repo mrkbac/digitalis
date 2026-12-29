@@ -161,7 +161,7 @@ describe("Login", () => {
     expect(fired).toHaveBeenCalledOnce();
     await login.answer("writeTokens", tokensOf("u1", "Grace"));
     const renamed = { ...session, account: { id: "u1", label: "Grace" } };
-    expect(fired).toHaveBeenLastCalledWith({ added: [], removed: [], changed: [renamed] });
+    expect(fired).toHaveBeenLastCalledWith({ added: [renamed], removed: [session], changed: [] });
   });
 
   it("tells VS Code about a login that something else already asked for", async () => {
