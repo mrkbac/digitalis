@@ -9,7 +9,7 @@ import { CameraModelsMap } from "@digitalis/den/image/types";
 import { useCrash } from "@digitalis/hooks";
 import { Time } from "@digitalis/suite";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { FollowMode, TestOptions } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
+import { FollowMode } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import { CameraState } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 
 export type InterfaceMode = "3d" | "image";
@@ -23,7 +23,6 @@ export type Shared3DPanelState = {
 export type ThreeDeeRenderProps = {
   context: BuiltinPanelExtensionContext;
   interfaceMode: InterfaceMode;
-  testOptions: TestOptions;
   customCameraModels: CameraModelsMap;
   /** Allow for logging errors to panel logs */
   logError?: (message: string, error?: Error, time?: Time) => void;
@@ -32,7 +31,6 @@ export type ThreeDeeRenderProps = {
 export type InitPanelArgs = {
   crash: ReturnType<typeof useCrash>;
   interfaceMode: InterfaceMode;
-  testOptions: TestOptions;
   customCameraModels: CameraModelsMap;
   logError?: (message: string, error?: Error, time?: Time) => void;
 };

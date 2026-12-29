@@ -4,7 +4,7 @@
 export type WorkspaceProps = {
   deepLinks?: readonly string[];
 
-  disablePersistenceForStorybook?: boolean;
+  disablePersistence?: boolean;
   AppBarComponent?: () => React.JSX.Element;
 };
 

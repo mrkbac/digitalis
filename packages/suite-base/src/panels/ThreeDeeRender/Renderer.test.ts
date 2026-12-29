@@ -227,7 +227,6 @@ const defaultRendererProps = {
   config: defaultRendererConfig,
   interfaceMode: "3d" as const,
   fetchAsset,
-  testOptions: {},
   customCameraModels: new Map(),
 };
 describe("3D Renderer", () => {
@@ -1621,11 +1620,8 @@ describe("3D Renderer", () => {
 
   it("does not queue animation frame when debugPicking is enabled", () => {
     // Given: A renderer with debugPicking enabled
-    const renderer = new Renderer({
-      ...defaultRendererProps,
-      canvas,
-      testOptions: { debugPicking: true },
-    });
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    renderer.debugPicking = true;
     const renderable = placeRenderable(renderer, "test-name");
     const selection = { renderable, instanceIndex: 0 };
     const animationFrameSpy = vi.spyOn(renderer, "animationFrame");

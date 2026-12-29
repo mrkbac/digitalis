@@ -55,12 +55,7 @@ const log = Logger.getLogger(__filename);
 
 const selectedLayoutIdSelector = (state: LayoutState) => state.selectedLayout?.id;
 
-export default function LayoutBrowser({
-  currentDateForStorybook,
-}: React.PropsWithChildren<{
-  menuClose?: () => void;
-  currentDateForStorybook?: Date;
-}>): React.JSX.Element {
+export default function LayoutBrowser(): React.JSX.Element {
   const { t } = useTranslation("layoutTemplates");
   const layoutManager = useLayoutManager();
   const { getCurrentLayoutState } = useCurrentLayoutActions();
@@ -235,12 +230,10 @@ export default function LayoutBrowser({
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
   const createNewLayout = useCallbackWithToast(async () => {
-    const newLayout = await layoutManager.saveNewLayout(
-      createEmptyLayout(currentDateForStorybook ?? new Date()),
-    );
+    const newLayout = await layoutManager.saveNewLayout(createEmptyLayout(new Date()));
     await onSelectLayout(newLayout);
     setPersonalSectionExpanded(true);
-  }, [currentDateForStorybook, layoutManager, onSelectLayout, setPersonalSectionExpanded]);
+  }, [layoutManager, onSelectLayout, setPersonalSectionExpanded]);
 
   const askShareTarget = useCallback(
     async (item: Layout): Promise<{ name: string; organizationId?: string } | undefined> => {

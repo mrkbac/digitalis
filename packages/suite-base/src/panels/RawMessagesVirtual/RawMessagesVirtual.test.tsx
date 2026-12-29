@@ -19,7 +19,7 @@ import {
   RawMessagesVirtualPanelConfig,
   UseSharedRawMessagesLogicResult,
 } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
-import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import RawMessagesVirtual from "./RawMessagesVirtual";
