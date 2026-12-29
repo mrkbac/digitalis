@@ -170,7 +170,7 @@
 
   & .more {
     margin: 0 5px;
-    opacity: 0.54;
+    color: var(--action-active);
   }
 
   & .tabs {
@@ -191,7 +191,7 @@
     }
 
     & span:first-child {
-      background: var(--background-default);
+      background: var(--pill);
       box-shadow: var(--elevation-raised);
       color: var(--text-primary);
     }
