@@ -42,7 +42,12 @@ export function useLaunchActions({
 }): void {
   const { t } = useTranslation("openDialog");
   const action = useLaunchAction((state) => state.action);
-  const { recentSources, recentsLoaded = false, selectRecent } = usePlayerSelection();
+  const {
+    getSelectionCount,
+    recentSources,
+    recentsLoaded = false,
+    selectRecent,
+  } = usePlayerSelection();
   const openFilesRef = useLatest(openFiles);
   // The offer below can wait while extensions add the source that opens the file
   const selectRecentRef = useLatest(selectRecent);
@@ -87,6 +92,7 @@ export function useLaunchActions({
     dataSource.open("start");
     if (action === "shared") {
       const { shareId } = useLaunchAction.getState();
+      const selectionCount = getSelectionCount?.();
       void (async () => {
         try {
           const handles = await readSharedFiles(shareId);
@@ -102,7 +108,10 @@ export function useLaunchActions({
             showToast(t("unsupportedFile", { name: installable.name }), { variant: "error" });
             return;
           }
-          await openFilesRef.current(files, handles);
+          // The user may have opened something else while the files were read
+          if (getSelectionCount?.() === selectionCount) {
+            await openFilesRef.current(files, handles);
+          }
         } catch (error) {
           log.error("Failed to open the shared files", error);
           showToast(t("sharedFileFailed"), { variant: "error" });
@@ -120,6 +129,7 @@ export function useLaunchActions({
   }, [
     action,
     dataSource,
+    getSelectionCount,
     openConnection,
     openFile,
     openFilesRef,

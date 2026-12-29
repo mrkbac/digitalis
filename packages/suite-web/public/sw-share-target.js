@@ -99,6 +99,7 @@ async function writeFormFiles(body, boundary, createFile) {
 }
 
 let lastShareId = 0;
+const arrivingShareIds = new Set();
 
 /**
  * Stores the files in a folder of their own, because another share can still be arriving, and the
@@ -108,6 +109,15 @@ async function receiveSharedFiles(request) {
   // Later shares have higher numbers
   lastShareId = Math.max(Date.now(), lastShareId + 1);
   const shareId = lastShareId;
+  arrivingShareIds.add(shareId);
+  try {
+    return await storeSharedFiles(request, shareId);
+  } finally {
+    arrivingShareIds.delete(shareId);
+  }
+}
+
+async function storeSharedFiles(request, shareId) {
   const root = await navigator.storage.getDirectory();
   const shares = await root.getDirectoryHandle(SHARED_FILES_FOLDER, { create: true });
   try {
@@ -123,16 +133,19 @@ async function receiveSharedFiles(request) {
       const handle = await folder.getFileHandle(freeName, { create: true });
       return await handle.createWritable();
     });
+    if (names.size === 0) {
+      throw new Error("The shared form has no files");
+    }
   } catch (error) {
     // E.g. a full disk. The app says that there is no file to open.
     console.error("Failed to receive the shared files", error);
     await shares.removeEntry(String(shareId), { recursive: true }).catch(() => {});
     return undefined;
   }
-  // Only the latest share is kept. One that is still being written can't be removed; the next
-  // share removes it.
+  // Only the latest share is kept. One that is still arriving is opened once it is complete; the
+  // next share removes it.
   for await (const name of shares.keys()) {
-    if (Number(name) < shareId) {
+    if (Number(name) < shareId && !arrivingShareIds.has(Number(name))) {
       await shares.removeEntry(name, { recursive: true }).catch(() => {});
     }
   }

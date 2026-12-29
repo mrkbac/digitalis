@@ -61,14 +61,26 @@ function part(name: string, content: Uint8Array | string, fileName?: string): Bu
 /** Posts the parts in pieces of `pieceSize` bytes, and returns where the app is sent. */
 async function share(
   parts: Buffer[],
-  { pieceSize = 1000, end = `--${BOUNDARY}--\r\n`, arrived = Promise.resolve() } = {},
+  {
+    pieceSize = 1000,
+    end = `--${BOUNDARY}--\r\n`,
+    arrived = Promise.resolve(),
+    pauseAt = parts.length,
+    resumed = Promise.resolve(),
+  } = {},
 ): Promise<string | undefined> {
-  const form = Buffer.concat([...parts, Buffer.from(end)]);
+  const beforePause = Buffer.concat(parts.slice(0, pauseAt));
+  const afterPause = Buffer.concat([...parts.slice(pauseAt), Buffer.from(end)]);
   const body = new ReadableStream({
     async start(controller) {
-      for (let at = 0; at < form.length; at += pieceSize) {
-        controller.enqueue(new Uint8Array(form.subarray(at, at + pieceSize)));
-      }
+      const send = (form: Buffer) => {
+        for (let at = 0; at < form.length; at += pieceSize) {
+          controller.enqueue(new Uint8Array(form.subarray(at, at + pieceSize)));
+        }
+      };
+      send(beforePause);
+      await resumed;
+      send(afterPause);
       await arrived;
       controller.close();
     },
@@ -174,6 +186,38 @@ describe("sw-share-target.js", () => {
     finishFirst();
     expect(filesAt(await first)).toBeUndefined();
     expect([...filesAt(second)!.keys()]).toEqual(["small.mcap"]);
+    error.mockClear();
+  });
+
+  it.each([
+    ["before its first file", 0],
+    ["between two files", 1],
+  ])("keeps a share that pauses %s while a later one completes", async (_name, pauseAt) => {
+    const parts = [part("files", "1", "one.mcap"), part("files", "2", "two.mcap")];
+    let resume = () => {};
+    const resumed = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const first = share(parts, { pauseAt, resumed });
+    // Let it store what has arrived so far
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const second = await share([part("files", "3", "small.mcap")]);
+    resume();
+    expect([...filesAt(await first)!.keys()]).toEqual(["one.mcap", "two.mcap"]);
+    expect([...filesAt(second)!.keys()]).toEqual(["small.mcap"]);
+
+    // Neither is still arriving, so the next share replaces both
+    await share([part("files", "4", "next.mcap")]);
+    expect(shares.size).toBe(1);
+  });
+
+  it("keeps the share before a form without files", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const before = await share([part("files", "1", "before.mcap")]);
+    expect(await share([])).toBe(`${SCOPE}?open=shared`);
+    expect(await share([part("title", "text")])).toBe(`${SCOPE}?open=shared`);
+    expect(shares.size).toBe(1);
+    expect([...filesAt(before)!.keys()]).toEqual(["before.mcap"]);
     error.mockClear();
   });
 
