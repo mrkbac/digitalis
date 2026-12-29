@@ -207,7 +207,8 @@ export default function Panel<
 
     // There may be a parent panel (when a panel is in a tab).
     const parentPanelContext = useContext(PanelContext);
-    const oneOff = useContext(OneOffPanelContext) != undefined;
+    const oneOffContext = useContext(OneOffPanelContext);
+    const oneOff = oneOffContext != undefined;
 
     const type = PanelComponent.panelType;
     const needsPlayer =
@@ -394,8 +395,12 @@ export default function Panel<
     const dock = useContext(DockPanelContext);
     // The bottom bar shows one panel at a time and marks it, and a quick panel fills a phone's
     // screen: no selection border. A narrow window that tiles (a pop-out is open) keeps it.
+    // Nor does a peek have one: its panel has no settings to select it for.
     const narrowWindow = useNarrowWindow();
-    const narrow = useContext(NarrowToolbarSlotContext) != undefined || (oneOff && narrowWindow);
+    const narrow =
+      useContext(NarrowToolbarSlotContext) != undefined ||
+      (oneOff && narrowWindow) ||
+      oneOffContext?.isPeek === true;
     const subscribeDockMaximized = useCallback(
       (onChange: () => void) => {
         const sub = dock?.containerApi.onDidMaximizedGroupChange(onChange);

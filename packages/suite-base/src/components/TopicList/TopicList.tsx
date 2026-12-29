@@ -57,6 +57,7 @@ import { MessagePathRow } from "./MessagePathRow";
 import { SelectedTopicKeys } from "./SelectedTopicKeys";
 import { TopicFilesPopover } from "./TopicFilesPopover";
 import classes from "./TopicList.module.css";
+import { TopicPeek } from "./TopicPeek";
 import { TopicRow } from "./TopicRow";
 import rowClasses from "./TopicRow.module.css";
 import { groupTopicListItems, TopicListRow } from "./groupTopicListItems";
@@ -393,6 +394,7 @@ export function TopicList(): React.JSX.Element {
                 }),
               )}
             </div>
+            <TopicPeek containerRef={scrollRef} rows={treeItems} />
           </div>
         ) : (
           <EmptyState>
