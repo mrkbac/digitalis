@@ -26,6 +26,7 @@ import { StandaloneServices } from "monaco-editor/editor/standalone/browser/stan
 import * as typescript from "monaco-editor/languages/features/typescript/register.js";
 import React, { ReactElement, useCallback, useEffect, useRef } from "react";
 
+import { promiseTimeout } from "@digitalis/den/async";
 import { useLatest } from "@digitalis/hooks";
 import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
 import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
@@ -81,6 +82,9 @@ const gotoSelection = (editor: monacoApi.editor.IEditor, selection?: monacoApi.I
     }
   }
 };
+
+/** How long saving waits for the formatter before it saves the script as it is. */
+const FORMAT_TIMEOUT_MS = 3000;
 
 const projectConfig = getUserScriptProjectConfig();
 
@@ -258,7 +262,13 @@ const Editor = ({
     if (model && script && !script.readOnly) {
       // We have to use a ref for autoFormatOnSaveRef because of how monaco scopes the action callbacks
       if (autoFormatOnSaveRef.current) {
-        await editorRef.current?.getAction("editor.action.formatDocument")?.run();
+        const formatting = editorRef.current?.getAction("editor.action.formatDocument")?.run();
+        try {
+          // Monaco never answers if its TypeScript worker fails to load
+          await (formatting && promiseTimeout(formatting, FORMAT_TIMEOUT_MS));
+        } catch (err: unknown) {
+          console.error(err);
+        }
       }
       save(model.getValue());
     }

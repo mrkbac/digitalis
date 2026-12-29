@@ -247,6 +247,37 @@ describe("Editor", () => {
     expect(save).toHaveBeenCalledWith(baseScript.code);
   });
 
+  it.each([
+    ["fails", async () => await Promise.reject(new Error("formatting failure"))],
+    [
+      "never answers",
+      async () => {
+        await new Promise<void>(() => {});
+      },
+    ],
+  ])(
+    "Given the formatter %s When the save shortcut runs Then the script is still saved",
+    async (_case, format) => {
+      vi.useFakeTimers();
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const save = vi.fn();
+        renderEditor({ autoFormatOnSave: true, save });
+        mockEditor?.getAction("editor.action.formatDocument")?.run.mockImplementation(format);
+
+        const saving = mockEditor?.getAction("ctrl-s")?.run();
+        await vi.runAllTimersAsync();
+        await saving;
+
+        expect(save).toHaveBeenCalledWith(baseScript.code);
+        expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        consoleErrorSpy.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("Given a read-only script When the save shortcut runs Then saving and formatting are skipped", async () => {
     const save = vi.fn();
     const readOnlyScript = buildScript({ readOnly: true });
