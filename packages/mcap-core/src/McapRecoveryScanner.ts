@@ -724,6 +724,11 @@ export async function checkChunk(
     const index =
       (indexBytes && ChunkMessageIndex.tryParse(indexBytes, chunkIndex)) ??
       ChunkMessageIndex.scan(view, chunkIndex);
+    if (index.logTimes.length !== messages.size) {
+      throw new Error(
+        `Message index of chunk at offset ${chunkIndex.chunkStartOffset} lists ${index.logTimes.length} of ${messages.size} messages`,
+      );
+    }
     for (const [i, logTime] of index.logTimes.entries()) {
       const message = messages.get(index.offsets[i]!);
       if (message?.channelId !== index.channelIds[i] || message?.logTime !== logTime) {

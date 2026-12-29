@@ -7,12 +7,14 @@
 
 import {
   IWritable,
+  McapByteReader,
   type McapIndexedReader,
   McapRecordBuilder,
   McapTypes,
   Opcode,
   messageIndexLists,
   checkChunk,
+  parseRecord,
 } from "@digitalis/mcap-core";
 
 import { loadDecompressHandlers } from "./decompressHandlers";
@@ -545,12 +547,22 @@ export async function exportMcap(
         await writeNext();
       }
     }
+    // Its messages can't be trusted, and the rewritten chunk would look intact
+    if (isDataDamaged) {
+      throw new Error(
+        `The recording is damaged: can't change the chunk at ${chunk.chunkStartOffset}`,
+      );
+    }
+    // Parsed rather than taken from the end: other bytes may follow the records
+    const record = parseRecord(
+      new McapByteReader(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)),
+    );
+    if (record?.type !== "Chunk") {
+      throw new Error(`No chunk at offset ${chunk.chunkStartOffset}`);
+    }
     const job: ChunkJob = {
       // A copy, so the records can be transferred to a worker on their own.
-      records: bytes.slice(
-        Number(chunk.chunkLength - chunk.compressedSize),
-        Number(chunk.chunkLength),
-      ),
+      records: record.records,
       compression: chunk.compression,
       uncompressedSize: chunk.uncompressedSize,
       startTime,

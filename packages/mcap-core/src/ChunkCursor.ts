@@ -422,9 +422,6 @@ export class ChunkCursor {
         allRelevant = false;
       }
     }
-    if (allRelevant) {
-      this.#relevantChannels = undefined;
-    }
     if (messageIndexStartOffset == undefined || !anyRelevant) {
       this.#index = new ChunkMessageIndex(
         new BigUint64Array(0),
@@ -434,21 +431,26 @@ export class ChunkCursor {
       return;
     }
 
-    let index = cache?.getChunkMessageIndex?.(messageIndexStartOffset);
+    // The index from a scan is keyed as above. It has the messages of every channel in the chunk,
+    // also of any that messageIndexOffsets doesn't list.
+    const scanKey = this.chunkIndex.chunkStartOffset;
+    let scanned = cache?.getChunkMessageIndex?.(scanKey);
+    let index = scanned ?? cache?.getChunkMessageIndex?.(messageIndexStartOffset);
     if (!index) {
       const bytes = await readable.read(
         messageIndexStartOffset,
         this.chunkIndex.messageIndexLength,
         readOptions,
       );
-      index =
-        ChunkMessageIndex.tryParse(bytes, this.chunkIndex) ??
-        ChunkMessageIndex.scan(await loadChunk(this.chunkIndex), this.chunkIndex);
-      cache?.setChunkMessageIndex?.(
-        messageIndexStartOffset,
-        index,
-        this.chunkIndex.chunkStartOffset,
-      );
+      index = ChunkMessageIndex.tryParse(bytes, this.chunkIndex);
+      if (!index) {
+        scanned = ChunkMessageIndex.scan(await loadChunk(this.chunkIndex), this.chunkIndex);
+        index = scanned;
+      }
+      cache?.setChunkMessageIndex?.(scanned ? scanKey : messageIndexStartOffset, index, scanKey);
+    }
+    if (allRelevant && !scanned) {
+      this.#relevantChannels = undefined;
     }
     this.#setIndex(index);
   }

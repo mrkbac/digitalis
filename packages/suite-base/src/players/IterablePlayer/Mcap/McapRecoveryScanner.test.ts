@@ -500,6 +500,38 @@ describe("McapIterableSource recovery", () => {
     ]);
   });
 
+  it("yields each message once when it rebuilds an index between messages of the same time", async () => {
+    // Given one chunk with 3 messages of the same time, the first one's offset past the chunk's end
+    const buffer = new TempBuffer();
+    const writer = new McapWriter({ writable: buffer });
+    await writer.start({ library: "test", profile: "" });
+    const channelId = await writer.registerChannel({
+      schemaId: 0,
+      topic: TOPIC,
+      messageEncoding: "json",
+      metadata: new Map(),
+    });
+    for (let i = 1; i <= 3; i++) {
+      await writer.addMessage({
+        channelId,
+        sequence: i,
+        logTime: 1_000_000_000n,
+        publishTime: 1_000_000_000n,
+        data: payload(i),
+      });
+    }
+    await writer.end();
+    const bytes = buffer.get().slice();
+    const [messageIndexOffset] = (await chunkIndexes(bytes))[0]!.messageIndexOffsets.values();
+    bytes[Number(messageIndexOffset) + 1 + 8 + 2 + 4 + 8 + 2] = 1;
+
+    // When
+    const { values } = await openSource(bytes);
+
+    // Then the first message comes last, after the index was rebuilt
+    expect(values).toEqual([2, 3, 1]);
+  });
+
   it("keeps a chunk whose message index is damaged when it drops the corrupt one after it", async () => {
     // Given a message index record that can't be parsed, next to a corrupt chunk
     const bytes = await makeMcap({ finish: true });

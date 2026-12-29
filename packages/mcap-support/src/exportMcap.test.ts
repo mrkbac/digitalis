@@ -272,6 +272,46 @@ describe("exportMcap", () => {
     );
   });
 
+  it("refuses to rewrite a chunk whose data and message index are damaged", async () => {
+    const input = await makeInput({ chunkSize: 100 });
+    damageMessageIndex(input, 0, 0xff);
+    const { chunkStartOffset, chunkLength } = input.reader.chunkIndexes[1]!;
+    input.buffer.get()[Number(chunkStartOffset + chunkLength) - 1]! ^= 0xff;
+
+    await expect(
+      runExport(input, {
+        topics: new Map(["/a", "/b", "/c"].map((topic) => [topic, { outputTopic: `${topic}2` }])),
+      }),
+    ).rejects.toThrow("The recording is damaged");
+  });
+
+  it("rewrites every message of a chunk that has bytes after its records", async () => {
+    // Given the only chunk, made 3 bytes longer
+    const input = await makeInput();
+    const chunk = input.reader.chunkIndexes[0]!;
+    const bytes = input.buffer.get();
+    const end = Number(chunk.chunkStartOffset + chunk.chunkLength);
+    const padded = new Uint8Array([...bytes.slice(0, end), 0, 0, 0, ...bytes.slice(end)]);
+    chunk.chunkLength += 3n;
+    new DataView(padded.buffer).setBigUint64(
+      Number(chunk.chunkStartOffset) + 1,
+      chunk.chunkLength - 9n,
+      true,
+    );
+    for (const [id, offset] of chunk.messageIndexOffsets) {
+      chunk.messageIndexOffsets.set(id, offset + 3n);
+    }
+
+    // When a renamed topic makes the export rewrite it
+    const { times } = await runExport(
+      { reader: input.reader, buffer: new TempBuffer(padded) },
+      { topics: new Map([["/a", { outputTopic: "/renamed" }]]) },
+    );
+
+    // Then
+    expect(times("/renamed")).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
   it("decimates across a chunk whose message index is damaged", async () => {
     const input = await makeInput({ chunkSize: 100 });
     damageMessageIndex(input, 11, 0);

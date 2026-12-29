@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, fromNanoSec, toNanoSec, toRFC3339String, compare } from "@foxglove/rostime";
+import * as _ from "lodash-es";
 
 import Logger from "@digitalis/log";
 import { type McapIndexedReader, McapTypes } from "@digitalis/mcap-core";
@@ -53,6 +54,12 @@ export type RecoverReader = (error: Error) => Promise<{
 export type CheckChunk = (chunk: McapTypes.ChunkIndex) => Promise<Error | undefined>;
 
 type LocatedMessage = McapTypes.Message & { recordOffset?: string };
+
+type MessageId = Pick<McapTypes.Message, "channelId" | "sequence" | "publishTime">;
+
+/** The same for a message however its chunk was indexed, but not always unique to it */
+const messageKey = ({ channelId, sequence, publishTime }: MessageId) =>
+  `${channelId}/${sequence}/${publishTime}`;
 
 type ReadMessagesArgs = Omit<
   NonNullable<Parameters<McapIndexedReader["readMessages"]>[0]>,
@@ -239,9 +246,10 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
    * one uninterrupted stream.
    */
   async *#readMessages(args: ReadMessagesArgs): AsyncGenerator<LocatedMessage> {
-    // Resume point: the last yielded logTime and how many messages at that logTime were yielded
+    // Resume point: the last yielded logTime and the messages yielded at that logTime. Those are
+    // told apart by their fields, since a rebuilt index can order them differently.
     let lastTime: bigint | undefined;
-    let yieldedAtLastTime = 0;
+    const yieldedAtLastTime: MessageId[] = [];
     let retried = false;
     const isAborted = () => args.abort?.aborted === true;
     while (!isAborted()) {
@@ -251,7 +259,8 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
           : args.reverse === true
             ? { ...args, endingAt: lastTime }
             : { ...args, startingAt: lastTime };
-      let skip = yieldedAtLastTime;
+      const isResumed = lastTime != undefined;
+      const skip = _.countBy(yieldedAtLastTime, messageKey);
       const reader = this.#reader;
       const chunkIndexes = reader.chunkIndexes;
       const readFromServer = this.#readFromServer;
@@ -331,16 +340,19 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
             return;
           }
           const message = result.value;
-          if (message.logTime === lastTime && skip > 0) {
-            skip--; // already yielded before the reader was swapped
-            continue;
-          }
           if (message.logTime === lastTime) {
-            yieldedAtLastTime++;
+            const key = isResumed ? messageKey(message) : "";
+            const left = skip[key] ?? 0;
+            if (left > 0) {
+              skip[key] = left - 1; // already yielded before the reader was swapped
+              continue;
+            }
           } else {
             lastTime = message.logTime;
-            yieldedAtLastTime = 1;
+            yieldedAtLastTime.length = 0;
           }
+          const { channelId, sequence, publishTime } = message;
+          yieldedAtLastTime.push({ channelId, sequence, publishTime });
           retried = false;
           yield message;
         }
