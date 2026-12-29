@@ -29,8 +29,8 @@ const HEAVY_MODULES = [
     allowIn: [/\/panels\/(Map|ThreeDeeRender)\//, /\/components\/Catalog\/CatalogMap\.tsx$/],
   },
   {
-    name: "monaco",
-    module: /^(monaco-editor|@monaco-editor\/|react-monaco-editor)/,
+    name: "codemirror",
+    module: /^(@codemirror|@lezer|@replit\/codemirror-)/,
     allowIn: [/\/panels\/(UserScriptEditor|Notes)\//],
   },
   {
@@ -45,7 +45,7 @@ const HEAVY_MODULES = [
   },
   {
     name: "the script editor",
-    module: /\/panels\/UserScriptEditor\/(Editor|MonacoEditor)(\.tsx?)?$/,
+    module: /\/panels\/UserScriptEditor\/Editor(\.tsx?)?$/,
     allowIn: [/\/panels\/(UserScriptEditor|Notes)\//],
   },
   {

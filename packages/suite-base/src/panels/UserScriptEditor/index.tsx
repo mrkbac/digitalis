@@ -188,11 +188,18 @@ function UserScriptEditor(props: Props) {
 
   useLayoutEffect(() => {
     if (selectedScript) {
-      setScriptBackStack([
-        { filePath: selectedScript.name, code: selectedScript.sourceCode, readOnly: false },
-      ]);
+      const script: Script = {
+        id: selectedNodeId,
+        filePath: selectedScript.name,
+        code: selectedScript.sourceCode,
+        readOnly: false,
+      };
+      // A script that is saved while a library is open over it leaves the library open
+      setScriptBackStack((stack) =>
+        stack[0]?.id === selectedNodeId ? [script, ...stack.slice(1)] : [script],
+      );
     }
-  }, [selectedScript]);
+  }, [selectedNodeId, selectedScript]);
 
   const saveCurrentNode = useCallback(() => {
     if (
@@ -312,6 +319,7 @@ function UserScriptEditor(props: Props) {
           selectedScriptId={selectedNodeId}
           userScripts={userScripts}
           script={currentScript}
+          typesLib={typesLib}
           setScriptOverride={setScriptOverride}
           setUserScripts={setUserScripts}
           selectedScript={selectedScript}

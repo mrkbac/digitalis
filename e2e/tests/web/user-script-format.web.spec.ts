@@ -46,16 +46,10 @@ test("formats every opened user script when it is saved", { tag: "@smoke" }, asy
   await loadFiles({ mainWindow: page, filenames: "example.mcap" });
   await page.getByRole("button", { name: "Run scripts" }).click();
 
-  const lines = page.locator(".monaco-editor .view-line");
-  const shownCode = async () =>
-    await lines.evaluateAll((elements) =>
-      elements
-        .toSorted((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-        .map((element) => element.textContent.replaceAll("\u00a0", " "))
-        .join("\n"),
-    );
+  const code = page.locator(".cm-content");
+  const shownCode = async () => (await code.locator(".cm-line").allTextContents()).join("\n");
   const formatBySaving = async () => {
-    await page.locator(".monaco-editor .view-lines").click();
+    await code.click();
     // Saving again is harmless, and TypeScript may still be loading at the first try
     await expect(async () => {
       await page.keyboard.press("ControlOrMeta+s");

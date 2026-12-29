@@ -3,23 +3,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import * as monacoApi from "monaco-editor/editor/editor.api.js";
-import type { Mock } from "vitest";
 
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { Sidebar } from "./index";
 
-const GOTO_UTILS_PATH = "/utils/pointClouds.ts";
-
-vi.mock("monaco-editor/editor/editor.api.js", () => ({
-  Uri: { parse: vi.fn((value: string) => ({ path: value })) },
-  editor: { getModel: vi.fn() },
-}));
+const TYPES_PATH = "/studio_script/generatedTypes.ts";
 
 vi.mock("./ScriptsList", () => ({
   ScriptsList: () => <div data-testid="scripts-list-panel" />,
@@ -30,17 +22,18 @@ vi.mock("./Templates", () => ({
 }));
 
 vi.mock("./Utilities", () => ({
-  Utilities: ({ gotoUtils }: { gotoUtils: (filePath: string) => void }) => (
-    <button
-      data-testid="goto-utils"
-      onClick={() => {
-        gotoUtils(GOTO_UTILS_PATH);
-      }}
-    />
-  ),
+  Utilities: ({ gotoUtils }: { gotoUtils: (filePath: string) => void }) =>
+    ["/studio_script/pointClouds.ts", TYPES_PATH, "/studio_script/missing.ts"].map((path) => (
+      <button
+        key={path}
+        onClick={() => {
+          gotoUtils(path);
+        }}
+      >
+        {path}
+      </button>
+    )),
 }));
-
-const mockGetModel = monacoApi.editor.getModel as Mock;
 
 function renderSidebar(props: Partial<React.ComponentProps<typeof Sidebar>> = {}) {
   const setScriptOverride = props.setScriptOverride ?? vi.fn();
@@ -57,6 +50,7 @@ function renderSidebar(props: Partial<React.ComponentProps<typeof Sidebar>> = {}
         selectedScriptId={props.selectedScriptId}
         selectedScript={props.selectedScript}
         script={props.script}
+        typesLib="export type Topics = never;"
       />
     </ThemeProvider>,
   );
@@ -68,9 +62,6 @@ describe("Sidebar", () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
-    // Reset only this mock's implementation so later tests fall back to Jest's default
-    // undefined return value, while keeping the Uri.parse implementation from the mock factory.
-    mockGetModel.mockReset();
   });
 
   it("should render the three explorer tabs", () => {
@@ -129,39 +120,47 @@ describe("Sidebar", () => {
     expect(screen.queryByTestId("scripts-list-panel")).not.toBeInTheDocument();
   });
 
-  it("should override the script when navigating to an existing utility model", () => {
+  it("should show a utility's code without letting it be edited", () => {
     // Given
-    const model = {
-      uri: { path: BasicBuilder.string() },
-      getValue: vi.fn().mockReturnValue(BasicBuilder.string()),
-    };
-    mockGetModel.mockReturnValue(model);
     const { setScriptOverride } = renderSidebar();
     fireEvent.click(screen.getByTestId("utils-explorer"));
 
     // When
-    fireEvent.click(screen.getByTestId("goto-utils"));
+    fireEvent.click(screen.getByText("/studio_script/pointClouds.ts"));
 
     // Then
     expect(setScriptOverride).toHaveBeenCalledWith(
       {
-        filePath: model.uri.path,
-        code: model.getValue(),
+        filePath: "/studio_script/pointClouds.ts",
+        code: expect.stringContaining("export function convertToRangeView") as string,
         readOnly: true,
-        selection: undefined,
       },
       2,
     );
   });
 
-  it("should not override the script when the utility model does not exist", () => {
+  it("should show the types of the opened data source", () => {
     // Given
-    mockGetModel.mockReturnValue(undefined);
     const { setScriptOverride } = renderSidebar();
     fireEvent.click(screen.getByTestId("utils-explorer"));
 
     // When
-    fireEvent.click(screen.getByTestId("goto-utils"));
+    fireEvent.click(screen.getByText(TYPES_PATH));
+
+    // Then
+    expect(setScriptOverride).toHaveBeenCalledWith(
+      { filePath: TYPES_PATH, code: "export type Topics = never;", readOnly: true },
+      2,
+    );
+  });
+
+  it("should not override the script when the utility does not exist", () => {
+    // Given
+    const { setScriptOverride } = renderSidebar();
+    fireEvent.click(screen.getByTestId("utils-explorer"));
+
+    // When
+    fireEvent.click(screen.getByText("/studio_script/missing.ts"));
 
     // Then
     expect(setScriptOverride).not.toHaveBeenCalled();

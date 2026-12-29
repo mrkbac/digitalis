@@ -14,11 +14,14 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { IRange } from "monaco-editor/editor/editor.api.js";
+import type { TextRange } from "./scriptLanguage/types";
 
 export type Script = {
+  /** Of a user script. Names can be the same. */
+  id?: string;
   filePath: string;
   code: string;
   readOnly: boolean;
-  selection?: IRange;
+  /** Selected when the file opens. */
+  selection?: TextRange;
 };

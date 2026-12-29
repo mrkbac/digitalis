@@ -163,19 +163,6 @@ export function makeConfig(
         // from suite-base.
         "react/jsx-runtime": localRequire.resolve("react/jsx-runtime"),
         "react/jsx-dev-runtime": localRequire.resolve("react/jsx-dev-runtime"),
-        // Run Monaco's TS worker on our `typescript` instead of the copy Monaco bundles.
-        ...Object.fromEntries(
-          [
-            ["typescriptServices", "monacoTypescript"],
-            ["lib", "monacoTypescriptLibs"],
-            ["lib.index", "monacoTypescriptLibs"],
-          ].map(([monacoFile, ourFile]) => [
-            localRequire.resolve(
-              `monaco-editor/languages/features/typescript/lib/${monacoFile}.js`,
-            ),
-            _nodeFileURLToPath(new URL(`src/panels/UserScriptEditor/${ourFile}.ts`, dirHref)),
-          ]),
-        ),
       },
       // Node built-ins imported by dependencies
       fallback: {

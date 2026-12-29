@@ -17,7 +17,7 @@
     Content-Security-Policy: base-uri 'self'; frame-src 'self'; frame-ancestors *
 
 # Build files with a content hash in their name never change: cache them for a year without
-# revalidating, so unchanged chunks (Monaco, TypeScript, MapLibre, ...) survive deploys.
+# revalidating, so unchanged chunks (CodeMirror, TypeScript, MapLibre, ...) survive deploys.
 # Unhashed files keep Cloudflare's default (revalidate on every load).
 /*.js
     Cache-Control: public, max-age=31536000, immutable

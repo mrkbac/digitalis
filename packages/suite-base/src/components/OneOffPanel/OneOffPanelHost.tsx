@@ -12,7 +12,7 @@ import { OneOffPanel } from "./OneOffPanel";
 import classes from "./OneOffPanelHost.module.css";
 import { closeOneOffPanel, useOneOffPanels } from "./oneOffPanels";
 
-const EDITABLE = "input,textarea,select,[contenteditable=true],.monaco-editor";
+const EDITABLE = "input,textarea,select,[contenteditable=true],.cm-editor";
 
 /** Shows the one-off panel opened from the app bar, if any. */
 export function OneOffPanelHost(): ReactNode {

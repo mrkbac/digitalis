@@ -44,7 +44,7 @@ const tailscaleAsset = `tailscale/client-${version}.wasm.zst`;
 /**
  * Upper bound for the JS the web app loads before its first render: the entry chunk plus the
  * chunks index.tsx imports while starting (named "startup-*"). The build fails above it, so a
- * shared module that pulls in a panel's heavy dependencies (three.js, monaco, a player) is caught
+ * shared module that pulls in a panel's heavy dependencies (three.js, codemirror, a player) is caught
  * in CI instead of slowing every start. Raise it only for code that is needed to show the app.
  */
 const STARTUP_JS_BUDGET_BYTES = 2_430_000;

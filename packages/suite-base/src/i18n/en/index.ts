@@ -45,6 +45,8 @@ export * from "./playbackStep";
 export * from "./playbackTime";
 export * from "./alertsList";
 export * from "./recordVideo";
+export * from "./scriptEditor";
+export * from "./scriptEditorCommands";
 export * from "./settingsEditor";
 export * from "./stack";
 export * from "./stateTransitions";

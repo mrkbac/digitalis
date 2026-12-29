@@ -42,7 +42,7 @@ ruleTester.run("heavy-imports", plugin.rules["heavy-imports"], {
       errors,
     },
     { filename: SHARED, code: `import { Map } from "maplibre-gl";`, errors },
-    { filename: SHARED, code: `import * as monaco from "monaco-editor";`, errors },
+    { filename: SHARED, code: `import { EditorView } from "@codemirror/view";`, errors },
     {
       filename: SHARED,
       code: `import { Renderer } from "../panels/ThreeDeeRender/Renderer";`,

@@ -36,8 +36,7 @@ const mapCategoryToDiagnosticSeverity = (
   }
 };
 
-// Function responsible for transforming diagnostic information into a format
-// the monaco-editor can use.
+// Function responsible for transforming diagnostic information into what the Alerts tab shows.
 export const transformDiagnosticToMarkerData = (diagnostic: ts.Diagnostic): Diagnostic => {
   if (!diagnostic.file || diagnostic.start == undefined || diagnostic.length == undefined) {
     throw new Error("Invariant: diagnostic is not initialized");

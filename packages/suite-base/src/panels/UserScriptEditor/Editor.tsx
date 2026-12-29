@@ -1,47 +1,31 @@
-// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at http://mozilla.org/MPL/2.0/
-//
-// This file incorporates work covered by the following copyright and
-// permission notice:
-//
-//   Copyright 2019-2021 Cruise LLC
-//
-//   This source code is licensed under the Apache License, Version 2.0,
-//   found at http://www.apache.org/licenses/LICENSE-2.0
-//   You may not use this file except in compliance with the License.
+import { Compartment, EditorSelection, EditorState, type Extension } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
-// Import only the TypeScript language: the bare "monaco-editor" entry registers ~80 languages and
-// the CSS/HTML/JSON language services with their workers.
-
-import "monaco-editor/languages/definitions/typescript/register.js";
-// @ts-expect-error ICodeEditorService does not have type information in the monaco-editor package
-import { ICodeEditorService } from "monaco-editor/editor/browser/services/codeEditorService";
-import * as monacoApi from "monaco-editor/editor/editor.api.js";
-// @ts-expect-error StandaloneService does not have type information in the monaco-editor package
-import { StandaloneServices } from "monaco-editor/editor/standalone/browser/standaloneServices";
-import * as typescript from "monaco-editor/languages/features/typescript/register.js";
-import React, { ReactElement, useCallback, useEffect, useRef } from "react";
-
-import { promiseTimeout } from "@digitalis/den/async";
 import { useLatest } from "@digitalis/hooks";
-import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
 import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
-import { getUserScriptProjectConfig } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
+import { useMediaQuery } from "@digitalis/suite-base/ui";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
-import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
-import { basename } from "@digitalis/suite-base/util/path";
 import { useTheme } from "@digitalis/theme";
 
-import MonacoEditor, { EditorDidMount, EditorWillMount } from "./MonacoEditor";
-import { themes } from "./theme";
-
-const codeEditorService = StandaloneServices.get(ICodeEditorService);
-
-type CodeEditor = monacoApi.editor.ICodeEditor;
+import classes from "./Editor.module.css";
+import { EditorMenu } from "./EditorMenu";
+import { QuickPick } from "./QuickPick";
+import { SearchPanel } from "./SearchPanel";
+import { TouchBar } from "./TouchBar";
+import { typesChanged } from "./codemirror/diagnostics";
+import { type EditorHost, type Pick, scriptFile } from "./codemirror/host";
+import { searchPanelHost } from "./codemirror/searchPanel";
+import { scriptEditorSetup } from "./codemirror/setup";
+import { scriptEditorTheme } from "./codemirror/theme";
+import { closePopups } from "./codemirror/typeInfo";
+import { GENERATED_TYPES_PATH } from "./generatedTypesPath";
+import { acquireScriptLanguage } from "./scriptLanguage/acquireScriptLanguage";
+import type { ScriptLanguage } from "./scriptLanguage/types";
+import { useKeyboardInset } from "./useKeyboardInset";
 
 type Props = {
   script?: Script;
@@ -54,275 +38,285 @@ type Props = {
   setScriptOverride: (script: Script) => void;
 };
 
-// Taken from:
-// https://github.com/microsoft/vscode/blob/master/src/vs/editor/standalone/browser/standaloneCodeServiceImpl.ts
-const gotoSelection = (editor: monacoApi.editor.IEditor, selection?: monacoApi.IRange) => {
-  if (selection) {
-    const maybeSelection = mightActuallyBePartial(selection);
-    if (maybeSelection.endLineNumber != undefined && maybeSelection.endColumn != undefined) {
-      // These fields indicate a range was selected, set the range and reveal it.
-      editor.setSelection(selection);
-      editor.revealRangeInCenter(
-        selection,
-        1,
-        /* Immediate */
-      );
-    } else {
-      // Otherwise it's just a position
-      const pos = {
-        lineNumber: selection.startLineNumber,
-        column: selection.startColumn,
-      };
-      editor.setPosition(pos);
-      editor.revealPositionInCenter(
-        pos,
-        1,
-        /* Immediate */
-      );
-    }
-  }
+const ROS_LIB_PATH = "/node_modules/ros/index.d.ts";
+
+const theme = new Compartment();
+let editorCount = 0;
+let pickCount = 0;
+
+type View = { view: EditorView; language: ScriptLanguage };
+
+const Editor = (props: Props): ReactElement | null => {
+  // No script to load
+  return props.script ? <CodeEditor {...props} script={props.script} /> : null;
 };
 
-/** How long saving waits for the formatter before it saves the script as it is. */
-const FORMAT_TIMEOUT_MS = 3000;
+function CodeEditor(props: Props & { script: Script }): ReactElement {
+  const { script, rosLib, typesLib } = props;
+  const latest = useLatest(props);
+  const isDark = useTheme().palette.mode === "dark";
+  const isTouch = useMediaQuery("(pointer: coarse)");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const codeRef = useRef<HTMLDivElement>(null);
+  const keyboardInset = useKeyboardInset(rootRef);
 
-const projectConfig = getUserScriptProjectConfig();
+  const [editor, setEditor] = useState<View>();
+  const [state, setState] = useState<EditorState>();
+  const [searchElement, setSearchElement] = useState<HTMLElement>();
+  const [pick, setPick] = useState<Pick & { id: number }>();
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number }>();
 
-/** The typescript model at `path`, indented by 2 spaces, created with `code` if there is none yet. */
-function getOrCreateModel(path: string, code: string): monacoApi.editor.ITextModel {
-  const uri = monacoApi.Uri.parse(`file://${path}`);
-  const model =
-    monacoApi.editor.getModel(uri) ?? monacoApi.editor.createModel(code, "typescript", uri);
-  // TypeScript formats with the model's options, which Monaco otherwise guesses from the code
-  model.updateOptions({ tabSize: 2, insertSpaces: true });
-  return model;
-}
+  // The type checker resolves "./types" next to the script. The name can't be that of another
+  // file there, whatever the script is called.
+  const [ownPath] = useState(() => `${DEFAULT_STUDIO_SCRIPT_PREFIX}script-${++editorCount}.ts`);
+  /** Code that the editor has reported and that has yet to come back as the script's. */
+  const reported = useRef<string[]>([]);
+  /** The other open files with their history, cursor and place, for going back to them. */
+  const closedFiles = useRef(
+    new Map<string, { state: EditorState; scroll: ReturnType<EditorView["scrollSnapshot"]> }>(),
+  );
+  const shownFile = useRef<string>(undefined);
+  /** The script that is open, maybe below a library. */
+  const openScript = useRef<string>(undefined);
 
-// For the editor to resolve relative imports of the utilities (i.e. ./types), the user's code
-// must be in a file next to the utility files, so only the basename of the script name is used.
-const scriptModelPath = (script: Script) =>
-  `${DEFAULT_STUDIO_SCRIPT_PREFIX}${basename(script.filePath)}`;
-const Editor = ({
-  autoFormatOnSave,
-  script,
-  setScriptCode,
-  save,
-  setScriptOverride,
-  rosLib,
-  typesLib,
-}: Props): ReactElement | null => {
-  const editorRef = React.useRef<CodeEditor>(null);
-  const autoFormatOnSaveRef = React.useRef(autoFormatOnSave);
-  autoFormatOnSaveRef.current = autoFormatOnSave;
+  const extensions = useMemo((): Extension => {
+    return [
+      scriptEditorSetup(),
+      searchPanelHost.of(setSearchElement),
+      EditorView.updateListener.of((update) => {
+        setState(update.state);
+        if (update.docChanged && !update.state.readOnly) {
+          const code = update.state.doc.toString();
+          reported.current.push(code);
+          latest.current.setScriptCode(code);
+        }
+      }),
+    ];
+  }, [latest]);
 
-  const editorTheme = useTheme().palette.mode === "dark" ? "vs-studio-dark" : "vs-studio-light";
-
-  React.useEffect(() => {
-    const disposable = typescript.typescriptDefaults.addExtraLib(
-      rosLib,
-      `file:///node_modules/@types/${projectConfig.rosLib.fileName}`,
-    );
-    return () => {
-      disposable.dispose();
-    };
-  }, [rosLib]);
-
-  React.useEffect(() => {
-    const model = getOrCreateModel(`${DEFAULT_STUDIO_SCRIPT_PREFIX}generatedTypes.ts`, typesLib);
-    model.setValue(typesLib);
-  }, [typesLib]);
-
-  /*
-  In order to support go-to across files we register an "open handler" for the code editor service.
-  Our implementation looks across all of our models to find the one requested and then queues that as
-  an override along with the requested selection (containing line # etc). When we're told to load
-  this override script we'll end up loading the model in the useEffect below, and then using this
-  selection to move to the correct line.
-  */
   useEffect(() => {
-    const disposable = codeEditorService.registerCodeEditorOpenHandler(
-      async (
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        input: any,
+    const { language, release } = acquireScriptLanguage();
+    const parent = codeRef.current!;
+    const view = new EditorView({ parent, root: parent.ownerDocument });
+    setEditor({ view, language });
+    return () => {
+      view.destroy();
+      void language.removeFile(ownPath);
+      release();
+      setEditor(undefined);
+      shownFile.current = undefined;
+    };
+  }, [ownPath]);
 
-        editor: monacoApi.editor.ICodeEditor | null,
-      ): Promise<monacoApi.editor.ICodeEditor | null> => {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-        const requestedModel = monacoApi.editor.getModel(input.resource);
-        if (!requestedModel) {
-          return editor;
-        }
-
-        // If we are jumping to a definition within the user node, don't push
-        // to script override.
-        if (editor && script && requestedModel.uri.path === scriptModelPath(script)) {
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-          gotoSelection(editor, input.options.selection);
-
-          return null;
-        }
-
-        setScriptOverride({
-          filePath: requestedModel.uri.path,
-          code: requestedModel.getValue(),
-          readOnly: true,
-          selection: input.options?.selection,
-        });
-        return editor;
-      },
-    );
-    return () => disposable.dispose();
-  }, [script, setScriptOverride]);
-
-  React.useEffect(() => {
-    const editor = editorRef.current;
-    if (!editor || !script) {
+  const isDarkRef = useLatest(isDark);
+  useLayoutEffect(() => {
+    if (!editor) {
       return;
     }
+    const { view, language } = editor;
+    const { filePath, readOnly, selection } = script;
+    const file = script.id ?? filePath;
+    const code = readOnly && filePath === GENERATED_TYPES_PATH ? typesLib : script.code;
 
-    const model = getOrCreateModel(scriptModelPath(script), script.code);
-
-    // Update the model's code if it was updated outside the Editor.
-    // Without this, monaco can continue to show old code if the userScripts are changed outside of the Editor
-    if (model.getValue() !== script.code) {
-      model.setValue(script.code);
-    }
-
-    editor.setModel(model);
-    gotoSelection(editor, script.selection);
-  }, [script]);
-
-  const options = React.useMemo<monacoApi.editor.IStandaloneEditorConstructionOptions>(() => {
-    return {
-      // Uses a ResizeObserver to follow the panel size
-      automaticLayout: true,
-      wordWrap: "on",
-      minimap: {
-        enabled: false,
-      },
-      readOnly: script?.readOnly,
-    };
-  }, [script]);
-
-  const willMount = React.useCallback<EditorWillMount>(
-    (monaco) => {
-      if (!script) {
-        return;
+    if (shownFile.current !== file) {
+      if (shownFile.current != undefined) {
+        closedFiles.current.set(shownFile.current, {
+          state: view.state,
+          scroll: view.scrollSnapshot(),
+        });
       }
-
-      for (const theme of themes) {
-        monaco.editor.defineTheme(theme.name, theme.theme);
+      shownFile.current = file;
+      if (!readOnly) {
+        openScript.current = file;
       }
-
-      // Set eager model sync to enable intellisense between the user code and utility files
-      typescript.typescriptDefaults.setEagerModelSync(true);
-      typescript.javascriptDefaults.setEagerModelSync(true);
-
-      // Load declarations and additional utility files from project config
-
-      // This ensures the type defs we enforce in
-      // the 'compile' step match that of monaco. Adding the 'lib'
-      // this way (instead of specifying it in the compiler options)
-      // is a hack to overwrite the default type defs since the
-      // typescript language service does not expose such a method.
-      projectConfig.declarations.forEach((lib) => {
-        const prefix = lib.fileName.startsWith("@foxglove/schemas") ? "" : "@types/";
-        typescript.typescriptDefaults.addExtraLib(
-          lib.sourceCode,
-          `file:///node_modules/${prefix}${lib.fileName}`,
-        );
-      });
-      typescript.typescriptDefaults.setCompilerOptions({
-        ...typescript.typescriptDefaults.getCompilerOptions(),
-        // This is needed for @foxglove/schemas to resolve correctly in the editor. NodeNext
-        // resolution requires NodeNext modules, otherwise "./types" needs a file extension.
-        // Monaco's enums lack NodeNext, and importing them from "typescript" would load the
-        // compiler here.
-        module: 199 /* ts.ModuleKind.NodeNext */ as typescript.ModuleKind,
-        moduleResolution:
-          99 /* ts.ModuleResolutionKind.NodeNext */ as typescript.ModuleResolutionKind,
-        // The lib comes from the project config above (same as the compile step), not Monaco.
-        noLib: true,
-      });
-      projectConfig.utilityFiles.forEach((sourceFile) => {
-        getOrCreateModel(sourceFile.filePath, sourceFile.sourceCode);
-      });
-
-      const model = getOrCreateModel(scriptModelPath(script), script.code);
-
-      return {
-        model,
+      reported.current = [];
+      const host: EditorHost = {
+        save: () => {
+          if (openScript.current !== file) {
+            return; // Opening another script has saved this one
+          }
+          const saved =
+            shownFile.current === file ? view.state : closedFiles.current.get(file)?.state;
+          if (saved) {
+            latest.current.save(saved.doc.toString());
+          }
+        },
+        isFormattedOnSave: () => latest.current.autoFormatOnSave,
+        openFile: ({ path, from, to }) => {
+          void language.getFile(path).then((text) => {
+            if (text != undefined) {
+              latest.current.setScriptOverride({
+                filePath: path,
+                code: text,
+                readOnly: true,
+                selection: { from, to },
+              });
+            }
+          });
+        },
+        pick: (_view, next) => {
+          setPick({ ...next, id: ++pickCount });
+        },
       };
-    },
-    [script],
-  );
-
-  const saveCode = React.useCallback(async () => {
-    const model = editorRef.current?.getModel();
-    if (model && script && !script.readOnly) {
-      // We have to use a ref for autoFormatOnSaveRef because of how monaco scopes the action callbacks
-      if (autoFormatOnSaveRef.current) {
-        const formatting = editorRef.current?.getAction("editor.action.formatDocument")?.run();
-        try {
-          // Monaco never answers if its TypeScript worker fails to load
-          await (formatting && promiseTimeout(formatting, FORMAT_TIMEOUT_MS));
-        } catch (err: unknown) {
-          console.error(err);
-        }
+      const closed = closedFiles.current.get(file);
+      view.setState(
+        closed?.state ??
+          EditorState.create({
+            doc: code,
+            extensions: [
+              extensions,
+              theme.of(scriptEditorTheme({ isDark: isDarkRef.current })),
+              scriptFile.of({ path: readOnly ? filePath : ownPath, language, host }),
+              EditorState.readOnly.of(readOnly),
+              // On a phone this would bring up the keyboard with nothing to type
+              readOnly && isTouch ? EditorView.editable.of(false) : [],
+            ],
+          }),
+      );
+      setState(view.state);
+      view.dispatch({
+        effects: [
+          theme.reconfigure(scriptEditorTheme({ isDark: isDarkRef.current })),
+          typesChanged.of(undefined),
+          ...(closed && !selection ? [closed.scroll] : []),
+        ],
+      });
+      if (selection) {
+        view.dispatch({
+          selection: EditorSelection.range(selection.from, selection.to),
+          effects: EditorView.scrollIntoView(selection.from, { y: "center" }),
+        });
       }
-      save(model.getValue());
     }
-  }, [save, script]);
 
-  const saveCodeRef = useRef(saveCode);
-  saveCodeRef.current = saveCode;
-  const didMount = React.useCallback<EditorDidMount>((editor) => {
-    editorRef.current = editor;
-    editor.addAction({
-      id: "ctrl-s",
-      label: "Save current node",
-      keybindings: [monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.KeyS],
+    // What the editor itself reported comes back here, maybe after more was typed
+    const known = reported.current.indexOf(code);
+    if (known >= 0) {
+      reported.current.splice(0, known + 1);
+      return;
+    }
+    const text = view.state.toText(code);
+    if (!text.eq(view.state.doc)) {
+      // Changed elsewhere
+      reported.current = [];
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: text },
+        selection: { anchor: Math.min(view.state.selection.main.head, text.length) },
+      });
+    }
+  }, [editor, extensions, isDarkRef, isTouch, latest, ownPath, script, typesLib]);
 
-      // Because this didMount function only runs once, we need to store the saveCode function in a
-      // ref so the command can always access the latest version.
-      run: async () => {
-        await saveCodeRef.current();
-      },
+  useEffect(() => {
+    editor?.view.dispatch({ effects: theme.reconfigure(scriptEditorTheme({ isDark })) });
+  }, [editor, isDark]);
+
+  useEffect(() => {
+    const code = codeRef.current;
+    if (!editor || !code || !isTouch) {
+      return;
+    }
+    // The keyboard and the problem above the keys take room from below. They must not cover the
+    // line that is edited.
+    let height = code.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const isSmaller = code.clientHeight < height;
+      height = code.clientHeight;
+      if (isSmaller && editor.view.hasFocus) {
+        editor.view.dispatch({
+          effects: EditorView.scrollIntoView(editor.view.state.selection.main.head),
+        });
+      }
     });
-  }, []);
+    observer.observe(code);
+    return () => {
+      observer.disconnect();
+    };
+  }, [editor, isTouch]);
 
-  // Refer to setScriptCode by reference so that the onChange callback isn't invalidated
-  // on every edit.
-  const latestSetScriptCode = useLatest(setScriptCode);
-  const onChange = useCallback(
-    (srcCode: string) => {
-      latestSetScriptCode.current(srcCode);
-    },
-    [latestSetScriptCode],
-  );
+  useEffect(() => {
+    if (editor) {
+      void editor.language.setFile(ROS_LIB_PATH, rosLib);
+      void editor.language.setFile(GENERATED_TYPES_PATH, typesLib);
+      editor.view.dispatch({ effects: typesChanged.of(undefined) });
+    }
+  }, [editor, rosLib, typesLib]);
 
-  if (!script) {
-    // No script to load
-    return null;
-  }
-
-  // The ErrorBoundary is required to properly capture runtime errors from Monaco Editor.
-  // Without it, TypeScript or Monaco-related errors (e.g., type mismatches or input availability issues)
-  // may not appear in the "Problems" tab. Do not remove this wrapper.
   return (
-    <div style={{ width: "100%", height: "100%" }}>
-      <ErrorBoundary>
-        <MonacoEditor
-          language="typescript"
-          theme={editorTheme}
-          editorWillMount={willMount}
-          editorDidMount={didMount}
-          options={options}
-          onChange={onChange}
-        />
-      </ErrorBoundary>
+    <div ref={rootRef} className={classes.root} style={{ paddingBottom: keyboardInset }}>
+      <div
+        ref={codeRef}
+        className={classes.code}
+        onMouseDown={(event) => {
+          // A tap on a hint must not take the focus, or the keyboard would close
+          if (isTouch && (event.target as Element).closest(".cm-tooltip")) {
+            event.preventDefault();
+          }
+        }}
+        onClick={(event) => {
+          // A tap closes hints, on them or elsewhere in the code, but not one on their buttons
+          if (
+            isTouch &&
+            editor &&
+            (event.target as Element).closest(".cm-tooltip, .cm-content") &&
+            !(event.target as Element).closest("li, button, a")
+          ) {
+            closePopups(editor.view);
+          }
+        }}
+        onContextMenu={(event) => {
+          // A long press selects text, with the phone's own menu
+          if (!isTouch && editor?.view.contentDOM.contains(event.target as Node) === true) {
+            event.preventDefault();
+            event.stopPropagation();
+            const { view } = editor;
+            const position = view.posAtCoords({ x: event.clientX, y: event.clientY });
+            const isOnSelection = view.state.selection.ranges.some(
+              ({ from, to }) => position != undefined && from <= position && position <= to,
+            );
+            if (position != undefined && !isOnSelection) {
+              view.dispatch({ selection: { anchor: position } });
+            }
+            setMenuPosition({ top: event.clientY, left: event.clientX });
+          }
+        }}
+      >
+        {editor && pick && (
+          <QuickPick
+            view={editor.view}
+            // One list can open the next, which starts afresh
+            key={pick.id}
+            pick={pick}
+            onClose={() => {
+              setPick(undefined);
+            }}
+          />
+        )}
+      </div>
+      {editor && state && (
+        <>
+          {searchElement &&
+            createPortal(<SearchPanel view={editor.view} state={state} />, searchElement)}
+          {isTouch && (
+            <TouchBar
+              view={editor.view}
+              state={state}
+              isPicking={pick != undefined}
+              onClosePick={() => {
+                setPick(undefined);
+              }}
+            />
+          )}
+          <EditorMenu
+            view={editor.view}
+            position={menuPosition}
+            onClose={() => {
+              setMenuPosition(undefined);
+            }}
+          />
+        </>
+      )}
     </div>
   );
-};
+}
 
 export default Editor;

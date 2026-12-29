@@ -55,7 +55,7 @@ describe("KeyboardShortcuts", () => {
       "a code editor",
       () => {
         const editor = document.createElement("div");
-        editor.className = "monaco-editor";
+        editor.className = "cm-editor";
         const inner = document.createElement("span");
         editor.appendChild(inner);
         return inner;
@@ -64,7 +64,7 @@ describe("KeyboardShortcuts", () => {
   ])("ignores ? typed into %s", (_name, make) => {
     render(<KeyboardShortcuts />);
     const target = make();
-    document.body.appendChild(target.closest(".monaco-editor") ?? target);
+    document.body.appendChild(target.closest(".cm-editor") ?? target);
     fireEvent.keyDown(target, { key: "?", shiftKey: true });
     expect(useKeyboardShortcutsStore.getState().open).toBe(false);
   });

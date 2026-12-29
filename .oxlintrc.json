@@ -190,10 +190,6 @@
             "message": "The browser bundle stubs this Node built-in out (rspack.ts resolve.fallback), so it would be empty at runtime. Use web streams."
           },
           {
-            "name": "monaco-editor",
-            "message": "The package entry registers every language (~2 MB of build files). Import the specific module, e.g. monaco-editor/editor/editor.api.js or monaco-editor/languages/features/typescript/register.js."
-          },
-          {
             "name": "@digitalis/suite-base/ui",
             "importNames": ["Dialog", "Drawer", "Menu", "Popover"],
             "message": "Import it from @digitalis/suite-base/components/BackClosable: on a phone, Back then closes it instead of acting on the page behind it."
