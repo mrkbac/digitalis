@@ -13,11 +13,11 @@ import {
   rspack,
 } from "@rspack/core";
 import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
-import { stat, writeFile } from "fs/promises";
+import { readFile, stat, writeFile } from "fs/promises";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import path from "path";
 import { generateSW } from "workbox-build";
 
@@ -43,6 +43,9 @@ const tailscaleAsset = `tailscale/client-${version}.wasm.gz`;
  * in CI instead of slowing every start. Raise it only for code that is needed to show the app.
  */
 const STARTUP_JS_BUDGET_BYTES = 2_430_000;
+
+/** Upper bound for what a new visitor downloads before the app shows: scripts, styles and fonts. */
+const STARTUP_DOWNLOAD_BUDGET_BYTES = 1_000_000;
 
 /**
  * Unhashed scripts in public/ that the service worker imports, in this order, before workbox's own
@@ -79,16 +82,44 @@ function startupAssets(compilation: Compilation): Map<string, number> {
   return files;
 }
 
+/** Fails the build when the startup files, compressed as the host does it, exceed the budget. */
+async function checkStartupDownload(files: string[], outputPath: string) {
+  const sizes = await Promise.all(
+    files.map(async (file) => {
+      const content = await readFile(path.join(outputPath, file));
+      const packed = brotliCompressSync(content, {
+        params: { [constants.BROTLI_PARAM_QUALITY]: 4 },
+      });
+      return { file, size: Math.min(packed.length, content.length) };
+    }),
+  );
+  const total = sizes.reduce((sum, { size }) => sum + size, 0);
+  if (total > STARTUP_DOWNLOAD_BUDGET_BYTES) {
+    const largest = sizes
+      .sort((a, b) => b.size - a.size)
+      .slice(0, 5)
+      .map(({ file, size }) => `${file} ${Math.round(size / 1e3)} KB`);
+    throw new Error(
+      `The app downloads ${Math.round(total / 1e3)} KB to start, over the ${STARTUP_DOWNLOAD_BUDGET_BYTES / 1e3} KB budget. Largest: ${largest.join(", ")}`,
+    );
+  }
+}
+
 /**
- * Fails the build when the startup chunks exceed STARTUP_JS_BUDGET_BYTES, and lists them in
- * startup-js.json for ci/perf-budget.ts.
+ * Fails the build when the startup files exceed STARTUP_DOWNLOAD_BUDGET_BYTES or their scripts
+ * STARTUP_JS_BUDGET_BYTES, and lists the scripts in startup-js.json for ci/perf-budget.ts.
  */
 const startupBudgetPlugin: RspackPluginInstance = {
   apply: (compiler) => {
     compiler.hooks.afterEmit.tapPromise("StartupBudget", async (compilation) => {
-      const files = new Map(
-        [...startupAssets(compilation)].filter(([file]) => file.endsWith(".js")),
-      );
+      const assets = startupAssets(compilation);
+      // startup waits for every font face (see waitForFonts.ts)
+      const fonts = compilation
+        .getAssets()
+        .map(({ name }) => name)
+        .filter((name) => name.endsWith(".woff2"));
+      await checkStartupDownload(["index.html", ...assets.keys(), ...fonts], compiler.outputPath);
+      const files = new Map([...assets].filter(([file]) => file.endsWith(".js")));
       await writeFile(
         path.join(compiler.outputPath, "startup-js.json"),
         JSON.stringify([...files.keys()]) ?? "",
