@@ -21,6 +21,7 @@ import {
   isSameData,
   isSameName,
 } from "@digitalis/suite-base/services/LayoutManager/utils/planPersonalSync";
+import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import {
   decodeLayoutTrust,
   encodeLayoutTrust,
@@ -55,6 +56,15 @@ export type LayoutVersion = {
   savedAt: ISO8601Timestamp;
   savedBy: string;
 };
+
+/**
+ * Layout data from the server, which any app version may have written, as this version stores it.
+ * Local copies are converted too, so the two can be compared. Throws if it is not a valid layout.
+ */
+function toCurrentData(serverData: unknown): Pick<RemoteLayout, "data" | "untrusted"> {
+  const { data, ...trust } = decodeLayoutTrust(validateLayoutData(serverData));
+  return { data: migratePanelsState(data), ...trust };
+}
 
 /**
  * Layouts and favorites from every organization the user can read, and from their personal space, behind the existing
@@ -280,7 +290,7 @@ export class OrganizationLayoutStorage
     versionId: string,
   ): Promise<Pick<RemoteLayout, "data" | "untrusted">> {
     const version = await this.#getVersion(await this.#requireOrganization(id), id, versionId);
-    return decodeLayoutTrust(validateLayoutData(version.data));
+    return toCurrentData(version.data);
   }
 
   public async getLayouts(): Promise<readonly RemoteLayout[]> {
@@ -648,7 +658,7 @@ export class OrganizationLayoutStorage
       externalId: layout.id,
       ...(!isPersonal && { organizationId: layout.organizationId }),
       name: cleanText(layout.displayName, 200),
-      ...decodeLayoutTrust(validateLayoutData(layout.data)),
+      ...toCurrentData(layout.data),
       permission: isPersonal ? "CREATOR_WRITE" : sharedPermission,
       savedAt: layout.updatedAt as ISO8601Timestamp,
     };
