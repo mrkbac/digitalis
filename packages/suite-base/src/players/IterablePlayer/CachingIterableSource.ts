@@ -364,7 +364,7 @@ class CachingIterableSource<MessageType = unknown>
 
       // if the block start === end and done is false, then it could have been a new block we started but never
       // got around to adding any messages into, we remove it.
-      if (block && compare(block.start, block.end) === 0 && block.items.length === 0) {
+      if (block && CachingIterableSource.#IsUnread(block)) {
         block = undefined;
         this.#cache.splice(cacheBlockIndex, 1);
         this.#candidatesStale = true;
@@ -593,6 +593,14 @@ class CachingIterableSource<MessageType = unknown>
     }
   }
 
+  /**
+   * Whether a read started this block but stopped before it got past the block's first time. Such a
+   * block holds nothing, even if the source has messages at that time.
+   */
+  static #IsUnread({ start, end, items }: CacheBlock<unknown>): boolean {
+    return items.length === 0 && compare(start, end) === 0;
+  }
+
   /** Drops the blocks the source has new messages for since they were read (all when unknown) */
   #dropUpdatedBlocks(): void {
     const updated = this.#updated;
@@ -689,8 +697,8 @@ class CachingIterableSource<MessageType = unknown>
     // actually does have messages in the gap.
     for (let idx = cacheBlockIndex; idx >= 0 && needsTopics.size > 0; --idx) {
       const cacheBlock = this.#cache[idx];
-      // Skimmed blocks may lack the latest message before args.time
-      if (!cacheBlock || cacheBlock.skimInterval) {
+      // Skimmed and unread blocks may lack the latest message before args.time
+      if (!cacheBlock || cacheBlock.skimInterval || CachingIterableSource.#IsUnread(cacheBlock)) {
         break;
       }
       for (const [topic, payload] of needsTopics) {

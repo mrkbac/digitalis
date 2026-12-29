@@ -755,14 +755,24 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     return allFound;
   }
 
-  /** The chunk holding each topic's latest message in [start, end], from the chunk index alone */
+  /**
+   * The chunk holding each topic's latest message in [start, end], from the chunk index alone. A
+   * chunk without message indexes may hold any topic, so the latest of those counts for each one.
+   */
   #latestChunkByTopic(
     topics: Set<string>,
     start: bigint,
     end: bigint,
   ): Map<string, McapTypes.ChunkIndex> {
     const latestChunkByTopic = new Map<string, McapTypes.ChunkIndex>();
+    let latestUnindexed: McapTypes.ChunkIndex | undefined;
     for (const chunk of this.#reader.chunksInTimeRange(start, end)) {
+      if (chunk.messageIndexOffsets.size === 0) {
+        if (!latestUnindexed || chunk.messageEndTime > latestUnindexed.messageEndTime) {
+          latestUnindexed = chunk;
+        }
+        continue;
+      }
       for (const channelId of chunk.messageIndexOffsets.keys()) {
         const topic = this.#channelInfoById.get(channelId)?.channel.topic;
         if (topic == undefined || !topics.has(topic)) {
@@ -771,6 +781,14 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
         const prev = latestChunkByTopic.get(topic);
         if (!prev || chunk.messageEndTime > prev.messageEndTime) {
           latestChunkByTopic.set(topic, chunk);
+        }
+      }
+    }
+    if (latestUnindexed) {
+      for (const topic of topics) {
+        const prev = latestChunkByTopic.get(topic);
+        if (!prev || latestUnindexed.messageEndTime > prev.messageEndTime) {
+          latestChunkByTopic.set(topic, latestUnindexed);
         }
       }
     }

@@ -37,6 +37,7 @@ class MessageOrderTracker {
   #lastMessageTime?: Time;
   #lastMessageTopic?: string;
   #lastLastSeekTime?: number;
+  #lastSubscriptionGeneration?: number;
   #warningTimeout?: ReturnType<typeof setTimeout>;
 
   /**
@@ -55,8 +56,11 @@ class MessageOrderTracker {
 
     const alerts: PlayerAlert[] = [];
 
-    const { messages, currentTime, isPlaying, lastSeekTime } = playerState.activeData;
+    const { messages, currentTime, isPlaying, lastSeekTime, subscriptionGeneration } =
+      playerState.activeData;
     let didSeek = false;
+    const didSubscribe = this.#lastSubscriptionGeneration !== subscriptionGeneration;
+    this.#lastSubscriptionGeneration = subscriptionGeneration;
 
     if (this.#lastLastSeekTime !== lastSeekTime) {
       this.#lastLastSeekTime = lastSeekTime;
@@ -76,6 +80,12 @@ class MessageOrderTracker {
       areEqual(this.#lastCurrentTime, currentTime)
     ) {
       // Paused at the same time: the last messages of topics subscribed to since, however old
+      return alerts;
+    }
+    if (didSubscribe && !didSeek) {
+      // The last messages of topics added during playback, however old
+      this.#lastMessages = messages;
+      this.#lastCurrentTime = currentTime;
       return alerts;
     }
     if (this.#lastMessages !== messages || this.#lastCurrentTime !== currentTime) {

@@ -1982,6 +1982,29 @@ describe("CachingIterableSource", () => {
     });
   });
 
+  it("backfills from the source at a time where a read stopped before going past it", async () => {
+    // Given two reads that stop at the message at 2 s, before it is stored
+    const { source } = recordingSource(["/a"], 5);
+    const message = (sec: number): MessageEvent => ({
+      topic: "/a",
+      receiveTime: { sec, nsec: 0 },
+      message: sec,
+      sizeInBytes: 100,
+      schemaName: "foo",
+    });
+    source.getBackfillMessages = async ({ time }) => [message(time.sec)];
+    const cache = new CachingIterableSource(source, { maxTotalSize: TEST_CACHE_BYTES });
+    await cache.initialize();
+    const topics = mockTopicSelection("/a");
+    for (let read = 0; read < 2; read++) {
+      await readTopics(cache.messageIterator({ topics, consumptionType: "partial" }), 3);
+    }
+
+    // Then a seek there doesn't get the message before it
+    const backfill = await cache.getBackfillMessages({ topics, time: { sec: 2, nsec: 0 } });
+    expect(backfill).toEqual([message(2)]);
+  });
+
   it("does not mark the rest of an aborted read as loaded", async () => {
     const source = new TestSource();
     source.messageIterator = async function* (args: MessageIteratorArgs) {
