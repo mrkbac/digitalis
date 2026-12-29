@@ -6,6 +6,7 @@ import { STREAM_MODIFIERS } from "@digitalis/message-path";
 import { Immutable, MessageEvent } from "@digitalis/suite";
 import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 
+import { Dataset } from "../types";
 import {
   CsvDataset,
   GetViewportDatasetsResult,
@@ -14,7 +15,6 @@ import {
   SeriesItem,
 } from "./IDatasetsBuilder";
 import { CurrentFrameSeriesItem } from "./types";
-import { Dataset } from "../types";
 
 /**
  * Series item type shared by builders that work only with the current frame (no accumulation).

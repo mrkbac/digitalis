@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { ChunkCache } from "./ChunkCache.ts";
-import type { ChunkReadAhead } from "./McapIndexedReader.ts";
 import { McapIndexedReader } from "./McapIndexedReader.ts";
+import type { ChunkReadAhead } from "./McapIndexedReader.ts";
 import { McapWriter } from "./McapWriter.ts";
 import { TempBuffer } from "./TempBuffer.ts";
 import type { DecompressHandlers } from "./types.ts";

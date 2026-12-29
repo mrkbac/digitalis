@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { buildThresholdFills } from "./thresholdFill";
 import { Dataset } from "../types";
+import { buildThresholdFills } from "./thresholdFill";
 
 const data = [
   { x: 0, y: 1 },

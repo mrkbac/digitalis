@@ -2,6 +2,7 @@
 
 // Replaces the ESLint `no-restricted-syntax` getter/setter selectors (oxlint has no
 // no-restricted-syntax).
+
 module.exports = {
   meta: {
     type: "suggestion",

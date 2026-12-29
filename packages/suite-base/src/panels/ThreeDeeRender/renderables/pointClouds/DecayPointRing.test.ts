@@ -7,8 +7,8 @@ import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Rende
 import { DEFAULT_POINT_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import { makePose, Pose } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 
-import { DecayPointRing } from "./DecayPointRing";
 import { pointStyle } from "../pointExtensionUtils";
+import { DecayPointRing } from "./DecayPointRing";
 
 // Small enough to test the per-set point limit without huge arrays
 vi.mock("./PointRaster", async (importOriginal) => ({

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import type { Time } from "@foxglove/rostime";
 import { add as addTime, compare, subtract as subtractTime } from "@foxglove/rostime";
+import type { Time } from "@foxglove/rostime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useLatest } from "@digitalis/hooks";

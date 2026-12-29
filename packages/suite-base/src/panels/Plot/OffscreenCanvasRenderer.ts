@@ -100,8 +100,8 @@ export class OffscreenCanvasRenderer {
 
   /** Packed datasets are handed over: they are empty afterwards */
   public async updateDatasets(datasets: (Dataset | PackedDataset)[]): Promise<ChartScales> {
-    return await (await this.#remote).updateDatasets(
-      Comlink.transfer(datasets, packedBuffers(datasets)),
-    );
+    return await (
+      await this.#remote
+    ).updateDatasets(Comlink.transfer(datasets, packedBuffers(datasets)));
   }
 }

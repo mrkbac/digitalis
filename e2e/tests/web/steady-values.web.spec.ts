@@ -196,24 +196,32 @@ for (const { name, width, height } of [
   { name: "large", width: 1280, height: 800 },
   { name: "tiny", width: 620, height: 340 },
 ]) {
-  test(`large values stay in place while they change in ${name} panels`, {
-    tag: "@regression",
-  }, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await open(page);
-    await expectSteady(page, ARC, SLIDER, PERCENT, ROLL, BULB);
-  });
+  test(
+    `large values stay in place while they change in ${name} panels`,
+    {
+      tag: "@regression",
+    },
+    async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      await expectSteady(page, ARC, SLIDER, PERCENT, ROLL, BULB);
+    },
+  );
 }
 
 // A phone shows one panel at a time
 for (const [index, names] of [[ARC], [SLIDER, PERCENT], [ROLL], [BULB]].entries()) {
-  test(`${names[0]} stays in place while it changes on a phone`, {
-    tag: "@regression",
-  }, async ({ page }) => {
-    await page.setViewportSize({ width: 412, height: 839 });
-    await open(page);
-    const tabs = page.getByRole("tab", { name: /Gauge|Indicator/ });
-    await tabs.nth(index).click();
-    await expectSteady(page, ...names);
-  });
+  test(
+    `${names[0]} stays in place while it changes on a phone`,
+    {
+      tag: "@regression",
+    },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 412, height: 839 });
+      await open(page);
+      const tabs = page.getByRole("tab", { name: /Gauge|Indicator/ });
+      await tabs.nth(index).click();
+      await expectSteady(page, ...names);
+    },
+  );
 }

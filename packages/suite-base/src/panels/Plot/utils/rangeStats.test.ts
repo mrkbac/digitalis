@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { computeRangeStats } from "./rangeStats";
 import { CsvDataset } from "../builders/IDatasetsBuilder";
+import { computeRangeStats } from "./rangeStats";
 
 function dataset(configIndex: number, points: [number, number][]): CsvDataset {
   return {

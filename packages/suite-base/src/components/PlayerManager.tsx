@@ -471,9 +471,8 @@ export default function PlayerManager(
         const linkedName =
           args.type === "connection" && foundSource.type === "file" ? args.params?.name : undefined;
         if (linkedName != undefined) {
-          const { findLocalRecording } = await import(
-            "@digitalis/suite-base/components/Catalog/indexFolder"
-          );
+          const { findLocalRecording } =
+            await import("@digitalis/suite-base/components/Catalog/indexFolder");
           const handle = await findLocalRecording(linkedName);
           if (!isMounted() || seq !== selectionSeq.current) {
             return;
@@ -757,20 +756,18 @@ export default function PlayerManager(
 
   // Make a RecentSources array for the PlayerSelectionContext
   const recentSources = useMemo(() => {
-    const sources = recents.map(
-      (item): RecentSource => ({
-        id: item.id,
-        title: item.title,
-        name: item.type === "connection" ? item.extra?.name : undefined,
-        label: item.label,
-        sourceId: item.sourceId,
-        type: item.type,
-        handles: item.type === "file" ? item.handles : undefined,
-        lastOpened: item.lastOpened,
-        pinned: item.pinned,
-        current: item.id === currentRecentId,
-      }),
-    );
+    const sources = recents.map((item): RecentSource => ({
+      id: item.id,
+      title: item.title,
+      name: item.type === "connection" ? item.extra?.name : undefined,
+      label: item.label,
+      sourceId: item.sourceId,
+      type: item.type,
+      handles: item.type === "file" ? item.handles : undefined,
+      lastOpened: item.lastOpened,
+      pinned: item.pinned,
+      current: item.id === currentRecentId,
+    }));
     // Stable sort: pinned first, otherwise keep most-recent-first order
     return _.sortBy(sources, (source) => (source.pinned === true ? 0 : 1));
   }, [recents, currentRecentId]);

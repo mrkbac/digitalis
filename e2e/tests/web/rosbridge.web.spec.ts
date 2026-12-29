@@ -47,13 +47,17 @@ test.afterEach(async () => {
 
 // roslib opens the socket in a worker it makes from its own source text, which only works in a
 // bundle that leaves that text alone: unit tests can't see it
-test("connects to a rosbridge server and lists its topics", {
-  tag: "@smoke",
-}, async ({ page }) => {
-  const url = `ws://localhost:${(server.address() as AddressInfo).port}`;
-  await page.goto(`/?ds=rosbridge-websocket&ds.url=${encodeURIComponent(url)}`);
+test(
+  "connects to a rosbridge server and lists its topics",
+  {
+    tag: "@smoke",
+  },
+  async ({ page }) => {
+    const url = `ws://localhost:${(server.address() as AddressInfo).port}`;
+    await page.goto(`/?ds=rosbridge-websocket&ds.url=${encodeURIComponent(url)}`);
 
-  await expect(page.getByTestId("player-status-pill")).toHaveAttribute("aria-label", "Live");
-  await page.getByTestId("topics-left").click();
-  await expect(page.getByText("std_msgs/msg/Float64").first()).toBeVisible();
-});
+    await expect(page.getByTestId("player-status-pill")).toHaveAttribute("aria-label", "Live");
+    await page.getByTestId("topics-left").click();
+    await expect(page.getByText("std_msgs/msg/Float64").first()).toBeVisible();
+  },
+);

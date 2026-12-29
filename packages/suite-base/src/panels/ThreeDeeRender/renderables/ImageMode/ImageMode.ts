@@ -84,9 +84,6 @@ import {
 } from "@digitalis/suite-base/panels/shared/imageExport";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { ImageModeCamera } from "./ImageModeCamera";
-import { MessageHandler, MessageRenderState } from "./MessageHandler";
-import { ImageAnnotations } from "./annotations/ImageAnnotations";
 import type { AnyRendererSubscription, ImageModeConfig } from "../../IRenderer";
 import type { Renderer } from "../../Renderer";
 import { PartialMessageEvent, SceneExtension, onlyLastByTopicMessage } from "../../SceneExtension";
@@ -106,6 +103,9 @@ import {
 import { topicIsConvertibleToSchema } from "../../topicIsConvertibleToSchema";
 import { ICameraHandler } from "../ICameraHandler";
 import { nextCalibrationTopic, sortPrefixMatchesToFront } from "../Images/topicPrefixMatching";
+import { ImageModeCamera } from "./ImageModeCamera";
+import { MessageHandler, MessageRenderState } from "./MessageHandler";
+import { ImageAnnotations } from "./annotations/ImageAnnotations";
 
 const log = Logger.getLogger(__filename);
 

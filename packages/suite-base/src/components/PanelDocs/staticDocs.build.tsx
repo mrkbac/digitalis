@@ -14,9 +14,9 @@ import { renderToString } from "react-dom/server";
 
 import { initI18n } from "@digitalis/suite-base/i18n";
 
+import rootPackage from "../../../../../package.json";
 import { PanelGuideSite, guidePageTitle, loadSiteEntries, panelSlug } from "./PanelGuideSite";
 import { fillShell, llmsText } from "./staticDocs";
-import rootPackage from "../../../../../package.json";
 
 const FONT_CSS = ["inter.css", "plex-mono.css"].map(
   (name) => new URL(`../../styles/assets/${name}`, import.meta.url),

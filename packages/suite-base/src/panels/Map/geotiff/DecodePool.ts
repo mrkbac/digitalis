@@ -13,7 +13,7 @@ type PoolWorker = {
   failed: AbortSignal;
 };
 
-type DecodeService = typeof import("./decode.worker")["service"];
+type DecodeService = (typeof import("./decode.worker"))["service"];
 
 /** Decodes chunks on several threads. */
 export class DecodePool {

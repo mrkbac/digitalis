@@ -148,19 +148,15 @@ export function PieChart({ context }: PieChartProps): React.JSX.Element {
     configWithDefaults(DEFAULT_CONFIG, context.initialState),
   );
 
-  const [state, dispatch] = useReducer(
-    stateReducer,
-    config,
-    ({ path }): PieChartState => ({
-      path,
-      parsedPath: parseMessagePath(path),
-      topicArgs: TopicArgIndex.forPaths([parseMessagePath(path)]),
-      latestMessage: undefined,
-      latestMatchingQueriedData: undefined,
-      pathParseError: undefined,
-      error: undefined,
-    }),
-  );
+  const [state, dispatch] = useReducer(stateReducer, config, ({ path }): PieChartState => ({
+    path,
+    parsedPath: parseMessagePath(path),
+    topicArgs: TopicArgIndex.forPaths([parseMessagePath(path)]),
+    latestMessage: undefined,
+    latestMatchingQueriedData: undefined,
+    pathParseError: undefined,
+    error: undefined,
+  }));
 
   // The tree has no node actions; every field lives under "general"
   const settingsActionHandler = useCallback((action: SettingsTreeAction) => {

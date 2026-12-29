@@ -11,8 +11,8 @@ import type {
   DocumentedNode,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
-import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 import { type BaseSettings, rgbaToCssString } from "../settings";
+import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 
 /** The shared color modes, without the point-cloud-only packed ones. */
 type PackedVoxelColorMode = Exclude<ColorModeSettings["colorMode"], "rgb" | "rgba">;

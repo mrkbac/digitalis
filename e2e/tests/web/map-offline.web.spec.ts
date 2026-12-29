@@ -153,57 +153,61 @@ async function savedCount(page: Page): Promise<number> {
 }
 
 for (const kind of ["raster", "vector"] as const) {
-  test(`shows seen ${kind} map areas offline and loads the rest once back online`, {
-    tag: "@regression",
-  }, async ({ page, context }) => {
-    const requests: string[] = [];
-    const server = await startTileServer(requests);
-    const port = Number((server.address() as AddressInfo).port);
-    const color = async () => await mapColor(page);
-    const storable = (urls: string[]) => urls.filter((url) => !url.startsWith("/icons"));
-    const notice = page.getByText("Offline: only map areas seen before are shown");
-    // Appears 3 s after opening, over the zoom buttons
-    const offer = page.getByRole("dialog").filter({ hasText: "This layout shows nothing" });
-    await page.addLocatorHandler(offer, async () => {
-      await offer.getByRole("button", { name: "Dismiss" }).click();
-    });
-    try {
-      // Given a map area that was seen once
-      await openMap(page, kind, port, "secret");
-      await expect.poll(color, { timeout: 20_000 }).toBe("green");
-      // The middle can be green before the tiles at the edges have arrived
-      const unsaved = async () => {
-        const saved = await savedCount(page);
-        return new Set(storable(requests)).size - saved;
-      };
-      await expect.poll(unsaved).toBe(0);
-      const seen = requests.length;
+  test(
+    `shows seen ${kind} map areas offline and loads the rest once back online`,
+    {
+      tag: "@regression",
+    },
+    async ({ page, context }) => {
+      const requests: string[] = [];
+      const server = await startTileServer(requests);
+      const port = Number((server.address() as AddressInfo).port);
+      const color = async () => await mapColor(page);
+      const storable = (urls: string[]) => urls.filter((url) => !url.startsWith("/icons"));
+      const notice = page.getByText("Offline: only map areas seen before are shown");
+      // Appears 3 s after opening, over the zoom buttons
+      const offer = page.getByRole("dialog").filter({ hasText: "This layout shows nothing" });
+      await page.addLocatorHandler(offer, async () => {
+        await offer.getByRole("button", { name: "Dismiss" }).click();
+      });
+      try {
+        // Given a map area that was seen once
+        await openMap(page, kind, port, "secret");
+        await expect.poll(color, { timeout: 20_000 }).toBe("green");
+        // The middle can be green before the tiles at the edges have arrived
+        const unsaved = async () => {
+          const saved = await savedCount(page);
+          return new Set(storable(requests)).size - saved;
+        };
+        await expect.poll(unsaved).toBe(0);
+        const seen = requests.length;
 
-      // When the app opens again with the same API key, Then no tile downloads again
-      await openMap(page, kind, port, "secret");
-      await expect.poll(color, { timeout: 20_000 }).toBe("green");
-      const again = storable(requests.slice(seen)).filter((url) => !url.startsWith("/style"));
-      expect(again).toEqual([]);
+        // When the app opens again with the same API key, Then no tile downloads again
+        await openMap(page, kind, port, "secret");
+        await expect.poll(color, { timeout: 20_000 }).toBe("green");
+        const again = storable(requests.slice(seen)).filter((url) => !url.startsWith("/style"));
+        expect(again).toEqual([]);
 
-      // When zooming in offline, Then the seen zoom level is stretched and a notice says why
-      await context.setOffline(true);
-      await page.getByRole("button", { name: "Zoom in" }).click();
-      await page.getByRole("button", { name: "Zoom in" }).click();
-      await expect(notice).toBeVisible();
-      await expect.poll(color).toBe("green");
+        // When zooming in offline, Then the seen zoom level is stretched and a notice says why
+        await context.setOffline(true);
+        await page.getByRole("button", { name: "Zoom in" }).click();
+        await page.getByRole("button", { name: "Zoom in" }).click();
+        await expect(notice).toBeVisible();
+        await expect.poll(color).toBe("green");
 
-      // When the connection is back, Then the missing tiles load without touching the map
-      const beforeOnline = requests.length;
-      await context.setOffline(false);
-      await expect(notice).toBeHidden();
-      await expect.poll(color).toBe("blue");
-      if (kind === "vector") {
-        // Then the style's icons, which failed before, are asked for again
-        const paths = () => requests.slice(beforeOnline).join(" ");
-        await expect.poll(paths).toContain("/icons");
+        // When the connection is back, Then the missing tiles load without touching the map
+        const beforeOnline = requests.length;
+        await context.setOffline(false);
+        await expect(notice).toBeHidden();
+        await expect.poll(color).toBe("blue");
+        if (kind === "vector") {
+          // Then the style's icons, which failed before, are asked for again
+          const paths = () => requests.slice(beforeOnline).join(" ");
+          await expect.poll(paths).toContain("/icons");
+        }
+      } finally {
+        server.close();
       }
-    } finally {
-      server.close();
-    }
-  });
+    },
+  );
 }

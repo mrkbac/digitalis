@@ -13,8 +13,8 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     // The routes in worker.ts. The others are served without running it.
-    "run_worker_first": ["/marketplace-extension"]
+    "run_worker_first": ["/marketplace-extension"],
   },
   "preview_urls": true,
-  "previews": {}
+  "previews": {},
 }
