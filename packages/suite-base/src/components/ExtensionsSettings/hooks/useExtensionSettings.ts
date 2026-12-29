@@ -10,8 +10,22 @@ import Log from "@digitalis/log";
 import { UseExtensionSettingsHook } from "@digitalis/suite-base/components/ExtensionsSettings/types";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { useExtensionMarketplace } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import { findInstalledExtension } from "@digitalis/suite-base/util/extensionMarketplace";
 
 const log = Log.getLogger(__filename);
+
+/** The entries whose name, publisher or description contains the text, by name. */
+function matching<T extends { name: string; publisher: string; description: string }>(
+  entries: readonly T[],
+  text: string,
+): T[] {
+  const search = text.trim().toLowerCase();
+  return entries
+    .filter(({ name, publisher, description }) =>
+      [name, publisher, description].join("\n").toLowerCase().includes(search),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
 
 const useExtensionSettings = (): UseExtensionSettingsHook => {
   const [undebouncedFilterText, setUndebouncedFilterText] = useState<string>("");
@@ -30,25 +44,11 @@ const useExtensionSettings = (): UseExtensionSettingsHook => {
     [marketplaceEntries],
   );
 
-  const groupedMarketplaceEntries = useMemo(() => {
-    const entries = marketplaceEntries.value ?? [];
-    return Map.groupBy(entries, (entry) => entry.namespace ?? "default");
-  }, [marketplaceEntries]);
-
-  const groupedMarketplaceData = useMemo(() => {
-    return [...groupedMarketplaceEntries].map(([namespace, entries]) => ({
-      namespace,
-      entries: entries
-        .filter((entry) => entry.name.toLowerCase().includes(debouncedFilterText.toLowerCase()))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    }));
-  }, [groupedMarketplaceEntries, debouncedFilterText]);
-
   const installedEntries = useMemo(() => {
     return (installed ?? []).map((entry) => {
       const marketplaceEntry = marketplaceMap[entry.id];
       if (marketplaceEntry != undefined) {
-        return { ...marketplaceEntry, namespace: entry.namespace };
+        return { ...marketplaceEntry, namespace: entry.namespace, version: entry.version };
       }
 
       return {
@@ -71,31 +71,37 @@ const useExtensionSettings = (): UseExtensionSettingsHook => {
     });
   }, [installed, marketplaceMap]);
 
-  const namespacedEntries = useMemo(
-    () => Map.groupBy(installedEntries, (entry) => String(entry.namespace)),
-    [installedEntries],
-  );
-
   useEffect(() => {
     refreshMarketplaceEntries().catch((error: unknown) => {
       log.error(error);
     });
   }, [refreshMarketplaceEntries]);
 
-  const namespacedData = [...namespacedEntries].map(([namespace, entries]) => ({
-    namespace,
-    entries: entries
-      .filter((entry) => entry.name.toLowerCase().includes(debouncedFilterText.toLowerCase()))
-      .sort((a, b) => a.name.localeCompare(b.name)),
-  }));
+  const installedGroups = useMemo(
+    () =>
+      [
+        ...Map.groupBy(matching(installedEntries, debouncedFilterText), (entry) =>
+          String(entry.namespace),
+        ),
+      ].map(([namespace, entries]) => ({ namespace, entries })),
+    [installedEntries, debouncedFilterText],
+  );
+
+  const availableEntries = useMemo(
+    () =>
+      matching(marketplaceEntries.value ?? [], debouncedFilterText).filter(
+        (entry) => findInstalledExtension(installed, entry) == undefined,
+      ),
+    [marketplaceEntries, installed, debouncedFilterText],
+  );
 
   return {
     setUndebouncedFilterText,
     marketplaceEntries,
     refreshMarketplaceEntries,
     undebouncedFilterText,
-    namespacedData,
-    groupedMarketplaceData,
+    installedGroups,
+    availableEntries,
     debouncedFilterText,
   };
 };

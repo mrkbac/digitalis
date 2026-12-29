@@ -24,7 +24,7 @@ const docs: PanelDocs = {
         "Build the extension.",
         "Choose **Extensions…** in the app menu.",
         "Click **Load extension folder** and pick the folder with `package.json`.",
-        "After each build, click **Reload disk extensions**.",
+        "After each build, click **Reload folders**.",
       ],
     },
   ],

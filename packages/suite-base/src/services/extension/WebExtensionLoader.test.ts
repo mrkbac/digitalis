@@ -146,8 +146,10 @@ it("restores saved handles in a new loader", async () => {
   vi.stubGlobal("window", { showDirectoryPicker: async () => disk.directory });
   await new WebExtensionLoader().loadExtensionFromDirectory!();
   // When
-  const extensions = await new WebExtensionLoader().getExtensions();
+  const restored = new WebExtensionLoader();
+  const extensions = await restored.getExtensions();
   // Then
+  expect(restored.directoryCount).toBe(1);
   expect(extensions).toEqual([expect.objectContaining({ id: "test.example", namespace: "local" })]);
 });
 
@@ -171,8 +173,11 @@ it("forgets the extension folder on uninstall", async () => {
   const loader = new WebExtensionLoader();
   await loader.loadExtensionFromDirectory!();
   // When
+  await loader.getExtensions();
+  expect(loader.directoryCount).toBe(1);
   await loader.uninstallExtension("test.example");
   // Then
+  expect(loader.directoryCount).toBe(0);
   expect(await loader.getExtensions()).toEqual([]);
 });
 

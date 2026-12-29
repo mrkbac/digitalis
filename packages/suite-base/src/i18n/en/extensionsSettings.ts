@@ -9,11 +9,15 @@ export const extensionsSettings = {
   checkInternetConnection: "Check your internet connection and try again.",
   searchExtensions: "Search extensions...",
   loadExtensionFolder: "Load extension folder",
-  reloadDiskExtensions: "Reload disk extensions",
+  reloadExtensionFolders: "Reload folders",
   extensionFolderHelp:
-    "Select a trusted extension folder containing package.json and dist/extension.js. Reload to read disk changes. If access expires, select the folder again. Uninstall forgets the folder without deleting files.",
+    "Runs your own extension from a folder with package.json and dist/extension.js. Uninstall leaves the files as they are.",
+  installed: "Installed",
+  fromOrganization: "From your organization",
   available: "Available",
   digitalisExtensions: "Digitalis extensions",
+  digitalisExtensionsHelp:
+    "Add panels and message converters. They run code in your browser, so install only those you trust.",
   // The Chrome extension that relays ws:// and http://. <site/> is a link.
   proxyPurpose:
     "Connects this page to robots over ws:// and opens http:// files on other machines. Browsers block both here. localhost and wss:// work without it.",

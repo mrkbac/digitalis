@@ -21,6 +21,7 @@ export function ExtensionActionButton({
   isOperating,
   operationStatus,
   size = "small",
+  variant = "contained",
 }: Readonly<ExtensionActionButtonProps>): React.ReactElement | undefined {
   if (!installed && !canInstallExtension(extension)) {
     return undefined;
@@ -32,8 +33,8 @@ export function ExtensionActionButton({
   return (
     <Button
       size={size}
-      color={installed ? "inherit" : "primary"}
-      variant="contained"
+      color={installed && variant === "contained" ? "inherit" : "primary"}
+      variant={variant}
       onClick={async (event) => {
         event.stopPropagation();
         await onAction(extension);

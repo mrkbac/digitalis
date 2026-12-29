@@ -27,6 +27,8 @@ export interface IExtensionLoader {
 
   // Available only when the browser can retain user-selected directory access.
   readonly directoryErrors?: readonly string[];
+  /** How many extensions are loaded from such a directory. */
+  readonly directoryCount?: number;
   loadExtensionFromDirectory?: () => Promise<void>;
 
   // get extension by id

@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Immutable } from "@digitalis/suite";
-import { FocusedExtension } from "@digitalis/suite-base/components/ExtensionsSettings/types";
+import {
+  FocusedExtension,
+  UseExtensionOperationsReturnHook,
+} from "@digitalis/suite-base/components/ExtensionsSettings/types";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 
-export const initialPagination = {
-  pageIndex: 0,
-  pageSize: 10,
-};
-
 export type ExtensionListProps = {
-  namespace: string;
+  title: string;
   entries: Immutable<ExtensionMarketplaceDetail>[];
-  filterText: string;
+  installed: boolean;
+  /** Shared by all lists: one goes away while a search hides its extensions. */
+  operations: UseExtensionOperationsReturnHook;
   selectExtension: (newFocusedExtension: FocusedExtension) => void;
 };
