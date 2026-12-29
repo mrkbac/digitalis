@@ -1763,6 +1763,22 @@ describe("PlotCoordinator", () => {
       expect(series[0].key).not.toEqual(series[1].key);
     });
 
+    it("draws the first compared recording solid, whatever the series' line style", () => {
+      (parseMessagePath as Mock).mockReturnValue({ topicName: "/a" });
+      (fillInGlobalVariablesInPath as Mock).mockImplementation((parsed) => parsed);
+      (stringifyMessagePath as Mock).mockImplementation((parsed) => parsed.topicName ?? "");
+      const path = PlotBuilder.path({ value: "/a.b", lineStyle: "dashed", lineDash: undefined });
+
+      plotCoordinator.handleConfig(
+        PlotBuilder.config({ paths: [path, { ...path, lineDash: [] }] }),
+        "light",
+        {},
+      );
+
+      const series = (datasetsBuilder.setSeries as Mock).mock.calls[0]?.[0];
+      expect(series).toMatchObject([{ lineDash: [5, 5] }, { lineDash: [] }]);
+    });
+
     it("should dispatch render and queue downsample", async () => {
       const queueDispatchRender = vi.spyOn(plotCoordinator as any, "queueDispatchRender");
       const queueDispatchDownsample = vi.spyOn(plotCoordinator as any, "queueDispatchDownsample");

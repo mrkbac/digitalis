@@ -38,7 +38,9 @@ export function migratePanelsState(data: MarkOptional<LayoutData, "configById">)
   result = migrateLegacyToNew3DPanels(result);
   result = migrateLegacyToNewImagePanels(result);
   result = migrateMarkdownPanels(result);
-  result = { ...result, configById: migrateSettingNames(result.configById) };
+  // Foxglove's layouts have no version, or 1
+  const isOwnLayout = (data.version ?? 0) >= 2;
+  result = { ...result, configById: migrateSettingNames(result.configById, { isOwnLayout }) };
   // Panels stacked into one group are shown as a Tab panel.
   result = normalizeTabs(result);
   result.version = Math.max(result.version ?? 0, LAYOUT_VERSION);

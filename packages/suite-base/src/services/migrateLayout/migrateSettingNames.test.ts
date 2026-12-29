@@ -135,6 +135,11 @@ describe("migrateSettingNames", () => {
     });
   });
 
+  it("leaves a panel type named like a property of every object", () => {
+    const configById = Object.fromEntries([["__proto__!a", { a: 1 }]]);
+    expect(migrateSettingNames(configById)).toEqual(configById);
+  });
+
   it("renames the settings of State Transitions, Gauge and Notes", () => {
     expect(migrate("StateTransitions", { paths: [{ value: "/a.s", display: "step" }] })).toEqual({
       paths: [{ value: "/a.s", displayMode: "step" }],
