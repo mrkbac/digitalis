@@ -43,6 +43,7 @@ describe("useLaunchActions", () => {
   const dataSource = { open: vi.fn(), close: vi.fn() };
   const openFile = { open: vi.fn(async () => {}) };
   const openConnection = vi.fn();
+  const openFiles = vi.fn(async () => {});
   const selectRecent = vi.fn();
   const setRecents = (recentSources: RecentSource[], { recentsLoaded = true } = {}) => {
     (usePlayerSelection as Mock).mockReturnValue({ recentSources, recentsLoaded, selectRecent });
@@ -52,7 +53,7 @@ describe("useLaunchActions", () => {
   };
   const launch = async (action: LaunchAction) => {
     const hook = renderHook(() => {
-      useLaunchActions({ openConnection });
+      useLaunchActions({ openConnection, openFiles });
     });
     await act(async () => {
       useLaunchAction.setState({ action });
@@ -80,6 +81,22 @@ describe("useLaunchActions", () => {
     await launch("file");
     expect(dataSource.open).toHaveBeenCalledWith("start");
     expect(openFile.open).toHaveBeenCalledTimes(isActive ? 1 : 0);
+  });
+
+  it("opens the files shared to the app", async () => {
+    const file = new File([], "example.mcap");
+    const handle = { kind: "file", name: file.name, getFile: async () => file };
+    const getDirectoryHandle = vi.fn(async () => ({
+      async *values() {
+        yield handle;
+      },
+    }));
+    vi.stubGlobal(
+      "navigator",
+      Object.assign(navigator, { storage: { getDirectory: async () => ({ getDirectoryHandle }) } }),
+    );
+    await launch("shared");
+    expect(openFiles).toHaveBeenCalledWith([file], [handle]);
   });
 
   it("opens the recording opened last, not a live connection or a pinned older one", async () => {

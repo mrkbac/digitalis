@@ -48,10 +48,15 @@ const STARTUP_JS_BUDGET_BYTES = 2_430_000;
  * Unhashed scripts in public/ that the service worker imports, in this order, before workbox's own
  * fetch listener: view-link-redirect.js redirects /<org>/view links before the app-shell fallback,
  * sw-worker-owners.js remembers which window created each worker, sw-offline-copy.js downloads the
- * lazy files of an update and reports the download's progress. packages/suite-web/.cloudflare/_headers keeps
- * them uncached so new deploys reach them.
+ * lazy files of an update and reports the download's progress, sw-share-target.js stores files
+ * shared to the app. packages/suite-web/.cloudflare/_headers keeps them uncached so new deploys reach them.
  */
-const SW_IMPORT_SCRIPTS = ["view-link-redirect.js", "sw-worker-owners.js", "sw-offline-copy.js"];
+const SW_IMPORT_SCRIPTS = [
+  "view-link-redirect.js",
+  "sw-worker-owners.js",
+  "sw-offline-copy.js",
+  "sw-share-target.js",
+];
 
 /**
  * Files (name to size) the app needs to start: the entry chunk group plus the "startup-*" groups

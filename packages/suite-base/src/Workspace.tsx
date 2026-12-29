@@ -692,7 +692,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     // On a newly opened page the address field autofocuses.
     startRef.current?.focusAddress();
   }, [dialogActions.dataSource]);
-  useLaunchActions({ openConnection });
+  useLaunchActions({ openConnection, openFiles: handleFiles });
   const keyDownHandlers = useMemo(
     () =>
       shortcutKeyHandlers(APP_SHORTCUTS, {
