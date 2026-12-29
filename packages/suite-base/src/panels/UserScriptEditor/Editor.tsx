@@ -193,13 +193,27 @@ function CodeEditor(props: Props & { script: Script }): ReactElement {
   }, [editor, isDark]);
 
   useEffect(() => {
-    // The keyboard that a tap brings up must not cover the tapped line
-    if (keyboardInset > 0 && editor?.view.hasFocus === true) {
-      editor.view.dispatch({
-        effects: EditorView.scrollIntoView(editor.view.state.selection.main.head),
-      });
+    const code = codeRef.current;
+    if (!editor || !code || !isTouch) {
+      return;
     }
-  }, [editor, keyboardInset]);
+    // The keyboard and the problem above the keys take room from below. They must not cover the
+    // line that is edited.
+    let height = code.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const isSmaller = code.clientHeight < height;
+      height = code.clientHeight;
+      if (isSmaller && editor.view.hasFocus) {
+        editor.view.dispatch({
+          effects: EditorView.scrollIntoView(editor.view.state.selection.main.head),
+        });
+      }
+    });
+    observer.observe(code);
+    return () => {
+      observer.disconnect();
+    };
+  }, [editor, isTouch]);
 
   useEffect(() => {
     if (editor) {
