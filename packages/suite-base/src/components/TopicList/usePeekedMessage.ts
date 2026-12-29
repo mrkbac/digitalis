@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { areEqual } from "@foxglove/rostime";
 import { useEffect, useId, useState } from "react";
 
 import Logger from "@digitalis/log";
@@ -32,8 +33,9 @@ export type PeekedMessage = {
 
 /**
  * The topic's message at the current time, kept up to date. Undefined until the first one, or until
- * it took so long that there may be none. A recording is read on the side: a subscription would make
- * it load the current moment again for all panels.
+ * it took so long that there may be none. A recording is read on the side, as a subscription makes it
+ * load the current moment again for all panels. Only a topic that can't be read that way, such as a
+ * user script's, is subscribed there too.
  */
 export function usePeekedMessage(
   topicName: string,
@@ -49,7 +51,11 @@ export function usePeekedMessage(
     // A function, as TypeScript takes the property for constant across an await
     const isClosed = () => signal.aborted;
     const { playerState, sortedTopics, setSubscriptions } = getPipeline();
-    const isLive = !isRecordingSource(playerState.capabilities);
+    let isSubscribed = false;
+    const subscribe = () => {
+      isSubscribed = true;
+      setSubscriptions(subscriberId, [{ topic: topicName, preloadType: "partial" }]);
+    };
     const isPicture =
       previewableTopics(sortedTopics.filter(({ name }) => name === topicName)).length > 0;
     const worker: { current: WorkerImageDecoder | undefined } = { current: undefined };
@@ -60,7 +66,19 @@ export function usePeekedMessage(
     const update = async () => {
       const pipeline = getPipeline();
       const event = await readMessage(pipeline, { topicName, subscriberId, signal });
-      if (isClosed() || event === last?.event) {
+      if (isClosed()) {
+        return;
+      }
+      if (!event && !isSubscribed) {
+        subscribe();
+      }
+      // Each read of a recording makes a new object of the same message
+      const isSame =
+        event && last?.event
+          ? areEqual(event.receiveTime, last.event.receiveTime) &&
+            (event === last.event || !isSubscribed)
+          : event === last?.event;
+      if (isSame) {
         return;
       }
       const picture =
@@ -87,7 +105,8 @@ export function usePeekedMessage(
 
     const run = async () => {
       const { currentTime } = getPipeline().playerState.activeData ?? {};
-      if (isLive || currentTime !== lastTime) {
+      const start = performance.now();
+      if (isSubscribed || currentTime !== lastTime) {
         lastTime = currentTime;
         try {
           await update();
@@ -98,12 +117,14 @@ export function usePeekedMessage(
         }
       }
       if (!isClosed()) {
-        timer = setTimeout(() => void run(), UPDATE_INTERVAL_MS);
+        // Messages that take long to read or decode leave most of the time to the panels
+        const delay = Math.max(UPDATE_INTERVAL_MS, 4 * (performance.now() - start));
+        timer = setTimeout(() => void run(), delay);
       }
     };
 
-    if (isLive) {
-      setSubscriptions(subscriberId, [{ topic: topicName, preloadType: "partial" }]);
+    if (!isRecordingSource(playerState.capabilities)) {
+      subscribe();
     }
     const waitTimer = setTimeout(() => {
       setPeeked((current) => current ?? { event: undefined, picture: undefined });
@@ -114,7 +135,7 @@ export function usePeekedMessage(
       clearTimeout(timer);
       clearTimeout(waitTimer);
       worker.current?.terminate();
-      if (isLive) {
+      if (isSubscribed) {
         setSubscriptions(subscriberId, []);
       }
     };

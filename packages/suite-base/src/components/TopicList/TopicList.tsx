@@ -394,7 +394,7 @@ export function TopicList(): React.JSX.Element {
                 }),
               )}
             </div>
-            <TopicPeek containerRef={scrollRef} />
+            <TopicPeek containerRef={scrollRef} rows={treeItems} />
           </div>
         ) : (
           <EmptyState>

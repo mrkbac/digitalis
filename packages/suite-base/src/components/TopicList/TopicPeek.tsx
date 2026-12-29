@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { RefObject, Suspense, lazy, useEffect, useState } from "react";
+import { RefObject, Suspense, lazy, useEffect, useRef, useState } from "react";
 
 // Not part of startup: it decodes and draws messages
 const TopicPeekCard = lazy(async () => ({
@@ -25,10 +25,14 @@ function topicRowAt(target: EventTarget | null): Omit<Peek, "isTouch"> | undefin
  */
 export function TopicPeek({
   containerRef,
+  rows,
 }: {
   containerRef: RefObject<HTMLElement | null>;
+  /** When they change, an element can show another topic: the peek ends */
+  rows: readonly unknown[];
 }): React.JSX.Element | undefined {
   const [peek, setPeek] = useState<Peek>();
+  const shownRef = useRef<Peek>(undefined);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -39,12 +43,11 @@ export function TopicPeek({
     const { signal } = controller;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let hoveredRow: HTMLElement | undefined;
-    let shown: Peek | undefined;
     let isTouch = false;
 
     const show = (next: Peek | undefined) => {
       clearTimeout(timer);
-      shown = next;
+      shownRef.current = next;
       setPeek(next);
     };
     const hide = () => {
@@ -67,7 +70,7 @@ export function TopicPeek({
             () => {
               show({ ...target, isTouch: false });
             },
-            shown ? SWITCH_DELAY_MS : OPEN_DELAY_MS,
+            shownRef.current ? SWITCH_DELAY_MS : OPEN_DELAY_MS,
           );
         }
       },
@@ -94,7 +97,7 @@ export function TopicPeek({
       (event) => {
         isTouch = event.pointerType === "touch";
         // A tap on the row itself is for its click below
-        if (isTouch && shown && topicRowAt(event.target)?.row !== shown.row) {
+        if (isTouch && shownRef.current && topicRowAt(event.target)?.row !== shownRef.current.row) {
           hide();
         }
       },
@@ -105,16 +108,16 @@ export function TopicPeek({
       (event) => {
         const target = topicRowAt(event.target);
         if (isTouch && target && !(event.target as Element).closest("button")) {
-          show(target.row === shown?.row ? undefined : { ...target, isTouch });
+          show(target.row === shownRef.current?.row ? undefined : { ...target, isTouch });
         }
       },
       { signal },
     );
     return () => {
       controller.abort();
-      clearTimeout(timer);
+      hide();
     };
-  }, [containerRef]);
+  }, [containerRef, rows]);
 
   return peek ? (
     <Suspense fallback={undefined}>
@@ -124,6 +127,7 @@ export function TopicPeek({
         anchorEl={peek.row}
         isTouch={peek.isTouch}
         onClose={() => {
+          shownRef.current = undefined;
           setPeek(undefined);
         }}
       />

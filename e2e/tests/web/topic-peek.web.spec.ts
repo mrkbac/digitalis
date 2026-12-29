@@ -103,6 +103,14 @@ test("pointing at a topic shows its current values", { tag: "@smoke" }, async ({
   // When the pointer leaves the list, Then it goes away
   await page.mouse.move(700, 5);
   await expect(peek).toBeHidden();
+
+  // When the list changes below the pointer, Then no other topic's values stay beside the row
+  await page.getByTestId("sidebar-left").getByRole("textbox").first().focus();
+  await battery.hover({ position: { x: 5, y: 5 } });
+  await expect(peek).toContainText("voltage");
+  await page.keyboard.type("camera");
+  await expect(battery).toBeHidden();
+  await expect(peek.filter({ hasText: "voltage" })).toHaveCount(0);
 });
 
 const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];
