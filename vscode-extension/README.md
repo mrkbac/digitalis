@@ -7,7 +7,8 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
 
 - **Starts with fitting panels:** the first layout is made for the recording you open.
 - **Live robots:** connect to a foxglove_bridge or rosbridge. Saved robots are one click away, below
-  the file list.
+  the file list. Robots in your Tailscale network open without Tailscale installed: log in from the
+  app's account menu.
 - **Large files:** the app reads only the parts it needs, never the whole file into memory.
 - **Over SSH:** in a Remote - SSH, container or WSL window the recording is read on that machine. For
   an `.mcap` file only the topics on screen are sent to you. `localhost` is the robot you are logged in to,

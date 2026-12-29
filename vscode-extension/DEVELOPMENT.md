@@ -14,6 +14,7 @@
 - `messages.ts` reads messages for the app in a remote window, instead of sending parts of the file. If
   that fails, the app reads the file itself.
 - `keys.js` runs in the app's page and hands the shortcuts that the app doesn't use to VS Code.
+- `links.js` runs there too and lets VS Code open links to web pages, which a frame can't.
 - `loginHost.js` runs in the app's page too and lets the app log in through `login.js`: the login page opens
   in the browser and leads back to `vscode://mrkbac.digitalis/login`, which the organization server must
   allow (`EDITOR_REDIRECT_URIS`). All tabs share the tokens, which VS Code keeps in its secret storage. The

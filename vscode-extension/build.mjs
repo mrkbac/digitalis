@@ -11,7 +11,7 @@ const dist = path.join(import.meta.dirname, "dist");
 const web = path.join(root, "web/.webpack");
 
 // The web build without what a recording viewer never loads
-const LEFT_OUT = /^(docs|tailscale|sw.*\.js|workbox-.*)$|\.map$/;
+const LEFT_OUT = /^(docs|sw.*\.js|workbox-.*)$|\.map$/;
 
 await rm(app, { recursive: true, force: true });
 await rm(dist, { recursive: true, force: true });
@@ -21,7 +21,7 @@ await cp(web, app, {
 });
 
 // Before the app's own script, so that no key is missed while it loads
-const ADDED = ["keys.js", "loginHost.js"];
+const ADDED = ["keys.js", "links.js", "loginHost.js"];
 for (const file of ADDED) {
   await cp(path.join(import.meta.dirname, file), path.join(app, file));
 }
