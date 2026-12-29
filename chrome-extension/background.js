@@ -57,12 +57,7 @@ function relayFetch(port) {
         method: typeof msg.method === "string" ? msg.method : "GET",
         headers: Array.isArray(msg.headers) ? msg.headers : [],
         credentials: msg.credentials === "include" ? "include" : "same-origin",
-        body:
-          typeof msg.body === "string"
-            ? msg.body
-            : typeof msg.b64 === "string"
-              ? Uint8Array.fromBase64(msg.b64)
-              : undefined,
+        body: msg.body,
         cache: "no-store",
         signal: controller.signal,
       });
@@ -77,7 +72,7 @@ function relayFetch(port) {
       });
       if (response.body != undefined) {
         for await (const chunk of response.body) {
-          post({ ev: "chunk", b64: chunk.toBase64() });
+          post({ ev: "chunk", data: chunk.buffer });
         }
       }
       post({ ev: "end" });
@@ -133,11 +128,7 @@ function relaySocket(port) {
       ws.binaryType = "arraybuffer";
       ws.onopen = () => post({ ev: "open", protocol: ws.protocol });
       ws.onmessage = ({ data }) => {
-        post(
-          typeof data === "string"
-            ? { ev: "message", text: data }
-            : { ev: "message", b64: new Uint8Array(data).toBase64() },
-        );
+        post(typeof data === "string" ? { ev: "message", text: data } : { ev: "message", data });
       };
       ws.onerror = () => post({ ev: "error", message: `WebSocket error for ${url.href}` });
       ws.onclose = ({ code, reason, wasClean }) => {
@@ -148,11 +139,7 @@ function relaySocket(port) {
       if (ws?.readyState !== WebSocket.OPEN) {
         return;
       }
-      if (typeof msg.text === "string") {
-        ws.send(msg.text);
-      } else if (typeof msg.b64 === "string") {
-        ws.send(Uint8Array.fromBase64(msg.b64));
-      }
+      ws.send(msg.data);
     }
   });
 
