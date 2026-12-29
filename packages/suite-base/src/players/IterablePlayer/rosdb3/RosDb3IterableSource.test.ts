@@ -212,9 +212,9 @@ describe("RosDb3IterableSource", () => {
     const files = await Promise.all(
       ["1", "2"].map(async (name) => await RemoteFile.open(`https://example.com/${name}.db3`)),
     );
-    for (const file of files) {
-      vi.spyOn(file, "read").mockImplementation((start, end) => db3.slice(start, end).buffer);
-    }
+    vi.spyOn(RemoteFile.prototype, "read").mockImplementation(
+      (start, end) => db3.slice(start, end).buffer,
+    );
     const source = new RosDb3IterableSource(files);
     sources.push(source);
     await source.initialize();
