@@ -8,7 +8,7 @@ import { Time, toSec } from "@foxglove/rostime";
 
 import { DelayStats } from "@digitalis/suite-base/panels/DataSourceInfo/inspection";
 import { TopicStats } from "@digitalis/suite-base/players/types";
-import { LiveRate } from "@digitalis/suite-base/util/LiveTopicRates";
+import { LiveRate, MIN_MESSAGES_TO_LEARN } from "@digitalis/suite-base/util/LiveTopicRates";
 
 export type TopicHealthStatus = "ok" | "slow" | "stale" | "unmeasured";
 
@@ -41,8 +41,6 @@ export const DEFAULT_CONFIG: TopicHealthConfig = {
   topics: {},
 };
 
-/** Rates are learned only after enough messages, so one-shot (latched) topics never go stale. */
-const MIN_MESSAGES_TO_LEARN = 10;
 export const MIN_STALE_SEC = 1;
 export const STALE_PERIODS = 5;
 export const HISTORY_LENGTH = 60;
