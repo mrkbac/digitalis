@@ -67,15 +67,15 @@ export type ImageAnnotationSettings = {
   visible: boolean;
 };
 
-export type ImageOverlayBlendMode = "normal" | "multiply" | "screen" | "additive";
+export type ImageOverlayBlendMode = "alpha" | "multiply" | "screen" | "add";
 
 /** How an image overlay looks over the image it is drawn on */
 export type ImageOverlayStyle = {
   /** 0 to 1 */
   opacity: number;
   blendMode: ImageOverlayBlendMode;
-  /** "white": white pixels are transparent (masks on a white background); "alpha": the image's alpha */
-  alphaMode: "alpha" | "white";
+  /** "white-transparent": for masks on a white background; "none": only the image's own alpha */
+  pixelAlphaMode: "none" | "white-transparent";
   rotation: 0 | 90 | 180 | 270;
   flipHorizontal: boolean;
   flipVertical: boolean;
@@ -84,7 +84,11 @@ export type ImageOverlayStyle = {
 export type ImageOverlaySettings = Partial<ColorModeSettings> &
   ImageOverlayStyle & {
     visible: boolean;
+    /** Overlays are drawn in ascending order */
+    order: number;
   };
+
+export type ImageOverlayTopic = Partial<ImageOverlaySettings> & { id: string; topic: string };
 
 /** Settings pertaining to Image mode */
 export type ImageModeConfig = Partial<ColorModeSettings> & {
@@ -96,8 +100,8 @@ export type ImageModeConfig = Partial<ColorModeSettings> & {
   imageGeometry?: Record<string, ImageGeometry | undefined>;
   /** Annotation topicName -> settings, analogous to {@link RendererConfig.topics} */
   annotations?: Record<string, Partial<ImageAnnotationSettings> | undefined>;
-  /** Image topics drawn over the image, topicName -> settings */
-  overlays?: Record<string, Partial<ImageOverlaySettings> | undefined>;
+  /** Image topics drawn over the image, each topic once */
+  overlayTopics?: ImageOverlayTopic[];
   synchronize?: boolean;
   /** Rotation */
   rotation?: 0 | 90 | 180 | 270;
@@ -149,7 +153,7 @@ export type RendererConfig = {
       /** Size of frame axis labels */
       labelSize?: number;
       /** Size of coordinate frame axes */
-      axisScale?: number;
+      axisSize?: number;
       /** Width of the connecting line between child and parent frames */
       lineWidth?: number;
       /** Color of the connecting line between child and parent frames */
@@ -170,9 +174,15 @@ export type RendererConfig = {
     };
     /** Sync camera with other 3d panels */
     syncCamera?: boolean;
-    /** Only show messages whose timestamps match across the topics marked "Sync" */
-    syncTimestamps?: boolean;
   };
+  /** Only show messages whose timestamps match across `syncedTopics` */
+  synchronize?: boolean;
+  /** topicName -> whether it takes part when `synchronize` is on */
+  syncedTopics?: Record<string, boolean | undefined>;
+  /** Topic that places maps on the globe; undefined picks the first one */
+  locationFixTopic?: string;
+  /** Frame whose XY plane is east/north; undefined uses the fixed frame */
+  enuFrameId?: string;
   publish: {
     /** The type of message to publish when clicking in the scene */
     type: PublishClickType;

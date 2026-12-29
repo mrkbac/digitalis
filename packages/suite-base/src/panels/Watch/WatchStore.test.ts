@@ -73,6 +73,23 @@ describe("WatchStore", () => {
     expect(store.get("e")?.value).toBe(2);
   });
 
+  it("continues after a sample that is not a number, like Plot", () => {
+    const store = new WatchStore();
+    store.setRows([row("d", "/a.x.@delta"), row("i", "/a.x.@integral")]);
+    store.addMessages([msg("/a", { x: 2 }, 1), msg("/a", { x: NaN }, 2)]);
+    expect(store.get("d")?.value).toBeUndefined();
+    store.addMessages([msg("/a", { x: 4 }, 3), msg("/a", { x: 6 }, 4)]);
+    expect(store.get("d")?.value).toBe(2);
+    expect(store.get("i")?.value).toBe(5);
+  });
+
+  it("applies time-series modifiers to int64 fields", () => {
+    const store = new WatchStore();
+    store.setRows([row("d", "/a.x.@delta")]);
+    store.addMessages([msg("/a", { x: 2n }, 1), msg("/a", { x: 5n }, 2)]);
+    expect(store.get("d")).toMatchObject({ value: 3, error: undefined });
+  });
+
   it("unwraps angles", () => {
     const store = new WatchStore();
     store.setRows([row("u", "/a.x.@unwrap.@degrees"), row("d", "/a.x.@unwrap.@delta")]);

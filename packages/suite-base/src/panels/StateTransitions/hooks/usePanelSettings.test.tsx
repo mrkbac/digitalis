@@ -129,6 +129,7 @@ describe("makeSeriesNode", () => {
       help: "labels.timestampHelp",
       options: [
         { label: "labels.timestampReceiveTime", value: "receiveTime" },
+        { label: "labels.timestampPublishTime", value: "publishTime" },
         { label: "labels.timestampHeaderStamp", value: "headerStamp" },
       ],
       value: seriesNode.path.timestampMethod,

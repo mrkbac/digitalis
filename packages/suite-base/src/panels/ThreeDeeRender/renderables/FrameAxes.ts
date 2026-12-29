@@ -386,7 +386,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
     // Compute the label offset based on the axis length and label size. We want the label
     // to float a little above the up axis arrow, proportional to the height of the label
-    const axisScale = this.renderer.config.scene.transforms?.axisScale ?? DEFAULT_AXIS_SCALE;
+    const axisScale = this.renderer.config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE;
     const axisLength = AXIS_LENGTH * axisScale;
     const fixedLabelSize = this.renderer.config.scene.transforms?.labelSize;
     const labelScale = this.renderer.config.scene.labelScaleFactor ?? DEFAULT_LABEL_SCALE_FACTOR;
@@ -626,7 +626,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       } else if (setting === "labelSize") {
         const labelSize = value as number | undefined;
         this.#setLabelSize(labelSize ?? 0);
-      } else if (setting === "axisScale") {
+      } else if (setting === "axisSize") {
         const axisScale = value as number | undefined;
         this.setAxisScale(axisScale ?? DEFAULT_AXIS_SCALE);
       } else if (setting === "lineWidth") {
@@ -721,7 +721,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
     // Three arrow axis
     const axis = new Axis(frameId, this.renderer);
-    const axisScale = config.scene.transforms?.axisScale ?? DEFAULT_AXIS_SCALE;
+    const axisScale = config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE;
     axis.scale.set(axisScale, axisScale, axisScale);
 
     // Create a scene graph object to hold the axis, a text label, and a line to

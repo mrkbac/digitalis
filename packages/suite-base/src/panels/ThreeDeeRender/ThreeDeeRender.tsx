@@ -155,6 +155,10 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       followTf: partialConfig?.followTf,
       fixedFrame: partialConfig?.fixedFrame,
       scene: partialConfig?.scene ?? {},
+      synchronize: partialConfig?.synchronize,
+      syncedTopics: partialConfig?.syncedTopics,
+      locationFixTopic: partialConfig?.locationFixTopic,
+      enuFrameId: partialConfig?.enuFrameId,
       transforms,
       topics: partialConfig?.topics ?? {},
       layers: _.mapValues(partialConfig?.layers ?? {}, (layer) =>
@@ -1046,8 +1050,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       }
       if (shouldSubscribe) {
         // Timestamp sync needs every message to find matching stamps
-        const synced =
-          config.scene.syncTimestamps === true && config.topics[topic.name]?.sync === true;
+        const synced = config.synchronize === true && config.syncedTopics?.[topic.name] === true;
         const latestOnly =
           !synced &&
           (rendererSubscription.latestOnly?.() ??
@@ -1092,13 +1095,16 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     schemaSubscriptions,
     topicSubscriptions,
     config.imageMode.annotations,
-    config.imageMode.overlays,
+    config.imageMode.overlayTopics,
     // Image sampling depends on synchronization
     config.imageMode.synchronize,
-    config.scene.syncTimestamps,
+    config.synchronize,
+    config.syncedTopics,
     // Need to update subscriptions when layers change as URDF layers might subscribe to topics
     // shouldSubscribe values will be re-evaluated
     config.layers,
+    // The maps' location fix
+    config.locationFixTopic,
   ]);
 
   // A replacement renderer needs the current messages again, including while playback is paused.

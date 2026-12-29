@@ -200,7 +200,7 @@ function useStateTransitionsData(
         span += Math.max(0, lanes.length - 1) * ARRAY_ROW_SPACING;
       } else {
         addSeries(y, cache);
-        if (path.display === "step") {
+        if (path.displayMode === "step") {
           lanes = applyStepLanes(pathDatasets, y);
           for (const dataset of pathDatasets) {
             dataset.stepped = true;

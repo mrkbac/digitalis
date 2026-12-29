@@ -14,7 +14,7 @@ export default class GaugeBuilder {
     // Valid limits by default (max above min); tests of invalid limits set them explicitly.
     const minValue = BasicBuilder.number();
     return defaults<GaugeConfig>(props, {
-      displayMode: "arc",
+      style: "dial",
       angleUnit: "degrees",
       angleRange: 40,
       warningAngle: 20,

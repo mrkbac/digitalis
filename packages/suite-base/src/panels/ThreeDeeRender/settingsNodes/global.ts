@@ -43,9 +43,7 @@ type SelectOption = { label: string; value: string | undefined };
 // ---- Frame and view ----
 
 export function frameSettingsNode(
-  config: Pick<RendererConfig, "followTf" | "followMode" | "fixedFrame"> & {
-    syncTimestamps?: boolean;
-  },
+  config: Pick<RendererConfig, "followTf" | "followMode" | "fixedFrame" | "synchronize">,
   frameOptions: SelectOption[],
   followTfError: string | undefined,
   fixedFrameOptions: SelectOption[],
@@ -81,11 +79,11 @@ export function frameSettingsNode(
         ],
         value: config.followMode,
       },
-      syncTimestamps: {
+      synchronize: {
         label: t("threeDee:syncTimestamps"),
         help: t("threeDee:syncTimestampsHelp"),
         input: "boolean",
-        value: config.syncTimestamps ?? false,
+        value: config.synchronize ?? false,
       },
     },
     defaultExpansionState: "expanded",
@@ -526,10 +524,10 @@ export function transformSettingsNode(
           value: transforms?.labelSize,
         },
       }),
-      axisScale: fieldSize(
+      axisSize: fieldSize(
         t("threeDee:axisScale"),
         t("threeDee:frameAxisScaleHelp"),
-        transforms?.axisScale,
+        transforms?.axisSize,
         DEFAULT_AXIS_SCALE,
       ),
       lineWidth: {

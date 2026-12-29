@@ -27,7 +27,7 @@ const docs: PanelDocs = {
         followTopic: topic.name,
         shownFramedTopics: [framedTopic.name],
         topicColors: { [topic.name]: "#4e98e2" },
-        topicStyles: { [topic.name]: { colorBy: "path" } },
+        topicConfig: { [topic.name]: { colorBy: "path" } },
         layers: [
           { ...layer, id: "map", source: "ofm-liberty", label: "Built-in map" },
           {
@@ -84,7 +84,7 @@ const docs: PanelDocs = {
         "Or pick **Message path value** to color by any numeric field.",
       ],
       demo: {
-        topicStyles: { [DEMO_TOPIC]: { colorBy: "speed" } },
+        topicConfig: { [DEMO_TOPIC]: { colorBy: "speed" } },
       } satisfies Partial<Config>,
     },
     {
@@ -103,7 +103,7 @@ const docs: PanelDocs = {
         "Set **Trail (seconds)** to how far back the track should go.",
       ],
       demo: {
-        topicStyles: { [DEMO_TOPIC]: { trailSeconds: 3 } },
+        topicConfig: { [DEMO_TOPIC]: { timeWindowSeconds: 3 } },
       } satisfies Partial<Config>,
     },
     {

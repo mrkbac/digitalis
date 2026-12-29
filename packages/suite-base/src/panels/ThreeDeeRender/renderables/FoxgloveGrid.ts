@@ -83,11 +83,11 @@ export type LayerSettingsFoxgloveGrid = BaseSettings &
     frameLocked: boolean;
     /** Numeric field whose value lifts each cell along the grid's Z axis; undefined = flat. */
     elevationField?: string;
-    interpolation: "linear" | "nearest";
+    interpolationMethod: "linear" | "nearestNeighbor";
     showLines: boolean;
     lineColor: string;
     /** Shade the elevated surface by its slope. */
-    lighting: boolean;
+    useLighting: boolean;
     /** Render before the rest of the scene, so everything else draws on top. */
     drawBehind: boolean;
   };
@@ -259,13 +259,14 @@ export class FoxgloveGridRenderable extends Renderable<FoxgloveGridUserData> {
     }
     this.#setTransparent({ transparentColors: transparent });
 
-    const filter = settings.interpolation === "linear" ? THREE.LinearFilter : THREE.NearestFilter;
+    const filter =
+      settings.interpolationMethod === "linear" ? THREE.LinearFilter : THREE.NearestFilter;
     const { texture } = this.userData;
     if (texture.magFilter !== filter) {
       texture.magFilter = filter;
       texture.needsUpdate = true;
     }
-    this.userData.uniforms.linear.value = settings.interpolation === "linear" ? 1 : 0;
+    this.userData.uniforms.linear.value = settings.interpolationMethod === "linear" ? 1 : 0;
 
     // Same approach as images drawn behind the scene: drawn first, without depth, so every
     // other object ends up on top.
@@ -347,7 +348,7 @@ export class FoxgloveGridRenderable extends Renderable<FoxgloveGridUserData> {
     if (!settings.showLines) {
       uniforms.lineColor.value.w = 0;
     }
-    uniforms.lighting.value = settings.lighting ? 1 : 0;
+    uniforms.lighting.value = settings.useLighting ? 1 : 0;
   }
 
   public updateTexture(foxgloveGrid: Grid, settings: LayerSettingsFoxgloveGrid): void {
@@ -742,7 +743,7 @@ function createTexture(foxgloveGrid: Grid, settings: LayerSettingsFoxgloveGrid):
     THREE.UVMapping,
     THREE.ClampToEdgeWrapping,
     THREE.ClampToEdgeWrapping,
-    settings.interpolation === "linear" ? THREE.LinearFilter : THREE.NearestFilter,
+    settings.interpolationMethod === "linear" ? THREE.LinearFilter : THREE.NearestFilter,
     THREE.LinearFilter,
     1,
     getTextureColorSpace(settings),

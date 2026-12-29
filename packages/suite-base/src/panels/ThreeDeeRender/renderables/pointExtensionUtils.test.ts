@@ -130,11 +130,9 @@ describe("pointExtensionUtils", () => {
     });
 
     it("offers an outline for cubes only", () => {
-      expect(
-        pointSettingsNode(topic, [], { pointShape: "cube" }).fields.showOutlines,
-      ).toBeDefined();
+      expect(pointSettingsNode(topic, [], { pointShape: "cube" }).fields.cubeOutline).toBeDefined();
       const sphere = pointSettingsNode(topic, [], { pointShape: "sphere", cubeSize: 0.3 });
-      expect(sphere.fields.showOutlines).toBeUndefined();
+      expect(sphere.fields.cubeOutline).toBeUndefined();
       expect(sphere.fields.cubeSize?.label).toBe("Sphere size (m)");
       expect(sphere.fields.cubeSize?.value).toBe(0.3);
     });

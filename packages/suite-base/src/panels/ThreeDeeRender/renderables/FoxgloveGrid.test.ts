@@ -83,23 +83,31 @@ describe("foxgloveGridSettingsNode", () => {
       { label: "value", value: "value" },
       { label: "height", value: "height" },
     ]);
-    for (const key of ["elevationField", "lighting", "interpolation", "showLines", "drawBehind"]) {
+    for (const key of [
+      "elevationField",
+      "useLighting",
+      "interpolationMethod",
+      "showLines",
+      "drawBehind",
+    ]) {
       expect(node.fields?.[key]?.help).toBeTruthy();
     }
   });
 
   it("disables lighting while flat and hides the line color while lines are off", () => {
     const flat = foxgloveGridSettingsNode({ name: TOPIC }, {}, ["height"]);
-    expect(flat.fields?.lighting?.disabled).toBe(true);
+    expect(flat.fields?.useLighting?.disabled).toBe(true);
     expect(flat.fields?.lineColor).toBeUndefined();
-    expect(flat.fields?.interpolation?.value).toBe(FOXGLOVE_GRID_DEFAULTS.interpolation);
+    expect(flat.fields?.interpolationMethod?.value).toBe(
+      FOXGLOVE_GRID_DEFAULTS.interpolationMethod,
+    );
 
     const elevated = foxgloveGridSettingsNode(
       { name: TOPIC },
       { elevationField: "height", showLines: true },
       ["height"],
     );
-    expect(elevated.fields?.lighting?.disabled).toBe(false);
+    expect(elevated.fields?.useLighting?.disabled).toBe(false);
     expect(elevated.fields?.lineColor?.value).toBe(FOXGLOVE_GRID_DEFAULTS.lineColor);
   });
 
@@ -288,7 +296,7 @@ describe("FoxgloveGrid", () => {
     expect(renderable.userData.texture.magFilter).toBe(THREE.NearestFilter);
     expect(material.depthTest).toBe(true);
 
-    update("interpolation", "linear");
+    update("interpolationMethod", "linear");
     expect(renderable.userData.texture.magFilter).toBe(THREE.LinearFilter);
 
     update("lineColor", "#ff000080");

@@ -6,9 +6,9 @@
 
 import type { ColorModeSettings } from "../../settingsNodes/colorMode";
 
-export type ImageRenderMode = "default" | "plane" | "depth";
-/** "z": depth is the distance along the camera's Z axis; "euclidean": along each pixel's ray. */
-export type DepthDistanceType = "z" | "euclidean";
+export type ImageRenderMode = "default" | "planeProjection" | "pointCloud";
+/** "zAxis": depth is the distance along the camera's Z axis; "euclidean": along each pixel's ray. */
+export type DepthDistanceType = "zAxis" | "euclidean";
 
 /** Projection distance is never below this, so a mistyped 0 doesn't collapse the image. */
 export const MIN_PROJECTION_DISTANCE = 1;
@@ -44,7 +44,7 @@ export function depthColorSettings(settings: Partial<ColorModeSettings>): DepthC
 
 export type DepthDecodeOptions = {
   /** Meters per raw depth unit; defaults by encoding. */
-  depthScale?: number;
+  customDepthScale?: number;
   /** Colors the points from their depth; omitted when another image colors them. */
   color?: DepthColorSettings;
 };

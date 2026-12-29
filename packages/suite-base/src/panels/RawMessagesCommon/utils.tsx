@@ -372,10 +372,6 @@ export const isArrayElement = (
   (structureItem == undefined || structureItem.structureType === "array") &&
   (Array.isArray(value) || isTypedArray(value));
 
-export const formatValueForFilter = (value: unknown): string => {
-  return typeof value === "bigint" ? value.toString() : (JSON.stringify(value) ?? "");
-};
-
 /** Alt+[ / Alt+] (Option on macOS) step to the previous/next message while the panel has focus. */
 export function handleStepKeyDown(
   event: React.KeyboardEvent,

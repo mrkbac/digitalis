@@ -168,7 +168,7 @@ describe("buildSettingsTree", () => {
       minYValue: 0,
       paths: [],
       xAxisVal: "timestamp",
-      timeWindow: "fixed",
+      timeWindowMode: "fixed",
     });
 
     const tree = buildSettingsTree(config, t);
@@ -404,7 +404,7 @@ describe("buildSettingsTree", () => {
     const tree = buildSettingsTree(config, t);
 
     expect(tree.yAxis?.fields?.yAxisLogScale?.value).toBe(true);
-    expect(tree.y2Axis?.fields?.y2AxisLogScale?.value).toBe(false);
+    expect(tree.secondaryAxis?.fields?.logScale?.value).toBe(false);
   });
 
   it("offers an orientation only for reference lines", () => {
@@ -442,13 +442,13 @@ describe("buildSettingsTree", () => {
       "color",
       "lineSize",
       "referenceLineAxis",
-      "axis",
-      "referenceLineDashed",
+      "yAxisId",
+      "lineStyle",
       "referenceLineShade",
       "referenceLineShadeSeries",
     ]);
     expect(horizontal?.value?.label).toBe("value");
-    expect(horizontal?.referenceLineDashed?.value).toBe(true);
+    expect(horizontal?.lineStyle?.value).toBe("dashed");
     expect(horizontal?.referenceLineShadeSeries).toMatchObject({
       value: "",
       options: [
@@ -463,9 +463,10 @@ describe("buildSettingsTree", () => {
       "color",
       "lineSize",
       "referenceLineAxis",
-      "referenceLineDashed",
+      "lineStyle",
     ]);
     expect(children?.["2"]?.fields?.referenceLineShade).toBeUndefined();
+    expect(children?.["2"]?.fields?.lineStyle?.value).toBe("solid");
   });
 
   it("flags a shaded series that no longer exists and hides shading on FFT plots", () => {

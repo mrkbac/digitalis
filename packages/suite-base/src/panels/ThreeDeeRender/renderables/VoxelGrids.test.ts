@@ -44,8 +44,8 @@ describe("decodeBitVoxelGrid", () => {
     size_z: 3,
   };
   const byType = settings({
-    bitColorMode: "type",
-    markedPresentColor: "#ff0000ff",
+    colorMode: "by type",
+    markedAndPresentColor: "#ff0000ff",
     presentColor: "#00ff00ff",
     markedColor: "#0000ffff",
   });
@@ -87,7 +87,7 @@ describe("decodeBitVoxelGrid", () => {
     const tall: BitVoxelGrid = { ...grid, data: new Uint32Array([0x10001 | 0x40004, 0x20000]) };
 
     // When decoding in rainbow mode
-    decodeBitVoxelGrid(tall, settings({ bitColorMode: "rainbow" }), out);
+    decodeBitVoxelGrid(tall, settings({ colorMode: "rainbow" }), out);
 
     // Then the one-bit voxel is hidden and the two levels get the rainbow's ends
     const drawn = voxels(out);

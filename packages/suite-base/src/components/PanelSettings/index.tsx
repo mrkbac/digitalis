@@ -48,6 +48,7 @@ import {
   usePanelStateStore,
 } from "@digitalis/suite-base/context/PanelStateContext";
 import { TimelineInteractionStateContext } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { migrateSettingNames } from "@digitalis/suite-base/services/migrateLayout/migrateSettingNames";
 import { Divider, Typography } from "@digitalis/suite-base/ui";
 import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import {
@@ -226,7 +227,10 @@ export default function PanelSettings({
         initialValue={panelConfigById[selectedPanelId] ?? {}}
         onChange={(config) => {
           savePanelConfigs({
-            configs: [{ id: selectedPanelId, config, override: true }],
+            // Settings copied before they were renamed
+            configs: Object.entries(migrateSettingNames({ [selectedPanelId]: config })).map(
+              ([id, migrated]) => ({ id, config: migrated, override: true }),
+            ),
           });
           incrementSequenceNumber(selectedPanelId);
         }}

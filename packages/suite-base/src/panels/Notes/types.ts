@@ -3,7 +3,7 @@
 
 export type NotesConfig = {
   /** Markdown source. */
-  text: string;
+  markdown: string;
   /** Font size in px; theme default when unset. */
   fontSize?: number;
 };
