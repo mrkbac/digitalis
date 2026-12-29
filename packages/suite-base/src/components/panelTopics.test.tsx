@@ -3,6 +3,7 @@
 
 import { act, renderHook } from "@testing-library/react";
 
+import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { PanelContextType } from "@digitalis/suite-base/components/types";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
@@ -84,6 +85,27 @@ describe("useSetSubscriptions", () => {
     act(() => {
       result.current("1", []);
     });
+  });
+
+  it("leaves out a peek", () => {
+    // Given
+    const Panel = inPanel("RawMessages!peek!one-off");
+    const { result } = renderHook(() => useSetSubscriptions(), {
+      wrapper: ({ children }) => (
+        <OneOffPanelContext.Provider value={{ pin: vi.fn(), close: vi.fn(), isPeek: true }}>
+          <Panel>{children}</Panel>
+        </OneOffPanelContext.Provider>
+      ),
+    });
+
+    // When
+    act(() => {
+      result.current("1", [{ topic: "/odom" }]);
+    });
+
+    // Then
+    expect(readTopics()).toEqual({});
+    expect(setSubscriptions).toHaveBeenLastCalledWith("1", [{ topic: "/odom" }]);
   });
 
   it("leaves out what is not in a panel", () => {

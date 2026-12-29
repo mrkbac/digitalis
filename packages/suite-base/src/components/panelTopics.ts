@@ -8,6 +8,7 @@ import {
   MessagePipelineContext,
   useMessagePipeline,
 } from "@digitalis/suite-base/components/MessagePipeline";
+import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelContext, { COPY_ID_SUFFIX } from "@digitalis/suite-base/components/PanelContext";
 
 type Reader = { panelId: string; topics: readonly string[] };
@@ -38,21 +39,23 @@ const selectSetSubscriptions = (ctx: MessagePipelineContext) => ctx.setSubscript
 
 /**
  * The message pipeline's `setSubscriptions`, which also notes the topics for the panel it is called
- * in, if any, so that the topic list can name the panels that read a topic.
+ * in, if any, so that the topic list can name the panels that read a topic. A peek isn't noted: it
+ * comes from the list itself.
  */
 export function useSetSubscriptions(): MessagePipelineContext["setSubscriptions"] {
   const setSubscriptions = useMessagePipeline(selectSetSubscriptions);
   const panelId = useContext(PanelContext)?.id.replace(COPY_ID_SUFFIX, "");
+  const isPeek = useContext(OneOffPanelContext)?.isPeek === true;
   const toListedName = useContext(ListedTopicName);
   return useCallback(
     (subscriberId, payloads) => {
       setSubscriptions(subscriberId, payloads);
-      if (panelId != undefined) {
+      if (panelId != undefined && !isPeek) {
         const topics = _.uniq(payloads.map(({ topic }) => toListedName(topic))).sort();
         setReader(subscriberId, topics.length > 0 ? { panelId, topics } : undefined);
       }
     },
-    [panelId, setSubscriptions, toListedName],
+    [isPeek, panelId, setSubscriptions, toListedName],
   );
 }
 
