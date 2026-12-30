@@ -106,6 +106,10 @@ export function CatalogMomentResults({
     if (searchText.length < MIN_LENGTH) {
       return;
     }
+    if (recordingIds?.length === 0) {
+      setResults({ request: settledRequest, found: { moments: [] } });
+      return;
+    }
     const controller = new AbortController();
     void (async () => {
       try {

@@ -78,6 +78,14 @@ describe("CatalogMomentResults", () => {
     expect(searchMoments).toHaveBeenCalledWith("a bus", expect.anything(), ["scene-0061"]);
   });
 
+  it("asks nothing when no recording matches the filters", async () => {
+    const searchMoments = vi.fn(async () => FOUND);
+    setup(searchMoments, "a bus size<1KB");
+
+    expect(await screen.findByText("No pictures found.")).toBeTruthy();
+    expect(searchMoments).not.toHaveBeenCalled();
+  });
+
   it("shows and asks nothing without free text", () => {
     const searchMoments = vi.fn(async () => FOUND);
     setup(searchMoments, "size<2GB");

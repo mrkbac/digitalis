@@ -106,6 +106,30 @@ export function useCatalogUrl(url: string): CatalogBackend {
   }, [error]);
 
   const searchUrl = catalog?.searchUrl;
+  // On its own, so that it stays the same function when the catalog is loaded again
+  const searchMoments = useMemo(
+    (): CatalogBackend["searchMoments"] =>
+      searchUrl
+        ? async (text, signal, recordingIds) => {
+            const requestUrl = new URL(searchUrl);
+            const init: RequestInit = { signal };
+            if (recordingIds) {
+              // Too many ids for a URL
+              init.method = "POST";
+              init.headers = { "Content-Type": "application/json" };
+              init.body = JSON.stringify({ q: text, recordings: recordingIds });
+            } else {
+              requestUrl.searchParams.set("q", text);
+            }
+            const response = await proxiedFetch(requestUrl.href, init);
+            if (!response.ok) {
+              throw new Error(t("catalogHttpError", { status: response.status }));
+            }
+            return parseMoments(await response.json(), response.url || requestUrl.href);
+          }
+        : undefined,
+    [searchUrl, t],
+  );
   return useMemo(
     (): CatalogBackend => ({
       id: url,
@@ -130,27 +154,9 @@ export function useCatalogUrl(url: string): CatalogBackend {
           );
         }
       },
-      searchMoments: searchUrl
-        ? async (text, signal, recordingIds) => {
-            const requestUrl = new URL(searchUrl);
-            const init: RequestInit = { signal };
-            if (recordingIds) {
-              // Too many ids for a URL
-              init.method = "POST";
-              init.headers = { "Content-Type": "application/json" };
-              init.body = JSON.stringify({ q: text, recordings: recordingIds });
-            } else {
-              requestUrl.searchParams.set("q", text);
-            }
-            const response = await proxiedFetch(requestUrl.href, init);
-            if (!response.ok) {
-              throw new Error(t("catalogHttpError", { status: response.status }));
-            }
-            return parseMoments(await response.json(), response.url || requestUrl.href);
-          }
-        : undefined,
+      searchMoments,
       loadPreview: async (recording, topic) => recording.previews?.[topic]?.() ?? [],
     }),
-    [catalog, searchUrl, error, url, launch, t],
+    [catalog, searchMoments, error, url, launch],
   );
 }
