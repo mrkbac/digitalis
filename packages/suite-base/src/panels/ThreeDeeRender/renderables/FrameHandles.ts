@@ -4,8 +4,6 @@ import * as THREE from "three";
 
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
-import { AXIS_LENGTH } from "../settings";
-import { DEFAULT_AXIS_SCALE } from "../settingsNodes/global";
 import { isThreeDeeShortcut } from "../shortcuts";
 import { AnyFrameId, CoordinateFrame } from "../transforms";
 import {
@@ -27,13 +25,12 @@ import { frameTransform } from "./measure/geometry";
 
 /** Sizes on screen, in CSS pixels */
 const RING_RADIUS = 76;
+/** The arrows meet in the middle, so they can be grabbed only from here on */
 const ARROW_START = 30;
 const ARROW_END = 128;
-const HEAD_LENGTH = 20;
-const HEAD_RADIUS = 8;
-const LINE_RADIUS = 1.75;
-/** How far the arrows reach beyond the frame's own axes, when those are larger on screen */
-const BEYOND_AXES = 28;
+const HEAD_LENGTH = 24;
+const HEAD_RADIUS = 9;
+const LINE_RADIUS = 2.25;
 /** The handles shrink in panels smaller than this */
 const FULL_SIZE_CANVAS = 340;
 
@@ -54,7 +51,7 @@ const ARROW_POINTS = 12;
 /** Drawn after the rest of the scene */
 const LATE_RENDER_ORDER = 9999999;
 const ACTIVE_COLOR = new THREE.Color(0xffd54a);
-const REST_OPACITY = 0.9;
+const REST_OPACITY = 1;
 const ASIDE_OPACITY = 0.2;
 
 const AXES: readonly AxisIndex[] = [0, 1, 2];
@@ -112,7 +109,6 @@ export class FrameHandles extends SceneExtension {
   /** Origin and rotation of the frame in the render frame, and the size of a pixel there */
   #group = new THREE.Group();
   #metersPerPixel = 0;
-  #arrowEnd = ARROW_END;
   #handles: HandleMeshes[];
   #geometries: THREE.BufferGeometry[];
 
@@ -188,6 +184,7 @@ export class FrameHandles extends SceneExtension {
     }
     this.#isActive = true;
     this.#frameAxes.isAdjusting = true;
+    this.renderer.cameraHandler.holdView?.();
     this.renderer.input.on("mousemove", this.#handleMouseMove);
     // Before the camera controls and the input see a press on a handle
     const ownerWindow = this.renderer.ownerWindow;
@@ -237,11 +234,12 @@ export class FrameHandles extends SceneExtension {
     this.#renderFrameId = renderFrameId;
     this.#fixedFrameId = fixedFrameId;
     this.#group.visible = this.#place(currentTime);
+    this.#frameAxes.setAdjustedFrame(this.#group.visible ? this.#frameId : undefined);
   }
 
   /** Puts the handles on the frame. Returns false when there is nothing to drag */
   #place(currentTime: bigint): boolean {
-    const { transformTree, input, cameraHandler, config } = this.renderer;
+    const { transformTree, input, cameraHandler } = this.renderer;
     const canvasSize = input.canvasSize;
     if (
       this.#frameId == undefined ||
@@ -273,10 +271,6 @@ export class FrameHandles extends SceneExtension {
     this.#metersPerPixel = shrink / pixels;
     this.#group.scale.setScalar(this.#metersPerPixel);
 
-    // Reach past the frame's own arrows, so these can be grabbed along their whole length
-    const axisLength = AXIS_LENGTH * (config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE);
-    this.#arrowEnd = Math.max(ARROW_END, axisLength / this.#metersPerPixel + BEYOND_AXES);
-
     const view = this.#viewDirection(tempVec);
     const active = this.#press?.handle ?? this.#hovered;
     for (const { handle, material, group, shaft, head } of this.#handles) {
@@ -286,9 +280,8 @@ export class FrameHandles extends SceneExtension {
       if (shaft && head) {
         group.visible =
           Math.abs(this.#axisDirection(tempVecB, handle.axis).dot(view)) < MAX_ARROW_FACING;
-        shaft.position.x = ARROW_START;
-        shaft.scale.x = this.#arrowEnd - HEAD_LENGTH - ARROW_START;
-        head.position.x = this.#arrowEnd;
+        shaft.scale.x = ARROW_END - HEAD_LENGTH;
+        head.position.x = ARROW_END;
       }
     }
     return true;
@@ -327,7 +320,7 @@ export class FrameHandles extends SceneExtension {
       if (kind === "move") {
         position
           .copy(UNIT_AXES[axis])
-          .multiplyScalar(ARROW_START + part * (this.#arrowEnd - ARROW_START));
+          .multiplyScalar(ARROW_START + part * (ARROW_END - ARROW_START));
       } else {
         const angle = part * 2 * Math.PI;
         position.set(0, 0, 0);

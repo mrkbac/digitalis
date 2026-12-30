@@ -68,6 +68,18 @@ export class Axis extends THREE.Object3D {
     this.add(this.#headMesh);
   }
 
+  public setOpacity(opacity: number): void {
+    for (const { material } of [this.#shaftMesh, this.#headMesh]) {
+      const isTransparent = opacity < 1;
+      if (material.transparent !== isTransparent) {
+        material.transparent = isTransparent;
+        material.depthWrite = !isTransparent;
+        material.needsUpdate = true;
+      }
+      material.opacity = opacity;
+    }
+  }
+
   public override dispose(): void {
     this.#shaftMesh.material.dispose();
     this.#shaftMesh.dispose();

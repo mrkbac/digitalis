@@ -133,6 +133,12 @@ class FrameAxisRenderable extends Renderable<FrameAxisUserData> {
   }
 }
 
+/** Size and opacity of the other frames' axes while one frame has handles */
+const ASIDE_SCALE = 0.6;
+const ASIDE_OPACITY = 0.4;
+/** From a frame to its label when it has handles, in CSS pixels */
+const ABOVE_HANDLES = 146;
+
 /** Line height on screen of labels without a size in meters */
 const LABEL_PX = 14;
 /** Width of a character relative to the line height, in the monospace label font */
@@ -221,6 +227,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   public isAdjusting = false;
   /** True while a handle is held: the drag must keep its undo step */
   public isDragging = false;
+  /** The frame with handles on it, see setAdjustedFrame() */
+  #adjustedFrameId: string | undefined;
   #lastHistoryTime = 0;
   #hudFrameId: string | undefined;
   /** Child -> parent of the static transforms this panel added for frames attached in settings */
@@ -413,7 +421,10 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     placedLabels.length = 0;
 
     // Update the lines and labels between coordinate frames
-    for (const renderable of this.renderables.values()) {
+    // The frame with handles first: its label wins over those it covers
+    const adjusted = this.renderables.get(this.#adjustedFrameId ?? "");
+    const renderables = new Set([...(adjusted ? [adjusted] : []), ...this.renderables.values()]);
+    for (const renderable of renderables) {
       // lines and labels are children of the renderable and won't render if the renderer isn't visible
       // so we can skip these updates
       if (!renderable.visible) {
@@ -467,7 +478,11 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
           label.setLineHeight(labelSize);
         }
       }
-      const labelOffsetZ = axisLength + labelSize * labelScale * 1.5;
+      let labelOffsetZ = axisLength + labelSize * labelScale * 1.5;
+      if (renderable === adjusted) {
+        const pixels = pixelsPerMeter(camera, worldPosition, canvasSize.height);
+        labelOffsetZ = pixels == undefined ? labelOffsetZ : ABOVE_HANDLES / pixels;
+      }
       // Add the label offset in "world" coordinates (in the render frame)
       worldPosition.z += labelOffsetZ;
       // Transform worldPosition back to the local coordinate frame of the
@@ -575,8 +590,27 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
   public setAxisScale(scale: number): void {
     for (const renderable of this.renderables.values()) {
-      renderable.userData.axis.scale.set(scale, scale, scale);
+      this.#styleAxis(renderable, scale);
     }
+  }
+
+  /** Handles take the place of this frame's own axes, and the other frames step back */
+  public setAdjustedFrame(frameId: string | undefined): void {
+    if (frameId === this.#adjustedFrameId) {
+      return;
+    }
+    this.#adjustedFrameId = frameId;
+    this.setAxisScale(this.renderer.config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE);
+    // The labels of this frame may be placed already
+    this.renderer.queueAnimationFrame();
+  }
+
+  #styleAxis({ userData: { axis, frameId } }: FrameAxisRenderable, scale: number): void {
+    const isAside = this.#adjustedFrameId != undefined;
+    axis.visible = frameId !== this.#adjustedFrameId;
+    const size = isAside ? scale * ASIDE_SCALE : scale;
+    axis.scale.set(size, size, size);
+    axis.setOpacity(isAside ? ASIDE_OPACITY : 1);
   }
 
   #setLineWidth(width: number): void {
@@ -759,7 +793,6 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     // Three arrow axis
     const axis = new Axis(frameId, this.renderer);
     const axisScale = config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE;
-    axis.scale.set(axisScale, axisScale, axisScale);
 
     // Create a scene graph object to hold the axis, a text label, and a line to
     // the parent frame
@@ -780,6 +813,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
     this.add(renderable);
     this.renderables.set(frameId, renderable);
+    this.#styleAxis(renderable, axisScale);
     this.#updateLabelColors(renderable);
 
     this.#updateFrameAxis(renderable);

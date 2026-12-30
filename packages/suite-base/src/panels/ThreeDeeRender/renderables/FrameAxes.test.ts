@@ -773,6 +773,19 @@ describe("FrameAxes", () => {
       expect(frameAxes.adjustment("sensor")?.offset?.xyz).toEqual([0, 0.5, 0]);
     });
 
+    it("setAdjustedFrame hides that frame's axes and makes the others smaller", () => {
+      const axis = (frameId: string) => frameAxes.renderables.get(frameId)!.userData.axis;
+      const { x: size } = axis("base").scale;
+      frameAxes.setAdjustedFrame("sensor");
+      expect(axis("sensor").visible).toBe(false);
+      expect(axis("base").visible).toBe(true);
+      expect(axis("base").scale.x).toBeLessThan(size);
+
+      frameAxes.setAdjustedFrame(undefined);
+      expect(axis("sensor").visible).toBe(true);
+      expect(axis("base").scale.x).toBe(size);
+    });
+
     it("adjustment gives nothing to move for a frame without a parent", () => {
       expect(frameAxes.adjustment("base")).toBeUndefined();
       expect(frameAxes.adjustment("sensor")?.parent).toBe("base");
