@@ -70,7 +70,9 @@ function webTransportUrl(hostname: string, metadata: ServerInfo["metadata"]): st
   }
   const hash = metadata?.["webtransport.sha256"];
   const fragment = hash != undefined ? `#sha256=${hash}` : "";
-  return URL.parse(`https://${hostname}:${port}/${fragment}`)?.href;
+  const url = URL.parse(`https://${hostname}:${port}/${fragment}`);
+  // A link can name any directHost: more than a host name could cut off the certificate hash
+  return url?.hostname === hostname ? url.href : undefined;
 }
 
 function parseServerInfo(data: unknown): ServerInfo | undefined {

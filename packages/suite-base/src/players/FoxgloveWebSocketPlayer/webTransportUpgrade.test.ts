@@ -138,6 +138,18 @@ describe("UpgradingSocket", () => {
     );
   });
 
+  it.each(["evil.example/#", "evil.example/", "user@evil.example", "evil.example:1", ""])(
+    "stays on WebSocket when the bridge's own address is %j",
+    (directHost) => {
+      opened.sockets = [];
+      const url = "ws://127.0.0.1:41000/";
+      const ws = new FakeSocket(url);
+      new UpgradingSocket(url, ws, directHost);
+      message(ws, OFFER);
+      expect(opened.sockets).toEqual([]);
+    },
+  );
+
   it("moves when the WebSocket's last message arrives before the confirmation", () => {
     const { ws, wt, received } = setupMoving();
     message(wt, data(1));

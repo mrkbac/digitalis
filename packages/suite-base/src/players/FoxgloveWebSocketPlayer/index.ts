@@ -342,7 +342,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
     this.#sourceId = sourceId;
     this.#urlState = {
       sourceId: this.#sourceId,
-      parameters: { url: this.#url },
+      // Kept in the page's address, so a reload can move to WebTransport again
+      parameters: directHost == undefined ? { url } : { url, directHost },
     };
     this.#open();
     this.#unsubscribeHistorySettings = liveHistorySettings.subscribe(({ windowSec, diskMiB }) => {
