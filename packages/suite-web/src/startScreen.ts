@@ -26,12 +26,12 @@ function logo(productName: string): string {
 }
 
 const card = (path: string, title: string, hint: string) =>
-  `<div class="card"><span>${icon(path)}</span><div><b>${title}</b><small>${hint}</small></div></div>`;
+  `<div class="card" data-click="${title}"><span>${icon(path)}</span><div><b>${title}</b><small>${hint}</small></div></div>`;
 
 /**
  * Picks what the app will show before anything is drawn, from what Workspace.tsx, Start.tsx and
  * ColorSchemeThemeProvider.tsx look at: a link or a reload that opens a recording gets the app bar
- * only, the embed page and the guide nothing.
+ * only, the embed page and the guide nothing. Remembers the last click for takeEarlyClick().
  */
 const SCRIPT = `
 (() => {
@@ -48,19 +48,26 @@ const SCRIPT = `
   screen.dataset.page = page;
   screen.dataset.colorMode =
     scheme === "dark" || (scheme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  screen.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-click]");
+    if (target == null) return;
+    screen.querySelector(".clicked")?.classList.remove("clicked");
+    target.classList.add("clicked");
+    screen.dataset.clicked = target.dataset.click;
+  });
 })();`;
 
 /** The markup of the start page for index.html, see startScreen.css. */
 export function startScreen(productName: string): string {
   const t = openDialog;
   const tabs = [t.tabAll, t.tabCatalog, t.tabRecent, t.tabRecordings, t.tabLive];
-  return `<div id="${START_SCREEN_ID}" inert>
-        <header>${logo(productName)}<div class="command">${icon(Search)}${appBar.searchCommands}</div></header>
+  return `<div id="${START_SCREEN_ID}" aria-hidden="true">
+        <header>${logo(productName)}<div class="command" data-click="${appBar.searchCommands}">${icon(Search)}${appBar.searchCommands}</div></header>
         <div class="progress"></div>
         <main><div class="page">
           <h1>${t.startTitle}</h1>
-          <div class="address"><div class="box"><span>${t.openUrlPlaceholder}</span></div><div class="button open">${t.open}</div><div class="button with-folder">${t.openLocalFiles}</div><div class="button with-folder">${t.compareRecordings}</div><svg class="more" viewBox="0 0 24 24"><path d="${Ellipsis}"/></svg></div>
-          <div class="tabs">${tabs.map((tab) => `<span>${tab}</span>`).join("")}</div>
+          <div class="address"><div class="box"><i class="spinner"></i>${t.startLoading}</div><div class="button open">${t.open}</div><div class="button with-folder" data-click="${t.openLocalFiles}">${t.openLocalFiles}</div><div class="button with-folder" data-click="${t.compareRecordings}">${t.compareRecordings}</div><svg class="more" viewBox="0 0 24 24"><path d="${Ellipsis}"/></svg></div>
+          <div class="tabs">${tabs.map((tab) => `<span data-click="${tab}">${tab}</span>`).join("")}</div>
           <div class="cards">${[
             card(FolderOpen, t.openLocalFiles, t.openLocalFilesHint),
             card(Columns2, t.compareRecordings, t.compareRecordingsHint),

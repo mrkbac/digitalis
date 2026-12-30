@@ -19,6 +19,8 @@
   font-size: var(--font-base);
   line-height: 16px;
   white-space: nowrap;
+  user-select: none;
+  cursor: progress;
 
   &[data-page="none"],
   &[data-page="bar"] main {
@@ -71,7 +73,39 @@
     }
   }
 
-  /* Says that the page can't be used yet. Late, so that a fast start doesn't show it. */
+  /* Pale until the app takes over, except for what was clicked and waits for it */
+  & .command,
+  & .address > :not(.box),
+  & .tabs,
+  & .card {
+    opacity: 0.45;
+  }
+
+  & .tabs:has(.clicked),
+  & .clicked.clicked {
+    opacity: 1;
+  }
+
+  & .clicked {
+    outline: 2px solid var(--primary);
+    animation: start-screen-wait 1s infinite alternate ease-in-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  & .spinner {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-right: 8px;
+    border: 2px solid var(--divider);
+    border-top-color: var(--accent-fill);
+    border-radius: 50%;
+    animation: start-screen-turn 800ms infinite linear;
+  }
+
   & .progress {
     position: absolute;
     top: 42px;
@@ -79,8 +113,6 @@
     width: 100%;
     height: 2px;
     overflow: hidden;
-    opacity: 0;
-    animation: start-screen-fade 200ms 600ms forwards;
 
     &::before {
       content: "";
@@ -144,11 +176,7 @@
     padding: 0 19px;
     border: 1px solid var(--input-border);
     border-radius: var(--radius-control);
-
-    & span {
-      overflow: hidden;
-      opacity: 0.6;
-    }
+    color: var(--text-secondary);
   }
 
   & .button {
@@ -317,9 +345,15 @@
   }
 }
 
-@keyframes start-screen-fade {
+@keyframes start-screen-wait {
   to {
-    opacity: 1;
+    opacity: 0.6;
+  }
+}
+
+@keyframes start-screen-turn {
+  to {
+    transform: rotate(1turn);
   }
 }
 

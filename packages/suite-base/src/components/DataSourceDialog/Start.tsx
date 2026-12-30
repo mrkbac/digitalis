@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import cx from "clsx";
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
@@ -63,6 +63,8 @@ import {
 } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { RECENTS_PREVIEW_COUNT, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
+import { offer, REOPEN_LAST_FILE_KEY } from "@digitalis/suite-base/util/reopenFiles";
+import { takeEarlyClick } from "@digitalis/suite-base/util/startScreen";
 import { iconSize } from "@digitalis/theme";
 import { CloseIcon, PinIcon, SparklesIcon } from "@digitalis/theme/src/icons";
 
@@ -114,6 +116,26 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   const narrow = useNarrowWindow();
 
   const [query, setQuery] = useState("");
+
+  const resumeEarlyClick = useEffectEvent(() => {
+    const button = takeEarlyClick();
+    // Browsers open the file picker only within a few seconds after a click: ask for a new one
+    if (button?.textContent === t("openLocalFiles") && !navigator.userActivation.isActive) {
+      offer(
+        t("startReady"),
+        t("chooseFile"),
+        () => {
+          dialogActions.dataSource.open("file");
+        },
+        REOPEN_LAST_FILE_KEY,
+      );
+    } else {
+      button?.click();
+    }
+  });
+  useEffect(() => {
+    resumeEarlyClick();
+  }, []);
 
   // The recent being opened. Over a slow network (a VPN still connecting) that can take a while:
   // a spinner, then a hint. Another tap starts it over; the selection it replaces is dropped.

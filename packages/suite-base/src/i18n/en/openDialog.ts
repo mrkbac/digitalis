@@ -51,6 +51,8 @@ export const openDialog = {
   searchCatalog: "Search recordings",
   enterOpensCatalog: "Enter opens the catalog",
   startTitle: "Open a recording or connect",
+  startLoading: "Loading…",
+  startReady: "Ready to open files",
   openLocalFilesHint: "MCAP, bags, CSV",
   compareRecordingsHint: "Two runs side by side",
   exploreSampleDataHint: "Real drives, no setup",
