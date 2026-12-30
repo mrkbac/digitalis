@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import Log from "@digitalis/log";
 import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
-import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { CatalogError, ServedCatalog, parseCatalog, parseMoments } from "./catalogUrl";
 import { CatalogBackend, CatalogRecording } from "./types";
+
+const log = Log.getLogger(__filename);
 
 /** A name for the catalog until it loads; a URL that doesn't parse fails in the fetch instead. */
 function hostOf(url: string): string {
@@ -17,6 +21,45 @@ function hostOf(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** How long to wait before reloading a catalog that its server is still indexing. */
+const MIN_RELOAD_MS = 5000;
+
+/** Resolves after `ms`; rejects when `signal` aborts. */
+async function wait(ms: number, signal: AbortSignal): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(toError(signal.reason));
+    });
+  });
+}
+
+const clipsOf = ({ previews }: CatalogRecording) => _.mapValues(previews, (read) => read());
+
+/** Whether recordings of two loads are the same. Remembers topics, which many of them share. */
+function createComparison(): (a: CatalogRecording, b: CatalogRecording) => boolean {
+  const comparedTopics = new Map<
+    CatalogRecording["topics"],
+    { before: CatalogRecording["topics"]; isSame: boolean }
+  >();
+  const hasSameTopics = ({ topics: before }: CatalogRecording, { topics }: CatalogRecording) => {
+    let compared = comparedTopics.get(topics);
+    if (compared?.before !== before || !compared) {
+      compared = { before, isSame: _.isEqual(before, topics) };
+      comparedTopics.set(topics, compared);
+    }
+    return compared.isSame;
+  };
+  const rest = (recording: CatalogRecording) => ({
+    ...recording,
+    topics: undefined,
+    previews: clipsOf(recording),
+    loadDetails: undefined,
+  });
+  return (a, b) => hasSameTopics(a, b) && _.isEqual(rest(a), rest(b));
 }
 
 /** The recordings a catalog URL lists, opened from their URLs with their layouts. */
@@ -29,50 +72,56 @@ export function useCatalogUrl(url: string): CatalogBackend {
 
   useEffect(() => {
     const controller = new AbortController();
-    const objectUrls: string[] = [];
+    const { signal } = controller;
     setCatalog(undefined);
     setError(undefined);
+
+    // Unchanged recordings stay the same objects, so a reload doesn't restart their clips
+    let shown = new Map<string, CatalogRecording>();
+    const show = (parsed: ServedCatalog) => {
+      const isSame = createComparison();
+      const recordings = parsed.recordings.map((next) => {
+        const previous = shown.get(next.id);
+        return previous && isSame(previous, next) ? previous : next;
+      });
+      shown = new Map(recordings.map((recording) => [recording.id, recording]));
+      setCatalog({ ...parsed, recordings });
+    };
+
+    const load = async (): Promise<ServedCatalog> => {
+      const response = await proxiedFetch(url, { signal });
+      signal.throwIfAborted();
+      if (!response.ok) {
+        throw new CatalogError(`HTTP ${response.status}`, "catalogHttpError", {
+          status: response.status,
+        });
+      }
+      const json: unknown = await response.json();
+      signal.throwIfAborted();
+      const parsed = parseCatalog(json, response.url || url);
+      show(parsed);
+      return parsed;
+    };
+
     void (async () => {
       try {
-        const response = await proxiedFetch(url, { signal: controller.signal });
-        controller.signal.throwIfAborted();
-        if (!response.ok) {
-          setError(t("catalogHttpError", { status: response.status }));
-          return;
-        }
-        const json: unknown = await response.json();
-        controller.signal.throwIfAborted();
-        const parsed = parseCatalog(json, response.url || url);
-        setCatalog(parsed);
-        // Browsers block http:// images on an https page, so load those through the proxy
-        const recordings = await Promise.all(
-          parsed.recordings.map(async (recording) => {
-            const { thumbnail } = recording;
-            if (thumbnail == undefined || !needsHttpProxy(thumbnail)) {
-              return recording;
-            }
-            const image = await proxiedFetch(thumbnail, { signal: controller.signal }).catch(
-              () => undefined,
-            );
-            // A thumbnail that fails to load is left as it is; it doesn't fail the catalog
-            const blob = image?.ok === true ? await image.blob().catch(() => undefined) : undefined;
-            if (blob == undefined) {
-              return recording;
-            }
-            // Cleanup may already have run; a URL made after it would never be revoked
-            controller.signal.throwIfAborted();
-            // eslint-disable-next-line @digitalis/no-object-url -- revoked by this effect's cleanup
-            const objectUrl = URL.createObjectURL(blob);
-            objectUrls.push(objectUrl);
-            return { ...recording, thumbnail: objectUrl };
-          }),
-        );
-        controller.signal.throwIfAborted();
-        if (objectUrls.length > 0) {
-          setCatalog({ ...parsed, recordings });
+        let startedMs = performance.now();
+        let current = await load();
+        while (current.progress) {
+          // A large catalog takes a while to load, so it reloads less often
+          const loadMs = performance.now() - startedMs;
+          await wait(Math.max(MIN_RELOAD_MS, 10 * loadMs), signal);
+          startedMs = performance.now();
+          try {
+            current = await load();
+          } catch (err) {
+            // The recordings stay on screen while the server is away
+            log.debug("Could not reload the catalog", err);
+          }
+          signal.throwIfAborted();
         }
       } catch (err) {
-        if (controller.signal.aborted) {
+        if (signal.aborted) {
           return;
         }
         // Schema errors have their own messages; anything else (network, JSON) is passed on.
@@ -85,9 +134,6 @@ export function useCatalogUrl(url: string): CatalogBackend {
     })();
     return () => {
       controller.abort();
-      objectUrls.forEach((objectUrl) => {
-        URL.revokeObjectURL(objectUrl);
-      });
     };
   }, [url, t, revision]);
 
@@ -135,7 +181,8 @@ export function useCatalogUrl(url: string): CatalogBackend {
       id: url,
       name: catalog?.name ?? hostOf(url),
       recordings: catalog?.recordings ?? [],
-      progress: catalog == undefined && error == undefined ? { done: 0, total: 1 } : undefined,
+      progress:
+        catalog == undefined && error == undefined ? { done: 0, total: 1 } : catalog?.progress,
       error,
       rescan: async () => {
         setRevision((previous) => previous + 1);

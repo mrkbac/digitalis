@@ -36,6 +36,7 @@ import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
 import { ExpandMoreIcon, FolderOpenIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
+import { CardRows } from "./CardRows";
 import classes from "./Catalog.module.css";
 import { CatalogEvents, formatCatalogTime } from "./CatalogEvents";
 import { CatalogMomentResults, hasPictureText } from "./CatalogMomentResults";
@@ -67,6 +68,7 @@ import {
 } from "./search";
 import { Bounds, boundsIntersect, pickTrack, trackBounds } from "./track";
 import { CatalogBackend, CatalogRecording } from "./types";
+import { useRecordingDetails } from "./useRecordingDetails";
 
 // MapLibre is large; load it only when the map is shown.
 const CatalogMap = lazy(async () => await import("./CatalogMap"));
@@ -195,7 +197,7 @@ export default function Catalog({
   const isLive = (r: CatalogRecording) => r.machine != undefined && r.name === r.machine;
   const titleOf = (r: CatalogRecording) => (isLive(r) ? machines.get(r.name) : undefined) ?? r.name;
 
-  const selected = recordings.find((r) => r.id === selectedId);
+  const selected = useRecordingDetails(recordings.find((r) => r.id === selectedId));
   const loadSelectedPreview = useMemo(
     () =>
       selected?.source.type === "local-file" || selected?.previews != undefined
@@ -648,48 +650,50 @@ export default function Catalog({
             <CatalogMap
               recordings={shown}
               gpsTopic={gpsTopic}
-              selectedId={selectedId}
+              selected={selected}
               onSelect={setSelectedId}
               onSearchArea={setArea}
             />
           </Suspense>
         ) : view === "grid" ? (
-          <div className={classes.grid}>
+          <div ref={scrollRef} className={classes.grid}>
             {shown.length === 0 && progress == undefined && error == undefined && (
               <Typography className={classes.message} color="textSecondary">
                 {recordings.length === 0 ? t("noRecordings") : noMatchesText}
               </Typography>
             )}
-            {shown.map((r) => (
-              <ButtonBase
-                key={r.id}
-                className={cx(classes.card, r.id === selectedId && classes.selectedCard)}
-                onClick={() => {
-                  setSelectedId(r.id);
-                }}
-                onDoubleClick={() => void open(r)}
-              >
-                <AnimatedThumbnail recording={r} className={classes.cardThumbnail} scrub />
-                <Stack direction="row" alignItems="center" gap={1} style={{ minWidth: 0 }}>
-                  <Typography variant="body2" noWrap title={r.name}>
-                    {titleOf(r)}
+            <CardRows recordings={shown} gridRef={scrollRef}>
+              {(r) => (
+                <ButtonBase
+                  key={r.id}
+                  className={cx(classes.card, r.id === selectedId && classes.selectedCard)}
+                  onClick={() => {
+                    setSelectedId(r.id);
+                  }}
+                  onDoubleClick={() => void open(r)}
+                >
+                  <AnimatedThumbnail recording={r} className={classes.cardThumbnail} scrub />
+                  <Stack direction="row" alignItems="center" gap={1} style={{ minWidth: 0 }}>
+                    <Typography variant="body2" noWrap title={r.name}>
+                      {titleOf(r)}
+                    </Typography>
+                    {r.error != undefined && (
+                      <Tooltip title={r.error}>
+                        <Chip size="small" clickable={false} color="error" label={t("error")} />
+                      </Tooltip>
+                    )}
+                    {r.noSummary === true && (
+                      <Tooltip title={t("noSummaryDescription")}>
+                        <Chip size="small" clickable={false} label={t("noSummary")} />
+                      </Tooltip>
+                    )}
+                  </Stack>
+                  <Typography variant="caption" noWrap color="textSecondary">
+                    {recordingCaption(r, timeZone)}
                   </Typography>
-                  {r.error != undefined && (
-                    <Tooltip title={r.error}>
-                      <Chip size="small" clickable={false} color="error" label={t("error")} />
-                    </Tooltip>
-                  )}
-                  {r.noSummary === true && (
-                    <Tooltip title={t("noSummaryDescription")}>
-                      <Chip size="small" clickable={false} label={t("noSummary")} />
-                    </Tooltip>
-                  )}
-                </Stack>
-                <Typography variant="caption" noWrap color="textSecondary">
-                  {recordingCaption(r, timeZone)}
-                </Typography>
-              </ButtonBase>
-            ))}
+                </ButtonBase>
+              )}
+            </CardRows>
           </div>
         ) : (
           <Stack className={classes.list}>

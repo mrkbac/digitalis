@@ -35,7 +35,8 @@ const STYLE_URLS = {
 type Props = {
   recordings: readonly CatalogRecording[];
   gpsTopic: string | undefined;
-  selectedId: string | undefined;
+  /** Drawn with the track of its details, which has more points. */
+  selected: CatalogRecording | undefined;
   onSelect: (id: string) => void;
   onSearchArea: (bounds: Bounds) => void;
 };
@@ -45,7 +46,7 @@ type Properties = { id: string; name: string };
 export default function CatalogMap({
   recordings,
   gpsTopic,
-  selectedId,
+  selected,
   onSelect,
   onSearchArea,
 }: Props): React.JSX.Element {
@@ -107,6 +108,10 @@ export default function CatalogMap({
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
       });
+      instance.addSource("selected", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
       instance.addSource("starts", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -125,9 +130,8 @@ export default function CatalogMap({
       instance.addLayer({
         id: "track-selected",
         type: "line",
-        source: "tracks",
+        source: "selected",
         layout: lineLayout,
-        filter: ["==", ["get", "id"], ""],
         paint: { "line-color": info.main, "line-width": 5 },
       });
       // Thin lines are hard to hit; this invisible wide copy takes the clicks.
@@ -242,12 +246,18 @@ export default function CatalogMap({
   }, [map, data]);
 
   useEffect(() => {
+    void map?.getSource<GeoJSONSource>("selected")?.setData({
+      type: "LineString",
+      coordinates: pickTrack(selected?.tracks, gpsTopic)?.points ?? [],
+    });
+  }, [map, selected, gpsTopic]);
+
+  useEffect(() => {
     if (!map) {
       return;
     }
-    map.setFilter("track-selected", ["==", ["get", "id"], selectedId ?? ""]);
     // A recording picked in the list may be off screen; bring it into view.
-    const points = pickTrack(recordings.find((r) => r.id === selectedId)?.tracks, gpsTopic)?.points;
+    const points = pickTrack(selected?.tracks, gpsTopic)?.points;
     if (points && points.length > 0) {
       const bounds = points.reduce((b, p) => b.extend(p), new LngLatBounds());
       const view = map.getBounds();
@@ -257,7 +267,7 @@ export default function CatalogMap({
     }
     // Only when the selection changes, not when the recordings or topic change under it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, selectedId]);
+  }, [map, selected?.id]);
 
   return (
     <div className={classes.root}>
