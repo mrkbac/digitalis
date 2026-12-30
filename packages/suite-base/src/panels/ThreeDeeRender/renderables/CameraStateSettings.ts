@@ -57,6 +57,7 @@ const tempMat4 = mat4.create();
 const tempMat4B = mat4.create();
 const tempMatrix = new THREE.Matrix4();
 const tempScale = new THREE.Vector3();
+const tempQuaternion = new THREE.Quaternion();
 const FOLLOW_TF_PATH = ["general", "followTf"];
 const FIXED_FRAME_PATH = ["general", "fixedFrame"];
 /** How long the camera must rest before its state is written to the config and settings tree */
@@ -803,11 +804,12 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     // only active for follow pose mode because it introduces strange behavior into the other modes
     // due to the fact that they are manipulating the camera after update with the `cameraGroup`
     if (this.renderer.config.followMode === "follow-pose") {
+      // The controls point the camera as if its group were not turned, as it is for a held view
+      const { quaternion } = this.#cameraGroup;
+      tempQuaternion.copy(quaternion);
+      quaternion.identity();
       this.#controls.update();
-      if (this.#heldOffsets) {
-        // The controls read the new angles, but point the camera wrong in a turned group
-        this.#updateCameras(cameraState);
-      }
+      quaternion.copy(tempQuaternion);
     }
     this.#isUpdatingCameraState = false;
   }

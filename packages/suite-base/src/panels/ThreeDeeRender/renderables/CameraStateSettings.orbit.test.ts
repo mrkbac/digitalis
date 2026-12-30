@@ -75,6 +75,7 @@ it("reads back camera angles that are set while the view is held", () => {
   setupVitestCanvasMock();
   const parent = document.createElement("div");
   const canvas = document.createElement("canvas");
+  Object.defineProperties(canvas, { clientWidth: { value: 400 }, clientHeight: { value: 400 } });
   parent.appendChild(canvas);
   const renderer = new Renderer({ ...defaultRendererProps, canvas });
   const identity = { x: 0, y: 0, z: 0, w: 1 };
@@ -95,6 +96,8 @@ it("reads back camera angles that are set while the view is held", () => {
   // Then
   expect(handler.getCameraState().phi).toBeCloseTo(35);
   expect(handler.getCameraState().thetaOffset).toBeCloseTo(10);
+  // A scroll by nothing makes the controls point the camera again
+  canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: 0, shiftKey: true }));
   const { quaternion } = handler.getActiveCamera().clone();
   handler.dispose();
   // And the camera points as it does without the offset
