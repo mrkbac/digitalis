@@ -35,6 +35,26 @@ async function textPositions(page: Page): Promise<Record<string, number[]>> {
   }, TEXTS);
 }
 
+/** Keeps the app from loading until the returned function is called. */
+async function holdApp(page: Page): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/startup-app/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+/** Without showOpenFilePicker the app uses a file input, whose picker Playwright can see. */
+async function useFileInput(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "showOpenFilePicker");
+  });
+}
+
 for (const viewport of [
   { width: 1350, height: 940 },
   { width: 800, height: 1100 },
@@ -44,14 +64,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route(/startup-app/, async (route) => {
-      await held;
-      await route.continue();
-    });
+    const release = await holdApp(page);
     await page.goto("/", { waitUntil: "commit" });
     const startScreen = page.locator("#start-screen");
     await expect(startScreen).toBeVisible();
@@ -66,9 +79,59 @@ for (const viewport of [
   });
 }
 
+test("runs the last click made before the app has loaded @smoke", async ({ page }) => {
+  const release = await holdApp(page);
+  await page.goto("/", { waitUntil: "commit" });
+  const startScreen = page.locator("#start-screen");
+  await expect(startScreen.getByText("Loading…")).toBeVisible();
+  await startScreen.getByText("Explore sample data").click();
+  await startScreen.getByText("Live", { exact: true }).click();
+  await expect(startScreen.locator(".clicked")).toHaveText("Live");
+
+  release();
+  await expect(page.getByRole("button", { name: "Live", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("opens the file picker for a click made before the app has loaded @smoke", async ({
+  page,
+}) => {
+  await useFileInput(page);
+  const release = await holdApp(page);
+  await page.goto("/", { waitUntil: "commit" });
+  await page.locator("#start-screen .card", { hasText: "Open local file(s)..." }).click();
+
+  const picker = page.waitForEvent("filechooser");
+  release();
+  await picker;
+});
+
+test("asks for a new click when the browser no longer allows the file picker @smoke", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userActivation", { value: { isActive: false } });
+  });
+  await useFileInput(page);
+  const release = await holdApp(page);
+  await page.goto("/", { waitUntil: "commit" });
+  await page.locator("#start-screen .card", { hasText: "Open local file(s)..." }).click();
+  release();
+
+  const picker = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose file" }).click();
+  await picker;
+});
+
 test("leaves out the start page when a link opens a recording @smoke", async ({ page }) => {
   await page.route(/startup-app/, async () => {});
   await page.goto("/?ds=remote-file&ds.url=https://example.com/a.mcap", { waitUntil: "commit" });
   await expect(page.locator("#start-screen header")).toBeVisible();
   await expect(page.locator("#start-screen main")).toBeHidden();
+
+  // No start page will come to run it
+  await page.locator("#start-screen .command").click();
+  await expect(page.locator("#start-screen .clicked")).toHaveCount(0);
 });
