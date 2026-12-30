@@ -130,4 +130,8 @@ test("leaves out the start page when a link opens a recording @smoke", async ({ 
   await page.goto("/?ds=remote-file&ds.url=https://example.com/a.mcap", { waitUntil: "commit" });
   await expect(page.locator("#start-screen header")).toBeVisible();
   await expect(page.locator("#start-screen main")).toBeHidden();
+
+  // No start page will come to run it
+  await page.locator("#start-screen .command").click();
+  await expect(page.locator("#start-screen .clicked")).toHaveCount(0);
 });

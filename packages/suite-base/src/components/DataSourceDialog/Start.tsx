@@ -119,8 +119,10 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
 
   const resumeEarlyClick = useEffectEvent(() => {
     const button = takeEarlyClick();
-    // Browsers open the file picker only within a few seconds after a click: ask for a new one
-    if (button?.textContent === t("openLocalFiles") && !navigator.userActivation.isActive) {
+    // Browsers open the file picker only within a few seconds after a click (older ones can't tell)
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    const canPickFiles = navigator.userActivation?.isActive ?? true;
+    if (button?.textContent === t("openLocalFiles") && !canPickFiles) {
       offer(
         t("startReady"),
         t("chooseFile"),

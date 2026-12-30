@@ -50,7 +50,7 @@ const SCRIPT = `
     scheme === "dark" || (scheme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
   screen.addEventListener("click", (event) => {
     const target = event.target.closest("[data-click]");
-    if (target == null) return;
+    if (target == null || page === "bar") return;
     screen.querySelector(".clicked")?.classList.remove("clicked");
     target.classList.add("clicked");
     screen.dataset.clicked = target.dataset.click;

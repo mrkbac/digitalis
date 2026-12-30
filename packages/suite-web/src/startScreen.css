@@ -67,6 +67,7 @@
     box-shadow: var(--elevation-sheet);
     color: var(--text-secondary);
     line-height: normal;
+    -webkit-app-region: no-drag;
 
     & svg {
       font-size: var(--icon-small);
