@@ -7,7 +7,7 @@ import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { CatalogError, ServedCatalog, parseCatalog } from "./catalogUrl";
+import { CatalogError, ServedCatalog, parseCatalog, parseMoments } from "./catalogUrl";
 import { CatalogBackend, CatalogRecording } from "./types";
 
 /** A name for the catalog until it loads; a URL that doesn't parse fails in the fetch instead. */
@@ -105,6 +105,7 @@ export function useCatalogUrl(url: string): CatalogBackend {
     };
   }, [error]);
 
+  const searchUrl = catalog?.searchUrl;
   return useMemo(
     (): CatalogBackend => ({
       id: url,
@@ -118,11 +119,30 @@ export function useCatalogUrl(url: string): CatalogBackend {
       open: async ({ source, layoutUrl, name }: CatalogRecording, options) => {
         if (source.type !== "local-file") {
           // The name titles the window and recents instead of the URL
-          launch({ ds: source.type, dsParams: { url: source.url, name }, layoutUrl }, options);
+          launch(
+            {
+              ds: source.type,
+              dsParams: { url: source.url, name },
+              layoutUrl,
+              time: options?.time,
+            },
+            options,
+          );
         }
       },
+      searchMoments: searchUrl
+        ? async (text, signal) => {
+            const requestUrl = new URL(searchUrl);
+            requestUrl.searchParams.set("q", text);
+            const response = await proxiedFetch(requestUrl.href, { signal });
+            if (!response.ok) {
+              throw new Error(t("catalogHttpError", { status: response.status }));
+            }
+            return parseMoments(await response.json(), response.url || requestUrl.href);
+          }
+        : undefined,
       loadPreview: async (recording, topic) => recording.previews?.[topic]?.() ?? [],
     }),
-    [catalog, error, url, launch],
+    [catalog, searchUrl, error, url, launch, t],
   );
 }

@@ -3,7 +3,14 @@
 import { compare, fromRFC3339String } from "@foxglove/rostime";
 
 import type { PreviewFrame } from "./preview";
-import { CatalogEvent, CatalogRecording, CatalogTopic, CatalogTrack } from "./types";
+import {
+  CatalogEvent,
+  CatalogMoment,
+  CatalogMoments,
+  CatalogRecording,
+  CatalogTopic,
+  CatalogTrack,
+} from "./types";
 
 /**
  * A served catalog (schema v1): JSON that lists recordings to open from URLs. Relative URLs are
@@ -36,11 +43,16 @@ import { CatalogEvent, CatalogRecording, CatalogTopic, CatalogTrack } from "./ty
  *       "url": "previews/droid/rear/{index}.jpg"            // {index} counts frames from 0
  *     }],
  *     "description": "DROID, Alexander Khazatsky et al. · CC BY 4.0"
- *   }]
+ *   }],
+ *   "search": { "url": "search" }                         // finds moments, see `parseMoments`
  * }
  * ```
  */
-export type ServedCatalog = { name?: string; recordings: CatalogRecording[] };
+export type ServedCatalog = {
+  name?: string;
+  recordings: CatalogRecording[];
+  searchUrl?: string;
+};
 
 const SOURCE_TYPES = new Set(["remote-file", "foxglove-websocket"]);
 
@@ -258,5 +270,54 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
       events: parseEvents(entry.events),
     };
   });
-  return { name: optionalString(json.name), recordings };
+  return {
+    name: optionalString(json.name),
+    recordings,
+    searchUrl: isRecord(json.search) ? resolve(json.search.url) : undefined,
+  };
+}
+
+/**
+ * Parse the answer of a catalog's search to `?q=<text>`, fetched from `searchUrl`. Relative image
+ * URLs are resolved against that.
+ *
+ * ```jsonc
+ * {
+ *   "hits": [{                                            // the best first
+ *     "recording": "droid",                               // its id in the catalog
+ *     "topic": "/camera/front",
+ *     "time": "2026-10-01T10:00:02Z",
+ *     "image": "frames/droid?topic=%2Fcamera%2Ffront&time=1790848802000000000"
+ *   }],
+ *   "searched": 8, "total": 10                            // recordings, while some aren't indexed
+ * }
+ * ```
+ */
+export function parseMoments(json: unknown, searchUrl: string): CatalogMoments {
+  if (!isRecord(json) || !Array.isArray(json.hits)) {
+    throw new Error("Expected a list of hits");
+  }
+  const moments = json.hits.flatMap((hit: unknown): CatalogMoment[] => {
+    if (!isRecord(hit)) {
+      return [];
+    }
+    const recordingId = optionalString(hit.recording);
+    const image = optionalString(hit.image);
+    const time = typeof hit.time === "string" ? fromRFC3339String(hit.time) : undefined;
+    return recordingId != undefined && image != undefined && URL.canParse(image, searchUrl) && time
+      ? [
+          {
+            recordingId,
+            topic: optionalString(hit.topic) ?? "",
+            time,
+            image: new URL(image, searchUrl).href,
+          },
+        ]
+      : [];
+  });
+  return {
+    moments,
+    searched: optionalNumber(json.searched),
+    total: optionalNumber(json.total),
+  };
 }

@@ -45,6 +45,7 @@ export const catalog = {
   gpsTopicAuto: "GPS: first topic",
   hz: "{{hz}} Hz",
   inMapArea: "In map area",
+  inPictures: "In the camera pictures",
   indexing: "Indexing {{done}} / {{total}}",
   folderAccessDenied:
     "This browser didn't allow reading the picked folder. Choose it with the upload picker, or drop the folder here.",
@@ -58,7 +59,9 @@ export const catalog = {
   openedAgo: "Opened {{ago}}",
   noTopicMatches: "No topics match this search.",
   noTopics: "Topics are unknown because this file has no summary.",
+  noNameMatches: "No recording names match this search.",
   noMatches: "No recordings match this search.",
+  noPictures: "No pictures found.",
   noRecordings: "No MCAP files in this folder.",
   noSummary: "No summary",
   noSummaryDescription:
@@ -81,6 +84,9 @@ export const catalog = {
   reopenFolder: "Reopen {{name}}",
   rescan: "Rescan",
   rescanDescription: "Look for new files and retry files that failed",
+  searchedPictures: "{{searched}} of {{total}} recordings searched so far",
+  searchingPictures: "Searching…",
+  searchPicturesError: "Could not search the pictures: {{reason}}",
   searchThisArea: "Search this area",
   searchTopics: "Search {{count}} topics…",
   shownCount: "{{shown}} of {{total}} shown",

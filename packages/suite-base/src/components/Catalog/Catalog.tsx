@@ -38,6 +38,7 @@ import { ExpandMoreIcon, FolderOpenIcon, SyncIcon } from "@digitalis/theme/src/i
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
 import classes from "./Catalog.module.css";
 import { CatalogEvents, formatCatalogTime } from "./CatalogEvents";
+import { CatalogMomentResults } from "./CatalogMomentResults";
 import { QuickFilters } from "./QuickFilters";
 import { RecordingDetails } from "./RecordingDetails";
 import {
@@ -359,6 +360,8 @@ export default function Catalog({
     query.trim() === "" && !area
       ? t("recordingCount", { count: recordings.length })
       : t("shownCount", { shown: shown.length, total: recordings.length });
+  // Beside found pictures, "nothing matches" would be wrong
+  const noMatchesText = folder.searchMoments ? t("noNameMatches") : t("noMatches");
   const canRescan = progress == undefined && folder.rescan != undefined;
   const closeOptions = () => {
     setOptionsAnchor(undefined);
@@ -611,6 +614,15 @@ export default function Catalog({
         </>
       )}
       {errorAlert}
+      {folder.searchMoments && section === "recordings" && !detailsOnly && (
+        <CatalogMomentResults
+          recordings={recordings}
+          query={query}
+          searchMoments={folder.searchMoments}
+          titleOf={titleOf}
+          onOpen={(recording, time) => void open(recording, { time })}
+        />
+      )}
       <Stack direction="row" className={cx(classes.body, detailsOnly && classes.detailsOnly)}>
         {section === "events" ? (
           <CatalogEvents
@@ -650,7 +662,7 @@ export default function Catalog({
           <div className={classes.grid}>
             {shown.length === 0 && progress == undefined && error == undefined && (
               <Typography className={classes.message} color="textSecondary">
-                {recordings.length === 0 ? t("noRecordings") : t("noMatches")}
+                {recordings.length === 0 ? t("noRecordings") : noMatchesText}
               </Typography>
             )}
             {shown.map((r) => (
@@ -728,7 +740,7 @@ export default function Catalog({
                     ? t("noRecordingTimes")
                     : recordings.length === 0
                       ? t("noRecordings")
-                      : t("noMatches")}
+                      : noMatchesText}
                 </Typography>
               )}
               <div

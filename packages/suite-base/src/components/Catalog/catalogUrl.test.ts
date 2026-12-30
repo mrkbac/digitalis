@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { parseCatalog } from "./catalogUrl";
+import { parseCatalog, parseMoments } from "./catalogUrl";
 
 const CATALOG_URL = "https://example.com/samples/catalog.json";
 
@@ -194,5 +194,61 @@ describe("parseCatalog", () => {
     expect(() =>
       parse([{ topic: "/camera", offsets: [0], url: "https://[{index}]/a.jpg" }]),
     ).toThrow(/Invalid URL/);
+  });
+});
+
+describe("parseMoments", () => {
+  const SEARCH_URL = "https://example.com/samples/search?q=bus";
+
+  it("reads the hits and resolves their images against the search URL", () => {
+    expect(
+      parseMoments(
+        {
+          hits: [
+            {
+              recording: "scene-0061",
+              topic: "/CAM_FRONT",
+              time: "2018-07-24T03:28:47.612460000Z",
+              image: "frames/scene-0061?time=1",
+            },
+          ],
+          searched: 2,
+          total: 3,
+        },
+        SEARCH_URL,
+      ),
+    ).toEqual({
+      moments: [
+        {
+          recordingId: "scene-0061",
+          topic: "/CAM_FRONT",
+          time: { sec: 1532402927, nsec: 612460000 },
+          image: "https://example.com/samples/frames/scene-0061?time=1",
+        },
+      ],
+      searched: 2,
+      total: 3,
+    });
+  });
+
+  it("leaves out hits that can't be shown or opened", () => {
+    const hit = { recording: "a", time: "2018-07-24T03:28:47Z", image: "a.jpg" };
+    const { moments } = parseMoments(
+      {
+        hits: [
+          { ...hit, recording: undefined },
+          { ...hit, time: "today" },
+          { ...hit, image: "http://[" },
+          undefined,
+          hit,
+        ],
+      },
+      SEARCH_URL,
+    );
+    expect(moments.map((moment) => moment.image)).toEqual(["https://example.com/samples/a.jpg"]);
+  });
+
+  it("rejects anything else", () => {
+    expect(() => parseMoments({ error: "no" }, SEARCH_URL)).toThrow("list of hits");
   });
 });
