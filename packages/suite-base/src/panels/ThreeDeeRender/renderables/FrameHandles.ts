@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as THREE from "three";
-import { float, materialOpacity, positionLocal, smoothstep, uniform } from "three/tsl";
+import { float, materialOpacity, mix, positionLocal, smoothstep, uniform } from "three/tsl";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 
 import type { Renderer } from "../Renderer";
@@ -16,7 +16,7 @@ import {
   AxisIndex,
 } from "../transforms/transformOffsets";
 import { arrowGeometries, AXIS_COLORS, createArrowMaterial, shapeArrow } from "./Axis";
-import { type FrameAxes, pixelsPerMeter } from "./FrameAxes";
+import { type FrameAxes, pixelsPerMeter, RING_RADIUS } from "./FrameAxes";
 import {
   distanceAlongAxis,
   distanceToPolyline,
@@ -26,7 +26,6 @@ import {
 import { frameTransform } from "./measure/geometry";
 
 /** Sizes relative to the arrows */
-const RING_RADIUS = 0.68;
 const RING_THICKNESS = 0.018;
 const RING_EDGE_THICKNESS = 0.032;
 /** The arrows meet in the middle, so they can be grabbed only from here on */
@@ -44,12 +43,8 @@ const MAX_ARROW_FACING = 0.98;
 const MAX_STEP_METERS = 0.001;
 const STEP_DEGREES = 0.1;
 
-/** A ring seen from its edge (cosine) is only a line across the arrows: it fades out */
-const RING_HIDDEN_FACING = 0.08;
-const RING_FULL_FACING = 0.2;
-/** Only the near half of a ring is drawn and can be grabbed. How far behind the center it ends */
-const RING_FADE_START = -0.12;
-const RING_FADE_END = -0.3;
+/** The far half of a ring is fainter, which shows how it is turned */
+const RING_FAR_OPACITY = 0.4;
 
 const RING_POINTS = 72;
 const ARROW_POINTS = 12;
@@ -345,7 +340,7 @@ export class FrameHandles extends SceneExtension {
       const { axis } = handle;
       const isActive = active?.kind === handle.kind && active.axis === axis;
       const facing = this.#axisDirection(tempVecB, axis).dot(view);
-      let opacity = this.#press && !isActive ? ASIDE_OPACITY : 1;
+      const opacity = this.#press && !isActive ? ASIDE_OPACITY : 1;
       if ("shaft" in item) {
         const { shaft, head } = item;
         material.color.copy(isActive ? ACTIVE_COLOR : AXIS_COLORS[axis]);
@@ -355,12 +350,6 @@ export class FrameHandles extends SceneExtension {
         head.renderOrder = order - 0.01 * facing;
       } else {
         material.color.copy(isActive ? ACTIVE_COLOR : RING_COLORS[axis]!);
-        opacity *= THREE.MathUtils.smoothstep(
-          Math.abs(facing),
-          RING_HIDDEN_FACING,
-          RING_FULL_FACING,
-        );
-        group.visible = opacity > 0;
         item.edgeMaterial.opacity = opacity * RING_EDGE_OPACITY;
         tempQuat.copy(this.#group.quaternion).multiply(group.quaternion).invert();
         item.view.copy(view).applyQuaternion(tempQuat);
@@ -397,9 +386,6 @@ export class FrameHandles extends SceneExtension {
   /** The handle's line on screen; parts behind the camera are left out */
   #outline({ kind, axis }: FrameHandle): (ScreenPoint | undefined)[] {
     const position = new THREE.Vector3();
-    const view = this.#viewDirection(new THREE.Vector3()).applyQuaternion(
-      tempQuat.copy(this.#group.quaternion).invert(),
-    );
     const count = kind === "move" ? ARROW_POINTS : RING_POINTS;
     return Array.from({ length: count + 1 }, (_unused, i) => {
       const part = i / count;
@@ -410,9 +396,6 @@ export class FrameHandles extends SceneExtension {
         position.set(0, 0, 0);
         position.setComponent((axis + 1) % 3, Math.cos(angle) * RING_RADIUS);
         position.setComponent((axis + 2) % 3, Math.sin(angle) * RING_RADIUS);
-        if (-position.dot(view) / RING_RADIUS < RING_FADE_END) {
-          return undefined;
-        }
       }
       position
         .multiplyScalar(this.#length * this.#metersPerPixel)
@@ -657,7 +640,6 @@ function roundTo(value: number, step: number): number {
   return Math.round(value / step) * step;
 }
 
-/** Draws only the half of a ring that is near the camera, so the rings don't lie over each other */
 function createRingMaterial(view: THREE.Vector3): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({
     transparent: true,
@@ -665,8 +647,7 @@ function createRingMaterial(view: THREE.Vector3): MeshBasicNodeMaterial {
     depthWrite: false,
   });
   const nearness = positionLocal.dot(uniform(view)).negate().div(RING_RADIUS);
-  material.opacityNode = materialOpacity.mul(
-    smoothstep(float(RING_FADE_END), float(RING_FADE_START), nearness),
-  );
+  const nearHalf = smoothstep(float(-0.15), float(0.15), nearness);
+  material.opacityNode = materialOpacity.mul(mix(float(RING_FAR_OPACITY), float(1), nearHalf));
   return material;
 }

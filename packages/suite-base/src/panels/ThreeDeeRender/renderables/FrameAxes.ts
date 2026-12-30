@@ -147,6 +147,8 @@ const ASIDE_OPACITY = 0.55;
 const MIN_HANDLE_PX = 80;
 const MIN_HANDLE_SHARE = 0.3;
 const MAX_HANDLE_SHARE = 0.42;
+/** Radius of the rings of a frame with handles, relative to its arrows */
+export const RING_RADIUS = 0.68;
 /** Names stay readable in front of the scene */
 const LABEL_RENDER_ORDER = 10000100;
 /** Not quite opaque: an opaque label is drawn before the see-through lines, which then cover it */
@@ -483,8 +485,12 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
         label.visible &&= pixels != undefined;
         label.setLineHeight(labelSize);
       }
-      // Above the arrows as seen on screen, so a name stays close to its frame from any side
-      worldPosition.addScaledVector(cameraUp, arrowLength + labelSize * labelScale * 0.9);
+      // Right above what is drawn of the frame, whichever way its arrows point on screen
+      let top = isPicked ? RING_RADIUS : 0;
+      for (let i = 0; i < 3; i++) {
+        top = Math.max(top, tempVec.setFromMatrixColumn(renderable.matrixWorld, i).dot(cameraUp));
+      }
+      worldPosition.addScaledVector(cameraUp, top * arrowLength + labelSize * labelScale * 0.9);
       if (fixedLabelSize == undefined && label.visible && pixels != undefined) {
         // Without the names that would cover others
         const height = LABEL_PX * labelScale;

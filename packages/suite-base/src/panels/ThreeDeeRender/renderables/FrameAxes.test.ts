@@ -241,6 +241,26 @@ describe("FrameAxes", () => {
       expect(names.filter((name) => name.startsWith("near"))).toHaveLength(1);
     });
 
+    it("keeps a name close to a frame whose arrows point down", () => {
+      const camera = renderer.cameraHandler.getActiveCamera();
+      camera.updateWorldMatrix(true, false);
+      const turned = camera.getWorldQuaternion(new THREE.Quaternion());
+      const up = new THREE.Vector3(1, 1, 1).normalize();
+      const turn = (y: number) =>
+        turned
+          .clone()
+          .multiply(new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, y, 0)));
+      const origin = { x: 0, y: 0, z: 0 };
+      renderer.addTransform("root", "arrows_up", 0n, origin, turn(1));
+      renderer.addTransform("root", "arrows_down", 0n, origin, turn(-1));
+      visibleNames(undefined, []);
+      const { renderables } = renderer.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes;
+      const distance = (name: string) => renderables.get(name)!.userData.label.position.length();
+      // By how far the three arrows, 0.2 m long, reach up on screen
+      const height = 0.2 / Math.sqrt(3);
+      expect(distance("arrows_up") - distance("arrows_down")).toBeCloseTo(height);
+    });
+
     it("ignores frames behind the camera", () => {
       // The camera looks at the root frame, onto which this position would be mirrored
       const camera = renderer.cameraHandler.getActiveCamera();
