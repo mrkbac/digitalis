@@ -22,8 +22,10 @@ function openWebSocket(url: string, protocols: string[]): IWebSocket {
 }
 
 export const webSocketBackend: LiveConnectionBackend = {
-  open(url, protocols) {
+  open(url, protocols, directHost) {
     const socket = openWebSocket(url, protocols);
-    return canUpgradeToWebTransport(url) ? new UpgradingSocket(url, socket) : socket;
+    return canUpgradeToWebTransport(url, directHost)
+      ? new UpgradingSocket(url, socket, directHost)
+      : socket;
   },
 };

@@ -6,7 +6,7 @@ const vscode = require("vscode");
 const { openMessages } = require("./dist/messages");
 const { forwardTo } = require("./forward");
 const { uniqueNames } = require("./names");
-const { parseRobotAddress } = require("./robots");
+const { directHostOf, parseRobotAddress } = require("./robots");
 const { Server } = require("./server");
 const { tabHtml } = require("./tab");
 
@@ -80,6 +80,10 @@ class App {
       const { url: robotUrl, dataSource } = parseRobotAddress(source.robot);
       params.set("ds", dataSource);
       params.set("ds.url", await this.#reachable(robotUrl));
+      const directHost = directHostOf(robotUrl, vscode.env.remoteName, process.env.SSH_CONNECTION);
+      if (directHost != undefined) {
+        params.set("ds.directHost", directHost);
+      }
     }
     return {
       url: url.href,

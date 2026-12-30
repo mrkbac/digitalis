@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { isValidRobot, parseRobotAddress } from "./robots";
+import { directHostOf, isValidRobot, parseRobotAddress } from "./robots";
 
 describe("parseRobotAddress", () => {
   it.each([
@@ -46,5 +46,25 @@ describe("parseRobotAddress", () => {
     expect(isValidRobot({ url: "http://robot" })).toBe(false);
     // Settings are typed by hand
     expect(isValidRobot(JSON.parse("{}"))).toBe(false);
+  });
+});
+
+describe("directHostOf", () => {
+  const SSH = "192.0.2.1 51000 192.0.2.7 22";
+
+  it.each([
+    ["ws://localhost:8765/", "ssh-remote", SSH, "192.0.2.7"],
+    ["ws://127.0.0.1:8765/", "ssh-remote", SSH, "192.0.2.7"],
+    ["ws://[::1]:8765/", "ssh-remote", "2001:db8::1 51000 2001:db8::7 22", "[2001:db8::7]"],
+    ["ws://robot:8765/", "ssh-remote", SSH, "robot"],
+    ["ws://robot:8765/", "dev-container", undefined, "robot"],
+    // The container's own address is unknown, and SSH_CONNECTION may be its host's
+    ["ws://localhost:8765/", "dev-container", SSH, undefined],
+    ["ws://localhost:8765/", "ssh-remote", undefined, undefined],
+    // Not tunnelled
+    ["ws://robot:8765/", undefined, SSH, undefined],
+    ["wss://robot:8765/", "ssh-remote", SSH, undefined],
+  ])("of %s in %s", (url, remoteName, sshConnection, expected) => {
+    expect(directHostOf(url, remoteName, sshConnection)).toBe(expected);
   });
 });

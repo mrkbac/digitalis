@@ -190,6 +190,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
 
   #transport: LiveConnectionBackend;
   #url: string; // WebSocket URL.
+  #directHost: string | undefined;
   /**
    * The other way to reach the same bridge, tried when `#transport` can't connect and kept once it
    * did: a link the bridge printed for WebTransport also works over WebSocket.
@@ -321,14 +322,18 @@ export default class FoxgloveWebSocketPlayer implements Player {
     url,
     sourceId,
     transport,
+    directHost,
   }: {
     url: string;
     sourceId: string;
     transport?: LiveConnectionBackend;
+    /** The bridge's own address when `url` is a tunnel to it */
+    directHost?: string;
   }) {
     this.#transport =
       transport ?? (isWebTransportUrl(url) ? webTransportBackend : webSocketBackend);
     this.#url = url;
+    this.#directHost = directHost;
     const webSocketUrl = this.#transport === webTransportBackend ? webSocketUrlOf(url) : undefined;
     if (webSocketUrl != undefined) {
       this.#alternative = { transport: webSocketBackend, url: webSocketUrl };
@@ -373,7 +378,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
 
     const subprotocols = SUBPROTOCOLS;
 
-    const ws = this.#transport.open(this.#url, subprotocols);
+    const ws = this.#transport.open(this.#url, subprotocols, this.#directHost);
 
     // Abort an attempt that hangs and try again. Until a connection has opened, give up sooner: a
     // network still coming up (a VPN waking on a phone) drops the first packets, and the browser

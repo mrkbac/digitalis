@@ -42,4 +42,22 @@ function isValidRobot(robot) {
   }
 }
 
-module.exports = { isValidRobot, parseRobotAddress };
+/**
+ * Where the user's computer may reach a robot without VS Code's tunnel, which only carries TCP: the app
+ * then moves to WebTransport if the robot offers it there. Undefined if the tunnel isn't used or the
+ * address is unknown. For a robot on the remote machine itself it is the address SSH connected to,
+ * from `SSH_CONNECTION` ("client port server port").
+ */
+function directHostOf(robotUrl, remoteName, sshConnection) {
+  const { protocol, hostname } = new URL(robotUrl);
+  if (remoteName == undefined || protocol !== "ws:") {
+    return undefined;
+  }
+  if (!/^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1?\])$/.test(hostname)) {
+    return hostname;
+  }
+  const address = remoteName === "ssh-remote" ? sshConnection?.split(" ")[2] : undefined;
+  return address?.includes(":") ? `[${address}]` : address;
+}
+
+module.exports = { directHostOf, isValidRobot, parseRobotAddress };

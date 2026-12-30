@@ -324,11 +324,11 @@ describe("Foxglove live connection backend", () => {
       transport: { open, dispose },
     });
     try {
-      expect(open).toHaveBeenCalledWith("ws://example:8765", [
-        "foxglove.sdk.v1.1",
-        "foxglove.sdk.v1",
-        "foxglove.websocket.v1",
-      ]);
+      expect(open).toHaveBeenCalledWith(
+        "ws://example:8765",
+        ["foxglove.sdk.v1.1", "foxglove.sdk.v1", "foxglove.websocket.v1"],
+        undefined,
+      );
       open.mock.results[0]!.value.onclose?.({ code: 1006, reason: "" });
       vi.advanceTimersByTime(3000);
       expect(open).toHaveBeenCalledTimes(2);
