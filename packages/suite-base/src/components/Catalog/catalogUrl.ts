@@ -30,6 +30,10 @@ import { CatalogEvent, CatalogRecording, CatalogTopic, CatalogTrack } from "./ty
  *     "previews": [{                                       // clips, the first one plays in the list
  *       "topic": "/camera/front",
  *       "frames": [{ "offset": 0, "url": "previews/droid/000.jpg" }] // seconds since start
+ *     }, {                                                  // or shorter, for large catalogs:
+ *       "topic": "/camera/rear",
+ *       "offsets": [0, 2, 4],                               // seconds since start, per frame
+ *       "url": "previews/droid/rear/{index}.jpg"            // {index} counts frames from 0
  *     }],
  *     "description": "DROID, Alexander Khazatsky et al. · CC BY 4.0"
  *   }]
@@ -127,17 +131,49 @@ function parseTracks(value: unknown): CatalogTrack[] | undefined {
   });
 }
 
+/** Frames listed as offsets and a URL template. A large catalog has far too many to list upfront. */
+function parseFrameTemplate(
+  offsets: readonly unknown[],
+  template: unknown,
+  resolve: (url: unknown) => string | undefined,
+): (() => PreviewFrame[]) | undefined {
+  // Resolving would escape the placeholder's braces
+  const marker = "__index__";
+  const url =
+    typeof template === "string" && template.includes("{index}")
+      ? resolve(template.replace("{index}", marker))
+      : undefined;
+  if (url == undefined || !offsets.some((offset) => optionalNumber(offset) != undefined)) {
+    return undefined;
+  }
+  return () =>
+    offsets.flatMap((offset, index): PreviewFrame[] => {
+      const offsetSec = optionalNumber(offset);
+      return offsetSec != undefined ? [{ offsetSec, url: url.replace(marker, String(index)) }] : [];
+    });
+}
+
 /** Preview clips per topic, in the catalog's order, with frame URLs resolved by `resolve`. */
 function parsePreviews(
   value: unknown,
   resolve: (url: unknown) => string | undefined,
-): Record<string, PreviewFrame[]> | undefined {
+): CatalogRecording["previews"] {
   if (!Array.isArray(value)) {
     return undefined;
   }
-  const previews: Record<string, PreviewFrame[]> = {};
+  const previews: Record<string, () => PreviewFrame[]> = {};
   for (const preview of value) {
-    if (!isRecord(preview) || typeof preview.topic !== "string" || !Array.isArray(preview.frames)) {
+    if (!isRecord(preview) || typeof preview.topic !== "string") {
+      continue;
+    }
+    if (Array.isArray(preview.offsets)) {
+      const readFrames = parseFrameTemplate(preview.offsets, preview.url, resolve);
+      if (readFrames) {
+        previews[preview.topic] = readFrames;
+      }
+      continue;
+    }
+    if (!Array.isArray(preview.frames)) {
       continue;
     }
     const frames = preview.frames.flatMap((frame): PreviewFrame[] => {
@@ -146,7 +182,7 @@ function parsePreviews(
       return url != undefined && offsetSec != undefined ? [{ offsetSec, url }] : [];
     });
     if (frames.length > 0) {
-      previews[preview.topic] = frames;
+      previews[preview.topic] = () => frames;
     }
   }
   return Object.keys(previews).length > 0 ? previews : undefined;
@@ -209,7 +245,7 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
       messages: optionalNumber(entry.messages),
       topics: parseTopics(entry.topics),
       // Without a thumbnail, a frame from the first clip stands in
-      thumbnail: resolve(entry.thumbnail) ?? previews?.[previewTopics![0]!]?.[0]?.url,
+      thumbnail: resolve(entry.thumbnail) ?? previews?.[previewTopics![0]!]?.()[0]?.url,
       tracks: parseTracks(entry.tracks),
       previews,
       previewTopics,

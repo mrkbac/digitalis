@@ -145,11 +145,51 @@ describe("parseCatalog", () => {
       },
     ]);
     expect(recording!.previewTopics).toEqual(["/camera/front", "/camera/rear"]);
-    expect(recording!.previews?.["/camera/front"]).toEqual([
+    expect(recording!.previews?.["/camera/front"]?.()).toEqual([
       { offsetSec: 0, url: "https://example.com/samples/previews/a/0.jpg" },
       { offsetSec: 4, url: "https://example.com/samples/previews/a/1.jpg" },
     ]);
     // No thumbnail given: the first clip's first frame stands in
     expect(recording!.thumbnail).toBe("https://example.com/samples/previews/a/0.jpg");
+  });
+
+  it("reads preview clips given as offsets and a URL template", () => {
+    const parse = (previews: unknown) =>
+      parseCatalog(
+        {
+          version: 1,
+          recordings: [{ id: "a", source: { type: "remote-file", url: "a.mcap" }, previews }],
+        },
+        CATALOG_URL,
+      ).recordings[0]!;
+
+    const recording = parse([
+      { topic: "/camera/front", offsets: [0.5, 2, 4], url: "previews/a%20b/0/{index}.jpg" },
+      { topic: "/camera/rear", offsets: [1], url: "previews/a/1/{index}.jpg" },
+    ]);
+    expect(recording.previewTopics).toEqual(["/camera/front", "/camera/rear"]);
+    expect(recording.previews?.["/camera/front"]?.()).toEqual([
+      { offsetSec: 0.5, url: "https://example.com/samples/previews/a%20b/0/0.jpg" },
+      { offsetSec: 2, url: "https://example.com/samples/previews/a%20b/0/1.jpg" },
+      { offsetSec: 4, url: "https://example.com/samples/previews/a%20b/0/2.jpg" },
+    ]);
+    expect(recording.thumbnail).toBe("https://example.com/samples/previews/a%20b/0/0.jpg");
+
+    // An invalid offset is left out without renumbering the others
+    expect(
+      parse([{ topic: "/camera", offsets: [0, "x", 4], url: "{index}.jpg" }]).previews?.[
+        "/camera"
+      ]?.(),
+    ).toEqual([
+      { offsetSec: 0, url: "https://example.com/samples/0.jpg" },
+      { offsetSec: 4, url: "https://example.com/samples/2.jpg" },
+    ]);
+    expect(
+      parse([
+        { topic: "/no-index", offsets: [0], url: "a.jpg" },
+        { topic: "/no-url", offsets: [0] },
+        { topic: "/no-frames", offsets: [], url: "{index}.jpg" },
+      ]).previews,
+    ).toBeUndefined();
   });
 });
