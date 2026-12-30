@@ -49,9 +49,12 @@ function countDrop(url: string, movedForMs: number): void {
   earlyDropsByUrl.set(url, isEarly ? (earlyDropsByUrl.get(url) ?? 0) + 1 : 0);
 }
 
-/** Whether a WebSocket to `url` could move: a local bridge gains nothing from it. */
-export function canUpgradeToWebTransport(url: string): boolean {
-  const hostname = URL.parse(url)?.hostname;
+/**
+ * Whether a WebSocket to `url` could move: a local bridge gains nothing from it. `directHost` is the
+ * bridge's own address when `url` only leads to it through a tunnel, which can't carry WebTransport.
+ */
+export function canUpgradeToWebTransport(url: string, directHost?: string): boolean {
+  const hostname = directHost ?? URL.parse(url)?.hostname;
   return (
     typeof WebTransport !== "undefined" &&
     hostname != undefined &&
@@ -60,14 +63,16 @@ export function canUpgradeToWebTransport(url: string): boolean {
   );
 }
 
-function webTransportUrl(url: string, metadata: ServerInfo["metadata"]): string | undefined {
+function webTransportUrl(hostname: string, metadata: ServerInfo["metadata"]): string | undefined {
   const port = metadata?.["webtransport.port"];
   if (port == undefined || !/^\d+$/.test(port)) {
     return undefined;
   }
   const hash = metadata?.["webtransport.sha256"];
   const fragment = hash != undefined ? `#sha256=${hash}` : "";
-  return URL.parse(`https://${new URL(url).hostname}:${port}/${fragment}`)?.href;
+  const url = URL.parse(`https://${hostname}:${port}/${fragment}`);
+  // A link can name any directHost: more than a host name could cut off the certificate hash
+  return url?.hostname === hostname ? url.href : undefined;
 }
 
 function parseServerInfo(data: unknown): ServerInfo | undefined {
@@ -112,6 +117,7 @@ export class UpgradingSocket implements IWebSocket {
   public onmessage: ((event: { data: unknown }) => void) | undefined = undefined;
 
   readonly #url: string;
+  readonly #directHost: string | undefined;
   /** Undefined once it has delivered everything after a move */
   #webSocket: IWebSocket | undefined;
   #webTransport: IWebSocket | undefined;
@@ -134,8 +140,9 @@ export class UpgradingSocket implements IWebSocket {
   #receivedAtMs = 0;
   #timeout: ReturnType<typeof setTimeout> | undefined;
 
-  public constructor(url: string, webSocket: IWebSocket) {
+  public constructor(url: string, webSocket: IWebSocket, directHost?: string) {
     this.#url = url;
+    this.#directHost = directHost;
     this.#webSocket = webSocket;
     webSocket.binaryType = this.binaryType;
     webSocket.onopen = (event) => {
@@ -197,7 +204,10 @@ export class UpgradingSocket implements IWebSocket {
       if (serverInfo) {
         this.#hasServerInfo = true;
         this.#sessionId = serverInfo.sessionId;
-        const url = webTransportUrl(this.#url, serverInfo.metadata);
+        const url = webTransportUrl(
+          this.#directHost ?? new URL(this.#url).hostname,
+          serverInfo.metadata,
+        );
         if (url != undefined && serverInfo.sessionId != undefined) {
           this.#openWebTransport(url);
         }

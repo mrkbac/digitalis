@@ -314,6 +314,22 @@ describe("FoxgloveWebSocketPlayer playback control", () => {
 });
 
 describe("Foxglove live connection backend", () => {
+  it("reports the bridge's own address, so a reload keeps it", () => {
+    const listener = vi.fn(async (_state: PlayerState) => {});
+    const player = new FoxgloveWebSocketPlayer({
+      url: "ws://127.0.0.1:41000",
+      sourceId: "example",
+      transport: { open: () => new MockWebSocket() },
+      directHost: "192.0.2.7",
+    });
+    player.setListener(listener);
+    expect(listener.mock.lastCall?.[0].urlState?.parameters).toEqual({
+      url: "ws://127.0.0.1:41000",
+      directHost: "192.0.2.7",
+    });
+    player.close();
+  });
+
   it("reopens a failed stream on the same backend, stops on sign-out and disposes once", () => {
     vi.useFakeTimers();
     const open = vi.fn(() => new MockWebSocket());
@@ -324,11 +340,11 @@ describe("Foxglove live connection backend", () => {
       transport: { open, dispose },
     });
     try {
-      expect(open).toHaveBeenCalledWith("ws://example:8765", [
-        "foxglove.sdk.v1.1",
-        "foxglove.sdk.v1",
-        "foxglove.websocket.v1",
-      ]);
+      expect(open).toHaveBeenCalledWith(
+        "ws://example:8765",
+        ["foxglove.sdk.v1.1", "foxglove.sdk.v1", "foxglove.websocket.v1"],
+        undefined,
+      );
       open.mock.results[0]!.value.onclose?.({ code: 1006, reason: "" });
       vi.advanceTimersByTime(3000);
       expect(open).toHaveBeenCalledTimes(2);

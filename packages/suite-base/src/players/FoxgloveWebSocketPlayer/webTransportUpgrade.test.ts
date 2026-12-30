@@ -127,6 +127,29 @@ describe("UpgradingSocket", () => {
     expect(wt.sent).toEqual(["while moving", "after"]);
   });
 
+  it("moves to the bridge's own address when the WebSocket goes through a tunnel", () => {
+    opened.sockets = [];
+    const url = "ws://127.0.0.1:41000/";
+    const ws = new FakeSocket(url);
+    new UpgradingSocket(url, ws, "[2001:db8::7]");
+    message(ws, OFFER);
+    expect((opened.sockets[0] as FakeSocket).url).toBe(
+      `https://[2001:db8::7]:8766/#sha256=${HASH}`,
+    );
+  });
+
+  it.each(["evil.example/#", "evil.example/", "user@evil.example", "evil.example:1", ""])(
+    "stays on WebSocket when the bridge's own address is %j",
+    (directHost) => {
+      opened.sockets = [];
+      const url = "ws://127.0.0.1:41000/";
+      const ws = new FakeSocket(url);
+      new UpgradingSocket(url, ws, directHost);
+      message(ws, OFFER);
+      expect(opened.sockets).toEqual([]);
+    },
+  );
+
   it("moves when the WebSocket's last message arrives before the confirmation", () => {
     const { ws, wt, received } = setupMoving();
     message(wt, data(1));
@@ -264,6 +287,12 @@ describe("canUpgradeToWebTransport", () => {
     ["ws://[::1]:8765", false],
   ])("%s → %s", (url, expected) => {
     expect(canUpgradeToWebTransport(url)).toBe(expected);
+  });
+
+  it("is true for a tunnel to a bridge with its own address", () => {
+    expect(canUpgradeToWebTransport("ws://127.0.0.1:41000")).toBe(false);
+    expect(canUpgradeToWebTransport("ws://127.0.0.1:41000", "192.0.2.100")).toBe(true);
+    expect(canUpgradeToWebTransport("ws://127.0.0.1:41000", "localhost")).toBe(false);
   });
 
   it("is false in a browser without WebTransport", () => {

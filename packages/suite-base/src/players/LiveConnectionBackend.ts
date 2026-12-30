@@ -5,10 +5,11 @@ import type { IWebSocket } from "@digitalis/suite-base/players/FoxgloveWebSocket
 /** A live message transport. Each open creates a new ordered, bidirectional stream.
  * Backends adapt their framing and handshake to the player's socket-shaped interface.
  * A close event with retryable: false ends automatic reconnects; reason is shown to the user.
+ * directHost is the server's own address when the given one is a tunnel to it.
  * dispose releases the whole session after its last stream (including pending opens).
  */
 export interface LiveConnectionBackend {
-  open(address: string, protocols: string[]): IWebSocket;
+  open(address: string, protocols: string[], directHost?: string): IWebSocket;
   dispose?(): void;
 }
 

@@ -10,6 +10,9 @@
   `tab.js` is the page around the app.
   VS Code forwards the server's port when the window is remote. Connections to a robot then go through a
   port of the remote machine, so any `ws://` address that works there works in the app.
+  This tunnel only carries TCP. If the bridge offers WebTransport, the app also tries the robot's own
+  address (`directHostOf` in `robots.js`) and moves there when it is reachable. Otherwise it stays on the
+  tunnel. The remote process keeps the address of the connection that started it.
 - `extension.js` has the commands and tabs, `robotList.js` the saved robots below the file list.
 - `messages.ts` reads messages for the app in a remote window, instead of sending parts of the file. If
   that fails, the app reads the file itself.

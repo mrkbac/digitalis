@@ -67,6 +67,8 @@ export default class FoxgloveWebSocketDataSourceFactory implements IDataSourceFa
       url,
       sourceId: this.id,
       transport: args.transport,
+      // Set by the VS Code extension for a robot it reaches through the remote machine
+      directHost: args.params?.directHost,
     });
   }
 }
