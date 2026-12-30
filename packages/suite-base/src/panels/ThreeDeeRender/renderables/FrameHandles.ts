@@ -114,6 +114,7 @@ export class FrameHandles extends SceneExtension {
 
   #hovered: FrameHandle | undefined;
   #hoveredFrameId: string | undefined;
+  #cursor = "";
   #press: Press | undefined;
   #pressListeners: AbortController | undefined;
   /** By signal: the canvas may be gone from its panel by the time this stops */
@@ -235,13 +236,18 @@ export class FrameHandles extends SceneExtension {
         ? undefined
         : this.#hoveredFrameId;
     this.#frameAxes.setHoveredFrame(frameId);
-    this.renderer.gl.domElement.style.cursor = this.#press
+    const cursor = this.#press
       ? "grabbing"
       : this.#hovered
         ? "grab"
         : frameId != undefined
           ? "pointer"
           : "";
+    // Other tools set a cursor too, so leave it alone unless this one changes
+    if (cursor !== this.#cursor) {
+      this.#cursor = cursor;
+      this.renderer.gl.domElement.style.cursor = cursor;
+    }
   }
 
   /** True from pressing a handle to its release, so a still finger opens no menu */

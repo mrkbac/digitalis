@@ -504,7 +504,8 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
    * until the view is centered on its frame again or follows another one.
    */
   public holdView(): void {
-    this.#heldOffsets ??= this.#currentOffsets();
+    // Frames that came later are held from now on, the others as before
+    this.#heldOffsets = new Map([...this.#currentOffsets(), ...(this.#heldOffsets ?? [])]);
   }
 
   /** Follows the frames where their offsets put them now */
@@ -801,9 +802,12 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     this.#updateCameras(cameraState);
     // only active for follow pose mode because it introduces strange behavior into the other modes
     // due to the fact that they are manipulating the camera after update with the `cameraGroup`
-    // (as it does for a held view)
-    if (this.renderer.config.followMode === "follow-pose" && !this.#heldOffsets) {
+    if (this.renderer.config.followMode === "follow-pose") {
       this.#controls.update();
+      if (this.#heldOffsets) {
+        // The controls read the new angles, but point the camera wrong in a turned group
+        this.#updateCameras(cameraState);
+      }
     }
     this.#isUpdatingCameraState = false;
   }

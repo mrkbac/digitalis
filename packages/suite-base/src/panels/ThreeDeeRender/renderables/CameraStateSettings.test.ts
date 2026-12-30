@@ -509,6 +509,10 @@ describe("CameraStateSettings", () => {
       // Then the camera stays where it was in the map
       expectSame(cameraInMap(), before);
 
+      // Also when the tool opens again
+      handler.holdView();
+      expectSame(cameraInMap(), before);
+
       // And centering the view follows the frame to its new place
       handler.handleSettingsAction({
         action: "update",
