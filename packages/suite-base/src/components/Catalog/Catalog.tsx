@@ -38,7 +38,7 @@ import { ExpandMoreIcon, FolderOpenIcon, SyncIcon } from "@digitalis/theme/src/i
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
 import classes from "./Catalog.module.css";
 import { CatalogEvents, formatCatalogTime } from "./CatalogEvents";
-import { CatalogMomentResults } from "./CatalogMomentResults";
+import { CatalogMomentResults, hasPictureText } from "./CatalogMomentResults";
 import { QuickFilters } from "./QuickFilters";
 import { RecordingDetails } from "./RecordingDetails";
 import {
@@ -135,32 +135,22 @@ export default function Catalog({
   const setSort = onSortChange ?? setLocalSort;
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const inArea = useMemo(
+    () =>
+      !area || section !== "recordings"
+        ? recordings
+        : recordings.filter((r) => {
+            const bounds = trackBounds(pickTrack(r.tracks, gpsTopic)?.points ?? []);
+            return bounds != undefined && boundsIntersect(bounds, area);
+          }),
+    [recordings, area, section, gpsTopic],
+  );
   const shown = useMemo(() => {
-    const matching = filterRecordings(recordings, browsingGroups ? "" : query, timeZone).filter(
-      (r) => {
-        if (groupSection && group != undefined && groupName(r, groupSection) !== group) {
-          return false;
-        }
-        if (!area || section !== "recordings") {
-          return true;
-        }
-        const bounds = trackBounds(pickTrack(r.tracks, gpsTopic)?.points ?? []);
-        return bounds != undefined && boundsIntersect(bounds, area);
-      },
+    const matching = filterRecordings(inArea, browsingGroups ? "" : query, timeZone).filter(
+      (r) => !groupSection || group == undefined || groupName(r, groupSection) === group,
     );
     return sortRecordings(matching, sort);
-  }, [
-    recordings,
-    query,
-    sort,
-    area,
-    gpsTopic,
-    group,
-    groupSection,
-    section,
-    browsingGroups,
-    timeZone,
-  ]);
+  }, [inArea, query, sort, group, groupSection, browsingGroups, timeZone]);
 
   const groups = useMemo(() => {
     const counts = new Map<string, number>();
@@ -361,7 +351,11 @@ export default function Catalog({
       ? t("recordingCount", { count: recordings.length })
       : t("shownCount", { shown: shown.length, total: recordings.length });
   // Beside found pictures, "nothing matches" would be wrong
-  const noMatchesText = folder.searchMoments ? t("noNameMatches") : t("noMatches");
+  const searchesPictures =
+    folder.searchMoments != undefined &&
+    section === "recordings" &&
+    hasPictureText(query, timeZone);
+  const noMatchesText = searchesPictures ? t("noNameMatches") : t("noMatches");
   const canRescan = progress == undefined && folder.rescan != undefined;
   const closeOptions = () => {
     setOptionsAnchor(undefined);
@@ -616,7 +610,8 @@ export default function Catalog({
       {errorAlert}
       {folder.searchMoments && section === "recordings" && !detailsOnly && (
         <CatalogMomentResults
-          recordings={recordings}
+          recordings={inArea}
+          isLimited={area != undefined}
           query={query}
           searchMoments={folder.searchMoments}
           titleOf={titleOf}

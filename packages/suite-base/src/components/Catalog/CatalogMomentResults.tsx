@@ -7,6 +7,7 @@ import { useDebounce } from "use-debounce";
 
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { ButtonBase, Typography } from "@digitalis/suite-base/ui";
+import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { formatCatalogTime } from "./CatalogEvents";
@@ -18,17 +19,62 @@ const DEBOUNCE_MS = 400;
 /** A single letter is still being typed. */
 const MIN_LENGTH = 2;
 
-type Results = { text: string } & ({ found: CatalogMoments } | { error: string });
+type Results = { request: string } & ({ found: CatalogMoments } | { error: string });
+
+/** Whether a query has the free text that pictures are searched for. */
+export function hasPictureText(query: string, timeZone: string | undefined): boolean {
+  return splitQuery(query, timeZone).text.length >= MIN_LENGTH;
+}
+
+function MomentImage({ url }: { url: string }): React.JSX.Element {
+  const [proxiedUrl, setProxiedUrl] = useState<string>();
+  const isProxied = needsHttpProxy(url);
+
+  // Browsers block http:// images on an https page, so load those through the proxy
+  useEffect(() => {
+    if (!isProxied) {
+      return;
+    }
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    void (async () => {
+      try {
+        const response = await proxiedFetch(url, { signal: controller.signal });
+        const blob = response.ok ? await response.blob() : undefined;
+        if (blob && !controller.signal.aborted) {
+          // eslint-disable-next-line @digitalis/no-object-url -- revoked by this effect's cleanup
+          objectUrl = URL.createObjectURL(blob);
+          setProxiedUrl(objectUrl);
+        }
+      } catch {
+        // The tile stays without its picture; it can still be opened
+      }
+    })();
+    return () => {
+      controller.abort();
+      setProxiedUrl(undefined);
+      if (objectUrl != undefined) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [isProxied, url]);
+
+  return <img className={classes.image} src={isProxied ? proxiedUrl : url} alt="" loading="lazy" />;
+}
 
 /** Moments whose camera pictures show what the query's free text describes. */
 export function CatalogMomentResults({
   recordings,
+  isLimited = false,
   query,
   searchMoments,
   titleOf,
   onOpen,
 }: {
+  /** Those to search in. */
   recordings: readonly CatalogRecording[];
+  /** Whether the catalog has others that must not be found. */
+  isLimited?: boolean;
   query: string;
   searchMoments: NonNullable<CatalogBackend["searchMoments"]>;
   titleOf: (recording: CatalogRecording) => string;
@@ -37,34 +83,45 @@ export function CatalogMomentResults({
   const { t } = useTranslation("catalog");
   const { timeZone } = useAppTimeFormat();
   const { filters, text } = useMemo(() => splitQuery(query, timeZone), [query, timeZone]);
-  const [searchText] = useDebounce(text, DEBOUNCE_MS);
+  const wanted = useMemo(
+    () => filterRecordings(recordings, filters, timeZone),
+    [recordings, filters, timeZone],
+  );
+  const recordingsById = useMemo(() => new Map(wanted.map((r) => [r.id, r])), [wanted]);
+  // The catalog searches only in these, because it returns no more than the best hits.
+  // As a string, so that reloading the same recordings doesn't search again.
+  const request = useMemo(() => {
+    const recordingIds =
+      isLimited || wanted.length < recordings.length ? wanted.map((r) => r.id) : undefined;
+    return JSON.stringify({ text, recordingIds })!;
+  }, [text, isLimited, wanted, recordings]);
+  const [settledRequest] = useDebounce(request, DEBOUNCE_MS);
   const [results, setResults] = useState<Results>();
 
   useEffect(() => {
+    const { text: searchText, recordingIds } = JSON.parse(settledRequest) as {
+      text: string;
+      recordingIds?: string[];
+    };
     if (searchText.length < MIN_LENGTH) {
       return;
     }
     const controller = new AbortController();
     void (async () => {
       try {
-        const found = await searchMoments(searchText, controller.signal);
+        const found = await searchMoments(searchText, controller.signal, recordingIds);
         controller.signal.throwIfAborted();
-        setResults({ text: searchText, found });
+        setResults({ request: settledRequest, found });
       } catch (err: unknown) {
         if (!controller.signal.aborted) {
-          setResults({ text: searchText, error: toError(err).message });
+          setResults({ request: settledRequest, error: toError(err).message });
         }
       }
     })();
     return () => {
       controller.abort();
     };
-  }, [searchText, searchMoments]);
-
-  const recordingsById = useMemo(
-    () => new Map(filterRecordings(recordings, filters, timeZone).map((r) => [r.id, r])),
-    [recordings, filters, timeZone],
-  );
+  }, [settledRequest, searchMoments]);
 
   if (text.length < MIN_LENGTH) {
     return undefined;
@@ -77,7 +134,7 @@ export function CatalogMomentResults({
   });
   const { searched, total } = found ?? {};
   const status =
-    results?.text !== text
+    results?.request !== request
       ? t("searchingPictures")
       : "error" in results
         ? t("searchPicturesError", { reason: results.error })
@@ -99,14 +156,14 @@ export function CatalogMomentResults({
         <div className={classes.strip}>
           {moments.map(({ recording, topic, time, image }) => (
             <ButtonBase
-              key={image}
+              key={[recording.id, topic, time.sec, time.nsec].join("\n")}
               className={classes.moment}
               title={topic}
               onClick={() => {
                 onOpen(recording, time);
               }}
             >
-              <img className={classes.image} src={image} alt="" loading="lazy" />
+              {image != undefined && <MomentImage url={image} />}
               <Typography variant="body2" noWrap className={classes.caption}>
                 {titleOf(recording)}
               </Typography>

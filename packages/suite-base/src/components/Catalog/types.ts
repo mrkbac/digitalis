@@ -82,12 +82,13 @@ export type CatalogRecording = CatalogSummary & {
   previews?: Record<string, () => PreviewFrame[]>;
 };
 
-/** A moment whose camera picture matches a search. */
+/** A moment that a search found. */
 export type CatalogMoment = {
   recordingId: string;
   topic: string;
   time: Time;
-  image: string;
+  /** The URL of what the camera saw. */
+  image?: string;
 };
 
 export type CatalogMoments = {
@@ -124,8 +125,15 @@ export type CatalogBackend = {
    */
   id?: string;
   open: (recording: CatalogRecording, options?: CatalogOpenOptions) => Promise<void>;
-  /** Find moments by what the cameras show; undefined where the catalog can't. */
-  searchMoments?: (text: string, signal: AbortSignal) => Promise<CatalogMoments>;
+  /**
+   * Find moments by what the cameras show, in the recordings with these ids or else in all;
+   * undefined where the catalog can't.
+   */
+  searchMoments?: (
+    text: string,
+    signal: AbortSignal,
+    recordingIds?: readonly string[],
+  ) => Promise<CatalogMoments>;
   /** A recording's file, for catalogs of local files; lets the agent read it without opening it. */
   getFile?: (recording: CatalogRecording) => Promise<Blob | undefined>;
   /** False when opening the recording needs a click to read it again (an expired permission). */

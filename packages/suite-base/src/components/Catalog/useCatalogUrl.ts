@@ -131,10 +131,18 @@ export function useCatalogUrl(url: string): CatalogBackend {
         }
       },
       searchMoments: searchUrl
-        ? async (text, signal) => {
+        ? async (text, signal, recordingIds) => {
             const requestUrl = new URL(searchUrl);
-            requestUrl.searchParams.set("q", text);
-            const response = await proxiedFetch(requestUrl.href, { signal });
+            const init: RequestInit = { signal };
+            if (recordingIds) {
+              // Too many ids for a URL
+              init.method = "POST";
+              init.headers = { "Content-Type": "application/json" };
+              init.body = JSON.stringify({ q: text, recordings: recordingIds });
+            } else {
+              requestUrl.searchParams.set("q", text);
+            }
+            const response = await proxiedFetch(requestUrl.href, init);
             if (!response.ok) {
               throw new Error(t("catalogHttpError", { status: response.status }));
             }

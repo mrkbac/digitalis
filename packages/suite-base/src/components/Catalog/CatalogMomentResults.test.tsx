@@ -4,11 +4,18 @@
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+
 import { CatalogMomentResults } from "./CatalogMomentResults";
 import type { CatalogBackend, CatalogMoments, CatalogRecording } from "./types";
 
 vi.mock("@digitalis/suite-base/hooks/useAppTimeFormat", () => ({
   useAppTimeFormat: () => ({ timeZone: "UTC" }),
+}));
+
+vi.mock("@digitalis/suite-base/util/httpProxy", () => ({
+  needsHttpProxy: vi.fn(() => false),
+  proxiedFetch: vi.fn(),
 }));
 
 const recordings: CatalogRecording[] = ["scene-0061", "scene-0103"].map((id, index) => ({
@@ -62,13 +69,13 @@ describe("CatalogMomentResults", () => {
     expect(onOpen).toHaveBeenCalledWith(recordings[1], { sec: 1533151621, nsec: 0 });
   });
 
-  it("searches only the free text, and applies filters to the results", async () => {
+  it("searches only the free text, in the recordings that match the filters", async () => {
     const searchMoments = vi.fn(async () => FOUND);
     setup(searchMoments, "a bus size<1.5GB");
 
     expect(await screen.findAllByRole("button")).toHaveLength(1);
     expect(screen.getByRole("button").textContent).toContain("scene-0061");
-    expect(searchMoments).toHaveBeenCalledWith("a bus", expect.anything());
+    expect(searchMoments).toHaveBeenCalledWith("a bus", expect.anything(), ["scene-0061"]);
   });
 
   it("shows and asks nothing without free text", () => {
@@ -90,7 +97,7 @@ describe("CatalogMomentResults", () => {
     setQuery("bus stop");
 
     await waitFor(() => {
-      expect(searchMoments).toHaveBeenLastCalledWith("bus stop", expect.anything());
+      expect(searchMoments).toHaveBeenLastCalledWith("bus stop", expect.anything(), undefined);
     });
     expect(searchMoments).toHaveBeenCalledTimes(2);
     expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
@@ -108,5 +115,22 @@ describe("CatalogMomentResults", () => {
 
     expect(await screen.findByText("Could not search the pictures: HTTP 503")).toBeTruthy();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("shows pictures that the browser would block through the proxy", async () => {
+    vi.mocked(needsHttpProxy).mockReturnValue(true);
+    vi.mocked(proxiedFetch).mockImplementation(async () => new Response("jpeg"));
+    URL.createObjectURL = vi.fn(() => "blob:picture");
+    const revoke = vi.fn();
+    URL.revokeObjectURL = revoke;
+    const { setQuery } = setup(async () => FOUND, "a bus");
+
+    await waitFor(() => {
+      const images = [...document.querySelectorAll("img")].map((image) => image.src);
+      expect(images).toEqual(["blob:picture", "blob:picture"]);
+    });
+    setQuery("");
+
+    expect(revoke).toHaveBeenCalledTimes(2);
   });
 });

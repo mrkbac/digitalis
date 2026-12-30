@@ -32,4 +32,24 @@ describe("useCatalogUrl", () => {
     });
     expect(result.current.error).toBeUndefined();
   });
+
+  it("posts the recordings to search in, and puts a search in all into the URL", async () => {
+    vi.mocked(proxiedFetch).mockResolvedValueOnce(
+      Response.json({ version: 1, recordings: [], search: { url: "search" } }),
+    );
+    const { result } = renderHook(() => useCatalogUrl("https://example.com/catalog.json"));
+    await waitFor(() => {
+      expect(result.current.searchMoments).toBeDefined();
+    });
+    const { signal } = new AbortController();
+    vi.mocked(proxiedFetch).mockImplementation(async () => Response.json({ hits: [] }));
+
+    await result.current.searchMoments!("a bus", signal);
+    expect(proxiedFetch).toHaveBeenLastCalledWith("https://example.com/search?q=a+bus", { signal });
+
+    await result.current.searchMoments!("a bus", signal, ["scene-0061"]);
+    const [url, init] = vi.mocked(proxiedFetch).mock.lastCall!;
+    expect([url, init?.method]).toEqual(["https://example.com/search", "POST"]);
+    expect(JSON.parse(init?.body as string)).toEqual({ q: "a bus", recordings: ["scene-0061"] });
+  });
 });

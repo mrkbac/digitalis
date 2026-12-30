@@ -231,7 +231,7 @@ describe("parseMoments", () => {
     });
   });
 
-  it("leaves out hits that can't be shown or opened", () => {
+  it("leaves out hits that can't be opened, but not those without a picture", () => {
     const hit = { recording: "a", time: "2018-07-24T03:28:47Z", image: "a.jpg" };
     const { moments } = parseMoments(
       {
@@ -245,7 +245,10 @@ describe("parseMoments", () => {
       },
       SEARCH_URL,
     );
-    expect(moments.map((moment) => moment.image)).toEqual(["https://example.com/samples/a.jpg"]);
+    expect(moments.map((moment) => moment.image)).toEqual([
+      undefined,
+      "https://example.com/samples/a.jpg",
+    ]);
   });
 
   it("rejects anything else", () => {

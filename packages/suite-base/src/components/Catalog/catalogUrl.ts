@@ -278,8 +278,9 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
 }
 
 /**
- * Parse the answer of a catalog's search to `?q=<text>`, fetched from `searchUrl`. Relative image
- * URLs are resolved against that.
+ * Parse the answer of a catalog's search, fetched from `searchUrl`. Relative image URLs are resolved
+ * against that. The request is `?q=<text>`, or a POST with `{"q": "<text>", "recordings": ["<id>"]}`
+ * to search only in those. `topic`, `image`, `searched` and `total` may be missing.
  *
  * ```jsonc
  * {
@@ -304,13 +305,13 @@ export function parseMoments(json: unknown, searchUrl: string): CatalogMoments {
     const recordingId = optionalString(hit.recording);
     const image = optionalString(hit.image);
     const time = typeof hit.time === "string" ? fromRFC3339String(hit.time) : undefined;
-    return recordingId != undefined && image != undefined && URL.canParse(image, searchUrl) && time
+    return recordingId != undefined && time
       ? [
           {
             recordingId,
             topic: optionalString(hit.topic) ?? "",
             time,
-            image: new URL(image, searchUrl).href,
+            image: image != undefined ? URL.parse(image, searchUrl)?.href : undefined,
           },
         ]
       : [];
