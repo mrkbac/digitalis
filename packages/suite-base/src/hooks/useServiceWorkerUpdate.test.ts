@@ -155,6 +155,21 @@ describe("reloadToLatestVersion", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it("counts the cooldown from the reload, so a slow install that fails can't loop", async () => {
+    const registration = mockRegistration(undefined);
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    registration.update.mockImplementation(async () => {
+      now.mockReturnValue(1_060_000);
+      throw new Error("connection lost");
+    });
+    await reloadToLatestVersion();
+    (console.warn as Mock).mockClear(); // it logs the failed check
+    resetServiceWorkerUpdateStateForTests();
+    await expect(reloadToLatestVersion()).resolves.toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+    now.mockRestore();
+  });
+
   describe("when the failed file can't be fetched", () => {
     const CHUNK = "https://app.example/chunk.abc123.js";
     let fetchMock: Mock;

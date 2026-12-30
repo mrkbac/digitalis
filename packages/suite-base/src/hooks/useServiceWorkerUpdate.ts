@@ -257,6 +257,8 @@ async function switchToLatestVersion(failedUrl: string | undefined): Promise<boo
     );
     applyServiceWorkerUpdate(waiting);
   } else {
+    // Counts from now: an install that failed after a long download reloads into the old build
+    sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now()));
     reloadPage();
   }
   return true;
