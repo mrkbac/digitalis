@@ -9,20 +9,28 @@
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
+import { McapIndexedReader, McapWriter, TempBuffer } from "@digitalis/mcap-core";
+import { loadRewriteChunkDeps, rewriteChunk } from "@digitalis/mcap-support";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 
 import { ExportRecordingDialog } from "./ExportRecordingDialog";
 import { ExportReadable } from "./exportRecording";
 import { createTrimStore, TrimStoreContext } from "./trimStore";
 
+const output = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("./exportRecording", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./exportRecording")>()),
-  // No workers in jsdom; nothing is exported here
+  // jsdom has no workers and no file picker
   createChunkWorkerPool: () => ({
     concurrency: 1,
-    processChunk: async () => undefined,
+    processChunk: async (job: Parameters<typeof rewriteChunk>[0]) =>
+      rewriteChunk(job, await loadRewriteChunkDeps()),
     terminate: () => {},
+  }),
+  openExportOutput: async () => ({
+    writable: output.current,
+    close: async () => {},
+    abort: async () => {},
   }),
 }));
 
@@ -60,6 +68,30 @@ async function staticTransformRecording(): Promise<TempBuffer> {
   return buffer;
 }
 
+/** Messages on /a at 1 s and 2 s, without the optional statistics record */
+async function recordingWithoutStatistics({ useMessageIndex }: { useMessageIndex: boolean }) {
+  const buffer = new TempBuffer();
+  const writer = new McapWriter({ writable: buffer, useStatistics: false, useMessageIndex });
+  await writer.start({ profile: "", library: "" });
+  const channelId = await writer.registerChannel({
+    topic: "/a",
+    schemaId: 0,
+    messageEncoding: "json",
+    metadata: new Map(),
+  });
+  for (const logTime of [1_000_000_000n, 2_000_000_000n]) {
+    await writer.addMessage({
+      channelId,
+      sequence: 0,
+      logTime,
+      publishTime: logTime,
+      data: new TextEncoder().encode("{}"),
+    });
+  }
+  await writer.end();
+  return buffer;
+}
+
 function pendingReadable(): ExportReadable & { close: () => void } {
   return {
     size: async () => 1000n,
@@ -70,6 +102,51 @@ function pendingReadable(): ExportReadable & { close: () => void } {
 }
 
 describe("ExportRecordingDialog", () => {
+  async function renderWithoutStatistics(options: { useMessageIndex: boolean }) {
+    const input = await recordingWithoutStatistics(options);
+    const written = new TempBuffer();
+    output.current = written;
+    render(
+      <MockMessagePipelineProvider>
+        <ExportRecordingDialog
+          source={{ name: "a.mcap", exactCounts: true, open: async () => input }}
+          onClose={() => {}}
+        />
+      </MockMessagePipelineProvider>,
+    );
+    return written;
+  }
+
+  async function exportedTimes(written: TempBuffer) {
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    await screen.findByText("Exported 2 messages.");
+    const reader = await McapIndexedReader.Initialize({
+      readable: written,
+      decompressHandlers: (await loadRewriteChunkDeps()).decompressHandlers,
+    });
+    const times: bigint[] = [];
+    for await (const { logTime } of reader.readMessages()) {
+      times.push(logTime);
+    }
+    return times;
+  }
+
+  it("counts and exports every message of a recording without statistics", async () => {
+    const written = await renderWithoutStatistics({ useMessageIndex: true });
+    await screen.findByText(/2 of 2 messages/);
+
+    expect(await exportedTimes(written)).toEqual([1_000_000_000n, 2_000_000_000n]);
+  });
+
+  it("exports a recording that has neither statistics nor message indexes", async () => {
+    const written = await renderWithoutStatistics({ useMessageIndex: false });
+
+    // An unknown count isn't shown as 0
+    expect((await screen.findByText(/of 1 topics/)).textContent).toBe("1 of 1 topics");
+    expect(screen.getByRole("cell", { name: "?" })).toBeTruthy();
+    expect(await exportedTimes(written)).toEqual([1_000_000_000n, 2_000_000_000n]);
+  });
+
   it("closes the readable when dismissed while it is still opening", async () => {
     const readable = pendingReadable();
     let signal: AbortSignal | undefined;
