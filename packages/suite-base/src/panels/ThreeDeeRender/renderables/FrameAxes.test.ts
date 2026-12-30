@@ -742,6 +742,27 @@ describe("FrameAxes", () => {
       renderer = new Renderer({ ...defaultRendererProps, canvas }); // afterEach disposes it
     });
 
+    it("adjustFrame makes a drag one undo step", () => {
+      const at = (x: number) => ({ xyz: [x, 0, 0] as Vec3, rpy: [0, 0, 0] as Vec3 });
+      frameAxes.adjustFrame("sensor", at(1), { isNewStep: true, isDragging: true });
+      frameAxes.adjustFrame("sensor", at(2), { isNewStep: false, isDragging: true });
+      // A second drag right after the first one is a step of its own
+      frameAxes.adjustFrame("sensor", at(3), { isNewStep: true, isDragging: true });
+      frameAxes.adjustFrame("sensor", at(4), { isNewStep: false, isDragging: true });
+      expect(renderer.transformTree.frame("sensor")?.offsetPosition).toEqual([4, 0, 0]);
+
+      frameAxes.undoAdjustment();
+      expect(frameAxes.adjustment("sensor")?.offset?.xyz).toEqual([2, 0, 0]);
+      frameAxes.undoAdjustment();
+      expect(frameAxes.adjustment("sensor")?.offset).toBeUndefined();
+      expect(frameAxes.canUndoAdjustment()).toBe(false);
+    });
+
+    it("adjustment gives nothing to move for a frame without a parent", () => {
+      expect(frameAxes.adjustment("base")).toBeUndefined();
+      expect(frameAxes.adjustment("sensor")?.parent).toBe("base");
+    });
+
     it("shows one editable translation and rotation for a frame without an offset", () => {
       const node = frameAxes.settingsNodes()[0]!.node.children!["frame:sensor"]!;
       expect(Object.keys(node.fields ?? {})).toEqual([

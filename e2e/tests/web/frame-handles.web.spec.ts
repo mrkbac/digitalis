@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { type CDPSession, devices, expect, type Page, test } from "@playwright/test";
+
+import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
+
+const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];
+
+const NUMBER = { type: "number" };
+const VECTOR = { type: "object", properties: { x: NUMBER, y: NUMBER, z: NUMBER, w: NUMBER } };
+const TIME = {
+  type: "object",
+  properties: { sec: { type: "integer" }, nsec: { type: "integer" } },
+};
+const SCHEMA = {
+  type: "object",
+  properties: {
+    timestamp: TIME,
+    parent_frame_id: { type: "string" },
+    child_frame_id: { type: "string" },
+    translation: VECTOR,
+    rotation: VECTOR,
+  },
+};
+const HALF = Math.SQRT1_2;
+/** Each frame is turned by 90° around z in its parent, so its y axis is the parent's -x axis */
+const TRANSFORMS = [
+  { parent: "map", child: "base_link", x: 5 },
+  { parent: "base_link", child: "lidar", x: 0 },
+];
+
+async function createRecording(): Promise<Buffer> {
+  const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+  const buffer = new TempBuffer();
+  const writer = new McapWriter({ writable: buffer });
+  await writer.start({ profile: "", library: "" });
+  const schemaId = await writer.registerSchema({
+    name: "foxglove.FrameTransform",
+    encoding: "jsonschema",
+    data: encode(SCHEMA),
+  });
+  const channelId = await writer.registerChannel({
+    topic: "/tf_static",
+    schemaId,
+    messageEncoding: "json",
+    metadata: new Map(),
+  });
+  for (const [sequence, { parent, child, x }] of TRANSFORMS.entries()) {
+    const time = 1_000_000_000n;
+    await writer.addMessage({
+      channelId,
+      sequence,
+      logTime: time,
+      publishTime: time,
+      data: encode({
+        timestamp: { sec: 1, nsec: 0 },
+        parent_frame_id: parent,
+        child_frame_id: child,
+        translation: { x, y: 0, z: 0 },
+        rotation: { x: 0, y: 0, z: HALF, w: HALF },
+      }),
+    });
+  }
+  await writer.end();
+  return Buffer.from(buffer.get());
+}
+
+async function openFrames(page: Page, displayFrame: string): Promise<void> {
+  const layout = {
+    configById: {
+      "3D!a": {
+        followTf: displayFrame,
+        followMode: "follow-pose",
+        cameraState: {
+          distance: 2,
+          perspective: true,
+          phi: 45,
+          thetaOffset: 30,
+          target: [0, 0, 0],
+          targetOffset: [0, 0, 0],
+          targetOrientation: [0, 0, 0, 1],
+          fovy: 45,
+          near: 0.01,
+          far: 5000,
+        },
+      },
+    },
+    globalVariables: {},
+    userNodes: {},
+    playbackConfig: { speed: 1 },
+    layout: "3D!a",
+  };
+  await page.route("**/frames-layout.json", async (route) => {
+    await route.fulfill({ json: layout });
+  });
+  const layoutUrl = encodeURIComponent("http://localhost:8080/frames-layout.json");
+  await page.goto(`/?layoutUrl=${layoutUrl}`);
+  await page.locator("[data-puppeteer-file-upload]").setInputFiles({
+    name: "frames.mcap",
+    mimeType: "application/octet-stream",
+    buffer: await createRecording(),
+  });
+}
+
+/** Positions relative to the middle of the canvas, where the display frame is */
+type Point = readonly [x: number, y: number];
+// The lidar's y arrow, away from the frame, and its z ring, from the right side to the far one
+const Y_ARROW: readonly Point[] = [
+  [-105, 43],
+  [-120, 49],
+  [-163, 66],
+];
+const Z_RING: readonly Point[] = [
+  [77, 3],
+  [77, -10],
+  [40, -45],
+  [0, -52],
+];
+
+async function canvasMiddle(page: Page): Promise<{ x: number; y: number }> {
+  const box = (await page.locator("canvas").first().boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** What the card shows: x, y, z in meters, then roll, pitch, yaw in degrees */
+async function offsets(page: Page): Promise<number[]> {
+  const text = await page.getByTestId("frame-adjust-values").innerText();
+  return (text.match(/-?\d+\.\d+/g) ?? []).map(Number);
+}
+
+async function adjustLidar(page: Page): Promise<void> {
+  await page.getByTestId("adjust-frames-button").click();
+  const input = page.getByLabel("Frame to adjust");
+  await input.fill("lidar");
+  await input.press("Enter");
+  await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
+}
+
+async function dragWithMouse(page: Page, points: readonly Point[]): Promise<void> {
+  const middle = await canvasMiddle(page);
+  await page.mouse.move(middle.x + points[0][0], middle.y + points[0][1]);
+  await page.mouse.down();
+  for (const [x, y] of points) {
+    await page.mouse.move(middle.x + x, middle.y + y);
+  }
+}
+
+test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page }) => {
+  // Given handles on a frame that is rotated in its parent
+  await openFrames(page, "base_link");
+  await adjustLidar(page);
+
+  // When its y arrow is dragged, then it moves along its own y axis, which is -x of the parent
+  await dragWithMouse(page, Y_ARROW);
+  await page.mouse.up();
+  await expect.poll(async () => (await offsets(page))[0]).toBeLessThan(-0.08);
+  const [x, ...others] = await offsets(page);
+  expect(x).toBeGreaterThan(-0.2);
+  expect(others).toEqual([0, 0, 0, 0, 0]);
+
+  // And one undo takes back the whole drag
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
+
+  // When its z ring is dragged by almost a quarter, then only the yaw changes
+  await dragWithMouse(page, Z_RING);
+  await expect.poll(async () => (await offsets(page))[5]).toBeGreaterThan(60);
+  expect((await offsets(page)).slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
+  // And Escape during the drag puts it back, with the tool still on
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
+  await page.mouse.up();
+
+  // And a drag beside the handles moves the camera, not the frame
+  await dragWithMouse(page, [
+    [-180, -120],
+    [-150, -100],
+    [-120, -80],
+  ]);
+  await page.mouse.up();
+  expect(await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
+});
+
+test("drags the display frame without running away", { tag: "@regression" }, async ({ page }) => {
+  // Given a view that follows the dragged frame, so the scene moves below the pointer
+  await openFrames(page, "lidar");
+  await adjustLidar(page);
+
+  // When its z arrow is dragged up in many small steps
+  await dragWithMouse(
+    page,
+    Array.from({ length: 30 }, (_unused, i) => [0, -90 - i] as const),
+  );
+  await page.mouse.up();
+
+  // Then it moved by what the pointer moved, about 29 of 100 pixels of the arrow
+  await expect.poll(async () => (await offsets(page))[2]).toBeGreaterThan(0.03);
+  expect((await offsets(page))[2]).toBeLessThan(0.15);
+});
+
+test.describe("on a phone", () => {
+  test.use(phone);
+
+  const touch = async (cdp: CDPSession, type: string, points: { x: number; y: number }[]) => {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: type as "touchStart",
+      touchPoints: points.map((point, id) => ({ ...point, id })),
+    });
+  };
+
+  test("drags a frame's handles with a finger", { tag: "@smoke" }, async ({ page }) => {
+    await openFrames(page, "base_link");
+    const middle = await canvasMiddle(page);
+    const at = ([x, y]: Point) => ({ x: middle.x + x, y: middle.y + y });
+    const cdp = await page.context().newCDPSession(page);
+
+    // Given a frame picked by a tap on its axes
+    await page.getByTestId("adjust-frames-button").click();
+    await expect(async () => {
+      await page.touchscreen.tap(middle.x - 35, middle.y + 14);
+      await expect(page.getByLabel("Frame to adjust")).toHaveValue("lidar", { timeout: 1000 });
+    }).toPass();
+
+    // When a finger rests beside an arrow, longer than a long press, and then drags it
+    const [start, ...way] = Y_ARROW.map(([x, y]) => at([x - 4, y + 12]));
+    await touch(cdp, "touchStart", [start]);
+    await page.waitForTimeout(800);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    for (const point of way) {
+      await touch(cdp, "touchMove", [point]);
+    }
+    await touch(cdp, "touchEnd", []);
+    // Then the frame moved along that arrow
+    await expect.poll(async () => (await offsets(page))[0]).toBeLessThan(-0.05);
+    const moved = await offsets(page);
+    expect(moved.slice(1)).toEqual([0, 0, 0, 0, 0]);
+
+    // When a second finger joins a drag of a ring, then the frame goes back to where it was
+    await page.getByRole("button", { name: "Undo adjustment" }).last().click();
+    await expect.poll(async () => (await offsets(page))[0]).toBe(0);
+    const ring = Z_RING.map(at);
+    await touch(cdp, "touchStart", [ring[0]]);
+    for (const point of ring.slice(1)) {
+      await touch(cdp, "touchMove", [point]);
+    }
+    await expect.poll(async () => (await offsets(page))[5]).toBeGreaterThan(60);
+    await touch(cdp, "touchStart", [ring.at(-1)!, at([-100, 100])]);
+    await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
+    await touch(cdp, "touchEnd", []);
+  });
+});

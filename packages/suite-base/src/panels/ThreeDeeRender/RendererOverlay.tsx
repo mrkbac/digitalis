@@ -42,6 +42,7 @@ import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPr
 import { useTheme } from "@digitalis/theme";
 import { RouteIcon } from "@digitalis/theme/src/icons";
 
+import { FrameAdjustOverlay } from "./FrameAdjustOverlay";
 import { FrameMeasureOverlay } from "./FrameMeasureOverlay";
 import { InteractionContextMenu, Interactions, SelectionObject } from "./Interactions";
 import { HoverTooltip } from "./Interactions/HoverTooltip";
@@ -55,6 +56,7 @@ import classes from "./RendererOverlay.module.css";
 import { Stats } from "./Stats";
 import { IMAGE_BUTTONS, MeasureIcon, THREE_DEE_BUTTONS } from "./buttons";
 import { positionMenuItems } from "./positionMenuItems";
+import type { FrameHandles } from "./renderables/FrameHandles";
 import type { ImagePixel } from "./renderables/ImageMode/types";
 import { PublishClickType } from "./renderables/PublishClickTool";
 import { THREE_DEE_SHORTCUTS } from "./shortcuts";
@@ -297,10 +299,15 @@ export const RendererOverlay = memo(function RendererOverlay(
   const stopFramePicking = useCallback(() => {
     setFramePicking(false);
   }, []);
-  // Point measuring, publishing and frame picking all take over clicks; only one at a time
+  const [adjustingFrames, setAdjustingFrames] = useState(false);
+  const stopAdjustingFrames = useCallback(() => {
+    setAdjustingFrames(false);
+  }, []);
+  // Point measuring, publishing, frame picking and adjusting all take over clicks; only one at a time
   useEffect(() => {
     if (props.measureActive || props.publishActive) {
       setFramePicking(false);
+      setAdjustingFrames(false);
     }
   }, [props.measureActive, props.publishActive]);
 
@@ -374,6 +381,7 @@ export const RendererOverlay = memo(function RendererOverlay(
   const zoomToDataTitle = usePanelButtonTitle(THREE_DEE_BUTTONS.zoomToData);
   const measureTitle = usePanelButtonTitle(THREE_DEE_BUTTONS.measure);
   const measureFramesTitle = usePanelButtonTitle(THREE_DEE_BUTTONS.measureFrames);
+  const adjustFramesTitle = usePanelButtonTitle(THREE_DEE_BUTTONS.adjustFrames);
   const resetViewTitle = usePanelButtonTitle(IMAGE_BUTTONS.resetView);
   const publishLabel = props.publishActive ? t("clickToCancel") : publishTitle;
   const perspectiveLabel = t(props.perspective ? "switchTo2DCamera" : "switchTo3DCamera");
@@ -381,6 +389,7 @@ export const RendererOverlay = memo(function RendererOverlay(
   const ResetViewIcon = IMAGE_BUTTONS.resetView.icon;
   const PerspectiveIcon = THREE_DEE_BUTTONS.perspective.icon;
   const ZoomToDataIcon = THREE_DEE_BUTTONS.zoomToData.icon;
+  const AdjustFramesIcon = THREE_DEE_BUTTONS.adjustFrames.icon;
   const MeasureFramesIcon = THREE_DEE_BUTTONS.measureFrames.icon;
 
   // Publish control is only available if the canPublish prop is true and we have a fixed frame in the renderer
@@ -488,6 +497,13 @@ export const RendererOverlay = memo(function RendererOverlay(
         }
         return items;
       }
+      // A finger that rests on a frame's handle is about to drag it
+      const handles = renderer.sceneExtensions.get("foxglove.FrameHandles") as
+        | FrameHandles
+        | undefined;
+      if (handles?.isPressed() === true) {
+        return [];
+      }
       // A long press picks what the publish tool publishes
       return props.publishActive ? [] : positionMenuItems(renderer, press, tMenu);
     },
@@ -505,7 +521,7 @@ export const RendererOverlay = memo(function RendererOverlay(
   // The placement shares the canvas height with the toolbar below it
   const placementHeight = useIsShorterThan(props.canvas, 640) ? undefined : 400;
   // Below this canvas height the measuring buttons fold into one, so the column fits.
-  const foldMeasureTools = useIsShorterThan(props.canvas, 300);
+  const foldMeasureTools = useIsShorterThan(props.canvas, 340);
 
   const mousePresenceRef = useRef<HTMLDivElement>(null);
   const mousePresent = usePanelMousePresence(mousePresenceRef);
@@ -623,6 +639,7 @@ export const RendererOverlay = memo(function RendererOverlay(
                             if (!framePicking && props.publishActive) {
                               props.onClickPublish();
                             }
+                            setAdjustingFrames(false);
                             setFramePicking(!framePicking);
                           }}
                         >
@@ -634,6 +651,30 @@ export const RendererOverlay = memo(function RendererOverlay(
                         </IconButton>
                       </Tooltip>
                     </OverlayToolGroup>
+                    <Tooltip
+                      placement="left"
+                      title={adjustingFrames ? t("stopAdjustingFrames") : adjustFramesTitle}
+                    >
+                      <IconButton
+                        data-testid="adjust-frames-button"
+                        aria-label={adjustFramesTitle}
+                        className={classes.iconButton}
+                        size="small"
+                        aria-pressed={adjustingFrames}
+                        onClick={() => {
+                          if (!adjustingFrames && props.measureActive) {
+                            props.onClickMeasure();
+                          }
+                          if (!adjustingFrames && props.publishActive) {
+                            props.onClickPublish();
+                          }
+                          setFramePicking(false);
+                          setAdjustingFrames(!adjustingFrames);
+                        }}
+                      >
+                        <AdjustFramesIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
 
                     {publishControls}
                   </>
@@ -669,6 +710,9 @@ export const RendererOverlay = memo(function RendererOverlay(
             picking={framePicking}
             onStopPicking={stopFramePicking}
           />
+          {adjustingFrames && (
+            <FrameAdjustOverlay renderer={renderer} onClose={stopAdjustingFrames} />
+          )}
         </div>
       )}
       {readPixel && renderer && (

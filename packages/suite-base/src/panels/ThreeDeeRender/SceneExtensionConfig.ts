@@ -8,6 +8,7 @@
 import { Cameras } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Cameras";
 import { FoxgloveGrid } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/FoxgloveGrid";
 import { FrameAxes } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/FrameAxes";
+import { FrameHandles } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/FrameHandles";
 import { GridMaps } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/GridMaps";
 import { Grids } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Grids";
 import { Images } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images";
@@ -46,6 +47,11 @@ export const SCENE_EXTENSIONS: readonly (readonly [
   [(renderer) => new SceneSettings(renderer)],
   // only show frame axes and labels by default when in 3d mode
   [(renderer) => new FrameAxes(renderer, { visible: renderer.interfaceMode === "3d" })],
+  [
+    (renderer) =>
+      new FrameHandles(renderer, renderer.sceneExtensions.get(FrameAxes.extensionId) as FrameAxes),
+    ["3d"],
+  ],
   [(renderer) => new Grids(renderer)],
   [(renderer) => new Markers(renderer)],
   [(renderer) => new FoxgloveSceneEntities(renderer)],

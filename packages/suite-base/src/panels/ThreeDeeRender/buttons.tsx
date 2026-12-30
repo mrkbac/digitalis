@@ -7,6 +7,7 @@ import {
   DownloadIcon,
   FitViewIcon,
   MeasureIcon as RulerIcon,
+  MoveIcon,
   NavigateIcon,
   RestoreIcon,
   RouteIcon,
@@ -48,6 +49,7 @@ export const THREE_DEE_BUTTONS = {
     icon: RouteIcon,
     placement: "overlay",
   },
+  adjustFrames: { id: "threeDeeAdjustFrames", icon: MoveIcon, placement: "overlay" },
   publish: { id: "threeDeePublish", icon: PublishIcon, placement: "overlay" },
 } as const satisfies Record<string, PanelButton>;
 

@@ -78,7 +78,8 @@ type Props = {
   onChange: (offset: FrameOffset | undefined) => void;
   onShowOriginalChange: (change: { showOriginal: boolean }) => void;
   onStepChange: (step: AdjustStep) => void;
-  onClose: () => void;
+  /** Left out where the surroundings name the frame and close the editor */
+  onClose?: () => void;
   /** Set for a frame attached in the layout: removes the attachment */
   onDetach?: () => void;
 };
@@ -207,7 +208,10 @@ export function OffsetEditor({
       className={classes.editor}
       data-testid="offset-editor"
       onKeyDown={(event) => {
-        if (findShortcut(TRANSFORM_TREE_SHORTCUTS, event)?.id === "transformTree.closeEditor") {
+        if (
+          onClose &&
+          findShortcut(TRANSFORM_TREE_SHORTCUTS, event)?.id === "transformTree.closeEditor"
+        ) {
           // Handled: keeps a surrounding popover open
           event.preventDefault();
           onClose();
@@ -215,9 +219,11 @@ export function OffsetEditor({
       }}
     >
       <div className={classes.editorHeader}>
-        <span className={classes.editorTitle} title={`${parent} → ${frame}`}>
-          {t("editor.title", { frame })}
-        </span>
+        {onClose && (
+          <span className={classes.editorTitle} title={`${parent} → ${frame}`}>
+            {t("editor.title", { frame })}
+          </span>
+        )}
         <ToggleButtonGroup
           size="small"
           value={step}
@@ -234,7 +240,9 @@ export function OffsetEditor({
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
-        <PanelIconButton button={TRANSFORM_TREE_BUTTONS.closeEditor} onClick={onClose} />
+        {onClose && (
+          <PanelIconButton button={TRANSFORM_TREE_BUTTONS.closeEditor} onClick={onClose} />
+        )}
       </div>
       <div className={classes.editorGrid}>
         {block("xyz", current.xyz, roundTo(result.position, PRECISION_METERS))}

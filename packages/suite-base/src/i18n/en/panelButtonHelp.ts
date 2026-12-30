@@ -168,6 +168,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
     "Measures points, distances, polylines, angles, areas, heights, and height profiles in the scene.",
   threeDeeMeasureFrames:
     "Shows the distance and rotation between two frames you pick in the scene.",
+  threeDeeAdjustFrames:
+    "Moves and rotates a frame you pick in the scene, to correct a transform by eye. The recording stays as it is.",
   threeDeePublish:
     "Publishes a point, pose, or pose estimate where you pick in the scene. Shown for ROS connections that can publish.",
   imageDownload:

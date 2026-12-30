@@ -129,6 +129,7 @@ export const panelButtons = {
   threeDeeZoomToData: { title: "Zoom to data" },
   threeDeeMeasure: { title: "Measure" },
   threeDeeMeasureFrames: { title: "Measure between frames" },
+  threeDeeAdjustFrames: { title: "Adjust frames" },
   threeDeePublish: { title: "Publish" },
   imageDownload: { title: "Download image" },
   imageCopyImage: { title: "Copy image" },

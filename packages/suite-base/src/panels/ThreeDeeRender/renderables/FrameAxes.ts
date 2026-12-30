@@ -138,13 +138,23 @@ const LABEL_PX = 14;
 /** Width of a character relative to the line height, in the monospace label font */
 const CHARACTER_ASPECT = 0.5;
 
+/** What is needed to edit one frame's offset outside of the settings */
+export type FrameAdjustment = {
+  parent: string;
+  offset: FrameOffset | undefined;
+  /** Undefined while there is no transform at the current time */
+  recorded: { position: Vec3; rotation: Quat } | undefined;
+  /** The recorded transform with the offset */
+  result: { position: Vec3; rotation: Quat } | undefined;
+};
+
 type ScreenBox = { x: number; y: number; width: number; height: number };
 
 /**
  * How many CSS pixels a meter at `position` covers on a canvas of this height. Undefined behind the
  * camera.
  */
-function pixelsPerMeter(
+export function pixelsPerMeter(
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
   position: THREE.Vector3,
   canvasHeight: number,
@@ -207,6 +217,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   /** Values this panel published recently; a late echo of an older one must not undo newer edits */
   #published: { value: TransformOffsets; time: number }[] = [];
   #history: TransformOffsets[] = [];
+  /** True while frames are adjusted in the scene, which needs no "Editable offsets" setting */
+  public isAdjusting = false;
   #lastHistoryTime = 0;
   #hudFrameId: string | undefined;
   /** Child -> parent of the static transforms this panel added for frames attached in settings */
@@ -530,6 +542,29 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     return undefined;
   }
 
+  /** The frame with its origin closest to `cursor` (CSS pixels), at most `maxDistance` away */
+  public frameNear(cursor: THREE.Vector2, maxDistance: number): string | undefined {
+    const camera = this.renderer.cameraHandler.getActiveCamera();
+    const { width, height } = this.renderer.input.canvasSize;
+    let nearest: string | undefined;
+    let nearestDistance = maxDistance;
+    for (const [frameId, renderable] of this.renderables) {
+      if (!renderable.visible) {
+        continue;
+      }
+      const { x, y, z } = renderable.getWorldPosition(tempVec).project(camera);
+      const distance = Math.hypot(
+        ((x + 1) * width) / 2 - cursor.x,
+        ((1 - y) * height) / 2 - cursor.y,
+      );
+      if (Math.abs(z) <= 1 && distance <= nearestDistance) {
+        nearest = frameId;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
+  }
+
   #setLabelSize(size: number): void {
     for (const renderable of this.renderables.values()) {
       renderable.userData.label.setLineHeight(size);
@@ -748,6 +783,57 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     this.#updateFrameAxis(renderable);
   }
 
+  /** The frame's transform and offset now, or undefined for a frame without a parent */
+  public adjustment(frameId: string): FrameAdjustment | undefined {
+    const frame = this.renderer.transformTree.frame(frameId);
+    const parent = frame?.parent()?.id;
+    if (parent == undefined) {
+      return undefined;
+    }
+    const offset = this.#offsetFor(frameId);
+    const recorded = this.#recorded(frame);
+    return {
+      parent,
+      offset,
+      recorded,
+      result: recorded && applyOffset(recorded.position, recorded.rotation, offset),
+    };
+  }
+
+  /** Sets a frame's offset. With `isNewStep: false` it joins the last undo step, as in a drag */
+  public adjustFrame(
+    frameId: string,
+    offset: FrameOffset | undefined,
+    { isNewStep, isDragging }: { isNewStep: boolean; isDragging?: boolean },
+  ): void {
+    if (isNewStep) {
+      this.#lastHistoryTime = 0;
+    }
+    this.#editFrame(frameId, offset, { recordHistory: isNewStep, isDragging });
+    // The next edit is a step of its own, however soon it comes
+    this.#lastHistoryTime = 0;
+  }
+
+  public canUndoAdjustment(): boolean {
+    return this.#history.length > 0;
+  }
+
+  public undoAdjustment(): void {
+    this.#undo();
+  }
+
+  public isShowingOriginal(): boolean {
+    return this.#offsets.showOriginal === true;
+  }
+
+  public setShowOriginal(options: { showOriginal: boolean }): void {
+    this.#setShowOriginal(options);
+  }
+
+  public rotationConvention(): RotationConvention {
+    return this.#convention();
+  }
+
   #convention(): RotationConvention {
     return this.renderer.config.scene.transforms?.rotationConvention ?? DEFAULT_ROTATION_CONVENTION;
   }
@@ -962,11 +1048,19 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     return true;
   }
 
-  #editFrame(frameId: string, offset: FrameOffset | undefined): void {
-    // A legacy per-panel offset moves into the layout-wide offsets on its first edit
+  #editFrame(
+    frameId: string,
+    offset: FrameOffset | undefined,
+    options?: { recordHistory?: boolean; isDragging?: boolean },
+  ): void {
+    // A legacy per-panel offset moves into the layout-wide offsets on its first edit. While not
+    // editable it isn't applied, so it isn't part of the edited offset and stays.
     const frameKey = `frame:${frameId}`;
     const settings = this.renderer.config.transforms[frameKey];
-    if (settings?.xyzOffset != undefined || settings?.rpyCoefficient != undefined) {
+    if (
+      (this.renderer.config.scene.transforms?.editable ?? DEFAULT_EDITABLE) &&
+      (settings?.xyzOffset != undefined || settings?.rpyCoefficient != undefined)
+    ) {
       this.renderer.updateConfig((draft) => {
         const draftSettings = draft.transforms[frameKey];
         if (draftSettings) {
@@ -975,12 +1069,15 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
         }
       });
     }
-    this.#setOffsets(withFrameOffset(this.#offsets, frameId, offset));
+    this.#setOffsets(withFrameOffset(this.#offsets, frameId, offset), options);
   }
 
   #setOffsets(
     next: TransformOffsets,
-    { recordHistory = true }: { recordHistory?: boolean } = {},
+    {
+      recordHistory = true,
+      isDragging = false,
+    }: { recordHistory?: boolean; isDragging?: boolean } = {},
   ): void {
     if (recordHistory) {
       const now = Date.now();
@@ -993,16 +1090,19 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       this.#lastHistoryTime = now;
     }
     this.#published.push({ value: next, time: Date.now() });
-    this.#applyOffsets(next);
+    this.#applyOffsets(next, { isDragging });
     this.renderer.emit("setVariable", TRANSFORM_OFFSETS_VARIABLE, next, this.renderer);
   }
 
-  #applyOffsets(next: TransformOffsets): void {
+  #applyOffsets(next: TransformOffsets, { isDragging = false } = {}): void {
     this.#offsets = next;
     this.#syncAttachedFrames();
     this.#updateFrameAxes();
     this.#updateHud();
-    this.updateSettingsTree();
+    // A drag changes the offset with every frame; startFrame updates the settings now and then
+    if (!isDragging) {
+      this.updateSettingsTree();
+    }
     this.renderer.queueAnimationFrame();
   }
 
@@ -1067,14 +1167,14 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       }
       return;
     }
-    if (!editable) {
-      return;
-    }
-    if (isThreeDeeShortcut("3d.undoOffset", event)) {
+    if ((editable || this.isAdjusting) && isThreeDeeShortcut("3d.undoOffset", event)) {
       if (this.#history.length > 0) {
         this.#undo();
         consume(event);
       }
+      return;
+    }
+    if (!editable) {
       return;
     }
 

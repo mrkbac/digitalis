@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import * as _ from "lodash-es";
+import { useCallback, useEffect, useState } from "react";
+import * as THREE from "three";
+
+import { FrameAdjustCard } from "./FrameAdjustCard";
+import type { Renderer } from "./Renderer";
+import { useRendererEvent } from "./RendererContext";
+import type { FrameAdjustment, FrameAxes } from "./renderables/FrameAxes";
+import type { FrameHandles } from "./renderables/FrameHandles";
+import { DEFAULT_ADJUST_STEP } from "./settingsNodes/global";
+import { isThreeDeeShortcut } from "./shortcuts";
+import { AdjustStep, FrameOffset, RotationConvention } from "./transforms/transformOffsets";
+
+/** A tap this close to a frame's origin selects it without hitting its axes */
+const TAP_RADIUS = 24;
+
+type State = {
+  /** Frames with a parent, which are the ones that can be moved */
+  frames: string[];
+  adjustment: FrameAdjustment | undefined;
+  showOriginal: boolean;
+  canUndo: boolean;
+  step: AdjustStep;
+  convention: RotationConvention;
+};
+
+function readState(renderer: Renderer, frameAxes: FrameAxes, frameId: string | undefined): State {
+  return {
+    frames: [...renderer.transformTree.frames().values()]
+      .filter((frame) => frame.parent() != undefined)
+      .map((frame) => frame.id)
+      .sort(),
+    adjustment: frameId == undefined ? undefined : frameAxes.adjustment(frameId),
+    showOriginal: frameAxes.isShowingOriginal(),
+    canUndo: frameAxes.canUndoAdjustment(),
+    step: renderer.config.scene.transforms?.adjustStep ?? DEFAULT_ADJUST_STEP,
+    convention: frameAxes.rotationConvention(),
+  };
+}
+
+/**
+ * Moves and rotates frames in the scene: a tap on a frame's axes or label shows handles on it, and
+ * the card names the frame, shows its offset and takes exact values.
+ */
+export function FrameAdjustOverlay({
+  renderer,
+  onClose,
+}: {
+  renderer: Renderer;
+  onClose: () => void;
+}): React.JSX.Element | undefined {
+  // By id; type-only imports keep the scene extensions out of this module
+  const frameAxes = renderer.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes | undefined;
+  const handles = renderer.sceneExtensions.get("foxglove.FrameHandles") as FrameHandles | undefined;
+  const [frameId, setFrameId] = useState<string | undefined>();
+  const [state, setState] = useState(() => frameAxes && readState(renderer, frameAxes, frameId));
+  /** The last tapped frame, when it has no parent and can't be moved */
+  const [rootFrame, setRootFrame] = useState<string | undefined>();
+
+  const update = useCallback(() => {
+    const next = frameAxes && readState(renderer, frameAxes, frameId);
+    setState((previous) => (_.isEqual(previous, next) ? previous : next));
+  }, [frameAxes, frameId, renderer]);
+  useEffect(update, [update]);
+  useRendererEvent("endFrame", update, renderer);
+
+  useEffect(() => {
+    handles?.setFrame(frameId);
+  }, [frameId, handles]);
+
+  useEffect(() => {
+    if (!frameAxes || !handles) {
+      return;
+    }
+    // Clicks pick frames, not objects. A selected object would hide the others from picking.
+    renderer.framePicking = true;
+    renderer.setSelectedRenderable(undefined);
+    let isOpen = true;
+    let latestTap = 0;
+    const onTap = (cursor: THREE.Vector2) => {
+      const tap = ++latestTap;
+      const position = cursor.clone();
+      void renderer
+        .pickObject(position)
+        .catch(() => undefined)
+        .then((object) => {
+          const picked = frameAxes.frameIdOf(object) ?? frameAxes.frameNear(position, TAP_RADIUS);
+          if (!isOpen || tap !== latestTap || picked == undefined) {
+            return;
+          }
+          const isMovable = frameAxes.adjustment(picked) != undefined;
+          setRootFrame(isMovable ? undefined : picked);
+          if (isMovable) {
+            setFrameId(picked);
+          }
+        });
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.defaultPrevented && isThreeDeeShortcut("3d.finishMeasurement", event)) {
+        onClose();
+      }
+    };
+    handles.start(onTap);
+    renderer.input.on("click", onTap);
+    renderer.ownerWindow.addEventListener("keydown", onKeyDown);
+    return () => {
+      isOpen = false;
+      renderer.framePicking = false;
+      handles.stop();
+      renderer.input.off("click", onTap);
+      renderer.ownerWindow.removeEventListener("keydown", onKeyDown);
+    };
+  }, [frameAxes, handles, onClose, renderer]);
+
+  if (!frameAxes || !state) {
+    return undefined;
+  }
+  return (
+    <FrameAdjustCard
+      {...state}
+      frame={frameId}
+      rootFrame={rootFrame}
+      onFrameChange={(frame) => {
+        setRootFrame(undefined);
+        setFrameId(frame);
+      }}
+      onOffsetChange={(offset: FrameOffset | undefined) => {
+        if (frameId == undefined) {
+          return;
+        }
+        // A frame attached in the layout keeps its parent; Reset puts it at the parent's origin
+        const parent = state.adjustment?.offset?.parent;
+        frameAxes.adjustFrame(
+          frameId,
+          parent == undefined ? offset : { xyz: [0, 0, 0], rpy: [0, 0, 0], ...offset, parent },
+          { isNewStep: true },
+        );
+      }}
+      onShowOriginalChange={(change) => {
+        frameAxes.setShowOriginal(change);
+      }}
+      onStepChange={(value) => {
+        frameAxes.handleSettingsAction({
+          action: "update",
+          payload: { path: ["transforms", "settings", "adjustStep"], input: "select", value },
+        });
+        update();
+      }}
+      onUndo={() => {
+        frameAxes.undoAdjustment();
+      }}
+      onClose={onClose}
+    />
+  );
+}

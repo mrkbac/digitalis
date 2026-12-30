@@ -111,6 +111,8 @@ export const THREE_DEE_SHORTCUTS = [
     keys: [{ key: "Backspace" }, { key: "Delete" }],
   },
   { id: "3d.pickFrame", titleKey: "pickMeasureFrame", keys: [], mouse: [{ action: "click" }] },
+  { id: "3d.pickAdjustFrame", titleKey: "pickAdjustFrame", keys: [], mouse: [{ action: "click" }] },
+  { id: "3d.dragFrame", titleKey: "dragFrameHandle", keys: [], mouse: [{ action: "drag" }] },
   { id: "3d.publishAt", titleKey: "publishAtPoint", keys: [], mouse: [{ action: "click" }] },
   {
     id: "3d.choosePublishType",

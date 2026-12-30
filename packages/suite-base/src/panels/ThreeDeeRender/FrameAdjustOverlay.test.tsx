@@ -1,0 +1,127 @@
+/** @jest-environment jsdom */
+
+// SPDX-License-Identifier: MPL-2.0
+
+import "@testing-library/jest-dom";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import EventEmitter from "eventemitter3";
+import * as THREE from "three";
+
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+
+import { FrameAdjustOverlay } from "./FrameAdjustOverlay";
+import type { Renderer } from "./Renderer";
+import type { FrameAdjustment } from "./renderables/FrameAxes";
+import { Transform, TransformTree } from "./transforms";
+
+function setup() {
+  const transformTree = new TransformTree();
+  transformTree.addTransform("base", "map", 0n, new Transform([1, 0, 0], [0, 0, 0, 1]));
+  transformTree.addTransform("lidar", "base", 0n, new Transform([3, 4, 0], [0, 0, 0, 1]));
+
+  const cursorOver = {
+    axesOf: undefined as string | undefined,
+    near: undefined as string | undefined,
+  };
+  const recorded: FrameAdjustment["recorded"] = { position: [3, 4, 0], rotation: [0, 0, 0, 1] };
+  const frameAxes = {
+    frameIdOf: vi.fn(() => cursorOver.axesOf),
+    frameNear: vi.fn(() => cursorOver.near),
+    adjustment: vi.fn((frameId: string): FrameAdjustment | undefined =>
+      frameId === "map"
+        ? undefined
+        : {
+            parent: "base",
+            offset: { xyz: [0.5, -0.25, 0], rpy: [0, 0, 90] },
+            recorded,
+            result: recorded,
+          },
+    ),
+    adjustFrame: vi.fn(),
+    undoAdjustment: vi.fn(),
+    isShowingOriginal: () => false,
+    canUndoAdjustment: () => true,
+    rotationConvention: () => "extrinsic",
+  };
+  const handles = { start: vi.fn(), stop: vi.fn(), setFrame: vi.fn() };
+  const renderer = Object.assign(new EventEmitter(), {
+    transformTree,
+    config: { scene: {} },
+    framePicking: false,
+    ownerWindow: window,
+    input: new EventEmitter(),
+    pickObject: vi.fn(async () => new THREE.Object3D()),
+    setSelectedRenderable: vi.fn(),
+    sceneExtensions: new Map<string, unknown>([
+      ["foxglove.FrameAxes", frameAxes],
+      ["foxglove.FrameHandles", handles],
+    ]),
+  }) as unknown as Renderer;
+  const onClose = vi.fn();
+  const { unmount } = render(
+    <ThemeProvider isDark>
+      <FrameAdjustOverlay renderer={renderer} onClose={onClose} />
+    </ThemeProvider>,
+  );
+  const tap = async (over: Partial<typeof cursorOver>) => {
+    Object.assign(cursorOver, { axesOf: undefined, near: undefined }, over);
+    await act(async () => {
+      renderer.input.emit("click", new THREE.Vector2(), undefined, new MouseEvent("click"));
+    });
+  };
+  return { renderer, frameAxes, handles, onClose, tap, unmount };
+}
+
+describe("FrameAdjustOverlay", () => {
+  it("shows the handles and offset of a tapped frame", async () => {
+    const { handles, tap } = setup();
+    expect(screen.getByRole("status")).toHaveTextContent("Pick a frame's axes or label");
+
+    await tap({ axesOf: "lidar" });
+    expect(handles.setFrame).toHaveBeenLastCalledWith("lidar");
+    expect(screen.getByLabelText("Frame to adjust")).toHaveValue("lidar");
+    expect(screen.getByTestId("frame-adjust-values")).toHaveTextContent(
+      /x 0\.500\s*y -0\.250\s*z 0\.000.*yaw 90\.00/,
+    );
+
+    // Beside every axis, close to an origin
+    await tap({ near: "base" });
+    expect(handles.setFrame).toHaveBeenLastCalledWith("base");
+    // Nothing there: keeps the frame
+    await tap({});
+    expect(handles.setFrame).toHaveBeenLastCalledWith("base");
+  });
+
+  it("says why a root frame can't be moved", async () => {
+    const { handles, tap } = setup();
+    await tap({ axesOf: "map" });
+    expect(screen.getByRole("status")).toHaveTextContent("map has no parent frame");
+    expect(handles.setFrame).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("takes exact values, undo and Escape", async () => {
+    const { frameAxes, onClose, tap } = setup();
+    await tap({ axesOf: "lidar" });
+    fireEvent.click(screen.getByRole("button", { name: "Undo adjustment" }));
+    expect(frameAxes.undoAdjustment).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Exact values and copy" }));
+    fireEvent.change(screen.getByLabelText("Offset x (m)"), { target: { value: "2" } });
+    expect(frameAxes.adjustFrame).toHaveBeenLastCalledWith(
+      "lidar",
+      expect.objectContaining({ xyz: [2, -0.25, 0] }),
+      { isNewStep: true },
+    );
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives clicks back when it closes", () => {
+    const { renderer, handles, unmount } = setup();
+    expect(renderer.framePicking).toBe(true);
+    unmount();
+    expect(renderer.framePicking).toBe(false);
+    expect(handles.stop).toHaveBeenCalled();
+  });
+});
