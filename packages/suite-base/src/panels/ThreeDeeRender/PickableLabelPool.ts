@@ -78,22 +78,25 @@ export function refineLabelMaterial(
   const halfSize = varying(size.mul(0.5));
   const fromCenter = varying(boxPosition.add(inBox).sub(corner).sub(size.mul(0.5)));
   const fontSize = pool.fontManager.options.fontSize!;
+  const falloff = Math.ceil(fontSize / 4);
+  const border = Math.ceil(fontSize / 16);
+  const maxWidth = 2 * (border - (0.75 - LETTER_EDGE) * falloff);
 
   material.fragmentNode = Fn(() => {
     const radius = halfSize.y.mul(2 * CORNER_RADIUS);
     const outside = max(fromCenter.abs().sub(halfSize).add(radius), vec2(0));
-    const distance = texture(pool.atlasTexture, atlasPosition.div(vec2(width, height))).a;
-    const pixelSize = max(length(dFdx(atlasPosition)), length(dFdy(atlasPosition)));
+    // Measured outside of the select() below, which becomes a branch. In there, graphics cards return
+    // garbage where only some of the neighboring pixels take the same way: at the border of a letter.
+    const distance = texture(pool.atlasTexture, atlasPosition.div(vec2(width, height))).a.toVar();
+    // Not wider than the empty border around a letter, or small labels show the border as a box
+    const pixelSize = max(length(dFdx(atlasPosition)), length(dFdy(atlasPosition)))
+      .min(maxWidth)
+      .toVar();
     Discard(length(outside).greaterThan(radius));
     const isInLetter = all(letterPosition.greaterThanEqual(vec2(0))).and(
       all(letterPosition.lessThanEqual(letterSize)),
     );
-    const coverage = distance
-      .sub(LETTER_EDGE)
-      .mul(Math.ceil(fontSize / 4))
-      .div(pixelSize)
-      .add(0.5)
-      .clamp(0, 1);
+    const coverage = distance.sub(LETTER_EDGE).mul(falloff).div(pixelSize).add(0.5).clamp(0, 1);
     // Mixed as shown, or dark letters look thin and light ones fat
     const color = mix(
       shownColor(backgroundColor),
@@ -141,9 +144,6 @@ export class PickableLabelPool extends LabelPool {
   public constructor(options: ConstructorParameters<typeof LabelPool>[0]) {
     super(options);
     evenLetterSpacing(this.fontManager);
-    // The letters are drawn at a fraction of their size in the atlas, where strokes would break up
-    this.atlasTexture.generateMipmaps = true;
-    this.atlasTexture.minFilter = THREE.LinearMipmapLinearFilter;
   }
 
   protected override createLabel(): Label {

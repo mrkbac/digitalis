@@ -325,3 +325,28 @@ test.describe("on a phone", () => {
     expect(await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
+
+test("measures letters outside of branches", { tag: "@regression" }, async ({ page }) => {
+  // A graphics card draws boxes around letters otherwise. The software renderer of the tests doesn't.
+  await page.addInitScript(() => {
+    const shaders: string[] = [];
+    Object.assign(globalThis, { shaders });
+    // oxlint-disable-next-line typescript/unbound-method -- called with its device below
+    const create = GPUDevice.prototype.createShaderModule;
+    GPUDevice.prototype.createShaderModule = function (descriptor) {
+      shaders.push(descriptor.code);
+      return create.call(this, descriptor);
+    };
+  });
+  await openFrames(page, "base_link");
+  const labelShader = async () =>
+    await page.evaluate(() =>
+      (globalThis as unknown as { shaders: string[] }).shaders
+        .map((code) => code.slice(code.indexOf("fn main")))
+        .find((main) => main.includes("dpdy") && main.includes("discard")),
+    );
+  await expect.poll(labelShader).toBeDefined();
+  const [beforeBranches, ...branches] = (await labelShader())!.split(/\bif \(/);
+  expect(beforeBranches).toMatch(/textureSample[^]*dpdx/);
+  expect(branches.join()).not.toMatch(/textureSample|dpdx|dpdy/);
+});
