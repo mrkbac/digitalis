@@ -192,6 +192,20 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
   await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
   await page.mouse.up();
 
+  // And showing the original ends a drag, which would change the frame unseen
+  await dragWithMouse(page, Y_ARROW.slice(0, 2));
+  await page.mouse.move(middle.x + Y_ARROW[2][0], middle.y + Y_ARROW[2][1]);
+  await expect.poll(async () => (await offsets(page))[0]).toBeLessThan(-0.08);
+  const moved = await offsets(page);
+  await page.keyboard.press("o");
+  await expect(page.getByTestId("frame-adjust").getByRole("status")).toBeVisible();
+  await page.mouse.move(middle.x - 300, middle.y + 120);
+  await page.mouse.up();
+  await page.keyboard.press("o");
+  await expect.poll(async () => await offsets(page)).toEqual(moved);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
+
   // And a drag beside the handles moves the camera, not the frame
   await dragWithMouse(page, [
     [-180, -120],

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as _ from "lodash-es";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
 import { FrameAdjustCard } from "./FrameAdjustCard";
@@ -63,6 +63,7 @@ export function FrameAdjustOverlay({
   const [state, setState] = useState(() => frameAxes && readState(renderer, frameAxes, frameId));
   /** The last tapped frame, when it has no parent and can't be moved */
   const [rootFrame, setRootFrame] = useState<string | undefined>();
+  const latestTap = useRef(0);
 
   const update = useCallback(() => {
     const next = frameAxes && readState(renderer, frameAxes, frameId);
@@ -91,16 +92,15 @@ export function FrameAdjustOverlay({
     renderer.framePicking = true;
     renderer.setSelectedRenderable(undefined);
     let isOpen = true;
-    let latestTap = 0;
     const frameAt = async (cursor: THREE.Vector2) => {
       const position = cursor.clone();
       const object = await renderer.pickObject(position).catch(() => undefined);
       return frameAxes.frameIdOf(object) ?? frameAxes.frameNear(position, TAP_RADIUS);
     };
     const onTap = (cursor: THREE.Vector2) => {
-      const tap = ++latestTap;
+      const tap = ++latestTap.current;
       void frameAt(cursor).then((picked) => {
-        if (!isOpen || tap !== latestTap || picked == undefined) {
+        if (!isOpen || tap !== latestTap.current || picked == undefined) {
           return;
         }
         const isMovable = frameAxes.adjustment(picked) != undefined;
@@ -171,6 +171,8 @@ export function FrameAdjustOverlay({
       frame={frameId}
       rootFrame={rootFrame}
       onFrameChange={(frame) => {
+        // Also over a tap that is still looking for its frame
+        latestTap.current++;
         setRootFrame(undefined);
         setFrameId(frame);
       }}

@@ -175,6 +175,7 @@ export function FrameAdjustCard(props: Props): React.JSX.Element {
             recorded ?? { position: [...IDENTITY.position], rotation: [...IDENTITY.rotation] }
           }
           resultEditable={recorded != undefined}
+          canCopy={recorded != undefined}
           offset={offset}
           showOriginal={showOriginal}
           step={props.step}

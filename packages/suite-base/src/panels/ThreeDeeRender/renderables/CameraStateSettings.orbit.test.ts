@@ -80,12 +80,14 @@ it("reads back camera angles that are set while the view is held", () => {
   const renderer = new Renderer({ ...defaultRendererProps, canvas });
   const identity = { x: 0, y: 0, z: 0, w: 1 };
   const handler = new CameraStateSettings(renderer, canvas, 1);
-  // Held before that frame came, and again after it
+  // Held before that frame came
   handler.holdView();
   renderer.addTransform("map", "base_link", 0n, { x: 5, y: 0, z: 0 }, identity);
   handler.setCameraState({ ...DEFAULT_CAMERA_STATE, phi: 20 });
-  handler.holdView();
-  renderer.transformTree.frame("base_link")!.offsetEulerDegrees = [30, 0, 0];
+  handler.startFrame(0n, "base_link", "map");
+  const frame = renderer.transformTree.frame("base_link")!;
+  frame.offsetEulerDegrees = [30, 0, 0];
+  frame.offsetPosition = [0, 5, 0];
   handler.startFrame(0n, "base_link", "map");
   const turned = handler.getActiveCamera().parent!.quaternion;
   expect(turned.angleTo(new THREE.Quaternion())).toBeCloseTo(Math.PI / 6);

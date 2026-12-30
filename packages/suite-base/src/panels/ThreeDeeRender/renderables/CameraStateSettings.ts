@@ -20,6 +20,7 @@ import {
   UserFrameId,
   MAX_DURATION,
   makePose,
+  mat4Identity,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 
 import type { FollowMode } from "../IRenderer";
@@ -53,11 +54,13 @@ const tempVec3 = new THREE.Vector3();
 
 const tempSpherical = new THREE.Spherical();
 const tempEuler = new THREE.Euler();
-const tempMat4 = mat4.create();
-const tempMat4B = mat4.create();
+// In double precision, for frames far from their root
+const tempMat4 = mat4Identity();
+const tempMat4B = mat4Identity();
 const tempMatrix = new THREE.Matrix4();
 const tempScale = new THREE.Vector3();
 const tempQuaternion = new THREE.Quaternion();
+const tempPosition = new THREE.Vector3();
 const FOLLOW_TF_PATH = ["general", "followTf"];
 const FIXED_FRAME_PATH = ["general", "fixedFrame"];
 /** How long the camera must rest before its state is written to the config and settings tree */
@@ -505,8 +508,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
    * until the view is centered on its frame again or follows another one.
    */
   public holdView(): void {
-    // Frames that came later are held from now on, the others as before
-    this.#heldOffsets = new Map([...this.#currentOffsets(), ...(this.#heldOffsets ?? [])]);
+    this.#heldOffsets ??= this.#currentOffsets();
   }
 
   /** Follows the frames where their offsets put them now */
@@ -541,7 +543,10 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
       const held = this.#heldOffsets?.get(link.id);
       const { offsetPosition, offsetEulerDegrees } = link;
       const current = { offsetPosition, offsetEulerDegrees };
-      if (held && !_.isEqual(held, current)) {
+      if (!held) {
+        // This frame came after the view was held
+        this.#heldOffsets?.set(link.id, current);
+      } else if (!_.isEqual(held, current)) {
         changed.push({ link, held, current });
       }
     }
@@ -804,11 +809,14 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     // only active for follow pose mode because it introduces strange behavior into the other modes
     // due to the fact that they are manipulating the camera after update with the `cameraGroup`
     if (this.renderer.config.followMode === "follow-pose") {
-      // The controls point the camera as if its group were not turned, as it is for a held view
-      const { quaternion } = this.#cameraGroup;
+      // The controls point the camera as if its group were not moved, as it is for a held view
+      const { position, quaternion } = this.#cameraGroup;
+      tempPosition.copy(position);
       tempQuaternion.copy(quaternion);
+      position.set(0, 0, 0);
       quaternion.identity();
       this.#controls.update();
+      position.copy(tempPosition);
       quaternion.copy(tempQuaternion);
     }
     this.#isUpdatingCameraState = false;

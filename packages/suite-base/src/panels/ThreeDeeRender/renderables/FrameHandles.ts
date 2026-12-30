@@ -264,6 +264,10 @@ export class FrameHandles extends SceneExtension {
     this.#renderFrameId = renderFrameId;
     this.#fixedFrameId = fixedFrameId;
     this.#group.visible = this.#place(currentTime);
+    if (!this.#group.visible) {
+      // Nothing would show what a drag changes
+      this.#endPress();
+    }
     this.#frameAxes.setAdjustedFrame(this.#group.visible ? this.#frameId : undefined);
   }
 
@@ -474,6 +478,11 @@ export class FrameHandles extends SceneExtension {
   #handlePressMove = (event: PointerEvent): void => {
     const press = this.#press;
     if (!press || event.pointerId !== press.pointerId) {
+      return;
+    }
+    if (event.buttons === 0) {
+      // The release was missed, for example while another window had the focus
+      this.#endPress();
       return;
     }
     const cursor = this.#canvasPoint(event);

@@ -62,7 +62,8 @@ export const keyboardShortcuts = {
   deleteMeasurement: "Delete last point or selected measurement",
   pickMeasureFrame: "Pick a frame's axes or label (measuring between frames)",
   pickAdjustFrame: "Pick a frame's axes or label (adjusting frames)",
-  dragFrameHandle: "Move or rotate the picked frame by its handles (Esc puts it back)",
+  dragFrameHandle:
+    "Move or rotate the picked frame by its handles (Esc while dragging puts it back)",
   publishAtPoint: "Publish at the picked point (poses: then pick the direction)",
   choosePublishType: "Choose what to publish (on the publish button)",
 

@@ -71,6 +71,8 @@ type Props = {
   recorded: { position: Vec3; rotation: Quat };
   /** False while there is no sample at the current time (e.g. right after a seek) */
   resultEditable: boolean;
+  /** False while `recorded` is only a stand-in, so there is no transform to copy */
+  canCopy?: boolean;
   offset: FrameOffset | undefined;
   showOriginal: boolean;
   step: AdjustStep;
@@ -93,6 +95,7 @@ export function OffsetEditor({
   parent,
   recorded,
   resultEditable,
+  canCopy = true,
   offset,
   showOriginal,
   step,
@@ -279,6 +282,7 @@ export function OffsetEditor({
         </Button>
         <Button
           size="small"
+          disabled={!canCopy}
           onClick={(event) => {
             setCopyAnchor(event.currentTarget);
           }}

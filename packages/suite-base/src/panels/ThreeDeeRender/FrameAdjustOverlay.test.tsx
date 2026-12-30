@@ -6,6 +6,7 @@ import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import EventEmitter from "eventemitter3";
 import * as THREE from "three";
+import type { Mock } from "vitest";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
@@ -101,6 +102,32 @@ describe("FrameAdjustOverlay", () => {
     expect(handles.setFrame).toHaveBeenLastCalledWith("base");
   });
 
+  it("keeps a frame picked in the list when an earlier tap finds its frame later", async () => {
+    const { handles, renderer } = setup();
+    let finishPick = (_object: THREE.Object3D | undefined) => {};
+    vi.spyOn(renderer, "pickObject").mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishPick = resolve;
+      }),
+    );
+    act(() => {
+      renderer.input.emit("click", new THREE.Vector2(), undefined, new MouseEvent("click"));
+    });
+    const input = screen.getByLabelText("Frame to adjust");
+    fireEvent.change(input, { target: { value: "lidar" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(handles.setFrame).toHaveBeenLastCalledWith("lidar");
+
+    const frameAxes = renderer.sceneExtensions.get("foxglove.FrameAxes") as unknown as {
+      frameIdOf: Mock;
+    };
+    frameAxes.frameIdOf.mockReturnValue("base");
+    await act(async () => {
+      finishPick(new THREE.Object3D());
+    });
+    expect(handles.setFrame).toHaveBeenLastCalledWith("lidar");
+  });
+
   it("says why a root frame can't be moved", async () => {
     const { handles, tap } = setup();
     await tap({ axesOf: "map" });
@@ -141,6 +168,20 @@ describe("FrameAdjustOverlay", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("copies nothing while there is no transform at the current time", async () => {
+    const { frameAxes, tap } = setup();
+    frameAxes.adjustment.mockReturnValue({
+      parent: "base",
+      offset: { xyz: [0.5, 0, 0], rpy: [0, 0, 0] },
+      recorded: undefined,
+      result: undefined,
+    });
+    await tap({ axesOf: "lidar" });
+    fireEvent.click(screen.getByRole("button", { name: "Exact values and copy" }));
+    expect(screen.getByRole("button", { name: "Copy as…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reset" })).toBeEnabled();
   });
 
   it("gives clicks back when it closes", () => {
