@@ -308,8 +308,8 @@ describe("FrameAxes", () => {
       const reorderAction: SettingsTreeAction = {
         action: "reorder-node",
         payload: {
-          path: ["transforms", "settings", "axisSize"],
-          targetPath: ["transforms", "settings"],
+          path: ["transformSettings", "axisSize"],
+          targetPath: ["transformSettings"],
         },
       };
       frameAxes.handleSettingsAction(reorderAction);
@@ -403,8 +403,45 @@ describe("FrameAxes", () => {
       }
     });
 
+    it("keeps the settings out of the frame list, and saves them where layouts hold them", () => {
+      renderer.dispose();
+      renderer = new Renderer({ ...defaultRendererProps, canvas });
+      vi.spyOn(renderer, "transformTopicNames").mockReturnValue(["/poses"]);
+      const [origin, upright] = [
+        { x: 0, y: 0, z: 0 },
+        { x: 0, y: 0, z: 0, w: 1 },
+      ];
+      renderer.addTransform("root", "child", 0n, origin, upright);
+      renderer.coordinateFrameList = renderer.transformTree.frameList();
+      renderer.emit("transformTreeUpdated", renderer);
+      const tree = renderer.settings.tree();
+      const frames = tree.transforms?.children ?? {};
+      expect(Object.keys(frames)).toEqual(["frame:root", "frame:child"]);
+      expect(Object.keys(tree.transformSettings?.children ?? {})).toEqual(["staticTopics"]);
+
+      const update = (path: string[], value: boolean | number) => {
+        renderer.settings.handleAction({
+          action: "update",
+          payload:
+            typeof value === "number"
+              ? { path, input: "number", value }
+              : { path, input: "boolean", value },
+        });
+      };
+      update(["transformSettings", "axisSize"], 3);
+      update(["transformSettings", "staticTopics", "/poses"], true);
+
+      expect(renderer.config.scene.transforms).toMatchObject({
+        axisSize: 3,
+        staticTopics: { "/poses": true },
+      });
+      const settings = renderer.settings.tree().transformSettings;
+      expect(settings?.fields?.axisSize?.value).toBe(3);
+      expect(settings?.children?.staticTopics?.fields?.["/poses"]?.value).toBe(true);
+    });
+
     it.each(["3d", "image"] as const)(
-      "toggles all frame axes from the Transforms row in %s mode",
+      "toggles all frame axes from the Frames row in %s mode",
       (interfaceMode) => {
         renderer.dispose();
         renderer = new Renderer({ ...defaultRendererProps, canvas, interfaceMode });
@@ -464,7 +501,7 @@ describe("FrameAxes", () => {
       const action: SettingsTreeAction = {
         action: "update",
         payload: {
-          path: ["transforms", "settings", "labelSize"],
+          path: ["transformSettings", "labelSize"],
           value: 0.5,
           input: "number",
         },
@@ -490,7 +527,7 @@ describe("FrameAxes", () => {
       const action: SettingsTreeAction = {
         action: "update",
         payload: {
-          path: ["transforms", "settings", "axisSize"],
+          path: ["transformSettings", "axisSize"],
           value: 2.0,
           input: "number",
         },

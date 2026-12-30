@@ -83,7 +83,6 @@ export const threeDee = {
   parent: "Parent",
   pose: "Pose",
   rotationOffset: "Rotation offset",
-  settings: "Settings",
   showAll: "Show all",
   transforms: "Transforms",
   translation: "Translation",
@@ -180,7 +179,9 @@ export const threeDee = {
   topicsHelp:
     "Every topic this panel can show. Toggle visibility here and expand a topic for its settings.",
   customLayersHelp: "Grids, robot models and maps that don't come from a topic.",
-  transformsHelp:
+  transformsHelp: "How transforms are loaded, and how frames are drawn and adjusted.",
+  frames: "Frames",
+  framesHelp:
     "Coordinate frames from transform messages. Toggle a frame's axes, inspect or adjust its transform.",
   imageAnnotationsHelp: "Annotation topics drawn over the image.",
   renderStatsHelp: "Shows rendering statistics such as the frame rate over the scene.",

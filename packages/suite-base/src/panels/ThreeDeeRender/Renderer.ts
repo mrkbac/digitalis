@@ -3022,7 +3022,7 @@ function baseSettingsTree(interfaceMode: InterfaceMode): DocumentedNodes {
   if (interfaceMode === "3d") {
     keys.push("cameraState");
   }
-  keys.push("transforms", "topics", "layers");
+  keys.push("transformSettings", "transforms", "topics", "layers");
   if (interfaceMode === "3d") {
     keys.push("publish");
   }
