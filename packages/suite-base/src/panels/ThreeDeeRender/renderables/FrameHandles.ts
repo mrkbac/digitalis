@@ -119,6 +119,8 @@ export class FrameHandles extends SceneExtension {
   #hovered: FrameHandle | undefined;
   #press: Press | undefined;
   #pressListeners: AbortController | undefined;
+  /** By signal: the canvas may be gone from its panel by the time this stops */
+  #startListeners: AbortController | undefined;
 
   public constructor(renderer: Renderer, frameAxes: FrameAxes) {
     super(FrameHandles.extensionId, renderer);
@@ -188,10 +190,12 @@ export class FrameHandles extends SceneExtension {
     this.#frameAxes.isAdjusting = true;
     this.renderer.input.on("mousemove", this.#handleMouseMove);
     // Before the camera controls and the input see a press on a handle
+    const ownerWindow = this.renderer.ownerWindow;
+    this.#startListeners = new ownerWindow.AbortController();
     this.renderer.gl.domElement.parentElement?.addEventListener(
       "pointerdown",
       this.#handlePointerDown,
-      { capture: true },
+      { capture: true, signal: this.#startListeners.signal },
     );
   }
 
@@ -204,11 +208,8 @@ export class FrameHandles extends SceneExtension {
     this.#onTap = undefined;
     this.#frameAxes.isAdjusting = false;
     this.renderer.input.off("mousemove", this.#handleMouseMove);
-    this.renderer.gl.domElement.parentElement?.removeEventListener(
-      "pointerdown",
-      this.#handlePointerDown,
-      { capture: true },
-    );
+    this.#startListeners?.abort();
+    this.#startListeners = undefined;
     this.setFrame(undefined);
   }
 
@@ -383,11 +384,11 @@ export class FrameHandles extends SceneExtension {
     return new THREE.Vector2(event.clientX - rect.left, event.clientY - rect.top);
   }
 
-  #rayAt(cursor: THREE.Vector2): THREE.Ray {
+  #rayAt(cursor: THREE.Vector2, camera: THREE.Camera): THREE.Ray {
     const { width, height } = this.renderer.input.canvasSize;
     raycaster.setFromCamera(
       tempNdc.set((cursor.x / width) * 2 - 1, 1 - (cursor.y / height) * 2),
-      this.renderer.cameraHandler.getActiveCamera(),
+      camera,
     );
     return raycaster.ray.clone();
   }
@@ -403,7 +404,14 @@ export class FrameHandles extends SceneExtension {
       this.#cancelPress();
       return;
     }
-    if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey) {
+    // A second finger beside one on the scene makes a pinch
+    if (
+      !event.isPrimary ||
+      event.button !== 0 ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey
+    ) {
       return;
     }
     const isTouch = event.pointerType !== "mouse";
@@ -415,6 +423,7 @@ export class FrameHandles extends SceneExtension {
     // Keeps the camera still while a handle is dragged
     event.stopPropagation();
     this.#press = { pointerId: event.pointerId, isTouch, handle, frameId: this.#frameId, start };
+    this.#frameAxes.isDragging = true;
     canvas.style.cursor = "grabbing";
 
     // The canvas's own window: a popout has another, which takes only its own signals
@@ -469,8 +478,9 @@ export class FrameHandles extends SceneExtension {
   };
 
   /**
-   * Everything is measured in the render frame as it was when the drag began. The view may follow
-   * the dragged frame, and then the scene moves below the pointer with every change.
+   * Everything is measured in the render frame and with the camera as they were when the drag
+   * began. The view may follow the dragged frame, and then the scene or the camera moves with every
+   * change, which would change the next measurement.
    */
   #startDrag(
     { handle, frameId }: Press,
@@ -484,17 +494,18 @@ export class FrameHandles extends SceneExtension {
     const offset: FrameOffset = adjustment.offset ?? { xyz: [0, 0, 0], rpy: [0, 0, 0] };
     const origin = this.#group.position.clone();
     const direction = this.#axisDirection(new THREE.Vector3(), axis);
+    const camera = this.renderer.cameraHandler.getActiveCamera().clone();
 
     if (kind === "move") {
       const rotation: Quat = adjustment.result.rotation;
-      const start = distanceAlongAxis(this.#rayAt(cursor), origin, direction);
+      const start = distanceAlongAxis(this.#rayAt(cursor, camera), origin, direction);
       if (start == undefined) {
         return undefined;
       }
       // Millimeters, or finer when a pixel is less than that
       const step = Math.min(MAX_STEP_METERS, 10 ** Math.floor(Math.log10(this.#metersPerPixel)));
       return (now) => {
-        const distance = distanceAlongAxis(this.#rayAt(now), origin, direction);
+        const distance = distanceAlongAxis(this.#rayAt(now, camera), origin, direction);
         return distance == undefined
           ? undefined
           : movedOffset(offset, rotation, axis, roundTo(distance - start, step));
@@ -505,13 +516,13 @@ export class FrameHandles extends SceneExtension {
       origin,
       axis: direction,
       view: this.#viewDirection(new THREE.Vector3()),
-      ray: this.#rayAt(cursor),
+      ray: this.#rayAt(cursor, camera),
       cursor,
       radius: RING_RADIUS * this.#metersPerPixel,
       toScreen: (position) => this.#toScreen(position),
     });
     return (now) => {
-      const degrees = drag.update(this.#rayAt(now), now);
+      const degrees = drag.update(this.#rayAt(now, camera), now);
       return degrees == undefined
         ? undefined
         : rotatedOffset(offset, axis, roundTo(degrees, STEP_DEGREES));
@@ -543,6 +554,7 @@ export class FrameHandles extends SceneExtension {
     this.#pressListeners = undefined;
     if (this.#press) {
       this.#press = undefined;
+      this.#frameAxes.isDragging = false;
       this.#hovered = undefined;
       this.renderer.gl.domElement.style.cursor = "";
       this.renderer.queueAnimationFrame();

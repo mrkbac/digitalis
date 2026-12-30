@@ -17,8 +17,6 @@ import { AdjustStep, FrameOffset, RotationConvention } from "./transforms/transf
 const TAP_RADIUS = 24;
 
 type State = {
-  /** Frames with a parent, which are the ones that can be moved */
-  frames: string[];
   adjustment: FrameAdjustment | undefined;
   showOriginal: boolean;
   canUndo: boolean;
@@ -26,12 +24,16 @@ type State = {
   convention: RotationConvention;
 };
 
+/** Frames with a parent, which are the ones that can be moved */
+function movableFrames(renderer: Renderer): string[] {
+  return [...renderer.transformTree.frames().values()]
+    .filter((frame) => frame.parent() != undefined)
+    .map((frame) => frame.id)
+    .sort();
+}
+
 function readState(renderer: Renderer, frameAxes: FrameAxes, frameId: string | undefined): State {
   return {
-    frames: [...renderer.transformTree.frames().values()]
-      .filter((frame) => frame.parent() != undefined)
-      .map((frame) => frame.id)
-      .sort(),
     adjustment: frameId == undefined ? undefined : frameAxes.adjustment(frameId),
     showOriginal: frameAxes.isShowingOriginal(),
     canUndo: frameAxes.canUndoAdjustment(),
@@ -54,6 +56,7 @@ export function FrameAdjustOverlay({
   // By id; type-only imports keep the scene extensions out of this module
   const frameAxes = renderer.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes | undefined;
   const handles = renderer.sceneExtensions.get("foxglove.FrameHandles") as FrameHandles | undefined;
+  const [frames, setFrames] = useState(() => movableFrames(renderer));
   const [frameId, setFrameId] = useState<string | undefined>();
   const [state, setState] = useState(() => frameAxes && readState(renderer, frameAxes, frameId));
   /** The last tapped frame, when it has no parent and can't be moved */
@@ -65,6 +68,14 @@ export function FrameAdjustOverlay({
   }, [frameAxes, frameId, renderer]);
   useEffect(update, [update]);
   useRendererEvent("endFrame", update, renderer);
+  useRendererEvent(
+    "transformTreeUpdated",
+    useCallback(() => {
+      const next = movableFrames(renderer);
+      setFrames((previous) => (_.isEqual(previous, next) ? previous : next));
+    }, [renderer]),
+    renderer,
+  );
 
   useEffect(() => {
     handles?.setFrame(frameId);
@@ -120,6 +131,7 @@ export function FrameAdjustOverlay({
   return (
     <FrameAdjustCard
       {...state}
+      frames={frames}
       frame={frameId}
       rootFrame={rootFrame}
       onFrameChange={(frame) => {

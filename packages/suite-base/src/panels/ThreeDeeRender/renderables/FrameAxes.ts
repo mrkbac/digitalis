@@ -219,6 +219,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   #history: TransformOffsets[] = [];
   /** True while frames are adjusted in the scene, which needs no "Editable offsets" setting */
   public isAdjusting = false;
+  /** True while a handle is held: the drag must keep its undo step */
+  public isDragging = false;
   #lastHistoryTime = 0;
   #hudFrameId: string | undefined;
   /** Child -> parent of the static transforms this panel added for frames attached in settings */
@@ -1061,6 +1063,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       (this.renderer.config.scene.transforms?.editable ?? DEFAULT_EDITABLE) &&
       (settings?.xyzOffset != undefined || settings?.rpyCoefficient != undefined)
     ) {
+      // Before the edit, so undoing it brings the old offset back
+      this.#offsets = withFrameOffset(this.#offsets, frameId, this.#offsetFor(frameId));
       this.renderer.updateConfig((draft) => {
         const draftSettings = draft.transforms[frameKey];
         if (draftSettings) {
@@ -1112,6 +1116,9 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   }
 
   #undo(): void {
+    if (this.isDragging) {
+      return;
+    }
     const previous = this.#history.pop();
     if (previous) {
       this.#lastHistoryTime = 0;

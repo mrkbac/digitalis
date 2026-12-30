@@ -65,12 +65,16 @@ async function createRecording(): Promise<Buffer> {
   return Buffer.from(buffer.get());
 }
 
-async function openFrames(page: Page, displayFrame: string): Promise<void> {
+async function openFrames(
+  page: Page,
+  displayFrame: string,
+  followMode = "follow-pose",
+): Promise<void> {
   const layout = {
     configById: {
       "3D!a": {
         followTf: displayFrame,
-        followMode: "follow-pose",
+        followMode,
         cameraState: {
           distance: 2,
           perspective: true,
@@ -181,22 +185,36 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
   expect(await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
 });
 
-test("drags the display frame without running away", { tag: "@regression" }, async ({ page }) => {
-  // Given a view that follows the dragged frame, so the scene moves below the pointer
-  await openFrames(page, "lidar");
-  await adjustLidar(page);
+for (const followMode of ["follow-pose", "follow-none"]) {
+  test(
+    `drags the display frame evenly in ${followMode}`,
+    { tag: "@regression" },
+    async ({ page }) => {
+      // Given a view that depends on the dragged frame, so the scene or camera moves with it
+      await openFrames(page, "lidar", followMode);
+      await adjustLidar(page);
 
-  // When its z arrow is dragged up in many small steps
-  await dragWithMouse(
-    page,
-    Array.from({ length: 30 }, (_unused, i) => [0, -90 - i] as const),
+      // When its z arrow is dragged up in equal steps, with a frame drawn after each
+      const middle = await canvasMiddle(page);
+      await page.mouse.move(middle.x, middle.y - 90);
+      await page.mouse.down();
+      await page.mouse.move(middle.x, middle.y - 95);
+      const heights: number[] = [];
+      for (const y of [115, 135, 155]) {
+        await page.mouse.move(middle.x, middle.y - y);
+        await expect
+          .poll(async () => (await offsets(page))[2])
+          .toBeGreaterThan((heights.at(-1) ?? 0) + 0.01);
+        heights.push((await offsets(page))[2]);
+      }
+      await page.mouse.up();
+
+      // Then every step moved it by about the same
+      const steps = heights.map((height, i) => height - (heights[i - 1] ?? 0));
+      expect(Math.max(...steps) / Math.min(...steps)).toBeLessThan(1.5);
+    },
   );
-  await page.mouse.up();
-
-  // Then it moved by what the pointer moved, about 29 of 100 pixels of the arrow
-  await expect.poll(async () => (await offsets(page))[2]).toBeGreaterThan(0.03);
-  expect((await offsets(page))[2]).toBeLessThan(0.15);
-});
+}
 
 test.describe("on a phone", () => {
   test.use(phone);
@@ -247,5 +265,15 @@ test.describe("on a phone", () => {
     await touch(cdp, "touchStart", [ring.at(-1)!, at([-100, 100])]);
     await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
     await touch(cdp, "touchEnd", []);
+
+    // And a pinch whose second finger lands on a handle leaves the frame alone
+    const beside = at([-150, -200]);
+    await touch(cdp, "touchStart", [beside]);
+    await touch(cdp, "touchStart", [beside, at(Y_ARROW[0])]);
+    await touch(cdp, "touchMove", [beside, at(Y_ARROW[1])]);
+    await touch(cdp, "touchMove", [beside, at(Y_ARROW[2])]);
+    await touch(cdp, "touchEnd", []);
+    await page.waitForTimeout(300);
+    expect(await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });

@@ -758,6 +758,21 @@ describe("FrameAxes", () => {
       expect(frameAxes.canUndoAdjustment()).toBe(false);
     });
 
+    it("undo waits for the end of a drag and brings a per-panel offset back", () => {
+      renderer.updateConfig((draft) => {
+        draft.transforms["frame:sensor"] = { xyzOffset: [0, 0.5, 0] };
+      });
+      const moved = { xyz: [0, 1, 0] as Vec3, rpy: [0, 0, 0] as Vec3 };
+      frameAxes.isDragging = true;
+      frameAxes.adjustFrame("sensor", moved, { isNewStep: true, isDragging: true });
+      frameAxes.undoAdjustment();
+      expect(frameAxes.adjustment("sensor")?.offset?.xyz).toEqual([0, 1, 0]);
+
+      frameAxes.isDragging = false;
+      frameAxes.undoAdjustment();
+      expect(frameAxes.adjustment("sensor")?.offset?.xyz).toEqual([0, 0.5, 0]);
+    });
+
     it("adjustment gives nothing to move for a frame without a parent", () => {
       expect(frameAxes.adjustment("base")).toBeUndefined();
       expect(frameAxes.adjustment("sensor")?.parent).toBe("base");
