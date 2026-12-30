@@ -23,10 +23,15 @@ import { HASHED_FILE, RUNTIME_CACHE_NAME } from "./assetCache";
 import { canRenderApp } from "./canRenderApp";
 import { cacheAsset, keepOfflineCopy } from "./offlineCopy";
 import { ownFileUrl, watchPageStyleSheets } from "./pageStyleSheets";
+import { type LoadChunk, reloadOnMissingChunk } from "./reloadOnMissingChunk";
 import { resumeAppSession } from "./resumeAppSession";
 import "./startScreen.css";
 
 const log = Logger.getLogger(__filename);
+
+/** The bundler's runtime; `e` loads a chunk for `import()` */
+// oxlint-disable-next-line no-underscore-dangle
+declare const __webpack_require__: { e: LoadChunk };
 
 function LogAfterRender(props: React.PropsWithChildren): React.JSX.Element {
   useEffect(() => {
@@ -97,6 +102,7 @@ export async function main(): Promise<void> {
     },
     true,
   );
+  __webpack_require__.e = reloadOnMissingChunk(__webpack_require__.e);
   // A style sheet of the page itself can fail before this runs
   watchPageStyleSheets((url) => {
     void reloadToLatestVersion(url);

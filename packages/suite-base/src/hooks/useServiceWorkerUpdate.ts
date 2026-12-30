@@ -186,9 +186,21 @@ async function isOffline(url: string): Promise<boolean> {
  * after the reload can't cause a reload loop.
  * When `failedUrl` (the file that failed) can't be fetched because the app is offline, a reload
  * would fail the same way: it shows a notice instead and tries again once back online.
- * Returns whether it started a reload.
+ * Returns whether a reload is on its way. Files that fail at the same time share one attempt.
  */
 export async function reloadToLatestVersion(failedUrl?: string): Promise<boolean> {
+  switching ??= switchToLatestVersion(failedUrl).finally(() => {
+    switching = undefined;
+  });
+  return await switching;
+}
+
+let switching: Promise<boolean> | undefined;
+
+async function switchToLatestVersion(failedUrl: string | undefined): Promise<boolean> {
+  if (updateInFlight) {
+    return true;
+  }
   if (waitingForOnline) {
     return false;
   }
@@ -214,7 +226,7 @@ export async function reloadToLatestVersion(failedUrl?: string): Promise<boolean
   // Where storage is blocked (it throws), don't reload automatically at all.
   try {
     const lastAttempt = Number(sessionStorage.getItem(STALE_RELOAD_KEY) ?? 0);
-    if (updateInFlight || Date.now() - lastAttempt < STALE_RELOAD_COOLDOWN_MS) {
+    if (Date.now() - lastAttempt < STALE_RELOAD_COOLDOWN_MS) {
       return false;
     }
     sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now()));
@@ -460,6 +472,7 @@ export function resetServiceWorkerUpdateStateForTests(): void {
   updateRequestedHere = false;
   controllerChangedElsewhere = false;
   updateInFlight = false;
+  switching = undefined;
   waitingForOnline = false;
   pendingResumeSource = undefined;
 }

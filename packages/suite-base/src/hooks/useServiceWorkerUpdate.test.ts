@@ -105,7 +105,7 @@ describe("reloadToLatestVersion", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("waits for an update already in flight instead of starting a second save", async () => {
+  it("joins a reload already on its way instead of starting a second save", async () => {
     mockRegistration(undefined);
     let finishSave = () => {};
     const save = vi.fn(async () => {
@@ -117,10 +117,16 @@ describe("reloadToLatestVersion", () => {
     const unregister = setSaveSessionBeforeReload(save);
     const first = reloadToLatestVersion();
     sessionStorage.clear(); // past the cooldown
-    await expect(reloadToLatestVersion()).resolves.toBe(false);
-    expect(save).toHaveBeenCalledTimes(1);
+    const second = reloadToLatestVersion();
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalled();
+    });
     finishSave();
-    await first;
+    await expect(first).resolves.toBe(true);
+    await expect(second).resolves.toBe(true);
+    // one that fails while the page is about to reload
+    await expect(reloadToLatestVersion()).resolves.toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
     unregister();
   });
 
@@ -143,6 +149,8 @@ describe("reloadToLatestVersion", () => {
   it("tries only once per cooldown, so a persistent failure can't loop", async () => {
     mockRegistration(undefined);
     await reloadToLatestVersion();
+    // the mocked reload never ends the page, so the last switch stays in flight
+    resetServiceWorkerUpdateStateForTests();
     await expect(reloadToLatestVersion()).resolves.toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
