@@ -413,10 +413,17 @@ export class IterablePlayer implements Player {
       toMillis(subtract(this.#untilTime, this.#currentTime)) <= STEP_TICK_MS;
     this.#isPlaying = true;
 
-    // If we are idling we can start playing, if we have a next state queued we let that state
-    // finish and it will see that we should be playing
-    if (this.#state === "idle" && (!this.#nextState || this.#nextState === "idle")) {
+    // If we are idling (or about to) we can start playing, if we have another next state queued we
+    // let that state finish and it will see that we should be playing
+    if (this.#nextState === "idle" || (this.#state === "idle" && !this.#nextState)) {
       this.#setState("play");
+    } else if (
+      this.#state === "reset-playback-iterator" &&
+      !this.#nextState &&
+      this.#unshownTopics().size === 0
+    ) {
+      // Don't wait for what the pause loads: playing goes on without it
+      this.#setState("reset-playback-iterator");
     } else {
       this.#queueEmitState(); // update isPlaying state to UI
     }

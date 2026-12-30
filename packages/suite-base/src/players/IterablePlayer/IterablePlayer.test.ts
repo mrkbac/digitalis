@@ -1963,8 +1963,12 @@ describe("IterablePlayer", () => {
           }
         }
       };
-      source.getBackfillMessages = async ({ topics, time }) => {
-        await delay(slow.readMs);
+      source.getBackfillMessages = async ({ topics, time, abortSignal }) => {
+        await Promise.race([
+          delay(slow.readMs),
+          new Promise((resolve) => abortSignal?.addEventListener("abort", resolve)),
+        ]);
+        abortSignal?.throwIfAborted();
         return [...topics.keys()].flatMap(
           (topic) =>
             events.findLast(
@@ -1993,7 +1997,7 @@ describe("IterablePlayer", () => {
       frames.length = 0;
       const shown = (topic: string) =>
         frames.flatMap(({ messages }) => messages.filter((event) => event.topic === topic));
-      return { player, frames, shown, slow };
+      return { player, frames, shown, slow, source };
     }
 
     it("shows the last message of a topic added during playback, once and without a seek", async () => {
@@ -2105,6 +2109,54 @@ describe("IterablePlayer", () => {
 
       expect(frames.at(-1)?.isPlaying).toBe(false);
       expect(shown("/once")).toHaveLength(0);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("plays on right after a pause, without waiting for what the pause loads", async () => {
+      const { player, frames, shown, slow, source } = await setup();
+      player.setPlaybackSpeed(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(20);
+      });
+      const backfill = vi.spyOn(source, "getBackfillMessages");
+      // A topic whose last message no cache has
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/once" }], 2);
+      await vi.waitFor(() => {
+        expect(shown("/once")).toHaveLength(1);
+      });
+      backfill.mockClear();
+      slow.readMs = 1000;
+
+      player.pausePlayback();
+      await vi.waitFor(() => {
+        expect(backfill).toHaveBeenCalled();
+      });
+      player.startPlayback();
+      frames.length = 0;
+      await delay(200);
+
+      expect(shown("/a").length).toBeGreaterThan(2);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("plays on when a pause is taken back while a frame still renders", async () => {
+      const { player, frames, shown, slow } = await setup();
+      slow.frameMs = 30;
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(2);
+      });
+
+      player.pausePlayback();
+      player.startPlayback();
+      frames.length = 0;
+      await delay(200);
+
+      expect(frames.at(-1)?.isPlaying).toBe(true);
+      expect(shown("/a").length).toBeGreaterThan(2);
       player.close();
       await player.isClosed;
     });
