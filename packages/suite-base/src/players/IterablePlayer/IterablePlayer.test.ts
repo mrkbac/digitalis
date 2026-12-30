@@ -1963,19 +1963,26 @@ describe("IterablePlayer", () => {
           }
         }
       };
-      source.getBackfillMessages = async ({ topics, time }) =>
-        [...topics.keys()].flatMap(
+      source.getBackfillMessages = async ({ topics, time }) => {
+        await delay(slow.readMs);
+        return [...topics.keys()].flatMap(
           (topic) =>
             events.findLast(
               (event) => event.topic === topic && compare(event.receiveTime, time) <= 0,
             ) ?? [],
         );
+      };
       const player = new IterablePlayer({ source, enablePreload: false, sourceId: "test" });
       const frames: NonNullable<PlayerState["activeData"]>[] = [];
+      // How long a frame takes to render, and a backfill to read
+      const slow = { frameMs: 0, readMs: 0 };
       player.setSubscriptions([{ topic: "/a" }], 1);
       player.setListener(async ({ activeData }) => {
         if (activeData) {
           frames.push(activeData);
+        }
+        if (slow.frameMs > 0) {
+          await delay(slow.frameMs);
         }
       });
       player.seekPlayback({ sec: 1, nsec: 0 });
@@ -1986,7 +1993,7 @@ describe("IterablePlayer", () => {
       frames.length = 0;
       const shown = (topic: string) =>
         frames.flatMap(({ messages }) => messages.filter((event) => event.topic === topic));
-      return { player, frames, shown };
+      return { player, frames, shown, slow };
     }
 
     it("shows the last message of a topic added during playback, once and without a seek", async () => {
@@ -2056,6 +2063,71 @@ describe("IterablePlayer", () => {
       expect(compare(latest, currentTime)).toBeLessThanOrEqual(0);
       const shownTimes = shown("/a").map(({ receiveTime }) => toSec(receiveTime));
       expect(shownTimes).toEqual(_.uniq(shownTimes));
+      player.close();
+      await player.isClosed;
+    });
+
+    it("keeps a seek that a pause at such a speed follows at once", async () => {
+      const { player, frames, shown, slow } = await setup();
+      slow.frameMs = 30;
+      player.setPlaybackSpeed(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(20);
+      });
+
+      player.seekPlayback({ sec: 9, nsec: 0 });
+      player.pausePlayback();
+      await delay(150);
+
+      expect(frames.at(-1)).toMatchObject({ isPlaying: false, currentTime: { sec: 9, nsec: 0 } });
+      player.close();
+      await player.isClosed;
+    });
+
+    it("shows the pause before the messages it loads", async () => {
+      const { player, frames, shown, slow } = await setup();
+      player.setPlaybackSpeed(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(20);
+      });
+      slow.readMs = 300;
+      // Between two frames, so that none is on its way that would show the pause anyway
+      const count = frames.length;
+      while (frames.length === count) {
+        await delay(0);
+      }
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/once" }], 2);
+      player.pausePlayback();
+      await delay(100);
+
+      expect(frames.at(-1)?.isPlaying).toBe(false);
+      expect(shown("/once")).toHaveLength(0);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads the skipped messages when paused while an added topic loads, each once", async () => {
+      const { player, frames, shown, slow } = await setup();
+      player.setPlaybackSpeed(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(20);
+      });
+      slow.readMs = 60;
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/once" }], 2);
+      await delay(40);
+      player.pausePlayback();
+      await delay(250);
+
+      const { currentTime, isPlaying } = frames.at(-1)!;
+      expect(isPlaying).toBe(false);
+      const latest = shown("/a").at(-1)!.receiveTime;
+      expect(toSec(currentTime) - toSec(latest)).toBeLessThan(0.01);
+      expect(shown("/once")).toHaveLength(1);
       player.close();
       await player.isClosed;
     });

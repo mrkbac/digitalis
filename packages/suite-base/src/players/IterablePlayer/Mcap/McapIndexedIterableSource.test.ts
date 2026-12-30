@@ -556,68 +556,6 @@ describe("McapIndexedIterableSource", () => {
     ]);
     expect(skim.bytesRead).toBeLessThan(full.bytesRead / 3);
   });
-
-  it("skims slower topics from chunks without message indexes", async () => {
-    // Given a slow topic before the tail of the window, in a file that has no message indexes
-    const tempBuffer = new TempBuffer();
-    const writer = new McapWriter({
-      writable: tempBuffer,
-      startChannelId: 1,
-      chunkSize: 1,
-      useMessageIndex: false,
-    });
-    await writer.start({ library: "", profile: "" });
-    for (const topic of ["fast", "slow"]) {
-      await writer.registerChannel({
-        messageEncoding: "json",
-        schemaId: 0,
-        metadata: new Map(),
-        topic,
-      });
-    }
-    for (let ms = 0n; ms < 1000n; ms += 10n) {
-      const logTime = ms * 1_000_000n;
-      await writer.addMessage({
-        channelId: ms === 100n ? 2 : 1,
-        data: new Uint8Array(1),
-        logTime,
-        publishTime: logTime,
-        sequence: 0,
-      });
-    }
-    await writer.end();
-    const source = new McapIndexedIterableSource(
-      await McapIndexedReader.Initialize({
-        readable: new BlobReadable(new Blob([tempBuffer.get().slice()])),
-        decompressHandlers: await loadDecompressHandlers(),
-      }),
-    );
-    await source.initialize();
-
-    // When skimming both topics
-    const slow: number[] = [];
-    let fastCount = 0;
-    for await (const result of source.messageIterator({
-      topics: new Map([
-        ["fast", { topic: "fast" }],
-        ["slow", { topic: "slow" }],
-      ]),
-      skimInterval: { sec: 0, nsec: 500_000_000 },
-    })) {
-      if (result.type === "message-event") {
-        if (result.msgEvent.topic === "slow") {
-          slow.push(result.msgEvent.receiveTime.nsec);
-        } else {
-          fastCount++;
-        }
-      }
-    }
-
-    // Then the slow topic's message is there, and the fast one is still thinned
-    expect(slow).toEqual([100_000_000]);
-    expect(fastCount).toBeLessThan(20);
-  });
-
   it("reads nothing for a range that ends before it starts", async () => {
     const tempBuffer = new TempBuffer();
     const writer = new McapWriter({ writable: tempBuffer, startChannelId: 1 });

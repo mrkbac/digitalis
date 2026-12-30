@@ -470,9 +470,6 @@ export class IterablePlayer implements Player {
     this.#playbackSkimInterval = this.#skimInterval();
     this.#playbackSkimUpdatesPerSec = this.#skimUpdatesPerSec;
     this.#skimKeptUpChecks = 0;
-    if (this.#playbackSkimInterval && this.#currentTime) {
-      this.#skimShown ??= { since: this.#currentTime, latest: new Map() };
-    }
   }
 
   /**
@@ -782,10 +779,11 @@ export class IterablePlayer implements Player {
       return;
     }
     // A pending seek or iterator reset reads #isPlaying when done and goes on to play or idle
-    // itself; pausing or playing must not drop it
+    // itself; pausing or playing must not drop it. A seek resets the iterator too.
     if (
-      (newState === "idle" || newState === "play") &&
-      (this.#nextState === "seek-backfill" || this.#nextState === "reset-playback-iterator")
+      ((newState === "idle" || newState === "play") &&
+        (this.#nextState === "seek-backfill" || this.#nextState === "reset-playback-iterator")) ||
+      (newState === "reset-playback-iterator" && this.#nextState === "seek-backfill")
     ) {
       this.#queueEmitState();
       return;
@@ -1161,9 +1159,9 @@ export class IterablePlayer implements Player {
     this.#playOrIdle();
   }
 
-  /** Go on to play or idle, once the topics added meanwhile are loaded too */
+  /** Go on to play or idle, once what a topic added or a pause meanwhile needs is loaded too */
   #playOrIdle(): void {
-    if (this.#unshownTopics().size > 0) {
+    if (this.#isPlaying ? this.#unshownTopics().size > 0 : this.#hasUnshownMessages()) {
       this.#setState("reset-playback-iterator");
     } else {
       this.#setState(this.#isPlaying ? "play" : "idle");
@@ -1192,6 +1190,10 @@ export class IterablePlayer implements Player {
     const time = this.#currentTime;
     if (!time || (added.size === 0 && !skimShown)) {
       return;
+    }
+    if (!this.#isPlaying) {
+      // Show the pause before a slow read ends
+      this.#queueEmitState();
     }
     const bufferingTimeout = setTimeout(() => {
       this.#presence = PlayerPresence.BUFFERING;
@@ -1223,6 +1225,9 @@ export class IterablePlayer implements Player {
       this.#messagesTopics = topics;
       if (skimShown) {
         this.#skimShown = undefined;
+      }
+      for (const { topic, receiveTime } of unshown) {
+        this.#skimShown?.latest.set(topic, receiveTime);
       }
       // Playback goes on from here, without catching up on the time this took
       this.#lastTickMillis = undefined;
@@ -1882,6 +1887,9 @@ export class IterablePlayer implements Player {
     }
 
     this.#skimCheck = undefined;
+    if (this.#playbackSkimInterval) {
+      this.#skimShown ??= { since: this.#currentTime, latest: new Map() };
+    }
 
     try {
       while (this.#isPlaying && !this.#hasError && !this.#nextState) {
