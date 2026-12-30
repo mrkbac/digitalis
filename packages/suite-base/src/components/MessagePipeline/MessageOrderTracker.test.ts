@@ -104,5 +104,26 @@ describe("MessagePipeline/MessageOrderTracker", () => {
       };
       expect(orderTracker.update(added)).toEqual([]);
     });
+
+    it("accepts an older message only in the first frame for new subscriptions", () => {
+      const orderTracker = new MessageOrderTracker();
+      const frame = (subscriptionGeneration: number, messages: MessageEvent[]) => {
+        const state = playerStateWithMessages(messages);
+        return {
+          ...state,
+          activeData: {
+            ...state.activeData!,
+            isPlaying: true,
+            lastSeekTime: 0,
+            subscriptionGeneration,
+          },
+        };
+      };
+      orderTracker.update(frame(1, [message(8, 9)]));
+
+      expect(orderTracker.update(frame(2, [message(1, 2)]))).toEqual([]);
+      expect(orderTracker.update(frame(2, [message(8, 10)]))).toEqual([]);
+      expect(orderTracker.update(frame(2, [message(1, 3)]))).toHaveLength(1);
+    });
   });
 });

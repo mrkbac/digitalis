@@ -248,6 +248,11 @@ export class IterablePlayer implements Player {
    * current moment has to load as a whole. Reset it with a new Set, so that a running load notices.
    */
   #shownTopics = new Set<string>();
+  /**
+   * Set from when playback starts to skim, which leaves out messages, until all topics are loaded
+   * again: when that was, and the last message shown per topic since
+   */
+  #skimShown?: { since: Time; latest: Map<string, Time> };
   /** Stops the loading seek once a newer one has waited for SEEK_SHOW_LIMIT_MS */
   #seekLoadLimit?: ReturnType<typeof setTimeout>;
   /** Whether #messages holds a seek's messages that the listener has not been given yet */
@@ -394,8 +399,10 @@ export class IterablePlayer implements Player {
     }
 
     if (opt?.untilTime) {
-      if (this.#currentTime && compare(opt.untilTime, this.#currentTime) <= 0) {
-        // Reached already: at the end of a cut, or stepping from a time shown before the latest one
+      const from = this.#seekTarget ?? this.#currentTime;
+      if (from && compare(opt.untilTime, from) <= 0) {
+        // Reached already: at the end of a cut, stepping from a time shown before the latest one, or
+        // before where a pending seek goes
         return;
       }
       this.#untilTime = clampTime(opt.untilTime, this.#start, this.#end);
@@ -406,10 +413,17 @@ export class IterablePlayer implements Player {
       toMillis(subtract(this.#untilTime, this.#currentTime)) <= STEP_TICK_MS;
     this.#isPlaying = true;
 
-    // If we are idling we can start playing, if we have a next state queued we let that state
-    // finish and it will see that we should be playing
-    if (this.#state === "idle" && (!this.#nextState || this.#nextState === "idle")) {
+    // If we are idling (or about to) we can start playing, if we have another next state queued we
+    // let that state finish and it will see that we should be playing
+    if (this.#nextState === "idle" || (this.#state === "idle" && !this.#nextState)) {
       this.#setState("play");
+    } else if (
+      this.#state === "reset-playback-iterator" &&
+      !this.#nextState &&
+      this.#unshownTopics().size === 0
+    ) {
+      // Don't wait for what the pause loads: playing goes on without it
+      this.#setState("reset-playback-iterator");
     } else {
       this.#queueEmitState(); // update isPlaying state to UI
     }
@@ -426,7 +440,7 @@ export class IterablePlayer implements Player {
     this.#untilTime = undefined;
     this.#lastRangeMillis = undefined;
     if (this.#state === "play") {
-      this.#setState("idle");
+      this.#setState(this.#hasUnshownMessages() ? "reset-playback-iterator" : "idle");
     } else {
       this.#queueEmitState(); // update isPlaying state to UI
     }
@@ -632,7 +646,8 @@ export class IterablePlayer implements Player {
       this.#state === "idle" ||
       this.#state === "seek-backfill" ||
       this.#state === "play" ||
-      this.#state === "start-play"
+      this.#state === "start-play" ||
+      this.#state === "reset-playback-iterator"
     ) {
       if (!this.#isPlaying && this.#currentTime) {
         this.#seekTarget ??= this.#currentTime;
@@ -771,10 +786,11 @@ export class IterablePlayer implements Player {
       return;
     }
     // A pending seek or iterator reset reads #isPlaying when done and goes on to play or idle
-    // itself; pausing or playing must not drop it
+    // itself; pausing or playing must not drop it. A seek resets the iterator too.
     if (
-      (newState === "idle" || newState === "play") &&
-      (this.#nextState === "seek-backfill" || this.#nextState === "reset-playback-iterator")
+      ((newState === "idle" || newState === "play") &&
+        (this.#nextState === "seek-backfill" || this.#nextState === "reset-playback-iterator")) ||
+      (newState === "reset-playback-iterator" && this.#nextState === "seek-backfill")
     ) {
       this.#queueEmitState();
       return;
@@ -1142,8 +1158,97 @@ export class IterablePlayer implements Player {
       throw new Error("Invariant: Tried to reset playback iterator with no current time.");
     }
 
+    await this.#loadUnshownMessages();
+    if (this.#hasPendingState()) {
+      return;
+    }
     await this.#resetPlaybackIterator();
-    this.#setState(this.#isPlaying ? "play" : "idle");
+    this.#playOrIdle();
+  }
+
+  /** Go on to play or idle, once what a topic added or a pause meanwhile needs is loaded too */
+  #playOrIdle(): void {
+    if (this.#isPlaying ? this.#unshownTopics().size > 0 : this.#hasUnshownMessages()) {
+      this.#setState("reset-playback-iterator");
+    } else {
+      this.#setState(this.#isPlaying ? "play" : "idle");
+    }
+  }
+
+  /** Whether panels may show older messages than the last ones at the playhead */
+  #hasUnshownMessages(): boolean {
+    return this.#skimShown != undefined || this.#unshownTopics().size > 0;
+  }
+
+  /** Topics subscribed to since the last frame was loaded */
+  #unshownTopics(): TopicSelection {
+    return new Map([...this.#allTopics].filter(([topic]) => !this.#messagesTopics.has(topic)));
+  }
+
+  /**
+   * Shows the last messages at the playhead that reading on from there would leave out: those of
+   * topics added during playback (e.g. a map published once), and once paused, those that skimming
+   * skipped. This is no seek for panels: they keep what they show.
+   */
+  async #loadUnshownMessages(): Promise<void> {
+    const topics = this.#allTopics;
+    const added = this.#unshownTopics();
+    const skimShown = this.#isPlaying ? undefined : this.#skimShown;
+    const time = this.#currentTime;
+    if (!time || (added.size === 0 && !skimShown)) {
+      return;
+    }
+    if (!this.#isPlaying) {
+      // Show the pause before a slow read ends
+      this.#queueEmitState();
+    }
+    const bufferingTimeout = setTimeout(() => {
+      this.#presence = PlayerPresence.BUFFERING;
+      this.#queueEmitState();
+    }, 500);
+    this.#abort = new AbortController();
+    const abortSignal = this.#abort.signal;
+    try {
+      const backfill = await this.#getBackfillMessages(
+        skimShown ? topics : added,
+        time,
+        abortSignal,
+      );
+      const unshown = backfill.filter(
+        ({ topic, receiveTime }) =>
+          !skimShown ||
+          added.has(topic) ||
+          compare(receiveTime, skimShown.latest.get(topic) ?? skimShown.since) > 0,
+      );
+      const messages = this.#expandBackfill
+        ? await this.#expandBackfill(unshown, this.#unbufferedSource, () => abortSignal)
+        : unshown;
+      // The previous messages may still wait for a slow listener
+      await this.#queueEmitState.currentPromise;
+      if (this.#hasPendingState()) {
+        return;
+      }
+      this.#messages = messages;
+      this.#messagesTopics = topics;
+      if (skimShown) {
+        this.#skimShown = undefined;
+      }
+      for (const { topic, receiveTime } of unshown) {
+        this.#skimShown?.latest.set(topic, receiveTime);
+      }
+      // Playback goes on from here, without catching up on the time this took
+      this.#lastTickMillis = undefined;
+      this.#presence = PlayerPresence.PRESENT;
+      this.#queueEmitState();
+    } catch (e: unknown) {
+      const err = toError(e);
+      if (!this.#hasPendingState() || err.name !== "AbortError") {
+        throw err;
+      }
+    } finally {
+      clearTimeout(bufferingTimeout);
+      this.#abort = undefined;
+    }
   }
 
   // Read a small amount of data from the data source with the hope of producing a message or two.
@@ -1249,7 +1354,7 @@ export class IterablePlayer implements Player {
     }
     // `startPlayback()` may have been called while still in "initialize"/"start-play" setting `#isPlaying` before we ever reach "idle". Honor it
     // here instead of always going idle
-    this.#setState(this.#isPlaying ? "play" : "idle");
+    this.#playOrIdle();
   }
 
   /**
@@ -1408,6 +1513,7 @@ export class IterablePlayer implements Player {
       }
       this.#presence = PlayerPresence.PRESENT;
       this.#queueEmitState();
+      this.#skimShown = undefined;
       await this.#resetPlaybackIterator();
 
       // When seeking while playing, park the cursor on the seek target until the emitted frame is
@@ -1427,7 +1533,7 @@ export class IterablePlayer implements Player {
       if (this.#hasPendingState()) {
         return;
       }
-      this.#setState(this.#isPlaying ? "play" : "idle");
+      this.#playOrIdle();
     } catch (e: unknown) {
       const err = toError(e);
       if (this.#nextState && err.name === "AbortError") {
@@ -1728,6 +1834,11 @@ export class IterablePlayer implements Player {
       // It leaves out messages
       this.#shownTopics = new Set();
     }
+    if (this.#skimShown) {
+      for (const { topic, receiveTime } of msgEvents) {
+        this.#skimShown.latest.set(topic, receiveTime);
+      }
+    }
     this.#messages = msgEvents;
     this.#messagesTopics = this.#playbackTopics;
     this.#queueEmitState();
@@ -1782,10 +1893,10 @@ export class IterablePlayer implements Player {
       throw new Error("Invariant: start & end should be set before statePlay");
     }
 
-    // Track the identity of allTopics, if this changes we need to reset our iterator to
-    // get new messages for new topics
-    const allTopics = this.#allTopics;
     this.#skimCheck = undefined;
+    if (this.#playbackSkimInterval) {
+      this.#skimShown ??= { since: this.#currentTime, latest: new Map() };
+    }
 
     try {
       while (this.#isPlaying && !this.#hasError && !this.#nextState) {
@@ -1802,7 +1913,8 @@ export class IterablePlayer implements Player {
             this.#setState("seek-backfill");
             return;
           }
-          this.#setState("idle");
+          this.#isPlaying = false;
+          this.#setState(this.#hasUnshownMessages() ? "reset-playback-iterator" : "idle");
           return;
         }
 
@@ -1828,7 +1940,7 @@ export class IterablePlayer implements Player {
         this.#adaptSkimRate();
 
         // If subscriptions or the skim interval changed, update to the new subscriptions
-        if (this.#allTopics !== allTopics || this.#skimIntervalChanged()) {
+        if (this.#allTopics !== this.#playbackTopics || this.#skimIntervalChanged()) {
           // Discard any last message event since the new iterator will repeat it
           this.#lastMessageEvent = undefined;
 
@@ -1845,6 +1957,10 @@ export class IterablePlayer implements Player {
         if (time < MIN_TICK_MS) {
           await delay(MIN_TICK_MS - time);
         }
+      }
+      if (!this.#hasError && !this.#hasPendingState()) {
+        // Paused before playback got here
+        this.#playOrIdle();
       }
     } catch (e: unknown) {
       const err = toError(e);

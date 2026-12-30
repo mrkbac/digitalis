@@ -25,7 +25,12 @@ import { DeepPartial } from "ts-essentials";
 import { AlertsContext } from "@digitalis/suite-base/context/AlertsContext";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
-import { Player, PlayerPresence, TopicStats } from "@digitalis/suite-base/players/types";
+import {
+  Player,
+  PlayerPresence,
+  PlayerStateActiveData,
+  TopicStats,
+} from "@digitalis/suite-base/players/types";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import delay from "@digitalis/suite-base/util/delay";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
@@ -421,12 +426,19 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
       {
         isPlaying = true,
         subscriptionGeneration,
-      }: { isPlaying?: boolean; subscriptionGeneration?: number } = {},
+        messages = [latched],
+        currentTime = { sec: 0, nsec: 0 },
+      }: Partial<
+        Pick<
+          PlayerStateActiveData,
+          "isPlaying" | "subscriptionGeneration" | "messages" | "currentTime"
+        >
+      > = {},
     ) {
       const activeData = {
-        messages: [latched],
+        messages,
         subscriptionGeneration,
-        currentTime: { sec: 0, nsec: 0 },
+        currentTime,
         startTime: { sec: 0, nsec: 0 },
         endTime: { sec: 1, nsec: 0 },
         isPlaying,
@@ -700,7 +712,7 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
       });
     });
 
-    it("drops it for a player with playback control", async () => {
+    it("keeps it for a player with playback control until the next frame", async () => {
       // Given a player that delivered a latched message to a panel
       const player = new FakePlayer();
       player.setCapabilities([PLAYER_CAPABILITIES.playbackControl]);
@@ -719,8 +731,22 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         result.current.setSubscriptions("tab-b-panel", [{ topic: "/tf_static" }]);
       });
 
+      // Then the new panel gets it: the player sees no change and wouldn't load it again
+      expect(result.current.messageEventsBySubscriberId.get("tab-b-panel")).toEqual([latched]);
+
+      // When playback goes on without a panel for the topic
+      act(() => {
+        result.current.setSubscriptions("tab-b-panel", []);
+      });
+      await doubleAct(async () => {
+        await emitLatched(player, { messages: [], currentTime: { sec: 1, nsec: 0 } });
+      });
+      act(() => {
+        result.current.setSubscriptions("tab-a-panel", [{ topic: "/tf_static" }]);
+      });
+
       // Then nothing stale is injected
-      expect(result.current.messageEventsBySubscriberId.get("tab-b-panel")).toBeUndefined();
+      expect(result.current.messageEventsBySubscriberId.get("tab-a-panel")).toBeUndefined();
     });
 
     // Two nodes each publish their own frames once on the same static transform topic. The topic's

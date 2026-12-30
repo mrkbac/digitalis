@@ -6,7 +6,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { compare, fromSec, type Time, toSec } from "@foxglove/rostime";
+import { compare, fromMillis, fromSec, type Time, toSec } from "@foxglove/rostime";
 import { BasicBuilder } from "@lichtblick/test-builders";
 import * as _ from "lodash-es";
 import type { Mock, MockInstance } from "vitest";
@@ -1939,6 +1939,262 @@ describe("IterablePlayer", () => {
 
     player.close();
     await player.isClosed;
+  });
+
+  describe("showing the last messages that playback leaves out", () => {
+    /** A player of a 10 s recording with "/a" every 10 ms and "/once" only at 0.2 s */
+    async function setup() {
+      const times: [string, number][] = _.range(0, 1000).map((i) => ["/a", i * 10]);
+      times.splice(21, 0, ["/once", 200]);
+      const events = times.map(([topic, ms]) =>
+        messageEvent({ topic, receiveTime: fromMillis(ms) }),
+      );
+      const source = new TestSource();
+      const initial = await source.initialize();
+      source.initialize = async () => ({ ...initial, end: { sec: 10, nsec: 0 } });
+      source.messageIterator = async function* ({ topics, start, end }) {
+        for (const msgEvent of events) {
+          if (
+            topics.has(msgEvent.topic) &&
+            (!start || compare(msgEvent.receiveTime, start) >= 0) &&
+            (!end || compare(msgEvent.receiveTime, end) <= 0)
+          ) {
+            yield { type: "message-event", msgEvent };
+          }
+        }
+      };
+      source.getBackfillMessages = async ({ topics, time, abortSignal }) => {
+        await Promise.race([
+          delay(slow.readMs),
+          new Promise((resolve) => abortSignal?.addEventListener("abort", resolve)),
+        ]);
+        abortSignal?.throwIfAborted();
+        return [...topics.keys()].flatMap(
+          (topic) =>
+            events.findLast(
+              (event) => event.topic === topic && compare(event.receiveTime, time) <= 0,
+            ) ?? [],
+        );
+      };
+      const player = new IterablePlayer({ source, enablePreload: false, sourceId: "test" });
+      const frames: NonNullable<PlayerState["activeData"]>[] = [];
+      // How long a frame takes to render, and a backfill to read
+      const slow = { frameMs: 0, readMs: 0 };
+      player.setSubscriptions([{ topic: "/a" }], 1);
+      player.setListener(async ({ activeData }) => {
+        if (activeData) {
+          frames.push(activeData);
+        }
+        if (slow.frameMs > 0) {
+          await delay(slow.frameMs);
+        }
+      });
+      player.seekPlayback({ sec: 1, nsec: 0 });
+      await vi.waitFor(() => {
+        expect(frames.flatMap(({ messages }) => messages)).toHaveLength(1);
+      });
+      await delay(0);
+      frames.length = 0;
+      const shown = (topic: string) =>
+        frames.flatMap(({ messages }) => messages.filter((event) => event.topic === topic));
+      return { player, frames, shown, slow, source };
+    }
+
+    it("shows the last message of a topic added during playback, once and without a seek", async () => {
+      const { player, frames, shown } = await setup();
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(2);
+      });
+      const { lastSeekTime } = frames.at(-1)!;
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/once" }], 2);
+
+      await vi.waitFor(() => {
+        expect(shown("/once")).toHaveLength(1);
+      });
+      const count = shown("/a").length;
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(count + 2);
+      });
+      expect(shown("/once")).toHaveLength(1);
+      expect(frames.at(-1)).toMatchObject({ isPlaying: true, lastSeekTime });
+      // Every message of the other topic, once
+      expect(shown("/a").map(({ receiveTime }) => Math.round(toSec(receiveTime) * 100))).toEqual(
+        shown("/a").map((_event, i) => 101 + i),
+      );
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads a topic added just before a pause", async () => {
+      const { player, frames, shown } = await setup();
+      player.startPlayback();
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/once" }], 2);
+      player.pausePlayback();
+
+      await vi.waitFor(() => {
+        expect(shown("/once")).toHaveLength(1);
+      });
+      expect(frames.at(-1)?.isPlaying).toBe(false);
+
+      // And playback starts again
+      await delay(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(2);
+      });
+      player.close();
+      await player.isClosed;
+    });
+
+    it("shows the last message at the playhead when paused at a speed that leaves out messages", async () => {
+      const { player, frames, shown } = await setup();
+      player.setPlaybackSpeed(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(20);
+      });
+
+      player.pausePlayback();
+      await delay(50);
+
+      const { currentTime, isPlaying } = frames.at(-1)!;
+      expect(isPlaying).toBe(false);
+      const latest = shown("/a").at(-1)!.receiveTime;
+      expect(toSec(currentTime) - toSec(latest)).toBeLessThan(0.01);
+      expect(compare(latest, currentTime)).toBeLessThanOrEqual(0);
+      const shownTimes = shown("/a").map(({ receiveTime }) => toSec(receiveTime));
+      expect(shownTimes).toEqual(_.uniq(shownTimes));
+      player.close();
+      await player.isClosed;
+    });
+
+    it("keeps a seek that a pause at such a speed follows at once", async () => {
+      const { player, frames, shown, slow } = await setup();
+      slow.frameMs = 30;
+      player.setPlaybackSpeed(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(20);
+      });
+
+      player.seekPlayback({ sec: 9, nsec: 0 });
+      player.pausePlayback();
+      await delay(150);
+
+      expect(frames.at(-1)).toMatchObject({ isPlaying: false, currentTime: { sec: 9, nsec: 0 } });
+      player.close();
+      await player.isClosed;
+    });
+
+    it("shows the pause before the messages it loads", async () => {
+      const { player, frames, shown, slow } = await setup();
+      player.setPlaybackSpeed(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(20);
+      });
+      slow.readMs = 300;
+      // Between two frames, so that none is on its way that would show the pause anyway
+      const count = frames.length;
+      while (frames.length === count) {
+        await delay(0);
+      }
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/once" }], 2);
+      player.pausePlayback();
+      await delay(100);
+
+      expect(frames.at(-1)?.isPlaying).toBe(false);
+      expect(shown("/once")).toHaveLength(0);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("plays on right after a pause, without waiting for what the pause loads", async () => {
+      const { player, frames, shown, slow, source } = await setup();
+      player.setPlaybackSpeed(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(20);
+      });
+      const backfill = vi.spyOn(source, "getBackfillMessages");
+      // A topic whose last message no cache has
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/once" }], 2);
+      await vi.waitFor(() => {
+        expect(shown("/once")).toHaveLength(1);
+      });
+      backfill.mockClear();
+      slow.readMs = 1000;
+
+      player.pausePlayback();
+      await vi.waitFor(() => {
+        expect(backfill).toHaveBeenCalled();
+      });
+      player.startPlayback();
+      frames.length = 0;
+      await delay(200);
+
+      expect(shown("/a").length).toBeGreaterThan(2);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("plays on when a pause is taken back while a frame still renders", async () => {
+      const { player, frames, shown, slow } = await setup();
+      slow.frameMs = 30;
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(2);
+      });
+
+      player.pausePlayback();
+      player.startPlayback();
+      frames.length = 0;
+      await delay(200);
+
+      expect(frames.at(-1)?.isPlaying).toBe(true);
+      expect(shown("/a").length).toBeGreaterThan(2);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads the skipped messages when paused while an added topic loads, each once", async () => {
+      const { player, frames, shown, slow } = await setup();
+      player.setPlaybackSpeed(10);
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shown("/a").length).toBeGreaterThan(20);
+      });
+      slow.readMs = 60;
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/once" }], 2);
+      await delay(40);
+      player.pausePlayback();
+      await delay(250);
+
+      const { currentTime, isPlaying } = frames.at(-1)!;
+      expect(isPlaying).toBe(false);
+      const latest = shown("/a").at(-1)!.receiveTime;
+      expect(toSec(currentTime) - toSec(latest)).toBeLessThan(0.01);
+      expect(shown("/once")).toHaveLength(1);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("doesn't go back to a step's time that is before a pending seek", async () => {
+      const { player, frames } = await setup();
+
+      player.seekPlayback({ sec: 5, nsec: 0 });
+      player.playUntil({ sec: 2, nsec: 0 });
+      await delay(50);
+
+      expect(frames.at(-1)).toMatchObject({ isPlaying: false, currentTime: { sec: 5, nsec: 0 } });
+      player.close();
+      await player.isClosed;
+    });
   });
 
   describe("loading only missing topics while paused", () => {

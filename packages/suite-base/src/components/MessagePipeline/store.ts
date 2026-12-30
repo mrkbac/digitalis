@@ -372,23 +372,9 @@ function updateSubscriberAction(
 
   const lastMessageEventByTopic = new Map(prevState.lastMessageEventByTopic);
 
-  // With playback, if this topic has no other subscribers, we remove it from the
-  // lastMessageEventByTopic. This fixes the case where if a panel unsubscribes, triggers playback,
-  // and then resubscribes, they won't get this old stale message when they resubscribe again before
-  // getting the message at the current time from seek-backfill.
-  //
-  // A live source has no seek-backfill and never re-sends a latched message (e.g. /tf_static), so
-  // the cached message is the only way a panel that subscribes later can get it. This matters on a
-  // tab switch: the old tab's panels unsubscribe before the new tab's panels subscribe.
+  // The last message of a topic nobody subscribes to anymore stays until the next frame, so that a
+  // panel that replaces another one gets it, also during playback (see updatePlayerStateAction).
   const canSeekBackfill = isRecordingSource(prevState.public.playerState.capabilities);
-  // A paused panel can remount without the player emitting another frame.
-  if (canSeekBackfill && prevState.public.playerState.activeData?.isPlaying !== false) {
-    for (const topic of prevTopics) {
-      if (!subscriberIdsByTopic.has(topic)) {
-        lastMessageEventByTopic.delete(topic);
-      }
-    }
-  }
 
   // Inject the last message on new topics for this subscriber.
   const messagesForSubscriber: MessageEvent[] = [];
@@ -476,9 +462,11 @@ function updatePlayerStateAction(
 
   const previousData = prevState.public.playerState.activeData;
   const nextData = action.playerState.activeData;
-  // Paused cached frames are valid only until playback resumes or the position changes.
+  // Without a subscriber, a cached message is valid only until the position changes. A live source
+  // has no seek-backfill and never re-sends a latched message (e.g. /tf_static), so there the cached
+  // message is the only way a panel that subscribes later can get it.
   if (
-    previousData?.isPlaying === false &&
+    previousData &&
     nextData &&
     isRecordingSource(action.playerState.capabilities) &&
     (nextData.isPlaying ||
