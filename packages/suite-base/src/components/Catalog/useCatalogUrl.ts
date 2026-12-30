@@ -121,7 +121,7 @@ export function useCatalogUrl(url: string): CatalogBackend {
           launch({ ds: source.type, dsParams: { url: source.url, name }, layoutUrl }, options);
         }
       },
-      loadPreview: async (recording, topic) => recording.previews?.[topic] ?? [],
+      loadPreview: async (recording, topic) => recording.previews?.[topic]?.() ?? [],
     }),
     [catalog, error, url, launch],
   );

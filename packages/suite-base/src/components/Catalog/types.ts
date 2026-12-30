@@ -79,7 +79,7 @@ export type CatalogRecording = CatalogSummary & {
   /** Layout to apply when the recording opens. */
   layoutUrl?: string;
   /** Preview clips listed by a catalog URL, per image topic (in `previewTopics` order). */
-  previews?: Record<string, PreviewFrame[]>;
+  previews?: Record<string, () => PreviewFrame[]>;
 };
 
 export type CatalogBackend = {
