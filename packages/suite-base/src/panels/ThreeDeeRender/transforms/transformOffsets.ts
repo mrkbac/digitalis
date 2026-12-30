@@ -205,6 +205,35 @@ export function offsetForResult(
   };
 }
 
+/** x, y or z */
+export type AxisIndex = 0 | 1 | 2;
+
+/**
+ * The offset after moving the frame along one of its own axes. `rotation` is the rendered rotation
+ * of the frame in its parent, since offsets move along the parent's axes.
+ */
+export function movedOffset(
+  offset: FrameOffset,
+  rotation: Readonly<Quat>,
+  axis: AxisIndex,
+  meters: number,
+): FrameOffset {
+  const change = new THREE.Vector3()
+    .setComponent(axis, meters)
+    .applyQuaternion(tempQuatA.fromArray(rotation));
+  const [x, y, z] = offset.xyz;
+  return { ...offset, xyz: [x + change.x, y + change.y, z + change.z] };
+}
+
+/** The offset after turning the frame around one of its own axes */
+export function rotatedOffset(offset: FrameOffset, axis: AxisIndex, degrees: number): FrameOffset {
+  const turn: Vec3 = [0, 0, 0];
+  turn[axis] = degrees;
+  tempQuatB.fromArray(rpyDegreesToQuat(offset.rpy)); // uses tempQuatA, so call it first
+  const rotation = tempQuatB.multiply(tempQuatA.fromArray(rpyDegreesToQuat(turn))).toArray();
+  return { ...offset, rpy: quatToRpyDegrees(rotation) };
+}
+
 export type NudgeKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "PageUp" | "PageDown";
 
 /**

@@ -742,6 +742,59 @@ describe("FrameAxes", () => {
       renderer = new Renderer({ ...defaultRendererProps, canvas }); // afterEach disposes it
     });
 
+    it("adjustFrame makes a drag one undo step", () => {
+      const at = (x: number) => ({ xyz: [x, 0, 0] as Vec3, rpy: [0, 0, 0] as Vec3 });
+      frameAxes.adjustFrame("sensor", at(1), { isNewStep: true, isDragging: true });
+      frameAxes.adjustFrame("sensor", at(2), { isNewStep: false, isDragging: true });
+      // A second drag right after the first one is a step of its own
+      frameAxes.adjustFrame("sensor", at(3), { isNewStep: true, isDragging: true });
+      frameAxes.adjustFrame("sensor", at(4), { isNewStep: false, isDragging: true });
+      expect(renderer.transformTree.frame("sensor")?.offsetPosition).toEqual([4, 0, 0]);
+
+      frameAxes.undoAdjustment();
+      expect(frameAxes.adjustment("sensor")?.offset?.xyz).toEqual([2, 0, 0]);
+      frameAxes.undoAdjustment();
+      expect(frameAxes.adjustment("sensor")?.offset).toBeUndefined();
+      expect(frameAxes.canUndoAdjustment()).toBe(false);
+    });
+
+    it("undo waits for the end of a drag and brings a per-panel offset back", () => {
+      renderer.updateConfig((draft) => {
+        draft.transforms["frame:sensor"] = { xyzOffset: [0, 0.5, 0] };
+      });
+      const moved = { xyz: [0, 1, 0] as Vec3, rpy: [0, 0, 0] as Vec3 };
+      frameAxes.isDragging = true;
+      frameAxes.adjustFrame("sensor", moved, { isNewStep: true, isDragging: true });
+      frameAxes.undoAdjustment();
+      expect(frameAxes.adjustment("sensor")?.offset?.xyz).toEqual([0, 1, 0]);
+
+      frameAxes.isDragging = false;
+      frameAxes.undoAdjustment();
+      expect(frameAxes.adjustment("sensor")?.offset?.xyz).toEqual([0, 0.5, 0]);
+    });
+
+    it("setAdjustedFrame hides that frame's axes and makes the others smaller", () => {
+      const axis = (frameId: string) => frameAxes.renderables.get(frameId)!.userData.axis;
+      const { x: size } = axis("base").scale;
+      frameAxes.setAdjustedFrame("sensor");
+      expect(axis("sensor").visible).toBe(false);
+      expect(axis("base").visible).toBe(true);
+      expect(axis("base").scale.x).toBeLessThan(size);
+      frameAxes.setHoveredFrame("base");
+      expect(axis("base").scale.x).toBeGreaterThan(size);
+      frameAxes.setHoveredFrame(undefined);
+      expect(axis("base").scale.x).toBeLessThan(size);
+
+      frameAxes.setAdjustedFrame(undefined);
+      expect(axis("sensor").visible).toBe(true);
+      expect(axis("base").scale.x).toBe(size);
+    });
+
+    it("adjustment gives nothing to move for a frame without a parent", () => {
+      expect(frameAxes.adjustment("base")).toBeUndefined();
+      expect(frameAxes.adjustment("sensor")?.parent).toBe("base");
+    });
+
     it("shows one editable translation and rotation for a frame without an offset", () => {
       const node = frameAxes.settingsNodes()[0]!.node.children!["frame:sensor"]!;
       expect(Object.keys(node.fields ?? {})).toEqual([

@@ -29,5 +29,9 @@
   position: absolute;
   left: 8px;
   bottom: 8px;
+  max-width: calc(100% - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   pointer-events: none;
 }

@@ -21,6 +21,9 @@ const RED_COLOR = new THREE.Color(0xf0484f);
 const GREEN_COLOR = new THREE.Color(0x55c43a);
 const BLUE_COLOR = new THREE.Color(0x3d8bff);
 
+/** Colors of the x, y and z axes */
+export const AXIS_COLORS = [RED_COLOR, GREEN_COLOR, BLUE_COLOR] as const;
+
 const COLOR_WHITE = { r: 1, g: 1, b: 1, a: 1 };
 
 const PI_2 = Math.PI / 2;
@@ -63,6 +66,18 @@ export class Axis extends THREE.Object3D {
 
     this.add(this.#shaftMesh);
     this.add(this.#headMesh);
+  }
+
+  public setOpacity(opacity: number): void {
+    for (const { material } of [this.#shaftMesh, this.#headMesh]) {
+      const isTransparent = opacity < 1;
+      if (material.transparent !== isTransparent) {
+        material.transparent = isTransparent;
+        material.depthWrite = !isTransparent;
+        material.needsUpdate = true;
+      }
+      material.opacity = opacity;
+    }
   }
 
   public override dispose(): void {

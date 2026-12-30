@@ -12,12 +12,14 @@ import {
   formatUrdfJoint,
   formatYaml,
   frameOffset,
+  movedOffset,
   nudge,
   offsetForResult,
   parseTransformOffsets,
   Quat,
   quatToRosRpyDegrees,
   quatToRpyDegrees,
+  rotatedOffset,
   rosRpyDegreesToQuat,
   rpyDegreesToQuat,
   Vec3,
@@ -34,6 +36,48 @@ function expectVecClose(actual: readonly number[], expected: readonly number[]) 
 }
 
 describe("transformOffsets", () => {
+  describe("dragging a frame along and around its own axes", () => {
+    const offset = { xyz: [0.1, -0.2, 0.3] as Vec3, rpy: [10, 20, 30] as Vec3 };
+    /** parent_T_child as the 3D panel renders it */
+    const rendered = ({ xyz, rpy }: { xyz: Vec3; rpy: Vec3 }) => {
+      const tree = new TransformTree();
+      tree.addTransform("child", "parent", 0n, new Transform(recordedPos, recordedRot));
+      const child = tree.frame("child")!;
+      child.offsetPosition = xyz;
+      child.offsetEulerDegrees = rpy;
+      const out = mat4.create();
+      CoordinateFrame.GetTransformMatrix(out, tree.frame("parent")!, child, 0n, 0n);
+      return new THREE.Matrix4().fromArray(out);
+    };
+
+    it.each([0, 1, 2] as const)("moves along axis %i of the rendered frame", (axis) => {
+      const { rotation } = applyOffset(recordedPos, recordedRot, offset);
+      const step = new THREE.Vector3().setComponent(axis, 0.5);
+      const expected = rendered(offset).multiply(new THREE.Matrix4().makeTranslation(step));
+      expectVecClose(
+        rendered(movedOffset(offset, rotation, axis, 0.5)).toArray(),
+        expected.toArray(),
+      );
+    });
+
+    it.each([0, 1, 2] as const)("rotates around axis %i of the rendered frame", (axis) => {
+      const turn = new THREE.Matrix4().makeRotationAxis(
+        new THREE.Vector3().setComponent(axis, 1),
+        (40 * Math.PI) / 180,
+      );
+      expectVecClose(
+        rendered(rotatedOffset(offset, axis, 40)).toArray(),
+        rendered(offset).multiply(turn).toArray(),
+      );
+    });
+
+    it("keeps the parent of an attached frame", () => {
+      const attached = { ...offset, parent: "base" };
+      expect(movedOffset(attached, [0, 0, 0, 1], 0, 1).parent).toBe("base");
+      expect(rotatedOffset(attached, 0, 1).parent).toBe("base");
+    });
+  });
+
   it("applyOffset matches what CoordinateFrame renders", () => {
     const offset = { xyz: [0.1, -0.2, 0.3] as Vec3, rpy: [1, 2, 3] as Vec3 };
     const tree = new TransformTree();

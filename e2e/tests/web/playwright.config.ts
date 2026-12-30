@@ -34,6 +34,7 @@ const CHROMIUM_ONLY = [
   // Touch gestures, window sizes and network limits go through Chromium's DevTools protocol
   /reads a held pixel/,
   /one finger pauses following/,
+  /drags a frame's handles with a finger/,
   /native window resizing/,
   /stays responsive on a slow link/,
   // Playwright's wheel events look like a trackpad's in the other browsers, which pans in 3D

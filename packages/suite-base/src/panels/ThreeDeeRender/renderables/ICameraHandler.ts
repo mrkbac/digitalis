@@ -36,6 +36,11 @@ export interface ICameraHandler extends SceneExtension {
    */
   commitPendingCameraState(): void;
   /**
+   * Keeps the view still while frames get other offsets, also when it follows such a frame. Only for
+   * cameras that follow a frame.
+   */
+  holdView?(): void;
+  /**
    * Used to update the aspect ratio of the camera when necessary
    * @param width - The width of the render canvas in CSS pixels
    * @param height - The height of the render canvas in CSS pixels

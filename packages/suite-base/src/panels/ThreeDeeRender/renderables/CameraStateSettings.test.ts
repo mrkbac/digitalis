@@ -20,6 +20,7 @@ import {
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
 
 import { RendererConfig } from "../IRenderer";
+import { makePose } from "../transforms";
 import { CameraStateSettings } from "./CameraStateSettings";
 
 let mockOrbitControls!: {
@@ -455,4 +456,72 @@ describe("CameraStateSettings", () => {
     expect(renderer.config.scene.logDepth).toBe(true);
     handler.dispose();
   });
+
+  it.each(["follow-pose", "follow-position", "follow-none"] as const)(
+    "holds the view still in %s while a followed frame is moved",
+    (mode) => {
+      // Given a view that follows a frame below the one that moves
+      const identity = { x: 0, y: 0, z: 0, w: 1 };
+      const quarterTurn = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };
+      renderer.addTransform("map", "base_link", 0n, { x: 5, y: 0, z: 0 }, quarterTurn);
+      renderer.addTransform("base_link", "lidar", 0n, { x: 1, y: 0, z: 2 }, identity);
+      renderer.updateConfig((draft) => {
+        draft.followMode = mode;
+      });
+      const handler = new CameraStateSettings(renderer, canvas, 1);
+      handler.setCameraState(DEFAULT_CAMERA_STATE);
+      /** The camera's pose in the map */
+      const cameraInMap = (): number[] => {
+        handler.startFrame(0n, "lidar", "map");
+        const camera = handler.getActiveCamera();
+        camera.updateWorldMatrix(true, false);
+        const position = new THREE.Vector3();
+        const orientation = new THREE.Quaternion();
+        camera.matrixWorld.decompose(position, orientation, new THREE.Vector3());
+        const pose = { position, orientation };
+        const out = makePose();
+        renderer.transformTree.apply(out, pose, "map", "map", "lidar", 0n, 0n);
+        const { x, y, z, w } = out.orientation;
+        const sign = Math.sign(w);
+        return [
+          out.position.x,
+          out.position.y,
+          out.position.z,
+          x * sign,
+          y * sign,
+          z * sign,
+          w * sign,
+        ];
+      };
+      const expectSame = (actual: number[], expected: number[]) => {
+        actual.forEach((value, i) => {
+          expect(value).toBeCloseTo(expected[i]!, 5);
+        });
+      };
+      const before = cameraInMap();
+      handler.holdView();
+
+      // When that frame moves and turns
+      const base = renderer.transformTree.frame("base_link")!;
+      base.offsetPosition = [0.5, -1, 0.25];
+      base.offsetEulerDegrees = [30, 0, 20];
+
+      // Then the camera stays where it was in the map
+      expectSame(cameraInMap(), before);
+
+      // Also when the tool opens again
+      handler.holdView();
+      expectSame(cameraInMap(), before);
+
+      // And centering the view follows the frame to its new place
+      handler.handleSettingsAction({
+        action: "update",
+        payload: { path: ["cameraState", "targetOffset"], input: "vec3", value: [0, 0, 0] },
+      });
+      const [x, y, z] = cameraInMap();
+      const distance = Math.hypot(x! - before[0]!, y! - before[1]!, z! - before[2]!);
+      expect(distance > 0.5).toBe(mode !== "follow-none");
+      handler.dispose();
+    },
+  );
 });

@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { mat4 } from "gl-matrix";
 import { t } from "i18next";
 import * as _ from "lodash-es";
 import * as THREE from "three";
@@ -17,7 +18,9 @@ import {
   CoordinateFrame,
   Pose,
   UserFrameId,
+  MAX_DURATION,
   makePose,
+  mat4Identity,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 
 import type { FollowMode } from "../IRenderer";
@@ -38,6 +41,8 @@ const CAMERA_NUMBER_KEYS = ["distance", "thetaOffset", "phi", "fovy", "near", "f
 
 const DISPLAY_FRAME_NOT_FOUND = "DISPLAY_FRAME_NOT_FOUND";
 
+type HeldOffset = Pick<CoordinateFrame, "offsetPosition" | "offsetEulerDegrees">;
+
 const UNIT_X = new THREE.Vector3(1, 0, 0);
 const UNIT_Z = new THREE.Vector3(0, 0, 1);
 const PI_2 = Math.PI / 2;
@@ -49,6 +54,13 @@ const tempVec3 = new THREE.Vector3();
 
 const tempSpherical = new THREE.Spherical();
 const tempEuler = new THREE.Euler();
+// In double precision, for frames far from their root
+const tempMat4 = mat4Identity();
+const tempMat4B = mat4Identity();
+const tempMatrix = new THREE.Matrix4();
+const tempScale = new THREE.Vector3();
+const tempQuaternion = new THREE.Quaternion();
+const tempPosition = new THREE.Vector3();
 const FOLLOW_TF_PATH = ["general", "followTf"];
 const FIXED_FRAME_PATH = ["general", "fixedFrame"];
 /** How long the camera must rest before its state is written to the config and settings tree */
@@ -65,6 +77,9 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
   // The pose of the render frame in the fixed frame when following was disabled
   // This is used to position and orient the camera from the fixed frame in the render frame
   public unfollowPoseSnapshot: Pose | undefined;
+
+  /** Offsets the frames had when the view was held, see holdView() */
+  #heldOffsets: Map<AnyFrameId, HeldOffset> | undefined;
 
   #controls: OrbitControls;
   /** Removes this camera's own listeners on the canvas, see dispose() */
@@ -314,6 +329,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     // Write a pending camera move first, so the edit applies on top of the camera the user sees
     this.#commitCameraState.flush();
     if (action.action === "perform-node-action" && action.payload.id === "reset-camera") {
+      this.#releaseView();
       this.renderer.updateConfig((draft) => {
         draft.cameraState = structuredClone(DEFAULT_CAMERA_STATE);
       });
@@ -345,6 +361,9 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
         });
       } else {
         const { payload } = action;
+        if (path[1] === "targetOffset") {
+          this.#releaseView();
+        }
         const numberKey = CAMERA_NUMBER_KEYS.find((key) => key === path[1]);
         // A cleared field stores undefined, but the camera needs every value: use the default
         this.renderer.updateConfig((draft) => {
@@ -371,6 +390,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     if (category === "general") {
       if (path[1] === "followTf") {
         const followTf = value as string | undefined;
+        this.#releaseView();
         // Update the configuration. This is done manually since followTf is at the top level of
         // config, not under `general`
         this.renderer.updateConfig((draft) => {
@@ -387,6 +407,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
         this.renderer.settings.errors.clearPath(FIXED_FRAME_PATH);
       } else if (path[1] === "followMode") {
         const followMode = value as FollowMode;
+        this.#releaseView();
         // Update the configuration. This is done manually since followMode is at the top level of
         // config, not under `general`
         this.renderer.updateConfig((draft) => {
@@ -429,8 +450,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     ) {
       this.#unfollowSnapshotFrameIds = undefined;
       this.unfollowPoseSnapshot = undefined;
-      this.#cameraGroup.position.set(0, 0, 0);
-      this.#cameraGroup.quaternion.set(0, 0, 0, 1);
+      this.#placeHeldView(currentTime, renderFrameId);
       return;
     }
 
@@ -464,7 +484,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
       if (followMode === "follow-position") {
         // only make orientation static/stationary in this mode
         // the position still follows the frame
-        this.#cameraGroup.position.set(0, 0, 0);
+        this.#placeHeldView(currentTime, renderFrameId);
       } else {
         this.#cameraGroup.position.set(
           snapshotInRenderFrame.position.x,
@@ -479,6 +499,75 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
         snapshotInRenderFrame.orientation.z,
         snapshotInRenderFrame.orientation.w,
       );
+    }
+  }
+
+  /**
+   * Keeps the view where it is when offsets change from now on. Moving the frame that the view
+   * follows, or one above it, would otherwise move everything else on screen instead. This lasts
+   * until the view is centered on its frame again or follows another one.
+   */
+  public holdView(): void {
+    this.#heldOffsets ??= this.#currentOffsets();
+  }
+
+  /** Follows the frames where their offsets put them now */
+  #releaseView(): void {
+    if (this.#heldOffsets) {
+      this.#heldOffsets = this.#currentOffsets();
+      this.renderer.queueAnimationFrame();
+    }
+  }
+
+  #currentOffsets(): Map<AnyFrameId, HeldOffset> {
+    return new Map(
+      Array.from(
+        this.renderer.transformTree.frames().values(),
+        ({ id, offsetPosition, offsetEulerDegrees }) => [
+          id,
+          { offsetPosition, offsetEulerDegrees },
+        ],
+      ),
+    );
+  }
+
+  /** Puts the cameras where the render frame would be with the held offsets */
+  #placeHeldView(currentTime: bigint, renderFrameId: AnyFrameId): void {
+    const group = this.#cameraGroup;
+    group.position.set(0, 0, 0);
+    group.quaternion.set(0, 0, 0, 1);
+
+    const frame = this.renderer.transformTree.frame(renderFrameId) as CoordinateFrame | undefined;
+    const changed: { link: CoordinateFrame; held: HeldOffset; current: HeldOffset }[] = [];
+    for (let link = frame; link; link = link.parent()) {
+      const held = this.#heldOffsets?.get(link.id);
+      const { offsetPosition, offsetEulerDegrees } = link;
+      const current = { offsetPosition, offsetEulerDegrees };
+      if (!held) {
+        // This frame came after the view was held
+        this.#heldOffsets?.set(link.id, current);
+      } else if (!_.isEqual(held, current)) {
+        changed.push({ link, held, current });
+      }
+    }
+    if (!frame || changed.length === 0) {
+      return;
+    }
+
+    const root = frame.root();
+    const readPose = (out: mat4) =>
+      CoordinateFrame.GetTransformMatrix(out, root, frame, currentTime, MAX_DURATION);
+    const hasCurrent = readPose(tempMat4);
+    for (const { link, held } of changed) {
+      Object.assign(link, held);
+    }
+    const hasHeld = readPose(tempMat4B);
+    for (const { link, current } of changed) {
+      Object.assign(link, current);
+    }
+    if (hasCurrent && hasHeld && mat4.invert(tempMat4, tempMat4)) {
+      mat4.multiply(tempMat4, tempMat4, tempMat4B);
+      tempMatrix.fromArray(tempMat4).decompose(group.position, group.quaternion, tempScale);
     }
   }
 
@@ -720,7 +809,15 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     // only active for follow pose mode because it introduces strange behavior into the other modes
     // due to the fact that they are manipulating the camera after update with the `cameraGroup`
     if (this.renderer.config.followMode === "follow-pose") {
+      // The controls point the camera as if its group were not moved, as it is for a held view
+      const { position, quaternion } = this.#cameraGroup;
+      tempPosition.copy(position);
+      tempQuaternion.copy(quaternion);
+      position.set(0, 0, 0);
+      quaternion.identity();
       this.#controls.update();
+      position.copy(tempPosition);
+      quaternion.copy(tempQuaternion);
     }
     this.#isUpdatingCameraState = false;
   }

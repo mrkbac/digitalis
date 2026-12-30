@@ -77,6 +77,16 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Correct a sensor's position by eye",
+      intro: "Move or turn a frame until its data fits. The recording stays as it is.",
+      steps: [
+        "Click **Adjust frames**.",
+        "Pick the sensor's axes or label.",
+        "Drag an arrow to move it, or a ring to rotate it.",
+        "Click **Exact values and copy** to type values or copy the corrected transform.",
+      ],
+    },
+    {
       title: "Measure a distance",
       intro: "Check how far apart two things are in the scene.",
       steps: [
