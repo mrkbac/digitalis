@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as THREE from "three";
+import { float, materialOpacity, positionLocal, smoothstep, uniform } from "three/tsl";
+import { MeshBasicNodeMaterial } from "three/webgpu";
 
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
@@ -13,7 +15,7 @@ import {
   rotatedOffset,
   AxisIndex,
 } from "../transforms/transformOffsets";
-import { AXIS_COLORS } from "./Axis";
+import { arrowGeometries, AXIS_COLORS, createArrowMaterial, shapeArrow } from "./Axis";
 import { type FrameAxes, pixelsPerMeter } from "./FrameAxes";
 import {
   distanceAlongAxis,
@@ -23,16 +25,12 @@ import {
 } from "./frameHandleGeometry";
 import { frameTransform } from "./measure/geometry";
 
-/** Sizes on screen, in CSS pixels */
-const RING_RADIUS = 76;
+/** Sizes relative to the arrows */
+const RING_RADIUS = 0.68;
+const RING_THICKNESS = 0.018;
+const RING_EDGE_THICKNESS = 0.032;
 /** The arrows meet in the middle, so they can be grabbed only from here on */
-const ARROW_START = 30;
-const ARROW_END = 128;
-const HEAD_LENGTH = 24;
-const HEAD_RADIUS = 9;
-const LINE_RADIUS = 2.25;
-/** The handles shrink in panels smaller than this */
-const FULL_SIZE_CANVAS = 340;
+const ARROW_START = 0.25;
 
 const GRAB_RADIUS = 9;
 /** A fingertip covers more than a mouse pointer */
@@ -46,13 +44,23 @@ const MAX_ARROW_FACING = 0.98;
 const MAX_STEP_METERS = 0.001;
 const STEP_DEGREES = 0.1;
 
+/** A ring seen from its edge (cosine) is only a line across the arrows: it fades out */
+const RING_HIDDEN_FACING = 0.08;
+const RING_FULL_FACING = 0.2;
+/** Only the near half of a ring is drawn and can be grabbed. How far behind the center it ends */
+const RING_FADE_START = -0.12;
+const RING_FADE_END = -0.3;
+
 const RING_POINTS = 72;
 const ARROW_POINTS = 12;
 /** Drawn after the rest of the scene */
 const LATE_RENDER_ORDER = 9999999;
 const ACTIVE_COLOR = new THREE.Color(0xffd54a);
-const REST_OPACITY = 1;
 const ASIDE_OPACITY = 0.2;
+const RING_EDGE_COLOR = new THREE.Color(0x101318);
+const RING_EDGE_OPACITY = 0.55;
+/** Rings are paler than the arrows, to tell the two apart */
+const RING_COLORS = AXIS_COLORS.map((color) => color.clone().lerp(new THREE.Color(1, 1, 1), 0.3));
 
 const AXES: readonly AxisIndex[] = [0, 1, 2];
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -60,14 +68,22 @@ const UNIT_AXES = [X_AXIS, new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1
 
 export type FrameHandle = { kind: "move" | "rotate"; axis: AxisIndex };
 
-type HandleMeshes = {
-  handle: FrameHandle;
-  material: THREE.MeshBasicMaterial;
-  group: THREE.Group;
-  /** The arrow's parts, which follow its length */
-  shaft?: THREE.Mesh;
-  head?: THREE.Mesh;
-};
+type HandleMeshes =
+  | {
+      handle: { kind: "move"; axis: AxisIndex };
+      group: THREE.Group;
+      material: THREE.MeshStandardMaterial;
+      shaft: THREE.Mesh;
+      head: THREE.Mesh;
+    }
+  | {
+      handle: { kind: "rotate"; axis: AxisIndex };
+      group: THREE.Group;
+      material: MeshBasicNodeMaterial;
+      edgeMaterial: MeshBasicNodeMaterial;
+      /** From the camera to the ring, in the ring's own axes */
+      view: THREE.Vector3;
+    };
 
 type Press = {
   pointerId: number;
@@ -88,6 +104,7 @@ const tempScale = new THREE.Vector3();
 const tempVec = new THREE.Vector3();
 const tempVecB = new THREE.Vector3();
 const tempNdc = new THREE.Vector2();
+const tempQuat = new THREE.Quaternion();
 const raycaster = new THREE.Raycaster();
 
 /**
@@ -109,6 +126,8 @@ export class FrameHandles extends SceneExtension {
   /** Origin and rotation of the frame in the render frame, and the size of a pixel there */
   #group = new THREE.Group();
   #metersPerPixel = 0;
+  /** Length of the arrows on screen, in CSS pixels */
+  #length = 0;
   #handles: HandleMeshes[];
   #geometries: THREE.BufferGeometry[];
 
@@ -124,53 +143,67 @@ export class FrameHandles extends SceneExtension {
     super(FrameHandles.extensionId, renderer);
     this.#frameAxes = frameAxes;
 
-    const shaft = new THREE.CylinderGeometry(LINE_RADIUS, LINE_RADIUS, 1, 12);
-    shaft.rotateZ(-Math.PI / 2).translate(0.5, 0, 0);
-    const head = new THREE.ConeGeometry(HEAD_RADIUS, HEAD_LENGTH, 24);
-    head.rotateZ(-Math.PI / 2).translate(-HEAD_LENGTH / 2, 0, 0);
-    const ring = new THREE.TorusGeometry(RING_RADIUS, LINE_RADIUS, 8, RING_POINTS);
+    const arrow = arrowGeometries(renderer);
+    const ring = new THREE.TorusGeometry(RING_RADIUS, RING_THICKNESS, 8, RING_POINTS);
+    const ringEdge = new THREE.TorusGeometry(RING_RADIUS, RING_EDGE_THICKNESS, 8, RING_POINTS);
     ring.rotateY(Math.PI / 2);
-    this.#geometries = [shaft, head, ring];
+    ringEdge.rotateY(Math.PI / 2);
+    this.#geometries = [ring, ringEdge];
 
-    this.#handles = (["move", "rotate"] as const).flatMap((kind) =>
-      AXES.map((axis): HandleMeshes => {
-        const material = new THREE.MeshBasicMaterial({
-          color: AXIS_COLORS[axis],
-          transparent: true,
-          opacity: REST_OPACITY,
-          depthTest: false,
-          depthWrite: false,
-        });
-        const group = new THREE.Group();
-        group.quaternion.setFromUnitVectors(X_AXIS, UNIT_AXES[axis]);
-        const createMesh = (geometry: THREE.BufferGeometry) => {
-          const mesh = new THREE.Mesh(geometry, material);
-          mesh.renderOrder = LATE_RENDER_ORDER;
-          // Taps look through the handles for the frame below
-          mesh.userData.picking = false;
-          group.add(mesh);
-          return mesh;
-        };
-        this.#group.add(group);
-        return kind === "move"
-          ? {
-              handle: { kind, axis },
-              material,
-              group,
-              shaft: createMesh(shaft),
-              head: createMesh(head),
-            }
-          : (createMesh(ring), { handle: { kind, axis }, material, group });
+    const createGroup = (axis: AxisIndex) => {
+      const group = new THREE.Group();
+      group.quaternion.setFromUnitVectors(X_AXIS, UNIT_AXES[axis]);
+      this.#group.add(group);
+      return group;
+    };
+    const createMesh = (
+      group: THREE.Group,
+      geometry: THREE.BufferGeometry,
+      material: THREE.Material,
+      renderOrder: number,
+    ) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.renderOrder = renderOrder;
+      // Taps look through the handles for the frame below
+      mesh.userData.picking = false;
+      group.add(mesh);
+      return mesh;
+    };
+    this.#handles = [
+      ...AXES.map((axis): HandleMeshes => {
+        const group = createGroup(axis);
+        // Like the axes of a frame without handles
+        const material = createArrowMaterial();
+        material.transparent = true;
+        material.depthTest = false;
+        material.depthWrite = false;
+        const shaft = createMesh(group, arrow.shaft, material, 0);
+        const head = createMesh(group, arrow.head, material, 0);
+        shapeArrow(shaft, head, 1);
+        return { handle: { kind: "move", axis }, group, material, shaft, head };
       }),
-    );
+      ...AXES.map((axis): HandleMeshes => {
+        const group = createGroup(axis);
+        const view = new THREE.Vector3();
+        const material = createRingMaterial(view);
+        const edgeMaterial = createRingMaterial(view);
+        edgeMaterial.color.copy(RING_EDGE_COLOR);
+        createMesh(group, ring, material, LATE_RENDER_ORDER + 2);
+        createMesh(group, ringEdge, edgeMaterial, LATE_RENDER_ORDER);
+        return { handle: { kind: "rotate", axis }, group, material, edgeMaterial, view };
+      }),
+    ];
     this.#group.visible = false;
     this.add(this.#group);
   }
 
   public override dispose(): void {
     this.stop();
-    for (const { material } of this.#handles) {
-      material.dispose();
+    for (const handle of this.#handles) {
+      handle.material.dispose();
+      if ("edgeMaterial" in handle) {
+        handle.edgeMaterial.dispose();
+      }
     }
     for (const geometry of this.#geometries) {
       geometry.dispose();
@@ -301,22 +334,38 @@ export class FrameHandles extends SceneExtension {
     if (pixels == undefined) {
       return false;
     }
-    const shrink = Math.min(1, Math.min(canvasSize.width, canvasSize.height) / FULL_SIZE_CANVAS);
-    this.#metersPerPixel = shrink / pixels;
-    this.#group.scale.setScalar(this.#metersPerPixel);
+    this.#metersPerPixel = 1 / pixels;
+    this.#length = this.#frameAxes.handleLength(pixels);
+    this.#group.scale.setScalar(this.#length * this.#metersPerPixel);
 
     const view = this.#viewDirection(tempVec);
     const active = this.#press?.handle ?? this.#hovered;
-    for (const { handle, material, group, shaft, head } of this.#handles) {
-      const isActive = active?.kind === handle.kind && active.axis === handle.axis;
-      material.color.copy(isActive ? ACTIVE_COLOR : AXIS_COLORS[handle.axis]);
-      material.opacity = isActive ? 1 : this.#press ? ASIDE_OPACITY : REST_OPACITY;
-      if (shaft && head) {
-        group.visible =
-          Math.abs(this.#axisDirection(tempVecB, handle.axis).dot(view)) < MAX_ARROW_FACING;
-        shaft.scale.x = ARROW_END - HEAD_LENGTH;
-        head.position.x = ARROW_END;
+    for (const item of this.#handles) {
+      const { handle, group, material } = item;
+      const { axis } = handle;
+      const isActive = active?.kind === handle.kind && active.axis === axis;
+      const facing = this.#axisDirection(tempVecB, axis).dot(view);
+      let opacity = this.#press && !isActive ? ASIDE_OPACITY : 1;
+      if ("shaft" in item) {
+        const { shaft, head } = item;
+        material.color.copy(isActive ? ACTIVE_COLOR : AXIS_COLORS[axis]);
+        // Back to front: one that points away lies behind the rings, and its head behind its shaft
+        const order = LATE_RENDER_ORDER + 2 - facing;
+        shaft.renderOrder = order;
+        head.renderOrder = order - 0.01 * facing;
+      } else {
+        material.color.copy(isActive ? ACTIVE_COLOR : RING_COLORS[axis]!);
+        opacity *= THREE.MathUtils.smoothstep(
+          Math.abs(facing),
+          RING_HIDDEN_FACING,
+          RING_FULL_FACING,
+        );
+        group.visible = opacity > 0;
+        item.edgeMaterial.opacity = opacity * RING_EDGE_OPACITY;
+        tempQuat.copy(this.#group.quaternion).multiply(group.quaternion).invert();
+        item.view.copy(view).applyQuaternion(tempQuat);
       }
+      material.opacity = opacity;
     }
     return true;
   }
@@ -348,21 +397,25 @@ export class FrameHandles extends SceneExtension {
   /** The handle's line on screen; parts behind the camera are left out */
   #outline({ kind, axis }: FrameHandle): (ScreenPoint | undefined)[] {
     const position = new THREE.Vector3();
+    const view = this.#viewDirection(new THREE.Vector3()).applyQuaternion(
+      tempQuat.copy(this.#group.quaternion).invert(),
+    );
     const count = kind === "move" ? ARROW_POINTS : RING_POINTS;
     return Array.from({ length: count + 1 }, (_unused, i) => {
       const part = i / count;
       if (kind === "move") {
-        position
-          .copy(UNIT_AXES[axis])
-          .multiplyScalar(ARROW_START + part * (ARROW_END - ARROW_START));
+        position.copy(UNIT_AXES[axis]).multiplyScalar(ARROW_START + part * (1 - ARROW_START));
       } else {
         const angle = part * 2 * Math.PI;
         position.set(0, 0, 0);
         position.setComponent((axis + 1) % 3, Math.cos(angle) * RING_RADIUS);
         position.setComponent((axis + 2) % 3, Math.sin(angle) * RING_RADIUS);
+        if (-position.dot(view) / RING_RADIUS < RING_FADE_END) {
+          return undefined;
+        }
       }
       position
-        .multiplyScalar(this.#metersPerPixel)
+        .multiplyScalar(this.#length * this.#metersPerPixel)
         .applyQuaternion(this.#group.quaternion)
         .add(this.#group.position);
       return this.#toScreen(position);
@@ -375,8 +428,14 @@ export class FrameHandles extends SceneExtension {
     }
     let closest: FrameHandle | undefined;
     let closestDistance = radius;
+    const view = this.#viewDirection(new THREE.Vector3());
     for (const { handle, group } of this.#handles) {
-      const distance = group.visible ? distanceToPolyline(cursor, this.#outline(handle)) : Infinity;
+      // Dragging along an arrow that points at the camera would move the frame by any distance
+      const canDrag =
+        handle.kind === "rotate"
+          ? group.visible
+          : Math.abs(this.#axisDirection(tempVecB, handle.axis).dot(view)) < MAX_ARROW_FACING;
+      const distance = canDrag ? distanceToPolyline(cursor, this.#outline(handle)) : Infinity;
       if (distance < closestDistance) {
         closest = handle;
         closestDistance = distance;
@@ -550,7 +609,7 @@ export class FrameHandles extends SceneExtension {
       view: this.#viewDirection(new THREE.Vector3()),
       ray: this.#rayAt(cursor, camera),
       cursor,
-      radius: RING_RADIUS * this.#metersPerPixel,
+      radius: RING_RADIUS * this.#length * this.#metersPerPixel,
       toScreen: (position) => this.#toScreen(position),
     });
     return (now) => {
@@ -596,4 +655,18 @@ export class FrameHandles extends SceneExtension {
 
 function roundTo(value: number, step: number): number {
   return Math.round(value / step) * step;
+}
+
+/** Draws only the half of a ring that is near the camera, so the rings don't lie over each other */
+function createRingMaterial(view: THREE.Vector3): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const nearness = positionLocal.dot(uniform(view)).negate().div(RING_RADIUS);
+  material.opacityNode = materialOpacity.mul(
+    smoothstep(float(RING_FADE_END), float(RING_FADE_START), nearness),
+  );
+  return material;
 }

@@ -9,13 +9,20 @@ import * as THREE from "three";
 
 import type { Renderer } from "../Renderer";
 import { GEOMETRY_SEGMENTS } from "../constants";
-import { ColorRGBA } from "../ros";
 import { AXIS_LENGTH } from "../settings";
 
-const SHAFT_LENGTH = 0.154;
-const SHAFT_DIAMETER = 0.02;
-const HEAD_LENGTH = AXIS_LENGTH - SHAFT_LENGTH;
-const HEAD_DIAMETER = 0.05;
+/** Proportions of an arrow, relative to its length */
+const SHAFT_DIAMETER = 0.1;
+const HEAD_LENGTH = 0.23;
+const HEAD_DIAMETER = 0.25;
+
+/** Scales the shaft and head geometries to an arrow along x */
+export function shapeArrow(shaft: THREE.Object3D, head: THREE.Object3D, length: number): void {
+  const headLength = HEAD_LENGTH * length;
+  shaft.scale.set(length - headLength, SHAFT_DIAMETER * length, SHAFT_DIAMETER * length);
+  head.scale.set(headLength, HEAD_DIAMETER * length, HEAD_DIAMETER * length);
+  head.position.x = length - headLength;
+}
 
 const RED_COLOR = new THREE.Color(0xf0484f);
 const GREEN_COLOR = new THREE.Color(0x55c43a);
@@ -24,12 +31,17 @@ const BLUE_COLOR = new THREE.Color(0x3d8bff);
 /** Colors of the x, y and z axes */
 export const AXIS_COLORS = [RED_COLOR, GREEN_COLOR, BLUE_COLOR] as const;
 
-const COLOR_WHITE = { r: 1, g: 1, b: 1, a: 1 };
-
 const PI_2 = Math.PI / 2;
 
-const tempMat4 = new THREE.Matrix4();
-const tempVec = new THREE.Vector3();
+const tempAxis = new THREE.Object3D();
+const tempShaft = new THREE.Object3D();
+const tempHead = new THREE.Object3D();
+tempAxis.add(tempShaft, tempHead);
+const AXIS_ROTATIONS = [
+  [0, 0, 0],
+  [0, 0, PI_2],
+  [0, -PI_2, 0],
+] as const;
 
 export class Axis extends THREE.Object3D {
   readonly #renderer: Renderer;
@@ -42,27 +54,23 @@ export class Axis extends THREE.Object3D {
     this.#renderer = renderer;
 
     // Create three arrow shafts
-    const shaftGeometry = this.#renderer.sharedGeometry.getGeometry(
-      `${this.constructor.name}-shaft`,
-      createShaftGeometry,
-    );
-    this.#shaftMesh = new THREE.InstancedMesh(shaftGeometry, standardMaterial(COLOR_WHITE), 3);
+    const { shaft: shaftGeometry, head: headGeometry } = arrowGeometries(this.#renderer);
+    this.#shaftMesh = new THREE.InstancedMesh(shaftGeometry, createArrowMaterial(), 3);
     this.#shaftMesh.frustumCulled = false;
     this.#shaftMesh.castShadow = true;
     this.#shaftMesh.receiveShadow = true;
 
     // Create three arrow heads
-    const headGeometry = this.#renderer.sharedGeometry.getGeometry(
-      `${this.constructor.name}-head`,
-      createHeadGeometry,
-    );
-
-    this.#headMesh = new THREE.InstancedMesh(headGeometry, standardMaterial(COLOR_WHITE), 3);
+    this.#headMesh = new THREE.InstancedMesh(headGeometry, createArrowMaterial(), 3);
     this.#headMesh.frustumCulled = false;
     this.#headMesh.castShadow = true;
     this.#headMesh.receiveShadow = true;
 
-    Axis.#UpdateInstances(this.#shaftMesh, this.#headMesh, 0);
+    for (const [i, color] of AXIS_COLORS.entries()) {
+      this.#shaftMesh.setColorAt(i, color);
+      this.#headMesh.setColorAt(i, color);
+    }
+    this.#updateInstances();
 
     this.add(this.#shaftMesh);
     this.add(this.#headMesh);
@@ -73,7 +81,6 @@ export class Axis extends THREE.Object3D {
       const isTransparent = opacity < 1;
       if (material.transparent !== isTransparent) {
         material.transparent = isTransparent;
-        material.depthWrite = !isTransparent;
         material.needsUpdate = true;
       }
       material.opacity = opacity;
@@ -87,40 +94,26 @@ export class Axis extends THREE.Object3D {
     this.#headMesh.dispose();
   }
 
-  static #UpdateInstances(
-    shaft: THREE.InstancedMesh,
-    head: THREE.InstancedMesh,
-    axisIndex: number,
-  ): void {
-    const indexX = axisIndex * 3 + 0;
-    const indexY = axisIndex * 3 + 1;
-    const indexZ = axisIndex * 3 + 2;
-
-    // Set x, y, and z axis arrow shaft directions
-    tempVec.set(SHAFT_LENGTH, SHAFT_DIAMETER, SHAFT_DIAMETER);
-    shaft.setMatrixAt(indexX, tempMat4.identity().scale(tempVec));
-    shaft.setMatrixAt(indexY, tempMat4.makeRotationZ(PI_2).scale(tempVec));
-    shaft.setMatrixAt(indexZ, tempMat4.makeRotationY(-PI_2).scale(tempVec));
-
-    // Set x, y, and z axis arrow head directions
-    tempVec.set(HEAD_LENGTH, HEAD_DIAMETER, HEAD_DIAMETER);
-    tempMat4.identity().scale(tempVec).setPosition(SHAFT_LENGTH, 0, 0);
-    head.setMatrixAt(indexX, tempMat4);
-    tempMat4.makeRotationZ(PI_2).scale(tempVec).setPosition(0, SHAFT_LENGTH, 0);
-    head.setMatrixAt(indexY, tempMat4);
-    tempMat4.makeRotationY(-PI_2).scale(tempVec).setPosition(0, 0, SHAFT_LENGTH);
-    head.setMatrixAt(indexZ, tempMat4);
-
-    // Set x, y, and z axis arrow shaft colors
-    shaft.setColorAt(indexX, RED_COLOR);
-    shaft.setColorAt(indexY, GREEN_COLOR);
-    shaft.setColorAt(indexZ, BLUE_COLOR);
-
-    // Set x, y, and z axis arrow head colors
-    head.setColorAt(indexX, RED_COLOR);
-    head.setColorAt(indexY, GREEN_COLOR);
-    head.setColorAt(indexZ, BLUE_COLOR);
+  #updateInstances(): void {
+    shapeArrow(tempShaft, tempHead, AXIS_LENGTH);
+    for (const [i, [x, y, z]] of AXIS_ROTATIONS.entries()) {
+      tempAxis.rotation.set(x, y, z);
+      tempAxis.updateMatrixWorld();
+      this.#shaftMesh.setMatrixAt(i, tempShaft.matrixWorld);
+      this.#headMesh.setMatrixAt(i, tempHead.matrixWorld);
+    }
   }
+}
+
+/** A shaft and a head along x, 1 long and wide, see shapeArrow() */
+export function arrowGeometries(renderer: Renderer): {
+  shaft: THREE.BufferGeometry;
+  head: THREE.BufferGeometry;
+} {
+  return {
+    shaft: renderer.sharedGeometry.getGeometry("Axis-shaft", createShaftGeometry),
+    head: renderer.sharedGeometry.getGeometry("Axis-head", createHeadGeometry),
+  };
 }
 
 function createShaftGeometry(): THREE.CylinderGeometry {
@@ -138,14 +131,7 @@ function createHeadGeometry(): THREE.ConeGeometry {
   headGeometry.computeBoundingSphere();
   return headGeometry;
 }
-function standardMaterial(color: ColorRGBA): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(color.r, color.g, color.b).convertSRGBToLinear(),
-    metalness: 0,
-    roughness: 1,
-    dithering: true,
-    opacity: color.a,
-    transparent: color.a < 1,
-    depthWrite: color.a === 1,
-  });
+
+export function createArrowMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ metalness: 0, roughness: 1, dithering: true });
 }

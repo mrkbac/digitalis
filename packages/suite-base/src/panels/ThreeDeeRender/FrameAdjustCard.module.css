@@ -23,22 +23,36 @@
   }
 }
 
+.body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+}
+
 .values {
   display: grid;
-  grid-template-columns: auto repeat(3, 1fr) auto;
-  column-gap: 8px;
-  row-gap: 2px;
-  font-family: var(--font-mono);
+  grid-template-columns: auto repeat(3, minmax(0, 1fr)) auto;
+  gap: 4px 6px;
   font-size: var(--font-small);
-  align-items: baseline;
+  align-items: center;
 }
 
 .name {
   color: var(--text-secondary);
-  font-family: var(--font-sans);
 }
 
+/* The axis on the left and the number on the right, so neither moves as the number grows */
 .value {
-  text-align: right;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--action-hover);
   white-space: nowrap;
+}
+
+.number {
+  font-family: var(--font-mono);
 }

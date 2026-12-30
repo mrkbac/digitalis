@@ -64,9 +64,10 @@ export function FrameAdjustCard(props: Props): React.JSX.Element {
       <span className={classes.name}>{name}</span>
       {values.map((value, i) => (
         <span key={i} className={classes.value}>
-          <span className={classes.name}>{axes[i]} </span>
-          {/* + 0 turns -0 into 0 */}
-          {(Number(value.toFixed(digits)) + 0).toFixed(digits)}
+          <span className={classes.name}>{axes[i]}</span> {/* + 0 turns -0 into 0 */}
+          <span className={classes.number}>
+            {(Number(value.toFixed(digits)) + 0).toFixed(digits)}
+          </span>
         </span>
       ))}
       <span className={classes.name}>{unit}</span>
@@ -150,23 +151,27 @@ export function FrameAdjustCard(props: Props): React.JSX.Element {
           </IconButton>
         </Tooltip>
       </div>
-      {message != undefined && (
-        <Typography variant="caption" color="textSecondary" role="status">
-          {message}
-        </Typography>
-      )}
-      {frame != undefined && adjustment && !isEditorOpen && (
-        <div className={classes.values} data-testid="frame-adjust-values">
-          {row(t("frameAdjustMoved"), ["x", "y", "z"], offset?.xyz ?? ZERO, 3, "m")}
-          {row(
-            t("frameAdjustRotated"),
-            [t("frameAdjustRoll"), t("frameAdjustPitch"), t("frameAdjustYaw")],
-            convertEulerDegrees(offset?.rpy ?? ZERO, "intrinsic", convention),
-            2,
-            "°",
-          )}
-        </div>
-      )}
+      {/* In one place of one size, so the card doesn't change its own while playing */}
+      <div className={classes.body}>
+        {message != undefined ? (
+          <Typography variant="caption" color="textSecondary" role="status">
+            {message}
+          </Typography>
+        ) : (
+          adjustment && (
+            <div className={classes.values} data-testid="frame-adjust-values">
+              {row(t("frameAdjustMoved"), ["x", "y", "z"], offset?.xyz ?? ZERO, 3, "m")}
+              {row(
+                t("frameAdjustRotated"),
+                [t("frameAdjustRoll"), t("frameAdjustPitch"), t("frameAdjustYaw")],
+                convertEulerDegrees(offset?.rpy ?? ZERO, "intrinsic", convention),
+                2,
+                "°",
+              )}
+            </div>
+          )
+        )}
+      </div>
       {frame != undefined && adjustment && isEditorOpen && (
         <OffsetEditor
           frame={frame}

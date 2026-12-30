@@ -108,17 +108,18 @@ async function openFrames(
 
 /** Positions relative to the middle of the canvas, where the display frame is */
 type Point = readonly [x: number, y: number];
-// The lidar's y arrow, away from the frame, and its z ring, from the right side to the far one
+// The lidar's y arrow, away from the frame, and its z ring, from the near side to the right one
 const Y_ARROW: readonly Point[] = [
-  [-105, 43],
-  [-120, 49],
-  [-163, 66],
+  [-62, 25],
+  [-77, 31],
+  [-120, 48],
 ];
 const Z_RING: readonly Point[] = [
-  [77, 3],
-  [77, -10],
-  [40, -45],
-  [0, -52],
+  [-18, 38],
+  [2, 41],
+  [30, 35],
+  [48, 22],
+  [57, 3],
 ];
 
 async function canvasMiddle(page: Page): Promise<{ x: number; y: number }> {
@@ -130,6 +131,18 @@ async function canvasMiddle(page: Page): Promise<{ x: number; y: number }> {
 async function offsets(page: Page): Promise<number[]> {
   const text = await page.getByTestId("frame-adjust-values").innerText();
   return (text.match(/-?\d+\.\d+/g) ?? []).map(Number);
+}
+
+/** Where the card is and the names and numbers in it */
+async function cardPlaces(page: Page): Promise<unknown> {
+  return await page.getByTestId("frame-adjust").evaluate((card) => {
+    const place = (element: Element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return [left, top, width, height].map(Math.round);
+    };
+    const values = card.querySelector("[data-testid=frame-adjust-values]")!;
+    return [place(card), ...Array.from(values.children, place)];
+  });
 }
 
 async function adjustLidar(page: Page): Promise<void> {
@@ -171,6 +184,8 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
   // And handles on a frame that is rotated in its parent
   await adjustLidar(page);
 
+  const places = await cardPlaces(page);
+
   // When its y arrow is dragged, then it moves along its own y axis, which is -x of the parent
   await dragWithMouse(page, Y_ARROW);
   await page.mouse.up();
@@ -178,6 +193,8 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
   const [x, ...others] = await offsets(page);
   expect(x).toBeGreaterThan(-0.2);
   expect(others).toEqual([0, 0, 0, 0, 0]);
+  // And nothing in the card changes its place for the new numbers
+  expect(await cardPlaces(page)).toEqual(places);
 
   // And one undo takes back the whole drag
   await page.keyboard.press("Control+z");
@@ -227,11 +244,11 @@ for (const followMode of ["follow-pose", "follow-none"]) {
 
       // When its z arrow is dragged up in equal steps, with a frame drawn after each
       const middle = await canvasMiddle(page);
-      await page.mouse.move(middle.x, middle.y - 90);
+      await page.mouse.move(middle.x, middle.y - 55);
       await page.mouse.down();
-      await page.mouse.move(middle.x, middle.y - 95);
+      await page.mouse.move(middle.x, middle.y - 60);
       const heights: number[] = [];
-      for (const y of [115, 135, 155]) {
+      for (const y of [80, 100, 120]) {
         await page.mouse.move(middle.x, middle.y - y);
         await expect
           .poll(async () => (await offsets(page))[2])

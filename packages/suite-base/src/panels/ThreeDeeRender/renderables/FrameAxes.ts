@@ -111,12 +111,18 @@ const DEFAULT_SETTINGS: LayerSettingsTransform = {
 export type FrameAxisUserData = BaseUserData & {
   axis: Axis;
   label: Label;
+  /** Width of the label relative to its height */
+  labelAspect: number;
   parentLine: Line2;
 };
 
 class FrameAxisRenderable extends Renderable<FrameAxisUserData> {
   public override dispose(): void {
-    this.renderer.labelPool.release(this.userData.label);
+    const { label } = this.userData;
+    // Its next user may not want it in front of everything
+    label.material.depthTest = true;
+    label.mesh.renderOrder = 0;
+    this.renderer.labelPool.release(label);
     super.dispose();
   }
 
@@ -133,18 +139,21 @@ class FrameAxisRenderable extends Renderable<FrameAxisUserData> {
   }
 }
 
-/** Size and opacity of the other frames' axes while one frame has handles */
-const ASIDE_SCALE = 0.6;
-const HOVER_SCALE = 1.25;
-const HOVER_LABEL_COLOR = "#ffd54a";
-const ASIDE_OPACITY = 0.4;
-/** From a frame to its label when it has handles, in CSS pixels */
-const ABOVE_HANDLES = 146;
+/** Of the frame with handles and the one that a click would give them */
+const PICKED_LABEL_COLOR = "#ffd54a";
+/** Opacity of the other frames' axes while one frame has handles */
+const ASIDE_OPACITY = 0.55;
+/** Lengths on screen of arrows that can be dragged: in CSS pixels, and as a share of the canvas */
+const MIN_HANDLE_PX = 80;
+const MIN_HANDLE_SHARE = 0.3;
+const MAX_HANDLE_SHARE = 0.42;
+/** Names stay readable in front of the scene */
+const LABEL_RENDER_ORDER = 10000100;
+/** Not quite opaque: an opaque label is drawn before the see-through lines, which then cover it */
+const LABEL_BACKGROUND_OPACITY = 0.99;
 
 /** Line height on screen of labels without a size in meters */
 const LABEL_PX = 14;
-/** Width of a character relative to the line height, in the monospace label font */
-const CHARACTER_ASPECT = 0.5;
 
 /** What is needed to edit one frame's offset outside of the settings */
 export type FrameAdjustment = {
@@ -201,6 +210,7 @@ function boxesOverlap(a: ScreenBox, b: ScreenBox): boolean {
 const tempViewPosition = new THREE.Vector3();
 const tempVec = new THREE.Vector3();
 const tempVecB = new THREE.Vector3();
+const tempUp = new THREE.Vector3();
 const tempColor = new THREE.Color();
 const tempLower: [Duration, Transform] = [0n, Transform.Identity()];
 const tempUpper: [Duration, Transform] = [0n, Transform.Identity()];
@@ -410,8 +420,6 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
     super.startFrame(currentTime, renderFrameId, fixedFrameId);
 
-    // Compute the label offset based on the axis length and label size. We want the label
-    // to float a little above the up axis arrow, proportional to the height of the label
     const axisScale = this.renderer.config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE;
     const axisLength = AXIS_LENGTH * axisScale;
     const fixedLabelSize = this.renderer.config.scene.transforms?.labelSize;
@@ -423,6 +431,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     camera.updateWorldMatrix(true, false);
     const placedLabels = this.#placedLabels;
     placedLabels.length = 0;
+    const cameraUp = tempUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
 
     // Update the lines and labels between coordinate frames
     // The frame with handles first: its label wins over those it covers
@@ -456,46 +465,61 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
         }
       }
 
-      const label = renderable.userData.label;
-      const isHovered = renderable.userData.frameId === this.#hoveredFrameId;
-      const showLabel = showLabels || isHovered;
-      label.visible = showLabel;
+      const { label, labelAspect, axis, frameId } = renderable.userData;
+      const isPicked = frameId === this.#hoveredFrameId || renderable === adjusted;
+      const pixels =
+        canvasSize.height > 0
+          ? pixelsPerMeter(camera, worldPosition, canvasSize.height)
+          : undefined;
+      // A frame under the cursor has the size it keeps when a click adds the rings
+      const arrowLength =
+        isPicked && pixels != undefined ? this.handleLength(pixels) / pixels : axisLength;
+      axis.scale.setScalar(arrowLength / AXIS_LENGTH);
+      label.visible = showLabels || isPicked;
       let labelSize = fixedLabelSize ?? 0;
-      if (fixedLabelSize == undefined && showLabel && canvasSize.height > 0) {
-        // The same size on screen from anywhere, without the names that would cover others
-        const pixels = pixelsPerMeter(camera, worldPosition, canvasSize.height);
-        if (pixels == undefined) {
-          label.visible = false;
-        } else {
-          labelSize = LABEL_PX / pixels;
-          const height = LABEL_PX * labelScale;
-          const box = screenBox(
-            tempVec.copy(worldPosition),
-            camera,
-            canvasSize,
-            (childFrame?.displayName().length ?? 0) * height * CHARACTER_ASPECT,
-            height,
-          );
-          const isHighlighted = isHovered || this.#labelHighlights.has(renderable.userData.frameId);
-          label.visible = isHighlighted || !placedLabels.some((other) => boxesOverlap(box, other));
-          if (label.visible) {
-            placedLabels.push(box);
-          }
-          label.setLineHeight(labelSize);
+      if (fixedLabelSize == undefined && canvasSize.height > 0) {
+        // The same size on screen from anywhere
+        labelSize = pixels == undefined ? 0 : LABEL_PX / pixels;
+        label.visible &&= pixels != undefined;
+        label.setLineHeight(labelSize);
+      }
+      // Above the arrows as seen on screen, so a name stays close to its frame from any side
+      worldPosition.addScaledVector(cameraUp, arrowLength + labelSize * labelScale * 0.9);
+      if (fixedLabelSize == undefined && label.visible && pixels != undefined) {
+        // Without the names that would cover others
+        const height = LABEL_PX * labelScale;
+        const box = screenBox(
+          tempVec.copy(worldPosition),
+          camera,
+          canvasSize,
+          labelAspect * height,
+          height,
+        );
+        label.visible =
+          isPicked ||
+          this.#labelHighlights.has(frameId) ||
+          !placedLabels.some((other) => boxesOverlap(box, other));
+        if (label.visible) {
+          placedLabels.push(box);
         }
       }
-      let labelOffsetZ = axisLength + labelSize * labelScale * 1.5;
-      if (renderable === adjusted) {
-        const pixels = pixelsPerMeter(camera, worldPosition, canvasSize.height);
-        labelOffsetZ = pixels == undefined ? labelOffsetZ : ABOVE_HANDLES / pixels;
-      }
-      // Add the label offset in "world" coordinates (in the render frame)
-      worldPosition.z += labelOffsetZ;
       // Transform worldPosition back to the local coordinate frame of the
       // renderable, which the label is a child of
       renderable.worldToLocal(worldPosition);
       label.position.set(worldPosition.x, worldPosition.y, worldPosition.z);
     }
+  }
+
+  /** How long the arrows of a frame with handles are, in CSS pixels: as before, if they fit */
+  public handleLength(pixelsPerMeterThere: number): number {
+    const { width, height } = this.renderer.input.canvasSize;
+    const size = Math.min(width, height);
+    const scale = this.renderer.config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE;
+    return THREE.MathUtils.clamp(
+      AXIS_LENGTH * scale * pixelsPerMeterThere,
+      Math.min(MIN_HANDLE_PX, size * MIN_HANDLE_SHARE),
+      size * MAX_HANDLE_SHARE,
+    );
   }
 
   public override setColorScheme(
@@ -511,6 +535,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     if (backgroundColor) {
       this.#labelForegroundColor =
         getLuminance(backgroundColor.r, backgroundColor.g, backgroundColor.b) > 0.5 ? 0 : 1;
+      // Shown lighter than the scene, which keeps names readable. See DARK_LABEL_BACKGROUND
       this.#labelBackgroundColor.copy(backgroundColor);
     }
 
@@ -523,17 +548,20 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     const label = renderable.userData.label;
     const { frameId } = renderable.userData;
     const highlight =
-      frameId === this.#hoveredFrameId ? HOVER_LABEL_COLOR : this.#labelHighlights.get(frameId);
+      frameId === this.#hoveredFrameId || frameId === this.#adjustedFrameId
+        ? PICKED_LABEL_COLOR
+        : this.#labelHighlights.get(frameId);
     if (highlight != undefined) {
-      const color = stringToRgb(tempColor, highlight);
+      // Converted once more than usual, see DARK_LABEL_BACKGROUND
+      const color = stringToRgb(tempColor, highlight).convertSRGBToLinear().convertSRGBToLinear();
       label.setColor(0, 0, 0);
-      label.setBackgroundColor(color.r, color.g, color.b);
+      label.setBackgroundColor(color.r, color.g, color.b, LABEL_BACKGROUND_OPACITY);
       return;
     }
     const foreground = this.#labelForegroundColor;
     label.setColor(foreground, foreground, foreground);
     const background = this.#labelBackgroundColor;
-    label.setBackgroundColor(background.r, background.g, background.b);
+    label.setBackgroundColor(background.r, background.g, background.b, LABEL_BACKGROUND_OPACITY);
   }
 
   /** Color the labels of these frames (frame id -> CSS color); all others get the default */
@@ -607,7 +635,14 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     if (frameId === this.#adjustedFrameId) {
       return;
     }
+    const changed = [this.#adjustedFrameId, frameId];
     this.#adjustedFrameId = frameId;
+    for (const id of changed) {
+      const renderable = this.renderables.get(id ?? "");
+      if (renderable) {
+        this.#updateLabelColors(renderable);
+      }
+    }
     this.setAxisScale(this.renderer.config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE);
     // The labels of this frame may be placed already
     this.renderer.queueAnimationFrame();
@@ -635,8 +670,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     const isHovered = frameId === this.#hoveredFrameId;
     const isAside = this.#adjustedFrameId != undefined && !isHovered;
     axis.visible = frameId !== this.#adjustedFrameId;
-    const size = scale * (isHovered ? HOVER_SCALE : isAside ? ASIDE_SCALE : 1);
-    axis.scale.set(size, size, size);
+    axis.scale.set(scale, scale, scale);
     axis.setOpacity(isAside ? ASIDE_OPACITY : 1);
   }
 
@@ -805,6 +839,9 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     label.setBillboard(true);
     label.setText(text);
     label.setLineHeight(config.scene.transforms?.labelSize ?? 0);
+    label.material.depthTest = false;
+    label.mesh.renderOrder = LABEL_RENDER_ORDER;
+    const { width, height } = this.renderer.labelPool.fontManager.layout(text);
 
     // Set the initial settings from default values merged with any user settings
     const frameKey = `frame:${frameId}`;
@@ -832,6 +869,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       settings,
       axis,
       label,
+      labelAspect: height > 0 ? width / height : 0,
       parentLine,
     });
     renderable.add(axis);

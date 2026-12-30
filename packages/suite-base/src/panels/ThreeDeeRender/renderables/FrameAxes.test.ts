@@ -164,7 +164,7 @@ describe("FrameAxes", () => {
       // Then: Should set white text on the dark theme's data background
       expect(setColorSpy).toHaveBeenCalledWith(1, 1, 1);
       const { r, g, b } = DARK_LABEL_BACKGROUND;
-      expect(setBackgroundSpy).toHaveBeenCalledWith(r, g, b);
+      expect(setBackgroundSpy).toHaveBeenCalledWith(r, g, b, 0.99);
       // The label shader and the renderer each encode to sRGB
       const drawn = DARK_LABEL_BACKGROUND.clone().convertLinearToSRGB();
       expect(`#${drawn.getHexString()}`).toBe(palette.dark.background.default);
@@ -187,7 +187,7 @@ describe("FrameAxes", () => {
 
       // Then: Should set black text (0, 0, 0) on white background (1, 1, 1)
       expect(setColorSpy).toHaveBeenCalledWith(0, 0, 0);
-      expect(setBackgroundSpy).toHaveBeenCalledWith(1, 1, 1);
+      expect(setBackgroundSpy).toHaveBeenCalledWith(1, 1, 1, 0.99);
     });
 
     it("adjusts foreground color based on custom background luminance", () => {
@@ -773,21 +773,37 @@ describe("FrameAxes", () => {
       expect(frameAxes.adjustment("sensor")?.offset?.xyz).toEqual([0, 0.5, 0]);
     });
 
-    it("setAdjustedFrame hides that frame's axes and makes the others smaller", () => {
+    it("setAdjustedFrame hides that frame's axes and fades the others in place", () => {
       const axis = (frameId: string) => frameAxes.renderables.get(frameId)!.userData.axis;
       const { x: size } = axis("base").scale;
+      const setOpacity = vi.spyOn(axis("base"), "setOpacity");
       frameAxes.setAdjustedFrame("sensor");
       expect(axis("sensor").visible).toBe(false);
       expect(axis("base").visible).toBe(true);
-      expect(axis("base").scale.x).toBeLessThan(size);
+      expect(axis("base").scale.x).toBe(size);
+      expect(setOpacity.mock.lastCall![0]).toBeLessThan(1);
       frameAxes.setHoveredFrame("base");
-      expect(axis("base").scale.x).toBeGreaterThan(size);
-      frameAxes.setHoveredFrame(undefined);
-      expect(axis("base").scale.x).toBeLessThan(size);
+      expect(setOpacity).toHaveBeenLastCalledWith(1);
 
       frameAxes.setAdjustedFrame(undefined);
       expect(axis("sensor").visible).toBe(true);
-      expect(axis("base").scale.x).toBe(size);
+    });
+
+    it("gives a hovered frame the size and name color that a click keeps", () => {
+      renderer.input.canvasSize.set(800, 600);
+      const { axis, label } = frameAxes.renderables.get("sensor")!.userData;
+      const setBackground = vi.spyOn(label, "setBackgroundColor");
+      const look = () => {
+        frameAxes.startFrame(0n, "base", "base");
+        return [axis.scale.x, label.position.toArray(), setBackground.mock.lastCall];
+      };
+      const normal = look();
+      frameAxes.setHoveredFrame("sensor");
+      const hovered = look();
+      frameAxes.setHoveredFrame(undefined);
+      frameAxes.setAdjustedFrame("sensor");
+      expect(look()).toEqual(hovered);
+      expect(hovered[2]).not.toEqual(normal[2]);
     });
 
     it("adjustment gives nothing to move for a frame without a parent", () => {
