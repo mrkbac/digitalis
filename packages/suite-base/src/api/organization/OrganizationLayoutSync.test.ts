@@ -724,6 +724,155 @@ describe("personal layouts across devices", () => {
     });
   });
 
+  describe("unsaved edits of a shared layout", () => {
+    /** Someone else changes the layout on the server. */
+    const changeElsewhere = (id: string, change: Partial<StoredLayout>) => {
+      const current = server.layouts.get(id)!;
+      server.layouts.set(id, {
+        ...current,
+        revision: current.revision + 1,
+        updatedAt: "2026-12-24T12:00:00.000Z",
+        updatedBy: { id: "other", displayName: "Bob" },
+        ...change,
+      });
+    };
+    const share = async (manager: LayoutManager) =>
+      await manager.saveNewLayout({
+        name: "Shared",
+        data: layoutData(),
+        permission: "ORG_WRITE",
+        organizationId: "team",
+      });
+    /** Runs `action` once the list of the next sync was read. */
+    const duringNextSync = (action: () => Promise<unknown>) => {
+      const { handle } = server;
+      server.handle = async (request) => {
+        const response = await handle(request);
+        if (request.method === "GET" && request.url.endsWith("/team/layouts")) {
+          server.handle = handle;
+          await action();
+        }
+        return response;
+      };
+    };
+
+    it("stay when saving them is refused, and saving again replaces the other version", async () => {
+      const { manager } = device();
+      const { id } = await share(manager);
+      const edit = layoutData();
+      const theirs = layoutData();
+      await manager.updateLayout({ id, name: undefined, data: edit });
+      changeElsewhere(id, { data: theirs });
+
+      await expect(manager.overwriteLayout({ id })).rejects.toThrow("Someone else changed");
+      expect(server.layouts.get(id)?.data).toEqual(theirs);
+      expect(await manager.getLayout(id)).toMatchObject({
+        baseline: { data: theirs },
+        working: { data: edit },
+      });
+
+      await manager.overwriteLayout({ id });
+      expect(server.layouts.get(id)?.data).toEqual(edit);
+      expect((await manager.getLayout(id))?.working).toBeUndefined();
+    });
+
+    it("count as saved when someone else saved the same", async () => {
+      const { manager } = device();
+      const { id } = await share(manager);
+      const edit = layoutData();
+      await manager.updateLayout({ id, name: undefined, data: edit });
+      changeElsewhere(id, { data: edit });
+
+      expect((await manager.overwriteLayout({ id })).working).toBeUndefined();
+    });
+
+    it("stay when a rename is refused, which works the second time", async () => {
+      const { manager } = device();
+      const { id } = await share(manager);
+      const edit = layoutData();
+      const theirs = layoutData();
+      await manager.updateLayout({ id, name: undefined, data: edit });
+      changeElsewhere(id, { data: theirs });
+
+      const rename = async () =>
+        await manager.updateLayout({ id, name: "Renamed", data: undefined });
+      await expect(rename()).rejects.toThrow("Someone else changed");
+      expect((await manager.getLayout(id))?.working?.data).toEqual(edit);
+
+      await rename();
+      expect(server.layouts.get(id)).toMatchObject({ displayName: "Renamed", data: theirs });
+      expect((await manager.getLayout(id))?.working?.data).toEqual(edit);
+    });
+
+    it.each(["stored", "still being stored"])(
+      "stay when the layout was deleted elsewhere and they are %s while it syncs",
+      async (when) => {
+        const [laptop, phone] = [device(), device()];
+        const { id } = await share(laptop.manager);
+        await phone.sync();
+        await laptop.manager.deleteLayout({ id });
+        const data = layoutData();
+        let edit: Promise<unknown> | undefined;
+        if (when === "stored") {
+          duringNextSync(
+            async () => await phone.manager.updateLayout({ id, name: undefined, data }),
+          );
+        } else {
+          phone.manager.on("saveedits", () => {
+            edit ??= phone.manager.updateLayout({ id, name: undefined, data });
+          });
+        }
+        const deleted = vi.fn();
+        phone.manager.on("change", ({ type }) => {
+          if (type === "delete") {
+            deleted();
+          }
+        });
+
+        await phone.sync();
+        await edit;
+        await phone.sync();
+        expect(await phone.manager.getLayout(id)).toMatchObject({
+          syncInfo: { status: "remotely-deleted" },
+          working: { data },
+        });
+        expect(deleted).not.toHaveBeenCalled();
+      },
+    );
+
+    it("stay saved when they are saved while a sync brings an older version", async () => {
+      const { manager, remote, sync } = device();
+      const { id } = await share(manager);
+      const edit = layoutData();
+      await manager.updateLayout({ id, name: undefined, data: edit });
+      changeElsewhere(id, { data: layoutData() });
+      // The save comes after the sync has read their version.
+      const getLayouts = remote.getLayouts.bind(remote);
+      vi.spyOn(remote, "getLayouts").mockImplementationOnce(async () => {
+        const layouts = await getLayouts();
+        await manager.overwriteLayout({ id });
+        return layouts;
+      });
+
+      await sync();
+      expect(server.layouts.get(id)?.data).toEqual(edit);
+      expect((await manager.getLayout(id))?.baseline.data).toEqual(edit);
+    });
+
+    it("stay when the layout was opened while it syncs", async () => {
+      const [laptop, phone] = [device(), device()];
+      const { id } = await share(laptop.manager);
+      const data = layoutData();
+      duringNextSync(async () => {
+        await phone.manager.getLayout(id);
+        await phone.manager.updateLayout({ id, name: undefined, data });
+      });
+
+      await phone.sync();
+      expect((await phone.manager.getLayout(id))?.working?.data).toEqual(data);
+    });
+  });
+
   it("doesn't restore a deleted layout over one that is back with other content", async () => {
     const laptop = device();
     const { id } = await laptop.create("Mine");

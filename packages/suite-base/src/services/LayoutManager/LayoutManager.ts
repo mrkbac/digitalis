@@ -392,7 +392,7 @@ export default class LayoutManager implements ILayoutManager {
           throw new Error("Local layout does not have externalId");
         }
 
-        const updatedBaseline = await updateOrFetchLayout(this.remote, {
+        const { layout: updatedBaseline, isConflict } = await updateOrFetchLayout(this.remote, {
           id,
           externalId: localLayout.externalId,
           name,
@@ -413,6 +413,9 @@ export default class LayoutManager implements ILayoutManager {
           missing,
         );
         this.notifyChangeListeners({ type: "change", updatedLayout: result });
+        if (isConflict && result.name !== name) {
+          throw new Error("Someone else changed this layout in the meantime. Try again.");
+        }
         return result;
       }
 
@@ -503,13 +506,15 @@ export default class LayoutManager implements ILayoutManager {
           throw new Error("Local layout does not have externalId");
         }
         const uploaded = localLayout.working?.data ?? localLayout.baseline.data;
-        const updatedBaseline = await updateOrFetchLayout(this.remote, {
+        const { layout: updatedBaseline, isConflict } = await updateOrFetchLayout(this.remote, {
           id,
           externalId: localLayout.externalId,
           data: uploaded,
           ...(localLayout.untrusted && { untrusted: true }),
           savedAt: now,
         });
+        // Only what the server has now is saved: after a conflict, that is someone else's version.
+        const saved = isConflict ? updatedBaseline.data : uploaded;
         // Re-read: an edit made while the server call ran stays as the working copy.
         const result = await this.modifyLocal(
           id,
@@ -518,7 +523,7 @@ export default class LayoutManager implements ILayoutManager {
             ...(updatedBaseline.untrusted && { untrusted: true }),
             baseline: { data: updatedBaseline.data, savedAt: updatedBaseline.savedAt },
             working:
-              current.working == undefined || isLayoutEqual(uploaded, current.working.data)
+              current.working == undefined || isLayoutEqual(saved, current.working.data)
                 ? undefined
                 : current.working,
             syncInfo: { status: "tracked", lastRemoteSavedAt: updatedBaseline.savedAt },
@@ -526,6 +531,11 @@ export default class LayoutManager implements ILayoutManager {
           missing,
         );
         this.notifyChangeListeners({ type: "change", updatedLayout: result });
+        if (isConflict && result.working != undefined) {
+          throw new Error(
+            "Someone else changed this layout in the meantime. Your changes are still here, but not saved. Save again to replace the other version.",
+          );
+        }
         return result;
       }
       const result = await this.modifyLocal(
@@ -1068,11 +1078,22 @@ export default class LayoutManager implements ILayoutManager {
   }
 
   private async deleteIfUnchanged(planned: Layout): Promise<boolean> {
-    return await this.changeIfUnchanged(planned, async (local) => {
-      return await this.changeUnlessEdited(local, planned, async () => {
+    return await this.local.runExclusive(
+      async (local) => await this.deleteUnlessChanged(local, planned),
+    );
+  }
+
+  /** Call this while holding `local`. Returns whether the layout was deleted. */
+  private async deleteUnlessChanged(
+    local: NamespacedLayoutStorage,
+    planned: Layout,
+  ): Promise<boolean> {
+    return (
+      isUnchanged(planned, await local.get(planned.id)) &&
+      (await this.changeUnlessEdited(local, planned, async () => {
         await local.delete(planned.id);
-      });
-    });
+      }))
+    );
   }
 
   /**
@@ -1084,17 +1105,7 @@ export default class LayoutManager implements ILayoutManager {
     change: (local: NamespacedLayoutStorage) => Promise<boolean>,
   ): Promise<boolean> {
     return await this.local.runExclusive(async (local) => {
-      const current = await local.get(planned.id);
-      if (
-        !current ||
-        current.name !== planned.name ||
-        current.baseline.savedAt !== planned.baseline.savedAt ||
-        current.working?.savedAt !== planned.working?.savedAt ||
-        current.syncInfo?.status !== planned.syncInfo?.status
-      ) {
-        return false;
-      }
-      return await change(local);
+      return isUnchanged(planned, await local.get(planned.id)) && (await change(local));
     });
   }
 
@@ -1197,12 +1208,18 @@ export default class LayoutManager implements ILayoutManager {
             log.debug(
               `Deleting local layout ${operation.localLayout.id}, whose sync status was ${operation.localLayout.syncInfo?.status}`,
             );
-            await local.delete(operation.localLayout.id);
-            this.notifyChangeListeners({ type: "delete", layoutId: operation.localLayout.id });
+            // If it was edited since the sync was planned, the next one marks it as deleted instead.
+            if (await this.deleteUnlessChanged(local, operation.localLayout)) {
+              this.notifyChangeListeners({ type: "delete", layoutId: operation.localLayout.id });
+            }
             break;
 
           case "add-to-cache": {
             const { remoteLayout } = operation;
+            if (await local.get(remoteLayout.id)) {
+              // Shared or opened since the sync was planned, and maybe edited already.
+              break;
+            }
             log.debug(`Adding layout to cache: ${remoteLayout.id}`);
             await local.put({
               id: remoteLayout.id,
@@ -1223,7 +1240,12 @@ export default class LayoutManager implements ILayoutManager {
           case "update-baseline": {
             const { remoteLayout } = operation;
             const localLayout = await local.get(operation.localLayout.id);
-            if (!localLayout) {
+            const plannedSync = operation.localLayout.syncInfo;
+            if (
+              !localLayout ||
+              // Saved since the sync was planned, so newer than what the sync has.
+              localLayout.syncInfo?.lastRemoteSavedAt !== plannedSync.lastRemoteSavedAt
+            ) {
               break;
             }
             log.debug(`Updating baseline for ${localLayout.id}`);
@@ -1310,7 +1332,7 @@ export default class LayoutManager implements ILayoutManager {
                 `Cannot update layout ${localLayout.id} (${localLayout.name}) because it has no externalId`,
               );
             }
-            const newBaseline = await updateOrFetchLayout(remote, {
+            const { layout: newBaseline } = await updateOrFetchLayout(remote, {
               id: localLayout.id,
               externalId: localLayout.externalId,
               name: localLayout.name,
@@ -1336,6 +1358,17 @@ export default class LayoutManager implements ILayoutManager {
       );
     });
   }
+}
+
+/** Whether a layout is still as it was when the sync was planned. */
+function isUnchanged(planned: Layout, current: Layout | undefined): boolean {
+  return (
+    current != undefined &&
+    current.name === planned.name &&
+    current.baseline.savedAt === planned.baseline.savedAt &&
+    current.working?.savedAt === planned.working?.savedAt &&
+    current.syncInfo?.status === planned.syncInfo?.status
+  );
 }
 
 function throwErrors(errors: readonly Error[]): void {

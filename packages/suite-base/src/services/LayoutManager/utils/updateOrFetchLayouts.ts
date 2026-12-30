@@ -11,23 +11,24 @@ const log = Logger.getLogger(__filename);
 
 /**
  * Try to perform the given updateLayout operation on remote storage. If a conflict is returned,
- * fetch the most recent version of the layout and return that instead.
+ * fetch the most recent version of the layout and return that instead, with `isConflict` set: then
+ * nothing was saved.
  */
 export async function updateOrFetchLayout(
   remote: IRemoteLayoutStorage,
   params: Parameters<IRemoteLayoutStorage["updateLayout"]>[0],
-): Promise<RemoteLayout> {
+): Promise<{ layout: RemoteLayout; isConflict: boolean }> {
   const response = await remote.updateLayout(params);
   switch (response.status) {
     case "success":
-      return response.newLayout;
+      return { layout: response.newLayout, isConflict: false };
     case "conflict": {
       const remoteLayout = await remote.getLayout(params.id);
       if (!remoteLayout) {
         throw new Error(`Update rejected but layout is not present on server: ${params.id}`);
       }
       log.info(`Layout update rejected, using server version: ${params.id}`);
-      return remoteLayout;
+      return { layout: remoteLayout, isConflict: true };
     }
   }
 }

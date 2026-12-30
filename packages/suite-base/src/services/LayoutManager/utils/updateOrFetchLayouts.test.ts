@@ -63,7 +63,7 @@ describe("updateOrFetchLayout", () => {
       const result = await updateOrFetchLayout(mockRemoteStorage, updateParams);
 
       // Then
-      expect(result).toBe(remoteLayout);
+      expect(result).toEqual({ layout: remoteLayout, isConflict: false });
       expect(mockRemoteStorage.updateLayout).toHaveBeenCalledWith(updateParams);
       expect(mockRemoteStorage.getLayout).not.toHaveBeenCalled();
     });
@@ -83,7 +83,7 @@ describe("updateOrFetchLayout", () => {
       const result = await updateOrFetchLayout(mockRemoteStorage, updateParams);
 
       // Then
-      expect(result).toBe(remoteLayout);
+      expect(result).toEqual({ layout: remoteLayout, isConflict: true });
       expect(mockRemoteStorage.updateLayout).toHaveBeenCalledWith(updateParams);
       expect(mockRemoteStorage.getLayout).toHaveBeenCalledWith(updateParams.id);
     });

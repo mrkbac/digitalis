@@ -260,11 +260,24 @@ function LayoutScriptEditor(props: Props & { layoutId: LayoutID | undefined }) {
   );
 
   // The cleanup function below should only run when this component unmounts.
-  // We're using a ref here so that the cleanup useEffect doesn't run whenever one of the callback
-  // dependencies changes, only when the component unmounts and with the most up-to-date callback.
+  // We're using a ref here so that the cleanup useLayoutEffect doesn't run whenever one of the
+  // callback dependencies changes, only when the component unmounts and with the most up-to-date
+  // callback.
   const saveOnLeaveRef = useRef(saveEdits);
-  saveOnLeaveRef.current = saveEdits;
-  useEffect(() => {
+  saveOnLeaveRef.current = () => {
+    // A revert that also changes this panel's settings remounts it. It drops the edits like one that
+    // leaves the panel mounted.
+    const { selectedLayout } = getCurrentLayoutState();
+    const isReplaced =
+      selectedLayout?.externalEdit === true &&
+      editedScript?.id != undefined &&
+      selectedLayout.data?.userNodes?.[editedScript.id] !== storedScript;
+    if (!isReplaced) {
+      saveEdits();
+    }
+  };
+  // A layout effect, as the effects of other panels can already change the layout again
+  useLayoutEffect(() => {
     return () => {
       saveOnLeaveRef.current();
     };
