@@ -18,6 +18,7 @@ import {
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { PauseIcon, PlayIcon } from "@digitalis/theme/src/icons";
 
+import { CatalogImage } from "./CatalogImage";
 import classes from "./PreviewPlayer.module.css";
 import type { PreviewFrame } from "./preview";
 import { isPreviewSchema } from "./thumbnail";
@@ -41,7 +42,8 @@ export function PreviewPlayer({ recording, loadPreview }: Props): React.JSX.Elem
     [recording.topics],
   );
   // Same default as the thumbnail: the busiest camera, whose clip is cached.
-  const [topic, setTopic] = useState(recording.previewTopics?.[0] ?? imageTopics[0]);
+  const [chosenTopic, setTopic] = useState<string>();
+  const topic = chosenTopic ?? recording.previewTopics?.[0] ?? imageTopics[0];
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [scrubbing, setScrubbing] = useState(false);
@@ -101,7 +103,7 @@ export function PreviewPlayer({ recording, loadPreview }: Props): React.JSX.Elem
           setScrubbing(false);
         }}
       >
-        {src != undefined && <img src={src} alt="" className={classes.image} />}
+        {src != undefined && <CatalogImage src={src} className={classes.image} />}
         {loading && <LinearProgress className={classes.loading} />}
       </div>
       {frames && frames.length > 1 && (
