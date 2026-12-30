@@ -325,6 +325,27 @@ describe("TimestampDatasetsBuilderImpl", () => {
         expectSameStats(thinned, full);
       });
 
+      it("measures a group whose row is on the other side of a gap", () => {
+        const builder = new TimestampDatasetsBuilderImpl(4);
+        builder.applyAction({ type: "update-series-config", seriesItems: [seriesItem("0")] });
+        const ys = new Map([
+          [0, 0],
+          [1, 10],
+          [2, NaN],
+          [5, 1],
+          [6, 2],
+          [7, 3],
+        ]);
+        builder.applyAction({
+          type: "append-current",
+          series: key,
+          items: items([...ys.keys()], (x) => ys.get(x)!),
+        });
+
+        // The samples at 1 and 5 are one group now, in the middle at 3
+        expect(builder.getRangeStats({ min: 3, max: 3 })[0]).toMatchObject({ count: 2, max: 10 });
+      });
+
       it("starts over when current data is reset", () => {
         const [thinned] = buildPair(seriesItem("0"));
 

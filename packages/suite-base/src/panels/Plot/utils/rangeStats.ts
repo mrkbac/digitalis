@@ -59,14 +59,16 @@ export function computeSeriesStats(
     if (n === 0 || !(meanX >= min && meanX <= max)) {
       continue;
     }
+    const before = count;
     count += n;
     sum += mean * n;
     sumSquares += group.squaredDeviations + mean * mean * n;
     lo = group.min < lo ? group.min : lo;
     hi = group.max > hi ? group.max : hi;
     const delta = mean - runningMean;
-    runningMean += (delta * n) / count;
-    squaredDeviations += group.squaredDeviations + delta * (mean - runningMean) * n;
+    // Written so that rounding can't make the sum negative
+    squaredDeviations += group.squaredDeviations + (delta * delta * before * n) / count;
+    runningMean = before === 0 ? mean : runningMean + (delta * n) / count;
   }
   if (count === 0) {
     return undefined;

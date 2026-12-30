@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { CsvDataset } from "../builders/IDatasetsBuilder";
-import { computeRangeStats } from "./rangeStats";
+import { computeRangeStats, computeSeriesStats } from "./rangeStats";
+import { SampleGroups } from "./sampleGroups";
 
 function dataset(configIndex: number, points: [number, number][]): CsvDataset {
   return {
@@ -73,5 +74,20 @@ describe("computeRangeStats", () => {
 
     // THEN only the finite sample of the first series counts
     expect(stats).toEqual([{ configIndex: 0, count: 1, min: 4, max: 4, mean: 4, rms: 4, std: 0 }]);
+  });
+});
+
+describe("computeSeriesStats", () => {
+  it("gives groups of a constant signal no deviation", () => {
+    // GIVEN three samples of 0.1 in one row: 0.1 * 3 / 3 is not 0.1 in floating point
+    const xs = Float64Array.of(0, 1, 2);
+    const ys = Float64Array.of(0.1, 0.1, 0.1);
+    const groups = new SampleGroups();
+    groups.merge(1, 0, xs, ys);
+    groups.merge(2, 0, xs, ys);
+
+    const stat = computeSeriesStats(0, xs, ys, 0, 1, { min: 0, max: 2 }, groups);
+
+    expect(stat).toMatchObject({ count: 3, std: 0 });
   });
 });

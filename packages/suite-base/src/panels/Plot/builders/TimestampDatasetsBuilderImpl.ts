@@ -675,9 +675,10 @@ export class TimestampDatasetsBuilderImpl {
         continue;
       }
       const { x: xs, length } = series.points;
-      // One more row on either side: the mean x of its group can be inside the range
-      const start = Math.max(lowerBound(xs, 0, length, xRange.min) - 1, 0);
-      const end = Math.min(upperBound(xs, start, length, xRange.max) + 1, length);
+      // Two more rows on either side, one of them maybe a gap: the mean x of a group can be inside
+      // the range when its row isn't
+      const start = Math.max(lowerBound(xs, 0, length, xRange.min) - 2, 0);
+      const end = Math.min(upperBound(xs, start, length, xRange.max) + 2, length);
       const ys = this.#getY(series);
       const { configIndex } = series.config;
       const groups = this.#groups(series);
