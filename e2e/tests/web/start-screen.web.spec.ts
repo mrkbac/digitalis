@@ -51,7 +51,7 @@ async function holdApp(page: Page): Promise<() => void> {
 /** Without showOpenFilePicker the app uses a file input, whose picker Playwright can see. */
 async function useFileInput(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    delete (window as Partial<Window>).showOpenFilePicker;
+    Reflect.deleteProperty(window, "showOpenFilePicker");
   });
 }
 
