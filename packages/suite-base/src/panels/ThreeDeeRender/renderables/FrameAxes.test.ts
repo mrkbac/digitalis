@@ -780,6 +780,10 @@ describe("FrameAxes", () => {
       expect(axis("sensor").visible).toBe(false);
       expect(axis("base").visible).toBe(true);
       expect(axis("base").scale.x).toBeLessThan(size);
+      frameAxes.setHoveredFrame("base");
+      expect(axis("base").scale.x).toBeGreaterThan(size);
+      frameAxes.setHoveredFrame(undefined);
+      expect(axis("base").scale.x).toBeLessThan(size);
 
       frameAxes.setAdjustedFrame(undefined);
       expect(axis("sensor").visible).toBe(true);

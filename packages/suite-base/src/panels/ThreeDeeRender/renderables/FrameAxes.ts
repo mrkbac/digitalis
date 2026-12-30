@@ -135,6 +135,8 @@ class FrameAxisRenderable extends Renderable<FrameAxisUserData> {
 
 /** Size and opacity of the other frames' axes while one frame has handles */
 const ASIDE_SCALE = 0.6;
+const HOVER_SCALE = 1.25;
+const HOVER_LABEL_COLOR = "#ffd54a";
 const ASIDE_OPACITY = 0.4;
 /** From a frame to its label when it has handles, in CSS pixels */
 const ABOVE_HANDLES = 146;
@@ -229,6 +231,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   public isDragging = false;
   /** The frame with handles on it, see setAdjustedFrame() */
   #adjustedFrameId: string | undefined;
+  /** The frame that a click would give the handles, see setHoveredFrame() */
+  #hoveredFrameId: string | undefined;
   #lastHistoryTime = 0;
   #hudFrameId: string | undefined;
   /** Child -> parent of the static transforms this panel added for frames attached in settings */
@@ -453,9 +457,11 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       }
 
       const label = renderable.userData.label;
-      label.visible = showLabels;
+      const isHovered = renderable.userData.frameId === this.#hoveredFrameId;
+      const showLabel = showLabels || isHovered;
+      label.visible = showLabel;
       let labelSize = fixedLabelSize ?? 0;
-      if (fixedLabelSize == undefined && showLabels && canvasSize.height > 0) {
+      if (fixedLabelSize == undefined && showLabel && canvasSize.height > 0) {
         // The same size on screen from anywhere, without the names that would cover others
         const pixels = pixelsPerMeter(camera, worldPosition, canvasSize.height);
         if (pixels == undefined) {
@@ -470,7 +476,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
             (childFrame?.displayName().length ?? 0) * height * CHARACTER_ASPECT,
             height,
           );
-          const isHighlighted = this.#labelHighlights.has(renderable.userData.frameId);
+          const isHighlighted = isHovered || this.#labelHighlights.has(renderable.userData.frameId);
           label.visible = isHighlighted || !placedLabels.some((other) => boxesOverlap(box, other));
           if (label.visible) {
             placedLabels.push(box);
@@ -515,7 +521,9 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
   #updateLabelColors(renderable: FrameAxisRenderable): void {
     const label = renderable.userData.label;
-    const highlight = this.#labelHighlights.get(renderable.userData.frameId);
+    const { frameId } = renderable.userData;
+    const highlight =
+      frameId === this.#hoveredFrameId ? HOVER_LABEL_COLOR : this.#labelHighlights.get(frameId);
     if (highlight != undefined) {
       const color = stringToRgb(tempColor, highlight);
       label.setColor(0, 0, 0);
@@ -605,10 +613,29 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     this.renderer.queueAnimationFrame();
   }
 
+  /** Makes this frame stand out and shows its name, as the one that a click picks */
+  public setHoveredFrame(frameId: string | undefined): void {
+    if (frameId === this.#hoveredFrameId) {
+      return;
+    }
+    const changed = [this.#hoveredFrameId, frameId];
+    this.#hoveredFrameId = frameId;
+    const scale = this.renderer.config.scene.transforms?.axisSize ?? DEFAULT_AXIS_SCALE;
+    for (const id of changed) {
+      const renderable = this.renderables.get(id ?? "");
+      if (renderable) {
+        this.#styleAxis(renderable, scale);
+        this.#updateLabelColors(renderable);
+      }
+    }
+    this.renderer.queueAnimationFrame();
+  }
+
   #styleAxis({ userData: { axis, frameId } }: FrameAxisRenderable, scale: number): void {
-    const isAside = this.#adjustedFrameId != undefined;
+    const isHovered = frameId === this.#hoveredFrameId;
+    const isAside = this.#adjustedFrameId != undefined && !isHovered;
     axis.visible = frameId !== this.#adjustedFrameId;
-    const size = isAside ? scale * ASIDE_SCALE : scale;
+    const size = scale * (isHovered ? HOVER_SCALE : isAside ? ASIDE_SCALE : 1);
     axis.scale.set(size, size, size);
     axis.setOpacity(isAside ? ASIDE_OPACITY : 1);
   }

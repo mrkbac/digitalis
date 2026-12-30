@@ -113,6 +113,7 @@ export class FrameHandles extends SceneExtension {
   #geometries: THREE.BufferGeometry[];
 
   #hovered: FrameHandle | undefined;
+  #hoveredFrameId: string | undefined;
   #press: Press | undefined;
   #pressListeners: AbortController | undefined;
   /** By signal: the canvas may be gone from its panel by the time this stops */
@@ -208,6 +209,7 @@ export class FrameHandles extends SceneExtension {
     this.#startListeners?.abort();
     this.#startListeners = undefined;
     this.setFrame(undefined);
+    this.setHoveredFrame(undefined);
   }
 
   /** Shows the handles on this frame */
@@ -216,8 +218,30 @@ export class FrameHandles extends SceneExtension {
       this.#endPress();
       this.#frameId = frameId;
       this.#setHovered(undefined);
+      this.#showHover();
     }
     this.renderer.queueAnimationFrame();
+  }
+
+  /** The frame below the cursor that a click would pick. A handle there comes first */
+  public setHoveredFrame(frameId: string | undefined): void {
+    this.#hoveredFrameId = frameId;
+    this.#showHover();
+  }
+
+  #showHover(): void {
+    const frameId =
+      this.#press || this.#hovered || this.#hoveredFrameId === this.#frameId
+        ? undefined
+        : this.#hoveredFrameId;
+    this.#frameAxes.setHoveredFrame(frameId);
+    this.renderer.gl.domElement.style.cursor = this.#press
+      ? "grabbing"
+      : this.#hovered
+        ? "grab"
+        : frameId != undefined
+          ? "pointer"
+          : "";
   }
 
   /** True from pressing a handle to its release, so a still finger opens no menu */
@@ -356,7 +380,7 @@ export class FrameHandles extends SceneExtension {
       return;
     }
     this.#hovered = handle;
-    this.renderer.gl.domElement.style.cursor = handle ? "grab" : "";
+    this.#showHover();
     this.renderer.queueAnimationFrame();
   }
 
@@ -417,7 +441,7 @@ export class FrameHandles extends SceneExtension {
     event.stopPropagation();
     this.#press = { pointerId: event.pointerId, isTouch, handle, frameId: this.#frameId, start };
     this.#frameAxes.isDragging = true;
-    canvas.style.cursor = "grabbing";
+    this.#showHover();
 
     // The canvas's own window: a popout has another, which takes only its own signals
     const ownerWindow = this.renderer.ownerWindow;
@@ -549,7 +573,7 @@ export class FrameHandles extends SceneExtension {
       this.#press = undefined;
       this.#frameAxes.isDragging = false;
       this.#hovered = undefined;
-      this.renderer.gl.domElement.style.cursor = "";
+      this.#showHover();
       this.renderer.queueAnimationFrame();
     }
   }

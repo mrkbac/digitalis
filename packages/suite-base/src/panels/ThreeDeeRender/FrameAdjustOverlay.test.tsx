@@ -43,13 +43,14 @@ function setup() {
     canUndoAdjustment: () => true,
     rotationConvention: () => "extrinsic",
   };
-  const handles = { start: vi.fn(), stop: vi.fn(), setFrame: vi.fn() };
+  const handles = { start: vi.fn(), stop: vi.fn(), setFrame: vi.fn(), setHoveredFrame: vi.fn() };
   const renderer = Object.assign(new EventEmitter(), {
     transformTree,
     config: { scene: {} },
     framePicking: false,
     ownerWindow: window,
     input: new EventEmitter(),
+    gl: { domElement: document.createElement("canvas") },
     pickObject: vi.fn(async () => new THREE.Object3D()),
     setSelectedRenderable: vi.fn(),
     sceneExtensions: new Map<string, unknown>([
@@ -69,7 +70,15 @@ function setup() {
       renderer.input.emit("click", new THREE.Vector2(), undefined, new MouseEvent("click"));
     });
   };
-  return { renderer, frameAxes, handles, onClose, tap, unmount };
+  const hover = async (over: Partial<typeof cursorOver>, buttons = 0) => {
+    Object.assign(cursorOver, { axesOf: undefined, near: undefined }, over);
+    await act(async () => {
+      const event = new MouseEvent("mousemove", { buttons });
+      renderer.input.emit("mousemove", new THREE.Vector2(), undefined, event);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+  };
+  return { renderer, frameAxes, handles, onClose, tap, hover, unmount };
 }
 
 describe("FrameAdjustOverlay", () => {
@@ -97,6 +106,23 @@ describe("FrameAdjustOverlay", () => {
     await tap({ axesOf: "map" });
     expect(screen.getByRole("status")).toHaveTextContent("map has no parent frame");
     expect(handles.setFrame).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("points out the frame below the cursor that a click would pick", async () => {
+    const { handles, hover, renderer } = setup();
+    await hover({ axesOf: "lidar" });
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith("lidar");
+    // A root frame can't be moved
+    await hover({ axesOf: "map" });
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
+    await hover({ near: "base" });
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith("base");
+    // Moving the camera
+    await hover({ near: "base" }, 1);
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
+    await hover({ near: "base" });
+    renderer.gl.domElement.dispatchEvent(new Event("pointerleave"));
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
   });
 
   it("takes exact values, undo and Escape", async () => {

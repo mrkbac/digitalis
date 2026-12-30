@@ -15,6 +15,8 @@ import { AdjustStep, FrameOffset, RotationConvention } from "./transforms/transf
 
 /** A tap this close to a frame's origin selects it without hitting its axes */
 const TAP_RADIUS = 24;
+/** Finding the frame below the cursor reads back from the GPU */
+const HOVER_PICK_INTERVAL_MS = 50;
 
 type State = {
   adjustment: FrameAdjustment | undefined;
@@ -90,24 +92,53 @@ export function FrameAdjustOverlay({
     renderer.setSelectedRenderable(undefined);
     let isOpen = true;
     let latestTap = 0;
+    const frameAt = async (cursor: THREE.Vector2) => {
+      const position = cursor.clone();
+      const object = await renderer.pickObject(position).catch(() => undefined);
+      return frameAxes.frameIdOf(object) ?? frameAxes.frameNear(position, TAP_RADIUS);
+    };
     const onTap = (cursor: THREE.Vector2) => {
       const tap = ++latestTap;
-      const position = cursor.clone();
-      void renderer
-        .pickObject(position)
-        .catch(() => undefined)
-        .then((object) => {
-          const picked = frameAxes.frameIdOf(object) ?? frameAxes.frameNear(position, TAP_RADIUS);
-          if (!isOpen || tap !== latestTap || picked == undefined) {
-            return;
-          }
-          const isMovable = frameAxes.adjustment(picked) != undefined;
-          setRootFrame(isMovable ? undefined : picked);
-          if (isMovable) {
-            setFrameId(picked);
-          }
-        });
+      void frameAt(cursor).then((picked) => {
+        if (!isOpen || tap !== latestTap || picked == undefined) {
+          return;
+        }
+        const isMovable = frameAxes.adjustment(picked) != undefined;
+        setRootFrame(isMovable ? undefined : picked);
+        if (isMovable) {
+          setFrameId(picked);
+        }
+      });
     };
+    let latestHover = 0;
+    const findHovered = _.throttle((cursor: THREE.Vector2) => {
+      const hover = ++latestHover;
+      void frameAt(cursor).then((frame) => {
+        if (isOpen && hover === latestHover) {
+          const isMovable = frame != undefined && frameAxes.adjustment(frame) != undefined;
+          handles.setHoveredFrame(isMovable ? frame : undefined);
+        }
+      });
+    }, HOVER_PICK_INTERVAL_MS);
+    const clearHovered = () => {
+      findHovered.cancel();
+      latestHover++;
+      handles.setHoveredFrame(undefined);
+    };
+    const onMove = (
+      cursor: THREE.Vector2,
+      _world: THREE.Vector3 | undefined,
+      event: MouseEvent,
+    ) => {
+      const isTouch = "pointerType" in event && event.pointerType === "touch";
+      // With a button down the camera or a handle is moving
+      if (isTouch || event.buttons !== 0) {
+        clearHovered();
+      } else {
+        findHovered(cursor);
+      }
+    };
+    const canvas = renderer.gl.domElement;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!event.defaultPrevented && isThreeDeeShortcut("3d.finishMeasurement", event)) {
         onClose();
@@ -115,11 +146,16 @@ export function FrameAdjustOverlay({
     };
     handles.start(onTap);
     renderer.input.on("click", onTap);
+    renderer.input.on("mousemove", onMove);
+    canvas.addEventListener("pointerleave", clearHovered);
     renderer.ownerWindow.addEventListener("keydown", onKeyDown);
     return () => {
       isOpen = false;
       renderer.framePicking = false;
+      clearHovered();
       handles.stop();
+      renderer.input.off("mousemove", onMove);
+      canvas.removeEventListener("pointerleave", clearHovered);
       renderer.input.off("click", onTap);
       renderer.ownerWindow.removeEventListener("keydown", onKeyDown);
     };

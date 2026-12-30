@@ -150,8 +150,25 @@ async function dragWithMouse(page: Page, points: readonly Point[]): Promise<void
 }
 
 test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page }) => {
-  // Given handles on a frame that is rotated in its parent
   await openFrames(page, "base_link");
+  // Given the tool, whose cursor shows where a click picks a frame
+  await page.getByTestId("adjust-frames-button").click();
+  const middle = await canvasMiddle(page);
+  const cursor = async () =>
+    await page
+      .locator("canvas")
+      .first()
+      .evaluate((canvas) => canvas.style.cursor);
+  await expect(async () => {
+    await page.mouse.move(middle.x - 35, middle.y + 13);
+    await page.mouse.move(middle.x - 35, middle.y + 14);
+    await expect.poll(cursor, { timeout: 1000 }).toBe("pointer");
+  }).toPass();
+  await page.mouse.move(middle.x - 180, middle.y - 120);
+  await expect.poll(cursor).toBe("");
+  await page.getByTestId("adjust-frames-button").click();
+
+  // And handles on a frame that is rotated in its parent
   await adjustLidar(page);
 
   // When its y arrow is dragged, then it moves along its own y axis, which is -x of the parent
