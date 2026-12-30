@@ -33,10 +33,6 @@ export const AXIS_COLORS = [RED_COLOR, GREEN_COLOR, BLUE_COLOR] as const;
 
 const PI_2 = Math.PI / 2;
 
-const tempAxis = new THREE.Object3D();
-const tempShaft = new THREE.Object3D();
-const tempHead = new THREE.Object3D();
-tempAxis.add(tempShaft, tempHead);
 const AXIS_ROTATIONS = [
   [0, 0, 0],
   [0, 0, PI_2],
@@ -95,12 +91,16 @@ export class Axis extends THREE.Object3D {
   }
 
   #updateInstances(): void {
-    shapeArrow(tempShaft, tempHead, AXIS_LENGTH);
+    const axis = new THREE.Object3D();
+    const shaft = new THREE.Object3D();
+    const head = new THREE.Object3D();
+    axis.add(shaft, head);
+    shapeArrow(shaft, head, AXIS_LENGTH);
     for (const [i, [x, y, z]] of AXIS_ROTATIONS.entries()) {
-      tempAxis.rotation.set(x, y, z);
-      tempAxis.updateMatrixWorld();
-      this.#shaftMesh.setMatrixAt(i, tempShaft.matrixWorld);
-      this.#headMesh.setMatrixAt(i, tempHead.matrixWorld);
+      axis.rotation.set(x, y, z);
+      axis.updateMatrixWorld();
+      this.#shaftMesh.setMatrixAt(i, shaft.matrixWorld);
+      this.#headMesh.setMatrixAt(i, head.matrixWorld);
     }
   }
 }
