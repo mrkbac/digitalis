@@ -36,6 +36,7 @@ it("renders only the cards on screen, in as many columns as fit", () => {
   );
   vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(900);
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(230);
 
   const { container } = render(<Grid />);
 
