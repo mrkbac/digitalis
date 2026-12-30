@@ -27,6 +27,7 @@ import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/ana
 import type { RollingFunction } from "../utils/config";
 import { Datum, OriginalValue } from "../utils/datum";
 import { computeSeriesStats, RangeStat } from "../utils/rangeStats";
+import { SampleGroups } from "../utils/sampleGroups";
 import { buildShadeSpans } from "../utils/shading";
 import {
   CsvDataset,
@@ -70,7 +71,7 @@ type Derived = {
    * Derived values of current rows, extended as rows arrive: rows [fullLength, upTo) of y. Kept
    * across thinning, so modifiers like `.@delta` stay computed over every input sample.
    */
-  current?: { upTo: number; state: DeriveState };
+  current?: { upTo: number; state: DeriveState; groups: SampleGroups };
 };
 
 type Series = {
@@ -503,8 +504,14 @@ export class TimestampDatasetsBuilderImpl {
   public getViewportDatasets(viewport: Immutable<Viewport>): GetViewportDatasetsResult {
     const datasetsByConfigIndex = this.#viewportDatasets(viewport);
     const approximateSeries: number[] = [];
+    // A spectrum needs evenly spaced samples: averaging over thinned ones doesn't remove every
+    // frequency above what is left
+    const isSpectrum = viewport.analysis?.mode === "fft";
     for (const series of this.#seriesByKey.values()) {
-      if (series.config.enabled && series.currentApproximate && isDerivedSeries(series.config)) {
+      const isApproximate =
+        (series.currentApproximate && isDerivedSeries(series.config)) ||
+        (isSpectrum && series.keepEvery > 1);
+      if (series.config.enabled && isApproximate) {
         approximateSeries.push(series.config.configIndex);
       }
     }
@@ -586,8 +593,20 @@ export class TimestampDatasetsBuilderImpl {
     );
     const end = max != undefined ? upperBound(xs, 0, length, max) : length;
 
+    const groups = this.#groups(series);
     if (analysis.mode === "fft") {
-      const spectrum = computeSpectrum(xs, ys, start, end);
+      // Rows left by thinning hold extreme samples. Their groups' means are a low-pass instead, so
+      // frequencies above what the rows can show don't turn up as lower ones.
+      const meanX = xs.slice(start, end);
+      const meanY = ys.slice(start, end);
+      for (let i = start; i < end; i++) {
+        const group = groups.get(i, xs[i]!, ys[i]!);
+        if (group.count > 0) {
+          meanX[i - start] = group.meanX;
+          meanY[i - start] = group.mean;
+        }
+      }
+      const spectrum = computeSpectrum(meanX, meanY, 0, end - start);
       return (
         spectrum && {
           ...spectrum,
@@ -595,7 +614,7 @@ export class TimestampDatasetsBuilderImpl {
         }
       );
     }
-    const histogram = computeHistogram(ys, start, end, analysis.bins);
+    const histogram = computeHistogram(ys, start, end, analysis.bins, groups);
     if (!histogram) {
       return undefined;
     }
@@ -656,10 +675,14 @@ export class TimestampDatasetsBuilderImpl {
         continue;
       }
       const { x: xs, length } = series.points;
-      const start = lowerBound(xs, 0, length, xRange.min);
-      const end = upperBound(xs, start, length, xRange.max);
+      // Two more rows on either side, one of them maybe a gap: the mean x of a group can be inside
+      // the range when its row isn't
+      const start = Math.max(lowerBound(xs, 0, length, xRange.min) - 2, 0);
+      const end = Math.min(upperBound(xs, start, length, xRange.max) + 2, length);
       const ys = this.#getY(series);
-      const stat = computeSeriesStats(series.config.configIndex, xs, ys, start, end, xRange);
+      const { configIndex } = series.config;
+      const groups = this.#groups(series);
+      const stat = computeSeriesStats(configIndex, xs, ys, start, end, xRange, groups);
       if (stat) {
         stats.push(stat);
       }
@@ -699,6 +722,11 @@ export class TimestampDatasetsBuilderImpl {
     }
 
     return datasets;
+  }
+
+  /** The samples behind each row of the plotted values, after `#getY` brought those up to date */
+  #groups({ derived, points }: Series): SampleGroups {
+    return derived?.current?.groups ?? points.groups;
   }
 
   /** Tooltips and CSV show the derived value, like they do for derivatives. */
@@ -768,7 +796,11 @@ export class TimestampDatasetsBuilderImpl {
       // Late rows or changes to the derivation invalidate its running state. Once live rows
       // have been thinned, restarting can only use the rows we still have.
       series.currentApproximate = series.keepEvery > 1;
-      derived.current = { upTo: fullLength, state: cloneDeriveState(derived.state) };
+      derived.current = {
+        upTo: fullLength,
+        state: cloneDeriveState(derived.state),
+        groups: new SampleGroups(),
+      };
     }
     const { current } = derived;
     deriveRows(
@@ -815,11 +847,19 @@ export class TimestampDatasetsBuilderImpl {
         // a derived gap: leave both rows as they are
         series.headInputs = 0;
       } else {
-        if (Math.abs(ys[newest]! - ref) >= Math.abs(ys[extreme]! - ref)) {
+        const current = series.derived?.current;
+        const [kept, dropped] =
+          Math.abs(ys[newest]! - ref) >= Math.abs(ys[extreme]! - ref)
+            ? [newest, extreme]
+            : [extreme, newest];
+        points.groups.merge(dropped, kept, points.x, points.y);
+        current?.groups.merge(dropped, kept, points.x, ys);
+        if (kept === newest) {
           points.copyRow(newest, extreme);
+          current?.groups.copyRow(newest, extreme);
           ys[extreme] = ys[newest]!;
         }
-        const current = series.derived?.current;
+        current?.groups.clear(newest);
         if (current) {
           current.upTo = newest;
         }
@@ -833,6 +873,7 @@ export class TimestampDatasetsBuilderImpl {
       }
     }
     const grow = series.headInputs > 0 && series.headInputs < series.keepEvery;
+    series.derived?.current?.groups.clear(points.length);
     points.push(item);
     series.headInputs = gap ? 0 : grow ? series.headInputs + 1 : 1;
   }
@@ -861,8 +902,8 @@ export class TimestampDatasetsBuilderImpl {
         this.#getY(largest);
       }
       const current = largest?.derived?.current;
-      const extra = current ? [largest!.derived!.y] : [];
-      const removed = largest?.points.halve(largest.fullLength, extra) ?? 0;
+      const derived = current && { y: largest!.derived!.y, groups: current.groups };
+      const removed = largest?.points.halve(largest.fullLength, derived) ?? 0;
       if (current) {
         current.upTo = largest!.points.length;
       }
@@ -998,14 +1039,13 @@ export class TimestampDatasetsBuilderImpl {
       case "shift-x": {
         // Stream modifiers and smoothing only use x differences, so derived values stay valid
         for (const { points, derived } of this.#seriesByKey.values()) {
-          for (let i = 0; i < points.length; i++) {
-            points.x[i]! -= action.delta;
-          }
+          points.shiftX(action.delta);
           // the cached running state continues from the last derived row
           if (derived) {
             derived.state.stream.prevX -= action.delta;
             if (derived.current) {
               derived.current.state.stream.prevX -= action.delta;
+              derived.current.groups.shiftX(action.delta);
             }
           }
         }

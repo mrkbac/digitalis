@@ -3,6 +3,8 @@
 
 import { lowerBound, upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
+import { SampleGroups } from "./sampleGroups";
+
 /** x/y columns of a computed spectrum or histogram outline */
 export type AnalysisColumns = { x: Float64Array; y: Float64Array };
 
@@ -187,27 +189,32 @@ export function autoBinCount(sorted: Float64Array): number {
 /**
  * Histogram of the finite values in rows [start, end), as the points of a closed step outline so
  * that several series stay readable on top of each other. `binCount` overrides the automatic bin
- * count. Also returns the edges and counts. Undefined when there are no finite values.
+ * count. A row counts as all samples in its group, at the value of a random one. Also returns the
+ * edges and counts. Undefined when there are no finite values.
  */
 export function computeHistogram(
   ys: Float64Array,
   start: number,
   end: number,
   binCount?: number,
+  groups = new SampleGroups(),
 ): (AnalysisColumns & { edges: Float64Array; counts: Float64Array }) | undefined {
   const values: number[] = [];
+  const weights: number[] = [];
+  let min = Infinity;
+  let max = -Infinity;
   for (let i = start; i < end; i++) {
-    const y = ys[i]!;
-    if (Number.isFinite(y)) {
-      values.push(y);
+    const group = groups.get(i, 0, ys[i]!);
+    if (group.count > 0) {
+      values.push(group.sample);
+      weights.push(group.count);
+      min = Math.min(min, group.min);
+      max = Math.max(max, group.max);
     }
   }
   if (values.length === 0) {
     return undefined;
   }
-  const sorted = Float64Array.from(values).sort();
-  let min = sorted[0]!;
-  let max = sorted[sorted.length - 1]!;
   if (min === max) {
     min -= 0.5;
     max += 0.5;
@@ -215,17 +222,17 @@ export function computeHistogram(
   const bins =
     binCount != undefined && binCount >= 1
       ? Math.min(Math.round(binCount), MAX_BINS)
-      : autoBinCount(sorted);
+      : autoBinCount(Float64Array.from(values).sort());
   const width = (max - min) / bins;
   const edges = new Float64Array(bins + 1);
   for (let i = 0; i <= bins; i++) {
     edges[i] = min + i * width;
   }
   const counts = new Float64Array(bins);
-  for (const value of sorted) {
+  for (const [i, value] of values.entries()) {
     // The last bin includes the maximum
     const bin = Math.min(Math.floor((value - min) / width), bins - 1);
-    counts[bin] = counts[bin]! + 1;
+    counts[bin] = counts[bin]! + weights[i]!;
   }
 
   const x = new Float64Array(2 * bins + 2);

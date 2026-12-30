@@ -322,6 +322,55 @@ describe("CustomDatasetsBuilderImpl", () => {
     }
   });
 
+  it("measures every live value, not only the thinned ones", () => {
+    // GIVEN arrays of two values each, with spikes and gaps, once over and once under the budget
+    const y = (t: number) => (t % 89 === 3 ? NaN : t % 61 === 7 ? 40 : Math.sin(t));
+    const all = { min: -Infinity, max: Infinity };
+    const [thinned, full] = [500, Infinity].map((budget) => {
+      const builder = build({}, budget);
+      for (let start = 0; start < 10_000; start += 100) {
+        const times = Array.from({ length: 200 }, (_, i) => start + (i >> 1));
+        builder.updateData([
+          { type: "append-current-x", items: values(times, (t) => t) },
+          {
+            type: "append-current",
+            series: key,
+            items: values(times, y).map((item, i) => ({ ...item, value: item.value + (i % 2) })),
+          },
+        ]);
+      }
+      return builder;
+    });
+
+    // THEN the statistics are the same
+    expect(pairs(thinned!).length).toBeLessThanOrEqual(1000);
+    const [actual] = thinned!.getRangeStats(all);
+    const [expected] = full!.getRangeStats(all);
+    expect(actual!.count).toBe(expected!.count);
+    for (const stat of ["min", "max", "mean", "rms", "std"] as const) {
+      expect(actual![stat]).toBeCloseTo(expected![stat], 8);
+    }
+
+    // WHEN a late message arrives
+    for (const builder of [thinned!, full!]) {
+      builder.updateData([
+        { type: "append-current", series: key, items: values([100.5], () => 1000) },
+      ]);
+    }
+    // THEN the samples behind the rows after it still count
+    const [afterLate] = thinned!.getRangeStats(all);
+    expect(afterLate!.count).toBe(expected!.count + 1);
+    expect(afterLate!.mean).toBeCloseTo(full!.getRangeStats(all)[0]!.mean, 8);
+
+    // WHEN the x-axis gets other values
+    thinned!.updateData([
+      { type: "reset-current-x" },
+      { type: "append-current-x", items: values([0], () => -5) },
+    ]);
+    // THEN the values are measured at their new x, not at the old one
+    expect(thinned!.getRangeStats({ min: 0, max: Infinity })).toEqual([]);
+  });
+
   describe("getPointsAt", () => {
     const at = (sec: number, nsec = 0) => ({ sec, nsec });
 

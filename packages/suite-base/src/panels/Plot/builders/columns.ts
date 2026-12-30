@@ -5,6 +5,7 @@ import { Immutable, Time } from "@digitalis/suite";
 import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
 import { Datum, OriginalValue } from "../utils/datum";
+import { SampleGroups } from "../utils/sampleGroups";
 
 export type DataItem = Datum & {
   receiveTime: Time;
@@ -20,6 +21,8 @@ export class PointColumns {
   public length = 0;
   public x = new Float64Array(0);
   public y = new Float64Array(0);
+  /** The samples thinning folded into each row */
+  public groups = new SampleGroups();
   #receiveSec = new Float64Array(0);
   #receiveNsec = new Uint32Array(0);
   /** NaN when the point has no header stamp */
@@ -107,7 +110,10 @@ export class PointColumns {
     const end = this.length;
     let write = start;
     let movedMark = Math.min(mark, start);
+    // Where the last kept message moved to; dropped ones are folded into it, value by value
+    let target = start;
     const moveMessage = (from: number, to: number) => {
+      target = write;
       for (let i = from; i < to; i++) {
         if (i < mark) {
           movedMark = write + 1;
@@ -133,12 +139,16 @@ export class PointColumns {
         }
         gapStart = -1;
         moveMessage(read, groupEnd);
-      } else if (gapStart < 0) {
-        for (let i = read; i < groupEnd; i++) {
+      } else {
+        for (let i = read; gapStart < 0 && i < groupEnd; i++) {
           if (Number.isNaN(this.y[i]!) || (gapsInX && Number.isNaN(this.x[i]!))) {
             gapStart = read;
             gapEnd = groupEnd;
-            break;
+          }
+        }
+        if (gapStart !== read) {
+          for (let i = read; i < groupEnd; i++) {
+            this.groups.merge(i, Math.min(target + i - read, write - 1), this.x, this.y);
           }
         }
       }
@@ -178,6 +188,7 @@ export class PointColumns {
     receiveTime: Immutable<Time>,
     headerStamp: Immutable<Time> | undefined,
   ): void {
+    this.groups.clear(i);
     this.x[i] = x;
     this.y[i] = y;
     this.#receiveSec[i] = receiveTime.sec;
@@ -202,29 +213,32 @@ export class PointColumns {
   /**
    * Halve rows [start, length) by pairing up value rows and keeping the one of each pair that is
    * further from the previous kept value, so one-sample spikes survive repeated halving. The first
-   * and the last value row stay, and each run of gaps (NaN in x, y or an `extra` column) between
-   * kept rows stays as one gap row. Rows of `extra` columns move the same way; the first `extra`
-   * column, if any, holds the plotted values compared instead of y. Returns the number of rows
-   * removed.
+   * and the last value row stay, and each run of gaps (NaN in x, y or `derived`) between kept rows
+   * stays as one gap row. `derived` holds the plotted values, if they are not y: they are compared
+   * instead of y, and their rows move the same way. Dropped rows are folded into the groups of the
+   * rows next to them. Returns the number of rows removed.
    */
-  public halve(start: number, extra: readonly Float64Array[] = []): number {
+  public halve(start: number, derived?: { y: Float64Array; groups: SampleGroups }): number {
     const end = this.length;
     if (end - start <= 2) {
       return 0;
     }
-    const plotted = extra[0] ?? this.y;
+    const plotted = derived?.y ?? this.y;
     const isGap = (row: number) =>
-      Number.isNaN(this.x[row]!) ||
-      Number.isNaN(this.y[row]!) ||
-      extra.some((column) => Number.isNaN(column[row]!));
+      Number.isNaN(this.x[row]!) || Number.isNaN(this.y[row]!) || Number.isNaN(plotted[row]!);
     let lastFinite = end - 1;
     while (lastFinite >= start && isGap(lastFinite)) {
       lastFinite--;
     }
     let write = start;
+    const fold = (from: number, to: number) => {
+      this.groups.merge(from, to, this.x, this.y);
+      derived?.groups.merge(from, to, this.x, derived.y);
+    };
     const move = (row: number) => {
-      for (const column of extra) {
-        column[write] = column[row]!;
+      if (derived) {
+        derived.y[write] = derived.y[row]!;
+        derived.groups.copyRow(row, write);
       }
       this.copyRow(row, write++);
     };
@@ -235,6 +249,8 @@ export class PointColumns {
     const keep = (row: number) => {
       if (gapRow >= 0 && write > start) {
         move(gapRow);
+      } else if (gapRow >= 0) {
+        fold(gapRow, row);
       }
       gapRow = -1;
       lastKept = plotted[row]!;
@@ -245,10 +261,17 @@ export class PointColumns {
     let pendingGap = -1;
     for (let read = start; read < end; read++) {
       if (isGap(read)) {
+        // A gap in the plotted values can still have a value in y
         if (pending >= 0) {
-          pendingGap = pendingGap < 0 ? read : pendingGap;
+          if (pendingGap < 0) {
+            pendingGap = read;
+          } else {
+            fold(read, pendingGap);
+          }
+        } else if (gapRow < 0) {
+          gapRow = read;
         } else {
-          gapRow = gapRow < 0 ? read : gapRow;
+          fold(read, gapRow);
         }
       } else if (write === start || (pending < 0 && read === lastFinite)) {
         keep(read);
@@ -262,10 +285,16 @@ export class PointColumns {
           read !== lastFinite &&
           Math.abs(plotted[first]! - lastKept) >= Math.abs(plotted[read]! - lastKept)
         ) {
+          fold(read, first);
           keep(first);
           gapRow = pendingGap;
         } else {
-          gapRow = gapRow < 0 ? pendingGap : gapRow;
+          fold(first, read);
+          if (gapRow < 0) {
+            gapRow = pendingGap;
+          } else if (pendingGap >= 0) {
+            fold(pendingGap, gapRow);
+          }
           keep(read);
         }
       }
@@ -280,13 +309,23 @@ export class PointColumns {
   /** Drop rows from `length` on; keeps the column capacity for new rows */
   public truncate(length: number): void {
     this.length = Math.min(length, this.length);
+    this.groups.truncate(this.length);
     if (this.#values && this.#values.length > this.length) {
       this.#values.length = this.length;
     }
   }
 
+  /** Subtract `delta` from every x */
+  public shiftX(delta: number): void {
+    for (let i = 0; i < this.length; i++) {
+      this.x[i]! -= delta;
+    }
+    this.groups.shiftX(delta);
+  }
+
   /** Overwrite row `to` with row `from` */
   public copyRow(from: number, to: number): void {
+    this.groups.copyRow(from, to);
     this.x[to] = this.x[from]!;
     this.y[to] = this.y[from]!;
     this.#receiveSec[to] = this.#receiveSec[from]!;
@@ -309,6 +348,7 @@ export class PointColumns {
     for (const col of this.#columns()) {
       col.copyWithin(start, stop, this.length);
     }
+    this.groups.remove(start, stop, this.length);
     this.#values?.splice(start, stop - start);
     this.length -= stop - start;
   }
@@ -326,7 +366,7 @@ export class PointColumns {
     const at =
       mergeUntil > insertAt ? upperBound(this.x, insertAt, mergeUntil, items[0]!.x) : insertAt;
     const tail = this.#slice(at);
-    this.length = at;
+    this.truncate(at);
     let t = 0;
     for (const item of items) {
       while (t < mergeUntil - at && tail.x[t]! <= item.x) {
@@ -340,9 +380,30 @@ export class PointColumns {
     return at;
   }
 
+  /**
+   * Merge `items`, sorted by receive time, into the rows from `at` on; existing rows come first on
+   * equal times.
+   */
+  public mergeByReceive(at: number, items: Immutable<DataItem[]>): void {
+    const tail = this.#slice(at);
+    this.truncate(at);
+    let t = 0;
+    for (const item of items) {
+      const end = tail.receiveUpperBound(item.receiveTime, t);
+      while (t < end) {
+        this.#pushRow(tail, t++);
+      }
+      this.push(item);
+    }
+    while (t < tail.length) {
+      this.#pushRow(tail, t++);
+    }
+  }
+
   #pushRow(src: PointColumns, i: number): void {
     this.#reserve(this.length + 1);
     const j = this.length++;
+    this.groups.copyFrom(src.groups, i, j);
     this.x[j] = src.x[i]!;
     this.y[j] = src.y[i]!;
     this.#receiveSec[j] = src.#receiveSec[i]!;
@@ -363,6 +424,7 @@ export class PointColumns {
   #slice(start: number): PointColumns {
     const out = new PointColumns();
     out.length = Math.max(0, this.length - start);
+    out.groups = this.groups.slice(start, this.length);
     out.x = this.x.slice(start, this.length);
     out.y = this.y.slice(start, this.length);
     out.#receiveSec = this.#receiveSec.slice(start, this.length);

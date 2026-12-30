@@ -26,7 +26,7 @@ import {
   SeriesItem,
   Viewport,
 } from "./IDatasetsBuilder";
-import { DataItem, PointColumns } from "./columns";
+import { PointColumns } from "./columns";
 import { buildDatasetStyle } from "./utils";
 
 export type ValueItem = {
@@ -193,33 +193,7 @@ function appendCurrent(stream: Stream, items: Immutable<ValueItem[]>): number {
   // stable, so values of one message keep their order
   rows.sort((a, b) => compare(a.receiveTime, b.receiveTime));
   const at = points.receiveUpperBound(rows[0]!.receiveTime, stream.fullLength);
-  if (at === points.length) {
-    for (const row of rows) {
-      points.push(row);
-    }
-    return at;
-  }
-  // Merge in one pass: stored rows first on equal receive times
-  const tail: DataItem[] = [];
-  for (let i = at; i < points.length; i++) {
-    tail.push({
-      x: points.x[i]!,
-      y: points.y[i]!,
-      value: points.value(i),
-      receiveTime: points.receiveTime(i),
-    });
-  }
-  points.truncate(at);
-  let t = 0;
-  for (const row of rows) {
-    while (t < tail.length && compare(tail[t]!.receiveTime, row.receiveTime) <= 0) {
-      points.push(tail[t++]!);
-    }
-    points.push(row);
-  }
-  for (; t < tail.length; t++) {
-    points.push(tail[t]!);
-  }
+  points.mergeByReceive(at, rows);
   return at;
 }
 
@@ -319,8 +293,8 @@ export class CustomDatasetsBuilderImpl {
         continue;
       }
       this.#pair(series);
-      const { x, y, length } = series.points;
-      const stat = computeSeriesStats(series.config.configIndex, x, y, 0, length, xRange);
+      const { x, y, length, groups } = series.points;
+      const stat = computeSeriesStats(series.config.configIndex, x, y, 0, length, xRange, groups);
       if (stat) {
         stats.push(stat);
       }
@@ -430,7 +404,10 @@ export class CustomDatasetsBuilderImpl {
           mismatchRows.push(i);
         }
       }
-      points.x[i] = x;
+      if (!Object.is(points.x[i], x)) {
+        points.x[i] = x;
+        points.groups.setX(i, x);
+      }
       settled &&= xLength > 0 && points.compareReceive(i, xPoints, xLength - 1) <= 0;
       if (settled) {
         series.pairedUpTo = i + 1;
