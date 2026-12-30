@@ -137,19 +137,19 @@ function parseFrameTemplate(
   template: unknown,
   resolve: (url: unknown) => string | undefined,
 ): (() => PreviewFrame[]) | undefined {
-  // Resolving would escape the placeholder's braces
-  const marker = "__index__";
-  const url =
-    typeof template === "string" && template.includes("{index}")
-      ? resolve(template.replace("{index}", marker))
-      : undefined;
-  if (url == undefined || !offsets.some((offset) => optionalNumber(offset) != undefined)) {
+  if (
+    typeof template !== "string" ||
+    !template.includes("{index}") ||
+    !offsets.some((offset) => optionalNumber(offset) != undefined)
+  ) {
     return undefined;
   }
+  const urlOf = (index: number) => resolve(template.replaceAll("{index}", String(index)))!;
+  urlOf(0); // an invalid URL fails here, like the catalog's others, and not when the clip is shown
   return () =>
     offsets.flatMap((offset, index): PreviewFrame[] => {
       const offsetSec = optionalNumber(offset);
-      return offsetSec != undefined ? [{ offsetSec, url: url.replace(marker, String(index)) }] : [];
+      return offsetSec != undefined ? [{ offsetSec, url: urlOf(index) }] : [];
     });
 }
 

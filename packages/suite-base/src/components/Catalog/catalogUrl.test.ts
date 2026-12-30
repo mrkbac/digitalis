@@ -191,5 +191,8 @@ describe("parseCatalog", () => {
         { topic: "/no-frames", offsets: [], url: "{index}.jpg" },
       ]).previews,
     ).toBeUndefined();
+    expect(() =>
+      parse([{ topic: "/camera", offsets: [0], url: "https://[{index}]/a.jpg" }]),
+    ).toThrow(/Invalid URL/);
   });
 });
