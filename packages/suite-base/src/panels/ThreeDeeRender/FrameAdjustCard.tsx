@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import cx from "clsx";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { OffsetEditor } from "@digitalis/suite-base/panels/TransformTree/OffsetEditor";
+import {
+  OffsetEditor,
+  OffsetInputs,
+} from "@digitalis/suite-base/panels/TransformTree/OffsetEditor";
 import {
   Autocomplete,
   IconButton,
@@ -17,13 +21,7 @@ import { CloseIcon, EditIcon, UndoIcon } from "@digitalis/theme/src/icons";
 
 import classes from "./FrameAdjustCard.module.css";
 import type { FrameAdjustment } from "./renderables/FrameAxes";
-import {
-  AdjustStep,
-  convertEulerDegrees,
-  FrameOffset,
-  RotationConvention,
-  Vec3,
-} from "./transforms/transformOffsets";
+import { AdjustStep, FrameOffset, RotationConvention, Vec3 } from "./transforms/transformOffsets";
 
 const ZERO: Vec3 = [0, 0, 0];
 const IDENTITY = { position: ZERO, rotation: [0, 0, 0, 1] } as const;
@@ -52,27 +50,6 @@ export function FrameAdjustCard(props: Props): React.JSX.Element {
   const { frame, rootFrame, adjustment, convention, showOriginal } = props;
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const { offset, recorded } = adjustment ?? {};
-
-  const row = (
-    name: string,
-    axes: readonly string[],
-    values: Readonly<Vec3>,
-    digits: number,
-    unit: string,
-  ) => (
-    <>
-      <span className={classes.name}>{name}</span>
-      {values.map((value, i) => (
-        <span key={i} className={classes.value}>
-          <span className={classes.name}>{axes[i]}</span> {/* + 0 turns -0 into 0 */}
-          <span className={classes.number}>
-            {(Number(value.toFixed(digits)) + 0).toFixed(digits)}
-          </span>
-        </span>
-      ))}
-      <span className={classes.name}>{unit}</span>
-    </>
-  );
 
   let message: string | undefined;
   if (rootFrame != undefined) {
@@ -151,44 +128,54 @@ export function FrameAdjustCard(props: Props): React.JSX.Element {
           </IconButton>
         </Tooltip>
       </div>
-      {/* In one place of one size, so the card doesn't change its own while playing */}
-      <div className={classes.body}>
-        {message != undefined ? (
-          <Typography variant="caption" color="textSecondary" role="status">
-            {message}
-          </Typography>
-        ) : (
-          adjustment && (
-            <div className={classes.values} data-testid="frame-adjust-values">
-              {row(t("frameAdjustMoved"), ["x", "y", "z"], offset?.xyz ?? ZERO, 3, "m")}
-              {row(
-                t("frameAdjustRotated"),
-                [t("frameAdjustRoll"), t("frameAdjustPitch"), t("frameAdjustYaw")],
-                convertEulerDegrees(offset?.rpy ?? ZERO, "intrinsic", convention),
-                2,
-                "°",
-              )}
+      {/* A message lies over the fields, so the card doesn't change its size while playing */}
+      {!(adjustment && isEditorOpen) && (
+        <div className={classes.body}>
+          {adjustment && (
+            <div
+              className={cx(message != undefined && classes.hidden)}
+              data-testid="frame-adjust-values"
+            >
+              <OffsetInputs
+                key={frame}
+                offset={offset}
+                step={props.step}
+                convention={convention}
+                onChange={props.onOffsetChange}
+              />
             </div>
-          )
-        )}
-      </div>
+          )}
+          {message != undefined && (
+            <Typography
+              className={cx(adjustment && classes.over)}
+              variant="caption"
+              color="textSecondary"
+              role="status"
+            >
+              {message}
+            </Typography>
+          )}
+        </div>
+      )}
       {frame != undefined && adjustment && isEditorOpen && (
-        <OffsetEditor
-          frame={frame}
-          parent={adjustment.parent}
-          recorded={
-            recorded ?? { position: [...IDENTITY.position], rotation: [...IDENTITY.rotation] }
-          }
-          resultEditable={recorded != undefined}
-          canCopy={recorded != undefined}
-          offset={offset}
-          showOriginal={showOriginal}
-          step={props.step}
-          convention={convention}
-          onChange={props.onOffsetChange}
-          onShowOriginalChange={props.onShowOriginalChange}
-          onStepChange={props.onStepChange}
-        />
+        <div className={classes.editor}>
+          <OffsetEditor
+            frame={frame}
+            parent={adjustment.parent}
+            recorded={
+              recorded ?? { position: [...IDENTITY.position], rotation: [...IDENTITY.rotation] }
+            }
+            resultEditable={recorded != undefined}
+            canCopy={recorded != undefined}
+            offset={offset}
+            showOriginal={showOriginal}
+            step={props.step}
+            convention={convention}
+            onChange={props.onOffsetChange}
+            onShowOriginalChange={props.onShowOriginalChange}
+            onStepChange={props.onStepChange}
+          />
+        </div>
       )}
     </Paper>
   );

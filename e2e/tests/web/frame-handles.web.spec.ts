@@ -129,8 +129,10 @@ async function canvasMiddle(page: Page): Promise<{ x: number; y: number }> {
 
 /** What the card shows: x, y, z in meters, then roll, pitch, yaw in degrees */
 async function offsets(page: Page): Promise<number[]> {
-  const text = await page.getByTestId("frame-adjust-values").innerText();
-  return (text.match(/-?\d+\.\d+/g) ?? []).map(Number);
+  return await page
+    .getByTestId("frame-adjust-values")
+    .locator("input")
+    .evaluateAll((inputs) => inputs.map((input) => Number((input as HTMLInputElement).value)));
 }
 
 /** Where the card is and the names and numbers in it */
@@ -141,7 +143,7 @@ async function cardPlaces(page: Page): Promise<unknown> {
       return [left, top, width, height].map(Math.round);
     };
     const values = card.querySelector("[data-testid=frame-adjust-values]")!;
-    return [place(card), ...Array.from(values.children, place)];
+    return [card, ...values.querySelectorAll("span, input")].map(place);
   });
 }
 
@@ -198,6 +200,19 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
 
   // And one undo takes back the whole drag
   await page.keyboard.press("Control+z");
+  await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
+
+  // When a value is typed into the card, then the frame moves there, as one undo step
+  const y = page.getByTestId("frame-adjust-values").getByLabel("Offset y (m)");
+  await y.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("-0.25", { delay: 30 });
+  await expect(y).toHaveValue("-0.25");
+  await page.keyboard.press("Tab");
+  await expect(y).toHaveValue("-0.250");
+  expect(await offsets(page)).toEqual([0, -0.25, 0, 0, 0, 0]);
+  expect(await cardPlaces(page)).toEqual(places);
+  await page.getByRole("button", { name: "Undo adjustment" }).last().click();
   await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
 
   // When its z ring is dragged by almost a quarter, then only the yaw changes

@@ -7,7 +7,7 @@
 
 import cx from "clsx";
 import * as _ from "lodash-es";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import { IconButton, TextField, TextFieldProps } from "@digitalis/suite-base/ui";
@@ -33,6 +33,11 @@ export function NumberInput(
     onChange: (value: undefined | number) => void;
     /** Accessible name of the input element itself */
     inputAriaLabel?: string;
+    /**
+     * Shows all decimals of `precision`, aligned to the right, so that no digit changes its place when
+     * the value does. For values that change while you look at them.
+     */
+    isSteady?: boolean;
   } & Omit<TextFieldProps, "onChange">,
 ): React.JSX.Element {
   const {
@@ -45,8 +50,13 @@ export function NumberInput(
     readOnly,
     precision = 100,
     inputAriaLabel,
+    isSteady = false,
+    onKeyDown,
     ...textFieldProps
   } = props;
+
+  /** What is typed into a steady field: the value alone would lose a leading minus or a last zero */
+  const [draft, setDraft] = useState<string | undefined>();
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -143,21 +153,44 @@ export function NumberInput(
       : value != undefined
         ? _.round(value, precision)
         : undefined;
+  // + 0 turns -0 into 0
+  const steadyValue =
+    value != undefined ? (_.round(value, precision) + 0).toFixed(precision) : undefined;
 
   return (
     <TextField
       {...textFieldProps}
       disabled={disabled}
-      value={displayValue ?? ""}
+      value={(isSteady ? (draft ?? steadyValue) : displayValue) ?? ""}
       onChange={(event) => {
-        updateValue(event.target.value.length > 0 ? Number(event.target.value) : undefined);
+        const text = event.target.value;
+        if (isSteady) {
+          setDraft(text);
+          if (text.length === 0) {
+            return;
+          }
+        }
+        updateValue(text.length > 0 ? Number(text) : undefined);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          setDraft(undefined);
+        }
+        onKeyDown?.(event);
       }}
       type="number"
-      className={cx(classes.textField, readOnly === true && classes.textFieldReadonly)}
+      className={cx(
+        classes.textField,
+        isSteady && classes.textFieldSteady,
+        readOnly === true && classes.textFieldReadonly,
+      )}
       slotProps={{
         htmlInput: {
           ref: inputRef,
           "aria-label": inputAriaLabel,
+          onBlur: () => {
+            setDraft(undefined);
+          },
           step,
           onPointerDown,
           onPointerUp: onPointerEnd,

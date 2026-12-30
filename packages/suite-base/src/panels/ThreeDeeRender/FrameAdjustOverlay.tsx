@@ -185,8 +185,9 @@ export function FrameAdjustOverlay({
         frameAxes.adjustFrame(
           frameId,
           parent == undefined ? offset : { xyz: [0, 0, 0], rpy: [0, 0, 0], ...offset, parent },
-          { isNewStep: true },
         );
+        // Before the next frame is drawn: another field may be edited until then
+        update();
       }}
       onShowOriginalChange={(change) => {
         frameAxes.setShowOriginal(change);

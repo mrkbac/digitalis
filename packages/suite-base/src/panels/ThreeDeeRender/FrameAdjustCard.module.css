@@ -24,35 +24,20 @@
 }
 
 .body {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 44px;
+  position: relative;
 }
 
-.values {
-  display: grid;
-  grid-template-columns: auto repeat(3, minmax(0, 1fr)) auto;
-  gap: 4px 6px;
-  font-size: var(--font-small);
-  align-items: center;
+.hidden {
+  visibility: hidden;
 }
 
-.name {
-  color: var(--text-secondary);
+.over {
+  position: absolute;
+  inset: 0;
+  align-content: center;
 }
 
-/* The axis on the left and the number on the right, so neither moves as the number grows */
-.value {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--action-hover);
-  white-space: nowrap;
-}
-
-.number {
-  font-family: var(--font-mono);
+/* Its fields stay where the ones they replace were */
+.editor {
+  margin-inline: -8px;
 }

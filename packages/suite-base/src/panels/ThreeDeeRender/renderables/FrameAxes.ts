@@ -907,18 +907,23 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     };
   }
 
-  /** Sets a frame's offset. With `isNewStep: false` it joins the last undo step, as in a drag */
+  /**
+   * Sets a frame's offset. With `isNewStep: false` it joins the last undo step, as in a drag. Left out,
+   * edits in quick succession are one step, such as the digits of a typed number.
+   */
   public adjustFrame(
     frameId: string,
     offset: FrameOffset | undefined,
-    { isNewStep, isDragging }: { isNewStep: boolean; isDragging?: boolean },
+    { isNewStep, isDragging }: { isNewStep?: boolean; isDragging?: boolean } = {},
   ): void {
-    if (isNewStep) {
+    if (isNewStep === true) {
       this.#lastHistoryTime = 0;
     }
     this.#editFrame(frameId, offset, { recordHistory: isNewStep, isDragging });
-    // The next edit is a step of its own, however soon it comes
-    this.#lastHistoryTime = 0;
+    if (isNewStep != undefined) {
+      // The next edit is a step of its own, however soon it comes
+      this.#lastHistoryTime = 0;
+    }
   }
 
   public canUndoAdjustment(): boolean {
