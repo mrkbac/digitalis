@@ -106,7 +106,6 @@ test("each panel's settings come back as they were left", { tag: "@smoke" }, asy
   const sidebar = sidebarOf(page);
   const select = async (id: string) => {
     const panel = page.locator(`[data-panel-id="${id}"]`);
-    await panel.hover();
     await panel.getByRole("button", { name: "Panel settings" }).click();
   };
   await select("3D!a");
