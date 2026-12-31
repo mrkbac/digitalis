@@ -313,8 +313,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
   public parameters: ReadonlyMap<string, ParameterValue> | undefined;
   // variableName -> variableValue
   public variables: ReadonlyMap<string, VariableValue> = new Map();
-  /** Point filters run on the GPU where it can do the same as the CPU */
-  public filterPointsOnGpu = true;
   // extensionId -> SceneExtension
   public sceneExtensions = new Map<string, SceneExtension>();
   // datatype -> RendererSubscription[]
@@ -1637,14 +1635,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.parameters = parameters as ReadonlyMap<string, ParameterValue> | undefined;
     if (changed) {
       this.emit("parametersChange", this.parameters, this);
-    }
-  }
-
-  // eslint-disable-next-line @digitalis/no-boolean-parameters
-  public setFilterPointsOnGpu(isOn: boolean): void {
-    if (this.filterPointsOnGpu !== isOn) {
-      this.filterPointsOnGpu = isOn;
-      this.emit("filterModeChange", this);
     }
   }
 

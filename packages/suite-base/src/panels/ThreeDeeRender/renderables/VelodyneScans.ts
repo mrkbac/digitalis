@@ -20,7 +20,6 @@ import { MessageEvent, SettingsTreeAction } from "@digitalis/suite";
 import {
   createStixelMaterial,
   PointCloudHistoryRenderable,
-  updateFilterMode,
   updateVariableFilters,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PointClouds";
 import {
@@ -146,19 +145,12 @@ export class VelodyneScans extends SceneExtension<PointCloudHistoryRenderable> {
   public constructor(renderer: Renderer) {
     super(VelodyneScans.extensionId, renderer);
     renderer.on("variablesChange", this.#handleVariablesChange);
-    renderer.on("filterModeChange", this.#handleFilterModeChange);
   }
 
   public override dispose(): void {
     this.renderer.off("variablesChange", this.#handleVariablesChange);
-    this.renderer.off("filterModeChange", this.#handleFilterModeChange);
     super.dispose();
   }
-
-  #handleFilterModeChange = (): void => {
-    updateFilterMode(this.renderables.values());
-    this.renderer.queueAnimationFrame();
-  };
 
   #handleVariablesChange = (): void => {
     updateVariableFilters(this.renderables.values());

@@ -44,7 +44,6 @@ export type RendererEvents = {
     parameters: ReadonlyMap<string, ParameterValue> | undefined,
     renderer: Renderer,
   ) => void;
-  filterModeChange: (renderer: Renderer) => void;
   variablesChange: (variables: ReadonlyMap<string, VariableValue>, renderer: Renderer) => void;
   /** Request to write a layout variable; the panel forwards it to `context.setVariable` */
   setVariable: (name: string, value: VariableValue, renderer: Renderer) => void;

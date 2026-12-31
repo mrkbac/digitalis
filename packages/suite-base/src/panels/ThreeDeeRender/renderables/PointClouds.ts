@@ -427,7 +427,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     const names = pointCloud.fields.filter(isSupportedField).map(({ name }) => name);
     const { columns } = filterLayout(pointCloud);
     // Stixels are lines made on the CPU, which then has to know the points anyway
-    const usesGpu = this.renderer.filterPointsOnGpu && !settings.stixelsEnabled;
+    const usesGpu = !settings.stixelsEnabled;
     const shaderFields = usesGpu ? shaderFieldsOf(columns) : undefined;
     const types = names.map((name) => `${name} ${columns.get(name)?.type ?? ""}`).join("\n");
     const fields = `${usesGpu ? "GPU" : "CPU"}\n${types}`;
@@ -1495,16 +1495,6 @@ export function updateVariableFilters(renderables: Iterable<PointCloudHistoryRen
   }
 }
 
-/** Applies the filters again after switching between the CPU and the GPU */
-export function updateFilterMode(renderables: Iterable<PointCloudHistoryRenderable>): void {
-  for (const renderable of renderables) {
-    const { settings } = renderable.userData;
-    if (settings.pointFilter) {
-      renderable.applySettings(settings);
-    }
-  }
-}
-
 export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   public static extensionId = "foxglove.PointClouds";
   #fieldsByTopic = new Map<string, string[]>();
@@ -1518,7 +1508,6 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   public constructor(renderer: Renderer) {
     super(PointClouds.extensionId, renderer);
     renderer.on("variablesChange", this.#handleVariablesChange);
-    renderer.on("filterModeChange", this.#handleFilterModeChange);
   }
 
   public override removeAllRenderables(): void {
@@ -1543,11 +1532,6 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     }
   }
 
-  #handleFilterModeChange = (): void => {
-    updateFilterMode(this.renderables.values());
-    this.renderer.queueAnimationFrame();
-  };
-
   /** A filter can compare with a variable */
   #handleVariablesChange = (): void => {
     updateVariableFilters(this.renderables.values());
@@ -1560,7 +1544,6 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
 
   public override dispose(): void {
     this.renderer.off("variablesChange", this.#handleVariablesChange);
-    this.renderer.off("filterModeChange", this.#handleFilterModeChange);
     this.#clearWaitingScans();
     this.#keptHistories.dispose();
     for (const topic of this.#spareBuffers.keys()) {

@@ -353,7 +353,6 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
   const [colorScheme, setColorScheme] = useState<"dark" | "light" | undefined>();
   const [timezone, setTimezone] = useState<string | undefined>();
-  const [filterPointsOnGpu, setFilterPointsOnGpu] = useState(true);
   const [topics, setTopics] = useState<ReadonlyArray<Topic> | undefined>();
   const [parameters, setParameters] = useState<
     Immutable<Map<string, ParameterValue>> | undefined
@@ -1069,7 +1068,6 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       if (renderState.appSettings) {
         const tz = renderState.appSettings.get(AppSetting.TIMEZONE);
         setTimezone(typeof tz === "string" ? tz : undefined);
-        setFilterPointsOnGpu(renderState.appSettings.get(AppSetting.GPU_POINT_FILTER) !== false);
       }
 
       // We may have new topics - since we are also watching for messages in
@@ -1115,7 +1113,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     context.watch("sharedPanelState");
     context.watch("topics");
     context.watch("appSettings");
-    context.subscribeAppSettings([AppSetting.TIMEZONE, AppSetting.GPU_POINT_FILTER]);
+    context.subscribeAppSettings([AppSetting.TIMEZONE]);
     return () => {
       pendingDone?.();
       pendingDone = undefined;
@@ -1229,10 +1227,6 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       renderer.setParameters(parameters);
     }
   }, [parameters, renderer]);
-
-  useEffect(() => {
-    renderer?.setFilterPointsOnGpu(filterPointsOnGpu);
-  }, [filterPointsOnGpu, renderer]);
 
   useEffect(() => {
     if (renderer && variables) {
