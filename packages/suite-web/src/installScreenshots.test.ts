@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const PUBLIC = path.resolve(import.meta.dirname, "../public");
+const PICTURES = path.resolve(import.meta.dirname, "../../../resources");
 
 type Screenshot = { src: string; sizes: string; type: string; form_factor: "wide" | "narrow" };
 
@@ -26,9 +27,10 @@ function jpegSize(file: Buffer): [width: number, height: number] {
 // https://web.dev/articles/web-apps/richer-install-ui
 it("follows the browser's rules for pictures in the install dialog", () => {
   expect(new Set(screenshots.map((shot) => shot.form_factor))).toEqual(new Set(["wide", "narrow"]));
+  expect(screenshots.length).toBeLessThanOrEqual(8);
   const ratios = new Map<string, number>();
   for (const { src, sizes, type, form_factor } of screenshots) {
-    const [width, height] = jpegSize(fs.readFileSync(path.join(PUBLIC, src)));
+    const [width, height] = jpegSize(fs.readFileSync(path.join(PICTURES, src)));
     const ratio = width / height;
     expect(type).toBe("image/jpeg");
     expect(sizes).toBe(`${width}x${height}`);

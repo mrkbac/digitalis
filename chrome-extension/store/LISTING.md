@@ -51,11 +51,11 @@ The store takes one to five screenshots of 1280x800 and shows them at 640x400.
 
 | File | Where |
 | --- | --- |
-| `screenshot-1-live-1280x800.jpg` | Screenshot 1 |
-| `screenshot-2-http-1280x800.jpg` | Screenshot 2 |
-| `screenshot-3-how-1280x800.jpg` | Screenshot 3 |
-| `promo-440x280.jpg` | Small promo tile |
-| `marquee-1400x560.jpg` | Marquee promo tile |
+| [`screenshot-1-live-1280x800.jpg`](../../resources/chrome-store/screenshot-1-live-1280x800.jpg) | Screenshot 1 |
+| [`screenshot-2-http-1280x800.jpg`](../../resources/chrome-store/screenshot-2-http-1280x800.jpg) | Screenshot 2 |
+| [`screenshot-3-how-1280x800.jpg`](../../resources/chrome-store/screenshot-3-how-1280x800.jpg) | Screenshot 3 |
+| [`promo-440x280.jpg`](../../resources/chrome-store/promo-440x280.jpg) | Small promo tile |
+| [`marquee-1400x560.jpg`](../../resources/chrome-store/marquee-1400x560.jpg) | Marquee promo tile |
 
 The pictures show recordings adapted from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/)
 (CC BY 4.0, Keenan Burnett et al., University of Toronto) and the

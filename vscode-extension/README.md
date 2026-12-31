@@ -3,7 +3,7 @@
 Click an `.mcap`, `.bag` or `.db3` recording, or connect to a live robot, and it opens in an editor tab, with 3D,
 camera images, maps, plots and all other panels of [Digitalis](https://digitalis.marko.im/).
 
-![Clicking a recording in the VS Code file list opens it in a tab: 3D, camera, map and plots play together](https://raw.githubusercontent.com/mrkbac/digitalis/licht/resources/vscode-open.gif)
+![Clicking a recording in the VS Code file list opens it in a tab: 3D, camera, map and plots play together](https://raw.githubusercontent.com/mrkbac/digitalis/licht/resources/vscode-open.webp)
 
 - **Starts with fitting panels:** the first layout is made for the recording you open.
 - **Live robots:** connect to a foxglove_bridge or rosbridge. Saved robots are one click away, below
