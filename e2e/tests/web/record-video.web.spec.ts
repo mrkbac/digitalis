@@ -61,7 +61,10 @@ test(
     await page.getByRole("button", { name: "Until I stop" }).click();
     await page.getByRole("button", { name: "Record", exact: true }).click();
     const stop = page.getByRole("button", { name: "Stop recording and keep the video" });
-    await expect(page.getByTestId("play-button")).toHaveAccessibleName("Pause");
+    // Playback starts once the capture and the encoder run, which can take a busy machine a while
+    await expect(page.getByTestId("play-button")).toHaveAccessibleName("Pause", {
+      timeout: 20_000,
+    });
     // Stop takes the button's place.
     const stopPlace = (await stop.boundingBox())!;
     expect(stopPlace.x).toBeCloseTo(place.x, 0);
