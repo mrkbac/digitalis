@@ -5,19 +5,23 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import React, { useMemo } from "react";
+import React, { useCallback, useContext, useMemo } from "react";
 
 import { CameraModelsMap } from "@digitalis/den/image/types";
-import { useCrash } from "@digitalis/hooks";
+import { useCrash, useLatest } from "@digitalis/hooks";
 import { Time } from "@digitalis/suite";
 import { CaptureErrorBoundary } from "@digitalis/suite-base/components/CaptureErrorBoundary";
+import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import Panel from "@digitalis/suite-base/components/Panel";
-import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import PanelContext, { COPY_ID_SUFFIX } from "@digitalis/suite-base/components/PanelContext";
 import {
   BuiltinPanelExtensionContext,
   PanelExtensionAdapter,
 } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useSettingsHighlight } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { createSyncRoot } from "@digitalis/suite-base/panels/createSyncRoot";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
@@ -25,7 +29,7 @@ import { ThreeDeeRender } from "./ThreeDeeRender";
 import { InitPanelArgs, InterfaceMode } from "./types";
 
 function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
-  const { crash, interfaceMode, customCameraModels, logError } = args;
+  const { crash, interfaceMode, customCameraModels, logError, showSetting } = args;
   return createSyncRoot(
     <CaptureErrorBoundary onError={crash}>
       <ThreeDeeRender
@@ -33,6 +37,7 @@ function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
         interfaceMode={interfaceMode}
         customCameraModels={customCameraModels}
         logError={logError}
+        showSetting={showSetting}
       />
     </CaptureErrorBoundary>,
     context.panelElement,
@@ -63,6 +68,26 @@ function ThreeDeeRenderAdapter(interfaceMode: InterfaceMode, props: Props) {
     [panelLog],
   );
 
+  const { setSelectedPanelIds } = useSelectedPanels();
+  const { openPanelSettings } = useWorkspaceActions();
+  const latestShowSetting = useLatest((path: readonly string[]) => {
+    const panelId = panelContext?.id.replace(COPY_ID_SUFFIX, "");
+    if (panelId != undefined) {
+      setSelectedPanelIds([panelId]);
+      openPanelSettings();
+      useSettingsHighlight.getState().show(panelId, path);
+    }
+  });
+  // Never changes: another function would start the panel anew
+  const showSetting = useCallback(
+    (path: readonly string[]) => {
+      latestShowSetting.current(path);
+    },
+    [latestShowSetting],
+  );
+  // A peek has no settings, like its toolbar
+  const isPeek = useContext(OneOffPanelContext)?.isPeek === true;
+
   const boundInitPanel = useMemo(
     () =>
       initPanel.bind(undefined, {
@@ -70,8 +95,9 @@ function ThreeDeeRenderAdapter(interfaceMode: InterfaceMode, props: Props) {
         interfaceMode,
         customCameraModels,
         logError,
+        showSetting: isPeek ? undefined : showSetting,
       }),
-    [crash, interfaceMode, customCameraModels, logError],
+    [crash, interfaceMode, customCameraModels, logError, isPeek, showSetting],
   );
 
   return (

@@ -55,3 +55,18 @@ export function filterTreeNodes(
 
   return result;
 }
+
+/** Whether `filtered`, a filtered copy of `nodes`, lacks a node on the way to `path`. */
+export function isHiddenByFilter(
+  nodes: Immutable<EditorSettingsTreeNodes>,
+  filtered: Immutable<EditorSettingsTreeNodes>,
+  path: readonly string[],
+): boolean {
+  const [key, ...rest] = path;
+  const node = key != undefined ? nodes[key] : undefined;
+  if (key == undefined || node == undefined) {
+    return false;
+  }
+  const kept = filtered[key];
+  return kept == undefined || isHiddenByFilter(node.children ?? {}, kept.children ?? {}, rest);
+}

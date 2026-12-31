@@ -6,9 +6,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import memoizeWeak from "memoize-weak";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useLatest } from "@digitalis/hooks";
 import { Immutable } from "@digitalis/suite";
 import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { FieldEditor } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor";
@@ -28,7 +29,8 @@ import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-bas
 import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 import { NodeEditor } from "./NodeEditor";
-import { filterTreeNodes, prepareSettingsNodes } from "./utils";
+import { SettingsHighlightContext } from "./settingsHighlight";
+import { filterTreeNodes, isHiddenByFilter, prepareSettingsNodes } from "./utils";
 
 const makeStablePath = memoizeWeak((key: string) => [key]);
 
@@ -66,6 +68,19 @@ export default function SettingsTreeEditor({
     }
     return settings.nodes;
   }, [settings.nodes, filterText]);
+
+  // A row the user is pointed at has to show. Only once per highlight: a filter typed later stays.
+  const highlightPath = useContext(SettingsHighlightContext);
+  const revealHighlight = useLatest((path: readonly string[]) => {
+    if (isHiddenByFilter(settings.nodes, filteredNodes, path)) {
+      setFilterText("");
+    }
+  });
+  useEffect(() => {
+    if (highlightPath) {
+      revealHighlight.current(highlightPath);
+    }
+  }, [highlightPath, revealHighlight]);
 
   const memoizedNodes = useMemo(() => {
     const preparedNodes = prepareSettingsNodes(filteredNodes);
