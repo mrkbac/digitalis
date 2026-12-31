@@ -371,6 +371,8 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("transformTree"),
     type: "TransformTree",
     oneOff: true,
+    // It always shows the whole tree, from every transform topic
+    openIn: { kind: "topic", multiple: true, config: () => ({}) },
     icon: TreeIcon,
     keywords: ["tf", "tf_static", "frames", "transforms"],
     description: t("transformTreeDescription"),

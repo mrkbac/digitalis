@@ -25,6 +25,8 @@ export const OneOffPanelContext = createContext<
       close: () => void;
       /** Too small for a settings sidebar, and gone when the pointer leaves: pin it to set it up */
       isPeek: boolean;
+      /** The topic peeked at, for a panel that shows more than that topic */
+      peekTopic?: string;
     }
   | undefined
 >(undefined);

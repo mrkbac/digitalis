@@ -120,6 +120,16 @@
   }
 }
 
+/* As wide as the card: a deep tree indents less instead of making it scroll sideways */
+.peekTable {
+  --row-indent: min(var(--indent), 20cqw / var(--max-depth));
+}
+
+/* Its frame comes from another topic than the one looked at */
+.otherTopicRow {
+  color: var(--text-disabled);
+}
+
 .groupStart {
   padding-left: 16px !important;
 }

@@ -8,7 +8,9 @@ import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGP4zwAE/wEHAAH/4iOeWQAAAABJRU5ErkJggg==";
 
-async function createRecording(): Promise<Buffer> {
+type Transform = { topic: string; parent: string; child: string; atSecond: number };
+
+async function createRecording(transforms: Transform[] = []): Promise<Buffer> {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const buffer = new TempBuffer();
   const writer = new McapWriter({ writable: buffer });
@@ -30,7 +32,8 @@ async function createRecording(): Promise<Buffer> {
       metadata: new Map(),
     });
     for (const [sequence, message] of messages.entries()) {
-      const time = BigInt(1_000 + sequence) * 1_000_000_000n;
+      const second = (message as { atSecond?: number }).atSecond ?? sequence;
+      const time = BigInt(1_000 + second) * 1_000_000_000n;
       const data = encode(message);
       await writer.addMessage({ channelId, sequence, logTime: time, publishTime: time, data });
     }
@@ -53,16 +56,46 @@ async function createRecording(): Promise<Buffer> {
     },
     Array.from({ length: 10 }, () => ({ frame_id: "front", format: "png", data: PNG })),
   );
+  for (const transformTopic of new Set(transforms.map(({ topic }) => topic))) {
+    const vector = { type: "object", properties: { x: number, y: number, z: number } };
+    const frame = { type: "string" };
+    await addTopic(
+      transformTopic,
+      {
+        name: "foxglove.FrameTransform",
+        properties: {
+          timestamp: { type: "object", properties: { sec: number, nsec: number } },
+          parent_frame_id: frame,
+          child_frame_id: frame,
+          translation: vector,
+          rotation: { type: "object", properties: { ...vector.properties, w: number } },
+        },
+      },
+      transforms
+        .filter(({ topic }) => topic === transformTopic)
+        .map(({ parent, child, atSecond }) => ({
+          atSecond,
+          timestamp: { sec: 1_000 + atSecond, nsec: 0 },
+          parent_frame_id: parent,
+          child_frame_id: child,
+          translation: { x: 1, y: 2, z: 3 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        })),
+    );
+  }
   await writer.end();
   return Buffer.from(buffer.get());
 }
 
-async function openTopics(page: Page, { isMobile }: { isMobile: boolean }) {
+async function openTopics(
+  page: Page,
+  { isMobile, transforms = [] }: { isMobile: boolean; transforms?: Transform[] },
+) {
   await page.goto("/");
   await page.locator("[data-puppeteer-file-upload]").setInputFiles({
     name: "peek.mcap",
     mimeType: "application/octet-stream",
-    buffer: await createRecording(),
+    buffer: await createRecording(transforms),
   });
   if (isMobile) {
     await page.getByTestId("left-sidebar-button").click();
@@ -70,8 +103,9 @@ async function openTopics(page: Page, { isMobile }: { isMobile: boolean }) {
   const sidebar = page.getByTestId("sidebar-left");
   await sidebar.getByRole("tab", { name: "Topics", exact: true }).click();
   const rows = sidebar.getByTestId("topic-row");
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(2 + new Set(transforms.map(({ topic }) => topic)).size);
   return {
+    rows,
     battery: rows.filter({ hasText: "/battery" }),
     camera: rows.filter({ hasText: "/camera" }),
   };
@@ -150,6 +184,40 @@ test("the peeked panel can be used and pinned", { tag: "@smoke" }, async ({ page
   await peek.getByRole("button", { name: "Pin to layout" }).click();
   await expect(peek).toBeHidden();
   await expect(panels).toHaveCount(count + 1);
+});
+
+test("a transform topic shows the whole tree, with its own frames marked", async ({ page }) => {
+  // Given two nodes that share /tf: its last message knows only one of their frames
+  const { rows } = await openTopics(page, {
+    isMobile: false,
+    transforms: [
+      { topic: "/tf_static", parent: "base_link", child: "camera", atSecond: 0 },
+      { topic: "/tf", parent: "map", child: "odom", atSecond: 0 },
+      { topic: "/tf", parent: "odom", child: "base_link", atSecond: 0 },
+    ],
+  });
+  await expect(page.getByTestId(/^panel-mouseenter-container/)).not.toHaveCount(0);
+
+  // When the pointer rests on it
+  await rows
+    .filter({ has: page.locator('[data-topic="/tf"]') })
+    .hover({ position: { x: 5, y: 5 } });
+
+  // Then the tree is complete, although only /tf was pointed at
+  const peek = page.getByTestId("topic-peek");
+  await expect(peek.locator('[data-panel-id^="TransformTree!"]')).toBeVisible();
+  await expect(peek.locator("tr[data-copy-name]")).toHaveCount(4);
+  await expect(peek).toContainText("2 of 3 frames from this topic");
+  // And nothing in it can be changed
+  await peek.getByText("camera").click();
+  await expect(page.getByTestId("offset-editor")).toHaveCount(0);
+
+  // And a double-click still opens 3D, while Transform Tree is offered too
+  await rows
+    .filter({ has: page.locator('[data-topic="/tf"]') })
+    .click({ button: "right", position: { x: 5, y: 5 } });
+  await expect(page.getByRole("menuitem", { name: "3D" })).toContainText("Double-click");
+  await expect(page.getByRole("menuitem", { name: "Transform Tree" })).toBeVisible();
 });
 
 const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];

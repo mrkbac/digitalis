@@ -18,13 +18,13 @@ import { Paper, Popper } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import classes from "./TopicPeekCard.module.css";
-import { getDefaultPanelType, loadOpenInSchemas } from "./useOpenMessagePathsInPanel";
+import { getPeekPanelType, loadOpenInSchemas } from "./useOpenMessagePathsInPanel";
 
 const WIDTH = 480;
 /** Not the config of the app bar's quick panel of that type */
 const configKeyOf = (type: string) => `${type}!peek`;
 
-/** A topic beside its row, in the panel that a double-click opens it in. */
+/** A topic beside its row, in the panel that shows it best at a glance. */
 export function TopicPeekCard({
   topicName,
   anchorEl,
@@ -61,7 +61,7 @@ export function TopicPeekCard({
       if (isClosed) {
         return;
       }
-      const type = getDefaultPanelType(panels, schemas, [path]);
+      const type = getPeekPanelType(panels, schemas, path);
       const next = panelCatalog.getPanelByType(type);
       const config =
         type === "RawMessages"
@@ -102,7 +102,7 @@ export function TopicPeekCard({
             info={info}
             configKey={configKeyOf(info.type)}
             width={WIDTH}
-            isPeek
+            peekTopic={topicName}
             onClose={onClose}
           />
         )}

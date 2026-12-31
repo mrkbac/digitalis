@@ -7,6 +7,8 @@ export const transformTree = {
   filterFrames: "Filter frames",
   frameCount_one: "{{count}} frame",
   frameCount_other: "{{count}} frames",
+  peekFrameCount_one: "{{shown}} of {{count}} frame from this topic",
+  peekFrameCount_other: "{{shown}} of {{count}} frames from this topic",
   staticCount: "{{count}} static",
   multipleRoots: "{{count}} disconnected trees",
   notYetPublishedCount: "{{count}} not published yet",
