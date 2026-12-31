@@ -145,8 +145,8 @@ function formatCommand(config: TeleopConfig, command: Command): string {
       ),
       ...buttons.flatMap((value, index) => (value === 1 ? [`b${index}`] : [])),
     ].join("  ");
-    // Room for three buttons
-    return [...sticks, pressed.padEnd(10)].join("  ");
+    // Room for both triggers or a few buttons
+    return [...sticks, pressed.padEnd(18)].join("  ");
   }
   const twist = computeTwist(config.mapping, command.pad, speedOf(config, command));
   if (isZeroTwist(twist)) {
@@ -591,16 +591,15 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
 
   // In the place of the values: a line of its own would move the controls while they are held
   let status = formatCommand(config, command);
-  if (command.latched) {
-    status = "Stopped · release all controls to drive again";
-  } else if (command.needsEnable && config.enableButton !== "none") {
-    status = `Hold ${BUTTON_LABELS[config.enableButton]} to drive`;
-  }
   let statusColor: "error" | "primary" | "textSecondary" = "textSecondary";
   if (command.latched) {
+    status = "Stopped · release all controls to drive again";
     statusColor = "error";
   } else if (buildMessage(config, command).active) {
+    // Also while a gamepad waits for its enable button: the keyboard can still drive
     statusColor = "primary";
+  } else if (command.needsEnable && config.enableButton !== "none") {
+    status = `Hold ${BUTTON_LABELS[config.enableButton]} to drive`;
   }
   const hints = [
     config.keyboard &&
