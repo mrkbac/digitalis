@@ -2212,8 +2212,9 @@ describe("IterablePlayer", () => {
     const playhead = { sec: 0, nsec: 5e8 };
 
     /** A player paused at `playhead` that shows "/a"; later reads take `readMs` */
-    async function setup(readMs = 0) {
+    async function setup(readMs = 0, messageIterator?: TestSource["messageIterator"]) {
       const source = new TestSource();
+      source.messageIterator = messageIterator ?? source.messageIterator;
       const reads: { topics: string[]; time: Time }[] = [];
       let isSetUp = false;
       const updated = Promise.withResolvers<Initialization | undefined>();
@@ -2230,11 +2231,15 @@ describe("IterablePlayer", () => {
       });
       const player = new IterablePlayer({ source, enablePreload: false, sourceId: "test" });
       const frames: NonNullable<PlayerState["activeData"]>[] = [];
+      const render = { ms: 0 };
       player.setSubscriptions([{ topic: "/a" }], 1);
       player.seekPlayback(playhead);
       player.setListener(async ({ activeData }) => {
         if (activeData) {
           frames.push(activeData);
+        }
+        if (render.ms > 0) {
+          await delay(render.ms);
         }
       });
       const shown = () => frames.flatMap(({ messages }) => messages.map(({ topic }) => topic));
@@ -2252,7 +2257,7 @@ describe("IterablePlayer", () => {
       const update = () => {
         updated.resolve(initial);
       };
-      return { player, source, reads, frames, shown, update };
+      return { player, source, reads, frames, render, shown, update };
     }
 
     it("reads only an added topic and leaves what is shown", async () => {
@@ -2429,6 +2434,58 @@ describe("IterablePlayer", () => {
       });
       await vi.waitFor(() => {
         expect(frames.at(-1)!.currentTime).not.toEqual(playhead);
+      });
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads an added topic where a tick ended that was still running at the pause", async () => {
+      const { player, reads, frames, render } = await setup(0, async function* ({ start, topics }) {
+        for (let ms = 510; ms < 1000; ms += 10) {
+          const receiveTime = { sec: 0, nsec: ms * 1e6 };
+          if (topics.has("/a") && compare(receiveTime, start!) >= 0) {
+            yield { type: "message-event", msgEvent: messageEvent({ topic: "/a", receiveTime }) };
+          }
+        }
+      });
+      render.ms = 50;
+      mockDateNow.mockImplementation(() => performance.now());
+      const shownA = () =>
+        frames.flatMap(({ messages }) => messages.filter(({ topic }) => topic === "/a"));
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(shownA().length).toBeGreaterThan(2);
+      });
+
+      // When a topic is added right after a pause, while a tick waits for the last frame
+      await delay(20);
+      player.pausePlayback();
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
+      await vi.waitFor(() => {
+        expect(frames.flatMap(({ messages }) => messages).at(-1)?.topic).toBe("/b");
+      });
+
+      // Then the playhead isn't before what is shown
+      const { currentTime } = frames.at(-1)!;
+      expect(compare(currentTime, shownA().at(-1)!.receiveTime)).toBeGreaterThanOrEqual(0);
+      expect(reads.at(-1)).toEqual({ topics: ["/b"], time: currentTime });
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads a topic that is added just as playback goes on after a quick look", async () => {
+      const { player, shown } = await setup();
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/b"]);
+      });
+      await delay(0);
+
+      player.startPlayback();
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }, { topic: "/c" }], 3);
+
+      await vi.waitFor(() => {
+        expect(shown()).toContain("/c");
       });
       player.close();
       await player.isClosed;

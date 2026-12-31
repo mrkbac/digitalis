@@ -418,7 +418,8 @@ export class IterablePlayer implements Player {
 
   public playUntil(time: Time): void {
     // A skimming iterator leaves messages out; a step must show the ones at its target
-    if (this.#playbackSkimInterval && !this.#isPlaying) {
+    const skimInterval = this.#playbackIterator ? this.#playbackSkimInterval : this.#skimInterval();
+    if (skimInterval && !this.#isPlaying) {
       this.seekPlayback(time);
       return;
     }
@@ -1543,12 +1544,17 @@ export class IterablePlayer implements Player {
       return;
     }
 
-    // Ensure the seek time is always within the data source bounds
-    const targetTime = clampTime(this.#seekTarget, this.#start, this.#end);
-
-    this.#lastMessageEvent = undefined;
     const topics = this.#allTopics;
     const shownTopics = this.#shownTopics;
+    // Ensure the seek time is always within the data source bounds. Added topics are loaded where
+    // the shown ones are: a tick that ended after a pause may have moved the playhead since.
+    const targetTime = clampTime(
+      (shownTopics && this.#currentTime) ?? this.#seekTarget,
+      this.#start,
+      this.#end,
+    );
+
+    this.#lastMessageEvent = undefined;
     const isSeek = shownTopics == undefined;
     const sourceUpdateCount = this.#sourceUpdateCount;
     const topicsToLoad = isSeek
@@ -1642,7 +1648,7 @@ export class IterablePlayer implements Player {
       this.#skimShown = undefined;
       if (!isSeek && !this.#isPlaying && topicsToLoad.size > 0) {
         // Added for a quick look: reading ahead would mostly be for nothing. Playback starts reading
-        // when it goes on, and the other topics' read-ahead when the look ends.
+        // when it goes on, or when a topic change ends the look.
         this.#setState("idle");
         return;
       }
@@ -2028,7 +2034,9 @@ export class IterablePlayer implements Player {
     this.#skimCheck = undefined;
     this.#loadedMessages.clear();
     if (!this.#playbackIterator) {
-      await this.#resetPlaybackIterator();
+      // After a quick look. Comes back here, once topics added meanwhile are loaded too
+      this.#setState("reset-playback-iterator");
+      return;
     }
     if (this.#playbackSkimInterval) {
       this.#skimShown ??= { since: this.#currentTime, latest: new Map() };
