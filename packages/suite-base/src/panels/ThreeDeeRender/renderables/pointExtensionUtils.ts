@@ -364,7 +364,13 @@ export type DecayHistoryIngest = {
   /** Schemas it takes history for */
   readonly historySchemas: ReadonlySet<string>;
   /** Returns the header stamp of a scan it added to the history (to place it), else undefined */
-  addHistoricalMessage(messageEvent: MessageEvent): bigint | undefined;
+  addHistoricalMessage(
+    messageEvent: MessageEvent,
+    options?: {
+      /** Read again for a setting: scans the history left out stay out */
+      onlyHeld?: boolean;
+    },
+  ): bigint | undefined;
   /** Call before a seek to the renderer's current time clears the layer: holds on to older scans */
   keepHistory(): void;
   /** The scans received in a span that it holds already, and what of the span to read for the rest */
@@ -444,6 +450,7 @@ export function updateDecayRing(
     ring.noticeKey = key;
   }
 
+  ring.updateColors();
   ring.updateFilter();
   const missingFrame = ring.updatePoses(
     renderer.transformTree,
@@ -452,8 +459,8 @@ export function updateDecayRing(
     fixedFrameId,
     { isTreePartial: renderer.isReadingTransforms },
   );
-  if (ring.posesPending() || ring.filterPending()) {
-    // Paused redraws stop on their own: draw again until every scan is placed and filtered
+  if (ring.posesPending() || ring.filterPending() || ring.colorsPending()) {
+    // Paused redraws stop on their own: draw again until every scan is placed, colored and filtered
     renderer.queueAnimationFrame();
   }
   if (missingFrame != undefined) {
@@ -582,7 +589,7 @@ export function keepRingForSeek(
     latest: { receiveTime: bigint };
     latestPoints: number;
     played: PlayedScans;
-    /** What the ring's scans have to be decoded with, see `setDecodeKey` */
+    /** What the ring's scans have to be decoded with, see `RingColoring.key` */
     decodeKey: string;
     /** Moves the latest scan into the ring */
     pushLatest: () => void;
@@ -718,14 +725,14 @@ export class RenderObjectHistory<TRenderable extends HistoryRenderable> {
     this.#evictOldest(this.#history.length - this.#limits.maxEntries);
   }
 
-  /** Whether an entry with these times exists for which `same` (checked only on such a tie) holds */
-  public has(
+  /** The entry with these times for which `same` (checked only on such a tie) holds */
+  public find(
     receiveTime: bigint,
     messageTime: bigint,
     same: (renderable: TRenderable) => boolean,
     recordId?: string,
-  ): boolean {
-    return this.#history.some(
+  ): ScanEntry<TRenderable> | undefined {
+    return this.#history.find(
       (entry) =>
         entry.receiveTime === receiveTime &&
         entry.messageTime === messageTime &&
