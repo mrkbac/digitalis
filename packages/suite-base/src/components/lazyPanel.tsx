@@ -52,8 +52,19 @@ function getLazyPanel(module: PanelModule): LazyPanel {
     return known;
   }
   let Panel: Awaited<ReturnType<PanelModule>>["default"] | undefined;
+  let loading: Promise<void> | undefined;
   const load = async () => {
-    Panel ??= (await module()).default;
+    loading ??= module().then(
+      (panelModule) => {
+        Panel = panelModule.default;
+      },
+      (error: unknown) => {
+        // The next panel shown tries again
+        loading = undefined;
+        throw error;
+      },
+    );
+    await loading;
   };
 
   const Component = ({ childId }: { childId: string }): React.JSX.Element => {

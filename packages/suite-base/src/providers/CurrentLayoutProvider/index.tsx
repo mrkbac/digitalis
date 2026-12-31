@@ -84,6 +84,8 @@ type CommitOptions = {
   externalEdit?: boolean;
   /** Not something the user made of the layout: an automatic one stays automatic. */
   keepsAutomatic?: boolean;
+  /** Only values that panels fill in when they are shown. */
+  isFill?: boolean;
   /** How the edit changes which values count as filled in by panels. */
   updateFilled?: (data: LayoutData) => typeof addFilledDefaults;
 };
@@ -294,7 +296,12 @@ export default function CurrentLayoutProvider({
   const commitLayoutData = useCallback(
     (
       edit: (history: LayoutHistory, data: LayoutData) => LayoutData | undefined,
-      { externalEdit = false, keepsAutomatic = false, updateFilled }: CommitOptions = {},
+      {
+        externalEdit = false,
+        keepsAutomatic = false,
+        isFill = false,
+        updateFilled,
+      }: CommitOptions = {},
     ) => {
       const selected = layoutStateRef.current.selectedLayout;
       if (selected?.data == undefined || selected.loading === true) {
@@ -319,7 +326,7 @@ export default function CurrentLayoutProvider({
           id: selected.id,
           data: newData,
           name: selected.name,
-          edited: true,
+          edited: selected.edited === true || !isFill,
           isAutomatic,
           storedDefault: selected.storedDefault,
           filledDefaults:
@@ -338,14 +345,15 @@ export default function CurrentLayoutProvider({
   const performAction = useCallback(
     (action: PanelsActions) => {
       const { selectedLayout } = layoutStateRef.current;
+      const isFill =
+        selectedLayout?.data != undefined && fillsDefaults(selectedLayout.data, action);
       const keepsAutomatic =
-        action.type === "SET_PLAYBACK_CONFIG" ||
-        onlySwitchesTabs(action) ||
-        (selectedLayout?.data != undefined && fillsDefaults(selectedLayout.data, action));
+        action.type === "SET_PLAYBACK_CONFIG" || onlySwitchesTabs(action) || isFill;
       // No edit of an automatic layout, so no step to undo either
       const isStep = keepsAutomatic && selectedLayout?.isAutomatic === true ? false : undefined;
       commitLayoutData((h, data) => h.apply(data, action, performance.now(), { isStep }), {
         keepsAutomatic,
+        isFill,
         updateFilled: (data) =>
           fillsDefaults(data, action) ? addFilledDefaults : dropPickedDefaults,
       });
@@ -534,8 +542,8 @@ export default function CurrentLayoutProvider({
     };
   }, [layoutManager, setSelectedLayoutId]);
 
-  /** The layout the app started on, until the first sync has said whether the server has a newer one. */
-  const shownBeforeSync = useRef<Layout | undefined>(undefined);
+  /** The layout the app started on before the first sync said whether the server has a newer one. */
+  const shownBeforeSync = useRef<{ layout: Layout; time: number } | undefined>(undefined);
   useEffect(() => {
     const listener: LayoutManagerEventTypes["change"] = async (event) => {
       const shown = shownBeforeSync.current;
@@ -544,15 +552,20 @@ export default function CurrentLayoutProvider({
         return;
       }
       shownBeforeSync.current = undefined;
-      const layout = await layoutManager.getLayout(shown.id);
+      // Later, a layout that changes by itself would only disturb
+      if (Date.now() - shown.time > BUSY_POLLING_TIMEOUT_MS) {
+        return;
+      }
+      const { id, baseline } = shown.layout;
+      const layout = await layoutManager.getLayout(id);
+      const { selectedLayout } = layoutStateRef.current;
       if (
         layout != undefined &&
-        layout.baseline.savedAt !== shown.baseline.savedAt &&
-        // Edits made since the sync are based on what is shown
-        layout.working == undefined &&
-        layoutStateRef.current.selectedLayout?.id === shown.id
+        layout.baseline.savedAt !== baseline.savedAt &&
+        selectedLayout?.id === id &&
+        selectedLayout.edited !== true
       ) {
-        await setSelectedLayoutId(shown.id, { saveToProfile: false });
+        await setSelectedLayoutId(id, { saveToProfile: false });
       }
     };
     layoutManager.on("change", listener);
@@ -661,6 +674,8 @@ export default function CurrentLayoutProvider({
     if (!loadedFavorites) {
       log.warn(`Favorite layouts took longer than ${FAVORITES_TIMEOUT_MS}ms to load, continuing`);
     }
+    // A sync may have deleted some meanwhile
+    layouts = await layoutManager.getLayouts();
     // Retrieve the selected layout id from the user's profile. If there's no layout specified
     // or we can't load it then save and select a default layout
     const layout = currentLayoutId
@@ -672,7 +687,7 @@ export default function CurrentLayoutProvider({
     const favoriteLayout = findFavoriteLayout(layouts, loadedFavorites ?? layoutManager.favorites);
     const initialLayout = favoriteLayout && !(layout && isPageReload()) ? favoriteLayout : layout;
     if (initialLayout) {
-      shownBeforeSync.current = initialLayout;
+      shownBeforeSync.current = { layout: initialLayout, time: Date.now() };
       await selectInitial(initialLayout.id, { saveToProfile: false });
       return;
     }

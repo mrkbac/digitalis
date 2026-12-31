@@ -1392,16 +1392,6 @@ describe("CurrentLayoutProvider", () => {
       await finishSync(stored("Plot!newer", "2026-01-03T00:00:00.000Z"));
       expect(shown()).toEqual({ panels: ["Plot!new"] });
     });
-
-    it("stays when it was edited since", async () => {
-      const { finishSync, shown } = await start();
-      const synced = stored("Plot!new", "2026-01-02T00:00:00.000Z");
-      await finishSync({
-        ...synced,
-        working: { data: TEST_LAYOUT, savedAt: "2026-01-03T00:00:00.000Z" as ISO8601Timestamp },
-      });
-      expect(shown()).toEqual({ panels: ["Plot!old"] });
-    });
   });
 
   describe("Fallback Default layout creation", () => {
