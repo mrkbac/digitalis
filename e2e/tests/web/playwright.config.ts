@@ -54,6 +54,11 @@ const NOT_IN_WEBKIT = [
   /reads the depth of a pixel/,
   /shows a GeoTIFF in the Map and 3D/,
   /keeps the 3D canvas/,
+  /drags a frame's handles with the mouse/,
+  /measures letters outside of branches/,
+  /inspect-topic-settings\.web/,
+  // Its private windows, which Playwright tests in, have no storage for files
+  /finishes a live recording the app was closed on/,
   // WebKit ignores scrollbar-gutter once ::-webkit-scrollbar is styled
   /sidebar-scrollbar\.web/,
   // It merges the fast mouse moves of these tests into one
