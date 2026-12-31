@@ -3,17 +3,24 @@
 
 import { getSettingsView, restoreScroll } from "./settingsView";
 
+const owner = {};
+
 describe("getSettingsView", () => {
+  it("starts anew for another workspace with the same panel ids", () => {
+    expect(getSettingsView(owner, "3D!demo")).toBe(getSettingsView(owner, "3D!demo"));
+    expect(getSettingsView({}, "3D!demo")).not.toBe(getSettingsView(owner, "3D!demo"));
+  });
+
   it("forgets the panels shown longest ago", () => {
-    const first = getSettingsView("first");
-    const second = getSettingsView("second");
+    const first = getSettingsView(owner, "first");
+    const second = getSettingsView(owner, "second");
     for (let i = 0; i < 98; i++) {
-      getSettingsView(`other ${i}`);
+      getSettingsView(owner, `other ${i}`);
     }
-    expect(getSettingsView("first")).toBe(first);
-    getSettingsView("one more");
-    expect(getSettingsView("first")).toBe(first);
-    expect(getSettingsView("second")).not.toBe(second);
+    expect(getSettingsView(owner, "first")).toBe(first);
+    getSettingsView(owner, "one more");
+    expect(getSettingsView(owner, "first")).toBe(first);
+    expect(getSettingsView(owner, "second")).not.toBe(second);
   });
 });
 
@@ -30,7 +37,7 @@ describe("restoreScroll", () => {
         scrollTop = Math.min(value, maxScroll);
       },
     });
-    const view = { ...getSettingsView("scroll"), scrollTop: 500 };
+    const view = { ...getSettingsView(owner, "scroll"), scrollTop: 500 };
     return { scroller, restoring: restoreScroll(view, scroller, document.createElement("div")) };
   }
 

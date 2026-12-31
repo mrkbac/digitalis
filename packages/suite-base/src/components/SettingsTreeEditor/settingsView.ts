@@ -26,9 +26,15 @@ export type SettingsView = {
 
 /** Drops the views used longest ago, as closed panels never say that they won't come back. */
 const MAX_VIEWS = 100;
-const views = new Map<string, SettingsView>();
+const viewsByOwner = new WeakMap<WeakKey, Map<string, SettingsView>>();
 
-export function getSettingsView(key: string): SettingsView {
+/**
+ * The view for `key`, usually a panel id. `owner` is the workspace's panel selection: a guide demo
+ * has its own, new each time it starts over, though its panel ids are always the same.
+ */
+export function getSettingsView(owner: WeakKey, key: string): SettingsView {
+  const views = viewsByOwner.get(owner) ?? new Map<string, SettingsView>();
+  viewsByOwner.set(owner, views);
   const view = views.get(key) ?? {
     filterText: "",
     nodes: new Map(),

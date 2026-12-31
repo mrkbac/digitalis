@@ -57,14 +57,17 @@ export default function SettingsTreeEditor({
   const { actionHandler, focusedPath } = settings;
   const { t } = useTranslation("settingsEditor");
 
-  const { selectedPanelIds } = useSelectedPanels();
+  const { selectedPanelIds, setSelectedPanelIds } = useSelectedPanels();
   const selectedPanelId = useMemo(
     () => (selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined),
     [selectedPanelIds],
   );
   // The log editor shows in the same sidebar as a selected panel; keep its view separate.
   const [view] = useState(() =>
-    getSettingsView(variant === "log" ? variant : (selectedPanelId ?? variant)),
+    getSettingsView(
+      setSelectedPanelIds,
+      variant === "log" ? variant : (selectedPanelId ?? variant),
+    ),
   );
   const [filterText, setFilterTextState] = useState(view.filterText);
   const setFilterText = useCallback(
