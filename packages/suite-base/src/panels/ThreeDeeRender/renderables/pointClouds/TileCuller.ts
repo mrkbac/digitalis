@@ -128,7 +128,6 @@ export class TileCuller {
   public readonly dispatch = new THREE.IndirectStorageBufferAttribute(new Uint32Array(3), 1);
   readonly #reset: THREE.ComputeNode;
   readonly #total: THREE.ComputeNode;
-  readonly #choose: THREE.ComputeNode;
   readonly #cull: THREE.ComputeNode;
   readonly #finish: THREE.ComputeNode;
   readonly #count: THREE.ComputeNode;
@@ -137,13 +136,8 @@ export class TileCuller {
   readonly #tileCount = uniform(0, "uint");
   readonly #samples = uniform(SAMPLES, "uint");
   readonly #modelView = uniform(new THREE.Matrix4());
-  readonly #budget = uniform(0);
-  /** For each of `TRIED`, and for all in view: how many points that would draw */
-  readonly #totals = instancedArray(TRIED.length + 1, "uint").toAtomic();
-  /** Points to draw per device pixel in this frame, the only element */
-  readonly #pointsPerPixel = instancedArray(1, "float");
 
-  public constructor(points: TiledPoints, view: TileView, grid: DensityGrid) {
+  public constructor(points: TiledPoints, view: TileView, grid: DensityGrid, budget: TileBudget) {
     const capacity = points.tiles.array.length / TILE_WORDS;
     this.#chosen = new THREE.StorageBufferAttribute(new Uint32Array(1 + capacity * 2), 1);
     this.#density = instancedArray(capacity, "float");
@@ -293,12 +287,9 @@ export class TileCuller {
         });
       });
 
-    const totals = this.#totals;
+    const { totals, pointsPerPixel: chosenDensity } = budget;
     this.#reset = Fn(() => {
       atomicStore(chosen.element(uint(0)), uint(0));
-      for (let index = 0; index <= TRIED.length; index++) {
-        atomicStore(totals.element(uint(index)), uint(0));
-      }
     })().computeKernel([1]);
 
     this.#total = forTilesInView((_t, { total }, wanted) => {
@@ -307,28 +298,6 @@ export class TileCuller {
       }
       atomicAdd(totals.element(uint(TRIED.length)), uint(total));
     });
-
-    const chosenDensity = this.#pointsPerPixel;
-    this.#choose = Fn(() => {
-      const totalOf = (index: number) => float(uint(atomicLoad(totals.element(uint(index)))));
-      const result = float(MIN_POINTS_PER_PIXEL).toVar();
-      for (const [index, low] of TRIED.slice(0, -1).entries()) {
-        const drawn = totalOf(index).toVar();
-        If(drawn.lessThanEqual(this.#budget), () => {
-          // Without steps, so that no points come and go at once while the view moves
-          const share = this.#budget.sub(drawn).div(max(totalOf(index + 1).sub(drawn), 1));
-          result.assign(
-            float(TRIED[index + 1]! / low)
-              .pow(min(share, 1))
-              .mul(low),
-          );
-        });
-      }
-      If(totalOf(TRIED.length).lessThanEqual(this.#budget), () => {
-        result.assign(ALL);
-      });
-      chosenDensity.element(uint(0)).assign(result);
-    })().computeKernel([1]);
 
     this.#cull = forTilesInView((t, { start, total }, wantedAt) => {
       const wanted = wantedAt(float(chosenDensity.element(uint(0)))).toVar();
@@ -359,38 +328,39 @@ export class TileCuller {
     return storage(this.#chosen, "uint").toReadOnly();
   }
 
-  /** Counts again how dense the places of all tiles are; needed when points came, went or moved */
-  public measure(
+  /**
+   * Counts the points of all tiles in `DensityGrid`, which was reset before the first of the sets
+   * that are drawn like one. Needed, like `measure` for all of them after it, when points came,
+   * went or moved.
+   */
+  public count(
     renderer: THREE.WebGPURenderer,
-    grid: DensityGrid,
     { tileCount, hasHidden }: { tileCount: number; hasHidden: boolean },
   ): void {
     this.#tileCount.value = tileCount;
     this.#samples.value = hasHidden ? HIDDEN_SAMPLES : SAMPLES;
-    grid.reset(renderer);
     void renderer.compute(this.#count, tileCount);
-    void renderer.compute(this.#measure, tileCount);
   }
 
-  /**
-   * Chooses the tiles to draw: all points in view if there are at most `budget`, else about that
-   * many, spread evenly over the picture, but no fewer than the pixels need.
-   */
-  public cull(
+  /** Reads how dense the places of the tiles are */
+  public measure(renderer: THREE.WebGPURenderer): void {
+    void renderer.compute(this.#measure, this.#tileCount.value);
+  }
+
+  /** Adds what is in view to `TileBudget`, which was reset before the first of the sets */
+  public total(
     renderer: THREE.WebGPURenderer,
-    {
-      modelView,
-      tileCount,
-      budget,
-    }: { modelView: THREE.Matrix4; tileCount: number; budget: number },
+    { modelView, tileCount }: { modelView: THREE.Matrix4; tileCount: number },
   ): void {
     this.#modelView.value.copy(modelView);
     this.#tileCount.value = tileCount;
-    this.#budget.value = Math.min(budget, 2 ** 32);
-    void renderer.compute(this.#reset, 1);
     void renderer.compute(this.#total, tileCount);
-    void renderer.compute(this.#choose, 1);
-    void renderer.compute(this.#cull, tileCount);
+  }
+
+  /** Chooses the tiles to draw, as `TileBudget.choose` decided */
+  public cull(renderer: THREE.WebGPURenderer): void {
+    void renderer.compute(this.#reset, 1);
+    void renderer.compute(this.#cull, this.#tileCount.value);
     void renderer.compute(this.#finish, 1);
   }
 
@@ -410,14 +380,11 @@ export class TileCuller {
       this.#measure,
       this.#reset,
       this.#total,
-      this.#choose,
       this.#cull,
       this.#finish,
     ]) {
       node.dispose();
     }
-    this.#totals.value.dispose();
-    this.#pointsPerPixel.value.dispose();
     this.#chosen.dispose();
     this.dispatch.dispose();
     this.#density.value.dispose();
@@ -438,5 +405,59 @@ export class DensityGrid {
   public dispose(): void {
     this.#clear.dispose();
     this.cells.value.dispose();
+  }
+}
+
+/**
+ * Decides how many points per pixel to draw: all points in view if there are at most `budget`,
+ * else about that many, spread evenly over the picture, but no fewer than the pixels need. All
+ * point sets can share it, one after the other.
+ */
+export class TileBudget {
+  readonly #budget = uniform(0);
+  /** For each of `TRIED`, and for all in view: how many points that would draw */
+  public readonly totals = instancedArray(TRIED.length + 1, "uint").toAtomic();
+  /** Points to draw per device pixel, the only element */
+  public readonly pointsPerPixel = instancedArray(1, "float");
+  readonly #reset = Fn(() => {
+    for (let index = 0; index <= TRIED.length; index++) {
+      atomicStore(this.totals.element(uint(index)), uint(0));
+    }
+  })().computeKernel([1]);
+  readonly #choose = Fn(() => {
+    const totalOf = (index: number) => float(uint(atomicLoad(this.totals.element(uint(index)))));
+    const result = float(MIN_POINTS_PER_PIXEL).toVar();
+    for (const [index, low] of TRIED.slice(0, -1).entries()) {
+      const drawn = totalOf(index).toVar();
+      If(drawn.lessThanEqual(this.#budget), () => {
+        // Without steps, so that no points come and go at once while the view moves
+        const share = this.#budget.sub(drawn).div(max(totalOf(index + 1).sub(drawn), 1));
+        result.assign(
+          float(TRIED[index + 1]! / low)
+            .pow(min(share, 1))
+            .mul(low),
+        );
+      });
+    }
+    If(totalOf(TRIED.length).lessThanEqual(this.#budget), () => {
+      result.assign(ALL);
+    });
+    this.pointsPerPixel.element(uint(0)).assign(result);
+  })().computeKernel([1]);
+
+  public reset(renderer: THREE.WebGPURenderer): void {
+    void renderer.compute(this.#reset, 1);
+  }
+
+  public choose(renderer: THREE.WebGPURenderer, budget: number): void {
+    this.#budget.value = Math.min(budget, 2 ** 32);
+    void renderer.compute(this.#choose, 1);
+  }
+
+  public dispose(): void {
+    this.#reset.dispose();
+    this.#choose.dispose();
+    this.totals.value.dispose();
+    this.pointsPerPixel.value.dispose();
   }
 }

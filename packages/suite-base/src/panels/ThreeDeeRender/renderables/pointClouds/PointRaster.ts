@@ -47,7 +47,7 @@ import * as THREE from "three/webgpu";
 import { pickOutput, pickPixel } from "../../Picker";
 import { isMasked } from "./PointMaskPass";
 import type { PointSource, RasterPoints } from "./RasterPoints";
-import { DensityGrid, MAX_WORKGROUPS, TileCuller, TileView } from "./TileCuller";
+import { DensityGrid, MAX_WORKGROUPS, TileBudget, TileCuller, TileView } from "./TileCuller";
 
 /** Point sets drawn at once; a set's index lives in the top bits of each pixel's point id */
 export const MAX_POINT_SETS = 64;
@@ -144,6 +144,7 @@ export class PointRaster {
   readonly #shadeRadius = uniform(1, "int");
   readonly #tileView = new TileView();
   #densityGrid: DensityGrid | undefined;
+  #tileBudget: TileBudget | undefined;
   #screen: ScreenBuffers;
   #screenVersion = 0;
   #drawnSets = 0;
@@ -188,6 +189,7 @@ export class PointRaster {
     this.#drawn.length = 0;
     this.#passes.length = 0;
     this.#densityGrid?.dispose();
+    this.#tileBudget?.dispose();
     this.#quad.removeFromParent();
     this.#quad.geometry.dispose();
     this.#quad.material.dispose();
@@ -331,8 +333,8 @@ export class PointRaster {
       set.square.value = points.square ? 1 : 0;
       set.modelView.value.multiplyMatrices(camera.matrixWorldInverse, points.matrixWorld);
       passes.push(set);
-      this.#chooseTiles(points, set);
     }
+    this.#chooseTiles();
     for (const pass of ["depth", "color"] as const) {
       for (const [index, set] of passes.entries()) {
         void renderer.compute(
@@ -349,29 +351,62 @@ export class PointRaster {
     return (await tiles?.culler.stats(this.#renderer)) ?? { tiles: 0, points: points.drawCount };
   }
 
-  #chooseTiles(points: RasterPoints, { tiles, modelView }: SetPasses): void {
-    if (!tiles) {
-      return;
+  #chooseTiles(): void {
+    // Sets that share poses are parts of one: how dense a place is counts over all of them
+    const groups = new Map<RasterPoints, { points: RasterPoints; set: SetPasses }[]>();
+    for (const [index, points] of this.#drawn.entries()) {
+      const set = this.#passes[index]!;
+      if (set.tiles) {
+        const owner = points.posesOwner();
+        const group = groups.get(owner);
+        if (group) {
+          group.push({ points, set });
+        } else {
+          groups.set(owner, [{ points, set }]);
+        }
+      }
     }
-    const { culler, measured } = tiles;
-    const tileCount = points.tileCount;
+    const renderer = this.#renderer;
     const now = performance.now();
-    if (
-      measured?.tiles !== points.tilesVersion() ||
-      (measured.poses !== points.posesVersion() && now - measured.at >= MEASURE_INTERVAL)
-    ) {
-      this.#densityGrid ??= new DensityGrid();
-      culler.measure(this.#renderer, this.#densityGrid, {
-        tileCount,
-        hasHidden: points.hasHidden || points.maskAttribute() != undefined,
+    for (const [owner, group] of groups) {
+      const grid = this.#densityGrid!;
+      const budget = this.#tileBudget!;
+      const isOutdated = group.some(({ points, set: { tiles } }) => {
+        const measured = tiles!.measured;
+        return (
+          measured?.tiles !== points.tilesVersion() ||
+          (measured.poses !== points.posesVersion() && now - measured.at >= MEASURE_INTERVAL)
+        );
       });
-      tiles.measured = { tiles: points.tilesVersion(), poses: points.posesVersion(), at: now };
+      if (isOutdated) {
+        grid.reset(renderer);
+        for (const { points, set } of group) {
+          set.tiles!.culler.count(renderer, {
+            tileCount: points.tileCount,
+            hasHidden: points.hasHidden || points.maskAttribute() != undefined,
+          });
+        }
+        for (const { points, set } of group) {
+          set.tiles!.culler.measure(renderer);
+          set.tiles!.measured = {
+            tiles: points.tilesVersion(),
+            poses: points.posesVersion(),
+            at: now,
+          };
+        }
+      }
+      budget.reset(renderer);
+      for (const { points, set } of group) {
+        set.tiles!.culler.total(renderer, {
+          modelView: set.modelView.value,
+          tileCount: points.tileCount,
+        });
+      }
+      budget.choose(renderer, owner.drawBudget ?? defaultDrawBudget(renderer));
+      for (const { set } of group) {
+        set.tiles!.culler.cull(renderer);
+      }
     }
-    culler.cull(this.#renderer, {
-      modelView: modelView.value,
-      tileCount,
-      budget: points.drawBudget ?? defaultDrawBudget(this.#renderer),
-    });
   }
 
   /** Grows the screen buffers, freeing the old ones and every set's passes that bind them */
@@ -494,6 +529,7 @@ export class PointRaster {
               },
               this.#tileView,
               (this.#densityGrid ??= new DensityGrid()),
+              (this.#tileBudget ??= new TileBudget()),
             ),
           }
         : undefined;

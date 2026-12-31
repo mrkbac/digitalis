@@ -121,7 +121,8 @@ export async function runPointTilesCheck(params: URLSearchParams): Promise<Point
       ...pointStyle({ ...DEFAULT_POINT_SETTINGS, visible: true }),
       pointSize: Number(params.get("size") ?? 1.5),
     },
-    { maxEntries: 1000, maxPoints: total },
+    { maxEntries: 1000, maxPoints: total * 1.2 },
+    { pagePoints: Number(params.get("page") ?? 10_000_000) },
   );
   const tree = new TransformTree();
   tree.addTransform("map", "", 0n, Transform.Identity());
@@ -161,7 +162,7 @@ export async function runPointTilesCheck(params: URLSearchParams): Promise<Point
   const camera = new PerspectiveCamera(45, width / height, 0.1, 5000);
   camera.up.set(0, 0, 1);
   const points = ring.points();
-  const table = points.tileAttribute()!.array as Uint32Array;
+  const tables = ring.pages().map((page) => page.tileAttribute()!.array as Uint32Array);
 
   const draw = async (budget: number) => {
     points.drawBudget = budget;
@@ -188,8 +189,12 @@ export async function runPointTilesCheck(params: URLSearchParams): Promise<Point
     camera.lookAt(...at);
     camera.updateMatrixWorld();
     let all: Uint8Array | undefined;
-    for (const drawn of ["without tiles", "all in view", ...budgets] as const) {
-      points.setTiles(drawn === "without tiles" ? new Uint32Array(0) : table);
+    // Drawing every point of a long history takes minutes without a GPU
+    const references = params.has("alone") ? [] : (["without tiles", "all in view"] as const);
+    for (const drawn of [...references, ...budgets]) {
+      for (const [index, page] of ring.pages().entries()) {
+        page.setTiles(drawn === "without tiles" ? new Uint32Array(0) : tables[index]!);
+      }
       const budget = typeof drawn === "number" ? drawn : Infinity;
       raster.prepare(camera);
       points.setSource(undefined); // new shaders
@@ -209,7 +214,12 @@ export async function runPointTilesCheck(params: URLSearchParams): Promise<Point
         const isEmpty = (p: Uint8Array) => Math.max(p[i]!, p[i + 1]!, p[i + 2]!) === 0;
         holes += isEmpty(pixels) && !isEmpty(all) ? 1 : 0;
       }
-      const chosen = await raster.chosenTiles(points);
+      const chosen = { tiles: 0, points: 0 };
+      for (const page of ring.pages()) {
+        const { tiles, points: drawnPoints } = await raster.chosenTiles(page);
+        chosen.tiles += tiles;
+        chosen.points += drawnPoints;
+      }
       const stepCount = Number(params.get("steps") ?? 0);
       let changed = 0;
       let last = pixels;

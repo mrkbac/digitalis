@@ -13,39 +13,31 @@ import { makePose, Pose } from "../../transforms";
 import type { HistoryLimits } from "../pointExtensionUtils";
 import { applyStyle, DecayScan } from "./DecayScan";
 import { storedFields, storedKey, writeStoredFields } from "./PointMaskPass";
+import { firstIndex, PointPage, type StoredScan } from "./PointPage";
 import { MAX_SET_POINTS } from "./PointRaster";
 import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
 import { KeptSources, ScanSource } from "./ScanSource";
-import { TILE_WORDS } from "./TileCuller";
 import { TimeSpans } from "./TimeSpans";
 import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
 import type { FilterShader, ShaderFields } from "./filterShader";
 import { isPointVisible, scanFilterMask, shaderFieldsOf, type PointFilter } from "./pointFilter";
-import { copyPositions, createTileOrder, createTileSpheres, TILE_POINTS } from "./scanTiles";
+import { copyPositions, createTileOrder, createTileSpheres } from "./scanTiles";
 
-/** One accumulated scan: a contiguous range of the ring's buffers */
-type RingScan = {
+/** One accumulated scan */
+type RingScan = StoredScan & {
   recordId?: string;
   receiveTime: bigint;
   messageTime: bigint;
   frameId: string;
   /** The message's own pose in its frame */
   pose: Pose;
-  slot: number;
-  start: number;
-  count: number;
   /** The message's number of each stored point, see `createTileOrder` */
   order: Uint32Array | undefined;
-  /** Its tiles in the ring's table of tiles */
-  tiles: Uint32Array;
   /** Layer colors before camera paint, held only for scans that are painted. */
   unpaintedColors?: Uint8Array;
   paintedPoints?: Uint8Array;
-  /** The points to draw, all if undefined, and the `PointFilter.key` that chose them */
-  mask?: PointMask;
+  /** The `PointFilter.key` that chose the points to draw */
   filterKey?: string;
-  /** Tested on the GPU, by `#gpu`. Then `mask` is unset and the slots show all points. */
-  isOnGpu?: boolean;
   /** The points a filter on the GPU shows, once the CPU had to know */
   gpuMask?: { filter: PointFilter; mask: PointMask | undefined };
   /** The fields a filter read last, so that a changed limit doesn't need the message again */
@@ -90,21 +82,6 @@ const DENSER_MARGIN = 0.9;
 /** Rows are rebased once the newest scan is this far (m) from their origin, to keep float32 precise */
 const REBASE_DISTANCE = 1_000;
 const IDENTITY_POSE = makePose();
-
-/** Index of the first of `sorted` for which `isAfter` holds, as it does for all that follow */
-function firstIndex(sorted: readonly RingScan[], isAfter: (scan: RingScan) => boolean): number {
-  let from = 0;
-  let to = sorted.length;
-  while (from < to) {
-    const middle = (from + to) >> 1;
-    if (isAfter(sorted[middle]!)) {
-      to = middle;
-    } else {
-      from = middle + 1;
-    }
-  }
-  return from;
-}
 
 /** `values` of each point, `width` numbers for each, in the order that the points are stored in */
 function inOrder<T extends Float32Array | Uint8Array>(
@@ -185,8 +162,11 @@ const tempPoint = new THREE.Vector3();
 const GROWTH = 1.5;
 /** Shrink once live points use less than 1/SHRINK_BELOW of the buffers (hysteresis vs. GROWTH) */
 const SHRINK_BELOW = 4;
-/** Room in the table of tiles, at the least */
-const MIN_TILES = 1024;
+/**
+ * Points of a page, so that the default limit takes one, and its positions (12 bytes each) fit in
+ * the 128 MB that every GPU can bind
+ */
+const PAGE_POINTS = 10_000_000;
 /** Buffers below this many points are never shrunk; not worth a reallocation */
 const MIN_SHRINK_CAPACITY = 1_000_000;
 
@@ -243,13 +223,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #maxPoints: number;
   /** Slot index of the all-zero pose */
   readonly #hiddenSlot: number;
-  #capacity = 0;
-  #positions = new Float32Array(0);
-  #colors = new Uint8Array(0);
-  #slots = new Uint16Array(0);
   #scans: RingScan[] = [];
-  /** The same scans in the order of their points in the buffers, which don't overlap */
-  #scansByStart: RingScan[] = [];
   readonly #records = new Map<string, RingScan>();
   #expiredUntil: bigint | undefined;
   /** The settings its scans were decoded with, "mixed" once they differ */
@@ -257,20 +231,21 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #filter: PointFilter | undefined;
   /**
    * The filter of the scans that are filtered on the GPU. It can be an older one than `#filter`:
-   * scans keep it until it is their turn. `fields` has its stored fields for each point.
+   * scans keep it until it is their turn.
    */
-  #gpu: { filter: PointFilter; shader: FilterShader; fields: Uint32Array | undefined } | undefined;
-  /** The fields for the next filter on the GPU, written over several frames */
-  #next: { key: string; fields: Uint32Array; scans: Set<RingScan> } | undefined;
+  #gpu: { filter: PointFilter; shader: FilterShader } | undefined;
+  /** Scans whose fields for the next filter on the GPU are written, over several frames */
+  #next: { key: string; scans: Set<RingScan> } | undefined;
   /** Whether the last frame's budget ran out before every scan had the filter */
   #filterPending = false;
   /** Where the next frame goes on, counted from the newest scan */
   #filterFrom = 0;
   #freeSlots: number[];
-  /** The table of tiles that the points are drawn by, see RasterPoints.setTiles */
-  #tiles = new Uint32Array(0);
-  #freeTiles: number[] = [];
+  /** The first page's point set, which has the poses of all scans */
   readonly #points: RasterPoints;
+  /** Where the points are; the first one always stays */
+  #pages: PointPage[];
+  readonly #pagePoints: number;
   /** Receive time of the newest scan evicted to stay in budget, not because it expired */
   #budgetEvictedUntil: bigint | undefined;
   /** Points across live scans (the buffers can be larger, e.g. after one oversized scan) */
@@ -301,9 +276,6 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   readonly #readSource: ReadScanSource | undefined;
   /** Names of the values the points of the last scan had */
   #fieldNames: readonly string[] = [];
-  /** When the scans last moved within the buffers (performance.now()) */
-  #packedAt = -Infinity;
-
   public constructor(
     topic: string,
     style: RingStyle,
@@ -311,10 +283,13 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     {
       kept = new KeptSources(),
       readSource,
+      pagePoints = Math.min(PAGE_POINTS, MAX_SET_POINTS),
     }: {
       /** Shared by the rings of a layer, so that it bounds their memory together */
       kept?: KeptSources;
       readSource?: ReadScanSource;
+      /** Points of a page, for tests */
+      pagePoints?: number;
     } = {},
   ) {
     super(`${topic}:decay`, undefined, {
@@ -341,13 +316,20 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     });
     this.#points.userData.computeBounds = this.#computeBounds;
     this.add(this.#points);
+    this.#pages = [new PointPage(this.#points, this.#hiddenSlot)];
+    this.#pagePoints = pagePoints;
     this.setStyle(style);
     this.visible = false;
   }
 
-  /** The drawn point set */
+  /** The first drawn point set, the only one up to PAGE_POINTS */
   public points(): RasterPoints {
     return this.#points;
+  }
+
+  /** All drawn point sets */
+  public pages(): RasterPoints[] {
+    return this.#pages.map(({ points }) => points);
   }
 
   public override dispose(): void {
@@ -357,11 +339,13 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       scan.object?.dispose();
     }
     this.#scans = [];
-    this.#scansByStart = [];
     this.#records.clear();
     this.#livePoints = 0;
-    this.#resize(0);
-    this.#points.dispose();
+    for (const page of this.#pages.toReversed()) {
+      page.dispose();
+    }
+    this.#gpu = undefined;
+    this.#next = undefined;
     super.dispose();
   }
 
@@ -406,8 +390,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     // Thinned for a time with more points: read again if this span has room for twice as many
     const growth = (2 * Number(to - from)) / covered;
     return (
-      this.#livePoints * growth + reservePoints >
-        Math.min(this.#maxPoints, MAX_SET_POINTS) * DENSER_MARGIN ||
+      this.#livePoints * growth + reservePoints > this.#maxPoints * DENSER_MARGIN ||
       this.#scans.length * growth > this.#limits.maxEntries * DENSER_MARGIN
     );
   }
@@ -451,9 +434,12 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         return { renderable: node as unknown as Renderable, instanceIndex: index }; // its highlight
       }
     }
+    const page = this.#pages.find(
+      ({ points }) => points === object || points === object.parent, // cubes are its children
+    );
     const scan =
-      index != undefined && this.#packedAt <= drawnAt
-        ? this.#scans.find(({ start, count }) => index >= start && index < start + count)
+      index != undefined && page && page.packedAt <= drawnAt
+        ? (page.scanAt(index) as RingScan | undefined)
         : undefined;
     if (index == undefined || !scan || scan.pushedAt > drawnAt) {
       return "stale";
@@ -490,8 +476,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         arrays: () =>
           this.#scans.includes(scan)
             ? {
-                positions: this.#positions.subarray(scan.start * 3, (scan.start + scan.count) * 3),
-                colors: this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4),
+                positions: scan.page.positionsOf(scan),
+                colors: scan.page.colorsOf(scan),
                 mask: this.#maskOf(scan),
                 order: scan.order,
               }
@@ -522,49 +508,6 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
   }
 
-  /** Its tiles say where the scan's points are and which pose they have */
-  #writeTiles({ start, count, slot, tiles }: RingScan): void {
-    for (const [index, tile] of tiles.entries()) {
-      const first = index * TILE_POINTS;
-      this.#tiles.set(
-        [start + first, Math.min(TILE_POINTS, count - first), slot],
-        tile * TILE_WORDS + 4,
-      );
-    }
-  }
-
-  /** Takes room in the table for the tiles around `spheres` */
-  #addTiles(spheres: Float32Array): Uint32Array {
-    const tiles = new Uint32Array(spheres.length / 4);
-    const used = this.#points.tileCount;
-    const added = Math.max(0, tiles.length - this.#freeTiles.length);
-    if ((used + added) * TILE_WORDS > this.#tiles.length) {
-      // A larger table takes new shaders, so it grows rarely; it is small next to the points
-      const table = new Uint32Array(Math.max(MIN_TILES, (used + added) * 2) * TILE_WORDS);
-      table.set(this.#tiles);
-      this.#tiles = table;
-      this.#points.setTiles(table);
-    }
-    const floats = new Float32Array(this.#tiles.buffer);
-    for (let i = 0; i < tiles.length; i++) {
-      const tile = this.#freeTiles.pop() ?? this.#points.tileCount++;
-      floats.set(spheres.subarray(i * 4, (i + 1) * 4), tile * TILE_WORDS);
-      tiles[i] = tile;
-    }
-    return tiles;
-  }
-
-  /** Queues the upload of a scan's tiles, neighbors in the table at once */
-  #markTiles({ tiles }: RingScan): void {
-    const sorted = tiles.toSorted();
-    for (let from = 0, i = 1; i <= sorted.length; i++) {
-      if (sorted[i] !== sorted[i - 1]! + 1) {
-        this.#points.markTiles(sorted[from]!, i - from);
-        from = i;
-      }
-    }
-  }
-
   /** Number of accumulated scans */
   public scanCount(): number {
     return this.#scans.length;
@@ -592,15 +535,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       if (
         scan.messageTime === messageTime &&
         scan.count * 3 === positions.length &&
-        sameBytes(
-          this.#positions.subarray(scan.start * 3, (scan.start + scan.count) * 3),
-          inOrder(positions, scan.order, 3),
-        ) &&
-        sameBytes(
-          scan.unpaintedColors ??
-            this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4),
-          inOrder(colors, scan.order, 4),
-        )
+        sameBytes(scan.page.positionsOf(scan), inOrder(positions, scan.order, 3)) &&
+        sameBytes(scan.unpaintedColors ?? scan.page.colorsOf(scan), inOrder(colors, scan.order, 4))
       ) {
         return true;
       }
@@ -644,14 +580,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     style: RingStyle,
     { preserveColors = false }: { preserveColors?: boolean } = {},
   ): void {
-    const points = this.#points;
     this.#style = style;
-    if (preserveColors && points.encoding !== style.encoding) {
+    if (preserveColors && this.#points.encoding !== style.encoding) {
       for (const scan of this.#scans) {
-        convertPointColorEncoding(
-          this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4),
-          style.encoding,
-        );
+        convertPointColorEncoding(scan.page.colorsOf(scan), style.encoding);
         if (scan.unpaintedColors) {
           scan.unpaintedColors = scan.unpaintedColors.slice();
           convertPointColorEncoding(scan.unpaintedColors, style.encoding);
@@ -659,14 +591,18 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       }
       this.#markAllColors();
     }
-    applyStyle(points, style);
+    for (const { points } of this.#pages) {
+      applyStyle(points, style);
+    }
     for (const { object } of this.#scans) {
       object?.updateStyle();
     }
   }
 
   #markAllColors(): void {
-    this.#points.markAllColors();
+    for (const { points } of this.#pages) {
+      points.markAllColors();
+    }
     for (const { object } of this.#scans) {
       object?.updatePoints();
     }
@@ -695,14 +631,21 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
           scan.object?.updatePoints();
         }
       }
-      this.#gpu = undefined;
       this.#next = undefined;
-      this.#points.setMask(undefined);
+      this.#stopGpu();
     } else if (
       this.#canStartGpu(filter) &&
       this.#scans.every((scan) => this.#hasFilterFields(scan))
     ) {
       this.#startGpu(filter);
+    }
+  }
+
+  #stopGpu(): void {
+    this.#gpu = undefined;
+    for (const page of this.#pages) {
+      page.fields = undefined;
+      page.points.setMask(undefined);
     }
   }
 
@@ -721,17 +664,19 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     const key = storedKey(shader);
     const perPoint = storedFields(shader).length;
     if (this.#next?.key !== key) {
-      const fields = new Uint32Array(this.#capacity * perPoint);
-      this.#next = { key, fields, scans: new Set() };
+      for (const page of this.#pages) {
+        page.nextFields = new Uint32Array(page.capacity * perPoint);
+      }
+      this.#next = { key, scans: new Set() };
     }
-    const { fields, scans } = this.#next;
+    const { scans } = this.#next;
     for (const scan of this.#scans) {
       if (!scans.has(scan) && scan.filterFields && this.#fitsShader(scan, shader)) {
         if (performance.now() >= until) {
           return false;
         }
-        const { start, count, filterFields } = scan;
-        const words = fields.subarray(start * perPoint, (start + count) * perPoint);
+        const { page, start, count, filterFields } = scan;
+        const words = page.nextFields!.subarray(start * perPoint, (start + count) * perPoint);
         writeStoredFields(shader, filterFields.layout, words);
         scans.add(scan);
       }
@@ -752,36 +697,41 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         // Keeps what it shows, which the GPU no longer knows
         scan.mask = this.#maskOf(scan);
         scan.isOnGpu = false;
-        this.#writeSlots(scan);
-        this.#points.markSlots(scan.start, scan.count);
+        scan.page.writeSlots(scan);
+        scan.page.points.markSlots(scan.start, scan.count);
       }
     }
-    const size = this.#capacity * storedFields(shader).length;
+    const perPoint = storedFields(shader).length;
     const next = this.#next?.key === storedKey(shader) ? this.#next : undefined;
-    const fields = isSame
-      ? old.fields
-      : size > 0
-        ? (next?.fields ?? new Uint32Array(size))
-        : undefined;
     this.#next = undefined;
-    this.#gpu = { filter, shader, fields };
-    this.#points.setFilter(shader, { fields, cpuMask: () => undefined });
+    this.#gpu = { filter, shader };
+    for (const page of this.#pages) {
+      const size = page.capacity * perPoint;
+      if (!isSame) {
+        page.fields = size > 0 ? ((next && page.nextFields) ?? new Uint32Array(size)) : undefined;
+      }
+      page.nextFields = undefined;
+      page.points.setFilter(shader, { fields: page.fields, cpuMask: () => undefined });
+    }
     for (const scan of this.#scans) {
       if (this.#fitsShader(scan, shader)) {
         const isStored = isSame ? scan.isOnGpu === true : next?.scans.has(scan) === true;
         this.#moveToGpu(scan, { isStored });
         if (isSame && !isStored) {
-          this.#points.markFields(scan.start, scan.count); // a new array is uploaded in full
+          scan.page.points.markFields(scan.start, scan.count); // a new array is uploaded in full
         }
       }
     }
-    this.#queueAll();
+    for (const page of this.#pages) {
+      page.queueAll();
+    }
   }
 
   /** Lets the GPU test a scan whose fields are known, once it is queued */
   #moveToGpu(scan: RingScan, { isStored }: { isStored: boolean }): void {
-    const { filter, shader, fields } = this.#gpu!;
-    const { start, count, filterFields } = scan;
+    const { filter, shader } = this.#gpu!;
+    const { page, start, count, filterFields } = scan;
+    const { fields } = page;
     const perPoint = storedFields(shader).length;
     if (!isStored && fields && filterFields) {
       const words = fields.subarray(start * perPoint, (start + count) * perPoint);
@@ -792,33 +742,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     scan.gpuMask = undefined;
     if (scan.mask) {
       scan.mask = undefined;
-      this.#writeSlots(scan);
-      this.#points.markSlots(start, count);
+      page.writeSlots(scan);
+      page.points.markSlots(start, count);
     }
     scan.object?.updatePoints();
-  }
-
-  /** Tests all scans on the GPU again. Those filtered on the CPU show what their slots say. */
-  #queueAll(): void {
-    this.#points.clearFilterQueue();
-    let first: RingScan | undefined;
-    let end = 0;
-    const flush = () => {
-      if (first) {
-        this.#points.queueFilter(first.start, end - first.start, {
-          showsAll: first.isOnGpu !== true,
-        });
-      }
-    };
-    // Scans next to each other are tested at once, with the hidden points between them
-    for (const scan of this.#scansByStart) {
-      if (first?.isOnGpu !== scan.isOnGpu || !first) {
-        flush();
-        first = scan;
-      }
-      end = scan.start + scan.count;
-    }
-    flush();
   }
 
   /** The points of a scan that are drawn, all if undefined */
@@ -828,9 +755,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       return scan.mask;
     }
     if (scan.gpuMask?.filter !== gpu.filter) {
-      const { start, count, filterFields } = scan;
-      const positions = this.#positions.subarray(start * 3, (start + count) * 3);
-      const mask = scanFilterMask(gpu.filter, positions, filterFields?.layout);
+      const positions = scan.page.positionsOf(scan);
+      const mask = scanFilterMask(gpu.filter, positions, scan.filterFields?.layout);
       scan.gpuMask = { filter: gpu.filter, mask };
     }
     return scan.gpuMask.mask;
@@ -858,8 +784,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       }
       if (this.#gpu?.filter === this.#filter && this.#fitsShader(scan, this.#gpu?.shader)) {
         this.#moveToGpu(scan, { isStored: false });
-        this.#points.markFields(scan.start, scan.count);
-        this.#points.queueFilter(scan.start, scan.count);
+        scan.page.points.markFields(scan.start, scan.count);
+        scan.page.points.queueFilter(scan.start, scan.count);
       } else {
         this.#applyFilter(scan);
       }
@@ -873,8 +799,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         this.#filterPending = true;
       }
     } else if (this.#gpu && !shader && !scans.some(({ isOnGpu }) => isOnGpu === true)) {
-      this.#gpu = undefined;
-      this.#points.setMask(undefined);
+      this.#stopGpu();
     }
   }
 
@@ -942,45 +867,21 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   /** Filters a scan that has the fields the filter reads; `known` is its mask, if known */
   #applyFilter(scan: RingScan, known?: PointMask): void {
     const filter = this.#filter;
-    const { start, count } = scan;
+    const { page, start, count } = scan;
     const hadMask = scan.mask != undefined;
     if (scan.isOnGpu === true) {
       scan.isOnGpu = false;
       scan.gpuMask = undefined;
-      this.#points.queueFilter(start, count, { showsAll: true });
+      page.points.queueFilter(start, count, { showsAll: true });
     }
     scan.filterKey = filter?.key;
     scan.mask =
       known ??
-      (filter &&
-        scanFilterMask(
-          filter,
-          this.#positions.subarray(start * 3, (start + count) * 3),
-          scan.filterFields?.layout,
-        ));
+      (filter && scanFilterMask(filter, page.positionsOf(scan), scan.filterFields?.layout));
     if (hadMask || scan.mask) {
-      this.#writeSlots(scan);
-      this.#points.markSlots(start, count);
+      page.writeSlots(scan);
+      page.points.markSlots(start, count);
       scan.object?.updateMask(scan.mask);
-    }
-  }
-
-  /** Points in the scan's slot are drawn with its pose, others are hidden */
-  #writeSlots({ start, count, slot, mask }: RingScan): void {
-    const slots = this.#slots;
-    if (!mask) {
-      slots.fill(slot, start, start + count);
-      return;
-    }
-    const hidden = this.#hiddenSlot;
-    const change = hidden ^ slot;
-    for (let first = 0; first < count; first += 32) {
-      const word = mask[first >>> 5]!;
-      const end = Math.min(32, count - first);
-      // No branch per point, which would be slow where shown and hidden points mix
-      for (let bit = 0, at = start + first; bit < end; bit++, at++) {
-        slots[at] = hidden ^ (change & -((word >>> bit) & 1));
-      }
     }
   }
 
@@ -1028,24 +929,25 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (thinned) {
       this.#thin();
     }
-    const start = this.#allocate(count, { mayThin: !thinned });
+    const { page, start } = this.#allocate(count, { mayThin: !thinned });
     const slot = this.#freeSlots.pop()!;
     this.#slotsUsed = Math.max(this.#slotsUsed, slot + 1);
     // A reused slot still has its last scan's row: hidden until this scan is placed
     this.#points.poses()!.fill(0, slot * POSE_FLOATS, (slot + 1) * POSE_FLOATS);
     this.#points.markPoses(slot, 1);
-    const stored = this.#positions.subarray(start * 3, (start + count) * 3);
+    const stored = page.positions.subarray(start * 3, (start + count) * 3);
     const order = createTileOrder(positions);
     copyPositions(positions, order, stored);
     // Scans read back after a seek can be older than the newest: keep the list in age order
     const at = firstIndex(this.#scans, (other) => other.receiveTime > info.receiveTime);
     const scan: RingScan = {
       ...info,
+      page,
       slot,
       start,
       count,
       order,
-      tiles: this.#addTiles(createTileSpheres(stored)),
+      tiles: new Uint32Array(0),
       unpaintedColors: unpaintedColors && inOrder(unpaintedColors, order, 4),
       paintedPoints: paintedPoints && inOrder(paintedPoints, order, 1),
       posedAt: undefined,
@@ -1054,7 +956,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       pushedAt: performance.now(),
     };
     this.#scans.splice(at, 0, scan);
-    this.#scansByStart.splice(this.#indexFrom(start), 0, scan);
+    page.add(scan, createTileSpheres(stored));
     if (source) {
       this.#fieldNames = Object.keys(source.pointDetails(0) ?? {});
       this.#kept.keep(scan, source);
@@ -1064,22 +966,19 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     this.#livePoints += count;
 
-    copyColors(colors, order, this.#colors.subarray(start * 4, (start + count) * 4));
-    this.#writeSlots(scan);
-    this.#writeTiles(scan);
-    this.#markTiles(scan);
+    copyColors(colors, order, page.colorsOf(scan));
     if (this.#readFilterFields(scan, source)) {
       if (this.#gpu?.filter === this.#filter && this.#fitsShader(scan, this.#gpu?.shader)) {
         this.#moveToGpu(scan, { isStored: false });
-        this.#points.markFields(start, count);
+        page.points.markFields(start, count);
       } else {
         const known = filtered?.key === this.#filter?.key ? filtered?.mask : undefined;
         this.#applyFilter(scan, known && order ? maskInOrder(known, order) : known);
       }
     }
     // What the GPU found for the points that were here before means nothing
-    this.#points.queueFilter(start, count, { showsAll: scan.isOnGpu !== true });
-    this.#points.markRange(start, count);
+    page.points.queueFilter(start, count, { showsAll: scan.isOnGpu !== true });
+    page.points.markRange(start, count);
   }
 
   /** Restore the layer colors, then optionally paint the currently visible part of each scan. */
@@ -1098,8 +997,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       if (!paint && !scan.unpaintedColors) {
         continue;
       }
-      const { start, count } = scan;
-      const colors = this.#colors.subarray(start * 4, (start + count) * 4);
+      const { count } = scan;
+      const colors = scan.page.colorsOf(scan);
       if (scan.unpaintedColors) {
         colors.set(scan.unpaintedColors);
       }
@@ -1107,13 +1006,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         scan.unpaintedColors ??= colors.slice();
         const paintedPoints = (scan.paintedPoints ??= new Uint8Array(count));
         paintedPoints.fill(0);
-        paint(
-          scan,
-          this.#positions.subarray(start * 3, (start + count) * 3),
-          colors,
-          count,
-          paintedPoints,
-        );
+        paint(scan, scan.page.positionsOf(scan), colors, count, paintedPoints);
         if (hideUnpainted) {
           applyCameraFallback(colors, scan.unpaintedColors, paintedPoints, { hide: true });
         }
@@ -1134,7 +1027,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       if (!hide && !scan.unpaintedColors) {
         continue;
       }
-      const colors = this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4);
+      const colors = scan.page.colorsOf(scan);
       scan.unpaintedColors ??= colors.slice();
       applyCameraFallback(colors, scan.unpaintedColors, scan.paintedPoints, { hide });
       if (!hide && !scan.paintedPoints) {
@@ -1176,7 +1069,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     } else if (
       this.#stride > 1 &&
       oldest.stride <= this.#stride &&
-      roomFor(this.#livePoints * 2 + reservePoints, Math.min(maxPoints, MAX_SET_POINTS) * 2) &&
+      roomFor(this.#livePoints * 2 + reservePoints, maxPoints * 2) &&
       roomFor(this.#scans.length * 2, this.#limits.maxEntries * 2)
     ) {
       this.#stride /= 2;
@@ -1195,8 +1088,16 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (this.#scans.length > 0 && this.#scans[0]!.receiveTime < expireTime) {
       this.#keepOnly((scan) => scan.receiveTime >= expireTime);
     }
-    if (this.#capacity > MIN_SHRINK_CAPACITY && this.#livePoints * SHRINK_BELOW < this.#capacity) {
-      this.#resize(Math.ceil(this.#livePoints * GROWTH));
+    if (
+      this.capacity() > MIN_SHRINK_CAPACITY &&
+      this.#livePoints * SHRINK_BELOW < this.capacity()
+    ) {
+      this.#dropEmptyPages();
+      for (const page of this.#pages) {
+        if (page.livePoints * SHRINK_BELOW < page.capacity) {
+          this.#resize(page, Math.ceil(page.livePoints * GROWTH));
+        }
+      }
     }
   }
 
@@ -1345,13 +1246,15 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       }
     }
 
-    const endmost = this.#scansByStart.at(-1);
-    // One dispatch covers every live scan; points in free gaps are hidden by their slot
-    this.#points.drawCount = endmost ? endmost.start + endmost.count : 0;
-    this.#points.updateShapes();
-    this.#points.hasHidden = scans.some(
+    const hasHidden = scans.some(
       ({ mask, unpaintedColors }) => mask != undefined || unpaintedColors != undefined,
     );
+    for (const page of this.#pages) {
+      // Covers every live scan; points in free gaps are hidden by their slot
+      page.points.drawCount = page.end();
+      page.points.updateShapes();
+      page.points.hasHidden = hasHidden;
+    }
 
     const renderFromFixed = transformTree.apply(
       tempPose,
@@ -1406,12 +1309,12 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
   /** Points [0, drawCount) the GPU walks each frame, for tests */
   public drawCount(): number {
-    return this.#points.drawCount;
+    return this.#pages.reduce((sum, { points }) => sum + points.drawCount, 0);
   }
 
-  /** Buffer capacity in points, for tests */
+  /** Buffer capacity in points */
   public capacity(): number {
-    return this.#capacity;
+    return this.#pages.reduce((sum, page) => sum + page.capacity, 0);
   }
 
   /**
@@ -1419,7 +1322,6 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
    * the GPU draws them (the raw buffers hold scan-local and expired points).
    */
   #computeBounds = (box: THREE.Box3): void => {
-    const positions = this.#positions;
     const d = this.#points.poses()!;
     for (const scan of this.#scans) {
       const o = scan.slot * POSE_FLOATS;
@@ -1428,8 +1330,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       }
       readPoseRows(tempMatrix, d.subarray(o, o + POSE_FLOATS));
       const mask = this.#maskOf(scan);
-      for (let i = scan.start * 3; i < (scan.start + scan.count) * 3; i += 3) {
-        if (!isPointVisible(mask, i / 3 - scan.start)) {
+      const positions = scan.page.positionsOf(scan);
+      for (let i = 0; i < positions.length; i += 3) {
+        if (!isPointVisible(mask, i / 3)) {
           continue;
         }
         tempPoint.fromArray(positions, i).applyMatrix4(tempMatrix);
@@ -1441,44 +1344,27 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   };
 
   /**
-   * Start of a free range of `count` points: after the newest scan, else at the start (space freed
-   * by expired scans), else after all scans, else any other free gap, else in grown buffers, else
-   * (at the budget) after packing the live scans, thinning or dropping first only as far as needed
-   * (see below).
+   * A free range of `count` points: in a page that has one, the newest scan's first, else in grown
+   * buffers, else (at the budget) after packing the live scans of a page, thinning or dropping
+   * first only as far as needed (see below).
    */
-  #allocate(count: number, { mayThin }: { mayThin: boolean }): number {
-    const fits = (start: number) =>
-      start + count <= this.#capacity && !this.#overlapsScan(start, count);
-    const newest = this.#scans[this.#scans.length - 1];
-    const next = newest ? newest.start + newest.count : 0;
-    if (fits(next)) {
-      return next;
-    }
-    if (fits(0)) {
-      return 0;
-    }
-    const endmost = this.#scansByStart.at(-1);
-    const end = endmost ? endmost.start + endmost.count : 0;
-    if (fits(end)) {
-      return end;
-    }
-    const gap = this.#findGap(count);
-    if (gap != undefined) {
-      return gap;
+  #allocate(count: number, { mayThin }: { mayThin: boolean }): { page: PointPage; start: number } {
+    const newest = this.#scans.at(-1);
+    const pages = newest
+      ? [newest.page, ...this.#pages.filter((page) => page !== newest.page)]
+      : this.#pages;
+    for (const page of pages) {
+      const next = page === newest?.page ? newest.start + newest.count : 0;
+      const start = page.findRoom(count, next);
+      if (start != undefined) {
+        return { page, start };
+      }
     }
     // A single scan bigger than the budget still fits; the budget only limits accumulation
-    const maxCapacity = Math.min(MAX_SET_POINTS, Math.max(this.#maxPoints, count));
-    if (this.#capacity < maxCapacity) {
-      // Resizing packs live scans from 0, so the new scan goes right after them
-      this.#resize(
-        Math.min(
-          maxCapacity,
-          Math.max(Math.ceil(this.#capacity * GROWTH), this.#livePoints + count * 2),
-        ),
-      );
-      if (this.#livePoints + count <= this.#capacity) {
-        return this.#livePoints;
-      }
+    const maxCapacity = Math.max(this.#maxPoints, count);
+    const grown = this.#grow(count, maxCapacity - this.capacity());
+    if (grown) {
+      return { page: grown, start: grown.livePoints };
     }
     // At the budget with no free range that fits: pack the live scans so the free space is one
     // range. Packing re-uploads every point, so first thin (once: each thinning halves the intake):
@@ -1486,94 +1372,89 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     // - if it would, only when thinning brings the history under 3/4 of the buffers, so the next
     //   pack is far off; nothing is dropped for that
     // Whatever still doesn't fit is dropped below.
+    const capacity = Math.min(this.capacity(), maxCapacity);
     if (mayThin && this.#scans.length > 1) {
-      const over = this.#livePoints + count - this.#capacity;
-      const early = this.#livePoints + count - Math.floor((this.#capacity * 3) / 4);
+      const over = this.#livePoints + count - capacity;
+      const early = this.#livePoints + count - Math.floor((capacity * 3) / 4);
       if (over > 0) {
         this.#makeRoom(over);
       } else if (early > 0 && this.#thinnedPoints() >= early) {
         this.#thin();
       }
     }
-    while (this.#scans.length > 0 && this.#livePoints + count > this.#capacity) {
-      this.#makeRoom(this.#livePoints + count - this.#capacity, { thin: false });
+    while (this.#scans.length > 0 && this.#livePoints + count > capacity) {
+      this.#makeRoom(this.#livePoints + count - capacity, { thin: false });
     }
-    this.#resize(this.#capacity);
-    return this.#livePoints;
-  }
-
-  /** First free range of `count` points between live scans or after the last one */
-  #findGap(count: number): number | undefined {
-    let free = 0;
-    for (const scan of this.#scansByStart) {
-      if (scan.start - free >= count) {
-        return free;
+    let emptiest = this.#pages[0]!;
+    for (const page of this.#pages) {
+      if (page.capacity - page.livePoints > emptiest.capacity - emptiest.livePoints) {
+        emptiest = page;
       }
-      free = scan.start + scan.count;
     }
-    return this.#capacity - free >= count ? free : undefined;
+    if (emptiest.capacity - emptiest.livePoints >= count) {
+      this.#resize(emptiest, emptiest.capacity);
+      return { page: emptiest, start: emptiest.livePoints };
+    }
+    // The pages have the room only together: one of its own for this scan, instead of an empty one
+    this.#dropEmptyPages();
+    const [first] = this.#pages;
+    const page = first!.livePoints === 0 ? first! : this.#addPage();
+    this.#resize(page, count);
+    return { page, start: 0 };
   }
 
-  #overlapsScan(start: number, count: number): boolean {
-    const at = this.#indexFrom(start);
-    const before = this.#scansByStart[at - 1];
-    const after = this.#scansByStart[at];
-    return (
-      (before != undefined && before.start + before.count > start) ||
-      (after != undefined && after.start < start + count)
+  /** The last page or a new one with room for `count` points, if `room` more points allow it */
+  #grow(count: number, room: number): PointPage | undefined {
+    const last = this.#pages.at(-1)!;
+    const wanted = Math.min(
+      Math.max(this.#pagePoints, count),
+      last.capacity + room,
+      Math.max(Math.ceil(last.capacity * GROWTH), last.livePoints + count * 2),
     );
+    if (wanted > last.capacity && last.livePoints + count <= wanted) {
+      this.#resize(last, wanted);
+      return last;
+    }
+    if (last.livePoints === 0 || room < count) {
+      return undefined;
+    }
+    const page = this.#addPage();
+    // The history is long already, so the page starts with room for more than a few scans
+    this.#resize(page, Math.min(room, Math.max(count, Math.ceil(this.#pagePoints / 4))));
+    return page;
   }
 
-  /** Index in `#scansByStart` of the first scan whose points start at `start` or later */
-  #indexFrom(start: number): number {
-    return firstIndex(this.#scansByStart, (scan) => scan.start >= start);
+  #addPage(): PointPage {
+    const points = new RasterPoints(`${this.#points.name}:${this.#pages.length}`, {
+      posesOf: this.#points,
+    });
+    points.layers.mask = this.#points.layers.mask;
+    applyStyle(points, this.#style);
+    this.add(points);
+    const page = new PointPage(points, this.#hiddenSlot);
+    this.#pages.push(page);
+    return page;
   }
 
-  /**
-   * Reallocates the buffers at `capacity` points with the live scans packed from 0 in age order,
-   * which also drops any gaps between them.
-   */
-  #resize(capacity: number): void {
-    const positions = new Float32Array(capacity * 3);
-    const colors = new Uint8Array(capacity * 4);
-    // Two 16-bit slots per 32-bit word on the GPU, so round up to whole words
-    const slots = new Uint16Array(Math.ceil(capacity / 2) * 2).fill(this.#hiddenSlot);
-    this.#next = undefined;
-    const gpu = this.#gpu;
-    const perPoint = gpu ? storedFields(gpu.shader).length : 0;
-    const fields = perPoint > 0 ? new Uint32Array(capacity * perPoint) : undefined;
-    let next = 0;
-    for (const scan of this.#scans) {
-      const { start, count } = scan;
-      positions.set(this.#positions.subarray(start * 3, (start + count) * 3), next * 3);
-      colors.set(this.#colors.subarray(start * 4, (start + count) * 4), next * 4);
-      if (gpu?.fields && fields) {
-        const words = gpu.fields.subarray(start * perPoint, (start + count) * perPoint);
-        fields.set(words, next * perPoint);
+  #dropEmptyPages(): void {
+    this.#pages = this.#pages.filter((page, index) => {
+      if (index === 0 || page.livePoints > 0) {
+        return true;
       }
-      scan.start = next;
-      next += count;
-    }
-    this.#scansByStart = [...this.#scans];
-    this.#packedAt = performance.now();
-    this.#capacity = capacity;
-    this.#positions = positions;
-    this.#colors = colors;
-    this.#slots = slots;
-    for (const scan of this.#scans) {
-      this.#writeSlots(scan);
-      this.#writeTiles(scan);
-    }
-    // New arrays are uploaded in full on first use
-    this.#points.setArrays(positions, colors, slots);
-    this.#points.markTiles(0, this.#points.tileCount);
-    if (gpu) {
-      gpu.fields = fields;
-      this.#points.setFilter(gpu.shader, { fields, cpuMask: () => undefined });
-      this.#queueAll();
-    }
-    // A pick before the next frame must not draw the old order
-    this.#points.updateShapes();
+      page.points.removeFromParent();
+      page.dispose();
+      return false;
+    });
+  }
+
+  /** Reallocates a page at `capacity` points with its scans packed in age order */
+  #resize(page: PointPage, capacity: number): void {
+    this.#next = undefined;
+    page.resize(
+      capacity,
+      this.#scans.filter((scan) => scan.page === page),
+      this.#gpu?.shader,
+    );
   }
 
   /**
@@ -1625,18 +1506,20 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
   /** Frees the other scans at once: taking many out of a long list one by one takes seconds */
   #keepOnly(isKept: (scan: RingScan, index: number) => boolean): void {
-    const byStart = this.#scansByStart;
-    this.#scansByStart = [];
     const freed = new Set<RingScan>();
     this.#scans = this.#scans.filter((scan, i) => {
       if (isKept(scan, i)) {
         return true;
       }
-      this.#free(scan);
+      this.#free(scan, { keepsList: true });
       freed.add(scan);
       return false;
     });
-    this.#scansByStart = freed.size > 0 ? byStart.filter((scan) => !freed.has(scan)) : byStart;
+    if (freed.size > 0) {
+      for (const page of this.#pages) {
+        page.dropFromList(freed);
+      }
+    }
   }
 
   /** Remembers the newest scan dropped for the budget (drops aren't always in age order) */
@@ -1646,7 +1529,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
   }
 
-  #free(scan: RingScan): void {
+  #free(scan: RingScan, options?: { keepsList: boolean }): void {
     if (scan.recordId != undefined) {
       this.#records.delete(scan.recordId);
     }
@@ -1654,14 +1537,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     scan.object?.dispose();
     scan.object = undefined;
     this.#livePoints -= scan.count;
-    this.#scansByStart.splice(this.#indexFrom(scan.start), 1);
-    this.#slots.fill(this.#hiddenSlot, scan.start, scan.start + scan.count);
-    this.#points.markSlots(scan.start, scan.count);
+    scan.page.remove(scan, options);
     this.#freeSlots.push(scan.slot);
-    for (const tile of scan.tiles) {
-      this.#tiles.fill(0, tile * TILE_WORDS, (tile + 1) * TILE_WORDS);
-      this.#freeTiles.push(tile);
-    }
-    this.#markTiles(scan);
   }
 }

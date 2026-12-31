@@ -297,16 +297,15 @@ describe("DecayPointRing", () => {
     expect(ring.scanCount()).toBe(3);
   });
 
-  it("keeps thinning that one point set's size forced, with a larger point budget", () => {
+  it("takes another page past one point set's size, without thinning", () => {
     const { ring } = makeRing({ maxEntries: 100, maxPoints: 100_000_000 });
     for (let i = 1; i <= 5; i++) {
-      push(ring, BigInt(i), 1_000_000); // the buffers stop at 4M points (mocked set size)
+      push(ring, BigInt(i), 1_000_000); // a page stops at 4M points (mocked set size)
     }
-    expect(ring.stride()).toBe(2);
 
-    ring.enforceLimits({ maxPoints: 100_000_000, reservePoints: 0 });
-
-    expect(ring.stride()).toBe(2);
+    expect(ring.stride()).toBe(1);
+    expect(ring.scanCount()).toBe(5);
+    expect(ring.pages().map((points) => points.capacity())).toEqual([4_000_000, 1_000_000]);
   });
 
   it("empties without thinning when the latest scan alone exceeds the budget", () => {
@@ -807,7 +806,7 @@ describe("DecayPointRing", () => {
     expect(ring.drawCount()).toBe(10_000);
   });
 
-  it("grows no larger than one point set can hold, and skips scans that can't fit at all", () => {
+  it("lets no page grow larger than a point set can hold, and skips scans that can't fit at all", () => {
     const { ring } = makeRing({ maxEntries: 100, maxPoints: 70_000_000 });
     const pushZeros = (time: bigint, count: number) => {
       ring.push(
@@ -824,9 +823,10 @@ describe("DecayPointRing", () => {
 
     pushZeros(1n, 3_000_000); // growth would ask for 6M points
     pushZeros(2n, 5_000_000);
+    pushZeros(3n, 1);
 
     expect(ring.capacity()).toBe(4_000_000);
-    expect(ring.scanCount()).toBe(1);
+    expect(ring.scanCount()).toBe(2);
   });
 
   it("applies a lowered point budget at runtime", () => {
@@ -1296,8 +1296,13 @@ describe("DecayPointRing filter on the GPU", () => {
       types,
     )!;
 
-  function setup({ maxPoints = 2000, kept }: { maxPoints?: number; kept?: KeptSources } = {}) {
-    const ring = new DecayPointRing("/points", style, { maxEntries: HIDDEN, maxPoints }, { kept });
+  function setup({
+    maxPoints = 2000,
+    kept,
+    pagePoints,
+  }: { maxPoints?: number; kept?: KeptSources; pagePoints?: number } = {}) {
+    const limits = { maxEntries: HIDDEN, maxPoints };
+    const ring = new DecayPointRing("/points", style, limits, { kept, pagePoints });
     const points = ring.points();
     const sourceOf = (time: number, count: number, names = FIELDS): ScanSource => {
       const layout = layoutOf(time, count, names);
@@ -1328,19 +1333,26 @@ describe("DecayPointRing filter on the GPU", () => {
     };
 
     /** Stands in for the GPU: runs the queued tests on the buffers with the CPU's filter */
-    let bits = new Uint8Array(0);
+    const bitsOf = new Map<RasterPoints, Uint8Array>();
     let tests = 0;
     const draw = (gpuFilter: PointFilter | undefined) => {
-      const capacity = ring.capacity();
-      if (bits.length !== capacity) {
-        bits = new Uint8Array(capacity).fill(2); // not known
+      for (const page of ring.pages()) {
+        drawPage(page, gpuFilter);
       }
-      for (const { start, count, showsAll } of points.queuedFilter()) {
+    };
+    const drawPage = (page: RasterPoints, gpuFilter: PointFilter | undefined) => {
+      const capacity = page.capacity();
+      let bits = bitsOf.get(page);
+      if (bits?.length !== capacity) {
+        bits = new Uint8Array(capacity).fill(2); // not known
+        bitsOf.set(page, bits);
+      }
+      for (const { start, count, showsAll } of page.queuedFilter()) {
         tests++;
         const { shader, filters } = gpuFilter!;
         const stored = storedFields(shader!);
-        const fields = points.filterFields();
-        const positions = points.positionAttribute().array;
+        const fields = page.filterFields();
+        const positions = page.positionAttribute().array;
         const step = 3 + stored.length;
         const words = new Float32Array(count * step);
         const floats = fields && new Float32Array(fields.buffer);
@@ -1369,32 +1381,35 @@ describe("DecayPointRing filter on the GPU", () => {
           bits[start + i] = Number(showsAll || isPointVisible(mask, i));
         }
       }
-      points.clearFilterQueue();
+      page.clearFilterQueue();
     };
 
     /** The drawn points of each scan, by the time in its pose */
     const shown = (): Map<number, number[]> => {
-      if (ring.capacity() === 0) {
-        return new Map();
-      }
-      const slotWords = points.slotAttribute()!.array as Uint32Array;
-      const slots = new Uint16Array(slotWords.buffer, slotWords.byteOffset, ring.capacity());
-      const xyz = points.positionAttribute().array;
-      const hasMask = points.maskAttribute() != undefined;
       const result = new Map<number, number[]>();
+      if (ring.capacity() === 0) {
+        return result;
+      }
       ring.updatePoses(transformTree, 0n, "map", "map");
       const poses = points.poses()!;
-      for (const [at, slot] of slots.entries()) {
-        if (slot === HIDDEN) {
-          continue;
-        }
-        if (hasMask && bits[at] === 2) {
-          throw new Error(`Point ${at} was never tested`);
-        }
-        if (!hasMask || bits[at] === 1) {
-          // The pose is 2 * time plus the origin of the rows
-          const place = poses[slot * 12 + 3]!;
-          result.set(place, [...(result.get(place) ?? []), xyz[at * 3]!]);
+      for (const page of ring.pages()) {
+        const slotWords = page.slotAttribute()!.array as Uint32Array;
+        const slots = new Uint16Array(slotWords.buffer, slotWords.byteOffset, page.capacity());
+        const xyz = page.positionAttribute().array;
+        const hasMask = page.maskAttribute() != undefined;
+        const bits = bitsOf.get(page);
+        for (const [at, slot] of slots.entries()) {
+          if (slot === HIDDEN) {
+            continue;
+          }
+          if (hasMask && bits?.[at] === 2) {
+            throw new Error(`Point ${at} was never tested`);
+          }
+          if (!hasMask || bits?.[at] === 1) {
+            // The pose is 2 * time plus the origin of the rows
+            const place = poses[slot * 12 + 3]!;
+            result.set(place, [...(result.get(place) ?? []), xyz[at * 3]!]);
+          }
         }
       }
       return result;
@@ -1506,7 +1521,10 @@ describe("DecayPointRing filter on the GPU", () => {
     expect(older.partPose(4)).toBe("gone");
   });
 
-  it("shows the right points whatever happens in between", () => {
+  it.each([
+    { name: "one page", pagePoints: undefined },
+    { name: "small pages", pagePoints: 250 },
+  ])("shows the right points whatever happens in between, in $name", ({ pagePoints }) => {
     const FILTERS = [
       "{x>5}",
       "{x>9}",
@@ -1523,8 +1541,12 @@ describe("DecayPointRing filter on the GPU", () => {
       seed = (seed * 48271) % 2147483647;
       return seed % n;
     };
+    let mostPages = 0;
     for (let round = 0; round < 40; round++) {
-      const { ring, points, add, draw, shown } = setup({ maxPoints: 300 + next(1000) });
+      const { ring, points, add, draw, shown } = setup({
+        maxPoints: 300 + next(1000),
+        pagePoints,
+      });
       const counts = new Map<number, number>();
       let text: string | undefined;
       let time = 0;
@@ -1563,8 +1585,10 @@ describe("DecayPointRing filter on the GPU", () => {
           }
         }
         expect(drawn.sort()).toEqual(held.sort());
+        mostPages = Math.max(mostPages, ring.pages().length);
       }
       ring.dispose();
     }
+    expect(mostPages > 1).toBe(pagePoints != undefined);
   });
 });

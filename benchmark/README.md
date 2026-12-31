@@ -23,4 +23,4 @@ Without a GPU, WebGPU runs on SwiftShader (on the CPU): compare builds on one ma
 
 ## Point tiles check
 
-`?bench=point-tiles` draws decayed scans by tiles and point by point, and compares the pictures, the flicker while the camera moves (`&steps=3`) and the time. `&scans=`, `&budget=` (points to draw, several with commas), `&views=street,above,far`, `&filter={z>1}`, `&width=`, `&height=` and `&dpr=` change the run; `&positions=<url>&counts=<url>` loads recorded scans.
+`?bench=point-tiles` draws decayed scans by tiles and point by point, and compares the pictures, the flicker while the camera moves (`&steps=3`) and the time. `&scans=`, `&budget=` (points to draw, several with commas), `&page=` (points per page of the history), `&alone` (skip drawing every point), `&views=street,above,far`, `&filter={z>1}`, `&width=`, `&height=` and `&dpr=` change the run; `&positions=<url>&counts=<url>` loads recorded scans.
