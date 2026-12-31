@@ -776,7 +776,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
               if (!abort.signal.aborted) {
                 if (!ok) {
                   failed.add(source.topic);
-                } else if (previous === 0n) {
+                } else if (previous === 0n && !onlyHeld) {
                   failed.delete(source.topic);
                 }
               }
