@@ -43,7 +43,7 @@ import { LayerErrors, Path } from "@digitalis/suite-base/panels/ThreeDeeRender/L
 import {
   DEFAULT_DIRECTIONAL_LIGHT_INTENSITY,
   DEFAULT_HEMISPHERE_LIGHT_INTENSITY,
-  DEFAULT_MESH_UP_AXIS,
+  DEFAULT_IGNORE_COLLADA_UP_AXIS,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
 import { ICameraHandler } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ICameraHandler";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
@@ -1555,7 +1555,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   #modelUpAxes(): UpAxes {
-    const { ignoreColladaUpAxis = false, meshUpAxis = DEFAULT_MESH_UP_AXIS } = this.config.scene;
+    const { ignoreColladaUpAxis = DEFAULT_IGNORE_COLLADA_UP_AXIS, meshUpAxis } = this.config.scene;
     return { ignoreColladaUpAxis, meshUpAxis };
   }
 

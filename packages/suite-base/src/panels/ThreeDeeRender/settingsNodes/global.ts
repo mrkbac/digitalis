@@ -23,7 +23,7 @@ import {
   DEFAULT_DIRECTIONAL_LIGHT_INTENSITY,
   DEFAULT_HEMISPHERE_LIGHT_INTENSITY,
   DEFAULT_LABEL_SCALE_FACTOR,
-  DEFAULT_MESH_UP_AXIS,
+  DEFAULT_IGNORE_COLLADA_UP_AXIS,
 } from "../defaults";
 import {
   POINTCLOUD_DATATYPES as FOXGLOVE_POINTCLOUD_DATATYPES,
@@ -256,8 +256,9 @@ export function sceneSettingsNode(
         label: t("threeDee:meshUpAxis"),
         help: t("threeDee:meshUpAxisHelp"),
         input: "select",
-        value: scene.meshUpAxis ?? DEFAULT_MESH_UP_AXIS,
+        value: scene.meshUpAxis,
         options: [
+          { label: t("threeDee:meshUpAxisAuto"), value: undefined },
           { label: t("threeDee:YUp"), value: "y_up" },
           { label: t("threeDee:ZUp"), value: "z_up" },
         ],
@@ -268,7 +269,7 @@ export function sceneSettingsNode(
         label: t("threeDee:ignoreColladaUpAxis"),
         help: t("threeDee:ignoreColladaUpAxisHelp"),
         input: "boolean",
-        value: scene.ignoreColladaUpAxis ?? false,
+        value: scene.ignoreColladaUpAxis ?? DEFAULT_IGNORE_COLLADA_UP_AXIS,
       },
     }),
   };
