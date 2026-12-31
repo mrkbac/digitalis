@@ -642,11 +642,15 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     this.#filterInput = filterText === "" ? undefined : input;
     this.#decayRing?.setFilter(this.#filter);
     if (settings.stixelsEnabled && previous !== this.#filter?.key) {
-      // Stixels keep only the lines they draw, so older ones must be read again
-      this.#stixelsHistory.clearHistory();
-      this.#needsStixels = settings.decayTime > 0;
+      this.#dropOlderStixels(settings);
     }
     return this.#filter;
+  }
+
+  /** Stixels keep only the lines they draw, so a filter needs older ones to be read again */
+  #dropOlderStixels(settings: LayerSettingsPointClouds): void {
+    this.#stixelsHistory.clearHistory();
+    this.#needsStixels = settings.decayTime > 0;
   }
 
   public applySettings(settings: LayerSettingsPointClouds): void {
@@ -983,7 +987,11 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       this.#scratch = undefined;
     }
     this.#scratchUsed = false;
+    const hasFoundFrame = this.#decayRing?.takeFoundFrame() === true;
     if (this.userData.settings.stixelsEnabled) {
+      if (hasFoundFrame) {
+        this.#dropOlderStixels(this.userData.settings);
+      }
       this.#stixelsHistory.setMaxPoints(stixelMaxVertices(this.userData.settings));
       this.#stixelsHistory.updateHistoryFromCurrentTime(currentTime);
       posesResolved =

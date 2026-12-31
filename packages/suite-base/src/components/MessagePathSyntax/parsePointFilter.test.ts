@@ -52,6 +52,7 @@ describe("parsePointFilter", () => {
     ["{z<2}{nope>1}", "No such field: nope"],
     ["{z}", "The filter {z} is not finished"],
     ["{@max(x, nope)>1}", "No such field: nope"],
+    ['{@norm("x", "y")>1}', 'No such field: "x"'],
     ["{z<HIGH}", "Compare with a number or a $variable, not HIGH"],
     ["{@in(map).z<3}", '@in needs the name of a frame in quotes, like @in("map")'],
     ['{@in("map")<3}', '@in("map") is a position: add .x, .y, .z or .@norm'],
@@ -123,6 +124,8 @@ describe("pointFilterCompletions", () => {
     expect(inFrames("{@|}").items).toEqual(["norm", 'in("map")', 'in("base_link")']);
     expect(inFrames('{@in("ba|")}')).toEqual({ items: frames, replaces: "ba" });
     expect(inFrames('{@in("map|_old").z<1}')).toEqual({ items: frames, replaces: "map_old" });
+    expect(inFrames('{@in("ba|se(link)").z<3}').replaces).toBe("base(link)");
+    expect(inFrames('{@in("|} {@in("map").z>0}').replaces).toBe("");
     expect(inFrames('{@in("map").|}').items).toEqual(["x", "y", "z"]);
     expect(inFrames('{@in("map").@|}').items).toEqual(["norm"]);
   });

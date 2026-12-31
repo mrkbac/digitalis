@@ -67,7 +67,7 @@ function fieldAt(value: unknown, path: readonly string[], getField: GetField): u
 }
 
 /** The value `filter` compares: the field at its path, after its functions */
-function comparedValue(
+export function comparedValue(
   { path, modifiers = [] }: MessagePathFilter,
   value: unknown,
   getField: GetField,

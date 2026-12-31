@@ -18,6 +18,7 @@ import * as _ from "lodash-es";
 
 import { pushAll } from "@digitalis/den/collection";
 import {
+  IN_FRAME,
   expressionResultStructure,
   FLOAT64_STRUCTURE,
   POINTS,
@@ -334,12 +335,15 @@ export function messagePathsForStructure(
 
 /** The field that `modifier` reads, as in `.@max(x, y)`, and a value of this structure lacks */
 function missingField(
-  { args }: MessagePathModifier,
+  { name: modifierName, args }: MessagePathModifier,
   input: MessagePathStructureItem | undefined,
 ): string | undefined {
   const missing = args.find((arg) => {
-    if (typeof arg === "number" || "variableName" in arg || "text" in arg || isTopicArg(arg)) {
+    if (typeof arg === "number" || "variableName" in arg || isTopicArg(arg)) {
       return false;
+    }
+    if ("text" in arg) {
+      return modifierName !== IN_FRAME;
     }
     let item = input;
     for (const name of arg) {
@@ -347,7 +351,9 @@ function missingField(
     }
     return item == undefined;
   });
-  return (missing as readonly string[] | undefined)?.join(".");
+  return missing != undefined && typeof missing === "object" && "text" in missing
+    ? `"${missing.text}"`
+    : (missing as readonly string[] | undefined)?.join(".");
 }
 
 // Traverse down the structure given a `messagePath`. Return if the path

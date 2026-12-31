@@ -1582,6 +1582,27 @@ describe("DecayPointRing filter on the GPU", () => {
     expect(scans()).toEqual([1, 2]);
   });
 
+  it("shows all points of a selected scan once its transform is gone", () => {
+    const offsets = new Map([[1, 0]]);
+    const { ring, add, draw } = setup({ offsets });
+    const filter = filterOf('{@in("map").y>0}');
+    ring.setFilter(filter);
+    add(1, 2);
+    ring.updatePoses(treeAt(1), 0n, "map", "map");
+    ring.updateFilter(Infinity);
+    draw(filter);
+    const { renderable } = ring.pickedPart(ring.points(), 0, Infinity) as PickedPart;
+    const selected = renderable as unknown as DecayScan;
+    selected.layers.set(LAYER_SELECTED);
+    const mask = () => (selected.children[0] as RasterPoints).maskAttribute()?.array[0];
+    ring.updatePoses(treeAt(1), 0n, "map", "map");
+    expect(mask()).toBe(0b10);
+    offsets.clear();
+    ring.updatePoses(treeAt(2), 0n, "map", "map");
+    ring.updateFilter(Infinity);
+    expect(mask()).toBeUndefined();
+  });
+
   it("colors scans again when the transforms of their colors change", () => {
     const offsets = new Map<number, number>();
     const { ring, points } = setup({ offsets });
@@ -1614,6 +1635,9 @@ describe("DecayPointRing filter on the GPU", () => {
     update(3);
     expect(red()).toEqual([7, 8]);
     expect(colorsOf).toHaveBeenCalledTimes(2);
+    expect(ring.missingFrame()).toBeUndefined();
+    // Scans that wait for their turn may have been colored without it
+    ring.setColoring({ key: "odom", needsSource: false, frames: ["odom"], colorsOf });
     expect(ring.missingFrame()).toBeUndefined();
   });
 

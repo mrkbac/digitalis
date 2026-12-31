@@ -404,6 +404,16 @@ describe("pointNumbers", () => {
     expect(distances[2000]).toBeCloseTo(Math.hypot(4999, 4999, 1), 6);
   });
 
+  it("gives a part of a value", () => {
+    const fields = { x: "Float32", y: "Float32", z: "Float32", w: "Float32" } as const;
+    const turned = cloud(fields, [
+      { x: 0, y: 0, z: 0, w: 1 },
+      { x: 1, y: 0, z: 0, w: 0 },
+    ]);
+    const roll = pointNumbers(pointLayout(turned)!, filterOf("@rpy.roll"));
+    expect([...roll].map(Math.abs)).toEqual([0, Math.PI]);
+  });
+
   it("gives NaN for what a point doesn't have", () => {
     expect(Array.from(pointNumbers(layout, filterOf("nope"), { count: 2 }))).toEqual([NaN, NaN]);
   });

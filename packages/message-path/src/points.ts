@@ -4,9 +4,16 @@
 // e.g. `/lidar.points[:]{intensity>10}.z`, without unpacking them: a filter becomes one bit per
 // point, computed a column at a time.
 
-import { filterComparisons, filterMatches, isFilterVariable, onlyModifiers } from "./filterMatches";
+import {
+  comparedValue,
+  filterComparisons,
+  filterMatches,
+  isFilterVariable,
+  onlyModifiers,
+} from "./filterMatches";
 import { fieldsFunction, modifierFrame, numberFunction } from "./modifiers";
 import type { MessagePathFilter, MessagePathModifier } from "./types";
+import { toNumber } from "./values";
 
 /** The array of points in a point cloud message, next to the message's own fields */
 export const POINTS = "points";
@@ -835,10 +842,17 @@ export function pointNumbers(
     return numbers.fill(NaN);
   }
   const layout = rows ? layoutInFrame(cloud, rows) : cloud;
-  const { path, modifiers = [] } = inFrame?.comparison ?? filter;
+  const comparison = inFrame?.comparison ?? filter;
+  const { path, modifiers = [] } = comparison;
   const fill = comparedNumbers(layout, path, modifiers);
   if (!fill) {
-    return numbers.fill(NaN);
+    // A part of a value like `@rpy.roll` has no fast way
+    return onlyModifiers(modifiers)
+      ? numbers.fill(NaN)
+      : numbers.map((_, i) => {
+          const value = comparedValue(comparison, pointAt(layout, first + i), messageField);
+          return toNumber(value) ?? NaN;
+        });
   }
   for (let at = 0; at < count; at += BLOCK) {
     fill(first + at, Math.min(BLOCK, count - at), numbers.subarray(at));

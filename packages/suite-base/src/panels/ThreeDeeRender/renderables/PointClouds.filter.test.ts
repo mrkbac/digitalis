@@ -396,6 +396,29 @@ describe.each([true, false])("another frame (GPU: %s)", (onGpu) => {
     expect(test.errors.remove).toHaveBeenLastCalledWith(["topics", topic], MISSING);
   });
 
+  it("reads older stixels again once the transform they were missing is there", () => {
+    const settings = { pointFilter: text, stixelsEnabled: true, decayTime: 100 };
+    const test = setup(settings, { onGpu });
+    test.play(1);
+    test.play(2);
+    test.frame();
+    const needsHistory = () => test.extension.needsHistoryOf(topic);
+    const readAgain = () => {
+      const { message, receiveTime, recordId } = test.event(1);
+      const layer = test.extension.renderables.get(topic)!;
+      const time = BigInt(receiveTime.sec) * 1_000_000_000n;
+      layer.addOlderScan(message, layer.userData.settings, time, recordId);
+      test.frame();
+    };
+    readAgain();
+    expect(needsHistory()).toBe(false);
+    raise(test, 0, 0);
+    test.frame();
+    expect(needsHistory()).toBe(true);
+    readAgain();
+    expect(needsHistory()).toBe(false);
+  });
+
   it("takes the frame from a variable", () => {
     const test = setup({ pointFilter: "{@in($frame).z>2.5}" }, { onGpu });
     raise(test, 0, 1);
