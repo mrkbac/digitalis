@@ -304,7 +304,7 @@ async function openReadable(
       : "the file is no longer in its folder";
   }
   if (recording.source.type === "remote-file" && recording.source.urls) {
-    return "it consists of several files, which can only be read together: open it with open_source, then use get_messages or run_analysis";
+    return "it consists of several files, which can only be read together: use get_messages or run_analysis while it is open, and open_source if it isn't";
   }
   if (
     recording.source.type === "remote-file" &&
