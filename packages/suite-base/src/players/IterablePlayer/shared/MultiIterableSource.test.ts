@@ -446,6 +446,109 @@ describe("MultiIterableSource", () => {
     });
   });
 
+  describe("a file that can't be opened", () => {
+    const makeFile = (topic: string, sec: number) => ({
+      initialize: vi.fn().mockResolvedValue(
+        InitializationSourceBuilder.initialization({
+          start: { sec, nsec: 0 },
+          end: { sec: sec + 10, nsec: 0 },
+          topics: [
+            { name: topic, schemaName: "A" },
+            { name: "/shared", schemaName: "A" },
+          ],
+          topicStats: new Map(),
+          datatypes: new Map(),
+          alerts: [],
+        }),
+      ),
+      getStart: () => ({ sec, nsec: 0 }),
+      getEnd: () => ({ sec: sec + 10, nsec: 0 }),
+      terminate: vi.fn(),
+    });
+    const makeBroken = (message: string) => ({
+      initialize: vi.fn().mockRejectedValue(new Error(message)),
+      terminate: vi.fn(),
+    });
+    const open = (source: MultiSource, files: object[]) => {
+      for (const file of files) {
+        mockSourceConstructor.mockImplementationOnce(function () {
+          return file;
+        });
+      }
+      return new MultiIterableSource(source, mockSourceConstructor);
+    };
+    const urls = [
+      "https://robot.local/files/scene/scene_0.mcap?v=1",
+      "https://robot.local/files/scene/scene%201.mcap",
+      "https://robot.local/files/scene/scene_2.mcap",
+    ];
+
+    it("is left out with an alert, and the others keep their own hidden topics", async () => {
+      const broken = makeBroken("no magic");
+      const multiSource = open(
+        { type: "urls", urls, hiddenTopics: [[], ["/first"], ["/shared", "/last"]] },
+        [makeFile("/first", 0), broken, makeFile("/last", 20)],
+      );
+
+      const result = await multiSource.initialize();
+
+      expect(result.start).toEqual({ sec: 0, nsec: 0 });
+      expect(result.end).toEqual({ sec: 30, nsec: 0 });
+      expect(result.topics.map(({ name }) => name).sort()).toEqual(["/first", "/shared"]);
+      expect(result.alerts).toEqual([
+        expect.objectContaining({
+          severity: "error",
+          message: "File scene 1.mcap can't be opened and is left out",
+          error: new Error("no magic"),
+        }),
+      ]);
+      expect(broken.terminate).toHaveBeenCalledTimes(1);
+    });
+
+    it("names a local file", async () => {
+      const multiSource = open(
+        { type: "files", files: [new File([], "scene_0.mcap"), new File([], "scene_1.mcap")] },
+        [makeBroken("no magic"), makeFile("/last", 20)],
+      );
+
+      const { alerts, start } = await multiSource.initialize();
+
+      expect(start).toEqual({ sec: 20, nsec: 0 });
+      expect(alerts.map(({ message }) => message)).toEqual([
+        "File scene_0.mcap can't be opened and is left out",
+      ]);
+    });
+
+    it("fails with the first file's error when none can be opened", async () => {
+      const multiSource = open({ type: "urls", urls }, [
+        makeBroken("first"),
+        makeBroken("second"),
+        makeBroken("third"),
+      ]);
+
+      await expect(multiSource.initialize()).rejects.toThrow("first");
+    });
+
+    it("is named and left out of its side when comparing, but a side needs one file", async () => {
+      const compare = ["A", "B", "B"];
+      const { alerts } = await open({ type: "urls", urls, compare }, [
+        makeFile("/first", 0),
+        makeBroken("no magic"),
+        makeFile("/last", 20),
+      ]).initialize();
+      expect(alerts.map(({ message }) => message)).toEqual([
+        "File scene 1.mcap can't be opened and is left out",
+      ]);
+
+      const missingSide = open({ type: "urls", urls, compare }, [
+        makeBroken("no side A"),
+        makeFile("/first", 0),
+        makeFile("/last", 20),
+      ]);
+      await expect(missingSide.initialize()).rejects.toThrow("no side A");
+    });
+  });
+
   describe("getBackfillMessages", () => {
     const makeSource = (
       startSec: number,

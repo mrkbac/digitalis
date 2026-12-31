@@ -21,7 +21,7 @@ import {
   validateAndAddNewTopics,
   validateAndAddNewDatatypes,
 } from "@digitalis/suite-base/players/IterablePlayer/shared/utils/validateInitialization";
-import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { MessageEvent, PlayerAlert } from "@digitalis/suite-base/players/types";
 
 import {
   IIterableSource,
@@ -100,6 +100,23 @@ function compareStartWithOffsets(initialStart: Time, offsets: readonly number[])
   return compare(initialStart, lowest) < 0 ? lowest : initialStart;
 }
 
+/** What to call a file/URL in an alert */
+function entryName(entry: Blob | string | undefined): string {
+  if (typeof entry === "string") {
+    const name =
+      entry
+        .replace(/[?#].*$/, "")
+        .split("/")
+        .at(-1) ?? "";
+    try {
+      return decodeURIComponent(name);
+    } catch {
+      return name;
+    }
+  }
+  return entry instanceof File ? entry.name : "";
+}
+
 export class MultiIterableSource implements ISerializedIterableSource {
   public readonly sourceType = "serialized";
   private SourceConstructor: typeof McapIterableSource;
@@ -122,6 +139,8 @@ export class MultiIterableSource implements ISerializedIterableSource {
   #compared: ComparedSource[] | undefined;
   // When merging: the files in order, around the readers that `#inits` came from
   #files: FileTopicsSource[] | undefined;
+  // When merging: an alert for each file that can't be opened and is left out
+  #skippedAlerts: PlayerAlert[] = [];
   #compareStart: Time | undefined;
   // The last setCompareOffsets request applied, published with the sides
   #compareRequest: number | undefined;
@@ -143,8 +162,7 @@ export class MultiIterableSource implements ISerializedIterableSource {
     const concurrency =
       type === "urls" ? DEFAULT_REMOTE_INIT_CONCURRENCY : DEFAULT_INIT_CONCURRENCY;
     if (this.#prebuilt) {
-      this.sourceImpl.push(...this.#prebuilt);
-      return await this.initializeSources(this.#prebuilt, concurrency);
+      return await this.#openMerged(this.#prebuilt, concurrency);
     }
 
     // One bounded reader pool shared by files and URLs
@@ -199,20 +217,22 @@ export class MultiIterableSource implements ISerializedIterableSource {
     // spike worker memory in large multi-file sessions.
     const sideNames = this.dataSource.compare;
     if (sideNames == undefined || sideNames.length !== sources.length) {
-      this.sourceImpl.push(...sources);
-      return await this.initializeSources(sources, concurrency);
+      return await this.#openMerged(sources, concurrency);
     }
 
     // One compared source per side name, in order of first appearance; a side of several files
     // merges them first
     const names = [...new Set(sideNames)];
     const compared = names.map((name, side) => {
-      const members = sources.filter((_, index) => sideNames[index] === name);
+      const isMember = (_: unknown, index: number) => sideNames[index] === name;
+      const members = sources.filter(isMember);
       const merged =
         members.length === 1
           ? members[0]!
           : new MultiIterableSource(
-              { ...this.dataSource, compare: undefined, compareOffsets: undefined },
+              this.dataSource.type === "files"
+                ? { type: "files", files: this.dataSource.files.filter(isMember) }
+                : { type: "urls", urls: this.dataSource.urls.filter(isMember) },
               this.SourceConstructor,
               members,
             );
@@ -220,7 +240,7 @@ export class MultiIterableSource implements ISerializedIterableSource {
     });
     this.#compared = compared;
     this.sourceImpl.push(...compared);
-    const initializations = await this.initializeSources(compared, concurrency);
+    const initializations = await Promise.all(this.initializeSources(compared, concurrency));
     const earliest = initializations.reduce(
       (min, init) => (compare(init.start, min) < 0 ? init.start : min),
       initializations[0]!.start,
@@ -252,28 +272,72 @@ export class MultiIterableSource implements ISerializedIterableSource {
     this.#wake?.();
   }
 
-  private async initializeSources(
+  /**
+   * Opens the files to merge. One that can't be opened, such as the last file of a recorder that
+   * lost power, is left out with an alert; it only fails when none can be opened.
+   */
+  async #openMerged(
     sources: IIterableSource<Uint8Array>[],
     concurrency: number,
   ): Promise<Initialization[]> {
+    // Before they open, so that terminate() reaches all of them
+    this.sourceImpl.push(...sources);
+    const results = await Promise.allSettled(this.initializeSources(sources, concurrency));
+    const initializations = results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    );
+    const failures = results.flatMap((result, index) =>
+      result.status === "rejected" ? [{ index, reason: result.reason as unknown }] : [],
+    );
+    if (failures.length === 0) {
+      return initializations;
+    }
+    if (initializations.length === 0) {
+      throw failures[0]!.reason;
+    }
+    const entries: (Blob | string)[] =
+      this.dataSource.type === "files" ? this.dataSource.files : this.dataSource.urls;
+    this.#skippedAlerts = failures.map(({ index, reason }) => ({
+      severity: "error",
+      message: `File ${entryName(entries[index]) || index + 1} can't be opened and is left out`,
+      error: reason instanceof Error ? reason : new Error(String(reason)),
+      tip: "The other files are open. Check that this file is complete and can be reached.",
+    }));
+    const isOpen = (_: unknown, index: number) => results[index]!.status === "fulfilled";
+    this.sourceImpl = sources.filter(isOpen);
+    this.dataSource = {
+      ...this.dataSource,
+      hiddenTopics: sources
+        .map((_, index) => this.dataSource.hiddenTopics?.[index] ?? [])
+        .filter(isOpen),
+    };
+    await Promise.allSettled(
+      failures.map(async ({ index }) => {
+        await sources[index]!.terminate?.();
+      }),
+    );
+    return initializations;
+  }
+
+  // In the order of `sources`
+  private initializeSources(
+    sources: IIterableSource<Uint8Array>[],
+    concurrency: number,
+  ): Promise<Initialization>[] {
     const semaphore = new Semaphore(concurrency);
     // The first messages to play come from the earliest source; fetch them while the rest open.
     // Sources usually open in time order, so this prefetches few besides the earliest
     let earliest: Time | undefined;
-    // Promise.all preserves input order regardless of settle order, so the returned
-    // initializations stay aligned with `sources`.
-    return await Promise.all(
-      sources.map(
-        async (source) =>
-          await semaphore.runExclusive(async () => {
-            const init = await source.initialize();
-            if (!earliest || compare(init.start, earliest) < 0) {
-              earliest = init.start;
-              source.prefetchStart?.();
-            }
-            return init;
-          }),
-      ),
+    return sources.map(
+      async (source) =>
+        await semaphore.runExclusive(async () => {
+          const init = await source.initialize();
+          if (!earliest || compare(init.start, earliest) < 0) {
+            earliest = init.start;
+            source.prefetchStart?.();
+          }
+          return init;
+        }),
     );
   }
 
@@ -519,7 +583,7 @@ export class MultiIterableSource implements ISerializedIterableSource {
       end: { sec: Number.MIN_SAFE_INTEGER, nsec: Number.MIN_SAFE_INTEGER },
       datatypes: new Map(),
       metadata: [],
-      alerts: [],
+      alerts: [...this.#skippedAlerts],
       profile: "",
       publishersByTopic: new Map(),
       topics: [],
