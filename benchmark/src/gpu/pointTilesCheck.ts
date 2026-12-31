@@ -31,7 +31,7 @@ export type PointTilesResult = {
   ms: number;
   tiles: number;
   "drawn points": number;
-  /** The main thread's time for the first frame after the buffers were replaced */
+  /** The main thread's time to build the shaders again, as after buffers were replaced */
   "rebuild (ms)": number;
 };
 
@@ -114,6 +114,16 @@ export async function runPointTilesCheck(params: URLSearchParams): Promise<Point
     positionsUrl != undefined
       ? await loadScans(positionsUrl, params.get("counts")!, scanCount)
       : syntheticScans(scanCount);
+  if (params.has("still")) {
+    // A sensor that stands still in front of a scene without noise
+    const [count] = scans.counts;
+    const scan = scans.positions.slice(0, count! * 3);
+    scans.counts = Array.from({ length: scanCount }, () => count!);
+    scans.positions = new Float32Array(scan.length * scanCount);
+    for (let i = 0; i < scanCount; i++) {
+      scans.positions.set(scan, i * scan.length);
+    }
+  }
   const total = scans.positions.length / 3;
   const ring = new DecayPointRing(
     "/points",

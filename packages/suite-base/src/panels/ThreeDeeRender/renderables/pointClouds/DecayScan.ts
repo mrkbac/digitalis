@@ -119,6 +119,11 @@ export class DecayScan extends Renderable<
     return pose;
   }
 
+  /** The number in the message of the scan's stored point `at` */
+  public numberOf(at: number): number {
+    return this.#access.arrays()?.order?.[at] ?? at;
+  }
+
   /** The point with this number in the message */
   #pointAt(index: number): { position: Pose["position"]; isVisible: boolean } | undefined {
     const { positions, mask, order } = this.#access.arrays() ?? {};

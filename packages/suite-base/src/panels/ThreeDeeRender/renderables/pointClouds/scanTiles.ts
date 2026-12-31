@@ -165,11 +165,19 @@ export function createTileSpheres(positions: Float32Array): Float32Array {
       spheres[at + 3] = -1;
       continue;
     }
-    spheres[at] = (minX + maxX) / 2;
-    spheres[at + 1] = (minY + maxY) / 2;
-    spheres[at + 2] = (minZ + maxZ) / 2;
-    // Around the box; a little larger, because it is rounded
-    spheres[at + 3] = (Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2) * 1.000001;
+    // Around the box, from its center as float32 has it; a little larger, because it is rounded too
+    const x = Math.fround((minX + maxX) / 2);
+    const y = Math.fround((minY + maxY) / 2);
+    const z = Math.fround((minZ + maxZ) / 2);
+    const [dx, dy, dz] = [
+      Math.max(maxX - x, x - minX),
+      Math.max(maxY - y, y - minY),
+      Math.max(maxZ - z, z - minZ),
+    ];
+    spheres[at] = x;
+    spheres[at + 1] = y;
+    spheres[at + 2] = z;
+    spheres[at + 3] = Math.hypot(dx, dy, dz) * 1.000001;
   }
   return spheres;
 }
