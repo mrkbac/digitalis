@@ -139,3 +139,36 @@ describe("pointCloudSettingsNode camera color mode", () => {
     });
   });
 });
+
+describe("pointCloudSettingsNode computed fields", () => {
+  const cloud = { name: "/points", schemaName: "sensor_msgs/msg/PointCloud2" };
+
+  it("offers them to color by and to filter, and marks a wrong one", () => {
+    const config = {
+      colorMode: "colormap",
+      computedFields: "distance = @norm; z.@abs; bad = q",
+    } as const;
+    const fields = pointCloudSettingsNode(cloud, ["x", "y", "z"], config).fields!;
+    const { colorField, pointFilter, computedFields } = fields;
+    expect(colorField?.input === "select" && colorField.options.map((o) => o.value)).toEqual([
+      "x",
+      "y",
+      "z",
+      "distance",
+      "z.@abs",
+      "_auto_distance",
+    ]);
+    expect(pointFilter).toMatchObject({ pointFields: ["x", "y", "z", "distance"] });
+    expect(computedFields).toMatchObject({ error: "bad: No such field: q" });
+  });
+
+  it("doesn't offer them as packed colors", () => {
+    const config = { colorMode: "rgb", computedFields: "far = @norm" } as const;
+    const { colorField } = pointCloudSettingsNode(cloud, ["x", "rgb"], config).fields!;
+    expect(colorField?.input === "select" && colorField.options.map((o) => o.value)).toEqual([
+      "x",
+      "rgb",
+      "_auto_distance",
+    ]);
+  });
+});

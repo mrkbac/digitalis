@@ -575,12 +575,15 @@ export function keepRingForSeek(
     latest,
     latestPoints,
     played,
+    decodeKey,
     pushLatest,
   }: {
     settings: LayerSettingsPointExtension;
     latest: { receiveTime: bigint };
     latestPoints: number;
     played: PlayedScans;
+    /** What the ring's scans have to be decoded with, see `setDecodeKey` */
+    decodeKey: string;
     /** Moves the latest scan into the ring */
     pushLatest: () => void;
   },
@@ -606,7 +609,7 @@ export function keepRingForSeek(
     from: currentTime - BigInt(Math.round(settings.decayTime * 1e9)),
     to: currentTime,
   };
-  if (!ring.keepSpan(span, { decodeKey: pointDecodeKey(settings), reservePoints: latestPoints })) {
+  if (!ring.keepSpan(span, { decodeKey, reservePoints: latestPoints })) {
     return false;
   }
   if (latest.receiveTime >= span.from && latest.receiveTime <= span.to) {
