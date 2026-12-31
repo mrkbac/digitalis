@@ -1426,14 +1426,22 @@ export default class UserScriptPlayer implements Player {
         ({ output, inputs }) => [output.name, inputs],
       ),
     );
-    const needsInputs = [...this.#shownScriptInputs].some(
-      ([output, inputs]) => !_.isEqual(inputs, previousInputs.get(output)),
-    );
+    const newOutputs = [...this.#shownScriptInputs]
+      .filter(([output, inputs]) => !_.isEqual(inputs, previousInputs.get(output)))
+      .map(([output]) => output);
     const remapped = remapVirtualSubscriptions(subscriptions, state.inputsByOutputTopic);
     this.#player.setSubscriptions(
       remapped,
       generation,
-      options?.load === "missing" && needsInputs ? { load: "all" } : options,
+      options?.load === "missing"
+        ? {
+            load: "missing",
+            resend: remapVirtualSubscriptions(
+              [...new Set([...(options.resend ?? []), ...newOutputs])].map((topic) => ({ topic })),
+              state.inputsByOutputTopic,
+            ).map(({ topic }) => topic),
+          }
+        : options,
     );
     return remapped;
   }

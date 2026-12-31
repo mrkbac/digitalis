@@ -9,6 +9,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPaletteHost";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
@@ -45,11 +46,13 @@ function Wrapper({
   children,
   presence,
   openScreen = false,
+  settings,
 }: React.PropsWithChildren<{
   presence?: PlayerPresence;
   openScreen?: boolean;
+  settings?: Parameters<typeof makeMockAppConfiguration>[0];
 }>): React.JSX.Element {
-  const appConfiguration = makeMockAppConfiguration();
+  const appConfiguration = makeMockAppConfiguration(settings);
   const providers = [
     /* eslint-disable react/jsx-key */
     <ThemeProvider isDark />,
@@ -151,6 +154,20 @@ describe("<AppBar />", () => {
     await user.click(screen.getByRole("button", { name: "User profile menu button" }));
     await user.click(screen.getByRole("menuitem", { name: "Log in" }));
     expect(login).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { settings: undefined, count: 0 },
+    { settings: [[AppSetting.ENABLE_MEMORY_USE_INDICATOR, true]] as [string, boolean][], count: 1 },
+  ])("shows the performance graph only when it is turned on ($count)", ({ settings, count }) => {
+    render(
+      <Wrapper settings={settings}>
+        <OrganizationProvider value={{ status: "disabled" }}>
+          <AppBar />
+        </OrganizationProvider>
+      </Wrapper>,
+    );
+    expect(screen.queryAllByTestId("perf-indicator")).toHaveLength(count);
   });
 
   it("opens the command palette from the middle of the bar", async () => {

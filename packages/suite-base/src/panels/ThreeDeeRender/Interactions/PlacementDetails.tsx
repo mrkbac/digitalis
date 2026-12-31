@@ -27,7 +27,6 @@ import {
 } from "../placement";
 import { UrdfRenderable } from "../renderables/Urdfs";
 import { VoxelGridRenderable } from "../renderables/VoxelGrids";
-import { DecayPointRing } from "../renderables/pointClouds/DecayPointRing";
 import { CoordinateFrame, Time } from "../transforms";
 import {
   DEFAULT_MEASURE_CONVENTION,
@@ -188,7 +187,11 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
           (...sample) => renderer.isStaticSample(...sample),
         ),
         note,
-        isPoint: renderable.pickableInstances && instanceIndex != undefined && note == undefined,
+        isPoint:
+          renderable.pickableInstances &&
+          !renderable.hasFixedInstances &&
+          instanceIndex != undefined &&
+          note == undefined,
         messageTime: (renderable.userData as Partial<typeof renderable.userData>).messageTime,
       };
       if (next.placement.drawn && !hasVisiblePart(renderable)) {
@@ -459,7 +462,6 @@ export function PlacementDetails({
   const empty = (
     key:
       | "placementSelectHelp"
-      | "placementDecayHelp"
       | "placementReplaced"
       | "placementNotTransformed"
       | "placementNotDrawn",
@@ -475,7 +477,7 @@ export function PlacementDetails({
     return <></>; // until the next frame
   }
   if ("reason" in state) {
-    return empty(object instanceof DecayPointRing ? "placementDecayHelp" : state.reason);
+    return empty(state.reason);
   }
 
   const { lookup, drawn, legs, missing } = state.placement;

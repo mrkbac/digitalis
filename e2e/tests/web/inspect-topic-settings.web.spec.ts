@@ -97,7 +97,11 @@ const VIEW = {
 };
 
 /** Selects the cloud in the middle of the first 3D panel, which has another panel beside it */
-async function inspectCloud(page: Page, decayTime: number): Promise<void> {
+async function inspectCloud(
+  page: Page,
+  decayTime: number,
+  { isPhone }: { isPhone: boolean } = { isPhone: false },
+): Promise<void> {
   const layout = {
     configById: {
       "3D!a": { ...VIEW, topics: { [TOPIC]: { visible: true, pointSize: 30, decayTime } } },
@@ -123,7 +127,8 @@ async function inspectCloud(page: Page, decayTime: number): Promise<void> {
   await expect(async () => {
     const box = (await panel.locator("canvas").first().boundingBox())!;
     // Beside the frame's axes, which are in the middle
-    await page.mouse.click(box.x + box.width / 2 - 68, box.y + box.height / 2 + 68);
+    const [x, y] = [box.x + box.width / 2 - 68, box.y + box.height / 2 + 68];
+    await (isPhone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
     await expect(settingsIcon(page)).toBeVisible({ timeout: 1000 });
   }).toPass();
 }
@@ -194,8 +199,33 @@ test.describe("on a phone", () => {
   test.use(phone);
 
   test("the settings icon opens the topic's settings", { tag: "@regression" }, async ({ page }) => {
-    await inspectCloud(page, 0);
+    await inspectCloud(page, 0, { isPhone: true });
     await settingsIcon(page).tap();
     await expectTopicSettings(page);
   });
 });
+
+test(
+  "the hover popup follows the mouse and never holds it",
+  { tag: "@regression" },
+  async ({ page }) => {
+    await inspectCloud(page, 0);
+    const box = (await page.locator('[data-panel-id="3D!a"] canvas').first().boundingBox())!;
+    const popup = page.getByTestId("hover-tooltip");
+    const [x, y] = [box.x + box.width / 2 - 68, box.y + box.height / 2 + 68];
+    await page.mouse.move(x, y);
+    await expect(popup.getByRole("row")).toHaveCount(3);
+
+    // Long enough to be settled, then straight onto where the popup is
+    await page.waitForTimeout(1000);
+    const before = (await popup.boundingBox())!;
+    await page.mouse.move(before.x + 5, before.y + 5);
+    await expect(async () => {
+      const after = await popup.boundingBox();
+      expect(after?.x).not.toBe(before.x);
+    }).toPass();
+
+    await page.mouse.move(box.x + box.width / 2, box.y - 20);
+    await expect(popup).toBeHidden();
+  },
+);

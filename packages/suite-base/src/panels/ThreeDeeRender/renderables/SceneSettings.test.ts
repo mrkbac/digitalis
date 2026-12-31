@@ -170,6 +170,48 @@ describe("SceneSettings — settingsNodes", () => {
     renderer.dispose();
   });
 
+  it("has no switch for the stats that former layouts could show", () => {
+    const renderer = makeRenderer({
+      ...makeDefaultConfig(),
+      scene: { enableStats: true } as RendererConfig["scene"],
+    });
+    const [entry] = new SceneSettings(renderer).settingsNodes();
+    expect(entry?.node.fields).not.toHaveProperty("enableStats");
+    renderer.dispose();
+  });
+
+  it("shows an up axis setting once a loaded model depends on it, and applies it at once", async () => {
+    const renderer = new Renderer({
+      config: makeDefaultConfig(),
+      interfaceMode: "3d",
+      fetchAsset: async (uri) => ({ uri, data: new TextEncoder().encode("v 0 0 0\n") }),
+      customCameraModels: new Map(),
+      canvas: document.createElement("div").appendChild(document.createElement("canvas")),
+    });
+    const fields = () => renderer.settings.tree().scene?.fields ?? {};
+    expect(Object.keys(fields())).not.toContain("meshUpAxis");
+
+    const model = await renderer.modelCache.load("file:///a.obj", {}, vi.fn());
+    renderer.sceneExtensions.get(SceneSettings.extensionId)!.add(model!);
+    // Last, so that nothing moves
+    expect(Object.keys(fields()).at(-1)).toBe("meshUpAxis");
+    expect(model!.rotation.x).toBe(0);
+
+    renderer.sceneExtensions.get(SceneSettings.extensionId)!.handleSettingsAction({
+      action: "update",
+      payload: { path: ["scene", "meshUpAxis"], value: "y_up", input: "select" },
+    });
+    expect(model!.rotation.x).toBeCloseTo(Math.PI / 2);
+
+    renderer.sceneExtensions.get(SceneSettings.extensionId)!.handleSettingsAction({
+      action: "update",
+      payload: { path: ["scene", "meshUpAxis"], value: undefined, input: "select" },
+    });
+    expect(model!.rotation.x).toBe(0);
+    expect(renderer.config.scene).not.toHaveProperty("meshUpAxis");
+    renderer.dispose();
+  });
+
   it("omits the debugPicking field in production", () => {
     const originalEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = "production";

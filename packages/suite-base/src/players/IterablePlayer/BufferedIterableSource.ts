@@ -363,6 +363,13 @@ class BufferedIterableSource<MessageType = unknown>
     })();
   }
 
+  /** See CachingIterableSource.readCached; it doesn't disturb the running messageIterator */
+  public readCached(
+    args: MessageIteratorArgs,
+  ): AsyncIterableIterator<Readonly<IteratorResult<MessageType>>> | undefined {
+    return this.#source.readCached(args);
+  }
+
   public async getBackfillMessages(
     args: GetBackfillMessagesArgs,
   ): Promise<MessageEvent<MessageType>[]> {

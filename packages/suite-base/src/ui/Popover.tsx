@@ -102,6 +102,8 @@ export type PopperProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   /** For Escape, which a menu around it leaves to it while it is open. */
   onClose?: () => void;
   open: boolean;
+  /** Stays open and leaves Escape to whatever else listens. */
+  ignoresEscape?: boolean;
   placement?: Placement;
   ref?: Ref<HTMLDivElement>;
 };
@@ -114,6 +116,7 @@ export function Popper({
   anchorEl,
   children,
   className,
+  ignoresEscape = false,
   onClose,
   open,
   placement = "bottom",
@@ -134,7 +137,13 @@ export function Popper({
     <BaseTooltip.Root
       open={open}
       onOpenChange={(value, details) => {
-        if (!value && details.reason === "escape-key") {
+        if (value || details.reason !== "escape-key") {
+          return;
+        }
+        if (ignoresEscape) {
+          details.cancel();
+          details.allowPropagation();
+        } else {
           onClose?.();
         }
       }}

@@ -95,7 +95,7 @@ export default class FakePlayer implements Player {
     // no-op
   }
   public subscriptionGeneration?: number;
-  public requestedLoad?: SetSubscriptionsOptions["load"];
+  public requestedLoad?: SetSubscriptionsOptions;
   public setSubscriptions = (
     subs: SubscribePayload[],
     generation?: number,
@@ -103,7 +103,7 @@ export default class FakePlayer implements Player {
   ): void => {
     this.subscriptions = subs;
     this.subscriptionGeneration = generation;
-    this.requestedLoad = options?.load;
+    this.requestedLoad = options;
   };
   public setCapabilities = (
     capabilities: (typeof PLAYER_CAPABILITIES)[keyof typeof PLAYER_CAPABILITIES][],

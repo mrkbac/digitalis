@@ -416,6 +416,8 @@ export class RenderableModels extends RenderablePrimitive {
       renderable.model = cloneAndPrepareModel(renderable.cachedModel);
       renderable.material = undefined;
     }
+    // A model kept from before may still stand the way an older setting had it
+    this.renderer.modelCache.applyUpAxes(renderable.model);
 
     renderable.model.scale.set(primitive.scale.x, primitive.scale.y, primitive.scale.z);
     renderable.model.position.set(

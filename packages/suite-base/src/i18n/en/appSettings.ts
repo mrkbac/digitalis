@@ -41,7 +41,7 @@ export const appSettings = {
   liveRecordingDescription:
     "Every live connection is recorded to an MCAP file in browser storage. When this much space is used, the oldest recordings are deleted; recordings waiting for a recording folder may use {{factor}} times this space first. Find them under Live recordings in the app menu.",
   memoryUseIndicatorDescription:
-    "Show frame rate, worst frame time and JavaScript heap use in the app bar",
+    "Show performance in the top bar: frame rate, memory and, with a click, the numbers of each 3D and Image panel",
   ros: "ROS",
   localResourceFolders: "Local resource folders",
   localResourceFoldersDescription:

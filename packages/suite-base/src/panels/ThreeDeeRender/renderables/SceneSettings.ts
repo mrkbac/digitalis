@@ -27,7 +27,7 @@ export class SceneSettings extends SceneExtension {
   public override settingsNodes(): SettingsTreeEntry[] {
     const node = sceneSettingsNode(this.renderer.config.scene, {
       debugPicking: this.renderer.debugPicking,
-      loaded: this.renderer.modelCache.options,
+      usedUpAxisSettings: this.renderer.modelCache.usedUpAxisSettings(),
     });
     return [{ path: ["scene"], node: { ...node, handler: this.handleSettingsAction } }];
   }
@@ -40,6 +40,7 @@ export class SceneSettings extends SceneExtension {
       this.renderer.labelPool.setScaleFactor(DEFAULT_LABEL_SCALE_FACTOR);
       this.renderer.setColorScheme(this.renderer.colorScheme, undefined);
       this.renderer.updateSceneRenderSettings();
+      this.renderer.updateModelUpAxes();
       this.updateSettingsTree();
       return;
     }
@@ -58,7 +59,13 @@ export class SceneSettings extends SceneExtension {
         return;
       }
       // Update the configuration
-      this.renderer.updateConfig((draft) => _.set(draft, path, value));
+      this.renderer.updateConfig((draft) => {
+        if (value == undefined) {
+          _.unset(draft, path);
+        } else {
+          _.set(draft, path, value);
+        }
+      });
 
       if (path[1] === "backgroundColor") {
         const backgroundColor = value as string | undefined;
@@ -72,6 +79,8 @@ export class SceneSettings extends SceneExtension {
         path[1] === "hemisphereLightIntensity"
       ) {
         this.renderer.updateSceneRenderSettings();
+      } else if (path[1] === "ignoreColladaUpAxis" || path[1] === "meshUpAxis") {
+        this.renderer.updateModelUpAxes();
       }
     } else {
       return;

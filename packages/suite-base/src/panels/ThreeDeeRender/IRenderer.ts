@@ -37,6 +37,8 @@ export type RendererEvents = {
     cursorCoords: { x: number; y: number },
     renderer: Renderer,
   ) => void;
+  /** The cursor left, or the scene moves under it: whatever was hovered isn't anymore */
+  hoverEnded: (renderer: Renderer) => void;
   hoverMoved: (cursorCoords: { x: number; y: number }, renderer: Renderer) => void;
   parametersChange: (
     parameters: ReadonlyMap<string, ParameterValue> | undefined,
@@ -125,8 +127,6 @@ export type RendererConfig = {
   /** Camera follow mode */
   followMode: FollowMode;
   scene: {
-    /** Show rendering metrics in a DOM overlay */
-    enableStats?: boolean;
     /** Background color override for the scene, sent to `glClearColor()` */
     backgroundColor?: string;
     /* Scale factor to apply to all labels */

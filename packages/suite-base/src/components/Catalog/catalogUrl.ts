@@ -6,7 +6,14 @@ import * as _ from "lodash-es";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 import type { PreviewFrame } from "./preview";
-import { CatalogEvent, CatalogRecording, CatalogTopic, CatalogTrack } from "./types";
+import {
+  CatalogEvent,
+  CatalogMoment,
+  CatalogMoments,
+  CatalogRecording,
+  CatalogTopic,
+  CatalogTrack,
+} from "./types";
 
 /**
  * A served catalog (schema v1): JSON that lists recordings to open from URLs. Relative URLs are
@@ -41,6 +48,7 @@ import { CatalogEvent, CatalogRecording, CatalogTopic, CatalogTrack } from "./ty
  *     }],
  *     "description": "DROID, Alexander Khazatsky et al. · CC BY 4.0"
  *   }],
+ *   "search": { "url": "search" },                         // finds moments, see `parseMoments`
  *
  *   // For large catalogs, which would take too long to load with everything in them:
  *   "topicSets": [[{ "name": "/imu", "schema": "sensor_msgs/Imu" }]],
@@ -57,6 +65,7 @@ import { CatalogEvent, CatalogRecording, CatalogTopic, CatalogTrack } from "./ty
 export type ServedCatalog = {
   name?: string;
   recordings: CatalogRecording[];
+  searchUrl?: string;
   /** Set while the server still indexes, so the recordings are not complete yet. */
   progress?: { done: number; total: number };
   /** What the catalog says about each of the recordings, to tell whether it changed. */
@@ -356,5 +365,52 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
     recordings,
     entries,
     progress: parseProgress(json.indexing),
+    searchUrl: isRecord(json.search) ? resolve(json.search.url) : undefined,
+  };
+}
+
+/**
+ * Parse the answer of a catalog's search, fetched from `searchUrl`. Relative image URLs are resolved
+ * against that. The request is `?q=<text>`, or a POST with `{"q": "<text>", "recordings": ["<id>"]}`
+ * to search only in those. `topic`, `image`, `searched` and `total` may be missing.
+ *
+ * ```jsonc
+ * {
+ *   "hits": [{                                            // the best first
+ *     "recording": "droid",                               // its id in the catalog
+ *     "topic": "/camera/front",
+ *     "time": "2026-10-01T10:00:02Z",
+ *     "image": "frames/droid?topic=%2Fcamera%2Ffront&time=1790848802000000000"
+ *   }],
+ *   "searched": 8, "total": 10                            // recordings, while some aren't indexed
+ * }
+ * ```
+ */
+export function parseMoments(json: unknown, searchUrl: string): CatalogMoments {
+  if (!isRecord(json) || !Array.isArray(json.hits)) {
+    throw new Error("Expected a list of hits");
+  }
+  const moments = json.hits.flatMap((hit: unknown): CatalogMoment[] => {
+    if (!isRecord(hit)) {
+      return [];
+    }
+    const recordingId = optionalString(hit.recording);
+    const image = optionalString(hit.image);
+    const time = typeof hit.time === "string" ? fromRFC3339String(hit.time) : undefined;
+    return recordingId != undefined && time
+      ? [
+          {
+            recordingId,
+            topic: optionalString(hit.topic) ?? "",
+            time,
+            image: image != undefined ? URL.parse(image, searchUrl)?.href : undefined,
+          },
+        ]
+      : [];
+  });
+  return {
+    moments,
+    searched: optionalNumber(json.searched),
+    total: optionalNumber(json.total),
   };
 }

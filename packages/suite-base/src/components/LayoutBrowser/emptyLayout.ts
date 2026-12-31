@@ -3,6 +3,7 @@
 
 import type { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
+import { LAYOUT_VERSION } from "@digitalis/suite-base/services/migrateLayout/migratePanelsState";
 
 /** What "New layout" saves: a personal layout without panels, named after the time. */
 export function createEmptyLayout(now: Date): {
@@ -17,6 +18,7 @@ export function createEmptyLayout(now: Date): {
       globalVariables: {},
       userNodes: {},
       playbackConfig: defaultPlaybackConfig,
+      version: LAYOUT_VERSION,
     },
     permission: "CREATOR_WRITE",
   };

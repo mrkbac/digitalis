@@ -29,7 +29,7 @@ const config: Partial<RendererConfig> = {
     near: 0.5,
     far: 5000,
   },
-  scene: { enableStats: false },
+  scene: {},
   topics: { [DEMO_POINTS_TOPIC]: pointSettings },
 };
 

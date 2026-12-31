@@ -18,11 +18,10 @@ const EMPTY_GLTF = new TextEncoder().encode(
   JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [] }] }),
 );
 
-async function loadGltf(meshUpAxis: MeshUpAxis) {
+async function loadGltf(meshUpAxis: MeshUpAxis | undefined) {
   const modelCache = new ModelCache({
     edgeMaterial: new THREE.LineBasicMaterial(),
-    ignoreColladaUpAxis: false,
-    meshUpAxis,
+    upAxes: { ignoreColladaUpAxis: false, meshUpAxis },
     fetchAsset: async (uri) => ({ uri, data: EMPTY_GLTF, mediaType: "model/gltf+json" }),
   });
   const reportError = vi.fn();
@@ -36,8 +35,69 @@ describe("ModelCache", () => {
     expect((await loadGltf("y_up")).rotation.x).toBeCloseTo(Math.PI / 2);
   });
 
+  it("rotates glTF meshes to Z-up without a setting, unlike STL and OBJ", async () => {
+    expect((await loadGltf(undefined)).rotation.x).toBeCloseTo(Math.PI / 2);
+  });
+
   it("leaves glTF meshes alone when the mesh up axis is Z-up", async () => {
     expect((await loadGltf("z_up")).rotation.x).toBe(0);
+  });
+});
+
+describe("up axis settings", () => {
+  const dae = (upAxis: string) =>
+    `<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1"><asset>${upAxis}</asset><library_visual_scenes><visual_scene id="s"/></library_visual_scenes><scene><instance_visual_scene url="#s"/></scene></COLLADA>`;
+  const Y_UP = "<up_axis>Y_UP</up_axis>";
+
+  beforeEach(() => {
+    const dom = new JSDOM().window;
+    vi.stubGlobal("DOMParser", dom.DOMParser);
+    vi.stubGlobal("ProgressEvent", dom.ProgressEvent);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("turns models and their copies when a setting changes", async () => {
+    const { cache } = cacheWithAssets({
+      "file:///a.dae": dae(Y_UP),
+      "file:///a.obj": "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+    });
+    const error = vi.fn();
+    const scene = new THREE.Scene();
+    for (const url of ["file:///a.dae", "file:///a.obj"]) {
+      const model = await cache.load(url, {}, error);
+      scene.add(new THREE.Group().add(model!.clone(true)));
+    }
+    expect(error).not.toHaveBeenCalled();
+    const tilts = () => scene.children.map((group) => group.children[0]!.rotation.x.toFixed(2));
+    expect(tilts()).toEqual(["1.57", "0.00"]);
+
+    cache.setUpAxes({ ignoreColladaUpAxis: true, meshUpAxis: "y_up" });
+    cache.applyUpAxes(scene);
+    expect(tilts()).toEqual(["0.00", "1.57"]);
+
+    cache.setUpAxes({ ignoreColladaUpAxis: true, meshUpAxis: undefined });
+    cache.applyUpAxes(scene);
+    expect(tilts()).toEqual(["0.00", "0.00"]);
+
+    // A model that is already loaded follows too
+    expect((await cache.load("file:///a.dae", {}, error))!.rotation.x).toBe(0);
+  });
+
+  it.each([
+    ["a Y-up COLLADA file", "a.dae", dae(Y_UP), ["ignoreColladaUpAxis"]],
+    ["a COLLADA file that doesn't say", "a.dae", dae(""), ["ignoreColladaUpAxis"]],
+    ["a Z-up COLLADA file", "a.dae", dae("<up_axis>Z_UP</up_axis>"), []],
+    ["an OBJ file", "a.obj", "v 0 0 0\n", ["meshUpAxis"]],
+  ])("tells which setting matters for %s", async (_name, file, data, expected) => {
+    const onUpAxisSettingUsed = vi.fn();
+    const { cache } = cacheWithAssets({ [`file:///${file}`]: data }, { onUpAxisSettingUsed });
+    const error = vi.fn();
+    await cache.load(`file:///${file}`, {}, error);
+    expect(error).not.toHaveBeenCalled();
+    expect([...cache.usedUpAxisSettings()]).toEqual(expected);
+    expect(onUpAxisSettingUsed).toHaveBeenCalledTimes(expected.length);
   });
 });
 
@@ -87,7 +147,13 @@ const triangleGltf = (uri: string) => ({
   ],
 });
 
-function cacheWithAssets(assets: Record<string, string | Uint8Array>, canonicalUrl?: string) {
+function cacheWithAssets(
+  assets: Record<string, string | Uint8Array>,
+  {
+    canonicalUrl,
+    onUpAxisSettingUsed,
+  }: { canonicalUrl?: string; onUpAxisSettingUsed?: () => void } = {},
+) {
   const fetchAsset = vi.fn(async (uri: string) => {
     const data = assets[uri];
     if (data == undefined) {
@@ -100,8 +166,8 @@ function cacheWithAssets(assets: Record<string, string | Uint8Array>, canonicalU
   });
   const cache = new ModelCache({
     edgeMaterial: new THREE.LineBasicMaterial(),
-    ignoreColladaUpAxis: false,
-    meshUpAxis: "z_up",
+    upAxes: { ignoreColladaUpAxis: false, meshUpAxis: "z_up" },
+    onUpAxisSettingUsed,
     fetchAsset,
   });
   return { cache, fetchAsset };
@@ -135,7 +201,7 @@ describe("model dependencies", () => {
           "package://robot/meshes/triangle.gltf": binary ? glb : json,
           "local-asset://folder/data/triangle%20positions.bin": new Uint8Array(TRIANGLE.buffer),
         },
-        "local-asset://folder/meshes/triangle.gltf",
+        { canonicalUrl: "local-asset://folder/meshes/triangle.gltf" },
       );
       const revoke = vi.spyOn(URL, "revokeObjectURL");
       const error = vi.fn();
@@ -471,8 +537,7 @@ describe("model dependencies", () => {
     const create = vi.spyOn(URL, "createObjectURL");
     const cache = new ModelCache({
       edgeMaterial: new THREE.LineBasicMaterial(),
-      ignoreColladaUpAxis: false,
-      meshUpAxis: "z_up",
+      upAxes: { ignoreColladaUpAxis: false, meshUpAxis: "z_up" },
       fetchAsset: async (uri) =>
         uri.endsWith("gltf")
           ? { uri, data: new TextEncoder().encode(JSON.stringify(triangleGltf("triangle.bin"))) }

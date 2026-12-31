@@ -23,6 +23,7 @@ const rendererStub = {
   config: { topics: {} },
   modelCache: {
     load: async () => await new Promise(() => {}),
+    applyUpAxes: () => {},
   } as unknown as Renderer["modelCache"],
 };
 const renderer = rendererStub as unknown as Renderer;
@@ -558,6 +559,15 @@ describe("URDF requests", () => {
       expect(part.position.x).toBeCloseTo(1);
       expect(part.position.y).toBeCloseTo(1);
       expect(subscription.subscription.shouldSubscribe?.("/arm/joints")).toBe(true);
+      extension.dispose();
+    });
+
+    it("tells the link of a hovered part", async () => {
+      const { extension, parent } = await setup({ controlMode: "jointStates" });
+      const mesh = new THREE.Object3D();
+      parent.userData.parts[0]!.object.add(mesh);
+      expect(parent.objectDetails(mesh)).toMatchObject({ link: "arm" });
+      expect(parent.objectDetails(parent)).toBeUndefined();
       extension.dispose();
     });
 

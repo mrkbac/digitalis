@@ -89,8 +89,10 @@ jobs:
         run: sudo apt-get install -y libegl1 libgl1-mesa-dri mesa-vulkan-drivers xvfb
 
       - name: Run E2E Web tests in ${{ matrix.browser }}
+        # The mouse of the display rests in its middle, and Firefox takes it for the user's: on a
+        # large display that is outside the window
         run: >-
-          xvfb-run --auto-servernum --server-args="-screen 0 1600x1000x24"
+          xvfb-run --auto-servernum --server-args="-screen 0 3840x2160x24"
           pnpm exec playwright test --config=e2e/tests/web/playwright.config.ts
           --project=web-${{ matrix.browser }}
 

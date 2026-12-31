@@ -150,7 +150,8 @@ async function cardPlaces(page: Page): Promise<unknown> {
 async function adjustLidar(page: Page): Promise<void> {
   await page.getByTestId("adjust-frames-button").click();
   const input = page.getByLabel("Frame to adjust");
-  await input.fill("lidar");
+  // Letters and digits that are also shortcuts of the panel
+  await input.pressSequentially("lidar");
   await input.press("Enter");
   await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
 }
@@ -206,11 +207,11 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
   const y = page.getByTestId("frame-adjust-values").getByLabel("Offset y (m)");
   await y.click();
   await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.type("-0.25", { delay: 30 });
-  await expect(y).toHaveValue("-0.25");
+  await page.keyboard.type("-1.35", { delay: 30 });
+  await expect(y).toHaveValue("-1.35");
   await page.keyboard.press("Tab");
-  await expect(y).toHaveValue("-0.250");
-  expect(await offsets(page)).toEqual([0, -0.25, 0, 0, 0, 0]);
+  await expect(y).toHaveValue("-1.350");
+  expect(await offsets(page)).toEqual([0, -1.35, 0, 0, 0, 0]);
   expect(await cardPlaces(page)).toEqual(places);
   await page.getByRole("button", { name: "Undo adjustment" }).last().click();
   await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
@@ -342,6 +343,7 @@ test.describe("on a phone", () => {
 });
 
 test("measures letters outside of branches", { tag: "@regression" }, async ({ page }) => {
+  test.setTimeout(60_000);
   // A graphics card draws boxes around letters otherwise. The software renderer of the tests doesn't.
   await page.addInitScript(() => {
     const shaders: string[] = [];
@@ -360,7 +362,8 @@ test("measures letters outside of branches", { tag: "@regression" }, async ({ pa
         .map((code) => code.slice(code.indexOf("fn main")))
         .find((main) => main.includes("dpdy") && main.includes("discard")),
     );
-  await expect.poll(labelShader).toBeDefined();
+  // Software WebGPU compiles the other shaders first, which takes a busy machine several seconds
+  await expect.poll(labelShader, { timeout: 30_000 }).toBeDefined();
   const [beforeBranches, ...branches] = (await labelShader())!.split(/\bif \(/);
   expect(beforeBranches).toMatch(/textureSample[^]*dpdx/);
   expect(branches.join()).not.toMatch(/textureSample|dpdx|dpdy/);

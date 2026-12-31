@@ -2,97 +2,35 @@
 
 .root {
   position: fixed;
-  z-index: 1500;
-  max-width: 620px;
-  max-height: 480px;
-  overflow: auto;
+  /* The browser centers a popover and gives it a border */
+  inset: auto;
+  margin: 0;
+  border: none;
+  width: max-content;
+  max-width: min(420px, 100vw);
+  max-height: 100vh;
+  overflow: hidden;
   padding: 8px 12px;
-  transition: opacity var(--duration-base) ease;
-  scrollbar-color: var(--action-disabled) var(--action-hover);
-
-  &::-webkit-scrollbar {
-    width: 16px;
-    height: 16px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: var(--action-hover);
-    border-radius: var(--radius-control);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: var(--action-disabled);
-    border-radius: var(--radius-control);
-    border: 2px solid var(--background-paper);
-
-    &:hover {
-      background: var(--action-active);
-    }
-  }
+  /* The mouse goes through it to the scene */
+  pointer-events: none;
 }
 
-.entitySection {
-  margin-bottom: 6px;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
+.entity + .entity {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider);
 }
 
-.entityId {
+.title {
+  display: block;
+  font-size: var(--font-base);
   font-weight: var(--weight-medium);
-  color: var(--info);
-  font-size: var(--font-base);
-  display: block;
+  overflow-wrap: anywhere;
 }
 
-.topicLine {
+.caption {
+  display: block;
   color: var(--text-secondary);
   font-size: var(--font-small);
-  margin-bottom: 2px;
-  display: block;
-}
-
-.divider {
-  margin: 6px 0px;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 2px;
-}
-
-.tableRow {
-  &:nth-of-type(odd) {
-    background-color: var(--action-hover);
-  }
-}
-
-.keyCell {
-  color: var(--text-secondary);
-  font-size: var(--font-base);
-  white-space: nowrap;
-  padding-right: 16px;
-  padding-top: 1px;
-  padding-bottom: 1px;
-  vertical-align: top;
-}
-
-.valueCell {
-  font-size: var(--font-base);
-  font-family: var(--font-mono);
-  text-align: right;
-  word-break: break-all;
-  padding-top: 1px;
-  padding-bottom: 1px;
-}
-
-.pinHint {
-  font-size: var(--font-small);
-  color: var(--text-disabled);
-  text-align: center;
-  margin-top: 6px;
-  font-style: italic;
-  display: block;
+  font-variant-numeric: tabular-nums;
 }
