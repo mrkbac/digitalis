@@ -844,10 +844,18 @@ describe("FrameAxes", () => {
       expect(redo()).toBe(false);
       expect(x()).toBe(5);
 
+      // An edit in another panel counts too
+      undo();
+      expect(x()).toBe(1);
+      renderer.setVariables(new Map([[TRANSFORM_OFFSETS_VARIABLE, { frames: { sensor: at(7) } }]]));
+      expect(x()).toBe(7);
+      expect(redo()).toBe(false);
+      expect(x()).toBe(7);
+
       // A canceled drag is gone for good
       frameAxes.adjustFrame("sensor", at(6), { isNewStep: true });
       frameAxes.cancelAdjustment();
-      expect(x()).toBe(5);
+      expect(x()).toBe(7);
       expect(redo()).toBe(false);
     });
 

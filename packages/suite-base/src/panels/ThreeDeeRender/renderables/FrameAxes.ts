@@ -1287,6 +1287,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     // Our latest value came back, or another panel wrote: apply whatever is newest
     this.#published = [];
     if (!_.isEqual(next, this.#offsets)) {
+      this.#undone = [];
       this.#applyOffsets(next);
     }
   };
