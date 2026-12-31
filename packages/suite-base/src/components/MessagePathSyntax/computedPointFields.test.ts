@@ -70,14 +70,13 @@ describe("parseComputedPointFields", () => {
     ["a = nope.@abs", "a: No such field: nope"],
     ["a = x -", "a: The end is missing"],
     ["a = x-1", "a: Put spaces around operators, like /a.x - /a.y"],
-    ["a = intensity.@min", "a: .@min of all points needs parentheses: (intensity).@min"],
     [
       "a = /other.points[:].x",
-      "a: /other: only the points of this cloud can be read here, like x or (points[:].x).@min",
+      "a: /other: only the points of this cloud can be read here, like x or points[:].x.@min",
     ],
     [
       "a = points[0:9].x - 1",
-      "a: Put a function around some of the points, like (points[0:9].x).@mean",
+      "a: Put a function after some of the points, like points[0:9].x.@mean",
     ],
     [
       "a = x - 1; b = (points[0:9].a).@min",
@@ -135,6 +134,9 @@ describe("computed fields with operators", () => {
 
   it.each([
     "t - (t).@min",
+    "t - t.@min",
+    "/lidar/points.points[:].t - /lidar/points.points[:].t.@min",
+    "first = t.@min; t - first",
     "t - (points[:].t).@min",
     "t - ((/lidar/points.points[:].t).@min)",
     "/lidar/points.points[:].t - ((/lidar/points.points[:].t).@min)",
@@ -172,6 +174,8 @@ describe("computed fields with operators", () => {
     ["{after<1000 or x==3}", "after = t - (t).@min", [0, 1, 3]],
     ["{after.@div(1000)>1}", "after = t - (t).@min", [2, 3]],
     ["{(after).@max == after}", "after = t - (t).@min", [3]],
+    ["{after.@max == after}", "after = t - t.@min", [3]],
+    ["{far.@max>5}", "far = y", [0, 1, 2, 3]],
     ["{far>y - 1}", "far = x", [0]],
   ])("filters by %s", (filter, definitions, expected) => {
     expect(shown(filter, definitions)).toEqual(expected);

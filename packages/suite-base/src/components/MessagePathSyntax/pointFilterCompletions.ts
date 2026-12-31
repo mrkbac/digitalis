@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  ARRAY_REDUCERS,
   FLOAT64_STRUCTURE,
   MessagePathStructureItem,
   modifierSuggestions,
@@ -25,7 +26,7 @@ const POINT_NUMBERS: MessagePathStructureItem = {
 
 const TIME_FIELD = /^(t|time|timestamp|offset_time|time_offset)$/;
 
-/** The same for computed fields like `far = @norm; t - (t).@min` */
+/** The same for computed fields like `far = @norm; t - t.@min` */
 export function computedFieldCompletions(
   text: string,
   cursor: number,
@@ -39,7 +40,7 @@ export function computedFieldCompletions(
     const items = [
       ...(has("z") ? ["height = z + 1"] : []),
       ...(has("x") && has("y") ? ["distance = @norm"] : []),
-      ...(time != undefined ? [`after = ${time} - (${time}).@min`] : []),
+      ...(time != undefined ? [`after = ${time} - ${time}.@min`] : []),
     ];
     return { items, start: 0, end: text.length };
   }
@@ -111,9 +112,11 @@ export function pointFilterCompletions(
     const items = modifierSuggestions(isOfField ? FLOAT64_STRUCTURE : point, {
       streamModifiers: false,
     });
-    if (lead.endsWith(").@") && !isInFrame) {
-      // After `(t - 1)`, also functions of the numbers of all points
-      const ofAll = modifierSuggestions(POINT_NUMBERS, { streamModifiers: false });
+    if (isOfField) {
+      // Also functions of the numbers of all points
+      const ofAll = lead.endsWith(").@")
+        ? modifierSuggestions(POINT_NUMBERS, { streamModifiers: false })
+        : ARRAY_REDUCERS;
       return {
         items: [...new Set([...items, ...ofAll])].filter((item) => !item.startsWith("max_age")),
         start,
@@ -122,9 +125,7 @@ export function pointFilterCompletions(
       };
     }
     return {
-      items: isOfField
-        ? items.filter((item) => !item.startsWith("max_age"))
-        : [...items.filter((name) => name === "norm"), ...inFrames],
+      items: [...items.filter((name) => name === "norm"), ...inFrames],
       start,
       end,
       isFunctions: true,

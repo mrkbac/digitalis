@@ -26,7 +26,6 @@ import {
   POINTS,
   filterComparisons,
   isCondition,
-  isNumericStructure,
   isReducer,
   isTopicArg,
   modifierDocs,
@@ -379,7 +378,7 @@ function filterExpressionProblem(
     if (topicName !== "") {
       const loc = pathRange(path);
       const message = isPoint
-        ? `${topicNameRepr}: only the points of this cloud can be read here, like x or (points[:].x).@min`
+        ? `${topicNameRepr}: only the points of this cloud can be read here, like x or points[:].x.@min`
         : `${topicNameRepr}: a filter can only read the fields of what it filters`;
       return { message, loc };
     }
@@ -422,7 +421,7 @@ function filterExpressionProblem(
         isRange(slice) &&
         (slice.start !== 0 || slice.end !== Infinity || parts[0]?.type === "filter");
       if (isPart && !isReducedPart(expression, path)) {
-        const message = "Put a function around some of the points, like (points[0:9].x).@mean";
+        const message = "Put a function after some of the points, like points[0:9].x.@mean";
         return { message, loc };
       }
     } else if (structureItem.structureType === "array" || messagePath.some(isRange)) {
@@ -632,20 +631,6 @@ export function traversalProblem(
   const loc = part?.loc ?? topicLoc;
   const container = part && traverseStructure(structure, messagePath.slice(0, index)).structureItem;
   if (part?.type === "modifier") {
-    const fields = messagePath.slice(0, index).filter((each) => each.type === "name");
-    const start = fields[0]?.loc?.start;
-    if (
-      isPointStructure(structure) &&
-      isNumericStructure(container) &&
-      isReducer(part) &&
-      fields.length === index &&
-      start != undefined &&
-      part.loc
-    ) {
-      const fix = `(${fields.map(({ repr }) => repr).join(".")}).@${part.repr}`;
-      const message = `.@${part.repr} of all points needs parentheses: ${fix}`;
-      return { message, loc: { start, end: part.loc.end }, fix };
-    }
     return { loc, fix: modifierFix(part, container, options) };
   }
   if (part?.type !== "name" || container?.structureType !== "message") {

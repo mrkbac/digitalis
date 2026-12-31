@@ -131,7 +131,7 @@ const docs: PanelDocs = {
         ["Inside a box", "`/lidar.points[:]{x.@abs<1.2 and y.@abs<0.6}.z`"],
         [
           "Compared with the whole cloud",
-          "`/lidar.points[:]{t - (t).@min<0.05}.z`. A field in parentheses is that of all points.",
+          "`/lidar.points[:]{t - t.@min<0.05}.z`. `t.@min` is the smallest `t` of all points.",
         ],
         ["Compressed clouds", "Draco and Cloudini clouds work the same."],
         [
@@ -140,7 +140,7 @@ const docs: PanelDocs = {
         ],
         [
           "Computed fields",
-          "The topic's setting for more fields to color by and filter, e.g. `age = t - (t).@min`.",
+          "The topic's setting for more fields to color by and filter, e.g. `age = t - t.@min`.",
         ],
       ],
     },

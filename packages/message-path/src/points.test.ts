@@ -430,6 +430,15 @@ describe("expressions over all points", () => {
   it.each([
     ["t - (t).@min<2", [1, 2]],
     ["t - (points[:].t).@min<2", [1, 2]],
+    ["t - t.@min<2", [1, 2]],
+    ["t - points[:].t.@min<2", [1, 2]],
+    ["t - /c.points[:].t.@min<2", [1, 2]],
+    ["t.@min>2 and x==1", [1]],
+    ["t.@min>3", []],
+    ["not t == t.@max.@sub(5)", [0, 2, 3]],
+    ["t>=points[0:1].t.@max", [0, 3]],
+    ["t>points[:]{t - t.@min<2}.t.@max", [0, 3]],
+    ["t.@min(4)==4", [0, 2, 3]], // a limit for each point
     ["t - (/c.points[:].t).@min<2", [1, 2]],
     ["t == ((t).@max)", [3]],
     ["t>(t).@mean", [3]],
@@ -474,6 +483,14 @@ describe("expressions in filters of other arrays", () => {
     ["a - 1</t.limit", []],
   ])("matches %s", (text, expected) => {
     expect(valuesOf(text)).toEqual(expected);
+  });
+
+  it("reduces the arrays in elements that are only called points", () => {
+    const message = { points: items };
+    const shown = (text: string) =>
+      messagePathValues(parseMessagePath(`/t.points[:]{${text}}.a`)!, message);
+    expect(shown("values.@max>4")).toEqual([1]);
+    expect(shown("values.@max - a<0")).toEqual([3]);
   });
 
   it("knows what they read", () => {

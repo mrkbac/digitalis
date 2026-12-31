@@ -30,6 +30,10 @@ describe("parsePointFilter", () => {
     "{z - 1<$ceiling * 2}{(x).@max - x<=1}",
     '{@in("map").z - z>1}',
     "{(points[0:9]{z>1}.x).@mean<x}",
+    "{points[0:9]{z>1}.x.@mean<x}",
+    "{z.@min<2 and z.@abs.@max>x}",
+    '{@in("map").z - @in("map").z.@min<1}',
+    "{@norm - @norm.@min<1}",
   ])("accepts %s", (text) => {
     expect(marked(text)).toBeUndefined();
   });
@@ -50,8 +54,7 @@ describe("parsePointFilter", () => {
     ["{z - 1<nope * 2}", "{z - 1<«nope» * 2}"],
     ["{z-1<2}", "{z«-1»<2}"],
     ["{z - 1}", "«{z - 1}»"],
-    ["{z.@min<x}", "{«z.@min»<x}"],
-    ["{z.@min<2}", "{«z.@min»<2}"],
+    ["{z.@length<2}", "{z«.@length»<2}"],
     ["{(z - 1).@nope<2}", "{(z - 1)«.@nope»<2}"],
     ["{x - @in(map).z<3}", "{x - «@in(map)».z<3}"],
     ["{x - /other.points[:].x<3}", "{x - «/other.points[:].x»<3}"],
@@ -101,7 +104,7 @@ describe("computedFieldCompletions", () => {
     expect(complete("|").items).toEqual([
       "height = z + 1",
       "distance = @norm",
-      "after = timestamp - (timestamp).@min",
+      "after = timestamp - timestamp.@min",
     ]);
   });
 
@@ -118,7 +121,7 @@ describe("computedFieldCompletions", () => {
   });
 
   it("offers functions", () => {
-    const { items, replaces } = complete("a = x; b = (timestamp).@mi|");
+    const { items, replaces } = complete("a = x; b = timestamp.@mi|");
     expect(items).toContain("min");
     expect(replaces).toBe("mi");
   });
@@ -176,14 +179,16 @@ describe("pointFilterCompletions", () => {
     expect(inFrames('{@in("map").@|}').items).toEqual(["norm"]);
   });
 
-  it("offers fields after an operator, and functions of all points after parentheses", () => {
+  it("offers fields after an operator, and functions of all points", () => {
     expect(complete("{z - |}").items).toEqual([...FIELDS, "@norm"]);
     expect(complete("{z>in|}").items).toEqual(["$top", ...FIELDS]);
     expect(complete("{(z).@m|}")).toEqual({
       items: expect.arrayContaining(["min", "min(0)", "mean", "length"]),
       replaces: "m",
     });
-    expect(complete("{z.@m|}").items).not.toContain("mean");
+    const { items } = complete("{z.@m|}");
+    expect(items).toEqual(expect.arrayContaining(["min", "min(0)", "mean"]));
+    expect(items).not.toContain("length");
   });
 
   it.each(["{z|}", "{z<2}|", "{z<2 |}"])("offers nothing at %s", (text) => {

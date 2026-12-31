@@ -15,7 +15,7 @@
 //   You may not use this file except in compliance with the License.
 
 import { filterComparisons, isFilterVariable } from "./filterMatches";
-import { modifierDocs, STREAM_MODIFIERS } from "./modifiers";
+import { isArrayReducer, modifierDocs, STREAM_MODIFIERS } from "./modifiers";
 import { parsePath } from "./parser";
 import {
   MessagePath,
@@ -335,7 +335,8 @@ export function expressionProblem(
 
 /**
  * `path` with its own topic left out where a filter of points names it: `/a.points[:].t` in
- * `/a.points[:]{t<(/a.points[:].t).@mean}` is read from the same message as `points[:].t`.
+ * `/a.points[:]{t<(/a.points[:].t).@mean}` is read from the same message as `points[:].t`. There
+ * `t.@mean` is `(t).@mean`, that of all points, as one point has only one `t`.
  */
 function withOwnPoints(path: MessagePath): MessagePath {
   if (!path.messagePath.some((part) => part.type === "expression" || part.type === "filter")) {
@@ -349,10 +350,17 @@ function withOwnPoints(path: MessagePath): MessagePath {
     // A topic without a slash reads as a field
     const isOwnField =
       node.topicName === "" && first?.type === "name" && first.name === path.topicName;
-    const parts = isOwnField ? rest : node.topicName === path.topicName ? node.messagePath : [];
-    return isPointList(parts)
-      ? { ...node, topicName: "", topicNameRepr: "", messagePath: parts }
-      : node;
+    const isOwn = node.topicName === "" || node.topicName === path.topicName;
+    const parts = isOwnField ? rest : isOwn ? node.messagePath : [];
+    if (isPointList(parts)) {
+      return ofAllPoints({
+        ...node,
+        topicName: "",
+        topicNameRepr: "",
+        messagePath: inParts(parts),
+      });
+    }
+    return node.topicName === "" ? ofAllPoints(node) : node;
   };
   const inParts = (parts: readonly MessagePathPart[]): MessagePathPart[] =>
     parts.map((part, i) => {
@@ -365,11 +373,36 @@ function withOwnPoints(path: MessagePath): MessagePath {
         };
       }
       const list = parts.slice(0, i).filter((each) => each.type !== "filter");
-      return part.type === "filter" && part.expression && isPointList(list.slice(-2))
-        ? { ...part, expression: mapExpression(part.expression, inFilter) }
+      if (part.type !== "filter" || !isPointList(list.slice(-2))) {
+        return part;
+      }
+      const hasReducer = filterComparisons(part).some(({ path: names, modifiers = [] }) =>
+        modifiers.some((each, n) => names.length + n > 0 && isArrayReducer(each)),
+      );
+      return part.expression || hasReducer
+        ? filterOfExpression(mapExpression(filterToExpression(part), inFilter), part)
         : part;
     });
   return { ...path, messagePath: inParts(path.messagePath) };
+}
+
+/** `t.@min` as `(t).@min` */
+function ofAllPoints(
+  node: Extract<MessagePathExpression, { kind: "path" }>,
+): MessagePathExpression {
+  const { messagePath } = node;
+  const index = messagePath.findIndex(isArrayReducer);
+  const field = messagePath.slice(0, index);
+  const modifiers = messagePath.slice(index);
+  const isOfField = index > 0 && field.at(-1)?.type !== "slice" && field.at(-1)?.type !== "filter";
+  return isOfField && modifiers.every((part) => part.type === "modifier")
+    ? {
+        kind: "modified",
+        expression: { ...node, messagePath: field },
+        modifiers,
+        end: field.at(-1)?.loc?.end ?? 0,
+      }
+    : node;
 }
 
 /** Whether `parts` start with `points[…]` */

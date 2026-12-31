@@ -1338,7 +1338,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       return false;
     }
     const number = this.#colorNumber(settings);
-    // Like `t - (t).@min`, which is small enough
+    // Like `t - t.@min`, which is small enough
     const isRelative =
       number?.expression != undefined &&
       [...expressionNodes(number.expression)].some(

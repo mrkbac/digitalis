@@ -6,6 +6,7 @@ import {
   MessagePath,
   MessagePathModifier,
   MessagePathModifierArg,
+  MessagePathPart,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
   MessagePathTopicArg,
@@ -444,6 +445,14 @@ const REDUCERS = defineModifiers<{ fn: (values: ArrayLike<number>) => number | u
 // Own-property lookup so user-typed names like `valueOf` or `__proto__` don't hit Object.prototype
 function own<T>(table: Record<string, T>, name: string): T | undefined {
   return Object.hasOwn(table, name) ? table[name] : undefined;
+}
+
+/** Functions like `.@min` that make one number of an array of numbers */
+export const ARRAY_REDUCERS: readonly string[] = Object.keys(REDUCERS);
+
+/** Whether `part` makes one number of many, like `.@min` but not the limit `.@min(3)` */
+export function isArrayReducer(part: MessagePathPart): boolean {
+  return part.type === "modifier" && part.args.length === 0 && ARRAY_REDUCERS.includes(part.name);
 }
 
 export const FLOAT64_STRUCTURE: MessagePathStructureItem = {
