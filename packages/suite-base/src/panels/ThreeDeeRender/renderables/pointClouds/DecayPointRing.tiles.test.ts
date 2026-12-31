@@ -30,8 +30,8 @@ function makeScan(time: number, count = COUNT) {
   return { positions, colors };
 }
 
-function setup(limits = { maxEntries: 100, maxPoints: 100_000 }) {
-  const ring = new DecayPointRing("/points", style, limits);
+function setup(limits = { maxEntries: 100, maxPoints: 100_000 }, pagePoints?: number) {
+  const ring = new DecayPointRing("/points", style, limits, { pagePoints });
   const points = ring.points();
   const push = (
     time: number,
@@ -59,21 +59,25 @@ function setup(limits = { maxEntries: 100, maxPoints: 100_000 }) {
   };
   /** x of each point by its scan, as the tiles draw them, after checking what each tile says */
   const drawn = () => {
-    const words = points.tileAttribute()!.array as Uint32Array;
-    const floats = new Float32Array(words.buffer);
-    const positions = points.positionAttribute().array;
-    const slots = points.slotAttribute()!.array as Uint32Array;
     const byScan = new Map<number, number[]>();
-    for (let at = 0; at < points.tileCount * TILE_WORDS; at += TILE_WORDS) {
-      const [x, y, z, radius] = floats.subarray(at);
-      const [start, count, slot] = words.subarray(at + 4);
-      for (let i = start!; i < start! + count!; i++) {
-        const p = positions.subarray(i * 3);
-        expect(Math.hypot(p[0]! - x!, p[1]! - y!, p[2]! - z!)).toBeLessThanOrEqual(radius! + 1e-3);
-        expect((slots[i >> 1]! >> ((i & 1) * 16)) & 0xffff).toBe(slot);
-        const xs = byScan.get(p[2]!) ?? [];
-        byScan.set(p[2]!, xs);
-        xs.push(p[0]!);
+    for (const page of ring.pages()) {
+      const words = page.tileAttribute()!.array as Uint32Array;
+      const floats = new Float32Array(words.buffer);
+      const positions = page.positionAttribute().array;
+      const slots = page.slotAttribute()!.array as Uint32Array;
+      for (let at = 0; at < page.tileCount * TILE_WORDS; at += TILE_WORDS) {
+        const [x, y, z, radius] = floats.subarray(at);
+        const [start, count, slot] = words.subarray(at + 4);
+        for (let i = start!; i < start! + count!; i++) {
+          const p = positions.subarray(i * 3);
+          expect(Math.hypot(p[0]! - x!, p[1]! - y!, p[2]! - z!)).toBeLessThanOrEqual(
+            radius! + 1e-3,
+          );
+          expect((slots[i >> 1]! >> ((i & 1) * 16)) & 0xffff).toBe(slot);
+          const xs = byScan.get(p[2]!) ?? [];
+          byScan.set(p[2]!, xs);
+          xs.push(p[0]!);
+        }
       }
     }
     return new Map([...byScan].map(([time, xs]) => [time, xs.toSorted((a, b) => a - b)]));
@@ -193,6 +197,52 @@ describe("DecayPointRing tiles", () => {
     expect(ring.holds(1n, 1n, positions, colors)).toBe(true);
     positions[0]! += 1;
     expect(ring.holds(1n, 1n, positions, colors)).toBe(false);
+    ring.dispose();
+  });
+
+  it("spreads a long history over pages, and gives them back", () => {
+    const { ring, points, push, drawn } = setup({ maxEntries: 200, maxPoints: 100_000 }, 20_000);
+    for (let time = 1; time <= 30; time++) {
+      push(time);
+    }
+    const poses = points.poses();
+
+    // 6 scans per page
+    expect(ring.pages()).toHaveLength(5);
+    expect(ring.capacity()).toBeLessThanOrEqual(100_000);
+    expect(ring.stride()).toBe(1);
+    expect(drawn().size).toBe(30);
+    for (const page of ring.pages()) {
+      expect(page.posesOwner()).toBe(points);
+      expect(page.poses()).toBe(poses);
+    }
+
+    // At the limit it thins, and new scans take the free places
+    for (let time = 31; time <= 80; time++) {
+      push(time);
+    }
+    expect(ring.pointCount()).toBeLessThanOrEqual(100_000);
+    expect([...drawn().values()].every((xs) => xs.length === COUNT)).toBe(true);
+    expect(drawn().size).toBe(ring.scanCount());
+    ring.dispose();
+  });
+
+  it("knows which page a picked point is in", () => {
+    const { ring, push } = setup({ maxEntries: 200, maxPoints: 100_000 }, 7000);
+    for (let time = 1; time <= 5; time++) {
+      push(time);
+    }
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    const [, second] = ring.pages();
+
+    const part = ring.pickedPart(second!, 1234, Infinity);
+
+    const xyz = second!.positionAttribute().array;
+    expect(part).toMatchObject({ instanceIndex: xyz[1234 * 3] });
+    expect(part).toMatchObject({ renderable: { visible: true } });
+    ring.setStyle({ ...style, shape: "cube", cubeSize: 1 });
+    const cubes = second!.children[0]!;
+    expect(ring.pickedPart(cubes, 1234, Infinity)).toEqual(part);
     ring.dispose();
   });
 

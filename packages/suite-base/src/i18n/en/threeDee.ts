@@ -387,7 +387,7 @@ export const threeDee = {
   decayTime: "Decay time",
   decayMaxPoints: "Max points (M)",
   decayMaxPointsHelp:
-    "Limits the accumulated points, in millions, counting the latest message too (which always stays visible, even when it alone exceeds the limit). Every point is drawn on every frame, so lower this on slower GPUs (e.g. 3 for smooth camera moves on a laptop). When the limit cuts the decay time short, the topic says so.",
+    "Limits the accumulated points, in millions, counting the latest message too (which always stays visible, even when it alone exceeds the limit). A million points take about 40 MB of memory, so raise this only as far as your computer has room for (100 needs about 4 GB). When the limit cuts the decay time short, the topic says so.",
   decayTimeDefaultZeroSeconds: "0 seconds",
   pointShape: "Point shape",
   pointShapeCircle: "Circle",

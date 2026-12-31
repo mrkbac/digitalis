@@ -92,6 +92,7 @@ export class RasterPoints extends THREE.Object3D {
   #colors = new THREE.StorageBufferAttribute(new Uint32Array(0), 1);
   #slots: THREE.StorageBufferAttribute | undefined;
   readonly #poses: THREE.StorageBufferAttribute | undefined;
+  readonly #posesOf: RasterPoints | undefined;
   #tiles: THREE.StorageBufferAttribute | undefined;
   #tilesVersion = 0;
   #posesVersion = 0;
@@ -114,12 +115,20 @@ export class RasterPoints extends THREE.Object3D {
   /** Version, shape and encoding the meshes were built for */
   #meshKey = "";
 
-  /** `scanSlots`: number of per-scan poses; each point then has a slot */
-  public constructor(name: string, { scanSlots }: { scanSlots?: number } = {}) {
+  /**
+   * `scanSlots`: number of per-scan poses; each point then has a slot. `posesOf`: another set that
+   * has the poses. Sets in tiles that share them are drawn like one.
+   */
+  public constructor(
+    name: string,
+    { scanSlots, posesOf }: { scanSlots?: number; posesOf?: RasterPoints } = {},
+  ) {
     super();
     this.name = name;
     // Placed per point by the raster or the instanced shapes; there are no geometry bounds
     this.frustumCulled = false;
+    this.#posesOf = posesOf;
+    this.#poses = posesOf?.poseAttribute();
     if (scanSlots != undefined) {
       this.#poses = new THREE.StorageBufferAttribute(
         new Float32Array((scanSlots + 1) * POSE_FLOATS),
@@ -166,7 +175,11 @@ export class RasterPoints extends THREE.Object3D {
   }
   /** Bumped when scans were placed */
   public posesVersion(): number {
-    return this.#posesVersion;
+    return this.#posesOf?.posesVersion() ?? this.#posesVersion;
+  }
+  /** The set whose poses it has, its own if it shares none */
+  public posesOwner(): RasterPoints {
+    return this.#posesOf ?? this;
   }
   public maskAttribute(): THREE.StorageBufferAttribute | undefined {
     return this.#mask;
