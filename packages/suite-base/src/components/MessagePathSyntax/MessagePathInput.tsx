@@ -374,7 +374,8 @@ function filterFunctionAutocomplete(
     ...(modifiers ?? []).slice(0, -1),
   ];
   const end = last.loc.end;
-  const start = end - last.repr.length;
+  // After the `@` of `{@name}` or `{x.@name}`; `repr` can be shorter than what was typed
+  const start = last.loc.start + (before.length === 0 ? 1 : 2);
   return {
     autocompleteItems: modifierSuggestions(traverseStructure(item, before).structureItem, {
       streamModifiers: false,

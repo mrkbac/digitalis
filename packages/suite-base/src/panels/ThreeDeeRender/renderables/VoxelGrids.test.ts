@@ -312,6 +312,7 @@ describe("Draw behind", () => {
   it("tells where a voxel is, and when the grid no longer has it", () => {
     const { renderable } = setup({ drawBehind: false });
     expect(renderable.partPose(0)).toMatchObject({ position: { x: 0.5, y: 0.5, z: 0.5 } });
+    expect(renderable.instanceDetails(0)).toMatchObject({ position: { x: 0.5, y: 0.5, z: 0.5 } });
     expect(renderable.partPose(1)).toBe("gone");
     expect(renderable.partPose(undefined)).toBeUndefined();
   });

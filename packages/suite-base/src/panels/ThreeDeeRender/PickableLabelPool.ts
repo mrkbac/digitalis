@@ -131,6 +131,54 @@ function evenLetterSpacing(fontManager: LabelPool["fontManager"]): void {
 }
 
 /**
+ * The library takes every label for a square of one meter when it is checked against the view. A
+ * larger one vanished at the edge of the view as soon as that square left it, and the Picker, whose
+ * view is a single pixel, found only its middle.
+ */
+function keepWholeLabelVisible(label: Label): void {
+  const { material, mesh } = label;
+  const sphere = new THREE.Sphere();
+  mesh.boundingSphere = sphere;
+  const size = new THREE.Vector2();
+  const anchor = new THREE.Vector2(0.5, 0.5);
+  let scale = 0;
+  // From where the label is attached to its farthest corner, whichever way it faces
+  const update = () => {
+    sphere.radius =
+      scale *
+      Math.hypot(
+        size.x * Math.max(anchor.x, 1 - anchor.x),
+        size.y * Math.max(anchor.y, 1 - anchor.y),
+      );
+  };
+  const setLabelSize = material.setLabelSize.bind(material);
+  material.setLabelSize = (width, height) => {
+    size.set(width, height);
+    update();
+    setLabelSize(width, height);
+  };
+  const setAnchorPoint = material.setAnchorPoint.bind(material);
+  material.setAnchorPoint = (x, y) => {
+    anchor.set(x, y);
+    update();
+    setAnchorPoint(x, y);
+  };
+  const setScale = material.setScale.bind(material);
+  material.setScale = (value) => {
+    scale = value;
+    update();
+    setScale(value);
+  };
+  const setSizeAttenuation = material.setSizeAttenuation.bind(material);
+  material.setSizeAttenuation = (sizeAttenuation) => {
+    // Its size in the scene then depends on the camera
+    mesh.frustumCulled = sizeAttenuation;
+    setSizeAttenuation(sizeAttenuation);
+  };
+  label.setLineHeight(1);
+}
+
+/**
  * LabelPool whose labels work with WebGPURenderer and the Picker:
  * - Labels keep their own picking material (it has the label's vertex transform), but write the
  *   Picker's output with the object only, not the character instance, and the depth the label is
@@ -139,6 +187,7 @@ function evenLetterSpacing(fontManager: LabelPool["fontManager"]): void {
  *   character. WebGPURenderer binds `instanceMatrix` for every InstancedMesh, so a text longer than
  *   one character fails validation. Its geometry is an InstancedBufferGeometry that already carries
  *   the instance count, so the mesh draws correctly as a plain mesh.
+ * - A label counts as visible by its real size, see keepWholeLabelVisible.
  */
 export class PickableLabelPool extends LabelPool {
   public constructor(options: ConstructorParameters<typeof LabelPool>[0]) {
@@ -148,6 +197,7 @@ export class PickableLabelPool extends LabelPool {
 
   protected override createLabel(): Label {
     const label = super.createLabel();
+    keepWholeLabelVisible(label);
     // Works around the library's InstancedMesh; drop once three-text draws a plain Mesh
     Object.assign(label.mesh, { isInstancedMesh: false });
     const material = label.material as LabelNodeMaterial;

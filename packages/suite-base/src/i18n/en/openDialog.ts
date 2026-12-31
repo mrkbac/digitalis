@@ -49,6 +49,7 @@ export const openDialog = {
   exploreSampleData: "Explore sample data",
   backToStart: "Back",
   searchCatalog: "Search recordings",
+  searchCatalogAndPictures: "Search names, or what the cameras show, like “a red truck”",
   enterOpensCatalog: "Enter opens the catalog",
   startTitle: "Open a recording or connect",
   startLoading: "Loading…",

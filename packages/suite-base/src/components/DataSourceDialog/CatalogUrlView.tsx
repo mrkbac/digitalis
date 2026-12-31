@@ -45,7 +45,7 @@ export function CatalogUrlView({
           type="search"
           fullWidth
           value={query}
-          placeholder={t("searchCatalog")}
+          placeholder={catalog.searchMoments ? t("searchCatalogAndPictures") : t("searchCatalog")}
           aria-label={t("searchCatalog")}
           onChange={(event) => {
             setQuery(event.target.value);

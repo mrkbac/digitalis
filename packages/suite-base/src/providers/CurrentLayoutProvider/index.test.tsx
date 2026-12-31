@@ -199,7 +199,7 @@ describe("CurrentLayoutProvider", () => {
       globalVariables: { var: "hello" },
       userNodes: { node1: { name: "node", sourceCode: "node()" } },
       playbackConfig: { speed: 0.1 },
-      version: 4,
+      version: 5,
     };
     const condvar = new Condvar();
     const layoutStorageGetCalledWait = condvar.wait();
@@ -1596,7 +1596,7 @@ describe("CurrentLayoutProvider", () => {
 
       it("shows what another tab saved instead of storing the automatic panels over it", async () => {
         const { actions, layoutManager, selected, stored } = await start();
-        const saved = { ...TEST_LAYOUT, version: 4 };
+        const saved = { ...TEST_LAYOUT, version: 5 };
         await act(async () => {
           await layoutManager.updateLayout({
             id: "default" as LayoutID,
@@ -1617,7 +1617,7 @@ describe("CurrentLayoutProvider", () => {
 
       it("shows another tab's unsaved edits instead of storing a speed change over them", async () => {
         const { actions, layoutManager, selected, stored } = await start();
-        const edited = { ...TEST_LAYOUT, version: 4 };
+        const edited = { ...TEST_LAYOUT, version: 5 };
         await act(async () => {
           await layoutManager.updateLayout({
             id: "default" as LayoutID,

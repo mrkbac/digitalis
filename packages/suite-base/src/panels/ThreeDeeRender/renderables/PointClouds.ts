@@ -433,7 +433,12 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       errors.add(this.userData.settingsPath, INVALID_POINT_FILTER, message);
     } else {
       errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
-      this.#filter = createPointFilter(text, parsed.filters, variables, names);
+      this.#filter = createPointFilter(
+        text,
+        parsed.filters,
+        variables,
+        filterLayout(pointCloud).columns,
+      );
     }
     this.#filterInput = text === "" ? undefined : input;
     this.#decayRing?.setFilter(this.#filter);
@@ -1465,6 +1470,16 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   }
 }
 
+/** Filters clouds again whose filter compares with a variable */
+export function updateVariableFilters(renderables: Iterable<PointCloudHistoryRenderable>): void {
+  for (const renderable of renderables) {
+    const { settings } = renderable.userData;
+    if (settings.pointFilter?.includes("$") === true) {
+      renderable.applySettings(settings);
+    }
+  }
+}
+
 export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   public static extensionId = "foxglove.PointClouds";
   #fieldsByTopic = new Map<string, string[]>();
@@ -1504,12 +1519,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
 
   /** A filter can compare with a variable */
   #handleVariablesChange = (): void => {
-    for (const renderable of this.renderables.values()) {
-      const { settings } = renderable.userData;
-      if (settings.pointFilter?.includes("$") === true) {
-        renderable.applySettings(settings);
-      }
-    }
+    updateVariableFilters(this.renderables.values());
     this.renderer.queueAnimationFrame();
   };
 

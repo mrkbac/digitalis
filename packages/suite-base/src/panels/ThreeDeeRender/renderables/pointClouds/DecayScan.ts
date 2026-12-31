@@ -151,7 +151,12 @@ export class DecayScan extends Renderable<
     }
   }
 
-  /** The scan's colors or filter changed: the next frame copies them again */
+  /** A filter shows other points of the scan */
+  public updateMask(mask: PointMask | undefined): void {
+    this.#highlight?.setMask(mask);
+  }
+
+  /** The scan's colors changed: the next frame copies them again */
   public updatePoints(): void {
     this.#dropHighlight();
   }

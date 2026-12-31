@@ -26,6 +26,8 @@ let entriesToDrop = 0;
 let ownPops = 0;
 /** The URL to keep after removing entries: the app updates it (e.g. the playback time) meanwhile. */
 let urlToKeep: string | undefined;
+/** How many entries the last removal goes back. */
+let droppedEntries = 0;
 
 /** The Navigation API, where the browser has it. */
 function navigationApi(): Navigation | undefined {
@@ -40,6 +42,10 @@ function onPopState(): void {
     ownPops--;
     if (current != undefined) {
       settleEntries(current);
+      if (urlToKeep != undefined) {
+        // The app may have written the URL while the removal was under way
+        urlToKeep = nav!.entries()[current + droppedEntries]?.url ?? urlToKeep;
+      }
     }
   } else if (current == undefined) {
     // ponytail: without the Navigation API, every traversal counts as Back from the topmost page,
@@ -97,6 +103,7 @@ function dropEntries(): void {
   // One traversal for all pages closed at once (e.g. a page and the page it opened from)
   urlToKeep = window.location.href;
   ownPops++;
+  droppedEntries = entriesToDrop;
   window.history.go(-entriesToDrop);
   entriesToDrop = 0;
 }

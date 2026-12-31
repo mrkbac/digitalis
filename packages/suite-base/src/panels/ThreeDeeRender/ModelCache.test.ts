@@ -18,7 +18,7 @@ const EMPTY_GLTF = new TextEncoder().encode(
   JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [] }] }),
 );
 
-async function loadGltf(meshUpAxis: MeshUpAxis) {
+async function loadGltf(meshUpAxis: MeshUpAxis | undefined) {
   const modelCache = new ModelCache({
     edgeMaterial: new THREE.LineBasicMaterial(),
     upAxes: { ignoreColladaUpAxis: false, meshUpAxis },
@@ -33,6 +33,10 @@ async function loadGltf(meshUpAxis: MeshUpAxis) {
 describe("ModelCache", () => {
   it("rotates Y-up glTF meshes to Z-up", async () => {
     expect((await loadGltf("y_up")).rotation.x).toBeCloseTo(Math.PI / 2);
+  });
+
+  it("rotates glTF meshes to Z-up without a setting, unlike STL and OBJ", async () => {
+    expect((await loadGltf(undefined)).rotation.x).toBeCloseTo(Math.PI / 2);
   });
 
   it("leaves glTF meshes alone when the mesh up axis is Z-up", async () => {
@@ -72,6 +76,10 @@ describe("up axis settings", () => {
     cache.setUpAxes({ ignoreColladaUpAxis: true, meshUpAxis: "y_up" });
     cache.applyUpAxes(scene);
     expect(tilts()).toEqual(["0.00", "1.57"]);
+
+    cache.setUpAxes({ ignoreColladaUpAxis: true, meshUpAxis: undefined });
+    cache.applyUpAxes(scene);
+    expect(tilts()).toEqual(["0.00", "0.00"]);
 
     // A model that is already loaded follows too
     expect((await cache.load("file:///a.dae", {}, error))!.rotation.x).toBe(0);

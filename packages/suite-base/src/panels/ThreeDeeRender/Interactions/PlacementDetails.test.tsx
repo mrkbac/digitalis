@@ -254,6 +254,16 @@ describe("<PlacementDetails />", () => {
       );
     });
 
+    it("compares a cell of a grid, which is the same place in every message", () => {
+      const { box, drawFrame, renderer } = setup({ instanceIndex: 3 });
+      Object.assign(box, { pickableInstances: true, hasFixedInstances: true });
+      box.part = { ...makePose(), position: { x: 30, y: 0, z: 0 } };
+      drawFrame();
+      box.part = { ...makePose(), position: { x: 32, y: 0, z: 0 } };
+      step(renderer, drawFrame, 10n);
+      expect(screen.getByTestId("placement-step")).toHaveTextContent("moved 2.000 m");
+    });
+
     it("doesn't compare a part with the one selected before", () => {
       const { box, drawFrame, renderer, select } = setup({ hasPart: true });
       drawFrame();
@@ -322,7 +332,7 @@ describe("<PlacementDetails />", () => {
     const { box, drawFrame } = setup();
     box.part = "gone";
     drawFrame();
-    expect(screen.getByText(/The selected point isn't drawn in this message/)).toBeInTheDocument();
+    expect(screen.getByText(/The selected part isn't drawn in this message/)).toBeInTheDocument();
   });
 
   it("doesn't show an object as drawn while its only part is hidden, like a label", () => {

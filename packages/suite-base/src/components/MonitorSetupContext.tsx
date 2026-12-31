@@ -23,6 +23,7 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
+import { LAYOUT_VERSION } from "@digitalis/suite-base/services/migrateLayout/migratePanelsState";
 import { showToast } from "@digitalis/suite-base/ui/toast";
 import {
   getPanelIdForType,
@@ -136,7 +137,9 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
         const data = getCurrentLayoutState().selectedLayout?.data;
         if (data && saved.some((item) => item.panelId === id)) {
           const next = saved.map((item) =>
-            item.panelId === id ? { ...item, configs: capturePanelConfigs(data, id) } : item,
+            item.panelId === id
+              ? { ...item, configs: capturePanelConfigs(data, id), configsVersion: LAYOUT_VERSION }
+              : item,
           );
           try {
             localStorage.setItem(key, JSON.stringify(next)!);
@@ -203,6 +206,7 @@ export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode
                     {
                       ...captureMonitor(id, child, screens),
                       configs: capturePanelConfigs(data, id),
+                      configsVersion: LAYOUT_VERSION,
                     },
                   ]
                 : [];

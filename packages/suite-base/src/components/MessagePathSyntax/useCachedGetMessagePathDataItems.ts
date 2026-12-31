@@ -364,10 +364,22 @@ export function getMessagePathDataItems(
             .slice(pathIndex + 1, nextIndex)
             .map((part) => (part.type === "filter" ? `{${part.repr}}` : ""))
             .join("");
-          const points = selection.list();
+          // A field alone is read as a column, without an object per point
+          const field = filledInPath.messagePath[nextIndex];
+          const column = field?.type === "name" ? selection.numbers(field.name) : undefined;
+          const isColumn = field?.type === "name" && column != undefined;
+          const values = column ?? selection.list();
+          const after = isColumn ? `.${field.repr}` : "";
+          const valueStructure =
+            isColumn && next?.structureType === "message" ? structureField(next, field.name) : next;
           for (let i = 0; i < selection.length; i++) {
             const selector = filters !== "" ? `[:]${filters}` : `[${selection.indexAt(i)}]`;
-            traverse(points[i], nextIndex, path + selector, next);
+            traverse(
+              values[i],
+              isColumn ? nextIndex + 1 : nextIndex,
+              path + selector + after,
+              valueStructure,
+            );
           }
           return;
         }
@@ -388,7 +400,7 @@ export function getMessagePathDataItems(
         return;
       }
       case "filter":
-        if (filterMatches(pathItem, value)) {
+        if (filterMatches(pathItem, value, messageField)) {
           traverse(value, pathIndex + 1, `${path}{${pathItem.repr}}`, structureItem);
         }
         return;

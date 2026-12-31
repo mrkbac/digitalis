@@ -33,21 +33,29 @@ export function mapFilterComparisons(
     : fn(filter);
 }
 
+type GetField = (object: object, name: string) => unknown;
+
+const ownField: GetField = (object, name) => (object as Record<string, unknown>)[name];
+
 /** The field at `path` in `value`, or undefined if it is missing */
-function fieldAt(value: unknown, path: readonly string[]): unknown {
+function fieldAt(value: unknown, path: readonly string[], getField: GetField): unknown {
   let current = value;
   for (const name of path) {
     if (typeof current !== "object" || current == undefined) {
       return undefined;
     }
-    current = (current as Record<string, unknown>)[name];
+    current = getField(current, name);
   }
   return current;
 }
 
 /** The value `filter` compares: the field at its path, after its functions */
-function comparedValue({ path, modifiers = [] }: MessagePathFilter, value: unknown): unknown {
-  let current = fieldAt(value, path);
+function comparedValue(
+  { path, modifiers = [] }: MessagePathFilter,
+  value: unknown,
+  getField: GetField,
+): unknown {
+  let current = fieldAt(value, path, getField);
   for (const modifier of modifiers) {
     if (current == undefined) {
       return undefined;
@@ -57,14 +65,19 @@ function comparedValue({ path, modifiers = [] }: MessagePathFilter, value: unkno
   return current;
 }
 
-export function filterMatches(filter: MessagePathFilter, value: unknown): boolean {
+/** Whether `value` matches. Pass `messageField` for one that can be a message, to compare its points. */
+export function filterMatches(
+  filter: MessagePathFilter,
+  value: unknown,
+  getField = ownField,
+): boolean {
   const { logic } = filter;
   if (logic) {
     const results = logic.operands.map((operand) =>
       // A bare field combined with `not`, `and` or `or` is true when set and not false, 0 or empty
       operand.logic == undefined && operand.operator == undefined
-        ? Boolean(comparedValue(operand, value))
-        : filterMatches(operand, value),
+        ? Boolean(comparedValue(operand, value, getField))
+        : filterMatches(operand, value, getField),
     );
     return logic.op === "not"
       ? results[0] !== true
@@ -80,7 +93,7 @@ export function filterMatches(filter: MessagePathFilter, value: unknown): boolea
   if (filter.value === undefined || filter.isEnum === true) {
     return false;
   }
-  const currentValue = comparedValue(filter, value);
+  const currentValue = comparedValue(filter, value, getField);
   // eslint-disable-next-line @digitalis/strict-equality
   if (filter.value === null) {
     return filter.operator === "=="

@@ -59,6 +59,11 @@ export class Renderable<
    * instanceId can be passed to `instanceDetails()` to get more information about the instance.
    */
   public readonly pickableInstances: boolean = false;
+  /**
+   * Whether an instance number is the same place in the next message, as for the cells of a grid.
+   * Unlike the points of a cloud, those can be compared after a step.
+   */
+  public readonly hasFixedInstances: boolean = false;
   /** Whether `name` tells it from all others of its kind, so that it is found again after a seek */
   public readonly hasOwnName: boolean = true;
   /** A reference to the parent `Renderer` that owns the scene graph containing this object */
