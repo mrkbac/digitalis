@@ -87,6 +87,14 @@ export const THREE_DEE_SHORTCUTS = [
     keys: [{ key: "z", mod: true, shift: false }],
   },
   {
+    id: "3d.redoOffset",
+    titleKey: "redoTransformOffset",
+    keys: [
+      { key: "z", mod: true, shift: true },
+      { key: "y", mod: true, shift: false },
+    ],
+  },
+  {
     id: "3d.nudgeFrame",
     titleKey: "nudgeFrame",
     keys: [...ARROWS, { key: "PageUp" }, { key: "PageDown" }],

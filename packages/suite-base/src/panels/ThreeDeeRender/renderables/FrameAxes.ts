@@ -238,6 +238,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   /** Values this panel published recently; a late echo of an older one must not undo newer edits */
   #published: { value: TransformOffsets; time: number }[] = [];
   #history: TransformOffsets[] = [];
+  /** Undone states, newest last; the next edit drops them */
+  #undone: TransformOffsets[] = [];
   /** True while frames are adjusted in the scene, which needs no "Editable offsets" setting */
   public isAdjusting = false;
   /** True while a handle is held: the drag must keep its undo step */
@@ -948,6 +950,12 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     this.#undo();
   }
 
+  /** Takes the last edit back for good, as when a drag is canceled */
+  public cancelAdjustment(): void {
+    this.#undo();
+    this.#undone = [];
+  }
+
   public isShowingOriginal(): boolean {
     return this.#offsets.showOriginal === true;
   }
@@ -1208,6 +1216,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     }: { recordHistory?: boolean; isDragging?: boolean } = {},
   ): void {
     if (recordHistory) {
+      this.#undone = [];
       const now = Date.now();
       if (now - this.#lastHistoryTime > UNDO_COALESCE_MS) {
         this.#history.push(this.#offsets);
@@ -1240,14 +1249,24 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   }
 
   #undo(): void {
+    this.#stepHistory(this.#history, this.#undone);
+  }
+
+  #redo(): void {
+    this.#stepHistory(this.#undone, this.#history);
+  }
+
+  /** Goes to the newest state of `from` and keeps the current one in `to` */
+  #stepHistory(from: TransformOffsets[], to: TransformOffsets[]): void {
     if (this.isDragging) {
       return;
     }
-    const previous = this.#history.pop();
-    if (previous) {
+    const target = from.pop();
+    if (target) {
+      to.push(this.#offsets);
       this.#lastHistoryTime = 0;
-      // Undo restores adjustments, not the A/B comparison state
-      const { showOriginal: _old, ...frames } = previous;
+      // Undo and redo restore adjustments, not the A/B comparison state
+      const { showOriginal: _old, ...frames } = target;
       this.#setOffsets(
         this.#offsets.showOriginal === true ? { ...frames, showOriginal: true } : frames,
         { recordHistory: false },
@@ -1294,6 +1313,13 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     if ((editable || this.isAdjusting) && isThreeDeeShortcut("3d.undoOffset", event)) {
       if (this.#history.length > 0) {
         this.#undo();
+        consume(event);
+      }
+      return;
+    }
+    if ((editable || this.isAdjusting) && isThreeDeeShortcut("3d.redoOffset", event)) {
+      if (this.#undone.length > 0) {
+        this.#redo();
         consume(event);
       }
       return;
