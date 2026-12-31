@@ -8,6 +8,7 @@
 import type { Mock } from "vitest";
 
 import { MessageEvent } from "@digitalis/suite";
+import type { MessageEvent as InternalMessageEvent } from "@digitalis/suite-base/players/types";
 import GlobalVariableBuilder from "@digitalis/suite-base/testing/builders/GlobalVariableBuilder";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
@@ -97,7 +98,9 @@ describe("convertMessage", () => {
     fromSchemaName?: string;
     toSchemaName?: string;
     converter?: Mock;
+    extensionId?: string;
   }) => ({
+    extensionId: overrides?.extensionId,
     fromSchemaName: overrides?.fromSchemaName ?? "TestSchema",
     toSchemaName: overrides?.toSchemaName ?? "ConvertedSchema",
     converter: overrides?.converter ?? vi.fn((_msg: unknown) => ({ converted: 42 })),
@@ -235,6 +238,17 @@ describe("convertMessage", () => {
     convertMessage(mockMessageEvent, converters, convertedMessages);
 
     expect(convertedMessages[0]?.originalMessageEvent).toBe(mockMessageEvent);
+  });
+
+  it("marks messages that an extension converted", () => {
+    const convert = (converter: ReturnType<typeof createMockConverter>) => {
+      const key = `${mockMessageEvent.topic}\n${mockMessageEvent.schemaName}` as any;
+      const converted: InternalMessageEvent[] = [];
+      convertMessage(mockMessageEvent, new Map([[key, [converter]]]), converted);
+      return converted[0]?.isConvertedByExtension;
+    };
+    expect(convert(createMockConverter({ extensionId: "a.b" }))).toBe(true);
+    expect(convert(createMockConverter())).toBeUndefined();
   });
 
   it("should preserve topicConfig in converted message", () => {

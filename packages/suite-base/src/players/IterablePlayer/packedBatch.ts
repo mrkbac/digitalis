@@ -156,6 +156,7 @@ const FIELDS = {
   message: "packed",
   sizeInBytes: "packed",
   originalMessageEvent: "unpacked",
+  isConvertedByExtension: "unpacked",
   recordId: "packed",
   recordedTime: "packed",
   topicConfig: "unpacked",

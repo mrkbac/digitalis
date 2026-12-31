@@ -123,6 +123,8 @@ export function convertMessage(
       message,
       originalMessageEvent: messageEvent,
       ...(messageEvent.recordId != undefined && { recordId: messageEvent.recordId }),
+      // The app's own converters read nothing but the message
+      ...(converter.extensionId != undefined && { isConvertedByExtension: true }),
       sizeInBytes: messageEvent.sizeInBytes,
       topicConfig: messageEvent.topicConfig,
     });

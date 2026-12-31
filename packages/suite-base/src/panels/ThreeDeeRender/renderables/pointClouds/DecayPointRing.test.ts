@@ -428,7 +428,10 @@ describe("DecayPointRing", () => {
       push(ring, BigInt(i), 1, "missing"); // the newest, so they are tried first
     }
 
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => (now += 2));
     expect(ring.updatePoses(transformTree, 0n, "map", "map")?.frameId).toBe("missing");
+    clock.mockRestore();
     expect(ring.posesPending()).toBe(true); // the per-frame budget ran out
     ring.updatePoses(transformTree, 0n, "map", "map");
 
@@ -437,6 +440,71 @@ describe("DecayPointRing", () => {
       expect(poseRow(slot)).not.toEqual(Array(12).fill(0));
     }
     expect(ring.updatePoses(transformTree, 0n, "map", "map")?.frameId).toBe("missing");
+  });
+
+  it("places many new scans in one frame while that is quick", () => {
+    const { ring } = makeRing({ maxEntries: 1000, maxPoints: 10_000 });
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    for (let i = 1; i <= 900; i++) {
+      push(ring, BigInt(i), 1);
+    }
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    clock.mockRestore();
+    expect(ring.posesPending()).toBe(false);
+  });
+
+  it("adds and drops tens of thousands of scans at once without a long pause", () => {
+    const scans = 60_000;
+    const { ring } = makeRing({ maxEntries: 65_535, maxPoints: 1_000_000 });
+    const start = performance.now();
+    push(ring, 1n, 1);
+    push(ring, BigInt(scans), 1); // played while the scans in between are read
+    for (let i = 2; i < scans; i++) {
+      push(ring, BigInt(i), 1);
+    }
+    expect(ring.scanCount()).toBe(scans);
+    ring.expire(BigInt(scans - 10));
+    expect(ring.scanCount()).toBe(11);
+    // Under half a second here; tens of seconds if each scan goes through all others
+    expect(performance.now() - start).toBeLessThan(5_000);
+  });
+
+  it("never writes a scan over another one, in whatever order they come and go", () => {
+    const { ring, positions, slots } = makeRing({ maxEntries: 40, maxPoints: 300 });
+    let seed = 5;
+    const random = (max: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % max;
+    };
+    const counts = new Map<number, number>();
+    for (let step = 1; step <= 2000; step++) {
+      const time = step + random(20);
+      if (!counts.has(time)) {
+        const count = 1 + random(12);
+        counts.set(time, count);
+        push(ring, BigInt(time), count);
+      }
+      if (random(5) === 0) {
+        ring.expire(BigInt(Math.max(0, step - random(60))));
+      }
+      const xs = positions().filter((_, i) => i % 3 === 0);
+      const shown = new Map<number, number>();
+      const timeOfSlot = new Map<number, number>();
+      let isMixed = false;
+      slots().forEach((slot, i) => {
+        if (slot !== 40) {
+          const x = xs[i]!;
+          shown.set(x, (shown.get(x) ?? 0) + 1);
+          isMixed ||= (timeOfSlot.get(slot) ?? x) !== x;
+          timeOfSlot.set(slot, x);
+        }
+      });
+      expect(isMixed).toBe(false);
+      expect(shown.size).toBe(ring.scanCount());
+      expect([...shown].every(([x, count]) => counts.get(x) === count)).toBe(true);
+      expect(ring.drawCount()).toBeLessThanOrEqual(ring.capacity());
+    }
   });
 
   it("corrects the newest outdated rows first, and retries only a few scans missing a transform", () => {
@@ -1142,6 +1210,52 @@ describe("DecayPointRing filter", () => {
     expect(copy.maskAttribute()!.array[0]).toBe(0b1100);
     expect(selected.partPose(0)).toBe("gone");
     expect(selected.partPose(2)).toMatchObject({ position: { x: 2 } });
+  });
+
+  it("doesn't keep a history through a seek that is less dense in parts", () => {
+    const { ring } = makeRing();
+    const pushScans = (from: number, to: number) => {
+      ring.setDecodeKey("a");
+      for (let i = from; i < to; i++) {
+        ring.push(
+          {
+            recordId: `${i}`,
+            receiveTime: BigInt(i),
+            messageTime: 0n,
+            frameId: "",
+            pose: makePose(),
+          },
+          ...pts(10),
+        );
+      }
+      ring.covered.add({ from: 0n, to: BigInt(to) });
+    };
+    const keep = (from: bigint) =>
+      ring.keepSpan({ from, to: 40n }, { decodeKey: "a", reservePoints: 0 });
+    pushScans(0, 20);
+    expect(keep(0n)).toBe(true);
+    ring.enforceLimits({ maxPoints: 150, reservePoints: 0 });
+    expect(ring.stride()).toBe(2);
+    ring.enforceLimits({ maxPoints: 1000, reservePoints: 0 });
+    expect(ring.stride()).toBe(1);
+    pushScans(20, 30);
+    expect(keep(0n)).toBe(false);
+    expect(keep(20n)).toBe(true);
+  });
+
+  it("hides kept scans rather than place them in another fixed frame with few transforms", () => {
+    const { ring, poseRow } = makeRing();
+    push(ring, 1n, 10);
+    push(ring, 2n, 10);
+    const update = (fixedFrameId: string, { isTreePartial }: { isTreePartial: boolean }) => {
+      ring.updatePoses(transformTree, 0n, fixedFrameId, fixedFrameId, { isTreePartial });
+      return [0, 1].map((slot) => poseRow(slot).some((value) => value !== 0));
+    };
+    expect(update("map", { isTreePartial: false })).toEqual([true, true]);
+    ring.holdPoses();
+    expect(update("map", { isTreePartial: true })).toEqual([true, true]);
+    expect(update("odom", { isTreePartial: true })).toEqual([false, false]);
+    expect(update("map", { isTreePartial: false })).toEqual([true, true]);
   });
 });
 

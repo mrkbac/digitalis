@@ -685,7 +685,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     [decayTopics],
   );
 
-  // A seek empties the decay histories: read each decayed topic's window before the new time again.
+  // After a seek, read what the decay histories don't hold of the window before the new time.
   // The layers decode each batch straight into the history (never through the renderer's message
   // queue, so nothing piles up while frames wait, e.g. in a background tab); the drawn scan and
   // anything newer stay playback's. After a seek, the reads start once the seek's frame has drawn
@@ -727,22 +727,45 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
               if (end < 0n) {
                 return;
               }
-              const ok = await readTransformRange({
-                subscribeRange: context.unstable_subscribeMessageRange,
-                topics: [source],
-                start: time - decayNs,
-                end,
-                signal: abort.signal,
-                onBatch: (batch) => {
-                  for (const messageEvent of batch) {
-                    const stamp = ingest.addHistoricalMessage(messageEvent);
-                    if (stamp != undefined && (oldestStamp == undefined || stamp < oldestStamp)) {
-                      oldestStamp = stamp;
+              const noteStamp = (stamp: bigint | undefined) => {
+                if (stamp != undefined && (oldestStamp == undefined || stamp < oldestStamp)) {
+                  oldestStamp = stamp;
+                }
+              };
+              let spans = [{ from: time - decayNs, to: end }];
+              if (previousWindows == undefined) {
+                const held = ingest.heldHistory(source.topic, spans[0]!);
+                spans = held.missing;
+                noteStamp(held.oldestStamp);
+              }
+              let ok = true;
+              for (const { from, to } of spans) {
+                let next = from;
+                const isRead = await readTransformRange({
+                  subscribeRange: context.unstable_subscribeMessageRange,
+                  topics: [source],
+                  start: from,
+                  end: to,
+                  signal: abort.signal,
+                  onBatch: (batch) => {
+                    for (const messageEvent of batch) {
+                      noteStamp(ingest.addHistoricalMessage(messageEvent));
                     }
-                  }
-                  renderer.queueAnimationFrame();
-                },
-              });
+                    // Another message received with the last one can still follow
+                    const last = toNanoSec(batch.at(-1)!.receiveTime);
+                    ingest.coverHistory(source.topic, { from: next, to: last - 1n });
+                    next = last > next ? last : next;
+                    renderer.queueAnimationFrame();
+                  },
+                });
+                if (abort.signal.aborted) {
+                  return;
+                }
+                if (isRead) {
+                  ingest.coverHistory(source.topic, { from: next, to });
+                }
+                ok &&= isRead;
+              }
               if (!abort.signal.aborted) {
                 if (!ok) {
                   failed.add(source.topic);
@@ -835,6 +858,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       }
       const abort = new AbortController();
       seekReadRef.current = abort;
+      renderer.isReadingTransforms = true;
       const refreshed = new Set<string>();
       void readTransformsBefore({
         subscribeRange: context.unstable_subscribeMessageRange,
@@ -854,6 +878,10 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         isMissing: () =>
           knownFrameIds.some((id) => !refreshed.has(id) && !renderer.isStaticTransformFrame(id)),
       }).then((ok) => {
+        if (seekReadRef.current === abort) {
+          renderer.isReadingTransforms = false;
+          renderer.queueAnimationFrame();
+        }
         if (!ok && !abort.signal.aborted) {
           // Older windows cannot stand in for the part that failed; the frames keep what they had
           log.warn("Reading transforms around the seek time failed; some frames may be stale");
@@ -1029,6 +1057,8 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       if (renderState.didSeek === true) {
         setDidSeek(true);
         seekFrameRef.current = true;
+      } else if (renderer && context.unstable_hasSkippedMessages?.() === true) {
+        renderer.hasSkippedMessages = true;
       }
 
       // Set the done callback into a state variable to trigger a re-render

@@ -1759,6 +1759,7 @@ export class IterablePlayer implements Player {
         endTime: this.#end,
         isPlaying: this.#isPlaying,
         speed: this.#speed,
+        ...(this.#skimShown && { hasSkippedMessages: true }),
         lastSeekTime: this.#lastSeekEmitTime,
         topics: this.#providerTopics,
         topicStats: this.#providerTopicStats,

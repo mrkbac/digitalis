@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { toNanoSec } from "@foxglove/rostime";
 import i18next from "i18next";
 import * as THREE from "three/webgpu";
 
@@ -34,6 +35,7 @@ import { colorHasTransparency } from "./colorMode";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
 import { storedFields, storedKey, writeStoredFields } from "./pointClouds/PointMaskPass";
 import { RasterPoints } from "./pointClouds/RasterPoints";
+import type { TimeSpan } from "./pointClouds/TimeSpans";
 import type { FilterShader } from "./pointClouds/filterShader";
 import { isPointVisible } from "./pointClouds/pointFilter";
 
@@ -265,10 +267,14 @@ export type HistoryLimits = {
 };
 
 /**
- * ~1000 Hz for 1 s or 10 Hz for 100 s; 10 M points is a few hundred MB of GPU buffers. A point decay
- * ring past these thins evenly, so for it they only set how dense the history can be.
+ * 10 M points is a few hundred MB of GPU buffers. The number of scans is only limited by the 16 bits
+ * per point that name its scan, one of which stands for hidden points: 100 Hz for 10 minutes. A
+ * point decay ring past these thins evenly, so they only set how dense the history can be.
  */
-export const DECAY_HISTORY_LIMITS: HistoryLimits = { maxEntries: 1_000, maxPoints: 10_000_000 };
+export const DECAY_HISTORY_LIMITS: HistoryLimits = { maxEntries: 65_535, maxPoints: 10_000_000 };
+
+/** Each scan of a stixel history is an object with its own draw call */
+export const STIXEL_HISTORY_LIMITS: HistoryLimits = { ...DECAY_HISTORY_LIMITS, maxEntries: 1_000 };
 
 export const DECAY_LIMITED = "DECAY_LIMITED";
 
@@ -359,6 +365,12 @@ export type DecayHistoryIngest = {
   readonly historySchemas: ReadonlySet<string>;
   /** Returns the header stamp of a scan it added to the history (to place it), else undefined */
   addHistoricalMessage(messageEvent: MessageEvent): bigint | undefined;
+  /** Call before a seek to the renderer's current time clears the layer: holds on to older scans */
+  keepHistory(): void;
+  /** The scans received in a span that it holds already, and what of the span to read for the rest */
+  heldHistory(topic: string, span: TimeSpan): { missing: TimeSpan[]; oldestStamp?: bigint };
+  /** Notes that it was given every scan received in a span */
+  coverHistory(topic: string, span: TimeSpan): void;
   /** Whether scans it holds must be read again to apply a setting to them */
   needsHistoryOf?(topic: string): boolean;
 };
@@ -438,6 +450,7 @@ export function updateDecayRing(
     currentTime,
     renderFrameId,
     fixedFrameId,
+    { isTreePartial: renderer.isReadingTransforms },
   );
   if (ring.posesPending() || ring.filterPending()) {
     // Paused redraws stop on their own: draw again until every scan is placed and filtered
@@ -458,6 +471,154 @@ export function updateDecayRing(
     );
     return false;
   }
+  return true;
+}
+
+/** Whatever changes how a scan is decoded, unlike how its points are drawn or which are shown */
+export function pointDecodeKey(settings: LayerSettingsPointExtension): string {
+  return JSON.stringify([
+    settings.colorMode,
+    settings.colorField,
+    settings.colorMap,
+    settings.flatColor,
+    settings.gradient,
+    settings.explicitAlpha,
+    settings.minValue,
+    settings.maxValue,
+  ])!;
+}
+
+/** Hands over the older scans before a seek, if they can be kept (see {@link keepRingForSeek}) */
+type HistoryHolder = { takeHistory: () => DecayPointRing | undefined };
+
+/** The decay rings of a layer's topics that outlast a seek, until its first frame */
+export class KeptHistories {
+  readonly #rings = new Map<string, DecayPointRing>();
+
+  /** Before a seek clears `renderables` */
+  public keep(renderer: Renderer, renderables: ReadonlyMap<string, HistoryHolder>): void {
+    this.dispose();
+    for (const [topic, renderable] of renderables) {
+      const ring = renderable.takeHistory();
+      if (ring) {
+        this.#rings.set(topic, ring);
+        renderer.disposeAfterDraw({
+          dispose: () => {
+            // Unless a renderable took it, or a later seek kept another one
+            if (this.#rings.get(topic) === ring) {
+              this.#rings.delete(topic);
+              ring.dispose();
+            }
+          },
+        });
+      }
+    }
+  }
+
+  /** For the renderable of `topic` after the seek */
+  public take(topic: string): DecayPointRing | undefined {
+    const ring = this.#rings.get(topic);
+    this.#rings.delete(topic);
+    return ring;
+  }
+
+  public dispose(): void {
+    for (const ring of this.#rings.values()) {
+      ring.dispose();
+    }
+    this.#rings.clear();
+  }
+}
+
+/** See {@link DecayHistoryIngest.heldHistory} */
+export function heldHistory(
+  ring: DecayPointRing | undefined,
+  span: TimeSpan,
+): ReturnType<DecayHistoryIngest["heldHistory"]> {
+  return ring
+    ? { missing: ring.covered.missing(span), oldestStamp: ring.oldestMessageTime() }
+    : { missing: [span] };
+}
+
+/** What a layer drew as its latest scans, one after another, since the last seek */
+export type PlayedScans = {
+  /** Receive time of the first one that went on into the older scans */
+  since: bigint;
+  /** An extension converted one of them, which can give another one for the same record later */
+  isConvertedByExtension: boolean;
+  /** The topics of the data source then: they are other ones once its messages changed */
+  topics: Renderer["topics"];
+};
+
+/** Notes another scan that playback gave a layer */
+export function notePlayedScan(
+  renderer: Renderer,
+  played: PlayedScans | undefined,
+  { receiveTime, isConvertedByExtension = false }: MessageEvent,
+): PlayedScans {
+  return {
+    since: played?.since ?? toNanoSec(receiveTime),
+    isConvertedByExtension: played?.isConvertedByExtension === true || isConvertedByExtension,
+    topics: played?.topics ?? renderer.topics,
+  };
+}
+
+/**
+ * Before a seek to the renderer's current time: prepares a layer's `ring` for the renderable that
+ * replaces the layer's. Returns false if the older scans must be read again.
+ */
+export function keepRingForSeek(
+  renderer: Renderer,
+  ring: DecayPointRing,
+  {
+    settings,
+    latest,
+    latestPoints,
+    played,
+    pushLatest,
+  }: {
+    settings: LayerSettingsPointExtension;
+    latest: { receiveTime: bigint };
+    latestPoints: number;
+    played: PlayedScans;
+    /** Moves the latest scan into the ring */
+    pushLatest: () => void;
+  },
+): boolean {
+  const { currentTime, transformTree, fixedFrameId } = renderer;
+  if (
+    settings.decayTime <= 0 ||
+    played.isConvertedByExtension ||
+    played.topics !== renderer.topics
+  ) {
+    return false;
+  }
+  if (!renderer.hasSkippedMessages) {
+    // Playback gave it all scans in between. Others may have been received with the first or last.
+    const from = played.since + 1n;
+    const expired = ring.expiredUntil();
+    ring.covered.add({
+      from: expired != undefined && expired > from ? expired : from,
+      to: latest.receiveTime - 1n,
+    });
+  }
+  const span = {
+    from: currentTime - BigInt(Math.round(settings.decayTime * 1e9)),
+    to: currentTime,
+  };
+  if (!ring.keepSpan(span, { decodeKey: pointDecodeKey(settings), reservePoints: latestPoints })) {
+    return false;
+  }
+  if (latest.receiveTime >= span.from && latest.receiveTime <= span.to) {
+    pushLatest();
+    if (fixedFrameId != undefined) {
+      // While the transforms around it are still there. An earlier seek may have taken the others.
+      ring.updatePoses(transformTree, currentTime, fixedFrameId, fixedFrameId, {
+        isTreePartial: true,
+      });
+    }
+  }
+  ring.holdPoses();
   return true;
 }
 

@@ -134,6 +134,9 @@ export type BuiltinPanelExtensionContext = {
    */
   unstable_setStepTopic?: (topic: string | undefined) => void;
 
+  /** Whether playback left out messages since the last seek, e.g. at a high speed */
+  unstable_hasSkippedMessages?: () => boolean;
+
   /** All schemas of the data source and its topics, for panels that can't read them one by one */
   unstable_getSchemas?: () =>
     | { schemas: Immutable<RosDatatypes>; topics: Immutable<Topic[]> }

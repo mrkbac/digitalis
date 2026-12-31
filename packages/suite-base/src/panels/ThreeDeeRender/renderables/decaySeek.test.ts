@@ -1,0 +1,377 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { fromNanoSec, toNanoSec } from "@foxglove/rostime";
+
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { PointFieldType } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import { Transform, TransformTree } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+import type { MessageEvent } from "@digitalis/suite-base/players/types";
+
+import { LaserScans } from "./LaserScans";
+import { PointClouds } from "./PointClouds";
+
+const TOPIC = "/points";
+const SEC = 1_000_000_000n;
+const noop = () => {};
+
+function cloud(i: number): MessageEvent {
+  // Some are received together
+  const receiveTime = fromNanoSec((BigInt(i - (i % 7 === 0 ? 1 : 0)) * SEC) / 10n);
+  const data = new Uint8Array(new Float32Array([i, 0, 0, 1, i, 0]).buffer);
+  return {
+    topic: TOPIC,
+    schemaName: "sensor_msgs/PointCloud2",
+    receiveTime,
+    sizeInBytes: data.length,
+    recordId: `1:${i}`,
+    message: {
+      header: { stamp: receiveTime, frame_id: "lidar" },
+      height: 1,
+      width: 2,
+      is_bigendian: false,
+      point_step: 12,
+      row_step: 24,
+      is_dense: true,
+      fields: ["x", "y", "z"].map((name, f) => ({
+        name,
+        offset: f * 4,
+        datatype: PointFieldType.FLOAT32,
+        count: 1,
+      })),
+      data,
+    },
+  };
+}
+
+function laser(i: number): MessageEvent {
+  const event = cloud(i);
+  return {
+    ...event,
+    schemaName: "sensor_msgs/LaserScan",
+    message: {
+      header: { stamp: event.receiveTime, frame_id: "lidar" },
+      angle_min: 0,
+      angle_max: 1,
+      angle_increment: 1,
+      range_min: 0,
+      range_max: 1000,
+      ranges: new Float32Array([i + 1, 2]),
+      intensities: new Float32Array([1, 2]),
+    },
+  };
+}
+
+function set(
+  { renderer, layer }: ReturnType<typeof createScene>,
+  field: string,
+  value: string | number,
+) {
+  renderer.updateConfig = (update) => {
+    const config = structuredClone(renderer.config);
+    update(config as never);
+    renderer.config = config;
+  };
+  layer.handleSettingsAction({
+    action: "update",
+    payload:
+      typeof value === "number"
+        ? { path: ["topics", TOPIC, field], input: "number", value }
+        : { path: ["topics", TOPIC, field], input: "rgba", value },
+  });
+}
+
+/** A layer with the player and the panel's reads around it */
+function createScene(
+  Layer: typeof PointClouds | typeof LaserScans,
+  recording: readonly MessageEvent[],
+  settings: Record<string, unknown> = {},
+) {
+  const afterDraw: { dispose: () => void }[] = [];
+  const transformTree = new TransformTree();
+  transformTree.addTransform("lidar", "map", 0n, new Transform([0, 0, 0], [0, 0, 0, 1]));
+  const renderer = {
+    settings: {
+      errors: {
+        add: noop,
+        addToTopic: noop,
+        remove: noop,
+        removeFromTopic: noop,
+        hasError: () => false,
+      },
+      setNodesForKey: noop,
+    },
+    normalizeFrameId: (frameId: string) => frameId,
+    variables: new Map(),
+    on: noop,
+    off: noop,
+    hud: {},
+    topics: [],
+    config: {
+      topics: {
+        [TOPIC]: {
+          visible: true,
+          decayTime: 3,
+          colorMode: "flat",
+          colorField: "intensity",
+          ...settings,
+        },
+      },
+    },
+    currentTime: 0n,
+    hasSkippedMessages: false,
+    isReadingTransforms: false,
+    fixedFrameId: "map",
+    transformTree,
+    queueAnimationFrame: noop,
+    disposeAfterDraw: (object: { dispose: () => void }) => afterDraw.push(object),
+  } as unknown as Renderer;
+  const layer = new Layer(renderer);
+  const handler = layer.getSubscriptions()[0]!.subscription.handler;
+  const timeOf = (event: MessageEvent) => toNanoSec(event.receiveTime);
+  let readCount = 0;
+
+  const frame = () => {
+    layer.startFrame(renderer.currentTime, "map", "map");
+    for (const object of afterDraw.splice(0)) {
+      object.dispose();
+    }
+  };
+  const play = (to: bigint) => {
+    for (const event of recording) {
+      if (timeOf(event) > renderer.currentTime && timeOf(event) <= to) {
+        handler(event as never);
+      }
+    }
+    renderer.currentTime = to;
+    frame();
+  };
+  /** `readLimit`: how many messages are read back before the next seek stops the read */
+  const seek = (to: bigint, readLimit = Infinity) => {
+    renderer.currentTime = to;
+    layer.keepHistory();
+    renderer.hasSkippedMessages = false;
+    layer.removeAllRenderables();
+    const latest = recording.findLast((event) => timeOf(event) <= to);
+    if (latest) {
+      handler(latest as never);
+    }
+    frame();
+    const decay = (renderer.config.topics[TOPIC] as { decayTime: number }).decayTime;
+    const from = to - BigInt(decay) * SEC;
+    let left = readLimit;
+    for (const span of layer.heldHistory(TOPIC, { from, to }).missing) {
+      let next = span.from;
+      for (const event of recording) {
+        const time = timeOf(event);
+        if (time < span.from || time > span.to) {
+          continue;
+        }
+        if (left-- <= 0) {
+          frame();
+          return;
+        }
+        readCount++;
+        layer.addHistoricalMessage(event);
+        layer.coverHistory(TOPIC, { from: next, to: time - 1n });
+        next = time;
+      }
+      layer.coverHistory(TOPIC, { from: next, to: span.to });
+    }
+    frame();
+  };
+  const shown = () => {
+    const renderable = layer.renderables.get(TOPIC);
+    const ring = renderable?.decayRing();
+    return {
+      latest: renderable?.userData.recordId,
+      count: ring?.scanCount() ?? 0,
+      older: recording.flatMap(({ recordId }) =>
+        ring?.holdsRecord(recordId!) === true ? [recordId] : [],
+      ),
+    };
+  };
+  const reads = () => {
+    const count = readCount;
+    readCount = 0;
+    return count;
+  };
+  return { renderer, layer, play, seek, shown, reads, frame };
+}
+
+describe.each([
+  ["point clouds", PointClouds, cloud],
+  ["laser scans", LaserScans, laser],
+] as const)("decay history of %s through seeks", (_name, Layer, message) => {
+  const recording = Array.from({ length: 300 }, (_, i) => message(i));
+
+  function expectSameAsNew(
+    scene: ReturnType<typeof createScene>,
+    messages: readonly MessageEvent[] = recording,
+  ) {
+    const fresh = createScene(Layer, messages);
+    fresh.seek(scene.renderer.currentTime);
+    expect(scene.shown()).toEqual(fresh.shown());
+  }
+
+  it("reads only the scans that weren't there before", () => {
+    const scene = createScene(Layer, recording);
+    scene.seek(10n * SEC);
+    expect(scene.reads()).toBeGreaterThan(29);
+
+    scene.seek(9n * SEC);
+    expectSameAsNew(scene);
+    expect(scene.reads()).toBeLessThan(13);
+
+    scene.play(12n * SEC);
+    scene.seek(11n * SEC);
+    expectSameAsNew(scene);
+    expect(scene.reads()).toBeLessThan(13);
+
+    scene.seek(25n * SEC);
+    expectSameAsNew(scene);
+    expect(scene.reads()).toBeGreaterThan(29);
+  });
+
+  it("shows the same as without a history, whatever happened before", () => {
+    let seed = 11;
+    const random = (max: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % max;
+    };
+    for (let round = 0; round < 25; round++) {
+      const scene = createScene(Layer, recording);
+      for (let step = 0; step < 12; step++) {
+        const now = scene.renderer.currentTime;
+        if (random(3) === 0) {
+          scene.play(now + (BigInt(random(50)) * SEC) / 10n);
+          continue;
+        }
+        const target = random(4) === 0 ? random(300) : Number((now * 10n) / SEC) + random(60) - 30;
+        const time = (BigInt(Math.max(0, target)) * SEC) / 10n + BigInt(random(2));
+        if (random(3) === 0) {
+          scene.seek(time, random(20));
+        } else {
+          scene.seek(time);
+          expectSameAsNew(scene);
+        }
+      }
+    }
+  });
+
+  it("reads all again after playback left out messages", () => {
+    const scene = createScene(
+      Layer,
+      recording.filter((_, i) => i < 100 || i % 4 === 0),
+    );
+    scene.seek(9n * SEC);
+    scene.renderer.hasSkippedMessages = true;
+    scene.play(12n * SEC);
+    scene.reads();
+    scene.seek(11n * SEC);
+    // Only the span read at 9 s counts
+    expect(scene.layer.heldHistory(TOPIC, { from: 0n, to: 11n * SEC }).missing).toEqual([
+      { from: 0n, to: 8n * SEC - 1n },
+    ]);
+    expect(scene.reads()).toBeGreaterThan(4);
+  });
+
+  it("reads all again when the data source changed", () => {
+    const scene = createScene(Layer, recording);
+    scene.seek(10n * SEC);
+    scene.reads();
+    scene.renderer.topics = [];
+    scene.seek(10n * SEC);
+    expect(scene.reads()).toBeGreaterThan(29);
+    expectSameAsNew(scene);
+  });
+
+  it("reads all again after the colors changed, which older scans keep until then", () => {
+    const scene = createScene(Layer, recording);
+    scene.seek(10n * SEC);
+    scene.reads();
+    set(scene, "pointSize", 9);
+    scene.seek(10n * SEC);
+    expect(scene.reads()).toBe(0);
+    set(scene, "flatColor", "#123456");
+    scene.seek(10n * SEC);
+    expect(scene.reads()).toBeGreaterThan(29);
+  });
+
+  it("reads the scans that playback left out before there was a decay time", () => {
+    const scene = createScene(Layer, recording, { decayTime: 0 });
+    scene.seek(9n * SEC);
+    scene.play(10n * SEC);
+    set(scene, "decayTime", 3);
+    scene.play(11n * SEC);
+    scene.play(12n * SEC);
+    scene.seek(12n * SEC);
+    expectSameAsNew(scene);
+  });
+
+  it("keeps nothing of scans that extensions converted or that have no ID", () => {
+    for (const change of [{ isConvertedByExtension: true as const }, { recordId: undefined }]) {
+      const scene = createScene(
+        Layer,
+        recording.map((event) => ({ ...event, ...change })),
+      );
+      scene.seek(10n * SEC);
+      scene.reads();
+      scene.seek(9n * SEC);
+      expect(scene.reads()).toBeGreaterThan(29);
+    }
+  });
+
+  it("frees the kept scans when nothing takes them", () => {
+    const scene = createScene(Layer, recording);
+    scene.seek(10n * SEC);
+    const ring = scene.layer.renderables.get(TOPIC)!.decayRing()!;
+    const dispose = vi.spyOn(ring, "dispose");
+    scene.layer.keepHistory();
+    scene.layer.removeAllRenderables();
+    expect(dispose).not.toHaveBeenCalled();
+    scene.frame();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+});
+
+describe("filtered point clouds through seeks", () => {
+  const recording = Array.from({ length: 300 }, (_, i) => cloud(i));
+  const rasterOf = ({ layer }: ReturnType<typeof createScene>) =>
+    layer.renderables.get(TOPIC)!.decayRing()!.points();
+
+  it("tests kept and new scans on the GPU", () => {
+    const scene = createScene(PointClouds, recording, { pointFilter: "{x>95}" });
+    (scene.renderer as { filterPointsOnGpu: boolean }).filterPointsOnGpu = true;
+    scene.seek(10n * SEC);
+    const before = rasterOf(scene);
+    before.clearFilterQueue(); // as drawing does
+    scene.play(105n * (SEC / 10n));
+    before.clearFilterQueue();
+    scene.seek(9n * SEC);
+    const after = rasterOf(scene);
+    expect(after).toBe(before);
+    const tested = after.queuedFilter();
+    expect(tested.every(({ showsAll }) => !showsAll)).toBe(true);
+    expect(tested.reduce((sum, { count }) => sum + count, 0)).toBeGreaterThanOrEqual(
+      2 * scene.shown().count,
+    );
+  });
+
+  it.each([false, true])("forgets a filter removed during the seek (GPU: %s)", (onGpu) => {
+    const scene = createScene(PointClouds, recording, { pointFilter: "{x>1000}" });
+    (scene.renderer as { filterPointsOnGpu: boolean }).filterPointsOnGpu = onGpu;
+    scene.seek(10n * SEC);
+    const { layer, renderer } = scene;
+    layer.keepHistory();
+    layer.removeAllRenderables();
+    set(scene, "pointFilter", "");
+    const { handler } = layer.getSubscriptions()[0]!.subscription;
+    handler(recording[100] as never);
+    layer.startFrame(renderer.currentTime, "map", "map");
+    const ring = layer.renderables.get(TOPIC)!.decayRing()!;
+    expect(ring.isFiltered()).toBe(false);
+    expect(ring.points().maskAttribute()).toBeUndefined();
+    const slots = new Uint16Array(ring.points().slotAttribute()!.array.buffer);
+    expect(slots.filter((slot) => slot !== 65535)).toHaveLength(2 * ring.scanCount());
+  });
+});
