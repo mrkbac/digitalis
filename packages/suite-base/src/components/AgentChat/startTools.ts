@@ -122,7 +122,12 @@ export function listEntries(
   for (const catalog of catalogs) {
     for (const recording of catalog.recordings) {
       const source = recording.source;
-      const key = source.type === "local-file" ? `${catalog.key}/${source.path}` : source.url;
+      const key =
+        source.type === "local-file"
+          ? `${catalog.key}/${source.path}`
+          : source.type === "remote-file" && source.urls
+            ? source.urls.join(" ")
+            : source.url;
       if (seen.has(key)) {
         continue;
       }
@@ -141,7 +146,11 @@ export function listEntries(
         source:
           url != undefined && recent.sourceId === "foxglove-websocket"
             ? { type: "foxglove-websocket", url }
-            : { type: "remote-file", url: url ?? recent.title },
+            : {
+                type: "remote-file",
+                url: recent.urls?.[0] ?? url ?? recent.title,
+                urls: recent.urls && recent.urls.length > 1 ? [...recent.urls] : undefined,
+              },
       },
       recent,
     });
@@ -293,6 +302,9 @@ async function openReadable(
           revision: file instanceof File ? `${file.size}:${file.lastModified}` : undefined,
         }
       : "the file is no longer in its folder";
+  }
+  if (recording.source.type === "remote-file" && recording.source.urls) {
+    return "it consists of several files, which can only be read together: use get_messages or run_analysis while it is open, and open_source if it isn't";
   }
   if (
     recording.source.type === "remote-file" &&

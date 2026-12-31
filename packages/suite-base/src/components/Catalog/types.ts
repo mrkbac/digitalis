@@ -16,7 +16,8 @@ export const PREVIEW_FPS = 6;
  */
 export type CatalogSource =
   | { type: "local-file"; path: string }
-  | { type: "remote-file"; url: string }
+  /** `urls` are all files of a recording in several parts; `url` is the first one. */
+  | { type: "remote-file"; url: string; urls?: string[] }
   | { type: "foxglove-websocket"; url: string };
 
 export type CatalogTopic = {
