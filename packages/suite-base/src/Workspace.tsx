@@ -435,8 +435,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const [compactPanels = false] = useAppConfigurationValue<boolean>(AppSetting.COMPACT_PANELS);
 
   // Opening a source leaves the Open screen; closing one returns to it. A layout effect, so
-  // neither the old panels nor an empty workspace flash in between.
+  // neither the old panels nor an empty workspace flash in between. Only once per source: opened
+  // over a recording that is still loading, the screen stays.
   const lastPresence = useRef(playerPresence);
+  const shownPlayerId = useRef<string>(undefined);
   useLayoutEffect(() => {
     const last = lastPresence.current;
     lastPresence.current = playerPresence;
@@ -444,15 +446,19 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       playerPresence === PlayerPresence.PRESENT ||
       playerPresence === PlayerPresence.INITIALIZING
     ) {
-      dialogActions.dataSource.close();
-      closeToast(REOPEN_LAST_FILE_KEY);
+      if (shownPlayerId.current !== playerId) {
+        shownPlayerId.current = playerId;
+        dialogActions.dataSource.close();
+        closeToast(REOPEN_LAST_FILE_KEY);
+      }
     } else if (
       playerPresence === PlayerPresence.NOT_PRESENT &&
       last !== PlayerPresence.NOT_PRESENT
     ) {
+      shownPlayerId.current = undefined;
       dialogActions.dataSource.open("start");
     }
-  }, [dialogActions.dataSource, playerPresence]);
+  }, [dialogActions.dataSource, playerId, playerPresence]);
 
   // A file opened without a handle (some browsers give none) can't come back by itself after a
   // reload. PlayerManager restores the others.
