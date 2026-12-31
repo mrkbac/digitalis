@@ -229,14 +229,16 @@ export class RasterPoints extends THREE.Object3D {
     this.#version++;
   }
 
-  /** Makes room for a bit per point, all to be tested */
-  #fitFilterMask(): void {
+  /** Makes room for a bit per point. Returns whether the mask is new, so all is to be tested. */
+  #fitFilterMask(): boolean {
     const words = Math.max(1, Math.ceil(this.#capacity / 32));
     if (this.#filter && this.#mask?.array.length !== words) {
       this.#mask?.dispose();
       this.#mask = new THREE.StorageBufferAttribute(new Uint32Array(words), 1);
       this.#version++;
+      return true;
     }
+    return false;
   }
 
   /**
@@ -311,7 +313,9 @@ export class RasterPoints extends THREE.Object3D {
       : undefined;
     this.#capacity = capacity;
     this.#version++;
-    this.#fitFilterMask();
+    if (this.#fitFilterMask()) {
+      this.queueFilter(0, capacity);
+    }
   }
 
   /** Queues an upload of points [start, start + count) */

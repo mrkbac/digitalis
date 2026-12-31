@@ -126,7 +126,26 @@ describe("filterShader", () => {
     "{x==null}",
     "{z<2 and stamp>5}",
     "{z<2}{x.@cos>0}",
+    // A float rounds to the next step: 41 / 41 to 0.99999994, 0.7 * 10 to 7, 0.35 * 10 to 3.5
+    "{intensity.@div(41).@floor==1}",
+    "{x.@mul(10).@floor==6}",
+    "{x.@round(1)==0.3}",
+    "{x.@min(0.1).@ceil==1}",
+    "{x.@sub(0.1).@sign==1}",
+    "{@norm.@floor==5}",
+    "{@max(x,0.1).@floor==0}",
   ])("leaves %s to the CPU", (text) => {
     expect(shaderOf(text)).toBeUndefined();
+  });
+
+  it.each([
+    "{intensity.@floor.@mul(0.1)==0.4}",
+    "{intensity.@div(16).@floor==1}",
+    "{x.@round==2}",
+    "{x.@abs.@min(3).@ceil==2}",
+    "{@max(x,y).@floor==5}",
+    "{x.@mul(0.1).@add(2).@abs<5}",
+  ])("runs %s on the GPU, whose steps get exact numbers", (text) => {
+    expect(shaderOf(text)).toBeDefined();
   });
 });
