@@ -4,6 +4,7 @@ import { fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
 import type { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { LAYER_SELECTED } from "@digitalis/suite-base/panels/ThreeDeeRender/layers";
 import { PointFieldType } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import { Transform, TransformTree } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
@@ -343,6 +344,28 @@ describe.each([
     scene.seek(9n * SEC);
     expectColorsAsNew(scene, { ...before, [field]: value });
     expect(scene.reads()).toBeLessThan(13);
+  });
+
+  it.each([
+    ["colorMap", "rainbow"],
+    ["maxValue", 250],
+  ])("keeps the highlight of a selected older scan when %s changes", (field, value) => {
+    const scene = createScene(Layer, recording, map);
+    scene.seek(10n * SEC);
+    const ring = scene.layer.renderables.get(TOPIC)!.decayRing()!;
+    const picked = ring.pickedPart(ring.points(), 0, Infinity);
+    if (picked === "stale") {
+      throw new Error("no scan");
+    }
+    const older = picked.renderable;
+    older.layers.enable(LAYER_SELECTED);
+    scene.frame();
+    const before = older.children[0];
+    expect(before).toBeDefined();
+    set(scene, field, value);
+    scene.frame();
+    expect(older.children).toHaveLength(1);
+    expect(older.children[0]).not.toBe(before);
   });
 
   it("colors scans from before a seek that comes right after the change", () => {

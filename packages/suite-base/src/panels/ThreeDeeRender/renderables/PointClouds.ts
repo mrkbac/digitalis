@@ -307,6 +307,14 @@ function normalizeCloudMessage(message: RosObject): PointCloud | PointCloud2 {
   return "header" in message ? normalizePointCloud2(message) : normalizePointCloud(message);
 }
 
+/** Types with numbers that float32 can't hold */
+const PRECISE_ROS_TYPES = new Set([
+  PointFieldType.INT32,
+  PointFieldType.UINT32,
+  PointFieldType.FLOAT64,
+]);
+const PRECISE_TYPES = new Set([NumericType.INT32, NumericType.UINT32, NumericType.FLOAT64]);
+
 const POSITION_FIELDS = ["x", "y", "z"].map((name, index) => ({
   name,
   offset: index * 4,
@@ -1192,7 +1200,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       this.userData,
       ring,
       decayMaxPoints(this.userData.settings),
-      this.#latest.renderable.geometry.drawRange.count,
+      this.#latest.renderable,
       currentTime,
       renderFrameId,
       fixedFrameId,
@@ -1202,32 +1210,37 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   /** What the colors of older scans were made with */
   #ringDecodeKey(settings: LayerSettingsPointClouds): string {
     const color = this.#colorNumber(settings);
-    const key = pointDecodeKey(settings, { asValues: this.#ramp(settings) != undefined });
+    const key = pointDecodeKey(settings, { asValues: this.#usesValues(settings) });
     return color ? `${key} ${JSON.stringify([color.path, color.modifiers])}` : key;
   }
 
-  /**
-   * The colors for the values of the points, which the GPU then looks up. Undefined where points
-   * need finished colors: stixels are drawn with those, a camera paints over them, and float64
-   * values, e.g. times, are too close to each other for the GPU.
-   */
+  /** The colors for the values of the points, undefined if points get finished colors */
   #ramp(settings: LayerSettingsPointClouds): ColorRamp | undefined {
+    return this.#usesValues(settings) ? createColorRamp(settings) : undefined;
+  }
+
+  /**
+   * Whether points get values that the GPU colors. They need finished colors where stixels are
+   * drawn with them, where a camera paints over them, and for numbers that float32 can't tell
+   * apart, e.g. times.
+   */
+  #usesValues(settings: LayerSettingsPointClouds): boolean {
     if (
+      (settings.colorMode !== "colormap" && settings.colorMode !== "gradient") ||
       settings.stixelsEnabled ||
       pointCloudColorCamera(settings) != undefined ||
       hideUnpaintedPoints(settings)
     ) {
-      return undefined;
+      return false;
     }
     const names = this.#colorNumber(settings)?.path ?? [settings.colorField];
-    const isPrecise = this.userData.latestPointCloud.fields.some(
+    return !this.userData.latestPointCloud.fields.some(
       (field) =>
         names.includes(field.name) &&
         ("datatype" in field
-          ? field.datatype === PointFieldType.FLOAT64
-          : field.type === NumericType.FLOAT64),
+          ? PRECISE_ROS_TYPES.has(field.datatype)
+          : PRECISE_TYPES.has(field.type)),
     );
-    return isPrecise ? undefined : createColorRamp(settings);
   }
 
   /** The computed field to color by, if it is one */
@@ -1571,7 +1584,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     settings: LayerSettingsPointClouds,
     colors: Uint8Array,
   ): ValueRange | undefined {
-    const asValues = this.#ramp(settings) != undefined;
+    const asValues = this.#usesValues(settings);
     const { data } = pointCloud;
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     const pointStep = getStride(pointCloud);

@@ -229,6 +229,26 @@ describe("PointCloudHistoryRenderable buffers", () => {
     );
   });
 
+  it("tells large integers apart", () => {
+    const cloud = makeIntensityCloud();
+    const view = new DataView(cloud.data.buffer);
+    const values = INTENSITIES.map((_, i) => 4_000_000_000 + i * 10);
+    for (const [i, value] of values.entries()) {
+      view.setUint32(i * STRIDE + 12, value, true);
+    }
+    cloud.fields[3] = { name: "t", offset: 12, datatype: PointFieldType.UINT32, count: 1 };
+    const { colors, settings } = decode(cloud, { colorMode: "gradient", colorField: "t" });
+    expectClose(
+      colors,
+      expectedColors(
+        { ...settings, colorMode: "gradient" },
+        values,
+        values[0]!,
+        values[values.length - 1]!,
+      ),
+    );
+  });
+
   it("clamps to an explicit range", () => {
     const { colors, settings } = decode(makeIntensityCloud(), {
       colorMode: "gradient",

@@ -51,7 +51,9 @@ export type ColorRamp = {
 
 type RampSettings = ColorModeSettings & { minValue?: number; maxValue?: number };
 
-let lastColors: { key: string; words: Uint32Array } | undefined;
+/** By settings, so that layers with different ones don't compute theirs every frame */
+const colorsByKey = new Map<string, Uint32Array>();
+const MAX_CACHED_COLORS = 32;
 
 /** Undefined if the settings don't color points by a value */
 export function createColorRamp(settings: RampSettings): ColorRamp | undefined {
@@ -60,7 +62,8 @@ export function createColorRamp(settings: RampSettings): ColorRamp | undefined {
     return undefined;
   }
   const key = JSON.stringify([colorMode, colorMap, gradient, explicitAlpha])!;
-  if (lastColors?.key !== key) {
+  let words = colorsByKey.get(key);
+  if (!words) {
     const converter = getColorConverter({ ...settings, colorMode }, 0, 1);
     const colors = new Uint8Array(ROW_COLORS * 4);
     const color = { r: 0, g: 0, b: 0, a: 0 };
@@ -68,9 +71,13 @@ export function createColorRamp(settings: RampSettings): ColorRamp | undefined {
       converter(color, i === NAN_COLOR ? NaN : i / (RAMP_COLORS - 1));
       writeColor(colors, i, color.r, color.g, color.b, color.a);
     }
-    lastColors = { key, words: new Uint32Array(colors.buffer) };
+    words = new Uint32Array(colors.buffer);
+    if (colorsByKey.size >= MAX_CACHED_COLORS) {
+      colorsByKey.clear();
+    }
+    colorsByKey.set(key, words);
   }
-  return { colors: lastColors.words, min, max };
+  return { colors: words, min, max };
 }
 
 /** Only finite values count, so one NaN or ±Infinity can't give every point the same color */

@@ -432,9 +432,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       }
     }
     if (scans.some(({ words }) => words === PointWords.Value)) {
-      if (!this.#range) {
-        this.updateRamp(undefined); // no frame was drawn since they came
-      }
+      this.#ensureRamp();
       this.#ramps.keepRamp(this.#style.encoding);
     }
     for (const scan of scans) {
@@ -452,9 +450,19 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#ramps.setWords(words, scan.slot);
   }
 
+  /** For values that came since the last frame, which would otherwise have no colors yet */
+  #ensureRamp(): void {
+    if (!this.#range) {
+      this.updateRamp(undefined);
+    }
+  }
+
   /** Gives points the colors that their values are drawn in */
   #finishColors(scan: RingScan): void {
     if (scan.words !== PointWords.Color) {
+      if (scan.words === PointWords.Value) {
+        this.#ensureRamp();
+      }
       const stored = scan.page.colorsOf(scan);
       stored.set(this.#ramps.colorsOf(stored, scan.words));
       this.#setWords(scan, PointWords.Color, undefined);

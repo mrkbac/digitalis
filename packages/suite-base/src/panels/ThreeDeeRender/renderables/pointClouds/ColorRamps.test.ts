@@ -122,6 +122,16 @@ describe("ColorRamps", () => {
     expect(reds([3])).toEqual([[0, 128, 255]]);
   });
 
+  it("finishes the colors of scans that no frame drew yet", () => {
+    const { ring, show, push, reds } = setup();
+    show({ key: "a", ramp: gray() });
+    push(1, [0, 50, 100]);
+    ring.updateCameraFallback({ hide: false });
+    ring.recolor(() => {});
+    show({ key: "camera" });
+    expect(reds([3])).toEqual([[0, 128, 255]]);
+  });
+
   it("joins typical ranges with full ones", () => {
     expect(
       joinRanges([

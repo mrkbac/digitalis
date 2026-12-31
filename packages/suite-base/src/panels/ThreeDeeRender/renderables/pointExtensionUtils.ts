@@ -231,9 +231,14 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
     });
   }
 
+  /** The range of the values it draws */
+  public shownRange(): ValueRange | undefined {
+    return this.geometry.drawRange.count > 0 ? this.valueRange : undefined;
+  }
+
   /** Colors the values of the points, over the range of the older scans in `ring` too */
   public updateRamp(ramp: ColorRamp | undefined, ring: DecayPointRing | undefined): void {
-    const ownRange = this.geometry.drawRange.count > 0 ? this.valueRange : undefined;
+    const ownRange = this.shownRange();
     const range = ring ? ring.updateRamp(ownRange) : ownRange;
     const ramps = this.#points.ramps();
     if (this.valueRange && ramp && range) {
@@ -419,11 +424,12 @@ export function updateDecayRing(
   },
   ring: DecayPointRing,
   maxPoints: number,
-  latestPoints: number,
+  latest: PointsRenderable,
   currentTime: bigint,
   renderFrameId: string,
   fixedFrameId: string,
 ): boolean {
+  const latestPoints = latest.geometry.drawRange.count;
   const windowStart = currentTime - BigInt(Math.round(settings.decayTime * 1e9));
   ring.expire(windowStart);
   if (historyOnly === true) {
@@ -467,6 +473,8 @@ export function updateDecayRing(
   }
 
   ring.updateColors();
+  // Before `updatePoses`, which draws a selected scan's highlight in the new colors
+  ring.updateRamp(latest.shownRange());
   ring.updateFilter();
   const missingFrame = ring.updatePoses(
     renderer.transformTree,

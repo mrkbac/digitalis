@@ -416,7 +416,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
       this.userData,
       ring,
       DECAY_HISTORY_LIMITS.maxPoints,
-      this.#latest.renderable.geometry.drawRange.count,
+      this.#latest.renderable,
       currentTime,
       renderFrameId,
       fixedFrameId,
