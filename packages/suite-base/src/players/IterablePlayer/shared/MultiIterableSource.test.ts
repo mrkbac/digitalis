@@ -506,12 +506,13 @@ describe("MultiIterableSource", () => {
     });
 
     it("without messages leaves the others' time range alone", async () => {
+      // It may say which topics it would have had
       const empty = {
         initialize: vi.fn().mockResolvedValue(
           InitializationSourceBuilder.initialization({
             start: { sec: 0, nsec: 0 },
             end: { sec: 0, nsec: 0 },
-            topics: [],
+            topics: [{ name: "/first", schemaName: "A" }],
             topicStats: new Map(),
           }),
         ),
@@ -524,6 +525,12 @@ describe("MultiIterableSource", () => {
       ]).initialize();
       expect(start).toEqual({ sec: 100, nsec: 0 });
       expect(end).toEqual({ sec: 130, nsec: 0 });
+
+      const { start: comparedStart } = await open(
+        { type: "urls", urls, compare: ["A", "B", "C"] },
+        [makeFile("/first", 100), empty, makeFile("/last", 120)],
+      ).initialize();
+      expect(comparedStart).toEqual({ sec: 100, nsec: 0 });
 
       const onlyEmpty = await open({ type: "urls", urls }, [empty, empty, empty]).initialize();
       expect(onlyEmpty.start).toEqual({ sec: 0, nsec: 0 });

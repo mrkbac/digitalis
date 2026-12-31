@@ -93,8 +93,15 @@ const PREWARM_EARLIEST_COUNT = 3;
 // publishes on its own clock) are merged into one per interval.
 export const MIN_UPDATE_INTERVAL_MS = 2000;
 
-function isTimeZero(time: Time): boolean {
-  return time.sec === 0 && time.nsec === 0;
+/** Whether it has a place in time: a file without messages, e.g. cut off early, is at time zero */
+function hasTimes({ start, end }: Initialization): boolean {
+  return start.sec !== 0 || start.nsec !== 0 || end.sec !== 0 || end.nsec !== 0;
+}
+
+/** The ones that decide the time range */
+function withTimes(initializations: Initialization[]): Initialization[] {
+  const placed = initializations.filter(hasTimes);
+  return placed.length > 0 ? placed : initializations;
 }
 
 // Times cannot go below zero. A side moved before zero shifts the whole comparison later.
@@ -245,10 +252,9 @@ export class MultiIterableSource implements ISerializedIterableSource {
     this.#compared = compared;
     this.sourceImpl.push(...compared);
     const initializations = await Promise.all(this.initializeSources(compared, concurrency));
-    const earliest = initializations.reduce(
-      (min, init) => (compare(init.start, min) < 0 ? init.start : min),
-      initializations[0]!.start,
-    );
+    const earliest = withTimes(initializations)
+      .map((init) => init.start)
+      .sort(compare)[0]!;
     this.#compareStart = earliest;
     const offsets = this.dataSource.compareOffsets ?? [];
     const start = compareStartWithOffsets(earliest, offsets);
@@ -391,7 +397,7 @@ export class MultiIterableSource implements ISerializedIterableSource {
     const isStatic = this.#inits.map(hasOnlyStaticTransforms);
     // A file without messages has no times to go by
     const others = this.#inits.filter(
-      (init, index) => !isStatic[index]! && topicsWithMessages(init).length > 0,
+      (init, index) => !isStatic[index]! && topicsWithMessages(init).length > 0 && hasTimes(init),
     );
     const start = others.map((init) => init.start).sort(compare)[0];
     const end = others
@@ -595,11 +601,7 @@ export class MultiIterableSource implements ISerializedIterableSource {
       indexedBackfill: initializations.every((init) => init.indexedBackfill === true),
     };
 
-    // A file without messages, such as one that was cut off early, is at time zero
-    const placed = initializations.filter(
-      (init) => !isTimeZero(init.start) || !isTimeZero(init.end),
-    );
-    for (const { start, end } of placed.length > 0 ? placed : initializations) {
+    for (const { start, end } of withTimes(initializations)) {
       resultInit.start = setStartTime(resultInit.start, start);
       resultInit.end = setEndTime(resultInit.end, end);
     }
