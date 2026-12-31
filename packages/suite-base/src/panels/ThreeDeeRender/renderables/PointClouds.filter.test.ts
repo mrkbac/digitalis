@@ -136,6 +136,7 @@ function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
     setFilter,
     setComputed,
     setVariable,
+    config: () => renderer.config.topics[topic],
     latest,
     points,
     visible,
@@ -389,6 +390,19 @@ describe("computed fields", () => {
       distance: 1,
       "distance.@mul(2)": 2,
     });
+  });
+
+  it("keeps coloring by one while it is edited", () => {
+    const test = setup({
+      colorMode: "colormap",
+      colorField: "z.@mul(2)",
+      computedFields: "z.@mul(2)",
+    });
+    test.play(1);
+    for (const text of ["z.@mul(", "z.@mul(3)", "height = z.@mul(3)"]) {
+      test.setComputed(text);
+    }
+    expect(test.config()).toMatchObject({ colorField: "height" });
   });
 
   it("reports a wrong one and keeps the others", () => {

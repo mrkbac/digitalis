@@ -19,6 +19,7 @@ import {
 } from "@digitalis/message-path";
 import { SettingsTreeAction } from "@digitalis/suite";
 import {
+  followComputedPointField,
   parseComputedPointFields,
   parseComputedPointFilter,
   type ComputedPointField,
@@ -1750,6 +1751,15 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
       });
       this.updateSettingsTree();
     } else {
+      const { computedFields = "", colorField } = (this.renderer.config.topics[topicName] ??
+        {}) as Partial<LayerSettingsPointClouds>;
+      if (path[2] === "computedFields" && colorField) {
+        const after = typeof value === "string" ? value : "";
+        const name = followComputedPointField(colorField, computedFields, after);
+        if (name !== colorField) {
+          this.saveSetting(["topics", topicName, "colorField"], name);
+        }
+      }
       this.saveSetting(path, value);
     }
 

@@ -1063,7 +1063,10 @@ export function pointCloudSettingsNode(
   const knownFields = messageFields === POINT_CLOUD_REQUIRED_FIELDS ? undefined : messageFields;
   const { computed, problem } = parseComputedPointFields(config.computedFields ?? "", knownFields);
   const computedNames = computed.map(({ name }) => name);
-  const node = pointSettingsNode(topic, [...messageFields, ...computedNames], config);
+  // Packed colors are read as they are in the message
+  const isPacked = config.colorMode === "rgb" || config.colorMode === "rgba";
+  const colorFields = isPacked ? messageFields : [...messageFields, ...computedNames];
+  const node = pointSettingsNode(topic, colorFields, config);
   const { pointShape, ...otherFields } = node.fields;
   node.fields = {
     pointFilter: pointFilterField({

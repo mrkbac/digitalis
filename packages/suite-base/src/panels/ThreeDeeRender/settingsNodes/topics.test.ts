@@ -161,4 +161,14 @@ describe("pointCloudSettingsNode computed fields", () => {
     expect(pointFilter).toMatchObject({ pointFields: ["x", "y", "z", "distance"] });
     expect(computedFields).toMatchObject({ error: "bad: No such field: q" });
   });
+
+  it("doesn't offer them as packed colors", () => {
+    const config = { colorMode: "rgb", computedFields: "far = @norm" } as const;
+    const { colorField } = pointCloudSettingsNode(cloud, ["x", "rgb"], config).fields!;
+    expect(colorField?.input === "select" && colorField.options.map((o) => o.value)).toEqual([
+      "x",
+      "rgb",
+      "_auto_distance",
+    ]);
+  });
 });

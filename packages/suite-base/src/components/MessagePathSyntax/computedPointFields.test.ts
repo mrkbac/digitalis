@@ -2,7 +2,11 @@
 
 import { filterMatches } from "@digitalis/message-path";
 
-import { parseComputedPointFields, parseComputedPointFilter } from "./computedPointFields";
+import {
+  followComputedPointField,
+  parseComputedPointFields,
+  parseComputedPointFilter,
+} from "./computedPointFields";
 
 const FIELDS = ["x", "y", "z", "intensity"];
 
@@ -72,5 +76,19 @@ describe("parseComputedPointFields", () => {
   it("keeps the fields without a problem", () => {
     const { computed } = parseComputedPointFields("a = x; b = nope; c = a.@abs", FIELDS);
     expect(computed.map(({ name }) => name)).toEqual(["a", "c"]);
+  });
+});
+
+describe("followComputedPointField", () => {
+  it.each([
+    ["z.@mul(2)", "x; z.@mul(2)", "x; z.@mul(", "z.@mul("],
+    ["z.@mul(", "x; z.@mul(", "x; z.@mul(3)", "z.@mul(3)"],
+    ["@norm", "@norm", "distance = @norm", "distance"],
+    ["far", "far = x; a = y", "farther = x; a = y", "farther"],
+    ["far", "far = x", "far = y", "far"],
+    ["far", "far = x; a = y", "a = y", "far"], // removed
+    ["x", "far = x", "farther = x", "x"], // a field of the cloud
+  ])("%s, from %s to %s", (name, before, after, expected) => {
+    expect(followComputedPointField(name, before, after)).toBe(expected);
   });
 });
