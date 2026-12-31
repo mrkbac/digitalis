@@ -179,8 +179,8 @@ export function reorderChildrenAction(args: {
 
 const FOCUS_EXPAND_KEY = "focus:";
 
-const MOVE_UP_ACTION_ID = "lichtblick:reorder-move-up";
-const MOVE_DOWN_ACTION_ID = "lichtblick:reorder-move-down";
+const MOVE_UP_ACTION_ID = "digitalis:reorder-move-up";
+const MOVE_DOWN_ACTION_ID = "digitalis:reorder-move-down";
 
 /** The drag payload for a node's `drag` setting, in the shape panels accept from the topic list. */
 function nodeDragItem(

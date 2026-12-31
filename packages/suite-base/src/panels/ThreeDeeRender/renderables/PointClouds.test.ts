@@ -373,7 +373,7 @@ describe("PointCloudHistoryRenderable decay", () => {
       }),
       pixels: { width: 1, height: 1, data: Uint8ClampedArray.of(255, 0, 0, 255) },
     };
-    renderable.addOlderScan(older, config, 5n, undefined, camera);
+    renderable.addOlderScan(older, config, 5n, undefined, camera, older);
     const olderStixels = renderable.children.at(-1) as unknown as {
       geometry: DynamicBufferGeometry;
     };
@@ -406,8 +406,19 @@ describe("PointCloudHistoryRenderable decay", () => {
       0, 255, 0, 255,
     ]);
 
-    renderable.applySettings({ ...config, colorFromCamera: false });
-    expect(Array.from(stixelColors.slice(0, 8))).toEqual(Array(8).fill(255));
+    // Another color keeps what the camera painted, except for the opacity
+    const pink = { ...config, flatColor: "#ff00ff80" };
+    const ringColors = () => Array.from(new Uint8Array(colors.buffer, colors.byteOffset, 8));
+    renderable.applySettings(pink);
+    ring.updateColors(Infinity);
+    expect(ringColors()).toEqual([0, 255, 0, 128, 255, 0, 255, 0]);
+    expect(Array.from(stixelColors.slice(0, 12))).toEqual([
+      0, 255, 0, 128, 0, 255, 0, 128, 255, 0, 255, 0,
+    ]);
+
+    renderable.applySettings({ ...pink, colorFromCamera: false });
+    expect(ringColors()).toEqual([255, 0, 255, 128, 255, 0, 255, 128]);
+    expect(Array.from(stixelColors.slice(0, 8))).toEqual([255, 0, 255, 128, 255, 0, 255, 128]);
   });
 
   it("adds an older scan's stixels to the stixel history too", () => {

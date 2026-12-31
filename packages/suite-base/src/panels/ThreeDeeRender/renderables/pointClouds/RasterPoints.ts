@@ -383,6 +383,12 @@ export class RasterPoints extends THREE.Object3D {
     this.markSlots(start, count);
   }
 
+  /** Queues an upload of the colors of points [start, start + count) */
+  public markColors(start: number, count: number): void {
+    addRange(this.#colors, start, count);
+    this.#tilesVersion++;
+  }
+
   /** Queues a color-only upload after a history edit. */
   public markAllColors(): void {
     markWhole(this.#colors);

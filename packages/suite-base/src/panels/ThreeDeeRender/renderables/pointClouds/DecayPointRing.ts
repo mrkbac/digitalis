@@ -36,6 +36,8 @@ type RingScan = StoredScan & {
   /** Layer colors before camera paint, held only for scans that are painted. */
   unpaintedColors?: Uint8Array;
   paintedPoints?: Uint8Array;
+  /** The `RingColoring.key` its colors were made with */
+  colorKey?: string;
   /** The `PointFilter.key` that chose the points to draw */
   filterKey?: string;
   /** The points a filter on the GPU shows, once the CPU had to know */
@@ -77,11 +79,35 @@ const POSE_RETRY_BUDGET = 16;
  * long history takes several frames; at 120 FPS one frame has 8 ms.
  */
 const FILTER_BUDGET_MS = 2;
+/**
+ * The same (ms) to color older scans again after the coloring changed. Where frames take long
+ * anyway, it is a quarter of their time, so that slow devices don't need many of them.
+ */
+const COLOR_BUDGET_MS = { min: 8, max: 30 };
 /** How full a history read again may get at most, for the guess whether it could be denser */
 const DENSER_MARGIN = 0.9;
 /** Rows are rebased once the newest scan is this far (m) from their origin, to keep float32 precise */
 const REBASE_DISTANCE = 1_000;
 const IDENTITY_POSE = makePose();
+
+/** How the layer colors its scans, for scans that were colored before it changed */
+export type RingColoring = {
+  /** The same for colorings that give the same colors */
+  key: string;
+  /** Whether it takes the message of a scan, not only its positions */
+  needsSource: boolean;
+  /** Shows only the points a camera painted */
+  hidesUnpainted?: boolean;
+  /**
+   * RGBA of each point of a scan, only valid until the next call. The points are in the order of
+   * the message. Undefined if the scan can't be colored so: it keeps its colors.
+   */
+  colorsOf: (
+    scan: RingScanInfo,
+    source: ScanSource | undefined,
+    positions: () => Float32Array,
+  ) => Uint8Array | undefined;
+};
 
 /** `values` of each point, `width` numbers for each, in the order that the points are stored in */
 function inOrder<T extends Float32Array | Uint8Array>(
@@ -114,6 +140,21 @@ function copyColors(colors: Uint8Array, order: Uint32Array | undefined, out: Uin
   for (let i = 0; i < order.length; i++) {
     to[i] = from[order[i]!]!;
   }
+}
+
+/** Undoes `inOrder` for positions */
+function positionsOfMessage(stored: Float32Array, order: Uint32Array | undefined): Float32Array {
+  if (!order) {
+    return stored;
+  }
+  const out = new Float32Array(stored.length);
+  for (let i = 0, from = 0; i < order.length; i++, from += 3) {
+    const to = order[i]! * 3;
+    out[to] = stored[from]!;
+    out[to + 1] = stored[from + 1]!;
+    out[to + 2] = stored[from + 2]!;
+  }
+  return out;
 }
 
 function maskInOrder(mask: PointMask, order: Uint32Array): PointMask {
@@ -226,8 +267,14 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #scans: RingScan[] = [];
   readonly #records = new Map<string, RingScan>();
   #expiredUntil: bigint | undefined;
-  /** The settings its scans were decoded with, "mixed" once they differ */
-  #decodeKey: string | undefined;
+  /** How new scans are colored; older ones follow in `updateColors` */
+  #coloring: RingColoring | undefined;
+  /** Whether scans wait for their turn in `updateColors` */
+  #colorsPending = false;
+  /** Where the next frame goes on, counted from the newest scan */
+  #colorFrom = 0;
+  /** When a frame colored scans last (performance.now()), while there are more */
+  #coloredAt: number | undefined;
   #filter: PointFilter | undefined;
   /**
    * The filter of the scans that are filtered on the GPU. It can be an older one than `#filter`:
@@ -349,9 +396,88 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     super.dispose();
   }
 
-  /** The settings that scans pushed from now on are decoded with */
-  public setDecodeKey(key: string): void {
-    this.#decodeKey = this.#decodeKey == undefined || this.#decodeKey === key ? key : "mixed";
+  /**
+   * How scans pushed from now on are colored. The ones it already holds follow in `updateColors`;
+   * ones whose message is needed but gone keep their colors until they are pushed again.
+   */
+  public setColoring(coloring: RingColoring): void {
+    if (coloring.key !== this.#coloring?.key) {
+      this.#colorFrom = 0;
+      this.#colorsPending = this.#scans.length > 0;
+    }
+    this.#coloring = coloring;
+  }
+
+  /** Colors scans that still have other colors, within a budget per frame, the newest first */
+  public updateColors(limitMs?: number): void {
+    const coloring = this.#coloring;
+    if (!coloring || !this.#colorsPending) {
+      return;
+    }
+    this.#colorsPending = false;
+    const start = performance.now();
+    const { min, max } = COLOR_BUDGET_MS;
+    const frameMs = start - (this.#coloredAt ?? start);
+    const budgetMs = limitMs ?? THREE.MathUtils.clamp(frameMs / 4, min, max);
+    this.#coloredAt = undefined;
+    const scans = this.#scans;
+    // Scans take turns, so that a color that changes every frame reaches all of them
+    for (let checked = 0; checked < scans.length; checked++) {
+      const at = (this.#colorFrom + checked) % scans.length;
+      const scan = scans[scans.length - 1 - at]!;
+      if (scan.colorKey === coloring.key || (coloring.needsSource && !scan.source)) {
+        continue;
+      }
+      if (performance.now() - start >= budgetMs) {
+        this.#colorFrom = at;
+        this.#colorsPending = true;
+        this.#coloredAt = start;
+        return;
+      }
+      const colors = coloring.colorsOf(scan, scan.source, () =>
+        positionsOfMessage(scan.page.positionsOf(scan), scan.order),
+      );
+      if (colors?.length === scan.count * 4) {
+        this.#setColors(scan, colors);
+      }
+      scan.colorKey = coloring.key;
+    }
+  }
+
+  /** Whether scans still wait for their turn in `updateColors` */
+  public colorsPending(): boolean {
+    return this.#colorsPending;
+  }
+
+  /** Whether a scan it holds has the colors of the current settings */
+  public hasCurrentColors(recordId: string): boolean {
+    return this.#records.get(recordId)?.colorKey === this.#coloring?.key;
+  }
+
+  /** Changes the layer colors of a scan, given in the order of the message */
+  #setColors(scan: RingScan, colors: Uint8Array): void {
+    const { page, start, count, order, paintedPoints } = scan;
+    const stored = page.colorsOf(scan);
+    if (scan.unpaintedColors) {
+      const unpainted = new Uint8Array(count * 4);
+      copyColors(colors, order, unpainted);
+      scan.unpaintedColors = unpainted;
+      for (let i = 0, c = 0; i < count; i++, c += 4) {
+        if (paintedPoints?.[i] !== 1) {
+          stored[c] = unpainted[c]!;
+          stored[c + 1] = unpainted[c + 1]!;
+          stored[c + 2] = unpainted[c + 2]!;
+        }
+        stored[c + 3] = unpainted[c + 3]!;
+      }
+      if (this.#coloring?.hidesUnpainted === true) {
+        applyCameraFallback(stored, unpainted, paintedPoints, { hide: true });
+      }
+    } else {
+      copyColors(colors, order, stored);
+    }
+    page.points.markColors(start, count);
+    scan.object?.updatePoints();
   }
 
   /**
@@ -363,7 +489,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     { decodeKey, reservePoints }: { decodeKey: string; reservePoints: number },
   ): boolean {
     if (
-      this.#decodeKey !== decodeKey ||
+      this.#coloring?.key !== decodeKey ||
       this.needsSources() ||
       (this.#budgetEvictedUntil != undefined && this.#budgetEvictedUntil >= from) ||
       // Without an ID, a scan can't be told from another one or a changed one
@@ -522,7 +648,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
   /**
    * Whether the ring holds this scan: same receive time and header stamp, and (only on such a tie,
-   * so playback pays nothing) the same points and colors. Distinct records can share both times,
+   * so playback pays nothing) the same points and, unless the coloring changed since, colors. Distinct records can share both times,
    * e.g. the segments of one sweep published together.
    */
   public holds(
@@ -531,6 +657,15 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     positions: Float32Array,
     colors: Uint8Array,
   ): boolean {
+    return this.#find(receiveTime, messageTime, positions, colors) != undefined;
+  }
+
+  #find(
+    receiveTime: bigint,
+    messageTime: bigint,
+    positions: Float32Array,
+    colors: Uint8Array,
+  ): RingScan | undefined {
     let at = firstIndex(this.#scans, (scan) => scan.receiveTime >= receiveTime);
     for (; this.#scans[at]?.receiveTime === receiveTime; at++) {
       const scan = this.#scans[at]!;
@@ -538,12 +673,16 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         scan.messageTime === messageTime &&
         scan.count * 3 === positions.length &&
         sameBytes(scan.page.positionsOf(scan), inOrder(positions, scan.order, 3)) &&
-        sameBytes(scan.unpaintedColors ?? scan.page.colorsOf(scan), inOrder(colors, scan.order, 4))
+        (scan.colorKey !== this.#coloring?.key ||
+          sameBytes(
+            scan.unpaintedColors ?? scan.page.colorsOf(scan),
+            inOrder(colors, scan.order, 4),
+          ))
       ) {
-        return true;
+        return scan;
       }
     }
-    return false;
+    return undefined;
   }
 
   public holdsRecord(recordId: string): boolean {
@@ -586,6 +725,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (preserveColors && this.#points.encoding !== style.encoding) {
       for (const scan of this.#scans) {
         convertPointColorEncoding(scan.page.colorsOf(scan), style.encoding);
+        scan.colorKey = undefined; // rounded, so not what a new one would have
         if (scan.unpaintedColors) {
           scan.unpaintedColors = scan.unpaintedColors.slice();
           convertPointColorEncoding(scan.unpaintedColors, style.encoding);
@@ -816,11 +956,14 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     return this.#filterPending;
   }
 
-  /** Whether scans are filtered by an older filter, because their points are no longer known */
+  /** Whether scans have older colors or an older filter, because their points are no longer known */
   public needsSources(): boolean {
+    const coloring = this.#coloring;
     return this.#scans.some(
       (scan) =>
-        scan.filterKey !== this.#filter?.key && !scan.source && !this.#hasFilterFields(scan),
+        !scan.source &&
+        ((coloring?.needsSource === true && scan.colorKey !== coloring.key) ||
+          (scan.filterKey !== this.#filter?.key && !this.#hasFilterFields(scan))),
     );
   }
 
@@ -892,7 +1035,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
    * Copies a decoded scan into the ring, unless thinning skips it or the ring already has a scan
    * received at that time. Thins the history when the ring is out of slots, or out of space after
    * growing up to the point budget. A scan older than the newest (read back after a seek) is placed
-   * in age order.
+   * in age order. A scan it already has only gets the colors, if the coloring changed since.
    */
   public push(
     {
@@ -908,6 +1051,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     colors: Uint8Array,
     unpaintedColors?: Uint8Array,
     paintedPoints?: Uint8Array,
+    /** To refresh the scans it has, without adding ones that it left out */
+    { onlyHeld = false }: { onlyHeld?: boolean } = {},
   ): void {
     const count = positions.length / 3;
     // One point set can't address more; such a scan is only ever drawn as the latest
@@ -915,11 +1060,19 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       return;
     }
     // The same message pushed again (e.g. read back after a seek twice)
-    if (
+    const layerColors = unpaintedColors ?? colors;
+    const held =
       info.recordId != undefined
-        ? this.holdsRecord(info.recordId)
-        : this.holds(info.receiveTime, info.messageTime, positions, unpaintedColors ?? colors)
-    ) {
+        ? this.#records.get(info.recordId)
+        : this.#find(info.receiveTime, info.messageTime, positions, layerColors);
+    if (held) {
+      if (held.colorKey !== this.#coloring?.key && held.count === count) {
+        this.#setColors(held, layerColors);
+        held.colorKey = this.#coloring?.key;
+      }
+      return;
+    }
+    if (onlyHeld) {
       return;
     }
     if (++this.#sinceKept < this.#stride) {
@@ -953,6 +1106,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       tiles: new Uint32Array(0),
       unpaintedColors: unpaintedColors && inOrder(unpaintedColors, order, 4),
       paintedPoints: paintedPoints && inOrder(paintedPoints, order, 1),
+      colorKey: this.#coloring?.key,
       posedAt: undefined,
       failedAt: undefined,
       stride: this.#stride,

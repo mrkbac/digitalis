@@ -125,7 +125,7 @@ function readCell(grid: Grid, field: PackedElementField, cell: number): number |
 
 const floatTextureColorModes: GridColorModeSettings["colorMode"][] = ["gradient", "colormap"];
 
-const INVALID_LICHTBLICK_GRID = "INVALID_LICHTBLICK_GRID";
+const INVALID_GRID = "INVALID_GRID";
 
 /** How the fragment color is chosen; see `colorNode` in createMaterial */
 const COLOR_SOURCE = {
@@ -726,7 +726,7 @@ export class FoxgloveGrid extends SceneExtension<FoxgloveGridRenderable> {
       return false;
     }
 
-    this.renderer.settings.errors.removeFromTopic(topic, INVALID_LICHTBLICK_GRID);
+    this.renderer.settings.errors.removeFromTopic(topic, INVALID_GRID);
     return true;
   }
 
@@ -770,7 +770,7 @@ function createGridGeometry(): THREE.PlaneGeometry {
 }
 
 function invalidFoxgloveGridError(renderer: Renderer, topic: string, message: string): void {
-  renderer.settings.errors.addToTopic(topic, INVALID_LICHTBLICK_GRID, message);
+  renderer.settings.errors.addToTopic(topic, INVALID_GRID, message);
 }
 
 function createTexture(foxgloveGrid: Grid, settings: LayerSettingsFoxgloveGrid): THREE.DataTexture {

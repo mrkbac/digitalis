@@ -25,9 +25,9 @@ import { MessagePathDragParams } from "./types";
 const log = Logger.getLogger(__filename);
 
 /** Key in the drag data that marks a message path drag. */
-const MESSAGE_PATHS_KEY = "lichtblickMessagePaths";
+const MESSAGE_PATHS_KEY = "digitalisMessagePaths";
 /** Key in the drag data holding the id of the panel the drag started in, if any. */
-const SOURCE_PANEL_KEY = "lichtblickSourcePanelId";
+const SOURCE_PANEL_KEY = "digitalisSourcePanelId";
 
 /**
  * True when the drag (its `data`) started in the panel `ownerPanelId`. Dropping a

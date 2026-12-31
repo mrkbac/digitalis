@@ -107,7 +107,7 @@ pnpm test:e2e:web
 Digitalis is organized as a **monorepo** managed with pnpm workspaces:
 
 ```
-lichtblick/
+digitalis/
 ├── packages/
 │   ├── suite/             # Core application logic
 │   ├── suite-base/        # Shared base components, panels, and players

@@ -22,7 +22,7 @@ import { WatchRow } from "./config";
 import { EnumNames, autoDecimals, formatAge, formatValue, isExpandable } from "./format";
 import { WATCH_SHORTCUTS } from "./shortcuts";
 
-export const DRAG_TYPE = "application/x-lichtblick-watch-row";
+export const DRAG_TYPE = "application/x-digitalis-watch-row";
 const FLASH_MS = 600;
 
 /**

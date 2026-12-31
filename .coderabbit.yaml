@@ -115,7 +115,7 @@ reviews:
     base_branches:
       - "develop"
       - "main"
-    ignore_usernames: ["lichtblick-bot", "dependabot"] # ignore bot PRs
+    ignore_usernames: ["dependabot"] # ignore bot PRs
 
 chat:
   auto_reply: true
