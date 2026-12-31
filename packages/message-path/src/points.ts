@@ -723,6 +723,26 @@ function comparedNumbers(
   };
 }
 
+/**
+ * The numbers that a filter with this `path` and `modifiers` compares, for `count` points from
+ * `first` on. NaN where there is none. Variables must be filled in.
+ */
+export function pointNumbers(
+  layout: PointLayout,
+  { path, modifiers = [] }: Pick<MessagePathFilter, "path" | "modifiers">,
+  { first = 0, count = layout.count - first }: { first?: number; count?: number } = {},
+): Float64Array {
+  const numbers = new Float64Array(count);
+  const fill = comparedNumbers(layout, path, modifiers);
+  if (!fill) {
+    return numbers.fill(NaN);
+  }
+  for (let at = 0; at < count; at += BLOCK) {
+    fill(first + at, Math.min(BLOCK, count - at), numbers.subarray(at));
+  }
+  return numbers;
+}
+
 /** Tests each point as an object, for what the fast ways don't know */
 function slowMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
   const mask = newPointMask(layout.count);

@@ -79,6 +79,12 @@ function setup(settings: Record<string, unknown>, { filterPointsOnGpu = false } 
       payload: { path: ["topics", topic, "pointFilter"], input: "messagepath", value },
     });
   };
+  const setComputed = (value: string) => {
+    extension.handleSettingsAction({
+      action: "update",
+      payload: { path: ["topics", topic, "computedFields"], input: "string", value },
+    });
+  };
   const setVariable = (name: string, value: unknown) => {
     renderer.variables = new Map(renderer.variables).set(name, value);
     listeners.get("variablesChange")!();
@@ -118,6 +124,7 @@ function setup(settings: Record<string, unknown>, { filterPointsOnGpu = false } 
     event,
     play,
     setFilter,
+    setComputed,
     setVariable,
     setMode,
     latest,
@@ -321,5 +328,66 @@ describe("point filter", () => {
       expect(points().queuedFilter()).toHaveLength(1);
       expect(visibleOlder()).toEqual([[0, 1, 2, 3]]); // the slots no longer hide any
     });
+  });
+});
+
+describe("computed fields", () => {
+  const colors = (test: ReturnType<typeof setup>) =>
+    Array.from(
+      new Uint32Array(
+        (test.latest().geometry.attributes.color!.array as Uint8Array).slice(0, POINTS.length * 4)
+          .buffer,
+      ),
+    );
+
+  it.each([false, true])("filters by them (GPU: %s)", (filterPointsOnGpu) => {
+    const settings = { computedFields: "distance = @norm", decayTime: 10 };
+    const test = setup(settings, { filterPointsOnGpu });
+    test.play(1);
+    test.setFilter("{distance<3}");
+    expect(test.points().visiblePoints()?.[0]).toBe(0b0101);
+    expect(test.errors.add).not.toHaveBeenCalled();
+    test.setComputed("distance = x.@abs");
+    test.setFilter("{distance>=3}");
+    expect(test.points().visiblePoints()?.[0]).toBe(0b1010);
+    // The filter stays the same text while what it reads changes
+    test.setComputed("distance = z");
+    expect(test.points().visiblePoints()?.[0]).toBe(0b1000);
+  });
+
+  it("colors by them, like by a field with the same numbers", () => {
+    const color = { colorMode: "colormap", colorMap: "turbo" };
+    const byField = setup({ ...color, colorField: "z" });
+    byField.play(1);
+    const byComputed = setup({
+      ...color,
+      colorField: "height",
+      computedFields: "height = z.@mul($scale)",
+    });
+    byComputed.setVariable("scale", 2);
+    byComputed.play(1);
+    expect(new Set(colors(byField)).size).toBe(4);
+    expect(colors(byComputed)).toEqual(colors(byField));
+    byComputed.setVariable("scale", -1);
+    expect(colors(byComputed)).not.toEqual(colors(byField));
+  });
+
+  it("shows them with the other values of a point", () => {
+    const test = setup({ computedFields: "distance = @norm; double = distance.@mul(2)" });
+    test.play(1);
+    expect(test.latest().instanceDetails(0)).toEqual({ ...POINTS[0], distance: 1, double: 2 });
+  });
+
+  it("reports a wrong one and keeps the others", () => {
+    const test = setup({ computedFields: "distance = @norm; bad = nope" });
+    test.play(1);
+    expect(test.errors.add).toHaveBeenCalledWith(
+      ["topics", topic],
+      "INVALID_COMPUTED_FIELD",
+      "bad: No such field: nope",
+    );
+    expect(test.latest().instanceDetails(0)).toEqual({ ...POINTS[0], distance: 1 });
+    test.setComputed("distance = @norm");
+    expect(test.errors.remove).toHaveBeenCalledWith(["topics", topic], "INVALID_COMPUTED_FIELD");
   });
 });

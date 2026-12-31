@@ -14,10 +14,18 @@ import {
   pointLayout,
   pointWordType,
   type PointLayout,
+  type MessagePathFilter,
   type PointMask,
+  pointNumbers,
 } from "@digitalis/message-path";
 import { SettingsTreeAction } from "@digitalis/suite";
-import { parsePointFilter } from "@digitalis/suite-base/components/MessagePathSyntax/parsePointFilter";
+import {
+  parseComputedPointFields,
+  parseComputedPointFilter,
+  type ComputedPointField,
+} from "@digitalis/suite-base/components/MessagePathSyntax/computedPointFields";
+import { fillInGlobalVariablesInFilter } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import { ElasticCapacity } from "@digitalis/suite-base/panels/ThreeDeeRender/ElasticCapacity";
 import {
@@ -124,6 +132,8 @@ type LayerSettingsPointClouds = LayerSettingsPointExtension &
     colorFieldComputed: "distance" | undefined;
     /** Filters of a message path, like `{intensity>10}`: only points they match are drawn */
     pointFilter?: string;
+    /** Fields to color by and to filter, like `distance = @norm; height = z.@add(1.8)` */
+    computedFields?: string;
     /** Limit on accumulated decay points, in millions; DEFAULT_DECAY_MAX_POINTS_MILLIONS if unset */
     decayMaxPoints?: number;
   };
@@ -169,6 +179,7 @@ function hideUnpaintedPoints(settings: LayerSettingsPointClouds): boolean {
   );
 }
 
+const INVALID_COMPUTED_FIELD = "INVALID_COMPUTED_FIELD";
 const INVALID_POINT_FILTER = "INVALID_POINT_FILTER";
 const INVALID_POINTCLOUD = "INVALID_POINTCLOUD";
 const CAMERA_DECODE_WAIT_MS = 120;
@@ -202,6 +213,7 @@ type PointCloudUserData = ChildUserData & {
 };
 
 class PointCloudRenderable extends PointsRenderable<PointCloudUserData> {
+  public computedFields: readonly ComputedPointField[] = [];
   /** What the geometry buffers currently hold, to skip re-decoding unchanged data */
   public decoded: { pointCloud: PointCloud | PointCloud2; key: string } | undefined;
 
@@ -210,7 +222,7 @@ class PointCloudRenderable extends PointsRenderable<PointCloudUserData> {
   }
 
   public override instanceDetails(instanceId: number): Record<string, RosValue> | undefined {
-    return pointDetails(this.userData.pointCloud, instanceId);
+    return pointDetails(this.userData.pointCloud, instanceId, this.computedFields);
   }
 }
 
@@ -218,6 +230,7 @@ class PointCloudRenderable extends PointsRenderable<PointCloudUserData> {
 function pointDetails(
   pointCloud: PointCloud | PointCloud2,
   index: number,
+  computed: readonly ComputedPointField[],
 ): Record<string, RosValue> | undefined {
   const { data } = pointCloud;
   const stride = getStride(pointCloud);
@@ -232,14 +245,24 @@ function pointDetails(
       details[field.name] = reader(view, index * stride);
     }
   }
+  if (computed.length > 0) {
+    const layout = filterLayout(pointCloud);
+    for (const { name, number } of computed) {
+      details[name] = pointNumbers(layout, number, { first: index, count: 1 })[0];
+    }
+  }
   return details;
 }
 
-function cloudSource(pointCloud: PointCloud | PointCloud2, message: RosObject): ScanSource {
+function cloudSource(
+  pointCloud: PointCloud | PointCloud2,
+  message: RosObject,
+  computedFields: () => readonly ComputedPointField[],
+): ScanSource {
   return {
     message,
     payload: pointCloud.data,
-    pointDetails: (index) => pointDetails(pointCloud, index),
+    pointDetails: (index) => pointDetails(pointCloud, index, computedFields()),
     layout: () => filterLayout(pointCloud),
   };
 }
@@ -272,6 +295,10 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   public waitingToRepaint = false;
   /** The last valid filter, which stays while another one is being typed */
   #filter: PointFilter | undefined;
+  /** The fields of `settings.computedFields`, as written and with their variables filled in */
+  #computed: { text: string; names: string; fields: readonly ComputedPointField[] } | undefined;
+  #filledComputed: readonly ComputedPointField[] = [];
+  readonly #computedFields = (): readonly ComputedPointField[] => this.#filledComputed;
   /** What `#filter` was made from */
   #filterInput: { text: string; fields: string; variables: unknown } | undefined;
   #latestMask: PointMask | undefined;
@@ -346,6 +373,10 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     this.add(stixels);
   }
 
+  public computedFields(): readonly ComputedPointField[] {
+    return this.#filledComputed;
+  }
+
   /** The buffers of the latest scan, for the renderable that replaces this one. Dispose it next. */
   public takeBuffers(): PointBuffers {
     return this.#latest.renderable.takeBuffers();
@@ -360,6 +391,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     this.#scratch?.dispose();
     this.renderer.settings.errors.remove(this.userData.settingsPath, DECAY_LIMITED);
     this.renderer.settings.errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
+    this.renderer.settings.errors.remove(this.userData.settingsPath, INVALID_COMPUTED_FIELD);
     super.dispose();
   }
 
@@ -368,17 +400,44 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     return this.#needsStixels || this.#decayRing?.needsSources() === true;
   }
 
+  /** Reads the computed fields in `settings`, for clouds with the fields `names` */
+  #updateComputedFields(settings: LayerSettingsPointClouds, names: readonly string[]): void {
+    const text = settings.computedFields ?? "";
+    const input = { text, names: names.join("\n") };
+    if (this.#computed?.text !== text || this.#computed.names !== input.names) {
+      const { computed, problem } = parseComputedPointFields(text, names);
+      const { errors } = this.renderer.settings;
+      if (problem) {
+        errors.add(this.userData.settingsPath, INVALID_COMPUTED_FIELD, problem.message);
+      } else if (this.#computed) {
+        errors.remove(this.userData.settingsPath, INVALID_COMPUTED_FIELD);
+      }
+      this.#computed = { ...input, fields: computed };
+    }
+    const variables: GlobalVariables = Object.fromEntries(this.renderer.variables);
+    this.#filledComputed = this.#computed.fields.map(({ name, number }) => ({
+      name,
+      number: fillInGlobalVariablesInFilter(number, variables),
+    }));
+    this.#latest.renderable.computedFields = this.#filledComputed;
+  }
+
   /** The filter in `settings`, for clouds with the fields of `pointCloud` */
   #updateFilter(
     settings: LayerSettingsPointClouds,
     pointCloud: PointCloud | PointCloud2,
   ): PointFilter | undefined {
-    const text = settings.pointFilter ?? "";
-    if (text === "" && !this.#filterInput) {
+    const names = pointCloud.fields.filter(isSupportedField).map(({ name }) => name);
+    if (settings.computedFields || this.#computed) {
+      this.#updateComputedFields(settings, names);
+    }
+    const computed = this.#computed?.fields ?? [];
+    const filterText = settings.pointFilter ?? "";
+    const text = computed.length > 0 ? `${filterText} ${settings.computedFields}` : filterText;
+    if (filterText === "" && !this.#filterInput) {
       return undefined;
     }
     const { variables } = this.renderer;
-    const names = pointCloud.fields.filter(isSupportedField).map(({ name }) => name);
     const { columns } = filterLayout(pointCloud);
     // Stixels are lines made on the CPU, which then has to know the points anyway
     const usesGpu = this.renderer.filterPointsOnGpu && !settings.stixelsEnabled;
@@ -392,7 +451,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       return this.#filter;
     }
     const previous = this.#filter?.key;
-    const parsed = parsePointFilter(text, names);
+    const parsed = parseComputedPointFilter(filterText, names, computed);
     const { errors } = this.renderer.settings;
     if (parsed.problem) {
       const message = `Filter not applied: ${parsed.problem.message}`;
@@ -401,7 +460,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
       this.#filter = createPointFilter(text, parsed.filters, variables, names, shaderFields);
     }
-    this.#filterInput = text === "" ? undefined : input;
+    this.#filterInput = filterText === "" ? undefined : input;
     this.#decayRing?.setFilter(this.#filter);
     if (settings.stixelsEnabled && previous !== this.#filter?.key) {
       // Stixels keep only the lines they draw, so older ones must be read again
@@ -641,10 +700,13 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
 
     // Settings changes that don't affect the buffers (point size, shape, decay, ...) re-submit the
     // same message; skip the full decode for those
+    const colorNumber = this.#colorNumber(settings);
     const decodeKey = JSON.stringify([
       settings.colorMode,
       settings.colorField,
       settings.colorFieldComputed,
+      colorNumber?.path,
+      colorNumber?.modifiers,
       settings.colorMap,
       settings.flatColor,
       settings.gradient,
@@ -798,6 +860,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
           source: cloudSource(
             latest.renderable.userData.pointCloud,
             latest.renderable.userData.originalMessage ?? {},
+            this.#computedFields,
           ),
           filtered: { mask: this.#latestMask, key: this.#filteredScan?.filter?.key },
         },
@@ -844,7 +907,10 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   ): void {
     const filter = this.#updateFilter(settings, pointCloud);
     if (filter && recordId != undefined) {
-      this.#decayRing?.refilter(recordId, cloudSource(pointCloud, originalMessage));
+      this.#decayRing?.refilter(
+        recordId,
+        cloudSource(pointCloud, originalMessage, this.#computedFields),
+      );
     }
     if (
       recordId != undefined &&
@@ -920,7 +986,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         recordId,
         frameId,
         pose,
-        source: cloudSource(pointCloud, originalMessage),
+        source: cloudSource(pointCloud, originalMessage, this.#computedFields),
       },
       positions,
       colors,
@@ -1005,6 +1071,11 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       renderFrameId,
       fixedFrameId,
     );
+  }
+
+  /** The computed field to color by, if it is one */
+  #colorNumber(settings: LayerSettingsPointClouds): MessagePathFilter | undefined {
+    return this.#filledComputed.find(({ name }) => name === settings.colorField)?.number;
   }
 
   #invalidError = (message: string): void => {
@@ -1330,11 +1401,14 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     } else {
       // Read each color value once, tracking the auto min/max in the same pass. Only finite
       // values count, so one NaN or ±Infinity can't give every point the same color.
-      const values = colorValueScratch(pointCount);
+      const computed = this.#colorNumber(settings);
+      const values = computed
+        ? pointNumbers(filterLayout(pointCloud), computed)
+        : colorValueScratch(pointCount);
       let minColorValue = Number.POSITIVE_INFINITY;
       let maxColorValue = Number.NEGATIVE_INFINITY;
       for (let i = 0; i < pointCount; i++) {
-        const value = packedColorReader(view, i * pointStep);
+        const value = computed ? values[i]! : packedColorReader(view, i * pointStep);
         values[i] = value;
         if (Number.isFinite(value)) {
           if (value < minColorValue) {
@@ -1479,11 +1553,11 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     this.renderer.queueAnimationFrame();
   };
 
-  /** A filter can compare with a variable */
+  /** A filter can compare with a variable, and a computed field can use one */
   #handleVariablesChange = (): void => {
     for (const renderable of this.renderables.values()) {
       const { settings } = renderable.userData;
-      if (settings.pointFilter?.includes("$") === true) {
+      if (`${settings.pointFilter ?? ""}${settings.computedFields ?? ""}`.includes("$")) {
         renderable.applySettings(settings);
       }
     }
@@ -1739,7 +1813,14 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
           kept: this.#keptSources,
           readSource: async (scan) => {
             const event = await this.renderer.readScan(topic, scan);
-            return event && cloudSource(normalizeCloudEvent(event), event.message as RosObject);
+            return (
+              event &&
+              cloudSource(
+                normalizeCloudEvent(event),
+                event.message as RosObject,
+                () => this.renderables.get(topic)?.computedFields() ?? [],
+              )
+            );
           },
         },
       );

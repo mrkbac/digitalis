@@ -8,6 +8,7 @@ import { t } from "i18next";
 
 import type { ImageGeometry } from "@digitalis/den/image";
 import type { Topic } from "@digitalis/suite";
+import { parseComputedPointFields } from "@digitalis/suite-base/components/MessagePathSyntax/computedPointFields";
 import {
   pointFilterField,
   topicSelectField,
@@ -1054,11 +1055,15 @@ export function pointCloudSettingsNode(
         stixelsEnabled: boolean;
         decayMaxPoints: number;
         pointFilter: string;
+        computedFields: string;
       }
   >,
   { decayLimit = false, cameraTopics }: { decayLimit?: boolean; cameraTopics?: string[] } = {},
 ): DocumentedNode {
-  const node = pointSettingsNode(topic, messageFields, config);
+  const knownFields = messageFields === POINT_CLOUD_REQUIRED_FIELDS ? undefined : messageFields;
+  const { computed, problem } = parseComputedPointFields(config.computedFields ?? "", knownFields);
+  const computedNames = computed.map(({ name }) => name);
+  const node = pointSettingsNode(topic, [...messageFields, ...computedNames], config);
   const { pointShape, ...otherFields } = node.fields;
   node.fields = {
     pointFilter: pointFilterField({
@@ -1066,8 +1071,16 @@ export function pointCloudSettingsNode(
       help: t("threeDee:pointFilterHelp"),
       input: "messagepath",
       value: config.pointFilter,
-      pointFields: messageFields === POINT_CLOUD_REQUIRED_FIELDS ? [] : messageFields,
+      pointFields: knownFields ? [...knownFields, ...computedNames] : [],
     }),
+    computedFields: {
+      label: t("threeDee:computedFields"),
+      help: t("threeDee:computedFieldsHelp"),
+      input: "string",
+      value: config.computedFields,
+      placeholder: "distance = @norm",
+      error: problem?.message,
+    },
     pointShape,
     ...otherFields,
   };
