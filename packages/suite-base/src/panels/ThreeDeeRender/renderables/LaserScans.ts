@@ -50,8 +50,12 @@ import { LASERSCAN_DATATYPES as ROS_LASERSCAN_DATATYPES, LaserScan as RosLaserSc
 import { laserScanSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { Pose } from "../transforms";
-import { getColorConverter, typicalRange } from "./colorMode";
-import { DecayPointRing, type ReadScanSource } from "./pointClouds/DecayPointRing";
+import { getColorConverter, typicalRange, writeColor } from "./colorMode";
+import {
+  DecayPointRing,
+  type ReadScanSource,
+  type RingColoring,
+} from "./pointClouds/DecayPointRing";
 import { KeptSources, type ScanSource } from "./pointClouds/ScanSource";
 import type { TimeSpan } from "./pointClouds/TimeSpans";
 import { MISSING_TRANSFORM } from "./transforms";
@@ -126,8 +130,8 @@ function laserSource(laserScan: NormalizedLaserScan, message: RosObject): ScanSo
   };
 }
 
-function normalizeLaserEvent(messageEvent: MessageEvent): NormalizedLaserScan {
-  const message = messageEvent.message as PartialMessage<RosLaserScan | FoxgloveLaserScan>;
+function normalizeLaserMessage(original: unknown): NormalizedLaserScan {
+  const message = original as PartialMessage<RosLaserScan | FoxgloveLaserScan>;
   return "header" in message
     ? normalizeRosLaserScan(message)
     : normalizeFoxgloveLaserScan(message as PartialMessage<FoxgloveLaserScan>);
@@ -245,6 +249,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     latest.userData.laserScan = laserScan;
     latest.userData.originalMessage = originalMessage;
     latest.userData.messageTime = messageTime;
+    this.#decayRing?.setColoring(laserColoring(settings));
 
     decodeLaserScan(laserScan, settings, latest.geometry);
   }
@@ -307,8 +312,13 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     receiveTime: bigint,
     recordId: string | undefined,
     originalMessage: RosObject,
+    options?: { onlyHeld?: boolean },
   ): void {
-    if (recordId != undefined && this.#decayRing?.holdsRecord(recordId) === true) {
+    if (
+      recordId != undefined &&
+      this.#decayRing?.holdsRecord(recordId) === true &&
+      this.#decayRing.hasCurrentColors(recordId)
+    ) {
       return;
     }
     // (a scan the ring already holds, e.g. played and then read back, is skipped by its push)
@@ -331,6 +341,9 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
       },
       (position!.array as Float32Array).subarray(0, count * 3),
       (color!.array as Uint8Array).subarray(0, count * 4),
+      undefined,
+      undefined,
+      options,
     );
   }
 
@@ -348,7 +361,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
         this.played.since = this.#latest.receiveTime;
       }
     }
-    this.#decayRing.setDecodeKey(pointDecodeKey(settings));
+    this.#decayRing.setColoring(laserColoring(settings));
     return this.#decayRing;
   }
 
@@ -510,7 +523,7 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
   #handleLaserScan = (
     messageEvent: PartialMessageEvent<RosLaserScan | FoxgloveLaserScan>,
   ): void => {
-    const laserScan = normalizeLaserEvent(messageEvent);
+    const laserScan = normalizeLaserMessage(messageEvent.message);
     const receiveTime = toNanoSec(messageEvent.receiveTime);
     const renderable = this.#getOrCreateRenderable(messageEvent, laserScan);
     renderable.userData.historyOnly = undefined;
@@ -572,7 +585,9 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
           kept: this.#keptSources,
           readSource: async (scan) => {
             const event = await this.renderer.readScan(topic, scan);
-            return event && laserSource(normalizeLaserEvent(event), event.message as RosObject);
+            return (
+              event && laserSource(normalizeLaserMessage(event.message), event.message as RosObject)
+            );
           },
         },
         this.#keptHistories.take(topic),
@@ -598,12 +613,19 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
     return heldHistory(this.renderables.get(topic)?.decayRing(), span);
   }
 
+  public needsHistoryOf(topic: string): boolean {
+    return this.renderables.get(topic)?.decayRing()?.needsSources() === true;
+  }
+
   public coverHistory(topic: string, span: TimeSpan): void {
     this.renderables.get(topic)?.decayRing()?.covered.add(span);
   }
 
   /** See {@link DecayHistoryIngest} */
-  public addHistoricalMessage(messageEvent: MessageEvent): bigint | undefined {
+  public addHistoricalMessage(
+    messageEvent: MessageEvent,
+    options?: { onlyHeld?: boolean },
+  ): bigint | undefined {
     let renderable = this.renderables.get(messageEvent.topic);
     const receiveTime = toNanoSec(messageEvent.receiveTime);
     const { recordId } = messageEvent;
@@ -618,7 +640,7 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
     ) {
       return undefined;
     }
-    const laserScan = normalizeLaserEvent(messageEvent);
+    const laserScan = normalizeLaserMessage(messageEvent.message);
     if (!renderable) {
       renderable = this.#getOrCreateRenderable(messageEvent, laserScan);
       renderable.userData.historyOnly = true;
@@ -644,6 +666,7 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
       receiveTime,
       recordId,
       messageEvent.message as RosObject,
+      options,
     );
     return toNanoSec(laserScan.timestamp);
   }
@@ -671,12 +694,45 @@ function decodeLaserScan(
   settings: LayerSettingsLaserScan,
   geometry: DynamicBufferGeometry,
 ): void {
-  const { colorField } = settings;
-  const { intensities, ranges } = laserScan;
+  const { ranges } = laserScan;
   geometry.resize(ranges.length);
   const positions = geometry.attributes.position!.array as Float32Array;
   const colorAttribute = geometry.attributes.color!;
+  writeLaserColors(laserScan, settings, colorAttribute.array as Uint8Array);
 
+  // Ranges to points in the scan plane; out-of-range returns are NaN, which is never drawn
+  const { start_angle: angleMin, range_min: rangeMin, range_max: rangeMax } = laserScan;
+  // The beam spacing a ROS scan states: its beam count need not fit (angle_max - angle_min)
+  // exactly, e.g. when it is rounded up. A single beam is at the start angle (and would divide
+  // 0 by 0).
+  const angleIncrement =
+    laserScan.angle_increment != undefined &&
+    Number.isFinite(laserScan.angle_increment) &&
+    laserScan.angle_increment !== 0
+      ? laserScan.angle_increment
+      : ranges.length > 1
+        ? (laserScan.end_angle - angleMin) / (ranges.length - 1)
+        : 0;
+  for (let i = 0; i < ranges.length; i++) {
+    const range = ranges[i]!;
+    const inRange = range >= rangeMin && range <= rangeMax;
+    const angle = angleMin + angleIncrement * i;
+    positions[i * 3] = inRange ? range * Math.cos(angle) : NaN;
+    positions[i * 3 + 1] = inRange ? range * Math.sin(angle) : NaN;
+    positions[i * 3 + 2] = 0;
+  }
+
+  geometry.attributes.position!.needsUpdate = true;
+  colorAttribute.needsUpdate = true;
+}
+
+/** Writes the RGBA of each beam to `colors` */
+function writeLaserColors(
+  { intensities, ranges }: NormalizedLaserScan,
+  settings: LayerSettingsLaserScan,
+  colors: Uint8Array,
+): void {
+  const { colorField } = settings;
   // Determine min/max color values (if needed)
   let minColorValue = settings.minValue ?? Number.POSITIVE_INFINITY;
   let maxColorValue = settings.maxValue ?? Number.NEGATIVE_INFINITY;
@@ -710,33 +766,27 @@ function decodeLaserScan(
           maxColorValue,
         );
 
-  // Ranges to points in the scan plane; out-of-range returns are NaN, which is never drawn
-  const { start_angle: angleMin, range_min: rangeMin, range_max: rangeMax } = laserScan;
-  // The beam spacing a ROS scan states: its beam count need not fit (angle_max - angle_min)
-  // exactly, e.g. when it is rounded up. A single beam is at the start angle (and would divide
-  // 0 by 0).
-  const angleIncrement =
-    laserScan.angle_increment != undefined &&
-    Number.isFinite(laserScan.angle_increment) &&
-    laserScan.angle_increment !== 0
-      ? laserScan.angle_increment
-      : ranges.length > 1
-        ? (laserScan.end_angle - angleMin) / (ranges.length - 1)
-        : 0;
   for (let i = 0; i < ranges.length; i++) {
-    const range = ranges[i]!;
-    const inRange = range >= rangeMin && range <= rangeMax;
-    const angle = angleMin + angleIncrement * i;
-    positions[i * 3] = inRange ? range * Math.cos(angle) : NaN;
-    positions[i * 3 + 1] = inRange ? range * Math.sin(angle) : NaN;
-    positions[i * 3 + 2] = 0;
-    const colorValue = colorField === "range" ? range : (intensities[i] ?? 0);
+    const colorValue = colorField === "range" ? ranges[i]! : (intensities[i] ?? 0);
     colorConverter(tempColor, colorValue);
-    colorAttribute.setXYZW(i, tempColor.r, tempColor.g, tempColor.b, tempColor.a);
+    writeColor(colors, i, tempColor.r, tempColor.g, tempColor.b, tempColor.a);
   }
+}
 
-  geometry.attributes.position!.needsUpdate = true;
-  colorAttribute.needsUpdate = true;
+function laserColoring(settings: LayerSettingsLaserScan): RingColoring {
+  return {
+    key: pointDecodeKey(settings),
+    needsSource: true,
+    colorsOf: (_scan, source) => {
+      const laserScan = normalizeLaserMessage(source?.message ?? {});
+      if (laserScanError(laserScan, settings) != undefined) {
+        return undefined;
+      }
+      const colors = new Uint8Array(laserScan.ranges.length * 4);
+      writeLaserColors(laserScan, settings, colors);
+      return colors;
+    },
+  };
 }
 
 function invalidLaserScanError(

@@ -9,6 +9,7 @@ import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { LaserScans } from "./LaserScans";
 import { PointClouds } from "./PointClouds";
+import { KeptSources } from "./pointClouds/ScanSource";
 
 const TOPIC = "/points";
 const SEC = 1_000_000_000n;
@@ -190,12 +191,38 @@ function createScene(
       ),
     };
   };
+  /** Reads the decay time again for a changed setting, as the panel does */
+  const refresh = () => {
+    const decay = (renderer.config.topics[TOPIC] as { decayTime: number }).decayTime;
+    for (const event of recording) {
+      const time = timeOf(event);
+      if (time >= renderer.currentTime - BigInt(decay) * SEC && time <= renderer.currentTime) {
+        layer.addHistoricalMessage(event, { onlyHeld: true });
+      }
+    }
+    frame();
+  };
+  /** Each older point and its color, once all scans had their turn */
+  const colors = () => {
+    while (layer.renderables.get(TOPIC)!.decayRing()!.colorsPending()) {
+      frame();
+    }
+    const points = layer.renderables.get(TOPIC)!.decayRing()!.points();
+    const slots = new Uint16Array(points.slotAttribute()!.array.buffer);
+    const positions = points.positionAttribute().array;
+    const words = points.colorAttribute().array;
+    return Array.from(slots, (slot, i) =>
+      slot === 65535 ? "" : `${positions.slice(i * 3, i * 3 + 3).join()} ${words[i]!.toString(16)}`,
+    )
+      .filter((text) => text !== "")
+      .sort();
+  };
   const reads = () => {
     const count = readCount;
     readCount = 0;
     return count;
   };
-  return { renderer, layer, play, seek, shown, reads, frame };
+  return { renderer, layer, play, seek, shown, reads, frame, refresh, colors };
 }
 
 describe.each([
@@ -285,16 +312,81 @@ describe.each([
     expectSameAsNew(scene);
   });
 
-  it("reads all again after the colors changed, which older scans keep until then", () => {
+  const map = { colorMode: "colormap", colorMap: "turbo", explicitAlpha: 1 };
+  function expectColorsAsNew(
+    scene: ReturnType<typeof createScene>,
+    settings: Record<string, unknown>,
+    messages = recording,
+  ) {
+    const fresh = createScene(Layer, messages, settings);
+    fresh.seek(scene.renderer.currentTime);
+    expect(scene.colors()).toEqual(fresh.colors());
+    expect(new Set(scene.colors()).size).toBeGreaterThan(29);
+  }
+
+  it.each([
+    ["flatColor", "#123456", {}],
+    ["colorMode", "colormap", { ...map, colorMode: "flat" }],
+    ["colorMap", "rainbow", map],
+    ["maxValue", 250, map],
+    ["explicitAlpha", 0.5, map],
+  ])("colors all older scans again when %s changes", (field, value, before) => {
+    const scene = createScene(Layer, recording, before);
+    scene.seek(10n * SEC);
+    const old = scene.colors();
+    scene.reads();
+    set(scene, field, value);
+    scene.frame();
+    expect(scene.colors()).not.toEqual(old);
+    expectColorsAsNew(scene, { ...before, [field]: value });
+    scene.seek(9n * SEC);
+    expectColorsAsNew(scene, { ...before, [field]: value });
+    expect(scene.reads()).toBeLessThan(13);
+  });
+
+  it("colors scans from before a seek that comes right after the change", () => {
     const scene = createScene(Layer, recording);
     scene.seek(10n * SEC);
-    scene.reads();
-    set(scene, "pointSize", 9);
-    scene.seek(10n * SEC);
-    expect(scene.reads()).toBe(0);
     set(scene, "flatColor", "#123456");
+    scene.seek(9n * SEC);
+    expectColorsAsNew(scene, { flatColor: "#123456" });
+  });
+
+  it.each([["with"], ["without"]])(
+    "reads scans again to color them when their messages are gone, %s record IDs",
+    (ids) => {
+      const keep = vi.spyOn(KeptSources.prototype, "keep").mockImplementation(noop);
+      const messages =
+        ids === "with" ? recording : recording.map((event) => ({ ...event, recordId: undefined }));
+      const scene = createScene(Layer, messages, map);
+      scene.seek(10n * SEC);
+      const count = scene.shown().count;
+      const old = scene.colors();
+      set(scene, "colorMap", "rainbow");
+      scene.frame();
+      expect(scene.colors()).toEqual(old);
+      expect(scene.layer.needsHistoryOf(TOPIC)).toBe(true);
+      scene.refresh();
+      expect(scene.layer.needsHistoryOf(TOPIC)).toBe(false);
+      expect(scene.shown().count).toBe(count);
+      expectColorsAsNew(scene, { ...map, colorMap: "rainbow" }, messages);
+      keep.mockRestore();
+    },
+  );
+
+  it("doesn't add scans it left out when it reads for a color", () => {
+    const keep = vi.spyOn(KeptSources.prototype, "keep").mockImplementation(noop);
+    const scene = createScene(Layer, recording, map);
     scene.seek(10n * SEC);
-    expect(scene.reads()).toBeGreaterThan(29);
+    const ring = scene.layer.renderables.get(TOPIC)!.decayRing()!;
+    ring.enforceLimits({ maxPoints: 40, reservePoints: 0 });
+    const { older } = scene.shown();
+    expect(older.length).toBeLessThan(21);
+    set(scene, "colorMap", "rainbow");
+    scene.refresh();
+    expect(scene.shown().older).toEqual(older);
+    expect(scene.layer.needsHistoryOf(TOPIC)).toBe(false);
+    keep.mockRestore();
   });
 
   it("reads the scans that playback left out before there was a decay time", () => {
@@ -379,15 +471,44 @@ describe("computed fields through seeks", () => {
   const recording = Array.from({ length: 300 }, (_, i) => cloud(i));
   const settings = { colorMode: "colormap", colorField: "far", computedFields: "far = x.@mul(2)" };
 
-  it("reads older scans again only when the color is computed in another way", () => {
+  it("colors older scans again when the color is computed in another way", () => {
     const scene = createScene(PointClouds, recording, settings);
     scene.seek(10n * SEC);
     scene.reads();
     scene.seek(9n * SEC);
     expect(scene.reads()).toBeLessThan(13);
-    set(scene, "computedFields", "far = x.@mul(3)");
+    const computedFields = "far = x.@mod(3)";
+    set(scene, "computedFields", computedFields);
+    set(scene, "minValue", 0);
+    set(scene, "maxValue", 5);
+    scene.frame();
+    expect(scene.reads()).toBe(0);
+    const fresh = createScene(PointClouds, recording, {
+      ...settings,
+      computedFields,
+      minValue: 0,
+      maxValue: 5,
+    });
+    fresh.seek(9n * SEC);
+    expect(scene.colors()).toEqual(fresh.colors());
+  });
+
+  it.each([
+    ["z", ""],
+    ["_auto_distance", ""],
+    ["far", "far = x.@mul(2)"],
+  ])("colors by %s without the messages, from the positions", (colorField, computedFields) => {
+    const keep = vi.spyOn(KeptSources.prototype, "keep").mockImplementation(noop);
+    const before = { ...settings, computedFields, colorMode: "flat", colorField };
+    const scene = createScene(PointClouds, recording, before);
     scene.seek(10n * SEC);
-    expect(scene.reads()).toBeGreaterThan(29);
+    set(scene, "colorMode", "colormap");
+    scene.frame();
+    expect(scene.layer.needsHistoryOf(TOPIC)).toBe(false);
+    const fresh = createScene(PointClouds, recording, { ...before, colorMode: "colormap" });
+    fresh.seek(10n * SEC);
+    expect(scene.colors()).toEqual(fresh.colors());
+    keep.mockRestore();
   });
 
   it("shows the fields of now for scans from before a seek", () => {

@@ -83,8 +83,8 @@ import { useGpuRecovery } from "./useGpuRecovery";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-/** How long a point filter must stay the same before older scans are read for it */
-const FILTER_READ_DELAY_MS = 300;
+/** How long point filters and colors must stay the same before older scans are read for it */
+const SOURCE_READ_DELAY_MS = 300;
 
 const log = Logger.getLogger(__filename);
 
@@ -693,7 +693,12 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   const transformTopicsRef = useLatest(transformTopics);
   const failedDecayReadsRef = useRef(new Set<string>());
   const readDecayHistory = useCallback(
-    (time: bigint, previousWindows?: ReadonlyMap<string, bigint>) => {
+    (
+      time: bigint,
+      previousWindows?: ReadonlyMap<string, bigint>,
+      /** Only refreshes the scans that the histories hold */
+      { isRefresh = false }: { isRefresh?: boolean } = {},
+    ) => {
       if (previousWindows == undefined || decayReadRef.current?.signal.aborted !== false) {
         decayReadRef.current?.abort();
         decayReadRef.current = new AbortController();
@@ -737,6 +742,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
                 spans = held.missing;
                 noteStamp(held.oldestStamp);
               }
+              const onlyHeld = isRefresh && !failed.has(source.topic);
               let ok = true;
               for (const { from, to } of spans) {
                 let next = from;
@@ -748,7 +754,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
                   signal: abort.signal,
                   onBatch: (batch) => {
                     for (const messageEvent of batch) {
-                      noteStamp(ingest.addHistoricalMessage(messageEvent));
+                      noteStamp(ingest.addHistoricalMessage(messageEvent, { onlyHeld }));
                     }
                     // Another message received with the last one can still follow
                     const last = toNanoSec(batch.at(-1)!.receiveTime);
@@ -1234,8 +1240,8 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     }
   }, [variables, renderer]);
 
-  // A changed point filter can need fields of older scans that are no longer in memory: read them
-  // again, once the filter stops changing
+  // A changed point filter or color can need fields of older scans that are no longer in memory:
+  // read them again, once the setting stops changing
   useEffect(() => {
     if (!renderer) {
       return;
@@ -1248,9 +1254,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     const timeout = setTimeout(() => {
       const topicsToRead = stale().map(({ topic }): [string, bigint] => [topic, 0n]);
       if (topicsToRead.length > 0) {
-        readDecayHistory(renderer.currentTime, new Map(topicsToRead));
+        readDecayHistory(renderer.currentTime, new Map(topicsToRead), { isRefresh: true });
       }
-    }, FILTER_READ_DELAY_MS);
+    }, SOURCE_READ_DELAY_MS);
     return () => {
       clearTimeout(timeout);
     };

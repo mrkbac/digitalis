@@ -1222,7 +1222,7 @@ describe("DecayPointRing filter", () => {
   it("doesn't keep a history through a seek that is less dense in parts", () => {
     const { ring } = makeRing();
     const pushScans = (from: number, to: number) => {
-      ring.setDecodeKey("a");
+      ring.setColoring({ key: "a", needsSource: false, colorsOf: () => undefined });
       for (let i = from; i < to; i++) {
         ring.push(
           {
