@@ -102,6 +102,18 @@ describe("layout reducers", () => {
       ]);
     });
 
+    it("keeps a link with its series when a panel saves its whole config", () => {
+      const config = data.configById["Plot!a"]!;
+      const paths = (config.paths as unknown[]).slice(1);
+      const next = panelsReducer(data, {
+        type: "SAVE_PANEL_CONFIGS",
+        payload: { configs: [{ id: "Plot!a", config: { ...config, paths } }] },
+      });
+      expect(next.configById["Plot!a"]?.settingExpressions).toEqual([
+        linked(["paths", "0", "lineSize"], "$a + $b"),
+      ]);
+    });
+
     it("sets a variable together with a config", () => {
       const next = panelsReducer(data, {
         type: "SAVE_PANEL_CONFIGS",

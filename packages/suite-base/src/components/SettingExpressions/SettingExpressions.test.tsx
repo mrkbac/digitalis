@@ -158,6 +158,31 @@ describe("settings linked to variables", () => {
     expect(screen.getByRole("spinbutton", { name: "Size" })).toHaveValue(2.5);
   });
 
+  it("keeps the focus in the field when the formula was only a number", async () => {
+    const { user } = setup({ size: 20 });
+    await user.click(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.keyboard("/8{Enter}");
+    expect(screen.getByRole("spinbutton", { name: "Size" })).toHaveFocus();
+  });
+
+  it("keeps a sign or sum typed before the variable", async () => {
+    const { user, config } = setup({ size: 20, width: 1 }, { d: 10 });
+    await user.clear(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.keyboard("-$d{Enter}");
+    expect(config()).toMatchObject({ size: -10, settingExpressions: [link("size", "-$d")] });
+    await user.clear(screen.getByRole("spinbutton", { name: "Width" }));
+    await user.keyboard("20+$d{Enter}");
+    expect(config()).toMatchObject({ width: 30 });
+  });
+
+  it("takes no letters after a number", async () => {
+    const { user, config } = setup({}, { d: 10 });
+    await user.clear(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.keyboard("5px");
+    expect(screen.getByRole("spinbutton", { name: "Size" })).toHaveValue(5);
+    expect(config()).toMatchObject({ size: 5 });
+  });
+
   it("links a color", async () => {
     const { user, config, setVariable } = setup({}, { d: 3, tint: "#ff8800" });
     await user.click(screen.getByRole("textbox", { name: "Color" }));

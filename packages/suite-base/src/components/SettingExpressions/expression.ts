@@ -216,9 +216,13 @@ export function hasFieldValue(field: Immutable<LinkableField>, value: number | s
 
 /** Adds the `$` to names of variables written without it. */
 function withDollars(text: string, variables: GlobalVariables): string {
-  return text.replace(/(?<![\w$.-])[a-z_][\w-]*/gi, (word) => {
+  return text.replace(/\$[\w-]*|(?<![\w.])[a-z_][\w-]*/gi, (match) => {
+    const word = match.replace("$", "");
     const name = variableNameAt(word, variables);
-    return Object.hasOwn(variables, name) ? `$${word}` : word;
+    // The rest is another operand, such as `-b` in `a-b`
+    return Object.hasOwn(variables, name)
+      ? `$${name}${withDollars(word.slice(name.length), variables)}`
+      : match;
   });
 }
 
@@ -261,13 +265,31 @@ export function parseFieldText(
     return { kind: "error", error: parsed.error };
   }
   // A variable that doesn't exist yet, or isn't a number right now, can still become one
-  const problem = parsed.kind === "link" ? formulaProblem(parsed.expression, field) : undefined;
+  const problem =
+    parsed.kind === "link" ? formulaProblem(parsed.expression, field, variables) : undefined;
   return problem != undefined ? { kind: "error", error: problem } : parsed;
 }
 
 /** Why a formula can't give a value, whatever its variables are. */
-function formulaProblem(expression: string, field: Immutable<LinkableField>): string | undefined {
-  const names = [...expression.matchAll(/\$([\w-]+)/g)].map((match) => match[1]!);
+function formulaProblem(
+  expression: string,
+  field: Immutable<LinkableField>,
+  variables: GlobalVariables,
+): string | undefined {
+  const words = [...expression.matchAll(/\$([\w-]+)/g)].map((match) => match[1]!);
+  const names = words.map((word) => variableNameAt(word, variables));
+  const problem = problemWithNames(expression, field, names);
+  // `$a-b` can also be one variable that doesn't exist yet
+  return problem != undefined && problemWithNames(expression, field, words) != undefined
+    ? problem
+    : undefined;
+}
+
+function problemWithNames(
+  expression: string,
+  field: Immutable<LinkableField>,
+  names: readonly string[],
+): string | undefined {
   // Not 1, so that `1 / ($a - $b)` doesn't divide by zero
   const placeholder = (i: number) => (isColorField(field) ? "#000000" : Math.SQRT2 + i);
   const variables = Object.fromEntries(names.map((name, i) => [name, placeholder(i)]));

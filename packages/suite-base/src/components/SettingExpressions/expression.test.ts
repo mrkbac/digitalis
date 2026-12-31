@@ -95,6 +95,20 @@ describe("parseFieldText", () => {
     });
   });
 
+  it.each([
+    ["$a-$b", "$a-$b"],
+    ["$a-(1+2)", "$a-(1+2)"],
+    ["$a-.5", "$a-.5"],
+    ["$x-$y", "$x-$y"],
+    ["$my-var", "$my-var"],
+    ["5-a", "5-$a"],
+    ["a-b", "$a-$b"],
+    ["-a", "-$a"],
+    ["2e3*a", "2e3*$a"],
+  ])("links %s, written without spaces", (text, expression) => {
+    expect(parseFieldText(text, NUMBER, { a: 1, b: 2 })).toEqual({ kind: "link", expression });
+  });
+
   it("calculates plain numbers without a link", () => {
     expect(parseFieldText("20 / 8", NUMBER, variables)).toEqual({ kind: "value", value: 2.5 });
     expect(parseFieldText("20", { input: "number", max: 5 }, variables)).toEqual({

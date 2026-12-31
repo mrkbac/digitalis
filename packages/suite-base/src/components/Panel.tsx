@@ -763,7 +763,11 @@ export default function Panel<
           {isFullscreen && <KeyListener global keyDownHandlers={fullScreenKeyHandlers} />}
           <PanelRoot
             onClick={onPanelRootClick}
-            onPointerDownCapture={focusPanel}
+            onPointerDownCapture={(event) => {
+              // What the user does now is a step of its own
+              followsVariablesUntil.current = -Infinity;
+              focusPanel(event);
+            }}
             onWheelCapture={focusPanel}
             onFocusCapture={focusPanel}
             hasFullscreenDescendant={hasFullscreenDescendant}

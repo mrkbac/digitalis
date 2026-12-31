@@ -152,7 +152,9 @@ function savePanelConfigs(state: LayoutData, payload: SaveConfigsPayload): Layou
         ...config,
       };
       const newConfig =
-        oldConfig == undefined || SETTING_EXPRESSIONS_CONFIG_KEY in config
+        // Links that changed themselves already name the right rows
+        oldConfig == undefined ||
+        merged[SETTING_EXPRESSIONS_CONFIG_KEY] !== oldConfig[SETTING_EXPRESSIONS_CONFIG_KEY]
           ? merged
           : followListChanges(oldConfig, merged);
 

@@ -76,6 +76,8 @@ export default function Variable(props: {
   const onBlur = () => {
     if (
       editedName != undefined &&
+      // Other names can't be used in message paths and formulas
+      /^[\w-]+$/.test(editedName) &&
       globalVariables[editedName] == undefined &&
       name !== editedName
     ) {

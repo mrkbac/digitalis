@@ -808,6 +808,8 @@ type FieldRowProps = Pick<FieldEditorProps, "field" | "path" | "indent"> & {
   children: React.ReactNode;
   /** Shown beside the label while the row is pointed at or in use */
   action?: React.ReactNode;
+  /** The row replaces one that had the focus */
+  takesFocus?: boolean;
 };
 
 function FieldRow(props: Readonly<FieldRowProps>): React.JSX.Element {
@@ -822,6 +824,12 @@ function FieldRow(props: Readonly<FieldRowProps>): React.JSX.Element {
       }
     }
   }, [highlighted]);
+  const takesFocus = useRef(props.takesFocus);
+  useEffect(() => {
+    if (takesFocus.current === true) {
+      labelRef.current?.nextElementSibling?.querySelector("input")?.focus();
+    }
+  }, []);
 
   return (
     <>
@@ -988,6 +996,7 @@ function ExpressionRow({
         }}
         onUnlink={() => {
           editor.setExpression(path, undefined);
+          onDraft(undefined);
         }}
       />
     </FieldRow>
@@ -999,6 +1008,11 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
   const { t } = useTranslation("settingsEditor");
   const editor = useContext(SettingExpressionsContext);
   const [draft, setDraft] = useState<string | undefined>();
+  const [hadFocus, setHadFocus] = useState(false);
+  const onDraft = (next: string | undefined) => {
+    setDraft(next);
+    setHadFocus(document.activeElement instanceof HTMLInputElement);
+  };
 
   const linkable = editor != undefined && isLinkable(field);
   const expression = linkable ? findSettingExpression(editor.expressions, path) : undefined;
@@ -1009,7 +1023,7 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
         field={field}
         expression={expression}
         draft={draft}
-        onDraft={setDraft}
+        onDraft={onDraft}
         editor={editor}
       />
     );
@@ -1019,12 +1033,15 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
   return (
     <FieldRow
       {...props}
+      takesFocus={hadFocus}
       action={
         canLink && (
           <IconButton
             className={classes.linkButton}
             size="small"
             title={t("linkVariable")}
+            aria-label={`${t("linkVariable")}: ${field.label}`}
+            tabIndex={-1} // With a keyboard, typing $ does the same
             onPointerDown={(event) => {
               // Keeps the focus, and with it this button and a phone's keyboard, until the click
               event.preventDefault();
