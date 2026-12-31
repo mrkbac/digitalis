@@ -97,6 +97,40 @@ describe("Menu", () => {
     expect(screen.getByText("Open")).toHaveFocus();
   });
 
+  it("leaves the focus in a field that a tapped item has moved it to", async () => {
+    // Given
+    const user = userEvent.setup();
+    render(
+      <Opener Popup={Menu}>
+        <MenuItem
+          onClick={() => {
+            screen.getByRole("textbox").focus();
+          }}
+        >
+          Rename
+        </MenuItem>
+        <input />
+      </Opener>,
+    );
+    await user.click(screen.getByText("Open"));
+    const item = await screen.findByRole("menuitem");
+
+    // When: the press and the click of a tap come right after each other
+    act(() => {
+      fireEvent.pointerDown(item, { pointerType: "touch" });
+      if (fireEvent.mouseDown(item)) {
+        item.focus();
+      }
+      item.click();
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    // Then
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
   it("stays open when an item is picked: its owner decides", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
