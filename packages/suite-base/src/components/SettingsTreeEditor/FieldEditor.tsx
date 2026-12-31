@@ -21,7 +21,6 @@ import { useTranslation } from "react-i18next";
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
 import { Autocomplete as PathAutocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
 import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
-import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { SettingExpressionsContext } from "@digitalis/suite-base/components/SettingExpressions/SettingExpressionsContext";
 import { findSettingExpression } from "@digitalis/suite-base/components/SettingExpressions/config";
 import { isLinkable } from "@digitalis/suite-base/components/SettingExpressions/linkable";
@@ -55,7 +54,10 @@ import { FieldRow } from "./FieldRow";
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
 import { useTopicPreviews } from "./useTopicPreviews";
 
-// Lazy so parsing and completing point filters stays out of the startup bundle.
+// Lazy so checking and completing paths and point filters stays out of the startup bundle.
+const MessagePathInput = lazy(
+  async () => await import("@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput"),
+);
 const PointFilterInput = lazy(async () => ({
   default: (await import("@digitalis/suite-base/components/MessagePathSyntax/PointFilterInput"))
     .PointFilterInput,
@@ -635,43 +637,45 @@ function FieldInput({
         />
       );
     case "messagepath":
-      if (field.pointFields) {
-        return (
-          <Suspense
-            fallback={
-              // As high as the input, so nothing moves once it is loaded
-              <PathAutocomplete
-                variant="filled"
-                disabled
-                items={[]}
-                value={field.value ?? ""}
-                onSelect={() => {}}
-              />
-            }
-          >
+      return (
+        <Suspense
+          fallback={
+            // As high as the input, so nothing moves once it is loaded
+            <PathAutocomplete
+              variant="filled"
+              disabled
+              items={[]}
+              value={field.value ?? ""}
+              onSelect={() => {}}
+            />
+          }
+        >
+          {field.pointFields ? (
             <PointFilterInput
               value={field.value ?? ""}
               fields={field.pointFields}
+              frames={field.frames}
               disabled={field.disabled}
               readOnly={field.readonly}
               onChange={handleMessagePathChange}
             />
-          </Suspense>
-        );
-      }
-      return (
-        <MessagePathInput
-          variant="filled"
-          path={field.value ?? ""}
-          disabled={field.disabled}
-          readOnly={field.readonly}
-          supportsMathModifiers={field.supportsMathModifiers ?? field.supportsMessagePathFunctions}
-          supportsStreamModifiers={field.supportsTimeSeriesMessagePathFunctions}
-          supportsNumbers={field.supportsNumbers}
-          onChange={handleMessagePathChange}
-          validTypes={field.validTypes}
-          validTopics={field.validTopics}
-        />
+          ) : (
+            <MessagePathInput
+              variant="filled"
+              path={field.value ?? ""}
+              disabled={field.disabled}
+              readOnly={field.readonly}
+              supportsMathModifiers={
+                field.supportsMathModifiers ?? field.supportsMessagePathFunctions
+              }
+              supportsStreamModifiers={field.supportsTimeSeriesMessagePathFunctions}
+              supportsNumbers={field.supportsNumbers}
+              onChange={handleMessagePathChange}
+              validTypes={field.validTypes}
+              validTopics={field.validTopics}
+            />
+          )}
+        </Suspense>
       );
     case "select":
       if ("allowCustomValue" in field) {

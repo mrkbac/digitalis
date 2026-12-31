@@ -5,6 +5,7 @@ import { parsePointFilter } from "@digitalis/suite-base/components/MessagePathSy
 
 import { createPointFilter, pointFilterMask, scanFilterMask, shaderFieldsOf } from "./pointFilter";
 
+const NO_FRAMES = new Map();
 const POINTS = [
   [0, 0, 0, 5],
   [3, 4, 1, 20],
@@ -67,7 +68,12 @@ describe("scanFilterMask", () => {
     })!;
     const filter = filterOf("{x==0.1}", ["x", "y"], "float64");
     const positions = new Float32Array([0.1, 0, 0, 0.2, 0, 0]);
-    const mask = scanFilterMask(filter, positions, packPointFields(layout, filter.fields))!;
+    const mask = scanFilterMask(
+      filter,
+      positions,
+      packPointFields(layout, filter.fields),
+      NO_FRAMES,
+    )!;
     expect([...pointIndexes(mask)]).toEqual([0]);
     // A distance is computed anyway, so it doesn't need a copy
     expect(filterOf("{@norm<1}", ["x", "y", "z"], "float64").fields).toEqual([]);
@@ -94,10 +100,15 @@ describe("scanFilterMask", () => {
           POINTS.flatMap(([x, y, z]) => [x!, y!, names.includes("z") ? z! : 0]),
         );
         const filter = filterOf(text, names);
-        const mask = scanFilterMask(filter, positions, packPointFields(layout, filter.fields));
+        const mask = scanFilterMask(
+          filter,
+          positions,
+          packPointFields(layout, filter.fields),
+          NO_FRAMES,
+        );
         expect([names, ...pointIndexes(mask!)]).toEqual([
           names,
-          ...pointIndexes(pointFilterMask(filter, layout)!),
+          ...pointIndexes(pointFilterMask(filter, layout, NO_FRAMES)!),
         ]);
       }
     },

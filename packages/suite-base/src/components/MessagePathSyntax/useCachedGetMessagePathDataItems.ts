@@ -22,6 +22,7 @@ import { useDeepMemo, useShallowMemo } from "@digitalis/hooks";
 import {
   applyModifier,
   forEachExpressionValue,
+  IN_FRAME,
   filterMatches,
   isArrayLike,
   isFilterVariable,
@@ -36,6 +37,7 @@ import {
   MessagePathExpression,
   MessagePathFilter,
   MessagePathModifier,
+  MessagePathModifierArg,
   MessagePathPart,
   MessagePathVariable,
   messageField,
@@ -210,11 +212,18 @@ function fillInFunctions(globalVariables: GlobalVariables) {
     const value = typeof bound === "object" ? Number(globalVariables[bound.variableName]) : bound;
     return isNaN(value) ? unset : value;
   };
+  const fillInArg = (name: string, arg: MessagePathModifierArg): MessagePathModifierArg => {
+    if (typeof arg !== "object" || !("variableName" in arg)) {
+      return arg;
+    }
+    // The one function that takes a text
+    return name === IN_FRAME
+      ? { text: String(scalarOf(arg.variableName) ?? "") }
+      : boundOf(arg, NaN);
+  };
   const fillInModifier = (modifier: MessagePathModifier): MessagePathModifier => ({
     ...modifier,
-    args: modifier.args.map((arg) =>
-      typeof arg === "object" && "variableName" in arg ? boundOf(arg, NaN) : arg,
-    ),
+    args: modifier.args.map((arg) => fillInArg(modifier.name, arg)),
   });
   const fillInFilter = (filter: MessagePathFilter): MessagePathFilter =>
     mapFilterComparisons(filter, (comparison) => ({
@@ -222,7 +231,11 @@ function fillInFunctions(globalVariables: GlobalVariables) {
       ...(isFilterVariable(comparison.value) && {
         value: scalarOf(comparison.value.variableName),
       }),
-      ...(comparison.modifiers && { modifiers: comparison.modifiers.map(fillInModifier) }),
+      ...(comparison.modifiers && {
+        modifiers: comparison.modifiers.map((step) =>
+          step.type === "modifier" ? fillInModifier(step) : step,
+        ),
+      }),
     }));
   return { scalarOf, boundOf, fillInModifier, fillInFilter };
 }

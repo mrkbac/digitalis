@@ -6,7 +6,12 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { applyModifier } from "./modifiers";
-import { MessagePathFilter, MessagePathVariable } from "./types";
+import {
+  MessagePathFilter,
+  MessagePathModifier,
+  MessagePathName,
+  MessagePathVariable,
+} from "./types";
 
 /** Whether a filter value is a `$variable`, which is filled in before matching */
 export function isFilterVariable(value: MessagePathFilter["value"]): value is MessagePathVariable {
@@ -17,6 +22,18 @@ export function isFilterVariable(value: MessagePathFilter["value"]): value is Me
 /** The comparisons of `filter`: itself, or those it combines with `not`, `and` and `or` */
 export function filterComparisons(filter: MessagePathFilter): MessagePathFilter[] {
   return filter.logic ? filter.logic.operands.flatMap(filterComparisons) : [filter];
+}
+
+/** The functions among the steps of a comparison, without the fields between them */
+export function filterModifiers({ modifiers = [] }: MessagePathFilter): MessagePathModifier[] {
+  return modifiers.filter((step) => step.type === "modifier");
+}
+
+/** `steps` as functions of a number or point; undefined if a field is read in between */
+export function onlyModifiers(
+  steps: readonly (MessagePathModifier | MessagePathName)[],
+): readonly MessagePathModifier[] | undefined {
+  return steps.every((step) => step.type === "modifier") ? steps : undefined;
 }
 
 /** A copy of `filter` with each comparison replaced by `fn(comparison)` */
@@ -50,7 +67,7 @@ function fieldAt(value: unknown, path: readonly string[], getField: GetField): u
 }
 
 /** The value `filter` compares: the field at its path, after its functions */
-function comparedValue(
+export function comparedValue(
   { path, modifiers = [] }: MessagePathFilter,
   value: unknown,
   getField: GetField,
@@ -60,7 +77,10 @@ function comparedValue(
     if (current == undefined) {
       return undefined;
     }
-    current = applyModifier(current, modifier);
+    current =
+      modifier.type === "name"
+        ? fieldAt(current, [modifier.name], getField)
+        : applyModifier(current, modifier);
   }
   return current;
 }

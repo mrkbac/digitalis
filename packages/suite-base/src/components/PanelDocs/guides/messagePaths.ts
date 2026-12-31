@@ -37,6 +37,7 @@ const FUNCTION_SECTIONS: Record<keyof typeof MODIFIERS_BY_KIND, string> = {
   structural: "Functions: vectors, rotations and size",
   time: "Functions: message timing",
   topics: "Functions: other topics",
+  frames: "Functions: other frames",
   stream: "Functions: over time",
 };
 

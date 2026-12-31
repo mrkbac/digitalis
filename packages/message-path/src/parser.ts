@@ -20,6 +20,7 @@ import type {
   MessagePathFilter,
   MessagePathModifier,
   MessagePathModifierArg,
+  MessagePathName,
   MessagePathPart,
   OperatorType,
 } from "./types";
@@ -339,7 +340,7 @@ class PathParser {
   // Filters
 
   /**
-   * `{path==value}`, with functions `{path.@abs<2}` or `{@norm<2}`, a bare field `{path}`, several of these joined by `not`, `and` and `or` (in
+   * `{path==value}`, with functions `{path.@abs<2}`, `{@norm<2}` or `{@in("map").z<2}`, a bare field `{path}`, several of these joined by `not`, `and` and `or` (in
    * that precedence), or an unfinished `{}` or `{==0}` for autocomplete.
    */
   #filter(): MessagePathFilter {
@@ -437,7 +438,7 @@ class PathParser {
   /** What a filter compares: a field, and functions of it or of the filtered value itself */
   #filterField(): Pick<MessagePathFilter, "path" | "modifiers"> {
     const path: string[] = [];
-    const modifiers: MessagePathModifier[] = [];
+    const modifiers: (MessagePathModifier | MessagePathName)[] = [];
     if (this.#text[this.#pos] === "@") {
       modifiers.push(this.#filterModifier("@"));
     } else {
@@ -447,7 +448,9 @@ class PathParser {
       if (this.#text[this.#pos + 1] === "@") {
         modifiers.push(this.#filterModifier(".@"));
       } else if (modifiers.length > 0) {
-        this.#fail(this.#pos + 1);
+        const start = ++this.#pos;
+        const name = this.#id();
+        modifiers.push({ type: "name", name, repr: name, loc: { start, end: this.#pos } });
       } else {
         this.#pos++;
         path.push(this.#id());
@@ -524,13 +527,16 @@ class PathParser {
   }
 
   /**
-   * A number, a variable, a field path relative to the modified value, or a field of another topic
-   * like `/other/topic.data`
+   * A number, a variable, a text in quotes, a field path relative to the modified value, or a field
+   * of another topic like `/other/topic.data`
    */
   #modifierArg(): MessagePathModifierArg {
     const next = this.#text[this.#pos] ?? "";
     if (next === "$") {
       return this.#variable();
+    }
+    if (next === '"' || next === "'") {
+      return { text: this.#plainString(next) };
     }
     if (/[\d-]/.test(next)) {
       return Number(this.#integerOrDecimal());

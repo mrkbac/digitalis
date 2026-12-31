@@ -4,12 +4,17 @@ import * as _ from "lodash-es";
 
 import {
   andPointMasks,
+  comparisonInFrame,
   filterComparisons,
+  filterFrames,
+  filterModifiers,
   isFilterVariable,
   pointFiltersMask,
   pointWordType,
   MessagePathFilter,
   MessagePathModifier,
+  MessagePathName,
+  PointFrames,
   PointLayout,
   PointMask,
 } from "@digitalis/message-path";
@@ -18,6 +23,7 @@ import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVaria
 
 import { storedFields } from "./PointMaskPass";
 import { filterShader, type FilterShader, type ShaderFields } from "./filterShader";
+import { hasFrames } from "./pointFrames";
 
 /** Filters with their variables filled in */
 export type PointFilter = {
@@ -29,6 +35,8 @@ export type PointFilter = {
   fieldFilters: readonly MessagePathFilter[];
   /** What `fieldFilters` read */
   fields: readonly string[];
+  /** The frames it compares in, besides the cloud's own */
+  frames: readonly string[];
   /** The same filter for the GPU, if it can run there */
   shader?: FilterShader;
 };
@@ -36,7 +44,8 @@ export type PointFilter = {
 /** Each takes 4 bytes per point, next to 16 for the position and color */
 const MAX_STORED_FIELDS = 3;
 
-const POSITION = new Set(["x", "y", "z"]);
+const POSITION_AXES = ["x", "y", "z"];
+const POSITION = new Set(POSITION_AXES);
 
 /** Types whose numbers stay the same in the decoded positions, which are float32 */
 const EXACT_TYPES = new Set(["int8", "uint8", "int16", "uint16", "float16", "float32"]);
@@ -71,9 +80,9 @@ export function createPointFilter(
   }
   const names = [...columns.keys()];
   const comparisons = filters.flatMap(filterComparisons);
-  const used = comparisons.flatMap(({ value, modifiers = [] }) => [
-    ...(isFilterVariable(value) ? [value.variableName] : []),
-    ...modifiers.flatMap(({ args }) =>
+  const used = comparisons.flatMap((comparison) => [
+    ...(isFilterVariable(comparison.value) ? [comparison.value.variableName] : []),
+    ...filterModifiers(comparison).flatMap(({ args }) =>
       args.flatMap((arg) =>
         typeof arg === "object" && "variableName" in arg ? [arg.variableName] : [],
       ),
@@ -83,14 +92,20 @@ export function createPointFilter(
   const filled = filters.map((filter) =>
     fillInGlobalVariablesInFilter(filter, values as GlobalVariables),
   );
-  const isDistance = (modifier: MessagePathModifier | undefined) =>
-    (modifier?.name === "norm" || modifier?.name === "magnitude") && modifier.args.length === 0;
+  const isDistance = (step: MessagePathModifier | MessagePathName | undefined) =>
+    step?.type === "modifier" &&
+    (step.name === "norm" || step.name === "magnitude") &&
+    step.args.length === 0;
   const fieldsOf = (filter: MessagePathFilter) =>
-    filterComparisons(filter).flatMap(({ path, modifiers: [first] = [] }) => {
+    filterComparisons(filter).flatMap((comparison) => {
+      const { path, modifiers: [first] = [] } = comparison;
+      if (comparisonInFrame(comparison)) {
+        return POSITION_AXES.filter((name) => name !== "z" || columns.has(name));
+      }
       if (path.length > 0) {
         return path;
       }
-      const args = (first?.args ?? []).flatMap(
+      const args = (first?.type === "modifier" ? first.args : []).flatMap(
         (arg) => (Array.isArray(arg) ? arg : []) as string[],
       );
       // Other functions of the whole point can read any field
@@ -117,24 +132,34 @@ export function createPointFilter(
     positionFilters,
     fieldFilters,
     fields: _.uniq(fieldFilters.flatMap(fieldsOf)),
+    frames: filterFrames(filled),
   };
 }
 
+/** The points to show: all (undefined) while a transform to one of the filter's frames is missing */
 export function pointFilterMask(
-  { filters }: PointFilter,
+  { filters, frames: names }: PointFilter,
   layout: PointLayout,
+  frames: PointFrames,
 ): PointMask | undefined {
-  return pointFiltersMask(layout, filters);
+  return hasFrames(frames, names) ? pointFiltersMask(layout, filters, frames) : undefined;
 }
 
-/** The mask of a scan from its positions and, for `fieldFilters`, the layout of its fields */
+/**
+ * The mask of a scan from its positions and, for `fieldFilters`, the layout of its fields. Like
+ * `pointFilterMask`, it needs all frames.
+ */
 export function scanFilterMask(
-  { positionFilters, fieldFilters }: PointFilter,
+  { positionFilters, fieldFilters, frames: names }: PointFilter,
   positions: Float32Array,
   fields: PointLayout | undefined,
+  frames: PointFrames,
 ): PointMask | undefined {
-  const mask = pointFiltersMask(positionLayout(positions), positionFilters);
-  const fieldMask = fields && pointFiltersMask(fields, fieldFilters);
+  if (!hasFrames(frames, names)) {
+    return undefined;
+  }
+  const mask = pointFiltersMask(positionLayout(positions), positionFilters, frames);
+  const fieldMask = fields && pointFiltersMask(fields, fieldFilters, frames);
   return mask && fieldMask ? andPointMasks(mask, fieldMask) : (mask ?? fieldMask);
 }
 
@@ -142,8 +167,8 @@ export function isPointVisible(mask: PointMask | undefined, index: number): bool
   return mask == undefined || ((mask[index >>> 5] ?? 0) & (1 << (index & 31))) !== 0;
 }
 
-/** The layout of decoded positions, for filters that read nothing else */
-function positionLayout(positions: Float32Array): PointLayout {
+/** The layout of decoded positions, for what reads nothing else */
+export function positionLayout(positions: Float32Array): PointLayout {
   const count = positions.length / 3;
   return {
     view: new DataView(positions.buffer, positions.byteOffset, positions.byteLength),

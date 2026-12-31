@@ -2,9 +2,11 @@
 
 import {
   countPoints,
+  filterFrames,
   parseMessagePath,
   pointFiltersMask,
   pointWordType,
+  type PointFrames,
   type PointLayout,
   type PointNumberType,
 } from "@digitalis/message-path";
@@ -14,6 +16,10 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointClouds/PointMaskPass";
 import { RasterPoints } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointClouds/RasterPoints";
 import { filterShader } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointClouds/filterShader";
+import {
+  FRAME_FLOATS,
+  writeFrames,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointClouds/pointFrames";
 
 export type PointFilterResult = {
   filter: string;
@@ -99,7 +105,34 @@ const FILTERS = [
   "{x.@sin>0.5}",
   "{t.@div(1000)<5}",
   "{stamp>5}",
+  "{@norm(x,y)<20}",
+  '{@in("map").z<3}',
+  '{@in("map").x>100}{intensity>10}',
+  '{@in("base").@norm>25}',
+  '{@in("base").@norm(x,y)<=25 or not @in("map").y<-40}',
+  '{@in("map").x.@sub(100).@abs<1.2}',
+  '{@in("map").intensity<3}',
+  '{@in("map").z.@round==2}',
 ];
+
+/** Frames of scan `slot`, each of which is somewhere else */
+function framesOf(slot: number): PointFrames {
+  // Not a round angle, or many points were exactly at the numbers the filters compare with
+  const cos = Math.cos(slot + 0.3);
+  const sin = Math.sin(slot + 0.3);
+  const rows = (x: number, y: number, z: number) => [
+    ...[cos, -sin, 0, x],
+    ...[sin * 0.8, cos * 0.8, -0.6, y],
+    ...[sin * 0.6, cos * 0.6, 0.8, z],
+  ];
+  return new Map([
+    ["map", rows(100 + slot * 7, -30 - slot, slot / 3)],
+    ["base", rows(1.5, slot, 0.25)],
+  ]);
+}
+
+/** Scans that the points are of, one after another */
+const SCANS = 5;
 
 /** Mulberry32: the same points in every run */
 function random(seed: number): () => number {
@@ -152,7 +185,7 @@ function makeLayout(count: number): PointLayout {
 
 /** Compares filters on the GPU with the CPU's. Opened with `?bench=point-filter&points=1000000`. */
 export async function runPointFilterCheck(params: URLSearchParams): Promise<PointFilterResult[]> {
-  const { WebGPURenderer } = await import("three/webgpu");
+  const { StorageBufferAttribute, WebGPURenderer } = await import("three/webgpu");
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
   if (!adapter) {
     throw new Error("No WebGPU adapter");
@@ -172,6 +205,8 @@ export async function runPointFilterCheck(params: URLSearchParams): Promise<Poin
       positions[i * 3 + axis] = view.getFloat32(i * step + axis * 4, true);
     }
   }
+  // Two for each word
+  const slots = new Uint16Array(count + (count % 2)).map((_, i) => Math.floor((i * SCANS) / count));
   const types = new Map(FIELDS.map(({ name, type }) => [name, pointWordType(type)]));
   const results: PointFilterResult[] = [];
   for (const filter of params.getAll("filter").length > 0 ? params.getAll("filter") : FILTERS) {
@@ -180,11 +215,21 @@ export async function runPointFilterCheck(params: URLSearchParams): Promise<Poin
     );
     const shader = filterShader(filters, types);
     const cpuTimes: number[] = [];
+    const names = filterFrames(filters);
     let expected = new Uint32Array();
     for (let i = 0; i < 7; i++) {
       const start = performance.now();
-      expected = pointFiltersMask(layout, filters)! as typeof expected;
+      expected = pointFiltersMask(layout, filters, framesOf(0))! as typeof expected;
       cpuTimes.push(performance.now() - start);
+    }
+    if (names.length > 0) {
+      const masks = Array.from({ length: SCANS }, (_, slot) =>
+        pointFiltersMask(layout, filters, framesOf(slot))!,
+      );
+      expected = new Uint32Array(expected.length);
+      for (let i = 0; i < count; i++) {
+        expected[i >> 5]! |= masks[slots[i]!]![i >> 5]! & (1 << (i & 31));
+      }
     }
     const median = (times: number[]) =>
       Number(times.sort((a, b) => a - b)[times.length >> 1]!.toFixed(2));
@@ -193,14 +238,20 @@ export async function runPointFilterCheck(params: URLSearchParams): Promise<Poin
       results.push({ ...base, where: "CPU only", wrong: 0 });
       continue;
     }
-    const points = new RasterPoints("check");
-    points.setArrays(positions, new Uint8Array(count * 4));
+    const points = new RasterPoints("check", { scanSlots: SCANS });
+    points.setArrays(positions, new Uint8Array(count * 4), slots);
     const size = count * storedFields(shader).length;
     const fields = size > 0 ? new Uint32Array(size) : undefined;
     if (fields) {
       writeStoredFields(shader, layout, fields);
     }
-    points.setFilter(shader, { fields, cpuMask: () => undefined });
+    const rowsPerScan = shader.frames.length * FRAME_FLOATS;
+    const rows = new Float32Array(rowsPerScan * SCANS);
+    for (let slot = 0; slot < SCANS; slot++) {
+      writeFrames(shader, framesOf(slot), rows.subarray(slot * rowsPerScan));
+    }
+    const frames = rows.length > 0 ? new StorageBufferAttribute(rows, 4) : undefined;
+    points.setFilter(shader, { fields, frames, cpuMask: () => undefined });
     const times: number[] = [];
     for (let i = 0; i < 6; i++) {
       // In two parts that share a word
@@ -213,8 +264,18 @@ export async function runPointFilterCheck(params: URLSearchParams): Promise<Poin
       times.push(performance.now() - start);
     }
     const actual = new Uint32Array(await renderer.getArrayBufferAsync(points.maskAttribute()!));
-    const wrong = countPoints(expected.map((word, i) => word ^ actual[i]!));
+    const different = expected.map((word, i) => word ^ actual[i]!);
+    if (names.length > 0) {
+      // Infinity times 0 is not a number, but a shader can't tell. No such point is ever drawn.
+      for (let i = 0; i < count; i++) {
+        if (!positions.subarray(i * 3, i * 3 + 3).every(Number.isFinite)) {
+          different[i >> 5]! &= ~(1 << (i & 31));
+        }
+      }
+    }
+    const wrong = countPoints(different);
     points.dispose();
+    frames?.dispose();
     const [firstMs, ...rest] = times;
     results.push({
       ...base,

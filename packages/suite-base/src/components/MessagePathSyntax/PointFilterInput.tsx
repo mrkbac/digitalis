@@ -18,11 +18,13 @@ export function PointFilterInput(props: {
   value: string;
   /** The fields a point has; empty while they are not known */
   fields: readonly string[];
+  /** The frames there are transforms for */
+  frames?: readonly string[];
   disabled?: boolean;
   readOnly?: boolean;
   onChange: (value: string) => void;
 }): React.JSX.Element {
-  const { value, fields, disabled, readOnly, onChange } = props;
+  const { value, fields, frames, disabled, readOnly, onChange } = props;
   const { globalVariables } = useGlobalVariables();
   const [cursor, setCursor] = useState(value.length);
 
@@ -34,8 +36,9 @@ export function PointFilterInput(props: {
         Math.min(cursor, value.length),
         fields.length > 0 ? fields : POSITION_FIELDS,
         variables,
+        frames,
       ),
-    [value, cursor, fields, variables],
+    [value, cursor, fields, variables, frames],
   );
   const problem = useMemo(
     () => parsePointFilter(value, fields.length > 0 ? fields : undefined).problem,

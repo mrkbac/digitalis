@@ -21,7 +21,7 @@ import * as THREE from "three/webgpu";
 import { type PointMask } from "@digitalis/message-path";
 
 import type { ColorRamps } from "./ColorRamps";
-import { isMasked, PointMaskPass, storedFields } from "./PointMaskPass";
+import { isMasked, PointMaskPass, slotOf, storedFields } from "./PointMaskPass";
 import { MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
 import { TILE_WORDS } from "./TileCuller";
 import type { FilterShader } from "./filterShader";
@@ -104,6 +104,7 @@ export class RasterPoints extends THREE.Object3D {
   /** Writes the mask on the GPU; the mask's array then means nothing */
   #filter: PointMaskPass | undefined;
   #fields: THREE.StorageBufferAttribute | undefined;
+  #frames: THREE.StorageBufferAttribute | undefined;
   /** The mask for the CPU, while the GPU has its own */
   #cpuMask: (() => PointMask | undefined) | undefined;
   /** Bumped whenever buffers are replaced, so shaders reading them are rebuilt */
@@ -206,11 +207,20 @@ export class RasterPoints extends THREE.Object3D {
   /**
    * Draws only the points that match `shader`, tested on the GPU. `fields` has its stored fields
    * for each point (no copy; call `markFields` after writing to it). Points are tested once they are
-   * passed to `queueFilter`. `cpuMask` gives the same mask where the CPU has to know it.
+   * passed to `queueFilter`. `cpuMask` gives the same mask where the CPU has to know it. `frames`
+   * has the shader's frames for each scan slot, or for all points without slots. The caller owns it.
    */
   public setFilter(
     shader: FilterShader,
-    { fields, cpuMask }: { fields: Uint32Array | undefined; cpuMask: () => PointMask | undefined },
+    {
+      fields,
+      frames,
+      cpuMask,
+    }: {
+      fields: Uint32Array | undefined;
+      frames?: THREE.StorageBufferAttribute;
+      cpuMask: () => PointMask | undefined;
+    },
   ): void {
     if (this.#filter) {
       this.#filter.setShader(shader);
@@ -219,6 +229,7 @@ export class RasterPoints extends THREE.Object3D {
       this.#filter = new PointMaskPass(shader);
     }
     this.#cpuMask = cpuMask;
+    this.#frames = frames;
     if (fields !== this.#fields?.array) {
       this.#fields?.dispose();
       this.#fields = fields && new THREE.StorageBufferAttribute(fields, 1);
@@ -229,6 +240,11 @@ export class RasterPoints extends THREE.Object3D {
   /** The array `setFilter` got as `fields` */
   public filterFields(): Uint32Array | undefined {
     return this.#fields?.array as Uint32Array | undefined;
+  }
+
+  /** What `setFilter` got as `frames` */
+  public filterFrames(): THREE.StorageBufferAttribute | undefined {
+    return this.#frames;
   }
 
   /** Tests points [start, start + count) in the next frame, or just shows them */
@@ -261,6 +277,8 @@ export class RasterPoints extends THREE.Object3D {
       this.#filter.run(renderer, {
         positions: this.#positions,
         fields: this.#fields,
+        slots: this.#slots,
+        frames: this.#frames,
         mask: this.#mask,
       });
     }
@@ -270,6 +288,7 @@ export class RasterPoints extends THREE.Object3D {
     this.#filter?.dispose();
     this.#filter = undefined;
     this.#cpuMask = undefined;
+    this.#frames = undefined;
     this.#fields?.dispose();
     this.#fields = undefined;
     this.#mask?.dispose();
@@ -330,11 +349,11 @@ export class RasterPoints extends THREE.Object3D {
       return bytes;
     }
     const colors = new Uint8Array(bytes.length);
-    const slotOf = (i: number) => slots && (slots[i >> 1]! >>> ((i & 1) * 16)) & 0xffff;
+    const slotAt = (i: number) => slots && (slots[i >> 1]! >>> ((i & 1) * 16)) & 0xffff;
     for (let from = 0, i = 1; i <= words.length; i++) {
-      if (i === words.length || slotOf(i) !== slotOf(from)) {
+      if (i === words.length || slotAt(i) !== slotAt(from)) {
         const part = bytes.subarray(from * 4, i * 4);
-        colors.set(ramps.colorsOf(part, ramps.wordsOf(slotOf(from))), from * 4);
+        colors.set(ramps.colorsOf(part, ramps.wordsOf(slotAt(from))), from * 4);
         from = i;
       }
     }
@@ -567,11 +586,7 @@ export class RasterPoints extends THREE.Object3D {
     const local = positionLocal.mul(cubeSize).add(center);
     let hidden: THREE.Node<"bool"> = float(0).greaterThan(1);
     let position: THREE.Node<"vec3"> = local;
-    const slot =
-      slots &&
-      uint(slots.element(i.shiftRight(1)))
-        .shiftRight(i.bitAnd(1).mul(16))
-        .bitAnd(0xffff);
+    const slot = slots && slotOf(slots, i);
     if (slot && poses) {
       const row0 = vec4(poses.element(slot.mul(3)));
       const row1 = vec4(poses.element(slot.mul(3).add(1)));
@@ -605,7 +620,8 @@ export class RasterPoints extends THREE.Object3D {
   }
 }
 
-function addRange(attribute: THREE.BufferAttribute, start: number, count: number): void {
+/** Queues an upload of a part of `attribute` */
+export function addRange(attribute: THREE.BufferAttribute, start: number, count: number): void {
   if (count <= 0) {
     return;
   }

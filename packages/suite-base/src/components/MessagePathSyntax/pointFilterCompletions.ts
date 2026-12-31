@@ -6,6 +6,8 @@ import {
   modifierSuggestions,
 } from "@digitalis/message-path";
 
+import { filterLiteral } from "./stringifyRosPath";
+
 export type PointFilterCompletions = {
   items: string[];
   /** The text that a picked item replaces */
@@ -21,6 +23,8 @@ export function pointFilterCompletions(
   cursor: number,
   allFields: readonly string[],
   variables: readonly string[],
+  /** The frames there are transforms for */
+  frames: readonly string[] = [],
 ): PointFilterCompletions {
   // A filter can't name others, like `return.id`
   const fields = allFields.filter((name) => /^[\w-]+$/.test(name));
@@ -30,6 +34,17 @@ export function pointFilterCompletions(
     return { items: hasPosition ? [...examples, "{@norm>1}"] : examples, start: 0, end: 0 };
   }
   const before = text.slice(0, cursor);
+  const frame = /@in\((["'])([^"']*)$/.exec(before);
+  if (frame) {
+    const [, quote, name] = frame;
+    const rest = text.slice(cursor).split(quote!)[0]!;
+    const isClosed = /^["']\s*\)/.test(text.slice(cursor + rest.length));
+    return {
+      items: frames.filter((each) => !each.includes(quote!)),
+      start: cursor - name!.length,
+      end: isClosed ? cursor + rest.length : cursor,
+    };
+  }
   const typed = /[\w-]*$/.exec(before)![0];
   const start = cursor - typed.length;
   const end = cursor + /^[\w-]*/.exec(text.slice(cursor))![0].length;
@@ -38,6 +53,10 @@ export function pointFilterCompletions(
   if (!isInBraces) {
     return { items: [], start, end };
   }
+  const isInFrame = /@in\([^()]*\)\.@?$/.test(lead);
+  if (isInFrame && lead.endsWith(".")) {
+    return { items: ["x", "y", "z"], start, end };
+  }
   if (lead.endsWith("@")) {
     const point: MessagePathStructureItem = {
       structureType: "message",
@@ -45,14 +64,22 @@ export function pointFilterCompletions(
       nextByName: Object.fromEntries(fields.map((name) => [name, FLOAT64_STRUCTURE])),
     };
     // Functions that need the message or several fields don't start a filter
-    const isOfField = lead.endsWith(".@");
+    const isOfField = lead.endsWith(".@") && !isInFrame;
+    const known = frames.length > 0 ? frames : ["map"];
+    const inFrames =
+      hasPosition && !isInFrame
+        ? known.flatMap((name) => {
+            const quoted = filterLiteral(name);
+            return quoted != undefined ? [`in(${quoted})`] : [];
+          })
+        : [];
     const items = modifierSuggestions(isOfField ? FLOAT64_STRUCTURE : point, {
       streamModifiers: false,
     });
     return {
       items: isOfField
         ? items.filter((item) => !item.startsWith("max_age"))
-        : items.filter((name) => name === "norm"),
+        : [...items.filter((name) => name === "norm"), ...inFrames],
       start,
       end,
       isFunctions: true,

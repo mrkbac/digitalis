@@ -45,8 +45,11 @@ export type MessagePathProblem = {
 export type MessagePathFilter = {
   type: "filter";
   path: readonly string[];
-  /** Functions of the compared value: `{x.@abs<2}`, or of the filtered value itself: `{@norm<2}` */
-  modifiers?: readonly MessagePathModifier[];
+  /**
+   * Functions of the compared value: `{x.@abs<2}`, or of the filtered value itself: `{@norm<2}`.
+   * A name is a field of what the function before it gives: `{@in("map").z<2}`.
+   */
+  modifiers?: readonly (MessagePathModifier | MessagePathName)[];
   /** `null` matches a missing field with `==`, a present one with `!=` */
   value?: number | string | bigint | boolean | null | { variableName: string; startLoc: number };
   nameLoc: number;
@@ -103,12 +106,16 @@ export type MessagePathTopicArg = {
   path: readonly (string | number)[];
 };
 
+/** A text in quotes, e.g. the frame in `.@in("map")` */
+export type MessagePathTextArg = { text: string };
+
 /**
- * A modifier argument: a number, a field path relative to the modified value, a variable, or a
- * field of another topic.
+ * A modifier argument: a number, a text, a field path relative to the modified value, a variable,
+ * or a field of another topic.
  */
 export type MessagePathModifierArg =
   | number
+  | Readonly<MessagePathTextArg>
   | readonly string[]
   | Readonly<MessagePathVariable>
   | Readonly<MessagePathTopicArg>;
@@ -221,6 +228,8 @@ export type MessagePathStructureItemMessage = {
   datatype: string;
   /** May have more fields than listed, all numbers: a point, whose fields only the data tells */
   isOpen?: boolean;
+  /** A position in a known frame, which `.@in("map")` gives in another one */
+  isInFrame?: boolean;
 };
 type MessagePathStructureItemArray = {
   structureType: "array";

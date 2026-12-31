@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
+
 import { parseMessagePath, type PointWordType } from "@digitalis/message-path";
 
 import { calculatedRange, filterShader, wordRange, type ShaderFields } from "./filterShader";
@@ -109,6 +111,21 @@ describe("filterShader", () => {
     expect(shaderOf("{x.@add(1)<2}")!.key).toBe(shaderOf("{x.@add(2,3)<4}")!.key);
   });
 
+  it("needs no new shader for a frame of another name", () => {
+    const shader = shaderOf('{@in("map").z<3}{@in("odom").@norm(x, y)<9}{@in("map").z>1}')!;
+    expect(shader.frames).toEqual(["map", "odom"]);
+    expect(shader.fields).toEqual(["x", "y", "z"]);
+    expect(_.uniqWith(shader.frameAxes, _.isEqual)).toEqual([
+      { frame: 0, axis: 2 },
+      { frame: 1, axis: 0 },
+      { frame: 1, axis: 1 },
+    ]);
+    const keyOf = (text: string) => shaderOf(text)!.key;
+    expect(keyOf('{@in("map").z<3}')).toBe(keyOf('{@in("odom").z<4}'));
+    expect(keyOf('{@in("map").z<3}')).not.toBe(keyOf('{@in("map").x<3}'));
+    expect(keyOf('{@in("map").z<3}')).not.toBe(keyOf("{z<3}"));
+  });
+
   it("reads only the fields it needs", () => {
     expect(shaderOf("{intensity>10}{z<2}")!.fields).toEqual(["intensity", "z"]);
     expect(shaderOf("{@norm<20}")!.fields).toEqual(["x", "y", "z"]);
@@ -134,6 +151,8 @@ describe("filterShader", () => {
     "{x.@sub(0.1).@sign==1}",
     "{@norm.@floor==5}",
     "{@max(x,0.1).@floor==0}",
+    '{@in("map").z.@floor==0}',
+    '{not @in("map").z}',
   ])("leaves %s to the CPU", (text) => {
     expect(shaderOf(text)).toBeUndefined();
   });
@@ -145,6 +164,8 @@ describe("filterShader", () => {
     "{x.@abs.@min(3).@ceil==2}",
     "{@max(x,y).@floor==5}",
     "{x.@mul(0.1).@add(2).@abs<5}",
+    '{@in("map").z<3}',
+    '{@in("map").@norm(x, y).@mul(2)>1 and intensity>5}',
   ])("runs %s on the GPU, whose steps get exact numbers", (text) => {
     expect(shaderOf(text)).toBeDefined();
   });

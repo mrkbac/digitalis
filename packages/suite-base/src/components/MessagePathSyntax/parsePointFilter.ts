@@ -2,6 +2,7 @@
 
 import {
   filterComparisons,
+  IN_FRAME,
   messagePathSyntaxError,
   parseMessagePath,
   FLOAT64_STRUCTURE,
@@ -16,6 +17,34 @@ import { traversalProblem, traverseStructure } from "./messagePathsForDatatype";
 // A point filter is the filters of a message path without the path, like `{intensity>10}{z<2}`. It
 // is read as this path with them at the end, so both always mean the same.
 const PATH = "/cloud.points[:]";
+
+/** What is wrong with a comparison in another frame, like `{@in("map").z<3}` */
+function frameProblem({
+  path,
+  modifiers: [first, next] = [],
+}: MessagePathFilter): MessagePathProblem | undefined {
+  if (path.length > 0 || first?.type !== "modifier" || first.name !== IN_FRAME) {
+    return undefined;
+  }
+  const { args, loc } = first;
+  const [frame] = args;
+  const isFrame = typeof frame === "object" && ("text" in frame || "variableName" in frame);
+  if (!isFrame || args.length !== 1) {
+    const name = Array.isArray(frame) && args.length === 1 ? frame.join(".") : undefined;
+    return {
+      message: '@in needs the name of a frame in quotes, like @in("map")',
+      loc,
+      fix: name != undefined ? `@in("${name}")` : undefined,
+    };
+  }
+  if (!next || (next.type === "name" && !["x", "y", "z"].includes(next.name))) {
+    return {
+      message: `@${first.repr} is a position: add .x, .y, .z or .@norm`,
+      loc: next?.loc ?? loc,
+    };
+  }
+  return undefined;
+}
 
 /** The filters written in `text`, or what is wrong with it */
 export function parsePointFilter(
@@ -58,12 +87,19 @@ export function parsePointFilter(
   const point: MessagePathStructureItem = {
     structureType: "message",
     datatype: "",
+    isInFrame: true,
     ...(fields == undefined && { isOpen: true }),
     // Until its fields are known, a point has at least a position
     nextByName: Object.fromEntries(
       (fields ?? ["x", "y", "z"]).map((name) => [name, FLOAT64_STRUCTURE]),
     ),
   };
+  for (const comparison of filters.flatMap(filterComparisons)) {
+    const problem = frameProblem(comparison);
+    if (problem) {
+      return inText(problem);
+    }
+  }
   const traversal = traverseStructure(point, filters);
   const misfit = traversal.msgPathPart;
   if (!traversal.valid && misfit && misfit.type !== "expression") {

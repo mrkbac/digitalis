@@ -30,7 +30,7 @@ export type ModifierDocs<Name extends string = string> = {
   /** One short sentence ending with a period: what it gives. */
   help: `${string} ${string}.`;
   /** A path that uses it. */
-  example: `/${string}.@${Name}${string}`;
+  example: `/${string}@${Name}${string}`;
   /**
    * What the autocomplete list offers, e.g. `round(2)`; the name by default. Empty for old names
    * that only keep saved layouts working.
@@ -180,6 +180,28 @@ const TIME = defineModifiers<unknown>()({
     example: "/imu.@delay",
   },
 });
+
+/** `.@in("map")`: a position in another frame. Needs transforms, so not every place can do it. */
+export const IN_FRAME = "in";
+
+const FRAMES = defineModifiers<unknown>()({
+  [IN_FRAME]: {
+    help: "The position in another frame, at the time of the message. For now only for the points of a cloud in the 3D panel: in its Filter and Computed fields.",
+    example: '/lidar.points[:]{@in("map").z<3}',
+    suggest: ['in("map")'],
+  },
+});
+
+/** The frame that `modifier` changes to, if it does and the frame is known */
+export function modifierFrame({
+  name,
+  args,
+}: Pick<MessagePathModifier, "name" | "args">): string | undefined {
+  const [frame] = args;
+  return name === IN_FRAME && args.length === 1 && typeof frame === "object" && "text" in frame
+    ? frame.text
+    : undefined;
+}
 
 /** Intrinsic Euler orders of the quaternion-to-Euler modifiers. */
 type EulerOrder = "rpy" | "ypr" | "yrp";
@@ -438,6 +460,7 @@ function messageStructure(datatype: string, names: string[]): MessagePathStructu
   };
 }
 
+const POSITION_STRUCTURE = messageStructure("digitalis.modifier.Position", ["x", "y", "z"]);
 const RPY_STRUCTURE = messageStructure("digitalis.modifier.EulerAngles", ["roll", "pitch", "yaw"]);
 const QUATERNION_STRUCTURE = messageStructure("digitalis.modifier.Quaternion", [
   "x",
@@ -484,7 +507,7 @@ const STRUCTURAL = defineModifiers<{
     fn: norm,
     result: FLOAT64_STRUCTURE,
     fits: hasNorm,
-    help: "Length of a vector: its `x`, `y` and `z` fields, or a numeric array.",
+    help: "Length of a vector: its `x`, `y` and `z` fields, or a numeric array. `.@norm(x, y)` takes only these fields.",
     example: "/odom.twist.twist.linear.@norm",
   },
   magnitude: {
@@ -545,6 +568,7 @@ export const MODIFIERS_BY_KIND = {
   structural: STRUCTURAL,
   time: TIME,
   topics: TOPICS,
+  frames: FRAMES,
   stream: STREAM,
 } as const satisfies Record<string, Readonly<Record<string, ModifierDocs>>>;
 
@@ -591,10 +615,18 @@ export function modifierResultStructure(
       ? FLOAT64_STRUCTURE
       : undefined;
   }
+  if (name === IN_FRAME) {
+    return modifier.args.length === 1 &&
+      input?.structureType === "message" &&
+      input.isInFrame === true &&
+      (modifierFrame(modifier) != undefined || isVariableArg(modifier.args[0]!))
+      ? POSITION_STRUCTURE
+      : undefined;
+  }
   const isElementWise =
     (own(SCALAR, name) != undefined && !hasArgs) ||
     (own(ARITHMETIC, name) != undefined && (hasArgs || name === "round"));
-  const isReducer = own(REDUCERS, name) != undefined;
+  const isReducer = own(REDUCERS, name) != undefined || (isNorm(name) && hasArgs);
   const structural = own(STRUCTURAL, name);
   if (input == undefined) {
     return structural?.result ?? (isElementWise || isReducer ? FLOAT64_STRUCTURE : undefined);
@@ -641,6 +673,11 @@ export function modifierSuggestions(
   return result;
 }
 
+const isNorm = (name: string) => name === "norm" || name === "magnitude";
+
+const isVariableArg = (arg: MessagePathModifierArg) =>
+  typeof arg === "object" && "variableName" in arg;
+
 type Obj = Record<string, unknown>;
 
 function isObject(value: unknown): value is Obj {
@@ -672,7 +709,11 @@ export function fieldsFunction({
   name,
   args,
 }: MessagePathModifier): ((values: ArrayLike<number>) => number | undefined) | undefined {
-  return args.length > 0 ? own(REDUCERS, name)?.fn : undefined;
+  return args.length === 0
+    ? undefined
+    : isNorm(name)
+      ? (values) => Math.sqrt(sumOfSquares(values))
+      : own(REDUCERS, name)?.fn;
 }
 
 /** Apply `fn` to a number, or to each element of a numeric array. */
@@ -717,7 +758,7 @@ function resolveArg(
   if (typeof arg === "number") {
     return arg;
   }
-  if ("variableName" in arg) {
+  if ("variableName" in arg || "text" in arg) {
     // Variables must be filled in before evaluation
     return undefined;
   }
@@ -833,7 +874,7 @@ export function applyModifier(
   if (arithmeticFn && (args.length > 0 || name === "round")) {
     return mapNumeric(value, (x) => arithmeticFn(x, args));
   }
-  const reducer = own(REDUCERS, name)?.fn;
+  const reducer = fieldsFunction(modifier) ?? own(REDUCERS, name)?.fn;
   if (reducer) {
     if (args.length === 0) {
       // `/topic.values.@max`: reduce an array within the message

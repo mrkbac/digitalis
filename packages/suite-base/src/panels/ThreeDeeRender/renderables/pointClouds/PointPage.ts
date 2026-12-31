@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import type * as THREE from "three/webgpu";
+
 import { type PointMask } from "@digitalis/message-path";
 
 import { storedFields } from "./PointMaskPass";
@@ -56,6 +58,8 @@ export class PointPage {
   public livePoints = 0;
   /** The stored fields of the filter on the GPU, for each point */
   public fields: Uint32Array | undefined;
+  /** The frames of the filter on the GPU, for each scan slot of all pages */
+  public frames: THREE.StorageBufferAttribute | undefined;
   /** The same for the next filter, while they are written */
   public nextFields: Uint32Array | undefined;
   /** When its scans last moved within the buffers (performance.now()) */
@@ -298,7 +302,7 @@ export class PointPage {
     this.points.markTiles(0, this.points.tileCount);
     if (shader) {
       this.fields = fields;
-      this.points.setFilter(shader, { fields, cpuMask: () => undefined });
+      this.points.setFilter(shader, { fields, frames: this.frames, cpuMask: () => undefined });
       this.queueAll();
     }
     // A pick before the next frame must not draw the old order

@@ -22,6 +22,10 @@ describe("parsePointFilter", () => {
     "{x.@abs<1.2 and y.@abs<0.6}",
     "{not (@norm<2 or z>$ceiling)}",
     "{@max(x, intensity, 2, $least)>1}",
+    "{@norm(x, y)>2}",
+    '{@in("map").z<3}{@in("base_link").@norm>2}',
+    "{not @in($frame).@norm(x, y)<2}",
+    '{@in("map").z.@abs<3}',
   ])("accepts %s", (text) => {
     expect(marked(text)).toBeUndefined();
   });
@@ -35,6 +39,10 @@ describe("parsePointFilter", () => {
     ["{z<HIGH}", "{z<«HIGH»}"],
     ["{z<2}.x", "{z<2}.«x»"],
     ["z<2", "z«<»2"],
+    ["{@in(map).z<3}", "{«@in(map)».z<3}"],
+    ['{@in("map")<3}', '{«@in("map")»<3}'],
+    ['{@in("map").intensity<3}', '{@in("map").«intensity»<3}'],
+    ['{z.@in("map").z<3}', '{z«.@in("map")».z<3}'],
   ])("marks what is wrong in %s", (text, expected) => {
     expect(marked(text)).toBe(expected);
   });
@@ -44,7 +52,10 @@ describe("parsePointFilter", () => {
     ["{z<2}{nope>1}", "No such field: nope"],
     ["{z}", "The filter {z} is not finished"],
     ["{@max(x, nope)>1}", "No such field: nope"],
+    ['{@norm("x", "y")>1}', 'No such field: "x"'],
     ["{z<HIGH}", "Compare with a number or a $variable, not HIGH"],
+    ["{@in(map).z<3}", '@in needs the name of a frame in quotes, like @in("map")'],
+    ['{@in("map")<3}', '@in("map") is a position: add .x, .y, .z or .@norm'],
   ])("explains what is wrong in %s", (text, message) => {
     expect(parsePointFilter(text, FIELDS).problem?.message).toBe(message);
   });
@@ -99,7 +110,24 @@ describe("pointFilterCompletions", () => {
       replaces: "a",
     });
     expect(complete("{z.@|}").items).not.toContain("max_age(1)");
-    expect(complete("{@|}").items).toEqual(["norm"]);
+    expect(complete("{@|}").items).toEqual(["norm", 'in("map")']);
+  });
+
+  it("offers frames, and what a position there has", () => {
+    const frames = ["map", "base_link"];
+    const inFrames = (text: string) => {
+      const cursor = text.indexOf("|");
+      const value = text.replace("|", "");
+      const { items, start, end } = pointFilterCompletions(value, cursor, FIELDS, [], frames);
+      return { items, replaces: value.slice(start, end) };
+    };
+    expect(inFrames("{@|}").items).toEqual(["norm", 'in("map")', 'in("base_link")']);
+    expect(inFrames('{@in("ba|")}')).toEqual({ items: frames, replaces: "ba" });
+    expect(inFrames('{@in("map|_old").z<1}')).toEqual({ items: frames, replaces: "map_old" });
+    expect(inFrames('{@in("ba|se(link)").z<3}').replaces).toBe("base(link)");
+    expect(inFrames('{@in("|} {@in("map").z>0}').replaces).toBe("");
+    expect(inFrames('{@in("map").|}').items).toEqual(["x", "y", "z"]);
+    expect(inFrames('{@in("map").@|}').items).toEqual(["norm"]);
   });
 
   it.each(["{z|}", "{z<2}|", "{z<2 |}"])("offers nothing at %s", (text) => {

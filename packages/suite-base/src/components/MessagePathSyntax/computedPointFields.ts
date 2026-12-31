@@ -2,6 +2,7 @@
 
 import {
   filterComparisons,
+  filterModifiers,
   mapFilterComparisons,
   type MessagePathFilter,
   type MessagePathProblem,
@@ -99,7 +100,7 @@ export function parseComputedPointFilter(
   }
   const byName = new Map(computed.map(({ name, number }) => [name, number]));
   for (const comparison of parsed.filters.flatMap(filterComparisons)) {
-    const args = (comparison.modifiers ?? []).flatMap((modifier) => modifier.args);
+    const args = filterModifiers(comparison).flatMap((modifier) => modifier.args);
     const inArgs = args.find((arg) => Array.isArray(arg) && byName.has(arg[0] as string));
     if (inArgs != undefined) {
       const message = `${(inArgs as string[])[0]!} is computed, so functions can't take it as an argument`;

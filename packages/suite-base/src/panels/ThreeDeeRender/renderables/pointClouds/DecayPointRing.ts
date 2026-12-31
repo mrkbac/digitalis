@@ -3,7 +3,12 @@
 
 import * as THREE from "three/webgpu";
 
-import { packPointFields, type PointLayout, type PointMask } from "@digitalis/message-path";
+import {
+  packPointFields,
+  type PointFrames,
+  type PointLayout,
+  type PointMask,
+} from "@digitalis/message-path";
 
 import { BaseUserData, PickedPart, Renderable } from "../../Renderable";
 import type { Renderer } from "../../Renderer";
@@ -16,12 +21,25 @@ import { applyStyle, DecayScan } from "./DecayScan";
 import { storedFields, storedKey, writeStoredFields } from "./PointMaskPass";
 import { firstIndex, PointPage, type StoredScan } from "./PointPage";
 import { MAX_SET_POINTS } from "./PointRaster";
-import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
+import {
+  addRange,
+  POSE_FLOATS,
+  PointColorEncoding,
+  PointShape,
+  RasterPoints,
+} from "./RasterPoints";
 import { KeptSources, ScanSource } from "./ScanSource";
 import { TimeSpans } from "./TimeSpans";
 import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
 import type { FilterShader, ShaderFields } from "./filterShader";
 import { isPointVisible, scanFilterMask, shaderFieldsOf, type PointFilter } from "./pointFilter";
+import {
+  fitsShaderFrames,
+  FRAME_FLOATS,
+  isSameFrames,
+  writeFrames,
+  type FindFrames,
+} from "./pointFrames";
 import { copyPositions, createTileOrder, createTileSpheres } from "./scanTiles";
 
 /** One accumulated scan */
@@ -47,6 +65,10 @@ type RingScan = StoredScan & {
   filterKey?: string;
   /** The points a filter on the GPU shows, once the CPU had to know */
   gpuMask?: { filter: PointFilter; mask: PointMask | undefined };
+  /** The frames `names` of the filter, as of the transforms its place was last computed with */
+  frames?: { names: readonly string[]; found: PointFrames };
+  /** The frames of `RingColoring.frames` when it was colored */
+  colorFrames?: PointFrames;
   /** The fields a filter read last, so that a changed limit doesn't need the message again */
   filterFields?: { names: readonly string[]; layout: PointLayout; types: ShaderFields };
   /** Transforms epoch its pose row was computed at; undefined while it has no row */
@@ -69,6 +91,17 @@ export type RingScanInfo = Pick<
   RingScan,
   "receiveTime" | "messageTime" | "frameId" | "pose" | "recordId"
 >;
+
+/** What only the renderable that decoded a scan knows of it */
+type PushedScan = {
+  source?: ScanSource;
+  /** The mask it was drawn with as the latest scan, and that filter's key */
+  filtered?: { mask: PointMask | undefined; key: string | undefined };
+  /** If the points have values in place of colors */
+  range?: ValueRange;
+  /** The frames that it was colored in, maybe among others */
+  colorFrames?: PointFrames;
+};
 
 /**
  * Scans whose pose row is (re)computed per frame. New scans and ones still missing a transform go
@@ -105,6 +138,8 @@ export type RingColoring = {
   needsSource: boolean;
   /** Shows only the points a camera painted */
   hidesUnpainted?: boolean;
+  /** Other frames it depends on, so that scans change with the transforms */
+  frames?: readonly string[];
   /**
    * RGBA of each point of a scan, or a float32 value of each and their range, only valid until the
    * next call. The points are in the order of the message. Undefined if the scan can't be colored
@@ -114,6 +149,7 @@ export type RingColoring = {
     scan: RingScanInfo,
     source: ScanSource | undefined,
     positions: () => Float32Array,
+    frames: PointFrames,
   ) => { colors: Uint8Array; range?: ValueRange } | undefined;
 };
 
@@ -279,6 +315,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #coloring: RingColoring | undefined;
   /** Whether scans wait for their turn in `updateColors` */
   #colorsPending = false;
+  #hasFoundFrame = false;
   /** Where the next frame goes on, counted from the newest scan */
   #colorFrom = 0;
   /** When a frame colored scans last (performance.now()), while there are more */
@@ -334,6 +371,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #style: RingStyle;
   readonly #kept: KeptSources;
   readonly #readSource: ReadScanSource | undefined;
+  readonly #findFrames: FindFrames;
+  /** The frames of the filter on the GPU for each slot, see PointMaskBuffers */
+  #frameRows: THREE.StorageBufferAttribute | undefined;
   /** Names of the values the points of the last scan had */
   #fieldNames: readonly string[] = [];
   public constructor(
@@ -343,11 +383,14 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     {
       kept = new KeptSources(),
       readSource,
+      findFrames = () => new Map(),
       pagePoints = Math.min(PAGE_POINTS, MAX_SET_POINTS),
     }: {
       /** Shared by the rings of a layer, so that it bounds their memory together */
       kept?: KeptSources;
       readSource?: ReadScanSource;
+      /** Finds the other frames that a filter compares in */
+      findFrames?: FindFrames;
       /** Points of a page, for tests */
       pagePoints?: number;
     } = {},
@@ -365,6 +408,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#style = style;
     this.#kept = kept;
     this.#readSource = readSource;
+    this.#findFrames = findFrames;
     this.#maxPoints = limits.maxPoints;
     this.#hiddenSlot = limits.maxEntries;
     this.#freeSlots = Array.from(
@@ -408,6 +452,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     this.#gpu = undefined;
     this.#next = undefined;
+    this.#dropFrameRows();
     super.dispose();
   }
 
@@ -525,9 +570,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         this.#coloredAt = start;
         return;
       }
-      const colors = coloring.colorsOf(scan, scan.source, () =>
-        positionsOfMessage(scan.page.positionsOf(scan), scan.order),
-      );
+      const positions = () => positionsOfMessage(scan.page.positionsOf(scan), scan.order);
+      scan.colorFrames = this.#findFrames(scan, coloring.frames ?? []);
+      const colors = coloring.colorsOf(scan, scan.source, positions, scan.colorFrames);
       if (colors?.colors.length === scan.count * 4) {
         this.#setColors(scan, colors);
       } else {
@@ -535,6 +580,12 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       }
       scan.colorKey = coloring.key;
     }
+  }
+
+  /** Those of `frames` that the colors depend on */
+  #colorFramesIn(frames: PointFrames | undefined): PointFrames {
+    const names = this.#coloring?.frames ?? [];
+    return new Map([...(frames ?? [])].filter(([name]) => names.includes(name)));
   }
 
   /** Whether scans still wait for their turn in `updateColors` */
@@ -767,7 +818,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         scan.messageTime === messageTime &&
         scan.count * 3 === positions.length &&
         sameBytes(scan.page.positionsOf(scan), inOrder(positions, scan.order, 3)) &&
+        // Colors in other frames change with the transforms
         (scan.colorKey !== this.#coloring?.key ||
+          (this.#coloring?.frames ?? []).length > 0 ||
           sameBytes(
             scan.unpaintedColors ?? scan.page.colorsOf(scan),
             inOrder(colors, scan.order, 4),
@@ -865,6 +918,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       for (const scan of this.#scans) {
         scan.filterFields = undefined;
         scan.gpuMask = undefined;
+        scan.frames = undefined;
         if (scan.isOnGpu === true) {
           scan.isOnGpu = false;
           scan.filterKey = undefined;
@@ -888,6 +942,107 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       page.nextFields = undefined;
       page.points.setMask(undefined);
     }
+    this.#dropFrameRows();
+  }
+
+  #dropFrameRows(): void {
+    this.#frameRows?.dispose();
+    this.#frameRows = undefined;
+    for (const page of this.#pages) {
+      page.frames = undefined;
+    }
+  }
+
+  /** Room for the frames that `shader` reads, for every slot */
+  #fitFrameRows({ frames }: FilterShader): void {
+    const size = frames.length * FRAME_FLOATS * (this.#limits.maxEntries + 1);
+    if (size === (this.#frameRows?.array.length ?? 0)) {
+      return;
+    }
+    this.#dropFrameRows();
+    if (size > 0) {
+      this.#frameRows = new THREE.StorageBufferAttribute(new Float32Array(size), 4);
+      for (const page of this.#pages) {
+        page.frames = this.#frameRows;
+      }
+    }
+  }
+
+  #writeFrameRows(scan: RingScan, shader: FilterShader): void {
+    const rows = this.#frameRows;
+    if (rows) {
+      const size = shader.frames.length * FRAME_FLOATS;
+      const at = scan.slot * size;
+      const out = (rows.array as Float32Array).subarray(at, at + size);
+      writeFrames(shader, this.#framesOf(scan), out);
+      addRange(rows, at, size);
+    }
+  }
+
+  /** The other frames that the filter compares a scan in */
+  #framesOf(scan: RingScan): PointFrames {
+    const names = this.#filter?.frames ?? [];
+    if (scan.frames?.names.join("\n") !== names.join("\n")) {
+      scan.frames = { names, found: this.#findFrames(scan, names) };
+    }
+    return scan.frames.found;
+  }
+
+  /** Filters and colors a scan again if the transforms around it changed */
+  #updateFrames(scan: RingScan): void {
+    const { key, frames: colorFrames = [] } = this.#coloring ?? {};
+    if (colorFrames.length > 0 && scan.colorKey === key) {
+      const found = this.#findFrames(scan, colorFrames);
+      if (!isSameFrames(found, scan.colorFrames ?? new Map())) {
+        // It takes its turn in the next `updateColors`
+        scan.colorKey = undefined;
+        this.#colorsPending = true;
+      }
+    }
+    const { frames, isOnGpu } = scan;
+    const filter = this.#filter;
+    if (!frames || !filter || frames.names.length === 0) {
+      return;
+    }
+    const found = this.#findFrames(scan, frames.names);
+    if (isSameFrames(found, frames.found)) {
+      return;
+    }
+    this.#hasFoundFrame ||= found.size > frames.found.size;
+    frames.found = found;
+    if (isOnGpu === true && scan.filterKey === filter.key && this.#gpu?.filter === filter) {
+      if (this.#fitsShader(scan, this.#gpu.shader)) {
+        this.#moveToGpu(scan, { isStored: true });
+        scan.page.points.queueFilter(scan.start, scan.count);
+        return;
+      }
+    }
+    // It takes its turn in the next `updateFilter`
+    scan.filterKey = undefined;
+    this.#filterPending = true;
+  }
+
+  /** Whether a transform that the filter of a scan was missing has come since the last call */
+  public takeFoundFrame(): boolean {
+    const hasFound = this.#hasFoundFrame;
+    this.#hasFoundFrame = false;
+    return hasFound;
+  }
+
+  /** The first scan without a transform to a frame that the filter or color needs */
+  public missingFrame(): (RingScanInfo & { missing: string }) | undefined {
+    for (const scan of this.#scans) {
+      const { frames, colorFrames, colorKey } = scan;
+      const missing =
+        frames?.names.find((name) => !frames.found.has(name)) ??
+        (colorFrames && colorKey === this.#coloring?.key
+          ? this.#coloring?.frames?.find((name) => !colorFrames.has(name))
+          : undefined);
+      if (missing != undefined) {
+        return { ...scan, missing };
+      }
+    }
+    return undefined;
   }
 
   /** Whether the fields the filter reads on the GPU are written, or there are none */
@@ -946,13 +1101,18 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     const next = this.#next?.key === storedKey(shader) ? this.#next : undefined;
     this.#next = undefined;
     this.#gpu = { filter, shader };
+    this.#fitFrameRows(shader);
     for (const page of this.#pages) {
       const size = page.capacity * perPoint;
       if (!isSame) {
         page.fields = size > 0 ? ((next && page.nextFields) ?? new Uint32Array(size)) : undefined;
       }
       page.nextFields = undefined;
-      page.points.setFilter(shader, { fields: page.fields, cpuMask: () => undefined });
+      page.points.setFilter(shader, {
+        fields: page.fields,
+        frames: page.frames,
+        cpuMask: () => undefined,
+      });
     }
     for (const scan of this.#scans) {
       if (this.#fitsShader(scan, shader)) {
@@ -978,6 +1138,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       const words = fields.subarray(start * perPoint, (start + count) * perPoint);
       writeStoredFields(shader, filterFields.layout, words);
     }
+    this.#writeFrameRows(scan, shader);
     scan.isOnGpu = true;
     scan.filterKey = filter.key;
     scan.gpuMask = undefined;
@@ -997,7 +1158,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     if (scan.gpuMask?.filter !== gpu.filter) {
       const positions = scan.page.positionsOf(scan);
-      const mask = scanFilterMask(gpu.filter, positions, scan.filterFields?.layout);
+      const found = scan.frames?.found ?? new Map();
+      const mask = scanFilterMask(gpu.filter, positions, scan.filterFields?.layout, found);
       scan.gpuMask = { filter: gpu.filter, mask };
     }
     return scan.gpuMask.mask;
@@ -1086,6 +1248,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     return (
       shader != undefined &&
       this.#hasFilterFields(scan) &&
+      fitsShaderFrames(shader, this.#framesOf(scan)) &&
       (this.#filter?.fields ?? []).every(
         (name) =>
           types?.has(name) === shader.types.has(name) && types.get(name) === shader.types.get(name),
@@ -1113,7 +1276,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     const filter = this.#filter;
     const { page, start, count } = scan;
     const hadMask = scan.mask != undefined;
-    if (scan.isOnGpu === true) {
+    const wasOnGpu = scan.isOnGpu === true;
+    if (wasOnGpu) {
       scan.isOnGpu = false;
       scan.gpuMask = undefined;
       page.points.queueFilter(start, count, { showsAll: true });
@@ -1121,10 +1285,18 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     scan.filterKey = filter?.key;
     scan.mask =
       known ??
-      (filter && scanFilterMask(filter, page.positionsOf(scan), scan.filterFields?.layout));
+      (filter &&
+        scanFilterMask(
+          filter,
+          page.positionsOf(scan),
+          scan.filterFields?.layout,
+          this.#framesOf(scan),
+        ));
     if (hadMask || scan.mask) {
       page.writeSlots(scan);
       page.points.markSlots(start, count);
+    }
+    if (hadMask || scan.mask || wasOnGpu) {
       scan.object?.updateMask(scan.mask);
     }
   }
@@ -1136,18 +1308,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
    * in age order. A scan it already has only gets the colors, if the coloring changed since.
    */
   public push(
-    {
-      source,
-      filtered,
-      range,
-      ...info
-    }: RingScanInfo & {
-      source?: ScanSource;
-      /** If the points have values in place of colors */
-      range?: ValueRange;
-      /** The mask it was drawn with as the latest scan, and that filter's key */
-      filtered?: { mask: PointMask | undefined; key: string | undefined };
-    },
+    { source, filtered, range, colorFrames, ...info }: RingScanInfo & PushedScan,
     positions: Float32Array,
     colors: Uint8Array,
     unpaintedColors?: Uint8Array,
@@ -1170,6 +1331,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       if (held.colorKey !== this.#coloring?.key && held.count === count) {
         this.#setColors(held, { colors: layerColors, range });
         held.colorKey = this.#coloring?.key;
+        held.colorFrames = this.#colorFramesIn(colorFrames);
       }
       return;
     }
@@ -1208,6 +1370,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       unpaintedColors: unpaintedColors && inOrder(unpaintedColors, order, 4),
       paintedPoints: paintedPoints && inOrder(paintedPoints, order, 1),
       colorKey: this.#coloring?.key,
+      colorFrames: this.#colorFramesIn(colorFrames),
       words: PointWords.Color,
       posedAt: undefined,
       failedAt: undefined,
@@ -1232,7 +1395,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         this.#moveToGpu(scan, { isStored: false });
         page.points.markFields(start, count);
       } else {
-        const known = filtered?.key === this.#filter?.key ? filtered?.mask : undefined;
+        // The transforms may have changed since
+        const isFixed = (this.#filter?.frames.length ?? 0) === 0;
+        const known = isFixed && filtered?.key === this.#filter?.key ? filtered?.mask : undefined;
         this.#applyFilter(scan, known && order ? maskInOrder(known, order) : known);
       }
     }
@@ -1414,6 +1579,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     const place = (scan: RingScan) => {
       budget--;
       scan.isHeld = undefined;
+      this.#updateFrames(scan);
       const o = scan.slot * POSE_FLOATS;
       firstSlot = Math.min(firstSlot, scan.slot);
       lastSlot = Math.max(lastSlot, scan.slot);
@@ -1698,6 +1864,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     applyStyle(points, this.#style);
     this.add(points);
     const page = new PointPage(points, this.#hiddenSlot);
+    page.frames = this.#frameRows;
     this.#pages.push(page);
     return page;
   }

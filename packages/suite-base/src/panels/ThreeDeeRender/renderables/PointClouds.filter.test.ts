@@ -5,6 +5,7 @@ import * as THREE from "three/webgpu";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { PointCloud2, PointFieldType } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 
+import { Transform, TransformTree } from "../transforms";
 import { PointClouds } from "./PointClouds";
 import { createColorRamp } from "./pointClouds/ColorRamps";
 import { DecayPointRing } from "./pointClouds/DecayPointRing";
@@ -55,6 +56,7 @@ function makeCloud(points = POINTS): PointCloud2 {
 
 function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
   mode.onGpu = onGpu;
+  const transformTree = new TransformTree();
   const errors = { add: vi.fn(), addToTopic: vi.fn(), remove: vi.fn(), removeFromTopic: vi.fn() };
   const listeners = new Map<string, () => void>();
   const renderer = {
@@ -63,6 +65,7 @@ function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
     variables: new Map<string, unknown>(),
     on: (name: string, listener: () => void) => listeners.set(name, listener),
     off: vi.fn(),
+    emit: vi.fn(),
     hud: {},
     queueAnimationFrame: vi.fn(),
     config: {
@@ -74,6 +77,8 @@ function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
       fn(renderer.config);
     },
     topics: [],
+    transformTree,
+    fixedFrameId: "map",
   };
   const extension = new PointClouds(renderer as unknown as Renderer);
   const event = (id: number, points?: typeof POINTS) => ({
@@ -117,21 +122,28 @@ function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
       (i) => mask == undefined || (mask[i >> 5]! & (1 << (i & 31))) !== 0,
     );
   };
+  const ring = () => renderable().children.find((child) => child instanceof DecayPointRing)!;
   /** Which points of each older scan are drawn */
   const visibleOlder = () => {
-    const ring = renderable().children.find((child) => child instanceof DecayPointRing)!;
-    ring.updateFilter(Infinity); // frames do this in steps
-    const slots = new Uint16Array(ring.points().slotAttribute()!.array.buffer);
+    ring().updateFilter(Infinity); // frames do this in steps
+    const slots = new Uint16Array(ring().points().slotAttribute()!.array.buffer);
     const hidden = 2000; // DECAY_HISTORY_LIMITS.maxEntries or free
-    return Array.from({ length: ring.scanCount() }, (_, scan) => {
+    return Array.from({ length: ring().scanCount() }, (_, scan) => {
       const all = Array.from(slots.subarray(scan * POINTS.length, (scan + 1) * POINTS.length));
       const slot = Math.min(...all);
       return all.flatMap((s, i) => (s === slot && s < hidden ? [i] : []));
     });
   };
+  /** One frame of the panel */
+  const frame = () => {
+    renderable().startFrame(0n, "map", "map");
+  };
   return {
     extension,
+    emit: renderer.emit,
     errors,
+    transformTree,
+    frame,
     event,
     play,
     setFilter,
@@ -142,6 +154,7 @@ function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
     points,
     visible,
     visibleOlder,
+    ring,
   };
 }
 
@@ -340,6 +353,170 @@ describe("point filter", () => {
       expect(visibleOlder()).toEqual([[0, 1, 2, 3]]); // the slots no longer hide any
     });
   });
+});
+
+describe.each([true, false])("another frame (GPU: %s)", (onGpu) => {
+  const MISSING = "MISSING_FILTER_FRAME";
+  const text = '{@in("map").z>2.5}';
+  /** The sensor is `height` above the map at `second` */
+  const raise = ({ transformTree }: ReturnType<typeof setup>, second: number, height: number) => {
+    const place = new Transform([0, 0, height], [0, 0, 0, 1]);
+    transformTree.addTransform("lidar", "map", BigInt(second) * 1_000_000_000n, place);
+  };
+  const visible = ({ points }: ReturnType<typeof setup>) => {
+    const mask = points().visiblePoints();
+    return POINTS.map((_, i) => i).filter((i) => mask == undefined || (mask[0]! & (1 << i)) !== 0);
+  };
+
+  it("filters by the position there, and follows its transform", () => {
+    const test = setup({ pointFilter: text }, { onGpu });
+    raise(test, 0, 1);
+    test.play(1);
+    expect(visible(test)).toEqual([2, 3]);
+    expect(test.points().queuedFilter()).toHaveLength(onGpu ? 1 : 0);
+    test.transformTree.clear();
+    raise(test, 0, 2);
+    test.frame();
+    expect(visible(test)).toEqual([1, 2, 3]);
+    test.setFilter('{@in("map").@norm(x, y)<2}');
+    expect(visible(test)).toEqual([0, 2]);
+  });
+
+  it("shows all points and says why while the transform is missing", () => {
+    const test = setup({ pointFilter: text }, { onGpu });
+    test.play(1);
+    test.frame();
+    expect(visible(test)).toEqual([0, 1, 2, 3]);
+    expect(test.errors.add).toHaveBeenCalledWith(
+      ["topics", topic],
+      MISSING,
+      expect.stringMatching(/^@in\("map"\) not applied, so all points show\. Missing transform /),
+    );
+    raise(test, 0, 0);
+    test.frame();
+    expect(visible(test)).toEqual([3]);
+    expect(test.errors.remove).toHaveBeenLastCalledWith(["topics", topic], MISSING);
+  });
+
+  it("reads older stixels again once the transform they were missing is there", () => {
+    const settings = { pointFilter: text, stixelsEnabled: true, decayTime: 100 };
+    const test = setup(settings, { onGpu });
+    test.play(1);
+    test.play(2);
+    test.frame();
+    const needsHistory = () => test.extension.needsHistoryOf(topic);
+    const readOlder = (id: number, options?: { onlyHeld: boolean }) => {
+      const { message, receiveTime, recordId } = test.event(id);
+      const layer = test.extension.renderables.get(topic)!;
+      const time = BigInt(receiveTime.sec) * 1_000_000_000n;
+      const { settings: current } = layer.userData;
+      layer.addOlderScan(message, current, time, recordId, undefined, message, options);
+      test.frame();
+    };
+    readOlder(0, { onlyHeld: true });
+    expect(needsHistory()).toBe(false);
+    raise(test, 0, 0);
+    test.frame();
+    expect(needsHistory()).toBe(true);
+    test.frame();
+    expect(test.emit.mock.calls).toEqual([["historyNeeded", expect.anything()]]);
+    readOlder(0); // of a read that began before
+    expect(needsHistory()).toBe(true);
+    readOlder(1, { onlyHeld: true });
+    expect(needsHistory()).toBe(false);
+  });
+
+  it("takes the frame from a variable", () => {
+    const test = setup({ pointFilter: "{@in($frame).z>2.5}" }, { onGpu });
+    raise(test, 0, 1);
+    test.setVariable("frame", "map");
+    test.play(1);
+    expect(visible(test)).toEqual([2, 3]);
+    test.setVariable("frame", "lidar");
+    expect(visible(test)).toEqual([3]);
+  });
+
+  it("colors by it and shows it, and follows its transform", () => {
+    const settings = {
+      colorMode: "colormap",
+      colorMap: "turbo",
+      minValue: 0,
+      maxValue: 10,
+      explicitAlpha: 1,
+    };
+    const colors = (test: ReturnType<typeof setup>) =>
+      Array.from(test.latest().geometry.attributes.color!.array.slice(0, POINTS.length * 4));
+    const test = setup(
+      { ...settings, colorField: "height", computedFields: 'height = @in("map").z' },
+      { onGpu },
+    );
+    raise(test, 0, 1);
+    test.play(1);
+    expect(test.latest().instanceDetails(3)).toMatchObject({ z: 3, height: 4 });
+    const direct = setup({ ...settings, colorField: "z" });
+    direct.play(
+      1,
+      POINTS.map((point) => ({ ...point, z: point.z + 1 })),
+    );
+    expect(new Set(colors(direct)).size).toBeGreaterThan(1);
+    expect(colors(test)).toEqual(colors(direct));
+    test.transformTree.clear();
+    raise(test, 0, 0);
+    test.frame();
+    direct.play(2);
+    expect(colors(test)).toEqual(colors(direct));
+  });
+});
+
+it("filters and colors each decay scan by where it was at its own time", () => {
+  const settings = { colorMode: "colormap", minValue: 0, maxValue: 10, decayTime: 100 };
+  const second = 1_000_000_000n;
+  const at = (z: number) => POINTS.map((point) => ({ ...point, z }));
+  const play = (test: ReturnType<typeof setup>, heights: number[]) => {
+    for (const [i, height] of heights.entries()) {
+      const { message, ...event } = test.event(i, at(height));
+      message.header.stamp.sec = i;
+      test.extension.getSubscriptions()[0]!.subscription.handler({ ...event, message });
+    }
+    test.frame();
+  };
+  const olderColors = ({ ring }: ReturnType<typeof setup>) => {
+    const words = ring().points().colorAttribute().array;
+    return [words[0], words[POINTS.length]];
+  };
+
+  const test = setup({
+    ...settings,
+    colorField: "height",
+    computedFields: 'height = @in("map").z',
+  });
+  const raise = (time: bigint, height: number) => {
+    const place = new Transform([0, 0, height], [0, 0, 0, 1]);
+    test.transformTree.addTransform("lidar", "map", time * second, place);
+  };
+  raise(0n, 1);
+  raise(1n, 5);
+  raise(2n, 9);
+  play(test, [0, 0, 0]);
+  const direct = setup({ ...settings, colorField: "z" });
+  play(direct, [1, 5, 9]);
+  expect(new Set(olderColors(direct)).size).toBe(2);
+  expect(olderColors(test)).toEqual(olderColors(direct));
+  test.setFilter("{height<3}");
+  expect(test.visible()).toEqual([]);
+  expect(test.visibleOlder()).toEqual([[0, 1, 2, 3], []]);
+
+  // A correction of the past reaches the scan it is about, colors too
+  raise(1n, 2);
+  test.frame();
+  expect(test.visibleOlder()).toEqual([
+    [0, 1, 2, 3],
+    [0, 1, 2, 3],
+  ]);
+  test.frame(); // colors follow in the next frame
+  const corrected = setup({ ...settings, colorField: "z" });
+  play(corrected, [1, 2, 9]);
+  expect(olderColors(test)).toEqual(olderColors(corrected));
 });
 
 describe("computed fields", () => {
