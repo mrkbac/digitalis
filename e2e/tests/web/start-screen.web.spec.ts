@@ -162,7 +162,7 @@ test("shows the empty workspace in the same place when a link opens a recording 
     "div:has(> [data-testid=sidebar-left])",
     "[data-testid=playback-controls] > div >> nth=-1",
   ]);
-  expect(before[0]?.slice(0, 2)).toEqual(logo?.slice(0, 2));
+  expect(before[0]?.slice(0, 2)).toEqual(logo.slice(0, 2));
   expect(before.slice(1)).toEqual([sidebar, playback]);
 });
 
