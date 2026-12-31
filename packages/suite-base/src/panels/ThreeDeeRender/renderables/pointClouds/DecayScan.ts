@@ -24,9 +24,6 @@ export type ScanAccess = {
   style: () => RingStyle;
 };
 
-const layers = new THREE.Layers();
-layers.set(LAYER_SELECTED);
-
 /**
  * One scan of a decay ring, as an object to hover and select. The ring draws all of its scans as one
  * point set, so this exists only for scans that were pointed at, and draws nothing until selected:
@@ -124,7 +121,7 @@ export class DecayScan extends Renderable<
 
   /** Call every frame, after the scan was placed */
   public updateHighlight(): void {
-    if (!this.layers.test(layers)) {
+    if (!this.layers.isEnabled(LAYER_SELECTED)) {
       this.#dropHighlight();
       return;
     }
