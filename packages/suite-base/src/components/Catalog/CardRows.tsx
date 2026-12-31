@@ -87,6 +87,8 @@ export function CardRows({
     const moved =
       Math.floor(anchor / columns) * (rowHeight + GAP) -
       Math.floor(anchor / before.columns) * (before.rowHeight + GAP);
+    // Already as high as it will be, or the browser stops scrolling at the old end
+    rowsRef.current!.style.height = `${virtualizer.options.count * (rowHeight + GAP)}px`;
     virtualizer.scrollToOffset(Math.max(0, (virtualizer.scrollOffset ?? 0) + moved));
   }, [virtualizer, rowHeight, columns]);
   useLayoutEffect(() => {
