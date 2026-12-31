@@ -42,6 +42,8 @@ export type InputEvents = {
     worldSpaceCursorCoords: THREE.Vector3 | undefined,
     event: MouseEvent,
   ) => void;
+  /** The mouse left the canvas, or something above it took it */
+  mouseleave: () => void;
   mouseup: (
     cursorCoords: THREE.Vector2,
     worldSpaceCursorCoords: THREE.Vector3 | undefined,
@@ -106,6 +108,7 @@ export class Input extends EventEmitter<InputEvents> {
 
     canvas.addEventListener("pointerdown", this.#onMouseDown);
     canvas.addEventListener("pointermove", this.#onMouseMove);
+    canvas.addEventListener("pointerleave", this.#onMouseLeave);
     canvas.addEventListener("pointerup", this.#onMouseUp);
     canvas.addEventListener("pointercancel", this.#onPointerCancel);
     canvas.addEventListener("click", this.#onClick);
@@ -137,6 +140,7 @@ export class Input extends EventEmitter<InputEvents> {
 
     canvas.removeEventListener("pointerdown", this.#onMouseDown);
     canvas.removeEventListener("pointermove", this.#onMouseMove);
+    canvas.removeEventListener("pointerleave", this.#onMouseLeave);
     canvas.removeEventListener("pointerup", this.#onMouseUp);
     canvas.removeEventListener("pointercancel", this.#onPointerCancel);
     canvas.removeEventListener("click", this.#onClick);
@@ -224,6 +228,10 @@ export class Input extends EventEmitter<InputEvents> {
     }
     this.#updateCursorCoords(event);
     this.emit("mousemove", this.#cursorCoords, this.#worldSpaceCursorCoords, event);
+  };
+
+  #onMouseLeave = (): void => {
+    this.emit("mouseleave");
   };
 
   #onMouseUp = (event: PointerEvent): void => {

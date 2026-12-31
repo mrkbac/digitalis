@@ -51,8 +51,6 @@ export const keyboardShortcuts = {
   dropTopicToShow: "Show a topic dragged in from the sidebar",
   inspectHover: "Summarize the object under the cursor (while inspecting)",
   inspectSelect: "Select an object to show its details (while inspecting)",
-  pinHoverDetails: "Pin the hover summary (on the summary)",
-  closeHoverDetails: "Close the hover summary",
   toggleOriginalTransforms: "Show original transforms (with offsets)",
   undoTransformOffset: "Undo transform offset",
   nudgeFrame: "Nudge keyboard frame (hold Alt to rotate, Shift for 10x)",

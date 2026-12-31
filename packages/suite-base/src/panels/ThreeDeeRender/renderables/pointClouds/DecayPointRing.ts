@@ -3,15 +3,16 @@
 
 import * as THREE from "three/webgpu";
 
-import type { RosValue } from "@digitalis/suite-base/players/types";
-
-import { BaseUserData, Renderable } from "../../Renderable";
+import { BaseUserData, PickedPart, Renderable } from "../../Renderable";
 import type { Renderer } from "../../Renderer";
 import { sameBytes } from "../../math";
+import { isRecordingPlacement, recordLookup } from "../../placement";
 import { makePose, Pose } from "../../transforms";
 import type { HistoryLimits } from "../pointExtensionUtils";
+import { applyStyle, DecayScan } from "./DecayScan";
 import { MAX_SET_POINTS } from "./PointRaster";
 import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
+import { KeptSources, ScanSource } from "./ScanSource";
 import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
 
 /** One accumulated scan: a contiguous range of the ring's buffers */
@@ -34,6 +35,12 @@ type RingScan = {
   failedAt: number | undefined;
   /** The ring kept 1 in this many scans around this one (its intake rate, raised by thinning) */
   stride: number;
+  /** The scan's message, while KeptSources has room for it */
+  source?: ScanSource;
+  /** When it was written into the buffers (performance.now()) */
+  pushedAt: number;
+  /** Stands for the scan once it was pointed at */
+  object?: DecayScan;
 };
 
 export type RingScanInfo = Pick<
@@ -51,6 +58,9 @@ const POSE_RETRY_BUDGET = 16;
 /** Rows are rebased once the newest scan is this far (m) from their origin, to keep float32 precise */
 const REBASE_DISTANCE = 1_000;
 const IDENTITY_POSE = makePose();
+
+/** Reads the message of a scan again, e.g. from the recording */
+export type ReadScanSource = (scan: RingScanInfo) => Promise<ScanSource | undefined>;
 
 /** How the ring draws its points (mirrors the topic's point settings) */
 export type RingStyle = {
@@ -100,6 +110,12 @@ function writePoseRows(out: Float32Array, offset: number, m: THREE.Matrix4): voi
   }
 }
 
+/** The matrix whose top 3 rows writePoseRows() stored */
+function readPoseRows(out: THREE.Matrix4, row: Float32Array): THREE.Matrix4 {
+  const [a, b, c, x, d, e, f, y, g, h, i, z] = row as unknown as Parameters<THREE.Matrix4["set"]>;
+  return out.set(a, b, c, x, d, e, f, y, g, h, i, z, 0, 0, 0, 1);
+}
+
 /**
  * Older scans of a point cloud decay history, accumulated in one set of GPU buffers.
  *
@@ -115,8 +131,6 @@ function writePoseRows(out: Float32Array, offset: number, m: THREE.Matrix4): voi
  */
 export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ undefined> {
   public override pickable = true;
-  // Old scans keep only their geometry (as before), so there are no per-point details to show
-  public override pickableInstances = false;
   /** What the shown decay limit notice says, to format it again only when that changes */
   public noticeKey: string | undefined;
 
@@ -158,8 +172,27 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #posesPending = false;
   /** A scan was placed far from the rows' origin: rebase them all next frame */
   #rebase = false;
+  #style: RingStyle;
+  readonly #kept: KeptSources;
+  readonly #readSource: ReadScanSource | undefined;
+  /** Names of the values the points of the last scan had */
+  #fieldNames: readonly string[] = [];
+  /** When the scans last moved within the buffers (performance.now()) */
+  #packedAt = -Infinity;
 
-  public constructor(topic: string, style: RingStyle, limits: HistoryLimits) {
+  public constructor(
+    topic: string,
+    style: RingStyle,
+    limits: HistoryLimits,
+    {
+      kept = new KeptSources(),
+      readSource,
+    }: {
+      /** Shared by the rings of a layer, so that it bounds their memory together */
+      kept?: KeptSources;
+      readSource?: ReadScanSource;
+    } = {},
+  ) {
     super(`${topic}:decay`, undefined, {
       receiveTime: -1n,
       messageTime: -1n,
@@ -170,6 +203,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       topic,
     });
     this.#limits = limits;
+    this.#style = style;
+    this.#kept = kept;
+    this.#readSource = readSource;
     this.#maxPoints = limits.maxPoints;
     this.#hiddenSlot = limits.maxEntries;
     this.#freeSlots = Array.from(
@@ -192,6 +228,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
   public override dispose(): void {
     // A disposed ring can stay reachable (e.g. as the selection), so drop the point arrays too
+    for (const scan of this.#scans) {
+      this.#kept.release(scan);
+      scan.object?.dispose();
+    }
     this.#scans = [];
     this.#records.clear();
     this.#livePoints = 0;
@@ -205,8 +245,87 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#maxPoints = maxPoints;
   }
 
-  public override details(): Record<string, RosValue> {
-    return {};
+  /**
+   * The scan a picked point belongs to, and the point's number in it. The buffers may have changed
+   * between drawing the pick and reading it back: "stale" if the number means nothing anymore.
+   */
+  public override pickedPart(
+    object: THREE.Object3D,
+    index: number | undefined,
+    drawnAt: number,
+  ): PickedPart | "stale" {
+    for (let node: THREE.Object3D | null = object; node && node !== this; node = node.parent) {
+      if (node instanceof DecayScan) {
+        return { renderable: node as unknown as Renderable, instanceIndex: index }; // its highlight
+      }
+    }
+    const scan =
+      index != undefined && this.#packedAt <= drawnAt
+        ? this.#scans.find(({ start, count }) => index >= start && index < start + count)
+        : undefined;
+    if (index == undefined || !scan || scan.pushedAt > drawnAt) {
+      return "stale";
+    }
+    return {
+      renderable: this.#objectOf(scan) as unknown as Renderable,
+      instanceIndex: index - scan.start,
+    };
+  }
+
+  /** The layer's latest scan is part of the same cloud */
+  public override pickedWith(): THREE.Object3D {
+    return this.parent ?? this;
+  }
+
+  #objectOf(scan: RingScan): DecayScan {
+    if (!scan.object) {
+      const { recordId, receiveTime, messageTime, frameId, pose } = scan;
+      let reading: Promise<ScanSource | undefined> | undefined;
+      const read = async () => {
+        const source = await this.#readSource?.({
+          recordId,
+          receiveTime,
+          messageTime,
+          frameId,
+          pose,
+        });
+        if (source && this.#scans.includes(scan)) {
+          this.#kept.keep(scan, source);
+        }
+        return source;
+      };
+      scan.object = new DecayScan(this.userData.topic ?? "", messageTime, pose, {
+        arrays: () =>
+          this.#scans.includes(scan)
+            ? {
+                positions: this.#positions.subarray(scan.start * 3, (scan.start + scan.count) * 3),
+                colors: this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4),
+              }
+            : undefined,
+        source: () => scan.source,
+        readSource: async () =>
+          await (reading ??= read().finally(() => {
+            reading = undefined;
+          })),
+        fieldNames: () => this.#fieldNames,
+        style: () => this.#style,
+      });
+      this.add(scan.object);
+      this.#placeObject(scan);
+    }
+    return scan.object;
+  }
+
+  /** Puts the scan's object where the GPU draws the scan */
+  #placeObject({ object, slot }: RingScan): void {
+    if (!object) {
+      return;
+    }
+    const row = this.#points.poses()!.subarray(slot * POSE_FLOATS, (slot + 1) * POSE_FLOATS);
+    object.visible = row[0] !== 0 || row[1] !== 0 || row[2] !== 0;
+    if (object.visible) {
+      readPoseRows(tempMatrix, row).decompose(object.position, object.quaternion, object.scale);
+    }
   }
 
   /** Number of accumulated scans */
@@ -284,6 +403,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     { preserveColors = false }: { preserveColors?: boolean } = {},
   ): void {
     const points = this.#points;
+    this.#style = style;
     if (preserveColors && points.encoding !== style.encoding) {
       for (const scan of this.#scans) {
         convertPointColorEncoding(
@@ -295,16 +415,19 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
           convertPointColorEncoding(scan.unpaintedColors, style.encoding);
         }
       }
-      points.markAllColors();
+      this.#markAllColors();
     }
-    points.pointSize = style.pointSize;
-    points.square = style.square;
-    points.encoding = style.encoding;
-    points.setShape(style.shape, {
-      cubeSize: style.cubeSize,
-      outline: style.outline,
-      transparent: style.transparent,
-    });
+    applyStyle(points, style);
+    for (const { object } of this.#scans) {
+      object?.updateStyle();
+    }
+  }
+
+  #markAllColors(): void {
+    this.#points.markAllColors();
+    for (const { object } of this.#scans) {
+      object?.updateColors();
+    }
   }
 
   /**
@@ -314,7 +437,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
    * in age order.
    */
   public push(
-    info: RingScanInfo,
+    { source, ...info }: RingScanInfo & { source?: ScanSource },
     positions: Float32Array,
     colors: Uint8Array,
     unpaintedColors?: Uint8Array,
@@ -364,8 +487,13 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       posedAt: undefined,
       failedAt: undefined,
       stride: this.#stride,
+      pushedAt: performance.now(),
     };
     this.#scans.splice(at, 0, scan);
+    if (source) {
+      this.#fieldNames = Object.keys(source.pointDetails(0) ?? {});
+      this.#kept.keep(scan, source);
+    }
     if (info.recordId != undefined) {
       this.#records.set(info.recordId, scan);
     }
@@ -419,7 +547,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       edited = true;
     }
     if (edited) {
-      this.#points.markAllColors();
+      this.#markAllColors();
     }
   }
 
@@ -436,7 +564,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         scan.unpaintedColors = undefined;
       }
     }
-    this.#points.markAllColors();
+    this.#markAllColors();
   }
 
   /**
@@ -651,6 +779,25 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         (renderFromFixed ? undefined : { frameId: fixedFrameId, messageTime: currentTime })
       );
     }
+    for (const scan of scans) {
+      const { object } = scan;
+      if (!object) {
+        continue;
+      }
+      this.#placeObject(scan);
+      object.updateHighlight();
+      if (scan.posedAt != undefined && isRecordingPlacement(object)) {
+        recordLookup(
+          object,
+          scan.pose,
+          renderFrameId,
+          fixedFrameId,
+          scan.frameId,
+          currentTime,
+          scan.messageTime,
+        );
+      }
+    }
     const { position: p, orientation: q } = renderFromFixed;
     this.quaternion.set(q.x, q.y, q.z, q.w);
     this.position
@@ -688,25 +835,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       if (d[o] === 0 && d[o + 1] === 0 && d[o + 2] === 0) {
         continue; // hidden: no transform (a rotation row is never zero)
       }
-      // prettier-ignore
-      tempMatrix.set(
-        d[o]!,
-        d[o + 1]!,
-        d[o + 2]!,
-        d[o + 3]!,
-        d[o + 4]!,
-        d[o + 5]!,
-        d[o + 6]!,
-        d[o + 7]!,
-        d[o + 8]!,
-        d[o + 9]!,
-        d[o + 10]!,
-        d[o + 11]!,
-        0,
-        0,
-        0,
-        1,
-      );
+      readPoseRows(tempMatrix, d.subarray(o, o + POSE_FLOATS));
       for (let i = scan.start * 3; i < (scan.start + scan.count) * 3; i += 3) {
         tempPoint.fromArray(positions, i).applyMatrix4(tempMatrix);
         if (Number.isFinite(tempPoint.x + tempPoint.y + tempPoint.z)) {
@@ -807,6 +936,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       scan.start = next;
       next += count;
     }
+    this.#packedAt = performance.now();
     this.#capacity = capacity;
     this.#positions = positions;
     this.#colors = colors;
@@ -889,6 +1019,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (scan.recordId != undefined) {
       this.#records.delete(scan.recordId);
     }
+    this.#kept.release(scan);
+    scan.object?.dispose();
+    scan.object = undefined;
     this.#livePoints -= scan.count;
     this.#slots.fill(this.#hiddenSlot, scan.start, scan.start + scan.count);
     this.#points.markSlots(scan.start, scan.count);

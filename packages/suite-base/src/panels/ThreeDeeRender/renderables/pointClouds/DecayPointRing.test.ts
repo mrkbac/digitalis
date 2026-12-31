@@ -7,8 +7,12 @@ import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Rende
 import { DEFAULT_POINT_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import { makePose, Pose } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 
+import { LAYER_DEFAULT, LAYER_SELECTED } from "../../layers";
 import { pointStyle } from "../pointExtensionUtils";
-import { DecayPointRing } from "./DecayPointRing";
+import { DecayPointRing, type ReadScanSource } from "./DecayPointRing";
+import type { DecayScan } from "./DecayScan";
+import type { RasterPoints } from "./RasterPoints";
+import type { ScanSource } from "./ScanSource";
 
 // Small enough to test the per-set point limit without huge arrays
 vi.mock("./PointRaster", async (importOriginal) => ({
@@ -824,5 +828,149 @@ describe("DecayPointRing", () => {
 
     expect(ring.pointCount()).toBe(0);
     expect(points.positionAttribute().array).toHaveLength(0);
+  });
+});
+
+describe("DecayPointRing points of older scans", () => {
+  const LATER = Infinity;
+
+  /** Point values that tell which scan and point they are from */
+  function sourceOf(time: bigint): ScanSource {
+    return {
+      message: { time: Number(time) },
+      payload: new Uint8Array(8),
+      pointDetails: (index) => ({ x: 0, y: 0, z: 0, intensity: Number(time) * 100 + index }),
+    };
+  }
+
+  function pushWithSource(ring: DecayPointRing, time: bigint, count: number) {
+    const { positions, colors } = scan(count, Number(time));
+    ring.push(
+      {
+        receiveTime: time,
+        messageTime: time,
+        frameId: "lidar",
+        pose: makePose(),
+        source: sourceOf(time),
+      },
+      positions,
+      colors,
+    );
+  }
+
+  function pickAt(ring: DecayPointRing, index: number, drawnAt = LATER) {
+    const part = ring.pickedPart(ring.points(), index, drawnAt);
+    if (part === "stale") {
+      throw new Error("stale");
+    }
+    return { scan: part.renderable as unknown as DecayScan, index: part.instanceIndex! };
+  }
+
+  it("finds the scan and the values of a picked point", () => {
+    const { ring } = makeRing();
+    pushWithSource(ring, 1n, 2);
+    pushWithSource(ring, 2n, 3);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+
+    const picked = pickAt(ring, 4);
+    expect(picked.index).toBe(2);
+    expect(picked.scan.userData.messageTime).toBe(2n);
+    expect(picked.scan.topic).toBe("/points");
+    expect(picked.scan.instanceDetails(2)).toEqual({ x: 2, y: 0, z: 0, intensity: 202 });
+    // Placed where the GPU draws it: x = its message time
+    expect(picked.scan.getWorldPosition(new THREE.Vector3()).x).toBe(2);
+    // The same scan is the same object, so it can stay selected
+    expect(pickAt(ring, 2).scan).toBe(picked.scan);
+  });
+
+  it("keeps a scan's values right after thinning moved the others", () => {
+    const { ring } = makeRing({ maxEntries: 100, maxPoints: 8 });
+    for (let time = 1n; time <= 4n; time++) {
+      pushWithSource(ring, time, 2);
+    }
+    const before = new Map(
+      [0, 2, 4, 6].map((index) => {
+        const { scan: object } = pickAt(ring, index);
+        return [object.userData.messageTime, object];
+      }),
+    );
+    pushWithSource(ring, 5n, 2);
+    pushWithSource(ring, 6n, 2);
+
+    const total = ring.pointCount();
+    const left = [...before].filter(([, object]) => object.partPose(1) !== "gone");
+    expect(left.length).toBeGreaterThan(0);
+    expect(left.length).toBeLessThan(4);
+    for (const [time, object] of left) {
+      const x = Number(time);
+      expect(object.instanceDetails(1)).toEqual({ x, y: 0, z: 0, intensity: x * 100 + 1 });
+    }
+    expect(total).toBeLessThanOrEqual(8);
+  });
+
+  it("asks for another pick if the buffers changed after it was drawn", () => {
+    const { ring } = makeRing();
+    pushWithSource(ring, 1n, 2);
+    expect(ring.pickedPart(ring.points(), 0, -1)).toBe("stale");
+    expect(ring.pickedPart(ring.points(), 50, LATER)).toBe("stale");
+    expect(ring.pickedPart(ring.points(), 0, LATER)).not.toBe("stale");
+  });
+
+  it("reads a scan again whose message wasn't kept, and names its values until then", async () => {
+    const readSource = vi.fn<ReadScanSource>(async ({ messageTime }) => sourceOf(messageTime));
+    const ring = new DecayPointRing(
+      "/points",
+      style,
+      { maxEntries: 10, maxPoints: 100 },
+      { readSource },
+    );
+    push(ring, 1n, 2);
+    pushWithSource(ring, 2n, 2);
+
+    const { scan: object } = pickAt(ring, 1);
+    expect(object.instanceDetails(1)).toEqual({ x: 1, y: 0, z: 0, intensity: undefined });
+    await Promise.all([object.loadDetails(), object.loadDetails()]);
+    expect(readSource).toHaveBeenCalledTimes(1);
+    expect(object.instanceDetails(1)).toEqual({ x: 1, y: 0, z: 0, intensity: 101 });
+    expect(object.loadDetails()).toBeUndefined();
+  });
+
+  it("shows only the position if the message can't be read again", async () => {
+    const { ring } = makeRing();
+    push(ring, 1n, 2);
+    pushWithSource(ring, 2n, 2);
+    const { scan: object } = pickAt(ring, 0);
+    await object.loadDetails();
+    expect(object.instanceDetails(0)).toEqual({ x: 1, y: 0, z: 0 });
+    expect(object.loadDetails()).toBeUndefined();
+  });
+
+  it("draws a copy of a selected scan only, and drops it after", () => {
+    const { ring } = makeRing();
+    pushWithSource(ring, 1n, 2);
+    pushWithSource(ring, 2n, 3);
+    const { scan: object } = pickAt(ring, 2);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    expect(object.children).toHaveLength(0);
+
+    object.layers.set(LAYER_SELECTED);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    const copy = object.children[0] as RasterPoints;
+    expect(Array.from(copy.positionAttribute().array).filter((x) => x === 2)).toHaveLength(3);
+    // A pick of the copy is a pick of the scan
+    expect(ring.pickedPart(copy, 1, LATER)).toEqual({ renderable: object, instanceIndex: 1 });
+
+    object.layers.set(LAYER_DEFAULT);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    expect(object.children).toHaveLength(0);
+  });
+
+  it("tells once a selected point is gone", () => {
+    const { ring } = makeRing();
+    pushWithSource(ring, 1n, 2);
+    const { scan: object } = pickAt(ring, 1);
+    expect(object.partPose(1)).toMatchObject({ position: { x: 1, y: 0, z: 0 } });
+    ring.expire(2n);
+    expect(object.partPose(1)).toBe("gone");
   });
 });

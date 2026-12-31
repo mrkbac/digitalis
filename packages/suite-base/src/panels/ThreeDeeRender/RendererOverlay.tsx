@@ -5,6 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { fromNanoSec } from "@foxglove/rostime";
+import i18next from "i18next";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -37,8 +39,10 @@ import {
   MenuItem,
   Tooltip,
 } from "@digitalis/suite-base/ui";
+import { formatTime } from "@digitalis/suite-base/util/formatTime";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
+import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { useTheme } from "@digitalis/theme";
 import { RouteIcon } from "@digitalis/theme/src/icons";
 
@@ -46,10 +50,12 @@ import { FrameAdjustOverlay } from "./FrameAdjustOverlay";
 import { FrameMeasureOverlay } from "./FrameMeasureOverlay";
 import { InteractionContextMenu, Interactions, SelectionObject } from "./Interactions";
 import { HoverTooltip } from "./Interactions/HoverTooltip";
-import type { HoverEntityInfo } from "./Interactions/types";
+import { detailRows } from "./Interactions/detailRows";
+import type { DetailRow, HoverEntityInfo } from "./Interactions/types";
 import { MeasurePanel } from "./MeasurePanel";
 import type { PickedRenderable } from "./Picker";
 import { PixelReadout } from "./PixelReadout";
+import type { Renderable } from "./Renderable";
 import type { Renderer } from "./Renderer";
 import { useRenderer, useRendererEvent } from "./RendererContext";
 import classes from "./RendererOverlay.module.css";
@@ -59,6 +65,7 @@ import { positionMenuItems } from "./positionMenuItems";
 import type { FrameHandles } from "./renderables/FrameHandles";
 import type { ImagePixel } from "./renderables/ImageMode/types";
 import { PublishClickType } from "./renderables/PublishClickTool";
+import { DecayScan } from "./renderables/pointClouds/DecayScan";
 import { THREE_DEE_SHORTCUTS } from "./shortcuts";
 import { InterfaceMode } from "./types";
 
@@ -88,49 +95,10 @@ type Props = {
   timezone: string | undefined;
 };
 
-/**
- * Extracts metadata key-value pairs from a renderable's details object for hover tooltip display.
- */
-function extractHoverMetadata(
-  details: Record<string, unknown> | undefined,
-): { key: string; value: string }[] {
-  if (details == undefined) {
-    return [];
-  }
-
-  const metadata: { key: string; value: string }[] = [];
-  const entityMeta = details.metadata;
-  if (Array.isArray(entityMeta)) {
-    for (const metadataEntry of entityMeta) {
-      if (
-        metadataEntry != undefined &&
-        typeof metadataEntry === "object" &&
-        "key" in metadataEntry &&
-        "value" in metadataEntry
-      ) {
-        metadata.push({
-          key: String(metadataEntry.key),
-          value: String(metadataEntry.value),
-        });
-      }
-    }
-  }
-  // Then add any remaining top-level primitive fields (id, frame_id, etc.)
-  for (const [fieldName, fieldValue] of Object.entries(details)) {
-    if (
-      fieldName !== "metadata" &&
-      fieldValue != undefined &&
-      (typeof fieldValue === "string" ||
-        typeof fieldValue === "number" ||
-        typeof fieldValue === "boolean")
-    ) {
-      metadata.push({ key: fieldName, value: String(fieldValue) });
-    }
-  }
-  return metadata;
-}
-
 function hoverEntityId(pickedRenderable: PickedRenderable): string {
+  if (pickedRenderable.renderable instanceof DecayScan) {
+    return pickedRenderable.renderable.topic ?? ""; // its name also tells the scan
+  }
   const entityId = (pickedRenderable.renderable.userData as { entityId?: string }).entityId;
   if (entityId != undefined) {
     return entityId;
@@ -142,22 +110,70 @@ function hoverEntityId(pickedRenderable: PickedRenderable): string {
   return name;
 }
 
+/** The values of the picked point or part, for objects that have several */
+function partRowsOf(
+  { renderable, instanceIndex, object }: PickedRenderable,
+  timezone: string | undefined,
+): DetailRow[] | undefined {
+  const details =
+    instanceIndex != undefined
+      ? renderable.instanceDetails(instanceIndex)
+      : object && renderable.objectDetails(object);
+  return details && detailRows(details, timezone, { isLoading: true });
+}
+
+/** When the scan that a picked point belongs to was measured */
+function scanCaptionOf(
+  { renderable, instanceIndex }: PickedRenderable,
+  currentTime: bigint | undefined,
+  timezone: string | undefined,
+): string | undefined {
+  const { messageTime } = renderable.userData as Partial<typeof renderable.userData>;
+  if (instanceIndex == undefined || messageTime == undefined || currentTime == undefined) {
+    return undefined;
+  }
+  const stamp = fromNanoSec(messageTime);
+  return i18next.t("threeDee:scanTime", {
+    time: isAbsoluteTime(stamp) ? formatTime(stamp, timezone) : formatTimeRaw(stamp),
+    age: (Number(currentTime - messageTime) / 1e9).toFixed(2),
+  });
+}
+
 const NO_ENTITIES: HoverEntityInfo[] = [];
+
+/** How long the cursor stays on a scan before its message is read from the recording again */
+const LOAD_HOVERED_AFTER_MS = 120;
 
 /**
  * Owns the hover state, so pointer moves re-render only the tooltip and not the whole overlay.
  * While nothing is hovered, the cursor position is kept in a ref without rendering at all.
  */
-function RendererHoverTooltip({ canvas }: { canvas: HTMLCanvasElement | null }): React.JSX.Element {
+function RendererHoverTooltip({
+  canvas,
+  timezone,
+}: {
+  canvas: HTMLCanvasElement | null;
+  timezone: string | undefined;
+}): React.JSX.Element {
   const renderer = useRenderer();
   const [entities, setEntities] = useState(NO_ENTITIES);
   const [position, setPosition] = useState({ clientX: 0, clientY: 0 });
   const latestPosition = useRef(position);
   const hasEntities = entities.length > 0;
+  const hovered = useRef<PickedRenderable[]>([]);
+  /** The object whose missing values are about to be read, or are being read */
+  const loading = useRef<{ renderable: Renderable; timer: ReturnType<typeof setTimeout> }>(
+    undefined,
+  );
 
   useEffect(() => {
     // Hovered objects belong to the previous renderer
+    hovered.current = [];
     setEntities(NO_ENTITIES);
+    return () => {
+      clearTimeout(loading.current?.timer);
+      loading.current = undefined;
+    };
   }, [renderer]);
 
   // Follow the cursor at full frame rate, but only while there is a tooltip to move
@@ -180,33 +196,58 @@ function RendererHoverTooltip({ canvas }: { canvas: HTMLCanvasElement | null }):
     ),
   );
 
+  const showHovered = useCallback(() => {
+    const infos: HoverEntityInfo[] = [];
+    for (const picked of hovered.current) {
+      const { topic } = picked.renderable;
+      const rows =
+        partRowsOf(picked, timezone) ?? detailRows(picked.renderable.details(), timezone);
+
+      // Avoid showing tooltips for non-user-facing objects when hovering empty space.
+      // If a renderable has no associated topic and no metadata, it doesn't provide useful info.
+      if (topic == undefined && rows.length === 0) {
+        continue;
+      }
+
+      infos.push({
+        topic,
+        entityId: hoverEntityId(picked),
+        caption: scanCaptionOf(picked, renderer?.currentTime, timezone),
+        rows,
+      });
+    }
+    // Hovering empty space repeats an empty pick; keep the same array so nothing re-renders
+    setEntities((previous) => (infos.length === 0 && previous.length === 0 ? previous : infos));
+    if (infos.length > 0) {
+      setPosition(latestPosition.current);
+    }
+  }, [renderer, timezone]);
+
   useRendererEvent(
     "renderableHovered",
-    useCallback((selections) => {
-      const infos: HoverEntityInfo[] = [];
-      for (const pickedRenderable of selections) {
-        const topic = pickedRenderable.renderable.topic;
-        const details: Record<string, unknown> | undefined =
-          pickedRenderable.instanceIndex == undefined
-            ? pickedRenderable.renderable.details()
-            : pickedRenderable.renderable.instanceDetails(pickedRenderable.instanceIndex);
-
-        const metadata = extractHoverMetadata(details);
-
-        // Avoid showing tooltips for non-user-facing objects when hovering empty space.
-        // If a renderable has no associated topic and no metadata, it doesn't provide useful info.
-        if (topic == undefined && metadata.length === 0) {
-          continue;
+    useCallback(
+      (selections) => {
+        hovered.current = selections;
+        showHovered();
+        const renderable = selections[0]?.renderable;
+        if (renderable === loading.current?.renderable) {
+          return;
         }
-
-        infos.push({ topic, entityId: hoverEntityId(pickedRenderable), metadata });
-      }
-      // Hovering empty space repeats an empty pick; keep the same array so nothing re-renders
-      setEntities((previous) => (infos.length === 0 && previous.length === 0 ? previous : infos));
-      if (infos.length > 0) {
-        setPosition(latestPosition.current);
-      }
-    }, []),
+        clearTimeout(loading.current?.timer);
+        loading.current = renderable && {
+          renderable,
+          // Not for every scan the cursor passes over
+          timer: setTimeout(() => {
+            void renderable.loadDetails()?.then(() => {
+              if (hovered.current[0]?.renderable === renderable) {
+                showHovered();
+              }
+            });
+          }, LOAD_HOVERED_AFTER_MS),
+        };
+      },
+      [showHovered],
+    ),
   );
 
   return <HoverTooltip entities={entities} position={position} canvas={canvas} />;
@@ -335,6 +376,7 @@ export const RendererOverlay = memo(function RendererOverlay(
     </div>
   ) : undefined;
 
+  const [detailsVersion, setDetailsVersion] = useState(0);
   // Once a single renderable is selected, convert it to the SelectionObject
   // format to populate the object inspection dialog (<Interactions>)
   const selectedObject = useMemo<SelectionObject | undefined>(
@@ -347,19 +389,21 @@ export const RendererOverlay = memo(function RendererOverlay(
                 topic: selectedRenderable.renderable.topic,
                 highlighted: true,
                 originalMessage: selectedRenderable.renderable.details(),
-                instanceDetails:
-                  selectedRenderable.instanceIndex != undefined
-                    ? selectedRenderable.renderable.instanceDetails(
-                        selectedRenderable.instanceIndex,
-                      )
-                    : undefined,
+                instanceRows: partRowsOf(selectedRenderable, props.timezone),
+                caption: scanCaptionOf(selectedRenderable, renderer?.currentTime, props.timezone),
               },
             },
             instanceIndex: selectedRenderable.instanceIndex,
           }
         : undefined,
-    [selectedRenderable],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- details can come later
+    [props.timezone, renderer, selectedRenderable, detailsVersion],
   );
+  useEffect(() => {
+    void selectedRenderable?.renderable.loadDetails()?.then(() => {
+      setDetailsVersion((version) => version + 1);
+    });
+  }, [selectedRenderable]);
 
   // Inform the Renderer when a renderable is selected
   useEffect(() => {
@@ -719,7 +763,9 @@ export const RendererOverlay = memo(function RendererOverlay(
         <PixelReadout renderer={renderer} pixel={readPixel} onClose={stopReadingPixel} />
       )}
       <HUD renderer={renderer} />
-      {props.hoverInspector && <RendererHoverTooltip canvas={props.canvas} />}
+      {props.hoverInspector && (
+        <RendererHoverTooltip canvas={props.canvas} timezone={props.timezone} />
+      )}
       {stats}
     </>
   );

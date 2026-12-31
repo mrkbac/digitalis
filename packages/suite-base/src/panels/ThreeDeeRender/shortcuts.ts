@@ -13,17 +13,15 @@ const ARROWS = [
   { key: "ArrowRight" },
 ] as const;
 
-/** Object inspection, shared by the 3D and Image panels. Escape is bound in HoverTooltip. */
+/** Object inspection, shared by the 3D and Image panels. */
 const INSPECT_SHORTCUTS = [
   { id: "3d.hoverObject", titleKey: "inspectHover", keys: [], mouse: [{ action: "hover" }] },
   { id: "3d.selectObject", titleKey: "inspectSelect", keys: [], mouse: [{ action: "click" }] },
-  { id: "3d.pinDetails", titleKey: "pinHoverDetails", keys: [], mouse: [{ action: "click" }] },
-  { id: "3d.closeDetails", titleKey: "closeHoverDetails", keys: [{ key: "Escape" }] },
 ] as const satisfies readonly KeyboardShortcut[];
 
 /**
  * Bound from this list: the perspective toggle, recentering and the hover inspector toggle (ThreeDeeRender), frame offsets (FrameAxes),
- * measuring keys (MeasurementTool, FrameMeasureOverlay) and closing hover details (HoverTooltip).
+ * and measuring keys (MeasurementTool, FrameMeasureOverlay).
  * Display only: camera keys (three.js OrbitControls, configured by DEFAULT_ORBIT_CONTROLS_CONFIG
  * in camera.ts) and all mouse gestures (pointer handlers of the renderer and its renderables).
  */
