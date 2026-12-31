@@ -509,11 +509,13 @@ export const threeDee = {
   frameAdjustValues: "Exact values and copy",
 
   // Placement of the selected object
+  hoverMoreValues_one: "{{count}} more value, click to see it",
+  hoverMoreValues_other: "{{count}} more values, click to see them",
+  scanTime: "{{time}}, {{age}} s old",
   placementMessageTab: "Message",
   placementTab: "Placement",
   placementSelectHelp: "Click an object in the 3D view to select it.",
   placementNotDrawn: "Not drawn at this time.",
-  placementDecayHelp: "These are older scans, each placed at its own time. Select the latest scan.",
   placementDrawnIn: "Drawn in",
   placementMissing: "Can't be placed",
   placementSinceEarlier: "Compared with {{time}} earlier:",

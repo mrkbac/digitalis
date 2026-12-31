@@ -75,7 +75,7 @@ import { TimestampSynchronizer } from "./TimestampSynchronizer";
 import { CameraState } from "./camera";
 import { cameraOnTheWay } from "./cameraGlide";
 import { DARK_OUTLINE, LIGHT_OUTLINE, stringToRgb } from "./color";
-import { HOVER_PICK_THROTTLE_MS } from "./constants";
+import { HOVER_OUTDATED_MS, HOVER_PICK_THROTTLE_MS } from "./constants";
 import { FRAME_TRANSFORMS_DATATYPES, FRAME_TRANSFORM_DATATYPES } from "./foxglove";
 import { getGpuDevice, onGpuDeviceLost } from "./gpuDevice";
 import { LAYER_DEFAULT, LAYER_PICK_ONLY, LAYER_SELECTED } from "./layers";
@@ -131,6 +131,10 @@ export type CustomLayerAction = {
 
 // Maximum number of objects to present as selection options in a single click
 const MAX_SELECTIONS = 10;
+/** What a pick can hit; the selected object is on a layer of its own */
+type PickLayer = "selected" | "default" | "all";
+/** Picks to try while the picked object keeps changing before the result is read back */
+const MAX_STALE_PICKS = 3;
 /** Longest wait between repaints while transform history batches arrive */
 const HISTORY_REPAINT_MS = 250;
 
@@ -367,6 +371,10 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #transformTreeBatchDepth = 0;
   #transformTreeDirty = false;
   public currentTime = 0n;
+  /** Reads what a topic received at one time again; set by the panel if its source can do that */
+  public readMessagesAt:
+    | ((topic: string, receiveTime: bigint) => Promise<readonly MessageEvent[]>)
+    | undefined;
   public fixedFrameId: string | undefined;
   public followFrameId: string | undefined;
 
@@ -523,35 +531,44 @@ export class Renderer extends EventEmitter<RendererEvents> {
       this.#clickHandler(cursorCoords);
     });
 
-    // Throttled hover picking: perform GPU pick on mousemove at 10 Hz, leading and trailing edge,
-    // so the last pick is always at where the cursor stopped.
+    // Hover picking on mousemove, one at a time and at most every HOVER_PICK_THROTTLE_MS. Moves in
+    // between are remembered, so the last pick is always at where the cursor stopped.
     // Mouse position is emitted on every move for smooth tooltip following.
-    let hoverThrottleTimer: ReturnType<typeof setTimeout> | undefined;
+    let isHoverPicking = false;
     let pendingHoverCoords: THREE.Vector2 | undefined;
     let isMouseDown = false;
     const hoverPick = (cursorCoords: THREE.Vector2) => {
-      this.#hoverHandler(cursorCoords);
-      hoverThrottleTimer = setTimeout(() => {
-        hoverThrottleTimer = undefined;
+      isHoverPicking = true;
+      const throttled = new Promise((resolve) => setTimeout(resolve, HOVER_PICK_THROTTLE_MS));
+      void Promise.all([this.#hoverHandler(cursorCoords), throttled]).finally(() => {
+        isHoverPicking = false;
         const pending = pendingHoverCoords;
         pendingHoverCoords = undefined;
         if (pending && !this.#disposed && !isMouseDown && this.#pickingEnabled) {
           hoverPick(pending);
         }
-      }, HOVER_PICK_THROTTLE_MS);
+      });
+    };
+    const endHover = () => {
+      pendingHoverCoords = undefined;
+      this.#endHover();
     };
     this.input.on("mousedown", () => {
       isMouseDown = true;
+      endHover();
     });
     this.input.on("mouseup", () => {
       isMouseDown = false;
     });
+    this.input.on("mouseleave", endHover);
+    // Zooming moves the scene under the cursor
+    this.input.on("wheel", endHover);
     this.input.on("mousemove", (cursorCoords) => {
       if (isMouseDown || !this.#pickingEnabled) {
         return;
       }
       this.emit("hoverMoved", cursorCoords, this);
-      if (hoverThrottleTimer != undefined) {
+      if (isHoverPicking) {
         // Input reuses its vector
         pendingHoverCoords = (pendingHoverCoords ?? new THREE.Vector2()).copy(cursorCoords);
         return;
@@ -1472,7 +1489,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     if (!enabled) {
       // Picks still reading back must not report into the new mode, even if it is enabled again
       this.#clickPickRequest++;
-      this.#hoverPickRequest++;
+      this.#endHover();
       this.setSelectedRenderable(undefined);
     }
   }
@@ -1911,6 +1928,20 @@ export class Renderer extends EventEmitter<RendererEvents> {
         sub.queue.push(...messageEvents);
       }
     }
+  }
+
+  /** Reads the message of an older scan again; undefined if the source can't, or it isn't sure */
+  public async readScan(
+    topic: string,
+    { receiveTime, recordId }: { receiveTime: bigint; recordId?: string },
+  ): Promise<MessageEvent | undefined> {
+    const events: readonly (MessageEvent & { recordId?: string })[] =
+      (await this.readMessagesAt?.(topic, receiveTime)) ?? [];
+    return recordId == undefined
+      ? events.length === 1
+        ? events[0]
+        : undefined
+      : events.find((event) => event.recordId === recordId);
   }
 
   /**
@@ -2610,50 +2641,77 @@ export class Renderer extends EventEmitter<RendererEvents> {
       return;
     }
 
-    this.setSelectedRenderable(undefined);
     // Input reuses its vector, and the cursor moves on while readbacks are pending
     const cursor = cursorCoords.clone();
     const request = ++this.#clickPickRequest;
-    void this.#pickStack(cursor).then((selections) => {
+    void this.#pickStack(cursor, { ignoreSelection: true }).then((selections) => {
       if (!this.#pickStillWanted(request, this.#clickPickRequest)) {
         return;
       }
+      this.setSelectedRenderable(undefined);
       log.debug(`Clicked ${selections.length} renderable(s)`);
       this.emit("renderablesClicked", selections, cursor, this);
     });
   };
 
-  readonly #hoverHandler = (cursorCoords: THREE.Vector2): void => {
+  readonly #hoverHandler = async (cursorCoords: THREE.Vector2): Promise<void> => {
     if (!this.#pickingEnabled || this.#toolActive()) {
       return;
     }
 
     const cursor = cursorCoords.clone();
     const request = ++this.#hoverPickRequest;
-    void this.#pickStack(cursor).then((selections) => {
-      if (!this.#pickStillWanted(request, this.#hoverPickRequest)) {
-        return;
+    const outdated = setTimeout(() => {
+      if (request === this.#hoverPickRequest) {
+        this.emit("hoverEnded", this);
       }
-      this.emit("renderableHovered", selections, cursor, this);
+    }, HOVER_OUTDATED_MS);
+    const selections = await this.#pickStack(cursor).finally(() => {
+      clearTimeout(outdated);
     });
+    if (!this.#pickStillWanted(request, this.#hoverPickRequest)) {
+      return;
+    }
+    this.emit("renderableHovered", selections, cursor, this);
   };
 
+  /** Nothing is hovered anymore, whatever a pick still reading back finds */
+  #endHover(): void {
+    this.#hoverPickRequest++;
+    this.emit("hoverEnded", this);
+  }
+
   /**
-   * Every renderable under the cursor, nearest first: picks, skips the picked renderable, and picks
-   * again until nothing is hit or MAX_SELECTIONS is reached. Only the 1-pixel picking target is
+   * Every renderable that can be seen under the cursor, nearest first: picks, and while that hits
+   * something see-through, skips it and picks again. The selected object is drawn above everything
+   * else, so it comes first, unless `ignoreSelection`: then it is where it is in the scene, so that
+   * a large one doesn't keep what it covers from being clicked. Only the 1-pixel picking target is
    * drawn; the canvas is untouched.
    */
-  async #pickStack(cursorCoords: THREE.Vector2): Promise<PickedRenderable[]> {
+  async #pickStack(
+    cursorCoords: THREE.Vector2,
+    { ignoreSelection = false }: { ignoreSelection?: boolean } = {},
+  ): Promise<PickedRenderable[]> {
     const selections: PickedRenderable[] = [];
     const hidden = new Set<THREE.Object3D>();
-    while (selections.length < MAX_SELECTIONS) {
-      const selection = await this.#pickSingleObject(cursorCoords, hidden);
-      // Guards against a loop should something hidden still report
-      if (!selection || hidden.has(selection.renderable)) {
-        break;
+    const layers: PickLayer[] = ignoreSelection
+      ? ["all"]
+      : this.#selectedRenderable && !this.#selectionLost
+        ? ["selected", "default"]
+        : ["default"];
+    for (const layer of layers) {
+      while (selections.length < MAX_SELECTIONS) {
+        const picked = await this.#pickSingleObject(cursorCoords, hidden, layer);
+        // Guards against a loop should something hidden still report
+        if (!picked || hidden.has(picked.hide)) {
+          break;
+        }
+        selections.push(picked.selection);
+        hidden.add(picked.hide);
+        if (!picked.isSeeThrough) {
+          return selections;
+        }
       }
-      selections.push(selection);
-      hidden.add(selection.renderable);
     }
     return selections;
   }
@@ -2831,13 +2889,21 @@ export class Renderer extends EventEmitter<RendererEvents> {
     camera:
       | THREE.OrthographicCamera
       | THREE.PerspectiveCamera = this.cameraHandler.getActiveCamera(),
+    layer: PickLayer = "default",
   ): Promise<PickResult | undefined> {
     if (!this.#gpuReady || this.#disposed) {
       return undefined;
     }
-    camera.layers.set(LAYER_DEFAULT);
-    // Batched markers draw as instances but pick as themselves
-    camera.layers.enable(LAYER_PICK_ONLY);
+    if (layer === "selected") {
+      camera.layers.set(LAYER_SELECTED);
+    } else {
+      camera.layers.set(LAYER_DEFAULT);
+      // Batched markers draw as instances but pick as themselves
+      camera.layers.enable(LAYER_PICK_ONLY);
+      if (layer === "all") {
+        camera.layers.enable(LAYER_SELECTED);
+      }
+    }
     try {
       // The pick is drawn synchronously; only its readback is awaited
       return await this.#picker.pick(cursorCoords.x, cursorCoords.y, camera, hidden);
@@ -2854,28 +2920,52 @@ export class Renderer extends EventEmitter<RendererEvents> {
   async #pickSingleObject(
     cursorCoords: THREE.Vector2,
     hidden: ReadonlySet<THREE.Object3D>,
-  ): Promise<PickedRenderable | undefined> {
-    const hit = await this.#pick(cursorCoords, hidden);
-    if (!hit) {
-      return undefined;
-    }
-    const pickedObject = this.#scene.getObjectById(hit.objectId);
-
-    // The highest ancestor of the picked object that is a Renderable
-    let renderable: Renderable | undefined;
-    let maybeRenderable = pickedObject as Partial<Renderable> | undefined;
-    while (maybeRenderable) {
-      if (maybeRenderable.pickable === true) {
-        renderable = maybeRenderable as Renderable;
+    layer: PickLayer,
+  ): Promise<
+    | {
+        selection: PickedRenderable;
+        /** Skip this to see what is behind it */
+        hide: THREE.Object3D;
+        isSeeThrough: boolean;
       }
-      maybeRenderable = (maybeRenderable.parent ?? undefined) as Partial<Renderable> | undefined;
+    | undefined
+  > {
+    for (let attempt = 0; attempt < MAX_STALE_PICKS; attempt++) {
+      const drawnAt = performance.now();
+      const hit = await this.#pick(cursorCoords, hidden, undefined, layer);
+      if (!hit) {
+        return undefined;
+      }
+      const pickedObject = this.#scene.getObjectById(hit.objectId);
+
+      // The highest ancestor of the picked object that is a Renderable
+      let renderable: Renderable | undefined;
+      let maybeRenderable = pickedObject as Partial<Renderable> | undefined;
+      while (maybeRenderable) {
+        if (maybeRenderable.pickable === true) {
+          renderable = maybeRenderable as Renderable;
+        }
+        maybeRenderable = (maybeRenderable.parent ?? undefined) as Partial<Renderable> | undefined;
+      }
+      if (!pickedObject || !renderable) {
+        log.warn(`No Renderable found for objectId ${hit.objectId} (name="${pickedObject?.name}")`);
+        return undefined;
+      }
+      const part = renderable.pickedPart(pickedObject, hit.instanceIndex, drawnAt);
+      if (part === "stale") {
+        continue;
+      }
+      return {
+        selection: {
+          ...part,
+          object: isWithin(pickedObject, part.renderable) ? pickedObject : part.renderable,
+          name: part.renderable.name,
+        },
+        hide: renderable.pickedWith(),
+        isSeeThrough: isSeeThrough(pickedObject),
+      };
     }
-    if (!renderable) {
-      log.warn(`No Renderable found for objectId ${hit.objectId} (name="${pickedObject?.name}")`);
-      return undefined;
-    }
-    const instanceIndex = renderable.pickableInstances ? hit.instanceIndex : undefined;
-    return { renderable, instanceIndex, object: pickedObject, name: renderable.name };
+    return undefined;
   }
 
   #updateFrameErrors(): void {
@@ -2992,6 +3082,15 @@ function isWithin(object: THREE.Object3D | undefined, ancestor: THREE.Object3D):
     node = node.parent;
   }
   return node === ancestor;
+}
+
+/** Whether something behind `object` can be seen through it */
+function isSeeThrough(object: THREE.Object3D): boolean {
+  const { material } = object as Partial<THREE.Mesh>;
+  return (
+    object.userData.isSeeThrough === true || // points have no material of their own
+    [material].flat().some((each) => each?.transparent === true)
+  );
 }
 
 function selectObject(object: THREE.Object3D) {

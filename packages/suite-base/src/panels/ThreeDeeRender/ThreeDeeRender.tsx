@@ -776,6 +776,38 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   );
   useLayoutEffect(() => () => decayReadRef.current?.abort(), [readDecayHistory]);
 
+  // The values of an older scan's points, when the scan is pointed at and its message wasn't kept
+  useEffect(() => {
+    if (!renderer) {
+      return;
+    }
+    const abort = new AbortController();
+    renderer.readMessagesAt = async (topic, receiveTime) => {
+      const source = decayTopicsRef.current.find((decayed) => decayed.topic === topic);
+      const events: MessageEvent[] = [];
+      const read = new AbortController();
+      const isComplete = await readTransformRange({
+        subscribeRange: context.unstable_subscribeMessageRange,
+        topics: source ? [{ topic, convertTo: source.convertTo }] : [],
+        start: receiveTime,
+        end: receiveTime,
+        signal: AbortSignal.any([abort.signal, read.signal]),
+        onBatch: (batch) => {
+          events.push(...batch);
+        },
+      });
+      read.abort(); // ends the subscription
+      if (!isComplete || abort.signal.aborted) {
+        throw new Error(`Reading ${topic} failed`);
+      }
+      return events;
+    };
+    return () => {
+      abort.abort();
+      renderer.readMessagesAt = undefined;
+    };
+  }, [context, decayTopicsRef, renderer]);
+
   // After a seek past the preloaded history (or with preloading off), read the transforms just
   // before the new time, so every frame is placed right without waiting for preloading. The first
   // window covers the longest decay time, so the decay histories read back are placed too.

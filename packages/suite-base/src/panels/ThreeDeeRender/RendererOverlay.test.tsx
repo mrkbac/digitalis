@@ -259,6 +259,8 @@ describe("<RendererOverlay /> hover wiring", () => {
       userData: { entityId: "my_entity" },
       details: vi.fn(() => details),
       instanceDetails: vi.fn(),
+      objectDetails: vi.fn(),
+      loadDetails: vi.fn(),
     };
 
     act(() => {
@@ -285,26 +287,14 @@ describe("<RendererOverlay /> hover wiring", () => {
     expect(entity.entityId).toBe("my_entity");
 
     // metadata[] is included and coerced to strings
-    expect(entity.metadata).toEqual(
-      expect.arrayContaining([
-        { key: "m1", value: "mv1" },
-        { key: "123", value: "true" },
-      ]),
-    );
-
-    // primitive top-level fields are included
-    expect(entity.metadata).toEqual(
-      expect.arrayContaining([
-        { key: "id", value: "42" },
-        { key: "frame_id", value: "map" },
-        { key: "enabled", value: "false" },
-      ]),
-    );
-
-    // nested objects are excluded
-    expect(entity.metadata).not.toEqual(
-      expect.arrayContaining([{ key: "nested", value: "[object Object]" }]),
-    );
+    expect(entity.rows).toEqual([
+      { key: "m1", value: "mv1" },
+      { key: "123", value: "true" },
+      { key: "id", value: 42 },
+      { key: "frame_id", value: "map" },
+      { key: "enabled", value: "false" },
+      { key: "nested.a", value: 1 },
+    ]);
   });
 
   it("uses instanceDetails when instanceIndex is provided", async () => {
@@ -331,6 +321,7 @@ describe("<RendererOverlay /> hover wiring", () => {
       name: "n",
       userData: { entityId: "n" },
       details: vi.fn(() => ({ metadata: [{ key: "wrong", value: "wrong" }] })),
+      loadDetails: vi.fn(),
       instanceDetails: vi.fn(() => ({ metadata: [{ key: "ok", value: "yes" }], id: 9 })),
     };
 
@@ -354,8 +345,110 @@ describe("<RendererOverlay /> hover wiring", () => {
     expect(renderable.details).not.toHaveBeenCalled();
 
     const entity = mockLastHoverTooltipProps.entities[0];
-    expect(entity.metadata).toEqual(expect.arrayContaining([{ key: "ok", value: "yes" }]));
-    expect(entity.metadata).toEqual(expect.arrayContaining([{ key: "id", value: "9" }]));
+    expect(entity.rows).toEqual([
+      { key: "ok", value: "yes" },
+      { key: "id", value: 9 },
+    ]);
+  });
+
+  it("stays over gaps between points, but not for long, nor once hovering ended", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    renderOverlay(document.createElement("canvas"));
+    const point = {
+      renderable: {
+        topic: "/t",
+        name: "t",
+        userData: {},
+        details: () => ({}),
+        instanceDetails: () => ({ x: 1 }),
+        loadDetails: vi.fn(),
+      },
+      instanceIndex: 0,
+    };
+    const ground = {
+      renderable: { ...point.renderable, topic: undefined },
+      instanceIndex: undefined,
+    };
+    const hover = (...selections: unknown[]) => {
+      act(() => {
+        mockRendererEventCallbacks.get("renderableHovered")!(selections);
+      });
+    };
+    const wait = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+    const shown = () => mockLastHoverTooltipProps.entities.length as number;
+
+    hover(point);
+    for (let i = 0; i < 5; i++) {
+      hover();
+      wait(100);
+      hover(ground);
+      wait(100);
+      expect(shown()).toBe(1);
+      hover(point);
+    }
+    // More empty picks don't keep it
+    for (let i = 0; i < 4; i++) {
+      hover();
+      wait(100);
+    }
+    expect(shown()).toBe(0);
+
+    hover(point);
+    act(() => {
+      mockRendererEventCallbacks.get("hoverEnded")!();
+    });
+    expect(shown()).toBe(0);
+  });
+
+  it("reads missing values once the cursor stays on a scan, but not while passing over it", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    renderOverlay(document.createElement("canvas"));
+    const scan = (name: string) => {
+      let intensity: number | undefined;
+      return {
+        topic: "/t",
+        name,
+        userData: {},
+        details: () => ({}),
+        instanceDetails: () => ({ intensity }),
+        loadDetails: vi.fn(async () => {
+          intensity = 5;
+          return true;
+        }),
+      };
+    };
+    const [passed, stayed] = [scan("a"), scan("b")];
+    const seeThrough = { ...scan("box"), loadDetails: vi.fn() };
+    const hover = (renderable: unknown, instanceIndex: number) => {
+      act(() => {
+        mockRendererEventCallbacks.get("renderableHovered")!([
+          { renderable: seeThrough, instanceIndex },
+          { renderable, instanceIndex },
+        ]);
+      });
+    };
+    hover(passed, 0);
+    hover(stayed, 0);
+    hover(stayed, 1);
+    expect(mockLastHoverTooltipProps.entities[1].rows).toEqual([
+      { key: "intensity", value: undefined },
+    ]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(passed.loadDetails).not.toHaveBeenCalled();
+    expect(stayed.loadDetails).toHaveBeenCalledTimes(1);
+    expect(mockLastHoverTooltipProps.entities[1].rows).toEqual([{ key: "intensity", value: 5 }]);
   });
 
   it("clears hovered entities when selections are empty", async () => {
@@ -410,6 +503,8 @@ describe("<RendererOverlay /> hover wiring", () => {
       userData: {},
       details: () => ({ id: 1 }),
       instanceDetails: vi.fn(),
+      objectDetails: vi.fn(),
+      loadDetails: vi.fn(),
     };
     act(() => {
       hoverMoved({ x: 3, y: 3 });
@@ -448,6 +543,7 @@ describe("<RendererOverlay /> hover wiring", () => {
       userData: {},
       details: vi.fn(() => undefined),
       instanceDetails: vi.fn(() => undefined),
+      loadDetails: vi.fn(),
     };
 
     act(() => {

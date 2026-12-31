@@ -27,6 +27,7 @@ import { Tab, Tabs, Typography } from "@digitalis/suite-base/ui";
 import type { PickedRenderable } from "../Picker";
 import { THREE_DEE_BUTTONS } from "../buttons";
 import { Pose } from "../transforms";
+import { DetailTable } from "./DetailTable";
 import classes from "./Interactions.module.css";
 import ObjectDetails from "./ObjectDetails";
 import { PlacementDetails } from "./PlacementDetails";
@@ -71,7 +72,6 @@ const SelectedObjectPane = React.memo<SelectedObjectPaneProps>(function Selected
 }) {
   const selectedInteractionData = selectedObject?.object.interactionData;
   const originalMessage = selectedInteractionData?.originalMessage;
-  const instanceDetails = selectedInteractionData?.instanceDetails;
 
   return (
     <ToolGroupFixedSizePane>
@@ -84,10 +84,15 @@ const SelectedObjectPane = React.memo<SelectedObjectPaneProps>(function Selected
               topic={selectedInteractionData.topic}
             />
           )}
-          {instanceDetails ? (
-            <ObjectDetails selectedObject={instanceDetails} timezone={timezone} />
-          ) : (
-            <></>
+          {selectedInteractionData.caption != undefined && (
+            <Typography variant="caption" component="div" className={classes.caption}>
+              {selectedInteractionData.caption}
+            </Typography>
+          )}
+          {selectedInteractionData.instanceRows && (
+            <div className={classes.values}>
+              <DetailTable rows={selectedInteractionData.instanceRows} isExact />
+            </div>
           )}
           <ObjectDetails
             selectedObject={originalMessage}

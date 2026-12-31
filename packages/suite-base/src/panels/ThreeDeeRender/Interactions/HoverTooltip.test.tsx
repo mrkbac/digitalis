@@ -4,577 +4,102 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
-import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { HoverTooltip } from "./HoverTooltip";
 import type { HoverEntityInfo } from "./types";
 
-function makeCanvas(bounds?: Partial<DOMRect>): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.getBoundingClientRect = vi.fn(() => ({
-    left: 0,
-    top: 0,
-    right: 300,
-    bottom: 300,
-    width: 300,
-    height: 300,
-    x: 0,
-    y: 0,
-    toJSON: () => "",
-    ...bounds,
-  }));
-  return canvas;
-}
-
-function renderHoverTooltip(props: {
-  entities: HoverEntityInfo[];
-  position: { clientX: number; clientY: number };
-  canvas: HTMLCanvasElement | null;
-}) {
-  return render(
-    <ThemeProvider isDark={false}>
-      <HoverTooltip {...props} />
-    </ThemeProvider>,
-  );
-}
+const ENTITY: HoverEntityInfo = {
+  topic: "/LIDAR_TOP",
+  entityId: "/LIDAR_TOP",
+  caption: "10:00:00, 0.50 s old",
+  rows: [
+    { key: "x", value: -12.3456 },
+    { key: "ring", value: 7 },
+    { key: "time", value: undefined },
+  ],
+};
 
 describe("<HoverTooltip />", () => {
-  const originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth");
-  const originalOffsetHeight = Object.getOwnPropertyDescriptor(
-    HTMLElement.prototype,
-    "offsetHeight",
-  );
+  let width = 200;
 
   beforeEach(() => {
-    vi.useFakeTimers();
-
-    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
-      configurable: true,
-      get() {
-        return 200;
-      },
-    });
-    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
-      configurable: true,
-      get() {
-        return 200;
-      },
-    });
+    width = 200;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => width);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
+    vi.stubGlobal("innerWidth", 1000);
+    vi.stubGlobal("innerHeight", 600);
   });
 
   afterEach(() => {
-    vi.useRealTimers();
-
-    if (originalOffsetWidth) {
-      Object.defineProperty(HTMLElement.prototype, "offsetWidth", originalOffsetWidth);
-    }
-    if (originalOffsetHeight) {
-      Object.defineProperty(HTMLElement.prototype, "offsetHeight", originalOffsetHeight);
-    }
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  it("renders nothing when there are no entities", () => {
-    const { container } = renderHoverTooltip({
-      entities: [],
-      position: { clientX: 10, clientY: 20 },
-      canvas: makeCanvas(),
-    });
+  const element = (clientX: number, clientY: number, entities = [ENTITY]) => (
+    <ThemeProvider isDark={false}>
+      <HoverTooltip entities={entities} position={{ clientX, clientY }} canvas={null} />
+    </ThemeProvider>
+  );
+  const place = () => {
+    const { left, top, minWidth } = screen.getByTestId("hover-tooltip").style;
+    return { left, top, minWidth };
+  };
 
-    expect(container.querySelector(".ui-Paper")).toBeNull();
+  it("shows nothing without entities", () => {
+    render(element(10, 20, []));
+    expect(screen.queryByTestId("hover-tooltip")).toBeNull();
   });
 
-  it("renders topic, entityId, and metadata rows", () => {
-    const entities: HoverEntityInfo[] = [
-      {
-        topic: "/topic",
-        entityId: "entity-1",
-        metadata: [
-          { key: "k1", value: "v1" },
-          { key: "k2", value: "v2" },
-        ],
-      },
-      {
-        topic: "/topic",
-        entityId: "entity-2",
-        metadata: [{ key: "k3", value: "v3" }],
-      },
-    ];
-
-    const { container, getByText } = renderHoverTooltip({
-      entities,
-      position: { clientX: 10, clientY: 20 },
-      canvas: makeCanvas(),
-    });
-
-    // Topic is shown per entry on its own line.
-    expect(container.ownerDocument.body.textContent.match(/\/topic/g)).toHaveLength(2);
-
-    expect(getByText("entity-1")).toBeInTheDocument();
-    expect(getByText("k1")).toBeInTheDocument();
-    expect(getByText("v1")).toBeInTheDocument();
-
-    expect(getByText("entity-2")).toBeInTheDocument();
-    expect(getByText("k3")).toBeInTheDocument();
-    expect(getByText("v3")).toBeInTheDocument();
+  it("names the topic once, with the scan's time and its values", () => {
+    render(element(10, 20));
+    expect(screen.getByTestId("hover-tooltip").textContent.match(/LIDAR_TOP/g)).toHaveLength(1);
+    expect(screen.getByText("10:00:00, 0.50 s old")).toBeInTheDocument();
+    const values = screen.getAllByRole("cell").map((cell) => cell.textContent);
+    expect(values).toEqual(["-12.346", "7", "…"]);
   });
 
-  it("keeps tooltip visible briefly when entities clear, then hides after grace period", async () => {
-    const entities: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-1",
-        metadata: [{ key: "distance", value: "12.5m" }],
-      },
-    ];
-
-    const view = renderHoverTooltip({
-      entities,
-      position: { clientX: 100, clientY: 100 },
-      canvas: makeCanvas(),
-    });
-
-    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
-
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip
-          entities={[]}
-          position={{ clientX: 100, clientY: 100 }}
-          canvas={makeCanvas()}
-        />
-      </ThemeProvider>,
-    );
-
-    // Still visible during grace.
-    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
-
-    act(() => {
-      vi.advanceTimersByTime(349);
-    });
-    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
-
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-
-    await waitFor(() => {
-      expect(view.container.querySelector(".ui-Paper")).toBeNull();
-    });
+  it("keeps the decimal point of every number at the same place", () => {
+    render(element(10, 20));
+    const [x, ring] = screen.getAllByRole("cell");
+    const fraction = (cell: HTMLElement | undefined) => cell!.querySelector("span")!;
+    expect(fraction(x).textContent).toBe(".346");
+    expect(fraction(ring).textContent).toBe("");
+    expect(fraction(ring).style.width).toBe(fraction(x).style.width);
   });
 
-  it("pins on hover during grace and hides after leave delay", async () => {
-    const canvas = makeCanvas();
-    const entities: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-1",
-        metadata: [{ key: "distance", value: "12.5m" }],
-      },
-    ];
+  it("follows the cursor and changes sides only when it no longer fits", () => {
+    const { rerender } = render(element(100, 100));
+    expect(place()).toMatchObject({ left: "114px", top: "114px" });
 
-    const view = renderHoverTooltip({
-      entities,
-      position: { clientX: 100, clientY: 100 },
-      canvas,
-    });
+    rerender(element(790, 490));
+    expect(place()).toMatchObject({ left: "576px", top: "376px" });
 
-    // Enter grace.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
-      </ThemeProvider>,
-    );
+    // Would fit on the right again, but stays where it is
+    rerender(element(700, 400));
+    expect(place()).toMatchObject({ left: "486px", top: "286px" });
 
-    const paper = view.container.querySelector(".ui-Paper")!;
-    expect(paper).toBeTruthy();
-
-    fireEvent.mouseEnter(paper);
-
-    // Grace timer should no longer hide it.
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
-
-    fireEvent.mouseLeave(paper);
-
-    act(() => {
-      vi.advanceTimersByTime(299);
-    });
-    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
-
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-
-    await waitFor(() => {
-      expect(view.container.querySelector(".ui-Paper")).toBeNull();
-    });
+    rerender(element(150, 90));
+    expect(place()).toMatchObject({ left: "164px", top: "104px" });
   });
 
-  it("freezes content when click-pinned", async () => {
-    const canvas = makeCanvas();
+  it("does not get narrower while it is shown", () => {
+    const { rerender } = render(element(100, 100));
+    width = 150;
+    rerender(element(100, 100, [{ ...ENTITY, rows: [] }]));
+    expect(place().minWidth).toBe("200px");
 
-    const entitiesA: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-front",
-        metadata: [{ key: "distance", value: "5.2m" }],
-      },
-    ];
-    const entitiesB: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/camera",
-        entityId: "pedestrian-1",
-        metadata: [{ key: "confidence", value: "0.95" }],
-      },
-    ];
-
-    const view = renderHoverTooltip({
-      entities: entitiesA,
-      position: { clientX: 100, clientY: 100 },
-      canvas,
-    });
-
-    // Enter grace (interactive) so click is realistic.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
-      </ThemeProvider>,
-    );
-
-    const paper = view.container.querySelector(".ui-Paper")!;
-    fireEvent.click(paper);
-
-    // Providing new entities while click-pinned must NOT update the displayed content.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip
-          entities={entitiesB}
-          position={{ clientX: 999, clientY: 999 }}
-          canvas={canvas}
-        />
-      </ThemeProvider>,
-    );
-
-    // Still shows original data; new entity must not appear.
-    await waitFor(() => {
-      expect(view.getByText("obstacle-front")).toBeInTheDocument();
-      expect(view.queryByText("pedestrian-1")).toBeNull();
-    });
+    rerender(element(100, 100, []));
+    rerender(element(100, 100));
+    expect(place().minWidth).toBe("150px");
   });
 
-  it("ignores mouse leave when click-pinned", async () => {
-    const canvas = makeCanvas();
-    const entities: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-front",
-        metadata: [{ key: "distance", value: "5.2m" }],
-      },
-    ];
-
-    const view = renderHoverTooltip({
-      entities,
-      position: { clientX: 100, clientY: 100 },
-      canvas,
-    });
-
-    // Enter grace then click-pin.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
-      </ThemeProvider>,
-    );
-    const paper = view.container.querySelector(".ui-Paper")!;
-    fireEvent.click(paper);
-
-    // Leaving should not hide when click-pinned.
-    fireEvent.mouseLeave(paper);
-    act(() => {
-      vi.advanceTimersByTime(2000);
-    });
-    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
-  });
-
-  it("dismisses click-pinned tooltip on outside click", async () => {
-    const canvas = makeCanvas();
-    const entities: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-front",
-        metadata: [{ key: "distance", value: "5.2m" }],
-      },
-    ];
-
-    const view = renderHoverTooltip({
-      entities,
-      position: { clientX: 100, clientY: 100 },
-      canvas,
-    });
-
-    // Enter grace then click-pin.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
-      </ThemeProvider>,
-    );
-    const paper = view.container.querySelector(".ui-Paper")!;
-    fireEvent.click(paper);
-    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
-
-    // Outside click dismisses.
-    fireEvent.pointerDown(document.body);
-    await waitFor(() => {
-      expect(view.container.querySelector(".ui-Paper")).toBeNull();
-    });
-  });
-
-  it("dismisses click-pinned tooltip on Escape key", async () => {
-    const canvas = makeCanvas();
-    const entities: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-front",
-        metadata: [{ key: "distance", value: "5.2m" }],
-      },
-    ];
-
-    const view = renderHoverTooltip({
-      entities,
-      position: { clientX: 100, clientY: 100 },
-      canvas,
-    });
-
-    // Enter grace then click-pin.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
-      </ThemeProvider>,
-    );
-    const paper = view.container.querySelector(".ui-Paper")!;
-    fireEvent.click(paper);
-    expect(view.container.querySelector(".ui-Paper")).not.toBeNull();
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => {
-      expect(view.container.querySelector(".ui-Paper")).toBeNull();
-    });
-  });
-
-  it("enters settled mode after dwell and delays update to new item with grace period", async () => {
-    const canvas = makeCanvas();
-    const entitiesA: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-front",
-        metadata: [{ key: "distance", value: "5.2m" }],
-      },
-    ];
-    const entitiesB: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/camera",
-        entityId: "pedestrian-1",
-        metadata: [{ key: "confidence", value: "0.95" }],
-      },
-    ];
-
-    const view = renderHoverTooltip({
-      entities: entitiesA,
-      position: { clientX: 100, clientY: 100 },
-      canvas,
-    });
-
-    // Dwell 700 ms → settled mode.
-    act(() => {
-      vi.advanceTimersByTime(700);
-    });
-
-    // Now switch to pedestrian-1 while settled – grace period (350 ms) should delay the update.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip
-          entities={entitiesB}
-          position={{ clientX: 110, clientY: 110 }}
-          canvas={canvas}
-        />
-      </ThemeProvider>,
-    );
-
-    // During grace, still showing obstacle-front.
-    expect(view.getByText("obstacle-front")).toBeInTheDocument();
-    expect(view.queryByText("pedestrian-1")).toBeNull();
-
-    // 349 ms in – still in grace.
-    act(() => {
-      vi.advanceTimersByTime(349);
-    });
-    expect(view.getByText("obstacle-front")).toBeInTheDocument();
-    expect(view.queryByText("pedestrian-1")).toBeNull();
-
-    // 1 ms more – grace ends, pedestrian-1 content appears.
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-
-    await waitFor(() => {
-      expect(view.getByText("pedestrian-1")).toBeInTheDocument();
-      expect(view.queryByText("obstacle-front")).toBeNull();
-    });
-  });
-
-  it("hover-pinned mode freezes content and ignores entity changes", async () => {
-    const canvas = makeCanvas();
-    const entitiesA: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-front",
-        metadata: [{ key: "distance", value: "5.2m" }],
-      },
-    ];
-    const entitiesB: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/camera",
-        entityId: "pedestrian-1",
-        metadata: [{ key: "confidence", value: "0.95" }],
-      },
-    ];
-
-    const view = renderHoverTooltip({
-      entities: entitiesA,
-      position: { clientX: 100, clientY: 100 },
-      canvas,
-    });
-
-    // Enter grace then hover-pin.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
-      </ThemeProvider>,
-    );
-    const paper = view.container.querySelector(".ui-Paper")!;
-    fireEvent.mouseEnter(paper);
-
-    // Provide different entities while hover-pinned – content must stay frozen.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip
-          entities={entitiesB}
-          position={{ clientX: 999, clientY: 999 }}
-          canvas={canvas}
-        />
-      </ThemeProvider>,
-    );
-
-    expect(view.getByText("obstacle-front")).toBeInTheDocument();
-    expect(view.queryByText("pedestrian-1")).toBeNull();
-  });
-
-  it("omits topic line when topic is undefined", () => {
-    const entities: HoverEntityInfo[] = [
-      {
-        topic: undefined,
-        entityId: "frame::child",
-        metadata: [
-          { key: "child_frame_id", value: "base_link" },
-          { key: "parent_frame_id", value: "map" },
-        ],
-      },
-    ];
-
-    const { getByText, queryByText } = renderHoverTooltip({
-      entities,
-      position: { clientX: 10, clientY: 20 },
-      canvas: makeCanvas(),
-    });
-
-    expect(getByText("frame::child")).toBeInTheDocument();
-    expect(getByText("base_link")).toBeInTheDocument();
-    // No topic line should appear.
-    expect(queryByText("unknown")).toBeNull();
-  });
-
-  it("shows 'Click to pin' hint in hover-pinned mode and hides it in click-pinned mode", async () => {
-    const canvas = makeCanvas();
-    const entities: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-1",
-        metadata: [{ key: "distance", value: "12.5m" }],
-      },
-    ];
-
-    const view = renderHoverTooltip({
-      entities,
-      position: { clientX: 100, clientY: 100 },
-      canvas,
-    });
-
-    // Enter grace so tooltip is interactive.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip entities={[]} position={{ clientX: 100, clientY: 100 }} canvas={canvas} />
-      </ThemeProvider>,
-    );
-
-    const paper = view.container.querySelector(".ui-Paper")!;
-    fireEvent.mouseEnter(paper);
-
-    // In hover-pinned mode, hint should be visible.
-    expect(view.getByText("Click to pin")).toBeInTheDocument();
-
-    // Click to pin — hint should disappear.
-    fireEvent.click(paper);
-
-    await waitFor(() => {
-      expect(view.queryByText("Click to pin")).toBeNull();
-    });
-  });
-
-  it("positions the tooltip inside canvas bounds by flipping left/up when near the edge", async () => {
-    // offsetWidth/offsetHeight are mocked to 200 in beforeEach.
-    const canvas = makeCanvas({
-      left: 0,
-      top: 0,
-      right: 300,
-      bottom: 300,
-      width: 300,
-      height: 300,
-    });
-    const entities: HoverEntityInfo[] = [
-      {
-        topic: "/sensors/lidar",
-        entityId: "obstacle-1",
-        metadata: [{ key: "distance", value: "12.5m" }],
-      },
-    ];
-
-    const view = renderHoverTooltip({
-      entities,
-      position: { clientX: 290, clientY: 290 },
-      canvas,
-    });
-
-    // Trigger a second render so paperRef.current is populated and the
-    // measured element size (200×200) is used instead of the max constants.
-    view.rerender(
-      <ThemeProvider isDark={false}>
-        <HoverTooltip
-          entities={entities}
-          position={{ clientX: 290, clientY: 290 }}
-          canvas={canvas}
-        />
-      </ThemeProvider>,
-    );
-
-    const paper = await waitFor(() => view.container.querySelector<HTMLElement>(".ui-Paper")!);
-
-    // Measured tooltip size is 200×200, offset is 6.
-    // At (290, 290) in 300×300 bounds there isn't space right/below so it flips:
-    // left = 290 - 200 - 6 = 84, top = 290 - 200 - 6 = 84
-    expect(paper.style.left).toBe("84px");
-    expect(paper.style.top).toBe("84px");
+  it("shows a limited number of objects and values", () => {
+    const rows = Array.from({ length: 15 }, (_, index) => ({ key: `f${index}`, value: index }));
+    render(element(10, 20, Array(5).fill({ ...ENTITY, rows }) as HoverEntityInfo[]));
+    expect(screen.getAllByRole("row")).toHaveLength(3 * 12);
+    expect(screen.getAllByText(/3 more values/)).toHaveLength(3);
   });
 });

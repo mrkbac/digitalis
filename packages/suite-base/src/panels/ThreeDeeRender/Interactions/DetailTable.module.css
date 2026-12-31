@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-base);
+
+  & th {
+    padding: 1px 16px 1px 0;
+    color: var(--text-secondary);
+    font-weight: inherit;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;
+  }
+
+  & td {
+    padding: 1px 0;
+    font-family: var(--font-mono);
+    text-align: right;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.fraction {
+  display: inline-block;
+  text-align: left;
+}

@@ -60,6 +60,13 @@ describe("Input", () => {
     expect(clicks).toBe(0);
   });
 
+  it("tells when the mouse leaves the canvas", () => {
+    const left = vi.fn();
+    input.on("mouseleave", left);
+    canvas.dispatchEvent(new PointerEvent("pointerleave"));
+    expect(left).toHaveBeenCalledTimes(1);
+  });
+
   it("still clicks after a pointer was released outside the canvas", () => {
     canvas.dispatchEvent(pointer("pointerdown", 10, { pointerType: "mouse", isPrimary: true }));
     // Its pointerup lands elsewhere and never reaches the canvas
