@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { modifierDocs, MODIFIERS_BY_KIND, parseMessagePath } from "@digitalis/message-path";
+import {
+  filterModifiers,
+  modifierDocs,
+  MODIFIERS_BY_KIND,
+  parseMessagePath,
+} from "@digitalis/message-path";
 
 import docs from "./messagePaths";
 
@@ -19,7 +24,11 @@ describe("message path docs", () => {
         expect(help).toMatch(/^\S.*\.$/);
         const parsed = parseMessagePath(example);
         const used = [
-          ...(parsed?.messagePath ?? []).map((part) => part.type === "modifier" && part.name),
+          ...(parsed?.messagePath ?? []).flatMap((part) =>
+            part.type === "filter"
+              ? filterModifiers(part).map((modifier) => modifier.name)
+              : part.type === "modifier" && part.name,
+          ),
           parsed?.modifier,
         ];
         expect(used).toContain(name);

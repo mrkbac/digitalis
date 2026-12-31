@@ -1058,7 +1058,11 @@ export function pointCloudSettingsNode(
         computedFields: string;
       }
   >,
-  { decayLimit = false, cameraTopics }: { decayLimit?: boolean; cameraTopics?: string[] } = {},
+  {
+    decayLimit = false,
+    cameraTopics,
+    frames,
+  }: { decayLimit?: boolean; cameraTopics?: string[]; frames?: readonly string[] } = {},
 ): DocumentedNode {
   const knownFields = messageFields === POINT_CLOUD_REQUIRED_FIELDS ? undefined : messageFields;
   const { computed, problem } = parseComputedPointFields(config.computedFields ?? "", knownFields);
@@ -1078,6 +1082,7 @@ export function pointCloudSettingsNode(
       pointFields: knownFields
         ? [...knownFields, ...computed.filter((f) => f.hasOwnName).map(({ name }) => name)]
         : [],
+      frames,
     }),
     computedFields: {
       label: t("threeDee:computedFields"),

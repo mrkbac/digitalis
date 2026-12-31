@@ -338,7 +338,7 @@ function missingField(
   input: MessagePathStructureItem | undefined,
 ): string | undefined {
   const missing = args.find((arg) => {
-    if (typeof arg === "number" || "variableName" in arg || isTopicArg(arg)) {
+    if (typeof arg === "number" || "variableName" in arg || "text" in arg || isTopicArg(arg)) {
       return false;
     }
     let item = input;
@@ -423,6 +423,16 @@ export const traverseStructure = (
           }
         }
         for (const modifier of comparison.modifiers ?? []) {
+          if (modifier.type === "name") {
+            currentItem =
+              currentItem.structureType === "message"
+                ? structureField(currentItem, modifier.name)
+                : undefined;
+            if (currentItem == undefined) {
+              return { valid: false, msgPathPart, structureItem };
+            }
+            continue;
+          }
           if (missingField(modifier, currentItem) != undefined) {
             return { valid: false, msgPathPart, structureItem };
           }
@@ -494,6 +504,9 @@ export function traversalProblem(
         });
       }
       for (const [i, modifier] of modifiers.entries()) {
+        if (modifier.type === "name") {
+          continue;
+        }
         const input = traverseStructure(structureItem, fields.slice(0, path.length + i));
         const missing = missingField(modifier, input.structureItem);
         if (missing != undefined) {

@@ -16,10 +16,12 @@ import {
 import type * as THREE from "three/webgpu";
 
 import {
+  comparisonInFrame,
   fieldsFunction,
   filterMatches,
   filterRange,
   numberFunction,
+  onlyModifiers,
   type MessagePathFilter,
   type MessagePathModifier,
   type FilterRange,
@@ -44,6 +46,11 @@ export type ShaderFields = ReadonlyMap<string, PointWordType | undefined>;
 export type ReadField = (name: string) => Uint;
 /** The value of parameter `index` */
 export type ReadParam = (index: number) => Uint;
+/**
+ * The factors of x, y and z, and what is added, for `axis` of the point in the frame number
+ * `frame` of the shader's `frames`
+ */
+export type ReadFrame = (frame: number, axis: number) => THREE.Node<"vec4">;
 
 /** Shader code with its numbers left out, so that other numbers don't need another shader */
 export type ShaderCode<T> = {
@@ -54,7 +61,11 @@ export type ShaderCode<T> = {
   types: ShaderFields;
   /** Bits of the numbers to run it with */
   params: readonly number[];
-  build: (read: ReadField, param: ReadParam) => T;
+  /** Other frames that it needs the points in, by their name, which is not part of the code */
+  frames: readonly string[];
+  /** What it reads of these */
+  frameAxes: readonly { frame: number; axis: number }[];
+  build: (read: ReadField, param: ReadParam, frame: ReadFrame) => T;
 };
 
 /** Whether a point matches a filter */
@@ -143,6 +154,8 @@ export function calculatedRange({ operator, value }: MessagePathFilter): WordRan
 class Writer {
   public readonly fields: string[] = [];
   public readonly params: number[] = [];
+  public readonly frames: string[] = [];
+  public readonly frameAxes: { frame: number; axis: number }[] = [];
   readonly #types: ShaderFields;
 
   public constructor(types: ShaderFields) {
@@ -156,6 +169,16 @@ class Writer {
       this.fields.push(name);
     }
     return type;
+  }
+
+  /** The number of a frame, of which the shader now reads `axis` */
+  public frame(name: string, axis: number): number {
+    let frame = this.frames.indexOf(name);
+    if (frame < 0) {
+      frame = this.frames.push(name) - 1;
+    }
+    this.frameAxes.push({ frame, axis });
+    return frame;
   }
 
   public param(bits: number): number {
@@ -172,7 +195,7 @@ class Writer {
   }
 }
 
-type Part<T> = { key: string; build: (read: ReadField, param: ReadParam) => T };
+type Part<T> = { key: string; build: ShaderCode<T>["build"] };
 
 const NO = () => bool(false) as unknown as Bool;
 const toFloat = (bits: Uint): Float => uintBitsToFloat(bits) as unknown as Float;
@@ -190,6 +213,42 @@ function numberOfField(writer: Writer, name: string): Part<ShaderNumber> | undef
       const isInfinite = bits.bitAnd(0x7fffffff).equal(0x7f800000);
       const largest = bits.bitOr(0x7f7fffff).bitAnd(0xff7fffff);
       return { value: toFloat(select(isInfinite, largest, bits)).toVar(), isNaN: isNaNBits(bits) };
+    },
+  };
+}
+
+const AXES = ["x", "y", "z"];
+
+/** One coordinate of the point in another frame */
+function numberInFrame(
+  writer: Writer,
+  frameName: string,
+  name: string,
+): Part<ShaderNumber> | undefined {
+  const axis = AXES.indexOf(name);
+  // A cloud without z is flat
+  const position = AXES.map((each) =>
+    each === "z" && !writer.has(each) ? undefined : numberOfField(writer, each),
+  );
+  if (axis < 0 || !position[0] || !position[1] || (writer.has("z") && !position[2])) {
+    return undefined;
+  }
+  const frame = writer.frame(frameName, axis);
+  return {
+    key: `@in#${frame}.${name}`,
+    build: (read, param, readFrame) => {
+      const row = readFrame(frame, axis).toVar();
+      const factors = [row.x, row.y, row.z];
+      let value = row.w as Float;
+      let isNaN = NO();
+      for (const [i, part] of position.entries()) {
+        if (part) {
+          const number = part.build(read, param, readFrame);
+          value = value.add(number.value.mul(factors[i]!));
+          isNaN = isNaN.or(number.isNaN);
+        }
+      }
+      return { value: value.toVar(), isNaN };
     },
   };
 }
@@ -309,15 +368,18 @@ const isNorm = ({ name, args }: MessagePathModifier) =>
 function pointFunctionCode(
   writer: Writer,
   modifier: MessagePathModifier,
+  frame: string | undefined,
 ): Part<ShaderNumber> | undefined {
   const { name } = modifier;
+  const numberOf = (field: string) =>
+    frame != undefined ? numberInFrame(writer, frame, field) : numberOfField(writer, field);
   const inputs: (Part<ShaderNumber> | undefined)[] = [];
   if (isNorm(modifier)) {
-    const axes = ["x", "y", "z"].filter((axis) => writer.has(axis));
+    const axes = AXES.filter((axis) => frame != undefined || writer.has(axis));
     if (!axes.includes("x") || !axes.includes("y")) {
       return undefined;
     }
-    inputs.push(...axes.map((axis) => numberOfField(writer, axis)));
+    inputs.push(...axes.map(numberOf));
   } else if (fieldsFunction(modifier)) {
     for (const arg of modifier.args) {
       if (typeof arg === "number") {
@@ -329,9 +391,7 @@ function pointFunctionCode(
         );
       } else {
         inputs.push(
-          Array.isArray(arg) && arg.length === 1
-            ? numberOfField(writer, arg[0] as string)
-            : undefined,
+          Array.isArray(arg) && arg.length === 1 ? numberOf(arg[0] as string) : undefined,
         );
       }
     }
@@ -342,8 +402,8 @@ function pointFunctionCode(
   }
   return {
     key: `@${name}(${parts.map(({ key }) => key).join()})`,
-    build: (read, param) => {
-      const numbers = parts.map(({ build }) => build(read, param));
+    build: (...inputsOf) => {
+      const numbers = parts.map(({ build }) => build(...inputsOf));
       const values = numbers.map(({ value }) => value);
       const isNaN = numbers.map((number) => number.isNaN).reduce((a, b) => a.or(b));
       const sum = () => values.reduce((a, b) => a.add(b));
@@ -375,17 +435,22 @@ function numberCode(
   writer: Writer,
   path: readonly string[],
   modifiers: readonly MessagePathModifier[],
+  /** Not the cloud's own */
+  frame?: string,
 ): Part<ShaderNumber> | undefined {
-  if (!jumpsExactly(modifiers)) {
+  const isRounded = frame != undefined && modifiers.some(({ name }) => JUMPS.has(name));
+  if (isRounded || !jumpsExactly(modifiers)) {
     return undefined;
   }
   const [first, ...rest] = modifiers;
   const isPoint = path.length === 0;
   const start =
     path.length === 1
-      ? numberOfField(writer, path[0]!)
+      ? frame != undefined
+        ? numberInFrame(writer, frame, path[0]!)
+        : numberOfField(writer, path[0]!)
       : isPoint && first
-        ? pointFunctionCode(writer, first)
+        ? pointFunctionCode(writer, first, frame)
         : undefined;
   if (!start) {
     return undefined;
@@ -397,10 +462,10 @@ function numberCode(
   }
   return {
     key: [start, ...known].map(({ key }) => key).join("."),
-    build: (read, param) => {
-      let { value, isNaN } = start.build(read, param);
+    build: (...inputs) => {
+      let { value, isNaN } = start.build(...inputs);
       for (const { build } of known) {
-        const result = build(read, param)(value);
+        const result = build(...inputs)(value);
         value = ("isNaN" in result ? result.value : result).toVar();
         isNaN = "isNaN" in result ? isNaN.or(result.isNaN) : isNaN;
       }
@@ -441,6 +506,7 @@ function fieldRangeCode(
 
 /** A value on its own in `not`, `and` and `or`: neither 0 nor NaN */
 function truthCode(writer: Writer, { path, modifiers }: MessagePathFilter): Part<Bool> | undefined {
+  // Also not in another frame, where a number is hardly ever exactly 0
   if (path.length !== 1 || modifiers) {
     return undefined;
   }
@@ -457,13 +523,13 @@ function truthCode(writer: Writer, { path, modifiers }: MessagePathFilter): Part
     isNotZero &&
     isNumber && {
       key: `set ${isNumber.key}`,
-      build: (read, param) => isNotZero.build(read, param).and(isNumber.build(read, param)),
+      build: (...inputs) => isNotZero.build(...inputs).and(isNumber.build(...inputs)),
     }
   );
 }
 
 function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | undefined {
-  const { logic, path, modifiers = [] } = filter;
+  const { logic } = filter;
   if (logic) {
     const operands = logic.operands.map((operand) =>
       operand.logic == undefined && operand.operator == undefined
@@ -475,18 +541,25 @@ function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | und
       ? undefined
       : {
           key: `${logic.op}(${parts.map(({ key }) => key).join()})`,
-          build: (read, param) => {
-            const results = parts.map(({ build }) => build(read, param));
+          build: (...inputs) => {
+            const results = parts.map(({ build }) => build(...inputs));
             return logic.op === "not"
               ? results[0]!.not()
               : results.reduce((a, b) => (logic.op === "and" ? a.and(b) : a.or(b)));
           },
         };
   }
+  const inFrame = comparisonInFrame(filter);
+  const { path, modifiers: steps = [] } = inFrame?.comparison ?? filter;
+  const modifiers = onlyModifiers(steps);
+  if (!modifiers) {
+    return undefined;
+  }
   // The same for every point, as on the CPU
   // eslint-disable-next-line @digitalis/strict-equality
   const isIncomplete = filter.value === undefined || filter.isEnum === true;
-  if (isIncomplete || (path.length > 0 && !(path.length === 1 && writer.has(path[0]!)))) {
+  const isKnown = path.length === 1 && (inFrame ? AXES.includes(path[0]!) : writer.has(path[0]!));
+  if (isIncomplete || (path.length > 0 && !isKnown)) {
     const matches = filterMatches(filter, {});
     return { key: matches ? "yes" : "no", build: () => bool(matches) };
   }
@@ -494,10 +567,10 @@ function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | und
   if (!range) {
     return undefined;
   }
-  if (path.length === 1 && modifiers.length === 0) {
+  if (!inFrame && path.length === 1 && modifiers.length === 0) {
     return fieldRangeCode(writer, path[0]!, range);
   }
-  const number = numberCode(writer, path, modifiers);
+  const number = numberCode(writer, path, modifiers, inFrame?.frame);
   if (!number) {
     return undefined;
   }
@@ -507,8 +580,8 @@ function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | und
   });
   return {
     key: number.key,
-    build: (read, param) => {
-      const { value, isNaN } = number.build(read, param);
+    build: (read, param, frame) => {
+      const { value, isNaN } = number.build(read, param, frame);
       const order = select(isNaN, uint(0xffffffff), orderBitsNode(toBits(value).toVar()));
       return inRange(order.toVar(), param);
     },
@@ -519,9 +592,9 @@ function codeOf<T>(writer: Writer, part: Part<T> | undefined, types: ShaderField
   if (!part) {
     return undefined;
   }
-  const { fields, params } = writer;
+  const { fields, params, frames, frameAxes } = writer;
   const key = `${part.key} ${fields.map((name) => `${name}:${types.get(name)}`).join()}`;
-  return { key, fields, types, params, build: part.build };
+  return { key, fields, types, params, frames, frameAxes, build: part.build };
 }
 
 /**

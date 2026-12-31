@@ -4,8 +4,8 @@
 // e.g. `/lidar.points[:]{intensity>10}.z`, without unpacking them: a filter becomes one bit per
 // point, computed a column at a time.
 
-import { filterMatches, isFilterVariable } from "./filterMatches";
-import { fieldsFunction, numberFunction } from "./modifiers";
+import { filterComparisons, filterMatches, isFilterVariable, onlyModifiers } from "./filterMatches";
+import { fieldsFunction, modifierFrame, numberFunction } from "./modifiers";
 import type { MessagePathFilter, MessagePathModifier } from "./types";
 
 /** The array of points in a point cloud message, next to the message's own fields */
@@ -36,7 +36,18 @@ export type PointNumberType =
   | "float32"
   | "float64";
 
-export type PointColumn = { readonly offset: number; readonly type: PointNumberType };
+export type PointColumn = {
+  readonly offset: number;
+  readonly type: PointNumberType;
+  /** Calculated from the position instead: `row` (3 factors, then what is added) for x, y and z */
+  readonly placed?: { axes: readonly (PointColumn | undefined)[]; row: readonly number[] };
+};
+
+/**
+ * How to get from the points of a cloud to a frame, for each frame: the first 3 rows of a matrix,
+ * one after another
+ */
+export type PointFrames = ReadonlyMap<string, ArrayLike<number>>;
 
 /** Where the points of a cloud are in its bytes */
 export type PointLayout = {
@@ -245,11 +256,15 @@ function readRun(
 /** The numbers of `column` for `count` points from `first`, to the start of `out` */
 function readColumn(
   layout: PointLayout,
-  { offset, type }: PointColumn,
+  { offset, type, placed }: PointColumn,
   first: number,
   count: number,
   out: Float64Array,
 ): void {
+  if (placed) {
+    readPlaced(layout, placed, first, count, out);
+    return;
+  }
   const { width, rowStep, step } = layout;
   if (rowStep === width * step || count === 0) {
     readRun(layout, type, first * step + offset, out, 0, count);
@@ -264,6 +279,77 @@ function readColumn(
     readRun(layout, type, at, out, done, run);
     done += run;
   }
+}
+
+const placedAxis = new Float64Array(BLOCK);
+
+/** One coordinate of the points in another frame */
+function readPlaced(
+  layout: PointLayout,
+  { axes, row }: NonNullable<PointColumn["placed"]>,
+  first: number,
+  count: number,
+  out: Float64Array,
+): void {
+  out.fill(row[3]!, 0, count);
+  for (let done = 0; done < count; done += BLOCK) {
+    const run = Math.min(BLOCK, count - done);
+    for (const [n, axis] of axes.entries()) {
+      const factor = row[n]!;
+      if (axis) {
+        readColumn(layout, axis, first + done, run, placedAxis);
+        for (let i = 0; i < run; i++) {
+          out[done + i]! += factor * placedAxis[i]!;
+        }
+      }
+    }
+  }
+}
+
+/** The points with their position in another frame, and nothing else */
+function layoutInFrame(layout: PointLayout, rows: ArrayLike<number>): PointLayout {
+  const axes = ["x", "y", "z"].map((name) => layout.columns.get(name));
+  const columns = new Map(
+    ["x", "y", "z"].map((name, n): [string, PointColumn] => {
+      const row = Array.from({ length: 4 }, (_, i) => rows[n * 4 + i]!);
+      return [name, { offset: 0, type: "float64", placed: { axes, row } }];
+    }),
+  );
+  return { ...layout, columns };
+}
+
+/**
+ * The frame that a comparison like `{@in("map").z<3}` compares in, and the comparison `{z<3}` to do
+ * there. Undefined for one in the cloud's own frame.
+ */
+export function comparisonInFrame(
+  comparison: MessagePathFilter,
+): { frame: string; comparison: MessagePathFilter } | undefined {
+  const [first, ...rest] = comparison.modifiers ?? [];
+  const frame =
+    first?.type === "modifier" && comparison.path.length === 0 ? modifierFrame(first) : undefined;
+  if (frame == undefined) {
+    return undefined;
+  }
+  const end = rest.findIndex((step) => step.type === "modifier");
+  const fields = end < 0 ? rest : rest.slice(0, end);
+  const modifiers = rest.slice(fields.length);
+  return {
+    frame,
+    comparison: {
+      ...comparison,
+      path: fields.map(({ name }) => name),
+      modifiers: modifiers.length > 0 ? modifiers : undefined,
+    },
+  };
+}
+
+/** The frames that `filters` compare in, besides the cloud's own */
+export function filterFrames(filters: readonly MessagePathFilter[]): string[] {
+  const frames = filters
+    .flatMap(filterComparisons)
+    .map((comparison) => comparisonInFrame(comparison)?.frame);
+  return [...new Set(frames)].filter((frame) => frame != undefined);
 }
 
 /** Only the fields `names` of a cloud, copied out of its bytes. Other fields stay unknown. */
@@ -525,12 +611,13 @@ function maskAlignedFloats(
 /** `floats[start + i * step]` are the numbers of `column` for each point, if they can be read so */
 function alignedFloats(
   { view, step, width, rowStep, littleEndian }: PointLayout,
-  { offset, type }: PointColumn,
+  { offset, type, placed }: PointColumn,
 ): { floats: Float32Array; start: number; step: number } | undefined {
   const { byteOffset, byteLength, buffer } = view;
   const isAligned = byteOffset % 4 === 0 && offset % 4 === 0 && step % 4 === 0;
   return isLittleEndianMachine &&
     littleEndian &&
+    !placed &&
     type === "float32" &&
     isAligned &&
     rowStep === width * step
@@ -601,12 +688,13 @@ function invertMask(mask: PointMask, count: number): PointMask {
 /** The points whose number in `column` is in the range */
 function columnMask(
   layout: PointLayout,
-  { offset, type }: PointColumn,
+  column: PointColumn,
   { lo, hi, isInverted }: FilterRange,
 ): PointMask {
+  const { offset, type } = column;
   const { count, step, width, rowStep, littleEndian } = layout;
   const mask = newPointMask(count);
-  const aligned = alignedFloats(layout, { offset, type });
+  const aligned = alignedFloats(layout, column);
   if (aligned) {
     maskAlignedFloats(aligned.floats, aligned.start, aligned.step, count, lo, hi, mask);
   } else if (type === "float32" && littleEndian && rowStep === width * step) {
@@ -615,7 +703,7 @@ function columnMask(
     const block = new Float64Array(BLOCK);
     for (let first = 0; first < count; first += BLOCK) {
       const size = Math.min(BLOCK, count - first);
-      readColumn(layout, { offset, type }, first, size, block);
+      readColumn(layout, column, first, size, block);
       maskValues(block, first, size, lo, hi, mask);
     }
   }
@@ -666,8 +754,12 @@ function combinedNumbers(
 function comparedNumbers(
   layout: PointLayout,
   path: readonly string[],
-  modifiers: readonly MessagePathModifier[],
+  steps: NonNullable<MessagePathFilter["modifiers"]>,
 ): FillBlock | undefined {
+  const modifiers = onlyModifiers(steps);
+  if (!modifiers) {
+    return undefined;
+  }
   let functions = modifiers;
   let fill: FillBlock;
   const column = path.length === 1 ? layout.columns.get(path[0]!) : undefined;
@@ -724,15 +816,26 @@ function comparedNumbers(
 }
 
 /**
- * The numbers that a filter with this `path` and `modifiers` compares, for `count` points from
- * `first` on. NaN where there is none. Variables must be filled in.
+ * The numbers that `filter` compares, for `count` points from `first` on. NaN where there is none,
+ * also in a frame that is not in `frames`. Variables must be filled in.
  */
 export function pointNumbers(
-  layout: PointLayout,
-  { path, modifiers = [] }: Pick<MessagePathFilter, "path" | "modifiers">,
-  { first = 0, count = layout.count - first }: { first?: number; count?: number } = {},
+  cloud: PointLayout,
+  filter: MessagePathFilter,
+  {
+    first = 0,
+    count = cloud.count - first,
+    frames,
+  }: { first?: number; count?: number; frames?: PointFrames } = {},
 ): Float64Array {
   const numbers = new Float64Array(count);
+  const inFrame = comparisonInFrame(filter);
+  const rows = inFrame && frames?.get(inFrame.frame);
+  if (inFrame && !rows) {
+    return numbers.fill(NaN);
+  }
+  const layout = rows ? layoutInFrame(cloud, rows) : cloud;
+  const { path, modifiers = [] } = inFrame?.comparison ?? filter;
   const fill = comparedNumbers(layout, path, modifiers);
   if (!fill) {
     return numbers.fill(NaN);
@@ -757,7 +860,17 @@ function slowMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
 /** A bare field in `not`, `and` or `or`: true when set and not 0 or NaN */
 const TRUTH: FilterRange = { lo: 0, hi: 0, isInverted: true };
 
-function truthMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
+function truthMask(
+  layout: PointLayout,
+  filter: MessagePathFilter,
+  frames: PointFrames | undefined,
+): PointMask {
+  if (comparisonInFrame(filter)) {
+    // A number is true unless it is 0 or NaN, which is not equal to anything
+    const isZero = pointFilterMask(layout, { ...filter, operator: "==", value: 0 }, frames);
+    const isAny = pointFilterMask(layout, { ...filter, operator: ">=", value: -Infinity }, frames);
+    return isAny.map((word, i) => word & ~isZero[i]!);
+  }
   const column = filter.path.length === 1 ? layout.columns.get(filter.path[0]!) : undefined;
   if (column && !filter.modifiers) {
     const isNotZero = columnMask(layout, column, TRUTH);
@@ -776,16 +889,28 @@ function truthMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
 
 /**
  * The points `filter` matches, the same as `filterMatches` for each point as an object. Variables
- * must be filled in.
+ * must be filled in. A comparison in a frame that is not in `frames` has no value to compare.
  */
-export function pointFilterMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
+export function pointFilterMask(
+  layout: PointLayout,
+  filter: MessagePathFilter,
+  frames?: PointFrames,
+): PointMask {
   const { count } = layout;
   const { logic, path, modifiers = [] } = filter;
+  const inFrame = comparisonInFrame(filter);
+  if (inFrame) {
+    const rows = frames?.get(inFrame.frame);
+    const placed = rows ? layoutInFrame(layout, rows) : { ...layout, columns: new Map() };
+    return pointFilterMask(placed, inFrame.comparison);
+  }
   if (logic) {
     const isTruthTest = (operand: MessagePathFilter) =>
       operand.logic == undefined && operand.operator == undefined;
     const masks = logic.operands.map((operand) =>
-      isTruthTest(operand) ? truthMask(layout, operand) : pointFilterMask(layout, operand),
+      isTruthTest(operand)
+        ? truthMask(layout, operand, frames)
+        : pointFilterMask(layout, operand, frames),
     );
     const result = masks[0]!;
     if (logic.op === "not") {
@@ -817,7 +942,11 @@ export function pointFilterMask(layout: PointLayout, filter: MessagePathFilter):
   }
   const [norm, ...others] = modifiers;
   const isDistance =
-    path.length === 0 && others.length === 0 && norm?.args.length === 0 && isNorm(norm);
+    path.length === 0 &&
+    others.length === 0 &&
+    norm?.type === "modifier" &&
+    norm.args.length === 0 &&
+    isNorm(norm);
   const distances = isDistance ? distanceMask(layout, range) : undefined;
   if (distances) {
     return distances;
@@ -848,10 +977,11 @@ export function andPointMasks(mask: PointMask, other: PointMask): PointMask {
 export function pointFiltersMask(
   layout: PointLayout,
   filters: readonly MessagePathFilter[],
+  frames?: PointFrames,
 ): PointMask | undefined {
   let result: PointMask | undefined;
   for (const filter of filters) {
-    const mask = pointFilterMask(layout, filter);
+    const mask = pointFilterMask(layout, filter, frames);
     result = result ? andPointMasks(mask, result) : mask;
   }
   return result;

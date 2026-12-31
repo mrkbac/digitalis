@@ -9,7 +9,7 @@ import { toNanoSec } from "@foxglove/rostime";
 import i18next from "i18next";
 import * as THREE from "three/webgpu";
 
-import type { PointLayout, PointMask } from "@digitalis/message-path";
+import type { PointFrames, PointLayout, PointMask } from "@digitalis/message-path";
 import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import {
   BaseUserData,
@@ -38,6 +38,7 @@ import { RasterPoints } from "./pointClouds/RasterPoints";
 import type { TimeSpan } from "./pointClouds/TimeSpans";
 import type { FilterShader } from "./pointClouds/filterShader";
 import { isPointVisible } from "./pointClouds/pointFilter";
+import { FRAME_FLOATS, writeFrames } from "./pointClouds/pointFrames";
 
 /**
  * Creates a THREE.Points object for a point cloud and scan messages
@@ -107,6 +108,7 @@ export function createPointBuffers(topic: string, geometry: DynamicBufferGeometr
 }
 
 export function disposePointBuffers({ geometry, points }: PointBuffers): void {
+  points.filterFrames()?.dispose();
   points.dispose();
   geometry.dispose();
 }
@@ -159,6 +161,7 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
   /** Draws only the points in `mask`, or all without one */
   public setMask(mask: PointMask | undefined): void {
     this.#words = undefined;
+    this.#points.filterFrames()?.dispose();
     this.#points.setMask(mask);
   }
 
@@ -168,8 +171,15 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
     {
       cloud,
       layout,
+      frames,
       cpuMask,
-    }: { cloud: object; layout: PointLayout; cpuMask: () => PointMask | undefined },
+    }: {
+      cloud: object;
+      layout: PointLayout;
+      /** All that `shader` needs, see fitsShaderFrames */
+      frames: PointFrames;
+      cpuMask: () => PointMask | undefined;
+    },
   ): void {
     const fields = storedKey(shader);
     const size = layout.count * storedFields(shader).length;
@@ -184,10 +194,31 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
       }
     }
     this.#words = { cloud, fields };
-    this.#points.setFilter(shader, { fields: words, cpuMask });
+    this.#points.setFilter(shader, {
+      fields: words,
+      frames: this.#writeFrames(shader, frames),
+      cpuMask,
+    });
     this.#points.markFields(0, layout.count);
     this.#points.clearFilterQueue();
     this.#points.queueFilter(0, layout.count);
+  }
+
+  #writeFrames(
+    shader: FilterShader,
+    frames: PointFrames,
+  ): THREE.StorageBufferAttribute | undefined {
+    const size = shader.frames.length * FRAME_FLOATS;
+    let rows = this.#points.filterFrames();
+    if (rows?.array.length !== size) {
+      rows?.dispose();
+      rows = size > 0 ? new THREE.StorageBufferAttribute(new Float32Array(size), 4) : undefined;
+    }
+    if (rows) {
+      writeFrames(shader, frames, rows.array as Float32Array);
+      rows.needsUpdate = true;
+    }
+    return rows;
   }
 
   /** The layer's older scans are part of the same cloud */

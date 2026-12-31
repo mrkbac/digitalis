@@ -3,6 +3,7 @@
 
 import {
   FLOAT64_STRUCTURE,
+  IN_FRAME,
   isNumericStructure,
   isTopicArg,
   parseMessagePath,
@@ -153,6 +154,9 @@ export function isUnfinishedFilter(part: MessagePathPart): boolean {
 function unfinishedModifierText({ name, repr }: MessagePathModifier): string | undefined {
   if (repr === "") {
     return "Pick a function";
+  }
+  if (name === IN_FRAME) {
+    return "@in works only in the Filter and Computed fields of a point cloud in the 3D panel for now";
   }
   const examples = modifierDocs(name)?.suggest ?? [];
   return repr === name && examples.length > 0 && examples.every((example) => example.includes("("))

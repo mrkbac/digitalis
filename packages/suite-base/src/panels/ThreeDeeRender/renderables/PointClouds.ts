@@ -11,6 +11,8 @@ import * as _ from "lodash-es";
 import * as THREE from "three/webgpu";
 
 import {
+  filterFrames,
+  type PointFrames,
   pointLayout,
   type PointLayout,
   type MessagePathFilter,
@@ -103,6 +105,7 @@ import {
 } from "./colorMode";
 import {
   DecayPointRing,
+  type FrameColoring,
   type ReadScanSource,
   type RingScanInfo,
 } from "./pointClouds/DecayPointRing";
@@ -118,10 +121,12 @@ import {
   createPointFilter,
   isPointVisible,
   pointFilterMask,
+  positionLayout,
   shaderFieldsOf,
   type PointFilter,
 } from "./pointClouds/pointFilter";
-import { MISSING_TRANSFORM } from "./transforms";
+import { findFramesIn, fitsShaderFrames, isSameFrames } from "./pointClouds/pointFrames";
+import { missingTransformMessage, MISSING_TRANSFORM } from "./transforms";
 
 type PointCloudFieldReaders = {
   xReader: FieldReader;
@@ -192,6 +197,7 @@ function hideUnpaintedPoints(settings: LayerSettingsPointClouds): boolean {
 const INVALID_COMPUTED_FIELD = "INVALID_COMPUTED_FIELD";
 const INVALID_POINT_FILTER = "INVALID_POINT_FILTER";
 const INVALID_POINTCLOUD = "INVALID_POINTCLOUD";
+const MISSING_FILTER_FRAME = "MISSING_FILTER_FRAME";
 const CAMERA_DECODE_WAIT_MS = 120;
 const MAX_WAITING_SCANS = 16;
 const tempCameraPose = makePose();
@@ -202,6 +208,22 @@ type ScanSources = {
   /** The computed fields the topic has now */
   computedFields?: () => readonly ComputedPointField[];
 };
+
+/** Finds the frames `names` for a cloud that is not in a history */
+type FindCloudFrames = (cloud: PointCloud | PointCloud2, names: readonly string[]) => PointFrames;
+
+function findCloudFramesIn(renderer: Renderer): FindCloudFrames {
+  const findFrames = findFramesIn(renderer);
+  return (cloud, names) =>
+    findFrames(
+      {
+        pose: getPose(cloud),
+        frameId: renderer.normalizeFrameId(getFrameId(cloud)),
+        messageTime: toNanoSec(getTimestamp(cloud)),
+      },
+      names,
+    );
+}
 
 type WaitingScan = {
   pointCloud: PointCloud | PointCloud2;
@@ -231,15 +253,27 @@ type PointCloudUserData = ChildUserData & {
 
 class PointCloudRenderable extends PointsRenderable<PointCloudUserData> {
   public computedFields: readonly ComputedPointField[] = [];
+  readonly #findFrames: FindCloudFrames;
   /** What the geometry buffers currently hold, to skip re-decoding unchanged data */
   public decoded: { pointCloud: PointCloud | PointCloud2; key: string } | undefined;
+
+  public constructor(
+    name: string,
+    userData: PointCloudUserData,
+    buffers: PointBuffers,
+    findFrames: FindCloudFrames,
+  ) {
+    super(name, userData, buffers);
+    this.#findFrames = findFrames;
+  }
 
   public override details(): Record<string, RosValue> {
     return this.userData.originalMessage ?? {};
   }
 
   public override instanceDetails(instanceId: number): Record<string, RosValue> | undefined {
-    return pointDetails(this.userData.pointCloud, instanceId, this.computedFields);
+    const { pointCloud } = this.userData;
+    return pointDetails(pointCloud, instanceId, this.computedFields, this.#findFrames);
   }
 }
 
@@ -248,6 +282,7 @@ function pointDetails(
   pointCloud: PointCloud | PointCloud2,
   index: number,
   computed: readonly ComputedPointField[],
+  findFrames: FindCloudFrames,
 ): Record<string, RosValue> | undefined {
   const { data } = pointCloud;
   const stride = getStride(pointCloud);
@@ -264,8 +299,9 @@ function pointDetails(
   }
   if (computed.length > 0) {
     const layout = filterLayout(pointCloud);
+    const frames = findFrames(pointCloud, filterFrames(computed.map(({ number }) => number)));
     for (const { name, number } of computed) {
-      details[name] = pointNumbers(layout, number, { first: index, count: 1 })[0];
+      details[name] = pointNumbers(layout, number, { first: index, count: 1, frames })[0];
     }
   }
   return details;
@@ -275,11 +311,12 @@ function cloudSource(
   pointCloud: PointCloud | PointCloud2,
   message: RosObject,
   computedFields: () => readonly ComputedPointField[],
+  findFrames: FindCloudFrames,
 ): ScanSource {
   return {
     message,
     payload: pointCloud.data,
-    pointDetails: (index) => pointDetails(pointCloud, index, computedFields()),
+    pointDetails: (index) => pointDetails(pointCloud, index, computedFields(), findFrames),
     layout: () => filterLayout(pointCloud),
   };
 }
@@ -320,9 +357,16 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   /** What `#filter` was made from */
   #filterInput: { text: string; fields: string; variables: unknown } | undefined;
   #latestMask: PointMask | undefined;
+  readonly #findFrames: FindCloudFrames;
+  /** The other frames that the filter and color of the latest scan use, as they were applied */
+  #latestFrames: PointFrames = new Map();
   #needsStixels = false;
   #filteredScan:
-    | { pointCloud: PointCloud | PointCloud2; filter: PointFilter | undefined }
+    | {
+        pointCloud: PointCloud | PointCloud2;
+        filter: PointFilter | undefined;
+        frames: PointFrames;
+      }
     | undefined;
   readonly #sources: ScanSources;
   /** Unset while only read-back scans are drawn */
@@ -341,6 +385,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   ) {
     super(topic, renderer, userData);
     this.#sources = sources;
+    this.#findFrames = findCloudFramesIn(renderer);
     this.#computedFields = sources.computedFields ?? (() => this.#filledComputed);
     this.#decayRing = decayRing;
     if (decayRing) {
@@ -362,6 +407,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         originalMessage: userData.latestOriginalMessage,
       },
       latestBuffers,
+      this.#findFrames,
     );
     points.setStyle(pointStyle(userData.settings));
     this.#latest = {
@@ -419,6 +465,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     this.renderer.settings.errors.remove(this.userData.settingsPath, DECAY_LIMITED);
     this.renderer.settings.errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
     this.renderer.settings.errors.remove(this.userData.settingsPath, INVALID_COMPUTED_FIELD);
+    this.renderer.settings.errors.remove(this.userData.settingsPath, MISSING_FILTER_FRAME);
     super.dispose();
   }
 
@@ -700,18 +747,25 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     const pointCount = Math.trunc(pointCloud.data.length / getStride(pointCloud));
     const latestPoints = latestPointsEntry.renderable;
     const filter = this.#updateFilter(settings, pointCloud);
+    const frames = this.#findFrames(pointCloud, this.#frameNames(settings));
+    this.#latestFrames = frames;
     const filtered = this.#filteredScan;
-    if (filtered?.pointCloud !== pointCloud || filtered.filter !== filter) {
-      this.#filteredScan = { pointCloud, filter };
-      if (filter?.shader) {
+    if (
+      filtered?.pointCloud !== pointCloud ||
+      filtered.filter !== filter ||
+      !isSameFrames(filtered.frames, frames)
+    ) {
+      this.#filteredScan = { pointCloud, filter, frames };
+      if (filter?.shader && fitsShaderFrames(filter.shader, frames)) {
         this.#latestMask = undefined;
         latestPoints.setFilter(filter.shader, {
           cloud: pointCloud,
           layout: filterLayout(pointCloud),
-          cpuMask: _.once(() => filterMask(filter, pointCloud)),
+          frames,
+          cpuMask: _.once(() => filterMask(filter, pointCloud, frames)),
         });
       } else {
-        this.#latestMask = filterMask(filter, pointCloud);
+        this.#latestMask = filterMask(filter, pointCloud, frames);
         latestPoints.setMask(this.#latestMask);
       }
     }
@@ -761,6 +815,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     // Settings changes that don't affect the buffers (point size, shape, decay, ...) re-submit the
     // same message; skip the full decode for those
     const colorNumber = this.#colorNumber(settings);
+    const colorFrames = this.#coloring(settings)?.frames ?? [];
     const decodeKey = JSON.stringify([
       settings.colorMode,
       settings.colorField,
@@ -780,6 +835,9 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       cameraFrame?.projection,
       pointToCamera != undefined,
       settings.stixelsEnabled ? filter?.key : undefined,
+      Array.from(frames, ([name, rows]) =>
+        settings.stixelsEnabled || colorFrames.includes(name) ? [name, Array.from(rows)] : [],
+      ),
     ])!;
     const decoded = latestPoints.decoded;
     if (decoded?.pointCloud === pointCloud && decoded.key === decodeKey) {
@@ -799,6 +857,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       cameraFrame,
       pointToCamera,
       this.#latestMask,
+      frames,
     );
     this.#latestUnpaintedColors = unpaintedColors;
     this.#latestPaintedPoints = paintedPoints;
@@ -824,12 +883,11 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
 
   public startFrame(currentTime: bigint, renderFrameId: string, fixedFrameId: string): void {
     const attempt = this.#latestProjectionAttempt;
-    if (
-      attempt &&
-      this.userData.historyOnly !== true &&
+    const isProjectable =
+      attempt != undefined &&
       (attempt.version !== this.renderer.transformTree.version ||
-        attempt.fixedFrameId !== this.renderer.fixedFrameId)
-    ) {
+        attempt.fixedFrameId !== this.renderer.fixedFrameId);
+    if (this.userData.historyOnly !== true && (isProjectable || this.#hasNewFrames())) {
       const { latestPointCloud, latestOriginalMessage, settings, receiveTime } = this.userData;
       this.updatePointCloud(
         latestPointCloud,
@@ -871,6 +929,44 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     if (posesResolved) {
       this.renderer.settings.errors.remove(this.userData.settingsPath, MISSING_TRANSFORM);
     }
+    this.#reportMissingFrame();
+  }
+
+  /** The other frames that the filter and the color use */
+  #frameNames(settings: LayerSettingsPointClouds): readonly string[] {
+    const colorFrames = this.#coloring(settings)?.frames ?? [];
+    return _.union(this.#filter?.frames, colorFrames);
+  }
+
+  /** Whether the transforms from the latest scan to these frames changed */
+  #hasNewFrames(): boolean {
+    const { latestPointCloud, settings } = this.userData;
+    const names = this.#frameNames(settings);
+    return (
+      names.length > 0 &&
+      !isSameFrames(this.#findFrames(latestPointCloud, names), this.#latestFrames)
+    );
+  }
+
+  #reportMissingFrame(): void {
+    const { settings, settingsPath, frameId, messageTime, historyOnly } = this.userData;
+    const { transformTree, settings: rendererSettings } = this.renderer;
+    const { errors } = rendererSettings;
+    const missing =
+      historyOnly === true
+        ? undefined
+        : this.#frameNames(settings).find((name) => !this.#latestFrames.has(name));
+    const scan =
+      missing != undefined ? { missing, frameId, messageTime } : this.#decayRing?.missingFrame();
+    if (!scan) {
+      errors.remove(settingsPath, MISSING_FILTER_FRAME);
+      return;
+    }
+    const frame = this.renderer.normalizeFrameId(scan.missing);
+    const { frameId: from, messageTime: time } = scan;
+    const reason = missingTransformMessage(transformTree, frame, frame, from, time, time);
+    const message = `@in("${scan.missing}") not applied, so all points show. ${reason}`;
+    errors.add(settingsPath, MISSING_FILTER_FRAME, message);
   }
 
   public isLatestScan(
@@ -905,7 +1001,8 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         recordId,
         frameId,
         pose,
-        source: cloudSource(pointCloud, originalMessage, this.#computedFields),
+        source: cloudSource(pointCloud, originalMessage, this.#computedFields, this.#findFrames),
+        coloring: this.#coloredBy(this.userData.settings, this.#latestFrames),
         filtered: { mask: this.#latestMask, key: this.#filteredScan?.filter?.key },
       },
       (position!.array as Float32Array).subarray(0, count * 3),
@@ -971,7 +1068,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     if (filter && recordId != undefined) {
       this.#decayRing?.refilter(
         recordId,
-        cloudSource(pointCloud, originalMessage, this.#computedFields),
+        cloudSource(pointCloud, originalMessage, this.#computedFields, this.#findFrames),
       );
     }
     if (
@@ -1028,6 +1125,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         )
       : undefined;
     stixels?.geometry.resize(count * 2);
+    const frames = this.#findFrames(pointCloud, this.#frameNames(settings));
     const { unpaintedColors, paintedPoints } = this.#updatePointCloudBuffers(
       pointCloud,
       tempFieldReaders,
@@ -1039,7 +1137,8 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       stixels?.geometry.attributes.color ?? color!,
       camera,
       pointToCamera,
-      stixels && filterMask(filter, pointCloud),
+      stixels && filterMask(filter, pointCloud, frames),
+      frames,
     );
     this.#ring(settings).push(
       {
@@ -1048,7 +1147,8 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         recordId,
         frameId,
         pose,
-        source: cloudSource(pointCloud, originalMessage, this.#computedFields),
+        source: cloudSource(pointCloud, originalMessage, this.#computedFields, this.#findFrames),
+        coloring: this.#coloredBy(settings, frames),
       },
       positions,
       colors,
@@ -1100,7 +1200,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
           maxEntries: DECAY_HISTORY_LIMITS.maxEntries,
           maxPoints: decayMaxPoints(settings),
         },
-        this.#sources,
+        { ...this.#sources, findFrames: findFramesIn(this.renderer) },
       );
       this.#decayRing.setFilter(this.#filter);
       this.add(this.#decayRing);
@@ -1150,6 +1250,31 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   /** The computed field to color by, if it is one */
   #colorNumber(settings: LayerSettingsPointClouds): MessagePathFilter | undefined {
     return this.#filledComputed.find(({ name }) => name === settings.colorField)?.number;
+  }
+
+  /** How the points are colored, if by a number in other frames */
+  #coloring(settings: LayerSettingsPointClouds): FrameColoring | undefined {
+    const number = this.#colorNumber(settings);
+    const frames = number ? filterFrames([number]) : [];
+    const { colorMode } = settings;
+    const isByNumber = colorMode === "colormap" || colorMode === "gradient";
+    if (!number || frames.length === 0 || !isByNumber) {
+      return undefined;
+    }
+    return {
+      frames,
+      write: (positions, found, colors) => {
+        const values = pointNumbers(positionLayout(positions), number, { frames: found });
+        writeNumberColors(values, colors, values.length, { ...settings, colorMode });
+      },
+    };
+  }
+
+  /** The same for a scan that was colored with `frames` */
+  #coloredBy(settings: LayerSettingsPointClouds, frames: PointFrames) {
+    const by = this.#coloring(settings);
+    const found = new Map([...frames].filter(([name]) => by?.frames.includes(name) === true));
+    return by && { by, found };
   }
 
   #invalidError = (message: string): void => {
@@ -1384,6 +1509,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     cameraFrame: PointCloudCameraFrame | undefined,
     pointToCamera: Pose | undefined,
     stixelMask: PointMask | undefined,
+    frames: PointFrames,
   ): { unpaintedColors: Uint8Array | undefined; paintedPoints: Uint8Array | undefined } {
     const data = pointCloud.data;
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -1473,69 +1599,17 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         colors32.fill(colors32[0]!);
       }
     } else {
-      // Read each color value once, tracking the auto min/max in the same pass. Only finite
-      // values count, so one NaN or ±Infinity can't give every point the same color.
       const computed = this.#colorNumber(settings);
-      const values = computed
-        ? pointNumbers(filterLayout(pointCloud), computed)
-        : colorValueScratch(pointCount);
-      let minColorValue = Number.POSITIVE_INFINITY;
-      let maxColorValue = Number.NEGATIVE_INFINITY;
-      for (let i = 0; i < pointCount; i++) {
-        const value = computed ? values[i]! : packedColorReader(view, i * pointStep);
-        values[i] = value;
-        if (Number.isFinite(value)) {
-          if (value < minColorValue) {
-            minColorValue = value;
-          }
-          if (value > maxColorValue) {
-            maxColorValue = value;
-          }
+      let values: Float64Array;
+      if (computed) {
+        values = pointNumbers(filterLayout(pointCloud), computed, { frames });
+      } else {
+        values = colorValueScratch(pointCount);
+        for (let i = 0; i < pointCount; i++) {
+          values[i] = packedColorReader(view, i * pointStep);
         }
       }
-      // With one end set, the typical range could lie on the wrong side of it
-      if (
-        settings.minValue == undefined &&
-        settings.maxValue == undefined &&
-        settings.colorField != undefined &&
-        isIntensityField(settings.colorField)
-      ) {
-        [minColorValue, maxColorValue] = typicalRange(values.subarray(0, pointCount)) ?? [
-          minColorValue,
-          maxColorValue,
-        ];
-      }
-      minColorValue = settings.minValue ?? minColorValue;
-      maxColorValue = settings.maxValue ?? maxColorValue;
-
-      // gradient/colormap only depend on the clamped fraction (value - min) / delta, so sample
-      // the converter once into an RGBA8 table instead of running it per point
-      const colorConverter = getColorConverter(
-        { ...settings, colorMode },
-        minColorValue,
-        maxColorValue,
-      );
-      const lut32 = new Uint32Array(
-        buildColorLut(colorConverter, minColorValue, maxColorValue).buffer,
-      );
-      const colors32 = new Uint32Array(colors.buffer, colors.byteOffset, pointCount);
-      const valueDelta = Math.max(maxColorValue - minColorValue, Number.EPSILON);
-      const scale = (COLOR_LUT_SIZE - 1) / valueDelta;
-      for (let i = 0; i < pointCount; i++) {
-        const colorValue = values[i]!;
-        const index = Math.round((colorValue - minColorValue) * scale);
-        if (index >= 0 && index < COLOR_LUT_SIZE) {
-          colors32[i] = lut32[index]!;
-        } else if (index < 0) {
-          colors32[i] = lut32[0]!;
-        } else if (index >= COLOR_LUT_SIZE) {
-          colors32[i] = lut32[COLOR_LUT_SIZE - 1]!;
-        } else {
-          // NaN: keep whatever the converter makes of it
-          colorConverter(tempColor, colorValue);
-          writeColor(colors, i, tempColor.r, tempColor.g, tempColor.b, tempColor.a);
-        }
-      }
+      writeNumberColors(values, colors, pointCount, { ...settings, colorMode });
     }
 
     const hide = hideUnpaintedPoints(settings);
@@ -1577,6 +1651,66 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     stixelPositionAttribute.needsUpdate = true;
     stixelColorAttribute.needsUpdate = true;
     return { unpaintedColors, paintedPoints };
+  }
+}
+
+/** Colors points by a number each, between the smallest and largest unless `settings` say otherwise */
+function writeNumberColors(
+  values: Float64Array,
+  colors: Uint8Array,
+  pointCount: number,
+  settings: LayerSettingsPointClouds & { colorMode: "colormap" | "gradient" },
+): void {
+  // Only finite values count, so one NaN or ±Infinity can't give every point the same color
+  let minColorValue = Number.POSITIVE_INFINITY;
+  let maxColorValue = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < pointCount; i++) {
+    const value = values[i]!;
+    if (Number.isFinite(value)) {
+      if (value < minColorValue) {
+        minColorValue = value;
+      }
+      if (value > maxColorValue) {
+        maxColorValue = value;
+      }
+    }
+  }
+  // With one end set, the typical range could lie on the wrong side of it
+  if (
+    settings.minValue == undefined &&
+    settings.maxValue == undefined &&
+    settings.colorField != undefined &&
+    isIntensityField(settings.colorField)
+  ) {
+    [minColorValue, maxColorValue] = typicalRange(values.subarray(0, pointCount)) ?? [
+      minColorValue,
+      maxColorValue,
+    ];
+  }
+  minColorValue = settings.minValue ?? minColorValue;
+  maxColorValue = settings.maxValue ?? maxColorValue;
+
+  // gradient/colormap only depend on the clamped fraction (value - min) / delta, so sample
+  // the converter once into an RGBA8 table instead of running it per point
+  const colorConverter = getColorConverter(settings, minColorValue, maxColorValue);
+  const lut32 = new Uint32Array(buildColorLut(colorConverter, minColorValue, maxColorValue).buffer);
+  const colors32 = new Uint32Array(colors.buffer, colors.byteOffset, pointCount);
+  const valueDelta = Math.max(maxColorValue - minColorValue, Number.EPSILON);
+  const scale = (COLOR_LUT_SIZE - 1) / valueDelta;
+  for (let i = 0; i < pointCount; i++) {
+    const colorValue = values[i]!;
+    const index = Math.round((colorValue - minColorValue) * scale);
+    if (index >= 0 && index < COLOR_LUT_SIZE) {
+      colors32[i] = lut32[index]!;
+    } else if (index < 0) {
+      colors32[i] = lut32[0]!;
+    } else if (index >= COLOR_LUT_SIZE) {
+      colors32[i] = lut32[COLOR_LUT_SIZE - 1]!;
+    } else {
+      // NaN: keep whatever the converter makes of it
+      colorConverter(tempColor, colorValue);
+      writeColor(colors, i, tempColor.r, tempColor.g, tempColor.b, tempColor.a);
+    }
   }
 }
 
@@ -1678,6 +1812,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     const configTopics = this.renderer.config.topics;
     const handler = this.handleSettingsAction;
     const entries: SettingsTreeEntry[] = [];
+    const frames = [...this.renderer.transformTree.frames().keys()].sort();
     const cameraTopics = (this.renderer.topics ?? [])
       .filter((topic) => topicIsConvertibleToSchema(topic, ALL_SUPPORTED_IMAGE_SCHEMAS))
       .map((topic) => topic.name)
@@ -1690,7 +1825,11 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
       const config = (configTopics[topic.name] ?? {}) as Partial<LayerSettingsPointClouds>;
       const messageFields = this.#fieldsByTopic.get(topic.name) ?? POINT_CLOUD_REQUIRED_FIELDS;
       const node: SettingsTreeNodeWithActionHandler = {
-        ...pointCloudSettingsNode(topic, messageFields, config, { decayLimit: true, cameraTopics }),
+        ...pointCloudSettingsNode(topic, messageFields, config, {
+          decayLimit: true,
+          cameraTopics,
+          frames,
+        }),
         handler,
       };
       entries.push({ path: ["topics", topic.name], node });
@@ -1897,7 +2036,12 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
             const event = await this.renderer.readScan(topic, scan);
             return (
               event &&
-              cloudSource(normalizeCloudEvent(event), event.message as RosObject, computedFields)
+              cloudSource(
+                normalizeCloudEvent(event),
+                event.message as RosObject,
+                computedFields,
+                findCloudFramesIn(this.renderer),
+              )
             );
           },
         },
@@ -2227,8 +2371,9 @@ function filterLayout({ fields, data, ...cloud }: PointCloud | PointCloud2): Poi
 function filterMask(
   filter: PointFilter | undefined,
   pointCloud: PointCloud | PointCloud2,
+  frames: PointFrames,
 ): PointMask | undefined {
-  return filter && pointFilterMask(filter, filterLayout(pointCloud));
+  return filter && pointFilterMask(filter, filterLayout(pointCloud), frames);
 }
 
 function getPose(pointCloud: PointCloud | PointCloud2): Pose {

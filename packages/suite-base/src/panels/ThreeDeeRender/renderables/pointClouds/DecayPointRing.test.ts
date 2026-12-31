@@ -7,6 +7,7 @@ import {
   parseMessagePath,
   pointFiltersMask,
   pointLayout,
+  type PointFrames,
   type PointLayout,
 } from "@digitalis/message-path";
 import type { PickedPart } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderable";
@@ -23,6 +24,7 @@ import { RasterPoints } from "./RasterPoints";
 import { KeptSources, type ScanSource } from "./ScanSource";
 import type { ShaderFields } from "./filterShader";
 import { createPointFilter, isPointVisible, type PointFilter } from "./pointFilter";
+import { FRAME_FLOATS } from "./pointFrames";
 
 // Small enough to test the per-set point limit without huge arrays
 vi.mock("./PointRaster", async (importOriginal) => ({
@@ -1296,13 +1298,36 @@ describe("DecayPointRing filter on the GPU", () => {
       types,
     )!;
 
+  /** The frame "map" for a scan that is at x = `offset` in it and turned by 90 degrees */
+  const framesAt = (offset: number | undefined, names: readonly string[] = ["map"]): PointFrames =>
+    new Map(
+      offset == undefined
+        ? []
+        : names.map((name) => [name, [0, -1, 0, offset, 1, 0, 0, 0, 0, 0, 1, 0]]),
+    );
+
+  /** The transforms after change number `version` */
+  const treeAt = (version: number) =>
+    ({ ...transformTree, version }) as unknown as Renderer["transformTree"];
+
   function setup({
     maxPoints = 2000,
     kept,
     pagePoints,
-  }: { maxPoints?: number; kept?: KeptSources; pagePoints?: number } = {}) {
+    offsets = new Map(),
+  }: {
+    maxPoints?: number;
+    kept?: KeptSources;
+    pagePoints?: number;
+    /** Where the scan of each time is in the frame "map", if known */
+    offsets?: ReadonlyMap<number, number>;
+  } = {}) {
     const limits = { maxEntries: HIDDEN, maxPoints };
-    const ring = new DecayPointRing("/points", style, limits, { kept, pagePoints });
+    const ring = new DecayPointRing("/points", style, limits, {
+      kept,
+      pagePoints,
+      findFrames: ({ messageTime }, names) => framesAt(offsets.get(Number(messageTime)), names),
+    });
     const points = ring.points();
     const sourceOf = (time: number, count: number, names = FIELDS): ScanSource => {
       const layout = layoutOf(time, count, names);
@@ -1364,21 +1389,31 @@ describe("DecayPointRing filter on the GPU", () => {
             words[i * step + 3 + k] = floats![(start + i) * stored.length + k]!;
           }
         }
-        const mask = pointFiltersMask(
-          pointLayout({
-            point_step: step * 4,
-            fields: ["x", "y", "z", ...stored].map((name, i) => ({
-              name,
-              offset: i * 4,
-              datatype: 7,
-              count: 1,
-            })),
-            data: new Uint8Array(words.buffer),
-          })!,
-          filters,
-        );
+        const layout = pointLayout({
+          point_step: step * 4,
+          fields: ["x", "y", "z", ...stored].map((name, i) => ({
+            name,
+            offset: i * 4,
+            datatype: 7,
+            count: 1,
+          })),
+          data: new Uint8Array(words.buffer),
+        })!;
+        const names = shader!.frames;
+        const rows = page.filterFrames()?.array;
+        const slots = new Uint16Array(page.slotAttribute()!.array.buffer);
+        const masks = new Map<number, ReturnType<typeof pointFiltersMask>>();
         for (let i = 0; i < count; i++) {
-          bits[start + i] = Number(showsAll || isPointVisible(mask, i));
+          // As the shader does, by the slot of each point
+          const slot = names.length > 0 ? slots[start + i]! : 0;
+          if (!masks.has(slot)) {
+            const at = (n: number) => (slot * names.length + n) * FRAME_FLOATS;
+            const frames = new Map(
+              names.map((name, n) => [name, rows!.slice(at(n), at(n + 1))] as const),
+            );
+            masks.set(slot, pointFiltersMask(layout, filters, frames));
+          }
+          bits[start + i] = Number(showsAll || isPointVisible(masks.get(slot), i));
         }
       }
       page.clearFilterQueue();
@@ -1417,12 +1452,16 @@ describe("DecayPointRing filter on the GPU", () => {
     return { ring, points, add, draw, shown, sourceOf, tests: () => tests };
   }
 
-  const expected = (time: number, count: number, text: string | undefined) => {
+  const expected = (time: number, count: number, text: string | undefined, offset?: number) => {
     const indexes = Array.from({ length: count }, (_, i) => i);
-    if (text == undefined) {
+    if (text == undefined || (text.includes("@in") && offset == undefined)) {
       return indexes;
     }
-    const mask = pointFiltersMask(layoutOf(time, count), filterOf(text, undefined).filters);
+    const mask = pointFiltersMask(
+      layoutOf(time, count),
+      filterOf(text, undefined).filters,
+      framesAt(offset),
+    );
     return indexes.filter((i) => isPointVisible(mask, i));
   };
 
@@ -1495,6 +1534,83 @@ describe("DecayPointRing filter on the GPU", () => {
     expect(points.filterFields()).toBeDefined();
   });
 
+  it("compares each scan in another frame from where it was itself", () => {
+    // y in the map is the index, x is the offset minus (time * 7) % 5
+    const offsets = new Map([
+      [1, 0],
+      [2, 10],
+    ]);
+    const { ring, points, add, draw, shown, tests } = setup({ offsets });
+    const text = '{@in("map").x>5}';
+    const update = (version: number) => {
+      ring.updatePoses(treeAt(version), 0n, "map", "map");
+      ring.updateFilter(Infinity);
+      const before = tests();
+      draw(filterOf(text));
+      return tests() - before;
+    };
+    // Rows are relative to the newest scan when they were first placed, and 2 apart
+    const scans = () => [...shown().keys()].map((x) => 3 + x / 2);
+    ring.setFilter(filterOf(text));
+    for (const time of [1, 2, 3]) {
+      add(time, 2);
+    }
+    update(1);
+    // The third has no transform yet, so its points show
+    expect(scans()).toEqual([2, 3]);
+    expect(ring.missingFrame()).toMatchObject({ missing: "map", messageTime: 3n });
+
+    offsets.set(3, 1);
+    const fields = points.filterFields();
+    update(2);
+    expect(scans()).toEqual([2]);
+    expect(ring.missingFrame()).toBeUndefined();
+    expect(points.filterFields()).toBe(fields);
+
+    // Nothing is tested again while the transforms stay the same, and then only what they move
+    expect(update(3)).toBe(0);
+    offsets.set(1, 20);
+    expect(update(4)).toBe(1);
+    expect(scans()).toEqual([1, 2]);
+
+    // Too far away for the floats of the GPU
+    offsets.set(3, 1e7);
+    update(5);
+    expect(scans()).toEqual([1, 2, 3]);
+    offsets.set(3, -1e7);
+    update(6);
+    expect(scans()).toEqual([1, 2]);
+  });
+
+  it("colors scans again when the transforms of their colors change", () => {
+    const offsets = new Map<number, number>();
+    const { ring, points } = setup({ offsets });
+    const write = vi.fn((positions: Float32Array, frames: PointFrames, colors: Uint8Array) => {
+      colors.fill(frames.get("map")?.[3] ?? 99, 0, (positions.length / 3) * 4);
+    });
+    const pose = makePose();
+    for (const time of [1, 2]) {
+      const [xyz, colors] = pts(1);
+      const receiveTime = BigInt(time);
+      const coloring = { by: { frames: ["map"], write }, found: new Map() };
+      const info = { receiveTime, messageTime: receiveTime, frameId: "lidar", pose, coloring };
+      ring.push(info, xyz, colors.fill(99));
+    }
+    const red = () => {
+      const { array } = points.colorAttribute();
+      return [0, 4].map((at) => new Uint8Array(array.buffer)[at]);
+    };
+    ring.updatePoses(treeAt(1), 0n, "map", "map");
+    expect(write).not.toHaveBeenCalled();
+    expect(ring.missingFrame()?.missing).toBe("map");
+    offsets.set(1, 7).set(2, 8);
+    ring.updatePoses(treeAt(2), 0n, "map", "map");
+    ring.updatePoses(treeAt(3), 0n, "map", "map");
+    expect(red()).toEqual([7, 8]);
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(ring.missingFrame()).toBeUndefined();
+  });
+
   it("tests all points again when the buffers of a scan shrink", () => {
     const raster = new RasterPoints("scan");
     const arrays = (count: number) =>
@@ -1534,6 +1650,10 @@ describe("DecayPointRing filter on the GPU", () => {
       "{ring==3 or intensity>40}",
       "{x.@sin>0}", // only on the CPU
       "{ring.@cos>0}",
+      '{@in("map").y>5}',
+      '{@in("map").x>3}{intensity<30}',
+      '{@in("map").@norm<20 or x>50}',
+      '{@in("map").x.@round>2}', // only on the CPU
       undefined,
     ];
     let seed = 1;
@@ -1543,9 +1663,11 @@ describe("DecayPointRing filter on the GPU", () => {
     };
     let mostPages = 0;
     for (let round = 0; round < 40; round++) {
+      const offsets = new Map<number, number>();
       const { ring, points, add, draw, shown } = setup({
         maxPoints: 300 + next(1000),
         pagePoints,
+        offsets,
       });
       const counts = new Map<number, number>();
       let text: string | undefined;
@@ -1557,6 +1679,9 @@ describe("DecayPointRing filter on the GPU", () => {
           time++;
           const count = 1 + next(120);
           counts.set(time, count);
+          if (next(4) > 0) {
+            offsets.set(time, next(20) - 10);
+          }
           add(time, count);
         } else if (action < 8) {
           text = FILTERS[next(FILTERS.length)];
@@ -1564,7 +1689,13 @@ describe("DecayPointRing filter on the GPU", () => {
           ring.setFilter(filter);
         } else if (action === 8) {
           ring.expire(BigInt(Math.max(0, time - next(12))));
+        } else if (time > 0) {
+          // Transforms arrive, change, or put a scan too far away for floats
+          for (let i = 0; i < 3; i++) {
+            offsets.set(1 + next(time), next(4) === 0 ? 1e6 + next(9) : next(20) - 10);
+          }
         }
+        ring.updatePoses(treeAt(step + 1), 0n, "map", "map");
         const isDone = next(3) > 0;
         ring.updateFilter(isDone ? Infinity : 0);
         const filter = text == undefined ? undefined : filterOf(text);
@@ -1579,7 +1710,9 @@ describe("DecayPointRing filter on the GPU", () => {
         const drawn = [...shown().values()].map((xs) => xs.toSorted((a, b) => a - b).join());
         const held: string[] = [];
         for (const [each, count] of counts) {
-          const xs = ring.holdsRecord(`${each}`) ? expected(each, count, text) : [];
+          const xs = ring.holdsRecord(`${each}`)
+            ? expected(each, count, text, offsets.get(each))
+            : [];
           if (xs.length > 0) {
             held.push(xs.join());
           }

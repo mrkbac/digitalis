@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Break, Fn, If, Loop, instanceIndex, storage, uint, uniform } from "three/tsl";
+import { Break, Fn, If, Loop, instanceIndex, storage, uint, uniform, vec4 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
 import { writePointWords, type PointLayout } from "@digitalis/message-path";
 
-import type { FilterShader, ReadField, ShaderCode } from "./filterShader";
+import type { FilterShader, ReadField, ReadFrame, ShaderCode } from "./filterShader";
 
 type Uint = THREE.Node<"uint">;
 type UintUniform = THREE.UniformNode<"uint", number>;
@@ -15,6 +15,10 @@ export type PointMaskBuffers = {
   positions: THREE.StorageBufferAttribute;
   /** The words of the `storedFields` of each point */
   fields: THREE.StorageBufferAttribute | undefined;
+  /** The scan of each point, 16 bits for each; undefined if all are of the first */
+  slots: THREE.StorageBufferAttribute | undefined;
+  /** For each scan the 3 rows (vec4) of each of the shader's `frames` */
+  frames: THREE.StorageBufferAttribute | undefined;
   mask: THREE.StorageBufferAttribute;
 };
 
@@ -32,6 +36,16 @@ export function isMasked(
     .shiftRight(i.bitAnd(31))
     .bitAnd(1)
     .equal(0);
+}
+
+/** The scan slot of point `i`, of which `slots` has two in each word */
+export function slotOf(
+  slots: THREE.StorageBufferNode<"uint">,
+  i: THREE.Node<"uint">,
+): THREE.Node<"uint"> {
+  return uint(slots.element(i.shiftRight(1)))
+    .shiftRight(i.bitAnd(1).mul(16))
+    .bitAnd(0xffff);
 }
 
 /** The fields a shader reads that are not in the position buffer, in the order they are stored */
@@ -130,7 +144,7 @@ export class PointMaskPass {
   }
 
   #kernelFor(buffers: PointMaskBuffers): THREE.ComputeNode {
-    const { positions, fields, mask } = buffers;
+    const { positions, fields, slots, frames, mask } = buffers;
     const { key } = this.#shader;
     const built = this.#built;
     if (
@@ -138,6 +152,8 @@ export class PointMaskPass {
       built?.key === key &&
       built.positions === positions &&
       built.fields === fields &&
+      built.slots === slots &&
+      built.frames === frames &&
       built.mask === mask
     ) {
       return this.#kernel;
@@ -150,7 +166,7 @@ export class PointMaskPass {
     return this.#kernel;
   }
 
-  #build({ positions, fields, mask }: PointMaskBuffers): THREE.ComputeNode {
+  #build({ positions, fields, slots, frames, mask }: PointMaskBuffers): THREE.ComputeNode {
     const shader = this.#shader;
     const params = this.#params;
     const start = this.#start;
@@ -159,6 +175,13 @@ export class PointMaskPass {
     const words = fields && storage(fields, "uint").toReadOnly();
     const stored = storedFields(shader);
     const bits = storage(mask, "uint");
+    const rowsPerScan = shader.frames.length * 3;
+    const slotWords = rowsPerScan > 0 && slots ? storage(slots, "uint").toReadOnly() : undefined;
+    const rows = rowsPerScan > 0 && frames ? storage(frames, "vec4").toReadOnly() : undefined;
+    const readFrameOf = (i: Uint): ReadFrame => {
+      const slot = slotWords ? slotOf(slotWords, i).toVar() : uint(0);
+      return (frame, axis) => vec4(rows!.element(slot.mul(rowsPerScan).add(frame * 3 + axis)));
+    };
     const readFieldOf =
       (i: Uint): ReadField =>
       (name) => {
@@ -181,7 +204,7 @@ export class PointMaskPass {
           });
           If(i.greaterThanEqual(start), () => {
             tested.assign(tested.bitOr(uint(1).shiftLeft(bit)));
-            const matches = shader.build(readFieldOf(i), (index) => params[index]!);
+            const matches = shader.build(readFieldOf(i), (index) => params[index]!, readFrameOf(i));
             If(this.#showsAll.equal(1).or(matches), () => {
               word.assign(word.bitOr(uint(1).shiftLeft(bit)));
             });

@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { filterComparisons, isFilterVariable } from "./filterMatches";
+import { filterComparisons, filterModifiers, isFilterVariable } from "./filterMatches";
 import { modifierDocs, STREAM_MODIFIERS } from "./modifiers";
 import { parsePath } from "./parser";
 import {
@@ -126,8 +126,9 @@ export function hasVariables(path: Pick<MessagePath, "messagePath" | "modifiersA
       switch (part.type) {
         case "filter":
           return filterComparisons(part).some(
-            ({ value, modifiers = [] }) =>
-              isFilterVariable(value) || modifiers.some(hasVariableArg),
+            (comparison) =>
+              isFilterVariable(comparison.value) ||
+              filterModifiers(comparison).some(hasVariableArg),
           );
         case "slice":
           return typeof part.start === "object" || typeof part.end === "object";

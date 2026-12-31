@@ -70,6 +70,9 @@ function argToString(arg: MessagePathModifierArg): string {
   if ("variableName" in arg) {
     return `$${arg.variableName}`;
   }
+  if ("text" in arg) {
+    return filterLiteral(arg.text) ?? "";
+  }
   return "topicName" in arg ? [arg.topicName, ...arg.path].join(".") : arg.join(".");
 }
 
@@ -164,7 +167,7 @@ function comparisonToString(filter: MessagePathFilter): string {
   const field =
     filter.path.join(".") +
     (filter.modifiers ?? [])
-      .map((modifier, i) => modifierToString(modifier).slice(i === 0 && !filter.path[0] ? 1 : 0))
+      .map((step, i) => stringifyMessagePathPart(step).slice(i === 0 && !filter.path[0] ? 1 : 0))
       .join("");
   if (filter.operator == undefined) {
     return field; // a bare field, a truth test

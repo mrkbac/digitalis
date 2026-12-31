@@ -6,6 +6,7 @@ import { messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
 import {
   addPointCloudDecoder,
   countPoints,
+  filterFrames,
   packPointFields,
   pointAt,
   pointFilterMask,
@@ -213,13 +214,22 @@ describe("parsing functions in filters", () => {
   it.each([
     ["/a.b[:]{@norm<2}", { path: [], modifiers: [{ name: "norm" }], operator: "<", value: 2n }],
     ["/a.b[:]{x.y.@abs >= 1.5}", { path: ["x", "y"], modifiers: [{ name: "abs" }], value: 1.5 }],
+    [
+      '/a.b[:]{@in("map").z<3}',
+      {
+        path: [],
+        modifiers: [
+          { type: "modifier", name: "in", args: [{ text: "map" }] },
+          { type: "name", name: "z" },
+        ],
+      },
+    ],
     ["/a.b[:]{x.@mul(2, $k).@abs<3}", { modifiers: [{ name: "mul" }, { name: "abs" }] }],
   ])("%s", (path, filter) => {
     expect(parseMessagePath(path)?.messagePath.at(-1)).toMatchObject(filter);
   });
 
-  it("refuses fields after a function and other topics", () => {
-    expect(messagePathSyntaxError("/a.b{x.@rpy.yaw>1}")).toBeDefined();
+  it("refuses other topics", () => {
     expect(messagePathSyntaxError("/a.b{x.@sub(/c.d)>1}")).toBeDefined();
   });
 
@@ -280,6 +290,8 @@ describe("pointFilterMask", () => {
     "@magnitude.@mul(2)>4",
     "@min(x, v)<0",
     "@max(x, y)>1",
+    "@norm(x, y)<=2",
+    "@norm(x, v, 3)>5",
     "@sum(x, v, 2)>10",
     "@mean(x, y).@abs<=1",
     "@sum(x, nothing)>1",
@@ -394,6 +406,51 @@ describe("pointNumbers", () => {
 
   it("gives NaN for what a point doesn't have", () => {
     expect(Array.from(pointNumbers(layout, filterOf("nope"), { count: 2 }))).toEqual([NaN, NaN]);
+  });
+});
+
+describe("points in another frame", () => {
+  const layout = pointLayout(cloud(XYZ, FOUR))!;
+  const filterOf = (text: string) =>
+    parseMessagePath(`/c.points[:]{${text}}`)!.messagePath[2] as MessagePathFilter;
+  // Turned by 90 degrees to the left, then moved: x = 10 - y, y = x, z = z + 0.5
+  const frames = new Map([["map", [0, -1, 0, 10, 1, 0, 0, 0, 0, 0, 1, 0.5]]]);
+  const matches = (text: string, known = frames) => [
+    ...pointIndexes(pointFilterMask(layout, filterOf(text), known)),
+  ];
+
+  it.each([
+    ['@in("map").x<10', [1, 3]],
+    ['@in("map").y>0', [1, 3]],
+    ['@in("map").z<=1.5', [0, 1]],
+    ['@in("map").z.@mul(2)==5', [2]],
+    ['@in("map").@norm(x, y)<10', [1, 3]],
+    ['@in("map").@norm<9', [1]],
+    ['@in("map").x<10 and intensity>20', [3]],
+    ['z<1 or not @in("map").x<10', [0, 1, 2]],
+    ['not @in("map").y', [0]],
+    ['@in("map").intensity>0', []],
+    ['@in("map").x!=10', [1, 3]],
+  ])("compares %s", (text, expected) => {
+    expect(matches(text)).toEqual(expected);
+  });
+
+  it("has nothing to compare without a transform", () => {
+    expect(matches('@in("map").x<10', new Map())).toEqual([]);
+    expect([...pointNumbers(layout, filterOf('@in("map").x==0'))]).toEqual([NaN, NaN, NaN, NaN]);
+  });
+
+  it("gives the numbers there", () => {
+    expect([...pointNumbers(layout, filterOf('@in("map").x==0'), { frames })]).toEqual([
+      10, 6, 10, 9,
+    ]);
+    const some = { frames, first: 1, count: 2 };
+    expect([...pointNumbers(layout, filterOf('@in("map").z.@mul(2)==0'), some)]).toEqual([1, 5]);
+  });
+
+  it("names the frames of a filter once", () => {
+    const text = '@in("map").x>1 and (@in("odom").z<1 or @in("map").z<1) or x>1';
+    expect(filterFrames([filterOf(text)])).toEqual(["map", "odom"]);
   });
 });
 

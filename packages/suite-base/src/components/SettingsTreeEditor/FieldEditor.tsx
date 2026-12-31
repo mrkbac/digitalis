@@ -608,6 +608,7 @@ function FieldInput({
             <PointFilterInput
               value={field.value ?? ""}
               fields={field.pointFields}
+              frames={field.frames}
               disabled={field.disabled}
               readOnly={field.readonly}
               onChange={handleMessagePathChange}

@@ -305,10 +305,10 @@ export const threeDee = {
   pointShapeHelp: "Shape drawn for each point.",
   pointFilter: "Filter",
   pointFilterHelp:
-    "Shows only the points that match, written like in a message path: `{intensity>10}{z<2}`. `{@norm>1}` leaves out what is within 1 m of the sensor.",
+    'Shows only the points that match, written like in a message path: `{intensity>10}{z<2}`. `{@norm>1}` leaves out what is within 1 m of the sensor. `{@in("map").z<3}` compares the position in another frame at the time of the scan, so older scans use where the robot was then.',
   computedFields: "Computed fields",
   computedFieldsHelp:
-    "Extra fields to color by and to filter, separated by semicolons: `@norm; height = z.@add(1.8)`. Written with the same functions as a filter. The name is optional.",
+    'Extra fields to color by and to filter, separated by semicolons: `@norm; height = z.@add(1.8)`. Written with the same functions as a filter, also `@in("map").z`. The name is optional.',
   pointSizeHelp: "Point size in pixels.",
   cubeSizeHelp: "Edge length of each cube, in meters.",
   sphereSizeHelp: "Diameter of each sphere, in meters.",
