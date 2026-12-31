@@ -5,85 +5,130 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useMemo, useRef, useState, ReactElement, useEffect } from "react";
+import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 
-import Stack from "@digitalis/suite-base/components/Stack";
+import type { VariableValue } from "@digitalis/suite";
+import {
+  LayoutState,
+  useCurrentLayoutActions,
+  useCurrentLayoutSelector,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import { Button } from "@digitalis/suite-base/ui";
+import { Button, Typography } from "@digitalis/suite-base/ui";
+import { closeToast, showToast } from "@digitalis/suite-base/ui/toast";
 
-import Variable from "./Variable";
+import { AddVariable } from "./AddVariable";
+import Variable, { NameProblem } from "./Variable";
+import classes from "./Variable.module.css";
+import { isVariableName } from "./variableValue";
 
-const ANIMATION_RESET_DELAY_MS = 1500;
+const selectLayoutId = (state: LayoutState) => state.selectedLayout?.id;
 
-export default function VariablesList(): ReactElement {
-  const { globalVariables, setGlobalVariables } = useGlobalVariables();
-  const globalVariableNames = useMemo(() => Object.keys(globalVariables), [globalVariables]);
+export default function VariablesList(): React.JSX.Element {
+  const { t } = useTranslation("variablesList");
+  const { globalVariables, setGlobalVariables, overwriteGlobalVariables } = useGlobalVariables();
+  const { getCurrentLayoutState } = useCurrentLayoutActions();
+  const layoutId = useCurrentLayoutSelector(selectLayoutId);
+  const names = Object.keys(globalVariables);
 
-  // Don't run the animation when the sidebar first renders
-  const skipAnimation = useRef<boolean>(true);
+  const getVariables = useCallback(
+    (): GlobalVariables => getCurrentLayoutState().selectedLayout?.data?.globalVariables ?? {},
+    [getCurrentLayoutState],
+  );
 
-  useEffect(() => {
-    const timeoutId = setTimeout(() => (skipAnimation.current = false), ANIMATION_RESET_DELAY_MS);
-    return () => {
-      clearTimeout(timeoutId);
-    };
-  }, []);
+  const findNameProblem = useCallback(
+    (name: string): NameProblem | undefined => {
+      if (!isVariableName(name)) {
+        return "invalidName";
+      }
+      return Object.hasOwn(getVariables(), name) ? "nameTaken" : undefined;
+    },
+    [getVariables],
+  );
 
-  const previousGlobalVariablesRef = useRef<GlobalVariables | undefined>(globalVariables);
-  const [changedVariables, setChangedVariables] = useState<string[]>([]);
+  const setVariable = useCallback(
+    (name: string, value: VariableValue) => {
+      setGlobalVariables({ [name]: value });
+    },
+    [setGlobalVariables],
+  );
 
-  useEffect(() => {
-    if (skipAnimation.current) {
-      previousGlobalVariablesRef.current = globalVariables;
-      return;
-    }
-    const newChangedVariables = [
-      ...new Set([
-        ...Object.keys(globalVariables),
-        ...Object.keys(previousGlobalVariablesRef.current ?? {}),
-      ]),
-    ].filter((name) => {
-      const previousValue = previousGlobalVariablesRef.current?.[name];
-      return previousValue !== globalVariables[name];
-    });
+  const renameVariable = useCallback(
+    (from: string, to: string) => {
+      overwriteGlobalVariables(
+        Object.fromEntries(
+          Object.entries(getVariables()).map(([name, value]) => [name === from ? to : name, value]),
+        ),
+      );
+    },
+    [getVariables, overwriteGlobalVariables],
+  );
 
-    setChangedVariables(newChangedVariables);
-    previousGlobalVariablesRef.current = globalVariables;
-    const timerId = setTimeout(() => {
-      setChangedVariables([]);
-    }, ANIMATION_RESET_DELAY_MS);
-    return () => {
-      clearTimeout(timerId);
-    };
-  }, [globalVariables, skipAnimation]);
+  const deleteVariable = useCallback(
+    (name: string) => {
+      const before = getVariables();
+      const index = Object.keys(before).indexOf(name);
+      setGlobalVariables({ [name]: undefined });
+
+      const undo = () => {
+        const current = getVariables();
+        // Not into another layout, and not over a new variable of the same name
+        if (
+          getCurrentLayoutState().selectedLayout?.id === layoutId &&
+          !Object.hasOwn(current, name)
+        ) {
+          overwriteGlobalVariables(
+            Object.fromEntries(Object.entries(current).toSpliced(index, 0, [name, before[name]])),
+          );
+        }
+      };
+      showToast(t("deleted", { name }), {
+        action: (key) => (
+          <Button
+            color="inherit"
+            onClick={() => {
+              closeToast(key);
+              undo();
+            }}
+          >
+            {t("undo")}
+          </Button>
+        ),
+      });
+    },
+    [
+      getCurrentLayoutState,
+      getVariables,
+      layoutId,
+      overwriteGlobalVariables,
+      setGlobalVariables,
+      t,
+    ],
+  );
 
   return (
-    <Stack flex="auto" fullWidth overflowX="auto" style={{ scrollbarGutter: "stable" }}>
-      {globalVariableNames.map((name, idx) => (
-        <Variable
-          key={name}
-          name={name}
-          selected={!skipAnimation.current && changedVariables.includes(name)}
-          index={idx}
-        />
-      ))}
-      <Stack direction="row" padding={1}>
-        <Button
-          color="inherit"
-          fullWidth
-          data-testid="add-variable-button"
-          variant="contained"
-          key="add-global-variable"
-          disabled={globalVariables[""] != undefined}
-          onClick={() => {
-            setGlobalVariables({ "": '""' });
-          }}
-        >
-          Add variable
-        </Button>
-      </Stack>
-    </Stack>
+    <div className={classes.root}>
+      <div role="list">
+        {names.map((name) => (
+          <Variable
+            key={`${layoutId}:${name}`}
+            name={name}
+            value={globalVariables[name]}
+            findNameProblem={findNameProblem}
+            onChange={setVariable}
+            onRename={renameVariable}
+            onDelete={deleteVariable}
+          />
+        ))}
+      </div>
+      <AddVariable findNameProblem={findNameProblem} onAdd={setVariable} />
+      <Typography component="p" variant="caption" color="textSecondary" className={classes.hint}>
+        {names.length === 0 && `${t("empty")} `}
+        {t("hint", { name: `$${names[0] ?? "name"}` })}
+      </Typography>
+    </div>
   );
 }

@@ -1,60 +1,116 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 
 .root {
-  @media (pointer: fine) {
-    &:not(:hover) .copyButton {
-      visibility: hidden;
-    }
-  }
-}
-
-.copyButton {
-  top: 0;
-  right: 0;
-  z-index: 1000;
-
-  &:global(.ui-Button) {
-    position: absolute;
-    padding-left: 8px;
-    padding-right: 8px;
-    margin: 6px;
-    min-width: auto;
-  }
-}
-
-.input {
-  font: inherit;
   flex: auto;
+  width: 100%;
+  padding-block: 4px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding-inline: 4px;
+
+  @media (pointer: coarse) {
+    min-height: 48px;
+  }
+}
+
+/* Looks like a label until it is pointed at or edited */
+.name {
+  border-radius: var(--radius-control);
 
   & :global(.ui-InputBase-input) {
-    padding: 0;
+    padding: 6px 8px;
+    text-overflow: ellipsis;
+  }
+
+  &:focus-within {
+    background-color: var(--action-focus);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:focus-within) {
+      background-color: var(--action-hover);
+    }
   }
 
   &:global(.ui-error) {
+    padding-right: 4px;
     color: var(--error);
   }
 }
 
-.edgeEnd {
-  margin-right: -12px;
-}
+.value {
+  min-width: 0;
 
-.editorWrapper {
-  position: relative;
-  background-color: var(--grey-50);
-}
-
-.listItemButton {
-  &:focus-within {
-    background-color: transparent;
+  /* 28 px like the other fields of a sidebar, whatever the type */
+  @media (pointer: fine) {
+    & :global(.ui-InputBase) {
+      height: 28px;
+    }
   }
 
-  &:global(.ui-selected) {
-    color: var(--primary);
-    transition: background-color var(--duration-slow) ease-in-out;
+  /* In the middle, as in the settings, where a number can be dragged both ways */
+  & :global(input[type="number"]) {
+    text-align: center;
+  }
+
+  @media (pointer: coarse) {
+    & :global(.ui-InputBase),
+    & :global(.ui-ToggleButtonGroup),
+    & .preview {
+      min-height: 44px;
+    }
   }
 }
 
-.listItemText {
-  margin-block: 0;
+.preview {
+  display: block;
+  width: 100%;
+  height: 28px;
+  padding-inline: 8px;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--radius-control);
+  background-color: var(--input-fill);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-base);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--input-fill-hover);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--primary);
+    outline-offset: -1px;
+  }
+}
+
+.more {
+  @media (hover: hover) {
+    .row:not(:hover, :focus-within) &:not([aria-expanded="true"]) {
+      opacity: 0;
+    }
+  }
+}
+
+.json {
+  margin: 0 4px 4px;
+  border-radius: var(--radius-control);
+  background-color: var(--background-default);
+}
+
+.hint {
+  padding: 8px 12px;
 }

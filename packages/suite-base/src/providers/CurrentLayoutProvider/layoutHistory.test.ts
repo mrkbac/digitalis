@@ -64,6 +64,17 @@ describe("LayoutHistory", () => {
     expect(h.canUndo()).toBe(false);
   });
 
+  it("makes one step of dragging a variable and another of changing the next one", () => {
+    const h = new LayoutHistory();
+    let dragged = initial;
+    for (let i = 1; i <= 10; i++) {
+      dragged = h.apply(dragged, { type: "SET_GLOBAL_DATA", payload: { a: i } }, i * 10)!;
+    }
+    const other = h.apply(dragged, { type: "SET_GLOBAL_DATA", payload: { b: 1 } }, 110)!;
+    expect(h.undo(other)).toBe(dragged);
+    expect(h.undo(dragged)).toBe(initial);
+  });
+
   it("does not coalesce edits of different panels, slow edits or discrete actions", () => {
     const h = new LayoutHistory();
     const a = h.apply(initial, setTitle("Plot!a", "x"), 0)!;
