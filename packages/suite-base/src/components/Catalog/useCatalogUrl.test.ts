@@ -3,6 +3,8 @@
 
 import { act, renderHook, waitFor } from "@testing-library/react";
 
+import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
+import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 import { useCatalogUrl } from "./useCatalogUrl";
@@ -31,6 +33,38 @@ describe("useCatalogUrl", () => {
       expect(result.current.name).toBe("Drives");
     });
     expect(result.current.error).toBeUndefined();
+  });
+
+  it.each([
+    [
+      { url: "drive_0.mcap" },
+      { dsParams: { name: "Drive", url: "https://example.com/drive_0.mcap" } },
+    ],
+    [
+      { url: "drive_0.mcap", urls: ["drive_0.mcap", "drive_1.mcap"] },
+      {
+        dsParams: { name: "Drive" },
+        dsParamsArray: {
+          urls: ["https://example.com/drive_0.mcap", "https://example.com/drive_1.mcap"],
+        },
+      },
+    ],
+  ])("opens a recording with all of its files: %j", async (files, expected) => {
+    const recording = { id: "a", name: "Drive", source: { type: "remote-file", ...files } };
+    vi.mocked(proxiedFetch).mockResolvedValueOnce(
+      Response.json({ version: 1, recordings: [recording] }),
+    );
+    const { result } = renderHook(() => useCatalogUrl("https://example.com/catalog.json"));
+    await waitFor(() => {
+      expect(result.current.recordings).toHaveLength(1);
+    });
+    await act(async () => {
+      await result.current.open(result.current.recordings[0]!);
+    });
+    expect(parseAppURLState(useAppLaunch.getState().url!)).toEqual({
+      ds: "remote-file",
+      ...expected,
+    });
   });
 
   describe("while the server is still indexing", () => {

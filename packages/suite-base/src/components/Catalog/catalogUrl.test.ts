@@ -71,6 +71,40 @@ describe("parseCatalog", () => {
     });
   });
 
+  it("reads the files of a recording in several parts", () => {
+    const { recordings } = parseCatalog(
+      {
+        version: 1,
+        recordings: [
+          {
+            id: "drive",
+            source: {
+              type: "remote-file",
+              url: "drive/drive_0.mcap",
+              urls: ["drive/drive_0.mcap", "drive/drive_1.mcap"],
+            },
+          },
+          {
+            id: "single",
+            source: { type: "remote-file", url: "single_0.mcap", urls: ["single_0.mcap"] },
+          },
+        ],
+      },
+      CATALOG_URL,
+    );
+    expect(recordings.map(({ source }) => source)).toEqual([
+      {
+        type: "remote-file",
+        url: "https://example.com/samples/drive/drive_0.mcap",
+        urls: [
+          "https://example.com/samples/drive/drive_0.mcap",
+          "https://example.com/samples/drive/drive_1.mcap",
+        ],
+      },
+      { type: "remote-file", url: "https://example.com/samples/single_0.mcap" },
+    ]);
+  });
+
   it("keeps an undecodable file name as it is", () => {
     const catalog = parseCatalog(
       {
@@ -98,6 +132,13 @@ describe("parseCatalog", () => {
     ],
     [
       { version: 1, recordings: [{ id: "a", source: { type: "local-file", path: "a" } }] },
+      /source/,
+    ],
+    [
+      {
+        version: 1,
+        recordings: [{ id: "a", source: { type: "remote-file", url: "a", urls: ["a", 1] } }],
+      },
       /source/,
     ],
     [
