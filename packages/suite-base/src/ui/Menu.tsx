@@ -6,6 +6,7 @@ import {
   type ComponentPropsWithRef,
   type HTMLAttributes,
   type KeyboardEvent,
+  type MouseEventHandler,
   type ReactNode,
   useContext,
   useEffect,
@@ -190,6 +191,7 @@ export function MenuItem({
       download,
       disabled,
       type: _type,
+      onMouseDown,
       ...props
     } = rest as ButtonBaseProps;
     const Element = Component ?? (href != undefined ? "a" : undefined);
@@ -198,6 +200,12 @@ export function MenuItem({
         {...(props as HTMLAttributes<HTMLElement>)}
         disabled={disabled}
         closeOnClick={false}
+        // A pressed item would take the focus once more a frame later. After a tap that is too
+        // late: it would take it from a field that the item has just opened.
+        onMouseDown={(event) => {
+          event.preventDefault();
+          (onMouseDown as MouseEventHandler<HTMLElement> | undefined)?.(event);
+        }}
         render={
           Element != undefined ? (
             <Element href={href} target={target} rel={rel} download={download} />

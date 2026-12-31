@@ -81,11 +81,6 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
     setSubmenuAnchorEl(event.currentTarget);
   };
 
-  // A mouse press on the submenu's item would take focus from the submenu's search field.
-  const keepSubmenuFocus = (event: MouseEvent<HTMLElement>) => {
-    event.preventDefault();
-  };
-
   const handleSubmenuClose = useCallback(() => {
     setSubmenuAnchorEl(undefined);
   }, []);
@@ -276,7 +271,6 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
           aria-haspopup="true"
           aria-expanded={changePanelOpen ? "true" : undefined}
           onClick={openSubmenu}
-          onMouseDown={keepSubmenuFocus}
           // A narrow window has no room beside the menu: the submenu covers it, so only a click opens it
           onMouseEnter={narrow ? undefined : openSubmenu}
         >
