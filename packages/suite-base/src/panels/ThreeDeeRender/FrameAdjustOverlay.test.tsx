@@ -14,6 +14,7 @@ import { FrameAdjustOverlay } from "./FrameAdjustOverlay";
 import type { Renderer } from "./Renderer";
 import type { FrameAdjustment } from "./renderables/FrameAxes";
 import { Transform, TransformTree } from "./transforms";
+import type { FrameOffset } from "./transforms/transformOffsets";
 
 function setup() {
   const transformTree = new TransformTree();
@@ -90,9 +91,8 @@ describe("FrameAdjustOverlay", () => {
     await tap({ axesOf: "lidar" });
     expect(handles.setFrame).toHaveBeenLastCalledWith("lidar");
     expect(screen.getByLabelText("Frame to adjust")).toHaveValue("lidar");
-    expect(screen.getByTestId("frame-adjust-values")).toHaveTextContent(
-      /x 0\.500\s*y -0\.250\s*z 0\.000.*yaw 90\.00/,
-    );
+    const values = screen.getAllByRole<HTMLInputElement>("spinbutton").map(({ value }) => value);
+    expect(values).toEqual(["0.500", "-0.250", "0.000", "0.000", "0.000", "90.000"]);
 
     // Beside every axis, close to an origin
     await tap({ near: "base" });
@@ -152,22 +152,103 @@ describe("FrameAdjustOverlay", () => {
     expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
   });
 
+  it("keeps a frame that moved away from the cursor when it was pointed out, for the click", async () => {
+    const { handles, hover, renderer } = setup();
+    await hover({ axesOf: "lidar" });
+    // Its name is elsewhere now, so nothing is below the cursor
+    await hover({});
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith("lidar");
+    await act(async () => {
+      renderer.input.emit("click", new THREE.Vector2(), undefined, new MouseEvent("click"));
+    });
+    expect(handles.setFrame).toHaveBeenLastCalledWith("lidar");
+
+    const event = new MouseEvent("mousemove");
+    await act(async () => {
+      renderer.input.emit("mousemove", new THREE.Vector2(50, 0), undefined, event);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("remembers where a hovered frame was found, not where the cursor went meanwhile", async () => {
+    const { handles, hover, renderer, tap } = setup();
+    let finishPick = () => {};
+    await hover({ axesOf: "lidar" });
+    // The input has one vector for all of its events
+    const cursor = new THREE.Vector2();
+    const move = async (x: number) => {
+      cursor.x = x;
+      await act(async () => {
+        renderer.input.emit("mousemove", cursor, undefined, new MouseEvent("mousemove"));
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      });
+    };
+    (renderer.pickObject as Mock).mockImplementationOnce(
+      async () =>
+        await new Promise((resolve) => {
+          finishPick = () => {
+            resolve(new THREE.Object3D());
+          };
+        }),
+    );
+    await move(0);
+    cursor.x = 200;
+    await act(async () => {
+      finishPick();
+    });
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith("lidar");
+
+    // Nothing there
+    await tap({ near: undefined });
+    await move(200);
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("makes a reset an undo step of its own", async () => {
+    const { frameAxes, tap } = setup();
+    await tap({ axesOf: "lidar" });
+    fireEvent.click(screen.getByRole("button", { name: "Exact values and copy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(frameAxes.adjustFrame).toHaveBeenLastCalledWith("lidar", undefined, { isNewStep: true });
+    // And the editor leaves room to say why a frame can't be picked
+    await tap({ axesOf: "map" });
+    expect(screen.getByRole("status")).toHaveTextContent("map has no parent frame");
+  });
+
   it("takes exact values, undo and Escape", async () => {
     const { frameAxes, onClose, tap } = setup();
     await tap({ axesOf: "lidar" });
     fireEvent.click(screen.getByRole("button", { name: "Undo adjustment" }));
     expect(frameAxes.undoAdjustment).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Exact values and copy" }));
     fireEvent.change(screen.getByLabelText("Offset x (m)"), { target: { value: "2" } });
     expect(frameAxes.adjustFrame).toHaveBeenLastCalledWith(
       "lidar",
       expect.objectContaining({ xyz: [2, -0.25, 0] }),
-      { isNewStep: true },
+      { isNewStep: undefined },
     );
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a value when the next one is typed before a frame is drawn", async () => {
+    const { frameAxes, tap } = setup();
+    let offset: FrameOffset | undefined = { xyz: [0, 0, 0], rpy: [0, 0, 0] };
+    frameAxes.adjustment.mockImplementation(() => ({
+      parent: "base",
+      offset,
+      recorded: undefined,
+      result: undefined,
+    }));
+    frameAxes.adjustFrame.mockImplementation((_frame: string, next: FrameOffset) => {
+      offset = next;
+    });
+    await tap({ axesOf: "lidar" });
+    fireEvent.change(screen.getByLabelText("Offset x (m)"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Offset y (m)"), { target: { value: "3" } });
+    expect(offset.xyz).toEqual([2, 3, 0]);
   });
 
   it("copies nothing while there is no transform at the current time", async () => {

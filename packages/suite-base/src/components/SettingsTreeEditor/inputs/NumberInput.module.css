@@ -45,6 +45,29 @@
   }
 }
 
+.textFieldSteady {
+  container-type: inline-size;
+
+  /* Next to them there is only room for a few digits */
+  @container (max-width: 130px) {
+    & :global(.ui-IconButton) {
+      display: none;
+    }
+
+    & :global(.ui-InputBase) {
+      padding-inline: 8px;
+    }
+
+    & :global(.ui-InputBase-input) {
+      padding-inline: 0;
+    }
+  }
+
+  & :global(.ui-InputBase-input) {
+    text-align: right;
+  }
+}
+
 .textFieldReadonly {
   & :global(.ui-InputBase-input) {
     cursor: auto;

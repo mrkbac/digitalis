@@ -5,6 +5,7 @@
 import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
+import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelSetup, { Fixture } from "@digitalis/suite-base/test/PanelSetup";
 
 import TransformTree from "./index";
@@ -182,6 +183,47 @@ describe("TransformTree panel", () => {
     expect(row("camera")).toBeInTheDocument();
     filterFrames("");
     expect(shownFrames()).toEqual(["map", "base_link"]);
+  });
+
+  it("shows the whole tree in a topic's peek, marks its frames and offers no changes", async () => {
+    const { topics, frame, activeData } = fixture([
+      ["map", "base_link"],
+      ["base_link", "camera"],
+    ]);
+    const [message] = fixture([["odom", "map"]]).frame!["/tf_static"]!;
+    render(
+      <OneOffPanelContext.Provider
+        value={{ pin: vi.fn(), close: vi.fn(), isPeek: true, peekTopic: "/tf" }}
+      >
+        <PanelSetup
+          fixture={{
+            topics: [...topics!, { name: "/tf", schemaName: "foxglove.FrameTransform" }],
+            frame: { ...frame, "/tf": [{ ...message!, topic: "/tf" }] },
+            activeData,
+          }}
+        >
+          <TransformTree />
+        </PanelSetup>
+      </OneOffPanelContext.Provider>,
+    );
+    await screen.findByText("1 of 3 frames from this topic");
+
+    expect(shownFrames()).toEqual(["odom", "map", "base_link", "camera"]);
+    const isMuted = (name: string) => row(name)!.className.includes("otherTopicRow");
+    expect(["odom", "map", "base_link", "camera"].filter(isMuted)).toEqual([
+      "odom",
+      "base_link",
+      "camera",
+    ]);
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Frame",
+      "x (m)",
+      "y (m)",
+      "z (m)",
+    ]);
+    fireEvent.click(row("map")!);
+    expect(screen.queryByTestId("offset-editor")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Attach|Measure/ })).not.toBeInTheDocument();
   });
 
   it("keeps the table when no frame matches", async () => {

@@ -12,7 +12,7 @@ import type {
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { type BaseSettings, rgbaToCssString } from "../settings";
-import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
+import { colorMapOption, colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 
 /** The shared color modes, without the point-cloud-only packed ones. */
 type PackedVoxelColorMode = Exclude<ColorModeSettings["colorMode"], "rgb" | "rgba">;
@@ -111,8 +111,8 @@ export function bitVoxelGridSettingsNode(
       options: [
         { label: t("threeDee:voxelByType"), value: "by type" },
         { label: t("threeDee:gradient"), value: "gradient" },
-        { label: "Rainbow", value: "rainbow" },
-        { label: "Turbo", value: "turbo" },
+        colorMapOption("rainbow"),
+        colorMapOption("turbo"),
       ],
     },
   };

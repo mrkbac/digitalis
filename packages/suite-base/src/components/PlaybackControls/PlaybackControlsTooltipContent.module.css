@@ -24,6 +24,9 @@
   display: block;
   width: 192px;
   height: auto;
+  /* A tall picture shrinks to stay whole above the seek bar, in a box of the same width */
+  max-height: min(240px, 40vh);
+  object-fit: contain;
   margin-bottom: 4px;
   border-radius: var(--radius-control);
 }

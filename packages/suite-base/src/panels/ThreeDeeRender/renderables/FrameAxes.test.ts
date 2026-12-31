@@ -164,7 +164,7 @@ describe("FrameAxes", () => {
       // Then: Should set white text on the dark theme's data background
       expect(setColorSpy).toHaveBeenCalledWith(1, 1, 1);
       const { r, g, b } = DARK_LABEL_BACKGROUND;
-      expect(setBackgroundSpy).toHaveBeenCalledWith(r, g, b);
+      expect(setBackgroundSpy).toHaveBeenCalledWith(r, g, b, 0.99);
       // The label shader and the renderer each encode to sRGB
       const drawn = DARK_LABEL_BACKGROUND.clone().convertLinearToSRGB();
       expect(`#${drawn.getHexString()}`).toBe(palette.dark.background.default);
@@ -187,7 +187,7 @@ describe("FrameAxes", () => {
 
       // Then: Should set black text (0, 0, 0) on white background (1, 1, 1)
       expect(setColorSpy).toHaveBeenCalledWith(0, 0, 0);
-      expect(setBackgroundSpy).toHaveBeenCalledWith(1, 1, 1);
+      expect(setBackgroundSpy).toHaveBeenCalledWith(1, 1, 1, 0.99);
     });
 
     it("adjusts foreground color based on custom background luminance", () => {
@@ -239,6 +239,26 @@ describe("FrameAxes", () => {
       const names = visibleNames();
       expect(names).toContain("apart");
       expect(names.filter((name) => name.startsWith("near"))).toHaveLength(1);
+    });
+
+    it("keeps a name close to a frame whose arrows point down", () => {
+      const camera = renderer.cameraHandler.getActiveCamera();
+      camera.updateWorldMatrix(true, false);
+      const turned = camera.getWorldQuaternion(new THREE.Quaternion());
+      const up = new THREE.Vector3(1, 1, 1).normalize();
+      const turn = (y: number) =>
+        turned
+          .clone()
+          .multiply(new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, y, 0)));
+      const origin = { x: 0, y: 0, z: 0 };
+      renderer.addTransform("root", "arrows_up", 0n, origin, turn(1));
+      renderer.addTransform("root", "arrows_down", 0n, origin, turn(-1));
+      visibleNames(undefined, []);
+      const { renderables } = renderer.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes;
+      const distance = (name: string) => renderables.get(name)!.userData.label.position.length();
+      // By how far the three arrows, 0.2 m long, reach up on screen
+      const height = 0.2 / Math.sqrt(3);
+      expect(distance("arrows_up") - distance("arrows_down")).toBeCloseTo(height);
     });
 
     it("ignores frames behind the camera", () => {
@@ -308,8 +328,8 @@ describe("FrameAxes", () => {
       const reorderAction: SettingsTreeAction = {
         action: "reorder-node",
         payload: {
-          path: ["transforms", "settings", "axisSize"],
-          targetPath: ["transforms", "settings"],
+          path: ["transformSettings", "axisSize"],
+          targetPath: ["transformSettings"],
         },
       };
       frameAxes.handleSettingsAction(reorderAction);
@@ -403,8 +423,45 @@ describe("FrameAxes", () => {
       }
     });
 
+    it("keeps the settings out of the frame list, and saves them where layouts hold them", () => {
+      renderer.dispose();
+      renderer = new Renderer({ ...defaultRendererProps, canvas });
+      vi.spyOn(renderer, "transformTopicNames").mockReturnValue(["/poses"]);
+      const [origin, upright] = [
+        { x: 0, y: 0, z: 0 },
+        { x: 0, y: 0, z: 0, w: 1 },
+      ];
+      renderer.addTransform("root", "child", 0n, origin, upright);
+      renderer.coordinateFrameList = renderer.transformTree.frameList();
+      renderer.emit("transformTreeUpdated", renderer);
+      const tree = renderer.settings.tree();
+      const frames = tree.transforms?.children ?? {};
+      expect(Object.keys(frames)).toEqual(["frame:root", "frame:child"]);
+      expect(Object.keys(tree.transformSettings?.children ?? {})).toEqual(["staticTopics"]);
+
+      const update = (path: string[], value: boolean | number) => {
+        renderer.settings.handleAction({
+          action: "update",
+          payload:
+            typeof value === "number"
+              ? { path, input: "number", value }
+              : { path, input: "boolean", value },
+        });
+      };
+      update(["transformSettings", "axisSize"], 3);
+      update(["transformSettings", "staticTopics", "/poses"], true);
+
+      expect(renderer.config.scene.transforms).toMatchObject({
+        axisSize: 3,
+        staticTopics: { "/poses": true },
+      });
+      const settings = renderer.settings.tree().transformSettings;
+      expect(settings?.fields?.axisSize?.value).toBe(3);
+      expect(settings?.children?.staticTopics?.fields?.["/poses"]?.value).toBe(true);
+    });
+
     it.each(["3d", "image"] as const)(
-      "toggles all frame axes from the Transforms row in %s mode",
+      "toggles all frame axes from the Frames row in %s mode",
       (interfaceMode) => {
         renderer.dispose();
         renderer = new Renderer({ ...defaultRendererProps, canvas, interfaceMode });
@@ -464,7 +521,7 @@ describe("FrameAxes", () => {
       const action: SettingsTreeAction = {
         action: "update",
         payload: {
-          path: ["transforms", "settings", "labelSize"],
+          path: ["transformSettings", "labelSize"],
           value: 0.5,
           input: "number",
         },
@@ -490,7 +547,7 @@ describe("FrameAxes", () => {
       const action: SettingsTreeAction = {
         action: "update",
         payload: {
-          path: ["transforms", "settings", "axisSize"],
+          path: ["transformSettings", "axisSize"],
           value: 2.0,
           input: "number",
         },
@@ -773,21 +830,37 @@ describe("FrameAxes", () => {
       expect(frameAxes.adjustment("sensor")?.offset?.xyz).toEqual([0, 0.5, 0]);
     });
 
-    it("setAdjustedFrame hides that frame's axes and makes the others smaller", () => {
+    it("setAdjustedFrame hides that frame's axes and fades the others in place", () => {
       const axis = (frameId: string) => frameAxes.renderables.get(frameId)!.userData.axis;
       const { x: size } = axis("base").scale;
+      const setOpacity = vi.spyOn(axis("base"), "setOpacity");
       frameAxes.setAdjustedFrame("sensor");
       expect(axis("sensor").visible).toBe(false);
       expect(axis("base").visible).toBe(true);
-      expect(axis("base").scale.x).toBeLessThan(size);
+      expect(axis("base").scale.x).toBe(size);
+      expect(setOpacity.mock.lastCall![0]).toBeLessThan(1);
       frameAxes.setHoveredFrame("base");
-      expect(axis("base").scale.x).toBeGreaterThan(size);
-      frameAxes.setHoveredFrame(undefined);
-      expect(axis("base").scale.x).toBeLessThan(size);
+      expect(setOpacity).toHaveBeenLastCalledWith(1);
 
       frameAxes.setAdjustedFrame(undefined);
       expect(axis("sensor").visible).toBe(true);
-      expect(axis("base").scale.x).toBe(size);
+    });
+
+    it("gives a hovered frame the size and name color that a click keeps", () => {
+      renderer.input.canvasSize.set(800, 600);
+      const { axis, label } = frameAxes.renderables.get("sensor")!.userData;
+      const setBackground = vi.spyOn(label, "setBackgroundColor");
+      const look = () => {
+        frameAxes.startFrame(0n, "base", "base");
+        return [axis.scale.x, label.position.toArray(), setBackground.mock.lastCall];
+      };
+      const normal = look();
+      frameAxes.setHoveredFrame("sensor");
+      const hovered = look();
+      frameAxes.setHoveredFrame(undefined);
+      frameAxes.setAdjustedFrame("sensor");
+      expect(look()).toEqual(hovered);
+      expect(hovered[2]).not.toEqual(normal[2]);
     });
 
     it("adjustment gives nothing to move for a frame without a parent", () => {

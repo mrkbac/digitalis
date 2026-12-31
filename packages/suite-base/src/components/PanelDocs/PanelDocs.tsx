@@ -192,6 +192,8 @@ export type PanelDocs = {
   openInSchemas?: Iterable<string>;
   /** Those of them that a topic opens in this panel by default, not only on request; else all. */
   defaultForSchemas?: Iterable<string>;
+  /** Those a topic's peek shows in this panel, whichever panel it opens in by default. */
+  peekForSchemas?: Iterable<string>;
   /** The panel's declared buttons, in the order it draws them. */
   buttons?: readonly PanelButton[];
   /**

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 
 import { NumberInput } from "./NumberInput";
 
@@ -65,5 +66,39 @@ describe("NumberInput scrub", () => {
     fireEvent(input, pointer("pointermove", { x: 95, pointerType: "mouse" }));
     fireEvent(input, pointer("pointermove", { x: 80, pointerType: "mouse" }));
     expect(onChange.mock.calls.at(-1)?.[0]).toBeLessThan(10);
+  });
+});
+
+describe("NumberInput steady", () => {
+  function Steady({ onChange }: { onChange: (value: number | undefined) => void }) {
+    const [value, setValue] = useState<number | undefined>(0.5);
+    return (
+      <NumberInput
+        isSteady
+        precision={3}
+        value={value}
+        onChange={(next) => {
+          onChange(next);
+          setValue(next);
+        }}
+        inputAriaLabel="Size"
+      />
+    );
+  }
+
+  it("keeps what is typed until the field is left, and then shows all decimals", () => {
+    const onChange = vi.fn();
+    render(<Steady onChange={onChange} />);
+    const input = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Size" });
+    expect(input.value).toBe("0.500");
+
+    // The browser gives an empty text for a lone minus: the value stays, and so does the minus
+    fireEvent.change(input, { target: { value: "" } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "-1.20" } });
+    expect(input.value).toBe("-1.20");
+    expect(onChange).toHaveBeenLastCalledWith(-1.2);
+    fireEvent.blur(input);
+    expect(input.value).toBe("-1.200");
   });
 });

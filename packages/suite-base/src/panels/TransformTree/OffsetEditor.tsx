@@ -65,6 +65,135 @@ export function RotationConventionInfo({ text }: { text: string }): React.JSX.El
   );
 }
 
+type OffsetInputsProps = {
+  offset: FrameOffset | undefined;
+  /** Adds the rows of the result, which can be typed as well */
+  recorded?: { position: Vec3; rotation: Quat };
+  resultEditable?: boolean;
+  step: AdjustStep;
+  convention: RotationConvention;
+  onChange: (offset: FrameOffset) => void;
+};
+
+/** A frame's offset as fields: x, y, z in meters above roll, pitch, yaw in degrees */
+export function OffsetInputs({
+  offset,
+  recorded,
+  resultEditable = true,
+  step,
+  convention,
+  onChange,
+}: OffsetInputsProps): React.JSX.Element {
+  const { t } = useTranslation("transformTree");
+  const current = offset ?? { xyz: ZERO, rpy: ZERO };
+  const result = recorded && applyOffset(recorded.position, recorded.rotation, offset);
+  // Angles in the panel's convention; offsets are stored as intrinsic XYZ
+  const offsetRpy = convertEulerDegrees(current.rpy, "intrinsic", convention);
+  const resultRpy = result && quatToEulerDegrees(result.rotation, convention);
+  const { meters, degrees } = ADJUST_STEPS[step];
+
+  const setOffsetPart = (part: Part, index: number, value: number | undefined) => {
+    const next: FrameOffset = { xyz: [...current.xyz], rpy: [...offsetRpy] };
+    next[part][index] = value ?? 0;
+    onChange(
+      part === "xyz"
+        ? { ...next, rpy: current.rpy }
+        : { ...next, rpy: convertEulerDegrees(next.rpy, convention, "intrinsic") },
+    );
+  };
+  const setResultPart = (part: Part, index: number, value: number | undefined) => {
+    if (!recorded || !result || !resultRpy) {
+      return;
+    }
+    const xyz: Vec3 = [...result.position];
+    const rpy: Vec3 = [...resultRpy];
+    (part === "xyz" ? xyz : rpy)[index] = value ?? 0;
+    // offsetForResult takes the offsets' own convention (intrinsic XYZ)
+    const intrinsicRpy = convertEulerDegrees(rpy, convention, "intrinsic");
+    const next = offsetForResult(recorded.position, recorded.rotation, xyz, intrinsicRpy);
+    // Keep the untouched half exactly as it was instead of a recomputed approximation
+    onChange(part === "xyz" ? { ...current, xyz: next.xyz } : { ...current, rpy: next.rpy });
+  };
+
+  const inputs = (
+    part: Part,
+    label: string,
+    help: string,
+    values: Readonly<Vec3>,
+    onValue: (part: Part, index: number, value: number | undefined) => void,
+    { disabled = false }: { disabled?: boolean } = {},
+  ) => (
+    <>
+      <span className={classes.editorLabel} title={help}>
+        {label}
+      </span>
+      {values.map((value, index) => (
+        <NumberInput
+          key={COLUMNS[part][index]}
+          inputAriaLabel={`${label} ${t(`columns.${COLUMNS[part][index]!}`)}`}
+          size="small"
+          variant="filled"
+          isSteady
+          fullWidth
+          disabled={disabled}
+          precision={part === "xyz" ? PRECISION_METERS : PRECISION_DEGREES}
+          step={part === "xyz" ? meters : degrees}
+          value={value}
+          onChange={(next) => {
+            onValue(part, index, next);
+          }}
+          // ↑/↓ nudge by the step like the ‹ › buttons, Shift for 10 steps
+          onKeyDown={(event) => {
+            if (findShortcut(TRANSFORM_TREE_SHORTCUTS, event)?.id !== "transformTree.nudgeValue") {
+              return;
+            }
+            event.preventDefault();
+            const delta = (part === "xyz" ? meters : degrees) * (event.shiftKey ? 10 : 1);
+            onValue(part, index, value + (event.key === "ArrowUp" ? delta : -delta));
+          }}
+        />
+      ))}
+    </>
+  );
+
+  // Translation and rotation in separate blocks so each input is wide enough for its value
+  const block = (part: Part, offsetValues: Readonly<Vec3>, resultValues?: Readonly<Vec3>) => (
+    <>
+      {part === "rpy" ? (
+        <RotationConventionInfo text={t(`editor.rotationConvention.${convention}`)} />
+      ) : (
+        <span />
+      )}
+      {COLUMNS[part].map((column) => (
+        <span key={column} className={classes.editorColumn}>
+          {t(`columns.${column}`)}
+        </span>
+      ))}
+      {inputs(part, t("editor.offset"), t("editor.offsetHelp"), offsetValues, setOffsetPart)}
+      {resultValues &&
+        inputs(
+          part,
+          t("editor.result"),
+          resultEditable ? t("editor.resultHelp") : t("editor.resultNoData"),
+          resultValues,
+          setResultPart,
+          { disabled: !resultEditable },
+        )}
+    </>
+  );
+
+  return (
+    <div className={classes.editorGrid}>
+      {block("xyz", current.xyz, result && roundTo(result.position, PRECISION_METERS))}
+      {block(
+        "rpy",
+        roundTo(offsetRpy, PRECISION_DEGREES),
+        resultRpy && roundTo(resultRpy, PRECISION_DEGREES),
+      )}
+    </div>
+  );
+}
+
 type Props = {
   frame: string;
   parent: string;
@@ -109,97 +238,7 @@ export function OffsetEditor({
   const { t } = useTranslation("transformTree");
   const [copyAnchor, setCopyAnchor] = useState<HTMLElement | undefined>();
 
-  const current = offset ?? { xyz: ZERO, rpy: ZERO };
   const result = applyOffset(recorded.position, recorded.rotation, offset);
-  // Angles in the panel's convention; offsets are stored as intrinsic XYZ
-  const offsetRpy = convertEulerDegrees(current.rpy, "intrinsic", convention);
-  const resultRpy = quatToEulerDegrees(result.rotation, convention);
-  const { meters, degrees } = ADJUST_STEPS[step];
-
-  const setOffsetPart = (part: Part, index: number, value: number | undefined) => {
-    const next: FrameOffset = { xyz: [...current.xyz], rpy: [...offsetRpy] };
-    next[part][index] = value ?? 0;
-    onChange(
-      part === "xyz"
-        ? { ...next, rpy: current.rpy }
-        : { ...next, rpy: convertEulerDegrees(next.rpy, convention, "intrinsic") },
-    );
-  };
-  const setResultPart = (part: Part, index: number, value: number | undefined) => {
-    const xyz: Vec3 = [...result.position];
-    const rpy: Vec3 = [...resultRpy];
-    (part === "xyz" ? xyz : rpy)[index] = value ?? 0;
-    // offsetForResult takes the offsets' own convention (intrinsic XYZ)
-    const intrinsicRpy = convertEulerDegrees(rpy, convention, "intrinsic");
-    const next = offsetForResult(recorded.position, recorded.rotation, xyz, intrinsicRpy);
-    // Keep the untouched half exactly as it was instead of a recomputed approximation
-    onChange(part === "xyz" ? { ...current, xyz: next.xyz } : { ...current, rpy: next.rpy });
-  };
-
-  const inputs = (
-    part: Part,
-    label: string,
-    help: string,
-    values: Readonly<Vec3>,
-    onValue: (part: Part, index: number, value: number | undefined) => void,
-    { disabled = false }: { disabled?: boolean } = {},
-  ) => (
-    <>
-      <span className={classes.editorLabel} title={help}>
-        {label}
-      </span>
-      {values.map((value, index) => (
-        <NumberInput
-          key={COLUMNS[part][index]}
-          inputAriaLabel={`${label} ${t(`columns.${COLUMNS[part][index]!}`)}`}
-          size="small"
-          variant="filled"
-          fullWidth
-          disabled={disabled}
-          precision={part === "xyz" ? PRECISION_METERS : PRECISION_DEGREES}
-          step={part === "xyz" ? meters : degrees}
-          value={value}
-          onChange={(next) => {
-            onValue(part, index, next);
-          }}
-          // ↑/↓ nudge by the step like the ‹ › buttons, Shift for 10 steps
-          onKeyDown={(event) => {
-            if (findShortcut(TRANSFORM_TREE_SHORTCUTS, event)?.id !== "transformTree.nudgeValue") {
-              return;
-            }
-            event.preventDefault();
-            const delta = (part === "xyz" ? meters : degrees) * (event.shiftKey ? 10 : 1);
-            onValue(part, index, value + (event.key === "ArrowUp" ? delta : -delta));
-          }}
-        />
-      ))}
-    </>
-  );
-
-  // Translation and rotation in separate blocks so each input is wide enough for its value
-  const block = (part: Part, offsetValues: Readonly<Vec3>, resultValues: Readonly<Vec3>) => (
-    <>
-      {part === "rpy" ? (
-        <RotationConventionInfo text={t(`editor.rotationConvention.${convention}`)} />
-      ) : (
-        <span />
-      )}
-      {COLUMNS[part].map((column) => (
-        <span key={column} className={classes.editorColumn}>
-          {t(`columns.${column}`)}
-        </span>
-      ))}
-      {inputs(part, t("editor.offset"), t("editor.offsetHelp"), offsetValues, setOffsetPart)}
-      {inputs(
-        part,
-        t("editor.result"),
-        resultEditable ? t("editor.resultHelp") : t("editor.resultNoData"),
-        resultValues,
-        setResultPart,
-        { disabled: !resultEditable },
-      )}
-    </>
-  );
 
   const copy = (format: typeof formatYaml) => {
     void clipboard.copy(format(parent, frame, result.position, result.rotation));
@@ -247,10 +286,14 @@ export function OffsetEditor({
           <PanelIconButton button={TRANSFORM_TREE_BUTTONS.closeEditor} onClick={onClose} />
         )}
       </div>
-      <div className={classes.editorGrid}>
-        {block("xyz", current.xyz, roundTo(result.position, PRECISION_METERS))}
-        {block("rpy", roundTo(offsetRpy, PRECISION_DEGREES), roundTo(resultRpy, PRECISION_DEGREES))}
-      </div>
+      <OffsetInputs
+        offset={offset}
+        recorded={recorded}
+        resultEditable={resultEditable}
+        step={step}
+        convention={convention}
+        onChange={onChange}
+      />
       <div className={classes.editorActions}>
         <FormControlLabel
           control={

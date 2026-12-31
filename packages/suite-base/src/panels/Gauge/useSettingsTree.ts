@@ -5,9 +5,11 @@ import { TFunction } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { ColorScaleOption } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import { DATA_TYPES } from "@digitalis/suite-base/panels/Gauge/constants";
 import type { DocumentedNode } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
+import { getColorStops } from "./buildConicGradient";
 import { validAngles, validLimits } from "./limits";
 import { ColorMapConfig, ColorModeConfig, SettingsTreeNodesProps } from "./types";
 
@@ -30,6 +32,14 @@ export function buildSettingsTree(
     warningAngle,
     criticalAngle,
   } = config;
+  const colorMapOption = (label: string, map: ColorMapConfig): ColorScaleOption<string> => ({
+    label,
+    value: map,
+    // As the gauge draws them, so also reversed
+    colors: getColorStops({ ...config, colorMode: ColorModeConfig.COLORMAP, colorMap: map }).map(
+      ({ color }) => color,
+    ),
+  });
   const isAngle = style === "roll" || style === "pitch";
   return {
     general: {
@@ -115,12 +125,12 @@ export function buildSettingsTree(
               input: "select",
               value: colorMap,
               options: [
-                {
-                  label: t("colorMap.options.redYellowGreen"),
-                  value: ColorMapConfig.RED_YELLOW_GREEN,
-                },
-                { label: t("colorMap.options.rainbow"), value: ColorMapConfig.RAINBOW },
-                { label: t("colorMap.options.turbo"), value: ColorMapConfig.TURBO },
+                colorMapOption(
+                  t("colorMap.options.redYellowGreen"),
+                  ColorMapConfig.RED_YELLOW_GREEN,
+                ),
+                colorMapOption(t("colorMap.options.rainbow"), ColorMapConfig.RAINBOW),
+                colorMapOption(t("colorMap.options.turbo"), ColorMapConfig.TURBO),
               ],
             },
           }),
