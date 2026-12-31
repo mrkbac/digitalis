@@ -17,7 +17,7 @@ const testGlobals = path.join(suiteBaseSrc, "test/globals.ts");
 /** Exposes .bin/.template files as strings and .wasm files as data: URLs. */
 function testAssets(): Plugin {
   return {
-    name: "lichtblick-test-assets",
+    name: "digitalis-test-assets",
     enforce: "pre",
     load(id) {
       if (/\.(bin|template)$/.test(id)) {

@@ -72,7 +72,7 @@ async function recordingPath(): Promise<string | undefined> {
   if (!url) {
     return undefined;
   }
-  const cached = path.join(os.tmpdir(), "lichtblick-boreas", `${sha256}.mcap`);
+  const cached = path.join(os.tmpdir(), "digitalis-boreas", `${sha256}.mcap`);
   if (!fs.existsSync(cached)) {
     const response = await fetch(url);
     if (!response.ok) {
