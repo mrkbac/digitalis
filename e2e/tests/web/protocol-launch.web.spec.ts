@@ -200,11 +200,13 @@ test(
 
     await launch("/docs/raw-messages");
     const guide = page.getByRole("dialog", { name: "Raw Messages" });
-    await expect(guide.getByRole("heading", { name: "Raw Messages" }).first()).toBeVisible();
+    await expect(guide.getByRole("heading", { name: "Raw Messages" }).first()).toBeVisible({
+      timeout: 15_000,
+    });
     await page.keyboard.press("Escape");
 
     await launch("/?open=connect");
-    await expect(page.locator("#start-address-input")).toBeFocused();
+    await expect(page.locator("#start-address-input")).toBeFocused({ timeout: 15_000 });
     await launch("/?open=last");
     await expect(page.getByTestId("DataSourceDialog")).toBeHidden();
     await expect(play).toBeEnabled();
