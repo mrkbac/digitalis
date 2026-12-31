@@ -1144,6 +1144,10 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     { onlyHeld = false }: { onlyHeld?: boolean } = {},
   ): void {
     const filter = this.#updateFilter(settings, pointCloud);
+    if (onlyHeld) {
+      // Other reads can have begun before the stixels were dropped, and so miss some
+      this.#needsStixels = false;
+    }
     if (filter && recordId != undefined) {
       this.#decayRing?.refilter(
         recordId,
@@ -1164,7 +1168,6 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     ) {
       return;
     }
-    this.#needsStixels = false;
     // An older cloud that can't be drawn is just skipped; the latest one stays
     const skip = () => {};
     if (

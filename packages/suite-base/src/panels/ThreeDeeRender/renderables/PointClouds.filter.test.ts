@@ -405,21 +405,24 @@ describe.each([true, false])("another frame (GPU: %s)", (onGpu) => {
     test.play(2);
     test.frame();
     const needsHistory = () => test.extension.needsHistoryOf(topic);
-    const readOlder = (id: number) => {
+    const readOlder = (id: number, options?: { onlyHeld: boolean }) => {
       const { message, receiveTime, recordId } = test.event(id);
       const layer = test.extension.renderables.get(topic)!;
       const time = BigInt(receiveTime.sec) * 1_000_000_000n;
-      layer.addOlderScan(message, layer.userData.settings, time, recordId);
+      const { settings: current } = layer.userData;
+      layer.addOlderScan(message, current, time, recordId, undefined, message, options);
       test.frame();
     };
-    readOlder(0);
+    readOlder(0, { onlyHeld: true });
     expect(needsHistory()).toBe(false);
     raise(test, 0, 0);
     test.frame();
     expect(needsHistory()).toBe(true);
     test.frame();
     expect(test.emit.mock.calls).toEqual([["historyNeeded", expect.anything()]]);
-    readOlder(1);
+    readOlder(0); // of a read that began before
+    expect(needsHistory()).toBe(true);
+    readOlder(1, { onlyHeld: true });
     expect(needsHistory()).toBe(false);
   });
 
