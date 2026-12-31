@@ -47,12 +47,7 @@ function stubLayout(width: number) {
   const clientWidth = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(width);
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(600);
   vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(100_000);
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
-    // Of a card with a 16:9 picture and a caption
-    function offsetHeight(this: HTMLElement) {
-      return ((parseFloat(this.style.width) - 18) * 9) / 16 + 62;
-    },
-  );
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(600);
   return (newWidth: number) => {
     clientWidth.mockReturnValue(newWidth);
     act(() => {

@@ -667,7 +667,7 @@ export default function Catalog({
                   onDoubleClick={() => void open(r)}
                 >
                   <AnimatedThumbnail recording={r} className={classes.cardThumbnail} scrub />
-                  <Stack direction="row" alignItems="center" gap={1} style={{ minWidth: 0 }}>
+                  <Stack direction="row" alignItems="center" gap={1} className={classes.cardTitle}>
                     <Typography variant="body2" noWrap title={r.name}>
                       {titleOf(r)}
                     </Typography>
@@ -683,7 +683,7 @@ export default function Catalog({
                     )}
                   </Stack>
                   <Typography variant="caption" noWrap color="textSecondary">
-                    {recordingCaption(r, timeZone)}
+                    {recordingCaption(r, timeZone) || "\u00a0"}
                   </Typography>
                 </ButtonBase>
               )}
