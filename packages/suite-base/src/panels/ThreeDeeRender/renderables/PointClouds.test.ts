@@ -16,6 +16,7 @@ import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePo
 
 import { createStixelMaterial, PointCloudHistoryRenderable, PointClouds } from "./PointClouds";
 import { getColorConverter } from "./colorMode";
+import { createColorRamp } from "./pointClouds/ColorRamps";
 import { DecayPointRing } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
 import { DECAY_LIMITED, type PointsRenderable } from "./pointExtensionUtils";
@@ -111,15 +112,17 @@ function decode(cloud: PointCloud2, overrides: Partial<Settings>, rendererOverri
     stixelMaterial: createStixelMaterial(settings),
   });
   renderable.updatePointCloud(cloud, undefined, settings, 0n);
-  const geometry = (renderable.children[0] as unknown as { geometry: DynamicBufferGeometry })
-    .geometry;
+  const latest = renderable.children[0] as PointsRenderable;
+  const { geometry } = latest;
+  latest.updateRamp(createColorRamp(settings), undefined);
+  latest.syncPoints();
   const stixels = (renderable.children[1] as unknown as { geometry: DynamicBufferGeometry })
     .geometry;
   return {
     stixelPositions: Array.from(stixels.attributes.position!.array),
     stixelColors: Array.from(stixels.attributes.color!.array),
     positions: Array.from(geometry.attributes.position!.array),
-    colors: Array.from(geometry.attributes.color!.array),
+    colors: Array.from((latest.children[0] as RasterPoints).drawnColors()),
     settings,
     renderable,
   };
@@ -224,6 +227,26 @@ describe("PointCloudHistoryRenderable buffers", () => {
         ...colors.slice(i * 4, i * 4 + 4),
         ...colors.slice(i * 4, i * 4 + 4),
       ]),
+    );
+  });
+
+  it("tells large integers apart", () => {
+    const cloud = makeIntensityCloud();
+    const view = new DataView(cloud.data.buffer);
+    const values = INTENSITIES.map((_, i) => 4_000_000_000 + i * 10);
+    for (const [i, value] of values.entries()) {
+      view.setUint32(i * STRIDE + 12, value, true);
+    }
+    cloud.fields[3] = { name: "t", offset: 12, datatype: PointFieldType.UINT32, count: 1 };
+    const { colors, settings } = decode(cloud, { colorMode: "gradient", colorField: "t" });
+    expectClose(
+      colors,
+      expectedColors(
+        { ...settings, colorMode: "gradient" },
+        values,
+        values[0]!,
+        values[values.length - 1]!,
+      ),
     );
   });
 
@@ -374,7 +397,7 @@ describe("PointCloudHistoryRenderable decay", () => {
       }),
       pixels: { width: 1, height: 1, data: Uint8ClampedArray.of(255, 0, 0, 255) },
     };
-    renderable.addOlderScan(older, config, 5n, undefined, camera);
+    renderable.addOlderScan(older, config, 5n, undefined, camera, older);
     const olderStixels = renderable.children.at(-1) as unknown as {
       geometry: DynamicBufferGeometry;
     };
@@ -407,8 +430,19 @@ describe("PointCloudHistoryRenderable decay", () => {
       0, 255, 0, 255,
     ]);
 
-    renderable.applySettings({ ...config, colorFromCamera: false });
-    expect(Array.from(stixelColors.slice(0, 8))).toEqual(Array(8).fill(255));
+    // Another color keeps what the camera painted, except for the opacity
+    const pink = { ...config, flatColor: "#ff00ff80" };
+    const ringColors = () => Array.from(new Uint8Array(colors.buffer, colors.byteOffset, 8));
+    renderable.applySettings(pink);
+    ring.updateColors(Infinity);
+    expect(ringColors()).toEqual([0, 255, 0, 128, 255, 0, 255, 0]);
+    expect(Array.from(stixelColors.slice(0, 12))).toEqual([
+      0, 255, 0, 128, 0, 255, 0, 128, 255, 0, 255, 0,
+    ]);
+
+    renderable.applySettings({ ...pink, colorFromCamera: false });
+    expect(ringColors()).toEqual([255, 0, 255, 128, 255, 0, 255, 128]);
+    expect(Array.from(stixelColors.slice(0, 8))).toEqual([255, 0, 255, 128, 255, 0, 255, 128]);
   });
 
   it("adds an older scan's stixels to the stixel history too", () => {

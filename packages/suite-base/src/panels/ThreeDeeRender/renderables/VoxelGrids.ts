@@ -568,7 +568,7 @@ function createDepthReset(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicNod
 }
 
 export class VoxelGrids extends SceneExtension<VoxelGridRenderable> {
-  public static extensionId = "lichtblick.VoxelGrids";
+  public static extensionId = "digitalis.VoxelGrids";
   #fieldsByTopic = new Map<string, string[]>();
 
   public constructor(renderer: Renderer) {

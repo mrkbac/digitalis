@@ -19,7 +19,7 @@ import type {
   DocumentedNode,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
-import { POINTCLOUD_DATATYPES as LICHTBLICK_POINTCLOUD_DATATYPES } from "../foxglove";
+import { POINTCLOUD_DATATYPES as FOXGLOVE_POINTCLOUD_DATATYPES } from "../foxglove";
 import type { LayerSettingsCameraInfo } from "../renderables/Cameras";
 import type { LayerSettingsFoxgloveGrid } from "../renderables/FoxgloveGrid";
 import type { LayerSettingsGridMap } from "../renderables/GridMaps";
@@ -965,7 +965,7 @@ export function pointSettingsNode(
     defaults: defaultSettings,
     modifiers: {
       supportsPackedRgbModes: checkColorsForDatatypes(ROS_POINTCLOUD_DATATYPES),
-      supportsRgbaFieldsMode: checkColorsForDatatypes(LICHTBLICK_POINTCLOUD_DATATYPES),
+      supportsRgbaFieldsMode: checkColorsForDatatypes(FOXGLOVE_POINTCLOUD_DATATYPES),
     },
   });
 

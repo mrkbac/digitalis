@@ -195,3 +195,19 @@ export function colorHasTransparency<Settings extends ColorModeSettings>(
       return true;
   }
 }
+
+/** Writes a 0-1 RGBA color as normalized uint8, same as BufferAttribute.setXYZW() */
+export function writeColor(
+  colors: Uint8Array,
+  i: number,
+  r: number,
+  g: number,
+  b: number,
+  a: number,
+): void {
+  const c = i * 4;
+  colors[c] = Math.round(r * 255);
+  colors[c + 1] = Math.round(g * 255);
+  colors[c + 2] = Math.round(b * 255);
+  colors[c + 3] = Math.round(a * 255);
+}

@@ -21,7 +21,7 @@ export type ScanAccess = {
   arrays: () =>
     | {
         positions: Float32Array;
-        colors: Uint8Array;
+        colors: () => Uint8Array;
         mask?: PointMask;
         order?: Uint32Array;
       }
@@ -149,7 +149,7 @@ export class DecayScan extends Renderable<
       const points = new RasterPoints(`${this.name}:highlight`);
       points.layers.set(LAYER_SELECTED);
       // The ring moves its scans around in its arrays, so this needs its own
-      points.setArrays(arrays.positions.slice(), arrays.colors.slice());
+      points.setArrays(arrays.positions.slice(), arrays.colors().slice());
       points.setMask(arrays.mask);
       points.drawCount = arrays.positions.length / 3;
       this.#highlight = points;
