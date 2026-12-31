@@ -126,13 +126,55 @@ test("asks for a new click when the browser no longer allows the file picker @sm
   await picker;
 });
 
-test("leaves out the start page when a link opens a recording @smoke", async ({ page }) => {
-  await page.route(/startup-app/, async () => {});
+/** The boxes that the empty workspace of the start screen and the app's own both have. */
+async function boxes(page: Page, selectors: string[]) {
+  return await Promise.all(
+    selectors.map(async (selector) => {
+      const { x, y, width, height } = (await page.locator(selector).boundingBox())!;
+      return [x, y, width, height].map(Math.round);
+    }),
+  );
+}
+
+test("shows the empty workspace in the same place when a link opens a recording @smoke", async ({
+  page,
+}) => {
+  // Never answers, so that the app keeps opening it
+  await page.route("https://example.com/**", async () => {});
+  const release = await holdApp(page);
   await page.goto("/?ds=remote-file&ds.url=https://example.com/a.mcap", { waitUntil: "commit" });
   await expect(page.locator("#start-screen header")).toBeVisible();
   await expect(page.locator("#start-screen main")).toBeHidden();
+  const before = await boxes(page, [
+    "#start-screen .logo",
+    "#start-screen .left",
+    "#start-screen .playback",
+  ]);
 
   // No start page will come to run it
   await page.locator("#start-screen .command").click();
   await expect(page.locator("#start-screen .clicked")).toHaveCount(0);
+
+  release();
+  await expect(page.locator("#start-screen")).toHaveCount(0);
+  const [logo, sidebar, playback] = await boxes(page, [
+    "[data-testid=AppMenuButton] svg >> nth=0",
+    "div:has(> [data-testid=sidebar-left])",
+    "[data-testid=playback-controls] > div >> nth=-1",
+  ]);
+  expect(before[0]?.slice(0, 2)).toEqual(logo?.slice(0, 2));
+  expect(before.slice(1)).toEqual([sidebar, playback]);
+});
+
+test("starts without the left sidebar if it was closed @smoke", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "fox.workspace",
+      JSON.stringify({ state: { sidebars: { left: { open: false } } }, version: 1 }),
+    );
+  });
+  await holdApp(page);
+  await page.goto("/?ds=remote-file&ds.url=https://example.com/a.mcap", { waitUntil: "commit" });
+  await expect(page.locator("#start-screen .playback")).toBeVisible();
+  expect((await page.locator("#start-screen .left").boundingBox())?.width).toBe(0);
 });

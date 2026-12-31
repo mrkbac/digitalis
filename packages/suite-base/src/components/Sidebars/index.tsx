@@ -118,11 +118,23 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   const rightSidebarOpen = selectedRightKey != undefined;
   const left = useShownSidebar(selectedLeftKey);
   const right = useShownSidebar(selectedRightKey);
+  // Those that are open when the app starts are part of its first picture and don't slide in
+  const [openSinceStart, setOpenSinceStart] = useState({
+    left: leftSidebarOpen,
+    right: rightSidebarOpen,
+  });
+  if ((openSinceStart.left && !leftSidebarOpen) || (openSinceStart.right && !rightSidebarOpen)) {
+    setOpenSinceStart({
+      left: openSinceStart.left && leftSidebarOpen,
+      right: openSinceStart.right && rightSidebarOpen,
+    });
+  }
   const sidebarClass = (anchor: "left" | "right", { isLeaving }: { isLeaving: boolean }) =>
     cx(
       classes.sidebar,
       classes[anchor],
       narrow && classes.narrowSidebar,
+      openSinceStart[anchor] && classes.openSinceStart,
       isLeaving && !narrow && classes.leaving,
       isLeaving && !narrow && hasGutter && anchor === "left" && classes.leavingLeft,
       isLeaving && !narrow && hasGutter && anchor === "right" && classes.leavingRight,

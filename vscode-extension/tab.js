@@ -18,6 +18,9 @@ function tabHtml(url, source) {
       html, body, iframe { width: 100%; height: 100%; margin: 0; padding: 0; border: 0; display: block; overflow: hidden; }
       /* The app's "system" color scheme follows the frame's, which is VS Code's */
       iframe { color-scheme: dark; }
+      /* The app's own background (theme.css), until the app draws */
+      body { background: #1a1b1f; }
+      body.vscode-light, body.vscode-high-contrast-light { background: #e4e7ed; }
       .vscode-light iframe, .vscode-high-contrast-light iframe { color-scheme: light; }
     </style>
   </head>

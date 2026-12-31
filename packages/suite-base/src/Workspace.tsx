@@ -160,6 +160,9 @@ const log = Logger.getLogger(__filename);
 /** Layout.from of layouts installed from a `?layoutUrl=` or `#layout=` link. */
 const LAYOUT_FROM_LINK = "link";
 
+/** How long a link's source may take to get a player before the app shows without it. */
+const MAX_START_SCREEN_WAIT_MS = 500;
+
 // Loaded once a comparison is edited, so it costs nothing at startup
 const CompareDialog = lazy(async () => ({
   default: (await import("@digitalis/suite-base/components/Compare/CompareDialog")).CompareDialog,
@@ -317,7 +320,6 @@ function openLaunchedPage(targetURL: string, appURL: URL, { isFirst }: { isFirst
 /** Keeps the active workspace mounted while applying file and protocol launch requests. */
 function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(removeStartScreen, []);
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
   const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
@@ -327,6 +329,18 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const { alertCount, highestSeverity } = useAlertCount();
 
   const dataSourceDialog = useWorkspaceStore(selectWorkspaceDataSourceDialog);
+  // A link's recording is there a moment later, with its name and the playback bar: show all at once
+  const isStarted = dataSourceDialog.open || playerPresence !== PlayerPresence.NOT_PRESENT;
+  useLayoutEffect(() => {
+    if (isStarted) {
+      removeStartScreen();
+      return undefined;
+    }
+    const timer = setTimeout(removeStartScreen, MAX_START_SCREEN_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isStarted]);
   const comparing = useCompareDialog((state) => state.draft != undefined);
   const recordingVideo = useRecordVideo((store) => store.state.phase !== "closed");
   const leftSidebarItem = useWorkspaceStore(selectWorkspaceLeftSidebarItem);
