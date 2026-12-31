@@ -3,7 +3,7 @@
 import { isSelfDrop } from "./index";
 
 describe("isSelfDrop", () => {
-  const fromPlotA = { lichtblickSourcePanelId: "plot-a" };
+  const fromPlotA = { digitalisSourcePanelId: "plot-a" };
 
   it("rejects a drop onto the panel the drag started in", () => {
     expect(isSelfDrop(fromPlotA, "plot-a")).toBe(true);

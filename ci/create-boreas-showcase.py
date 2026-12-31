@@ -68,7 +68,7 @@ from scipy.spatial.transform import Rotation, Slerp
 import boreas_mcap as codecs
 
 ROOT = Path(__file__).resolve().parents[1]
-CACHE = Path(tempfile.gettempdir()) / "lichtblick-boreas"
+CACHE = Path(tempfile.gettempdir()) / "digitalis-boreas"
 OUTPUT = CACHE / "boreas-showcase.mcap"
 EXPECTATIONS = ROOT / "ci" / "boreas-showcase.expect.json"
 SEQUENCE = "boreas-objects-v1"

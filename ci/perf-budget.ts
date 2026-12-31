@@ -212,7 +212,7 @@ async function main(): Promise<void> {
   // the base lacks would silently resolve from this checkout's), and one directory per checkout
   const work = path.join(
     os.tmpdir(),
-    `lichtblick-perf-budget-${createHash("sha256").update(ROOT).digest("hex").slice(0, 12)}`,
+    `digitalis-perf-budget-${createHash("sha256").update(ROOT).digest("hex").slice(0, 12)}`,
   );
   const baseDir = path.join(work, "base");
   fs.mkdirSync(work, { recursive: true });

@@ -11,7 +11,7 @@ import { HTMLAttributes, PropsWithChildren, Ref } from "react";
 import classes from "./PanelRoot.module.css";
 import type { FullscreenState } from "./useFullscreenState";
 
-export const PANEL_ROOT_CLASS_NAME = "LichtblickPanelRoot-root";
+export const PANEL_ROOT_CLASS_NAME = "DigitalisPanelRoot-root";
 
 type PanelRootProps = {
   fullscreenState: FullscreenState;
