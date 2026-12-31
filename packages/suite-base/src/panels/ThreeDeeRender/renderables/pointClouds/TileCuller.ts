@@ -9,6 +9,7 @@ import {
   atomicStore,
   dot,
   float,
+  floor,
   instanceIndex,
   instancedArray,
   int,
@@ -122,7 +123,7 @@ function cellsOf(position: THREE.Node<"vec3">): [Uint, Uint] {
  * needs a hundredth of each.
  */
 export class TileCuller {
-  /** Word 0 has the number of chosen tiles, then follow 2 words each: first point and point count */
+  /** Word 0 has the number of chosen tiles, then follow 2 words each, see `pointsOf` */
   readonly #chosen: THREE.StorageBufferAttribute;
   /** Workgroups to draw the chosen tiles, one each */
   public readonly dispatch = new THREE.IndirectStorageBufferAttribute(new Uint32Array(3), 1);
@@ -256,7 +257,7 @@ export class TileCuller {
     const forTilesInView = (
       body: (
         t: Uint,
-        tile: { start: Uint; total: Float },
+        tile: { start: Uint; slot: Uint; total: Float },
         wanted: (pointsPerPixel: Float) => Float,
       ) => void,
     ) =>
@@ -281,7 +282,7 @@ export class TileCuller {
             .mul(pixels)
             .div(float(density.element(t)))
             .toVar();
-          body(t, { start: tile.start, total }, (pointsPerPixel) =>
+          body(t, { start: tile.start, slot: tile.slot, total }, (pointsPerPixel) =>
             min(total, onePerPixel.mul(pointsPerPixel)),
           );
         });
@@ -299,18 +300,27 @@ export class TileCuller {
       atomicAdd(totals.element(uint(TRIED.length)), uint(total));
     });
 
-    this.#cull = forTilesInView((t, { start, total }, wantedAt) => {
+    this.#cull = forTilesInView((t, { start, slot, total }, wantedAt) => {
       const wanted = wantedAt(float(chosenDensity.element(uint(0)))).toVar();
       // Far away, some tiles are left out instead of drawing single points of each
       const least = min(total, MIN_TILE_DRAW);
-      const h = t.mul(0x9e3779b1).toVar();
+      // Tiles of several sets can have the same number, but each scan has its slot
+      const h = t.mul(0x9e3779b1).bitXor(slot.mul(0x85ebca77)).toVar();
       const chance = float(h.bitXor(h.shiftRight(15)).mul(0x2c1b3c6d).shiftRight(8)).div(1 << 24);
       If(wanted.greaterThan(least.mul(chance)), () => {
         const at = uint(atomicAdd(chosen.element(uint(0)), uint(1)))
           .mul(2)
           .toVar();
         atomicStore(chosen.element(at.add(1)), start);
-        atomicStore(chosen.element(at.add(2)), uint(max(least, wanted.ceil())));
+        // Scans of a sensor that stands still have the same points in the same order, so each tile
+        // begins with another one: together they show all places
+        const first = uint(floor(chance.mul(total)));
+        atomicStore(
+          chosen.element(at.add(2)),
+          uint(max(least, wanted.ceil()))
+            .bitOr(uint(total).shiftLeft(11))
+            .bitOr(first.shiftLeft(22)),
+        );
       });
     });
 
@@ -323,9 +333,27 @@ export class TileCuller {
     })().computeKernel([1]);
   }
 
-  /** The chosen tiles, for the passes that draw them */
+  /** The chosen tiles, for the passes that draw them; read them with `pointsOf` */
   public chosen(): THREE.StorageBufferNode<"uint"> {
     return storage(this.#chosen, "uint").toReadOnly();
+  }
+
+  /** What to draw of the chosen tile `at`: `drawn` points, and the index of each of them */
+  public static pointsOf(
+    chosen: THREE.StorageBufferNode<"uint">,
+    at: Uint,
+  ): { drawn: Uint; indexOf: (j: Uint) => Uint } {
+    const start = uint(chosen.element(at.mul(2).add(1))).toVar();
+    const word = uint(chosen.element(at.mul(2).add(2))).toVar();
+    const total = word.shiftRight(11).bitAnd(0x7ff).toVar();
+    const first = word.shiftRight(22).toVar();
+    return {
+      drawn: word.bitAnd(0x7ff).toVar(),
+      indexOf: (j) => {
+        const i = first.add(j).toVar();
+        return start.add(select(i.lessThan(total), i, i.sub(total)));
+      },
+    };
   }
 
   /**
@@ -369,7 +397,7 @@ export class TileCuller {
     const words = new Uint32Array(await renderer.getArrayBufferAsync(this.#chosen));
     let points = 0;
     for (let tile = 0; tile < words[0]!; tile++) {
-      points += words[2 + tile * 2]!;
+      points += words[2 + tile * 2]! & 0x7ff;
     }
     return { tiles: words[0]!, points };
   }

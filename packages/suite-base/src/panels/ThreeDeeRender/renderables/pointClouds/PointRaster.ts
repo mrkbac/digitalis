@@ -645,18 +645,17 @@ export class PointRaster {
         If(at.greaterThanEqual(uint(chosen.element(uint(0)))), () => {
           Return();
         });
-        const start = uint(chosen.element(at.mul(2).add(1))).toVar();
-        const size = uint(chosen.element(at.mul(2).add(2))).toVar();
+        const { drawn, indexOf } = TileCuller.pointsOf(chosen, at);
         Loop(
           {
             start: uint(invocationLocalIndex),
-            end: size,
+            end: drawn,
             type: "uint",
             condition: "<",
             update: TILE_WORKGROUP,
           },
           ({ i: j }) => {
-            project(start.add(j).toVar(), Continue, body);
+            project(indexOf(j).toVar(), Continue, body);
           },
         );
       })().computeKernel([TILE_WORKGROUP]);

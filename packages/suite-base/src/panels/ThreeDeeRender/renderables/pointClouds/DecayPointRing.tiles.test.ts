@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import * as THREE from "three/webgpu";
+
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_POINT_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import { makePose, Pose } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
@@ -241,6 +243,48 @@ describe("DecayPointRing tiles", () => {
     ring.setStyle({ ...style, shape: "cube", cubeSize: 1 });
     const cubes = second!.children[0]!;
     expect(ring.pickedPart(cubes, 1234, Infinity)).toEqual(part);
+    ring.dispose();
+  });
+
+  it("knows a point picked on the highlight by its number in the message too", () => {
+    const { ring, points, push } = setup();
+    push(1);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    const picked = ring.pickedPart(points, 1700, Infinity);
+    if (picked === "stale") {
+      throw new Error("no scan at this point");
+    }
+    const highlight = new THREE.Object3D();
+    picked.renderable.add(highlight);
+
+    expect(ring.pickedPart(highlight, 1700, Infinity)).toEqual(picked);
+    expect(picked.instanceIndex).not.toBe(1700);
+    ring.dispose();
+  });
+
+  it("lets the density be measured once a scan gets its first pose", () => {
+    const { ring, points, push } = setup();
+    let hasTransform = false;
+    const late = {
+      apply: (out: Pose, input: Pose, _r: string, _f: string, frame: string) =>
+        frame === "map" || hasTransform ? Object.assign(out, input) : undefined,
+      isComplete: () => false,
+      version: 0,
+    };
+    const tree = late as unknown as Renderer["transformTree"];
+    push(1);
+    ring.updatePoses(tree, 0n, "map", "map");
+    const before = points.tilesVersion();
+    hasTransform = true;
+    late.version++;
+
+    ring.updatePoses(tree, 0n, "map", "map");
+    expect(points.tilesVersion()).toBeGreaterThan(before);
+
+    const placed = points.tilesVersion();
+    late.version++;
+    ring.updatePoses(tree, 0n, "map", "map");
+    expect(points.tilesVersion()).toBe(placed);
     ring.dispose();
   });
 });

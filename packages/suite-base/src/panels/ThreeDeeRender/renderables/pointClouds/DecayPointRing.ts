@@ -431,7 +431,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   ): PickedPart | "stale" {
     for (let node: THREE.Object3D | null = object; node && node !== this; node = node.parent) {
       if (node instanceof DecayScan) {
-        return { renderable: node as unknown as Renderable, instanceIndex: index }; // its highlight
+        // Its highlight, which has the points in the stored order
+        const instanceIndex = index != undefined ? node.numberOf(index) : undefined;
+        return { renderable: node as unknown as Renderable, instanceIndex };
       }
     }
     const page = this.#pages.find(
@@ -446,7 +448,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     return {
       renderable: this.#objectOf(scan) as unknown as Renderable,
-      instanceIndex: scan.order ? scan.order[index - scan.start] : index - scan.start,
+      instanceIndex: this.#objectOf(scan).numberOf(index - scan.start),
     };
   }
 
@@ -1128,6 +1130,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     let budget = POSE_REFRESH_BUDGET;
     let firstSlot = Infinity;
     let lastSlot = -1;
+    let hasNewPoses = false;
     if (scans.length === 0) {
       this.#rowsOrigin = undefined; // the next scans may be far from the old ones
     }
@@ -1185,6 +1188,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       tempQuaternion.set(q.x, q.y, q.z, q.w);
       tempMatrix.compose(tempPosition, tempQuaternion, UNIT_SCALE);
       writePoseRows(data, o, tempMatrix);
+      hasNewPoses ||= scan.posedAt == undefined;
       scan.posedAt = epoch;
       scan.failedAt = undefined;
     };
@@ -1231,7 +1235,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     this.#recheckFrom = scans.length > 0 ? (this.#recheckFrom + checked) % scans.length : 0;
     if (lastSlot >= 0) {
-      this.#points.markPoses(firstSlot, lastSlot - firstSlot + 1);
+      this.#points.markPoses(firstSlot, lastSlot - firstSlot + 1, { hasNew: hasNewPoses });
     }
 
     let missingFrame: { frameId: string; messageTime: bigint } | undefined;

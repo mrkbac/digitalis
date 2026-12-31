@@ -84,4 +84,14 @@ describe("scan tiles", () => {
     expect(new Set(order).size).toBe(3000);
     expect(Array.from(spheres.subarray(0, 4))).toEqual([1, 1, 1, 0]);
   });
+
+  it("has points far from the origin in their sphere, whose center is rounded", () => {
+    const x = [1_000_000, 1_000_000.0625];
+
+    const [center, , , radius] = createTileSpheres(Float32Array.of(x[0]!, 0, 0, x[1]!, 0, 0));
+
+    for (const each of x) {
+      expect(Math.abs(each - center!)).toBeLessThanOrEqual(radius!);
+    }
+  });
 });
