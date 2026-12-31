@@ -59,7 +59,10 @@ export function AnimatedThumbnail({
 }: Props): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const [frames, setFrames] = useState<PreviewFrame[]>();
+  // The clip of the previous recording plays on until that of an updated one is loaded
+  const [clip, setClip] = useState<{ recording: CatalogRecording; frames?: PreviewFrame[] }>();
+  const frames = clip?.frames;
+  const isLoaded = frames != undefined && clip?.recording === recording;
   const [index, setIndex] = useState(0);
   const [hoverIndex, setHoverIndex] = useState<number>();
 
@@ -74,14 +77,14 @@ export function AnimatedThumbnail({
   }, []);
 
   useEffect(() => {
-    if (!visible || frames) {
+    if (!visible || isLoaded) {
       return;
     }
     let cancelled = false;
     const load = async () => {
-      const clip = await clipFor(recording);
+      const loaded = await clipFor(recording);
       if (!cancelled) {
-        setFrames(clip);
+        setClip({ recording, frames: loaded });
       }
     };
     const timer = setTimeout(() => void load(), recording.loadDetails ? DETAILS_DELAY_MS : 0);
@@ -89,7 +92,11 @@ export function AnimatedThumbnail({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [visible, frames, recording]);
+  }, [visible, isLoaded, recording]);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [frames]);
 
   useEffect(() => {
     if (!visible || !frames || frames.length < 2 || hoverIndex != undefined) {
