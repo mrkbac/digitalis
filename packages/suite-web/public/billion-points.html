@@ -1,0 +1,1100 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Research page, not part of the app: how many lidar points can a browser hold and draw? -->
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Billion points test</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #101114;
+      color: #e6e6e6;
+      overflow: hidden;
+      font:
+        14px/1.45 "IBM Plex Sans",
+        system-ui,
+        sans-serif;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    #ui {
+      position: fixed;
+      left: 12px;
+      top: 12px;
+      width: min(400px, calc(100vw - 24px));
+      box-sizing: border-box;
+      max-height: calc(100% - 24px);
+      overflow: auto;
+      background: #1a1b1fee;
+      border: 1px solid #33353b;
+      border-radius: 8px;
+      padding: 14px;
+    }
+    h1 {
+      font-size: 16px;
+      margin: 0 0 6px;
+    }
+    p {
+      margin: 0 0 10px;
+      color: #b4b6bd;
+    }
+    button,
+    select {
+      font: inherit;
+      min-height: 36px;
+      border-radius: 6px;
+      border: 1px solid #44464d;
+      background: #26282d;
+      color: inherit;
+      padding: 0 12px;
+    }
+    button.main {
+      background: #ff6a13;
+      border-color: #ff6a13;
+      color: #101114;
+      font-weight: 600;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    #status {
+      min-height: 1.45em;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+    }
+    td,
+    th {
+      text-align: right;
+      padding: 3px 0 3px 8px;
+      border-top: 1px solid #2b2d33;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+      padding-left: 0;
+    }
+    textarea {
+      width: 100%;
+      height: 80px;
+      box-sizing: border-box;
+      background: #101114;
+      color: inherit;
+      border: 1px solid #44464d;
+    }
+  </style>
+  <canvas id="c"></canvas>
+  <div id="ui">
+    <h1>Billion points test</h1>
+    <p>
+      Makes up to 1 billion lidar points of an invented city on your GPU and flies through them.
+      Takes 1 to 3 minutes and up to 10 GB of memory. Nothing is uploaded.
+    </p>
+    <div class="row">
+      <button class="main" id="start">Start test</button>
+      <button id="copy" disabled>Copy results</button>
+    </div>
+    <div id="status"></div>
+    <table id="table"></table>
+    <div id="free" hidden>
+      <p style="margin-top: 10px">
+        Now look around: drag to turn, right-drag or two fingers to move, wheel or pinch to zoom.
+      </p>
+      <div class="row">
+        <select id="mode" aria-label="Way of drawing">
+          <option value="lod">New way, only what the view needs</option>
+          <option value="all">New way, every point in view</option>
+        </select>
+        <button id="street">Street</button><button id="over">From above</button>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    const TILE = 1024,
+      TILES_PER_PAGE = 32768,
+      PAGE = TILE * TILES_PER_PAGE; // 33.5M points
+    const TILES_PER_SCAN = 128,
+      SCAN = TILE * TILES_PER_SCAN; // 131k points per scan
+    const GRID = 1 << 24;
+    const $ = (id) => document.getElementById(id);
+
+    const CITY = /* wgsl */ `
+fn h1(x: u32) -> u32 { var h = x * 0x9e3779b1u; h ^= h >> 15u; h *= 0x85ebca77u; h ^= h >> 13u; h *= 0xc2b2ae3du; return h ^ (h >> 16u); }
+fn rnd(x: u32) -> f32 { return f32(h1(x) >> 8u) / 16777216.0; }
+fn cellHash(c: vec2i, k: u32) -> f32 { return rnd((u32(c.x) * 73856093u) ^ (u32(c.y) * 19349663u) ^ (k * 83492791u)); }
+fn md(a: i32, b: i32) -> i32 { return ((a % b) + b) % b; }
+struct Box { lo: vec3f, hi: vec3f, kind: f32 }
+// 10 m cells: every fifth row and column is a street, with cars, poles or trees at its side
+fn boxOf(c: vec2i) -> Box {
+  let o = vec2f(c) * 10.0;
+  let sx = md(c.x, 5) == 0; let sy = md(c.y, 5) == 0;
+  if (!sx && !sy) {
+    let b = vec2i(vec2f(floor(f32(c.x) / 5.0), floor(f32(c.y) / 5.0)));
+    let h = 5.0 + 22.0 * cellHash(b, 1u) + 3.0 * cellHash(c, 2u);
+    return Box(vec3f(o, 0.0), vec3f(o + 10.0, h), 0.25 + 0.5 * cellHash(b, 3u));
+  }
+  if ((sx && sy) || cellHash(c, 4u) > 0.55) { return Box(vec3f(1.0), vec3f(0.0), 0.0); }
+  let side = select(8.4, 1.6, cellHash(c, 5u) > 0.5);
+  let along = 2.5 + 5.0 * cellHash(c, 6u);
+  let m = o + select(vec2f(along, side), vec2f(side, along), sx);
+  let car = cellHash(c, 7u) > 0.4;
+  let hs = select(vec2f(0.12), select(vec2f(2.2, 0.9), vec2f(0.9, 2.2), sx), car);
+  return Box(vec3f(m - hs, 0.0), vec3f(m + hs, select(6.0, 1.5, car)), select(0.95, 0.85, car));
+}
+struct Hit { t: f32, v: f32 }
+fn trace(o: vec3f, d: vec3f) -> Hit {
+  var best = 120.0; var v = -1.0;
+  if (d.z < -0.001) { let t = -o.z / d.z; if (t < best) { best = t;
+    let p = o.xy + d.xy * t; v = 0.10 + 0.05 * cellHash(vec2i(floor(p * 2.0)), 8u); } }
+  var c = vec2i(floor(o.xy / 10.0));
+  let st = vec2i(select(vec2f(-1.0), vec2f(1.0), d.xy > vec2f(0.0)));
+  let inv = 1.0 / select(d, vec3f(1e-6), abs(d) < vec3f(1e-6));
+  let dt = abs(10.0 * inv.xy);
+  var tm = ((vec2f(c) + select(vec2f(0.0), vec2f(1.0), d.xy > vec2f(0.0))) * 10.0 - o.xy) * inv.xy;
+  var enter = 0.0;
+  for (var i = 0; i < 28 && enter < best; i++) {
+    let b = boxOf(c);
+    if (b.lo.x < b.hi.x) {
+      let a = (b.lo - o) * inv; let e = (b.hi - o) * inv;
+      let n = min(a, e); let f = max(a, e);
+      let tn = max(n.x, max(n.y, n.z)); let tf = min(f.x, min(f.y, f.z));
+      if (tn > 0.05 && tn < tf && tn < best) { best = tn;
+        let p = o + d * tn; let u = select(p.x, p.y, n.x > n.y);
+        let win = fract(u / 2.5) > 0.35 && fract(p.z / 3.0) > 0.4 && b.hi.z > 6.5;
+        v = b.kind + select(0.0, 0.2, win); }
+    }
+    if (tm.x < tm.y) { enter = tm.x; tm.x += dt.x; c.x += st.x; } else { enter = tm.y; tm.y += dt.y; c.y += st.y; }
+  }
+  return Hit(best, v);
+}
+// Up and down the streets, 1 m per scan. Shuffled, so that any number of points covers the whole city
+struct Pose { p: vec3f, yaw: f32 }
+fn poseOf(index: u32) -> Pose {
+  let scan = (index * page.z) % 7680u;
+  let leg = scan / 1050u; let s = f32(scan % 1050u); let even = leg % 2u == 0u;
+  let y = f32(leg) * 50.0 + 5.0;
+  if (s < 1000.0) { return Pose(vec3f(select(1005.0 - s, 5.0 + s, even), y, 2.0), select(3.14159, 0.0, even)); }
+  return Pose(vec3f(select(5.0, 1005.0, even), y + s - 1000.0, 2.0), 1.5708);
+}
+struct Point { p: vec3f, v: u32 }
+fn pointOf(scan: u32, tile: u32, src: u32) -> Point {
+  let pose = poseOf(scan);
+  let ring = (tile >> 5u) * 32u + (src >> 5u); let az = (tile & 31u) * 32u + (src & 31u);
+  let seed = scan * 131072u + ring * 1024u + az;
+  let a = pose.yaw + (f32(az) + rnd(scan) + 0.3 * rnd(seed)) * 6.2831853 / 1024.0;
+  var el = radians(-25.0 + 40.0 * (f32(ring) + 0.2 * rnd(seed + 7u)) / 127.0);
+  var d = vec3f(cos(a) * cos(el), sin(a) * cos(el), sin(el));
+  var h = trace(pose.p, d);
+  if (h.v < 0.0) { // sky: use the ray on the ground instead, so that every point counts
+    el = radians(-1.5 - 8.0 * rnd(seed + 3u));
+    d = vec3f(cos(a) * cos(el), sin(a) * cos(el), sin(el)); h = trace(pose.p, d);
+  }
+  let t = h.t + 0.02 * (rnd(seed + 11u) + rnd(seed + 13u) - 1.0);
+  return Point(pose.p + d * t, u32(clamp(h.v, 0.0, 1.0) * 255.0));
+}`;
+
+    const TILE_STRUCT = /* wgsl */ `struct Tile { lo: vec3f, rho: f32, ext: vec3f, pad: f32 }`;
+    const GRID_FN = /* wgsl */ `
+fn slotsOf(p: vec3f) -> vec2u {
+  let c = vec3u(vec3i(floor(p)) + 4096);
+  let k = (c.x | (c.y << 14u)) ^ (c.z * 0x01000193u);
+  return vec2u(h1(k) & ${GRID / 2 - 1}u, (h1(k ^ 0x5bd1e995u) & ${GRID / 2 - 1}u) + ${GRID / 2}u);
+}`;
+
+    const GEN = /* wgsl */ `${CITY}${TILE_STRUCT}${GRID_FN}
+@group(0) @binding(0) var<uniform> page: vec4u;
+@group(0) @binding(1) var<storage, read_write> tiles: array<Tile>;
+@group(0) @binding(2) var<storage, read_write> coarse: array<u32>;
+@group(0) @binding(3) var<storage, read_write> fine: array<u32>;
+@group(0) @binding(4) var<storage, read_write> vals: array<u32>;
+@group(0) @binding(5) var<storage, read_write> grid: array<atomic<u32>>;
+var<workgroup> pts: array<f32, 3072>;
+var<workgroup> packed: array<atomic<u32>, 256>;
+var<workgroup> lo: vec3f;
+var<workgroup> hi: vec3f;
+@compute @workgroup_size(128) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) l: u32) {
+  let t = wg.x; let T = page.x * ${TILES_PER_PAGE}u + t;
+  for (var j = l; j < ${TILE}u; j += 128u) {
+    // Points in golden ratio order: any first part of a tile is spread evenly over it
+    let q = pointOf(T / ${TILES_PER_SCAN}u, T % ${TILES_PER_SCAN}u, (j * 633u) & 1023u);
+    pts[j * 3u] = q.p.x; pts[j * 3u + 1u] = q.p.y; pts[j * 3u + 2u] = q.p.z;
+    atomicOr(&packed[j >> 2u], q.v << ((j & 3u) * 8u));
+    if ((j & 3u) == 0u) { let s = slotsOf(q.p); atomicAdd(&grid[s.x], 4u); atomicAdd(&grid[s.y], 4u); }
+  }
+  workgroupBarrier();
+  if (l == 0u) {
+    var a = vec3f(1e9); var b = vec3f(-1e9);
+    for (var j = 0u; j < ${TILE}u; j++) { let p = vec3f(pts[j * 3u], pts[j * 3u + 1u], pts[j * 3u + 2u]); a = min(a, p); b = max(b, p); }
+    lo = a; hi = b;
+    tiles[t] = Tile(a, 0.0, max(b - a, vec3f(1e-4)), 0.0);
+  }
+  workgroupBarrier();
+  let e = max(hi - lo, vec3f(1e-4));
+  for (var j = l; j < ${TILE}u; j += 128u) {
+    let q = vec3u(clamp((vec3f(pts[j * 3u], pts[j * 3u + 1u], pts[j * 3u + 2u]) - lo) / e, vec3f(0.0), vec3f(1.0)) * 1048575.0);
+    let c = q >> vec3u(10u); let f = q & vec3u(1023u);
+    coarse[t * ${TILE}u + j] = c.x | (c.y << 10u) | (c.z << 20u);
+    fine[t * ${TILE}u + j] = f.x | (f.y << 10u) | (f.z << 20u);
+  }
+  if (l < 128u) { vals[t * 256u + l] = atomicLoad(&packed[l]); vals[t * 256u + 128u + l] = atomicLoad(&packed[128u + l]); }
+}`;
+
+    // Points per m² around each tile, counted over all scans: far away, only a share of them is drawn
+    const RHO = /* wgsl */ `${CITY.slice(0, CITY.indexOf("fn cellHash"))}${TILE_STRUCT}${GRID_FN}
+@group(0) @binding(1) var<storage, read_write> tiles: array<Tile>;
+@group(0) @binding(2) var<storage, read> coarse: array<u32>;
+@group(0) @binding(5) var<storage, read_write> grid: array<atomic<u32>>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let t = g.x; let T = tiles[t]; var s = 0.0;
+  for (var j = 0u; j < 32u; j++) {
+    let c = coarse[t * ${TILE}u + j];
+    let p = T.lo + T.ext * vec3f(vec3u(c, c >> 10u, c >> 20u) & vec3u(1023u)) / 1024.0;
+    let k = slotsOf(p); s += 1.0 / f32(max(1u, min(atomicLoad(&grid[k.x]), atomicLoad(&grid[k.y]))));
+  }
+  tiles[t].rho = 32.0 / s;
+}`;
+
+    const GEN_TODAY = /* wgsl */ `${CITY}
+@group(0) @binding(0) var<uniform> page: vec4u;
+@group(0) @binding(1) var<storage, read_write> pos: array<f32>;
+@group(0) @binding(2) var<storage, read_write> col: array<u32>;
+@group(0) @binding(3) var<storage, read_write> slot: array<atomic<u32>>;
+@compute @workgroup_size(128) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) l: u32) {
+  let T = page.x * ${TILES_PER_PAGE}u + wg.x; let scan = T / ${TILES_PER_SCAN}u;
+  for (var j = l; j < ${TILE}u; j += 128u) {
+    let q = pointOf(scan, T % ${TILES_PER_SCAN}u, j); let i = wg.x * ${TILE}u + j;
+    pos[i * 3u] = q.p.x; pos[i * 3u + 1u] = q.p.y; pos[i * 3u + 2u] = q.p.z;
+    col[i] = 0xff000000u | q.v;
+    atomicOr(&slot[i >> 1u], (scan & 1023u) << ((i & 1u) * 16u));
+  }
+}`;
+
+    const UNIFORMS = /* wgsl */ `
+struct U { vp: mat4x4f, cam: vec3f, focal: f32, fwd: vec3f, density: f32, size: vec2u, minDraw: f32, radius: i32, planes: array<vec4f, 4>, shade: vec4f }
+@group(1) @binding(0) var<uniform> u: U;`;
+
+    const CULL = /* wgsl */ `${UNIFORMS}${TILE_STRUCT}
+@group(0) @binding(0) var<uniform> page: vec4u;
+@group(0) @binding(1) var<storage, read> tiles: array<Tile>;
+@group(0) @binding(2) var<storage, read_write> items: array<u32>;
+@group(0) @binding(3) var<storage, read_write> args: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read_write> stats: array<atomic<u32>>;
+fn h1(x: u32) -> u32 { var h = x * 0x9e3779b1u; h ^= h >> 15u; h *= 0x85ebca77u; h ^= h >> 13u; h *= 0xc2b2ae3du; return h ^ (h >> 16u); }
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let t = g.x; let T = tiles[t];
+  let c = T.lo + T.ext * 0.5 - u.cam; let r = length(T.ext) * 0.5;
+  for (var i = 0; i < 4; i++) { if (dot(u.planes[i].xyz, c) < -r) { return; } }
+  if (dot(u.fwd, c) < -r) { return; }
+  let px = u.focal / max(0.5, length(c) - r); // pixels per meter at the tile's nearest side
+  var k = 1024.0;
+  if (u.density > 0.0) {
+    k = min(1024.0, 1024.0 * u.density * px * px / T.rho);
+    if (k < u.minDraw) {
+      if (k < u.minDraw * f32(h1(page.x * ${TILES_PER_PAGE}u + t) >> 8u) / 16777216.0) { return; }
+      k = u.minDraw;
+    }
+  }
+  let n = u32(ceil(k));
+  let fine = select(0u, 1u, px * max(T.ext.x, max(T.ext.y, T.ext.z)) > 512.0);
+  items[atomicAdd(&args[page.x * 3u], 1u)] = t | ((n - 1u) << 15u) | (fine << 25u);
+  atomicAdd(&stats[0], n); atomicAdd(&stats[1], 1u);
+}`;
+
+    const SCREEN = /* wgsl */ `
+@group(1) @binding(1) var<storage, read_write> keys: array<atomic<u32>>;
+@group(1) @binding(2) var<storage, read_write> cols: array<u32>;
+@group(1) @binding(3) var<storage, read_write> ids: array<u32>;
+struct Px { i: u32, key: u32 }
+fn project(rel: vec3f) -> Px {
+  let c = u.vp * vec4f(rel, 1.0);
+  if (c.w < 0.05) { return Px(0u, 0u); }
+  let n = c.xy / c.w;
+  if (any(abs(n) >= vec2f(1.0))) { return Px(0u, 0u); }
+  let s = vec2u((n * vec2f(0.5, -0.5) + 0.5) * vec2f(u.size));
+  return Px(min(s.y, u.size.y - 1u) * u.size.x + min(s.x, u.size.x - 1u), 0xffffffffu - bitcast<u32>(c.w));
+}`;
+
+    const raster = (depth) => /* wgsl */ `${UNIFORMS}${SCREEN}${TILE_STRUCT}
+@group(0) @binding(0) var<uniform> page: vec4u;
+@group(0) @binding(1) var<storage, read> tiles: array<Tile>;
+@group(0) @binding(2) var<storage, read> items: array<u32>;
+@group(0) @binding(3) var<storage, read> coarse: array<u32>;
+@group(0) @binding(4) var<storage, read> fine: array<u32>;
+${depth ? "" : "@group(0) @binding(5) var<storage, read> vals: array<u32>;"}
+@compute @workgroup_size(64) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) l: u32) {
+  let item = items[wg.x]; let t = item & 32767u; let n = ((item >> 15u) & 1023u) + 1u; let isFine = (item >> 25u) == 1u;
+  let T = tiles[t]; let lo = T.lo - u.cam;
+  for (var j = l; j < n; j += 64u) {
+    let i = t * ${TILE}u + j;
+    let c = coarse[i];
+    var q = vec3f(vec3u(c, c >> 10u, c >> 20u) & vec3u(1023u)) * 1024.0;
+    if (isFine) { let f = fine[i]; q += vec3f(vec3u(f, f >> 10u, f >> 20u) & vec3u(1023u)); } else { q += 512.0; }
+    let p = project(lo + T.ext * q / 1048575.0);
+    if (p.key == 0u) { continue; }
+    ${
+      depth
+        ? "if (atomicLoad(&keys[p.i]) < p.key) { atomicMax(&keys[p.i], p.key); }"
+        : "if (atomicLoad(&keys[p.i]) == p.key) { cols[p.i] = (vals[i >> 2u] >> ((i & 3u) * 8u)) & 255u; ids[p.i] = page.x * " +
+          PAGE +
+          "u + i; }"
+    }
+  }
+}`;
+
+    // What the 3D panel does today: three floats, a color and a scan slot per point, all points twice
+    const rasterToday = (depth) => /* wgsl */ `${UNIFORMS}${SCREEN}
+@group(0) @binding(0) var<uniform> page: vec4u;
+@group(0) @binding(1) var<storage, read> pos: array<f32>;
+@group(0) @binding(2) var<storage, read> col: array<u32>;
+@group(0) @binding(3) var<storage, read> slot: array<u32>;
+@group(0) @binding(4) var<storage, read> poses: array<vec4f>;
+@compute @workgroup_size(64) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) l: u32) {
+  let i = (wg.y * 256u + wg.x) * 64u + l;
+  if (i >= page.y) { return; }
+  let color = col[i];
+  if ((color >> 24u) < 255u) { return; }
+  let s = (slot[i >> 1u] >> ((i & 1u) * 16u)) & 0xffffu;
+  let h = vec4f(pos[i * 3u], pos[i * 3u + 1u], pos[i * 3u + 2u], 1.0);
+  let r0 = poses[s * 3u];
+  if (all(r0 == vec4f(0.0))) { return; }
+  let p = project(vec3f(dot(r0, h), dot(poses[s * 3u + 1u], h), dot(poses[s * 3u + 2u], h)) - u.cam);
+  if (p.key == 0u) { return; }
+  ${depth ? "atomicMax(&keys[p.i], p.key);" : "if (atomicLoad(&keys[p.i]) == p.key) { cols[p.i] = color & 255u; ids[p.i] = page.x * " + PAGE + "u + i; }"}
+}`;
+
+    const RESOLVE = /* wgsl */ `${UNIFORMS}
+@group(1) @binding(1) var<storage, read> keys: array<u32>;
+@group(1) @binding(2) var<storage, read> cols: array<u32>;
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0, 0.0, 1.0); }
+fn at(p: vec2i) -> u32 { if (any(p < vec2i(0)) || any(p >= vec2i(u.size))) { return 0u; } return keys[u32(p.y) * u.size.x + u32(p.x)]; }
+fn turbo(x: f32) -> vec3f {
+  let v4 = vec4f(1.0, x, x * x, x * x * x); let v2 = v4.zw * v4.z;
+  return vec3f(dot(v4, vec4f(0.13572138, 4.6153926, -42.66032258, 132.13108234)) + dot(v2, vec2f(-152.94239396, 59.28637943)),
+    dot(v4, vec4f(0.09140261, 2.19418839, 4.84296658, -14.18503333)) + dot(v2, vec2f(4.27729857, 2.82956604)),
+    dot(v4, vec4f(0.1066733, 12.64194608, -60.58204836, 110.36276771)) + dot(v2, vec2f(-89.90310912, 27.34824973)));
+}
+@fragment fn fs(@builtin(position) f: vec4f) -> @location(0) vec4f {
+  let p = vec2i(f.xy); var best = 0u; var bi = 0u; let r = u.radius;
+  for (var y = -r; y <= r; y++) { for (var x = -r; x <= r; x++) {
+    if (x * x + y * y > r * r) { continue; }
+    let k = at(p + vec2i(x, y));
+    if (k > best) { best = k; bi = u32(p.y + y) * u.size.x + u32(p.x + x); }
+  } }
+  if (best == 0u) { return vec4f(0.063, 0.067, 0.078, 1.0); }
+  let d = bitcast<f32>(0xffffffffu - best); var occ = 0.0; let s = i32(u.shade.x);
+  for (var a = 0; a < 8; a++) {
+    let o = array<vec2i, 8>(vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1), vec2i(1, 1), vec2i(-1, -1), vec2i(1, -1), vec2i(-1, 1))[a] * s;
+    let k = at(p + o);
+    if (k > best) { occ += min(log2(d / bitcast<f32>(0xffffffffu - k)), 0.25); }
+  }
+  return vec4f(turbo(0.05 + 0.9 * f32(cols[bi]) / 255.0) * max(1.0 - occ, 0.45), 1.0);
+}`;
+
+    const add = (a, b, s = 1) => a.map((v, i) => v + b[i] * s);
+    const cross = (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ];
+    const norm = (a) => {
+      const l = Math.hypot(...a);
+      return a.map((v) => v / l);
+    };
+    const S = () => GPUBufferUsage.STORAGE;
+
+    export class Points {
+      static async create(canvas, { width, height, dpr = 1, offscreen = false }) {
+        const self = new Points();
+        const adapter = await navigator.gpu?.requestAdapter({
+          powerPreference: "high-performance",
+        });
+        if (!adapter) {
+          throw new Error("This browser has no WebGPU here");
+        }
+        const L = adapter.limits;
+        self.info = {
+          vendor: adapter.info?.vendor,
+          architecture: adapter.info?.architecture,
+          maxBufferSize: L.maxBufferSize,
+          maxStorageBufferBindingSize: L.maxStorageBufferBindingSize,
+          features: [...adapter.features].filter((f) => /timestamp|subgroup|int64|atomic/i.test(f)),
+        };
+        const device = (self.device = await adapter.requestDevice({
+          requiredFeatures: adapter.features.has("timestamp-query") ? ["timestamp-query"] : [],
+          requiredLimits: {
+            maxBufferSize: L.maxBufferSize,
+            maxStorageBufferBindingSize: L.maxStorageBufferBindingSize,
+          },
+        }));
+        device.lost.then((i) => {
+          self.lost = i.message || i.reason;
+        });
+        device.addEventListener("uncapturederror", (e) => {
+          self.error ??= e.error.message;
+          console.error(e.error.message);
+        });
+        Object.assign(self, { width, height, dpr, pages: [], points: 0 });
+        if (offscreen) {
+          self.format = "rgba8unorm";
+          self.target = device.createTexture({
+            size: [width, height],
+            format: self.format,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+          });
+        } else {
+          canvas.width = width;
+          canvas.height = height;
+          self.format = navigator.gpu.getPreferredCanvasFormat();
+          self.context = canvas.getContext("webgpu");
+          self.context.configure({ device, format: self.format });
+        }
+        self.uniform = device.createBuffer({
+          size: 224,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        });
+        const px = () =>
+          device.createBuffer({
+            size: width * height * 4,
+            usage: S() | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
+          });
+        self.keys = px();
+        self.cols = px();
+        self.ids = px();
+        self.stats = device.createBuffer({
+          size: 8,
+          usage: S() | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+        });
+        self.args = device.createBuffer({
+          size: 12 * 64,
+          usage: S() | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST,
+        });
+        const compute = (code) =>
+          device.createComputePipelineAsync({
+            layout: "auto",
+            compute: { module: device.createShaderModule({ code }) },
+          });
+        const names = [
+          "gen",
+          "rho",
+          "genToday",
+          "cull",
+          "depth",
+          "color",
+          "depthToday",
+          "colorToday",
+        ];
+        const codes = [
+          GEN,
+          RHO,
+          GEN_TODAY,
+          CULL,
+          raster(true),
+          raster(false),
+          rasterToday(true),
+          rasterToday(false),
+        ];
+        const list = await Promise.all(codes.map(compute));
+        self.pipe = Object.fromEntries(names.map((n, i) => [n, list[i]]));
+        const module = device.createShaderModule({ code: RESOLVE });
+        self.resolve = await device.createRenderPipelineAsync({
+          layout: "auto",
+          vertex: { module },
+          fragment: { module, targets: [{ format: self.format }] },
+        });
+        self.screen = {};
+        for (const n of ["cull", "depth", "color", "depthToday", "colorToday"]) {
+          const e = [[0, self.uniform]];
+          if (n !== "cull") {
+            e.push([1, self.keys]);
+          }
+          if (n.startsWith("color")) {
+            e.push([2, self.cols], [3, self.ids]);
+          }
+          self.screen[n] = self.group(self.pipe[n], 1, e);
+        }
+        self.screen.resolve = self.group(self.resolve, 1, [
+          [0, self.uniform],
+          [1, self.keys],
+          [2, self.cols],
+        ]);
+        return self;
+      }
+      group(pipe, index, entries) {
+        return this.device.createBindGroup({
+          layout: pipe.getBindGroupLayout(index),
+          entries: entries.map(([binding, buffer]) => ({ binding, resource: { buffer } })),
+        });
+      }
+      free() {
+        for (const p of this.pages) {
+          p.buffers.forEach((b) => b.destroy());
+        }
+        this.grid?.destroy();
+        this.grid = undefined;
+        this.pages = [];
+        this.points = 0;
+      }
+      /** Adds pages of 33.5M points until there are `points`; false when the GPU has no more memory */
+      async fill(points, kind) {
+        const d = this.device;
+        const buf = (size, extra = 0) => d.createBuffer({ size, usage: S() | extra });
+        if (this.kind !== kind) {
+          this.free();
+          this.kind = kind;
+        }
+        const pages = Math.round(points / PAGE);
+        if (kind === "tiles") {
+          this.grid ??= buf(GRID * 4);
+        }
+        while (this.pages.length < pages) {
+          const n = this.pages.length;
+          d.pushErrorScope("out-of-memory");
+          d.pushErrorScope("validation");
+          const id = d.createBuffer({
+            size: 16,
+            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+          });
+          d.queue.writeBuffer(id, 0, new Uint32Array([n, PAGE, this.scanStep ?? 2311, 0]));
+          const enc = d.createCommandEncoder();
+          let page;
+          const run = (enc2, pipe, g, x) => {
+            const c = enc2.beginComputePass();
+            c.setPipeline(pipe);
+            c.setBindGroup(0, g);
+            c.dispatchWorkgroups(x);
+            c.end();
+          };
+          if (kind === "tiles") {
+            const tiles = buf(TILES_PER_PAGE * 32),
+              coarse = buf(PAGE * 4),
+              fine = buf(PAGE * 4),
+              vals = buf(PAGE),
+              items = buf(TILES_PER_PAGE * 4);
+            run(
+              enc,
+              this.pipe.gen,
+              this.group(this.pipe.gen, 0, [
+                [0, id],
+                [1, tiles],
+                [2, coarse],
+                [3, fine],
+                [4, vals],
+                [5, this.grid],
+              ]),
+              TILES_PER_PAGE,
+            );
+            page = {
+              buffers: [id, tiles, coarse, fine, vals, items],
+              rho: this.group(this.pipe.rho, 0, [
+                [1, tiles],
+                [2, coarse],
+                [5, this.grid],
+              ]),
+              cull: this.group(this.pipe.cull, 0, [
+                [0, id],
+                [1, tiles],
+                [2, items],
+                [3, this.args],
+                [4, this.stats],
+              ]),
+              depth: this.group(this.pipe.depth, 0, [
+                [1, tiles],
+                [2, items],
+                [3, coarse],
+                [4, fine],
+              ]),
+              color: this.group(this.pipe.color, 0, [
+                [0, id],
+                [1, tiles],
+                [2, items],
+                [3, coarse],
+                [4, fine],
+                [5, vals],
+              ]),
+            };
+          } else {
+            const pos = buf(PAGE * 12),
+              col = buf(PAGE * 4),
+              slot = buf(PAGE * 2);
+            const poses = buf(1025 * 48, GPUBufferUsage.COPY_DST);
+            const m = new Float32Array(1025 * 12);
+            for (let i = 0; i < 1024; i++) {
+              m[i * 12] = m[i * 12 + 5] = m[i * 12 + 10] = 1;
+            }
+            d.queue.writeBuffer(poses, 0, m);
+            run(
+              enc,
+              this.pipe.genToday,
+              this.group(this.pipe.genToday, 0, [
+                [0, id],
+                [1, pos],
+                [2, col],
+                [3, slot],
+              ]),
+              TILES_PER_PAGE,
+            );
+            const all = [
+              [0, id],
+              [1, pos],
+              [2, col],
+              [3, slot],
+              [4, poses],
+            ];
+            page = {
+              buffers: [id, pos, col, slot, poses],
+              depth: this.group(this.pipe.depthToday, 0, all),
+              color: this.group(this.pipe.colorToday, 0, all),
+            };
+          }
+          d.queue.submit([enc.finish()]);
+          const errors = await Promise.all([d.popErrorScope(), d.popErrorScope()]);
+          if (errors.some(Boolean) || this.lost) {
+            page.buffers.forEach((b) => b.destroy());
+            this.stopped = errors.find(Boolean)?.message ?? this.lost;
+            return false;
+          }
+          this.pages.push(page);
+          this.points = this.pages.length * PAGE;
+          await d.queue.onSubmittedWorkDone();
+          this.onProgress?.(this.points);
+        }
+        if (kind === "tiles") {
+          const enc = d.createCommandEncoder();
+          const c = enc.beginComputePass();
+          c.setPipeline(this.pipe.rho);
+          for (const p of this.pages) {
+            c.setBindGroup(0, p.rho);
+            c.dispatchWorkgroups(TILES_PER_PAGE / 64);
+          }
+          c.end();
+          d.queue.submit([enc.finish()]);
+        }
+        await d.queue.onSubmittedWorkDone();
+        return !this.lost;
+      }
+      /** `density`: points per device pixel to aim for, 0 draws every point in view */
+      draw({ eye, target, density = 0, minDraw = 64, limit = Infinity }) {
+        const d = this.device;
+        const { width: w, height: h } = this;
+        const fwd = norm(add(target, eye, -1));
+        const right = norm(cross(fwd, [0, 0, 1]));
+        const up = cross(right, fwd);
+        const tan = Math.tan(Math.PI / 8),
+          asp = w / h,
+          fx = 1 / (tan * asp),
+          fy = 1 / tan;
+        const data = new ArrayBuffer(224);
+        const f = new Float32Array(data);
+        const i = new Uint32Array(data);
+        for (let k = 0; k < 3; k++) {
+          f[k * 4] = right[k] * fx;
+          f[k * 4 + 1] = up[k] * fy;
+          f[k * 4 + 2] = 0;
+          f[k * 4 + 3] = fwd[k];
+        }
+        f.set(eye, 16);
+        f[19] = (h / 2) * fy;
+        f.set(fwd, 20);
+        f[23] = density;
+        i[24] = w;
+        i[25] = h;
+        f[26] = minDraw;
+        i[27] = Math.max(1, Math.round(this.dpr));
+        const planes = [
+          norm(add(right, fwd, tan * asp)),
+          norm(
+            add(
+              right.map((v) => -v),
+              fwd,
+              tan * asp,
+            ),
+          ),
+          norm(add(up, fwd, tan)),
+          norm(
+            add(
+              up.map((v) => -v),
+              fwd,
+              tan,
+            ),
+          ),
+        ];
+        planes.forEach((p, k) => f.set(p, 28 + k * 4));
+        f[44] = Math.max(1, Math.round(1.5 * this.dpr));
+        d.queue.writeBuffer(this.uniform, 0, data);
+        const args = new Uint32Array(64 * 3).fill(1);
+        for (let k = 0; k < 64; k++) {
+          args[k * 3] = 0;
+        }
+        d.queue.writeBuffer(this.args, 0, args);
+        d.queue.writeBuffer(this.stats, 0, new Uint32Array(2));
+        const today = this.kind !== "tiles";
+        let enc = d.createCommandEncoder();
+        enc.clearBuffer(this.keys);
+        const pass = (fn) => {
+          const c = enc.beginComputePass();
+          fn(c);
+          c.end();
+        };
+        if (!today) {
+          pass((c) => {
+            c.setPipeline(this.pipe.cull);
+            c.setBindGroup(1, this.screen.cull);
+            for (const p of this.pages) {
+              c.setBindGroup(0, p.cull);
+              c.dispatchWorkgroups(TILES_PER_PAGE / 64);
+            }
+          });
+        }
+        for (const step of ["depth", "color"]) {
+          const name = today ? `${step}Today` : step;
+          this.pages.forEach((p, k) => {
+            const n = Math.min(PAGE, limit - k * PAGE);
+            if (n <= 0) {
+              return;
+            }
+            pass((c) => {
+              c.setPipeline(this.pipe[name]);
+              c.setBindGroup(0, p[step]);
+              c.setBindGroup(1, this.screen[name]);
+              if (today) {
+                c.dispatchWorkgroups(256, Math.ceil(n / 64 / 256));
+              } else {
+                c.dispatchWorkgroupsIndirect(this.args, k * 12);
+              }
+            });
+            // Every point of a page can take long: short submissions keep the system responsive
+            if (density === 0) {
+              d.queue.submit([enc.finish()]);
+              enc = d.createCommandEncoder();
+            }
+          });
+        }
+        const view = (this.target ?? this.context.getCurrentTexture()).createView();
+        const r = enc.beginRenderPass({
+          colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }],
+        });
+        r.setPipeline(this.resolve);
+        r.setBindGroup(1, this.screen.resolve);
+        r.draw(3);
+        r.end();
+        d.queue.submit([enc.finish()]);
+      }
+      async done() {
+        await this.device.queue.onSubmittedWorkDone();
+        if (this.lost) {
+          throw new Error(`GPU lost: ${this.lost}`);
+        }
+      }
+      async read(source, bytes) {
+        const b = this.device.createBuffer({
+          size: bytes,
+          usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+        });
+        const e = this.device.createCommandEncoder();
+        if (source === this.target) {
+          e.copyTextureToBuffer({ texture: source }, { buffer: b, bytesPerRow: this.width * 4 }, [
+            this.width,
+            this.height,
+          ]);
+        } else {
+          e.copyBufferToBuffer(source, 0, b, 0, bytes);
+        }
+        this.device.queue.submit([e.finish()]);
+        await b.mapAsync(GPUMapMode.READ);
+        const out = b.getMappedRange().slice(0);
+        b.destroy();
+        return out;
+      }
+      async drawn() {
+        const [points, tiles] = new Uint32Array(await this.read(this.stats, 8));
+        return { points, tiles };
+      }
+    }
+
+    /** Camera paths, `t` from 0 to 1 */
+    export const VIEWS = {
+      street: (t) => {
+        const x = 300 + 120 * t;
+        return { eye: [x, 5, 3], target: [x + 20, 5 + 6 * Math.sin(t * 6), 3.5] };
+      },
+      above: (t) => {
+        const a = t * 1.2;
+        return {
+          eye: [500 - 330 * Math.cos(a), 180 - 330 * Math.sin(a), 190],
+          target: [500, 180, 0],
+        };
+      },
+      corner: (t) => ({
+        eye: [380 + 25 * Math.sin(t * 3), 20 + 60 * t, 45 - 20 * t],
+        target: [450, 110, 0],
+      }),
+    };
+    window.api = { Points, VIEWS, PAGE, TILE };
+
+    if (!new URLSearchParams(location.search).has("test")) {
+      start();
+    }
+    function start() {
+      const canvas = $("c");
+      const status = (s) => {
+        $("status").textContent = s;
+      };
+      const DENSITY = 2;
+      let gpu;
+      const report = { at: new Date().toISOString(), agent: navigator.userAgent, rows: [] };
+      const millions = (n) =>
+        n >= 1e9 ? `${(n / 1e9).toFixed(2)} billion` : `${Math.round(n / 1e6)} million`;
+      // Phones close a page that takes too much memory, so they stop at 134 million
+      const isPhone = /Android|iPhone|Mobile/.test(navigator.userAgent);
+      const maxPages = Math.round(
+        (Number(new URLSearchParams(location.search).get("max") ?? (isPhone ? 134 : 1007)) * 1e6) /
+          PAGE,
+      );
+      const raf = () => new Promise(requestAnimationFrame);
+      async function measure(name, points, view, options, frames) {
+        await raf();
+        gpu.draw({ ...VIEWS[view](0), ...options });
+        await gpu.done();
+        const times = [];
+        for (let i = 0; i < frames; i++) {
+          await raf();
+          const s = performance.now();
+          gpu.draw({ ...VIEWS[view](i / frames), ...options });
+          await gpu.done();
+          times.push(performance.now() - s);
+        }
+        times.sort((a, b) => a - b);
+        const drawn = gpu.kind === "tiles" ? await gpu.drawn() : undefined;
+        const row = {
+          name,
+          points,
+          view,
+          median: +times[times.length >> 1].toFixed(2),
+          worst: +times.at(-1).toFixed(2),
+          drawn: drawn?.points,
+          tiles: drawn?.tiles,
+        };
+        report.rows.push(row);
+        try {
+          localStorage.setItem("billion-points", JSON.stringify(report));
+        } catch {}
+        table();
+        return row;
+      }
+      function table() {
+        $("table").innerHTML =
+          "<tr><th>Points</th><th>View</th><th>ms per frame</th></tr>" +
+          report.rows
+            .map(
+              (r) =>
+                `<tr><td>${millions(r.points)}, ${r.name}</td><td>${r.view}</td><td>${r.median}</td></tr>`,
+            )
+            .join("");
+      }
+      async function test() {
+        const dpr = Math.min(devicePixelRatio, 3);
+        gpu = await Points.create(canvas, {
+          width: Math.round(innerWidth * dpr),
+          height: Math.round(innerHeight * dpr),
+          dpr,
+        });
+        Object.assign(report, { gpu: gpu.info, canvas: [canvas.width, canvas.height] });
+        gpu.onProgress = (n) => status(`Making points: ${millions(n)}`);
+        const views = Object.keys(VIEWS);
+        for (const n of [10e6, PAGE, 2 * PAGE, 4 * PAGE]) {
+          if (n > maxPages * PAGE) {
+            break;
+          }
+          if (!(await gpu.fill(Math.max(n, PAGE), "today"))) {
+            report.todayStopped = [gpu.points, gpu.stopped];
+            break;
+          }
+          status(`Today's way, ${millions(n)} points`);
+          for (const v of views.slice(0, 2)) {
+            const r = await measure("today", n, v, { limit: n }, 20);
+            if (r.median > 400) {
+              break;
+            }
+          }
+        }
+        gpu.free();
+        await gpu.done();
+        for (const n of [1, 4, 8, 16, 30]) {
+          if (n > maxPages) {
+            break;
+          }
+          const ok = await gpu.fill(n * PAGE, "tiles");
+          if (!ok) {
+            report.tilesStopped = [gpu.points, gpu.stopped];
+          }
+          if (gpu.pages.length === 0) {
+            break;
+          }
+          status(`New way, ${millions(gpu.points)} points`);
+          for (const v of views) {
+            await measure("new", gpu.points, v, { density: DENSITY }, 40);
+          }
+          for (const v of views.slice(0, 2)) {
+            await measure("new, all", gpu.points, v, {}, 5);
+          }
+          if (!ok) {
+            break;
+          }
+        }
+        report.error = gpu.error ?? gpu.lost;
+        status(
+          report.error
+            ? `Stopped: ${report.error}`
+            : `Done, ${millions(gpu.points)} points are loaded.`,
+        );
+        $("copy").disabled = false;
+        if (!gpu.lost) {
+          explore();
+        }
+      }
+      function explore() {
+        $("free").hidden = false;
+        let target = [500, 180, 0],
+          dist = 420,
+          yaw = 0.5,
+          pitch = 0.5,
+          dirty = true,
+          busy = false;
+        const go = (t, d, y, p) => {
+          target = t;
+          dist = d;
+          yaw = y;
+          pitch = p;
+          dirty = true;
+        };
+        $("street").onclick = () => go([330, 5, 3], 12, Math.PI, 0.1);
+        $("over").onclick = () => go([500, 180, 0], 420, 0.5, 0.5);
+        $("mode").onchange = () => {
+          dirty = true;
+        };
+        const touches = new Map();
+        let gap;
+        canvas.oncontextmenu = (e) => e.preventDefault();
+        canvas.onpointerdown = (e) => {
+          canvas.setPointerCapture(e.pointerId);
+          touches.set(e.pointerId, [e.clientX, e.clientY]);
+          gap = undefined;
+        };
+        canvas.onpointerup = canvas.onpointercancel = (e) => {
+          touches.delete(e.pointerId);
+          gap = undefined;
+        };
+        canvas.onpointermove = (e) => {
+          const old = touches.get(e.pointerId);
+          if (!old) {
+            return;
+          }
+          const dx = e.clientX - old[0],
+            dy = e.clientY - old[1];
+          touches.set(e.pointerId, [e.clientX, e.clientY]);
+          dirty = true;
+          if (e.buttons === 2 || touches.size === 2) {
+            const s = (dist / innerHeight) * (touches.size === 2 ? 0.5 : 1);
+            target = add(
+              target,
+              [
+                Math.sin(yaw) * dx + Math.cos(yaw) * dy,
+                -Math.cos(yaw) * dx + Math.sin(yaw) * dy,
+                0,
+              ].map((v) => -v),
+              s,
+            );
+            if (touches.size === 2) {
+              const [a, b] = [...touches.values()];
+              const g = Math.hypot(a[0] - b[0], a[1] - b[1]);
+              if (gap) {
+                dist *= gap / g;
+              }
+              gap = g;
+            }
+          } else {
+            yaw -= dx * 0.005;
+            pitch = Math.min(1.5, Math.max(0.02, pitch + dy * 0.005));
+          }
+        };
+        canvas.onwheel = (e) => {
+          e.preventDefault();
+          dist = Math.max(1, dist * Math.exp(e.deltaY * 0.001));
+          dirty = true;
+        };
+        const loop = async () => {
+          requestAnimationFrame(loop);
+          if (!dirty || busy) {
+            return;
+          }
+          dirty = false;
+          busy = true;
+          const s = performance.now();
+          const eye = add(
+            target,
+            [Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)],
+            dist,
+          );
+          try {
+            gpu.draw({ eye, target, density: $("mode").value === "lod" ? DENSITY : 0 });
+            await gpu.done();
+            const n = await gpu.drawn();
+            status(
+              `${millions(gpu.points)} loaded, ${millions(n.points)} drawn, ${(performance.now() - s).toFixed(0)} ms`,
+            );
+          } finally {
+            busy = false;
+          }
+        };
+        loop();
+      }
+      $("start").onclick = async () => {
+        $("start").disabled = true;
+        try {
+          await test();
+        } catch (e) {
+          report.error = e.message;
+          status(`Stopped: ${e.message}`);
+          $("copy").disabled = false;
+        }
+      };
+      $("copy").onclick = async () => {
+        const text = JSON.stringify(report);
+        try {
+          await navigator.clipboard.writeText(text);
+          status("Copied. Please paste it in the thread.");
+        } catch {
+          const t = document.createElement("textarea");
+          t.value = text;
+          $("ui").append(t);
+          t.select();
+        }
+      };
+      if (!navigator.gpu) {
+        $("start").disabled = true;
+        status("This browser has no WebGPU here.");
+      }
+    }
+  </script>
+</html>
