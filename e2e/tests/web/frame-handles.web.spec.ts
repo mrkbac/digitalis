@@ -108,17 +108,18 @@ async function openFrames(
 
 /** Positions relative to the middle of the canvas, where the display frame is */
 type Point = readonly [x: number, y: number];
-// The lidar's y arrow, away from the frame, and its z ring, from the right side to the far one
+// The lidar's y arrow, away from the frame, and its z ring, from the near side to the right one
 const Y_ARROW: readonly Point[] = [
-  [-105, 43],
-  [-120, 49],
-  [-163, 66],
+  [-62, 25],
+  [-77, 31],
+  [-120, 48],
 ];
 const Z_RING: readonly Point[] = [
-  [77, 3],
-  [77, -10],
-  [40, -45],
-  [0, -52],
+  [-18, 38],
+  [2, 41],
+  [30, 35],
+  [48, 22],
+  [57, 3],
 ];
 
 async function canvasMiddle(page: Page): Promise<{ x: number; y: number }> {
@@ -128,8 +129,22 @@ async function canvasMiddle(page: Page): Promise<{ x: number; y: number }> {
 
 /** What the card shows: x, y, z in meters, then roll, pitch, yaw in degrees */
 async function offsets(page: Page): Promise<number[]> {
-  const text = await page.getByTestId("frame-adjust-values").innerText();
-  return (text.match(/-?\d+\.\d+/g) ?? []).map(Number);
+  return await page
+    .getByTestId("frame-adjust-values")
+    .locator("input")
+    .evaluateAll((inputs) => inputs.map((input) => Number((input as HTMLInputElement).value)));
+}
+
+/** Where the card is and the names and numbers in it */
+async function cardPlaces(page: Page): Promise<unknown> {
+  return await page.getByTestId("frame-adjust").evaluate((card) => {
+    const place = (element: Element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return [left, top, width, height].map(Math.round);
+    };
+    const values = card.querySelector("[data-testid=frame-adjust-values]")!;
+    return [card, ...values.querySelectorAll("span, input")].map(place);
+  });
 }
 
 async function adjustLidar(page: Page): Promise<void> {
@@ -171,6 +186,8 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
   // And handles on a frame that is rotated in its parent
   await adjustLidar(page);
 
+  const places = await cardPlaces(page);
+
   // When its y arrow is dragged, then it moves along its own y axis, which is -x of the parent
   await dragWithMouse(page, Y_ARROW);
   await page.mouse.up();
@@ -178,9 +195,24 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
   const [x, ...others] = await offsets(page);
   expect(x).toBeGreaterThan(-0.2);
   expect(others).toEqual([0, 0, 0, 0, 0]);
+  // And nothing in the card changes its place for the new numbers
+  expect(await cardPlaces(page)).toEqual(places);
 
   // And one undo takes back the whole drag
   await page.keyboard.press("Control+z");
+  await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
+
+  // When a value is typed into the card, then the frame moves there, as one undo step
+  const y = page.getByTestId("frame-adjust-values").getByLabel("Offset y (m)");
+  await y.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("-0.25", { delay: 30 });
+  await expect(y).toHaveValue("-0.25");
+  await page.keyboard.press("Tab");
+  await expect(y).toHaveValue("-0.250");
+  expect(await offsets(page)).toEqual([0, -0.25, 0, 0, 0, 0]);
+  expect(await cardPlaces(page)).toEqual(places);
+  await page.getByRole("button", { name: "Undo adjustment" }).last().click();
   await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
 
   // When its z ring is dragged by almost a quarter, then only the yaw changes
@@ -227,11 +259,11 @@ for (const followMode of ["follow-pose", "follow-none"]) {
 
       // When its z arrow is dragged up in equal steps, with a frame drawn after each
       const middle = await canvasMiddle(page);
-      await page.mouse.move(middle.x, middle.y - 90);
+      await page.mouse.move(middle.x, middle.y - 55);
       await page.mouse.down();
-      await page.mouse.move(middle.x, middle.y - 95);
+      await page.mouse.move(middle.x, middle.y - 60);
       const heights: number[] = [];
-      for (const y of [115, 135, 155]) {
+      for (const y of [80, 100, 120]) {
         await page.mouse.move(middle.x, middle.y - y);
         await expect
           .poll(async () => (await offsets(page))[2])
@@ -307,4 +339,29 @@ test.describe("on a phone", () => {
     await page.waitForTimeout(300);
     expect(await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
   });
+});
+
+test("measures letters outside of branches", { tag: "@regression" }, async ({ page }) => {
+  // A graphics card draws boxes around letters otherwise. The software renderer of the tests doesn't.
+  await page.addInitScript(() => {
+    const shaders: string[] = [];
+    Object.assign(globalThis, { shaders });
+    // oxlint-disable-next-line typescript/unbound-method -- called with its device below
+    const create = GPUDevice.prototype.createShaderModule;
+    GPUDevice.prototype.createShaderModule = function (descriptor) {
+      shaders.push(descriptor.code);
+      return create.call(this, descriptor);
+    };
+  });
+  await openFrames(page, "base_link");
+  const labelShader = async () =>
+    await page.evaluate(() =>
+      (globalThis as unknown as { shaders: string[] }).shaders
+        .map((code) => code.slice(code.indexOf("fn main")))
+        .find((main) => main.includes("dpdy") && main.includes("discard")),
+    );
+  await expect.poll(labelShader).toBeDefined();
+  const [beforeBranches, ...branches] = (await labelShader())!.split(/\bif \(/);
+  expect(beforeBranches).toMatch(/textureSample[^]*dpdx/);
+  expect(branches.join()).not.toMatch(/textureSample|dpdx|dpdy/);
 });

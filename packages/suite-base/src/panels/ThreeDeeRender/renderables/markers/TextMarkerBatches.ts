@@ -4,7 +4,7 @@ import { LabelNodeMaterial, type LabelPool } from "@foxglove/three-text/webgpu";
 import * as THREE from "three";
 import { attribute, context, highpModelViewMatrix, mat4, vec4 } from "three/tsl";
 
-import { roundLabelCorners } from "../../PickableLabelPool";
+import { refineLabelMaterial } from "../../PickableLabelPool";
 import { DARK_LABEL_BACKGROUND, getLuminance, SRGBToLinear } from "../../color";
 import { cellKey, isFinitePosition, setPickOnly } from "./MarkerBatches";
 import { RenderableTextViewFacing } from "./RenderableTextViewFacing";
@@ -231,7 +231,7 @@ export class TextMarkerBatches extends THREE.Object3D {
     }
     const labelSize = attribute<"vec2">("labelSize", "vec2");
     // The glyphs are laid out around their label's center
-    roundLabelCorners(material, { size: labelSize, corner: labelSize.mul(-0.5) });
+    refineLabelMaterial(material, this.#pool, { size: labelSize, corner: labelSize.mul(-0.5) });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.userData.picking = false;
     mesh.frustumCulled = false;

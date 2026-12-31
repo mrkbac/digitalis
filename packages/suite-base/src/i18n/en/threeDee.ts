@@ -506,11 +506,6 @@ export const threeDee = {
   frameAdjustPickHelp: "Pick a frame's axes or label, then drag its arrows and rings.",
   frameAdjustRoot: "{{frame}} has no parent frame, so it can't be moved.",
   frameAdjustOriginalHelp: "Showing the original. Turn off Show original to drag.",
-  frameAdjustMoved: "Moved",
-  frameAdjustRotated: "Rotated",
-  frameAdjustRoll: "roll",
-  frameAdjustPitch: "pitch",
-  frameAdjustYaw: "yaw",
   frameAdjustValues: "Exact values and copy",
 
   // Placement of the selected object

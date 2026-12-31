@@ -23,22 +23,21 @@
   }
 }
 
-.values {
-  display: grid;
-  grid-template-columns: auto repeat(3, 1fr) auto;
-  column-gap: 8px;
-  row-gap: 2px;
-  font-family: var(--font-mono);
-  font-size: var(--font-small);
-  align-items: baseline;
+.body {
+  position: relative;
 }
 
-.name {
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
+.hidden {
+  visibility: hidden;
 }
 
-.value {
-  text-align: right;
-  white-space: nowrap;
+.over {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+}
+
+/* Its fields stay where the ones they replace were */
+.editor {
+  margin-inline: -8px;
 }
