@@ -6,7 +6,6 @@ import {
   type ComponentPropsWithRef,
   type HTMLAttributes,
   type KeyboardEvent,
-  type MouseEventHandler,
   type ReactNode,
   useContext,
   useEffect,
@@ -204,7 +203,7 @@ export function MenuItem({
         // late: it would take it from a field that the item has just opened.
         onMouseDown={(event) => {
           event.preventDefault();
-          (onMouseDown as MouseEventHandler<HTMLElement> | undefined)?.(event);
+          onMouseDown?.(event);
         }}
         render={
           Element != undefined ? (
