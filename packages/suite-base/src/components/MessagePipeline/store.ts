@@ -584,10 +584,16 @@ function updatePlayerStateAction(
   }
 
   if (waitingForKeyframe.size > 0) {
-    // They got the frames now, or as playback moves on, wait for its next keyframe
-    waitingForKeyframe = hasMoved
-      ? new Map()
-      : new Map([...waitingForKeyframe].filter(([topic]) => !seenTopics.has(topic)));
+    if (nextData?.isPlaying === true || previousData?.lastSeekTime !== nextData?.lastSeekTime) {
+      // A seek brings the frames, and playback its next keyframe
+      waitingForKeyframe = new Map();
+    } else if (!hasMoved) {
+      // They got the frames now. A move while paused is the last tick, which ended after the pause:
+      // the frames still come.
+      waitingForKeyframe = new Map(
+        [...waitingForKeyframe].filter(([topic]) => !seenTopics.has(topic)),
+      );
+    }
   }
 
   const newPublicState = {

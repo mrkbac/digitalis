@@ -709,10 +709,12 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         await doubleAct(async () => {
           activeData = await emitLatched(player, { isPlaying: false });
         });
-        const show = async (messages: MessageEvent[]) => {
+        let nsec = 5;
+        const show = async (messages: MessageEvent[], movedTo = nsec) => {
+          nsec = movedTo;
           await doubleAct(async () => {
             await player.emit({
-              activeData: { ...activeData, currentTime: { sec: 0, nsec: 5 }, messages },
+              activeData: { ...activeData, currentTime: { sec: 0, nsec }, messages },
             });
           });
         };
@@ -724,6 +726,9 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         expect(await subscribe({ look: ["/camera"] })).toEqual(again);
         // Its last frame alone can't be drawn
         expect(sentTo("look")).toBeUndefined();
+        // Nor can the one of a tick that ends only now, after the pause
+        video.push(videoFrame(2, 0x41));
+        await show(video.slice(-1), 6);
         await show(video.map((message) => ({ ...message })));
         expect(sentTo("look")).toEqual(video);
         expect(sentTo("panel")).toBeUndefined();

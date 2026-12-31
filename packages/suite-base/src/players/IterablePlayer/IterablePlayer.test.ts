@@ -2214,7 +2214,9 @@ describe("IterablePlayer", () => {
     /** A player paused at `playhead` that shows "/a"; later reads take `readMs` */
     async function setup(readMs = 0, messageIterator?: TestSource["messageIterator"]) {
       const source = new TestSource();
-      source.messageIterator = messageIterator ?? source.messageIterator;
+      if (messageIterator) {
+        source.messageIterator = messageIterator;
+      }
       const reads: { topics: string[]; time: Time }[] = [];
       let isSetUp = false;
       const updated = Promise.withResolvers<Initialization | undefined>();
