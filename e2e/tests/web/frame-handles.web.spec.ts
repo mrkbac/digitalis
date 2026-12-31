@@ -207,6 +207,8 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
   const y = page.getByTestId("frame-adjust-values").getByLabel("Offset y (m)");
   await y.click();
   await page.keyboard.press("ControlOrMeta+a");
+  // Digits typed within half a second are one step; a busy machine can take longer
+  await page.clock.setFixedTime(new Date());
   await page.keyboard.type("-1.35", { delay: 30 });
   await expect(y).toHaveValue("-1.35");
   await page.keyboard.press("Tab");
