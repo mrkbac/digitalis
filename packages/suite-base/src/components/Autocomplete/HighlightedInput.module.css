@@ -22,7 +22,8 @@
     flex: none;
     width: 100%;
     height: auto;
-    margin-left: -100%;
+    /* Its line is taller than the input's: the vertical margins keep it from growing the row */
+    margin: -0.5em 0 -0.5em -100%;
     line-height: 1.4375em;
     overflow: hidden;
     white-space: pre;
