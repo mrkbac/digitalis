@@ -87,7 +87,7 @@ type Props = {
   onChangePublishClickType: (_: PublishClickType) => void;
   onClickMeasure: () => void;
   onClickPublish: () => void;
-  onShowTopicSettings: (topic: string) => void;
+  onShowTopicSettings: ((topic: string) => void) | undefined;
   onTogglePerspective: () => void;
   perspective: boolean;
   publishActive: boolean;

@@ -24,7 +24,6 @@ import {
   frameSettingsNode,
   publishSettingsNode,
   sceneSettingsNode,
-  staticTransformTopicsNode,
   topicsRootNode,
   transformSettingsNode,
   viewSettingsNode,
@@ -230,21 +229,17 @@ export function threeDeeGuideSettings(
       debugPicking: false,
       loaded: { ignoreColladaUpAxis: false, meshUpAxis: DEFAULT_MESH_UP_AXIS },
     }),
+    transformSettings: transformSettingsNode(config, {
+      keyboardFrames: [],
+      showOriginal: false,
+      hasOffsets: true,
+      topics: ["/tf", "/tf_static"],
+      isStatic: defaultIsStaticTransformTopic,
+    }),
     transforms: {
-      label: t("threeDee:transforms"),
-      help: t("threeDee:transformsHelp"),
-      children: {
-        settings: transformSettingsNode(config, {
-          keyboardFrames: [],
-          showOriginal: false,
-          hasOffsets: true,
-        }),
-        staticTopics: staticTransformTopicsNode(
-          ["/tf", "/tf_static"],
-          defaultIsStaticTransformTopic,
-        ),
-        frame: frameNode,
-      },
+      label: t("threeDee:frames"),
+      help: t("threeDee:framesHelp"),
+      children: { frame: frameNode },
     },
     topics: { ...topicsRootNode(), children: topicNodes() },
     layers: {

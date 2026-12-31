@@ -18,6 +18,14 @@ const TAP_RADIUS = 24;
 /** Finding the frame below the cursor reads back from the GPU */
 const HOVER_PICK_INTERVAL_MS = 50;
 
+/**
+ * A frame that stands out has longer arrows and its name elsewhere, maybe no longer under the cursor.
+ * It stays so within this distance (CSS pixels), or it would flicker.
+ */
+const HOVER_STAY_RADIUS = 30;
+/** A click this close to where the hovered frame was looked up picks what stands out */
+const HOVER_SAME_PLACE = 3;
+
 type State = {
   adjustment: FrameAdjustment | undefined;
   showOriginal: boolean;
@@ -97,9 +105,13 @@ export function FrameAdjustOverlay({
       const object = await renderer.pickObject(position).catch(() => undefined);
       return frameAxes.frameIdOf(object) ?? frameAxes.frameNear(position, TAP_RADIUS);
     };
-    const onTap = (cursor: THREE.Vector2) => {
+    /** The frame that stands out, and where the cursor was last seen over it and last looked at */
+    let hovered: { frame: string; over: THREE.Vector2; at: THREE.Vector2 } | undefined;
+    const staysHovered = (cursor: THREE.Vector2) =>
+      hovered != undefined && cursor.distanceTo(hovered.over) < HOVER_STAY_RADIUS;
+    const pick = (cursor: THREE.Vector2, pointedOut?: string) => {
       const tap = ++latestTap.current;
-      void frameAt(cursor).then((picked) => {
+      void Promise.resolve(pointedOut ?? frameAt(cursor)).then((picked) => {
         if (!isOpen || tap !== latestTap.current || picked == undefined) {
           return;
         }
@@ -110,19 +122,33 @@ export function FrameAdjustOverlay({
         }
       });
     };
+    const onClick = (cursor: THREE.Vector2) => {
+      const pointedOut =
+        hovered && cursor.distanceTo(hovered.at) < HOVER_SAME_PLACE ? hovered.frame : undefined;
+      pick(cursor, pointedOut);
+    };
     let latestHover = 0;
     const findHovered = _.throttle((cursor: THREE.Vector2) => {
       const hover = ++latestHover;
+      // The input reuses its vector, which moves on until the frame is found
+      const at = cursor.clone();
       void frameAt(cursor).then((frame) => {
-        if (isOpen && hover === latestHover) {
-          const isMovable = frame != undefined && frameAxes.adjustment(frame) != undefined;
-          handles.setHoveredFrame(isMovable ? frame : undefined);
+        if (!isOpen || hover !== latestHover) {
+          return;
         }
+        if (hovered && frame == undefined && staysHovered(at)) {
+          hovered.at = at;
+          return;
+        }
+        const isMovable = frame != undefined && frameAxes.adjustment(frame) != undefined;
+        hovered = isMovable ? { frame, over: at, at } : undefined;
+        handles.setHoveredFrame(hovered?.frame);
       });
     }, HOVER_PICK_INTERVAL_MS);
     const clearHovered = () => {
       findHovered.cancel();
       latestHover++;
+      hovered = undefined;
       handles.setHoveredFrame(undefined);
     };
     const onMove = (
@@ -144,8 +170,9 @@ export function FrameAdjustOverlay({
         onClose();
       }
     };
-    handles.start(onTap);
-    renderer.input.on("click", onTap);
+    // A tap on a handle picks what lies below it
+    handles.start(pick);
+    renderer.input.on("click", onClick);
     renderer.input.on("mousemove", onMove);
     canvas.addEventListener("pointerleave", clearHovered);
     renderer.ownerWindow.addEventListener("keydown", onKeyDown);
@@ -156,7 +183,7 @@ export function FrameAdjustOverlay({
       handles.stop();
       renderer.input.off("mousemove", onMove);
       canvas.removeEventListener("pointerleave", clearHovered);
-      renderer.input.off("click", onTap);
+      renderer.input.off("click", onClick);
       renderer.ownerWindow.removeEventListener("keydown", onKeyDown);
     };
   }, [frameAxes, handles, onClose, renderer]);
@@ -185,8 +212,11 @@ export function FrameAdjustOverlay({
         frameAxes.adjustFrame(
           frameId,
           parent == undefined ? offset : { xyz: [0, 0, 0], rpy: [0, 0, 0], ...offset, parent },
-          { isNewStep: true },
+          // Reset; typed digits join one step
+          { isNewStep: offset == undefined ? true : undefined },
         );
+        // Before the next frame is drawn: another field may be edited until then
+        update();
       }}
       onShowOriginalChange={(change) => {
         frameAxes.setShowOriginal(change);
@@ -194,7 +224,7 @@ export function FrameAdjustOverlay({
       onStepChange={(value) => {
         frameAxes.handleSettingsAction({
           action: "update",
-          payload: { path: ["transforms", "settings", "adjustStep"], input: "select", value },
+          payload: { path: ["transformSettings", "adjustStep"], input: "select", value },
         });
         update();
       }}

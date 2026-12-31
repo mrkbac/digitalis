@@ -5,23 +5,32 @@
 
 import { t } from "i18next";
 
+import type { ColorScaleOption } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import type { DocumentedFields } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
+import { type ColorMap, colorMapCssColors } from "../renderables/colorMaps";
 import type { BaseSettings } from "../settings";
 
 export const NEEDS_MIN_MAX = ["gradient", "colormap"];
 
 export const colorFieldComputedPrefix = "_auto_";
 
-const COLOR_MAP_OPTIONS = [
-  { label: "Turbo", value: "turbo" },
-  { label: "Viridis", value: "viridis" },
-  { label: "Plasma", value: "plasma" },
-  { label: "Gray", value: "gray" },
-  { label: "Rainbow", value: "rainbow" },
-] as const;
+const COLOR_MAP_LABELS: Record<ColorMap, string> = {
+  turbo: "Turbo",
+  viridis: "Viridis",
+  plasma: "Plasma",
+  gray: "Gray",
+  rainbow: "Rainbow",
+};
 
-export type ColorMap = (typeof COLOR_MAP_OPTIONS)[number]["value"];
+/** The option of a select that stands for a color map, with its colors */
+export function colorMapOption<M extends ColorMap>(map: M): ColorScaleOption<M> {
+  return { label: COLOR_MAP_LABELS[map], value: map, colors: colorMapCssColors(map) };
+}
+
+const COLOR_MAP_OPTIONS = (["turbo", "viridis", "plasma", "gray", "rainbow"] as const).map((map) =>
+  colorMapOption(map),
+);
 
 export interface ColorModeSettings {
   colorMode: "flat" | "gradient" | "colormap" | "rgb" | "rgba" | "rgba-fields";

@@ -418,7 +418,7 @@ export function rotationConventionHelp(
 export { defaultIsStaticTransformTopic } from "@digitalis/mcap-support/src/staticTransformTopic";
 
 /** The "Static topics" child of the Transforms node: one switch per transform topic */
-export function staticTransformTopicsNode(
+function staticTransformTopicsNode(
   topics: readonly string[],
   isStatic: (topic: string) => boolean,
 ): DocumentedNode {
@@ -426,7 +426,6 @@ export function staticTransformTopicsNode(
     label: t("threeDee:staticTransformTopics"),
     help: t("threeDee:staticTransformTopicsHelp"),
     defaultExpansionState: "collapsed",
-    order: 0,
     fields: Object.fromEntries(
       [...topics].sort().map((topic) => [
         topic,
@@ -442,7 +441,7 @@ export function staticTransformTopicsNode(
 }
 
 /**
- * The "Settings" child of the Transforms node. `keyboardFrames`: frames that have a parent, so
+ * The Transforms node. `keyboardFrames`: frames that have a parent, so
  * they can be adjusted; `hasOffsets`: some frame is adjusted.
  */
 export function transformSettingsNode(
@@ -451,16 +450,27 @@ export function transformSettingsNode(
     keyboardFrames,
     showOriginal,
     hasOffsets,
-  }: { keyboardFrames: SelectOption[]; showOriginal: boolean; hasOffsets: boolean },
+    topics,
+    isStatic,
+  }: {
+    keyboardFrames: SelectOption[];
+    showOriginal: boolean;
+    hasOffsets: boolean;
+    /** Topics with transforms */
+    topics: readonly string[];
+    isStatic: (topic: string) => boolean;
+  },
 ): DocumentedNode {
   const transforms = config.scene.transforms;
   const editable = transforms?.editable ?? DEFAULT_EDITABLE;
   const convention = transforms?.rotationConvention ?? DEFAULT_ROTATION_CONVENTION;
   const preloading = isTransformPreloadEnabled(config);
   return {
-    label: t("threeDee:settings"),
+    label: t("threeDee:transforms"),
+    help: t("threeDee:transformsHelp"),
     defaultExpansionState: "collapsed",
-    order: 0,
+    children:
+      topics.length > 0 ? { staticTopics: staticTransformTopicsNode(topics, isStatic) } : {},
     fields: {
       editable: {
         label: t("threeDee:editable"),
@@ -580,7 +590,7 @@ export type FrameFieldValues = {
 /** Precision of the offset and result rotation fields, finer than PRECISION_DEGREES */
 export const PRECISION_ADJUST_DEGREES = 3;
 
-/** Fields of one frame under Transforms. `step`: increments for the offset inputs. */
+/** Fields of one frame under Frames. `step`: increments for the offset inputs. */
 export function frameFields(
   values: FrameFieldValues,
   config: Pick<RendererConfig, "scene">,

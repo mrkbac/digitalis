@@ -185,6 +185,7 @@ overrides:
   '@foxglove/omgidl-serialization>@foxglove/cdr': 3.5.1
   '@foxglove/rosbag2>@foxglove/schemas': 2.4.0
   workbox-build@7.4.1>glob: 14.0.6
+  js-yaml@4: 4.3.3
 
 importers:
 
