@@ -82,13 +82,6 @@ vi.mock("./PixelReadout", () => {
   };
 });
 
-vi.mock("./Stats", () => {
-  return {
-    __esModule: true,
-    Stats: () => undefined,
-  };
-});
-
 const mockRendererEventCallbacks = new Map<string, (...args: any[]) => void>();
 const mockRenderer = {
   setPickingEnabled: vi.fn(),
@@ -124,7 +117,6 @@ describe("<RendererOverlay /> hover wiring", () => {
           addPanel={vi.fn() as any}
           canPublish={false}
           canvas={canvas}
-          enableStats={false}
           hoverInspector
           interfaceMode="3d"
           measureActive={false}
@@ -148,7 +140,6 @@ describe("<RendererOverlay /> hover wiring", () => {
       addPanel: vi.fn() as any,
       canPublish: false,
       canvas: document.createElement("canvas"),
-      enableStats: false,
       hoverInspector: true,
       interfaceMode: "3d" as const,
       measureActive: false,
@@ -188,7 +179,6 @@ describe("<RendererOverlay /> hover wiring", () => {
           addPanel={vi.fn() as any}
           canPublish
           canvas={document.createElement("canvas")}
-          enableStats={false}
           hoverInspector
           interfaceMode="3d"
           measureActive={false}
@@ -485,7 +475,6 @@ describe("<RendererOverlay /> image actions in the More menu", () => {
           addPanel={vi.fn() as any}
           canPublish={false}
           canvas={canvas}
-          enableStats={false}
           hoverInspector
           interfaceMode={interfaceMode}
           measureActive={false}
@@ -575,7 +564,6 @@ describe("<RendererOverlay /> frame picking", () => {
           addPanel={vi.fn() as any}
           canPublish
           canvas={null}
-          enableStats={false}
           hoverInspector
           interfaceMode="3d"
           measureActive={active.measureActive}

@@ -35,6 +35,7 @@ import {
   MAX_DURATION,
   Transform,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+import { type PanelDrawStats, watchDrawStats } from "@digitalis/suite-base/util/panelDrawStats";
 
 import { DynamicBufferGeometry } from "./DynamicBufferGeometry";
 import { RendererConfig } from "./IRenderer";
@@ -802,34 +803,52 @@ describe("3D Renderer", () => {
     visible.mockRestore();
   });
 
-  it("measures the GPU time of one frame at a time while stats are shown", async () => {
+  it("measures its drawing only while someone looks, and one GPU time at a time", async () => {
     // Given
     const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     const begin = vi.spyOn(THREE_WEBGPU.GPUTimer.prototype, "begin").mockReturnValue(undefined);
+    // Other tests' renderers may still draw
+    const measured = (spy: typeof begin | typeof end) =>
+      spy.mock.contexts.filter((timer) => (timer as THREE_WEBGPU.GPUTimer).renderer === renderer.gl)
+        .length;
     const result = Promise.withResolvers<{ start: number; end: number; delta: number } | null>();
     const end = vi.spyOn(THREE_WEBGPU.GPUTimer.prototype, "end").mockReturnValue(result.promise);
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    // Only the frames below
+    vi.spyOn(renderer, "queueAnimationFrame").mockReturnValue(undefined);
     await renderer.ready;
+    const panel = document.createElement("div");
+    panel.dataset.panelId = "3D!a";
+    panel.appendChild(canvas.parentElement!);
     renderer.animationFrame();
-    expect(begin).not.toHaveBeenCalled();
+    expect(measured(begin)).toBe(0);
 
-    // When: stats are turned on and two frames are drawn before the first time is read back
-    renderer.updateConfig((draft) => {
-      draft.scene.enableStats = true;
-    });
+    // When: the performance card opens and two frames are drawn before the first time is read back
+    const onStats = vi.fn<(stats: PanelDrawStats[]) => void>();
+    const stop = watchDrawStats(onStats, 10);
     renderer.animationFrame();
     renderer.animationFrame();
 
     // Then
-    expect(begin).toHaveBeenCalledTimes(1);
-    expect(end).toHaveBeenCalledTimes(1);
-    expect(renderer.gpuTimeMs).toBeUndefined();
+    expect(measured(begin)).toBe(1);
+    expect(measured(end)).toBe(1);
+    await vi.waitFor(() => {
+      expect(onStats).toHaveBeenLastCalledWith([
+        expect.objectContaining({ panelId: "3D!a", gpuMs: undefined }),
+      ]);
+    });
     result.resolve({ start: 1, end: 3.5, delta: 2.5 });
     await vi.waitFor(() => {
-      expect(renderer.gpuTimeMs).toBe(2.5);
+      expect(onStats.mock.lastCall![0][0]!.gpuMs).toBe(2.5);
     });
     renderer.animationFrame();
-    expect(begin).toHaveBeenCalledTimes(2);
+    expect(measured(begin)).toBe(2);
+
+    // When: it closes
+    stop();
+    await Promise.resolve();
+    renderer.animationFrame();
+    expect(measured(begin)).toBe(2);
     renderer.dispose();
     vi.restoreAllMocks();
     visible.mockRestore();

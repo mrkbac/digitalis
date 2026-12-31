@@ -8,14 +8,20 @@
   width: calc(30px + 4px + 11ch);
   height: 2.4em;
   padding: 0px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
   border-radius: var(--radius-control);
   font-size: var(--font-small);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   contain: strict;
-  cursor: default;
+  cursor: pointer;
 
-  &:hover {
+  &:hover,
+  &:global(.ui-selected) {
     background-color: var(--action-hover);
   }
 
@@ -56,23 +62,62 @@
   color: var(--error);
 }
 
+.card {
+  box-sizing: border-box;
+  min-width: 280px;
+  max-width: calc(100vw - 16px);
+  margin-top: 4px;
+  padding: 0 12px 8px;
+  font-size: var(--font-base);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  margin-inline-end: -8px;
+  padding-block: 4px;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.title {
+  flex: 1;
+}
+
 .table {
+  width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 
   & th {
-    text-align: left;
+    text-align: start;
     font-weight: var(--weight-regular);
-    padding-right: 12px;
+    color: var(--text-secondary);
   }
 
-  & td {
-    text-align: right;
+  & td,
+  & thead th:not(:first-child) {
+    text-align: end;
+    white-space: nowrap;
+    padding-inline-start: 12px;
   }
+
+  & + & {
+    margin-top: 8px;
+    border-top: 1px solid var(--divider);
+  }
+}
+
+.panelName {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .note {
   display: block;
   margin-top: 4px;
-  opacity: 0.8;
+  color: var(--text-secondary);
 }

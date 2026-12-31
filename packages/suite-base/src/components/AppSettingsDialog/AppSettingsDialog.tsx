@@ -88,8 +88,6 @@ export function AppSettingsDialog(
   const [debugModeEnabled = false, setDebugModeEnabled] = useAppConfigurationValue<boolean>(
     AppSetting.SHOW_DEBUG_PANELS,
   );
-  const [memoryIndicatorEnabled = false, setMemoryIndicatorEnabled] =
-    useAppConfigurationValue<boolean>(AppSetting.ENABLE_MEMORY_USE_INDICATOR);
   const [extensionSandboxEnabled = true, setExtensionSandboxEnabled] =
     useAppConfigurationValue<boolean>(AppSetting.EXTENSION_SANDBOX);
   const theme = useTheme();
@@ -189,19 +187,6 @@ export function AppSettingsDialog(
                   />
                 }
                 label={t("debugModeDescription")}
-              />
-              <FormControlLabel
-                className={classes.formControlLabel}
-                control={
-                  <Checkbox
-                    className={classes.checkbox}
-                    checked={memoryIndicatorEnabled}
-                    onChange={(_, checked) => {
-                      void setMemoryIndicatorEnabled(checked);
-                    }}
-                  />
-                }
-                label={t("memoryUseIndicatorDescription")}
               />
               <TailscaleServerSettings />
               <FormControlLabel

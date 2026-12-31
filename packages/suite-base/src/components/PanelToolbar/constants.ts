@@ -17,12 +17,6 @@ export const PANEL_TOOLBAR_HEIGHT = `var(--panel-toolbar-height, ${PANEL_TOOLBAR
  */
 export const PANEL_TITLE_TOOLBAR_SPACE = `var(--panel-title-toolbar-space, ${PANEL_TOOLBAR_MIN_HEIGHT}px)`;
 
-/**
- * CSS height of the floating toolbar over a panel with only a title (none outside compact mode).
- * Controls drawn over the top of a panel go this far down so the toolbar doesn't cover them.
- */
-export const PANEL_FLOATING_TOOLBAR_HEIGHT = "var(--panel-floating-toolbar-height, 0px)";
-
 /** Set on a container (e.g. the Stack panel) whose panels' toolbars all float and show on hover. */
 export const FLOATING_TOOLBARS_ATTRIBUTE = "data-floating-toolbars";
 

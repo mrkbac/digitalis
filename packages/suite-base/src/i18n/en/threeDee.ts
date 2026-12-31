@@ -36,7 +36,6 @@ export const threeDee = {
     "The 3D panel needs WebGPU, which this browser doesn't provide. Use a current Chrome, Edge or Safari, or enable WebGPU in your browser settings.",
   webGpuRequiredForImages:
     "The Image panel needs WebGPU, which this browser doesn't provide. The Camera Grid panel shows images without it. Or use a current Chrome, Edge or Safari, or enable WebGPU in your browser settings.",
-  gpuMs: "GPU ms",
   webGpuStartFailed: "The 3D panel couldn't start WebGPU: {{error}}",
 
   // Frame
@@ -126,16 +125,15 @@ export const threeDee = {
   // Scene
   background: "Background",
   debugPicking: "Debug picking",
-  ignoreColladaUpAxis: "Ignore COLLADA <up_axis>",
+  ignoreColladaUpAxis: "COLLADA files are Z-up",
   ignoreColladaUpAxisHelp:
-    "Match the behavior of rviz by ignoring the <up_axis> tag in COLLADA files",
+    "Turn this on if a robot model from .dae files lies on its side. RViz always shows them this way.",
   labelScale: "Label scale",
   labelScaleHelp: "Scale factor to apply to all labels",
   meshUpAxis: "Mesh up axis",
-  meshUpAxisHelp: "The direction to use as “up” when loading STL, OBJ and glTF meshes",
-  renderStats: "Render stats",
+  meshUpAxisHelp:
+    "Which way is up in STL, OBJ and glTF files. Change it if a model lies on its side.",
   scene: "Scene",
-  takeEffectAfterReboot: "This setting requires a restart to take effect",
   YUp: "Y-up",
   ZUp: "Z-up",
 
@@ -184,7 +182,6 @@ export const threeDee = {
   framesHelp:
     "Coordinate frames from transform messages. Toggle a frame's axes, inspect or adjust its transform.",
   imageAnnotationsHelp: "Annotation topics drawn over the image.",
-  renderStatsHelp: "Shows rendering statistics such as the frame rate over the scene.",
   debugPickingHelp:
     "Renders the buffer used to pick objects instead of the scene, to debug selection.",
   backgroundHelp: "Scene background color. Empty follows the app's light or dark theme.",

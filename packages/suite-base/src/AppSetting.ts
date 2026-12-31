@@ -18,5 +18,4 @@ export enum AppSetting {
   // Advanced
   EXTENSION_SANDBOX = "extensions.sandbox",
   SHOW_DEBUG_PANELS = "showDebugPanels",
-  ENABLE_MEMORY_USE_INDICATOR = "dev.memory-use-indicator",
 }

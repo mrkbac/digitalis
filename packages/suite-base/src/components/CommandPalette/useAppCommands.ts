@@ -117,7 +117,7 @@ const SETTINGS = [
     tab: "extensions",
     keywords: ["chrome", "proxy", "ws://", "web store"],
   },
-  { title: "advanced", tab: "advanced", keywords: ["debug", "memory indicator", "sandbox"] },
+  { title: "advanced", tab: "advanced", keywords: ["debug", "sandbox"] },
   { title: "tailscaleServer", tab: "advanced", keywords: ["tailscale"] },
 ] as const satisfies readonly {
   title: keyof typeof appSettings;
