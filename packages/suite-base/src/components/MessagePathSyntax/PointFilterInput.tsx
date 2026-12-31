@@ -11,10 +11,12 @@ import classes from "./MessagePathInput.module.css";
 import { parsePointFilter } from "./parsePointFilter";
 import { pointFilterCompletions } from "./pointFilterCompletions";
 
+const POSITION_FIELDS = ["x", "y", "z"];
+
 /** An input for the filters of a message path alone, like `{intensity>10}{z<2}`. */
 export function PointFilterInput(props: {
   value: string;
-  /** The fields a point has */
+  /** The fields a point has; empty while they are not known */
   fields: readonly string[];
   disabled?: boolean;
   readOnly?: boolean;
@@ -26,10 +28,19 @@ export function PointFilterInput(props: {
 
   const variables = useMemo(() => Object.keys(globalVariables), [globalVariables]);
   const { items, start, end, isFunctions } = useMemo(
-    () => pointFilterCompletions(value, Math.min(cursor, value.length), fields, variables),
+    () =>
+      pointFilterCompletions(
+        value,
+        Math.min(cursor, value.length),
+        fields.length > 0 ? fields : POSITION_FIELDS,
+        variables,
+      ),
     [value, cursor, fields, variables],
   );
-  const problem = useMemo(() => parsePointFilter(value, fields).problem, [value, fields]);
+  const problem = useMemo(
+    () => parsePointFilter(value, fields.length > 0 ? fields : undefined).problem,
+    [value, fields],
+  );
   const unknownVariable = useMemo(
     () => [...value.matchAll(/\$([\w-]+)/g)].find(([, name]) => !variables.includes(name!))?.[0],
     [value, variables],

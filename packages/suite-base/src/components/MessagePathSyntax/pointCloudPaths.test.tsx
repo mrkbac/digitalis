@@ -132,6 +132,12 @@ describe("PointFilterInput", () => {
     expect(input.value).toBe("{z}");
   });
 
+  it("accepts any field while the fields are not known", () => {
+    globalVariables = {};
+    render(<PointFilterInput value="{ring>3}" fields={[]} onChange={() => {}} />);
+    expect(screen.getByRole("combobox").closest("[title]")).toBeNull();
+  });
+
   it("says what is wrong", () => {
     globalVariables = {};
     const { type, title } = setup("{z<2}");

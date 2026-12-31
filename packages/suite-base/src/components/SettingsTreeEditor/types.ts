@@ -34,7 +34,7 @@ type MessagePathFieldExtras = {
   supportsTimeSeriesMessagePathFunctions?: boolean;
   /** Accept a plain number too, e.g. for a reference line. Defaults to false. */
   supportsNumbers?: boolean;
-  /** The value is only the filters of a path, like `{z<2}`, for points with these fields. */
+  /** The value is only the filters of a path, like `{z<2}`, for points with these fields. Empty while they are not known. */
   pointFields?: readonly string[];
 };
 

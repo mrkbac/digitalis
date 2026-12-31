@@ -1066,7 +1066,7 @@ export function pointCloudSettingsNode(
       help: t("threeDee:pointFilterHelp"),
       input: "messagepath",
       value: config.pointFilter,
-      pointFields: messageFields,
+      pointFields: messageFields === POINT_CLOUD_REQUIRED_FIELDS ? [] : messageFields,
     }),
     pointShape,
     ...otherFields,
