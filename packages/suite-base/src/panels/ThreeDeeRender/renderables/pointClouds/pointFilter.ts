@@ -54,17 +54,22 @@ export function createPointFilter(
   const filled = filters.map((filter) =>
     fillInGlobalVariablesInFilter(filter, values as GlobalVariables),
   );
-  // A function of the whole point can read any field, except the distance
   const fieldsOf = (filter: MessagePathFilter) =>
-    filterComparisons(filter).flatMap(({ path, modifiers: [first] = [] }) =>
-      path.length > 0
-        ? path
-        : (first?.name === "norm" || first?.name === "magnitude") && first.args.length === 0
-          ? [...POSITION]
-          : names,
-    );
+    filterComparisons(filter).flatMap(({ path, modifiers: [first] = [] }) => {
+      if (path.length > 0) {
+        return path;
+      }
+      const args = (first?.args ?? []).flatMap(
+        (arg) => (Array.isArray(arg) ? arg : []) as string[],
+      );
+      const isDistance =
+        (first?.name === "norm" || first?.name === "magnitude") && first.args.length === 0;
+      // Other functions of the whole point can read any field
+      return isDistance ? [...POSITION] : args.length > 0 ? args : names;
+    });
+  // Scans of a cloud without z have positions with one, so only fields of the cloud count
   const [positionFilters, fieldFilters] = _.partition(filled, (filter) =>
-    fieldsOf(filter).every((name) => POSITION.has(name)),
+    fieldsOf(filter).every((name) => POSITION.has(name) && names.includes(name)),
   );
   return {
     key: used.length > 0 ? `${text} ${JSON.stringify(values)}` : text,
