@@ -121,11 +121,13 @@ export function VariableEditor({
       return <TextEditor label={label} value={value as string} onChange={onChange} />;
     case "color": {
       const color = value as string;
+      const alphaType = color.length === 5 || color.length === 9 ? "alpha" : "none";
       return (
         <ColorPickerInput
+          key={alphaType}
           hideClearButton
           label={label}
-          alphaType={color.length === 5 || color.length === 9 ? "alpha" : "none"}
+          alphaType={alphaType}
           value={color}
           onChange={(next) => {
             // It also reports a color that is still being typed

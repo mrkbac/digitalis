@@ -118,7 +118,9 @@ export function useColorPickerControl(props: ColorPickerProps) {
   const [syncedHex, setSyncedHex] = useState(hex);
   if (syncedHex !== hex) {
     setSyncedHex(hex);
-    if (isValidHexColor(editedValue, alphaType)) {
+    if (editedValue === "") {
+      setEditedValue(hex ?? "");
+    } else if (isValidHexColor(editedValue, alphaType)) {
       const edited = parseColor(`#${editedValue.replace("#", "")}`);
       if ((alphaType === "alpha" ? toHex8(edited) : toHex6(edited)) !== displayValue) {
         setEditedValue(hex ?? "");
