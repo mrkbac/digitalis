@@ -44,9 +44,10 @@ import {
   VOXEL_GRID_DEFAULTS,
 } from "../settingsNodes/voxelGrids";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
-import { makePose, Pose } from "../transforms";
+import type { Pose } from "../transforms";
 import { normalizePackedElementField, numericTypeWidth } from "./FoxgloveGrid";
 import { autoSelectColorSettings, getColorConverter } from "./colorMode";
+import { cellPose, positionInFrame } from "./gridCells";
 import { FieldReader, getReader } from "./pointClouds/fieldReaders";
 
 /**
@@ -397,6 +398,8 @@ export class VoxelGridRenderable extends Renderable<VoxelGridUserData> {
     }
     const cell = this.voxels.cells[instanceId]!;
     const grid = this.userData.grid;
+    const [px, py, pz] = this.voxels.positions.subarray(instanceId * 3);
+    const position = positionInFrame(this.userData.pose, cellPose(px!, py!, pz));
     if (grid.kind === "bit") {
       const { size_x: sizeX, size_y: sizeY } = grid.message;
       const x = cell % sizeX;
@@ -409,6 +412,7 @@ export class VoxelGridRenderable extends Renderable<VoxelGridUserData> {
         z,
         marked: ((column >>> z) & 1) === 1,
         present: ((column >>> (z + 16)) & 1) === 1,
+        position,
       };
     }
     const msg = grid.message;
@@ -424,6 +428,7 @@ export class VoxelGridRenderable extends Renderable<VoxelGridUserData> {
         details[field.name] = reader(view, offset);
       }
     }
+    details.position = position;
     return details;
   }
 
@@ -434,10 +439,8 @@ export class VoxelGridRenderable extends Renderable<VoxelGridUserData> {
     if (instanceId >= this.voxels.count) {
       return "gone";
     }
-    const pose = makePose();
     const [x, y, z] = this.voxels.positions.subarray(instanceId * 3);
-    pose.position = { x: x!, y: y!, z: z! };
-    return pose;
+    return cellPose(x!, y!, z);
   }
 
   /** Re-decodes the current message with the current settings and uploads the voxels. */

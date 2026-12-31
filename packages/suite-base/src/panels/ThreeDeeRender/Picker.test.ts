@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { uint } from "three/tsl";
 import * as THREE from "three/webgpu";
 
 import { Picker, decodePick, derivePickMaterial } from "./Picker";
@@ -87,6 +88,20 @@ describe("derivePickMaterial", () => {
     // Drawn behind (e.g. grids): must not hide objects drawn after it
     const behind = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
     expect(derivePickMaterial(behind, { instanced: false }).depthWrite).toBe(false);
+  });
+
+  it("writes the object's own part number, unless it draws instances", () => {
+    const source = new THREE.MeshBasicNodeMaterial();
+    const instance = uint(7);
+    const uses = (options: { instanced: boolean }) => {
+      let found = false;
+      derivePickMaterial(source, { ...options, instance }).outputNode!.traverse((node) => {
+        found ||= node === instance;
+      });
+      return found;
+    };
+    expect(uses({ instanced: false })).toBe(true);
+    expect(uses({ instanced: true })).toBe(false);
   });
 });
 

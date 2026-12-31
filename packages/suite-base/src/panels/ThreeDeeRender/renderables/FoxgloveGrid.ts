@@ -63,6 +63,7 @@ import { normalizeByteArray, normalizePose, normalizeTime } from "../normalizeMe
 import { BaseSettings } from "../settings";
 import { FOXGLOVE_GRID_DEFAULTS, foxgloveGridSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
+import type { Pose } from "../transforms/geometry";
 import {
   grayLinear,
   plasmaLinear,
@@ -71,6 +72,7 @@ import {
   viridisLinear,
 } from "./colorMapNodes";
 import { autoSelectColorSettings, getColorConverter } from "./colorMode";
+import { cellPose, pickedCell, positionInFrame } from "./gridCells";
 import { FieldReader, getReader } from "./pointClouds/fieldReaders";
 
 type GridColorModeSettings = ColorModeSettings & {
@@ -112,6 +114,13 @@ export function fillElevation(out: Float32Array, grid: Grid, reader: FieldReader
       out[y * cols + x] = Number.isFinite(value) ? value : NO_ELEVATION;
     }
   }
+}
+
+function readCell(grid: Grid, field: PackedElementField, cell: number): number | undefined {
+  const { data, column_count: cols, row_stride, cell_stride } = grid;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const offset = Math.floor(cell / cols) * row_stride + (cell % cols) * cell_stride;
+  return getReader(field, cell_stride)?.(view, offset);
 }
 
 const floatTextureColorModes: GridColorModeSettings["colorMode"][] = ["gradient", "colormap"];
@@ -178,6 +187,8 @@ function getTextureColorSpace(settings: GridColorModeSettings): THREE.ColorSpace
 const tempColor = { r: 0, g: 0, b: 0, a: 1 };
 const tempMinMaxColor: THREE.Vector2Tuple = [0, 0];
 export class FoxgloveGridRenderable extends Renderable<FoxgloveGridUserData> {
+  public override pickableInstances = true;
+
   public override dispose(): void {
     this.userData.texture.dispose();
     this.userData.uniforms.elevationMap.value.dispose();
@@ -189,9 +200,41 @@ export class FoxgloveGridRenderable extends Renderable<FoxgloveGridUserData> {
     return this.userData.foxgloveGrid;
   }
 
-  /** A corner of the grid */
-  public override partPose(): "origin" {
-    return "origin";
+  public override instanceDetails(cell: number): Record<string, RosValue> | undefined {
+    const pose = this.partPose(cell);
+    if (typeof pose === "string") {
+      return undefined;
+    }
+    const grid = this.userData.foxgloveGrid;
+    const details: Record<string, RosValue> = {};
+    for (const field of grid.fields) {
+      const value = readCell(grid, field, cell);
+      if (value != undefined) {
+        details[field.name] = value;
+      }
+    }
+    details.row = Math.floor(cell / grid.column_count);
+    details.column = cell % grid.column_count;
+    details.position = positionInFrame(grid.pose, pose);
+    return details;
+  }
+
+  /** The center of a cell, or without one a corner of the grid */
+  public override partPose(cell: number | undefined): Pose | "origin" | "gone" {
+    const { foxgloveGrid: grid, settings } = this.userData;
+    const { column_count: cols, cell_size: size } = grid;
+    if (cell == undefined) {
+      return "origin";
+    }
+    if (cell >= cols * (grid.data.byteLength / grid.row_stride)) {
+      return "gone";
+    }
+    const elevation = grid.fields.find((field) => field.name === settings.elevationField);
+    return cellPose(
+      ((cell % cols) + 0.5) * size.x,
+      (Math.floor(cell / cols) + 0.5) * size.y,
+      elevation && readCell(grid, elevation, cell),
+    );
   }
 
   #getRgbaFieldReaders(foxgloveGrid: Grid): RgbaFieldReaders {
@@ -598,6 +641,8 @@ export class FoxgloveGrid extends SceneExtension<FoxgloveGridRenderable> {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      // An elevated grid draws one instance per cell already
+      mesh.userData.pickInstance = pickedCell(uniforms.gridSize);
 
       // Create the renderable
       renderable = new FoxgloveGridRenderable(topic, this.renderer, {

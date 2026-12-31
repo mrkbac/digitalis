@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toNanoSec } from "@foxglove/rostime";
+import { uniform } from "three/tsl";
 import * as THREE from "three/webgpu";
 
 import { SettingsTreeAction } from "@digitalis/suite";
@@ -33,6 +34,8 @@ import { ColorRGBA, OccupancyGrid, OCCUPANCY_GRID_DATATYPES } from "../ros";
 import { BaseSettings } from "../settings";
 import { OCCUPANCY_GRID_DEFAULTS, occupancyGridSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
+import type { Pose } from "../transforms/geometry";
+import { cellPose, pickedCell, positionInFrame } from "./gridCells";
 
 type ColorModes = "custom" | "costmap" | "map" | "raw";
 
@@ -57,11 +60,15 @@ export type OccupancyGridUserData = BaseUserData & {
   mesh: THREE.Mesh;
   texture: THREE.DataTexture;
   material: THREE.MeshBasicNodeMaterial;
+  /** Columns and rows, for picking */
+  gridSize: { value: THREE.Vector2 };
   /** The texture and settings the current cells were last drawn into */
   rasterized?: { texture: THREE.DataTexture; settings: LayerSettingsOccupancyGrid };
 };
 
 export class OccupancyGridRenderable extends Renderable<OccupancyGridUserData> {
+  public override pickableInstances = true;
+
   public override dispose(): void {
     this.userData.texture.dispose();
     this.userData.material.dispose();
@@ -71,9 +78,33 @@ export class OccupancyGridRenderable extends Renderable<OccupancyGridUserData> {
     return this.userData.occupancyGrid;
   }
 
-  /** A corner of the grid */
-  public override partPose(): "origin" {
-    return "origin";
+  public override instanceDetails(cell: number): Record<string, RosValue> | undefined {
+    const pose = this.partPose(cell);
+    if (typeof pose === "string") {
+      return undefined;
+    }
+    const { data, info } = this.userData.occupancyGrid;
+    return {
+      value: data[cell],
+      row: Math.floor(cell / info.width),
+      column: cell % info.width,
+      position: positionInFrame(info.origin, pose),
+    };
+  }
+
+  /** The center of a cell, or without one a corner of the grid */
+  public override partPose(cell: number | undefined): Pose | "origin" | "gone" {
+    const { width, height, resolution } = this.userData.occupancyGrid.info;
+    if (cell == undefined) {
+      return "origin";
+    }
+    if (cell >= width * height) {
+      return "gone";
+    }
+    return cellPose(
+      ((cell % width) + 0.5) * resolution,
+      (Math.floor(cell / width) + 0.5) * resolution,
+    );
   }
 }
 
@@ -184,6 +215,9 @@ export class OccupancyGrids extends SceneExtension<OccupancyGridRenderable> {
       const mesh = createMesh(topic, geometry, texture, settings);
       const material = mesh.material as THREE.MeshBasicNodeMaterial;
 
+      const gridSize = uniform(new THREE.Vector2(1, 1));
+      mesh.userData.pickInstance = pickedCell(gridSize);
+
       // Create the renderable
       renderable = new OccupancyGridRenderable(topic, this.renderer, {
         receiveTime,
@@ -197,6 +231,7 @@ export class OccupancyGrids extends SceneExtension<OccupancyGridRenderable> {
         mesh,
         texture,
         material,
+        gridSize,
       });
       renderable.add(mesh);
 
@@ -255,6 +290,7 @@ export class OccupancyGrids extends SceneExtension<OccupancyGridRenderable> {
       renderable.userData.rasterized = { texture, settings };
     }
 
+    renderable.userData.gridSize.value.set(width, height);
     renderable.scale.set(resolution * width, resolution * height, 1);
   }
 }

@@ -53,7 +53,9 @@ import {
   resolveGridMapLayers,
 } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
+import type { Pose } from "../transforms/geometry";
 import { colorHasTransparency, getColorConverter } from "./colorMode";
+import { cellPose, pickedCell, positionInFrame } from "./gridCells";
 
 export type LayerSettingsGridMap = BaseSettings &
   ColorModeSettings & {
@@ -83,6 +85,20 @@ export function gridMapSize(gridMap: GridMap): GridMapSize {
   return { sizeX: Math.round(length_x / resolution), sizeY: Math.round(length_y / resolution) };
 }
 
+/** Where a layer keeps its values: `data[offset + outer * innerStride + inner]` */
+function layerStorage({ layout }: Float32MultiArray, { sizeX, sizeY }: GridMapSize) {
+  // Default storage is column-major: dim[0] walks columns, dim[1] rows (stride = rows)
+  const isRowMajor = layout.dim[0]?.label === "row_index";
+  const innerSize = isRowMajor ? sizeY : sizeX;
+  const stride = layout.dim[1]?.stride ?? 0;
+  return {
+    isRowMajor,
+    innerSize,
+    innerStride: stride > 0 ? stride : innerSize,
+    offset: layout.data_offset,
+  };
+}
+
 /**
  * Unwraps one layer into an array of sizeX * sizeY, indexed `ty * sizeX + tx` with x and y growing
  * along the map's +x and +y axes. Layers are Eigen matrices (row index along -x, column index
@@ -95,15 +111,9 @@ export function decodeGridMapLayer(
   startX: number,
   startY: number,
 ): Float32Array | string {
-  const dims = array.layout.dim;
-  // Default storage is column-major: dim[0] walks columns, dim[1] rows (stride = rows)
-  const rowMajor = dims[0]?.label === "row_index";
-  const innerSize = rowMajor ? sizeY : sizeX;
-  const stride = dims[1]?.stride ?? 0;
-  const innerStride = stride > 0 ? stride : innerSize;
-  const offset = array.layout.data_offset;
+  const { isRowMajor, innerSize, innerStride, offset } = layerStorage(array, { sizeX, sizeY });
   const { data } = array;
-  const outerSize = rowMajor ? sizeX : sizeY;
+  const outerSize = isRowMajor ? sizeX : sizeY;
   // Before allocating: a broken size can ask for gigabytes, or be NaN
   if (!(data.length >= offset + (outerSize - 1) * innerStride + innerSize)) {
     return `layer has ${data.length} values, expected ${sizeX * sizeY} for ${sizeX}x${sizeY} cells`;
@@ -113,7 +123,7 @@ export function decodeGridMapLayer(
     const bj = (sizeY - 1 - ty + startY) % sizeY;
     for (let tx = 0; tx < sizeX; tx++) {
       const bi = (sizeX - 1 - tx + startX) % sizeX;
-      out[ty * sizeX + tx] = rowMajor
+      out[ty * sizeX + tx] = isRowMajor
         ? data[offset + bi * innerStride + bj]!
         : data[offset + bj * innerStride + bi]!;
     }
@@ -134,6 +144,8 @@ export type GridMapUserData = BaseUserData & {
 };
 
 export class GridMapRenderable extends Renderable<GridMapUserData> {
+  public override pickableInstances = true;
+
   public override dispose(): void {
     const { mesh, uniforms } = this.userData;
     mesh.geometry.dispose();
@@ -148,8 +160,66 @@ export class GridMapRenderable extends Renderable<GridMapUserData> {
     return rest;
   }
 
-  public override partPose(): "origin" {
-    return "origin";
+  public override instanceDetails(cell: number): Record<string, RosValue> | undefined {
+    const pose = this.partPose(cell);
+    if (typeof pose === "string") {
+      return undefined;
+    }
+    const { gridMap } = this.userData;
+    const { row, column } = this.#matrixCell(cell);
+    const details: Record<string, RosValue> = {};
+    for (const layer of gridMap.layers) {
+      const value = this.#layerValue(layer, cell);
+      if (value != undefined) {
+        details[layer] = value;
+      }
+    }
+    details.row = row;
+    details.column = column;
+    details.position = positionInFrame(gridMap.info.pose, pose);
+    return details;
+  }
+
+  /** The center of a cell, or without one the center of the map */
+  public override partPose(cell: number | undefined): Pose | "origin" | "gone" {
+    const { gridMap, settings } = this.userData;
+    const { sizeX, sizeY } = gridMapSize(gridMap);
+    const { resolution } = gridMap.info;
+    if (cell == undefined) {
+      return "origin";
+    }
+    if (cell >= sizeX * sizeY) {
+      return "gone";
+    }
+    const { elevationLayer } = resolveGridMapLayers(settings, gridMap.layers);
+    return cellPose(
+      ((cell % sizeX) + 0.5 - sizeX / 2) * resolution,
+      (Math.floor(cell / sizeX) + 0.5 - sizeY / 2) * resolution,
+      elevationLayer == undefined ? 0 : this.#layerValue(elevationLayer, cell),
+    );
+  }
+
+  /** Where the message's matrices, which are circular buffers, keep a cell */
+  #matrixCell(cell: number): { row: number; column: number } {
+    const { gridMap } = this.userData;
+    const { sizeX, sizeY } = gridMapSize(gridMap);
+    return {
+      row: (sizeX - 1 - (cell % sizeX) + gridMap.outer_start_index) % sizeX,
+      column: (sizeY - 1 - Math.floor(cell / sizeX) + gridMap.inner_start_index) % sizeY,
+    };
+  }
+
+  #layerValue(layer: string, cell: number): number | undefined {
+    const { gridMap } = this.userData;
+    const array = gridMap.data[gridMap.layers.indexOf(layer)];
+    if (!array) {
+      return undefined;
+    }
+    const { row, column } = this.#matrixCell(cell);
+    const { isRowMajor, innerStride, offset } = layerStorage(array, gridMapSize(gridMap));
+    return array.data[
+      offset + (isRowMajor ? row * innerStride + column : column * innerStride + row)
+    ];
   }
 }
 
@@ -230,6 +300,7 @@ export class GridMaps extends SceneExtension<GridMapRenderable> {
     if (!renderable) {
       const uniforms = createUniforms();
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(), createMaterial(uniforms, topic));
+      mesh.userData.pickInstance = pickedCell(uniforms.cellCount);
       renderable = new GridMapRenderable(topic, this.renderer, {
         receiveTime: 0n,
         messageTime: 0n,
