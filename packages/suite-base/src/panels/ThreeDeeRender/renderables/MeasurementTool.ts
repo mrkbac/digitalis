@@ -31,7 +31,7 @@ import { overlay, radius as cornerRadius } from "@digitalis/theme";
 import { Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
-import { isThreeDeeShortcut } from "../shortcuts";
+import { isThreeDeeShortcut, isTyping } from "../shortcuts";
 import { AnyFrameId, CoordinateFrame } from "../transforms";
 import {
   frameTransform,
@@ -1153,11 +1153,7 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     if (!forThisPanel) {
       return;
     }
-    if (
-      target?.tagName === "INPUT" ||
-      target?.tagName === "TEXTAREA" ||
-      target?.isContentEditable === true
-    ) {
+    if (isTyping(event)) {
       return;
     }
     if (isThreeDeeShortcut("3d.finishMeasurement", event)) {
