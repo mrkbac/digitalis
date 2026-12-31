@@ -63,18 +63,15 @@ export default function Slider(props: Props): React.JSX.Element {
     mouseDownRef.current = mouseDown;
   }, [mouseDown]);
 
-  const [mouseInside, setMouseInside] = useState(false);
-  const mouseInsideRef = useRef(mouseInside);
-  useLayoutEffect(() => {
-    mouseInsideRef.current = mouseInside;
-  }, [mouseInside]);
+  // Pointer events, not mouse events: after a tap, browsers send a mouseenter without a mouseleave
+  const pointerInsideRef = useRef(false);
 
-  const onMouseEnter = useCallback(() => {
-    setMouseInside(true);
+  const onPointerEnter = useCallback(() => {
+    pointerInsideRef.current = true;
   }, []);
 
-  const onMouseLeave = useCallback(() => {
-    setMouseInside(false);
+  const onPointerLeave = useCallback(() => {
+    pointerInsideRef.current = false;
     if (!mouseDownRef.current) {
       onHoverOut?.();
     }
@@ -93,7 +90,9 @@ export default function Slider(props: Props): React.JSX.Element {
       }
       dragPointerRef.current = undefined;
       setMouseDown(false);
-      if (!mouseInsideRef.current) {
+      // A lifted finger no longer hovers, wherever it was
+      const isTouch = ev != undefined && "pointerType" in ev && ev.pointerType === "touch";
+      if (isTouch || !pointerInsideRef.current) {
         onHoverOut?.();
       }
     },
@@ -182,8 +181,8 @@ export default function Slider(props: Props): React.JSX.Element {
       ref={elRef}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
       className={cx(classes.root, disabled && classes.rootDisabled)}
     >
       {renderSlider(fraction, classes.range!)}

@@ -35,6 +35,7 @@ const CHROMIUM_ONLY = [
   /reads a held pixel/,
   /one finger pauses following/,
   /drags a frame's handles with a finger/,
+  /seek-preview-phone\.web/,
   /native window resizing/,
   /stays responsive on a slow link/,
   // Playwright's wheel events look like a trackpad's in the other browsers, which pans in 3D
