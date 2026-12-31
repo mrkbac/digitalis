@@ -211,7 +211,7 @@ function createScene(
     const points = layer.renderables.get(TOPIC)!.decayRing()!.points();
     const slots = new Uint16Array(points.slotAttribute()!.array.buffer);
     const positions = points.positionAttribute().array;
-    const words = points.colorAttribute().array;
+    const words = new Uint32Array(points.drawnColors().slice().buffer);
     return Array.from(slots, (slot, i) =>
       slot === 65535 ? "" : `${positions.slice(i * 3, i * 3 + 3).join()} ${words[i]!.toString(16)}`,
     )
@@ -359,18 +359,25 @@ describe.each([
       const keep = vi.spyOn(KeptSources.prototype, "keep").mockImplementation(noop);
       const messages =
         ids === "with" ? recording : recording.map((event) => ({ ...event, recordId: undefined }));
-      const scene = createScene(Layer, messages, map);
+      const before = { ...map, colorField: Layer === PointClouds ? "z" : "range" };
+      const scene = createScene(Layer, messages, before);
       scene.seek(10n * SEC);
       const count = scene.shown().count;
       const old = scene.colors();
       set(scene, "colorMap", "rainbow");
+      scene.frame();
+      expect(scene.layer.needsHistoryOf(TOPIC)).toBe(false);
+      expectColorsAsNew(scene, { ...before, colorMap: "rainbow" }, messages);
+      set(scene, "colorMap", map.colorMap);
+      scene.frame();
+      set(scene, "colorField", "intensity");
       scene.frame();
       expect(scene.colors()).toEqual(old);
       expect(scene.layer.needsHistoryOf(TOPIC)).toBe(true);
       scene.refresh();
       expect(scene.layer.needsHistoryOf(TOPIC)).toBe(false);
       expect(scene.shown().count).toBe(count);
-      expectColorsAsNew(scene, { ...map, colorMap: "rainbow" }, messages);
+      expectColorsAsNew(scene, { ...map, colorField: "intensity" }, messages);
       keep.mockRestore();
     },
   );

@@ -32,6 +32,7 @@ import type { MessageEvent } from "@digitalis/suite-base/players/types";
 import { LAYER_DEFAULT } from "../layers";
 import type { LayerSettingsPointExtension } from "../settingsNodes/topics";
 import { colorHasTransparency } from "./colorMode";
+import { type ColorRamp, ColorRamps, PointWords, type ValueRange } from "./pointClouds/ColorRamps";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
 import { storedFields, storedKey, writeStoredFields } from "./pointClouds/PointMaskPass";
 import { RasterPoints } from "./pointClouds/RasterPoints";
@@ -89,7 +90,7 @@ export function pointStyle<T extends LayerSettingsPointExtension>(settings: T): 
 export type PointBuffers = { geometry: DynamicBufferGeometry; points: RasterPoints };
 
 export function createPointBuffers(topic: string, geometry: DynamicBufferGeometry): PointBuffers {
-  const points = new RasterPoints(`${topic}:PointCloud:points`);
+  const points = new RasterPoints(`${topic}:PointCloud:points`, { ramps: new ColorRamps() });
   points.userData.computeBounds = (box: THREE.Box3) => {
     const positions = points.positionAttribute().array as Float32Array;
     const mask = points.visiblePoints();
@@ -122,6 +123,8 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
   public geometry: DynamicBufferGeometry;
   public override pickableInstances = true;
   #points: RasterPoints;
+  /** Of the values that the points have in place of colors, undefined if they have colors */
+  public valueRange: ValueRange | undefined;
   /** Attribute versions last uploaded */
   #uploaded = { position: -1, color: -1 };
   /** What the points' `filterFields` were written from */
@@ -226,6 +229,19 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
       outline: style.outline,
       transparent: style.transparent,
     });
+  }
+
+  /** Colors the values of the points, over the range of the older scans in `ring` too */
+  public updateRamp(ramp: ColorRamp | undefined, ring: DecayPointRing | undefined): void {
+    const ownRange = this.geometry.drawRange.count > 0 ? this.valueRange : undefined;
+    const range = ring ? ring.updateRamp(ownRange) : ownRange;
+    const ramps = this.#points.ramps();
+    if (this.valueRange && ramp && range) {
+      ramps?.setRamp(ramp, range);
+      ramps?.setWords(PointWords.Value);
+    } else {
+      ramps?.setWords(PointWords.Color);
+    }
   }
 
   /** Points the GPU at the geometry's current arrays and uploads new data; call before rendering */
@@ -481,8 +497,17 @@ export function updateDecayRing(
   return true;
 }
 
-/** Whatever changes how a scan is decoded, unlike how its points are drawn or which are shown */
-export function pointDecodeKey(settings: LayerSettingsPointExtension): string {
+/**
+ * Whatever changes how a scan is decoded, unlike how its points are drawn or which are shown. With
+ * `asValues` the points get values, which the GPU colors.
+ */
+export function pointDecodeKey(
+  settings: LayerSettingsPointExtension,
+  { asValues }: { asValues: boolean },
+): string {
+  if (asValues) {
+    return JSON.stringify(["values", settings.colorField])!;
+  }
   return JSON.stringify([
     settings.colorMode,
     settings.colorField,

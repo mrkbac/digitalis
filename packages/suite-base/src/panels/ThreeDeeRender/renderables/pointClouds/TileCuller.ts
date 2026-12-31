@@ -26,6 +26,7 @@ import {
 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
+import type { ColorRamps } from "./ColorRamps";
 import { isMasked } from "./PointMaskPass";
 import { MIN_TILE_DRAW, TILE_POINTS } from "./scanTiles";
 
@@ -72,6 +73,7 @@ export type TiledPoints = {
   tiles: THREE.StorageBufferAttribute;
   poses: THREE.StorageBufferAttribute;
   mask: THREE.StorageBufferAttribute | undefined;
+  ramps?: ColorRamps;
 };
 
 /** The view that tiles are chosen for */
@@ -208,11 +210,13 @@ export class TileCuller {
           const slot = uint(slots.element(i.shiftRight(1)))
             .shiftRight(i.bitAnd(1).mul(16))
             .bitAnd(0xffff);
+          const word = uint(colors.element(i)).toVar();
+          const color = points.ramps?.colorNode(word, slot) ?? word;
           const isShown = isFinite(x)
             .and(isFinite(y))
             .and(isFinite(z))
             .and(slot.equal(tileSlot))
-            .and(uint(colors.element(i)).shiftRight(24).greaterThan(0));
+            .and(color.shiftRight(24).greaterThan(0));
           If(mask ? isShown.and(isMasked(mask, i).not()) : isShown, () => {
             body(vec3(floatOf(x), floatOf(y), floatOf(z)));
           });

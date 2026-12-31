@@ -20,6 +20,7 @@ import * as THREE from "three/webgpu";
 
 import { type PointMask } from "@digitalis/message-path";
 
+import type { ColorRamps } from "./ColorRamps";
 import { isMasked, PointMaskPass, storedFields } from "./PointMaskPass";
 import { MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
 import { TILE_WORDS } from "./TileCuller";
@@ -93,6 +94,8 @@ export class RasterPoints extends THREE.Object3D {
   #slots: THREE.StorageBufferAttribute | undefined;
   readonly #poses: THREE.StorageBufferAttribute | undefined;
   readonly #posesOf: RasterPoints | undefined;
+  /** Colors of points that have a value in place of a color */
+  readonly #ramps: ColorRamps | undefined;
   #tiles: THREE.StorageBufferAttribute | undefined;
   #tilesVersion = 0;
   #posesVersion = 0;
@@ -117,17 +120,23 @@ export class RasterPoints extends THREE.Object3D {
 
   /**
    * `scanSlots`: number of per-scan poses; each point then has a slot. `posesOf`: another set that
-   * has the poses. Sets in tiles that share them are drawn like one.
+   * has the poses. Sets in tiles that share them are drawn like one. `ramps` (shared like the
+   * poses) color points that have a value in place of a color.
    */
   public constructor(
     name: string,
-    { scanSlots, posesOf }: { scanSlots?: number; posesOf?: RasterPoints } = {},
+    {
+      scanSlots,
+      posesOf,
+      ramps,
+    }: { scanSlots?: number; posesOf?: RasterPoints; ramps?: ColorRamps } = {},
   ) {
     super();
     this.name = name;
     // Placed per point by the raster or the instanced shapes; there are no geometry bounds
     this.frustumCulled = false;
     this.#posesOf = posesOf;
+    this.#ramps = posesOf?.ramps() ?? ramps;
     this.#poses = posesOf?.poseAttribute();
     if (scanSlots != undefined) {
       this.#poses = new THREE.StorageBufferAttribute(
@@ -157,8 +166,12 @@ export class RasterPoints extends THREE.Object3D {
   public positionAttribute(): THREE.StorageBufferAttribute {
     return this.#positions;
   }
+  /** RGBA8 of each point, or a value if its `ramps` say so */
   public colorAttribute(): THREE.StorageBufferAttribute {
     return this.#colors;
+  }
+  public ramps(): ColorRamps | undefined {
+    return this.#ramps;
   }
   public slotAttribute(): THREE.StorageBufferAttribute | undefined {
     return this.#slots;
@@ -171,7 +184,7 @@ export class RasterPoints extends THREE.Object3D {
   }
   /** Bumped when tiles, or which of their points are shown, changed */
   public tilesVersion(): number {
-    return this.#tilesVersion;
+    return this.#tilesVersion + (this.#ramps?.version() ?? 0);
   }
   /** Bumped when scans were placed */
   public posesVersion(): number {
@@ -305,6 +318,27 @@ export class RasterPoints extends THREE.Object3D {
     current.set(mask);
     this.#tilesVersion++;
     addRange(this.#mask!, 0, mask.length);
+  }
+
+  /** The RGBA that each point is drawn in, also of hidden points, for checks */
+  public drawnColors(): Uint8Array {
+    const words = this.#colors.array as Uint32Array;
+    const bytes = new Uint8Array(words.buffer, words.byteOffset, words.byteLength);
+    const slots = this.#slots?.array as Uint32Array | undefined;
+    const ramps = this.#ramps;
+    if (!ramps) {
+      return bytes;
+    }
+    const colors = new Uint8Array(bytes.length);
+    const slotOf = (i: number) => slots && (slots[i >> 1]! >>> ((i & 1) * 16)) & 0xffff;
+    for (let from = 0, i = 1; i <= words.length; i++) {
+      if (i === words.length || slotOf(i) !== slotOf(from)) {
+        const part = bytes.subarray(from * 4, i * 4);
+        colors.set(ramps.colorsOf(part, ramps.wordsOf(slotOf(from))), from * 4);
+        from = i;
+      }
+    }
+    return colors;
   }
 
   /** 12 floats (3 affine rows) per slot, plus an all-zero hidden slot at the end. Call markPoses() */
@@ -479,6 +513,9 @@ export class RasterPoints extends THREE.Object3D {
   public override dispose(): void {
     this.#disposeShapes();
     releaseRasterData(this);
+    if (!this.#posesOf) {
+      this.#ramps?.dispose();
+    }
     this.#disposeBuffers();
     this.#capacity = 0;
     this.#positions = new THREE.StorageBufferAttribute(new Float32Array(0), 1);
@@ -530,10 +567,12 @@ export class RasterPoints extends THREE.Object3D {
     const local = positionLocal.mul(cubeSize).add(center);
     let hidden: THREE.Node<"bool"> = float(0).greaterThan(1);
     let position: THREE.Node<"vec3"> = local;
-    if (slots && poses) {
-      const slot = uint(slots.element(i.shiftRight(1)))
+    const slot =
+      slots &&
+      uint(slots.element(i.shiftRight(1)))
         .shiftRight(i.bitAnd(1).mul(16))
         .bitAnd(0xffff);
+    if (slot && poses) {
       const row0 = vec4(poses.element(slot.mul(3)));
       const row1 = vec4(poses.element(slot.mul(3).add(1)));
       const row2 = vec4(poses.element(slot.mul(3).add(2)));
@@ -548,7 +587,8 @@ export class RasterPoints extends THREE.Object3D {
         return select(hidden, vec3(0), vec3(dot(row0, h), dot(row1, h), dot(row2, h)));
       })();
     }
-    const c = uint(colors.element(i));
+    const word = uint(colors.element(i));
+    const c = this.#ramps?.colorNode(word, slot) ?? word;
     const rgb = vec3(
       float(c.bitAnd(255)),
       float(c.shiftRight(8).bitAnd(255)),

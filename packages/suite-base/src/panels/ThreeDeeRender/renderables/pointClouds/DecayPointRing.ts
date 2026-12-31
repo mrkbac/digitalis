@@ -11,6 +11,7 @@ import { sameBytes } from "../../math";
 import { isRecordingPlacement, recordLookup } from "../../placement";
 import { makePose, Pose } from "../../transforms";
 import type { HistoryLimits } from "../pointExtensionUtils";
+import { type ColorRamp, ColorRamps, joinRanges, PointWords, type ValueRange } from "./ColorRamps";
 import { applyStyle, DecayScan } from "./DecayScan";
 import { storedFields, storedKey, writeStoredFields } from "./PointMaskPass";
 import { firstIndex, PointPage, type StoredScan } from "./PointPage";
@@ -38,6 +39,10 @@ type RingScan = StoredScan & {
   paintedPoints?: Uint8Array;
   /** The `RingColoring.key` its colors were made with */
   colorKey?: string;
+  /** What its colors are: finished ones, or values to color with a ramp */
+  words: PointWords;
+  /** The range of its values */
+  range?: ValueRange;
   /** The `PointFilter.key` that chose the points to draw */
   filterKey?: string;
   /** The points a filter on the GPU shows, once the CPU had to know */
@@ -92,21 +97,24 @@ const IDENTITY_POSE = makePose();
 
 /** How the layer colors its scans, for scans that were colored before it changed */
 export type RingColoring = {
-  /** The same for colorings that give the same colors */
+  /** The same for colorings that give the same colors, or the same values if there is a ramp */
   key: string;
+  /** The colors for `range`s of values */
+  ramp?: ColorRamp;
   /** Whether it takes the message of a scan, not only its positions */
   needsSource: boolean;
   /** Shows only the points a camera painted */
   hidesUnpainted?: boolean;
   /**
-   * RGBA of each point of a scan, only valid until the next call. The points are in the order of
-   * the message. Undefined if the scan can't be colored so: it keeps its colors.
+   * RGBA of each point of a scan, or a float32 value of each and their range, only valid until the
+   * next call. The points are in the order of the message. Undefined if the scan can't be colored
+   * so: it keeps its colors.
    */
   colorsOf: (
     scan: RingScanInfo,
     source: ScanSource | undefined,
     positions: () => Float32Array,
-  ) => Uint8Array | undefined;
+  ) => { colors: Uint8Array; range?: ValueRange } | undefined;
 };
 
 /** `values` of each point, `width` numbers for each, in the order that the points are stored in */
@@ -275,6 +283,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #colorFrom = 0;
   /** When a frame colored scans last (performance.now()), while there are more */
   #coloredAt: number | undefined;
+  readonly #ramps: ColorRamps;
+  /** The range of the values of all scans, undefined if it must be determined again */
+  #range: ValueRange | undefined;
   #filter: PointFilter | undefined;
   /**
    * The filter of the scans that are filtered on the GPU. It can be an older one than `#filter`:
@@ -358,8 +369,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       { length: limits.maxEntries },
       (_, i) => limits.maxEntries - 1 - i,
     );
+    this.#ramps = new ColorRamps(limits.maxEntries + 1);
     this.#points = new RasterPoints(`${topic}:PointCloud:decay`, {
       scanSlots: limits.maxEntries,
+      ramps: this.#ramps,
     });
     this.#points.userData.computeBounds = this.#computeBounds;
     this.add(this.#points);
@@ -404,8 +417,78 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (coloring.key !== this.#coloring?.key) {
       this.#colorFrom = 0;
       this.#colorsPending = this.#scans.length > 0;
+      this.#keepOldValues(coloring.key);
     }
     this.#coloring = coloring;
+  }
+
+  /** Scans that wait for values for the next coloring keep the look of their current ones */
+  #keepOldValues(nextKey: string): void {
+    const scans = this.#scans.filter(({ words }) => words !== PointWords.Color);
+    // Values of the coloring before the current one have no ramp of their own anymore
+    for (const scan of scans) {
+      if (scan.words === PointWords.OldValue && scan.colorKey !== nextKey) {
+        this.#finishColors(scan);
+      }
+    }
+    if (scans.some(({ words }) => words === PointWords.Value)) {
+      if (!this.#range) {
+        this.updateRamp(undefined); // no frame was drawn since they came
+      }
+      this.#ramps.keepRamp(this.#style.encoding);
+    }
+    for (const scan of scans) {
+      if (scan.words !== PointWords.Color) {
+        const isCurrent = scan.colorKey === nextKey;
+        this.#setWords(scan, isCurrent ? PointWords.Value : PointWords.OldValue, scan.range);
+      }
+    }
+  }
+
+  #setWords(scan: RingScan, words: PointWords, range: ValueRange | undefined): void {
+    scan.words = words;
+    scan.range = range;
+    this.#range = undefined;
+    this.#ramps.setWords(words, scan.slot);
+  }
+
+  /** Gives points the colors that their values are drawn in */
+  #finishColors(scan: RingScan): void {
+    if (scan.words !== PointWords.Color) {
+      const stored = scan.page.colorsOf(scan);
+      stored.set(this.#ramps.colorsOf(stored, scan.words));
+      this.#setWords(scan, PointWords.Color, undefined);
+      scan.colorKey = undefined;
+      scan.page.points.markColors(scan.start, scan.count);
+    }
+  }
+
+  /** The RGBA that a scan's points are drawn in, possibly a copy */
+  public drawnColorsOf(scan: StoredScan & { words: PointWords }): Uint8Array {
+    return this.#ramps.colorsOf(scan.page.colorsOf(scan), scan.words);
+  }
+
+  /**
+   * Colors values from the lowest to the highest of all scans, `latest` included, which is drawn
+   * separately. Call every frame. Returns that range.
+   */
+  public updateRamp(latest: ValueRange | undefined): ValueRange | undefined {
+    const ramp = this.#coloring?.ramp;
+    if (!ramp) {
+      return latest;
+    }
+    this.#range ??= joinRanges(
+      this.#scans.flatMap(({ words, range }) =>
+        words === PointWords.Value && range ? [range] : [],
+      ),
+    );
+    const range = latest ? joinRanges([this.#range, latest]) : this.#range;
+    if (this.#ramps.setRamp(ramp, range)) {
+      for (const { object } of this.#scans) {
+        object?.updatePoints();
+      }
+    }
+    return range;
   }
 
   /** Colors scans that still have other colors, within a budget per frame, the newest first */
@@ -437,8 +520,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       const colors = coloring.colorsOf(scan, scan.source, () =>
         positionsOfMessage(scan.page.positionsOf(scan), scan.order),
       );
-      if (colors?.length === scan.count * 4) {
+      if (colors?.colors.length === scan.count * 4) {
         this.#setColors(scan, colors);
+      } else {
+        this.#finishColors(scan);
       }
       scan.colorKey = coloring.key;
     }
@@ -455,9 +540,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   }
 
   /** Changes the layer colors of a scan, given in the order of the message */
-  #setColors(scan: RingScan, colors: Uint8Array): void {
+  #setColors(scan: RingScan, { colors, range }: { colors: Uint8Array; range?: ValueRange }): void {
     const { page, start, count, order, paintedPoints } = scan;
     const stored = page.colorsOf(scan);
+    this.#setWords(scan, range ? PointWords.Value : PointWords.Color, range);
     if (scan.unpaintedColors) {
       const unpainted = new Uint8Array(count * 4);
       copyColors(colors, order, unpainted);
@@ -605,7 +691,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
           this.#scans.includes(scan)
             ? {
                 positions: scan.page.positionsOf(scan),
-                colors: scan.page.colorsOf(scan),
+                colors: () => this.drawnColorsOf(scan),
                 mask: this.#maskOf(scan),
                 order: scan.order,
               }
@@ -723,7 +809,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   ): void {
     this.#style = style;
     if (preserveColors && this.#points.encoding !== style.encoding) {
+      this.#ramps.convertOld(style.encoding);
       for (const scan of this.#scans) {
+        if (scan.words !== PointWords.Color) {
+          continue;
+        }
         convertPointColorEncoding(scan.page.colorsOf(scan), style.encoding);
         scan.colorKey = undefined; // rounded, so not what a new one would have
         if (scan.unpaintedColors) {
@@ -1041,9 +1131,12 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     {
       source,
       filtered,
+      range,
       ...info
     }: RingScanInfo & {
       source?: ScanSource;
+      /** If the points have values in place of colors */
+      range?: ValueRange;
       /** The mask it was drawn with as the latest scan, and that filter's key */
       filtered?: { mask: PointMask | undefined; key: string | undefined };
     },
@@ -1067,7 +1160,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         : this.#find(info.receiveTime, info.messageTime, positions, layerColors);
     if (held) {
       if (held.colorKey !== this.#coloring?.key && held.count === count) {
-        this.#setColors(held, layerColors);
+        this.#setColors(held, { colors: layerColors, range });
         held.colorKey = this.#coloring?.key;
       }
       return;
@@ -1107,6 +1200,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       unpaintedColors: unpaintedColors && inOrder(unpaintedColors, order, 4),
       paintedPoints: paintedPoints && inOrder(paintedPoints, order, 1),
       colorKey: this.#coloring?.key,
+      words: PointWords.Color,
       posedAt: undefined,
       failedAt: undefined,
       stride: this.#stride,
@@ -1124,6 +1218,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#livePoints += count;
 
     copyColors(colors, order, page.colorsOf(scan));
+    this.#setWords(scan, range ? PointWords.Value : PointWords.Color, range);
     if (this.#readFilterFields(scan, source)) {
       if (this.#gpu?.filter === this.#filter && this.#fitsShader(scan, this.#gpu?.shader)) {
         this.#moveToGpu(scan, { isStored: false });
@@ -1155,6 +1250,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         continue;
       }
       const { count } = scan;
+      this.#finishColors(scan);
       const colors = scan.page.colorsOf(scan);
       if (scan.unpaintedColors) {
         colors.set(scan.unpaintedColors);
@@ -1184,6 +1280,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       if (!hide && !scan.unpaintedColors) {
         continue;
       }
+      this.#finishColors(scan);
       const colors = scan.page.colorsOf(scan);
       scan.unpaintedColors ??= colors.slice();
       applyCameraFallback(colors, scan.unpaintedColors, scan.paintedPoints, { hide });
@@ -1696,6 +1793,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     scan.object?.dispose();
     scan.object = undefined;
     this.#livePoints -= scan.count;
+    this.#range = undefined;
     scan.page.remove(scan, options);
     this.#freeSlots.push(scan.slot);
   }

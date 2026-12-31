@@ -16,6 +16,7 @@ import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePo
 
 import { createStixelMaterial, PointCloudHistoryRenderable, PointClouds } from "./PointClouds";
 import { getColorConverter } from "./colorMode";
+import { createColorRamp } from "./pointClouds/ColorRamps";
 import { DecayPointRing } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
 import { DECAY_LIMITED, type PointsRenderable } from "./pointExtensionUtils";
@@ -110,15 +111,17 @@ function decode(cloud: PointCloud2, overrides: Partial<Settings>, rendererOverri
     stixelMaterial: createStixelMaterial(settings),
   });
   renderable.updatePointCloud(cloud, undefined, settings, 0n);
-  const geometry = (renderable.children[0] as unknown as { geometry: DynamicBufferGeometry })
-    .geometry;
+  const latest = renderable.children[0] as PointsRenderable;
+  const { geometry } = latest;
+  latest.updateRamp(createColorRamp(settings), undefined);
+  latest.syncPoints();
   const stixels = (renderable.children[1] as unknown as { geometry: DynamicBufferGeometry })
     .geometry;
   return {
     stixelPositions: Array.from(stixels.attributes.position!.array),
     stixelColors: Array.from(stixels.attributes.color!.array),
     positions: Array.from(geometry.attributes.position!.array),
-    colors: Array.from(geometry.attributes.color!.array),
+    colors: Array.from((latest.children[0] as RasterPoints).drawnColors()),
     settings,
     renderable,
   };
