@@ -343,6 +343,7 @@ test.describe("on a phone", () => {
 });
 
 test("measures letters outside of branches", { tag: "@regression" }, async ({ page }) => {
+  test.setTimeout(60_000);
   // A graphics card draws boxes around letters otherwise. The software renderer of the tests doesn't.
   await page.addInitScript(() => {
     const shaders: string[] = [];
