@@ -11,7 +11,14 @@ import {
 import { TextField, ToggleButton, ToggleButtonGroup } from "@digitalis/suite-base/ui";
 
 import classes from "./Variable.module.css";
-import { countDecimals, isHexColor, previewValue, scrubFor, valueKind } from "./variableValue";
+import {
+  countDecimals,
+  isHexColor,
+  previewValue,
+  scrubFor,
+  usefulDecimals,
+  valueKind,
+} from "./variableValue";
 
 type EditorProps<T> = {
   label: string;
@@ -21,11 +28,12 @@ type EditorProps<T> = {
 
 function NumberEditor({ label, value, onChange }: EditorProps<number>): React.JSX.Element {
   // Dragging from 1.5 to 2 shows 2.0, and dragging on still moves by tenths
-  const [decimals, setDecimals] = useState(0);
-  const needed = countDecimals(value);
-  if (needed > decimals) {
-    setDecimals(needed);
+  const [keptDecimals, setKeptDecimals] = useState(0);
+  const useful = usefulDecimals(value);
+  if (useful > keptDecimals) {
+    setKeptDecimals(useful);
   }
+  const decimals = Math.max(keptDecimals, countDecimals(value));
   return (
     <NumberInput
       isSteady
@@ -35,7 +43,7 @@ function NumberEditor({ label, value, onChange }: EditorProps<number>): React.JS
       inputAriaLabel={label}
       value={value}
       precision={decimals}
-      step={10 ** -decimals}
+      step={10 ** -keptDecimals}
       scrub={scrubFor(value, decimals)}
       onChange={onChange}
     />

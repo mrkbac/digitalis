@@ -40,9 +40,8 @@ function coalesceKey(action: PanelsActions): string | undefined {
       return `config:${action.payload.configs.map((c) => c.id).join(",")}`;
     case "SAVE_FULL_PANEL_CONFIG":
       return `full-config:${action.payload.panelType}`;
-    case "SET_GLOBAL_DATA":
-      return `variables:${Object.keys(action.payload).join(",")}`;
     case "CHANGE_PANEL_LAYOUT":
+    case "SET_GLOBAL_DATA":
     case "OVERWRITE_GLOBAL_DATA":
     case "SET_USER_NODES":
     case "SET_PLAYBACK_CONFIG":

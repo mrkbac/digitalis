@@ -17,7 +17,11 @@ export function valueKind(value: VariableValue): ValueKind {
     case "boolean":
       return "boolean";
     case "string":
-      return isHexColor(value) ? "color" : "text";
+      if (isHexColor(value)) {
+        return "color";
+      }
+      // A field of one line would drop the line breaks
+      return /[\n\r]/.test(value) ? "json" : "text";
     default:
       return "json";
   }
@@ -40,16 +44,15 @@ export function parseVariableValue(text: string): VariableValue {
 
 const magnitude = (value: number) => (value === 0 ? 0 : Math.floor(Math.log10(Math.abs(value))));
 
-/** The decimals of `value`, without the noise of floating point: about 7 digits in total. */
+/** The decimals of `value`, without the noise of floating point: 0.30000000000000004 has one. */
 export function countDecimals(value: number): number {
-  const [mantissa = "", exponent = "0"] = String(value).split("e");
-  const written = (mantissa.split(".")[1]?.length ?? 0) - Number(exponent);
-  const useful = _.clamp(6 - magnitude(value), 0, 100);
-  const decimals = _.clamp(written, 0, useful);
-  // 0.30000000000000004 is 0.3
-  const [, fraction = ""] = value.toFixed(decimals).split(".");
-  return fraction.replace(/0+$/, "").length;
+  const [mantissa = "", exponent = "0"] = String(Number(value.toPrecision(15))).split("e");
+  return _.clamp((mantissa.split(".")[1]?.length ?? 0) - Number(exponent), 0, 100);
 }
+
+/** The decimals worth keeping while a number is dragged: three digits in total. */
+export const usefulDecimals = (value: number): number =>
+  Math.min(countDecimals(value), Math.max(0, 2 - magnitude(value)));
 
 /**
  * How far dragging moves a number: in steps that fit its size, and at least one in its last decimal.

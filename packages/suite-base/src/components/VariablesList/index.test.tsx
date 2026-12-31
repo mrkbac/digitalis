@@ -140,6 +140,34 @@ describe("VariablesList", () => {
     ]);
   });
 
+  it("keeps the focus in the value when a rename ends by going there", () => {
+    renderList({ a: 1 });
+    const value = screen.getByRole("spinbutton", { name: "a" });
+    fireEvent.change(screen.getByTestId("global-variable-key-input-a"), { target: { value: "c" } });
+    fireEvent.blur(screen.getByTestId("global-variable-key-input-a"));
+
+    expect(screen.getByRole("spinbutton", { name: "c" })).toBe(value);
+  });
+
+  it("follows a color that is changed as JSON", async () => {
+    renderList({ color: "#ff0000" });
+
+    await pickAction("color", "Edit as JSON");
+    fireEvent.change(screen.getByTestId("global-variable-value-input"), {
+      target: { value: '"#00ff00"' },
+    });
+
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "color" }).value).toBe("#00ff00");
+  });
+
+  it("shows and keeps every digit of a long number", () => {
+    renderList({ time: 1234567.891 });
+
+    expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "time" }).value).toBe(
+      "1234567.891",
+    );
+  });
+
   it("keeps the old name when the new one is taken", () => {
     const { variables } = renderList({ a: 1, b: 2 });
 

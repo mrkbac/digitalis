@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { VariableValue } from "@digitalis/suite";
@@ -34,6 +34,14 @@ export default function VariablesList(): React.JSX.Element {
   const layoutId = useCurrentLayoutSelector(selectLayoutId);
   const names = Object.keys(globalVariables);
 
+  // A renamed row stays the same row, so that it keeps the focus
+  const [rowIds] = useState(() => new Map<string, number>());
+  for (const name of names) {
+    if (!rowIds.has(name)) {
+      rowIds.set(name, Math.max(0, ...rowIds.values()) + 1);
+    }
+  }
+
   const getVariables = useCallback(
     (): GlobalVariables => getCurrentLayoutState().selectedLayout?.data?.globalVariables ?? {},
     [getCurrentLayoutState],
@@ -58,13 +66,15 @@ export default function VariablesList(): React.JSX.Element {
 
   const renameVariable = useCallback(
     (from: string, to: string) => {
+      rowIds.set(to, rowIds.get(from)!);
+      rowIds.delete(from);
       overwriteGlobalVariables(
         Object.fromEntries(
           Object.entries(getVariables()).map(([name, value]) => [name === from ? to : name, value]),
         ),
       );
     },
-    [getVariables, overwriteGlobalVariables],
+    [getVariables, overwriteGlobalVariables, rowIds],
   );
 
   const deleteVariable = useCallback(
@@ -114,7 +124,7 @@ export default function VariablesList(): React.JSX.Element {
       <div role="list">
         {names.map((name) => (
           <Variable
-            key={`${layoutId}:${name}`}
+            key={`${layoutId}:${rowIds.get(name)}`}
             name={name}
             value={globalVariables[name]}
             findNameProblem={findNameProblem}

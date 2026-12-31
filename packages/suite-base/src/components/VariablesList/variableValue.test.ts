@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { countDecimals, parseVariableValue, scrubFor, valueKind } from "./variableValue";
+import {
+  countDecimals,
+  parseVariableValue,
+  scrubFor,
+  usefulDecimals,
+  valueKind,
+} from "./variableValue";
 
 describe("parseVariableValue", () => {
   it.each([
@@ -24,6 +30,7 @@ describe("valueKind", () => {
     [false, "boolean"],
     ["#f80", "color"],
     ["#ff88001", "text"],
+    ["two\nlines", "json"],
     [[1], "json"],
     [undefined, "json"],
   ])("of %s is %s", (value, kind) => {
@@ -39,9 +46,21 @@ describe("countDecimals", () => {
     [0.1 + 0.2, 1],
     [1e-9, 9],
     [1e21, 0],
-    [1 / 3, 7],
+    [1234567.891, 3],
+    [1700000000.123456, 5],
   ])("of %d is %d", (value, decimals) => {
     expect(countDecimals(value)).toBe(decimals);
+  });
+});
+
+describe("usefulDecimals", () => {
+  it.each([
+    [2.5, 1],
+    [3.14159, 2],
+    [1234567.891, 0],
+    [1e-9, 9],
+  ])("of %d is %d", (value, decimals) => {
+    expect(usefulDecimals(value)).toBe(decimals);
   });
 });
 
