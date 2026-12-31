@@ -1387,6 +1387,14 @@ describe("3D Renderer", () => {
       expect(await hover()).toEqual(["box0", "box1"]);
       renderer.setSelectedRenderable({ renderable: boxes[2]!, name: "box2" });
       expect(await hover()).toEqual(["box2"]);
+
+      // A click still gets what the selected object covers
+      const clicked = vi.fn();
+      renderer.addListener("renderablesClicked", clicked);
+      renderer.input.emit("click", new THREE.Vector2(5, 5), undefined, new MouseEvent("click"));
+      await flushPicks();
+      const [selections] = clicked.mock.lastCall as [{ name: string }[]];
+      expect(selections.map(({ name }) => name)).toEqual(["box0", "box1"]);
       renderer.dispose();
     });
 

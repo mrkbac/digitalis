@@ -122,21 +122,24 @@ function partRowsOf(
   return details && detailRows(details, timezone, { isLoading: true });
 }
 
-/** When the scan that a picked point belongs to was measured */
+/** When the scan that a picked point belongs to was measured, and its age at `currentTime` */
 function scanCaptionOf(
   { renderable, instanceIndex }: PickedRenderable,
   currentTime: bigint | undefined,
   timezone: string | undefined,
 ): string | undefined {
   const { messageTime } = renderable.userData as Partial<typeof renderable.userData>;
-  if (instanceIndex == undefined || messageTime == undefined || currentTime == undefined) {
+  if (instanceIndex == undefined || messageTime == undefined) {
     return undefined;
   }
   const stamp = fromNanoSec(messageTime);
-  return i18next.t("threeDee:scanTime", {
-    time: isAbsoluteTime(stamp) ? formatTime(stamp, timezone) : formatTimeRaw(stamp),
-    age: (Number(currentTime - messageTime) / 1e9).toFixed(2),
-  });
+  const time = isAbsoluteTime(stamp) ? formatTime(stamp, timezone) : formatTimeRaw(stamp);
+  return currentTime == undefined
+    ? time
+    : i18next.t("threeDee:scanTime", {
+        time,
+        age: (Number(currentTime - messageTime) / 1e9).toFixed(2),
+      });
 }
 
 const NO_ENTITIES: HoverEntityInfo[] = [];
@@ -414,7 +417,8 @@ export const RendererOverlay = memo(function RendererOverlay(
                 highlighted: true,
                 originalMessage: selectedRenderable.renderable.details(),
                 instanceRows: partRowsOf(selectedRenderable, props.timezone),
-                caption: scanCaptionOf(selectedRenderable, renderer?.currentTime, props.timezone),
+                // Without the age, which would stand still during playback
+                caption: scanCaptionOf(selectedRenderable, undefined, props.timezone),
               },
             },
             instanceIndex: selectedRenderable.instanceIndex,

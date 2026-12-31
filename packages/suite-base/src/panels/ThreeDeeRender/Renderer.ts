@@ -131,6 +131,8 @@ export type CustomLayerAction = {
 
 // Maximum number of objects to present as selection options in a single click
 const MAX_SELECTIONS = 10;
+/** What a pick can hit; the selected object is on a layer of its own */
+type PickLayer = "selected" | "default" | "all";
 /** Picks to try while the picked object keeps changing before the result is read back */
 const MAX_STALE_PICKS = 3;
 /** Longest wait between repaints while transform history batches arrive */
@@ -2642,8 +2644,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     // Input reuses its vector, and the cursor moves on while readbacks are pending
     const cursor = cursorCoords.clone();
     const request = ++this.#clickPickRequest;
-    // The selected object is still in front of everything while this looks for what was clicked
-    void this.#pickStack(cursor).then((selections) => {
+    void this.#pickStack(cursor, { ignoreSelection: true }).then((selections) => {
       if (!this.#pickStillWanted(request, this.#clickPickRequest)) {
         return;
       }
@@ -2683,32 +2684,35 @@ export class Renderer extends EventEmitter<RendererEvents> {
   /**
    * Every renderable that can be seen under the cursor, nearest first: picks, and while that hits
    * something see-through, skips it and picks again. The selected object is drawn above everything
-   * else, so it comes first. Only the 1-pixel picking target is drawn; the canvas is untouched.
+   * else, so it comes first, unless `ignoreSelection`: then it is where it is in the scene, so that
+   * a large one doesn't keep what it covers from being clicked. Only the 1-pixel picking target is
+   * drawn; the canvas is untouched.
    */
-  async #pickStack(cursorCoords: THREE.Vector2): Promise<PickedRenderable[]> {
+  async #pickStack(
+    cursorCoords: THREE.Vector2,
+    { ignoreSelection = false }: { ignoreSelection?: boolean } = {},
+  ): Promise<PickedRenderable[]> {
     const selections: PickedRenderable[] = [];
     const hidden = new Set<THREE.Object3D>();
-    const pickLayer = async (layer: "selected" | "default"): Promise<"done" | undefined> => {
+    const layers: PickLayer[] = ignoreSelection
+      ? ["all"]
+      : this.#selectedRenderable && !this.#selectionLost
+        ? ["selected", "default"]
+        : ["default"];
+    for (const layer of layers) {
       while (selections.length < MAX_SELECTIONS) {
         const picked = await this.#pickSingleObject(cursorCoords, hidden, layer);
         // Guards against a loop should something hidden still report
         if (!picked || hidden.has(picked.hide)) {
-          return undefined;
+          break;
         }
         selections.push(picked.selection);
         hidden.add(picked.hide);
         if (!picked.isSeeThrough) {
-          return "done";
+          return selections;
         }
       }
-      return "done";
-    };
-    if (this.#selectedRenderable && !this.#selectionLost) {
-      if ((await pickLayer("selected")) === "done") {
-        return selections;
-      }
     }
-    await pickLayer("default");
     return selections;
   }
 
@@ -2885,7 +2889,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     camera:
       | THREE.OrthographicCamera
       | THREE.PerspectiveCamera = this.cameraHandler.getActiveCamera(),
-    layer: "selected" | "default" = "default",
+    layer: PickLayer = "default",
   ): Promise<PickResult | undefined> {
     if (!this.#gpuReady || this.#disposed) {
       return undefined;
@@ -2896,6 +2900,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
       camera.layers.set(LAYER_DEFAULT);
       // Batched markers draw as instances but pick as themselves
       camera.layers.enable(LAYER_PICK_ONLY);
+      if (layer === "all") {
+        camera.layers.enable(LAYER_SELECTED);
+      }
     }
     try {
       // The pick is drawn synchronously; only its readback is awaited
@@ -2913,7 +2920,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   async #pickSingleObject(
     cursorCoords: THREE.Vector2,
     hidden: ReadonlySet<THREE.Object3D>,
-    layer: "selected" | "default",
+    layer: PickLayer,
   ): Promise<
     | {
         selection: PickedRenderable;
