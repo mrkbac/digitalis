@@ -2,7 +2,7 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 
 import { FieldEditor } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor";
 import { EditorSettingsTreeField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
@@ -14,7 +14,7 @@ vi.mock("@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput", (
 
 // How message path field flags from both extension APIs reach the input.
 describe("FieldEditor messagepath flags", () => {
-  const renderField = (field: Partial<EditorSettingsTreeField>) => {
+  const renderField = async (field: Partial<EditorSettingsTreeField>) => {
     render(
       <FieldEditor
         actionHandler={vi.fn()}
@@ -22,6 +22,9 @@ describe("FieldEditor messagepath flags", () => {
         field={{ input: "messagepath", label: "Path", ...field } as EditorSettingsTreeField}
       />,
     );
+    await waitFor(() => {
+      expect(messagePathInput).toHaveBeenCalled(); // it loads when first needed
+    });
     return messagePathInput.mock.lastCall?.[0];
   };
 
@@ -34,20 +37,20 @@ describe("FieldEditor messagepath flags", () => {
     [{ supportsMessagePathFunctions: true }, true],
     [{ supportsMathModifiers: false, supportsMessagePathFunctions: true }, false],
     [{}, undefined],
-  ])("maps %o to supportsMathModifiers=%s", (flags, expected) => {
-    expect(renderField(flags)?.supportsMathModifiers).toBe(expected);
+  ])("maps %o to supportsMathModifiers=%s", async (flags, expected) => {
+    expect((await renderField(flags))?.supportsMathModifiers).toBe(expected);
   });
 
   it.each([
     [{ supportsTimeSeriesMessagePathFunctions: true }, true],
     [{ supportsTimeSeriesMessagePathFunctions: false }, false],
     [{}, undefined],
-  ])("maps %o to supportsStreamModifiers=%s", (flags, expected) => {
-    expect(renderField(flags)?.supportsStreamModifiers).toBe(expected);
+  ])("maps %o to supportsStreamModifiers=%s", async (flags, expected) => {
+    expect((await renderField(flags))?.supportsStreamModifiers).toBe(expected);
   });
 
-  it("passes validTopics, validTypes and supportsNumbers through", () => {
+  it("passes validTopics, validTypes and supportsNumbers through", async () => {
     const flags = { validTopics: ["/a"], validTypes: ["float64"], supportsNumbers: true };
-    expect(renderField(flags)).toEqual(expect.objectContaining(flags));
+    expect(await renderField(flags)).toEqual(expect.objectContaining(flags));
   });
 });

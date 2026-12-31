@@ -710,6 +710,9 @@ describe("FieldEditor", () => {
       field: { input, label },
     });
 
+    await waitFor(() => {
+      expect(screen.getByRole("combobox")).toBeEnabled();
+    });
     fireEvent.click(screen.getByTestId("autocomplete-textfield"));
     const inputField = screen.getByTestId("autocomplete-textfield").querySelector("input")!;
     const newValue = BasicBuilder.string();
