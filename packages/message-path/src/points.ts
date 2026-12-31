@@ -1276,7 +1276,7 @@ function truthMask(
   filter: MessagePathFilter,
   frames: PointFrames | undefined,
 ): PointMask {
-  if (comparisonInFrame(filter)) {
+  if (comparisonInFrame(filter) || filter.modifiers?.some(isArrayReducer) === true) {
     // A number is true unless it is 0 or NaN, which is not equal to anything
     const isZero = pointFilterMask(layout, { ...filter, operator: "==", value: 0 }, frames);
     const isAny = pointFilterMask(layout, { ...filter, operator: ">=", value: -Infinity }, frames);
@@ -1347,6 +1347,13 @@ export function pointFilterMask(
   if (isIncomplete || isMissing || count === 0) {
     const mask = newPointMask(count);
     return comparisonsMatch(filter, {}) ? trimMask(mask.fill(0xffffffff), count) : mask;
+  }
+  if (modifiers.some(isArrayReducer)) {
+    // One number for all points, like `t.@min`, or none
+    const [value = NaN] = pointNumbers(layout, filter, { count: 1 });
+    const all = { ...filter, path: ["value"], modifiers: undefined };
+    const isMatch = comparisonsMatch(all, { value: Number.isNaN(value) ? undefined : value });
+    return isMatch ? trimMask(newPointMask(count).fill(0xffffffff), count) : newPointMask(count);
   }
   const range = filterRange(filter);
   const column =

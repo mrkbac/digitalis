@@ -11,6 +11,7 @@ import {
   MessagePathModifier,
   MessagePathName,
   MessagePathVariable,
+  OperatorType,
 } from "./types";
 
 /** Whether a filter value is a `$variable`, which is filled in before matching */
@@ -121,28 +122,38 @@ export function comparisonsMatch(
       : filter.operator === "!=" && currentValue != undefined;
   }
 
-  // Test equality using non strict operators so we can be forgiving for comparing booleans with integers,
-  // comparing numbers with strings, bigints with numbers, and so on.
+  return (
+    currentValue != undefined &&
+    filter.operator != undefined &&
+    compareLoosely(filter.operator, currentValue, filter.value)
+  );
+}
 
-  if (currentValue != undefined) {
-    switch (filter.operator) {
-      case "==":
-        // eslint-disable-next-line @digitalis/strict-equality
-        return currentValue == filter.value;
-      case "!=":
-        // eslint-disable-next-line @digitalis/strict-equality
-        return currentValue != filter.value;
-      case ">=":
-        return currentValue >= filter.value;
-      case "<=":
-        return currentValue <= filter.value;
-      case ">":
-        return currentValue > filter.value;
-      case "<":
-        return currentValue < filter.value;
-      default:
-        return false;
-    }
+/**
+ * Compares with non strict operators, so as to be forgiving for booleans with integers, numbers with
+ * strings, bigints with numbers, and so on.
+ */
+export function compareLoosely(
+  operator: OperatorType,
+  a: NonNullable<unknown>,
+  b: NonNullable<unknown>,
+): boolean {
+  switch (operator) {
+    case "==":
+      // eslint-disable-next-line @digitalis/strict-equality
+      return a == b;
+    case "!=":
+      // eslint-disable-next-line @digitalis/strict-equality
+      return a != b;
+    case ">=":
+      return a >= b;
+    case "<=":
+      return a <= b;
+    case ">":
+      return a > b;
+    case "<":
+      return a < b;
+    default:
+      return false;
   }
-  return false;
 }

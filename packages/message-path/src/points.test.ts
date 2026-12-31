@@ -445,6 +445,10 @@ describe("expressions over all points", () => {
     ["t - /c.points[:].t.@min<2", [1, 2]],
     ["t.@min>2 and x==1", [1]],
     ["t.@min>3", []],
+    ["t.@min!=null", [0, 1, 2, 3]],
+    ["t.@min==null", []],
+    ["x.@min or x==2", [2]], // the smallest is 0
+    ["t.@min and x>0", [1, 2, 3]],
     ["not t == t.@max.@sub(5)", [0, 2, 3]],
     ["t>=points[0:1].t.@max", [0, 3]],
     ["t>points[:]{t - t.@min<2}.t.@max", [0, 3]],
@@ -474,6 +478,9 @@ describe("expressions over all points", () => {
     expect(valuesOf("/c.points[0]{t - t.@min<2}.x")).toEqual([]);
     expect(valuesOf("/c.points[-1]{t.@max==8}.x")).toEqual([3]);
     expect(valuesOf("/c.points[9]{t.@max==8}.x")).toEqual([]);
+    expect(valuesOf("/c.points[2]{x>1}{t - t.@min<2}.x")).toEqual([2]);
+    expect(valuesOf("/c.points[0]{t - t.@min<2}")).toEqual([]);
+    expect(valuesOf("/c.points[9]{t - t.@min<2}")).toEqual([]);
   });
 });
 
@@ -509,8 +516,8 @@ describe("expressions in filters of other arrays", () => {
 
   it("are as forgiving as filters without math", () => {
     const list = [
-      { a: 1, ok: true, name: "in", values: [] },
-      { a: 2, ok: false, name: "", values: [9] },
+      { a: 1, ok: true, name: "in", text: "2", values: [] },
+      { a: 2, ok: false, name: "", text: "5", values: [9] },
     ];
     const shown = (name: string, text: string) =>
       messagePathValues(parseMessagePath(`/t.${name}[:]{${text}}.a`)!, { [name]: list });
@@ -521,6 +528,9 @@ describe("expressions in filters of other arrays", () => {
       expect(shown(name, "a - 1<9 and name")).toEqual([1]);
       expect(shown(name, "nope - 1<9 or ok!=1")).toEqual([2]);
       expect(shown(name, "not values.@max - 1>1")).toEqual([1]);
+      expect(shown(name, "values!=null and a - 1<9")).toEqual([1, 2]);
+      expect(shown(name, "nope==null and a - 1<1")).toEqual([1]);
+      expect(shown(name, "text>3 and a - 1<9")).toEqual([2]);
     }
   });
 

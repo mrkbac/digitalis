@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { STAMP_FIELDS } from "./delay";
-import { comparisonsMatch, filterComparisons, type GetField } from "./filterMatches";
+import {
+  compareLoosely,
+  comparisonsMatch,
+  filterComparisons,
+  type GetField,
+} from "./filterMatches";
 import {
   applyModifier,
   DELAY,
@@ -32,6 +37,7 @@ import {
   MessagePathProblem,
   MessagePathStructureItem,
   MessagePathTopicArg,
+  OperatorType,
 } from "./types";
 import { isArrayLike, toNumber } from "./values";
 
@@ -409,12 +415,14 @@ function walk(
           throw new Error("Variables in slices are not supported");
         }
         const { first, last } = sliceIndexRange(start, end, current.length);
-        const next = parts[i + 1];
         const element =
-          start === end && next?.type === "filter" && readsAllPoints(next)
+          start === end && filtersReadAllPoints(parts, i + 1)
             ? selectPoints(current, parts, i)
             : undefined;
         if (element) {
+          if (element.selection.length === 0) {
+            return undefined;
+          }
           current = element.selection.list()[0];
           i = element.next - 1;
           break;
@@ -452,12 +460,20 @@ function walk(
   return current;
 }
 
-/** Whether a filter of points can use the numbers of all, as in `points[5]{t - t.@min<9}` */
-function readsAllPoints(filter: MessagePathFilter): boolean {
-  return (
-    filter.expression != undefined ||
-    filterComparisons(filter).some(({ modifiers = [] }) => modifiers.some(isArrayReducer))
-  );
+/** Whether a filter from `index` on can use the numbers of all points: `points[5]{t - t.@min<9}` */
+function filtersReadAllPoints(parts: readonly MessagePathPart[], index: number): boolean {
+  for (let i = index; ; i++) {
+    const part = parts[i];
+    if (part?.type !== "filter") {
+      return false;
+    }
+    if (
+      part.expression ||
+      filterComparisons(part).some(({ modifiers = [] }) => modifiers.some(isArrayReducer))
+    ) {
+      return true;
+    }
+  }
 }
 
 /** Goes on with `walk` at `parts[index]` from each point */
@@ -763,20 +779,14 @@ function conditionMatches(node: MessagePathExpression, value: unknown): boolean 
       ? isLeft && conditionMatches(right, value)
       : isLeft || conditionMatches(right, value);
   }
-  const result = evaluateExpression(node, "", value);
-  if (typeof result === "boolean") {
-    return result;
+  const isNull = (each: MessagePathExpression) =>
+    // eslint-disable-next-line @digitalis/strict-equality
+    each.kind === "literal" && each.value === null;
+  const [a, b] = [left, right].map((each) => evaluateExpression(each, "", value));
+  if (isNull(left) || isNull(right)) {
+    return ((isNull(left) ? b : a) == undefined) === (op === "==");
   }
-  const [a, b] = [left, right].map((each) => {
-    const operand = evaluateExpression(each, "", value);
-    return typeof operand === "boolean" ? Number(operand) : operand;
-  });
-  if (a == undefined || b == undefined || typeof a === "object" || typeof b === "object") {
-    return false;
-  }
-  // eslint-disable-next-line @digitalis/strict-equality
-  const isEqual = a == b;
-  return op === "==" ? isEqual : op === "!=" ? !isEqual : compareValues(op, a, b) === true;
+  return a != undefined && b != undefined && compareLoosely(op as OperatorType, a, b);
 }
 
 const compiled = new WeakMap<MessagePathExpression, Evaluate>();
