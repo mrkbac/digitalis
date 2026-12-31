@@ -819,7 +819,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         sameBytes(scan.page.positionsOf(scan), inOrder(positions, scan.order, 3)) &&
         // Colors in other frames change with the transforms
         (scan.colorKey !== this.#coloring?.key ||
-          this.#coloring?.frames?.length ||
+          (this.#coloring?.frames ?? []).length > 0 ||
           sameBytes(
             scan.unpaintedColors ?? scan.page.colorsOf(scan),
             inOrder(colors, scan.order, 4),
@@ -989,9 +989,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
   /** Filters and colors a scan again if the transforms around it changed */
   #updateFrames(scan: RingScan): void {
-    const coloring = this.#coloring;
-    if (coloring?.frames?.length && scan.colorKey === coloring.key) {
-      const found = this.#findFrames(scan, coloring.frames);
+    const { key, frames: colorFrames = [] } = this.#coloring ?? {};
+    if (colorFrames.length > 0 && scan.colorKey === key) {
+      const found = this.#findFrames(scan, colorFrames);
       if (!isSameFrames(found, scan.colorFrames ?? new Map())) {
         // It takes its turn in the next `updateColors`
         scan.colorKey = undefined;

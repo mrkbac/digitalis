@@ -349,11 +349,11 @@ export class RasterPoints extends THREE.Object3D {
       return bytes;
     }
     const colors = new Uint8Array(bytes.length);
-    const slotOf = (i: number) => slots && (slots[i >> 1]! >>> ((i & 1) * 16)) & 0xffff;
+    const slotAt = (i: number) => slots && (slots[i >> 1]! >>> ((i & 1) * 16)) & 0xffff;
     for (let from = 0, i = 1; i <= words.length; i++) {
-      if (i === words.length || slotOf(i) !== slotOf(from)) {
+      if (i === words.length || slotAt(i) !== slotAt(from)) {
         const part = bytes.subarray(from * 4, i * 4);
-        colors.set(ramps.colorsOf(part, ramps.wordsOf(slotOf(from))), from * 4);
+        colors.set(ramps.colorsOf(part, ramps.wordsOf(slotAt(from))), from * 4);
         from = i;
       }
     }
