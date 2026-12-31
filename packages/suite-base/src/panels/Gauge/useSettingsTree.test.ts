@@ -70,6 +70,23 @@ describe("useSettingsTree", () => {
     expect(general.fields!.colorMap).toBeDefined();
   });
 
+  it.each([
+    [false, ["#f00", "#ff0", "#0c0"]],
+    [true, ["#0c0", "#ff0", "#f00"]],
+  ])("shows the colors of a color map as the gauge draws them, reversed: %s", (reverse, colors) => {
+    const { props } = setup({
+      config: GaugeBuilder.config({ colorMode: ColorModeConfig.COLORMAP, reverse, style: "dial" }),
+    });
+
+    const { result } = renderHook(() => useSettingsTree(props));
+
+    expect(result.current.general.fields!.colorMap).toMatchObject({
+      options: expect.arrayContaining([
+        expect.objectContaining({ value: ColorMapConfig.RED_YELLOW_GREEN, colors }),
+      ]),
+    });
+  });
+
   it("should include gradient field when colorMode is GRADIENT", () => {
     const { props } = setup({
       config: GaugeBuilder.config({

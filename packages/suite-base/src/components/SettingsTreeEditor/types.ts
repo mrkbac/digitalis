@@ -44,6 +44,16 @@ export type EditorSettingsTreeFieldCustomSelect = SettingsTreeFieldSelectString 
   allowCustomValue: true;
 };
 
+/**
+ * Built-in panels: an option of a select that stands for a color scale. The menu draws `colors`,
+ * evenly spaced CSS colors from the low to the high value, as a bar under the label.
+ */
+export type ColorScaleOption<V extends string> = {
+  label: string;
+  value: V;
+  colors: readonly string[];
+};
+
 export type EditorSettingsTreeFieldValue =
   | Exclude<SettingsTreeFieldValue, { input: "messagepath" }>
   | EditorSettingsTreeFieldMessagePath

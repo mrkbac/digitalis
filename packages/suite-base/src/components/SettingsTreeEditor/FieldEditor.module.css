@@ -19,6 +19,28 @@
   overflow-wrap: anywhere;
 }
 
+.colorOption {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+/* The hairline shows where a scale ends in the color of the menu, e.g. black or white */
+.colorBar {
+  height: 6px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--divider);
+
+  /* In the closed field, along its lower edge, so the field stays as high as the others */
+  :global(.ui-Select-select) > & {
+    position: absolute;
+    inset: auto 8px 2px;
+    height: 3px;
+    box-shadow: none;
+    pointer-events: none;
+  }
+}
+
 /* The field scrolls to the end of a long topic, so an ellipsis there would hide that end */
 .topicField {
   & :global(.ui-Autocomplete-input) {

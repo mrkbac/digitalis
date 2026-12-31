@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
@@ -532,6 +532,33 @@ describe("FieldEditor", () => {
       expect(props.actionHandler).toHaveBeenCalledWith({
         action: "update",
         payload: { path: props.path, input: "select", value: "/rear/depth" },
+      });
+    });
+
+    it("draws the colors of an option under its name, which stays the option's only text", async () => {
+      const options = [
+        { label: "Fire", value: "fire", colors: ["rgb(0, 0, 0)", "rgb(255, 0, 0)"] },
+        { label: "Plain", value: "plain" },
+      ];
+      const { props } = await renderComponent({
+        field: { input: "select", label, options, value: "fire" },
+      });
+      const select = screen.getByRole("combobox");
+      expect(select.textContent).toBe("Fire");
+      expect(within(select).getByTestId("FieldEditor-ColorBar")).toHaveAttribute("aria-hidden");
+
+      fireEvent.mouseDown(select);
+      const fire = await screen.findByRole("option", { name: "Fire" });
+      expect(within(fire).getByTestId("FieldEditor-ColorBar").style.backgroundImage).toBe(
+        "linear-gradient(to right, rgb(0, 0, 0), rgb(255, 0, 0))",
+      );
+      const plain = screen.getByRole("option", { name: "Plain" });
+      expect(within(plain).queryByTestId("FieldEditor-ColorBar")).not.toBeInTheDocument();
+
+      await userEvent.click(plain);
+      expect(props.actionHandler).toHaveBeenCalledWith({
+        action: "update",
+        payload: { path: props.path, input: "select", value: "plain" },
       });
     });
 

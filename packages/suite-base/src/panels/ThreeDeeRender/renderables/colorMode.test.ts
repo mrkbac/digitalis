@@ -3,6 +3,9 @@
 
 import * as THREE from "three";
 
+import { colorModeSettingsFields } from "../settingsNodes/colorMode";
+import { bitVoxelGridSettingsNode } from "../settingsNodes/voxelGrids";
+import type { ColorMap } from "./colorMaps";
 import { getColorConverter, typicalRange } from "./colorMode";
 
 describe("color maps", () => {
@@ -34,6 +37,54 @@ describe("color maps", () => {
         expect(Math.abs(drawn[channel] - wanted[channel])).toBeLessThan(5 / 255);
       }
     });
+  });
+});
+
+describe("color map options", () => {
+  const { colorMap: field } = colorModeSettingsFields({
+    config: { colorMode: "colormap" },
+    defaults: { gradient: ["", ""] },
+    modifiers: { supportsPackedRgbModes: false, supportsRgbaFieldsMode: false },
+  });
+  const options = (field as unknown as { options: { value: ColorMap; colors: string[] }[] })
+    .options;
+
+  it.each(options)("shows $value in the colors the points get", ({ value, colors }) => {
+    const convert = getColorConverter(
+      {
+        colorMode: "colormap",
+        colorMap: value,
+        explicitAlpha: 1,
+        flatColor: "",
+        gradient: ["", ""],
+      },
+      0,
+      1,
+    );
+    const stops = colors.map((color) => color.match(/\d+/g)!.map(Number));
+    // Also between the colors of the bar, where CSS blends two of them; within 3 of 255 steps
+    for (let position = 0; position <= 1; position += 0.005) {
+      const at = position * (stops.length - 1);
+      const low = stops[Math.floor(at)]!;
+      const high = stops[Math.ceil(at)]!;
+      const color = { r: 0, g: 0, b: 0, a: 0 };
+      convert(color, position);
+      const drawn = new THREE.Color(color.r, color.g, color.b).convertLinearToSRGB().toArray();
+      drawn.forEach((channel, i) => {
+        const shown = low[i]! + (high[i]! - low[i]!) * (at % 1);
+        expect(Math.abs(shown - channel * 255)).toBeLessThan(3);
+      });
+    }
+  });
+
+  it("marks the color maps among the modes of a bit-packed voxel grid", () => {
+    const { colorMode } = bitVoxelGridSettingsNode({ name: "/voxels" }, {}).fields!;
+    const modes = (colorMode as unknown as { options: { value: string; colors?: string[] }[] })
+      .options;
+    expect(modes.filter(({ colors }) => colors).map(({ value }) => value)).toEqual([
+      "rainbow",
+      "turbo",
+    ]);
   });
 });
 
