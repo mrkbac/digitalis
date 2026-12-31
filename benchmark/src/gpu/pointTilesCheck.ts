@@ -22,9 +22,9 @@ export type PointTilesResult = {
   /** The budget of points to draw, or how else they were drawn */
   drawn: number | "without tiles" | "all in view";
   /** Pixels in % that clearly differ from the picture with every point */
-  "differ (%)": number;
+  "differ (%)": number | undefined;
   /** Pixels in % without a point that have one with every point */
-  "holes (%)": number;
+  "holes (%)": number | undefined;
   /** Pixels in % that clearly change while the camera moves by a small step: more is flicker */
   "changed (%)": number;
   /** From encoding until the GPU finished, median of a few frames */
@@ -207,7 +207,9 @@ export async function runPointTilesCheck(params: URLSearchParams): Promise<Point
       }
       const budget = typeof drawn === "number" ? drawn : Infinity;
       raster.prepare(camera);
-      points.setSource(undefined); // new shaders
+      for (const page of ring.pages()) {
+        page.setSource(undefined); // new shaders
+      }
       const start = performance.now();
       raster.prepare(camera);
       const rebuild = performance.now() - start;
@@ -218,9 +220,11 @@ export async function runPointTilesCheck(params: URLSearchParams): Promise<Point
       }
       const pixels = new Uint8Array(await picture());
       pictures[`${view} ${drawn}`] = pixels;
-      all ??= pixels;
+      if (drawn === references[0]) {
+        all = pixels;
+      }
       let holes = 0;
-      for (let i = 0; i < pixels.length; i += 4) {
+      for (let i = 0; all && i < pixels.length; i += 4) {
         const isEmpty = (p: Uint8Array) => Math.max(p[i]!, p[i + 1]!, p[i + 2]!) === 0;
         holes += isEmpty(pixels) && !isEmpty(all) ? 1 : 0;
       }
@@ -247,8 +251,8 @@ export async function runPointTilesCheck(params: URLSearchParams): Promise<Point
       results.push({
         view,
         drawn,
-        "differ (%)": Number(differingPixels(pixels, all).toFixed(3)),
-        "holes (%)": Number(((holes * 400) / pixels.length).toFixed(3)),
+        "differ (%)": all && Number(differingPixels(pixels, all).toFixed(3)),
+        "holes (%)": all && Number(((holes * 400) / pixels.length).toFixed(3)),
         "changed (%)": Number(changed.toFixed(3)),
         ms: Number(times.toSorted((a, b) => a - b)[1]!.toFixed(1)),
         tiles: chosen.tiles,

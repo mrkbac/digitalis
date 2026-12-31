@@ -98,8 +98,11 @@ type SetPasses = {
   /** Chooses what to draw of a set in tiles */
   tiles?: {
     culler: TileCuller;
-    /** The `tilesVersion` and `posesVersion` its density was measured for, and when */
-    measured?: { tiles: number; poses: number; at: number };
+    /**
+     * What its density was measured for, and when: its `tilesVersion` and that of the set with the
+     * poses, how many sets shared them, and the `posesVersion`
+     */
+    measured?: { tiles: number; owner: number; parts: number; poses: number; at: number };
   };
 };
 
@@ -159,6 +162,8 @@ export class PointRaster {
   /** Per drawn set: pixels its footprint reaches from the point's pixel */
   readonly #reach: number[] = [];
   readonly #passes: SetPasses[] = [];
+  readonly #tileOwners = new Set<RasterPoints>();
+  readonly #tileGroup: number[] = [];
   /** Camera layers the screen buffers were last rasterized for */
   public preparedLayers = -1;
   /**
@@ -352,60 +357,75 @@ export class PointRaster {
   }
 
   #chooseTiles(): void {
-    // Sets that share poses are parts of one: how dense a place is counts over all of them
-    const groups = new Map<RasterPoints, { points: RasterPoints; set: SetPasses }[]>();
-    for (const [index, points] of this.#drawn.entries()) {
-      const set = this.#passes[index]!;
-      if (set.tiles) {
-        const owner = points.posesOwner();
-        const group = groups.get(owner);
-        if (group) {
-          group.push({ points, set });
-        } else {
-          groups.set(owner, [{ points, set }]);
+    const drawn = this.#drawn;
+    const owners = this.#tileOwners;
+    const group = this.#tileGroup;
+    for (const [first, { tiles }] of this.#passes.entries()) {
+      const owner = drawn[first]!.posesOwner();
+      if (!tiles || owners.has(owner)) {
+        continue;
+      }
+      // Sets that share poses are parts of one: how dense a place is counts over all of them
+      owners.add(owner);
+      group.length = 0;
+      for (let index = first; index < drawn.length; index++) {
+        if (this.#passes[index]!.tiles && drawn[index]!.posesOwner() === owner) {
+          group.push(index);
         }
       }
+      this.#chooseTilesOf(owner, group);
     }
+    owners.clear();
+  }
+
+  /** Chooses what to draw of the sets at `group` in the drawn ones, which share the poses of `owner` */
+  #chooseTilesOf(owner: RasterPoints, group: readonly number[]): void {
     const renderer = this.#renderer;
+    const grid = this.#densityGrid!;
+    const budget = this.#tileBudget!;
     const now = performance.now();
-    for (const [owner, group] of groups) {
-      const grid = this.#densityGrid!;
-      const budget = this.#tileBudget!;
-      const isOutdated = group.some(({ points, set: { tiles } }) => {
-        const measured = tiles!.measured;
-        return (
-          measured?.tiles !== points.tilesVersion() ||
-          (measured.poses !== points.posesVersion() && now - measured.at >= MEASURE_INTERVAL)
-        );
-      });
-      if (isOutdated) {
-        grid.reset(renderer);
-        for (const { points, set } of group) {
-          set.tiles!.culler.count(renderer, {
-            tileCount: points.tileCount,
-            hasHidden: points.hasHidden || points.maskAttribute() != undefined,
-          });
-        }
-        for (const { points, set } of group) {
-          set.tiles!.culler.measure(renderer);
-          set.tiles!.measured = {
-            tiles: points.tilesVersion(),
-            poses: points.posesVersion(),
-            at: now,
-          };
-        }
-      }
-      budget.reset(renderer);
-      for (const { points, set } of group) {
-        set.tiles!.culler.total(renderer, {
-          modelView: set.modelView.value,
+    let isOutdated = false;
+    for (const index of group) {
+      const points = this.#drawn[index]!;
+      const { measured } = this.#passes[index]!.tiles!;
+      isOutdated ||=
+        measured?.tiles !== points.tilesVersion() ||
+        measured.owner !== owner.tilesVersion() ||
+        measured.parts !== group.length ||
+        (measured.poses !== owner.posesVersion() && now - measured.at >= MEASURE_INTERVAL);
+    }
+    if (isOutdated) {
+      grid.reset(renderer);
+      for (const index of group) {
+        const points = this.#drawn[index]!;
+        this.#passes[index]!.tiles!.culler.count(renderer, {
           tileCount: points.tileCount,
+          hasHidden: points.hasHidden || points.maskAttribute() != undefined,
         });
       }
-      budget.choose(renderer, owner.drawBudget ?? defaultDrawBudget(renderer));
-      for (const { set } of group) {
-        set.tiles!.culler.cull(renderer);
+      for (const index of group) {
+        const tiles = this.#passes[index]!.tiles!;
+        tiles.culler.measure(renderer);
+        tiles.measured = {
+          tiles: this.#drawn[index]!.tilesVersion(),
+          owner: owner.tilesVersion(),
+          parts: group.length,
+          poses: owner.posesVersion(),
+          at: now,
+        };
       }
+    }
+    budget.reset(renderer);
+    for (const index of group) {
+      const { modelView, tiles } = this.#passes[index]!;
+      tiles!.culler.total(renderer, {
+        modelView: modelView.value,
+        tileCount: this.#drawn[index]!.tileCount,
+      });
+    }
+    budget.choose(renderer, owner.drawBudget ?? defaultDrawBudget(renderer));
+    for (const index of group) {
+      this.#passes[index]!.tiles!.culler.cull(renderer);
     }
   }
 

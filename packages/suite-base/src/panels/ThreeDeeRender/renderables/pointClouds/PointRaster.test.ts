@@ -6,6 +6,7 @@ import * as THREE from "three/webgpu";
 
 import { PointRaster, splatsFootprints } from "./PointRaster";
 import { RasterPoints } from "./RasterPoints";
+import { TILE_WORDS, TileCuller } from "./TileCuller";
 
 vi.mock(
   "three/webgpu",
@@ -105,6 +106,45 @@ describe("PointRaster", () => {
     const depth = new THREE.Vector3(0, 0, -5).applyMatrix4(camera.projectionMatrix).z;
     expect(depth).toBeGreaterThanOrEqual(0);
     expect(depth).toBeLessThanOrEqual(1);
+    raster.dispose();
+  });
+
+  it("measures the density of the remaining parts when one goes, or their first pose comes", () => {
+    const makePart = (name: string, posesOf?: RasterPoints) => {
+      const part = new RasterPoints(name, posesOf ? { posesOf } : { scanSlots: 4 });
+      part.setArrays(new Float32Array(3000), new Uint8Array(4000), new Uint16Array(1000));
+      part.setTiles(new Uint32Array(TILE_WORDS));
+      part.tileCount = 1;
+      part.drawCount = 1000;
+      return part;
+    };
+    const owner = makePart("owner");
+    const second = makePart("second", owner);
+    const third = makePart("third", owner);
+    const renderer = new THREE.WebGPURenderer();
+    const scene = new THREE.Scene();
+    scene.add(owner, second, third);
+    const raster = new PointRaster(renderer, scene, { logDepth: false });
+    const measure = vi.spyOn(TileCuller.prototype, "measure");
+    const measured = () => {
+      measure.mockClear();
+      raster.prepare(new THREE.PerspectiveCamera());
+      return measure.mock.calls.length;
+    };
+
+    expect(measured()).toBe(3);
+    expect(measured()).toBe(0);
+
+    owner.drawCount = 0;
+    expect(measured()).toBe(2);
+    expect(measured()).toBe(0);
+
+    // The poses are in the part that has no points now
+    owner.markPoses(0, 1, { hasNew: true });
+    expect(measured()).toBe(2);
+    expect(measured()).toBe(0);
+
+    measure.mockRestore();
     raster.dispose();
   });
 });

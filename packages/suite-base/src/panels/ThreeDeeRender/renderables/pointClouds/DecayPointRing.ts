@@ -633,7 +633,6 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
           scan.object?.updatePoints();
         }
       }
-      this.#next = undefined;
       this.#stopGpu();
     } else if (
       this.#canStartGpu(filter) &&
@@ -645,8 +644,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
   #stopGpu(): void {
     this.#gpu = undefined;
+    this.#next = undefined;
     for (const page of this.#pages) {
       page.fields = undefined;
+      page.nextFields = undefined;
       page.points.setMask(undefined);
     }
   }
