@@ -109,10 +109,8 @@ export function FrameAdjustOverlay({
     let hovered: { frame: string; over: THREE.Vector2; at: THREE.Vector2 } | undefined;
     const staysHovered = (cursor: THREE.Vector2) =>
       hovered != undefined && cursor.distanceTo(hovered.over) < HOVER_STAY_RADIUS;
-    const onTap = (cursor: THREE.Vector2) => {
+    const pick = (cursor: THREE.Vector2, pointedOut?: string) => {
       const tap = ++latestTap.current;
-      const pointedOut =
-        hovered && cursor.distanceTo(hovered.at) < HOVER_SAME_PLACE ? hovered.frame : undefined;
       void Promise.resolve(pointedOut ?? frameAt(cursor)).then((picked) => {
         if (!isOpen || tap !== latestTap.current || picked == undefined) {
           return;
@@ -124,14 +122,20 @@ export function FrameAdjustOverlay({
         }
       });
     };
+    const onClick = (cursor: THREE.Vector2) => {
+      const pointedOut =
+        hovered && cursor.distanceTo(hovered.at) < HOVER_SAME_PLACE ? hovered.frame : undefined;
+      pick(cursor, pointedOut);
+    };
     let latestHover = 0;
     const findHovered = _.throttle((cursor: THREE.Vector2) => {
       const hover = ++latestHover;
+      // The input reuses its vector, which moves on until the frame is found
+      const at = cursor.clone();
       void frameAt(cursor).then((frame) => {
         if (!isOpen || hover !== latestHover) {
           return;
         }
-        const at = cursor.clone();
         if (hovered && frame == undefined && staysHovered(at)) {
           hovered.at = at;
           return;
@@ -166,8 +170,9 @@ export function FrameAdjustOverlay({
         onClose();
       }
     };
-    handles.start(onTap);
-    renderer.input.on("click", onTap);
+    // A tap on a handle picks what lies below it
+    handles.start(pick);
+    renderer.input.on("click", onClick);
     renderer.input.on("mousemove", onMove);
     canvas.addEventListener("pointerleave", clearHovered);
     renderer.ownerWindow.addEventListener("keydown", onKeyDown);
@@ -178,7 +183,7 @@ export function FrameAdjustOverlay({
       handles.stop();
       renderer.input.off("mousemove", onMove);
       canvas.removeEventListener("pointerleave", clearHovered);
-      renderer.input.off("click", onTap);
+      renderer.input.off("click", onClick);
       renderer.ownerWindow.removeEventListener("keydown", onKeyDown);
     };
   }, [frameAxes, handles, onClose, renderer]);

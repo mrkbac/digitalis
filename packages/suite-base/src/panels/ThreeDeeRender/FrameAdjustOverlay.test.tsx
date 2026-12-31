@@ -171,6 +171,40 @@ describe("FrameAdjustOverlay", () => {
     expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
   });
 
+  it("remembers where a hovered frame was found, not where the cursor went meanwhile", async () => {
+    const { handles, hover, renderer, tap } = setup();
+    let finishPick = () => {};
+    await hover({ axesOf: "lidar" });
+    // The input has one vector for all of its events
+    const cursor = new THREE.Vector2();
+    const move = async (x: number) => {
+      cursor.x = x;
+      await act(async () => {
+        renderer.input.emit("mousemove", cursor, undefined, new MouseEvent("mousemove"));
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      });
+    };
+    (renderer.pickObject as Mock).mockImplementationOnce(
+      async () =>
+        await new Promise((resolve) => {
+          finishPick = () => {
+            resolve(new THREE.Object3D());
+          };
+        }),
+    );
+    await move(0);
+    cursor.x = 200;
+    await act(async () => {
+      finishPick();
+    });
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith("lidar");
+
+    // Nothing there
+    await tap({ near: undefined });
+    await move(200);
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
+  });
+
   it("makes a reset an undo step of its own", async () => {
     const { frameAxes, tap } = setup();
     await tap({ axesOf: "lidar" });
