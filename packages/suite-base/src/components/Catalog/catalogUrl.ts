@@ -304,12 +304,17 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
     const source = entry.source;
     const url = isRecord(source) ? resolve(source.url) : undefined;
     const urls =
-      isRecord(source) && Array.isArray(source.urls) ? source.urls.map(resolve) : undefined;
+      isRecord(source) && source.urls != undefined
+        ? Array.isArray(source.urls)
+          ? source.urls.map(resolve)
+          : []
+        : undefined;
     if (
       !isRecord(source) ||
       !SOURCE_TYPES.has(source.type as string) ||
       url == undefined ||
-      urls?.includes(undefined) === true
+      // Clients that don't know `urls` open `url`, so that is the first of them
+      (urls && (urls[0] !== url || urls.includes(undefined)))
     ) {
       throw new CatalogError(
         `Recording "${entry.id}" needs a remote-file or foxglove-websocket source`,

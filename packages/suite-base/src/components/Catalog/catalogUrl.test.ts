@@ -144,6 +144,20 @@ describe("parseCatalog", () => {
     [
       {
         version: 1,
+        recordings: [{ id: "a", source: { type: "remote-file", url: "a", urls: ["b", "a"] } }],
+      },
+      /source/,
+    ],
+    [
+      {
+        version: 1,
+        recordings: [{ id: "a", source: { type: "remote-file", url: "a", urls: "a" } }],
+      },
+      /source/,
+    ],
+    [
+      {
+        version: 1,
         recordings: [{ id: "a", source: { type: "remote-file", url: "http://[bad" } }],
       },
       /Invalid URL/,

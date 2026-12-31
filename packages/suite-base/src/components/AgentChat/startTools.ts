@@ -122,7 +122,12 @@ export function listEntries(
   for (const catalog of catalogs) {
     for (const recording of catalog.recordings) {
       const source = recording.source;
-      const key = source.type === "local-file" ? `${catalog.key}/${source.path}` : source.url;
+      const key =
+        source.type === "local-file"
+          ? `${catalog.key}/${source.path}`
+          : source.type === "remote-file" && source.urls
+            ? source.urls.join(" ")
+            : source.url;
       if (seen.has(key)) {
         continue;
       }
@@ -293,6 +298,9 @@ async function openReadable(
           revision: file instanceof File ? `${file.size}:${file.lastModified}` : undefined,
         }
       : "the file is no longer in its folder";
+  }
+  if (recording.source.type === "remote-file" && recording.source.urls) {
+    return "it consists of several files, which can only be read together: open it with open_source";
   }
   if (
     recording.source.type === "remote-file" &&
