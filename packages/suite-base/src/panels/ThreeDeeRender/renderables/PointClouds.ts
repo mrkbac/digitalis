@@ -475,9 +475,9 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       this.#computed = { ...input, fields: computed };
     }
     const variables: GlobalVariables = Object.fromEntries(this.renderer.variables);
-    this.#filledComputed = this.#computed.fields.map(({ name, number }) => ({
-      name,
-      number: fillInGlobalVariablesInFilter(number, variables),
+    this.#filledComputed = this.#computed.fields.map((field) => ({
+      ...field,
+      number: fillInGlobalVariablesInFilter(field.number, variables),
     }));
     this.#latest.renderable.computedFields = this.#filledComputed;
   }

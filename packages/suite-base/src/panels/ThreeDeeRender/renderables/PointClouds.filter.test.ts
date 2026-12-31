@@ -382,9 +382,13 @@ describe("computed fields", () => {
   });
 
   it("shows them with the other values of a point", () => {
-    const test = setup({ computedFields: "distance = @norm; double = distance.@mul(2)" });
+    const test = setup({ computedFields: "distance = @norm; distance.@mul(2)" });
     test.play(1);
-    expect(test.latest().instanceDetails(0)).toEqual({ ...POINTS[0], distance: 1, double: 2 });
+    expect(test.latest().instanceDetails(0)).toEqual({
+      ...POINTS[0],
+      distance: 1,
+      "distance.@mul(2)": 2,
+    });
   });
 
   it("reports a wrong one and keeps the others", () => {

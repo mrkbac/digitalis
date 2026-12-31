@@ -35,9 +35,26 @@ describe("parseComputedPointFields", () => {
     expect(matches("{height>1}", "height = z", { x: 0, y: 0, z: 2, intensity: 0 })).toBe(true);
   });
 
+  it("names a field without a name after what it is", () => {
+    const text = "@norm; far = @norm; far.@mul(2); a = z.@abs";
+    const { computed, problem } = parseComputedPointFields(text, FIELDS);
+    expect(problem).toBeUndefined();
+    expect(computed.map(({ name, hasOwnName }) => [name, hasOwnName])).toEqual([
+      ["@norm", false],
+      ["far", true],
+      ["far.@mul(2)", false],
+      ["a", true],
+    ]);
+    const point = { x: 3, y: 4, z: 0, intensity: 7 };
+    expect(matches("{@norm<5.5}{far.@mul(2)==10}", text, point)).toBe(true);
+  });
+
   it.each([
-    ["distance", "Write a name and what it is, like distance = @norm: distance"],
-    ["distance = ", "Write a name and what it is, like distance = @norm: distance ="],
+    ["distance", "No such field: distance"],
+    ["distance = ", "Write what distance is, like distance = @norm"],
+    ["z", "There is already a field z"],
+    ["@norm; @norm", "There is already a field @norm"],
+    ["x==2", undefined],
     ["z = @norm", "There is already a field z"],
     ["a = x; a = y", "There is already a field a"],
     ["a = nope.@abs", "a: No such field: nope"],

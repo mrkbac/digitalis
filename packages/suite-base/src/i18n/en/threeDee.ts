@@ -308,7 +308,7 @@ export const threeDee = {
     "Shows only the points that match, written like in a message path: `{intensity>10}{z<2}`. `{@norm>1}` leaves out what is within 1 m of the sensor.",
   computedFields: "Computed fields",
   computedFieldsHelp:
-    "Extra fields to color by and to filter, separated by semicolons: `distance = @norm; height = z.@add(1.8)`. Written with the same functions as a filter.",
+    "Extra fields to color by and to filter, separated by semicolons: `@norm; height = z.@add(1.8)`. Written with the same functions as a filter. The name is optional.",
   pointSizeHelp: "Point size in pixels.",
   cubeSizeHelp: "Edge length of each cube, in meters.",
   sphereSizeHelp: "Diameter of each sphere, in meters.",

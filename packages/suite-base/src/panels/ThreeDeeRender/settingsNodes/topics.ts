@@ -1071,7 +1071,10 @@ export function pointCloudSettingsNode(
       help: t("threeDee:pointFilterHelp"),
       input: "messagepath",
       value: config.pointFilter,
-      pointFields: knownFields ? [...knownFields, ...computedNames] : [],
+      // Filters can use what has no name of its own as it is
+      pointFields: knownFields
+        ? [...knownFields, ...computed.filter((f) => f.hasOwnName).map(({ name }) => name)]
+        : [],
     }),
     computedFields: {
       label: t("threeDee:computedFields"),

@@ -11,7 +11,9 @@ import { parsePointFilter } from "./parsePointFilter";
 
 /** A field that a point cloud doesn't have but that follows from the ones it has */
 export type ComputedPointField = {
+  /** Without a name of its own, what it is, like `@norm` */
   name: string;
+  hasOwnName: boolean;
   /** Its `path` and `modifiers` give the number, like those of a filter that compares it */
   number: MessagePathFilter;
 };
@@ -19,8 +21,9 @@ export type ComputedPointField = {
 type Problem = { message: string };
 
 /**
- * The fields in a text like `distance = @norm; height = z.@add(1.8)`, written like the left side of
- * a filter. A field can use the ones before it. The ones without a problem are there in any case.
+ * The fields in a text like `@norm; height = z.@add(1.8)`, written like the left side of a filter,
+ * with or without a name. A field can use the named ones before it. The ones without a problem are
+ * there in any case.
  */
 export function parseComputedPointFields(
   text: string,
@@ -33,17 +36,21 @@ export function parseComputedPointFields(
     if (definition === "") {
       continue;
     }
-    const [, name, expression] = /^([A-Za-z_]\w*)\s*=\s*([^=].*)$/s.exec(definition) ?? [];
-    if (name == undefined || expression == undefined) {
-      problem ??= { message: `Write a name and what it is, like distance = @norm: ${definition}` };
+    const [, ownName, afterName] = /^([A-Za-z_]\w*)\s*=(?!=)\s*(.*)$/s.exec(definition) ?? [];
+    const hasOwnName = ownName != undefined;
+    const expression = afterName ?? definition;
+    const name = ownName ?? definition;
+    if (expression === "") {
+      problem ??= { message: `Write what ${name} is, like ${name} = @norm` };
     } else if (fields?.includes(name) === true || computed.some((other) => other.name === name)) {
       problem ??= { message: `There is already a field ${name}` };
     } else {
       const parsed = parseNumber(expression, fields, computed);
       if ("problem" in parsed) {
-        problem ??= { message: `${name}: ${parsed.problem.message}` };
+        const { message } = parsed.problem;
+        problem ??= { message: hasOwnName ? `${name}: ${message}` : message };
       } else {
-        computed.push({ name, number: parsed.number });
+        computed.push({ name, hasOwnName, number: parsed.number });
       }
     }
   }
