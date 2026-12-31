@@ -26,6 +26,7 @@ import { TELEOP_BUTTONS } from "@digitalis/suite-base/panels/Teleop/buttons";
 import {
   BUTTON_LABELS,
   DEFAULT_GAMEPAD_DEADZONE,
+  DEFAULT_MAPPING,
   DEFAULT_PUBLISH_RATE,
 } from "@digitalis/suite-base/panels/Teleop/constants";
 import { TELEOP_SHORTCUTS } from "@digitalis/suite-base/panels/Teleop/shortcuts";
@@ -125,24 +126,41 @@ function buildMessage(
   };
 }
 
+/** With room for a minus sign and for `max`, so that no digit moves when the value changes */
+function formatAxis(name: string, value: number, max = 1): string {
+  return `${name} ${value.toFixed(2).padStart((-Math.abs(max)).toFixed(2).length)}`;
+}
+
+/** Every axis keeps its place while driving, also the ones at zero */
 function formatCommand(config: TeleopConfig, command: Command): string {
   if (config.messageType === "Joy") {
     const { axes, buttons } = toJoy(command.pad, config.joyEnableButton);
-    const axisParts = ["LX", "LY", "RX", "RY", "LT", "RT"]
-      .map((name, index) => [name, axes[index] ?? 0] as const)
-      .filter(([, value]) => value !== 0)
-      .map(([name, value]) => `${name} ${value.toFixed(2)}`);
-    const buttonParts = buttons.flatMap((value, index) => (value === 1 ? [`b${index}`] : []));
-    const parts = [...axisParts, ...buttonParts];
-    return parts.length > 0 ? parts.join("  ") : "Idle";
+    if ([...axes, ...buttons].every((value) => value === 0)) {
+      return "Idle";
+    }
+    const sticks = ["LX", "LY", "RX", "RY"].map((name, index) => formatAxis(name, axes[index]!));
+    const pressed = [
+      ...["LT", "RT"].flatMap((name, index) =>
+        axes[4 + index] !== 0 ? [formatAxis(name, axes[4 + index]!)] : [],
+      ),
+      ...buttons.flatMap((value, index) => (value === 1 ? [`b${index}`] : [])),
+    ].join("  ");
+    // Room for both triggers or a few buttons
+    return [...sticks, pressed.padEnd(18)].join("  ");
   }
   const twist = computeTwist(config.mapping, command.pad, speedOf(config, command));
-  const parts = (["linear", "angular"] as const).flatMap((kind) =>
-    (["x", "y", "z"] as const)
-      .filter((axis) => twist[kind][axis] !== 0)
-      .map((axis) => `${kind}.${axis} ${twist[kind][axis].toFixed(2)}`),
-  );
-  return parts.length > 0 ? parts.join("  ") : "Stopped";
+  if (isZeroTwist(twist)) {
+    return "Stopped";
+  }
+  return (["linear", "angular"] as const)
+    .flatMap((kind) =>
+      (["x", "y", "z"] as const).flatMap((axis) => {
+        const { input, max = DEFAULT_MAPPING[`${kind}-${axis}`].max } =
+          config.mapping[`${kind}-${axis}`];
+        return input !== "none" ? [formatAxis(`${kind}.${axis}`, twist[kind][axis], max)] : [];
+      }),
+    )
+    .join("  ");
 }
 
 /** "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: …)" → "Xbox Wireless Controller" */
@@ -571,11 +589,19 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
     renderDone();
   }, [renderDone]);
 
+  // In the place of the values: a line of its own would move the controls while they are held
+  let status = formatCommand(config, command);
+  let statusColor: "error" | "primary" | "textSecondary" = "textSecondary";
+  if (command.latched) {
+    status = "Stopped · release all controls to drive again";
+    statusColor = "error";
+  } else if (buildMessage(config, command).active) {
+    // Also while a gamepad waits for its enable button: the keyboard can still drive
+    statusColor = "primary";
+  } else if (command.needsEnable && config.enableButton !== "none") {
+    status = `Hold ${BUTTON_LABELS[config.enableButton]} to drive`;
+  }
   const hints = [
-    command.latched && "Stopped · release all controls to drive again",
-    command.needsEnable &&
-      config.enableButton !== "none" &&
-      `Hold ${BUTTON_LABELS[config.enableButton]} to drive`,
     config.keyboard &&
       (focused
         ? `WASD · Q/E${isTwist ? " · Shift turbo · +/− speed" : ""} · Space stop`
@@ -733,19 +759,15 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
               )}
               <Typography
                 variant="caption"
-                color={buildMessage(config, command).active ? "primary" : "textSecondary"}
+                color={statusColor}
                 noWrap
-                style={{ fontFamily: "monospace" }}
+                style={{ fontFamily: "monospace", whiteSpace: "pre" }}
+                data-testid="teleop-status"
               >
-                {formatCommand(config, command)}
+                {status}
               </Typography>
               {hints.map((hint, index) => (
-                <Typography
-                  key={index}
-                  variant="caption"
-                  color={index === 0 && command.latched ? "error" : "textSecondary"}
-                  noWrap
-                >
+                <Typography key={index} variant="caption" color="textSecondary" noWrap>
                   {hint}
                 </Typography>
               ))}
