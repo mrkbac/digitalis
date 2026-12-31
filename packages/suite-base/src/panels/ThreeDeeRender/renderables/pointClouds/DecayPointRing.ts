@@ -312,9 +312,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     this.expire(from);
     this.#expiredUntil = from;
-    while (this.#scans.length > 0 && this.#scans.at(-1)!.receiveTime > to) {
-      this.#free(this.#scans.pop()!);
-    }
+    this.#keepOnly((scan) => scan.receiveTime <= to);
     this.covered.clip({ from, to });
     const covered = Number(this.covered.duration());
     if (
@@ -834,7 +832,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       if (this.#scans.length > 1 && reservePoints < maxPoints) {
         this.#makeRoom(this.#livePoints + reservePoints - maxPoints);
       } else {
-        this.#evictOldest({ budget: true });
+        this.#noteBudgetDrop(this.#scans.at(-1)!);
+        this.#keepOnly(() => false);
       }
     }
     // Keep twice as many again once the whole window was taken at the current rate (so at most
@@ -863,8 +862,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (this.#expiredUntil == undefined || expireTime > this.#expiredUntil) {
       this.#expiredUntil = expireTime;
     }
-    while (this.#scans.length > 0 && this.#scans[0]!.receiveTime < expireTime) {
-      this.#evictOldest({ budget: false });
+    if (this.#scans.length > 0 && this.#scans[0]!.receiveTime < expireTime) {
+      this.#keepOnly((scan) => scan.receiveTime >= expireTime);
     }
     if (this.#capacity > MIN_SHRINK_CAPACITY && this.#livePoints * SHRINK_BELOW < this.#capacity) {
       this.#resize(Math.ceil(this.#livePoints * GROWTH));
@@ -1109,8 +1108,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
   /**
    * Start of a free range of `count` points: after the newest scan, else at the start (space freed
-   * by expired scans), else any other free gap, else in grown buffers, else (at the budget) after
-   * packing the live scans, thinning or dropping first only as far as needed (see below).
+   * by expired scans), else after all scans, else any other free gap, else in grown buffers, else
+   * (at the budget) after packing the live scans, thinning or dropping first only as far as needed
+   * (see below).
    */
   #allocate(count: number, { mayThin }: { mayThin: boolean }): number {
     const fits = (start: number) =>
@@ -1122,6 +1122,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     if (fits(0)) {
       return 0;
+    }
+    const endmost = this.#scansByStart.at(-1);
+    const end = endmost ? endmost.start + endmost.count : 0;
+    if (fits(end)) {
+      return end;
     }
     const gap = this.#findGap(count);
     if (gap != undefined) {
@@ -1263,32 +1268,26 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #thin(): void {
     const newest = this.#scans.length - 1;
     this.#stride *= 2;
-    // Rebuilt below: taking out half of a long list one by one takes seconds
+    this.#keepOnly((_scan, i) => (newest - i) % 2 === 0);
+    for (const scan of this.#scans) {
+      scan.stride = Math.max(scan.stride * 2, this.#stride);
+    }
+  }
+
+  /** Frees the other scans at once: taking many out of a long list one by one takes seconds */
+  #keepOnly(isKept: (scan: RingScan, index: number) => boolean): void {
     const byStart = this.#scansByStart;
     this.#scansByStart = [];
     const freed = new Set<RingScan>();
     this.#scans = this.#scans.filter((scan, i) => {
-      const keep = (newest - i) % 2 === 0;
-      if (keep) {
-        scan.stride = Math.max(scan.stride * 2, this.#stride);
-      } else {
-        this.#free(scan);
-        freed.add(scan);
+      if (isKept(scan, i)) {
+        return true;
       }
-      return keep;
+      this.#free(scan);
+      freed.add(scan);
+      return false;
     });
-    this.#scansByStart = byStart.filter((scan) => !freed.has(scan));
-  }
-
-  #evictOldest({ budget }: { budget: boolean }): void {
-    const scan = this.#scans.shift();
-    if (!scan) {
-      return;
-    }
-    if (budget) {
-      this.#noteBudgetDrop(scan);
-    }
-    this.#free(scan);
+    this.#scansByStart = freed.size > 0 ? byStart.filter((scan) => !freed.has(scan)) : byStart;
   }
 
   /** Remembers the newest scan dropped for the budget (drops aren't always in age order) */

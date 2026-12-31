@@ -447,6 +447,22 @@ describe("DecayPointRing", () => {
     expect(ring.posesPending()).toBe(false);
   });
 
+  it("adds and drops tens of thousands of scans at once without a long pause", () => {
+    const scans = 60_000;
+    const { ring } = makeRing({ maxEntries: 65_535, maxPoints: 1_000_000 });
+    const start = performance.now();
+    push(ring, 1n, 1);
+    push(ring, BigInt(scans), 1); // played while the scans in between are read
+    for (let i = 2; i < scans; i++) {
+      push(ring, BigInt(i), 1);
+    }
+    expect(ring.scanCount()).toBe(scans);
+    ring.expire(BigInt(scans - 10));
+    expect(ring.scanCount()).toBe(11);
+    // Under half a second here; tens of seconds if each scan goes through all others
+    expect(performance.now() - start).toBeLessThan(5_000);
+  });
+
   it("never writes a scan over another one, in whatever order they come and go", () => {
     const { ring, positions, slots } = makeRing({ maxEntries: 40, maxPoints: 300 });
     let seed = 5;
