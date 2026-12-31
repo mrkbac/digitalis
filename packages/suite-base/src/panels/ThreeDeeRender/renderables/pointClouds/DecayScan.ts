@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import * as THREE from "three/webgpu";
-
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import { ChildUserData, Renderable } from "../../Renderable";
