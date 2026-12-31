@@ -1810,7 +1810,7 @@ describe("ThreeDeeRender", () => {
           );
         });
         await waitFor(() => {
-          expect(layer.addHistoricalMessage).toHaveBeenCalledWith(older);
+          expect(layer.addHistoricalMessage).toHaveBeenCalledWith(older, { onlyHeld: false });
         });
         // Not through the playback path, which would synchronize or take it as the latest scan
         expect(customRendererInstance.addMessageEvent).not.toHaveBeenCalledWith(older);
@@ -1846,6 +1846,43 @@ describe("ThreeDeeRender", () => {
           [70, 72],
           [99, 100],
         ]);
+      });
+
+      it("reads the window again for a setting that needs messages the layer dropped", async () => {
+        const { layer, older, mockContext, customRendererInstance } = renderWithDecay({
+          "/scan": { visible: true, decayTime: 30 },
+        });
+        const needsHistoryOf = vi.fn(() => false);
+        Object.assign(layer, { needsHistoryOf });
+        await start(mockContext);
+        seek(mockContext, customRendererInstance);
+        await waitFor(() => {
+          expect(layer.addHistoricalMessage).toHaveBeenCalledOnce();
+        });
+
+        needsHistoryOf.mockReturnValue(true);
+        layer.coverHistory.mockClear();
+        act(() => {
+          customRendererInstance.currentTime = 100_000_000_000n;
+          customRendererInstance.config = {
+            ...customRendererInstance.config,
+            topics: { "/scan": { visible: true, decayTime: 30, colorField: "range" } },
+          };
+          customRendererInstance.emit("configChange", customRendererInstance);
+        });
+
+        await waitFor(() => {
+          expect(layer.addHistoricalMessage).toHaveBeenLastCalledWith(older, { onlyHeld: true });
+        });
+        // It leaves out scans, which a later seek still has to read
+        expect(layer.coverHistory).not.toHaveBeenCalled();
+        expect(mockContext.unstable_subscribeMessageRange).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            topic: "/scan",
+            start: { sec: 70, nsec: 0 },
+            end: { sec: 100, nsec: 0 },
+          }),
+        );
       });
 
       it("only reads the added slice when a decay window grows", async () => {

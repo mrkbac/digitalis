@@ -519,7 +519,8 @@ export class PointRaster {
     const square = passes?.square ?? uniform(0, "uint");
     const positions = storage(points.positionAttribute(), "float").toReadOnly();
     const colors = storage(points.colorAttribute(), "uint").toReadOnly();
-    /** Point `i` in the set's space and its packed RGBA8 color */
+    const ramps = points.source() ? undefined : points.ramps();
+    /** Point `i` in the set's space and its packed RGBA8 color (or value, see ColorRamps) */
     const fetch: PointSource =
       points.source() ??
       ((i: Uint) => {
@@ -551,6 +552,7 @@ export class PointRaster {
                 poses: poseAttribute,
                 tiles: tileAttribute,
                 mask: maskAttribute,
+                ramps,
               },
               this.#tileView,
               (this.#densityGrid ??= new DensityGrid()),
@@ -575,7 +577,14 @@ export class PointRaster {
         });
       }
       const point = fetch(i);
-      const color = point.color.toVar();
+      const slot = slots
+        ? uint(slots.element(i.shiftRight(1)))
+            .shiftRight(i.bitAnd(1).mul(16))
+            .bitAnd(0xffff)
+            .toVar()
+        : undefined;
+      const word = point.color.toVar();
+      const color = ramps ? ramps.colorNode(word, slot).toVar() : word;
       // Screen-door transparency: a stable per-point threshold from a hash of its index
       const alpha = color.shiftRight(24).toVar();
       If(alpha.lessThan(255).and(alpha.lessThanEqual(hash8(i))), () => {
@@ -595,11 +604,7 @@ export class PointRaster {
         skip();
       });
       const local = vec4(position, 1).toVar();
-      if (slots && poses) {
-        const slot = uint(slots.element(i.shiftRight(1)))
-          .shiftRight(i.bitAnd(1).mul(16))
-          .bitAnd(0xffff)
-          .toVar();
+      if (slot && poses) {
         const row0 = vec4(poses.element(slot.mul(3))).toVar();
         If(all(row0.equal(vec4(0))), () => {
           skip();

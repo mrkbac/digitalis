@@ -226,7 +226,7 @@ export class GridMapRenderable extends Renderable<GridMapUserData> {
 }
 
 export class GridMaps extends SceneExtension<GridMapRenderable> {
-  public static extensionId = "lichtblick.GridMaps";
+  public static extensionId = "digitalis.GridMaps";
   #layersByTopic = new Map<string, string[]>();
 
   public constructor(renderer: Renderer) {

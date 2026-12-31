@@ -10,7 +10,7 @@ import { ReactNode, useState } from "react";
 import { StoreApi, createStore } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { SESSION_STORAGE_LICHTBLICK_WORKSPACE } from "@digitalis/suite-base/constants/browserStorageKeys";
+import { SESSION_STORAGE_WORKSPACE } from "@digitalis/suite-base/constants/browserStorageKeys";
 import {
   WorkspaceContext,
   WorkspaceContextStore,
@@ -74,7 +74,7 @@ function createWorkspaceContextStore(
   }
   return createStore<WorkspaceContextStore>()(
     persist(stateCreator, {
-      name: SESSION_STORAGE_LICHTBLICK_WORKSPACE,
+      name: SESSION_STORAGE_WORKSPACE,
       version: 1,
       migrate: migrateV0WorkspaceState,
       partialize: (state) => {

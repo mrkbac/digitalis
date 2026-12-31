@@ -8,7 +8,7 @@ import { getPanelIdForType } from "@digitalis/suite-base/util/layout";
 import { PanelSelection } from "./types";
 
 /** Data type of a panel dragged out of the panel catalog. */
-const PANEL_DRAG_TYPE = "application/x-lichtblick-panel";
+const PANEL_DRAG_TYPE = "application/x-digitalis-panel";
 
 export function setPanelDragData(dataTransfer: DataTransfer, selection: PanelSelection): void {
   dataTransfer.setData(PANEL_DRAG_TYPE, JSON.stringify(selection) ?? "");

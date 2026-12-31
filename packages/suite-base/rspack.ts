@@ -284,9 +284,9 @@ export function makeConfig(
       }),
       new rspack.DefinePlugin({
         // Should match webpack-defines.d.ts
-        LICHTBLICK_SUITE_VERSION: JSON.stringify(version),
-        LICHTBLICK_PRODUCT_NAME: JSON.stringify(product.name),
-        LICHTBLICK_REPOSITORY_URL: JSON.stringify(product.repositoryUrl),
+        DIGITALIS_VERSION: JSON.stringify(version),
+        DIGITALIS_PRODUCT_NAME: JSON.stringify(product.name),
+        DIGITALIS_REPOSITORY_URL: JSON.stringify(product.repositoryUrl),
         API_URL: JSON.stringify(ORGANIZATION_API_URL),
       }),
     ],

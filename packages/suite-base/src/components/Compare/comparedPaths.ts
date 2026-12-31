@@ -159,6 +159,19 @@ export function configuredFocus<P>(
   return origin ? ["paths", String(origin.index), ...focus.slice(2)] : focus;
 }
 
+/** `configuredFocus` as the same array until the focus changes: a new one is scrolled to again. */
+export function useConfiguredFocus<P>(
+  focus: readonly string[] | undefined,
+  expanded: readonly Expanded<P>[],
+): readonly string[] | undefined {
+  const index = configuredFocus(focus, expanded)?.[1];
+  return useMemo(
+    () =>
+      focus?.[0] != undefined && index != undefined ? [focus[0], index, ...focus.slice(2)] : focus,
+    [focus, index],
+  );
+}
+
 /**
  * The sides a panel of `panelType` with `config` draws itself, if it draws every side: only a
  * panel drawing them natively, not one shown as a copy per side (see compareSupport)

@@ -1,4 +1,7 @@
+/** @jest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
+
+import { renderHook } from "@testing-library/react";
 
 import { defaultCompareSides } from "@digitalis/suite-base/util/compareSides";
 
@@ -7,6 +10,7 @@ import { compareSupport } from "./compareView";
 import {
   collapsePaths,
   configuredFocus,
+  useConfiguredFocus,
   expandPaths,
   expandedSides,
   sidePath,
@@ -108,6 +112,21 @@ describe("expandPaths and collapsePaths", () => {
     const expanded = expandPaths(configured, SIDES, style, isTopicPath);
     expect(configuredFocus(["paths", "4", "color"], expanded)).toEqual(["paths", "2", "color"]);
     expect(configuredFocus(["general"], expanded)).toEqual(["general"]);
+  });
+
+  it("keeps the settings focus the same array until something else is focused", () => {
+    const first = ["paths", "4"];
+    const { result, rerender } = renderHook(
+      ({ focus }) => useConfiguredFocus(focus, expandPaths(configured, SIDES, style, isTopicPath)),
+      { initialProps: { focus: first } },
+    );
+    const before = result.current;
+    expect(before).toEqual(["paths", "2"]);
+    rerender({ focus: first });
+    expect(result.current).toBe(before);
+    rerender({ focus: [...first] });
+    expect(result.current).toEqual(before);
+    expect(result.current).not.toBe(before);
   });
 });
 

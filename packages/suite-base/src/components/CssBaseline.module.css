@@ -90,7 +90,7 @@
    * Panel layout (dockview). The tab strip only shows for groups with several panels; panels
    * draw their own toolbar.
    */
-  & :global(.dockview-theme-lichtblick) {
+  & :global(.dockview-theme-digitalis) {
     --dv-group-view-background-color: var(--background-canvas);
     --dv-tabs-and-actions-container-background-color: var(--background-well);
     --dv-tabs-and-actions-container-height: 28px;

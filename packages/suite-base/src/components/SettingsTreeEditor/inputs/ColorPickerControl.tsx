@@ -114,6 +114,20 @@ export function useColorPickerControl(props: ColorPickerProps) {
 
   const [editedValue, setEditedValue] = useState(hex ?? "");
 
+  // Follow a change made elsewhere, but leave a color alone that is still being typed
+  const [syncedHex, setSyncedHex] = useState(hex);
+  if (syncedHex !== hex) {
+    setSyncedHex(hex);
+    if (editedValue === "") {
+      setEditedValue(hex ?? "");
+    } else if (isValidHexColor(editedValue, alphaType)) {
+      const edited = parseColor(`#${editedValue.replace("#", "")}`);
+      if ((alphaType === "alpha" ? toHex8(edited) : toHex6(edited)) !== displayValue) {
+        setEditedValue(hex ?? "");
+      }
+    }
+  }
+
   const editedValueIsInvalid = editedValue.length > 0 && !isValidHexColor(editedValue, alphaType);
 
   const updateColor = useDebouncedCallback((newValue: string) => {

@@ -10,7 +10,7 @@
       transition: opacity var(--duration-quick) ease;
     }
 
-    [data-compact-panels] :global(.LichtblickPanelRoot-root):not(:hover, :focus-within, [data-selected]) &:not(:has([aria-expanded="true"])) button:global(.ui-IconButton):not(:has(:global(.ui-SvgIcon-primary), :global(.ui-SvgIcon-error), :global(.ui-SvgIcon-warning)), [data-has-state]) {
+    [data-compact-panels] :global(.DigitalisPanelRoot-root):not(:hover, :focus-within, [data-selected]) &:not(:has([aria-expanded="true"])) button:global(.ui-IconButton):not(:has(:global(.ui-SvgIcon-primary), :global(.ui-SvgIcon-error), :global(.ui-SvgIcon-warning)), [data-has-state]) {
       opacity: 0;
 
       @container (max-width: 279.95px) {

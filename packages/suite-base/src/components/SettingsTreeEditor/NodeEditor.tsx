@@ -92,6 +92,7 @@ import {
   useIsHighlighted,
 } from "./settingsHighlight";
 import highlight from "./settingsHighlight.module.css";
+import { saveNodeState, savedNodeState, SettingsViewContext } from "./settingsView";
 import { buildTopicNameTree, TopicNameTreeEntry } from "./topicNameTree";
 import { filterTreeNodes, prepareSettingsNodes } from "./utils";
 
@@ -176,8 +177,10 @@ export function reorderChildrenAction(args: {
   };
 }
 
-const MOVE_UP_ACTION_ID = "lichtblick:reorder-move-up";
-const MOVE_DOWN_ACTION_ID = "lichtblick:reorder-move-down";
+const FOCUS_EXPAND_KEY = "focus:";
+
+const MOVE_UP_ACTION_ID = "digitalis:reorder-move-up";
+const MOVE_DOWN_ACTION_ID = "digitalis:reorder-move-down";
 
 /** The drag payload for a node's `drag` setting, in the shape panels accept from the topic list. */
 function nodeDragItem(
@@ -218,14 +221,20 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     topicNamespace,
     unfilteredSettings,
   } = props;
-  const [state, setState] = useState<NodeEditorState>({
+  const view = useContext(SettingsViewContext);
+  const [state, setState] = useState<NodeEditorState>(() => ({
     editing: false,
-    focusedPath: undefined,
     open: defaultOpen,
     textFilter: "",
     visibilityFilter: "all",
     topicTree: false,
-  });
+    ...savedNodeState(view, props.path),
+  }));
+  useLayoutEffect(() => {
+    if (view) {
+      saveNodeState(view, props.path, state, { defaultOpen });
+    }
+  }, [defaultOpen, props.path, state, view]);
   const { t } = useTranslation("settingsEditor");
   const theme = useTheme();
   const highlighted = useIsHighlighted(props.path);
@@ -455,6 +464,9 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
 
   // A layout effect: React then unfolds the node before the next frame, in which it is centered
   useLayoutEffect(() => {
+    if (focusedPath != undefined && focusedPath === view?.seenFocus) {
+      return undefined;
+    }
     const isOnFocusedPath =
       focusedPath != undefined && _.isEqual(props.path, focusedPath.slice(0, props.path.length));
 
@@ -480,7 +492,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     return () => {
       rowWindow.cancelAnimationFrame(frame);
     };
-  }, [focusedPath, isFocused, props.path, setState]);
+  }, [focusedPath, isFocused, props.path, setState, view]);
 
   const { fields, children } = settings;
   const hasChildren = children != undefined && Object.keys(children).length > 0;
@@ -575,10 +587,10 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     }
   });
   useEffect(() => {
-    if (highlightPath) {
+    if (highlightPath && highlightPath !== view?.seenFocus) {
       revealHighlight.current(highlightPath);
     }
-  }, [highlightPath, revealHighlight]);
+  }, [highlightPath, revealHighlight, view]);
 
   const topicTree = useMemo(() => {
     if (!topicTreeEnabled || !state.topicTree) {
@@ -660,7 +672,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
               expandKey:
                 filterKey ??
                 (focusInList && focusedTopic.startsWith(entry.key + "/")
-                  ? `focus:${focusedTopic}`
+                  ? `${FOCUS_EXPAND_KEY}${focusedTopic}`
                   : undefined),
             }}
           />
@@ -732,15 +744,22 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     );
   }, [setState]);
 
+  const expandKey = topicNamespace?.expandKey;
   useEffect(() => {
-    if (topicNamespace?.expandKey != undefined) {
-      setState(
-        produce((draft) => {
+    const isNewFocus =
+      expandKey?.startsWith(FOCUS_EXPAND_KEY) === true && view?.seenFocus == undefined;
+    setState(
+      produce((draft) => {
+        // The same key again: the user came back and may have folded the namespace before
+        if (expandKey != undefined && (isNewFocus || draft.expandKey !== expandKey)) {
           draft.open = true;
-        }),
-      );
-    }
-  }, [setState, topicNamespace?.expandKey]);
+        }
+        if (draft.expandKey !== expandKey) {
+          draft.expandKey = expandKey;
+        }
+      }),
+    );
+  }, [expandKey, setState, view]);
 
   const onLabelKeyDown = useCallback(
     (event: React.KeyboardEvent) => {

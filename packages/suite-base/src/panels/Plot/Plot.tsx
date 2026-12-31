@@ -14,7 +14,7 @@ import { Immutable } from "@digitalis/suite";
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { CompareSideInfo } from "@digitalis/suite-base/components/Compare/CompareContext";
 import {
-  configuredFocus,
+  useConfiguredFocus,
   sidePath,
   useComparedPaths,
 } from "@digitalis/suite-base/components/Compare/comparedPaths";
@@ -202,7 +202,11 @@ const Plot = (props: PlotProps): React.JSX.Element => {
   });
 
   // Settings edit the configured series, not one per compared recording
-  usePlotPanelSettings(props.config, props.saveConfig, configuredFocus(focusedPath, config.paths));
+  usePlotPanelSettings(
+    props.config,
+    props.saveConfig,
+    useConfiguredFocus(focusedPath, config.paths),
+  );
   useSubscriptions(config, subscriberId);
   useGlobalSync(coordinator, setCanReset, { shouldSync }, subscriberId);
   usePanning(canvasDiv, coordinator, draggingRef);
