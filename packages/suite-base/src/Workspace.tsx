@@ -436,9 +436,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   // Opening a source leaves the Open screen; closing one returns to it. A layout effect, so
   // neither the old panels nor an empty workspace flash in between. Only once per source: opened
-  // over a recording that is still loading, the screen stays.
+  // over a recording that is still loading, or a robot that restarts, the screen stays. Every source
+  // has its own message pipeline; the player's id also changes when a robot starts a new session.
   const lastPresence = useRef(playerPresence);
-  const shownPlayerId = useRef<string>(undefined);
+  const shownPipeline = useRef<typeof getMessagePipeline>(undefined);
   useLayoutEffect(() => {
     const last = lastPresence.current;
     lastPresence.current = playerPresence;
@@ -446,8 +447,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       playerPresence === PlayerPresence.PRESENT ||
       playerPresence === PlayerPresence.INITIALIZING
     ) {
-      if (shownPlayerId.current !== playerId) {
-        shownPlayerId.current = playerId;
+      if (shownPipeline.current !== getMessagePipeline) {
+        shownPipeline.current = getMessagePipeline;
         dialogActions.dataSource.close();
         closeToast(REOPEN_LAST_FILE_KEY);
       }
@@ -455,10 +456,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       playerPresence === PlayerPresence.NOT_PRESENT &&
       last !== PlayerPresence.NOT_PRESENT
     ) {
-      shownPlayerId.current = undefined;
+      shownPipeline.current = undefined;
       dialogActions.dataSource.open("start");
     }
-  }, [dialogActions.dataSource, playerId, playerPresence]);
+  }, [dialogActions.dataSource, getMessagePipeline, playerPresence]);
 
   // A file opened without a handle (some browsers give none) can't come back by itself after a
   // reload. PlayerManager restores the others.

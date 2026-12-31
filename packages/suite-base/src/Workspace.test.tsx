@@ -563,11 +563,15 @@ describe("Workspace - Open screen", () => {
       rerender(<Workspace />);
     }
 
+    // Or a robot starts a new session on the same connection
+    playerId = "first, restarted";
+    rerender(<Workspace />);
+
     // Then the Open screen stays
     expect(close).toHaveBeenCalledOnce();
 
     // And another recording opens the workspace, however far it is
-    playerId = "second";
+    (useMessagePipelineGetter as Mock).mockReturnValue(() => mockPipelineContext);
     rerender(<Workspace />);
     expect(close).toHaveBeenCalledTimes(2);
   });
