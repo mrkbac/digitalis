@@ -194,7 +194,7 @@ export function FrameAdjustOverlay({
       onStepChange={(value) => {
         frameAxes.handleSettingsAction({
           action: "update",
-          payload: { path: ["transforms", "settings", "adjustStep"], input: "select", value },
+          payload: { path: ["transformSettings", "adjustStep"], input: "select", value },
         });
         update();
       }}

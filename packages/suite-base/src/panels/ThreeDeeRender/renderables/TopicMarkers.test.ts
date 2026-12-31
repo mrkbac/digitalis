@@ -319,7 +319,7 @@ describe("TopicMarkers.startFrame", () => {
       moved(() => {
         frameAxes.handleSettingsAction({
           action: "update",
-          payload: { path: ["transforms", "settings", "editable"], input: "boolean", value: true },
+          payload: { path: ["transformSettings", "editable"], input: "boolean", value: true },
         });
       }),
     ).toBeGreaterThan(0);

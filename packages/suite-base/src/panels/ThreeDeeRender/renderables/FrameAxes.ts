@@ -37,7 +37,6 @@ import {
   DEFAULT_ROTATION_CONVENTION,
   frameFields,
   PRECISION_ADJUST_DEGREES,
-  staticTransformTopicsNode,
   transformSettingsNode,
 } from "../settingsNodes/global";
 import { isThreeDeeShortcut } from "../shortcuts";
@@ -305,19 +304,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     const keyboardFrames = this.renderer.coordinateFrameList.filter(
       ({ value }) => this.renderer.transformTree.frame(value)?.parent() != undefined,
     );
-    const children: DocumentedNodes = {
-      settings: transformSettingsNode(config, {
-        keyboardFrames,
-        showOriginal: this.#offsets.showOriginal === true,
-        hasOffsets,
-      }),
-    };
-    const transformTopics = this.renderer.transformTopicNames();
-    if (transformTopics.length > 0) {
-      children.staticTopics = staticTransformTopicsNode(transformTopics, (topic) =>
-        this.renderer.isStaticTransformTopic(topic),
-      );
-    }
+    const children: DocumentedNodes = {};
 
     let anyFrameVisible = false;
     let order = 1;
@@ -346,8 +333,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       {
         path: ["transforms"],
         node: {
-          label: `${t("threeDee:transforms")}${frameCount > 0 ? ` (${frameCount})` : ""}`,
-          help: t("threeDee:transformsHelp"),
+          label: `${t("threeDee:frames")}${frameCount > 0 ? ` (${frameCount})` : ""}`,
+          help: t("threeDee:framesHelp"),
           visible: frameCount > 0 ? anyFrameVisible : undefined,
           actions: [
             { id: "show-all", type: "action", label: t("threeDee:showAll") },
@@ -373,6 +360,19 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
           ],
           handler,
           children,
+        },
+      },
+      {
+        path: ["transformSettings"],
+        node: {
+          ...transformSettingsNode(config, {
+            keyboardFrames,
+            showOriginal: this.#offsets.showOriginal === true,
+            hasOffsets,
+            topics: this.renderer.transformTopicNames(),
+            isStatic: (topic) => this.renderer.isStaticTransformTopic(topic),
+          }),
+          handler,
         },
       },
     ];
@@ -694,77 +694,84 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       return;
     }
 
-    if (path.length !== 3) {
-      return; // Doesn't match the pattern of ["transforms", "settings" | `frame:${frameId}`, field]
-    }
-
-    if (path[1] === "staticTopics") {
-      this.renderer.setStaticTransformTopic(path[2]!, { isStatic: action.payload.value === true });
-      this.updateSettingsTree();
+    if (path[0] === "transformSettings") {
+      this.#handleTransformSetting(path.slice(1), action.payload.value);
       return;
     }
 
-    if (path[1] === "settings") {
-      const setting = path[2]!;
+    if (path.length !== 3) {
+      return; // Doesn't match the pattern of ["transforms", `frame:${frameId}`, field]
+    }
+
+    const frameKey = path[1]!;
+    const frameId = frameKey.replace(/^frame:/, "");
+    if (path[2] === "parent") {
       const value = action.payload.value;
-
-      if (setting === "showOriginal") {
-        this.#setShowOriginal({ showOriginal: value === true });
-        return;
-      }
-
-      this.saveSetting(
-        ["scene", "transforms", setting],
-        setting === "keyboardFrame" && value === "" ? undefined : value,
+      const parent = typeof value === "string" && value !== "" ? value : undefined;
+      const offset = this.#offsetFor(frameId);
+      this.#editFrame(
+        frameId,
+        parent == undefined
+          ? undefined
+          : { xyz: offset?.xyz ?? [0, 0, 0], rpy: offset?.rpy ?? [0, 0, 0], parent },
       );
+      return;
+    }
+    if (this.#handleOffsetField(frameId, path[2]!, action.payload.value)) {
+      return;
+    }
 
-      if (setting === "editable" || setting === "keyboardFrame") {
-        this.#updateFrameAxes();
-        this.#updateHud();
-      } else if (setting === "labelSize") {
-        const labelSize = value as number | undefined;
-        this.#setLabelSize(labelSize ?? 0);
-      } else if (setting === "axisSize") {
-        const axisScale = value as number | undefined;
-        this.setAxisScale(axisScale ?? DEFAULT_AXIS_SCALE);
-      } else if (setting === "lineWidth") {
-        const lineWidth = value as number | undefined;
-        this.#setLineWidth(lineWidth ?? DEFAULT_LINE_WIDTH_PX);
-      } else if (setting === "lineColor") {
-        const lineColor = value as string | undefined;
-        this.#setLineColor(lineColor ?? DEFAULT_LINE_COLOR_STR);
-      }
-    } else {
-      const frameKey = path[1]!;
-      const frameId = frameKey.replace(/^frame:/, "");
-      if (path[2] === "parent") {
-        const value = action.payload.value;
-        const parent = typeof value === "string" && value !== "" ? value : undefined;
-        const offset = this.#offsetFor(frameId);
-        this.#editFrame(
-          frameId,
-          parent == undefined
-            ? undefined
-            : { xyz: offset?.xyz ?? [0, 0, 0], rpy: offset?.rpy ?? [0, 0, 0], parent },
-        );
-        return;
-      }
-      if (this.#handleOffsetField(frameId, path[2]!, action.payload.value)) {
-        return;
-      }
+    this.saveSetting(path, action.payload.value);
 
-      this.saveSetting(path, action.payload.value);
+    // Update the renderable
+    const renderable = this.renderables.get(frameId);
+    if (renderable) {
+      const settings = this.renderer.config.transforms[frameKey];
+      renderable.userData.settings = this.#getRenderableSettingsWithDefaults(settings ?? {});
 
-      // Update the renderable
-      const renderable = this.renderables.get(frameId);
-      if (renderable) {
-        const settings = this.renderer.config.transforms[frameKey];
-        renderable.userData.settings = this.#getRenderableSettingsWithDefaults(settings ?? {});
-
-        this.#updateFrameAxis(renderable);
-      }
+      this.#updateFrameAxis(renderable);
     }
   };
+
+  #handleTransformSetting([setting, topic]: readonly string[], value: unknown): void {
+    if (setting == undefined) {
+      return;
+    }
+    if (setting === "staticTopics") {
+      if (topic != undefined) {
+        this.renderer.setStaticTransformTopic(topic, { isStatic: value === true });
+        this.updateSettingsTree();
+      }
+      return;
+    }
+
+    if (setting === "showOriginal") {
+      this.#setShowOriginal({ showOriginal: value === true });
+      return;
+    }
+
+    this.saveSetting(
+      ["scene", "transforms", setting],
+      setting === "keyboardFrame" && value === "" ? undefined : value,
+    );
+
+    if (setting === "editable" || setting === "keyboardFrame") {
+      this.#updateFrameAxes();
+      this.#updateHud();
+    } else if (setting === "labelSize") {
+      const labelSize = value as number | undefined;
+      this.#setLabelSize(labelSize ?? 0);
+    } else if (setting === "axisSize") {
+      const axisScale = value as number | undefined;
+      this.setAxisScale(axisScale ?? DEFAULT_AXIS_SCALE);
+    } else if (setting === "lineWidth") {
+      const lineWidth = value as number | undefined;
+      this.#setLineWidth(lineWidth ?? DEFAULT_LINE_WIDTH_PX);
+    } else if (setting === "lineColor") {
+      const lineColor = value as string | undefined;
+      this.#setLineColor(lineColor ?? DEFAULT_LINE_COLOR_STR);
+    }
+  }
 
   #getRenderableSettingsWithDefaults(
     partialDefinedSettings: Partial<LayerSettingsTransform>,
