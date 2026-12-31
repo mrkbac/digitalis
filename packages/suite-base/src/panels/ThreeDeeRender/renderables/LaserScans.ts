@@ -44,7 +44,8 @@ import { laserScanSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { Pose } from "../transforms";
 import { getColorConverter, typicalRange } from "./colorMode";
-import { DecayPointRing, type RingStyle } from "./pointClouds/DecayPointRing";
+import { DecayPointRing, type ReadScanSource, type RingStyle } from "./pointClouds/DecayPointRing";
+import { KeptSources, type ScanSource } from "./pointClouds/ScanSource";
 import { MISSING_TRANSFORM } from "./transforms";
 
 type LayerSettingsLaserScan = LayerSettingsPointExtension;
@@ -93,17 +94,35 @@ class LaserScanRenderable extends PointsRenderable<LaserScanUserData> {
   }
 
   public override instanceDetails(instanceId: number): Record<string, RosValue> | undefined {
-    const laserScan = this.userData.laserScan;
-    const range =
-      instanceId >= 0 && instanceId < laserScan.ranges.length
-        ? laserScan.ranges[instanceId]
-        : undefined;
-    const intensity =
-      instanceId >= 0 && instanceId < laserScan.intensities.length
-        ? laserScan.intensities[instanceId]
-        : undefined;
-    return { range, intensity };
+    const position = this.partPose(instanceId);
+    return {
+      ...(typeof position === "object" && position.position),
+      ...beamDetails(this.userData.laserScan, instanceId),
+    };
   }
+}
+
+function beamDetails(laserScan: NormalizedLaserScan, index: number): Record<string, RosValue> {
+  const range = laserScan.ranges[index];
+  // Intensities are optional
+  return laserScan.intensities.length > 0
+    ? { range, intensity: laserScan.intensities[index] }
+    : { range };
+}
+
+function laserSource(laserScan: NormalizedLaserScan, message: RosObject): ScanSource {
+  return {
+    message,
+    payload: laserScan.ranges,
+    pointDetails: (index) => beamDetails(laserScan, index),
+  };
+}
+
+function normalizeLaserEvent(messageEvent: MessageEvent): NormalizedLaserScan {
+  const message = messageEvent.message as PartialMessage<RosLaserScan | FoxgloveLaserScan>;
+  return "header" in message
+    ? normalizeRosLaserScan(message)
+    : normalizeFoxgloveLaserScan(message as PartialMessage<FoxgloveLaserScan>);
 }
 
 class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
@@ -116,9 +135,17 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
   #scratch: DynamicBufferGeometry | undefined;
   // Whether a read-back scan used #scratch since the last frame
   #scratchUsed = false;
+  readonly #sources: { kept: KeptSources; readSource: ReadScanSource };
 
-  public constructor(topic: string, renderer: Renderer, userData: LaserScanHistoryUserData) {
+  public constructor(
+    topic: string,
+    renderer: Renderer,
+    userData: LaserScanHistoryUserData,
+    /** How to look up the messages of older scans, see DecayPointRing */
+    sources: { kept: KeptSources; readSource: ReadScanSource },
+  ) {
     super(topic, renderer, userData);
+    this.#sources = sources;
 
     const geometry = createGeometry(topic, THREE.DynamicDrawUsage);
     geometry.resize(0);
@@ -196,6 +223,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
           recordId: latestEntry.recordId,
           frameId: latestEntry.frameId,
           pose: latest.userData.pose,
+          source: laserSource(latest.userData.laserScan, latest.userData.originalMessage ?? {}),
         },
         (position!.array as Float32Array).subarray(0, previousCount * 3),
         (color!.array as Uint8Array).subarray(0, previousCount * 4),
@@ -212,6 +240,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     latest.userData.pose = laserScan.pose;
     latest.userData.laserScan = laserScan;
     latest.userData.originalMessage = originalMessage;
+    latest.userData.messageTime = messageTime;
 
     decodeLaserScan(laserScan, settings, latest.geometry);
   }
@@ -224,7 +253,8 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     laserScan: NormalizedLaserScan,
     settings: LayerSettingsLaserScan,
     receiveTime: bigint,
-    recordId?: string,
+    recordId: string | undefined,
+    originalMessage: RosObject,
   ): void {
     if (recordId != undefined && this.#decayRing?.holdsRecord(recordId) === true) {
       return;
@@ -245,6 +275,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
         recordId,
         frameId: this.renderer.normalizeFrameId(laserScan.frame_id),
         pose: laserScan.pose,
+        source: laserSource(laserScan, originalMessage),
       },
       (position!.array as Float32Array).subarray(0, count * 3),
       (color!.array as Uint8Array).subarray(0, count * 4),
@@ -253,7 +284,12 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
 
   #ring(style: RingStyle): DecayPointRing {
     if (!this.#decayRing) {
-      this.#decayRing = new DecayPointRing(this.userData.topic, style, DECAY_HISTORY_LIMITS);
+      this.#decayRing = new DecayPointRing(
+        this.userData.topic,
+        style,
+        DECAY_HISTORY_LIMITS,
+        this.#sources,
+      );
       this.add(this.#decayRing);
     }
     return this.#decayRing;
@@ -316,6 +352,8 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
 
 export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
   public static extensionId = "foxglove.LaserScans";
+  readonly #keptSources = new KeptSources();
+
   public constructor(renderer: Renderer) {
     super(LaserScans.extensionId, renderer);
   }
@@ -409,10 +447,7 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
   #handleLaserScan = (
     messageEvent: PartialMessageEvent<RosLaserScan | FoxgloveLaserScan>,
   ): void => {
-    const laserScan =
-      "header" in messageEvent.message
-        ? normalizeRosLaserScan(messageEvent.message)
-        : normalizeFoxgloveLaserScan(messageEvent.message as PartialMessage<FoxgloveLaserScan>);
+    const laserScan = normalizeLaserEvent(messageEvent);
     const receiveTime = toNanoSec(messageEvent.receiveTime);
     const renderable = this.#getOrCreateRenderable(messageEvent, laserScan);
     renderable.userData.historyOnly = undefined;
@@ -455,17 +490,28 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
       }
 
       const messageTime = toNanoSec(laserScan.timestamp);
-      renderable = new LaserScanHistoryRenderable(topic, this.renderer, {
-        receiveTime: toNanoSec(receiveTime),
-        messageTime,
-        frameId: this.renderer.normalizeFrameId(laserScan.frame_id),
-        pose: laserScan.pose,
-        settingsPath: ["topics", topic],
-        settings,
+      renderable = new LaserScanHistoryRenderable(
         topic,
-        latestLaserScan: laserScan,
-        latestOriginalMessage: messageEvent.message as RosObject,
-      });
+        this.renderer,
+        {
+          receiveTime: toNanoSec(receiveTime),
+          messageTime,
+          frameId: this.renderer.normalizeFrameId(laserScan.frame_id),
+          pose: laserScan.pose,
+          settingsPath: ["topics", topic],
+          settings,
+          topic,
+          latestLaserScan: laserScan,
+          latestOriginalMessage: messageEvent.message as RosObject,
+        },
+        {
+          kept: this.#keptSources,
+          readSource: async (scan) => {
+            const event = await this.renderer.readScan(topic, scan);
+            return event && laserSource(normalizeLaserEvent(event), event.message as RosObject);
+          },
+        },
+      );
 
       this.add(renderable);
       this.renderables.set(topic, renderable);
@@ -495,11 +541,7 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
     ) {
       return undefined;
     }
-    const message = messageEvent.message as PartialMessage<RosLaserScan | FoxgloveLaserScan>;
-    const laserScan =
-      "header" in message
-        ? normalizeRosLaserScan(message)
-        : normalizeFoxgloveLaserScan(message as PartialMessage<FoxgloveLaserScan>);
+    const laserScan = normalizeLaserEvent(messageEvent);
     if (!renderable) {
       renderable = this.#getOrCreateRenderable(messageEvent, laserScan);
       renderable.userData.historyOnly = true;
@@ -519,7 +561,13 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
     if (settings.decayTime <= 0 || sameAsDrawn) {
       return undefined;
     }
-    renderable.addOlderScan(laserScan, settings, receiveTime, recordId);
+    renderable.addOlderScan(
+      laserScan,
+      settings,
+      receiveTime,
+      recordId,
+      messageEvent.message as RosObject,
+    );
     return toNanoSec(laserScan.timestamp);
   }
 }

@@ -9,3 +9,15 @@
     padding: 6px 12px;
   }
 }
+
+.caption {
+  padding: 0 8px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.values {
+  width: max-content;
+  max-width: 100%;
+  padding: 8px;
+}

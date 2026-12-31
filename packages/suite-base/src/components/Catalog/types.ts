@@ -80,6 +80,11 @@ export type CatalogRecording = CatalogSummary & {
   layoutUrl?: string;
   /** Preview clips listed by a catalog URL, per image topic (in `previewTopics` order). */
   previews?: Record<string, () => PreviewFrame[]>;
+  /**
+   * The recording with everything the list of a large catalog leaves out, such as preview clips
+   * and message counts per topic. Loaded once; undefined when the list has it all.
+   */
+  loadDetails?: () => Promise<CatalogRecording>;
 };
 
 export type CatalogBackend = {

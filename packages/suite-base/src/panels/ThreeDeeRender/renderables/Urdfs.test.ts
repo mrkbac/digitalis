@@ -562,6 +562,15 @@ describe("URDF requests", () => {
       extension.dispose();
     });
 
+    it("tells the link of a hovered part", async () => {
+      const { extension, parent } = await setup({ controlMode: "jointStates" });
+      const mesh = new THREE.Object3D();
+      parent.userData.parts[0]!.object.add(mesh);
+      expect(parent.objectDetails(mesh)).toMatchObject({ link: "arm" });
+      expect(parent.objectDetails(parent)).toBeUndefined();
+      extension.dispose();
+    });
+
     it("hides a link and applies its offset", async () => {
       // Given
       const { extension, parent } = await setup({

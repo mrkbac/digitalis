@@ -37,6 +37,8 @@ export type RendererEvents = {
     cursorCoords: { x: number; y: number },
     renderer: Renderer,
   ) => void;
+  /** The cursor left, or the scene moves under it: whatever was hovered isn't anymore */
+  hoverEnded: (renderer: Renderer) => void;
   hoverMoved: (cursorCoords: { x: number; y: number }, renderer: Renderer) => void;
   parametersChange: (
     parameters: ReadonlyMap<string, ParameterValue> | undefined,

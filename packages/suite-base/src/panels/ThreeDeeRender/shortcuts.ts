@@ -13,17 +13,15 @@ const ARROWS = [
   { key: "ArrowRight" },
 ] as const;
 
-/** Object inspection, shared by the 3D and Image panels. Escape is bound in HoverTooltip. */
+/** Object inspection, shared by the 3D and Image panels. */
 const INSPECT_SHORTCUTS = [
   { id: "3d.hoverObject", titleKey: "inspectHover", keys: [], mouse: [{ action: "hover" }] },
   { id: "3d.selectObject", titleKey: "inspectSelect", keys: [], mouse: [{ action: "click" }] },
-  { id: "3d.pinDetails", titleKey: "pinHoverDetails", keys: [], mouse: [{ action: "click" }] },
-  { id: "3d.closeDetails", titleKey: "closeHoverDetails", keys: [{ key: "Escape" }] },
 ] as const satisfies readonly KeyboardShortcut[];
 
 /**
  * Bound from this list: the perspective toggle, recentering and the hover inspector toggle (ThreeDeeRender), frame offsets (FrameAxes),
- * measuring keys (MeasurementTool, FrameMeasureOverlay) and closing hover details (HoverTooltip).
+ * and measuring keys (MeasurementTool, FrameMeasureOverlay).
  * Display only: camera keys (three.js OrbitControls, configured by DEFAULT_ORBIT_CONTROLS_CONFIG
  * in camera.ts) and all mouse gestures (pointer handlers of the renderer and its renderables).
  */
@@ -156,5 +154,16 @@ type ThreeDeeShortcutId = (typeof THREE_DEE_SHORTCUTS)[number]["id"];
 export function isThreeDeeShortcut(id: ThreeDeeShortcutId, event: KeyEventLike): boolean {
   return THREE_DEE_SHORTCUTS.some(
     (shortcut) => shortcut.id === id && shortcut.keys.some((combo) => matchesCombo(event, combo)),
+  );
+}
+
+/** Whether a key press goes into a field, where digits and letters are text and not shortcuts */
+export function isTyping({ target }: { target: EventTarget | null }): boolean {
+  // By tag: a panel in its own window has other classes, so instanceof would miss its fields
+  const element = target as HTMLElement | null;
+  return (
+    element?.tagName === "INPUT" ||
+    element?.tagName === "TEXTAREA" ||
+    element?.isContentEditable === true
   );
 }
