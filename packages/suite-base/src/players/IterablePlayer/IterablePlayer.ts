@@ -1301,6 +1301,7 @@ export class IterablePlayer implements Player {
     const added = this.#unshownTopics();
     const skimShown = this.#isPlaying ? undefined : this.#skimShown;
     const time = this.#currentTime;
+    const sourceUpdateCount = this.#sourceUpdateCount;
     if (!time || (added.size === 0 && !skimShown)) {
       return;
     }
@@ -1338,7 +1339,9 @@ export class IterablePlayer implements Player {
       this.#messagesTopics = topics;
       if (skimShown) {
         this.#skimShown = undefined;
-        this.#markShown(topics, new Map());
+        if (this.#sourceUpdateCount === sourceUpdateCount) {
+          this.#markShown(topics, new Map());
+        }
       } else {
         this.#markShown(added);
       }
@@ -1401,6 +1404,7 @@ export class IterablePlayer implements Player {
 
     this.#lastMessageEvent = undefined;
     this.#messages = [];
+    const sourceUpdateCount = this.#sourceUpdateCount;
 
     const messageEvents: MessageEvent[] = [];
 
@@ -1453,8 +1457,10 @@ export class IterablePlayer implements Player {
     this.#currentTime = stopTime;
     this.#messages = messageEvents;
     this.#messagesTopics = this.#playbackTopics;
-    // Everything from the start of the recording on was read
-    this.#markShown(this.#playbackTopics, new Map());
+    if (this.#sourceUpdateCount === sourceUpdateCount) {
+      // Everything from the start of the recording on was read
+      this.#markShown(this.#playbackTopics, new Map());
+    }
     this.#presence = PlayerPresence.PRESENT;
     this.#queueEmitState();
     if (this.#playbackIteratorStale) {
@@ -1619,7 +1625,8 @@ export class IterablePlayer implements Player {
       this.#messagesTopics = topics;
       this.#currentTime = targetTime;
       if (this.#sourceUpdateCount === sourceUpdateCount) {
-        this.#markShown(topics, shownTopics ?? new Map());
+        // Topics that were shown may have been reset meanwhile: then all load again
+        this.#markShown(topics, shownTopics ? this.#shownTopics : new Map());
         if (!this.#isPlaying) {
           this.#keepLoadedMessages(loaded?.missing ?? topicsToLoad, read, targetTime);
         }

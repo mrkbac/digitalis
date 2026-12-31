@@ -201,9 +201,12 @@ export function MessagePipelineProvider({ children, player }: ProviderProps): Re
         waitingForKeyframe,
         public: state,
       } = store.getState();
-      // The player loads a topic that is new to it anyway
-      const resend = [...waitingForKeyframe.keys()].filter((topic) => sentTopics.has(topic));
-      sentTopics = new Set(state.subscriptions.map(({ topic }) => topic));
+      const topics = new Set(state.subscriptions.map(({ topic }) => topic));
+      // Also topics new to the pipeline: the player may have loaded them for an alias or a script
+      const resend = [...topics].filter(
+        (topic) => !sentTopics.has(topic) || waitingForKeyframe.has(topic),
+      );
+      sentTopics = topics;
       player?.setSubscriptions(
         state.subscriptions,
         subscriptionGeneration,

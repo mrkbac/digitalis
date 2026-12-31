@@ -682,7 +682,8 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         expect(await subscribe({ panel: ["/a"] })).toBeUndefined();
 
         setOpen({ isOpen: true });
-        expect(await subscribe({ look: ["/b"] })).toEqual({ load: "missing", resend: [] });
+        // The player may have loaded it for an alias or a script, without sending it on
+        expect(await subscribe({ look: ["/b"] })).toEqual({ load: "missing", resend: ["/b"] });
         setOpen({ isOpen: false });
         expect(await subscribe({ look: [] })).toEqual({ load: "missing", resend: [] });
 
@@ -730,7 +731,7 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         // The player has nothing more to send again
         expect(await subscribe({ look: ["/camera", "/other"] })).toEqual({
           load: "missing",
-          resend: [],
+          resend: ["/other"],
         });
         // Another one takes over at once, so that the player doesn't see the topic leave
         expect(await subscribe({ look: [], next: ["/camera"] })).toEqual(again);

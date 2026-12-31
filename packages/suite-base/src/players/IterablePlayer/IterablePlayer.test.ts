@@ -545,6 +545,17 @@ describe("IterablePlayer", () => {
       await vi.waitFor(() => {
         expect(reads).toBe(2);
       });
+
+      // And a quick look loads the whole moment: the update may have brought older messages
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      const backfill = vi.spyOn(source, "getBackfillMessages");
+      player.setSubscriptions([{ topic: "/example" }, { topic: "/other" }], undefined, {
+        load: "missing",
+      });
+      await vi.waitFor(() => {
+        expect(backfill).toHaveBeenCalled();
+      });
+      expect([...backfill.mock.calls[0]![0].topics.keys()]).toEqual(["/example", "/other"]);
     } finally {
       finishRead(); // a failed wait above must not leave the read, and so close(), blocked
       player.close();

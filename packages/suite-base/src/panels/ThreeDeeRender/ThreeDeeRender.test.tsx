@@ -1628,17 +1628,26 @@ describe("ThreeDeeRender", () => {
     });
 
     it.each([
-      { interfaceMode: "3d" as const, reads: [{ sec: 98, nsec: 0 }] },
+      {
+        interfaceMode: "3d" as const,
+        // The static transforms were maybe published once each, long before the playhead
+        reads: [
+          ["/tf", { sec: 90, nsec: 0 }],
+          ["/tf_static", { sec: 90, nsec: 0 }],
+          ["/tf_static", undefined],
+        ],
+      },
       { interfaceMode: "image" as const, reads: [] },
     ])(
-      "a $interfaceMode peek doesn't read the whole transform history",
+      "a $interfaceMode peek reads the whole history only of static transforms",
       async ({ interfaceMode, reads }) => {
         // Given a peek with preloading on
-        const topics = [
-          RenderStateBuilder.topic({ name: "/tf", schemaName: "tf2_msgs/TFMessage" }),
-        ];
+        const topics = ["/tf", "/tf_static"].map((name) =>
+          RenderStateBuilder.topic({ name, schemaName: "tf2_msgs/TFMessage" }),
+        );
         const customRendererInstance = createMockRenderer({
           currentTime: 100_000_000_000n,
+          isStaticTransformTopic: (topic: string) => topic === "/tf_static",
           schemaSubscriptions: new Map([["tf2_msgs/TFMessage", [{ preload: true }]]]),
         });
         vi.mocked(Renderer).mockImplementationOnce(function () {
@@ -1647,7 +1656,7 @@ describe("ThreeDeeRender", () => {
         const mockContext = createPreloadingContext({
           initialState: {
             scene: { transforms: { enablePreloading: true } },
-            topics: { "/tf": { visible: true } },
+            topics: { "/tf": { visible: true }, "/tf_static": { visible: true } },
           },
         });
         render(<ThreeDeeRender {...setup({ interfaceMode, isPeek: true }, mockContext)} />);
@@ -1666,10 +1675,9 @@ describe("ThreeDeeRender", () => {
           await new Promise((resolve) => setTimeout(resolve, 0));
         });
 
-        // Then at most the moment before the playhead is read
+        // Then of the others only the time before the playhead is read
         const { calls } = vi.mocked(mockContext.unstable_subscribeMessageRange).mock;
-        expect(calls.slice(0, 1).map(([args]) => args.start)).toEqual(reads);
-        expect(calls.every(([args]) => args.start != undefined)).toBe(true);
+        expect(calls.map(([args]) => [args.topic, args.start])).toEqual(reads);
       },
     );
 
