@@ -470,11 +470,13 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     }
     scrollSettingsRowIntoView(row, "auto");
     // The last rows can only be centered once their own fields are unfolded below them
-    const frame = requestAnimationFrame(() => {
+    // (in the row's window, as another one may be hidden and draw no frames)
+    const rowWindow = row.ownerDocument.defaultView ?? window;
+    const frame = rowWindow.requestAnimationFrame(() => {
       scrollSettingsRowIntoView(row, "auto");
     });
     return () => {
-      cancelAnimationFrame(frame);
+      rowWindow.cancelAnimationFrame(frame);
     };
   }, [focusedPath, isFocused, props.path, setState]);
 

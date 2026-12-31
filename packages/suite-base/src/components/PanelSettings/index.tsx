@@ -5,7 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import * as _ from "lodash-es";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLatest } from "@digitalis/hooks";
@@ -283,8 +284,13 @@ export default function PanelSettings({
        */
     ],
   );
-  const highlightPath =
-    storeHighlightPath ?? (settingsTree ? pickHighlight?.(settingsTree.nodes) : undefined);
+  // Picked anew from every tree; the same row keeps its path, or each change would point at it again
+  const pickedPathRef = useRef<readonly string[] | undefined>(undefined);
+  const pickedPath = settingsTree ? pickHighlight?.(settingsTree.nodes) : undefined;
+  if (!_.isEqual(pickedPath, pickedPathRef.current)) {
+    pickedPathRef.current = pickedPath;
+  }
+  const highlightPath = storeHighlightPath ?? pickedPathRef.current;
 
   const resetToDefaults = useCallback(() => {
     if (selectedPanelId) {
