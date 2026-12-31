@@ -49,7 +49,7 @@ test(
       .filter({ has: page.getByTestId("panel-menu") })
       .first()
       .boundingBox();
-    const workspace = await page.locator(".dockview-theme-lichtblick").first().boundingBox();
+    const workspace = await page.locator(".dockview-theme-digitalis").first().boundingBox();
     // Inside the panel's 1px border
     expect(remaining!.x).toBeCloseTo(workspace!.x + 1, 0);
     expect(remaining!.width).toBeCloseTo(workspace!.width - 2, 0);

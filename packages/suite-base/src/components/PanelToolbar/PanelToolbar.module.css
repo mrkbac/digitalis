@@ -40,7 +40,7 @@
     opacity: 0;
   }
 
-  [data-floating-toolbars] :global(.LichtblickPanelRoot-root):hover:not(:has(:global(.LichtblickPanelRoot-root):hover)) &:not(:global(.LichtblickPanelRoot-root):hover:not(:has(:global(.LichtblickPanelRoot-root):hover)) :global(.LichtblickPanelRoot-root) *),
+  [data-floating-toolbars] :global(.DigitalisPanelRoot-root):hover:not(:has(:global(.DigitalisPanelRoot-root):hover)) &:not(:global(.DigitalisPanelRoot-root):hover:not(:has(:global(.DigitalisPanelRoot-root):hover)) :global(.DigitalisPanelRoot-root) *),
   [data-floating-toolbars] &:focus-within {
     opacity: 1;
   }
@@ -59,7 +59,7 @@
    * Only the hovered panel's own toolbar: pointing at a Tab panel's strip shows none of the
    * toolbars of the panels in its tabs.
    */
-  [data-compact-panels] :global(.LichtblickPanelRoot-root):hover:not(:has(:global(.LichtblickPanelRoot-root):hover)) &:not(:global(.LichtblickPanelRoot-root):hover:not(:has(:global(.LichtblickPanelRoot-root):hover)) :global(.LichtblickPanelRoot-root) *),
+  [data-compact-panels] :global(.DigitalisPanelRoot-root):hover:not(:has(:global(.DigitalisPanelRoot-root):hover)) &:not(:global(.DigitalisPanelRoot-root):hover:not(:has(:global(.DigitalisPanelRoot-root):hover)) :global(.DigitalisPanelRoot-root) *),
   [data-compact-panels] &:focus-within {
     opacity: 1;
   }
@@ -90,7 +90,7 @@
   padding-left: 4px;
   color: var(--text-secondary);
 
-  :global(.LichtblickPanelRoot-root)[data-selected] &:not(:global(.LichtblickPanelRoot-root)[data-selected] :global(.LichtblickPanelRoot-root) *) {
+  :global(.DigitalisPanelRoot-root)[data-selected] &:not(:global(.DigitalisPanelRoot-root)[data-selected] :global(.DigitalisPanelRoot-root) *) {
     color: var(--text-primary);
 
     & :global(.PanelToolbar-icon) {

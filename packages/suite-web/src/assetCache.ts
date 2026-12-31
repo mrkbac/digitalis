@@ -18,7 +18,7 @@ export const HASHED_FILE = /\/[\w.-]*[0-9a-f]{16}\.\w+$/;
 export const ASSET_LIST_FILE = "asset-list.json";
 
 export type AssetList = {
-  /** LICHTBLICK_SUITE_VERSION of the build */
+  /** DIGITALIS_VERSION of the build */
   version: string;
   files: string[];
 };

@@ -96,8 +96,8 @@ import { clearJunctionHover, startSashDrag, updateJunctionHover } from "./sashIn
 type PanelComponents = ReadonlyMap<string, React.ComponentType<{ childId: string }>>;
 
 const DOCKVIEW_THEME: DockviewTheme = {
-  name: "lichtblick",
-  className: "dockview-theme-lichtblick",
+  name: "digitalis",
+  className: "dockview-theme-digitalis",
   gap: SHEET_GAP,
 };
 

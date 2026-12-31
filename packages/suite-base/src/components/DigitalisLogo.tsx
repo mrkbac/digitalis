@@ -38,7 +38,7 @@ export function TraceMark(): React.JSX.Element {
   );
 }
 
-export function LichtblickLogo(props: SvgIconProps): React.JSX.Element {
+export function DigitalisLogo(props: SvgIconProps): React.JSX.Element {
   return (
     <SvgIcon viewBox={`0 0 ${LOGO_MARK.viewBox} ${LOGO_MARK.viewBox}`} {...props}>
       <title>{APP_CONFIG.productName}</title>

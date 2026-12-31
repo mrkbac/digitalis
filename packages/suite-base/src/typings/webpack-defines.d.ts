@@ -8,8 +8,8 @@
 // Should match DefinePlugin in the rspack configuration
 declare const API_URL: string | undefined;
 
-declare const LICHTBLICK_SUITE_VERSION: string | undefined;
+declare const DIGITALIS_VERSION: string | undefined;
 
-declare const LICHTBLICK_PRODUCT_NAME: string | undefined;
+declare const DIGITALIS_PRODUCT_NAME: string | undefined;
 
-declare const LICHTBLICK_REPOSITORY_URL: string | undefined;
+declare const DIGITALIS_REPOSITORY_URL: string | undefined;

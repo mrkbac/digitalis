@@ -31,7 +31,7 @@ const WAITING_NOTICE: HUDItem = {
   displayType: "notice",
   getMessage: () => t("threeDee:mapWaitingForView"),
 };
-const CUSTOM_LAYER_ID = "lichtblick-3d-scene";
+const CUSTOM_LAYER_ID = "digitalis-3d-scene";
 // prettier-ignore
 const WEBGL_TO_WEBGPU_CLIP = new THREE.Matrix4().set(
   1,
