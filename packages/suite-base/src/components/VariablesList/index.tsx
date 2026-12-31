@@ -9,6 +9,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { VariableValue } from "@digitalis/suite";
+import { renameVariableInOneOffPanels } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import {
   LayoutState,
   useCurrentLayoutActions,
@@ -68,9 +69,10 @@ export default function VariablesList(): React.JSX.Element {
     (from: string, to: string) => {
       rowIds.set(to, rowIds.get(from)!);
       rowIds.delete(from);
+      renameVariableInOneOffPanels({ from, to }, getVariables());
       renameGlobalVariable({ from, to });
     },
-    [renameGlobalVariable, rowIds],
+    [getVariables, renameGlobalVariable, rowIds],
   );
 
   const deleteVariable = useCallback(

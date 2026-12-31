@@ -62,6 +62,16 @@ describe("LayoutHistory", () => {
     });
   });
 
+  it("undoes a variable set for a panel outside of the layout", () => {
+    const h = new LayoutHistory();
+    const next = h.apply(
+      initial,
+      { type: "SAVE_PANEL_CONFIGS", payload: { configs: [], globalVariables: { d: 2 } } },
+      0,
+    )!;
+    expect(h.undo(next)).toBe(initial);
+  });
+
   it("drops redo steps after a new edit", () => {
     const h = new LayoutHistory();
     const a = h.apply(initial, setTitle("Plot!a", "x"), 0)!;

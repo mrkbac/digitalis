@@ -92,6 +92,10 @@ function calculate(text: string, variables: GlobalVariables): number {
   if (peek() != undefined) {
     throw new ExpressionError(`“${text.slice(pos)}” does not fit here`);
   }
+  return result;
+}
+
+function finite(result: number): number {
   if (!Number.isFinite(result)) {
     throw new ExpressionError("The result is not a number");
   }
@@ -168,7 +172,7 @@ export function evaluateExpression(
   return attempt(() => ({
     value: isColorField(field)
       ? evaluateColor(expression, field, variables)
-      : limit(calculate(expression, variables), field),
+      : limit(finite(calculate(expression, variables)), field),
   }));
 }
 
@@ -212,7 +216,7 @@ export function parseFieldText(
       if (right.includes("$")) {
         throw new ExpressionError("A variable holds a plain value, not a formula");
       }
-      const value = isColor ? toFieldColor(right, field) : calculate(right, {});
+      const value = isColor ? toFieldColor(right, field) : finite(calculate(right, {}));
       if (value == undefined) {
         throw new ExpressionError(`“${right.trim()}” is not a color`);
       }
@@ -227,7 +231,7 @@ export function parseFieldText(
     const expression = withDollars(text, variables);
     return expression.includes("$")
       ? { kind: "link", expression }
-      : { kind: "value", value: limit(calculate(expression, {}), field) };
+      : { kind: "value", value: limit(finite(calculate(expression, {})), field) };
   });
   if ("error" in parsed && !("kind" in parsed)) {
     return { kind: "error", error: parsed.error };
@@ -258,9 +262,11 @@ function problemWithNames(
   field: Immutable<LinkableField>,
   names: readonly string[],
 ): string | undefined {
-  // Not 1, so that `1 / ($a - $b)` doesn't divide by zero
-  const placeholder = (i: number) => (isColorField(field) ? "#000000" : Math.SQRT2 + i);
-  const variables = Object.fromEntries(names.map((name, i) => [name, placeholder(i)]));
-  const result = evaluateExpression(expression, field, variables);
+  const isColor = isColorField(field);
+  const variables = Object.fromEntries(names.map((name) => [name, isColor ? "#000000" : 1]));
+  const result = attempt(() => ({
+    // Not whether it is finite, as that depends on the values
+    value: isColor ? evaluateColor(expression, field, variables) : calculate(expression, variables),
+  }));
   return "error" in result ? result.error : undefined;
 }

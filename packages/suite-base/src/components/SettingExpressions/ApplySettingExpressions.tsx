@@ -21,7 +21,10 @@ import { SettingExpression, pathKey } from "./config";
 import { evaluateExpression, hasFieldValue } from "./expression";
 import { isLinkable } from "./linkable";
 
-/** Panels may drop a value, e.g. when two change at once, or round it, so don't try forever. */
+/**
+ * Panels may round a value, so don't try forever. Some also keep only the last of several values
+ * set at once, so there is one more attempt for each linked setting.
+ */
 const MAX_ATTEMPTS = 3;
 
 /** The field at `path`, or undefined while the panel doesn't show it (e.g. its topic is missing). */
@@ -36,7 +39,7 @@ function fieldAt(
   return path.length > 1 ? node?.fields?.[path.at(-1)!] : undefined;
 }
 
-type Attempt = { value: number | string; count: number };
+type Attempt = { expression: string; value: number | string; count: number };
 
 /**
  * Keeps the settings of a panel that are linked to variables at the value of their expression. It
@@ -102,12 +105,13 @@ export function ApplySettingExpressions({
       const { value } = result;
       const key = pathKey(path);
       const last = attempts.current.get(key);
-      const count = last?.value === value ? last.count : 0;
+      const isRetry = last?.value === value && last.expression === expression;
+      const count = isRetry ? last.count : 0;
       if (hasFieldValue(field, value)) {
         // From here on the panel may change it itself, e.g. zooming changes a camera's distance
-        attempts.current.set(key, { value, count: MAX_ATTEMPTS });
-      } else if (count < MAX_ATTEMPTS) {
-        attempts.current.set(key, { value, count: count + 1 });
+        attempts.current.set(key, { expression, value, count: Infinity });
+      } else if (count < MAX_ATTEMPTS + expressions.length) {
+        attempts.current.set(key, { expression, value, count: count + 1 });
         onApply();
         tree.actionHandler({
           action: "update",

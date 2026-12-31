@@ -4,8 +4,10 @@ import * as _ from "lodash-es";
 import { createContext } from "react";
 import { create } from "zustand";
 
+import { renameVariableInConfig } from "@digitalis/suite-base/components/SettingExpressions/config";
 import { ICurrentLayout, LayoutState } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { SaveConfigsPayload } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
 
 /**
@@ -63,6 +65,16 @@ function saveConfigs(type: string, configs: SaveConfigsPayload["configs"]) {
   if (next && !_.isEqual(next, old)) {
     useOneOffPanels.setState((state) => ({ configs: { ...state.configs, [type]: next } }));
   }
+}
+
+/** Their configs are not in the layout, so its own renaming doesn't reach them. */
+export function renameVariableInOneOffPanels(
+  names: { from: string; to: string },
+  variables: GlobalVariables,
+): void {
+  useOneOffPanels.setState(({ configs }) => ({
+    configs: _.mapValues(configs, (config) => renameVariableInConfig(config, names, variables)),
+  }));
 }
 
 /**

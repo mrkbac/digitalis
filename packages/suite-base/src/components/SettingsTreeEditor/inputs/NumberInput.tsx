@@ -181,7 +181,6 @@ export function NumberInput(
     if (key.length !== 1) {
       return;
     }
-    const sum = `${unfinished.current ?? ""}${key}`;
     // Letters after a number are a typo or a unit, others the name of a variable
     if (/[$=*/()]/.test(key) || (/[a-df-z_]/i.test(key) && !hasTypedNumber.current)) {
       event.preventDefault();
@@ -189,12 +188,8 @@ export function NumberInput(
       const before = unfinished.current ?? (/[*/]/.test(key) ? (value ?? "") : "");
       unfinished.current = undefined;
       start(`${before}${key}`);
-    } else if (/\d\+\d$/.test(sum) || (/\d-\d$/.test(sum) && hasTypedNumber.current)) {
-      event.preventDefault();
-      unfinished.current = undefined;
-      start(sum);
     } else if (unfinished.current != undefined) {
-      unfinished.current = sum;
+      unfinished.current += key;
     } else if (/[+-]/.test(key)) {
       const isReplaced = (document.getSelection()?.toString() ?? "") !== "";
       unfinished.current = `${isReplaced ? "" : (inputRef.current?.value ?? "")}${key}`;
@@ -243,7 +238,7 @@ export function NumberInput(
       }}
       onPaste={(event) => {
         const text = event.clipboardData.getData("text").trim();
-        if (onStartExpression && /[$=*/()]/.test(text)) {
+        if (onStartExpression && /[$=*/()]|[\d.]\s*[+-]/.test(text)) {
           event.preventDefault();
           onStartExpression(text);
         }
@@ -258,6 +253,14 @@ export function NumberInput(
         htmlInput: {
           ref: inputRef,
           "aria-label": inputAriaLabel,
+          onInput: (event: React.InputEvent<HTMLInputElement>) => {
+            // `20-5` is no number to the input, `-5` typed over a selected 20 is one
+            const text = unfinished.current ?? "";
+            if (event.currentTarget.value === "" && /\d[+-]\d$/.test(text)) {
+              unfinished.current = undefined;
+              onStartExpression?.(text);
+            }
+          },
           onBlur: () => {
             setDraft(undefined);
             unfinished.current = undefined;

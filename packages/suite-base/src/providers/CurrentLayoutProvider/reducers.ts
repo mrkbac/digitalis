@@ -20,9 +20,8 @@ import { VariableValue } from "@digitalis/suite";
 import {
   SETTING_EXPRESSIONS_CONFIG_KEY,
   followListChanges,
-  settingExpressions,
+  renameVariableInConfig,
 } from "@digitalis/suite-base/components/SettingExpressions/config";
-import { renameInExpression } from "@digitalis/suite-base/components/SettingExpressions/variableNames";
 import {
   AddPanelPayload,
   ChangePanelLayoutPayload,
@@ -116,16 +115,9 @@ function renameGlobalVariable(
   return {
     ...state,
     globalVariables: _.mapKeys(variables, (_value, key) => (key === from ? to : key)),
-    configById: _.mapValues(state.configById, (config) => {
-      const expressions = settingExpressions(config);
-      const renamed = expressions.map((item) => ({
-        ...item,
-        expression: renameInExpression(item.expression, { from, to }, variables),
-      }));
-      return _.isEqual(renamed, expressions)
-        ? config
-        : { ...config, [SETTING_EXPRESSIONS_CONFIG_KEY]: renamed };
-    }),
+    configById: _.mapValues(state.configById, (config) =>
+      renameVariableInConfig(config, { from, to }, variables),
+    ),
   };
 }
 

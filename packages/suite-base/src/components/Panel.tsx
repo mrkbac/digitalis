@@ -234,9 +234,19 @@ export default function Panel<
     const [savedConfig, saveOwnConfig] = useConfigById<Config>(childId);
     // The panel saves the values of its linked settings itself, possibly a moment later
     const followsVariablesUntil = useRef(-Infinity);
+    const endFollowUp = useCallback(() => {
+      followsVariablesUntil.current = -Infinity;
+    }, []);
     const onApplyExpressions = useCallback(() => {
       followsVariablesUntil.current = performance.now() + FOLLOW_UP_SAVE_MS;
-    }, []);
+      // What the user does next is a step of its own, here or in the settings
+      window.addEventListener("pointerdown", endFollowUp, { capture: true, once: true });
+    }, [endFollowUp]);
+    useEffect(() => {
+      return () => {
+        window.removeEventListener("pointerdown", endFollowUp, { capture: true });
+      };
+    }, [endFollowUp]);
     const saveConfig = useCallback<SaveConfig<Config>>(
       (config, options) => {
         const isFollowUp = performance.now() < followsVariablesUntil.current;
@@ -769,11 +779,7 @@ export default function Panel<
           {isFullscreen && <KeyListener global keyDownHandlers={fullScreenKeyHandlers} />}
           <PanelRoot
             onClick={onPanelRootClick}
-            onPointerDownCapture={(event) => {
-              // What the user does now is a step of its own
-              followsVariablesUntil.current = -Infinity;
-              focusPanel(event);
-            }}
+            onPointerDownCapture={focusPanel}
             onWheelCapture={focusPanel}
             onFocusCapture={focusPanel}
             hasFullscreenDescendant={hasFullscreenDescendant}

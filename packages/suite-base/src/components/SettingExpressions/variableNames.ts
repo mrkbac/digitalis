@@ -27,7 +27,17 @@ export function renameInExpression(
   { from, to }: { from: string; to: string },
   variables: GlobalVariables,
 ): string {
-  return expression.replace(/\$([\w-]+)/g, (match, word: string) =>
-    variableNameAt(word, variables) === from ? `$${to}${word.slice(from.length)}` : match,
-  );
+  const renamed = { ...variables, [to]: variables[from] };
+  delete renamed[from];
+  return expression.replace(/\$([\w-]+)/g, (match, word: string) => {
+    const name = variableNameAt(word, variables);
+    if (!Object.hasOwn(variables, name)) {
+      return match;
+    }
+    const newName = name === from ? to : name;
+    const rest = word.slice(name.length);
+    // The space keeps `$a-1` a subtraction when there is a variable `a-1` now
+    const isSame = variableNameAt(`${newName}${rest}`, renamed) === newName;
+    return `$${newName}${isSame ? "" : " "}${rest}`;
+  });
 }

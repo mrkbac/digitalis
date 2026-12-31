@@ -93,6 +93,11 @@ async function setup(config: Record<string, unknown> = {}, globalVariables: Glob
     user: userEvent.setup(),
     config: () => layout?.data?.configById[PANEL_ID],
     variables: () => layout?.data?.globalVariables,
+    setSize: (size: number) => {
+      act(() => {
+        layoutActions.savePanelConfigs({ configs: [{ id: PANEL_ID, config: { size } }] });
+      });
+    },
     setLinks: (settingExpressions: unknown[]) => {
       act(() => {
         layoutActions.savePanelConfigs({
@@ -185,6 +190,42 @@ describe("settings linked to variables", () => {
     await user.clear(screen.getByRole("spinbutton", { name: "Width" }));
     await user.keyboard("20+$d{Enter}");
     expect(config()).toMatchObject({ width: 30 });
+  });
+
+  it.each(["+5", "-5"])("calculates with the number in the field and %s", async (text) => {
+    const { user, config } = await setup({ size: 20 });
+    await user.click(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.keyboard(`${text}{Enter}`);
+    expect(config()).toMatchObject({ size: 20 + Number(text) });
+  });
+
+  it("takes a pasted sum, and a pasted number as before", async () => {
+    const { user, config } = await setup({ size: 1, width: 1 });
+    await user.clear(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.paste("30-5");
+    await user.keyboard("{Enter}");
+    expect(config()).toMatchObject({ size: 25 });
+    await user.clear(screen.getByRole("spinbutton", { name: "Width" }));
+    await user.paste("-5");
+    expect(config()).toMatchObject({ width: -5 });
+  });
+
+  it("applies a new formula with the same value after the panel changed the setting", async () => {
+    const { config, setLinks, setSize } = await setup(
+      { settingExpressions: [link("size", "$d")] },
+      { d: 10, e: 10 },
+    );
+    setSize(7);
+    expect(config()).toMatchObject({ size: 7 });
+    setLinks([link("size", "$e")]);
+    expect(config()).toMatchObject({ size: 10 });
+  });
+
+  it("tells a screen reader what is wrong", async () => {
+    await setup({ settingExpressions: [link("size", "$gone")] });
+    const input = screen.getByRole("combobox", { name: "Size" });
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription("There is no variable $gone");
   });
 
   it.each(["20+5", "30-5", "50/2"])("calculates %s", async (text) => {

@@ -55,6 +55,7 @@ function coalesceKey(action: PanelsActions): string | undefined {
 export function fillsDefaults(data: LayoutData, action: PanelsActions): boolean {
   return (
     action.type === "SAVE_PANEL_CONFIGS" &&
+    action.payload.globalVariables == undefined &&
     (action.payload.fillsDefaults === true ||
       action.payload.configs.every(({ id }) => data.configById[id] == undefined))
   );

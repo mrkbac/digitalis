@@ -101,6 +101,7 @@ export function ExpressionRow({
         field={field}
         text={draft ?? expression ?? ""}
         isDraft={draft != undefined}
+        error={error}
         onChange={(text) => {
           setProblem(undefined);
           onDraft(text);

@@ -101,6 +101,8 @@ describe("parseFieldText", () => {
     ["a-b", "$a-$b"],
     ["-a", "-$a"],
     ["2e3*a", "2e3*$a"],
+    ["$a/($a-$b+1)", "$a/($a-$b+1)"],
+    ["1/($a-1)", "1/($a-1)"],
   ])("links %s, written without spaces", (text, expression) => {
     expect(parseFieldText(text, NUMBER, { a: 1, b: 2 })).toEqual({ kind: "link", expression });
   });

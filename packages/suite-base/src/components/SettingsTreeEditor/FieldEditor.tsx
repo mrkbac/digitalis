@@ -807,12 +807,34 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
         )
       }
     >
-      <FieldInput
-        actionHandler={props.actionHandler}
-        field={field}
-        path={path}
-        onStartExpression={canLink ? setDraft : undefined}
-      />
+      {draft == undefined ? (
+        <FieldInput
+          actionHandler={props.actionHandler}
+          field={field}
+          path={path}
+          onStartExpression={canLink ? setDraft : undefined}
+        />
+      ) : (
+        // Takes what is typed until the row for formulas is there
+        <TextField
+          variant="filled"
+          size="small"
+          fullWidth
+          value={draft}
+          autoFocus
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+          slotProps={{
+            htmlInput: {
+              "aria-label": field.label,
+              onFocus: (event: React.FocusEvent<HTMLInputElement>) => {
+                event.target.setSelectionRange(draft.length, draft.length);
+              },
+            },
+          }}
+        />
+      )}
     </FieldRow>
   );
 }

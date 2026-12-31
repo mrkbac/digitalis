@@ -3,7 +3,10 @@
 import * as _ from "lodash-es";
 
 import { Immutable } from "@digitalis/suite";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
+
+import { renameInExpression } from "./variableNames";
 
 /**
  * Key injected into panel configs for settings that follow variables. The setting itself always
@@ -73,7 +76,14 @@ function movedIndexes(before: readonly unknown[], after: readonly unknown[]) {
     });
   };
   // Panels keep the objects they don't change. Reordering may fill in a series' automatic color.
-  match(Object.is);
+  const places = new Map(after.map((item, index) => [item, index]));
+  before.forEach((item, index) => {
+    const found = places.get(item);
+    if (found != undefined && !taken.has(found)) {
+      moved.set(index, found);
+      taken.add(found);
+    }
+  });
   match(_.isEqual);
   match((item, other) => {
     const set = _.isPlainObject(item) ? _.omitBy(item as object, _.isUndefined) : {};
@@ -88,6 +98,22 @@ function movedIndexes(before: readonly unknown[], after: readonly unknown[]) {
     });
   }
   return moved;
+}
+
+/** `config` after the variable `from` got the name `to`; the same object if it doesn't use it. */
+export function renameVariableInConfig(
+  config: PanelConfig,
+  names: { from: string; to: string },
+  variables: GlobalVariables,
+): PanelConfig {
+  const expressions = settingExpressions(config);
+  const renamed = expressions.map((item) => ({
+    ...item,
+    expression: renameInExpression(item.expression, names, variables),
+  }));
+  return _.isEqual(renamed, expressions)
+    ? config
+    : { ...config, [SETTING_EXPRESSIONS_CONFIG_KEY]: renamed };
 }
 
 /**

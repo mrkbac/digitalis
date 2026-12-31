@@ -150,6 +150,9 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
           marks={marks}
           value={shownValue}
           onChange={sliderOnChange}
+          onChangeCommitted={() => {
+            updateVariableThrottled.flush(); // Not later, when an undo may have come first
+          }}
         />
         <Typography variant="h5" style={{ ...STEADY_DIGITS, marginTop: theme.spacing(-2) }}>
           {isRounded ? (

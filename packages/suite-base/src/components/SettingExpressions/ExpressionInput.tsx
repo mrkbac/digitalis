@@ -47,6 +47,7 @@ export function ExpressionInput({
   field,
   text,
   isDraft,
+  error,
   onChange,
   onCommit,
   onCancel,
@@ -56,6 +57,8 @@ export function ExpressionInput({
   text: string;
   /** `text` is being typed and not in use yet */
   isDraft: boolean;
+  /** Why `text` gives no value */
+  error: string | undefined;
   onChange: (text: string) => void;
   onCommit: (text: string) => void;
   onCancel: () => void;
@@ -140,7 +143,8 @@ export function ExpressionInput({
         value={text}
         items={suggestions}
         filterText={word ?? ""}
-        hasError={false}
+        hasError={error != undefined}
+        errorText={error}
         renderItem={renderItem}
         renderValue={renderExpression}
         placeholder={isColor ? "$color = #ff8800" : "$size = 20"}
