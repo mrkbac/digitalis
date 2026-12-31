@@ -130,7 +130,7 @@ export function oneOffLayout(
         if (own.length > 0) {
           saveConfigs(type, own);
         }
-        if (rest.length > 0) {
+        if (rest.length > 0 || payload.globalVariables != undefined) {
           base.actions.savePanelConfigs({ ...payload, configs: rest });
         }
       },

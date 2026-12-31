@@ -60,6 +60,13 @@ export type SaveConfigsPayload = {
    * an undo step, and the layout doesn't count as edited.
    */
   fillsDefaults?: boolean;
+  /**
+   * The values follow from an earlier edit, e.g. of a variable a setting is linked to: part of that
+   * undo step instead of one of its own.
+   */
+  isFollowUp?: boolean;
+  /** Variables set in the same undo step */
+  globalVariables?: Record<string, VariableValue>;
 };
 
 type PerPanelFunc<Config> = (arg0: Config) => Config;
@@ -86,6 +93,13 @@ export type OVERWRITE_GLOBAL_DATA = {
 export type SET_GLOBAL_DATA = {
   type: "SET_GLOBAL_DATA";
   payload: Record<string, VariableValue>;
+};
+
+/** Also renames the variable in the settings linked to it. */
+export type RenameGlobalVariablePayload = { from: string; to: string };
+export type RENAME_GLOBAL_VARIABLE = {
+  type: "RENAME_GLOBAL_VARIABLE";
+  payload: RenameGlobalVariablePayload;
 };
 
 export type SET_STUDIO_NODES = { type: "SET_USER_NODES"; payload: Partial<UserScripts> };
@@ -142,6 +156,7 @@ export type PanelsActions =
   | SAVE_FULL_PANEL_CONFIG
   | OVERWRITE_GLOBAL_DATA
   | SET_GLOBAL_DATA
+  | RENAME_GLOBAL_VARIABLE
   | SET_STUDIO_NODES
   | SET_PLAYBACK_CONFIG
   | CLOSE_PANEL

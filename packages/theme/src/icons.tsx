@@ -167,8 +167,10 @@ import {
   TriangleAlert,
   Type,
   Undo2,
+  Unlink,
   Unplug,
   Upload,
+  Variable,
   Volume2,
   VolumeX,
   Wallet,
@@ -367,7 +369,9 @@ export const ToolsIcon = /* @__PURE__ */ createIcon("Tools", Wrench);
 export const TopicIcon = /* @__PURE__ */ createIcon("Topic", Rss);
 export const TreeIcon = /* @__PURE__ */ createIcon("Tree", ListTree);
 export const UndoIcon = /* @__PURE__ */ createIcon("Undo", Undo2);
+export const UnlinkIcon = /* @__PURE__ */ createIcon("Unlink", Unlink);
 export const UploadIcon = /* @__PURE__ */ createIcon("Upload", Upload);
+export const VariableIcon = /* @__PURE__ */ createIcon("Variable", Variable);
 export const VisibleIcon = /* @__PURE__ */ createIcon("Visible", Eye);
 export const VolumeIcon = /* @__PURE__ */ createIcon("Volume", Volume2);
 export const WalkIcon = /* @__PURE__ */ createIcon("Walk", Footprints);

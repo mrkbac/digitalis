@@ -27,10 +27,13 @@ type ColorPickerInputProps = {
   hideClearButton?: boolean;
   /** Names the input for a screen reader */
   label?: string;
+  /** `$` or `=` is typed or pasted, which no color has */
+  onStartExpression?: (text: string) => void;
 };
 
 export function ColorPickerInput(props: ColorPickerInputProps): React.JSX.Element {
-  const { alphaType, disabled, onChange, readOnly, hideClearButton, value } = props;
+  const { alphaType, disabled, onChange, readOnly, hideClearButton, onStartExpression, value } =
+    props;
 
   const {
     swatchColor,
@@ -78,7 +81,12 @@ export function ColorPickerInput(props: ColorPickerInputProps): React.JSX.Elemen
         value={editedValue ? `#${editedValue.replace("#", "")}` : editedValue}
         onKeyDown={(event) => event.key === "Enter" && handleClose}
         onChange={(event) => {
-          updateEditedValue(event.target.value);
+          const text = event.target.value;
+          if (onStartExpression && /[$=]/.test(text)) {
+            onStartExpression(text.replace(/^#/, ""));
+          } else {
+            updateEditedValue(text);
+          }
         }}
         onBlur={onInputBlur}
         slotProps={{

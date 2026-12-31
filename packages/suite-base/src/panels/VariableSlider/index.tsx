@@ -17,7 +17,7 @@
 import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useState } from "react";
-import { useDebouncedCallback } from "use-debounce";
+import { useThrottledCallback } from "use-debounce";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 import Panel from "@digitalis/suite-base/components/Panel";
@@ -108,13 +108,14 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
     },
     [globalVariableName, globalVariableValue, setGlobalVariables],
   );
-  const updateVariableDebounced = useDebouncedCallback(updateVariable, 250);
+  // While it moves, so that settings and paths with the variable follow
+  const updateVariableThrottled = useThrottledCallback(updateVariable, 100);
   const sliderOnChange = useCallback(
     (_event: Event, value: number) => {
       setSliderValue(value);
-      updateVariableDebounced(value);
+      updateVariableThrottled(value);
     },
-    [setSliderValue, updateVariableDebounced],
+    [setSliderValue, updateVariableThrottled],
   );
 
   const shownValue = sliderValue as number;

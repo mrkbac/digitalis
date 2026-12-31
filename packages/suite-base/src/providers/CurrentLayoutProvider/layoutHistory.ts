@@ -60,6 +60,11 @@ export function fillsDefaults(data: LayoutData, action: PanelsActions): boolean 
   );
 }
 
+/** Values that belong to the step before, see SaveConfigsPayload.isFollowUp. */
+function isFollowUp(action: PanelsActions): boolean {
+  return action.type === "SAVE_PANEL_CONFIGS" && action.payload.isFollowUp === true;
+}
+
 /** Showing another tab of a Tab panel, without a change to its tabs. */
 export function onlySwitchesTabs(action: PanelsActions): boolean {
   return (
@@ -190,7 +195,7 @@ export class LayoutHistory {
     data: LayoutData,
     action: PanelsActions,
     now: number,
-    { isStep = !fillsDefaults(data, action) }: { isStep?: boolean } = {},
+    { isStep = !fillsDefaults(data, action) && !isFollowUp(action) }: { isStep?: boolean } = {},
   ): LayoutData | undefined {
     const next = panelsReducer(data, action);
     if (_.isEqual(data, next)) {

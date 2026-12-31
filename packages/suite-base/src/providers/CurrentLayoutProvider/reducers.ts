@@ -16,6 +16,13 @@
 
 import * as _ from "lodash-es";
 
+import { VariableValue } from "@digitalis/suite";
+import {
+  SETTING_EXPRESSIONS_CONFIG_KEY,
+  followListChanges,
+  settingExpressions,
+} from "@digitalis/suite-base/components/SettingExpressions/config";
+import { renameInExpression } from "@digitalis/suite-base/components/SettingExpressions/expression";
 import {
   AddPanelPayload,
   ChangePanelLayoutPayload,
@@ -23,6 +30,7 @@ import {
   LayoutData,
   MovePanelPayload,
   PanelsActions,
+  RenameGlobalVariablePayload,
   SaveConfigsPayload,
   SaveFullConfigPayload,
   SplitPanelPayload,
@@ -87,6 +95,40 @@ function changePanelLayout(
   return trimConfigById ? finish(changed) : normalizeTabs(changed);
 }
 
+function setGlobalVariables(state: LayoutData, payload: Record<string, VariableValue>): LayoutData {
+  const globalVariables = { ...state.globalVariables, ...payload };
+  Object.keys(globalVariables).forEach((key) => {
+    if (globalVariables[key] == undefined) {
+      delete globalVariables[key];
+    }
+  });
+  return { ...state, globalVariables };
+}
+
+function renameGlobalVariable(
+  state: LayoutData,
+  { from, to }: RenameGlobalVariablePayload,
+): LayoutData {
+  const variables = state.globalVariables;
+  if (!Object.hasOwn(variables, from) || Object.hasOwn(variables, to)) {
+    return state;
+  }
+  return {
+    ...state,
+    globalVariables: _.mapKeys(variables, (_value, key) => (key === from ? to : key)),
+    configById: _.mapValues(state.configById, (config) => {
+      const expressions = settingExpressions(config);
+      const renamed = expressions.map((item) => ({
+        ...item,
+        expression: renameInExpression(item.expression, { from, to }, variables),
+      }));
+      return _.isEqual(renamed, expressions)
+        ? config
+        : { ...config, [SETTING_EXPRESSIONS_CONFIG_KEY]: renamed };
+    }),
+  };
+}
+
 function savePanelConfigs(state: LayoutData, payload: SaveConfigsPayload): LayoutData {
   const { configs } = payload;
   const prevConfigById = state.configById;
@@ -102,13 +144,17 @@ function savePanelConfigs(state: LayoutData, payload: SaveConfigsPayload): Layou
       }
 
       const oldConfig = currentSavedProps[id];
-      const newConfig = {
+      const merged = {
         // merge the partial new config with the default config and the old config
         // any entries in the new config can override default config and previous config entries
         ...defaultConfig,
         ...currentSavedProps[id],
         ...config,
       };
+      const newConfig =
+        oldConfig == undefined || SETTING_EXPRESSIONS_CONFIG_KEY in config
+          ? merged
+          : followListChanges(oldConfig, merged);
 
       // if the new config is unchanged, return currentSavedProps to keep same object
       // keeping the same object around is useful for upstream consumers of state which look at changes
@@ -134,7 +180,7 @@ function saveFullPanelConfig(state: LayoutData, payload: SaveFullConfigPayload):
   const fullConfig = state.configById;
   for (const [panelId, panelConfig] of Object.entries(fullConfig)) {
     if (getPanelTypeFromId(panelId) === panelType) {
-      newProps[panelId] = perPanelFunc(panelConfig);
+      newProps[panelId] = followListChanges(panelConfig, perPanelFunc(panelConfig));
     }
   }
 
@@ -370,7 +416,11 @@ function reduce(panelsState: Readonly<LayoutData>, action: PanelsActions): Layou
       return changePanelLayout(panelsState, action.payload);
 
     case "SAVE_PANEL_CONFIGS": {
-      const saved = savePanelConfigs(panelsState, action.payload);
+      const { globalVariables } = action.payload;
+      const saved = savePanelConfigs(
+        globalVariables ? setGlobalVariables(panelsState, globalVariables) : panelsState,
+        action.payload,
+      );
       // Removing a tab of a Tab panel in the layout removes the panels in it. Configs saved for a
       // Tab panel that is not in the layout yet (reopening a closed one) are kept.
       const present = new Set(getAllPanelIds(saved));
@@ -389,21 +439,11 @@ function reduce(panelsState: Readonly<LayoutData>, action: PanelsActions): Layou
         globalVariables: action.payload,
       };
 
-    case "SET_GLOBAL_DATA": {
-      const globalVariables = {
-        ...panelsState.globalVariables,
-        ...action.payload,
-      };
-      Object.keys(globalVariables).forEach((key) => {
-        if (globalVariables[key] == undefined) {
-          delete globalVariables[key];
-        }
-      });
-      return {
-        ...panelsState,
-        globalVariables,
-      };
-    }
+    case "SET_GLOBAL_DATA":
+      return setGlobalVariables(panelsState, action.payload);
+
+    case "RENAME_GLOBAL_VARIABLE":
+      return renameGlobalVariable(panelsState, action.payload);
 
     case "SET_USER_NODES": {
       const userNodes = { ...panelsState.userNodes };

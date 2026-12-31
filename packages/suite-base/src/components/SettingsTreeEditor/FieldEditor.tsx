@@ -6,7 +6,16 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import cx from "clsx";
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
@@ -14,6 +23,18 @@ import { Autocomplete as PathAutocomplete } from "@digitalis/suite-base/componen
 import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
 import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
+import { ExpressionInput } from "@digitalis/suite-base/components/SettingExpressions/ExpressionInput";
+import {
+  SettingExpressionsContext,
+  SettingExpressionsEditor,
+} from "@digitalis/suite-base/components/SettingExpressions/SettingExpressionsContext";
+import { findSettingExpression } from "@digitalis/suite-base/components/SettingExpressions/config";
+import {
+  LinkableField,
+  evaluateExpression,
+  isLinkable,
+  parseFieldText,
+} from "@digitalis/suite-base/components/SettingExpressions/expression";
 import classes from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.module.css";
 import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
 import {
@@ -25,9 +46,11 @@ import {
 } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import {
   Autocomplete,
+  IconButton,
   MenuItem,
   Select,
   Slider,
@@ -39,7 +62,7 @@ import {
   useMediaQuery,
 } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { CloseIcon, ErrorIcon, WarningIcon } from "@digitalis/theme/src/icons";
+import { CloseIcon, ErrorIcon, VariableIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
 import { scrollSettingsRowIntoView, useIsHighlighted } from "./settingsHighlight";
@@ -360,10 +383,13 @@ function FieldInput({
   actionHandler,
   field,
   path,
+  onStartExpression,
 }: {
   actionHandler: (action: EditorSettingsTreeAction) => void;
   field: Immutable<EditorSettingsTreeField>;
   path: readonly string[];
+  /** Goes on typing a formula with variables; undefined where the field can't take one */
+  onStartExpression?: (text: string) => void;
 }): React.JSX.Element {
   const handleMessagePathChange = useCallback(
     (value: string) => {
@@ -445,6 +471,7 @@ function FieldInput({
           min={field.min}
           precision={field.precision}
           step={field.step}
+          onStartExpression={onStartExpression}
           onChange={(value) => {
             actionHandler({ action: "update", payload: { path, input: "number", value } });
           }}
@@ -558,6 +585,7 @@ function FieldInput({
     case "rgb":
       return (
         <ColorPickerInput
+          onStartExpression={onStartExpression}
           label={field.label}
           alphaType="none"
           disabled={field.disabled}
@@ -576,6 +604,7 @@ function FieldInput({
     case "rgba":
       return (
         <ColorPickerInput
+          onStartExpression={onStartExpression}
           label={field.label}
           alphaType="alpha"
           disabled={field.disabled}
@@ -775,7 +804,13 @@ function FieldLabel({
   }
 }
 
-function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Element {
+type FieldRowProps = Pick<FieldEditorProps, "field" | "path" | "indent"> & {
+  children: React.ReactNode;
+  /** Shown beside the label while the row is pointed at or in use */
+  action?: React.ReactNode;
+};
+
+function FieldRow(props: Readonly<FieldRowProps>): React.JSX.Element {
   const indent = Math.min(props.indent ?? props.path.length, 4);
   const paddingLeft = 0.75 + 2 * (indent - 1);
   const highlighted = useIsHighlighted(props.path);
@@ -792,7 +827,7 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
     <>
       <Stack
         ref={labelRef}
-        className={cx(highlighted && highlight.highlighted)}
+        className={cx(classes.labelCell, highlighted && highlight.highlighted)}
         direction="row"
         alignItems="center"
         justifyContent="flex-end"
@@ -824,6 +859,7 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
           </InfoTooltip>
         )}
         <FieldLabel field={props.field} />
+        {props.action}
       </Stack>
       <Tooltip
         arrow
@@ -842,7 +878,7 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
             props.field.error == undefined && props.field.warning != undefined && classes.warning,
           )}
         >
-          <FieldInput actionHandler={props.actionHandler} field={props.field} path={props.path} />
+          {props.children}
         </div>
       </Tooltip>
       {props.field.caption && (
@@ -857,6 +893,158 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
       )}
       <Stack paddingBottom={0.25} style={{ gridColumn: "span 2" }} />
     </>
+  );
+}
+
+/** A row whose value follows a formula with variables, or whose formula is being typed. */
+function ExpressionRow({
+  field,
+  expression,
+  draft,
+  onDraft,
+  editor,
+  ...props
+}: FieldEditorProps & {
+  field: Immutable<EditorSettingsTreeField & LinkableField>;
+  expression: string | undefined;
+  draft: string | undefined;
+  onDraft: (draft: string | undefined) => void;
+  editor: SettingExpressionsEditor;
+}): React.JSX.Element {
+  const { t } = useTranslation("settingsEditor");
+  const { path, actionHandler } = props;
+  const { globalVariables } = useGlobalVariables();
+  const [problem, setProblem] = useState<string | undefined>();
+
+  const commit = (text: string) => {
+    if (/^\$?$/.test(text.trim())) {
+      // Emptied: no link any more, the value stays
+      if (expression != undefined) {
+        editor.setExpression(path, undefined);
+      }
+      onDraft(undefined);
+      return;
+    }
+    const parsed = parseFieldText(text, field, globalVariables);
+    switch (parsed.kind) {
+      case "error":
+        setProblem(parsed.error);
+        onDraft(text);
+        return;
+      case "create":
+        editor.setExpression(path, parsed.expression, { [parsed.name]: parsed.value });
+        break;
+      case "link":
+        editor.setExpression(path, parsed.expression);
+        break;
+      case "value":
+        if (expression != undefined) {
+          editor.setExpression(path, undefined);
+        }
+        actionHandler({
+          action: "update",
+          payload: { path, input: field.input, value: parsed.value },
+        } as EditorSettingsTreeAction);
+        break;
+    }
+    onDraft(undefined);
+  };
+
+  const parsedDraft =
+    draft != undefined && problem == undefined
+      ? parseFieldText(draft, field, globalVariables)
+      : undefined;
+  const result =
+    draft == undefined && expression != undefined
+      ? evaluateExpression(expression, field, globalVariables)
+      : undefined;
+  const error = problem ?? (result && "error" in result ? result.error : undefined);
+  const hint =
+    parsedDraft?.kind === "create"
+      ? t(Object.hasOwn(globalVariables, parsedDraft.name) ? "setsVariable" : "createsVariable", {
+          name: parsedDraft.name,
+        })
+      : draft === "" && Object.keys(globalVariables).length === 0
+        ? t("noVariables")
+        : undefined;
+
+  return (
+    <FieldRow
+      {...props}
+      field={{ ...field, error: error ?? field.error, caption: error ?? hint ?? field.caption }}
+    >
+      <ExpressionInput
+        field={field}
+        text={draft ?? expression ?? ""}
+        isDraft={draft != undefined}
+        onChange={(text) => {
+          setProblem(undefined);
+          onDraft(text);
+        }}
+        onCommit={commit}
+        onCancel={() => {
+          setProblem(undefined);
+          onDraft(undefined);
+        }}
+        onUnlink={() => {
+          editor.setExpression(path, undefined);
+        }}
+      />
+    </FieldRow>
+  );
+}
+
+function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Element {
+  const { field, path } = props;
+  const { t } = useTranslation("settingsEditor");
+  const editor = useContext(SettingExpressionsContext);
+  const [draft, setDraft] = useState<string | undefined>();
+
+  const linkable = editor != undefined && isLinkable(field);
+  const expression = linkable ? findSettingExpression(editor.expressions, path) : undefined;
+  if (linkable && (draft != undefined || expression != undefined)) {
+    return (
+      <ExpressionRow
+        {...props}
+        field={field}
+        expression={expression}
+        draft={draft}
+        onDraft={setDraft}
+        editor={editor}
+      />
+    );
+  }
+
+  const canLink = linkable && field.disabled !== true && field.readonly !== true;
+  return (
+    <FieldRow
+      {...props}
+      action={
+        canLink && (
+          <IconButton
+            className={classes.linkButton}
+            size="small"
+            title={t("linkVariable")}
+            onPointerDown={(event) => {
+              // Keeps the focus, and with it this button and a phone's keyboard, until the click
+              event.preventDefault();
+            }}
+            onClick={() => {
+              setDraft("");
+            }}
+          >
+            <VariableIcon fontSize="small" />
+          </IconButton>
+        )
+      }
+    >
+      <FieldInput
+        actionHandler={props.actionHandler}
+        field={field}
+        path={path}
+        onStartExpression={canLink ? setDraft : undefined}
+      />
+    </FieldRow>
   );
 }
 

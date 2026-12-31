@@ -1,0 +1,213 @@
+/** @jest-environment jsdom */
+// SPDX-License-Identifier: MPL-2.0
+
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
+import "@testing-library/jest-dom/vitest";
+
+import Panel from "@digitalis/suite-base/components/Panel";
+import SettingsTreeEditor from "@digitalis/suite-base/components/SettingsTreeEditor";
+import {
+  LayoutState,
+  useCurrentLayoutActions,
+  useCurrentLayoutSelector,
+  useSelectedPanels,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { usePanelStateStore } from "@digitalis/suite-base/context/PanelStateContext";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+
+type Config = { size: number; width: number; color: string };
+const PANEL_ID = "Dummy!1";
+
+const selectLayout = (state: LayoutState) => state.selectedLayout;
+
+const panelConfigs = vi.fn();
+
+function DummyPanel({ config, saveConfig }: { config: Config; saveConfig: SaveConfig<Config> }) {
+  const updateSettingsTree = usePanelSettingsTreeUpdate();
+  panelConfigs(config);
+  useEffect(() => {
+    updateSettingsTree({
+      // Saves the config it was drawn with, so of two changes at once the second drops the first
+      actionHandler: (action) => {
+        if (action.action === "update") {
+          saveConfig({ ...config, [action.payload.path[1]!]: action.payload.value });
+        }
+      },
+      nodes: {
+        general: {
+          label: "General",
+          fields: {
+            size: { input: "number", label: "Size", value: config.size, max: 50, help: "-" },
+            width: { input: "number", label: "Width", value: config.width, help: "-" },
+            color: { input: "rgb", label: "Color", value: config.color, help: "-" },
+          },
+        },
+      },
+    });
+  }, [config, saveConfig, updateSettingsTree]);
+  return undefined;
+}
+const ConnectedPanel = Panel(
+  Object.assign(DummyPanel, {
+    panelType: "Dummy",
+    defaultConfig: { size: 1, width: 2, color: "#000000" },
+  }),
+);
+
+function setup(config: Record<string, unknown> = {}, globalVariables: GlobalVariables = {}) {
+  const actions: PanelsActions[] = [];
+  let layoutActions!: ReturnType<typeof useCurrentLayoutActions>;
+  let layout: LayoutState["selectedLayout"];
+  function Sidebar() {
+    layoutActions = useCurrentLayoutActions();
+    layout = useCurrentLayoutSelector(selectLayout);
+    const { setSelectedPanelIds } = useSelectedPanels();
+    useEffect(() => {
+      setSelectedPanelIds([PANEL_ID]);
+    }, [setSelectedPanelIds]);
+    const settings = usePanelStateStore((state) => state.settingsTrees[PANEL_ID]);
+    return settings && <SettingsTreeEditor variant="panel" settings={settings} />;
+  }
+  render(
+    <PanelSetup
+      fixture={{ savedProps: { [PANEL_ID]: config }, globalVariables }}
+      onLayoutAction={(action) => actions.push(action)}
+    >
+      <ConnectedPanel childId={PANEL_ID} />
+      <Sidebar />
+    </PanelSetup>,
+  );
+  return {
+    actions,
+    user: userEvent.setup(),
+    config: () => layout?.data?.configById[PANEL_ID],
+    variables: () => layout?.data?.globalVariables,
+    setVariable: (variables: GlobalVariables) => {
+      act(() => {
+        layoutActions.setGlobalVariables(variables);
+      });
+    },
+  };
+}
+
+const link = (field: string, expression: string) => ({ path: ["general", field], expression });
+
+describe("settings linked to variables", () => {
+  beforeEach(() => {
+    panelConfigs.mockClear();
+  });
+
+  it("follows a variable, and the panel only sees plain values", () => {
+    const { config, setVariable, actions } = setup(
+      { settingExpressions: [link("size", "$d / 2"), link("width", "$d")] },
+      { d: 10 },
+    );
+    expect(config()).toMatchObject({ size: 5, width: 10 });
+
+    actions.length = 0;
+    setVariable({ d: 30 });
+    expect(config()).toMatchObject({ size: 15, width: 30 });
+    expect(panelConfigs).toHaveBeenLastCalledWith({ size: 15, width: 30, color: "#000000" });
+    // One undo step with the variable
+    const saves = actions.filter((action) => action.type === "SAVE_PANEL_CONFIGS");
+    expect(saves.length).toBeGreaterThan(0);
+    expect(saves.every((action) => action.payload.isFollowUp === true)).toBe(true);
+  });
+
+  it("keeps the last value and says why while the variable is missing or wrong", () => {
+    const { config, setVariable } = setup(
+      { settingExpressions: [link("size", "$d")] },
+      { d: 10, other: 1 },
+    );
+    setVariable({ d: undefined });
+    expect(config()).toMatchObject({ size: 10 });
+    expect(screen.getByTestId("FieldEditor-caption")).toHaveTextContent("There is no variable $d");
+    setVariable({ d: "fast" });
+    expect(config()).toMatchObject({ size: 10 });
+    expect(screen.getByTestId("FieldEditor-caption")).toHaveTextContent("$d is not a number");
+    setVariable({ d: 12 });
+    expect(config()).toMatchObject({ size: 12 });
+    expect(screen.queryByTestId("FieldEditor-caption")).not.toBeInTheDocument();
+  });
+
+  it("creates a variable by typing it into a number field", async () => {
+    const { user, config, variables } = setup();
+    await user.click(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.keyboard("$d = 20");
+    expect(screen.getByTestId("FieldEditor-caption")).toHaveTextContent("Creates $d");
+    expect(variables()).toEqual({});
+    await user.keyboard("{Enter}");
+
+    expect(variables()).toEqual({ d: 20 });
+    expect(config()).toMatchObject({ size: 20, settingExpressions: [link("size", "$d")] });
+    expect(screen.getByRole("combobox", { name: "Size" })).toHaveValue("$d");
+  });
+
+  it("goes on calculating with the number in the field", async () => {
+    const { user, config } = setup({ size: 20 });
+    await user.click(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.keyboard("/8{Enter}");
+    expect(config()).toMatchObject({ size: 2.5 });
+    expect(config()).not.toHaveProperty("settingExpressions");
+    expect(screen.getByRole("spinbutton", { name: "Size" })).toHaveValue(2.5);
+  });
+
+  it("links a color", async () => {
+    const { user, config, setVariable } = setup({}, { d: 3, tint: "#ff8800" });
+    await user.click(screen.getByRole("textbox", { name: "Color" }));
+    await user.keyboard("$tint{Enter}");
+    expect(config()).toMatchObject({ color: "#ff8800" });
+    setVariable({ tint: "blue" });
+    expect(config()).toMatchObject({ color: "#0000ff" });
+  });
+
+  it("unlinks one field with a number typed over the formula", async () => {
+    const { user, config, variables } = setup(
+      { settingExpressions: [link("size", "$d"), link("width", "$d")] },
+      { d: 10 },
+    );
+    const input = screen.getByRole("combobox", { name: "Size" });
+    await user.clear(input);
+    await user.type(input, "7{Enter}");
+    expect(variables()).toEqual({ d: 10 });
+    expect(config()).toMatchObject({
+      size: 7,
+      width: 10,
+      settingExpressions: [link("width", "$d")],
+    });
+  });
+
+  it("unlinks with the button and keeps the value, then links again", async () => {
+    const { user, config } = setup({ settingExpressions: [link("size", "$d")] }, { d: 10 });
+    await user.click(screen.getByTitle("Unlink, keep the value"));
+    expect(config()).toMatchObject({ size: 10, settingExpressions: [] });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Size" }), { target: { value: "3" } });
+    expect(config()).toMatchObject({ size: 3 });
+
+    await user.click(screen.getAllByTitle("Use a variable or formula")[0]!);
+    await user.keyboard("$d{Enter}");
+    expect(config()).toMatchObject({ size: 10 });
+  });
+
+  it("keeps a wrong formula in the field, and Escape brings the old one back", async () => {
+    const { user, config } = setup({ settingExpressions: [link("size", "$d")] }, { d: 10 });
+    const input = screen.getByRole("combobox", { name: "Size" });
+    await user.type(input, " /{Enter}");
+    expect(screen.getByTestId("FieldEditor-caption")).toHaveTextContent("not finished");
+    expect(input).toHaveValue("$d /");
+    await user.keyboard("{Escape}");
+    expect(input).toHaveValue("$d");
+    expect(config()).toMatchObject({ settingExpressions: [link("size", "$d")] });
+  });
+
+  it("stops at the limits of the field", () => {
+    const { config } = setup({ settingExpressions: [link("size", "$d")] }, { d: 1000 });
+    expect(config()).toMatchObject({ size: 50 });
+  });
+});

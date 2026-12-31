@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.input {
+  flex: 1 1 0;
+  min-width: 0;
+
+  /* As high as the number and color inputs it takes the place of */
+  & :global(.ui-InputBase) {
+    min-height: 32px;
+    padding-right: 0;
+  }
+
+  /* The button behind it unlinks */
+  & :global(.ui-Autocomplete-endAdornment) {
+    display: none;
+  }
+
+  & :global(.ui-InputBase-input) {
+    font-family: var(--font-mono);
+  }
+}
+
+.value {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-base);
+}
+
+.unlink {
+  flex: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.itemValue {
+  color: var(--text-secondary);
+}

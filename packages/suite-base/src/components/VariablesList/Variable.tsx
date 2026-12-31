@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import * as _ from "lodash-es";
 import React, { useMemo, useCallback, useState, useRef } from "react";
 
 import { VariableValue } from "@digitalis/suite";
@@ -13,9 +12,8 @@ import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import JsonInput from "@digitalis/suite-base/components/JsonInput";
 import Stack from "@digitalis/suite-base/components/Stack";
-import useGlobalVariables, {
-  GlobalVariables,
-} from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   Divider,
   IconButton,
@@ -33,27 +31,11 @@ import { ErrorIcon, ExpandMoreIcon, MoreIcon } from "@digitalis/theme/src/icons"
 
 import classes from "./Variable.module.css";
 
-const changeGlobalKey = (
-  newKey: string,
-  oldKey: string,
-  globalVariables: GlobalVariables,
-  idx: number,
-  overwriteGlobalVariables: (_: GlobalVariables) => void,
-) => {
-  const keys = Object.keys(globalVariables);
-  overwriteGlobalVariables({
-    ..._.pick(globalVariables, keys.slice(0, idx)),
-    [newKey]: globalVariables[oldKey],
-    ..._.pick(globalVariables, keys.slice(idx + 1)),
-  });
-};
-
 export default function Variable(props: {
   name: string;
   selected?: ListItemButtonProps["selected"];
-  index: number;
 }): React.JSX.Element {
-  const { name, selected = false, index } = props;
+  const { name, selected = false } = props;
 
   // When editing the variable name, the new name might collide with an existing variable name
   // If the name matches an existing name, we set the edited name and show an error to the user
@@ -66,7 +48,8 @@ export default function Variable(props: {
   const [copied, setCopied] = useState(false);
   const menuOpen = Boolean(anchorEl);
 
-  const { globalVariables, setGlobalVariables, overwriteGlobalVariables } = useGlobalVariables();
+  const { globalVariables, setGlobalVariables } = useGlobalVariables();
+  const { renameGlobalVariable } = useCurrentLayoutActions();
 
   const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     setAnchorEl(event.currentTarget);
@@ -96,7 +79,7 @@ export default function Variable(props: {
       globalVariables[editedName] == undefined &&
       name !== editedName
     ) {
-      changeGlobalKey(editedName, name, globalVariables, index, overwriteGlobalVariables);
+      renameGlobalVariable({ from: name, to: editedName });
     }
     setEditedName(undefined);
   };

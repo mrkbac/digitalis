@@ -10,6 +10,12 @@ import { MessagePipelineContext } from "@digitalis/suite-base/components/Message
 import { docSections } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import {
+  SETTING_EXPRESSIONS_CONFIG_KEY,
+  findSettingExpression,
+  settingExpressions,
+  withSettingExpression,
+} from "@digitalis/suite-base/components/SettingExpressions/config";
+import {
   getDefaultPanelType,
   loadOpenInSchemas,
 } from "@digitalis/suite-base/components/TopicList/useOpenMessagePathsInPanel";
@@ -1255,6 +1261,15 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           throw new Error(`${panelTitle(id)} closed while changing its settings.`);
         }
         const was = settingsRowValue(settingsRow(after.nodes, payload.path));
+        const config = layoutData().configById[id];
+        const expressions = settingExpressions(config);
+        if (findSettingExpression(expressions, payload.path) != undefined) {
+          // Like typing a value over a variable
+          const next = withSettingExpression(expressions, payload.path, undefined);
+          actions.savePanelConfigs({
+            configs: [{ id, config: { [SETTING_EXPRESSIONS_CONFIG_KEY]: next } }],
+          });
+        }
         after.actionHandler({ action: "update", payload } as SettingsTreeAction);
         after = await settledTree(() => deps.getSettingsTree(id), after, signal);
         const row = after && settingsRow(after.nodes, payload.path);

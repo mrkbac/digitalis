@@ -201,6 +201,7 @@ export function Autocomplete(
             htmlInput: {
               ...params.slotProps.htmlInput,
               onBeforeInput: props.onBeforeInput,
+              ...(props.ariaLabel != undefined && { "aria-label": props.ariaLabel }),
               "aria-invalid": hasError,
               "aria-description": hasError ? props.errorText : props.warningText,
               ...(renderValue && { renderValue }),

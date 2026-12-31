@@ -27,6 +27,7 @@ import {
   MovePanelPayload,
   LayoutData,
   PanelsActions,
+  RenameGlobalVariablePayload,
   SaveConfigsPayload,
   SplitPanelPayload,
   SwapPanelPayload,
@@ -688,6 +689,9 @@ export default function CurrentLayoutProvider({
       },
       setGlobalVariables: (payload: Record<string, VariableValue>) => {
         performAction({ type: "SET_GLOBAL_DATA", payload });
+      },
+      renameGlobalVariable: (payload: RenameGlobalVariablePayload) => {
+        performAction({ type: "RENAME_GLOBAL_VARIABLE", payload });
       },
       setUserScripts: (payload: Partial<UserScripts>) => {
         performAction({ type: "SET_USER_NODES", payload });

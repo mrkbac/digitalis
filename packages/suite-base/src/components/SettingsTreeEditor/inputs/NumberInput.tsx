@@ -38,6 +38,8 @@ export function NumberInput(
      * the value does. For values that change while you look at them.
      */
     isSteady?: boolean;
+    /** Something else than a number is typed or pasted, such as `$` or `*` */
+    onStartExpression?: (text: string) => void;
   } & Omit<TextFieldProps, "onChange">,
 ): React.JSX.Element {
   const {
@@ -52,6 +54,7 @@ export function NumberInput(
     inputAriaLabel,
     isSteady = false,
     onKeyDown,
+    onStartExpression,
     ...textFieldProps
   } = props;
 
@@ -176,7 +179,26 @@ export function NumberInput(
         if (event.key === "ArrowUp" || event.key === "ArrowDown") {
           setDraft(undefined);
         }
+        const { key } = event;
+        if (
+          onStartExpression &&
+          key.length === 1 &&
+          !/[\d\s.,e+-]/i.test(key) &&
+          !event.ctrlKey &&
+          !event.metaKey
+        ) {
+          event.preventDefault();
+          // `20/` goes on with the number; anything else starts anew
+          onStartExpression(/[*/]/.test(key) ? `${value ?? ""}${key}` : key);
+        }
         onKeyDown?.(event);
+      }}
+      onPaste={(event) => {
+        const text = event.clipboardData.getData("text").trim();
+        if (onStartExpression && /[$=*/()]/.test(text)) {
+          event.preventDefault();
+          onStartExpression(text);
+        }
       }}
       type="number"
       className={cx(

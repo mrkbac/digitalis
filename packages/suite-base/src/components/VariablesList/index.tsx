@@ -61,12 +61,11 @@ export default function VariablesList(): ReactElement {
 
   return (
     <Stack flex="auto" fullWidth overflowX="auto" style={{ scrollbarGutter: "stable" }}>
-      {globalVariableNames.map((name, idx) => (
+      {globalVariableNames.map((name) => (
         <Variable
           key={name}
           name={name}
           selected={!skipAnimation.current && changedVariables.includes(name)}
-          index={idx}
         />
       ))}
       <Stack direction="row" padding={1}>
