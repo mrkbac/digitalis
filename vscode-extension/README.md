@@ -3,7 +3,7 @@
 Click an `.mcap`, `.bag` or `.db3` recording, or connect to a live robot, and it opens in an editor tab, with 3D,
 camera images, maps, plots and all other panels of [Digitalis](https://digitalis.marko.im/).
 
-![Digitalis with a drive recording: 3D view, camera images, map and plots](https://raw.githubusercontent.com/mrkbac/digitalis/licht/resources/screenshot.png)
+![Clicking a recording in the VS Code file list opens it in a tab: 3D, camera, map and plots play together](https://raw.githubusercontent.com/mrkbac/digitalis/licht/resources/vscode-open.webp)
 
 - **Starts with fitting panels:** the first layout is made for the recording you open.
 - **Live robots:** connect to a foxglove_bridge or rosbridge. Saved robots are one click away, below
@@ -17,11 +17,13 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
 - **Offline:** the extension contains the whole app. Only map backgrounds need the internet.
 - **Private:** your recordings are never uploaded.
 
+![The robot arm sample in VS Code, with the gripper's path in 3D and three cameras](https://raw.githubusercontent.com/mrkbac/digitalis/licht/resources/vscode-arm.png)
+
 ## Good to know
 
 - **CSV and TSV:** right-click the file and choose "Open with Digitalis" to plot its columns.
 - **Remote windows:** install the extension there too. VS Code offers it as "Install in SSH: …".
-- **Open in Browser with Digitalis** (tab bar and file menu) opens the same recording in your browser.
+- **Open in Browser** (tab bar and file menu) opens the same recording in your browser.
   It works while the VS Code window stays open.
 - **Robots for a whole team:** put `digitalis.robots` into the project's `.vscode/settings.json`.
 - **Shortcuts:** VS Code's shortcuts work inside the app, except those the app uses itself, like
@@ -34,6 +36,7 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
 
 Something doesn't work? [Tell us on GitHub](https://github.com/mrkbac/digitalis/issues).
 
-The recording in the picture is adapted from the
+The drive in the pictures is adapted from the
 [Boreas dataset](https://www.boreas.utias.utoronto.ca/) (CC BY 4.0, Keenan Burnett et al., University of
-Toronto).
+Toronto), the robot arm from the [DROID dataset](https://droid-dataset.github.io/) (CC BY 4.0, Alexander
+Khazatsky et al.). Map: OpenFreeMap, © OpenStreetMap contributors.
