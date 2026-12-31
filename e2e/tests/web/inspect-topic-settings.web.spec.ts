@@ -199,3 +199,28 @@ test.describe("on a phone", () => {
     await expectTopicSettings(page);
   });
 });
+
+test(
+  "the hover popup follows the mouse and never holds it",
+  { tag: "@regression" },
+  async ({ page }) => {
+    await inspectCloud(page, 0);
+    const box = (await page.locator('[data-panel-id="3D!a"] canvas').first().boundingBox())!;
+    const popup = page.getByTestId("hover-tooltip");
+    const [x, y] = [box.x + box.width / 2 - 68, box.y + box.height / 2 + 68];
+    await page.mouse.move(x, y);
+    await expect(popup.getByRole("row")).toHaveCount(3);
+
+    // Long enough to be settled, then straight onto where the popup is
+    await page.waitForTimeout(1000);
+    const before = (await popup.boundingBox())!;
+    await page.mouse.move(before.x + 5, before.y + 5);
+    await expect(async () => {
+      const after = await popup.boundingBox();
+      expect(after?.x).not.toBe(before.x);
+    }).toPass();
+
+    await page.mouse.move(box.x + box.width / 2, box.y - 20);
+    await expect(popup).toBeHidden();
+  },
+);

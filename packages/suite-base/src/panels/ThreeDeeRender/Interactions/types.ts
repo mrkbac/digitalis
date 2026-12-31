@@ -20,36 +20,26 @@ export type InteractionData = {
   readonly topic: string | undefined;
   readonly highlighted?: boolean;
   readonly originalMessage: RosObject;
-  readonly instanceDetails: RosObject | undefined;
+  /** The values of the selected point or part of the object */
+  readonly instanceRows: DetailRow[] | undefined;
+  /** When it was measured */
+  readonly caption?: string;
 };
+
+/** Undefined: not read yet */
+export type DetailRow = { key: string; value: string | number | undefined };
 
 export type HoverEntityInfo = {
   topic?: string;
   entityId: string;
-  metadata: { key: string; value: string }[];
+  /** When it was measured, for one scan of several */
+  caption?: string;
+  rows: DetailRow[];
 };
-
-/**
- * Tooltip display modes:
- * - `following`  – tooltip follows cursor and updates immediately (fast browsing).
- * - `settled`    – user dwelled 700 ms on one object; tooltip still follows cursor
- *                  but any change to hovered objects triggers a grace delay.
- * - `grace`      – position frozen; waiting for the user to reach the tooltip or
- *                  for the grace timer to expire and apply the pending update.
- * - `hover-pinned` – mouse is on the tooltip; content is frozen.
- * - `click-pinned` – user clicked to pin; fully static until explicit dismiss.
- */
-export type TooltipMode =
-  | "hidden"
-  | "following"
-  | "settled"
-  | "grace"
-  | "hover-pinned"
-  | "click-pinned";
 
 export type HoverTooltipProperties = Readonly<{
   entities: HoverEntityInfo[];
   position: { clientX: number; clientY: number };
-  /** Canvas element used to constrain tooltip within the 3D panel bounds. */
+  /** The panel can be in a window of its own */
   canvas: HTMLCanvasElement | null;
 }>;
