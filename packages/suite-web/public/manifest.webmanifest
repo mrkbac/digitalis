@@ -21,18 +21,18 @@
   ],
   "screenshots": [
     {
-      "src": "link-preview.jpg",
-      "sizes": "1280x640",
+      "src": "install-desktop.jpg",
+      "sizes": "1280x800",
       "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "A drive through Toronto in 3D, camera and map. Data: Boreas, University of Toronto, CC BY 4.0. Imagery: Esri"
+      "label": "A drive through Toronto in 3D, camera, map and gauges. Data: Boreas, University of Toronto, CC BY 4.0. Imagery: Esri"
     },
     {
       "src": "install-phone.jpg",
-      "sizes": "1076x1722",
+      "sizes": "800x1600",
       "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "Tracked cars and pedestrians in 3D. Data: Boreas, University of Toronto, CC BY 4.0"
+      "label": "The same drive on a phone. Data: Boreas, University of Toronto, CC BY 4.0. Imagery: Esri"
     }
   ],
   "shortcuts": [
