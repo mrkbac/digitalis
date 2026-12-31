@@ -215,6 +215,10 @@ describe("organization layouts through LayoutManager", () => {
   });
 
   it("keeps a shared and renamed layout after a reload", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     const server = fakeServer();
     globalThis.fetch = (async (input: Request) => await server.handle(input)) as typeof fetch;
     const browserStorage = new StoredLayoutStorage(LayoutManager.LOCAL_STORAGE_NAMESPACE, []);

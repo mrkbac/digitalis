@@ -6,7 +6,7 @@ import {
   LOCAL_STORAGE_APP_CONFIGURATION,
   LOCAL_STORAGE_START_HAS_FOLDER,
   SESSION_STORAGE_LAST_FILE_SOURCE,
-  SESSION_STORAGE_LICHTBLICK_WORKSPACE,
+  SESSION_STORAGE_WORKSPACE,
 } from "@digitalis/suite-base/src/constants/browserStorageKeys.ts";
 import { appBar } from "@digitalis/suite-base/src/i18n/en/appBar.ts";
 import { openDialog } from "@digitalis/suite-base/src/i18n/en/openDialog.ts";
@@ -53,7 +53,7 @@ const SCRIPT = `
   screen.toggleAttribute("data-live", /^(foxglove|rosbridge)-websocket$|^tailscale$/.test(params.get("ds")));
   let sidebars;
   try {
-    sidebars = JSON.parse(localStorage.getItem(${JSON.stringify(SESSION_STORAGE_LICHTBLICK_WORKSPACE)}))?.state?.sidebars;
+    sidebars = JSON.parse(localStorage.getItem(${JSON.stringify(SESSION_STORAGE_WORKSPACE)}))?.state?.sidebars;
   } catch {}
   // As Sidebars/index.tsx: the left size is a width, the right one is where the sidebar starts
   const width = (percentage) => \`round(\${percentage ?? 32000 / innerWidth}%, 1px)\`;
