@@ -37,7 +37,7 @@ test("edits a user script on a phone", { tag: "@smoke" }, async ({ page }) => {
   await page.getByRole("button", { name: "(", exact: true }).tap();
   await page.keyboard.type("point");
   await page.getByRole("button", { name: ".", exact: true }).tap();
-  await page.getByRole("option", { name: /^y\b/ }).tap();
+  await page.getByRole("option", { name: "y", exact: true }).tap();
 
   // Then the code holds it, with the bracket closed, and the keyboard stays open
   await expect(lines.nth(1)).toHaveText("log(point.y)");

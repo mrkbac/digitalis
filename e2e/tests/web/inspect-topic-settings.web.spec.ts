@@ -97,7 +97,11 @@ const VIEW = {
 };
 
 /** Selects the cloud in the middle of the first 3D panel, which has another panel beside it */
-async function inspectCloud(page: Page, decayTime: number, isPhone = false): Promise<void> {
+async function inspectCloud(
+  page: Page,
+  decayTime: number,
+  { isPhone }: { isPhone: boolean } = { isPhone: false },
+): Promise<void> {
   const layout = {
     configById: {
       "3D!a": { ...VIEW, topics: { [TOPIC]: { visible: true, pointSize: 30, decayTime } } },
@@ -195,7 +199,7 @@ test.describe("on a phone", () => {
   test.use(phone);
 
   test("the settings icon opens the topic's settings", { tag: "@regression" }, async ({ page }) => {
-    await inspectCloud(page, 0, true);
+    await inspectCloud(page, 0, { isPhone: true });
     await settingsIcon(page).tap();
     await expectTopicSettings(page);
   });
