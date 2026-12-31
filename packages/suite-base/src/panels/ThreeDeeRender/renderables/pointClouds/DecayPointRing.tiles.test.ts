@@ -163,7 +163,7 @@ describe("DecayPointRing tiles", () => {
       const colors = points.colorAttribute().array as Uint32Array;
       return all().map((i) => ({ x: positions[i * 3], number: colors[i]! & 0xffff }));
     };
-    const scanOfColors = () => ((points.colorAttribute().array[0] as number) >> 16) & 0xff;
+    const scanOfColors = () => (points.colorAttribute().array[0]! >> 16) & 0xff;
 
     expect(numbers().every(({ x, number }) => x === number)).toBe(true);
     expect(scanOfColors()).toBe(1);
