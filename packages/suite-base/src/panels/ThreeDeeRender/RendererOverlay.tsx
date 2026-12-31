@@ -126,7 +126,8 @@ function scanCaptionOf(
   timezone: string | undefined,
 ): string | undefined {
   const { messageTime } = renderable.userData as Partial<typeof renderable.userData>;
-  if (instanceIndex == undefined || messageTime == undefined) {
+  // Maps often come without a time
+  if (instanceIndex == undefined || messageTime == undefined || messageTime === 0n) {
     return undefined;
   }
   const stamp = fromNanoSec(messageTime);

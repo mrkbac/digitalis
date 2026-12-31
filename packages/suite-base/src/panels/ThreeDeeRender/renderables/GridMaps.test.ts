@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import type { Renderer } from "../Renderer";
 import { Float32MultiArray } from "../ros";
 import { resolveGridMapLayers } from "../settingsNodes/topics";
-import { decodeGridMapLayer } from "./GridMaps";
+import { decodeGridMapLayer, GridMapRenderable, type GridMapUserData } from "./GridMaps";
 
 const sizeX = 3; // matrix rows, along -x
 const sizeY = 2; // matrix columns, along -y
@@ -120,5 +121,43 @@ describe("resolveGridMapLayers", () => {
       colorLayer: "height",
       elevationLayer: undefined,
     });
+  });
+});
+
+describe("GridMapRenderable", () => {
+  function setup({ rowMajor }: { rowMajor: boolean }) {
+    const [startX, startY] = [2, 1];
+    const gridMap = {
+      header: { frame_id: "map", stamp: { sec: 0, nsec: 0 } },
+      info: {
+        resolution: 2,
+        length_x: 2 * sizeX,
+        length_y: 2 * sizeY,
+        pose: { position: { x: 100, y: 10, z: 1 }, orientation: { x: 0, y: 0, z: 0, w: 1 } },
+      },
+      layers: ["cost", "missing"],
+      basic_layers: [],
+      data: [layer({ rowMajor, startX, startY })],
+      outer_start_index: startX,
+      inner_start_index: startY,
+    };
+    const userData = { gridMap, settings: { elevationLayer: undefined } };
+    return new GridMapRenderable("/map", {} as Renderer, userData as unknown as GridMapUserData);
+  }
+
+  it.each([true, false])("tells the values of every cell (row-major: %s)", (rowMajor) => {
+    const renderable = setup({ rowMajor });
+    const cells = expected.map((_, index) => renderable.instanceDetails(index)!);
+    expect(cells.map(({ cost }) => cost)).toEqual(expected);
+    // Its first row and column start at (2, 1) in the message
+    expect(cells[5]).toEqual({
+      cost: 0,
+      row: 2,
+      column: 1,
+      position: { x: 102, y: 11, z: 1 },
+    });
+    expect(cells[0]).toMatchObject({ row: 1, column: 0, position: { x: 98, y: 9, z: 1 } });
+    expect(renderable.instanceDetails(expected.length)).toBeUndefined();
+    expect(renderable.partPose(expected.length)).toBe("gone");
   });
 });
