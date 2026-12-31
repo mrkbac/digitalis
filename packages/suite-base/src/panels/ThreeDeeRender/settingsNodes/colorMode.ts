@@ -28,6 +28,10 @@ export function colorMapOption<M extends ColorMap>(map: M): ColorScaleOption<M> 
   return { label: COLOR_MAP_LABELS[map], value: map, colors: colorMapCssColors(map) };
 }
 
+const COLOR_MAP_OPTIONS = (["turbo", "viridis", "plasma", "gray", "rainbow"] as const).map((map) =>
+  colorMapOption(map),
+);
+
 export interface ColorModeSettings {
   colorMode: "flat" | "gradient" | "colormap" | "rgb" | "rgba" | "rgba-fields";
   flatColor: string;
@@ -190,7 +194,7 @@ export function colorModeSettingsFields<Settings extends ColorModeSettings & Bas
           label: t("threeDee:colorModeColorMap"),
           help: t("threeDee:colorMapHelp"),
           input: "select",
-          options: (["turbo", "viridis", "plasma", "gray", "rainbow"] as const).map(colorMapOption),
+          options: [...COLOR_MAP_OPTIONS],
           value: colorMap,
         };
         break;
