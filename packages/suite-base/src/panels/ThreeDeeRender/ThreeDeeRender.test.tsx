@@ -52,7 +52,6 @@ const createMockRenderer = (overrides?: Record<string, any>) => {
     config: {},
     setTopics: vi.fn(),
     setParameters: vi.fn(),
-    setFilterPointsOnGpu: vi.fn(),
     setCurrentTime: vi.fn(),
     handleSeek: vi.fn(),
     setColorScheme: vi.fn(),

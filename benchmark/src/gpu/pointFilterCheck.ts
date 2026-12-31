@@ -75,7 +75,7 @@ const FILTERS = [
   "{@norm>=20 and @norm<=40}",
   "{@magnitude!=20}",
   "{x.@abs<1.2}",
-  "{x.@round(1)==2.1}",
+  "{x.@mul(0.1).@abs<=0.35}",
   "{x.@round==2}",
   "{x.@floor==-3}",
   "{x.@trunc.@abs<=1}",

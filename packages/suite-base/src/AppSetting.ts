@@ -18,6 +18,5 @@ export enum AppSetting {
   // Advanced
   EXTENSION_SANDBOX = "extensions.sandbox",
   SHOW_DEBUG_PANELS = "showDebugPanels",
-  GPU_POINT_FILTER = "threeDee.gpuPointFilter",
   ENABLE_MEMORY_USE_INDICATOR = "dev.memory-use-indicator",
 }

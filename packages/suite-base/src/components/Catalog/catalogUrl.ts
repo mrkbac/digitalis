@@ -27,6 +27,8 @@ import {
  *     "id": "droid",                                      // required, unique
  *     "name": "DROID",
  *     "source": { "type": "remote-file", "url": "droid-v1.mcap" }, // or "foxglove-websocket"
+ *     // In several MCAP files, which open as one, the first of them again as "url":
+ *     // { "type": "remote-file", "url": "droid_0.mcap", "urls": ["droid_0.mcap", "droid_1.mcap"] }
  *     "start": "2026-10-01T10:00:00.587056791Z",          // RFC 3339
  *     "end": "2026-10-01T10:12:00Z",
  *     "size": 993703, "messages": 1828,
@@ -311,7 +313,19 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
     entries.push(entry);
     const source = entry.source;
     const url = isRecord(source) ? resolve(source.url) : undefined;
-    if (!isRecord(source) || !SOURCE_TYPES.has(source.type as string) || url == undefined) {
+    const urls =
+      isRecord(source) && source.urls != undefined
+        ? Array.isArray(source.urls)
+          ? source.urls.map(resolve)
+          : []
+        : undefined;
+    if (
+      !isRecord(source) ||
+      !SOURCE_TYPES.has(source.type as string) ||
+      url == undefined ||
+      // Clients that don't know `urls` open `url`, so that is the first of them
+      (urls && (urls[0] !== url || urls.includes(undefined)))
+    ) {
       throw new CatalogError(
         `Recording "${entry.id}" needs a remote-file or foxglove-websocket source`,
         "catalogNeedsSource",
@@ -323,7 +337,10 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
       ...summary,
       id: entry.id,
       name: optionalString(entry.name) ?? fileName(url),
-      source: { type: source.type as "remote-file" | "foxglove-websocket", url },
+      source:
+        source.type === "remote-file" && urls && urls.length > 1
+          ? { type: "remote-file", url, urls: urls as string[] }
+          : { type: source.type as "remote-file" | "foxglove-websocket", url },
       start: typeof entry.start === "string" ? fromRFC3339String(entry.start) : undefined,
       end: typeof entry.end === "string" ? fromRFC3339String(entry.end) : undefined,
       size: optionalNumber(entry.size),

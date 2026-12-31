@@ -15,7 +15,8 @@
 .strip {
   display: flex;
   gap: 8px;
-  overflow-x: auto;
+  /* Always with its scrollbar, which would push the recordings down when it appears */
+  overflow-x: scroll;
   padding-bottom: 8px;
 }
 
@@ -25,6 +26,11 @@
   align-items: flex-start;
   width: 176px;
   border-radius: var(--radius-control);
+}
+
+.emptyMoment {
+  display: flex;
+  flex-direction: column;
 }
 
 .image {

@@ -19,7 +19,7 @@ import { pointStyle } from "../pointExtensionUtils";
 import { DecayPointRing, type ReadScanSource } from "./DecayPointRing";
 import type { DecayScan } from "./DecayScan";
 import { storedFields } from "./PointMaskPass";
-import type { RasterPoints } from "./RasterPoints";
+import { RasterPoints } from "./RasterPoints";
 import { KeptSources, type ScanSource } from "./ScanSource";
 import type { ShaderFields } from "./filterShader";
 import { createPointFilter, isPointVisible, type PointFilter } from "./pointFilter";
@@ -1273,11 +1273,16 @@ describe("DecayPointRing filter on the GPU", () => {
   /** Point `i` of the scan received at `time` */
   const valuesOf = (time: number, i: number) => [i, (time * 7) % 5, i % 3, (i * time) % 50, i % 8];
 
-  const layoutOf = (time: number, count: number): PointLayout => {
+  const layoutOf = (time: number, count: number, names = FIELDS): PointLayout => {
     const values = Array.from({ length: count }, (_, i) => valuesOf(time, i)).flat();
     return pointLayout({
       point_step: FIELDS.length * 4,
-      fields: FIELDS.map((name, i) => ({ name, offset: i * 4, datatype: 7, count: 1 })),
+      fields: names.map((name) => ({
+        name,
+        offset: FIELDS.indexOf(name) * 4,
+        datatype: 7,
+        count: 1,
+      })),
       data: new Uint8Array(new Float32Array(values).buffer),
     })!;
   };
@@ -1294,8 +1299,8 @@ describe("DecayPointRing filter on the GPU", () => {
   function setup({ maxPoints = 2000, kept }: { maxPoints?: number; kept?: KeptSources } = {}) {
     const ring = new DecayPointRing("/points", style, { maxEntries: HIDDEN, maxPoints }, { kept });
     const points = ring.points();
-    const sourceOf = (time: number, count: number): ScanSource => {
-      const layout = layoutOf(time, count);
+    const sourceOf = (time: number, count: number, names = FIELDS): ScanSource => {
+      const layout = layoutOf(time, count, names);
       return {
         message: {},
         payload: layout.view,
@@ -1303,7 +1308,7 @@ describe("DecayPointRing filter on the GPU", () => {
         layout: () => layout,
       };
     };
-    const add = (time: number, count: number) => {
+    const add = (time: number, count: number, names = FIELDS) => {
       const xyz = new Float32Array(
         Array.from({ length: count }, (_, i) => valuesOf(time, i).slice(0, 3)).flat(),
       );
@@ -1315,7 +1320,7 @@ describe("DecayPointRing filter on the GPU", () => {
           recordId: `${time}`,
           frameId: "lidar",
           pose: { ...makePose(), position: { x: time, y: count, z: 0 } },
-          source: sourceOf(time, count),
+          source: sourceOf(time, count, names),
         },
         xyz,
         new Uint8Array(count * 4),
@@ -1451,6 +1456,41 @@ describe("DecayPointRing filter on the GPU", () => {
     ring.updateFilter();
     draw(filterOf("{ring<4}"));
     expect([...shown().values()]).toEqual([[0, 1, 2, 3]]);
+  });
+
+  it("filters each scan by the fields it has", () => {
+    const { ring, points, add, draw, shown } = setup();
+    const [full, partial] = [TYPES, new Map(["x", "y", "z"].map((name) => [name, "f32"] as const))];
+    const text = "{intensity<10}";
+    ring.setFilter(filterOf(text, full));
+    add(1, 12); // intensity is the index
+    draw(filterOf(text));
+    // Clouds without the field don't take the filter away from those with it
+    ring.setFilter(filterOf(text, partial));
+    add(2, 12, ["x", "y", "z"]);
+    ring.updateFilter(Infinity);
+    draw(filterOf(text));
+    expect([...shown().values()]).toEqual([expected(1, 12, text)]);
+    // Neither do they show what the field's buffer happens to hold for them
+    ring.setFilter(filterOf(text, full));
+    add(3, 12);
+    ring.updateFilter(Infinity);
+    draw(filterOf(text));
+    expect([...shown().values()]).toEqual([expected(1, 12, text), expected(3, 12, text)]);
+    expect(points.filterFields()).toBeDefined();
+  });
+
+  it("tests all points again when the buffers of a scan shrink", () => {
+    const raster = new RasterPoints("scan");
+    const arrays = (count: number) =>
+      [new Float32Array(count * 3), new Uint8Array(count * 4)] as const;
+    raster.setArrays(...arrays(1000));
+    const { shader } = filterOf("{x>1}");
+    raster.setFilter(shader!, { fields: undefined, cpuMask: () => undefined });
+    raster.clearFilterQueue();
+    raster.setArrays(...arrays(100));
+    expect(raster.queuedFilter()).toEqual([{ start: 0, count: 100, showsAll: false }]);
+    raster.dispose();
   });
 
   it("tells the CPU which points it shows", () => {

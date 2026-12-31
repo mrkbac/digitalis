@@ -341,7 +341,6 @@ describe("filtered point clouds through seeks", () => {
 
   it("tests kept and new scans on the GPU", () => {
     const scene = createScene(PointClouds, recording, { pointFilter: "{x>95}" });
-    (scene.renderer as { filterPointsOnGpu: boolean }).filterPointsOnGpu = true;
     scene.seek(10n * SEC);
     const before = rasterOf(scene);
     before.clearFilterQueue(); // as drawing does
@@ -357,9 +356,9 @@ describe("filtered point clouds through seeks", () => {
     );
   });
 
-  it.each([false, true])("forgets a filter removed during the seek (GPU: %s)", (onGpu) => {
-    const scene = createScene(PointClouds, recording, { pointFilter: "{x>1000}" });
-    (scene.renderer as { filterPointsOnGpu: boolean }).filterPointsOnGpu = onGpu;
+  // The sine is filtered on the CPU
+  it.each(["{x>1000}", "{x.@sin>2}"])("forgets the filter %s removed during the seek", (filter) => {
+    const scene = createScene(PointClouds, recording, { pointFilter: filter });
     scene.seek(10n * SEC);
     const { layer, renderer } = scene;
     layer.keepHistory();

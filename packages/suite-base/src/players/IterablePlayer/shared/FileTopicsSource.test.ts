@@ -167,6 +167,27 @@ describe("files opened together", () => {
     },
   );
 
+  it("doesn't place static transforms by a file without messages", async () => {
+    const empty: IIterableSource<Uint8Array> = {
+      ...fileSource([{ topic: "/imu", sec: 0, from: "" }]),
+      initialize: async () =>
+        InitializationSourceBuilder.initialization({
+          start: at(0),
+          end: at(0),
+          topics: [{ name: "/imu", schemaName: "Schema" }],
+          topicStats: new Map(),
+        }),
+      async *messageIterator() {},
+    };
+
+    const { source, init } = await open([recording(), correction(5), empty], [["/tf_static"]]);
+
+    expect(init.start).toEqual(at(10));
+    expect(await read(source, select("/tf_static"), { start: init.start, end: init.end })).toEqual([
+      "/tf_static fixed @10",
+    ]);
+  });
+
   it("lets a static transform logged within the recording override the one before it", async () => {
     const { source, init } = await open([recording(), correction(15)]);
 

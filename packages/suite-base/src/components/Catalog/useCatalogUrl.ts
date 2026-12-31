@@ -180,10 +180,13 @@ export function useCatalogUrl(url: string): CatalogBackend {
       open: async ({ source, layoutUrl, name }: CatalogRecording, options) => {
         if (source.type !== "local-file") {
           // The name titles the window and recents instead of the URL
+          const urls = source.type === "remote-file" ? source.urls : undefined;
           launch(
             {
               ds: source.type,
-              dsParams: { url: source.url, name },
+              ...(urls
+                ? { dsParams: { name }, dsParamsArray: { urls } }
+                : { dsParams: { url: source.url, name } }),
               layoutUrl,
               time: options?.time,
             },

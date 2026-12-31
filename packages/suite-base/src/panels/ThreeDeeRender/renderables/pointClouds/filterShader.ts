@@ -108,7 +108,7 @@ export function wordRange(type: PointWordType, lo: number, hi: number): WordRang
 
 /**
  * How many floats a calculated value can be off. Within that it counts as equal, e.g. what
- * `@round(1)` gives for 2.1.
+ * `@mul(0.1)` gives for 21 and 2.1.
  */
 const TOLERANCE = 8;
 
@@ -214,10 +214,38 @@ const SCALARS: Record<string, NumberCode | undefined> = {
   deg2rad: (x) => x.mul(Math.PI / 180),
 };
 
+/** Halves go up, as in JS. Adding 0.5 first could round. */
+function roundUp(x: Float): Float {
+  const down = x.floor().toVar();
+  return select(x.sub(down).greaterThanEqual(0.5), down.add(1), down);
+}
+
 function logarithm(x: Float, fn: (x: Float) => Float): { value: Float; isNaN: Bool } {
   const smallest = 1.1754943508222875e-38;
   const value = select(x.equal(0), float(-MAX_FLOAT), fn(max(x, smallest)));
   return { value, isNaN: x.lessThan(0) };
+}
+
+/** These jump, so a number that is slightly off can give something else entirely */
+const JUMPS = new Set(["sign", "ceil", "floor", "trunc", "round", "sqrt", "log", "log2", "log10"]);
+const EXACT = new Set(["abs", "negative", "sign", "ceil", "floor", "trunc", "round"]);
+
+/** Whether floats give the same as the doubles of the CPU, for numbers that fit a float */
+function isExact({ name, args }: MessagePathModifier): boolean {
+  const numbers = args.filter((arg) => typeof arg === "number");
+  if (name === "min" || name === "max") {
+    return numbers.every((x) => Math.fround(x) === x);
+  }
+  const factor = numbers.reduce((product, x) => product * x, 1);
+  return EXACT.has(name) || ((name === "mul" || name === "div") && isPowerOfTwo(factor));
+}
+
+const isPowerOfTwo = (x: number) => Number.isInteger(Math.log2(x)) && 2 ** Math.log2(x) === x;
+
+/** Whether each function that jumps gets exactly the number it gets on the CPU */
+function jumpsExactly(modifiers: readonly MessagePathModifier[]): boolean {
+  const firstRounded = modifiers.findIndex((modifier) => !isExact(modifier));
+  return firstRounded < 0 || !modifiers.slice(firstRounded + 1).some(({ name }) => JUMPS.has(name));
 }
 
 /** What `modifier` does to one number */
@@ -266,14 +294,9 @@ function numberFunctionCode(
       return oneNumber(Math.min(...numbers), (x, arg) => min(x, arg));
     case "max":
       return oneNumber(Math.max(...numbers), (x, arg) => max(x, arg));
-    case "round": {
-      const factor = 10 ** (numbers[0] ?? 0);
-      const [up, down] = [writer.floatParam(factor), writer.floatParam(1 / factor)];
-      return {
-        key: "@round",
-        build: (_read, param) => (x) => x.mul(up(param)).add(0.5).floor().mul(down(param)),
-      };
-    }
+    case "round":
+      // Digits need a rounded product, which can end up in the next step
+      return (numbers[0] ?? 0) === 0 ? { key: "@round", build: () => roundUp } : undefined;
     default:
       return undefined;
   }
@@ -353,6 +376,9 @@ function numberCode(
   path: readonly string[],
   modifiers: readonly MessagePathModifier[],
 ): Part<ShaderNumber> | undefined {
+  if (!jumpsExactly(modifiers)) {
+    return undefined;
+  }
   const [first, ...rest] = modifiers;
   const isPoint = path.length === 0;
   const start =

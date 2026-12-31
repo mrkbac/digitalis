@@ -10,6 +10,20 @@ import { DecayPointRing } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
 import type { PointsRenderable } from "./pointExtensionUtils";
 
+const mode = vi.hoisted(() => ({ onGpu: true }));
+
+// If a shader can't read any field, every filter runs on the CPU, as it does for those a shader can't do
+vi.mock(import("./pointClouds/pointFilter"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    shaderFieldsOf: (columns) =>
+      mode.onGpu
+        ? original.shaderFieldsOf(columns)
+        : new Map(Array.from(columns.keys(), (name) => [name, undefined])),
+  };
+});
+
 const topic = "/lidar";
 const POINTS = [
   { x: 1, y: 0, z: 0, intensity: 5 },
@@ -38,14 +52,14 @@ function makeCloud(points = POINTS): PointCloud2 {
   };
 }
 
-function setup(settings: Record<string, unknown>, { filterPointsOnGpu = false } = {}) {
+function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
+  mode.onGpu = onGpu;
   const errors = { add: vi.fn(), addToTopic: vi.fn(), remove: vi.fn(), removeFromTopic: vi.fn() };
   const listeners = new Map<string, () => void>();
   const renderer = {
     settings: { errors, setNodesForKey: vi.fn() },
     normalizeFrameId: (frameId: string) => frameId,
     variables: new Map<string, unknown>(),
-    filterPointsOnGpu,
     on: (name: string, listener: () => void) => listeners.set(name, listener),
     off: vi.fn(),
     hud: {},
@@ -89,10 +103,6 @@ function setup(settings: Record<string, unknown>, { filterPointsOnGpu = false } 
     renderer.variables = new Map(renderer.variables).set(name, value);
     listeners.get("variablesChange")!();
   };
-  const setMode = ({ onGpu }: { onGpu: boolean }) => {
-    renderer.filterPointsOnGpu = onGpu;
-    listeners.get("filterModeChange")!();
-  };
   const renderable = () => extension.renderables.get(topic)!;
   const latest = () => renderable().children[0] as PointsRenderable;
   const points = () => {
@@ -126,7 +136,6 @@ function setup(settings: Record<string, unknown>, { filterPointsOnGpu = false } 
     setFilter,
     setComputed,
     setVariable,
-    setMode,
     latest,
     points,
     visible,
@@ -270,7 +279,7 @@ describe("point filter", () => {
   });
 
   describe("on the GPU", () => {
-    const onGpu = { filterPointsOnGpu: true };
+    const onGpu = { onGpu: true };
 
     it("uploads only the fields it reads, once per scan", () => {
       const { play, setFilter, points } = setup({ pointFilter: "{intensity>10}{z<3}" }, onGpu);
@@ -315,16 +324,16 @@ describe("point filter", () => {
       expect(stixels.visible()).toEqual([1, 3]);
     });
 
-    it("moves to the CPU and back with the setting", () => {
+    it("moves to the CPU and back for a filter that a shader can't do", () => {
       const settings = { pointFilter: "{intensity>25}", decayTime: 100 };
-      const { play, setMode, visible, visibleOlder, points } = setup(settings, onGpu);
+      const { play, setFilter, visible, visibleOlder, points } = setup(settings, onGpu);
       play(1);
       play(2);
-      setMode({ onGpu: false });
+      setFilter("{intensity.@sin>0}");
       expect(points().queuedFilter()).toEqual([]);
-      expect(visible()).toEqual([2, 3]);
-      expect(visibleOlder()).toEqual([[2, 3]]);
-      setMode({ onGpu: true });
+      expect(visible()).toEqual([1, 3]);
+      expect(visibleOlder()).toEqual([[1, 3]]);
+      setFilter("{intensity>25}");
       expect(points().queuedFilter()).toHaveLength(1);
       expect(visibleOlder()).toEqual([[0, 1, 2, 3]]); // the slots no longer hide any
     });
@@ -340,9 +349,9 @@ describe("computed fields", () => {
       ),
     );
 
-  it.each([false, true])("filters by them (GPU: %s)", (filterPointsOnGpu) => {
+  it.each([false, true])("filters by them (GPU: %s)", (onGpu) => {
     const settings = { computedFields: "distance = @norm", decayTime: 10 };
-    const test = setup(settings, { filterPointsOnGpu });
+    const test = setup(settings, { onGpu });
     test.play(1);
     test.setFilter("{distance<3}");
     expect(test.points().visiblePoints()?.[0]).toBe(0b0101);
