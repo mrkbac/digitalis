@@ -77,7 +77,7 @@ export function detailRows(
       }
     }
   };
-  const metadata = (details as { metadata?: unknown } | undefined)?.metadata;
+  const metadata = details && "metadata" in details ? details.metadata : undefined;
   if (Array.isArray(metadata)) {
     for (const entry of metadata) {
       if (entry != undefined && typeof entry === "object" && "key" in entry && "value" in entry) {
