@@ -282,6 +282,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
   /** Layers with a POINTS_NOT_DRAWN error, by joined path */
   #skippedPointPaths = new Map<string, Path>();
   #measuringGpu = false;
+  /** The last measurement had no result, as on GPUs without timestamp queries */
+  #gpuTimeMissing = false;
   /** For the performance card in the app bar */
   #drawStats: DrawStatsSource;
   #removeDrawStats: () => void;
@@ -775,6 +777,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#measuringGpu = true;
     try {
       const delta = (await timer.end())?.delta;
+      this.#gpuTimeMissing = delta == undefined;
       if (this.#drawStats.totals && delta != undefined) {
         this.#drawStats.totals.gpuMs = delta;
       }
@@ -2412,7 +2415,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       totals.cpuMs += performance.now() - frameStart;
       totals.drawCalls = this.gl.info.render.drawCalls;
       totals.triangles = this.gl.info.render.triangles;
-      if (this.#measuringGpu && totals.gpuMs == undefined) {
+      if (this.#measuringGpu && totals.gpuMs == undefined && !this.#gpuTimeMissing) {
         // A panel at rest has no other frames, which read the GPU time back
         this.queueAnimationFrame();
       }

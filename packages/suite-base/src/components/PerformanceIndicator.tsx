@@ -339,7 +339,15 @@ function PerformanceCard({
   const { t } = useTranslation("appBar");
   const [isPinned, setIsPinned] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const cardRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(undefined);
+  /** Where a drag took hold: the pointer minus the offset, and how far the card may go */
+  const dragRef = useRef({ x: 0, y: 0, minX: 0, maxX: 0, minY: 0, maxY: 0 });
+
+  const setCard = useCallback((card: HTMLDivElement | null) => {
+    cardRef.current = card ?? undefined;
+    // So that Tab goes on to its buttons
+    card?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     if (isPinned) {
@@ -357,33 +365,20 @@ function PerformanceCard({
     };
   }, [anchorEl, isPinned, onClose]);
 
-  const moveBy = useCallback((dx: number, dy: number) => {
-    const rect = cardRef.current?.getBoundingClientRect();
-    if (rect) {
-      const clamp = (delta: number, start: number, end: number, size: number) =>
-        Math.max(EDGE_PX - start, Math.min(size - EDGE_PX - end, delta));
-      const x = clamp(dx, rect.left, rect.right, window.innerWidth);
-      const y = clamp(dy, rect.top, rect.bottom, window.innerHeight);
-      setOffset((prev) => ({ x: prev.x + x, y: prev.y + y }));
-    }
-  }, []);
-
   const heapPercent = stats?.heap && heapPercentOf(stats.heap);
   return (
     <Popper
       open
       anchorEl={anchorEl}
       placement="bottom-end"
-      onClose={() => {
-        if (!isPinned) {
-          onClose();
-        }
-      }}
+      onClose={onClose}
+      ignoresEscape={isPinned}
     >
       <Paper
-        ref={cardRef}
+        ref={setCard}
         elevation={8}
         role="dialog"
+        tabIndex={-1}
         aria-label={t("performance")}
         className={classes.card}
         style={{ translate: `${offset.x}px ${offset.y}px` }}
@@ -392,13 +387,30 @@ function PerformanceCard({
         <div
           className={classes.header}
           onPointerDown={(event) => {
-            if (event.button === 0 && (event.target as Element).closest("button") == undefined) {
+            const rect = cardRef.current?.getBoundingClientRect();
+            if (
+              rect &&
+              event.button === 0 &&
+              (event.target as Element).closest("button") == undefined
+            ) {
               event.currentTarget.setPointerCapture(event.pointerId);
+              dragRef.current = {
+                x: event.clientX - offset.x,
+                y: event.clientY - offset.y,
+                minX: offset.x + EDGE_PX - rect.left,
+                maxX: offset.x + window.innerWidth - EDGE_PX - rect.right,
+                minY: offset.y + EDGE_PX - rect.top,
+                maxY: offset.y + window.innerHeight - EDGE_PX - rect.bottom,
+              };
             }
           }}
           onPointerMove={(event) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-              moveBy(event.movementX, event.movementY);
+              const drag = dragRef.current;
+              setOffset({
+                x: Math.max(drag.minX, Math.min(drag.maxX, event.clientX - drag.x)),
+                y: Math.max(drag.minY, Math.min(drag.maxY, event.clientY - drag.y)),
+              });
             }
           }}
         >

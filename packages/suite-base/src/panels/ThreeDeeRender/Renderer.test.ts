@@ -815,7 +815,7 @@ describe("3D Renderer", () => {
     const end = vi.spyOn(THREE_WEBGPU.GPUTimer.prototype, "end").mockReturnValue(result.promise);
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
     // Only the frames below
-    vi.spyOn(renderer, "queueAnimationFrame").mockReturnValue(undefined);
+    const queueFrame = vi.spyOn(renderer, "queueAnimationFrame").mockReturnValue(undefined);
     await renderer.ready;
     const panel = document.createElement("div");
     panel.dataset.panelId = "3D!a";
@@ -849,6 +849,18 @@ describe("3D Renderer", () => {
     await Promise.resolve();
     renderer.animationFrame();
     expect(measured(begin)).toBe(2);
+
+    // When: it opens again, on a GPU that doesn't tell its time
+    end.mockResolvedValue(null);
+    const stopAgain = watchDrawStats(onStats, 1000);
+    renderer.animationFrame();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    queueFrame.mockClear();
+    renderer.animationFrame();
+
+    // Then: a panel at rest doesn't draw on and on for it
+    expect(queueFrame).not.toHaveBeenCalled();
+    stopAgain();
     renderer.dispose();
     vi.restoreAllMocks();
     visible.mockRestore();

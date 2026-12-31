@@ -1505,7 +1505,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
           }}
         />
         {isLoadingTransforms && interfaceMode === "3d" && (
-          <div className={classes.loadingTransforms} role="status">
+          <div className={classes.loadingTransforms}>
             {t("loadingTransforms", {
               count: loadedTransformCount,
               formattedCount: loadedTransformCount.toLocaleString(i18n.language),

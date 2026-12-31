@@ -22,7 +22,7 @@ export type DrawStatsSource = {
 };
 
 const sources = new Set<DrawStatsSource>();
-let watchers = 0;
+let isWatched = false;
 
 const noTotals = (): DrawTotals => ({
   draws: 0,
@@ -40,7 +40,7 @@ function startMeasuring(source: DrawStatsSource): void {
 /** Returns a function that removes it again */
 export function addDrawStatsSource(source: DrawStatsSource): () => void {
   sources.add(source);
-  if (watchers > 0) {
+  if (isWatched) {
     startMeasuring(source);
   }
   return () => {
@@ -60,15 +60,14 @@ export type PanelDrawStats = {
 
 /**
  * Lets the panels measure their drawing until the returned function is called, and reports the
- * numbers of the panels that drew every `intervalMs`.
+ * numbers of the panels that drew every `intervalMs`. One watcher at a time.
  */
 export function watchDrawStats(
   onStats: (stats: PanelDrawStats[]) => void,
   intervalMs: number,
 ): () => void {
-  if (watchers++ === 0) {
-    sources.forEach(startMeasuring);
-  }
+  isWatched = true;
+  sources.forEach(startMeasuring);
   const lastStats = new WeakMap<DrawStatsSource, PanelDrawStats>();
   let lastRead = performance.now();
   const interval = setInterval(() => {
@@ -107,10 +106,9 @@ export function watchDrawStats(
   }, intervalMs);
   return () => {
     clearInterval(interval);
-    if (--watchers === 0) {
-      for (const source of sources) {
-        source.totals = undefined;
-      }
+    isWatched = false;
+    for (const source of sources) {
+      source.totals = undefined;
     }
   };
 }

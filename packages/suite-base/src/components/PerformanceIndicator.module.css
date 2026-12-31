@@ -30,6 +30,18 @@
   }
 }
 
+/* A narrow window needs the room for the name of the recording */
+@media (max-width: 599.95px) {
+  .root {
+    width: 38px;
+    justify-content: center;
+  }
+
+  .lines {
+    display: none !important;
+  }
+}
+
 .spark {
   flex: none;
   display: block;
@@ -69,6 +81,7 @@
   margin-top: 4px;
   padding: 0 12px 8px;
   font-size: var(--font-base);
+  outline: none;
 }
 
 .header {
