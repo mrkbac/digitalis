@@ -5,209 +5,188 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import React, { useMemo, useCallback, useState, useRef } from "react";
+import { memo, useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 
-import { VariableValue } from "@digitalis/suite";
+import type { VariableValue } from "@digitalis/suite";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import JsonInput from "@digitalis/suite-base/components/JsonInput";
-import Stack from "@digitalis/suite-base/components/Stack";
-import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
-import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   Divider,
   IconButton,
   InputBase,
-  ListItem,
-  ListItemButton,
-  ListItemButtonProps,
+  ListItemIcon,
   ListItemText,
   MenuItem,
   Tooltip,
-  Typography,
 } from "@digitalis/suite-base/ui";
-import { fontWeight } from "@digitalis/theme";
-import { ErrorIcon, ExpandMoreIcon, MoreIcon } from "@digitalis/theme/src/icons";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import {
+  CopyIcon,
+  DataObjectIcon,
+  DeleteIcon,
+  ErrorIcon,
+  MoreIcon,
+} from "@digitalis/theme/src/icons";
 
 import classes from "./Variable.module.css";
+import { VariableEditor } from "./VariableEditor";
 
-export default function Variable(props: {
+export type NameProblem = "nameTaken" | "invalidName";
+
+type Props = {
   name: string;
-  selected?: ListItemButtonProps["selected"];
-}): React.JSX.Element {
-  const { name, selected = false } = props;
+  value: VariableValue;
+  /** Why the variable can't get this name, if it can't. */
+  findNameProblem: (name: string) => NameProblem | undefined;
+  onChange: (name: string, value: VariableValue) => void;
+  onRename: (from: string, to: string) => void;
+  onDelete: (name: string) => void;
+};
 
-  // When editing the variable name, the new name might collide with an existing variable name
-  // If the name matches an existing name, we set the edited name and show an error to the user
-  // indicating there is a name conflict. The user must resolve the name conflict or their edited
-  // name will be reset on blur.
+function copy(text: string) {
+  clipboard.copy(text).catch((error: unknown) => {
+    console.warn(error);
+  });
+}
+
+function Variable(props: Props): React.JSX.Element {
+  const { name, value, findNameProblem, onChange, onRename, onDelete } = props;
+  const { t } = useTranslation("variablesList");
+
   const [editedName, setEditedName] = useState<string | undefined>();
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | undefined>();
+  const [isJsonOpen, setIsJsonOpen] = useState(false);
 
-  const [expanded, setExpanded] = useState<boolean>(true);
-  const [anchorEl, setAnchorEl] = React.useState<undefined | HTMLElement>(undefined);
-  const [copied, setCopied] = useState(false);
-  const menuOpen = Boolean(anchorEl);
+  const isRenamed = editedName != undefined && editedName !== "" && editedName !== name;
+  const problem = isRenamed ? findNameProblem(editedName) : undefined;
 
-  const { globalVariables, setGlobalVariables } = useGlobalVariables();
-  const { renameGlobalVariable } = useCurrentLayoutActions();
-
-  const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-  const handleClose = () => {
-    setAnchorEl(undefined);
-  };
-
-  const deleteVariable = useCallback(() => {
-    setGlobalVariables({ [name]: undefined });
-    handleClose();
-  }, [name, setGlobalVariables]);
-
-  const value = useMemo(() => globalVariables[name], [globalVariables, name]);
-
-  const onChangeValue = useCallback(
-    (newVal: unknown) => {
-      setGlobalVariables({ [name]: newVal as VariableValue });
-      setCopied(false);
+  const changeValue = useCallback(
+    (next: unknown) => {
+      onChange(name, next as VariableValue);
     },
-    [name, setGlobalVariables],
+    [name, onChange],
+  );
+  const toggleJson = useCallback(() => {
+    setIsJsonOpen((isOpen) => !isOpen);
+  }, []);
+
+  const menuItem = (
+    label: string,
+    icon: React.ReactNode,
+    onClick: () => void,
+  ): React.JSX.Element => (
+    <MenuItem
+      onClick={() => {
+        setMenuAnchor(undefined);
+        onClick();
+      }}
+    >
+      <ListItemIcon>{icon}</ListItemIcon>
+      <ListItemText>{label}</ListItemText>
+    </MenuItem>
   );
 
-  const onBlur = () => {
-    if (
-      editedName != undefined &&
-      // Other names can't be used in message paths and formulas
-      /^[\w-]+$/.test(editedName) &&
-      globalVariables[editedName] == undefined &&
-      name !== editedName
-    ) {
-      renameGlobalVariable({ from: name, to: editedName });
-    }
-    setEditedName(undefined);
-  };
-
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  const activeElementIsChild = rootRef.current?.contains(document.activeElement) === true;
-
-  const isSelected = selected && !activeElementIsChild;
-  const isDuplicate =
-    editedName != undefined && editedName !== name && globalVariables[editedName] != undefined;
-
-  const getText = useCallback(() => JSON.stringify(value, undefined, 2) ?? "", [value]);
-
   return (
-    <Stack className={classes.root} ref={rootRef}>
-      <ListItem
-        dense
-        disablePadding
-        secondaryAction={
-          <Stack className={classes.edgeEnd} direction="row" alignItems="center" gap={0.25}>
-            <IconButton
-              size="small"
-              id="variable-action-button"
-              data-testid="variable-action-button"
-              aria-controls={expanded ? "variable-action-menu" : undefined}
-              aria-haspopup="true"
-              aria-expanded={expanded ? "true" : undefined}
-              onClick={handleClick}
-            >
-              <MoreIcon fontSize="small" />
-            </IconButton>
-            <Menu
-              id="variable-action-menu"
-              anchorEl={anchorEl}
-              open={menuOpen}
-              onClose={handleClose}
-              slotProps={{
-                list: {
-                  "aria-labelledby": "variable-action-button",
-                  dense: true,
-                },
-              }}
-            >
-              <MenuItem onClick={deleteVariable}>
-                <Typography variant="inherit" color="error">
-                  Delete variable
-                </Typography>
-              </MenuItem>
-            </Menu>
-          </Stack>
-        }
-      >
-        <ListItemButton
-          className={classes.listItemButton}
-          selected={isSelected}
-          onClick={() => {
-            setExpanded(!expanded);
+    <div role="listitem" data-testid="variable-row">
+      <div className={classes.row}>
+        <InputBase
+          size="small"
+          className={classes.name}
+          error={problem != undefined}
+          value={editedName ?? name}
+          title={name}
+          slotProps={{
+            input: {
+              "aria-label": t("name", { name }),
+              "data-testid": `global-variable-key-input-${name}`,
+              spellCheck: false,
+              autoCapitalize: "off",
+            },
+          }}
+          onChange={(event) => {
+            setEditedName(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              (event.target as HTMLElement).blur();
+            } else if (event.key === "Escape") {
+              setEditedName(undefined);
+            }
+          }}
+          onBlur={() => {
+            if (isRenamed && problem == undefined) {
+              onRename(name, editedName);
+            }
+            setEditedName(undefined);
+          }}
+          endAdornment={
+            problem != undefined && (
+              <Tooltip arrow title={t(problem)}>
+                <ErrorIcon fontSize="small" color="error" />
+              </Tooltip>
+            )
+          }
+        />
+        <div className={classes.value}>
+          <VariableEditor
+            label={name}
+            value={value}
+            onChange={changeValue}
+            isJsonOpen={isJsonOpen}
+            onToggleJson={toggleJson}
+          />
+        </div>
+        <Tooltip title={t("more")}>
+          <IconButton
+            size="small"
+            className={classes.more}
+            aria-label={t("more")}
+            aria-haspopup="menu"
+            aria-expanded={menuAnchor != undefined}
+            data-testid="variable-action-button"
+            onClick={(event) => {
+              setMenuAnchor(event.currentTarget);
+            }}
+          >
+            <MoreIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <Menu
+          anchorEl={menuAnchor}
+          open={menuAnchor != undefined}
+          onClose={() => {
+            setMenuAnchor(undefined);
           }}
         >
-          <ListItemText
-            className={classes.listItemText}
-            primary={
-              <Stack direction="row" alignItems="center" style={{ marginLeft: -12 }}>
-                <ExpandMoreIcon style={{ transform: !expanded ? "rotate(-90deg)" : undefined }} />
-                <InputBase
-                  className={classes.input}
-                  autoFocus={name === ""}
-                  error={isDuplicate}
-                  value={editedName ?? name}
-                  placeholder="variable_name"
-                  data-testid={`global-variable-key-input-${name}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                  }}
-                  onFocus={() => {
-                    if (editedName === "") {
-                      setExpanded(true);
-                    }
-                  }}
-                  onChange={(event) => {
-                    setEditedName(event.target.value);
-                  }}
-                  onBlur={onBlur}
-                  endAdornment={
-                    isDuplicate && (
-                      <Tooltip
-                        arrow
-                        title="A variable with this name already exists. Please select a unique variable name to save changes."
-                      >
-                        <ErrorIcon className={classes.edgeEnd} fontSize="small" color="error" />
-                      </Tooltip>
-                    )
-                  }
-                />
-              </Stack>
-            }
-            slotProps={{
-              primary: {
-                component: "div",
-                variant: "body2",
-                style: { fontWeight: fontWeight.strong },
-              },
-            }}
-          />
-        </ListItemButton>
-      </ListItem>
-      {expanded && (
-        <div className={classes.editorWrapper}>
+          {menuItem(t("copyValue"), <CopyIcon fontSize="small" />, () => {
+            copy(typeof value === "string" ? value : (JSON.stringify(value, undefined, 2) ?? ""));
+          })}
+          {menuItem(t("copyName"), <CopyIcon fontSize="small" />, () => {
+            copy(`$${name}`);
+          })}
+          {menuItem(
+            isJsonOpen ? t("closeJson") : t("editJson"),
+            <DataObjectIcon fontSize="small" />,
+            toggleJson,
+          )}
           <Divider />
-          <CopyButton
-            className={classes.copyButton}
-            size="small"
-            color={copied ? "primary" : "inherit"}
-            getText={getText}
-          >
-            {copied ? "Copied" : "Copy"}
-          </CopyButton>
+          {menuItem(t("delete"), <DeleteIcon fontSize="small" />, () => {
+            onDelete(name);
+          })}
+        </Menu>
+      </div>
+      {isJsonOpen && (
+        <div className={classes.json}>
           <JsonInput
             dataTestId="global-variable-value-input"
             value={value}
-            onChange={onChangeValue}
+            onChange={changeValue}
           />
         </div>
       )}
-      <Divider />
-    </Stack>
+    </div>
   );
 }
+
+export default memo(Variable);

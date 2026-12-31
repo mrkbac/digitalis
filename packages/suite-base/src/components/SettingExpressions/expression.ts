@@ -7,6 +7,8 @@ import type { EditorSettingsTreeField } from "@digitalis/suite-base/components/S
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { parseColor, toHex6, toHex8 } from "@digitalis/suite-base/util/parseColor";
 
+import { variableNameAt } from "./variableNames";
+
 /** A field that can take its value from variables. */
 export type LinkableField = Extract<
   SettingsTreeFieldValue,
@@ -37,23 +39,6 @@ export function isLinkable(
 
 const isColorField = (field: Immutable<LinkableField>) =>
   field.input === "rgb" || field.input === "rgba";
-
-/**
- * The variable at the start of `text`, which follows a `$`. Names may hold a "-" as in message
- * paths, so in `$a-1` the longest name that exists is meant: `a-1`, else `a`.
- */
-function variableNameAt(text: string, variables: GlobalVariables): string {
-  const longest = /^[\w-]*/.exec(text)![0];
-  let name = longest;
-  while (!Object.hasOwn(variables, name)) {
-    const dash = name.lastIndexOf("-");
-    if (dash < 0) {
-      return /^\w*/.exec(text)![0];
-    }
-    name = name.slice(0, dash);
-  }
-  return name;
-}
 
 /** Numbers, `$variables`, `+ - * /` and parentheses. Throws an ExpressionError. */
 function calculate(text: string, variables: GlobalVariables): number {
@@ -295,15 +280,4 @@ function problemWithNames(
   const variables = Object.fromEntries(names.map((name, i) => [name, placeholder(i)]));
   const result = evaluateExpression(expression, field, variables);
   return "error" in result ? result.error : undefined;
-}
-
-/** `expression` after the variable `from` got the name `to`. */
-export function renameInExpression(
-  expression: string,
-  { from, to }: { from: string; to: string },
-  variables: GlobalVariables,
-): string {
-  return expression.replace(/\$([\w-]+)/g, (match, word: string) =>
-    variableNameAt(word, variables) === from ? `$${to}${word.slice(from.length)}` : match,
-  );
 }

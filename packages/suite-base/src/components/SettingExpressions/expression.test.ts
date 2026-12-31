@@ -4,7 +4,6 @@ import {
   LinkableField,
   evaluateExpression,
   parseFieldText,
-  renameInExpression,
 } from "./expression";
 
 const NUMBER: LinkableField = { input: "number" };
@@ -129,11 +128,4 @@ describe("parseFieldText", () => {
     expect(parsed.kind).toBe("error");
     expect(parsed).toHaveProperty("error", error);
   });
-});
-
-it("renames only the variable meant", () => {
-  const variables = { a: 1, ab: 2, "a-b": 3 };
-  expect(renameInExpression("$a + $ab + $a-b + $a-1", { from: "a", to: "z" }, variables)).toBe(
-    "$z + $ab + $a-b + $z-1",
-  );
 });

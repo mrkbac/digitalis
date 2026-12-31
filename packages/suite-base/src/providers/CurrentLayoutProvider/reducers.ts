@@ -22,7 +22,7 @@ import {
   followListChanges,
   settingExpressions,
 } from "@digitalis/suite-base/components/SettingExpressions/config";
-import { renameInExpression } from "@digitalis/suite-base/components/SettingExpressions/expression";
+import { renameInExpression } from "@digitalis/suite-base/components/SettingExpressions/variableNames";
 import {
   AddPanelPayload,
   ChangePanelLayoutPayload,

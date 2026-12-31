@@ -9,6 +9,7 @@ import { IAutocomplete } from "@digitalis/suite-base/components/Autocomplete/typ
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
 import pathClasses from "@digitalis/suite-base/components/MessagePathSyntax/HighlightedMessagePath.module.css";
 import { ColorSwatch } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/ColorSwatch";
+import { isVariableName } from "@digitalis/suite-base/components/VariablesList/variableValue";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { IconButton } from "@digitalis/suite-base/ui";
 import { UnlinkIcon } from "@digitalis/theme/src/icons";
@@ -78,7 +79,7 @@ export function ExpressionInput({
       Object.keys(globalVariables)
         .filter((name) => {
           const result = evaluateExpression(`$${name}`, field, globalVariables);
-          return /^[\w-]+$/.test(name) && "value" in result;
+          return isVariableName(name) && "value" in result;
         })
         .map((name) => `$${name}`),
     [field, globalVariables],
