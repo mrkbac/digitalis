@@ -8,7 +8,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import "@testing-library/jest-dom/vitest";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { produce } from "immer";
 import type { Mock } from "vitest";
 
@@ -133,7 +133,12 @@ vi.mock("@digitalis/suite-base/theme/ThemeProvider", () => ({
 }));
 
 vi.mock("./RendererOverlay", () => ({
-  RendererOverlay: () => <div data-testid="renderer-overlay">Renderer Overlay</div>,
+  RendererOverlay: (props: { onShowTopicSettings?: (topic: string) => void }) => (
+    <div data-testid="renderer-overlay">
+      Renderer Overlay
+      <button onClick={() => props.onShowTopicSettings?.("/topic")}>Topic settings</button>
+    </div>
+  ),
 }));
 
 const createMockContext = (
@@ -238,6 +243,30 @@ describe("ThreeDeeRender", () => {
 
     // Then
     expect(container).toBeInTheDocument();
+  });
+
+  it.each([
+    { interfaceMode: "3d", section: "topics", path: ["topics", "/topic"] },
+    { interfaceMode: "image", section: "imageAnnotations", path: ["imageAnnotations", "/topic"] },
+    { interfaceMode: "image", section: undefined, path: ["imageMode"] },
+  ] as const)("shows the settings of a topic at $path", ({ interfaceMode, section, path }) => {
+    // Given a settings tree that lists the topic in one section, or in none
+    const renderer = createMockRenderer();
+    renderer.settings.tree.mockReturnValue({
+      general: {},
+      ...(section ? { [section]: { children: { "/topic": {} } } } : {}),
+    });
+    mockedRenderer.mockImplementationOnce(function () {
+      return renderer as unknown as Renderer;
+    });
+    const showSetting = vi.fn();
+    render(<ThreeDeeRender {...setup({ interfaceMode, showSetting })} />);
+
+    // When its settings are asked for
+    fireEvent.click(screen.getByText("Topic settings"));
+
+    // Then
+    expect(showSetting).toHaveBeenCalledExactlyOnceWith(path);
   });
 
   it("saves direct and nested converter edits immediately and preserves them after a later save", () => {

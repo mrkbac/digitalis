@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { compare, fromRFC3339String } from "@foxglove/rostime";
+import * as _ from "lodash-es";
+
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 import type { PreviewFrame } from "./preview";
 import { CatalogEvent, CatalogRecording, CatalogTopic, CatalogTrack } from "./types";
@@ -36,11 +39,28 @@ import { CatalogEvent, CatalogRecording, CatalogTopic, CatalogTrack } from "./ty
  *       "url": "previews/droid/rear/{index}.jpg"            // {index} counts frames from 0
  *     }],
  *     "description": "DROID, Alexander Khazatsky et al. · CC BY 4.0"
- *   }]
+ *   }],
+ *
+ *   // For large catalogs, which would take too long to load with everything in them:
+ *   "topicSets": [[{ "name": "/imu", "schema": "sensor_msgs/Imu" }]],
+ *   // A recording can have "topicSet": 0 instead of "topics", and "details": "details/droid.json",
+ *   // a JSON object with the fields left out of the list ("topics", "tracks", "previews",
+ *   // "events"), loaded when the recording is on screen. Its URLs are relative to the catalog too.
+ *   // Search, the map and the Events tab only know the list: it needs at least a short track, and
+ *   // all events.
+ *
+ *   "indexing": { "done": 10, "total": 12 }                // until complete; it is loaded again
  * }
  * ```
  */
-export type ServedCatalog = { name?: string; recordings: CatalogRecording[] };
+export type ServedCatalog = {
+  name?: string;
+  recordings: CatalogRecording[];
+  /** Set while the server still indexes, so the recordings are not complete yet. */
+  progress?: { done: number; total: number };
+  /** What the catalog says about each of the recordings, to tell whether it changed. */
+  entries: Record<string, unknown>[];
+};
 
 const SOURCE_TYPES = new Set(["remote-file", "foxglove-websocket"]);
 
@@ -48,7 +68,12 @@ const SOURCE_TYPES = new Set(["remote-file", "foxglove-websocket"]);
 export class CatalogError extends Error {
   public constructor(
     message: string,
-    public readonly key: "catalogNotV1" | "catalogNeedsId" | "catalogNeedsSource" | "catalogBadUrl",
+    public readonly key:
+      | "catalogNotV1"
+      | "catalogNeedsId"
+      | "catalogNeedsSource"
+      | "catalogBadUrl"
+      | "catalogHttpError",
     public readonly params: Record<string, string | number> = {},
   ) {
     super(message);
@@ -135,7 +160,7 @@ function parseTracks(value: unknown): CatalogTrack[] | undefined {
 function parseFrameTemplate(
   offsets: readonly unknown[],
   template: unknown,
-  resolve: (url: unknown) => string | undefined,
+  resolve: Resolve,
 ): (() => PreviewFrame[]) | undefined {
   if (
     typeof template !== "string" ||
@@ -154,10 +179,7 @@ function parseFrameTemplate(
 }
 
 /** Preview clips per topic, in the catalog's order, with frame URLs resolved by `resolve`. */
-function parsePreviews(
-  value: unknown,
-  resolve: (url: unknown) => string | undefined,
-): CatalogRecording["previews"] {
+function parsePreviews(value: unknown, resolve: Resolve): CatalogRecording["previews"] {
   if (!Array.isArray(value)) {
     return undefined;
   }
@@ -188,6 +210,10 @@ function parsePreviews(
   return Object.keys(previews).length > 0 ? previews : undefined;
 }
 
+function firstFrame(previews: CatalogRecording["previews"]): string | undefined {
+  return Object.values(previews ?? {})[0]?.()[0]?.url;
+}
+
 /** The URL's last path segment, decoded when it is valid UTF-8. */
 function fileName(url: string): string {
   const name = new URL(url).pathname.split("/").pop()!;
@@ -196,6 +222,53 @@ function fileName(url: string): string {
   } catch {
     return name;
   }
+}
+
+function parseProgress(value: unknown): ServedCatalog["progress"] {
+  const done = isRecord(value) ? optionalNumber(value.done) : undefined;
+  const total = isRecord(value) ? optionalNumber(value.total) : undefined;
+  return done != undefined && total != undefined && done < total ? { done, total } : undefined;
+}
+
+type Resolve = (url: unknown) => string | undefined;
+
+/** The fields that can be in the list or in the details of a recording. */
+function parseSummary(entry: Record<string, unknown>, resolve: Resolve) {
+  const previews = parsePreviews(entry.previews, resolve);
+  return {
+    topics: parseTopics(entry.topics),
+    tracks: parseTracks(entry.tracks),
+    events: parseEvents(entry.events),
+    previews,
+    previewTopics: previews && Object.keys(previews),
+  };
+}
+
+function detailsLoader(
+  recording: CatalogRecording,
+  detailsUrl: string,
+  resolve: Resolve,
+): () => Promise<CatalogRecording> {
+  let details: Promise<CatalogRecording> | undefined;
+  const load = async () => {
+    const response = await proxiedFetch(detailsUrl);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const json: unknown = await response.json();
+    return isRecord(json)
+      ? { ...recording, ..._.omitBy(parseSummary(json, resolve), _.isUndefined) }
+      : recording;
+  };
+  return async () => {
+    details ??= load();
+    try {
+      return await details;
+    } catch (err) {
+      details = undefined; // tried again the next time it is on screen
+      throw err;
+    }
+  };
 }
 
 /** Parse a catalog fetched from `catalogUrl`. Throws when it is not a v1 catalog. */
@@ -216,7 +289,9 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
       throw new CatalogError(`Invalid URL "${url}"`, "catalogBadUrl", { url });
     }
   };
+  const topicSets = Array.isArray(json.topicSets) ? json.topicSets.map(parseTopics) : [];
   const ids = new Set<string>();
+  const entries: Record<string, unknown>[] = [];
   const recordings = json.recordings.map((entry: unknown, index): CatalogRecording => {
     if (!isRecord(entry) || typeof entry.id !== "string" || entry.id === "" || ids.has(entry.id)) {
       throw new CatalogError(`Recording ${index + 1} needs a unique id`, "catalogNeedsId", {
@@ -224,6 +299,7 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
       });
     }
     ids.add(entry.id);
+    entries.push(entry);
     const source = entry.source;
     const url = isRecord(source) ? resolve(source.url) : undefined;
     if (!isRecord(source) || !SOURCE_TYPES.has(source.type as string) || url == undefined) {
@@ -233,9 +309,9 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
         { id: entry.id },
       );
     }
-    const previews = parsePreviews(entry.previews, resolve);
-    const previewTopics = previews && Object.keys(previews);
-    return {
+    const summary = parseSummary(entry, resolve);
+    const recording: CatalogRecording = {
+      ...summary,
       id: entry.id,
       name: optionalString(entry.name) ?? fileName(url),
       source: { type: source.type as "remote-file" | "foxglove-websocket", url },
@@ -243,20 +319,26 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
       end: typeof entry.end === "string" ? fromRFC3339String(entry.end) : undefined,
       size: optionalNumber(entry.size),
       messages: optionalNumber(entry.messages),
-      topics: parseTopics(entry.topics),
+      topics: summary.topics ?? topicSets[optionalNumber(entry.topicSet) ?? -1],
       // Without a thumbnail, a frame from the first clip stands in
-      thumbnail: resolve(entry.thumbnail) ?? previews?.[previewTopics![0]!]?.()[0]?.url,
-      tracks: parseTracks(entry.tracks),
-      previews,
-      previewTopics,
+      thumbnail: resolve(entry.thumbnail) ?? firstFrame(summary.previews),
       layoutUrl: resolve(entry.layout),
       description: optionalString(entry.description),
       machine: optionalString(entry.device),
       dataset: optionalString(entry.dataset),
       session: optionalString(entry.session),
       episode: optionalString(entry.episode),
-      events: parseEvents(entry.events),
     };
+    const detailsUrl = resolve(entry.details);
+    if (detailsUrl != undefined) {
+      recording.loadDetails = detailsLoader(recording, detailsUrl, resolve);
+    }
+    return recording;
   });
-  return { name: optionalString(json.name), recordings };
+  return {
+    name: optionalString(json.name),
+    recordings,
+    entries,
+    progress: parseProgress(json.indexing),
+  };
 }

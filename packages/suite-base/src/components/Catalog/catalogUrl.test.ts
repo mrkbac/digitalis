@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+
 import { parseCatalog } from "./catalogUrl";
+
+vi.mock("@digitalis/suite-base/util/httpProxy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@digitalis/suite-base/util/httpProxy")>()),
+  proxiedFetch: vi.fn(),
+}));
 
 const CATALOG_URL = "https://example.com/samples/catalog.json";
 
@@ -194,5 +201,78 @@ describe("parseCatalog", () => {
     expect(() =>
       parse([{ topic: "/camera", offsets: [0], url: "https://[{index}]/a.jpg" }]),
     ).toThrow(/Invalid URL/);
+  });
+
+  describe("with details", () => {
+    const parseListed = (entry: object) =>
+      parseCatalog(
+        {
+          version: 1,
+          topicSets: [
+            [{ name: "/imu", schema: "sensor_msgs/Imu" }],
+            [{ name: "/CAM_FRONT", schema: "sensor_msgs/CompressedImage" }],
+          ],
+          recordings: [
+            {
+              id: "a",
+              source: { type: "remote-file", url: "files/a.mcap" },
+              thumbnail: "previews/a/3.jpg",
+              details: "details/scene/a.mcap",
+              ...entry,
+            },
+          ],
+        },
+        CATALOG_URL,
+      ).recordings[0]!;
+
+    beforeEach(() => {
+      vi.mocked(proxiedFetch).mockReset();
+    });
+
+    it("reads topics from a shared set", () => {
+      expect(parseListed({ topicSet: 1 }).topics).toEqual([
+        { name: "/CAM_FRONT", schema: "sensor_msgs/CompressedImage" },
+      ]);
+      expect(parseListed({ topicSet: 7 }).topics).toBeUndefined();
+      expect(parseListed({ topicSet: 1, topics: [] }).topics).toEqual([]);
+    });
+
+    it("loads the rest of a recording once, with URLs relative to the catalog", async () => {
+      vi.mocked(proxiedFetch).mockResolvedValueOnce(
+        Response.json({
+          topics: [{ name: "/CAM_FRONT", schema: "sensor_msgs/CompressedImage", messages: 12 }],
+          previews: [{ topic: "/CAM_FRONT", offsets: [0], url: "previews/a/{index}.jpg" }],
+        }),
+      );
+      const listed = parseListed({
+        topicSet: 1,
+        tracks: [{ topic: "/gps", points: [[11.5, 48.1]] }],
+      });
+
+      const recording = await listed.loadDetails!();
+      expect(await listed.loadDetails!()).toBe(recording);
+
+      expect(vi.mocked(proxiedFetch).mock.calls).toEqual([
+        ["https://example.com/samples/details/scene/a.mcap"],
+      ]);
+      expect(recording.topics![0]!.messages).toBe(12);
+      expect(recording.previewTopics).toEqual(["/CAM_FRONT"]);
+      expect(recording.previews!["/CAM_FRONT"]!()).toEqual([
+        { offsetSec: 0, url: "https://example.com/samples/previews/a/0.jpg" },
+      ]);
+      // What the details don't have stays as listed
+      expect(recording.tracks).toEqual(listed.tracks);
+      expect(recording.thumbnail).toBe("https://example.com/samples/previews/a/3.jpg");
+    });
+
+    it("tries again after the details failed to load", async () => {
+      vi.mocked(proxiedFetch)
+        .mockResolvedValueOnce(new Response("", { status: 404 }))
+        .mockResolvedValueOnce(Response.json({ topics: [] }));
+      const listed = parseListed({});
+
+      await expect(listed.loadDetails!()).rejects.toThrow("HTTP 404");
+      expect((await listed.loadDetails!()).topics).toEqual([]);
+    });
   });
 });

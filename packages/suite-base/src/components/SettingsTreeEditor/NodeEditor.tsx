@@ -20,6 +20,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -27,6 +28,7 @@ import React, {
 import { useTranslation } from "react-i18next";
 
 import { filterMap } from "@digitalis/den/collection";
+import { useLatest } from "@digitalis/hooks";
 import { parseMessagePath, quoteTopicNameIfNeeded } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import {
@@ -84,7 +86,11 @@ import { FieldEditor } from "./FieldEditor";
 import { NodeActionsMenu } from "./NodeActionsMenu";
 import { VisibilityToggle } from "./VisibilityToggle";
 import { icons } from "./icons";
-import { scrollSettingsRowIntoView, useIsHighlighted } from "./settingsHighlight";
+import {
+  scrollSettingsRowIntoView,
+  SettingsHighlightContext,
+  useIsHighlighted,
+} from "./settingsHighlight";
 import highlight from "./settingsHighlight.module.css";
 import { buildTopicNameTree, TopicNameTreeEntry } from "./topicNameTree";
 import { filterTreeNodes, prepareSettingsNodes } from "./utils";
@@ -447,7 +453,8 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
 
   const isFocused = _.isEqual(focusedPath, props.path);
 
-  useEffect(() => {
+  // A layout effect: React then unfolds the node before the next frame, in which it is centered
+  useLayoutEffect(() => {
     const isOnFocusedPath =
       focusedPath != undefined && _.isEqual(props.path, focusedPath.slice(0, props.path.length));
 
@@ -459,9 +466,20 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
       );
     }
 
-    if (isFocused && rootRef.current) {
-      scrollSettingsRowIntoView(rootRef.current, "auto");
+    const row = rootRef.current;
+    if (!isFocused || !row) {
+      return undefined;
     }
+    scrollSettingsRowIntoView(row, "auto");
+    // The last rows can only be centered once their own fields are unfolded below them
+    // (in the row's window, as another one may be hidden and draw no frames)
+    const rowWindow = row.ownerDocument.defaultView ?? window;
+    const frame = rowWindow.requestAnimationFrame(() => {
+      scrollSettingsRowIntoView(row, "auto");
+    });
+    return () => {
+      rowWindow.cancelAnimationFrame(frame);
+    };
   }, [focusedPath, isFocused, props.path, setState]);
 
   const { fields, children } = settings;
@@ -535,6 +553,32 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     const nodesRecord: Immutable<EditorSettingsTreeNodes> = Object.fromEntries(matchingNodes);
     return prepareSettingsNodes(filterTreeNodes(nodesRecord, state.textFilter));
   }, [quickFilterTopics, visibilityFilteredNodes, state.textFilter]);
+
+  // This list's own filters must not hide a row the user is pointed at
+  const highlightPath = useContext(SettingsHighlightContext);
+  const revealHighlight = useLatest((path: readonly string[]) => {
+    const childKey = path[props.path.length];
+    const allChildren = unfilteredSettings?.children ?? children;
+    if (
+      childKey != undefined &&
+      _.isEqual(props.path, path.slice(0, props.path.length)) &&
+      allChildren?.[childKey] != undefined &&
+      !filteredNodes.some(([key]) => key === childKey)
+    ) {
+      setState(
+        produce((draft) => {
+          draft.textFilter = "";
+          draft.visibilityFilter = "all";
+          draft.topicQuickFilter = undefined;
+        }),
+      );
+    }
+  });
+  useEffect(() => {
+    if (highlightPath) {
+      revealHighlight.current(highlightPath);
+    }
+  }, [highlightPath, revealHighlight]);
 
   const topicTree = useMemo(() => {
     if (!topicTreeEnabled || !state.topicTree) {

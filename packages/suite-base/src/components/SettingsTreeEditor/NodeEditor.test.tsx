@@ -15,6 +15,7 @@ import {
   NodeEditor,
   reorderChildrenAction,
 } from "@digitalis/suite-base/components/SettingsTreeEditor/NodeEditor";
+import { SettingsHighlightContext } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import {
   FieldEditorProps,
   NodeEditorProps,
@@ -304,6 +305,28 @@ describe("NodeEditor childNodes filtering", () => {
     expect(screen.getByText(nodes[0])).toBeInTheDocument();
     expect(screen.getByText(nodes[1])).toBeInTheDocument();
     expect(screen.getByText(nodes[2])).toBeInTheDocument();
+  });
+
+  it("shows the highlighted child that the visibility filter hides", async () => {
+    // Given a hidden child
+    const ui = (path: readonly string[] | undefined) => (
+      <SettingsHighlightContext.Provider value={path}>
+        <NodeEditor actionHandler={vi.fn()} path={["root"]} settings={tree} />
+      </SettingsHighlightContext.Provider>
+    );
+    const { rerender } = render(ui(undefined));
+    act(() => {
+      changeVisibilityFilter("visible");
+    });
+
+    // When another tree's row or a shown child is highlighted, Then the filter stays
+    rerender(ui(["other", nodes[1]]));
+    rerender(ui(["root", nodes[0]]));
+    expect(screen.queryByText(nodes[1])).not.toBeInTheDocument();
+
+    // When the hidden child is highlighted, Then it shows
+    rerender(ui(["root", nodes[1]]));
+    expect(screen.getByText(nodes[1])).toBeInTheDocument();
   });
 
   it("does not show the text filter field when enableVisibilityFilter is not set, even with children", async () => {

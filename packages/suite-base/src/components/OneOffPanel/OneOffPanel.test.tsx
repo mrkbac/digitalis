@@ -19,7 +19,13 @@ function Peek({ onClose }: { onClose: () => void }) {
   const info = usePanelCatalog().getPanelByType("CallService");
   return (
     info && (
-      <OneOffPanel info={info} configKey="CallService!peek" width={480} isPeek onClose={onClose} />
+      <OneOffPanel
+        info={info}
+        configKey="CallService!peek"
+        width={480}
+        peekTopic="/a"
+        onClose={onClose}
+      />
     )
   );
 }

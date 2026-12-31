@@ -124,7 +124,14 @@ function placedFrameIds(renderer: Renderer): string[] {
  * A panel that renders a 3D scene. This is a thin wrapper around a `Renderer` instance.
  */
 export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.Element {
-  const { context, interfaceMode, customCameraModels, logError, isPeek = false } = props;
+  const {
+    context,
+    interfaceMode,
+    customCameraModels,
+    logError,
+    isPeek = false,
+    showSetting,
+  } = props;
   const {
     initialState,
     saveState,
@@ -500,11 +507,22 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     );
   }, [renderer, handleLayerErrorUpdate]);
 
-  const [focusedSettingsPath, setFocusedSettingsPath] = useState<undefined | readonly string[]>();
-
-  const onShowTopicSettings = useCallback((topic: string) => {
-    setFocusedSettingsPath(["topics", topic]);
-  }, []);
+  const onShowTopicSettings = useMemo(
+    () =>
+      showSetting &&
+      ((topic: string) => {
+        // The Image panel lists its topics in other sections, and its main image in none
+        const section = Object.entries(rendererRef.current?.settings.tree() ?? {}).find(
+          ([, node]) => node?.children?.[topic] != undefined,
+        )?.[0];
+        showSetting(
+          section != undefined
+            ? [section, topic]
+            : [interfaceMode === "image" ? "imageMode" : "topics"],
+        );
+      }),
+    [interfaceMode, showSetting],
+  );
 
   // Rebuild the settings sidebar tree as needed
   useEffect(() => {
@@ -533,20 +551,11 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       {
         actionHandler: handleSettingsAction,
         enableFilter: true,
-        focusedPath: focusedSettingsPath,
         nodes: settingsTree ?? {},
       },
       applyConverterSettings,
     );
-  }, [
-    actionHandler,
-    context,
-    focusedSettingsPath,
-    settingsTree,
-    renderer,
-    saveState,
-    throttledSave,
-  ]);
+  }, [actionHandler, context, settingsTree, renderer, saveState, throttledSave]);
 
   // Update the renderer's reference to `config` when it changes. Note that this does *not*
   // automatically update the settings tree.
