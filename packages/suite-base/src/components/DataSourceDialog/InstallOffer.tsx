@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 
-import { LichtblickLogo } from "@digitalis/suite-base/components/DigitalisLogo";
+import { DigitalisLogo } from "@digitalis/suite-base/components/DigitalisLogo";
 import { isInstalledApp, useInstallPrompt } from "@digitalis/suite-base/hooks/useInstallPrompt";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { Button, IconButton, Tooltip, Typography } from "@digitalis/suite-base/ui";
@@ -53,7 +53,7 @@ export function InstallOffer(): React.JSX.Element | undefined {
 
   return (
     <section className={classes.root} aria-label={t("installTitle")}>
-      <LichtblickLogo className={classes.logo} />
+      <DigitalisLogo className={classes.logo} />
       <div className={classes.text}>
         <Typography variant="subtitle2" component="div">
           {t("installTitle")}

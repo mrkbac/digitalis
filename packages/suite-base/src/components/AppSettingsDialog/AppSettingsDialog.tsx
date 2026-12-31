@@ -15,7 +15,7 @@ import { APP_SETTINGS_ABOUT_ITEMS } from "@digitalis/suite-base/components/AppSe
 import { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
-import LichtblickLogoText from "@digitalis/suite-base/components/DigitalisLogoText";
+import DigitalisLogoText from "@digitalis/suite-base/components/DigitalisLogoText";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";
@@ -235,7 +235,7 @@ export function AppSettingsDialog(
           >
             <Stack gap={2} alignItems="flex-start">
               <header>
-                <LichtblickLogoText color="inherit" className={classes.logo} />
+                <DigitalisLogoText color="inherit" className={classes.logo} />
               </header>
               <Stack direction="row" alignItems="center" gap={1}>
                 <Typography variant="body2">

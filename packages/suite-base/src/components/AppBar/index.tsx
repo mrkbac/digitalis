@@ -11,8 +11,8 @@ import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
-import { LichtblickLogo } from "@digitalis/suite-base/components/DigitalisLogo";
-import LichtblickLogoText from "@digitalis/suite-base/components/DigitalisLogoText";
+import { DigitalisLogo } from "@digitalis/suite-base/components/DigitalisLogo";
+import DigitalisLogoText from "@digitalis/suite-base/components/DigitalisLogoText";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { PerformanceIndicator } from "@digitalis/suite-base/components/PerformanceIndicator";
@@ -110,13 +110,13 @@ export function AppBar(): React.JSX.Element {
               >
                 {/* Only on the Open screen: elsewhere the name would leave again once a source has loaded */}
                 {openScreen && !hasSource ? (
-                  <LichtblickLogoText
+                  <DigitalisLogoText
                     className={classes.logoText}
                     fontSize="inherit"
                     color="inherit"
                   />
                 ) : (
-                  <LichtblickLogo fontSize="inherit" color="inherit" />
+                  <DigitalisLogo fontSize="inherit" color="inherit" />
                 )}
                 <ExpandMoreIcon
                   style={{ fontSize: iconSize.small }}
