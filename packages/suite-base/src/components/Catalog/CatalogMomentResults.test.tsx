@@ -150,6 +150,27 @@ describe("CatalogMomentResults", () => {
     }
   });
 
+  it("keeps searching every few minutes while nothing changes", async () => {
+    vi.useFakeTimers();
+    try {
+      const searchMoments = vi.fn(async () => ({ moments: [], searched: 1, total: 2 }));
+      setup(searchMoments, "bus");
+      const countDuring = async (ms: number) => {
+        searchMoments.mockClear();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(ms);
+        });
+        return searchMoments.mock.calls.length;
+      };
+
+      // After 10, 20, 40, 80, 160 and 300 s
+      expect(await countDuring(620_000)).toBe(6);
+      expect(await countDuring(3_600_000)).toBe(12);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("tells how much is searched so far, and why a search failed", async () => {
     const searchMoments = vi
       .fn()

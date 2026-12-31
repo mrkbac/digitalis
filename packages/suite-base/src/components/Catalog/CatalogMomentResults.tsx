@@ -24,6 +24,7 @@ const DEBOUNCE_MS = 400;
 const MIN_LENGTH = 2;
 /** How soon a search is repeated while the catalog is still reading pictures. */
 const REPEAT_MS = 10_000;
+const MAX_REPEAT_MS = 5 * 60_000;
 
 type Results = { request: string } & ({ found: CatalogMoments } | { error: string });
 
@@ -132,7 +133,7 @@ export function CatalogMomentResults({
           await wait(repeatMs, signal);
           await untilVisible(signal);
           // Some recordings may never be read, so ask less often while nothing changes
-          repeatMs *= 2;
+          repeatMs = Math.min(2 * repeatMs, MAX_REPEAT_MS);
           try {
             const next = await search();
             if (next.searched !== searched) {
