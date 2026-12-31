@@ -70,6 +70,7 @@ function isFollowUp(action: PanelsActions): boolean {
 export function onlySwitchesTabs(action: PanelsActions): boolean {
   return (
     action.type === "SAVE_PANEL_CONFIGS" &&
+    action.payload.globalVariables == undefined &&
     action.payload.configs.every(
       ({ id, config }) => isTabPanel(id) && _.isEqual(Object.keys(config), ["activeTabIdx"]),
     )

@@ -241,10 +241,12 @@ export default function Panel<
       followsVariablesUntil.current = performance.now() + FOLLOW_UP_SAVE_MS;
       // What the user does next is a step of its own, here or in the settings
       window.addEventListener("pointerdown", endFollowUp, { capture: true, once: true });
+      window.addEventListener("keydown", endFollowUp, { capture: true, once: true });
     }, [endFollowUp]);
     useEffect(() => {
       return () => {
         window.removeEventListener("pointerdown", endFollowUp, { capture: true });
+        window.removeEventListener("keydown", endFollowUp, { capture: true });
       };
     }, [endFollowUp]);
     const saveConfig = useCallback<SaveConfig<Config>>(

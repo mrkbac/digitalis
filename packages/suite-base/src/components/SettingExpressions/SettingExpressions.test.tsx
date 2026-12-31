@@ -137,6 +137,24 @@ describe("settings linked to variables", () => {
     expect(saves.every((action) => action.payload.isFollowUp === true)).toBe(true);
   });
 
+  it("makes a setting changed by key right after a variable an undo step of its own", async () => {
+    const { config, setVariable, actions, user } = await setup(
+      { settingExpressions: [link("size", "$d")] },
+      { d: 10 },
+    );
+    const width = screen.getByDisplayValue("2");
+    act(() => {
+      width.focus();
+    });
+    setVariable({ d: 30 });
+    actions.length = 0;
+    await user.keyboard("7{Enter}");
+    expect(config()?.width).not.toBe(2);
+    const saves = actions.filter((action) => action.type === "SAVE_PANEL_CONFIGS");
+    expect(saves.length).toBeGreaterThan(0);
+    expect(saves.some((action) => action.payload.isFollowUp === true)).toBe(false);
+  });
+
   it("keeps the last value and says why while the variable is missing or wrong", async () => {
     const { config, setVariable } = await setup(
       { settingExpressions: [link("size", "$d")] },
