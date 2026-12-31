@@ -237,8 +237,8 @@
   & * {
     visibility: hidden !important;
     /*
-     * Chromium 152.0.7977.169 and 156.0.8078.159 (current Electron 44 and 45) crash the page on a
-     * size container in a subtree that content-visibility skips. Nothing here is laid out anyway.
+     * Chromium 152.0.7977.169 and 156.0.8078.159 (Electron 44 and 45) crash the page on a
+     * size container in a subtree that content-visibility skips. Nothing here is shown anyway.
      */
     container-type: normal !important;
   }
