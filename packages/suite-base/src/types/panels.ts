@@ -14,6 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import { SaveConfigsPayload } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+
 export type PanelConfig = {
   [key: string]: unknown;
 };
@@ -31,8 +33,7 @@ export type UserScripts = {
 
 export type SaveConfig<Config> = (
   newConfig: Partial<Config> | ((oldConfig: Config) => Partial<Config>),
-  /** See SaveConfigsPayload.fillsDefaults */
-  options?: { fillsDefaults?: boolean },
+  options?: Omit<SaveConfigsPayload, "configs">,
 ) => void;
 
 export type SavedProps = {

@@ -6,10 +6,13 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import cx from "clsx";
+import * as _ from "lodash-es";
 import React, {
   ComponentType,
   MouseEventHandler,
   Profiler,
+  Suspense,
+  lazy,
   useCallback,
   useContext,
   useEffect,
@@ -44,6 +47,10 @@ import { PanelOverlay, PanelOverlayProps } from "@digitalis/suite-base/component
 import { PanelRoot } from "@digitalis/suite-base/components/PanelRoot";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/PanelPlayerState";
+import {
+  SETTING_EXPRESSIONS_CONFIG_KEY,
+  settingExpressions,
+} from "@digitalis/suite-base/components/SettingExpressions/config";
 import { loadPanelLogsHeight, savePanelLogsHeight } from "@digitalis/suite-base/components/helpers";
 import {
   PanelContextType,
@@ -85,7 +92,14 @@ import {
 import { duration } from "@digitalis/theme";
 import { DeleteIcon, SplitColumnsIcon, SplitRowsIcon, TabIcon } from "@digitalis/theme/src/icons";
 
+// Lazy so formulas stay out of the startup bundle. Until then the settings have their last values.
+const ApplySettingExpressions = lazy(async () => ({
+  default: (await import("./SettingExpressions/ApplySettingExpressions")).ApplySettingExpressions,
+}));
+
 const MAX_PANEL_LOGS = 1000;
+/** How long after a linked setting changed a panel may save it, e.g. 3D after its debounce */
+const FOLLOW_UP_SAVE_MS = 500;
 const LOG_SEVERITY: Record<PanelLogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
 /** For panels rendered outside of a <PanelLayout/> */
@@ -217,7 +231,32 @@ export default function Panel<
     );
 
     const defaultConfig = PanelComponent.defaultConfig;
-    const [savedConfig, saveConfig] = useConfigById<Config>(childId);
+    const [savedConfig, saveOwnConfig] = useConfigById<Config>(childId);
+    // The panel saves the values of its linked settings itself, possibly a moment later
+    const followsVariablesUntil = useRef(-Infinity);
+    const endFollowUp = useCallback(() => {
+      followsVariablesUntil.current = -Infinity;
+    }, []);
+    const onApplyExpressions = useCallback(() => {
+      followsVariablesUntil.current = performance.now() + FOLLOW_UP_SAVE_MS;
+      // What the user does next is a step of its own, here or in the settings
+      window.addEventListener("pointerdown", endFollowUp, { capture: true, once: true });
+      window.addEventListener("keydown", endFollowUp, { capture: true, once: true });
+    }, [endFollowUp]);
+    useEffect(() => {
+      return () => {
+        window.removeEventListener("pointerdown", endFollowUp, { capture: true });
+        window.removeEventListener("keydown", endFollowUp, { capture: true });
+      };
+    }, [endFollowUp]);
+    const saveConfig = useCallback<SaveConfig<Config>>(
+      (config, options) => {
+        const isFollowUp = performance.now() < followsVariablesUntil.current;
+        saveOwnConfig(config, isFollowUp ? { ...options, isFollowUp } : options);
+      },
+      [saveOwnConfig],
+    );
+    const expressions = settingExpressions(savedConfig);
 
     const resetPanel = useCallback(() => {
       saveConfig(defaultConfig);
@@ -258,7 +297,9 @@ export default function Panel<
     }, [childId, defaultConfig, filledConfig, savePanelConfigs, savedConfig]);
 
     const panelComponentConfig = useMemo(
-      () => ({ ...filledConfig, ...overrideConfig }),
+      // Panels get plain values only
+      () =>
+        _.omit({ ...filledConfig, ...overrideConfig }, SETTING_EXPRESSIONS_CONFIG_KEY) as Config,
       [filledConfig, overrideConfig],
     );
 
@@ -767,6 +808,15 @@ export default function Panel<
               onLogError={logRenderError}
             >
               {panelBody}
+              {expressions.length > 0 && (
+                <Suspense>
+                  <ApplySettingExpressions
+                    panelId={childId}
+                    expressions={expressions}
+                    onApply={onApplyExpressions}
+                  />
+                </Suspense>
+              )}
             </PanelErrorBoundary>
             {/* Containers hold panels that show it themselves */}
             {needsPlayer && <PanelPlayerState />}

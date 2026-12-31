@@ -1716,6 +1716,22 @@ describe("CurrentLayoutProvider", () => {
         });
       });
 
+      it("undoes a variable set for a panel outside of the layout", async () => {
+        const { actions, selected } = await start();
+        const before = selected()?.data?.globalVariables;
+        act(() => {
+          actions.savePanelConfigs({ configs: [], globalVariables: { tolerance: 5 } });
+        });
+        expect(selected()).toMatchObject({
+          isAutomatic: false,
+          data: { globalVariables: { tolerance: 5 } },
+        });
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        expect(selected()?.data?.globalVariables).toEqual(before);
+      });
+
       it("stays automatic when another tab is shown, but not when tabs change", async () => {
         const { actions, selected, stored } = await start();
         const tabs = [{ title: "A" }, { title: "B" }];

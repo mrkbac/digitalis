@@ -40,6 +40,8 @@ export function NumberInput(
      * the value does. For values that change while you look at them.
      */
     isSteady?: boolean;
+    /** Something else than a number is typed or pasted, such as `$` or `*` */
+    onStartExpression?: (text: string) => void;
     /**
      * For a value of unknown size: dragging changes it by about `step` and lands on `precision`
      * decimals (-2: whole hundreds), while a typed number keeps all of its digits.
@@ -60,6 +62,7 @@ export function NumberInput(
     isSteady = false,
     scrub: valueScrub,
     onKeyDown,
+    onStartExpression,
     ...textFieldProps
   } = props;
 
@@ -163,6 +166,42 @@ export function NumberInput(
     [scrubPrecision, scrubStep, updateValue, valueScrub],
   );
 
+  // A number input doesn't tell its text while that is no number yet, such as `-` or `20+`
+  const unfinished = useRef<string | undefined>(undefined);
+  const hasTypedNumber = useRef(false);
+  const startExpression = (event: React.KeyboardEvent, start: (text: string) => void) => {
+    const { key } = event;
+    if (key === "Backspace") {
+      unfinished.current = unfinished.current?.slice(0, -1);
+    }
+    if (event.ctrlKey || event.metaKey) {
+      hasTypedNumber.current = false; // Everything may be selected now
+      return;
+    }
+    if (key.length !== 1) {
+      return;
+    }
+    // Letters after a number are a typo or a unit, others the name of a variable
+    if (/[$=*/()]/.test(key) || (/[a-df-z_]/i.test(key) && !hasTypedNumber.current)) {
+      event.preventDefault();
+      // `20/` goes on with the number; anything else starts anew
+      const before = unfinished.current ?? (/[*/]/.test(key) ? (value ?? "") : "");
+      unfinished.current = undefined;
+      start(`${before}${key}`);
+    } else if (/\d\+$/.test(unfinished.current ?? "") && /\d/.test(key)) {
+      event.preventDefault();
+      const before = unfinished.current;
+      unfinished.current = undefined;
+      start(`${before}${key}`);
+    } else if (unfinished.current != undefined) {
+      unfinished.current += key;
+    } else if (/[+-]/.test(key)) {
+      const isReplaced = (document.getSelection()?.toString() ?? "") !== "";
+      unfinished.current = `${isReplaced ? "" : (inputRef.current?.value ?? "")}${key}`;
+    }
+    hasTypedNumber.current ||= /\d/.test(key);
+  };
+
   const displayValue =
     inputRef.current === document.activeElement
       ? value
@@ -180,6 +219,11 @@ export function NumberInput(
       value={(isSteady ? (draft ?? steadyValue) : displayValue) ?? ""}
       onChange={(event) => {
         const text = event.target.value;
+        if (text.length > 0) {
+          unfinished.current = undefined;
+        } else if (unfinished.current == undefined) {
+          hasTypedNumber.current = false;
+        }
         if (isSteady) {
           setDraft(text);
           if (text.length === 0) {
@@ -192,7 +236,17 @@ export function NumberInput(
         if (event.key === "ArrowUp" || event.key === "ArrowDown") {
           setDraft(undefined);
         }
+        if (onStartExpression) {
+          startExpression(event, onStartExpression);
+        }
         onKeyDown?.(event);
+      }}
+      onPaste={(event) => {
+        const text = event.clipboardData.getData("text").trim();
+        if (onStartExpression && /[$=*/()]|[\d.]\s*[+-]/.test(text)) {
+          event.preventDefault();
+          onStartExpression(text);
+        }
       }}
       type="number"
       className={cx(
@@ -204,8 +258,18 @@ export function NumberInput(
         htmlInput: {
           ref: inputRef,
           "aria-label": inputAriaLabel,
+          onInput: (event: React.InputEvent<HTMLInputElement>) => {
+            // `20-5` is no number to the input, `-5` typed over a selected 20 is one
+            const text = unfinished.current ?? "";
+            if (event.currentTarget.value === "" && /\d-\d$/.test(text)) {
+              unfinished.current = undefined;
+              onStartExpression?.(text);
+            }
+          },
           onBlur: () => {
             setDraft(undefined);
+            unfinished.current = undefined;
+            hasTypedNumber.current = false;
           },
           step,
           onPointerDown,

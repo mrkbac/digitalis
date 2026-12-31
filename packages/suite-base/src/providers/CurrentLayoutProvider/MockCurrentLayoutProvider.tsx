@@ -151,6 +151,9 @@ export default function MockCurrentLayoutProvider({
       setGlobalVariables: (payload) => {
         performAction({ type: "SET_GLOBAL_DATA", payload });
       },
+      renameGlobalVariable: (payload) => {
+        performAction({ type: "RENAME_GLOBAL_VARIABLE", payload });
+      },
       setUserScripts: (payload) => {
         performAction({ type: "SET_USER_NODES", payload });
       },

@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import cx from "clsx";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
@@ -15,7 +15,6 @@ import { DigitalisLogo } from "@digitalis/suite-base/components/DigitalisLogo";
 import DigitalisLogoText from "@digitalis/suite-base/components/DigitalisLogoText";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
-import { PerformanceIndicator } from "@digitalis/suite-base/components/PerformanceIndicator";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
@@ -47,6 +46,12 @@ import { RecordVideoButton } from "./RecordVideoButton";
 import { UpdateIndicator } from "./UpdateIndicator";
 import { UserMenu, hasUserMenu } from "./UserMenu";
 import classes from "./index.module.css";
+
+// Off by default, so it costs nothing at startup
+const PerformanceIndicator = lazy(async () => ({
+  default: (await import("@digitalis/suite-base/components/PerformanceIndicator"))
+    .PerformanceIndicator,
+}));
 
 const selectHasCurrentLayout = (state: LayoutState) => state.selectedLayout != undefined;
 const selectLeftSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.left.open;
@@ -164,7 +169,11 @@ export function AppBar(): React.JSX.Element {
           <div className={classes.end}>
             <div className={classes.endInner}>
               <UpdateIndicator />
-              {isPerformanceShown && !openScreen && <PerformanceIndicator />}
+              {isPerformanceShown && !openScreen && (
+                <Suspense>
+                  <PerformanceIndicator />
+                </Suspense>
+              )}
               <Stack direction="row" alignItems="center" data-tourid="sidebar-button-group">
                 {!openScreen && (
                   <AppBarIconButton
