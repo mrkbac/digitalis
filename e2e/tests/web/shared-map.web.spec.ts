@@ -203,7 +203,8 @@ async function exerciseSharedMap(page: Page): Promise<void> {
   const recovered = await pixels(canvas);
   await page.getByRole("button", { name: "Inspect objects", exact: true }).click();
   await page.mouse.click(recovered.x, recovered.y);
-  await expect(page.getByText("test-cube", { exact: true }).first()).toBeVisible();
+  // In the card, which shows the message; the hover popup is gone after a click
+  await expect(page.getByText('"test-cube"', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 }
 
