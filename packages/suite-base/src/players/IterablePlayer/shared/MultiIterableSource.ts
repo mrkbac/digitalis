@@ -93,6 +93,10 @@ const PREWARM_EARLIEST_COUNT = 3;
 // publishes on its own clock) are merged into one per interval.
 export const MIN_UPDATE_INTERVAL_MS = 2000;
 
+function isTimeZero(time: Time): boolean {
+  return time.sec === 0 && time.nsec === 0;
+}
+
 // Times cannot go below zero. A side moved before zero shifts the whole comparison later.
 function compareStartWithOffsets(initialStart: Time, offsets: readonly number[]): Time {
   const earliestOffset = offsets.reduce((min, offset) => Math.min(min, offset), 0);
@@ -591,13 +595,19 @@ export class MultiIterableSource implements ISerializedIterableSource {
       indexedBackfill: initializations.every((init) => init.indexedBackfill === true),
     };
 
+    // A file without messages, such as one that was cut off early, is at time zero
+    const placed = initializations.filter(
+      (init) => !isTimeZero(init.start) || !isTimeZero(init.end),
+    );
+    for (const { start, end } of placed.length > 0 ? placed : initializations) {
+      resultInit.start = setStartTime(resultInit.start, start);
+      resultInit.end = setEndTime(resultInit.end, end);
+    }
+
     for (const init of initializations) {
       if (init.recordingFiles) {
         resultInit.recordingFiles = [...(resultInit.recordingFiles ?? []), ...init.recordingFiles];
       }
-      resultInit.start = setStartTime(resultInit.start, init.start);
-      resultInit.end = setEndTime(resultInit.end, init.end);
-
       resultInit.profile = init.profile ?? resultInit.profile;
       resultInit.publishersByTopic = accumulateMap(
         resultInit.publishersByTopic,

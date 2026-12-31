@@ -505,6 +505,31 @@ describe("MultiIterableSource", () => {
       expect(broken.terminate).toHaveBeenCalledTimes(1);
     });
 
+    it("without messages leaves the others' time range alone", async () => {
+      const empty = {
+        initialize: vi.fn().mockResolvedValue(
+          InitializationSourceBuilder.initialization({
+            start: { sec: 0, nsec: 0 },
+            end: { sec: 0, nsec: 0 },
+            topics: [],
+            topicStats: new Map(),
+          }),
+        ),
+      };
+
+      const { start, end } = await open({ type: "urls", urls }, [
+        makeFile("/first", 100),
+        empty,
+        makeFile("/last", 120),
+      ]).initialize();
+      expect(start).toEqual({ sec: 100, nsec: 0 });
+      expect(end).toEqual({ sec: 130, nsec: 0 });
+
+      const onlyEmpty = await open({ type: "urls", urls }, [empty, empty, empty]).initialize();
+      expect(onlyEmpty.start).toEqual({ sec: 0, nsec: 0 });
+      expect(onlyEmpty.end).toEqual({ sec: 0, nsec: 0 });
+    });
+
     it("names a local file", async () => {
       const multiSource = open(
         { type: "files", files: [new File([], "scene_0.mcap"), new File([], "scene_1.mcap")] },
