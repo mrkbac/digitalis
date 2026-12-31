@@ -32,6 +32,8 @@ it("follows the browser's rules for pictures in the install dialog", () => {
   for (const { src, sizes, type, form_factor } of screenshots) {
     const [width, height] = jpegSize(fs.readFileSync(path.join(PICTURES, src)));
     const ratio = width / height;
+    // The names that the build copies and the VS Code extension leaves out
+    expect(src).toMatch(/^install-.*\.jpg$/);
     expect(type).toBe("image/jpeg");
     expect(sizes).toBe(`${width}x${height}`);
     expect(Math.min(width, height)).toBeGreaterThanOrEqual(320);
