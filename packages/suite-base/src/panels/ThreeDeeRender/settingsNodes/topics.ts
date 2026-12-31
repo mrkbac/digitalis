@@ -8,7 +8,10 @@ import { t } from "i18next";
 
 import type { ImageGeometry } from "@digitalis/den/image";
 import type { Topic } from "@digitalis/suite";
-import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import {
+  pointFilterField,
+  topicSelectField,
+} from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import type {
   DocumentedField,
   DocumentedFields,
@@ -1050,11 +1053,24 @@ export function pointCloudSettingsNode(
       PointCloudCameraSettings & {
         stixelsEnabled: boolean;
         decayMaxPoints: number;
+        pointFilter: string;
       }
   >,
   { decayLimit = false, cameraTopics }: { decayLimit?: boolean; cameraTopics?: string[] } = {},
 ): DocumentedNode {
   const node = pointSettingsNode(topic, messageFields, config);
+  const { pointShape, ...otherFields } = node.fields;
+  node.fields = {
+    pointFilter: pointFilterField({
+      label: t("threeDee:pointFilter"),
+      help: t("threeDee:pointFilterHelp"),
+      input: "messagepath",
+      value: config.pointFilter,
+      pointFields: messageFields,
+    }),
+    pointShape,
+    ...otherFields,
+  };
   if (decayLimit && (config.decayTime ?? 0) > 0) {
     // Accumulating more points costs GPU time on every frame; slower GPUs want a lower limit.
     // Listed right below the decay time it limits.

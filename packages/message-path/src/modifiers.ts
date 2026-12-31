@@ -343,42 +343,81 @@ const ARITHMETIC = defineModifiers<{ fn: (x: number, args: number[]) => number }
   },
 });
 
+// Reducers count with an index: for...of over 5M points takes three times as long
+/* eslint-disable @typescript-eslint/prefer-for-of */
+
+function sumOf(values: ArrayLike<number>): number {
+  let sum = 0;
+  for (let i = 0; i < values.length; i++) {
+    sum += values[i]!;
+  }
+  return sum;
+}
+
+function sumOfSquares(values: ArrayLike<number>): number {
+  let sum = 0;
+  for (let i = 0; i < values.length; i++) {
+    sum += values[i]! * values[i]!;
+  }
+  return sum;
+}
+
 /** Modifiers that combine an array, or their arguments, into one number. */
-const REDUCERS = defineModifiers<{ fn: (values: number[]) => number | undefined }>()({
+const REDUCERS = defineModifiers<{ fn: (values: ArrayLike<number>) => number | undefined }>()({
   sum: {
-    fn: (v) => v.reduce((acc, x) => acc + x, 0),
+    fn: sumOf,
     help: "Sum of an array, or of the fields named as arguments.",
     example: "/a.@sum(left, right)",
   },
   product: {
-    fn: (v) => v.reduce((acc, x) => acc * x, 1),
+    fn: (v) => {
+      let product = 1;
+      for (let i = 0; i < v.length; i++) {
+        product *= v[i]!;
+      }
+      return product;
+    },
     help: "Product of an array, or of the fields named as arguments.",
     example: "/camera/front.@product(width, height)",
   },
   mean: {
-    fn: (v) => (v.length > 0 ? v.reduce((acc, x) => acc + x, 0) / v.length : undefined),
+    fn: (v) => (v.length > 0 ? sumOf(v) / v.length : undefined),
     help: "Average of an array, or of the fields named as arguments.",
     example: "/a.values.@mean",
   },
   rms: {
-    fn: (v) =>
-      v.length > 0 ? Math.sqrt(v.reduce((acc, x) => acc + x * x, 0) / v.length) : undefined,
+    fn: (v) => (v.length > 0 ? Math.sqrt(sumOfSquares(v) / v.length) : undefined),
     help: "Root mean square of an array, or of the fields named as arguments.",
     example: "/a.values.@rms",
   },
   min: {
-    fn: (v) => (v.length > 0 ? v.reduce((acc, x) => Math.min(acc, x), Infinity) : undefined), // reduce instead of spreading: Math.min(...v) throws a RangeError on very large arrays
+    // Not Math.min(...v): it throws a RangeError on very large arrays
+    fn: (v) => {
+      let min = Infinity;
+      for (let i = 0; i < v.length; i++) {
+        min = Math.min(min, v[i]!);
+      }
+      return v.length > 0 ? min : undefined;
+    },
     help: "Smallest of an array or of the fields named. With numbers, an upper limit: `.@min(10)`.",
     example: "/scan.ranges.@min",
     suggest: ["min(0)", "min"],
   },
   max: {
-    fn: (v) => (v.length > 0 ? v.reduce((acc, x) => Math.max(acc, x), -Infinity) : undefined),
+    fn: (v) => {
+      let max = -Infinity;
+      for (let i = 0; i < v.length; i++) {
+        max = Math.max(max, v[i]!);
+      }
+      return v.length > 0 ? max : undefined;
+    },
     help: "Largest of an array or of the fields named. With numbers, a lower limit: `.@max(0)`.",
     example: "/scan.ranges.@max",
     suggest: ["max(0)", "max"],
   },
 });
+
+/* eslint-enable @typescript-eslint/prefer-for-of */
 
 // Own-property lookup so user-typed names like `valueOf` or `__proto__` don't hit Object.prototype
 function own<T>(table: Record<string, T>, name: string): T | undefined {
@@ -608,6 +647,22 @@ function isObject(value: unknown): value is Obj {
   return typeof value === "object" && value != undefined && !isArrayLike(value);
 }
 
+/** What `modifier` does to one number, if it is a function of numbers alone like `.@abs` */
+export function numberFunction({
+  name,
+  args,
+}: MessagePathModifier): ((x: number) => number) | undefined {
+  const numbers = args.filter((arg) => typeof arg === "number");
+  if (numbers.length < args.length) {
+    return undefined;
+  }
+  const arithmetic = own(ARITHMETIC, name)?.fn;
+  if (arithmetic && (args.length > 0 || name === "round")) {
+    return (x) => arithmetic(x, numbers);
+  }
+  return args.length === 0 ? own(SCALAR, name)?.fn : undefined;
+}
+
 /** Apply `fn` to a number, or to each element of a numeric array. */
 function mapNumeric(value: unknown, fn: (x: number) => number): number | number[] | undefined {
   const num = toNumber(value);
@@ -620,7 +675,10 @@ function mapNumeric(value: unknown, fn: (x: number) => number): number | number[
   return undefined;
 }
 
-function numericArray(value: unknown): number[] | undefined {
+function numericArray(value: unknown): ArrayLike<number> | undefined {
+  if (value instanceof Float64Array || value instanceof Float32Array) {
+    return value;
+  }
   return isArrayLike(value) ? Array.from(value, (x) => toNumber(x) ?? NaN) : undefined;
 }
 
@@ -723,7 +781,7 @@ function yprToQuaternion([roll, pitch, yaw]: number[]): Obj {
 
 function norm(value: unknown): number | undefined {
   const values = numericArray(value) ?? fields(value, ["x", "y", "z"]) ?? fields(value, ["x", "y"]);
-  return values && Math.sqrt(values.reduce((acc, x) => acc + x * x, 0));
+  return values && Math.sqrt(sumOfSquares(values));
 }
 
 /**

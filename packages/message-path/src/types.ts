@@ -45,6 +45,8 @@ export type MessagePathProblem = {
 export type MessagePathFilter = {
   type: "filter";
   path: readonly string[];
+  /** Functions of the compared value: `{x.@abs<2}`, or of the filtered value itself: `{@norm<2}` */
+  modifiers?: readonly MessagePathModifier[];
   /** `null` matches a missing field with `==`, a present one with `!=` */
   value?: number | string | bigint | boolean | null | { variableName: string; startLoc: number };
   nameLoc: number;
@@ -217,6 +219,8 @@ export type MessagePathStructureItemMessage = {
     [key: string]: MessagePathStructureItem;
   };
   datatype: string;
+  /** May have more fields than listed, all numbers: a point, whose fields only the data tells */
+  isOpen?: boolean;
 };
 type MessagePathStructureItemArray = {
   structureType: "array";

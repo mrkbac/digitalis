@@ -161,7 +161,11 @@ function logicToString(filter: MessagePathFilter, minPrecedence = 0): string {
 }
 
 function comparisonToString(filter: MessagePathFilter): string {
-  const field = filter.path.join(".");
+  const field =
+    filter.path.join(".") +
+    (filter.modifiers ?? [])
+      .map((modifier, i) => modifierToString(modifier).slice(i === 0 && !filter.path[0] ? 1 : 0))
+      .join("");
   if (filter.operator == undefined) {
     return field; // a bare field, a truth test
   }

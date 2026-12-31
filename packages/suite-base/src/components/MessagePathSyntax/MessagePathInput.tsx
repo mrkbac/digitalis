@@ -17,7 +17,7 @@
 import * as _ from "lodash-es";
 import React, { useCallback, useMemo } from "react";
 
-import { filterMap } from "@digitalis/den/collection";
+import { filterMap, pushAll } from "@digitalis/den/collection";
 import {
   expressionNodes,
   expressionPaths,
@@ -27,6 +27,7 @@ import {
   parseMessagePath,
   FLOAT64_STRUCTURE,
   MessagePath,
+  MessagePathFilter,
   MessagePathModifier,
   MessagePathPart,
   MessagePathProblem,
@@ -75,6 +76,7 @@ import {
   validTerminatingStructureItem,
 } from "./messagePathsForDatatype";
 import { enumNameProblem } from "./resolveEnumNames";
+import { usePointFields, withPointFields } from "./usePointFields";
 
 export function getFirstInvalidVariableFromRosPath(
   rosPath: MessagePath,
@@ -98,7 +100,8 @@ export function getFirstInvalidVariableFromRosPath(
     }
     const messagePathParts = [];
     if (path.type === "filter") {
-      for (const { value, valueLoc } of filterComparisons(path)) {
+      for (const { value, valueLoc, modifiers = [] } of filterComparisons(path)) {
+        pushAll(messagePathParts, modifiers.flatMap(variablesOf));
         if (isFilterVariable(value) && !globalVars.includes(value.variableName)) {
           messagePathParts.push({ variableName: value.variableName, loc: valueLoc });
         }
@@ -147,9 +150,10 @@ const renderMessagePathItem = (item: string, indices: ReadonlySet<number>) => (
 );
 
 // Functions show what they do, from the same definition as the guide
-const renderModifierItem = (item: string, indices: ReadonlySet<number>) => (
-  <ModifierSuggestion suggestion={item} indices={indices} />
-);
+export const renderModifierItem = (
+  item: string,
+  indices: ReadonlySet<number>,
+): React.JSX.Element => <ModifierSuggestion suggestion={item} indices={indices} />;
 
 const MAX_CURSOR_WAIT_FRAMES = 30;
 
@@ -158,7 +162,7 @@ const MAX_CURSOR_WAIT_FRAMES = 30;
  * may do so some frames after the change. Gives up if the value never arrives, e.g. because the
  * user typed on.
  */
-function setCursorOnceValueIs(
+export function setCursorOnceValueIs(
   input: HTMLInputElement,
   value: string,
   position: number,
@@ -175,7 +179,7 @@ function setCursorOnceValueIs(
 }
 
 /** Typing "}" where one was inserted with its "{" moves past it instead of adding another. */
-function typeOverClosingBrace(event: React.InputEvent<HTMLInputElement>): void {
+export function typeOverClosingBrace(event: React.InputEvent<HTMLInputElement>): void {
   const { value, selectionStart, selectionEnd } = event.currentTarget;
   if (
     event.data === "}" &&
@@ -356,6 +360,31 @@ export function getModifierResultFieldAutocomplete(
   };
 }
 
+/** Suggest the function being typed in a filter, e.g. `{x.@a}` */
+function filterFunctionAutocomplete(
+  { path, modifiers }: MessagePathFilter,
+  item: MessagePathStructureItem,
+): AutocompleteState | undefined {
+  const last = modifiers?.at(-1);
+  if (!last?.loc) {
+    return undefined;
+  }
+  const before = [
+    ...path.map((name): MessagePathPart => ({ type: "name", name, repr: name })),
+    ...(modifiers ?? []).slice(0, -1),
+  ];
+  const end = last.loc.end;
+  const start = end - last.repr.length;
+  return {
+    autocompleteItems: modifierSuggestions(traverseStructure(item, before).structureItem, {
+      streamModifiers: false,
+    }),
+    autocompleteFilterText: last.repr,
+    autocompleteRange: { start, end },
+    isModifierNames: true,
+  };
+}
+
 function getExamplePrimitive(primitiveType: PrimitiveType) {
   switch (primitiveType) {
     case "string":
@@ -414,8 +443,6 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     variant = "standard",
   } = props;
 
-  const structures = useMemo(() => messagePathStructures(datatypes), [datatypes]);
-
   const structureItemsByPath = useStructuredItemsByPath({
     noMultiSlices,
     validTypes,
@@ -430,6 +457,13 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     [path, wholePath, isExpression],
   );
   const operandPath = path.slice(operandStart);
+
+  // An expression that is still being typed may not parse as a whole
+  const pointFields = usePointFields(wholePath ? path : operandPath);
+  const structures = useMemo(() => {
+    const ofSchemas = messagePathStructures(datatypes);
+    return pointFields ? withPointFields(ofSchemas, pointFields) : ofSchemas;
+  }, [datatypes, pointFields]);
 
   const onChangeProp = props.onChange;
   const propsIndex = props.index;
@@ -692,6 +726,13 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         structureTraversalResult.structureItem?.structureType === "message"
       ) {
         const { msgPathPart } = structureTraversalResult;
+        const functionNames = filterFunctionAutocomplete(
+          msgPathPart,
+          structureTraversalResult.structureItem,
+        );
+        if (functionNames) {
+          return functionNames;
+        }
 
         const items: string[] = [];
 

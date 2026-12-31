@@ -38,6 +38,7 @@ import { MessagePathInputBaseProps } from "./types";
 
 // Re-assignable mocks for tests
 let mockDatatypes = new Map();
+let mockCloudFields: { topic: string; schemaName: string; names: string[] } | undefined;
 let mockTopics: Array<{ name: string; schemaName?: string }> = [];
 
 vi.mock("@digitalis/suite-base/hooks/useGlobalVariables");
@@ -48,6 +49,7 @@ vi.mock("@digitalis/suite-base/PanelAPI", () => ({
     datatypes: mockDatatypes,
     topics: mockTopics,
   }),
+  useMessageReducer: () => mockCloudFields,
 }));
 vi.mock("@digitalis/suite-base/services/LayoutManager/LayoutManager", () => ({
   default: vi.fn(() => {
@@ -938,6 +940,66 @@ describe("MessagePathInput Component", () => {
 
       const [option] = await screen.findAllByRole("option");
       expect(option!.textContent).toMatch(/^round\(2\)Rounds to /);
+    });
+
+    describe("points of a cloud", () => {
+      const options = async (path: string) => {
+        renderComponent({ path, supportsMathModifiers: true });
+        const input = screen.getByRole<HTMLInputElement>("combobox");
+        fireEvent.click(input);
+        fireEvent.focus(input);
+        return (await screen.findAllByRole("option")).map((option) => option.textContent);
+      };
+
+      beforeEach(() => {
+        mockTopics = [{ name: "/lidar", schemaName: "sensor_msgs/PointCloud2" }];
+        mockDatatypes = new Map([
+          [
+            "sensor_msgs/PointCloud2",
+            {
+              definitions: [
+                { name: "fields", type: "string", isArray: true },
+                { name: "point_step", type: "uint32" },
+                { name: "data", type: "uint8", isArray: true },
+              ],
+            },
+          ],
+        ]);
+        mockCloudFields = {
+          topic: "/lidar",
+          schemaName: "sensor_msgs/PointCloud2",
+          names: ["x", "z", "intensity"],
+        };
+      });
+      afterEach(() => {
+        mockCloudFields = undefined;
+      });
+
+      it("suggests the fields that the cloud has", async () => {
+        expect(await options("/lidar.points[:].")).toEqual([
+          ".points[:].intensity",
+          ".points[:].x",
+          ".points[:].z",
+        ]);
+      });
+
+      it("suggests functions in a filter", async () => {
+        expect(await options("/lidar.points[:]{x.@ab}")).toEqual([
+          expect.stringMatching(/^absDistance from zero/),
+        ]);
+      });
+
+      it("marks a field that the cloud does not have", () => {
+        renderComponent({ path: "/lidar.points[:].intensty" });
+        const title = screen.getByRole("combobox").closest("[title]")?.getAttribute("title");
+        expect(title).toMatch(/^No such field/);
+      });
+
+      it("accepts any field until a message came", () => {
+        mockCloudFields = undefined;
+        renderComponent({ path: "/lidar.points[:]{ring>3}.intensty" });
+        expect(screen.getByRole("combobox").closest("[title]")).toBeNull();
+      });
     });
 
     it("should resolve to 'topicName' when typing partial topic name", async () => {

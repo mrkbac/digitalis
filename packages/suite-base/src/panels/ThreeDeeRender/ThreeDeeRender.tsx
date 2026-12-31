@@ -83,6 +83,9 @@ import { useGpuRecovery } from "./useGpuRecovery";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
+/** How long a point filter must stay the same before older scans are read for it */
+const FILTER_READ_DELAY_MS = 300;
+
 const log = Logger.getLogger(__filename);
 
 /** Transforms are read back this far before a read-back scan's oldest header stamp */
@@ -1139,6 +1142,28 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       renderer.setVariables(variables);
     }
   }, [variables, renderer]);
+
+  // A changed point filter can need fields of older scans that are no longer in memory: read them
+  // again, once the filter stops changing
+  useEffect(() => {
+    if (!renderer) {
+      return;
+    }
+    const stale = () =>
+      decayTopicsRef.current.filter(({ topic, ingest }) => ingest.needsHistoryOf?.(topic) === true);
+    if (stale().length === 0) {
+      return;
+    }
+    const timeout = setTimeout(() => {
+      const topicsToRead = stale().map(({ topic }): [string, bigint] => [topic, 0n]);
+      if (topicsToRead.length > 0) {
+        readDecayHistory(renderer.currentTime, new Map(topicsToRead));
+      }
+    }, FILTER_READ_DELAY_MS);
+    return () => {
+      clearTimeout(timeout);
+    };
+  }, [renderer, variables, config.topics, readDecayHistory, decayTopicsRef]);
 
   // Keep the renderer currentTime up to date and handle seeking
   useEffect(() => {

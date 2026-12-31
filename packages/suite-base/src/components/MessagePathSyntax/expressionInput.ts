@@ -291,6 +291,13 @@ export function checkExpressionPath(
   if (part?.type !== "expression") {
     return undefined;
   }
+  // `(/a.items[:]{x>1}).@length` counts elements, whatever they are
+  const counted = new Set<MessagePathExpression>();
+  for (const node of expressionNodes(part.expression)) {
+    if (node.kind === "modified" && node.modifiers[0]?.name === "length") {
+      counted.add(node.expression);
+    }
+  }
   const arrays = new Set<MessagePathExpression>();
   const maybeArrays = new Set<MessagePathExpression>();
   // Kept until the end, so an error in another operand is reported first
@@ -328,7 +335,7 @@ export function checkExpressionPath(
       };
     }
     const element = structureItem.structureType === "array" ? structureItem.next : structureItem;
-    if (element.structureType !== "primitive") {
+    if (element.structureType !== "primitive" && !counted.has(operand)) {
       return {
         problem: { message: `${name} is not a number, string or boolean; pick a field`, loc },
       };

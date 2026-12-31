@@ -22,6 +22,7 @@ vi.mock("@digitalis/suite-base/PanelAPI", () => ({
     datatypes: new Map(),
     topics: [],
   }),
+  useMessageReducer: () => undefined,
 }));
 
 describe("FieldEditor", () => {

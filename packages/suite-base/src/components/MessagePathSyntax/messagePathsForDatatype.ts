@@ -16,8 +16,11 @@
 
 import * as _ from "lodash-es";
 
+import { pushAll } from "@digitalis/den/collection";
 import {
   expressionResultStructure,
+  FLOAT64_STRUCTURE,
+  POINTS,
   filterComparisons,
   modifierDocs,
   modifierResultStructure,
@@ -42,6 +45,7 @@ import {
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { assertNever } from "@digitalis/suite-base/util/assertNever";
 import { closestName } from "@digitalis/suite-base/util/closestName";
+import { COMPRESSED_POINT_CLOUD_SCHEMAS } from "@digitalis/suite-base/util/draco";
 import naturalSort from "@digitalis/suite-base/util/naturalSort";
 
 const STRUCTURE_ITEM_INTEGER_TYPES = [
@@ -102,6 +106,36 @@ function structureItemIsIntegerPrimitive(item: MessagePathStructureItem) {
 //     }
 //   }
 // }
+
+/** The points of a cloud. The schema only knows that they are numbers with names. */
+const POINTS_STRUCTURE: MessagePathStructureItem = {
+  structureType: "array",
+  datatype: "",
+  next: {
+    structureType: "message",
+    datatype: "",
+    isOpen: true,
+    nextByName: { x: FLOAT64_STRUCTURE, y: FLOAT64_STRUCTURE, z: FLOAT64_STRUCTURE },
+  },
+};
+
+/** Whether messages of a schema have points that paths can read, see `pointsOf` */
+function hasPoints(datatype: string, fields: Record<string, MessagePathStructureItem>): boolean {
+  return (
+    COMPRESSED_POINT_CLOUD_SCHEMAS.has(datatype) ||
+    (fields.fields?.structureType === "array" &&
+      (fields.data ?? fields.compressed_data)?.structureType === "array" &&
+      (fields.point_step ?? fields.point_stride) != undefined)
+  );
+}
+
+/** Field `name` of a message, which may be one that only its data tells */
+export function structureField(
+  { nextByName, isOpen }: MessagePathStructureItemMessage,
+  name: string,
+): MessagePathStructureItem | undefined {
+  return nextByName[name] ?? (isOpen === true && name !== "" ? FLOAT64_STRUCTURE : undefined);
+}
 
 const messagePathStructuresCache = new WeakMap<
   Immutable<RosDatatypes>,
@@ -166,6 +200,9 @@ export function messagePathStructures(
         } else {
           nextByName[msgField.name] = next;
         }
+      }
+      if (!nextByName[POINTS] && hasPoints(datatype, nextByName)) {
+        nextByName[POINTS] = POINTS_STRUCTURE;
       }
       return { structureType: "message", nextByName, datatype };
     },
@@ -270,6 +307,9 @@ export function messagePathsForStructure(
           } else {
             traverse(structureItem.next, `${builtString}[0]`);
           }
+        } else if (structureItem.next.isOpen != undefined && noMultiSlices !== true) {
+          // One point of a cloud says little
+          traverse(structureItem.next, `${builtString}[:]`);
         } else {
           traverse(structureItem.next, `${builtString}[0]`);
         }
@@ -315,7 +355,10 @@ export const traverseStructure = (
       if (structureItem.structureType !== "message") {
         return { valid: false, msgPathPart, structureItem };
       }
-      const next: MessagePathStructureItem | undefined = structureItem.nextByName[msgPathPart.name];
+      const next: MessagePathStructureItem | undefined = structureField(
+        structureItem,
+        msgPathPart.name,
+      );
       structureItem = next;
     } else if (msgPathPart.type === "slice") {
       if (structureItem.structureType !== "array") {
@@ -327,6 +370,7 @@ export const traverseStructure = (
       if (
         msgPathPart.logic == undefined &&
         msgPathPart.path.length === 0 &&
+        !msgPathPart.modifiers &&
         // eslint-disable-next-line @digitalis/strict-equality
         msgPathPart.value !== undefined
       ) {
@@ -342,8 +386,9 @@ export const traverseStructure = (
           comparison.value !== undefined ||
           (msgPathPart.logic != undefined && comparison.operator == undefined);
         if (
-          structureItem.structureType !== "message" ||
-          comparison.path.length === 0 ||
+          // A function like `{@norm<2}` can also take an array
+          (structureItem.structureType !== "message" && !comparison.modifiers) ||
+          (comparison.path.length === 0 && !comparison.modifiers) ||
           !complete
         ) {
           return { valid: false, msgPathPart, structureItem };
@@ -353,7 +398,13 @@ export const traverseStructure = (
           if (currentItem.structureType !== "message") {
             return { valid: false, msgPathPart, structureItem };
           }
-          currentItem = currentItem.nextByName[name];
+          currentItem = structureField(currentItem, name);
+          if (currentItem == undefined) {
+            return { valid: false, msgPathPart, structureItem };
+          }
+        }
+        for (const modifier of comparison.modifiers ?? []) {
+          currentItem = modifierResultStructure(modifier, currentItem);
           if (currentItem == undefined) {
             return { valid: false, msgPathPart, structureItem };
           }
@@ -405,13 +456,14 @@ export function traversalProblem(
   const index = msgPathPart && structureItem ? partIndex : partIndex - 1;
   const part = messagePath[index];
   if (part?.type === "filter" && msgPathPart === part) {
-    for (const { path, nameLoc } of filterComparisons(part)) {
+    for (const { path, nameLoc, modifiers = [] } of filterComparisons(part)) {
       let start = nameLoc;
       const fields = path.map((name): MessagePathPart => {
         const loc = { start, end: start + name.length };
         start = loc.end + 1;
         return { type: "name", name, repr: name, loc };
       });
+      pushAll(fields, modifiers);
       const result = traverseStructure(structureItem, fields);
       if (!result.valid || result.structureItem == undefined) {
         return traversalProblem({ messagePath: fields, topicLoc }, result, structureItem, {

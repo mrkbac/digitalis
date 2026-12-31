@@ -110,6 +110,10 @@ export function flatParts(
   );
 }
 
+function hasVariableArg({ args }: MessagePathModifier): boolean {
+  return args.some((arg) => typeof arg === "object" && "variableName" in arg);
+}
+
 /** Whether `path` reads global variables, which must be filled in before it is evaluated */
 export function hasVariables(path: Pick<MessagePath, "messagePath" | "modifiersAfter">): boolean {
   return (
@@ -121,11 +125,14 @@ export function hasVariables(path: Pick<MessagePath, "messagePath" | "modifiersA
     flatParts(path).some((part) => {
       switch (part.type) {
         case "filter":
-          return filterComparisons(part).some(({ value }) => isFilterVariable(value));
+          return filterComparisons(part).some(
+            ({ value, modifiers = [] }) =>
+              isFilterVariable(value) || modifiers.some(hasVariableArg),
+          );
         case "slice":
           return typeof part.start === "object" || typeof part.end === "object";
         case "modifier":
-          return part.args.some((arg) => typeof arg === "object" && "variableName" in arg);
+          return hasVariableArg(part);
         case "name":
         case "expression":
           return false;

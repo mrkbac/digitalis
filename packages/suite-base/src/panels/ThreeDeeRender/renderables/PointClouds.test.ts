@@ -77,6 +77,9 @@ const noop = () => {};
 const rendererMock = {
   settings: { errors: { add: noop, addToTopic: noop, remove: noop, removeFromTopic: noop } },
   normalizeFrameId: (frameId: string) => frameId,
+  variables: new Map(),
+  on: noop,
+  off: noop,
 };
 const renderer = rendererMock as unknown as Renderer;
 

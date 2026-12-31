@@ -99,6 +99,17 @@ type ScreenBuffers = {
 
 type Uint = THREE.Node<"uint">;
 
+/** Whether the mask `words` hides point `i` */
+export function isMasked(
+  words: THREE.StorageBufferNode<"uint">,
+  i: THREE.Node<"uint">,
+): THREE.Node<"bool"> {
+  return uint(words.element(i.shiftRight(5)))
+    .shiftRight(i.bitAnd(31))
+    .bitAnd(1)
+    .equal(0);
+}
+
 /**
  * Draws every {@link RasterPoints} in a scene with compute shaders instead of the rasterizer: a
  * depth pass keeps the nearest point per pixel (atomic max of an inverted view distance), a color
@@ -424,6 +435,8 @@ export class PointRaster {
     const poseAttribute = points.poseAttribute();
     const slots = slotAttribute ? storage(slotAttribute, "uint").toReadOnly() : undefined;
     const poses = poseAttribute ? storage(poseAttribute, "vec4").toReadOnly() : undefined;
+    const maskAttribute = points.maskAttribute();
+    const mask = maskAttribute ? storage(maskAttribute, "uint").toReadOnly() : undefined;
     const { keys, colors: pixelColors, ids } = this.#screen;
     const projection = this.#projection;
     const width = this.#width;
@@ -436,6 +449,11 @@ export class PointRaster {
         If(i.greaterThanEqual(count), () => {
           Return();
         });
+        if (mask) {
+          If(isMasked(mask, i), () => {
+            Return();
+          });
+        }
         const point = fetch(i);
         const color = point.color.toVar();
         // Screen-door transparency: a stable per-point threshold from a hash of its index

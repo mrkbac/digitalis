@@ -1,0 +1,340 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { topLevelFields, messagePathValues } from "./expression";
+import { filterMatches } from "./filterMatches";
+import { messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
+import {
+  addPointCloudDecoder,
+  countPoints,
+  pointAt,
+  pointFilterMask,
+  pointIndexes,
+  pointLayout,
+  pointsOf,
+} from "./points";
+import type { MessagePathFilter } from "./types";
+
+type Type =
+  | "Int8"
+  | "Uint8"
+  | "Int16"
+  | "Uint16"
+  | "Int32"
+  | "Uint32"
+  | "Float32"
+  | "Float64"
+  | "Float16";
+const ROS: Type[] = ["Int8", "Uint8", "Int16", "Uint16", "Int32", "Uint32", "Float32", "Float64"];
+const FOXGLOVE: Type[] = [
+  "Uint8",
+  "Int8",
+  "Uint16",
+  "Int16",
+  "Uint32",
+  "Int32",
+  "Float32",
+  "Float64",
+  "Float16",
+];
+const size = (type: Type) => Number(/\d+/.exec(type)![0]) / 8;
+
+type Options = {
+  schema?: "ros" | "foxglove";
+  bigEndian?: boolean;
+  /** Points per row, and bytes after each row */
+  width?: number;
+  padding?: number;
+  /** Bytes before the data, so floats are not aligned */
+  shift?: number;
+};
+
+/** A cloud with the given fields and points, packed without gaps */
+function cloud(
+  types: Record<string, Type>,
+  points: Record<string, number>[],
+  {
+    schema = "ros",
+    bigEndian = false,
+    width = points.length,
+    padding = 0,
+    shift = 0,
+  }: Options = {},
+) {
+  let step = 0;
+  const fields = Object.entries(types).map(([name, type]) => {
+    const offset = step;
+    step += size(type);
+    return schema === "ros"
+      ? { name, offset, datatype: ROS.indexOf(type) + 1, count: 1 }
+      : { name, offset, type: FOXGLOVE.indexOf(type) + 1 };
+  });
+  const height = width > 0 ? points.length / width : 0;
+  const row_step = width * step + padding;
+  const buffer = new ArrayBuffer(shift + height * row_step);
+  const view = new DataView(buffer, shift);
+  for (const [i, point] of points.entries()) {
+    let at = Math.floor(i / width) * row_step + (i % width) * step;
+    for (const [name, type] of Object.entries(types)) {
+      view[`set${type}`](at, point[name]!, !bigEndian);
+      at += size(type);
+    }
+  }
+  const data = new Uint8Array(buffer, shift);
+  return schema === "ros"
+    ? {
+        header: {},
+        height,
+        width,
+        fields,
+        is_bigendian: bigEndian,
+        point_step: step,
+        row_step,
+        data,
+      }
+    : { frame_id: "", point_stride: step, fields, data };
+}
+
+const values = (path: string, message: unknown) =>
+  messagePathValues(parseMessagePath(path)!, message);
+
+const XYZ = { x: "Float32", y: "Float32", z: "Float32", intensity: "Uint8" } as const;
+const FOUR = [
+  { x: 0, y: 0, z: 1, intensity: 5 },
+  { x: 3, y: 4, z: 0, intensity: 20 },
+  { x: -1, y: 0, z: 2, intensity: 30 },
+  { x: 1, y: 1, z: 3, intensity: 40 },
+];
+
+describe("points in paths", () => {
+  it("reads points like a list of objects", () => {
+    const message = cloud(XYZ, FOUR);
+    expect(values("/lidar.points.@length", message)).toEqual([4]);
+    expect(values("/lidar.points[1]", message)).toEqual([FOUR[1]]);
+    expect(values("/lidar.points[-1].z", message)).toEqual([3]);
+    expect(values("/lidar.points[1:2].intensity", message)).toEqual([20, 30]);
+    expect(values("/lidar.points[:].x.@abs", message)).toEqual([0, 3, 1, 1]);
+    expect(values("/lidar.points[:].@norm", message)[1]).toBe(5);
+    // Like a list of objects without that field
+    expect(values("/lidar.points[1:2].missing", message)).toEqual([undefined, undefined]);
+  });
+
+  it("filters points and reduces the ones left", () => {
+    const message = cloud(XYZ, FOUR);
+    expect(values("/lidar.points[:]{intensity>10}{z<2.5}.z", message)).toEqual([0, 2]);
+    expect(values("/lidar.points[:]{intensity>10 and not z<1}", message)).toEqual([
+      FOUR[2],
+      FOUR[3],
+    ]);
+    expect(values("/lidar.points[1:2]{z>1}.z", message)).toEqual([2]);
+    expect(values("(/lidar.points[:]{intensity>10}).@length", message)).toEqual([3]);
+    expect(values("(/lidar.points[:]{intensity>10}.z).@min", message)).toEqual([0]);
+    expect(values("(/lidar.points[:].z).@mean", message)).toEqual([1.5]);
+    expect(values("(/lidar.points[:]{z>=2}).@length / /lidar.points.@length", message)).toEqual([
+      0.5,
+    ]);
+    expect(values("/lidar.points[:].x + /lidar.points[:].y", message)).toEqual([0, 7, -1, 2]);
+  });
+
+  it("filters by functions, such as the distance from the sensor", () => {
+    const message = cloud(XYZ, FOUR);
+    expect(values("/lidar.points[:]{@norm<2}.intensity", message)).toEqual([5]);
+    expect(values("/lidar.points[:]{x.@abs<=1 and y.@abs<1}.intensity", message)).toEqual([5, 30]);
+    expect(values("/lidar.points[:]{x.@add(1).@abs>1}.intensity", message)).toEqual([20, 40]);
+  });
+
+  it("keeps the message's own points", () => {
+    expect(values("/marker.points[:].x", { points: [{ x: 1 }], fields: [] })).toEqual([1]);
+    expect(values("/other.points", { data: new Uint8Array(2) })).toEqual([undefined]);
+  });
+
+  it("subscribes to the fields the points are read from", () => {
+    expect(topLevelFields(parseMessagePath("/lidar.points[:]{x>1}.y")!)).toEqual(
+      expect.arrayContaining(["points", "data", "fields", "point_step", "point_stride", "format"]),
+    );
+  });
+
+  it("reads compressed clouds through a decoder", () => {
+    const message = { format: "test", data: new Uint8Array(0) };
+    addPointCloudDecoder((candidate) => (candidate === message ? cloud(XYZ, FOUR) : undefined));
+    expect(values("/lidar.points[:].z", message)).toEqual([1, 0, 2, 3]);
+  });
+
+  it("acts as an array", () => {
+    const points = pointsOf(cloud(XYZ, FOUR))!;
+    expect(Array.isArray(points)).toBe(true);
+    expect(points.map((point) => point.z)).toEqual([1, 0, 2, 3]);
+    expect(JSON.parse(JSON.stringify(points))).toEqual(FOUR);
+    expect(Object.keys(points)).toEqual(["0", "1", "2", "3"]);
+    expect([...points]).toEqual(FOUR);
+  });
+});
+
+describe("pointLayout", () => {
+  it("cuts off points the data is too short for", () => {
+    const message = cloud(XYZ, FOUR);
+    expect(pointLayout({ ...message, data: message.data.subarray(0, 30) })?.count).toBe(2);
+    expect(pointLayout({ ...message, point_step: 0 })).toBeUndefined();
+  });
+
+  it("leaves out fields it can't read", () => {
+    const message = cloud(XYZ, FOUR);
+    const fields = [
+      ...message.fields,
+      { name: "outside", offset: 12, datatype: 7, count: 1 },
+      { name: "several", offset: 0, datatype: 7, count: 3 },
+      { name: "unknown", offset: 0, datatype: 99, count: 1 },
+    ];
+    const layout = pointLayout({ ...message, fields })!;
+    expect([...layout.columns.keys()]).toEqual(["x", "y", "z", "intensity"]);
+  });
+});
+
+describe("parsing functions in filters", () => {
+  it.each([
+    ["/a.b[:]{@norm<2}", { path: [], modifiers: [{ name: "norm" }], operator: "<", value: 2n }],
+    ["/a.b[:]{x.y.@abs >= 1.5}", { path: ["x", "y"], modifiers: [{ name: "abs" }], value: 1.5 }],
+    ["/a.b[:]{x.@mul(2, $k).@abs<3}", { modifiers: [{ name: "mul" }, { name: "abs" }] }],
+  ])("%s", (path, filter) => {
+    expect(parseMessagePath(path)?.messagePath.at(-1)).toMatchObject(filter);
+  });
+
+  it("refuses fields after a function and other topics", () => {
+    expect(messagePathSyntaxError("/a.b{x.@rpy.yaw>1}")).toBeDefined();
+    expect(messagePathSyntaxError("/a.b{x.@sub(/c.d)>1}")).toBeDefined();
+  });
+
+  it("works on any message", () => {
+    const message = {
+      items: [
+        { v: { x: 3, y: 4 }, n: -5 },
+        { v: { x: 0, y: 1 }, n: 1 },
+      ],
+    };
+    expect(values("/a.items[:]{v.@norm>=5}.n", message)).toEqual([-5]);
+    expect(values("/a.items[:]{n.@abs==5 or n.@sub(1)}.n", message)).toEqual([-5]);
+  });
+});
+
+describe("pointFilterMask", () => {
+  // The rule for every filter: the same as testing each point as an object
+  const FILTERS = [
+    "v>10",
+    "v>=10",
+    "v<10",
+    "v<=10",
+    "v==10",
+    "v!=10",
+    "v==-0.5",
+    "v<0",
+    "v<=0",
+    "v>0",
+    "v>=0",
+    "v>0.1",
+    "v<=0.1",
+    "v!=0.1",
+    "v<9007199254740993",
+    "v>=-9007199254740993",
+    "v==true",
+    "v!=false",
+    "v=='10'",
+    "v!='abc'",
+    "v<'abc'",
+    "v==null",
+    "v!=null",
+    "v==NAME",
+    "w>1",
+    "w!=1",
+    "w==null",
+    "w.u==null",
+    "not v",
+    "not w",
+    "v and x",
+    "v or x>2",
+    "v.@sign and x.@abs",
+    "not (v>1 and x<0) or v==10",
+    "@norm<2",
+    "@norm!=5",
+    "@magnitude.@mul(2)>4",
+    "@min(x, v)<0",
+    "x.@abs<=1",
+    "v.@round==0",
+    "v.@round(1)==0.1",
+    "v.@degrees>100",
+    "v.@nonsense>1",
+    "v.@nonsense==null",
+    "v.@max(3)==3",
+    "==1",
+    "!=1",
+  ];
+  const NUMBERS = [
+    0,
+    -0,
+    1,
+    10,
+    11,
+    9,
+    100,
+    127,
+    0.1,
+    -0.5,
+    -1,
+    -128,
+    1e9,
+    NaN,
+    Infinity,
+    -Infinity,
+  ];
+  // 70 points: more than two words of the mask
+  const points = Array.from({ length: 70 }, (_, i) => ({
+    x: ((i * 7) % 11) - 5,
+    y: (i % 5) - 2,
+    v: NUMBERS[i % NUMBERS.length]!,
+  }));
+
+  const check = (types: Record<string, Type>, options: Options) => {
+    const layout = pointLayout(cloud(types, points, options))!;
+    expect(layout.count).toBe(70);
+    for (const text of FILTERS) {
+      const filter = parseMessagePath(`/t.points[:]{${text}}`)!.messagePath.at(
+        -1,
+      ) as MessagePathFilter;
+      const expected = points.flatMap((_, i) =>
+        filterMatches(filter, pointAt(layout, i)) ? [i] : [],
+      );
+      const mask = pointFilterMask(layout, filter);
+      expect([text, ...pointIndexes(mask)]).toEqual([text, ...expected]);
+      expect(countPoints(mask)).toBe(expected.length);
+    }
+  };
+
+  // eslint-disable-next-line vitest/expect-expect -- `check` has the assertions
+  it.each(FOXGLOVE)("matches filterMatches for %s", (type) => {
+    const types = { x: "Float32", y: "Float32", v: type } as const;
+    check(types, { schema: "foxglove" });
+    check(types, { schema: "foxglove", shift: 1 });
+    if (type !== "Float16") {
+      check(types, { bigEndian: true });
+      check(types, { width: 7, padding: 3 });
+      check(types, { width: 35, padding: 4, bigEndian: true });
+    }
+  });
+
+  it("reads what was written", () => {
+    const types = { x: "Float32", y: "Int16", v: "Float64" } as const;
+    for (const options of [{}, { bigEndian: true }, { width: 7, padding: 5 }, { shift: 3 }]) {
+      const layout = pointLayout(cloud(types, points, options))!;
+      expect(points.map((_, i) => pointAt(layout, i))).toEqual(points);
+    }
+  });
+
+  it("compares 32-bit floats exactly, without rounding the constant", () => {
+    // 0.1 as a 32-bit float is a little above 0.1
+    const layout = pointLayout(cloud({ v: "Float32" }, [{ v: 0.1 }]))!;
+    const mask = (text: string) =>
+      pointFilterMask(
+        layout,
+        parseMessagePath(`/t.points[:]{${text}}`)!.messagePath.at(-1) as MessagePathFilter,
+      )[0];
+    expect([mask("v>0.1"), mask("v==0.1"), mask("v<=0.1")]).toEqual([1, 0, 0]);
+  });
+});

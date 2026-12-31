@@ -13,6 +13,7 @@ import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digita
 import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
 import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
+import { PointFilterInput } from "@digitalis/suite-base/components/MessagePathSyntax/PointFilterInput";
 import classes from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.module.css";
 import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
 import {
@@ -584,6 +585,17 @@ function FieldInput({
         />
       );
     case "messagepath":
+      if (field.pointFields) {
+        return (
+          <PointFilterInput
+            value={field.value ?? ""}
+            fields={field.pointFields}
+            disabled={field.disabled}
+            readOnly={field.readonly}
+            onChange={handleMessagePathChange}
+          />
+        );
+      }
       return (
         <MessagePathInput
           variant="filled"

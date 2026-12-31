@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { applyModifier } from "./modifiers";
 import { MessagePathFilter, MessagePathVariable } from "./types";
 
 /** Whether a filter value is a `$variable`, which is filled in before matching */
@@ -44,13 +45,25 @@ function fieldAt(value: unknown, path: readonly string[]): unknown {
   return current;
 }
 
+/** The value `filter` compares: the field at its path, after its functions */
+function comparedValue({ path, modifiers = [] }: MessagePathFilter, value: unknown): unknown {
+  let current = fieldAt(value, path);
+  for (const modifier of modifiers) {
+    if (current == undefined) {
+      return undefined;
+    }
+    current = applyModifier(current, modifier);
+  }
+  return current;
+}
+
 export function filterMatches(filter: MessagePathFilter, value: unknown): boolean {
   const { logic } = filter;
   if (logic) {
     const results = logic.operands.map((operand) =>
       // A bare field combined with `not`, `and` or `or` is true when set and not false, 0 or empty
       operand.logic == undefined && operand.operator == undefined
-        ? Boolean(fieldAt(value, operand.path))
+        ? Boolean(comparedValue(operand, value))
         : filterMatches(operand, value),
     );
     return logic.op === "not"
@@ -67,7 +80,7 @@ export function filterMatches(filter: MessagePathFilter, value: unknown): boolea
   if (filter.value === undefined || filter.isEnum === true) {
     return false;
   }
-  const currentValue = fieldAt(value, filter.path);
+  const currentValue = comparedValue(filter, value);
   // eslint-disable-next-line @digitalis/strict-equality
   if (filter.value === null) {
     return filter.operator === "=="

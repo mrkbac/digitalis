@@ -11,4 +11,5 @@ export * from "./delay";
 export * from "./modifiers";
 export * from "./expression";
 export * from "./filterMatches";
+export * from "./points";
 export { isArrayLike } from "./values";

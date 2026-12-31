@@ -18,7 +18,7 @@ import {
 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
-import { MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
+import { isMasked, MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
 
 /** How a set's color bytes are encoded */
 export type PointColorEncoding = "srgb" | "linear";
@@ -81,6 +81,8 @@ export class RasterPoints extends THREE.Object3D {
   #colors = new THREE.StorageBufferAttribute(new Uint32Array(0), 1);
   #slots: THREE.StorageBufferAttribute | undefined;
   readonly #poses: THREE.StorageBufferAttribute | undefined;
+  /** One bit per point: only points whose bit is set are drawn. Without it nothing is tested. */
+  #mask: THREE.StorageBufferAttribute | undefined;
   /** Bumped whenever buffers are replaced, so shaders reading them are rebuilt */
   #version = 0;
 
@@ -136,6 +138,37 @@ export class RasterPoints extends THREE.Object3D {
   public poseAttribute(): THREE.StorageBufferAttribute | undefined {
     return this.#poses;
   }
+  public maskAttribute(): THREE.StorageBufferAttribute | undefined {
+    return this.#mask;
+  }
+
+  /**
+   * Draws only the points whose bit is set, the lowest of each word first, or all without a mask.
+   * Changing which points that are uploads the mask alone.
+   */
+  public setMask(mask: Uint32Array | undefined): void {
+    const current = this.#mask?.array as Uint32Array | undefined;
+    if (!mask) {
+      if (this.#mask) {
+        this.#mask.dispose();
+        this.#mask = undefined;
+        this.#version++;
+      }
+      return;
+    }
+    if (current == undefined || mask.length > current.length) {
+      // Room to grow: a new buffer needs new shaders
+      const words = new Uint32Array(Math.max(1, Math.ceil(mask.length * 1.25)));
+      words.set(mask);
+      this.#mask?.dispose();
+      this.#mask = new THREE.StorageBufferAttribute(words, 1);
+      this.#version++;
+      return;
+    }
+    current.set(mask);
+    addRange(this.#mask!, 0, mask.length);
+  }
+
   /** 12 floats (3 affine rows) per slot, plus an all-zero hidden slot at the end. Call markPoses() */
   public poses(): Float32Array | undefined {
     return this.#poses?.array as Float32Array | undefined;
@@ -275,6 +308,8 @@ export class RasterPoints extends THREE.Object3D {
     this.#positions = new THREE.StorageBufferAttribute(new Float32Array(0), 1);
     this.#colors = new THREE.StorageBufferAttribute(new Uint32Array(0), 1);
     this.#slots = undefined;
+    this.#mask?.dispose();
+    this.#mask = undefined;
     this.#version++;
   }
 
@@ -347,6 +382,9 @@ export class RasterPoints extends THREE.Object3D {
     const alpha = c.shiftRight(24);
     const color = vec4(linear, float(alpha).div(255));
     hidden = hidden.or(alpha.equal(0));
+    if (this.#mask) {
+      hidden = hidden.or(isMasked(storage(this.#mask, "uint").toReadOnly(), i));
+    }
     return { position: select(hidden, vec3(0), position), color, hidden };
   }
 }

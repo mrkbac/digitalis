@@ -3,6 +3,7 @@
 
 import * as THREE from "three/webgpu";
 
+import type { PointLayout, PointMask } from "@digitalis/message-path";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import { BaseUserData, Renderable } from "../../Renderable";
@@ -13,6 +14,7 @@ import type { HistoryLimits } from "../pointExtensionUtils";
 import { MAX_SET_POINTS } from "./PointRaster";
 import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
 import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
+import { isPointVisible, pointFilterMask, positionLayout, type PointFilter } from "./pointFilter";
 
 /** One accumulated scan: a contiguous range of the ring's buffers */
 type RingScan = {
@@ -28,6 +30,11 @@ type RingScan = {
   /** Layer colors before camera paint, held only for scans that are painted. */
   unpaintedColors?: Uint8Array;
   paintedPoints?: Uint8Array;
+  /** The points to draw, all if undefined, and the `PointFilter.key` that chose them */
+  mask?: PointMask;
+  filterKey?: string;
+  /** Its message's points, for the next filter; see `#keepSources` */
+  source?: PointLayout;
   /** Transforms epoch its pose row was computed at; undefined while it has no row */
   posedAt: number | undefined;
   /** Transforms epoch its placement last failed at (no transform), so it waits for a change */
@@ -63,6 +70,9 @@ export type RingStyle = {
   transparent: boolean;
   encoding: PointColorEncoding;
 };
+
+/** Bytes of scans kept to filter them again. Beyond it older scans are read again. */
+const MAX_SOURCE_BYTES = 64 * 1024 * 1024;
 
 const tempPose = makePose();
 const tempMatrix = new THREE.Matrix4();
@@ -131,6 +141,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #slots = new Uint16Array(0);
   #scans: RingScan[] = [];
   readonly #records = new Map<string, RingScan>();
+  #filter: PointFilter | undefined;
   #freeSlots: number[];
   readonly #points: RasterPoints;
   /** Receive time of the newest scan evicted to stay in budget, not because it expired */
@@ -308,6 +319,83 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   }
 
   /**
+   * Draws only the points `filter` matches, also of the scans it already holds. Scans whose points
+   * are no longer known keep what they show until `refilter` gets them again.
+   */
+  public setFilter(filter: PointFilter | undefined): void {
+    if (filter?.key === this.#filter?.key) {
+      return;
+    }
+    this.#filter = filter;
+    for (const scan of this.#scans) {
+      if (!filter) {
+        scan.source = undefined;
+      }
+      this.#applyFilter(scan, scan.source);
+    }
+  }
+
+  /** Whether scans are filtered by an older filter, because their points are no longer known */
+  public needsSources(): boolean {
+    return this.#scans.some((scan) => scan.filterKey !== this.#filter?.key);
+  }
+
+  /** Filters a scan it holds, whose points were read again */
+  public refilter(recordId: string, source: PointLayout): void {
+    const scan = this.#records.get(recordId);
+    if (scan && this.#filter && scan.filterKey !== this.#filter.key) {
+      this.#applyFilter(scan, source);
+      this.#keepSources();
+    }
+  }
+
+  #applyFilter(scan: RingScan, source: PointLayout | undefined): void {
+    const filter = this.#filter;
+    const { start, count } = scan;
+    const layout =
+      source ??
+      (filter?.readsOnlyPosition === true
+        ? positionLayout(this.#positions.subarray(start * 3, (start + count) * 3))
+        : undefined);
+    if (filter && !layout) {
+      return;
+    }
+    const hadMask = scan.mask != undefined;
+    scan.source = filter && source;
+    scan.filterKey = filter?.key;
+    scan.mask = filter && layout && pointFilterMask(filter, layout);
+    if (hadMask || scan.mask) {
+      this.#writeSlots(scan);
+      this.#points.markSlots(start, count);
+    }
+  }
+
+  /** Lets go of the sources of the oldest scans beyond the limit */
+  #keepSources(): void {
+    let bytes = 0;
+    for (const scan of this.#scans.toReversed()) {
+      bytes += scan.source?.view.byteLength ?? 0;
+      if (bytes > MAX_SOURCE_BYTES) {
+        scan.source = undefined;
+      }
+    }
+  }
+
+  /** Points in the scan's slot are drawn with its pose, others are hidden */
+  #writeSlots({ start, count, slot, mask }: RingScan): void {
+    const slots = this.#slots;
+    slots.fill(slot, start, start + count);
+    if (mask) {
+      const hidden = this.#hiddenSlot;
+      for (let i = 0; i < count; i++) {
+        if ((mask[i >>> 5]! & (1 << (i & 31))) === 0) {
+          slots[start + i] = hidden;
+        }
+      }
+    }
+  }
+
+  /**
    * Copies a decoded scan into the ring, unless thinning skips it or the ring already has a scan
    * received at that time. Thins the history when the ring is out of slots, or out of space after
    * growing up to the point budget. A scan older than the newest (read back after a seek) is placed
@@ -319,6 +407,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     colors: Uint8Array,
     unpaintedColors?: Uint8Array,
     paintedPoints?: Uint8Array,
+    source?: PointLayout,
   ): void {
     const count = positions.length / 3;
     // One point set can't address more; such a scan is only ever drawn as the latest
@@ -373,7 +462,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
     this.#positions.set(positions, start * 3);
     this.#colors.set(colors, start * 4);
-    this.#slots.fill(slot, start, start + count);
+    this.#writeSlots(scan);
+    this.#applyFilter(scan, source);
+    if (scan.source) {
+      this.#keepSources();
+    }
     this.#points.markRange(start, count);
   }
 
@@ -708,6 +801,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         1,
       );
       for (let i = scan.start * 3; i < (scan.start + scan.count) * 3; i += 3) {
+        if (!isPointVisible(scan.mask, i / 3 - scan.start)) {
+          continue;
+        }
         tempPoint.fromArray(positions, i).applyMatrix4(tempMatrix);
         if (Number.isFinite(tempPoint.x + tempPoint.y + tempPoint.z)) {
           box.expandByPoint(tempPoint);
@@ -803,7 +899,6 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       const { start, count } = scan;
       positions.set(this.#positions.subarray(start * 3, (start + count) * 3), next * 3);
       colors.set(this.#colors.subarray(start * 4, (start + count) * 4), next * 4);
-      slots.fill(scan.slot, next, next + count);
       scan.start = next;
       next += count;
     }
@@ -811,6 +906,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#positions = positions;
     this.#colors = colors;
     this.#slots = slots;
+    for (const scan of this.#scans) {
+      this.#writeSlots(scan);
+    }
     // New arrays are uploaded in full on first use
     this.#points.setArrays(positions, colors, slots);
   }
