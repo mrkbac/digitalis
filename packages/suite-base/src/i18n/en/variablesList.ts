@@ -9,7 +9,7 @@ export const variablesList = {
   editJson: "Edit as JSON",
   closeJson: "Close JSON",
   empty: "A variable is one value that many panels can use.",
-  hint: "Write {{name}} in a message path to use it.",
+  hint: "Write {{name}} in a message path or a setting to use it.",
   invalidName: "Use only letters, digits, _ and -.",
   more: "More",
   name: "Name of {{name}}",
