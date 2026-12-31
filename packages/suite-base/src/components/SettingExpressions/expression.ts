@@ -2,18 +2,12 @@
 
 import * as _ from "lodash-es";
 
-import { Immutable, SettingsTreeFieldValue } from "@digitalis/suite";
-import type { EditorSettingsTreeField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import { Immutable } from "@digitalis/suite";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { parseColor, toHex6, toHex8 } from "@digitalis/suite-base/util/parseColor";
 
+import { LinkableField } from "./linkable";
 import { variableNameAt } from "./variableNames";
-
-/** A field that can take its value from variables. */
-export type LinkableField = Extract<
-  SettingsTreeFieldValue,
-  { input: "number" | "slider" | "rgb" | "rgba" }
->;
 
 export type ExpressionResult = { value: number | string } | { error: string };
 
@@ -25,17 +19,6 @@ export type FieldText =
   | { kind: "error"; error: string };
 
 class ExpressionError extends Error {}
-
-export function isLinkable(
-  field: Immutable<EditorSettingsTreeField> | undefined,
-): field is Immutable<EditorSettingsTreeField & LinkableField> {
-  return (
-    field?.input === "number" ||
-    field?.input === "slider" ||
-    field?.input === "rgb" ||
-    field?.input === "rgba"
-  );
-}
 
 const isColorField = (field: Immutable<LinkableField>) =>
   field.input === "rgb" || field.input === "rgba";

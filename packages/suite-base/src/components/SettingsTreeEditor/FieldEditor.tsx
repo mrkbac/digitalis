@@ -21,20 +21,10 @@ import { useTranslation } from "react-i18next";
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
 import { Autocomplete as PathAutocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
 import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
-import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { ExpressionInput } from "@digitalis/suite-base/components/SettingExpressions/ExpressionInput";
-import {
-  SettingExpressionsContext,
-  SettingExpressionsEditor,
-} from "@digitalis/suite-base/components/SettingExpressions/SettingExpressionsContext";
+import { SettingExpressionsContext } from "@digitalis/suite-base/components/SettingExpressions/SettingExpressionsContext";
 import { findSettingExpression } from "@digitalis/suite-base/components/SettingExpressions/config";
-import {
-  LinkableField,
-  evaluateExpression,
-  isLinkable,
-  parseFieldText,
-} from "@digitalis/suite-base/components/SettingExpressions/expression";
+import { isLinkable } from "@digitalis/suite-base/components/SettingExpressions/linkable";
 import classes from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.module.css";
 import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
 import {
@@ -44,9 +34,7 @@ import {
   EditorSettingsTreeFieldCustomSelect,
   FieldEditorProps,
 } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
-import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
-import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import {
   Autocomplete,
@@ -57,16 +45,13 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
-  Typography,
   useMediaQuery,
 } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { CloseIcon, ErrorIcon, VariableIcon, WarningIcon } from "@digitalis/theme/src/icons";
+import { CloseIcon, VariableIcon } from "@digitalis/theme/src/icons";
 
+import { FieldRow } from "./FieldRow";
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
-import { scrollSettingsRowIntoView, useIsHighlighted } from "./settingsHighlight";
-import highlight from "./settingsHighlight.module.css";
 import { useTopicPreviews } from "./useTopicPreviews";
 
 // Lazy so parsing and completing point filters stays out of the startup bundle.
@@ -74,6 +59,17 @@ const PointFilterInput = lazy(async () => ({
   default: (await import("@digitalis/suite-base/components/MessagePathSyntax/PointFilterInput"))
     .PointFilterInput,
 }));
+
+// Lazy so formulas stay out of the startup bundle.
+const loadExpressionRow = async () => ({
+  default: (await import("./ExpressionRow")).ExpressionRow,
+});
+const ExpressionRow = lazy(loadExpressionRow);
+const preloadExpressionRow = () => {
+  loadExpressionRow().catch((error: unknown) => {
+    console.warn(error);
+  });
+};
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
@@ -734,275 +730,6 @@ function FieldInput({
   }
 }
 
-function FieldLabel({
-  field,
-}: Readonly<{ field: Immutable<EditorSettingsTreeField> }>): React.JSX.Element {
-  if (field.input === "vec2" || field.input === "vec3") {
-    const labels = field.labels ?? ["X", "Y", "Z"].slice(0, field.input === "vec2" ? 2 : 3);
-    return (
-      <div className={classes.multiLabelWrapper}>
-        {field.help ? (
-          <InfoTooltip
-            className={classes.fieldLabelHelp}
-            title={<Typography variant="subtitle2">{field.help}</Typography>}
-            placement="top"
-            arrow
-          >
-            <Typography variant="subtitle2" noWrap color="textSecondary">
-              {field.label}
-            </Typography>
-          </InfoTooltip>
-        ) : (
-          <Typography
-            title={field.label}
-            variant="subtitle2"
-            noWrap
-            color="textSecondary"
-            style={{ flex: "auto" }}
-          >
-            {field.label}
-          </Typography>
-        )}
-        {labels.map((label, index) => (
-          <Typography
-            key={label}
-            title={field.label}
-            variant="subtitle2"
-            noWrap
-            color="textSecondary"
-            style={{ gridColumn: index === 0 ? "span 1" : "2 / span 1", flex: "auto" }}
-          >
-            {label}
-          </Typography>
-        ))}
-      </div>
-    );
-  } else {
-    const label = (
-      <Typography
-        className={classes.fieldLabel}
-        // The help tooltip covers it; a native title would show on top
-        title={field.help ? undefined : field.label}
-        variant="subtitle2"
-      >
-        {field.label}
-      </Typography>
-    );
-    // Help shows on hover, and on a tap where there is no hover
-    return field.help ? (
-      <InfoTooltip
-        className={classes.fieldLabelHelp}
-        title={<Typography variant="subtitle2">{field.help}</Typography>}
-        placement="top"
-        arrow
-      >
-        {label}
-      </InfoTooltip>
-    ) : (
-      label
-    );
-  }
-}
-
-type FieldRowProps = Pick<FieldEditorProps, "field" | "path" | "indent"> & {
-  children: React.ReactNode;
-  /** Shown beside the label while the row is pointed at or in use */
-  action?: React.ReactNode;
-  /** The row replaces one that had the focus */
-  takesFocus?: boolean;
-};
-
-function FieldRow(props: Readonly<FieldRowProps>): React.JSX.Element {
-  const indent = Math.min(props.indent ?? props.path.length, 4);
-  const paddingLeft = 0.75 + 2 * (indent - 1);
-  const highlighted = useIsHighlighted(props.path);
-  const labelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (highlighted) {
-      if (labelRef.current) {
-        scrollSettingsRowIntoView(labelRef.current, "smooth");
-      }
-    }
-  }, [highlighted]);
-  const takesFocus = useRef(props.takesFocus);
-  useEffect(() => {
-    if (takesFocus.current === true) {
-      labelRef.current?.nextElementSibling?.querySelector("input")?.focus();
-    }
-  }, []);
-
-  return (
-    <>
-      <Stack
-        ref={labelRef}
-        className={cx(classes.labelCell, highlighted && highlight.highlighted)}
-        direction="row"
-        alignItems="center"
-        justifyContent="flex-end"
-        gap={0.5}
-        paddingLeft={paddingLeft}
-        fullHeight
-        data-testid="FieldEditor"
-      >
-        {props.field.error && (
-          <InfoTooltip
-            className={classes.statusIcon}
-            arrow
-            placement="top"
-            aria-label={props.field.error}
-            title={<Typography variant="subtitle2">{props.field.error}</Typography>}
-          >
-            <ErrorIcon color="error" fontSize="small" />
-          </InfoTooltip>
-        )}
-        {!props.field.error && props.field.warning && (
-          <InfoTooltip
-            className={classes.statusIcon}
-            arrow
-            placement="top"
-            aria-label={props.field.warning}
-            title={<Typography variant="subtitle2">{props.field.warning}</Typography>}
-          >
-            <WarningIcon color="warning" fontSize="small" data-testid="FieldEditor-warning" />
-          </InfoTooltip>
-        )}
-        <FieldLabel field={props.field} />
-        {props.action}
-      </Stack>
-      <Tooltip
-        arrow
-        placement="right"
-        title={
-          props.field.tooltip ? (
-            <Typography variant="subtitle2">{props.field.tooltip}</Typography>
-          ) : undefined
-        }
-      >
-        <div
-          className={cx(
-            classes.fieldWrapper,
-            highlighted && highlight.highlighted,
-            props.field.error != undefined && classes.error,
-            props.field.error == undefined && props.field.warning != undefined && classes.warning,
-          )}
-        >
-          {props.children}
-        </div>
-      </Tooltip>
-      {props.field.caption && (
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          className={classes.caption}
-          data-testid="FieldEditor-caption"
-        >
-          {props.field.caption}
-        </Typography>
-      )}
-      <Stack paddingBottom={0.25} style={{ gridColumn: "span 2" }} />
-    </>
-  );
-}
-
-/** A row whose value follows a formula with variables, or whose formula is being typed. */
-function ExpressionRow({
-  field,
-  expression,
-  draft,
-  onDraft,
-  editor,
-  ...props
-}: FieldEditorProps & {
-  field: Immutable<EditorSettingsTreeField & LinkableField>;
-  expression: string | undefined;
-  draft: string | undefined;
-  onDraft: (draft: string | undefined) => void;
-  editor: SettingExpressionsEditor;
-}): React.JSX.Element {
-  const { t } = useTranslation("settingsEditor");
-  const { path, actionHandler } = props;
-  const { globalVariables } = useGlobalVariables();
-  const [problem, setProblem] = useState<string | undefined>();
-
-  const commit = (text: string) => {
-    if (/^\$?$/.test(text.trim())) {
-      // Emptied: no link any more, the value stays
-      if (expression != undefined) {
-        editor.setExpression(path, undefined);
-      }
-      onDraft(undefined);
-      return;
-    }
-    const parsed = parseFieldText(text, field, globalVariables);
-    switch (parsed.kind) {
-      case "error":
-        setProblem(parsed.error);
-        onDraft(text);
-        return;
-      case "create":
-        editor.setExpression(path, parsed.expression, { [parsed.name]: parsed.value });
-        break;
-      case "link":
-        editor.setExpression(path, parsed.expression);
-        break;
-      case "value":
-        if (expression != undefined) {
-          editor.setExpression(path, undefined);
-        }
-        actionHandler({
-          action: "update",
-          payload: { path, input: field.input, value: parsed.value },
-        } as EditorSettingsTreeAction);
-        break;
-    }
-    onDraft(undefined);
-  };
-
-  const parsedDraft =
-    draft != undefined && problem == undefined
-      ? parseFieldText(draft, field, globalVariables)
-      : undefined;
-  const result =
-    draft == undefined && expression != undefined
-      ? evaluateExpression(expression, field, globalVariables)
-      : undefined;
-  const error = problem ?? (result && "error" in result ? result.error : undefined);
-  const hint =
-    parsedDraft?.kind === "create"
-      ? t(Object.hasOwn(globalVariables, parsedDraft.name) ? "setsVariable" : "createsVariable", {
-          name: parsedDraft.name,
-        })
-      : draft === "" && Object.keys(globalVariables).length === 0
-        ? t("noVariables")
-        : undefined;
-
-  return (
-    <FieldRow
-      {...props}
-      field={{ ...field, error: error ?? field.error, caption: error ?? hint ?? field.caption }}
-    >
-      <ExpressionInput
-        field={field}
-        text={draft ?? expression ?? ""}
-        isDraft={draft != undefined}
-        onChange={(text) => {
-          setProblem(undefined);
-          onDraft(text);
-        }}
-        onCommit={commit}
-        onCancel={() => {
-          setProblem(undefined);
-          onDraft(undefined);
-        }}
-        onUnlink={() => {
-          editor.setExpression(path, undefined);
-          onDraft(undefined);
-        }}
-      />
-    </FieldRow>
-  );
-}
-
 function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Element {
   const { field, path } = props;
   const { t } = useTranslation("settingsEditor");
@@ -1018,14 +745,26 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
   const expression = linkable ? findSettingExpression(editor.expressions, path) : undefined;
   if (linkable && (draft != undefined || expression != undefined)) {
     return (
-      <ExpressionRow
-        {...props}
-        field={field}
-        expression={expression}
-        draft={draft}
-        onDraft={onDraft}
-        editor={editor}
-      />
+      <Suspense
+        fallback={
+          <FieldRow {...props}>
+            <FieldInput
+              actionHandler={props.actionHandler}
+              field={{ ...field, disabled: true }}
+              path={path}
+            />
+          </FieldRow>
+        }
+      >
+        <ExpressionRow
+          {...props}
+          field={field}
+          expression={expression}
+          draft={draft}
+          onDraft={onDraft}
+          editor={editor}
+        />
+      </Suspense>
     );
   }
 
@@ -1034,6 +773,7 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
     <FieldRow
       {...props}
       takesFocus={hadFocus}
+      onFocus={canLink ? preloadExpressionRow : undefined}
       action={
         canLink && (
           <IconButton

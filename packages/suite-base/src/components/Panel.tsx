@@ -11,6 +11,8 @@ import React, {
   ComponentType,
   MouseEventHandler,
   Profiler,
+  Suspense,
+  lazy,
   useCallback,
   useContext,
   useEffect,
@@ -45,7 +47,6 @@ import { PanelOverlay, PanelOverlayProps } from "@digitalis/suite-base/component
 import { PanelRoot } from "@digitalis/suite-base/components/PanelRoot";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/PanelPlayerState";
-import { ApplySettingExpressions } from "@digitalis/suite-base/components/SettingExpressions/ApplySettingExpressions";
 import {
   SETTING_EXPRESSIONS_CONFIG_KEY,
   settingExpressions,
@@ -90,6 +91,11 @@ import {
 } from "@digitalis/suite-base/util/tabLayout";
 import { duration } from "@digitalis/theme";
 import { DeleteIcon, SplitColumnsIcon, SplitRowsIcon, TabIcon } from "@digitalis/theme/src/icons";
+
+// Lazy so formulas stay out of the startup bundle. Until then the settings have their last values.
+const ApplySettingExpressions = lazy(async () => ({
+  default: (await import("./SettingExpressions/ApplySettingExpressions")).ApplySettingExpressions,
+}));
 
 const MAX_PANEL_LOGS = 1000;
 /** How long after a linked setting changed a panel may save it, e.g. 3D after its debounce */
@@ -795,11 +801,13 @@ export default function Panel<
             >
               {panelBody}
               {expressions.length > 0 && (
-                <ApplySettingExpressions
-                  panelId={childId}
-                  expressions={expressions}
-                  onApply={onApplyExpressions}
-                />
+                <Suspense>
+                  <ApplySettingExpressions
+                    panelId={childId}
+                    expressions={expressions}
+                    onApply={onApplyExpressions}
+                  />
+                </Suspense>
               )}
             </PanelErrorBoundary>
             {/* Containers hold panels that show it themselves */}

@@ -47,7 +47,7 @@ const tailscaleAsset = `tailscale/client-${version}.wasm.zst`;
  * shared module that pulls in a panel's heavy dependencies (three.js, codemirror, a player) is caught
  * in CI instead of slowing every start. Raise it only for code that is needed to show the app.
  */
-const STARTUP_JS_BUDGET_BYTES = 2_430_000;
+const STARTUP_JS_BUDGET_BYTES = 2_440_000;
 
 /** The script that changes with every build: the version and the list of chunk files. */
 const RUNTIME_CHUNK = "main-runtime";

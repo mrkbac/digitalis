@@ -18,7 +18,8 @@ import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
 import { SettingExpression, pathKey } from "./config";
-import { evaluateExpression, hasFieldValue, isLinkable } from "./expression";
+import { evaluateExpression, hasFieldValue } from "./expression";
+import { isLinkable } from "./linkable";
 
 /** Panels may drop a value, e.g. when two change at once, or round it, so don't try forever. */
 const MAX_ATTEMPTS = 3;

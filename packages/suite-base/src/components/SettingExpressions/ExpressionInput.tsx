@@ -15,7 +15,8 @@ import { IconButton } from "@digitalis/suite-base/ui";
 import { UnlinkIcon } from "@digitalis/theme/src/icons";
 
 import classes from "./ExpressionInput.module.css";
-import { LinkableField, evaluateExpression } from "./expression";
+import { evaluateExpression } from "./expression";
+import { LinkableField } from "./linkable";
 
 /** The variable being typed at the end of a formula, with or without its `$` */
 const LAST_WORD = /(?:\$[\w-]*|(?<![\w$.-])[a-z_][\w-]*)$/i;

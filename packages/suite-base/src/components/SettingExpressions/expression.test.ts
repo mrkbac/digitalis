@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import {
-  LinkableField,
-  evaluateExpression,
-  parseFieldText,
-} from "./expression";
+import { evaluateExpression, parseFieldText } from "./expression";
+import { LinkableField } from "./linkable";
 
 const NUMBER: LinkableField = { input: "number" };
 const RGB: LinkableField = { input: "rgb" };

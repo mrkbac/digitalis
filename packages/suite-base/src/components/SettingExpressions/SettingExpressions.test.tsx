@@ -60,7 +60,7 @@ const ConnectedPanel = Panel(
   }),
 );
 
-function setup(config: Record<string, unknown> = {}, globalVariables: GlobalVariables = {}) {
+async function setup(config: Record<string, unknown> = {}, globalVariables: GlobalVariables = {}) {
   const actions: PanelsActions[] = [];
   let layoutActions!: ReturnType<typeof useCurrentLayoutActions>;
   let layout: LayoutState["selectedLayout"];
@@ -83,6 +83,11 @@ function setup(config: Record<string, unknown> = {}, globalVariables: GlobalVari
       <Sidebar />
     </PanelSetup>,
   );
+  // The parts for formulas load when they are needed
+  await act(async () => {
+    await import("@digitalis/suite-base/components/SettingsTreeEditor/ExpressionRow");
+    await import("./ApplySettingExpressions");
+  });
   return {
     actions,
     user: userEvent.setup(),
@@ -103,8 +108,8 @@ describe("settings linked to variables", () => {
     panelConfigs.mockClear();
   });
 
-  it("follows a variable, and the panel only sees plain values", () => {
-    const { config, setVariable, actions } = setup(
+  it("follows a variable, and the panel only sees plain values", async () => {
+    const { config, setVariable, actions } = await setup(
       { settingExpressions: [link("size", "$d / 2"), link("width", "$d")] },
       { d: 10 },
     );
@@ -120,8 +125,8 @@ describe("settings linked to variables", () => {
     expect(saves.every((action) => action.payload.isFollowUp === true)).toBe(true);
   });
 
-  it("keeps the last value and says why while the variable is missing or wrong", () => {
-    const { config, setVariable } = setup(
+  it("keeps the last value and says why while the variable is missing or wrong", async () => {
+    const { config, setVariable } = await setup(
       { settingExpressions: [link("size", "$d")] },
       { d: 10, other: 1 },
     );
@@ -137,7 +142,7 @@ describe("settings linked to variables", () => {
   });
 
   it("creates a variable by typing it into a number field", async () => {
-    const { user, config, variables } = setup();
+    const { user, config, variables } = await setup();
     await user.click(screen.getByRole("spinbutton", { name: "Size" }));
     await user.keyboard("$d = 20");
     expect(screen.getByTestId("FieldEditor-caption")).toHaveTextContent("Creates $d");
@@ -150,7 +155,7 @@ describe("settings linked to variables", () => {
   });
 
   it("goes on calculating with the number in the field", async () => {
-    const { user, config } = setup({ size: 20 });
+    const { user, config } = await setup({ size: 20 });
     await user.click(screen.getByRole("spinbutton", { name: "Size" }));
     await user.keyboard("/8{Enter}");
     expect(config()).toMatchObject({ size: 2.5 });
@@ -159,14 +164,14 @@ describe("settings linked to variables", () => {
   });
 
   it("keeps the focus in the field when the formula was only a number", async () => {
-    const { user } = setup({ size: 20 });
+    const { user } = await setup({ size: 20 });
     await user.click(screen.getByRole("spinbutton", { name: "Size" }));
     await user.keyboard("/8{Enter}");
     expect(screen.getByRole("spinbutton", { name: "Size" })).toHaveFocus();
   });
 
   it("keeps a sign or sum typed before the variable", async () => {
-    const { user, config } = setup({ size: 20, width: 1 }, { d: 10 });
+    const { user, config } = await setup({ size: 20, width: 1 }, { d: 10 });
     await user.clear(screen.getByRole("spinbutton", { name: "Size" }));
     await user.keyboard("-$d{Enter}");
     expect(config()).toMatchObject({ size: -10, settingExpressions: [link("size", "-$d")] });
@@ -176,7 +181,7 @@ describe("settings linked to variables", () => {
   });
 
   it("takes no letters after a number", async () => {
-    const { user, config } = setup({}, { d: 10 });
+    const { user, config } = await setup({}, { d: 10 });
     await user.clear(screen.getByRole("spinbutton", { name: "Size" }));
     await user.keyboard("5px");
     expect(screen.getByRole("spinbutton", { name: "Size" })).toHaveValue(5);
@@ -184,7 +189,7 @@ describe("settings linked to variables", () => {
   });
 
   it("links a color", async () => {
-    const { user, config, setVariable } = setup({}, { d: 3, tint: "#ff8800" });
+    const { user, config, setVariable } = await setup({}, { d: 3, tint: "#ff8800" });
     await user.click(screen.getByRole("textbox", { name: "Color" }));
     await user.keyboard("$tint{Enter}");
     expect(config()).toMatchObject({ color: "#ff8800" });
@@ -193,7 +198,7 @@ describe("settings linked to variables", () => {
   });
 
   it("unlinks one field with a number typed over the formula", async () => {
-    const { user, config, variables } = setup(
+    const { user, config, variables } = await setup(
       { settingExpressions: [link("size", "$d"), link("width", "$d")] },
       { d: 10 },
     );
@@ -209,7 +214,7 @@ describe("settings linked to variables", () => {
   });
 
   it("unlinks with the button and keeps the value, then links again", async () => {
-    const { user, config } = setup({ settingExpressions: [link("size", "$d")] }, { d: 10 });
+    const { user, config } = await setup({ settingExpressions: [link("size", "$d")] }, { d: 10 });
     await user.click(screen.getByTitle("Unlink, keep the value"));
     expect(config()).toMatchObject({ size: 10, settingExpressions: [] });
     fireEvent.change(screen.getByRole("spinbutton", { name: "Size" }), { target: { value: "3" } });
@@ -221,7 +226,7 @@ describe("settings linked to variables", () => {
   });
 
   it("keeps a wrong formula in the field, and Escape brings the old one back", async () => {
-    const { user, config } = setup({ settingExpressions: [link("size", "$d")] }, { d: 10 });
+    const { user, config } = await setup({ settingExpressions: [link("size", "$d")] }, { d: 10 });
     const input = screen.getByRole("combobox", { name: "Size" });
     await user.type(input, " /{Enter}");
     expect(screen.getByTestId("FieldEditor-caption")).toHaveTextContent("not finished");
@@ -231,8 +236,8 @@ describe("settings linked to variables", () => {
     expect(config()).toMatchObject({ settingExpressions: [link("size", "$d")] });
   });
 
-  it("stops at the limits of the field", () => {
-    const { config } = setup({ settingExpressions: [link("size", "$d")] }, { d: 1000 });
+  it("stops at the limits of the field", async () => {
+    const { config } = await setup({ settingExpressions: [link("size", "$d")] }, { d: 1000 });
     expect(config()).toMatchObject({ size: 50 });
   });
 });
