@@ -7,6 +7,7 @@
 import {
   comparedValue,
   comparisonsMatch,
+  compareLoosely,
   filterComparisons,
   isFilterVariable,
   onlyModifiers,
@@ -826,14 +827,14 @@ function comparedNumbers(
       };
     }
   }
-  let applied: ((x: number) => number)[] = [];
-  for (const modifier of functions) {
+  const applied: ((x: number) => number)[] = [];
+  for (const [i, modifier] of functions.entries()) {
     if (isArrayReducer(modifier)) {
       // `t.@min` is that of all points
-      const numbers = filledNumbers(withFunctions(fill, applied), 0, layout.count);
-      fill = constantNumber(toNumber(applyModifier(numbers, modifier)) ?? NaN);
-      applied = [];
-      continue;
+      return constantOf(
+        filledNumbers(withFunctions(fill, applied), 0, layout.count),
+        functions.slice(i),
+      );
     }
     const fn = numberFunction(modifier);
     if (!fn) {
@@ -949,6 +950,20 @@ export function pointComparisons(filter: MessagePathFilter): MessagePathFilter[]
     : filterComparisons(filter);
 }
 
+/** Whether `filter` reads certain points, like `points[0].t`, so their order matters */
+export function readsPointsByIndex(filter: MessagePathFilter): boolean {
+  return (
+    filter.expression != undefined &&
+    [...expressionPaths(filter.expression)].some((path) => {
+      const { part } = pointPath(path) ?? {};
+      return (
+        part != undefined &&
+        (part.start !== 0 || part.end !== Infinity || part.filters.some(readsPointsByIndex))
+      );
+    })
+  );
+}
+
 /** `node` without parentheses that do nothing, and with their functions added to a single path */
 function withoutGroup(node: MessagePathExpression): MessagePathExpression {
   if (node.kind !== "modified") {
@@ -1034,6 +1049,16 @@ const constantNumber =
   };
 
 const NO_NUMBER = constantNumber(NaN);
+
+/** One number for all points: `value` after `modifiers` */
+function constantOf(value: unknown, modifiers: readonly MessagePathModifier[]): FillBlock {
+  let result = value;
+  for (const modifier of modifiers) {
+    result = result == undefined ? undefined : applyModifier(result, modifier);
+  }
+  const number = toNumber(result);
+  return number == undefined ? NO_NUMBER : constantNumber(number);
+}
 
 const isTrue = (x: number) => Number(x !== 0 && !Number.isNaN(x));
 
@@ -1144,7 +1169,7 @@ function expressionNumbers(
     case "unary": {
       const fill = expressionNumbers(layout, node.operand, frames);
       const { op } = node;
-      return op === "+"
+      return op === "+" || (op === "-" && fill === NO_NUMBER)
         ? fill
         : (first, count, out) => {
             fill(first, count, out);
@@ -1164,13 +1189,26 @@ function expressionNumbers(
       if (!isArithmetic && op !== "and" && op !== "or" && isUnset) {
         return constantNumber(0);
       }
+      const [a, b] = [withoutGroup(left), withoutGroup(right)];
       const fillLeft = expressionNumbers(layout, left, frames);
-      // eslint-disable-next-line @digitalis/strict-equality
-      if (right.kind === "literal" && right.value === null) {
-        // Every point has all fields of its cloud
-        return constantNumber(Number((op === "==") === (fillLeft === NO_NUMBER)));
-      }
       const fillRight = expressionNumbers(layout, right, frames);
+      const isNull = (each: MessagePathExpression) =>
+        // eslint-disable-next-line @digitalis/strict-equality
+        each.kind === "literal" && each.value === null;
+      if (!isArithmetic && (isNull(a) || isNull(b))) {
+        // Every point has all fields of its cloud
+        const isMissing = (isNull(a) ? fillRight : fillLeft) === NO_NUMBER;
+        return constantNumber(Number((op === "==") === isMissing));
+      }
+      if (op !== "and" && op !== "or") {
+        if (a.kind === "literal" && b.kind === "literal" && !isArithmetic) {
+          // Not as numbers, because they can be texts, like a variable
+          return constantNumber(Number(compareLoosely(op as OperatorType, a.value!, b.value!)));
+        }
+        if (fillLeft === NO_NUMBER || fillRight === NO_NUMBER) {
+          return isArithmetic ? NO_NUMBER : constantNumber(0);
+        }
+      }
       const numbers = new Float64Array(BLOCK);
       return (first, count, out) => {
         fillLeft(first, count, out);
@@ -1183,17 +1221,16 @@ function expressionNumbers(
       if (modifiers.some(isReducer)) {
         const inner = withoutGroup(expression);
         const read = inner.kind === "path" ? pointPath(inner) : undefined;
-        let value: unknown = read?.part
-          ? partNumbers(layout, read, frames)
-          : filledNumbers(expressionNumbers(layout, inner, frames), 0, layout.count);
-        for (const modifier of modifiers) {
-          value = value == undefined ? undefined : applyModifier(value, modifier);
-        }
-        return constantNumber(toNumber(value) ?? NaN);
+        return constantOf(
+          read?.part
+            ? partNumbers(layout, read, frames)
+            : filledNumbers(expressionNumbers(layout, inner, frames), 0, layout.count),
+          modifiers,
+        );
       }
       const fill = expressionNumbers(layout, expression, frames);
       const functions = modifiers.map(numberFunction);
-      return functions.includes(undefined)
+      return fill === NO_NUMBER || functions.includes(undefined)
         ? NO_NUMBER
         : (first, count, out) => {
             fill(first, count, out);

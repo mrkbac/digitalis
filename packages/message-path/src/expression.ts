@@ -782,7 +782,9 @@ function conditionMatches(node: MessagePathExpression, value: unknown): boolean 
   const isNull = (each: MessagePathExpression) =>
     // eslint-disable-next-line @digitalis/strict-equality
     each.kind === "literal" && each.value === null;
-  const [a, b] = [left, right].map((each) => evaluateExpression(each, "", value));
+  const [a, b] = [left, right].map((each) =>
+    isCondition(each) ? conditionMatches(each, value) : evaluateExpression(each, "", value),
+  );
   if (isNull(left) || isNull(right)) {
     return ((isNull(left) ? b : a) == undefined) === (op === "==");
   }

@@ -228,6 +228,10 @@ function expressionToString(expression: MessagePathExpression, minPrecedence = 0
         }
       } else {
         text = typeof value === "string" ? JSON.stringify(value)! : String(value);
+        if (text.includes("\\")) {
+          // A filter that compares a field with just a text has no escapes
+          precedence = COMPARISON;
+        }
       }
       break;
     }

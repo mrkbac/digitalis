@@ -5,6 +5,7 @@ import {
   filterOfExpression,
   filterToExpression,
   IN_FRAME,
+  mapPathFilters,
   messagePathSyntaxError,
   parseMessagePath,
   FLOAT64_STRUCTURE,
@@ -49,17 +50,39 @@ function frameProblem({
   return undefined;
 }
 
+/** `{x>y}` compares two fields, because points have no named constants; undefined `fields`: unknown */
+function withFieldNames(
+  filter: MessagePathFilter,
+  fields: readonly string[] | undefined,
+): MessagePathFilter {
+  const hasFields = filterComparisons(filter).some(
+    ({ isEnum, value }) => isEnum === true && fields?.includes(value as string) !== false,
+  );
+  const expression = hasFields ? filterToExpression(filter) : filter.expression;
+  return expression
+    ? filterOfExpression(
+        mapPathFilters(expression, (inner) => withFieldNames(inner, fields)),
+        filter,
+      )
+    : filter;
+}
+
+/** What `parsePointFilter` reads before the filters; locations are without it */
+export function pointFilterPrefix(topic = "/cloud"): string {
+  return `${quoteTopicNameIfNeeded(topic)}.points[:]`;
+}
+
 /** The filters written in `text`, or what is wrong with it */
 export function parsePointFilter(
   text: string,
   /** The fields a point has; undefined while that is not known */
   fields?: readonly string[],
   /** The topic of the cloud, which can be named like in any path */
-  topic = "/cloud",
+  topic?: string,
 ):
   | { filters: readonly MessagePathFilter[]; problem?: undefined }
   | { problem: MessagePathProblem } {
-  const prefix = `${quoteTopicNameIfNeeded(topic)}.points[:]`;
+  const prefix = pointFilterPrefix(topic);
   const inText = (problem: MessagePathProblem): { problem: MessagePathProblem } => ({
     problem: {
       ...problem,
@@ -78,19 +101,13 @@ export function parsePointFilter(
   const parts = path.messagePath.slice(2);
   const filters = parts
     .filter((part) => part.type === "filter")
-    .map((filter) => {
-      // Points have no named constants, so `{x>y}` compares two fields
-      const names = filterComparisons(filter).filter(({ isEnum }) => isEnum === true);
-      return names.some(({ value }) => fields?.includes(value as string) !== false)
-        ? filterOfExpression(filterToExpression(filter), filter)
-        : filter;
-    });
+    .map((filter) => withFieldNames(filter, fields));
   if (filters.length < parts.length || path.modifier != undefined || path.messagePath.length < 2) {
     const loc = parts.find((part) => part.type !== "filter")?.loc ?? path.modifierLoc;
     return inText({ message: "Only filters fit here, like {intensity>10}", loc });
   }
   for (const filter of filters) {
-    const names = filterComparisons(filter).find(({ isEnum }) => isEnum === true);
+    const names = pointComparisons(filter).find(({ isEnum }) => isEnum === true);
     if (names) {
       const name = names.value as string;
       const end = names.valueLoc + name.length;

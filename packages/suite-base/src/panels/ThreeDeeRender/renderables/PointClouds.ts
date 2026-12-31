@@ -18,8 +18,6 @@ import {
   type MessagePathFilter,
   type PointMask,
   comparisonInFrame,
-  expressionNodes,
-  isReducer,
   pointComparisons,
   pointNumbers,
 } from "@digitalis/message-path";
@@ -128,6 +126,7 @@ import {
 } from "./pointClouds/cameraColor";
 import { FieldReader, getReader, isSupportedField } from "./pointClouds/fieldReaders";
 import {
+  isRelativeTo,
   createPointFilter,
   isPointVisible,
   pointFilterMask,
@@ -1350,21 +1349,13 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       return false;
     }
     const number = this.#colorNumber(settings);
-    // Like `t - t.@min`, which is small enough
-    const isRelative =
-      number?.expression != undefined &&
-      [...expressionNodes(number.expression)].some(
-        (node) => node.kind === "modified" && node.modifiers.some(isReducer),
-      );
-    if (isRelative) {
-      return true;
-    }
     const names = number
       ? pointComparisons(number).flatMap(({ path }) => path)
       : [settings.colorField];
     return !this.userData.latestPointCloud.fields.some(
       (field) =>
         names.includes(field.name) &&
+        !(number?.expression && isRelativeTo(number.expression, field.name)) &&
         ("datatype" in field
           ? PRECISE_ROS_TYPES.has(field.datatype)
           : PRECISE_TYPES.has(field.type)),

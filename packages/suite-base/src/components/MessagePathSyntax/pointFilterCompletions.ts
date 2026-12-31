@@ -47,6 +47,12 @@ export function computedFieldCompletions(
   }
   const definition = readDefinitions(text).findLast(({ start }) => start <= cursor);
   const from = text.lastIndexOf(";", cursor - 1) + 1;
+  const isInName = readDefinitions(text.slice(from).split(";")[0]!).some(
+    ({ ownName, start }) => ownName != undefined && cursor < from + start,
+  );
+  if (isInName) {
+    return { items: [], start: cursor, end: cursor };
+  }
   // Otherwise nothing is written there yet
   const { expression, start: at } =
     definition && definition.start >= from ? definition : { expression: "", start: cursor };

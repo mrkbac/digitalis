@@ -99,6 +99,8 @@ describe("parseComputedPointFields", () => {
     expect(marked("far = @norm; b = far - nope * 2")).toBe("nope");
     expect(marked("b = (x - 1).@nope")).toBe(".@nope");
     expect(marked("b = x -")).toBe("-");
+    expect(marked("a = x - 1; b = (points[0:9].a).@min")).toBe("a");
+    expect(marked("a = x.@abs; b = @max(a, y)")).toBe("@max(a, y)");
     expect(marked("@norm; @norm")).toBe("@norm");
   });
 
@@ -161,6 +163,8 @@ describe("computed fields with operators", () => {
     ["not x == y", [0, 1, 1, 1]],
     ["(x - (x).@mean).@abs", [1.5, 0.5, 0.5, 1.5]],
     ["(points[:].x).@length", [4, 4, 4, 4]],
+    ["a = y; points[:]{a>1}.x.@min + 0", [1, 1, 1, 1]],
+    ["a = y - 1; points[:]{a>1}.x.@min + 0", [2, 2, 2, 2]],
   ])("computes %s", (text, expected) => {
     expect(numbers(text)).toEqual(expected);
   });
@@ -170,6 +174,7 @@ describe("computed fields with operators", () => {
     ["{x - 1 < 1}", "", [0, 1]],
     ["{x - 1<1 and not y==0}", "", [1]],
     ["{y>x}", "", [1, 2, 3]],
+    ["{points[:]{y>x}.x.@min<x}", "", [2, 3]],
     ["{3 <= x + y}{x<3}", "", [1, 2]],
     ["{after<1000 or x==3}", "after = t - (t).@min", [0, 1, 3]],
     ["{after.@div(1000)>1}", "after = t - (t).@min", [2, 3]],

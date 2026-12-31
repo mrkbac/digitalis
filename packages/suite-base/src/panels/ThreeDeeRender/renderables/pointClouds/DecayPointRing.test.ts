@@ -1147,6 +1147,24 @@ describe("DecayPointRing filter", () => {
     expect(shown(4)).toEqual([1, 2]);
   });
 
+  it("finds points by their index in the message, though it stores them in another order", () => {
+    const { ring, add, shown } = setup();
+    // More than 64 points are stored in an order that spreads them
+    const original = () => {
+      const { array } = ring.points().positionAttribute();
+      return shown(65)
+        .map((i) => array[i * 3]!)
+        .sort((a, b) => a - b);
+    };
+    add(1n, 65);
+    ring.setFilter(filterOf("{intensity - points[1].intensity<15}"));
+    ring.updateFilter(Infinity);
+    expect(original()).toEqual([0, 1, 2]);
+    ring.setFilter(filterOf("{x - (points[0:2].x).@max<=1}"));
+    ring.updateFilter(Infinity);
+    expect(original()).toEqual([0, 1, 2, 3]);
+  });
+
   it("filters older scans over several frames, in turns while the filter keeps changing", () => {
     const { ring, add, shown } = setup();
     for (const time of [1n, 2n, 3n]) {

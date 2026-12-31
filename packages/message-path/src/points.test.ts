@@ -633,3 +633,50 @@ describe("writePointWords", () => {
     expect(writePointWords(layout, [{ name: "z", type: "f32" }], new Uint32Array(1))).toBe(false);
   });
 });
+
+describe("expressions as in other paths", () => {
+  const points = [
+    { x: 1, t: 5 },
+    { x: 1, t: 3 },
+    { x: 1, t: 4 },
+    { x: 1, t: 8 },
+  ];
+  const data = new Uint8Array(new Float32Array(points.flatMap(({ x, t }) => [x, t])).buffer);
+  const small = {
+    width: points.length,
+    height: 1,
+    point_step: 8,
+    row_step: data.length,
+    is_bigendian: false,
+    fields: ["x", "t"].map((name, i) => ({ name, offset: i * 4, datatype: 7, count: 1 })),
+    data,
+  };
+
+  it.each([
+    // A number has no sum
+    ["{(t.@min.@sum)==12}", []],
+    ["{(t).@min.@mul(2)==6}", [5, 3, 4, 8]],
+    // No point is that far, so there is no smallest one
+    ["{t - points[:]{x>99}.t.@min != 0}", []],
+    ["{(points[:]{x>99}.t).@min != null}", []],
+    ["{(points[:]{x>99}.t).@min == null}", [5, 3, 4, 8]],
+    ["{not (t - points[:]{x>99}.t.@min != 0)}", [5, 3, 4, 8]],
+    // Texts, like a variable, stay texts
+    ['{t - 1<9 and ("2" < "10")}', []],
+    ['{t - 1>3 and ("a" == "a")}', [5, 8]],
+  ])("selects by %s", (filter, expected) => {
+    expect(messagePathValues(parseMessagePath(`/c.points[:]${filter}.t`)!, small)).toEqual(
+      expected,
+    );
+  });
+});
+
+it("compares a condition with true as loosely as a value", () => {
+  const items = [
+    { ok: true, a: 1 },
+    { ok: false, a: 2 },
+  ];
+  const read = (path: string) => messagePathValues(parseMessagePath(path)!, { items });
+  expect(read("/t.items[:]{ok == 1}.a")).toEqual([1]);
+  expect(read("/t.items[:]{(ok == 1) == true}.a")).toEqual([1]);
+});

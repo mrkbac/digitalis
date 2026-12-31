@@ -9,12 +9,13 @@ import {
   flatParts,
   mapExpression,
   mapFilterComparisons,
+  mapPathFilters,
   type MessagePathExpression,
   type MessagePathFilter,
   type MessagePathProblem,
 } from "@digitalis/message-path";
 
-import { parsePointFilter } from "./parsePointFilter";
+import { parsePointFilter, pointFilterPrefix } from "./parsePointFilter";
 
 /** A field that a point cloud doesn't have but that follows from the ones it has */
 export type ComputedPointField = {
@@ -148,8 +149,10 @@ export function parseComputedPointFilter(
   const problem = parsed.filters
     .map((filter) => computedUseProblem(filterToExpression(filter), byName))
     .find((each) => each != undefined);
+  const lead = pointFilterPrefix(topic).length;
+  const loc = problem?.loc && { start: problem.loc.start - lead, end: problem.loc.end - lead };
   return problem
-    ? { problem }
+    ? { problem: { ...problem, loc } }
     : { filters: parsed.filters.map((filter) => withComputedFields(filter, byName)) };
 }
 
@@ -169,6 +172,13 @@ function computedUseProblem(
     }
   }
   for (const { messagePath } of expressionPaths(expression)) {
+    for (const part of messagePath) {
+      const inner =
+        part.type === "filter" ? computedUseProblem(filterToExpression(part), byName) : undefined;
+      if (inner) {
+        return inner;
+      }
+    }
     const field = messagePath.find((part) => part.type === "name" && byName.has(part.name));
     const isExpression = field?.type === "name" && byName.get(field.name)?.expression != undefined;
     const hasFilter = messagePath.some((part) => part.type === "filter");
@@ -199,7 +209,10 @@ function withComputedFields(filter: MessagePathFilter, byName: NumberByName): Me
       };
     });
   }
-  const expression = mapExpression(filterToExpression(filter), (node) => {
+  const withInner = mapPathFilters(filterToExpression(filter), (inner) =>
+    withComputedFields(inner, byName),
+  );
+  const expression = mapExpression(withInner, (node) => {
     if (node.kind !== "path") {
       return node;
     }

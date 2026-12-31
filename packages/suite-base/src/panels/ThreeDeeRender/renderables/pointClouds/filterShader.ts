@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  abs,
   bool,
   float,
   floatBitsToUint,
@@ -17,6 +18,7 @@ import type * as THREE from "three/webgpu";
 
 import {
   comparisonInFrame,
+  expressionNodes,
   fieldComparison,
   fieldsFunction,
   filterMatches,
@@ -643,6 +645,22 @@ function expressionNumberCode(
   }
 }
 
+/** For a difference that only tells which number is larger */
+const COMPARED = "<>";
+
+/** Larger numbers leave a float few digits for what they are added to */
+const MAX_ADDED = 4096;
+
+/** Whether floats lose digits of the calculated `node` next to `added`, as in `x + 1e8 - 1e8` */
+function isLostIn(added: MessagePathExpression, node: MessagePathExpression): boolean {
+  const constant = constantOf(added);
+  return (
+    constant != undefined &&
+    Math.abs(constant) > MAX_ADDED &&
+    [...expressionNodes(node)].some(({ kind }) => kind === "binary")
+  );
+}
+
 function combinedCode(
   writer: Writer,
   left: MessagePathExpression,
@@ -650,6 +668,9 @@ function combinedCode(
   key: string,
   combine: (a: Float, b: Float) => Float,
 ): Part<ShaderNumber> | undefined {
+  if (key !== "*" && (isLostIn(left, right) || isLostIn(right, left))) {
+    return undefined;
+  }
   const a = expressionNumberCode(writer, left);
   const b = a && expressionNumberCode(writer, right);
   return (
@@ -657,7 +678,13 @@ function combinedCode(
       key: `(${a.key} ${key} ${b.key})`,
       build: (...inputs) => {
         const [x, y] = [a.build(...inputs), b.build(...inputs)];
-        return { value: combine(x.value, y.value).toVar(), isNaN: x.isNaN.or(y.isNaN) };
+        const value = combine(x.value, y.value).toVar();
+        if (key === COMPARED) {
+          return { value, isNaN: x.isNaN.or(y.isNaN) }; // infinity is equal to itself
+        }
+        // Infinity is the largest float here, and only what is NaN gives 0 with it
+        const isUndefined = value.equal(0).and(max(abs(x.value), abs(y.value)).equal(MAX_FLOAT));
+        return { value, isNaN: x.isNaN.or(y.isNaN).or(isUndefined) };
       },
     }
   );
@@ -719,7 +746,7 @@ function conditionCode(writer: Writer, node: MessagePathExpression): Part<Bool> 
   // Equal only within the tolerance, like a calculated number and its bound
   return numberRangeCode(
     writer,
-    combinedCode(writer, left, right, "-", (a, b) => a.sub(b)),
+    combinedCode(writer, left, right, COMPARED, (a, b) => a.sub(b)),
     op as OperatorType,
     0,
   );

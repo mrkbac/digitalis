@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { parseMessagePath } from "@digitalis/message-path";
+import { messagePathValues, parseMessagePath } from "@digitalis/message-path";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 
 import { stringifyMessagePath } from "./stringifyRosPath";
@@ -51,6 +51,20 @@ describe("stringifyRosPath", () => {
     expect(
       stringifyMessagePath(fillInGlobalVariablesInPath(parseMessagePath(path)!, globalVariables)),
     ).toEqual(expected);
+  });
+
+  it("keeps texts with escapes the same", () => {
+    const filter = String.raw`/topic.items[:]{label == ("a\nb")}.id`;
+    const path = parseMessagePath(filter)!;
+    const again = parseMessagePath(stringifyMessagePath(path))!;
+    const message = {
+      items: [
+        { label: "a\nb", id: 1 },
+        { label: String.raw`a\nb`, id: 2 },
+      ],
+    };
+    expect(messagePathValues(path, message)).toEqual([1]);
+    expect(messagePathValues(again, message)).toEqual([1]);
   });
 
   it("writes compound filters from their current values, so a variable change shows", () => {

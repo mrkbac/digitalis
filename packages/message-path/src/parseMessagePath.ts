@@ -257,6 +257,21 @@ export function mapExpression(
   }
 }
 
+/** `expression` with `fn` applied to the filters in its paths, like `{x>1}` in `points[:]{x>1}.t` */
+export function mapPathFilters(
+  expression: MessagePathExpression,
+  fn: (filter: MessagePathFilter) => MessagePathFilter,
+): MessagePathExpression {
+  return mapExpression(expression, (node) =>
+    node.kind === "path"
+      ? {
+          ...node,
+          messagePath: node.messagePath.map((part) => (part.type === "filter" ? fn(part) : part)),
+        }
+      : node,
+  );
+}
+
 /** Where a path was read: from its topic to its last part. */
 export function pathRange(path: {
   topicLoc?: SourceRange;

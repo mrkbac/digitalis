@@ -68,6 +68,7 @@ describe("parsePointFilter", () => {
     ["{z}", "The filter {z} is not finished"],
     ["{@max(x, nope)>1}", "No such field: nope"],
     ['{@norm("x", "y")>1}', 'No such field: "x"'],
+    ["{points[:]{z<HIGH}.x.@min<x}", "Compare with a number, a $variable or a field, not HIGH"],
     ["{z<HIGH}", "Compare with a number, a $variable or a field, not HIGH"],
     ["{@in(map).z<3}", '@in needs the name of a frame in quotes, like @in("map")'],
     ['{@in("map")<3}', '@in("map") is a position: add .x, .y, .z or .@norm'],
@@ -119,6 +120,10 @@ describe("computedFieldCompletions", () => {
     ["a = t|; b = x", "t"],
   ])("offers fields at %s", (text, replaces) => {
     expect(complete(text)).toEqual({ items: FIELD_ITEMS, replaces });
+  });
+
+  it.each(["hei|ght = x", "a = x; |b = y", "|a = x"])("offers nothing for a name at %s", (text) => {
+    expect(complete(text).items).toEqual([]);
   });
 
   it("offers functions", () => {

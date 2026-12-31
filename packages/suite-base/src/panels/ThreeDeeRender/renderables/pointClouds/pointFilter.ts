@@ -5,11 +5,16 @@ import * as _ from "lodash-es";
 import {
   andPointMasks,
   comparisonInFrame,
+  expressionNodes,
+  expressionPaths,
+  isReducer,
+  MessagePathExpression,
   filterFrames,
   partVariables,
   pointComparisons,
   pointFiltersMask,
   pointWordType,
+  readsPointsByIndex,
   MessagePathFilter,
   MessagePathModifier,
   MessagePathName,
@@ -38,6 +43,8 @@ export type PointFilter = {
   frames: readonly string[];
   /** The same filter for the GPU, if it can run there */
   shader?: FilterShader;
+  /** Whether the order of the points matters, as for `points[0].t` */
+  readsByIndex: boolean;
 };
 
 /** Each takes 4 bytes per point, next to 16 for the position and color */
@@ -120,6 +127,7 @@ export function createPointFilter(
     shader: isOnGpu ? shader : undefined,
     key: `${isOnGpu ? "GPU " : ""}${text}${used.length > 0 ? ` ${JSON.stringify(values)}` : ""}`,
     filters: filled,
+    readsByIndex: filled.some(readsPointsByIndex),
     positionFilters,
     fieldFilters,
     fields: _.uniq(fieldFilters.flatMap(fieldsOf)),
@@ -174,4 +182,26 @@ export function positionLayout(positions: Float32Array): PointLayout {
       ["z", { offset: 8, type: "float32" }],
     ]),
   };
+}
+
+/** Whether `expression` has a difference to all points' `field`, like `t - t.@min`, which is small */
+export function isRelativeTo(expression: MessagePathExpression, field: string): boolean {
+  const reads = (node: MessagePathExpression) =>
+    [...expressionPaths(node)].some(({ messagePath }) =>
+      messagePath.some((part) => part.type === "name" && part.name === field),
+    );
+  const reduces = (node: MessagePathExpression) =>
+    [...expressionNodes(node)].some(
+      (each) =>
+        reads(each) &&
+        ((each.kind === "modified" && each.modifiers.some(isReducer)) ||
+          (each.kind === "path" &&
+            each.messagePath.some((part) => part.type === "modifier" && isReducer(part)))),
+    );
+  return [...expressionNodes(expression)].some(
+    (node) =>
+      node.kind === "binary" &&
+      node.op === "-" &&
+      ((reduces(node.right) && reads(node.left)) || (reduces(node.left) && reads(node.right))),
+  );
 }

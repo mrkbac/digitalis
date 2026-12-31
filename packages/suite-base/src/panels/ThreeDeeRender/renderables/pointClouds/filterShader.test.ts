@@ -145,8 +145,13 @@ describe("filterShader", () => {
     "{x % 2==0}",
     "{x / y<2}", // y can be 0
     "{(x - y).@floor==1}",
+    "{x + 100000000 - 100000000>0.5}", // the first sum loses x
   ])("leaves %s to the CPU", (text) => {
     expect(shaderOf(text)).toBeUndefined();
+  });
+
+  it("adds a large number to a field, which loses no more than the CPU's bound", () => {
+    expect(shaderOf("{x - 500000<5}")).toBeDefined();
   });
 
   it("reads only the fields it needs", () => {
