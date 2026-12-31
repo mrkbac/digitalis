@@ -1656,6 +1656,60 @@ describe("ThreeDeeRender", () => {
       });
     });
 
+    it.each([
+      {
+        interfaceMode: "3d" as const,
+        // The static transforms were maybe published once each, long before the playhead
+        reads: [
+          ["/tf", { sec: 90, nsec: 0 }],
+          ["/tf_static", { sec: 90, nsec: 0 }],
+          ["/tf_static", undefined],
+        ],
+      },
+      { interfaceMode: "image" as const, reads: [] },
+    ])(
+      "a $interfaceMode peek reads the whole history only of static transforms",
+      async ({ interfaceMode, reads }) => {
+        // Given a peek with preloading on
+        const topics = ["/tf", "/tf_static"].map((name) =>
+          RenderStateBuilder.topic({ name, schemaName: "tf2_msgs/TFMessage" }),
+        );
+        const customRendererInstance = createMockRenderer({
+          currentTime: 100_000_000_000n,
+          isStaticTransformTopic: (topic: string) => topic === "/tf_static",
+          schemaSubscriptions: new Map([["tf2_msgs/TFMessage", [{ preload: true }]]]),
+        });
+        vi.mocked(Renderer).mockImplementationOnce(function () {
+          return customRendererInstance as any;
+        });
+        const mockContext = createPreloadingContext({
+          initialState: {
+            scene: { transforms: { enablePreloading: true } },
+            topics: { "/tf": { visible: true }, "/tf_static": { visible: true } },
+          },
+        });
+        render(<ThreeDeeRender {...setup({ interfaceMode, isPeek: true }, mockContext)} />);
+        await waitFor(() => {
+          expect(mockContext.onRender).toBeDefined();
+        });
+
+        // When its topics arrive
+        act(() => {
+          mockContext.onRender!(
+            { topics, currentFrame: [], currentTime: { sec: 100, nsec: 0 } },
+            vi.fn(),
+          );
+        });
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        // Then of the others only the time before the playhead is read
+        const { calls } = vi.mocked(mockContext.unstable_subscribeMessageRange).mock;
+        expect(calls.map(([args]) => [args.topic, args.start])).toEqual(reads);
+      },
+    );
+
     describe("decay history read after a seek", () => {
       const scanTopic = RenderStateBuilder.topic({
         name: "/scan",

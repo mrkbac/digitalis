@@ -1300,6 +1300,45 @@ describe("CachingIterableSource", () => {
       expect(reads).toEqual([]);
     });
 
+    it("reads a range from the cache alone, or not at all", async () => {
+      // Given a and b cached for the seconds 0 to 4 of 10
+      const { source, reads } = recordingSource(["a", "b", "c"], 10);
+      const cache = new CachingIterableSource(source, { maxTotalSize: TEST_CACHE_BYTES });
+      await cache.initialize();
+      const cached = mockTopicSelection("a", "b");
+      const start = { sec: 1, nsec: 0 };
+      const end = { sec: 3, nsec: 0 };
+      expect(cache.readCached({ topics: cached, start, end })).toBeUndefined();
+      await readTopics(
+        cache.messageIterator({
+          topics: cached,
+          start: { sec: 0, nsec: 0 },
+          end: { sec: 4, nsec: 0 },
+        }),
+      );
+      reads.length = 0;
+
+      // Then a cached range is served with both ends, and only the wanted topics
+      const messages: unknown[] = [];
+      for await (const result of cache.readCached({
+        topics: mockTopicSelection("b"),
+        start,
+        end,
+      })!) {
+        messages.push(result.type === "message-event" && result.msgEvent);
+      }
+      expect(messages).toEqual(
+        [1, 2, 3].map((sec) => expect.objectContaining({ topic: "b", message: sec })),
+      );
+
+      // And a topic or a time the cache lacks is refused as a whole
+      expect(
+        cache.readCached({ topics: mockTopicSelection("b", "c"), start, end }),
+      ).toBeUndefined();
+      expect(cache.readCached({ topics: cached, start, end: { sec: 6, nsec: 0 } })).toBeUndefined();
+      expect(reads).toEqual([]);
+    });
+
     it("reads nothing again when a topic is toggled off and on", async () => {
       // Given 4 topics cached for the whole source
       const { source, reads } = recordingSource(["a", "b", "c", "d"], 10);

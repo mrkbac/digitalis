@@ -1076,7 +1076,7 @@ describe("UserScriptPlayer", () => {
       expect(fakePlayer.subscriptions).toEqual([{ topic: "/np_input" }]);
     });
 
-    it("asks for all current messages when a quick look needs a script's inputs", async () => {
+    it("asks for a script's inputs again when a quick look needs them", async () => {
       const fakePlayer = new FakePlayer();
       const player = new UserScriptPlayer(fakePlayer, defaultUserScriptActions);
       player.setListener(async () => {});
@@ -1105,7 +1105,11 @@ describe("UserScriptPlayer", () => {
         await delay(0);
         loads.push(fakePlayer.requestedLoad);
       }
-      expect(loads).toEqual(["missing", "all", "missing"]);
+      expect(loads).toEqual([
+        { load: "missing", resend: [] },
+        { load: "missing", resend: ["/np_input"] },
+        { load: "missing", resend: [] },
+      ]);
     });
 
     it("does not subscribe to all fields when user node is unused", async () => {

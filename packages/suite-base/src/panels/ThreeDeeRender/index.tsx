@@ -29,7 +29,7 @@ import { ThreeDeeRender } from "./ThreeDeeRender";
 import { InitPanelArgs, InterfaceMode } from "./types";
 
 function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
-  const { crash, interfaceMode, customCameraModels, logError, showSetting } = args;
+  const { crash, interfaceMode, customCameraModels, logError, isPeek, showSetting } = args;
   return createSyncRoot(
     <CaptureErrorBoundary onError={crash}>
       <ThreeDeeRender
@@ -37,6 +37,7 @@ function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
         interfaceMode={interfaceMode}
         customCameraModels={customCameraModels}
         logError={logError}
+        isPeek={isPeek}
         showSetting={showSetting}
       />
     </CaptureErrorBoundary>,
@@ -95,6 +96,7 @@ function ThreeDeeRenderAdapter(interfaceMode: InterfaceMode, props: Props) {
         interfaceMode,
         customCameraModels,
         logError,
+        isPeek,
         showSetting: isPeek ? undefined : showSetting,
       }),
     [crash, interfaceMode, customCameraModels, logError, isPeek, showSetting],

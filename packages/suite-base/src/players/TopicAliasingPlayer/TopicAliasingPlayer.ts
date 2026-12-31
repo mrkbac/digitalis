@@ -155,19 +155,31 @@ export class TopicAliasingPlayer implements Player {
     this.#subscriptionGeneration = generation;
     this.#aliasedSubscriptions =
       this.#stateProcessor?.aliasSubscriptions(subscriptions) ?? subscriptions;
-    const needsAliases = this.#updateShownAliases();
+    const sources = this.#updateShownAliases();
     this.#player.setSubscriptions(
       this.#aliasedSubscriptions,
       generation,
-      options?.load === "missing" && needsAliases ? { load: "all" } : options,
+      options?.load === "missing"
+        ? {
+            load: "missing",
+            resend: [
+              ...new Set([
+                ...(options.resend ?? []).flatMap(
+                  (topic) => this.#shownAliases.get(topic) ?? topic,
+                ),
+                ...sources,
+              ]),
+            ],
+          }
+        : options,
     );
   }
 
   /**
-   * Remember the source topics of the subscribed aliases. Returns whether one is new or has another
-   * source: the player may have sent the source's current message already, but not as this alias.
+   * Remember the source topics of the subscribed aliases. Returns those of aliases that are new or
+   * have other sources: the player may have sent a source's current message, but not as this alias.
    */
-  #updateShownAliases(): boolean {
+  #updateShownAliases(): string[] {
     const previous = this.#shownAliases;
     this.#shownAliases = new Map(
       this.#subscriptions.flatMap(({ topic }) => {
@@ -176,8 +188,8 @@ export class TopicAliasingPlayer implements Player {
         return sources.some((source) => source !== topic) ? [[topic, sources] as const] : [];
       }),
     );
-    return [...this.#shownAliases].some(
-      ([topic, sources]) => !_.isEqual(sources, previous.get(topic)),
+    return [...this.#shownAliases].flatMap(([topic, sources]) =>
+      _.isEqual(sources, previous.get(topic)) ? [] : sources,
     );
   }
 
