@@ -81,6 +81,26 @@ function cacheLoadedAssets(): void {
   }).observe({ type: "resource", buffered: true });
 }
 
+/** With all files in the cache, the app would start before the browser gets to draw its first frame. */
+async function startScreenPainted(): Promise<void> {
+  if (document.visibilityState !== "visible") {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      // Runs after the frame, and not later than needed as timers can be
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => {
+        port1.close();
+        resolve();
+      };
+      port2.postMessage(undefined);
+    });
+    // No frame comes if the page is covered or gets hidden
+    setTimeout(resolve, 100);
+  });
+}
+
 export async function main(): Promise<void> {
   log.debug("initializing");
 
@@ -141,6 +161,8 @@ export async function main(): Promise<void> {
     );
     return;
   }
+
+  await startScreenPainted();
 
   // Async imports delay loading the majority of suite-base code until the CompatibilityBanner can be
   // displayed. Start both at once instead of one after another.

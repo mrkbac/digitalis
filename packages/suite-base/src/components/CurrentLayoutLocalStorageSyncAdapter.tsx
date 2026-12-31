@@ -35,6 +35,10 @@ function selectFilledDefaults(state: LayoutState): LayoutData["configById"] | un
   return state.selectedLayout?.filledDefaults;
 }
 
+export function selectIsEdited(state: LayoutState): boolean {
+  return state.selectedLayout?.edited === true;
+}
+
 function selectIsAutomatic(state: LayoutState): boolean {
   return state.selectedLayout?.isAutomatic === true;
 }
@@ -47,6 +51,7 @@ type OwnedLayout = {
   id: LayoutID;
   data: LayoutData;
   filledDefaults?: LayoutData["configById"];
+  isEdited: boolean;
   isAutomatic: boolean;
   storedDefault?: LayoutData;
 };
@@ -72,6 +77,7 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   const currentLayoutId = useCurrentLayoutSelector(selectLayoutId);
   const loading = useCurrentLayoutSelector(selectLayoutLoading);
   const filledDefaults = useCurrentLayoutSelector(selectFilledDefaults);
+  const isEdited = useCurrentLayoutSelector(selectIsEdited);
   const isAutomatic = useCurrentLayoutSelector(selectIsAutomatic);
   const storedDefault = useCurrentLayoutSelector(selectStoredDefault);
 
@@ -92,6 +98,7 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
             id: currentLayoutId,
             data: currentLayoutData,
             filledDefaults,
+            isEdited,
             isAutomatic,
             storedDefault,
           }
@@ -100,7 +107,7 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   const layout = owned.current;
 
   const save = useDebouncedCallback(
-    async (edited: Omit<OwnedLayout, "isAutomatic" | "storedDefault">) => {
+    async (edited: Pick<OwnedLayout, "id" | "data" | "filledDefaults">) => {
       // Callers fire and forget (`void save(...)`), so nothing may reject.
       try {
         // Only the data (panel configuration), saved to the 'working' copy so the layout shows
@@ -166,7 +173,12 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
       }
     } else if (layout) {
       storedSpeed.current = undefined;
-      void save(_.omit(layout, "isAutomatic", "storedDefault"));
+      // Values that panels only filled in must not make a layout count as changed here: a sync could
+      // bring its newer version meanwhile. A revert replaces the edit that is about to be saved.
+      if (layout.isEdited || save.isPending()) {
+        const { id, data, filledDefaults: filled } = layout;
+        void save({ id, data, filledDefaults: filled });
+      }
     }
   }, [layout, save]);
 

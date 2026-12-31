@@ -23,7 +23,7 @@ const stubLaunchQueue = async (page: Page) => {
 };
 
 const callback = (query: string) =>
-  `/?protocol=${encodeURIComponent(`web+lichtblick://open?${query}`)}`;
+  `/?protocol=${encodeURIComponent(`web+digitalis://open?${query}`)}`;
 
 test(
   "routes cold and existing PWA protocol launches without reloading",
@@ -36,6 +36,7 @@ test(
       file_handlers: unknown[];
     };
     expect(manifest.protocol_handlers).toEqual([
+      { protocol: "web+digitalis", url: "./?protocol=%s" },
       { protocol: "web+lichtblick", url: "./?protocol=%s" },
     ]);
     expect(manifest.launch_handler.client_mode).toBe("focus-existing");

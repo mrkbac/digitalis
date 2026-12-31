@@ -5,12 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { PropsWithChildren, useMemo } from "react";
+import { PropsWithChildren, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { pushAll } from "@digitalis/den/collection";
 import Panel from "@digitalis/suite-base/components/Panel";
 import { PanelExtensionAdapter } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { preloadPanel } from "@digitalis/suite-base/components/lazyPanel";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import PanelCatalogContext, {
   PanelCatalog,
@@ -18,6 +19,8 @@ import PanelCatalogContext, {
 } from "@digitalis/suite-base/context/PanelCatalogContext";
 import * as panels from "@digitalis/suite-base/panels";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { readStartPanels } from "@digitalis/suite-base/util/startPanels";
+import { startsOnWorkspace } from "@digitalis/suite-base/util/startScreen";
 
 type PanelProps = {
   config: unknown;
@@ -65,6 +68,18 @@ export default function PanelCatalogProvider(props: PropsWithChildren): React.Re
   const allPanels = useMemo(() => {
     return [...allPanelsInfo.builtin, ...wrappedExtensionPanels];
   }, [wrappedExtensionPanels, allPanelsInfo]);
+
+  // While the layout is read, instead of after it
+  useEffect(() => {
+    if (startsOnWorkspace()) {
+      const types = readStartPanels();
+      for (const { type, module } of allPanelsInfo.builtin) {
+        if (types.includes(type)) {
+          preloadPanel(module);
+        }
+      }
+    }
+  }, [allPanelsInfo]);
 
   const visiblePanels = useMemo(() => {
     const panelList = [...allPanelsInfo.builtin];

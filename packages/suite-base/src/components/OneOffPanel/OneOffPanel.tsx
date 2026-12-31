@@ -4,14 +4,12 @@ import * as _ from "lodash-es";
 import { ReactNode, Suspense, useMemo } from "react";
 
 import { useGuaranteedContext } from "@digitalis/hooks";
-import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
-import { lazyPanel } from "@digitalis/suite-base/components/PanelLayout";
 import { PanelWindowWorkspace } from "@digitalis/suite-base/components/PanelWindowWorkspace";
+import { PanelLoading, lazyPanel } from "@digitalis/suite-base/components/lazyPanel";
 import CurrentLayoutContext from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
-import { CircularProgress } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import { OneOffPanelContext, oneOffLayout, oneOffPanelId, useOneOffPanels } from "./oneOffPanels";
@@ -63,13 +61,7 @@ export function OneOffPanel({
       <CurrentLayoutContext.Provider value={overlay}>
         <PanelWindowWorkspace width={width} rootId={panelId}>
           <ErrorBoundary>
-            <Suspense
-              fallback={
-                <EmptyState>
-                  <CircularProgress size={28} />
-                </EmptyState>
-              }
-            >
+            <Suspense fallback={<PanelLoading />}>
               <PanelComponent childId={panelId} />
             </Suspense>
           </ErrorBoundary>

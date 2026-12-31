@@ -5,17 +5,18 @@ This is an internal package used for bundling the Digitalis web app. Its API is 
 ## Installed PWA protocol links
 
 Supported desktop Chromium browsers can register the installed HTTPS app for
-`web+lichtblick://open` links. The browser may ask the user to approve handling
+`web+digitalis://open` links. The browser may ask the user to approve handling
 these links; registration and OS integration depend on the browser/platform.
 Safari, Firefox and mobile browsers should use ordinary HTTPS app links instead.
-A PWA cannot register an unprefixed custom scheme such as `lichtblick://`.
+A PWA cannot register an unprefixed custom scheme such as `digitalis://`.
+Links with the former name, `web+lichtblick://open`, keep working.
 
 Use the existing app query parameters, for example:
 
 ```text
-web+lichtblick://open?ds=remote-file&ds.url=https%3A%2F%2Fexample.com%2Frecording.mcap
-web+lichtblick://open?ds=foxglove-websocket&ds.url=wss%3A%2F%2Frobot.example.com
-web+lichtblick://open?time=123
+web+digitalis://open?ds=remote-file&ds.url=https%3A%2F%2Fexample.com%2Frecording.mcap
+web+digitalis://open?ds=foxglove-websocket&ds.url=wss%3A%2F%2Frobot.example.com
+web+digitalis://open?time=123
 ```
 
 `layoutUrl` is also supported. Encode each query value with `URLSearchParams`,

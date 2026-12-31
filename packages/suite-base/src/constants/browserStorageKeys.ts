@@ -16,6 +16,9 @@ export const LOCAL_STORAGE_SYNCED_SETTINGS = "studio.synced-settings";
 /** Set while the start page shows a folder's recordings, so the next start lays them out at once */
 export const LOCAL_STORAGE_START_HAS_FOLDER = "digitalis.start-has-folder";
 
+/** The panel types shown last, so the next start loads their code early (see util/startPanels) */
+export const LOCAL_STORAGE_START_PANELS = "digitalis.start-panels";
+
 export const LOCAL_STORAGE_MONITOR_SETUP = "studio.monitor-setup.";
 
 // Session storage keys

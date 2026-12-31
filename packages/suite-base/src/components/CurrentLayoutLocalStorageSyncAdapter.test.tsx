@@ -9,6 +9,7 @@ import type { Mock } from "vitest";
 import {
   CurrentLayoutLocalStorageSyncAdapter,
   flushPendingLayoutSave,
+  selectIsEdited,
   selectLayoutData,
   selectLayoutId,
 } from "@digitalis/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
@@ -76,7 +77,13 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
   });
 
   const readEdited = (selector: unknown, data: LayoutData) =>
-    selector === selectLayoutData ? data : selector === selectLayoutId ? mockLayoutId : undefined;
+    selector === selectLayoutData
+      ? data
+      : selector === selectLayoutId
+        ? mockLayoutId
+        : selector === selectIsEdited
+          ? true
+          : undefined;
 
   function renderComponent() {
     // A fresh element each time, so React re-renders the adapter instead of bailing out.
@@ -123,7 +130,7 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     (useCurrentLayoutSelector as Mock).mockImplementation((selector) => selector(state));
     const show = (speed: number, { isAutomatic } = { isAutomatic: true }) => {
       const data = { ...mockLayoutData, playbackConfig: { speed } };
-      state = { selectedLayout: { id: mockLayoutId, data, isAutomatic } };
+      state = { selectedLayout: { id: mockLayoutId, data, isAutomatic, edited: true } };
     };
     show(1);
     const { rerender } = renderComponent();
@@ -241,15 +248,9 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     // Now simulate a data change by updating the mock to return different data
     const modifiedData = { ...mockLayoutData, modified: true };
 
-    (useCurrentLayoutSelector as Mock).mockImplementation((selector) => {
-      if (selector === selectLayoutData) {
-        return modifiedData;
-      }
-      if (selector === selectLayoutId) {
-        return mockLayoutId;
-      }
-      return undefined;
-    });
+    (useCurrentLayoutSelector as Mock).mockImplementation((selector) =>
+      readEdited(selector, modifiedData),
+    );
 
     // Force a re-render to trigger useAsync with new data
     await act(async () => {
@@ -268,19 +269,22 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
 
   it("saves an edit made just before switching layouts to the layout it was made in", async () => {
     const { rerender } = renderComponent();
-    const select = (id: string, data: LayoutData) => {
-      (useCurrentLayoutSelector as Mock).mockImplementation((selector) =>
-        selector === selectLayoutData ? data : selector === selectLayoutId ? id : undefined,
-      );
+    const select = (id: string, data: LayoutData, { edited }: { edited: boolean }) => {
+      const state = { selectedLayout: { id, data, edited } } as LayoutState;
+      (useCurrentLayoutSelector as Mock).mockImplementation((selector) => selector(state));
     };
 
     // An edit, then a switch to another layout within the debounce
     const editedData = { ...mockLayoutData, modified: true };
-    select(mockLayoutId, editedData);
+    select(mockLayoutId, editedData, { edited: true });
     await act(async () => {
       rerender();
     });
-    select("other-layout", { ...mockLayoutData, globalVariables: { other: true } });
+    select(
+      "other-layout",
+      { ...mockLayoutData, globalVariables: { other: true } },
+      { edited: false },
+    );
     await act(async () => {
       rerender();
     });
@@ -293,5 +297,35 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith(
       expect.objectContaining({ id: mockLayoutId, data: editedData }),
     );
+  });
+
+  it("doesn't store values that panels only filled in, unless an edit is pending", async () => {
+    let state: LayoutState;
+    (useCurrentLayoutSelector as Mock).mockImplementation((selector) => selector(state));
+    const show = (data: LayoutData, { edited }: { edited: boolean }) => {
+      state = { selectedLayout: { id: mockLayoutId, data, edited } };
+    };
+    show(mockLayoutData, { edited: false });
+    const { rerender } = renderComponent();
+    const update = async () => {
+      await act(async () => {
+        rerender();
+      });
+    };
+
+    show({ ...mockLayoutData, globalVariables: { filled: true } }, { edited: false });
+    await update();
+    expect(flushPendingLayoutSave()).toBe(false);
+
+    // An edit that is reverted before it was stored
+    show({ ...mockLayoutData, globalVariables: { edited: true } }, { edited: true });
+    await update();
+    const reverted = { ...mockLayoutData };
+    show(reverted, { edited: false });
+    await update();
+    await act(async () => {
+      flushPendingLayoutSave();
+    });
+    expect(mockLayoutManager.updateLayout.mock.calls.map(([{ data }]) => data)).toEqual([reverted]);
   });
 });

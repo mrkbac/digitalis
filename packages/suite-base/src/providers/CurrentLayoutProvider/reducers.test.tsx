@@ -56,6 +56,74 @@ const fourPanels: LayoutNode = {
 };
 
 describe("layout reducers", () => {
+  describe("settings linked to variables", () => {
+    const linked = (path: string[], expression: string) => ({ path, expression });
+    const data: LayoutData = {
+      ...emptyLayout,
+      globalVariables: { a: 1, b: 2 },
+      configById: {
+        "Plot!a": {
+          paths: [{ value: "/a" }, { value: "/b" }],
+          settingExpressions: [linked(["paths", "1", "lineSize"], "$a + $b")],
+        },
+        "Plot!b": { paths: [] },
+      },
+      layout: { panels: ["Plot!a", "Plot!b"] },
+    };
+
+    it("renames a variable in place, and in the settings linked to it", () => {
+      const next = panelsReducer(data, {
+        type: "RENAME_GLOBAL_VARIABLE",
+        payload: { from: "a", to: "z" },
+      });
+      expect(Object.entries(next.globalVariables)).toEqual([
+        ["z", 1],
+        ["b", 2],
+      ]);
+      expect(next.configById["Plot!a"]?.settingExpressions).toEqual([
+        linked(["paths", "1", "lineSize"], "$z + $b"),
+      ]);
+      expect(next.configById["Plot!b"]).toBe(data.configById["Plot!b"]);
+    });
+
+    it("doesn't rename onto another variable", () => {
+      const payload = { from: "a", to: "b" };
+      expect(panelsReducer(data, { type: "RENAME_GLOBAL_VARIABLE", payload })).toBe(data);
+    });
+
+    it("keeps a link with its series when another one is removed", () => {
+      const paths = (data.configById["Plot!a"]!.paths as unknown[]).slice(1);
+      const next = panelsReducer(data, {
+        type: "SAVE_PANEL_CONFIGS",
+        payload: { configs: [{ id: "Plot!a", config: { paths } }] },
+      });
+      expect(next.configById["Plot!a"]?.settingExpressions).toEqual([
+        linked(["paths", "0", "lineSize"], "$a + $b"),
+      ]);
+    });
+
+    it("keeps a link with its series when a panel saves its whole config", () => {
+      const config = data.configById["Plot!a"]!;
+      const paths = (config.paths as unknown[]).slice(1);
+      const next = panelsReducer(data, {
+        type: "SAVE_PANEL_CONFIGS",
+        payload: { configs: [{ id: "Plot!a", config: { ...config, paths } }] },
+      });
+      expect(next.configById["Plot!a"]?.settingExpressions).toEqual([
+        linked(["paths", "0", "lineSize"], "$a + $b"),
+      ]);
+    });
+
+    it("sets a variable together with a config", () => {
+      const next = panelsReducer(data, {
+        type: "SAVE_PANEL_CONFIGS",
+        payload: { configs: [{ id: "Plot!b", config: { x: 1 } }], globalVariables: { c: 3 } },
+      });
+      expect(next.globalVariables).toEqual({ a: 1, b: 2, c: 3 });
+      expect(next.configById["Plot!b"]).toEqual({ paths: [], x: 1 });
+    });
+  });
+
   describe("adds panels", () => {
     it("adds a panel to an empty layout", () => {
       const panels = panelsReducer(emptyLayout, {

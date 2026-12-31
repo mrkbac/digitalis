@@ -11,6 +11,7 @@ import { useCallback, useMemo } from "react";
 import { Topic } from "@digitalis/suite";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { ExtensionSettings } from "@digitalis/suite-base/components/PanelSettings/types";
+import { SETTING_EXPRESSIONS_CONFIG_KEY } from "@digitalis/suite-base/components/SettingExpressions/config";
 import {
   LayoutState,
   useCurrentLayoutActions,
@@ -88,27 +89,32 @@ export default function useConfigById<Config extends Record<string, unknown>>(
   const config = useCurrentLayoutSelector(configSelector);
 
   const saveConfig: SaveConfig<Config> = useCallback(
-    (newConfig, { fillsDefaults } = {}) => {
+    (newConfig, options) => {
       if (panelId == undefined) {
         return;
       }
 
       if (typeof newConfig === "function") {
         // We use a getter here instead of referring directly to the config object
-        // so that this callback is stable across config changes.
+        // so that this callback is stable across config changes. Saving merges, so the links stay.
         const currentConfig = getCurrentLayoutState().selectedLayout?.data?.configById[panelId] as
           | undefined
           | Config;
         if (currentConfig) {
           savePanelConfigs({
-            configs: [{ id: panelId, config: newConfig(currentConfig) }],
-            ...(fillsDefaults === true && { fillsDefaults }),
+            configs: [
+              {
+                id: panelId,
+                config: newConfig(_.omit(currentConfig, SETTING_EXPRESSIONS_CONFIG_KEY) as Config),
+              },
+            ],
+            ...options,
           });
         }
       } else {
         savePanelConfigs({
           configs: [{ id: panelId, config: newConfig }],
-          ...(fillsDefaults === true && { fillsDefaults }),
+          ...options,
         });
       }
     },

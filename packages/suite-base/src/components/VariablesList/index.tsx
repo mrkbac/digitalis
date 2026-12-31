@@ -9,6 +9,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { VariableValue } from "@digitalis/suite";
+import { renameVariableInOneOffPanels } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import {
   LayoutState,
   useCurrentLayoutActions,
@@ -30,7 +31,7 @@ const selectLayoutId = (state: LayoutState) => state.selectedLayout?.id;
 export default function VariablesList(): React.JSX.Element {
   const { t } = useTranslation("variablesList");
   const { globalVariables, setGlobalVariables, overwriteGlobalVariables } = useGlobalVariables();
-  const { getCurrentLayoutState } = useCurrentLayoutActions();
+  const { getCurrentLayoutState, renameGlobalVariable } = useCurrentLayoutActions();
   const layoutId = useCurrentLayoutSelector(selectLayoutId);
   const names = Object.keys(globalVariables);
 
@@ -68,13 +69,10 @@ export default function VariablesList(): React.JSX.Element {
     (from: string, to: string) => {
       rowIds.set(to, rowIds.get(from)!);
       rowIds.delete(from);
-      overwriteGlobalVariables(
-        Object.fromEntries(
-          Object.entries(getVariables()).map(([name, value]) => [name === from ? to : name, value]),
-        ),
-      );
+      renameVariableInOneOffPanels({ from, to }, getVariables());
+      renameGlobalVariable({ from, to });
     },
-    [getVariables, overwriteGlobalVariables, rowIds],
+    [getVariables, renameGlobalVariable, rowIds],
   );
 
   const deleteVariable = useCallback(

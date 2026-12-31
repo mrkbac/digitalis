@@ -39,6 +39,13 @@
   }
 }
 
+.openSinceStart {
+  &,
+  && > * {
+    animation: none;
+  }
+}
+
 .left {
   --slide-from: -100%;
   --slide-to: -16px;

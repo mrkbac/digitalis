@@ -31,6 +31,15 @@ const docs: PanelDocs = {
         "Move the slider.",
       ],
     },
+    {
+      title: "Control settings of several panels",
+      intro: "Number and color settings can follow a variable.",
+      steps: [
+        "Click a panel's number, e.g. a **Decay time**, and type `$decay = 20`. This creates the variable.",
+        "Type `$decay` in the same setting of other topics or panels.",
+        "Change the variable: every linked setting follows.",
+      ],
+    },
   ],
   sections: [
     {
@@ -40,6 +49,10 @@ const docs: PanelDocs = {
         ["Colors", "A color such as `#ff8800` gets a color picker."],
         ["Change the type", "Choose **Edit as JSON** in the variable's menu."],
         ["In paths", "Write `$` before the name, as in `/a.x * $scale`."],
+        [
+          "In settings",
+          "`$size`, or a formula like `$size / 2 + 1`. On a touch screen, tap the setting, then the **x** button beside its name.",
+        ],
         ["Saved", "With the layout, so an exported layout includes them."],
         ["Delete", "Choose **Delete variable** in the variable's menu."],
       ],

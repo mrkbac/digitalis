@@ -19,6 +19,15 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Control a setting of many topics",
+      intro: "Drag one slider instead of editing every setting.",
+      steps: [
+        "Set **Variable name**, e.g. `decay`.",
+        "Type `$decay` in a number setting of another panel.",
+        "Move the slider.",
+      ],
+    },
+    {
       title: "Switch a filter live",
       intro: "Pick which array items match without editing paths.",
       steps: [

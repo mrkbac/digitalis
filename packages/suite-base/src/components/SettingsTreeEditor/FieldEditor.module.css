@@ -85,6 +85,25 @@
 .warning {
 }
 
+.labelCell {
+  position: relative;
+}
+
+/* Over the start of the cell, so that nothing moves when it appears */
+.linkButton {
+  position: absolute;
+  left: 2px;
+  background-color: var(--background-side);
+  opacity: 0;
+
+  .labelCell:hover > &,
+  .labelCell:has(+ .fieldWrapper:hover) > &,
+  .labelCell:has(+ .fieldWrapper:focus-within) > &,
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
 .fieldLabel {
   color: var(--text-secondary);
   overflow: hidden;

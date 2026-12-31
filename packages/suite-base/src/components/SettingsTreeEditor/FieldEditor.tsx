@@ -6,13 +6,24 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import cx from "clsx";
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
 import { Autocomplete as PathAutocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
 import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
-import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
+import { SettingExpressionsContext } from "@digitalis/suite-base/components/SettingExpressions/SettingExpressionsContext";
+import { findSettingExpression } from "@digitalis/suite-base/components/SettingExpressions/config";
+import { isLinkable } from "@digitalis/suite-base/components/SettingExpressions/linkable";
 import classes from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.module.css";
 import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
 import {
@@ -22,27 +33,25 @@ import {
   EditorSettingsTreeFieldCustomSelect,
   FieldEditorProps,
 } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
-import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import {
   Autocomplete,
+  IconButton,
   MenuItem,
   Select,
   Slider,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
-  Typography,
   useMediaQuery,
 } from "@digitalis/suite-base/ui";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { CloseIcon, ErrorIcon, WarningIcon } from "@digitalis/theme/src/icons";
+import { CloseIcon, VariableIcon } from "@digitalis/theme/src/icons";
 
+import type { ExpressionRow } from "./ExpressionRow";
+import { FieldRow } from "./FieldRow";
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
-import { scrollSettingsRowIntoView, useIsHighlighted } from "./settingsHighlight";
-import highlight from "./settingsHighlight.module.css";
 import { useTopicPreviews } from "./useTopicPreviews";
 
 // Lazy so checking and completing paths and point filters stays out of the startup bundle.
@@ -53,6 +62,35 @@ const PointFilterInput = lazy(async () => ({
   default: (await import("@digitalis/suite-base/components/MessagePathSyntax/PointFilterInput"))
     .PointFilterInput,
 }));
+
+// Not in the startup bundle. React.lazy would show its fallback for a moment even when the code is
+// there, and what is typed in that moment would be lost.
+let LoadedExpressionRow: typeof ExpressionRow | undefined;
+
+/** Loads the row for formulas ahead of its use; undefined until then. */
+function useExpressionRow({ isLikely, isNeeded }: { isLikely: boolean; isNeeded: boolean }) {
+  const [, setIsLoaded] = useState(false);
+  useEffect(() => {
+    if (LoadedExpressionRow || !isLikely) {
+      return;
+    }
+    let isCurrent = true;
+    import("./ExpressionRow")
+      .then((module) => {
+        LoadedExpressionRow = module.ExpressionRow;
+        if (isCurrent && isNeeded) {
+          setIsLoaded(true);
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn(error);
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [isLikely, isNeeded]);
+  return LoadedExpressionRow;
+}
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
@@ -362,10 +400,13 @@ function FieldInput({
   actionHandler,
   field,
   path,
+  onStartExpression,
 }: {
   actionHandler: (action: EditorSettingsTreeAction) => void;
   field: Immutable<EditorSettingsTreeField>;
   path: readonly string[];
+  /** Goes on typing a formula with variables; undefined where the field can't take one */
+  onStartExpression?: (text: string) => void;
 }): React.JSX.Element {
   const handleMessagePathChange = useCallback(
     (value: string) => {
@@ -447,6 +488,7 @@ function FieldInput({
           min={field.min}
           precision={field.precision}
           step={field.step}
+          onStartExpression={onStartExpression}
           onChange={(value) => {
             actionHandler({ action: "update", payload: { path, input: "number", value } });
           }}
@@ -560,6 +602,7 @@ function FieldInput({
     case "rgb":
       return (
         <ColorPickerInput
+          onStartExpression={onStartExpression}
           label={field.label}
           alphaType="none"
           disabled={field.disabled}
@@ -578,6 +621,7 @@ function FieldInput({
     case "rgba":
       return (
         <ColorPickerInput
+          onStartExpression={onStartExpression}
           label={field.label}
           alphaType="alpha"
           disabled={field.disabled}
@@ -711,158 +755,93 @@ function FieldInput({
   }
 }
 
-function FieldLabel({
-  field,
-}: Readonly<{ field: Immutable<EditorSettingsTreeField> }>): React.JSX.Element {
-  if (field.input === "vec2" || field.input === "vec3") {
-    const labels = field.labels ?? ["X", "Y", "Z"].slice(0, field.input === "vec2" ? 2 : 3);
+function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Element {
+  const { field, path } = props;
+  const { t } = useTranslation("settingsEditor");
+  const editor = useContext(SettingExpressionsContext);
+  const [draft, setDraft] = useState<string | undefined>();
+  const [hadFocus, setHadFocus] = useState(false);
+  const onDraft = (next: string | undefined) => {
+    setDraft(next);
+    setHadFocus(document.activeElement instanceof HTMLInputElement);
+  };
+  useEffect(() => {
+    // Only for the row that is drawn next, not for one that comes back later
+    setHadFocus(false);
+  }, [hadFocus]);
+
+  const linkable = editor != undefined && isLinkable(field);
+  const expression = linkable ? findSettingExpression(editor.expressions, path) : undefined;
+  const hasExpression = draft != undefined || expression != undefined;
+  const Row = useExpressionRow({ isLikely: linkable, isNeeded: linkable && hasExpression });
+  if (linkable && hasExpression && Row) {
     return (
-      <div className={classes.multiLabelWrapper}>
-        {field.help ? (
-          <InfoTooltip
-            className={classes.fieldLabelHelp}
-            title={<Typography variant="subtitle2">{field.help}</Typography>}
-            placement="top"
-            arrow
-          >
-            <Typography variant="subtitle2" noWrap color="textSecondary">
-              {field.label}
-            </Typography>
-          </InfoTooltip>
-        ) : (
-          <Typography
-            title={field.label}
-            variant="subtitle2"
-            noWrap
-            color="textSecondary"
-            style={{ flex: "auto" }}
-          >
-            {field.label}
-          </Typography>
-        )}
-        {labels.map((label, index) => (
-          <Typography
-            key={label}
-            title={field.label}
-            variant="subtitle2"
-            noWrap
-            color="textSecondary"
-            style={{ gridColumn: index === 0 ? "span 1" : "2 / span 1", flex: "auto" }}
-          >
-            {label}
-          </Typography>
-        ))}
-      </div>
-    );
-  } else {
-    const label = (
-      <Typography
-        className={classes.fieldLabel}
-        // The help tooltip covers it; a native title would show on top
-        title={field.help ? undefined : field.label}
-        variant="subtitle2"
-      >
-        {field.label}
-      </Typography>
-    );
-    // Help shows on hover, and on a tap where there is no hover
-    return field.help ? (
-      <InfoTooltip
-        className={classes.fieldLabelHelp}
-        title={<Typography variant="subtitle2">{field.help}</Typography>}
-        placement="top"
-        arrow
-      >
-        {label}
-      </InfoTooltip>
-    ) : (
-      label
+      <Row
+        {...props}
+        field={field}
+        expression={expression}
+        draft={draft}
+        onDraft={onDraft}
+        editor={editor}
+      />
     );
   }
-}
 
-function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Element {
-  const indent = Math.min(props.indent ?? props.path.length, 4);
-  const paddingLeft = 0.75 + 2 * (indent - 1);
-  const highlighted = useIsHighlighted(props.path);
-  const labelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (highlighted) {
-      if (labelRef.current) {
-        scrollSettingsRowIntoView(labelRef.current, "smooth");
-      }
-    }
-  }, [highlighted]);
-
+  const canLink = linkable && field.disabled !== true && field.readonly !== true;
   return (
-    <>
-      <Stack
-        ref={labelRef}
-        className={cx(highlighted && highlight.highlighted)}
-        direction="row"
-        alignItems="center"
-        justifyContent="flex-end"
-        gap={0.5}
-        paddingLeft={paddingLeft}
-        fullHeight
-        data-testid="FieldEditor"
-      >
-        {props.field.error && (
-          <InfoTooltip
-            className={classes.statusIcon}
-            arrow
-            placement="top"
-            aria-label={props.field.error}
-            title={<Typography variant="subtitle2">{props.field.error}</Typography>}
+    <FieldRow
+      {...props}
+      takesFocus={hadFocus}
+      action={
+        canLink && (
+          <IconButton
+            className={classes.linkButton}
+            size="small"
+            title={t("linkVariable")}
+            aria-label={`${t("linkVariable")}: ${field.label}`}
+            tabIndex={-1} // With a keyboard, typing $ does the same
+            onPointerDown={(event) => {
+              // Keeps the focus, and with it this button and a phone's keyboard, until the click
+              event.preventDefault();
+            }}
+            onClick={() => {
+              setDraft("");
+            }}
           >
-            <ErrorIcon color="error" fontSize="small" />
-          </InfoTooltip>
-        )}
-        {!props.field.error && props.field.warning && (
-          <InfoTooltip
-            className={classes.statusIcon}
-            arrow
-            placement="top"
-            aria-label={props.field.warning}
-            title={<Typography variant="subtitle2">{props.field.warning}</Typography>}
-          >
-            <WarningIcon color="warning" fontSize="small" data-testid="FieldEditor-warning" />
-          </InfoTooltip>
-        )}
-        <FieldLabel field={props.field} />
-      </Stack>
-      <Tooltip
-        arrow
-        placement="right"
-        title={
-          props.field.tooltip ? (
-            <Typography variant="subtitle2">{props.field.tooltip}</Typography>
-          ) : undefined
-        }
-      >
-        <div
-          className={cx(
-            classes.fieldWrapper,
-            highlighted && highlight.highlighted,
-            props.field.error != undefined && classes.error,
-            props.field.error == undefined && props.field.warning != undefined && classes.warning,
-          )}
-        >
-          <FieldInput actionHandler={props.actionHandler} field={props.field} path={props.path} />
-        </div>
-      </Tooltip>
-      {props.field.caption && (
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          className={classes.caption}
-          data-testid="FieldEditor-caption"
-        >
-          {props.field.caption}
-        </Typography>
+            <VariableIcon fontSize="small" />
+          </IconButton>
+        )
+      }
+    >
+      {draft == undefined ? (
+        <FieldInput
+          actionHandler={props.actionHandler}
+          field={field}
+          path={path}
+          onStartExpression={canLink ? setDraft : undefined}
+        />
+      ) : (
+        // Takes what is typed until the row for formulas is there
+        <TextField
+          variant="filled"
+          size="small"
+          fullWidth
+          value={draft}
+          autoFocus
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+          slotProps={{
+            htmlInput: {
+              "aria-label": field.label,
+              onFocus: (event: React.FocusEvent<HTMLInputElement>) => {
+                event.target.setSelectionRange(draft.length, draft.length);
+              },
+            },
+          }}
+        />
       )}
-      <Stack paddingBottom={0.25} style={{ gridColumn: "span 2" }} />
-    </>
+    </FieldRow>
   );
 }
 

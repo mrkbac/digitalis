@@ -159,7 +159,10 @@ export interface ILayoutManager {
   /** Transfer a shared layout's working changes into a new personal layout. */
   makePersonalCopy(params: { id: LayoutID; name: string }): Promise<Layout>;
 
-  /** Loads the current user's favorite layouts, if not loaded yet, and resolves with them. */
+  /**
+   * Loads the current user's favorite layouts, if not loaded yet, and resolves with them. Those of
+   * shared layouts can be as last seen on this device; "favoriteschange" follows if they changed.
+   */
   loadFavorites(): Promise<LayoutFavorites>;
 
   /** Indicates whether the current user can mark this layout as favorite. */
