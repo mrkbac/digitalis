@@ -389,6 +389,7 @@ const NO_STREAM = { streamModifiers: false };
 function filterExpressionProblem(
   written: MessagePathExpression,
   item: MessagePathStructureItem,
+  frameSource: MessagePathStructureItem | undefined,
 ): MessagePathProblem | undefined {
   const isPoint = isPointStructure(item);
   const expression = isPoint ? mapExpression(written, ofAllPoints) : written;
@@ -405,14 +406,14 @@ function filterExpressionProblem(
     const [first, slice] = messagePath;
     const isList = isPoint && first?.type === "name" && first.name === POINTS;
     const parts = isList && slice?.type === "slice" ? messagePath.slice(2) : messagePath;
-    const traversal = traverseStructure(item, parts);
+    const traversal = traverseWithFrame(item, parts, frameSource);
     const { valid, msgPathPart, structureItem } = traversal;
     const last = messagePath.at(-1);
     if (!valid || structureItem == undefined) {
       const isMissing = (part: MessagePathPart, i: number) =>
         part.type === "name" &&
         part.name !== "" &&
-        traverseStructure(item, parts.slice(0, i + 1)).structureItem == undefined;
+        traverseWithFrame(item, parts.slice(0, i + 1), frameSource).structureItem == undefined;
       const missing = parts.findIndex(isMissing);
       const names = parts.slice(0, missing + 1).flatMap((p) => (p.type === "name" ? p.repr : []));
       const misfit = msgPathPart ?? last;
@@ -422,7 +423,10 @@ function filterExpressionProblem(
           : misfit && misfit.type !== "expression"
             ? partProblemText(misfit)
             : "Pick a field";
-      return { message, ...traversalProblem({ messagePath: parts }, traversal, item, NO_STREAM) };
+      return {
+        message,
+        ...traversalProblem({ messagePath: parts }, traversal, item, NO_STREAM, frameSource),
+      };
     }
     const element = structureItem.structureType === "array" ? structureItem.next : structureItem;
     const loc = first?.loc && last?.loc && { start: first.loc.start, end: last.loc.end };
@@ -492,8 +496,17 @@ export function hasFrame(item: MessagePathStructureItem | undefined): boolean {
 export const traverseStructure = (
   initialStructureItem: MessagePathStructureItem | undefined,
   messagePath: readonly MessagePathPart[],
-): StructureTraversalResult => {
+): StructureTraversalResult =>
+  traverseWithFrame(initialStructureItem, messagePath, initialStructureItem);
+
+/** `initialFrameSource`: the message that tells the frame of the values, undefined after an `.@in` */
+function traverseWithFrame(
+  initialStructureItem: MessagePathStructureItem | undefined,
+  messagePath: readonly MessagePathPart[],
+  initialFrameSource: MessagePathStructureItem | undefined,
+): StructureTraversalResult {
   let structureItem = initialStructureItem;
+  let frameSource = initialFrameSource;
   if (!structureItem) {
     return { valid: false, msgPathPart: undefined, structureItem: undefined };
   }
@@ -519,7 +532,7 @@ export const traverseStructure = (
       if (msgPathPart.expression) {
         if (
           !isCondition(msgPathPart.expression) ||
-          filterExpressionProblem(msgPathPart.expression, structureItem) != undefined
+          filterExpressionProblem(msgPathPart.expression, structureItem, frameSource) != undefined
         ) {
           return { valid: false, msgPathPart, structureItem };
         }
@@ -562,6 +575,7 @@ export const traverseStructure = (
             return { valid: false, msgPathPart, structureItem };
           }
         }
+        let comparisonFrame = frameSource;
         for (const modifier of checkedSteps(comparison, structureItem)) {
           if (modifier.type === "name") {
             currentItem =
@@ -577,15 +591,25 @@ export const traverseStructure = (
             return { valid: false, msgPathPart, structureItem };
           }
           currentItem = modifierResultStructure(modifier, currentItem);
-          if (currentItem == undefined) {
+          if (
+            currentItem == undefined ||
+            (modifier.name === IN_FRAME && !hasFrame(comparisonFrame))
+          ) {
             return { valid: false, msgPathPart, structureItem };
+          }
+          if (modifier.name === IN_FRAME) {
+            comparisonFrame = undefined;
           }
         }
       }
     } else if (msgPathPart.type === "modifier") {
       const next = modifierResultStructure(msgPathPart, structureItem);
-      if (!next || (msgPathPart.name === IN_FRAME && !hasFrame(initialStructureItem))) {
+      if (!next || (msgPathPart.name === IN_FRAME && !hasFrame(frameSource))) {
         return { valid: false, msgPathPart, structureItem };
+      }
+      if (msgPathPart.name === IN_FRAME) {
+        // The value is no longer in the frame of the message
+        frameSource = undefined;
       }
       structureItem = next;
       //eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
@@ -600,7 +624,7 @@ export const traverseStructure = (
     }
   }
   return { valid: true, msgPathPart: undefined, structureItem };
-};
+}
 
 /** The modifier probably meant by one that is unknown for `input`, e.g. `.@round(2)`. */
 export function modifierFix(
@@ -622,6 +646,7 @@ export function traversalProblem(
   { msgPathPart, structureItem }: StructureTraversalResult,
   structure: MessagePathStructureItem | undefined,
   options: { streamModifiers: boolean },
+  frameSource = structure,
 ): Partial<MessagePathProblem> {
   const partIndex = msgPathPart ? messagePath.indexOf(msgPathPart) : messagePath.length;
   // An unknown field is only noticed at the part after it
@@ -630,7 +655,7 @@ export function traversalProblem(
   if (part?.type === "filter" && part.expression && structureItem) {
     return (
       (isCondition(part.expression)
-        ? filterExpressionProblem(part.expression, structureItem)
+        ? filterExpressionProblem(part.expression, structureItem, frameSource)
         : undefined) ?? { loc: part.loc }
     );
   }
@@ -645,17 +670,25 @@ export function traversalProblem(
         return { type: "name", name, repr: name, loc };
       });
       pushAll(fields, modifiers);
-      const result = traverseStructure(structureItem, fields);
+      const result = traverseWithFrame(structureItem, fields, frameSource);
       if (!result.valid || result.structureItem == undefined) {
-        return traversalProblem({ messagePath: fields, topicLoc }, result, structureItem, {
-          ...options,
-        });
+        return traversalProblem(
+          { messagePath: fields, topicLoc },
+          result,
+          structureItem,
+          options,
+          frameSource,
+        );
       }
       for (const [i, modifier] of modifiers.entries()) {
         if (modifier.type === "name") {
           continue;
         }
-        const input = traverseStructure(structureItem, fields.slice(0, path.length + i));
+        const input = traverseWithFrame(
+          structureItem,
+          fields.slice(0, path.length + i),
+          frameSource,
+        );
         const missing = missingField(modifier, input.structureItem);
         if (missing != undefined) {
           return { message: `No such field: ${missing}`, loc: modifier.loc };
@@ -664,7 +697,8 @@ export function traversalProblem(
     }
   }
   const loc = part?.loc ?? topicLoc;
-  const container = part && traverseStructure(structure, messagePath.slice(0, index)).structureItem;
+  const container =
+    part && traverseWithFrame(structure, messagePath.slice(0, index), frameSource).structureItem;
   if (part?.type === "modifier") {
     return { loc, fix: modifierFix(part, container, options) };
   }

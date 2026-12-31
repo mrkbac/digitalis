@@ -93,6 +93,12 @@ describe("FrameTransformTree", () => {
     expect(read('/a.points[:]{@in("map").y - 1>0}.z', cloud)).toEqual([1]);
   });
 
+  it("selects nothing with a variable between two points", () => {
+    const path = "/a.points[:]{z<(points[$start:3].z).@max}.z";
+    expect(read(path, cloud, [], { start: 0.5 })).toEqual([]);
+    expect(read(path, cloud, [], { start: 1 })).toEqual([1]);
+  });
+
   it("starts from the pose of a foxglove.PointCloud", () => {
     const message = {
       frame_id: "base_link",
@@ -108,10 +114,20 @@ describe("FrameTransformTree", () => {
     expect(read('/a.pose.position.@in("map").x', message)).toEqual([110]);
   });
 
-  it("tells when it knows more frames", () => {
+  it("tells once that a transform that was missing is known", () => {
     const tree = new FrameTransformTree({ isComplete: false });
-    expect(tree.add([transforms[0]!])).toBe(true);
-    expect(tree.add([transforms[2]!])).toBe(false);
+    tree.find({ header }, "map", undefined);
+    tree.add([transforms[0]!, tf("map", "other", 11, 1)]);
+    expect(tree.hasFoundMissing()).toBe(false);
+    tree.add([transforms[1]!]);
+    expect(tree.hasFoundMissing()).toBe(true);
+    expect(tree.hasFoundMissing()).toBe(false);
+    expect(tree.frames()).toEqual(["base_link", "map", "other", "sensor"]);
+  });
+
+  it("skips a transform without a valid time", () => {
+    const tree = new FrameTransformTree({ isComplete: true });
+    tree.add([tf("map", "lost", Infinity, 1), transforms[0]!]);
     expect(tree.frames()).toEqual(["base_link", "map"]);
   });
 });

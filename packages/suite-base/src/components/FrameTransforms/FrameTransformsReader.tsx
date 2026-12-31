@@ -66,8 +66,9 @@ export default function FrameTransformsReader(): null {
           tree.add(batch);
         },
         signal: abort.signal,
-      }).then(() => {
-        if (!abort.signal.aborted) {
+      }).then((isRead) => {
+        // Without all of them, older transforms would stand in for those not read
+        if (isRead && !abort.signal.aborted) {
           publish(tree);
         }
       });
@@ -82,8 +83,12 @@ export default function FrameTransformsReader(): null {
       const events = getPipeline().messageEventsBySubscriberId.get(SUBSCRIBER_ID);
       if (events && events !== last) {
         last = events;
-        if (tree.add(events)) {
+        tree.add(events);
+        // Paths start over with each version, so only if one of them lacked a transform
+        if (tree.hasFoundMissing()) {
           publish(tree);
+        } else if (tree.frames().length !== frameTransformsStore.getState().frames.length) {
+          frameTransformsStore.setState({ frames: tree.frames() });
         }
       }
     };
@@ -93,6 +98,7 @@ export default function FrameTransformsReader(): null {
       topics.map((topic) => ({ topic, preloadType: "partial" })),
     );
     addFrame();
+    publish(tree);
     return () => {
       unsubscribe();
       getPipeline().setSubscriptions(SUBSCRIBER_ID, []);

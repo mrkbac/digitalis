@@ -6,9 +6,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { messagePathValues, parseMessagePath } from "@digitalis/message-path";
+import { variablesWithFrames } from "@digitalis/suite-base/components/FrameTransforms/store";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 
-import { stringifyMessagePath } from "./stringifyRosPath";
+import { filledInPathKey, stringifyMessagePath } from "./stringifyRosPath";
 
 describe("stringifyRosPath", () => {
   const paths = [
@@ -169,5 +170,18 @@ describe("stringifyRosPath", () => {
     expect(
       stringifyMessagePath(fillInGlobalVariablesInPath(parseMessagePath("-$k * /a.x")!, { k: -2 })),
     ).toEqual("- -2.0 * /a.x");
+  });
+
+  it("gives a path another key with other transforms only if it uses them", () => {
+    const keyOf = (path: string, version: number) =>
+      filledInPathKey(
+        fillInGlobalVariablesInPath(
+          parseMessagePath(path)!,
+          variablesWithFrames({}, { version, find: () => undefined }),
+        ),
+      );
+    expect(keyOf('/a.p.@in("map").x', 1)).toBe(keyOf('/a.p.@in("map").x', 1));
+    expect(keyOf('/a.p.@in("map").x', 1)).not.toBe(keyOf('/a.p.@in("map").x', 2));
+    expect(keyOf("/a.p.x", 1)).toBe(keyOf("/a.p.x", 2));
   });
 });

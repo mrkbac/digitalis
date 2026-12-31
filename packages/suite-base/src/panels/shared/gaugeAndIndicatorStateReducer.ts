@@ -35,6 +35,15 @@ function handleFrameActionState({
   }
   const filledInPath = fillInGlobalVariablesInPath(state.parsedPath, variablesOf(state));
   state.topicArgs.addFrame(messages, state.latestMessage ? [state.latestMessage.receiveTime] : []);
+  return readMessages(state, messages, filledInPath);
+}
+
+function readMessages(
+  state: GaugeAndIndicatorState,
+  messages: readonly MessageEvent[],
+  filledInPath: MessagePath,
+): GaugeAndIndicatorState {
+  let messageWithoutValue = state.messageWithoutValue;
   let latestMatchingQueriedData = state.latestMatchingQueriedData;
   let latestMessage = state.latestMessage;
   for (const message of messages) {
@@ -48,10 +57,19 @@ function handleFrameActionState({
     if (data != undefined) {
       latestMatchingQueriedData = data;
       latestMessage = message;
+      messageWithoutValue = undefined;
+    } else {
+      messageWithoutValue = message;
     }
   }
 
-  return { ...state, latestMessage, latestMatchingQueriedData, error: undefined };
+  return {
+    ...state,
+    latestMessage,
+    latestMatchingQueriedData,
+    messageWithoutValue,
+    error: undefined,
+  };
 }
 
 function handlePathActionStateWithGlobalVars({
@@ -134,12 +152,21 @@ export function stateReducer(
           ...state,
           topicArgs: TopicArgIndex.forPaths([state.parsedPath]),
           latestMessage: undefined,
+          messageWithoutValue: undefined,
           latestMatchingQueriedData: undefined,
           error: undefined,
         };
       case "transforms": {
-        const next = { ...state, transforms: action.transforms };
-        return { ...next, ...evaluateLatestMessage(next, state.parsedPath) };
+        const { parsedPath, messageWithoutValue } = state;
+        let next: GaugeAndIndicatorState = { ...state, transforms: action.transforms };
+        next = { ...next, ...evaluateLatestMessage(next, parsedPath) };
+        return parsedPath && messageWithoutValue
+          ? readMessages(
+              next,
+              [messageWithoutValue],
+              fillInGlobalVariablesInPath(parsedPath, variablesOf(next)),
+            )
+          : next;
       }
       case "updateGlobalVariables": {
         const next = { ...state, globalVariables: action.globalVariables };

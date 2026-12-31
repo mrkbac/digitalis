@@ -20,6 +20,8 @@ export type PieChartState = {
   path: string;
   parsedPath: MessagePath | undefined;
   latestMessage: MessageEvent | undefined;
+  /** Newer than `latestMessage`, but without a value: maybe its transform is not known yet */
+  messageWithoutValue?: MessageEvent;
   latestMatchingQueriedData: Float32Array | undefined;
   error: Error | undefined;
   pathParseError: string | undefined;

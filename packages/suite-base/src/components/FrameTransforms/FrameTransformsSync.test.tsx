@@ -14,6 +14,7 @@ import { FrameTransformsSync } from "./FrameTransformsSync";
 import { frameTransformsStore } from "./store";
 
 let finishRead: (() => void) | undefined;
+let isReadFailing = false;
 const reads: string[] = [];
 vi.mock("@digitalis/suite-base/components/PanelExtensionAdapter", () => ({
   useSubscribeMessageRange: () => subscribeRange,
@@ -48,6 +49,9 @@ function subscribeRange(args: {
       finishRead = resolve;
     });
     yield [transformEvent];
+    if (isReadFailing) {
+      throw new Error("broken file");
+    }
   }
   void args.onNewRangeIterator(batches());
   return () => {};
@@ -112,6 +116,7 @@ const text = () => document.querySelector("output")?.textContent;
 describe("FrameTransformsSync", () => {
   beforeEach(() => {
     reads.length = 0;
+    isReadFailing = false;
   });
 
   it("reads nothing while no path needs a frame", () => {
@@ -145,6 +150,35 @@ describe("FrameTransformsSync", () => {
       users: 0,
       transforms: undefined,
       frames: [],
+    });
+  });
+
+  it("shows no value from a part of the transforms", async () => {
+    isReadFailing = true;
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      app('/odom.position.@in("map").x', {
+        frame: { "/odom": [odometry] },
+        capabilities: [PLAYER_CAPABILITIES.playbackControl],
+      }),
+    );
+    await waitFor(() => {
+      expect(reads).toEqual(["/tf"]);
+    });
+    await act(async () => {
+      finishRead?.();
+    });
+    await waitFor(() => {
+      expect(logged).toHaveBeenCalled();
+    });
+    expect(text()).toBe("");
+    logged.mockRestore();
+  });
+
+  it("knows a live message's own frame without any transform", async () => {
+    render(app('/odom.position.@in("odom").x', { topics: [], frame: { "/odom": [odometry] } }));
+    await waitFor(() => {
+      expect(frameTransformsStore.getState().transforms).toBeDefined();
     });
   });
 

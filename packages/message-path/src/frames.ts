@@ -122,11 +122,13 @@ const AXES = ["x", "y", "z"] as const;
 export function valueInFrame(value: unknown, { rows, rotation: r }: FrameTransform): unknown {
   const point = numbersOf(value, AXES);
   if (point) {
-    const [x, y, z] = [0, 4, 8].map(
-      (at) =>
-        rows[at]! * point.x + rows[at + 1]! * point.y + rows[at + 2]! * point.z + rows[at + 3]!,
-    );
-    return { x, y, z };
+    // Written out, because a cloud has many points
+    const { x, y, z } = point;
+    return {
+      x: rows[0]! * x + rows[1]! * y + rows[2]! * z + rows[3]!,
+      y: rows[4]! * x + rows[5]! * y + rows[6]! * z + rows[7]!,
+      z: rows[8]! * x + rows[9]! * y + rows[10]! * z + rows[11]!,
+    };
   }
   const pose = value as { position?: unknown; orientation?: unknown } | undefined;
   const position = numbersOf(pose?.position, AXES);

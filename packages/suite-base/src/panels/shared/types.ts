@@ -11,6 +11,8 @@ export type GaugeAndIndicatorState = {
   globalVariables: GlobalVariables | undefined;
   latestMatchingQueriedData: unknown;
   latestMessage: MessageEvent | undefined;
+  /** Newer than `latestMessage`, but without a value: maybe its transform is not known yet */
+  messageWithoutValue?: MessageEvent;
   parsedPath: MessagePath | undefined;
   path: string;
   /** For `.@in("map")`, see useFrameTransforms */

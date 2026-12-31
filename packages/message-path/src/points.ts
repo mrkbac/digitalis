@@ -1264,7 +1264,10 @@ function partNumbers(
   const { start = 0, end = Infinity, filters = [] } = part ?? {};
   const { first, last } = sliceIndexRange(start, end, layout.count);
   const selection = new PointSelection(layout).select(first, last, filters, frames);
-  const count = Math.max(0, last - first + 1);
+  if (selection.length === 0) {
+    return new Float64Array();
+  }
+  const count = last - first + 1;
   const numbers = pointNumbers(layout, comparison, { first, count, frames });
   return Float64Array.from(
     { length: selection.length },

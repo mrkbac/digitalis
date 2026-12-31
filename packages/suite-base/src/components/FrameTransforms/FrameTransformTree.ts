@@ -35,32 +35,45 @@ function poseOf(value: unknown): Pose {
 /** The transforms of a data source, to place messages in other frames */
 export class FrameTransformTree {
   readonly #tree = new TransformTree();
+  /** The last time each pair of frames had no transform between them, by both names */
+  readonly #missing = new Map<string, { source: string; target: string; time: bigint }>();
 
   /** `isComplete`: it gets the whole history of a recording, in any order */
   public constructor({ isComplete }: { isComplete: boolean }) {
     this.#tree.setComplete(isComplete);
   }
 
-  /** Adds the transforms in `events`. Returns whether they have a frame that was not known yet. */
-  public add(events: Immutable<MessageEvent[]>): boolean {
-    const before = this.#tree.frames().size;
+  /** Adds the transforms in `events` */
+  public add(events: Immutable<MessageEvent[]>): void {
     for (const { schemaName, message, receiveTime } of events) {
       for (const sample of samplesFromMessage(schemaName, message).samples) {
         const { translation: t, rotation: q, parent, child } = sample;
         const length = Math.hypot(q.x, q.y, q.z, q.w);
-        if (!Number.isFinite(t.x + t.y + t.z + length) || length === 0) {
+        const stamp = Math.round(sample.stamp * 1e9);
+        if (!Number.isFinite(t.x + t.y + t.z + length + stamp) || length === 0) {
           continue;
         }
         this.#tree.addTransform(
           child,
           parent,
-          BigInt(Math.round(sample.stamp * 1e9)),
+          BigInt(stamp),
           new Transform([t.x, t.y, t.z], [q.x, q.y, q.z, q.w]),
           toNanoSec(receiveTime),
         );
       }
     }
-    return this.#tree.frames().size > before;
+  }
+
+  /** Whether transforms that `find` did not know are known now. Each is told once. */
+  public hasFoundMissing(): boolean {
+    let isFound = false;
+    for (const [key, { source, target, time }] of this.#missing) {
+      if (this.#transform(source, target, time, undefined)) {
+        this.#missing.delete(key);
+        isFound = true;
+      }
+    }
+    return isFound;
   }
 
   public frames(): string[] {
@@ -75,7 +88,16 @@ export class FrameTransformTree {
     if (typeof source !== "string" || !stamp) {
       return undefined;
     }
-    return this.#transform(withoutSlash(source), withoutSlash(frame), toNanoSec(stamp), pose);
+    const missing = {
+      source: withoutSlash(source),
+      target: withoutSlash(frame),
+      time: toNanoSec(stamp),
+    };
+    const found = this.#transform(missing.source, missing.target, missing.time, pose);
+    if (!found) {
+      this.#missing.set(`${missing.source}\n${missing.target}`, missing);
+    }
+    return found;
   };
 
   #transform(

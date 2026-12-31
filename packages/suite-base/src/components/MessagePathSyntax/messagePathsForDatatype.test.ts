@@ -664,10 +664,19 @@ describe("traverseStructure", () => {
               { name: "header", type: "header", isComplex: true },
               { name: "position", type: "point", isComplex: true },
               { name: "speed", type: "float64" },
+              { name: "list", type: "point", isComplex: true, isArray: true },
             ],
           },
         ],
-        ["bare", { definitions: [{ name: "position", type: "point", isComplex: true }] }],
+        [
+          "bare",
+          {
+            definitions: [
+              { name: "position", type: "point", isComplex: true },
+              { name: "list", type: "point", isComplex: true, isArray: true },
+            ],
+          },
+        ],
       ]),
     );
     const isValid = (type: string, path: string) =>
@@ -677,6 +686,15 @@ describe("traverseStructure", () => {
     expect(isValid("placed", '/a.speed.@in("map")')).toBe(false);
     expect(isValid("placed", "/a.position.@in")).toBe(false);
     expect(isValid("bare", '/a.position.@in("map").x')).toBe(false);
+    // Filters of a list use the frame of the message around it
+    for (const filter of ['@in("map").z<3', '@in("map").z + 0<3']) {
+      expect(isValid("placed", `/a.list[:]{${filter}}.x`)).toBe(true);
+      expect(isValid("bare", `/a.list[:]{${filter}}.x`)).toBe(false);
+    }
+    // Once only: after that a value is no longer in the frame of the message
+    expect(isValid("placed", '/a.position.@in("map").@in("map").x')).toBe(false);
+    expect(isValid("placed", '/a.list[:]{@in("map").@in("map").z<3}.x')).toBe(false);
+    expect(isValid("placed", '/a.list[:].@in("map"){@in("map").z + 0<3}.x')).toBe(false);
   });
 
   describe("points of a cloud", () => {
