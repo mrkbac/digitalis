@@ -44,14 +44,15 @@ function VisibleTooltip({
     y: "after",
   });
 
-  // Above all else on the page: the panels next to this one would cover it
-  useLayoutEffect(() => {
-    paperRef.current!.showPopover();
-  }, []);
-
   // Measured before the browser paints, so it never shows at a wrong place
   useLayoutEffect(() => {
-    const { offsetWidth, offsetHeight } = paperRef.current!;
+    const paper = paperRef.current!;
+    // Above all else on the page: the panels next to this one would cover it. A panel in a tab
+    // that isn't shown is off the page, which closes the popover and can't open one.
+    if (paper.isConnected) {
+      paper.showPopover();
+    }
+    const { offsetWidth, offsetHeight } = paper;
     setSize((previous) => {
       // Shorter values don't make it narrower: its edge would move with every point
       const width = Math.max(previous?.width ?? 0, offsetWidth);
