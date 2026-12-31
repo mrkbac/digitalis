@@ -14,10 +14,12 @@ import {
   MAX_AGE,
 } from "./modifiers";
 import { expressionParts, expressionPaths, flatParts } from "./parseMessagePath";
+import { messageField, POINT_CLOUD_FIELDS, pointSelection, POINTS, PointSelection } from "./points";
 import {
   MessagePath,
   MessagePathBinaryOperator,
   MessagePathExpression,
+  MessagePathFilter,
   MessagePathPart,
   MessagePathProblem,
   MessagePathStructureItem,
@@ -173,17 +175,27 @@ export function topLevelFields(
   path: Pick<MessagePath, "topicName" | "messagePath">,
 ): string[] | undefined {
   const fields = new Set<string>();
+  const addField = (name: string) => {
+    fields.add(name);
+    if (name === POINTS) {
+      for (const field of POINT_CLOUD_FIELDS) {
+        fields.add(field);
+      }
+    }
+  };
   /** Whether only fields are read, not the whole message */
   const visitParts = (parts: readonly MessagePathPart[]): boolean => {
     for (const part of parts) {
       if (part.type === "filter") {
         for (const comparison of filterComparisons(part)) {
           if (comparison.path[0] != undefined) {
-            fields.add(comparison.path[0]);
+            addField(comparison.path[0]);
+          } else if (comparison.modifiers) {
+            return false;
           }
         }
       } else if (part.type === "name") {
-        fields.add(part.name);
+        addField(part.name);
         return true;
       } else if (part.type === "modifier" && part.name === DELAY) {
         for (const field of STAMP_FIELDS) {
@@ -291,6 +303,57 @@ function isRange(part: MessagePathPart): boolean {
 }
 
 /**
+ * The points a slice at `parts[index]` and the filters after it select, and the part after them.
+ * Undefined if `value` is not the points of a cloud.
+ */
+export function selectPoints(
+  value: unknown,
+  parts: readonly MessagePathPart[],
+  index: number,
+): { selection: PointSelection; next: number } | undefined {
+  const points = pointSelection(value);
+  const slice = parts[index];
+  if (!points || slice?.type !== "slice") {
+    return undefined;
+  }
+  const { start, end } = slice;
+  if (typeof start === "object" || typeof end === "object") {
+    throw new Error("Variables in slices are not supported");
+  }
+  const filters: MessagePathFilter[] = [];
+  let next = index + 1;
+  for (let part = parts[next]; part?.type === "filter"; part = parts[++next]) {
+    filters.push(part);
+  }
+  const { first, last } = sliceIndexRange(start, end, points.length);
+  return { selection: points.select(first, last, filters), next };
+}
+
+/** The numbers of a path that ends in a field of points, or its points; the fast way to all */
+function pointValues(
+  message: unknown,
+  parts: readonly MessagePathPart[],
+): ArrayLike<unknown> | undefined {
+  let current = message;
+  for (let i = 0; i < parts.length && typeof current === "object" && current != undefined; i++) {
+    const part = parts[i]!;
+    if (part.type === "name") {
+      current = messageField(current, part.name);
+      continue;
+    }
+    const selected = isRange(part) ? selectPoints(current, parts, i) : undefined;
+    const field = selected && parts[selected.next];
+    if (selected && field == undefined) {
+      return selected.selection.list();
+    }
+    return field?.type === "name" && selected?.next === parts.length - 1
+      ? selected.selection.numbers(field.name)
+      : undefined;
+  }
+  return undefined;
+}
+
+/**
  * Follow `parts` from `value`; values of a range slice are pushed to `out`. For an operand, `missing`
  * elements are kept as undefined, so the others line up with those of the other operand.
  */
@@ -312,7 +375,7 @@ function walk(
     switch (part.type) {
       case "name":
         if (typeof current === "object") {
-          current = (current as Record<string, unknown>)[part.name];
+          current = messageField(current, part.name);
           break;
         }
         // Not e.g. the `length` of a string
@@ -322,7 +385,7 @@ function walk(
         current = undefined;
         break;
       case "filter":
-        if (!filterMatches(part, current)) {
+        if (!filterMatches(part, current, messageField)) {
           return undefined;
         }
         break;
@@ -348,6 +411,19 @@ function walk(
           current = first === last ? current[first] : undefined;
           break;
         }
+        const selected = selectPoints(current, parts, i);
+        if (selected) {
+          walkPoints(
+            selected.selection,
+            parts,
+            selected.next,
+            resolveTopicArg,
+            receiveTime,
+            out,
+            missing,
+          );
+          return undefined;
+        }
         for (let k = first; k <= last; k++) {
           walk(current[k], parts, i + 1, resolveTopicArg, receiveTime, out, missing);
         }
@@ -359,6 +435,27 @@ function walk(
   }
   out?.push(current);
   return current;
+}
+
+/** Goes on with `walk` at `parts[index]` from each point */
+function walkPoints(
+  selection: PointSelection,
+  parts: readonly MessagePathPart[],
+  index: number,
+  resolveTopicArg: ResolveTopicArg | undefined,
+  receiveTime: ReceiveTime | undefined,
+  out: unknown[] | undefined,
+  missing: "keep" | "drop",
+): void {
+  const part = parts[index];
+  // Reading one field of all points needs no objects
+  const numbers = part?.type === "name" ? selection.numbers(part.name) : undefined;
+  const values = numbers ?? selection.list();
+  const next = numbers ? index + 1 : index;
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of
+  for (let i = 0; i < values.length; i++) {
+    walk(values[i], parts, next, resolveTopicArg, receiveTime, out, missing);
+  }
 }
 
 const LIMIT_64 = 1n << 64n;
@@ -537,6 +634,10 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
       }
       if (parts.some(isRange)) {
         return (message, resolveTopicArg, receiveTime) => {
+          const points = pointValues(message, parts);
+          if (points) {
+            return points;
+          }
           const out: unknown[] = [];
           walk(message, parts, 0, resolveTopicArg, receiveTime, out, "keep");
           return out;

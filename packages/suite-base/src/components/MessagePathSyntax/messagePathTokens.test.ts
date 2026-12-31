@@ -69,6 +69,13 @@ describe("messagePathTokens", () => {
     expect(tokensOf(path, "literal")).toEqual(literals);
   });
 
+  it.each([
+    ["/a{x.@abs<1}.b", [".@abs"]],
+    ["/a.p[:]{@norm<2 and not (x.@abs>1)}.z.@min", ["@norm", ".@abs", ".@min"]],
+  ])("finds the functions of %s", (path, functions) => {
+    expect(tokensOf(path, "modifier")).toEqual(functions);
+  });
+
   it("keeps every character of any prefix of a path", () => {
     const path =
       'not ("/a \\" b".c[$i:2]{x=="q" or `y`!=null}.@mul(2, /b.y) - `t`.z) ** 0x1F >= .5 é ]})';

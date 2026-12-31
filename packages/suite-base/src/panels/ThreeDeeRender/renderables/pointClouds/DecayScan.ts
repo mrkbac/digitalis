@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import type { PointMask } from "@digitalis/message-path";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import { ChildUserData, Renderable } from "../../Renderable";
@@ -8,11 +9,15 @@ import { makePose, Pose } from "../../transforms";
 import type { RingStyle } from "./DecayPointRing";
 import { RasterPoints } from "./RasterPoints";
 import type { ScanSource } from "./ScanSource";
+import { isPointVisible } from "./pointFilter";
 
 /** What a {@link DecayScan} asks of the ring that holds its scan */
 export type ScanAccess = {
-  /** The scan's positions and colors where they are now; undefined once the scan was dropped */
-  arrays: () => { positions: Float32Array; colors: Uint8Array } | undefined;
+  /**
+   * The scan's positions and colors where they are now, and which of its points a filter shows;
+   * undefined once the scan was dropped
+   */
+  arrays: () => { positions: Float32Array; colors: Uint8Array; mask?: PointMask } | undefined;
   /** The scan's message, if it is still kept */
   source: () => ScanSource | undefined;
   /** Reads the scan's message again; resolves to undefined if it can't be read */
@@ -104,8 +109,8 @@ export class DecayScan extends Renderable<
     if (index == undefined) {
       return undefined;
     }
-    const positions = this.#access.arrays()?.positions;
-    if (!positions || index * 3 >= positions.length) {
+    const { positions, mask } = this.#access.arrays() ?? {};
+    if (!positions || index * 3 >= positions.length || !isPointVisible(mask, index)) {
       return "gone";
     }
     const pose = makePose();
@@ -132,6 +137,7 @@ export class DecayScan extends Renderable<
       points.layers.set(LAYER_SELECTED);
       // The ring moves its scans around in its arrays, so this needs its own
       points.setArrays(arrays.positions.slice(), arrays.colors.slice());
+      points.setMask(arrays.mask);
       points.drawCount = arrays.positions.length / 3;
       this.#highlight = points;
       this.add(points);
@@ -145,8 +151,13 @@ export class DecayScan extends Renderable<
     }
   }
 
+  /** A filter shows other points of the scan */
+  public updateMask(mask: PointMask | undefined): void {
+    this.#highlight?.setMask(mask);
+  }
+
   /** The scan's colors changed: the next frame copies them again */
-  public updateColors(): void {
+  public updatePoints(): void {
     this.#dropHighlight();
   }
 

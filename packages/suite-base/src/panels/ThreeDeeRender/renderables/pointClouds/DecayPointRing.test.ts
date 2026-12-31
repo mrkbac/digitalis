@@ -3,6 +3,8 @@
 
 import * as THREE from "three/webgpu";
 
+import { parseMessagePath, pointLayout } from "@digitalis/message-path";
+import type { PickedPart } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderable";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_POINT_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import { makePose, Pose } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
@@ -12,7 +14,8 @@ import { pointStyle } from "../pointExtensionUtils";
 import { DecayPointRing, type ReadScanSource } from "./DecayPointRing";
 import type { DecayScan } from "./DecayScan";
 import type { RasterPoints } from "./RasterPoints";
-import type { ScanSource } from "./ScanSource";
+import { KeptSources, type ScanSource } from "./ScanSource";
+import { createPointFilter } from "./pointFilter";
 
 // Small enough to test the per-set point limit without huge arrays
 vi.mock("./PointRaster", async (importOriginal) => ({
@@ -986,5 +989,158 @@ describe("DecayPointRing points of older scans", () => {
     expect(object.partPose(1)).toMatchObject({ position: { x: 1, y: 0, z: 0 } });
     ring.expire(2n);
     expect(object.partPose(1)).toBe("gone");
+  });
+});
+
+describe("DecayPointRing filter", () => {
+  /** Points at x = 0, 1, 2 … whose intensity is ten times that */
+  const cloudOf = (count: number): ScanSource => {
+    const data = new Float32Array(Array.from({ length: count }, (_, i) => i * 10));
+    return {
+      message: {},
+      payload: data,
+      pointDetails: (i) => ({ intensity: data[i] }),
+      layout: () =>
+        pointLayout({
+          width: count,
+          height: 1,
+          point_step: 4,
+          row_step: count * 4,
+          is_bigendian: false,
+          fields: [{ name: "intensity", offset: 0, datatype: 7, count: 1 }],
+          data: new Uint8Array(data.buffer),
+        })!,
+    };
+  };
+  const filterOf = (text: string) =>
+    createPointFilter(
+      text,
+      parseMessagePath(`/c.points[:]${text}`)!.messagePath.filter((part) => part.type === "filter"),
+      new Map(),
+      new Map(["x", "y", "z", "intensity"].map((name) => [name, { offset: 0, type: "float32" }])),
+    );
+  const setup = (kept?: KeptSources) => {
+    const limits = { maxEntries: 10, maxPoints: 100 };
+    const ring = new DecayPointRing("/points", style, limits, { kept });
+    const add = (time: bigint, count: number) => {
+      const positions = new Float32Array(count * 3).map((_, i) => (i % 3 === 0 ? i / 3 : 0));
+      const info = { receiveTime: time, messageTime: time, frameId: "lidar", pose: makePose() };
+      const source = cloudOf(count);
+      ring.push({ ...info, recordId: `${time}`, source }, positions, new Uint8Array(count * 4));
+    };
+    const slots = () => {
+      const words = ring.points().slotAttribute()!.array as Uint32Array;
+      return Array.from(new Uint16Array(words.buffer, words.byteOffset, ring.capacity()));
+    };
+    /** The points of the first `count` that are drawn */
+    const shown = (count: number) =>
+      slots()
+        .slice(0, count)
+        .flatMap((slot, i) => (slot < limits.maxEntries ? [i] : []));
+    return { ring, add, shown };
+  };
+
+  it("filters scans again when their message was read again", () => {
+    const { ring, add, shown } = setup(new KeptSources(0));
+    add(1n, 4);
+    ring.setFilter(filterOf("{x>1}")); // the ring has the positions itself
+    ring.updateFilter(Infinity);
+    expect(shown(4)).toEqual([2, 3]);
+    expect(ring.needsSources()).toBe(false);
+
+    ring.setFilter(filterOf("{intensity<15}"));
+    ring.updateFilter(Infinity);
+    expect(shown(4)).toEqual([2, 3]);
+    expect(ring.filterPending()).toBe(false); // a paused view must not redraw until it is read
+    expect(ring.needsSources()).toBe(true);
+    ring.refilter("1", cloudOf(4));
+    ring.updateFilter(Infinity);
+    expect(shown(4)).toEqual([0, 1]);
+    expect(ring.needsSources()).toBe(false);
+  });
+
+  it("does not need the message again when only a limit changes", () => {
+    const { ring, add, shown } = setup(new KeptSources(0));
+    ring.setFilter(filterOf("{intensity<15}{x>0}"));
+    add(1n, 4);
+    expect(shown(4)).toEqual([1]);
+    ring.setFilter(filterOf("{intensity<25}{x>0}"));
+    expect(ring.needsSources()).toBe(false);
+    ring.updateFilter(Infinity);
+    expect(shown(4)).toEqual([1, 2]);
+  });
+
+  it("filters older scans over several frames, in turns while the filter keeps changing", () => {
+    const { ring, add, shown } = setup();
+    for (const time of [1n, 2n, 3n]) {
+      add(time, 2);
+    }
+    // Without any time left, a frame filters nothing; the clock moves on by 1 ms per look at it
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now++);
+    try {
+      const frame = (filter: string) => {
+        ring.setFilter(filterOf(filter));
+        ring.updateFilter(2);
+        return shown(6);
+      };
+      expect(frame("{x<1}")).toEqual([0, 1, 2, 3, 4]);
+      expect(ring.filterPending()).toBe(true);
+      expect(frame("{x<0.5}")).toEqual([0, 1, 2, 4]);
+      expect(frame("{x<0.25}")).toEqual([0, 2, 4]);
+      ring.updateFilter(10);
+      expect(ring.filterPending()).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("takes over the mask of the latest scan only from the same filter", () => {
+    const { ring, shown } = setup();
+    const filter = filterOf("{x>0}");
+    ring.setFilter(filter);
+    const addMasked = (time: bigint, key: string | undefined) => {
+      const positions = new Float32Array([0, 0, 0, 1, 0, 0]);
+      const info = { receiveTime: time, messageTime: time, frameId: "lidar", pose: makePose() };
+      const filtered = { mask: new Uint32Array([0b01]), key };
+      ring.push({ ...info, filtered }, positions, new Uint8Array(8));
+    };
+    addMasked(1n, filter?.key);
+    addMasked(2n, "{x>5}");
+    expect(shown(4)).toEqual([0, 3]);
+  });
+
+  it("keeps points hidden when the buffers grow and scans move", () => {
+    const { ring, add, shown } = setup();
+    ring.setFilter(filterOf("{intensity>15}"));
+    add(1n, 4);
+    add(2n, 40);
+    expect(shown(6)).toEqual([2, 3]);
+    ring.expire(2n);
+    add(3n, 50);
+    expect(shown(4)).toEqual([2, 3]);
+  });
+
+  it("hides points of a selected scan as well", () => {
+    const { ring, add } = setup();
+    add(1n, 4);
+    const { renderable } = ring.pickedPart(ring.points(), 0, Infinity) as PickedPart;
+    const selected = renderable as unknown as DecayScan;
+    selected.layers.set(LAYER_SELECTED);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    ring.setFilter(filterOf("{intensity>15}"));
+    ring.updateFilter(Infinity);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    const copy = selected.children[0] as RasterPoints;
+    expect(copy.maskAttribute()!.array[0]).toBe(0b1100);
+    ring.setFilter(filterOf("{intensity>25}"));
+    ring.updateFilter(Infinity);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    expect(selected.children[0]).toBe(copy); // its points are not copied again
+    expect(copy.maskAttribute()!.array[0]).toBe(0b1000);
+    ring.setFilter(filterOf("{intensity>15}"));
+    ring.updateFilter(Infinity);
+    expect(selected.partPose(0)).toBe("gone");
+    expect(selected.partPose(2)).toMatchObject({ position: { x: 2 } });
   });
 });

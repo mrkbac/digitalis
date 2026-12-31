@@ -9,7 +9,9 @@ import { Time, toNanoSec } from "@foxglove/rostime";
 import { NumericType, PointCloud } from "@foxglove/schemas";
 import * as THREE from "three/webgpu";
 
+import { pointLayout, type PointLayout, type PointMask } from "@digitalis/message-path";
 import { SettingsTreeAction } from "@digitalis/suite";
+import { parsePointFilter } from "@digitalis/suite-base/components/MessagePathSyntax/parsePointFilter";
 import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import { ElasticCapacity } from "@digitalis/suite-base/panels/ThreeDeeRender/ElasticCapacity";
 import {
@@ -89,6 +91,12 @@ import {
   type PointCloudCameraFrame,
 } from "./pointClouds/cameraColor";
 import { FieldReader, getReader, isSupportedField } from "./pointClouds/fieldReaders";
+import {
+  createPointFilter,
+  isPointVisible,
+  pointFilterMask,
+  type PointFilter,
+} from "./pointClouds/pointFilter";
 import { MISSING_TRANSFORM } from "./transforms";
 
 type PointCloudFieldReaders = {
@@ -108,6 +116,8 @@ type LayerSettingsPointClouds = LayerSettingsPointExtension &
   PointCloudCameraSettings & {
     stixelsEnabled: boolean;
     colorFieldComputed: "distance" | undefined;
+    /** Filters of a message path, like `{intensity>10}`: only points they match are drawn */
+    pointFilter?: string;
     /** Limit on accumulated decay points, in millions; DEFAULT_DECAY_MAX_POINTS_MILLIONS if unset */
     decayMaxPoints?: number;
   };
@@ -153,6 +163,7 @@ function hideUnpaintedPoints(settings: LayerSettingsPointClouds): boolean {
   );
 }
 
+const INVALID_POINT_FILTER = "INVALID_POINT_FILTER";
 const INVALID_POINTCLOUD = "INVALID_POINTCLOUD";
 const CAMERA_DECODE_WAIT_MS = 120;
 const MAX_WAITING_SCANS = 16;
@@ -223,6 +234,7 @@ function cloudSource(pointCloud: PointCloud | PointCloud2, message: RosObject): 
     message,
     payload: pointCloud.data,
     pointDetails: (index) => pointDetails(pointCloud, index),
+    layout: () => filterLayout(pointCloud),
   };
 }
 
@@ -252,6 +264,13 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   #latestProjectionAttempt: { version: number; fixedFrameId: string | undefined } | undefined;
   #historyProjectionAttempt: { version: number; fixedFrameId: string | undefined } | undefined;
   public waitingToRepaint = false;
+  /** The last valid filter, which stays while another one is being typed */
+  #filter: PointFilter | undefined;
+  /** What `#filter` was made from */
+  #filterInput: { text: string; fields: string; variables: unknown } | undefined;
+  #latestMask: PointMask | undefined;
+  #needsStixels = false;
+  #filteredScan: { pointCloud: PointCloud | PointCloud2; key: string | undefined } | undefined;
   readonly #sources: { kept?: KeptSources; readSource?: ReadScanSource };
 
   /** `buffers`: taken from an earlier renderable of this topic, see takeBuffers */
@@ -332,7 +351,54 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     this.#decayRing?.dispose();
     this.#scratch?.dispose();
     this.renderer.settings.errors.remove(this.userData.settingsPath, DECAY_LIMITED);
+    this.renderer.settings.errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
     super.dispose();
+  }
+
+  /** Whether older scans must be read again to filter them */
+  public needsHistory(): boolean {
+    return this.#needsStixels || this.#decayRing?.needsSources() === true;
+  }
+
+  /** The filter in `settings`, for clouds with the fields of `pointCloud` */
+  #updateFilter(
+    settings: LayerSettingsPointClouds,
+    pointCloud: PointCloud | PointCloud2,
+  ): PointFilter | undefined {
+    const text = settings.pointFilter ?? "";
+    if (text === "" && !this.#filterInput) {
+      return undefined;
+    }
+    const { variables } = this.renderer;
+    const names = pointCloud.fields.filter(isSupportedField).map(({ name }) => name);
+    const input = { text, fields: names.join("\n"), variables };
+    const last = this.#filterInput;
+    if (last?.text === text && last.fields === input.fields && last.variables === variables) {
+      return this.#filter;
+    }
+    const previous = this.#filter?.key;
+    const parsed = parsePointFilter(text, names);
+    const { errors } = this.renderer.settings;
+    if (parsed.problem) {
+      const message = `Filter not applied: ${parsed.problem.message}`;
+      errors.add(this.userData.settingsPath, INVALID_POINT_FILTER, message);
+    } else {
+      errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
+      this.#filter = createPointFilter(
+        text,
+        parsed.filters,
+        variables,
+        filterLayout(pointCloud).columns,
+      );
+    }
+    this.#filterInput = text === "" ? undefined : input;
+    this.#decayRing?.setFilter(this.#filter);
+    if (settings.stixelsEnabled && previous !== this.#filter?.key) {
+      // Stixels keep only the lines they draw, so older ones must be read again
+      this.#stixelsHistory.clearHistory();
+      this.#needsStixels = settings.decayTime > 0;
+    }
+    return this.#filter;
   }
 
   public applySettings(settings: LayerSettingsPointClouds): void {
@@ -360,6 +426,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     }
     if (this.userData.historyOnly === true) {
       this.userData.settings = settings;
+      this.#updateFilter(settings, this.userData.latestPointCloud);
       this.#decayRing?.setStyle(pointStyle(settings), { preserveColors: true });
       this.#updateStixelMaterial(settings);
       return;
@@ -503,6 +570,13 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
 
     const pointCount = Math.trunc(pointCloud.data.length / getStride(pointCloud));
     const latestPoints = latestPointsEntry.renderable;
+    const filter = this.#updateFilter(settings, pointCloud);
+    const filtered = this.#filteredScan;
+    if (filtered?.pointCloud !== pointCloud || filtered.key !== filter?.key) {
+      this.#filteredScan = { pointCloud, key: filter?.key };
+      this.#latestMask = filterMask(filter, pointCloud);
+      latestPoints.setMask(this.#latestMask);
+    }
     latestPointsEntry.renderable.geometry.resize(pointCount);
     const positionAttribute = latestPoints.geometry.attributes.position!;
     const colorAttribute = latestPoints.geometry.attributes.color!;
@@ -564,6 +638,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       cameraFrame?.time.toString(),
       cameraFrame?.projection,
       pointToCamera != undefined,
+      settings.stixelsEnabled ? filter?.key : undefined,
     ])!;
     const decoded = latestPoints.decoded;
     if (decoded?.pointCloud === pointCloud && decoded.key === decodeKey) {
@@ -582,6 +657,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       stixelColorAttribute,
       cameraFrame,
       pointToCamera,
+      this.#latestMask,
     );
     this.#latestUnpaintedColors = unpaintedColors;
     this.#latestPaintedPoints = paintedPoints;
@@ -704,6 +780,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
             latest.renderable.userData.pointCloud,
             latest.renderable.userData.originalMessage ?? {},
           ),
+          filtered: { mask: this.#latestMask, key: this.#filteredScan?.key },
         },
         (position!.array as Float32Array).subarray(0, latestCount * 3),
         (color!.array as Uint8Array).subarray(0, latestCount * 4),
@@ -746,6 +823,10 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     camera?: PointCloudCameraFrame,
     originalMessage: RosObject = {},
   ): void {
+    const filter = this.#updateFilter(settings, pointCloud);
+    if (filter && recordId != undefined) {
+      this.#decayRing?.refilter(recordId, cloudSource(pointCloud, originalMessage));
+    }
     if (
       recordId != undefined &&
       this.#decayRing?.holdsRecord(recordId) === true &&
@@ -759,6 +840,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     ) {
       return;
     }
+    this.#needsStixels = false;
     // An older cloud that can't be drawn is just skipped; the latest one stays
     const skip = () => {};
     if (
@@ -810,6 +892,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       stixels?.geometry.attributes.color ?? color!,
       camera,
       pointToCamera,
+      stixels && filterMask(filter, pointCloud),
     );
     this.#ring(settings).push(
       {
@@ -836,7 +919,9 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         return false;
       }
       for (let i = 0; i < count; i++) {
-        if (!sameBytes(tops.subarray(i * 6, i * 6 + 3), positions.subarray(i * 3, i * 3 + 3))) {
+        const top = tops.subarray(i * 6, i * 6 + 3);
+        const isHidden = top[0] === 0 && top[1] === 0 && top[2] === 0;
+        if (!isHidden && !sameBytes(top, positions.subarray(i * 3, i * 3 + 3))) {
           return false;
         }
       }
@@ -870,6 +955,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         },
         this.#sources,
       );
+      this.#decayRing.setFilter(this.#filter);
       this.add(this.#decayRing);
     }
     // A limit changed since the last frame applies to this scan already
@@ -1133,6 +1219,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     stixelColorAttribute: THREE.BufferAttribute,
     cameraFrame: PointCloudCameraFrame | undefined,
     pointToCamera: Pose | undefined,
+    stixelMask: PointMask | undefined,
   ): { unpaintedColors: Uint8Array | undefined; paintedPoints: Uint8Array | undefined } {
     const data = pointCloud.data;
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -1184,6 +1271,9 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         stixelPositions[sp + 1] = stixelPositions[sp + 4] = positions[p + 1]!;
         stixelPositions[sp + 2] = positions[p + 2]!;
         stixelPositions[sp + 5] = 0;
+        if (!isPointVisible(stixelMask, i)) {
+          stixelPositions.fill(0, sp, sp + 6); // a line without a length draws nothing
+        }
       }
     }
 
@@ -1323,6 +1413,16 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   }
 }
 
+/** Filters clouds again whose filter compares with a variable */
+export function updateVariableFilters(renderables: Iterable<PointCloudHistoryRenderable>): void {
+  for (const renderable of renderables) {
+    const { settings } = renderable.userData;
+    if (settings.pointFilter?.includes("$") === true) {
+      renderable.applySettings(settings);
+    }
+  }
+}
+
 export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   public static extensionId = "foxglove.PointClouds";
   #fieldsByTopic = new Map<string, string[]>();
@@ -1334,6 +1434,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
 
   public constructor(renderer: Renderer) {
     super(PointClouds.extensionId, renderer);
+    renderer.on("variablesChange", this.#handleVariablesChange);
   }
 
   public override removeAllRenderables(): void {
@@ -1358,7 +1459,18 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     }
   }
 
+  /** A filter can compare with a variable */
+  #handleVariablesChange = (): void => {
+    updateVariableFilters(this.renderables.values());
+    this.renderer.queueAnimationFrame();
+  };
+
+  public needsHistoryOf(topic: string): boolean {
+    return this.renderables.get(topic)?.needsHistory() === true;
+  }
+
   public override dispose(): void {
+    this.renderer.off("variablesChange", this.#handleVariablesChange);
     this.#clearWaitingScans();
     for (const topic of this.#spareBuffers.keys()) {
       this.#disposeSpareBuffers(topic);
@@ -1906,6 +2018,19 @@ function getFrameId(pointCloud: PointCloud | PointCloud2): string {
 
 function getStride(pointCloud: PointCloud | PointCloud2): number {
   return "point_step" in pointCloud ? pointCloud.point_step : pointCloud.point_stride;
+}
+
+/** Every point in the data, in the order they are drawn */
+function filterLayout({ fields, data, ...cloud }: PointCloud | PointCloud2): PointLayout {
+  const point_step = "point_step" in cloud ? cloud.point_step : cloud.point_stride;
+  return pointLayout({ fields, data, point_step })!;
+}
+
+function filterMask(
+  filter: PointFilter | undefined,
+  pointCloud: PointCloud | PointCloud2,
+): PointMask | undefined {
+  return filter && pointFilterMask(filter, filterLayout(pointCloud));
 }
 
 function getPose(pointCloud: PointCloud | PointCloud2): Pose {

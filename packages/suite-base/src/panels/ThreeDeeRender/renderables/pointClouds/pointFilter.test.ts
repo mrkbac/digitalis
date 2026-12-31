@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { packPointFields, pointIndexes, pointLayout } from "@digitalis/message-path";
+import { parsePointFilter } from "@digitalis/suite-base/components/MessagePathSyntax/parsePointFilter";
+
+import { createPointFilter, pointFilterMask, scanFilterMask } from "./pointFilter";
+
+const POINTS = [
+  [0, 0, 0, 5],
+  [3, 4, 1, 20],
+  [-1, 0, 2, 30],
+  [8, 1, 3, 40],
+];
+
+function filterOf(text: string, names: readonly string[], type: "float32" | "float64" = "float32") {
+  const { filters = [] } = parsePointFilter(text) as Partial<
+    Extract<ReturnType<typeof parsePointFilter>, { filters: unknown }>
+  >;
+  return createPointFilter(
+    text,
+    filters,
+    new Map(),
+    new Map(names.map((name) => [name, { offset: 0, type }])),
+  )!;
+}
+
+describe("createPointFilter", () => {
+  it.each([
+    ["{@norm<20}{z<2}", []],
+    ["{@max(x, y)>1}", []],
+    ["{intensity>10}{x>0}", ["intensity"]],
+    ["{@sum(x, intensity)>10}", ["x", "intensity"]],
+    ["{@norm>1 and intensity>10}", ["x", "y", "z", "intensity"]],
+  ])("copies only the fields that %s reads", (text, fields) => {
+    expect(filterOf(text, ["x", "y", "z", "intensity"]).fields).toEqual(fields);
+  });
+});
+
+describe("scanFilterMask", () => {
+  it("compares coordinates as the message has them, not rounded to float32", () => {
+    const layout = pointLayout({
+      point_stride: 16,
+      fields: ["x", "y"].map((name, i) => ({ name, offset: i * 8, type: 8 })),
+      data: new Uint8Array(new Float64Array([0.1, 0, 0.2, 0]).buffer),
+    })!;
+    const filter = filterOf("{x==0.1}", ["x", "y"], "float64");
+    const positions = new Float32Array([0.1, 0, 0, 0.2, 0, 0]);
+    const mask = scanFilterMask(filter, positions, packPointFields(layout, filter.fields))!;
+    expect([...pointIndexes(mask)]).toEqual([0]);
+    // A distance is computed anyway, so it doesn't need a copy
+    expect(filterOf("{@norm<1}", ["x", "y", "z"], "float64").fields).toEqual([]);
+  });
+
+  it.each(["{@norm>4}", "{@max(x, z)>1}", "{@max(x, y)>1}", "{@min(x, y, z)>=0}", "{not y}"])(
+    "matches the points of the message with %s, also without z",
+    (text) => {
+      for (const names of [
+        ["x", "y"],
+        ["x", "y", "z"],
+        ["x", "y", "intensity"],
+      ]) {
+        const index = { x: 0, y: 1, z: 2, intensity: 3 } as Record<string, number>;
+        const data = new Float32Array(
+          POINTS.flatMap((point) => names.map((name) => point[index[name]!]!)),
+        );
+        const layout = pointLayout({
+          point_stride: names.length * 4,
+          fields: names.map((name, i) => ({ name, offset: i * 4, type: 7 })),
+          data: new Uint8Array(data.buffer),
+        })!;
+        const positions = new Float32Array(
+          POINTS.flatMap(([x, y, z]) => [x!, y!, names.includes("z") ? z! : 0]),
+        );
+        const filter = filterOf(text, names);
+        const mask = scanFilterMask(filter, positions, packPointFields(layout, filter.fields));
+        expect([names, ...pointIndexes(mask!)]).toEqual([
+          names,
+          ...pointIndexes(pointFilterMask(filter, layout)!),
+        ]);
+      }
+    },
+  );
+});

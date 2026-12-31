@@ -34,6 +34,8 @@ type MessagePathFieldExtras = {
   supportsTimeSeriesMessagePathFunctions?: boolean;
   /** Accept a plain number too, e.g. for a reference line. Defaults to false. */
   supportsNumbers?: boolean;
+  /** The value is only the filters of a path, like `{z<2}`, for points with these fields. Empty while they are not known. */
+  pointFields?: readonly string[];
 };
 
 export type EditorSettingsTreeFieldMessagePath = SettingsTreeFieldMessagePath &
@@ -103,6 +105,13 @@ export type BuiltinSettingsTreeFieldMessagePath = SettingsTreeField & MessagePat
 /** Widens a built-in message path field to the extension API type without dropping its extra props. */
 export function builtinMessagePathField<
   F extends BuiltinSettingsTreeFieldMessagePath & { input: "messagepath" },
+>(field: F): F {
+  return field;
+}
+
+/** Built-in panels: filters like in a message path, see `pointFields`. */
+export function pointFilterField<
+  F extends SettingsTreeFieldMessagePath & { pointFields: readonly string[] },
 >(field: F): F {
   return field;
 }

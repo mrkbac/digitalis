@@ -132,6 +132,9 @@ describe("stringifyRosPath", () => {
       "/a.x.@derivative.@add(y.z, 2)",
     );
     expect(write("(/a.x - 1).@sub(/b.v.x, $k)", {})).toEqual("(/a.x - 1).@sub(/b.v.x, NaN)");
+    expect(write("/a.p[:]{@norm<$k}{x.@abs>=1 and y.@sub($k)<2}.z", { k: 2 })).toEqual(
+      "/a.p[:]{@norm<2}{x.@abs>=1 and y.@sub(2)<2}.z",
+    );
     expect(write("/a{mode==AUTO}.x", {})).toEqual("/a{mode==AUTO}.x");
     expect(write('/a{mode=="AUTO"}.x', {})).toEqual('/a{mode=="AUTO"}.x');
   });

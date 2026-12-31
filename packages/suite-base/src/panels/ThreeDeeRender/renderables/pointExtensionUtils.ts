@@ -8,6 +8,7 @@
 import i18next from "i18next";
 import * as THREE from "three/webgpu";
 
+import type { PointMask } from "@digitalis/message-path";
 import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import {
   BaseUserData,
@@ -32,6 +33,7 @@ import type { LayerSettingsPointExtension } from "../settingsNodes/topics";
 import { colorHasTransparency } from "./colorMode";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
+import { isPointVisible } from "./pointClouds/pointFilter";
 
 /**
  * Creates a THREE.Points object for a point cloud and scan messages
@@ -86,8 +88,12 @@ export function createPointBuffers(topic: string, geometry: DynamicBufferGeometr
   const points = new RasterPoints(`${topic}:PointCloud:points`);
   points.userData.computeBounds = (box: THREE.Box3) => {
     const positions = points.positionAttribute().array as Float32Array;
+    const mask = points.maskAttribute()?.array as Uint32Array | undefined;
     for (let i = 0; i < points.drawCount * 3; i += 3) {
       tempPoint.fromArray(positions, i);
+      if (!isPointVisible(mask, i / 3)) {
+        continue;
+      }
       if (Number.isFinite(tempPoint.x + tempPoint.y + tempPoint.z)) {
         box.expandByPoint(tempPoint);
       }
@@ -144,6 +150,11 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
     return { geometry, points };
   }
 
+  /** Draws only the points in `mask`, or all without one */
+  public setMask(mask: PointMask | undefined): void {
+    this.#points.setMask(mask);
+  }
+
   /** The layer's older scans are part of the same cloud */
   public override pickedWith(): THREE.Object3D {
     return this.parent ?? this;
@@ -152,6 +163,9 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
   public override partPose(instanceId: number | undefined): Pose | "gone" | undefined {
     if (instanceId == undefined) {
       return undefined;
+    }
+    if (!isPointVisible(this.#points.maskAttribute()?.array as PointMask | undefined, instanceId)) {
+      return "gone";
     }
     // The buffers keep their size when a scan has fewer points
     const position = this.geometry.attributes.position;
@@ -312,6 +326,8 @@ export type DecayHistoryIngest = {
   readonly historySchemas: ReadonlySet<string>;
   /** Returns the header stamp of a scan it added to the history (to place it), else undefined */
   addHistoricalMessage(messageEvent: MessageEvent): bigint | undefined;
+  /** Whether scans it holds must be read again to apply a setting to them */
+  needsHistoryOf?(topic: string): boolean;
 };
 
 export function isDecayHistoryIngest(extension: object): extension is DecayHistoryIngest {
@@ -383,14 +399,15 @@ export function updateDecayRing(
     ring.noticeKey = key;
   }
 
+  ring.updateFilter();
   const missingFrame = ring.updatePoses(
     renderer.transformTree,
     currentTime,
     renderFrameId,
     fixedFrameId,
   );
-  if (ring.posesPending()) {
-    // Paused redraws stop on their own: draw again until every scan is placed
+  if (ring.posesPending() || ring.filterPending()) {
+    // Paused redraws stop on their own: draw again until every scan is placed and filtered
     renderer.queueAnimationFrame();
   }
   if (missingFrame != undefined) {

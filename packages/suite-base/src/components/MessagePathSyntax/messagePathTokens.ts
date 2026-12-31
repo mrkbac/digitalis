@@ -30,6 +30,8 @@ const FIELD = new RegExp(String.raw`\.(?:${DOUBLE_QUOTED}|${BACKTICKED}|[a-zA-Z0
 const WORD = /[a-zA-Z_][a-zA-Z0-9_-]*/y;
 const VARIABLE = /\$[a-zA-Z0-9_-]*/y;
 const MODIFIER = /\.@[a-zA-Z0-9_-]*/y;
+// In a filter a function can also come first: `{@norm<2}`
+const FILTER_MODIFIER = /\.?@[a-zA-Z0-9_-]*/y;
 const COMPARISON = /[=!<>]+/y;
 const OPERATOR = /[=!<>+*/%-]+/y;
 
@@ -95,6 +97,7 @@ export function messagePathTokens(path: string): MessagePathToken[] {
         !take("literal", STRING) &&
         !take("literal", NUMBER) &&
         !take("variable", VARIABLE) &&
+        !take("modifier", FILTER_MODIFIER) &&
         !take("field", FIELD)
       ) {
         push("punctuation", char);

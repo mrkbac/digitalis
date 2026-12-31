@@ -3,6 +3,8 @@
 
 import * as THREE from "three/webgpu";
 
+import { packPointFields, type PointLayout, type PointMask } from "@digitalis/message-path";
+
 import { BaseUserData, PickedPart, Renderable } from "../../Renderable";
 import type { Renderer } from "../../Renderer";
 import { sameBytes } from "../../math";
@@ -14,6 +16,7 @@ import { MAX_SET_POINTS } from "./PointRaster";
 import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
 import { KeptSources, ScanSource } from "./ScanSource";
 import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
+import { isPointVisible, scanFilterMask, type PointFilter } from "./pointFilter";
 
 /** One accumulated scan: a contiguous range of the ring's buffers */
 type RingScan = {
@@ -29,6 +32,11 @@ type RingScan = {
   /** Layer colors before camera paint, held only for scans that are painted. */
   unpaintedColors?: Uint8Array;
   paintedPoints?: Uint8Array;
+  /** The points to draw, all if undefined, and the `PointFilter.key` that chose them */
+  mask?: PointMask;
+  filterKey?: string;
+  /** The fields a filter read last, so that a changed limit doesn't need the message again */
+  filterFields?: { names: readonly string[]; layout: PointLayout };
   /** Transforms epoch its pose row was computed at; undefined while it has no row */
   posedAt: number | undefined;
   /** Transforms epoch its placement last failed at (no transform), so it waits for a change */
@@ -55,6 +63,11 @@ export type RingScanInfo = Pick<
 const POSE_REFRESH_BUDGET = 128;
 /** Of those, scans whose transform was missing at the last change (so one that never comes can't use them all) */
 const POSE_RETRY_BUDGET = 16;
+/**
+ * Time (ms) per frame to filter older scans again after the filter changed, e.g. by a slider. A
+ * long history takes several frames; at 120 FPS one frame has 8 ms.
+ */
+const FILTER_BUDGET_MS = 2;
 /** Rows are rebased once the newest scan is this far (m) from their origin, to keep float32 precise */
 const REBASE_DISTANCE = 1_000;
 const IDENTITY_POSE = makePose();
@@ -145,6 +158,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #slots = new Uint16Array(0);
   #scans: RingScan[] = [];
   readonly #records = new Map<string, RingScan>();
+  #filter: PointFilter | undefined;
+  /** Whether the last frame's budget ran out before every scan had the filter */
+  #filterPending = false;
+  /** Where the next frame goes on, counted from the newest scan */
+  #filterFrom = 0;
   #freeSlots: number[];
   readonly #points: RasterPoints;
   /** Receive time of the newest scan evicted to stay in budget, not because it expired */
@@ -300,6 +318,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
             ? {
                 positions: this.#positions.subarray(scan.start * 3, (scan.start + scan.count) * 3),
                 colors: this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4),
+                mask: scan.mask,
               }
             : undefined,
         source: () => scan.source,
@@ -426,7 +445,124 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #markAllColors(): void {
     this.#points.markAllColors();
     for (const { object } of this.#scans) {
-      object?.updateColors();
+      object?.updatePoints();
+    }
+  }
+
+  /**
+   * Draws only the points `filter` matches. The scans it already holds follow in `updateFilter`;
+   * ones whose points are no longer known keep what they show until `refilter` gets them again.
+   */
+  public setFilter(filter: PointFilter | undefined): void {
+    this.#filter = filter;
+    if (!filter) {
+      for (const scan of this.#scans) {
+        scan.filterFields = undefined;
+      }
+    }
+  }
+
+  /**
+   * Filters scans that still have an older filter, within a budget per frame. Scans take turns, so
+   * that a filter that changes every frame reaches all of them.
+   */
+  public updateFilter(budgetMs = FILTER_BUDGET_MS): void {
+    const scans = this.#scans;
+    const key = this.#filter?.key;
+    const start = performance.now();
+    this.#filterPending = false;
+    for (let checked = 0; checked < scans.length; checked++) {
+      const at = (this.#filterFrom + checked) % scans.length;
+      const scan = scans[scans.length - 1 - at]!;
+      if (scan.filterKey === key || !this.#readFilterFields(scan)) {
+        continue;
+      }
+      if (performance.now() - start >= budgetMs) {
+        this.#filterFrom = at;
+        this.#filterPending = true;
+        return;
+      }
+      this.#applyFilter(scan);
+    }
+    this.#filterFrom = 0;
+  }
+
+  /** Whether scans still wait for their turn in `updateFilter` */
+  public filterPending(): boolean {
+    return this.#filterPending;
+  }
+
+  /** Whether scans are filtered by an older filter, because their points are no longer known */
+  public needsSources(): boolean {
+    return this.#scans.some(
+      (scan) =>
+        scan.filterKey !== this.#filter?.key && !scan.source && !this.#hasFilterFields(scan),
+    );
+  }
+
+  /** Takes the points of a scan it holds, which were read again, for the next `updateFilter` */
+  public refilter(recordId: string, source: ScanSource): void {
+    const scan = this.#records.get(recordId);
+    if (scan && this.#filter && scan.filterKey !== this.#filter.key) {
+      this.#kept.keep(scan, source);
+      this.#readFilterFields(scan, source);
+    }
+  }
+
+  #hasFilterFields({ filterFields }: RingScan): boolean {
+    return (this.#filter?.fields ?? []).every(
+      (name) => filterFields?.names.includes(name) === true,
+    );
+  }
+
+  /** Copies the fields the filter reads out of the scan's message. Returns whether it has them. */
+  #readFilterFields(scan: RingScan, source = scan.source): boolean {
+    if (this.#hasFilterFields(scan)) {
+      return true;
+    }
+    const names = this.#filter?.fields ?? [];
+    const layout = source?.layout?.();
+    scan.filterFields = layout && { names, layout: packPointFields(layout, names) };
+    return layout != undefined;
+  }
+
+  /** Filters a scan that has the fields the filter reads; `known` is its mask, if known */
+  #applyFilter(scan: RingScan, known?: PointMask): void {
+    const filter = this.#filter;
+    const { start, count } = scan;
+    const hadMask = scan.mask != undefined;
+    scan.filterKey = filter?.key;
+    scan.mask =
+      known ??
+      (filter &&
+        scanFilterMask(
+          filter,
+          this.#positions.subarray(start * 3, (start + count) * 3),
+          scan.filterFields?.layout,
+        ));
+    if (hadMask || scan.mask) {
+      this.#writeSlots(scan);
+      this.#points.markSlots(start, count);
+      scan.object?.updateMask(scan.mask);
+    }
+  }
+
+  /** Points in the scan's slot are drawn with its pose, others are hidden */
+  #writeSlots({ start, count, slot, mask }: RingScan): void {
+    const slots = this.#slots;
+    if (!mask) {
+      slots.fill(slot, start, start + count);
+      return;
+    }
+    const hidden = this.#hiddenSlot;
+    const change = hidden ^ slot;
+    for (let first = 0; first < count; first += 32) {
+      const word = mask[first >>> 5]!;
+      const end = Math.min(32, count - first);
+      // No branch per point, which would be slow where shown and hidden points mix
+      for (let bit = 0, at = start + first; bit < end; bit++, at++) {
+        slots[at] = hidden ^ (change & -((word >>> bit) & 1));
+      }
     }
   }
 
@@ -437,7 +573,15 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
    * in age order.
    */
   public push(
-    { source, ...info }: RingScanInfo & { source?: ScanSource },
+    {
+      source,
+      filtered,
+      ...info
+    }: RingScanInfo & {
+      source?: ScanSource;
+      /** The mask it was drawn with as the latest scan, and that filter's key */
+      filtered?: { mask: PointMask | undefined; key: string | undefined };
+    },
     positions: Float32Array,
     colors: Uint8Array,
     unpaintedColors?: Uint8Array,
@@ -501,7 +645,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
     this.#positions.set(positions, start * 3);
     this.#colors.set(colors, start * 4);
-    this.#slots.fill(slot, start, start + count);
+    this.#writeSlots(scan);
+    if (this.#readFilterFields(scan, source)) {
+      this.#applyFilter(scan, filtered?.key === this.#filter?.key ? filtered?.mask : undefined);
+    }
     this.#points.markRange(start, count);
   }
 
@@ -837,6 +984,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       }
       readPoseRows(tempMatrix, d.subarray(o, o + POSE_FLOATS));
       for (let i = scan.start * 3; i < (scan.start + scan.count) * 3; i += 3) {
+        if (!isPointVisible(scan.mask, i / 3 - scan.start)) {
+          continue;
+        }
         tempPoint.fromArray(positions, i).applyMatrix4(tempMatrix);
         if (Number.isFinite(tempPoint.x + tempPoint.y + tempPoint.z)) {
           box.expandByPoint(tempPoint);
@@ -932,7 +1082,6 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       const { start, count } = scan;
       positions.set(this.#positions.subarray(start * 3, (start + count) * 3), next * 3);
       colors.set(this.#colors.subarray(start * 4, (start + count) * 4), next * 4);
-      slots.fill(scan.slot, next, next + count);
       scan.start = next;
       next += count;
     }
@@ -941,6 +1090,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#positions = positions;
     this.#colors = colors;
     this.#slots = slots;
+    for (const scan of this.#scans) {
+      this.#writeSlots(scan);
+    }
     // New arrays are uploaded in full on first use
     this.#points.setArrays(positions, colors, slots);
     // A pick before the next frame must not draw the old order

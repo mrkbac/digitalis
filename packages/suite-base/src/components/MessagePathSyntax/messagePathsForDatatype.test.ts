@@ -652,6 +652,49 @@ describe("traverseStructure", () => {
       });
     }
   });
+  describe("points of a cloud", () => {
+    const structures = messagePathStructures(
+      new Map([
+        [
+          "sensor_msgs/PointCloud2",
+          {
+            definitions: [
+              { name: "width", type: "uint32" },
+              { name: "fields", type: "sensor_msgs/PointField", isArray: true, isComplex: true },
+              { name: "point_step", type: "uint32" },
+              { name: "data", type: "uint8", isArray: true },
+            ],
+          },
+        ],
+        ["sensor_msgs/PointField", { definitions: [{ name: "name", type: "string" }] }],
+      ]),
+    );
+    const cloud = structures["sensor_msgs/PointCloud2"]!;
+    const check = (path: string) => {
+      const { valid, structureItem } = traverseStructure(
+        cloud,
+        parseMessagePath(path)!.messagePath,
+      );
+      return valid ? structureItem?.structureType : "invalid";
+    };
+
+    it.each([
+      ["/c.points[:]", "message"],
+      ["/c.points[:]{intensity>10}{z<2}.anything", "primitive"],
+      ["/c.points[:]{@norm<2 and x.@abs<1}.z", "primitive"],
+      ["/c.points[:]{x.@nope<1}.z", "invalid"],
+      ["/c.width.points[:]", "invalid"],
+    ])("reads %s as %s", (path, expected) => {
+      expect(check(path)).toBe(expected);
+    });
+
+    it("suggests them with a slice", () => {
+      const paths = messagePathsForStructure(cloud).map(({ path }) => path);
+      expect(paths).toContain(".points[:]");
+      expect(paths).toContain(".fields[0].name");
+    });
+  });
+
   it("returns whether the path is valid for the structure, plus some metadata", () => {
     const structure = messagePathStructures(datatypes)["pose_msgs/PoseDebug"];
 

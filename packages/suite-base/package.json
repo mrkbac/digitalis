@@ -25,6 +25,7 @@
     "./src/players/UserScriptPlayer/runtimeWorker/index.ts",
     "./src/players/UserScriptPlayer/runtimeWorker/registry.ts",
     "./src/players/UserScriptPlayer/transformerWorker/index.ts",
+    "./src/providers/ExtensionCatalogProvider/ExtensionCatalogProvider.tsx",
     "./src/services/LayoutManager/LayoutManager.ts",
     "./src/util/basicDatatypes.ts",
     "./src/util/foxgloveSchemas.ts",

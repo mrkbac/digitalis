@@ -31,6 +31,7 @@ import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
 import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 import { cloudiniMessageConverter } from "@digitalis/suite-base/util/cloudini";
 import { dracoMessageConverters } from "@digitalis/suite-base/util/draco";
+import { addPointCloudDecoders } from "@digitalis/suite-base/util/pointCloudDecoders";
 
 const log = Logger.getLogger(__filename);
 
@@ -38,6 +39,8 @@ const BUILTIN_CONVERTERS: readonly InstalledMessageConverter[] = [
   cloudiniMessageConverter,
   ...dracoMessageConverters,
 ];
+
+addPointCloudDecoders();
 
 /** Adds the built-in converters (Cloudini, Draco) unless an installed extension converts the same
  * schemas (e.g. the store's Cloudini extension): the user's extension wins, and both running would

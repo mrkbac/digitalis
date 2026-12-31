@@ -1,0 +1,933 @@
+// SPDX-License-Identifier: MPL-2.0
+
+// The points of a point cloud, read from its packed bytes. A path sees them as the array `points`,
+// e.g. `/lidar.points[:]{intensity>10}.z`, without unpacking them: a filter becomes one bit per
+// point, computed a column at a time.
+
+import { filterMatches, isFilterVariable } from "./filterMatches";
+import { fieldsFunction, numberFunction } from "./modifiers";
+import type { MessagePathFilter, MessagePathModifier } from "./types";
+
+/** The array of points in a point cloud message, next to the message's own fields */
+export const POINTS = "points";
+
+/** The fields of a message its points are read from, whatever its encoding */
+export const POINT_CLOUD_FIELDS: readonly string[] = [
+  "fields",
+  "data",
+  "compressed_data",
+  "format",
+  "point_step",
+  "point_stride",
+  "row_step",
+  "width",
+  "height",
+  "is_bigendian",
+];
+
+export type PointNumberType =
+  | "int8"
+  | "uint8"
+  | "int16"
+  | "uint16"
+  | "int32"
+  | "uint32"
+  | "float16"
+  | "float32"
+  | "float64";
+
+export type PointColumn = { readonly offset: number; readonly type: PointNumberType };
+
+/** Where the points of a cloud are in its bytes */
+export type PointLayout = {
+  readonly view: DataView;
+  readonly count: number;
+  /** Bytes from one point to the next in a row */
+  readonly step: number;
+  /** Points per row, and bytes from one row to the next. Rows can end in padding. */
+  readonly width: number;
+  readonly rowStep: number;
+  readonly littleEndian: boolean;
+  readonly columns: ReadonlyMap<string, PointColumn>;
+};
+
+/** One bit per point, the lowest of each word first */
+export type PointMask = Uint32Array;
+
+const SIZES: Record<PointNumberType, number> = {
+  int8: 1,
+  uint8: 1,
+  int16: 2,
+  uint16: 2,
+  int32: 4,
+  uint32: 4,
+  float16: 2,
+  float32: 4,
+  float64: 8,
+};
+
+// `datatype` in sensor_msgs/PointField, from 1
+const ROS_TYPES: readonly (PointNumberType | undefined)[] = [
+  undefined,
+  "int8",
+  "uint8",
+  "int16",
+  "uint16",
+  "int32",
+  "uint32",
+  "float32",
+  "float64",
+];
+// `type` in foxglove.PackedElementField
+const FOXGLOVE_TYPES: readonly (PointNumberType | undefined)[] = [
+  undefined,
+  "uint8",
+  "int8",
+  "uint16",
+  "int16",
+  "uint32",
+  "int32",
+  "float32",
+  "float64",
+  "float16",
+];
+
+type CloudField = {
+  name?: unknown;
+  offset?: unknown;
+  datatype?: unknown;
+  type?: unknown;
+  count?: unknown;
+};
+type CloudMessage = {
+  fields?: unknown;
+  data?: unknown;
+  point_step?: unknown;
+  point_stride?: unknown;
+  row_step?: unknown;
+  width?: unknown;
+  height?: unknown;
+  is_bigendian?: unknown;
+};
+
+function columnOf(field: CloudField, step: number): PointColumn | undefined {
+  const { offset, datatype, type, count = 1 } = field;
+  const numberType = ROS_TYPES[Number(datatype)] ?? FOXGLOVE_TYPES[Number(type)];
+  // Several numbers in one field are not supported, as in the 3D panel
+  if (numberType == undefined || typeof offset !== "number" || count !== 1) {
+    return undefined;
+  }
+  return offset >= 0 && offset + SIZES[numberType] <= step
+    ? { offset, type: numberType }
+    : undefined;
+}
+
+/** The layout of a sensor_msgs/PointCloud2 or foxglove.PointCloud, or undefined for anything else */
+export function pointLayout(message: unknown): PointLayout | undefined {
+  if (typeof message !== "object" || message == undefined) {
+    return undefined;
+  }
+  const { fields, data, point_step, point_stride, row_step, width, height, is_bigendian } =
+    message as CloudMessage;
+  const step = point_step ?? point_stride;
+  if (
+    !Array.isArray(fields) ||
+    !(data instanceof Uint8Array) ||
+    typeof step !== "number" ||
+    !(step > 0)
+  ) {
+    return undefined;
+  }
+  const columns = new Map<string, PointColumn>();
+  for (const field of fields as CloudField[]) {
+    const column = columnOf(field, step);
+    if (column && typeof field.name === "string") {
+      columns.set(field.name, column);
+    }
+  }
+  const bytes = data.byteLength;
+  const view = new DataView(data.buffer, data.byteOffset, bytes);
+  const littleEndian = is_bigendian !== true;
+  const fitting = Math.floor(bytes / step);
+  if (typeof width !== "number" || typeof height !== "number") {
+    const row = { width: fitting, rowStep: bytes };
+    return { view, count: fitting, step, ...row, littleEndian, columns };
+  }
+  const packedRow = width * step;
+  const rowStep = typeof row_step === "number" && row_step > packedRow ? row_step : packedRow;
+  // A message cut short has fewer points than it says
+  const rows = rowStep > 0 ? Math.min(height, Math.floor(bytes / rowStep)) : 0;
+  const rest = rows < height ? Math.floor((bytes - rows * rowStep) / step) : 0;
+  const count = rows * width + Math.min(rest, width);
+  return { view, count, step, width, rowStep, littleEndian, columns };
+}
+
+const BLOCK = 2048;
+const isLittleEndianMachine = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+const hasFloat16 = typeof (DataView.prototype as Partial<DataView>).getFloat16 === "function";
+
+/** Decodes IEEE 754 half-precision bits, for browsers without DataView.getFloat16. */
+function halfToFloat(bits: number): number {
+  const exponent = (bits >> 10) & 0x1f;
+  const fraction = bits & 0x3ff;
+  const sign = (bits & 0x8000) !== 0 ? -1 : 1;
+  if (exponent === 0) {
+    return sign * fraction * 2 ** -24;
+  }
+  if (exponent === 0x1f) {
+    return fraction === 0 ? sign * Infinity : NaN;
+  }
+  return sign * (1024 + fraction) * 2 ** (exponent - 25);
+}
+
+/** `count` numbers from byte `at`, each `step` bytes after the last. One loop per type: fast. */
+function readRun(
+  { view, step, littleEndian }: PointLayout,
+  type: PointNumberType,
+  at: number,
+  out: Float64Array,
+  from: number,
+  count: number,
+): void {
+  const to = from + count;
+  let p = at;
+  switch (type) {
+    case "int8":
+      for (let i = from; i < to; i++, p += step) {
+        out[i] = view.getInt8(p);
+      }
+      return;
+    case "uint8":
+      for (let i = from; i < to; i++, p += step) {
+        out[i] = view.getUint8(p);
+      }
+      return;
+    case "int16":
+      for (let i = from; i < to; i++, p += step) {
+        out[i] = view.getInt16(p, littleEndian);
+      }
+      return;
+    case "uint16":
+      for (let i = from; i < to; i++, p += step) {
+        out[i] = view.getUint16(p, littleEndian);
+      }
+      return;
+    case "int32":
+      for (let i = from; i < to; i++, p += step) {
+        out[i] = view.getInt32(p, littleEndian);
+      }
+      return;
+    case "uint32":
+      for (let i = from; i < to; i++, p += step) {
+        out[i] = view.getUint32(p, littleEndian);
+      }
+      return;
+    case "float16":
+      for (let i = from; i < to; i++, p += step) {
+        out[i] = hasFloat16
+          ? view.getFloat16(p, littleEndian)
+          : halfToFloat(view.getUint16(p, littleEndian));
+      }
+      return;
+    case "float32":
+      for (let i = from; i < to; i++, p += step) {
+        out[i] = view.getFloat32(p, littleEndian);
+      }
+      return;
+    case "float64":
+      for (let i = from; i < to; i++, p += step) {
+        out[i] = view.getFloat64(p, littleEndian);
+      }
+      return;
+  }
+}
+
+/** The numbers of `column` for `count` points from `first`, to the start of `out` */
+function readColumn(
+  layout: PointLayout,
+  { offset, type }: PointColumn,
+  first: number,
+  count: number,
+  out: Float64Array,
+): void {
+  const { width, rowStep, step } = layout;
+  if (rowStep === width * step || count === 0) {
+    readRun(layout, type, first * step + offset, out, 0, count);
+    return;
+  }
+  let done = 0;
+  while (done < count) {
+    const point = first + done;
+    const column = point % width;
+    const run = Math.min(count - done, width - column);
+    const at = Math.floor(point / width) * rowStep + column * step + offset;
+    readRun(layout, type, at, out, done, run);
+    done += run;
+  }
+}
+
+/** Only the fields `names` of a cloud, copied out of its bytes. Other fields stay unknown. */
+export function packPointFields(layout: PointLayout, names: readonly string[]): PointLayout {
+  const { count } = layout;
+  const fields = names.flatMap((name) => {
+    const column = layout.columns.get(name);
+    // 32-bit integers can need a double; the others fit a float exactly
+    const isDouble =
+      column?.type === "float64" || column?.type === "int32" || column?.type === "uint32";
+    return column ? [{ name, column, isDouble }] : [];
+  });
+  const size = fields.some(({ isDouble }) => isDouble) ? 8 : 4;
+  const step = fields.length * size;
+  const data = new (size === 8 ? Float64Array : Float32Array)(count * fields.length);
+  const block = new Float64Array(BLOCK);
+  fields.forEach(({ column }, field) => {
+    for (let first = 0; first < count; first += BLOCK) {
+      const run = Math.min(BLOCK, count - first);
+      readColumn(layout, column, first, run, block);
+      for (let i = 0, at = first * fields.length + field; i < run; i++, at += fields.length) {
+        data[at] = block[i]!;
+      }
+    }
+  });
+  const type = size === 8 ? "float64" : "float32";
+  return {
+    view: new DataView(data.buffer),
+    count,
+    step,
+    width: count,
+    rowStep: count * step,
+    littleEndian: isLittleEndianMachine,
+    columns: new Map(fields.map(({ name }, i) => [name, { offset: i * size, type }])),
+  };
+}
+
+/** The number at `index` of `column` */
+function readNumber(layout: PointLayout, column: PointColumn, index: number): number {
+  const out = new Float64Array(1);
+  readColumn(layout, column, index, 1, out);
+  return out[0]!;
+}
+
+/** Point `index` as an object with the cloud's fields */
+export function pointAt(layout: PointLayout, index: number): Record<string, number> {
+  const point: Record<string, number> = {};
+  for (const [name, column] of layout.columns) {
+    point[name] = readNumber(layout, column, index);
+  }
+  return point;
+}
+
+export function newPointMask(count: number): PointMask {
+  return new Uint32Array(Math.ceil(count / 32));
+}
+
+export function countPoints(mask: PointMask): number {
+  let total = 0;
+  for (let word of mask) {
+    word -= (word >>> 1) & 0x55555555;
+    word = (word & 0x33333333) + ((word >>> 2) & 0x33333333);
+    total += Math.imul((word + (word >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
+  }
+  return total;
+}
+
+function forEachPoint(mask: PointMask, fn: (index: number) => void): void {
+  for (let w = 0; w < mask.length; w++) {
+    let word = mask[w]!;
+    while (word !== 0) {
+      const bit = 31 - Math.clz32(word & -word);
+      fn(w * 32 + bit);
+      word &= word - 1;
+    }
+  }
+}
+
+/** The indexes of the points in `mask`, in order */
+export function pointIndexes(mask: PointMask): Uint32Array {
+  const indexes = new Uint32Array(countPoints(mask));
+  let n = 0;
+  forEachPoint(mask, (index) => {
+    indexes[n++] = index;
+  });
+  return indexes;
+}
+
+/** Clears the bits after the last point */
+function trimMask(mask: PointMask, count: number): PointMask {
+  const rest = count % 32;
+  if (rest !== 0) {
+    mask[mask.length - 1]! &= (1 << rest) - 1;
+  }
+  return mask;
+}
+
+const float = new Float64Array(1);
+const floatBits = new BigInt64Array(float.buffer);
+
+/** The next double after `x` towards +Infinity */
+function nextUp(x: number): number {
+  if (x === 0) {
+    return Number.MIN_VALUE;
+  }
+  if (!(x < Infinity)) {
+    return NaN; // nothing is above
+  }
+  float[0] = x;
+  floatBits[0]! += x > 0 ? 1n : -1n;
+  return float[0];
+}
+
+type Range = { lo: number; hi: number; isInverted: boolean };
+
+/** The numbers `x` for which `x operator value` holds; NaN bounds hold none */
+function rangeOf({ operator, value }: MessagePathFilter): Range | undefined {
+  // eslint-disable-next-line @digitalis/strict-equality
+  if (value === null || value === undefined || isFilterVariable(value)) {
+    return undefined;
+  }
+  // A filter compares loosely, so text and booleans count as numbers
+  const bound = Number(value);
+  if (typeof value === "bigint" && (!Number.isFinite(bound) || BigInt(bound) !== value)) {
+    return undefined; // too big to be a double
+  }
+  switch (operator) {
+    case "==":
+      return { lo: bound, hi: bound, isInverted: false };
+    case "!=":
+      return { lo: bound, hi: bound, isInverted: true };
+    case ">=":
+      return { lo: bound, hi: Infinity, isInverted: false };
+    case "<=":
+      return { lo: -Infinity, hi: bound, isInverted: false };
+    case ">":
+      return { lo: nextUp(bound), hi: Infinity, isInverted: false };
+    case "<":
+      return { lo: -Infinity, hi: -nextUp(-bound), isInverted: false };
+    case undefined:
+      return undefined;
+  }
+}
+
+// The loops below have no branch per point: how many points match does not change their speed
+
+/** Sets the bits of `count` numbers in `values` that are in the range, from point `first` on */
+function maskValues(
+  values: Float64Array,
+  first: number,
+  count: number,
+  lo: number,
+  hi: number,
+  mask: PointMask,
+): void {
+  for (let i = 0; i < count; i += 32) {
+    const end = Math.min(32, count - i);
+    let word = 0;
+    for (let bit = 0; bit < end; bit++) {
+      const v = values[i + bit]!;
+      word |= (Number(v >= lo) & Number(v <= hi)) << bit;
+    }
+    mask[(first + i) >>> 5] = word;
+  }
+}
+
+/** Like `maskValues`, straight from 32-bit floats that start at an even multiple of 4 bytes */
+function maskAlignedFloats(
+  floats: Float32Array,
+  start: number,
+  step: number,
+  count: number,
+  lo: number,
+  hi: number,
+  mask: PointMask,
+): void {
+  let p = start;
+  for (let i = 0; i < count; i += 32) {
+    const end = Math.min(32, count - i);
+    let word = 0;
+    for (let bit = 0; bit < end; bit++, p += step) {
+      const v = floats[p]!;
+      word |= (Number(v >= lo) & Number(v <= hi)) << bit;
+    }
+    mask[i >>> 5] = word;
+  }
+}
+
+/** `floats[start + i * step]` are the numbers of `column` for each point, if they can be read so */
+function alignedFloats(
+  { view, step, width, rowStep, littleEndian }: PointLayout,
+  { offset, type }: PointColumn,
+): { floats: Float32Array; start: number; step: number } | undefined {
+  const { byteOffset, byteLength, buffer } = view;
+  const isAligned = byteOffset % 4 === 0 && offset % 4 === 0 && step % 4 === 0;
+  return isLittleEndianMachine &&
+    littleEndian &&
+    type === "float32" &&
+    isAligned &&
+    rowStep === width * step
+    ? {
+        floats: new Float32Array(buffer, byteOffset, byteLength >>> 2),
+        start: offset / 4,
+        step: step / 4,
+      }
+    : undefined;
+}
+
+/** The points whose distance from the origin is in the range, for the most common layout */
+function distanceMask(layout: PointLayout, { lo, hi, isInverted }: Range): PointMask | undefined {
+  const { x, y, z } = Object.fromEntries(layout.columns);
+  const [xs, ys, zs] = [x, y, z].map((column) => column && alignedFloats(layout, column));
+  if (!xs || !ys || !zs) {
+    return undefined;
+  }
+  const { count } = layout;
+  const { floats, step } = xs;
+  const [xAt, yAt, zAt] = [xs.start, ys.start, zs.start];
+  const mask = newPointMask(count);
+  let p = 0;
+  for (let i = 0; i < count; i += 32) {
+    const end = Math.min(32, count - i);
+    let word = 0;
+    for (let bit = 0; bit < end; bit++, p += step) {
+      const vx = floats[p + xAt]!;
+      const vy = floats[p + yAt]!;
+      const vz = floats[p + zAt]!;
+      const v = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      word |= (Number(v >= lo) & Number(v <= hi)) << bit;
+    }
+    mask[i >>> 5] = word;
+  }
+  return isInverted ? invertMask(mask, count) : mask;
+}
+
+function maskFloats(
+  { view, step, count }: PointLayout,
+  offset: number,
+  lo: number,
+  hi: number,
+  mask: PointMask,
+): void {
+  let p = offset;
+  for (let i = 0; i < count; i += 32) {
+    const end = Math.min(32, count - i);
+    let word = 0;
+    for (let bit = 0; bit < end; bit++, p += step) {
+      const v = view.getFloat32(p, true);
+      word |= (Number(v >= lo) & Number(v <= hi)) << bit;
+    }
+    mask[i >>> 5] = word;
+  }
+}
+
+function invertMask(mask: PointMask, count: number): PointMask {
+  for (let i = 0; i < mask.length; i++) {
+    mask[i] = ~mask[i]!;
+  }
+  return trimMask(mask, count);
+}
+
+/** The points whose number in `column` is in the range */
+function columnMask(
+  layout: PointLayout,
+  { offset, type }: PointColumn,
+  { lo, hi, isInverted }: Range,
+): PointMask {
+  const { count, step, width, rowStep, littleEndian } = layout;
+  const mask = newPointMask(count);
+  const aligned = alignedFloats(layout, { offset, type });
+  if (aligned) {
+    maskAlignedFloats(aligned.floats, aligned.start, aligned.step, count, lo, hi, mask);
+  } else if (type === "float32" && littleEndian && rowStep === width * step) {
+    maskFloats(layout, offset, lo, hi, mask);
+  } else {
+    const block = new Float64Array(BLOCK);
+    for (let first = 0; first < count; first += BLOCK) {
+      const size = Math.min(BLOCK, count - first);
+      readColumn(layout, { offset, type }, first, size, block);
+      maskValues(block, first, size, lo, hi, mask);
+    }
+  }
+  return isInverted ? invertMask(mask, count) : mask;
+}
+
+/** Fills the start of `out` with a number per point, from point `first` on */
+type FillBlock = (first: number, count: number, out: Float64Array) => void;
+
+const isNorm = ({ name }: MessagePathModifier) => name === "norm" || name === "magnitude";
+
+/** What a function over several fields gives for each point, such as `@max(x, y)` */
+function combinedNumbers(
+  layout: PointLayout,
+  modifier: MessagePathModifier,
+): FillBlock | undefined {
+  const combine = fieldsFunction(modifier);
+  const inputs = modifier.args.map((arg) =>
+    Array.isArray(arg) && arg.length === 1
+      ? layout.columns.get(arg[0] as string)
+      : typeof arg === "number"
+        ? arg
+        : undefined,
+  );
+  if (!combine || inputs.includes(undefined)) {
+    return undefined;
+  }
+  const blocks = inputs.map((input) =>
+    new Float64Array(BLOCK).fill(typeof input === "number" ? input : 0),
+  );
+  const values = new Float64Array(inputs.length);
+  return (first, count, out) => {
+    for (const [n, input] of inputs.entries()) {
+      if (typeof input === "object") {
+        readColumn(layout, input, first, count, blocks[n]!);
+      }
+    }
+    for (let i = 0; i < count; i++) {
+      for (let n = 0; n < values.length; n++) {
+        values[n] = blocks[n]![i]!;
+      }
+      out[i] = combine(values) ?? NaN;
+    }
+  };
+}
+
+/** The numbers a comparison of a point reads, or undefined if they are not simply numbers */
+function comparedNumbers(
+  layout: PointLayout,
+  path: readonly string[],
+  modifiers: readonly MessagePathModifier[],
+): FillBlock | undefined {
+  let functions = modifiers;
+  let fill: FillBlock;
+  const column = path.length === 1 ? layout.columns.get(path[0]!) : undefined;
+  if (column) {
+    fill = (first, count, out) => {
+      readColumn(layout, column, first, count, out);
+    };
+  } else {
+    const [norm, ...rest] = modifiers;
+    const combined = path.length === 0 && norm ? combinedNumbers(layout, norm) : undefined;
+    const { x, y, z } = Object.fromEntries(layout.columns);
+    functions = rest;
+    if (combined) {
+      fill = combined;
+    } else if (path.length > 0 || !norm || !isNorm(norm) || norm.args.length > 0 || !x || !y) {
+      return undefined;
+    } else {
+      // The distance from the sensor
+      const axes = z ? [x, y, z] : [x, y];
+      const axis = new Float64Array(BLOCK);
+      fill = (first, count, out) => {
+        out.fill(0, 0, count);
+        for (const each of axes) {
+          readColumn(layout, each, first, count, axis);
+          for (let i = 0; i < count; i++) {
+            out[i]! += axis[i]! * axis[i]!;
+          }
+        }
+        for (let i = 0; i < count; i++) {
+          out[i] = Math.sqrt(out[i]!);
+        }
+      };
+    }
+  }
+  const applied: ((x: number) => number)[] = [];
+  for (const modifier of functions) {
+    const fn = numberFunction(modifier);
+    if (!fn) {
+      return undefined;
+    }
+    applied.push(fn);
+  }
+  if (applied.length === 0) {
+    return fill;
+  }
+  return (first, count, out) => {
+    fill(first, count, out);
+    for (const fn of applied) {
+      for (let i = 0; i < count; i++) {
+        out[i] = fn(out[i]!);
+      }
+    }
+  };
+}
+
+/** Tests each point as an object, for what the fast ways don't know */
+function slowMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
+  const mask = newPointMask(layout.count);
+  for (let i = 0; i < layout.count; i++) {
+    if (filterMatches(filter, pointAt(layout, i))) {
+      mask[i >>> 5]! |= 1 << (i & 31);
+    }
+  }
+  return mask;
+}
+
+/** A bare field in `not`, `and` or `or`: true when set and not 0 or NaN */
+const TRUTH: Range = { lo: 0, hi: 0, isInverted: true };
+
+function truthMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
+  const column = filter.path.length === 1 ? layout.columns.get(filter.path[0]!) : undefined;
+  if (column && !filter.modifiers) {
+    const isNotZero = columnMask(layout, column, TRUTH);
+    const isNumber = columnMask(layout, column, { lo: -Infinity, hi: Infinity, isInverted: false });
+    return isNotZero.map((word, i) => word & isNumber[i]!);
+  }
+  // `not not x` has the truth of `x`
+  const not = (operand: MessagePathFilter): MessagePathFilter => ({
+    ...filter,
+    modifiers: undefined,
+    path: [],
+    logic: { op: "not", operands: [operand] },
+  });
+  return slowMask(layout, not(not(filter)));
+}
+
+/**
+ * The points `filter` matches, the same as `filterMatches` for each point as an object. Variables
+ * must be filled in.
+ */
+export function pointFilterMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
+  const { count } = layout;
+  const { logic, path, modifiers = [] } = filter;
+  if (logic) {
+    const isTruthTest = (operand: MessagePathFilter) =>
+      operand.logic == undefined && operand.operator == undefined;
+    const masks = logic.operands.map((operand) =>
+      isTruthTest(operand) ? truthMask(layout, operand) : pointFilterMask(layout, operand),
+    );
+    const result = masks[0]!;
+    if (logic.op === "not") {
+      return invertMask(result, count);
+    }
+    for (const mask of masks.slice(1)) {
+      for (let i = 0; i < result.length; i++) {
+        result[i] = logic.op === "and" ? result[i]! & mask[i]! : result[i]! | mask[i]!;
+      }
+    }
+    return result;
+  }
+  // The same for every point: an unfinished filter, or one of a field the cloud does not have
+  // eslint-disable-next-line @digitalis/strict-equality
+  const isIncomplete = filter.value === undefined || filter.isEnum === true;
+  const isMissing = path.length > 0 && !(path.length === 1 && layout.columns.has(path[0]!));
+  if (isIncomplete || isMissing || count === 0) {
+    const mask = newPointMask(count);
+    return filterMatches(filter, {}) ? trimMask(mask.fill(0xffffffff), count) : mask;
+  }
+  const range = rangeOf(filter);
+  const column =
+    modifiers.length === 0 && path.length === 1 ? layout.columns.get(path[0]!) : undefined;
+  if (!range) {
+    return slowMask(layout, filter);
+  }
+  if (column) {
+    return columnMask(layout, column, range);
+  }
+  const [norm, ...others] = modifiers;
+  const isDistance =
+    path.length === 0 && others.length === 0 && norm?.args.length === 0 && isNorm(norm);
+  const distances = isDistance ? distanceMask(layout, range) : undefined;
+  if (distances) {
+    return distances;
+  }
+  const fill = comparedNumbers(layout, path, modifiers);
+  if (!fill) {
+    return slowMask(layout, filter);
+  }
+  const mask = newPointMask(count);
+  const block = new Float64Array(BLOCK);
+  for (let first = 0; first < count; first += BLOCK) {
+    const size = Math.min(BLOCK, count - first);
+    fill(first, size, block);
+    maskValues(block, first, size, range.lo, range.hi, mask);
+  }
+  return range.isInverted ? invertMask(mask, count) : mask;
+}
+
+/** The points in both masks, written to `mask` */
+export function andPointMasks(mask: PointMask, other: PointMask): PointMask {
+  for (let i = 0; i < mask.length; i++) {
+    mask[i]! &= other[i]!;
+  }
+  return mask;
+}
+
+/** The points all `filters` match, or undefined without filters */
+export function pointFiltersMask(
+  layout: PointLayout,
+  filters: readonly MessagePathFilter[],
+): PointMask | undefined {
+  let result: PointMask | undefined;
+  for (const filter of filters) {
+    const mask = pointFilterMask(layout, filter);
+    result = result ? andPointMasks(mask, result) : mask;
+  }
+  return result;
+}
+
+/**
+ * Some or all points of a cloud. The array `list` creates a point only when it is read, so a path
+ * over a million points does not create a million objects.
+ */
+export class PointSelection {
+  public readonly layout: PointLayout;
+  /** Undefined for all points */
+  readonly #mask: PointMask | undefined;
+  #indexes: Uint32Array | undefined;
+  #list: readonly Record<string, number>[] | undefined;
+  public readonly length: number;
+
+  public constructor(layout: PointLayout, mask?: PointMask) {
+    this.layout = layout;
+    this.#mask = mask;
+    this.length = mask ? countPoints(mask) : layout.count;
+  }
+
+  /** Which point of the cloud element `i` is */
+  public indexAt(i: number): number {
+    if (!this.#mask) {
+      return i;
+    }
+    this.#indexes ??= pointIndexes(this.#mask);
+    return this.#indexes[i]!;
+  }
+
+  /** The points from `first` to `last` that match all `filters` */
+  public select(
+    first: number,
+    last: number,
+    filters: readonly MessagePathFilter[],
+  ): PointSelection {
+    const { count } = this.layout;
+    let mask = pointFiltersMask(this.layout, filters);
+    const isPart = first > 0 || last < this.length - 1;
+    if (this.#mask || isPart) {
+      const range = newPointMask(count);
+      // As in any array, there is nothing at `[1.5]`, which a variable can ask for
+      for (let i = first; Number.isInteger(first) && i <= last; i++) {
+        const index = this.indexAt(i);
+        range[index >>> 5]! |= 1 << (index & 31);
+      }
+      mask = mask ? mask.map((word, i) => word & range[i]!) : range;
+    }
+    return new PointSelection(this.layout, mask);
+  }
+
+  /** The number each point has in the field `name`, or undefined if the cloud has no such field */
+  public numbers(name: string): Float64Array | undefined {
+    const column = this.layout.columns.get(name);
+    if (!column) {
+      return undefined;
+    }
+    const { count } = this.layout;
+    const out = new Float64Array(this.length);
+    if (!this.#mask) {
+      readColumn(this.layout, column, 0, count, out);
+      return out;
+    }
+    const mask = this.#mask;
+    const block = new Float64Array(BLOCK);
+    let n = 0;
+    for (let first = 0; first < count; first += BLOCK) {
+      const size = Math.min(BLOCK, count - first);
+      readColumn(this.layout, column, first, size, block);
+      for (let w = 0; w < size; w += 32) {
+        let word = mask[(first + w) >>> 5]!;
+        while (word !== 0) {
+          out[n++] = block[w + 31 - Math.clz32(word & -word)]!;
+          word &= word - 1;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** The points as an array of objects, each created when it is read */
+  public list(): readonly Record<string, number>[] {
+    if (!this.#list) {
+      const at = (key: string | symbol) => {
+        const i = typeof key === "string" && /^\d+$/.test(key) ? Number(key) : -1;
+        return i >= 0 && i < this.length ? i : undefined;
+      };
+      this.#list = new Proxy<Record<string, number>[]>([], {
+        get: (target, key, receiver) => {
+          if (key === "length") {
+            return this.length;
+          }
+          const i = at(key);
+          return i != undefined
+            ? pointAt(this.layout, this.indexAt(i))
+            : (Reflect.get(target, key, receiver) as unknown);
+        },
+        has: (target, key) => at(key) != undefined || Reflect.has(target, key),
+        ownKeys: () => [...Array(this.length).keys()].map(String).concat("length"),
+        getOwnPropertyDescriptor: (target, key) => {
+          const i = at(key);
+          if (key === "length") {
+            return { value: this.length, writable: true, enumerable: false, configurable: false };
+          }
+          return i != undefined
+            ? {
+                value: pointAt(this.layout, this.indexAt(i)),
+                writable: true,
+                enumerable: true,
+                configurable: true,
+              }
+            : Reflect.getOwnPropertyDescriptor(target, key);
+        },
+        set: () => false,
+        deleteProperty: () => false,
+        defineProperty: () => false,
+      });
+      selections.set(this.#list, this);
+    }
+    return this.#list;
+  }
+}
+
+const selections = new WeakMap<object, PointSelection>();
+
+/** The points behind an array made by `PointSelection.list()`; undefined for any other value */
+export function pointSelection(value: unknown): PointSelection | undefined {
+  return typeof value === "object" && value != undefined ? selections.get(value) : undefined;
+}
+
+/** Turns a compressed cloud into one `pointLayout` reads, or undefined if it isn't one it knows */
+export type PointCloudDecoder = (message: object) => unknown;
+
+const decoders = new Set<PointCloudDecoder>();
+
+/** Lets paths read the points of a compressed cloud. A decoder caches what it decodes. */
+export function addPointCloudDecoder(decoder: PointCloudDecoder): void {
+  decoders.add(decoder);
+}
+
+const cloudPoints = new WeakMap<object, readonly Record<string, number>[]>();
+
+/** The array `points` of a point cloud message; undefined if `message` isn't one */
+export function pointsOf(message: object): readonly Record<string, number>[] | undefined {
+  const cached = cloudPoints.get(message);
+  if (cached) {
+    return cached;
+  }
+  let layout = pointLayout(message);
+  if (!layout) {
+    for (const decode of decoders) {
+      layout = pointLayout(decode(message));
+      if (layout) {
+        break;
+      }
+    }
+  }
+  if (!layout) {
+    return undefined;
+  }
+  const list = new PointSelection(layout).list();
+  cloudPoints.set(message, list);
+  return list;
+}
+
+/** Field `name` of a message, or of a point cloud also its `points` */
+export function messageField(message: object, name: string): unknown {
+  const value = (message as Record<string, unknown>)[name];
+  return value == undefined && name === POINTS ? pointsOf(message) : value;
+}
