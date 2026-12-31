@@ -56,8 +56,7 @@ Bump `version` in `manifest.json`, then build the upload zip (store images stay 
 cd chrome-extension && rm -f ../digitalis-proxy.zip && zip -r ../digitalis-proxy.zip manifest.json background.js content.js icons -x icons/icon.svg
 ```
 
-Listing assets are in `store/` (440×280 promo tile, 1280×800 screenshot; the `.svg` files are
-their sources, render with `rsvg-convert`). Privacy policy URL:
+Listing texts and the list of pictures are in `store/LISTING.md`. Privacy policy URL:
 `https://digitalis.marko.im/chrome-extension-privacy.html`. Privacy tab: single purpose
 "relays ws:// and http:// connections for the Digitalis web app"; no permissions to justify; no
 remote code; data use "website content", not collected or sent to the developer.

@@ -559,6 +559,11 @@ export const mainConfig =
               to: `tailscale/${name}`,
               toType: "file" as const,
             })),
+            // Pictures for the install dialog and link previews. No page loads them.
+            ...["install-*.jpg", "link-preview.jpg"].map((from) => ({
+              from,
+              context: path.resolve(import.meta.dirname, "../../../resources"),
+            })),
             {
               from: path.resolve(import.meta.dirname, "..", "public"),
               // Name and colors come from package.json productName and the theme palette

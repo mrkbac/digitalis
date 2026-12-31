@@ -11,6 +11,7 @@ import {
   pointFilterMask,
   pointIndexes,
   pointLayout,
+  pointNumbers,
   pointSelection,
   pointsOf,
   pointWordType,
@@ -373,6 +374,26 @@ describe("pointFilterMask", () => {
         parseMessagePath(`/t.points[:]{${text}}`)!.messagePath.at(-1) as MessagePathFilter,
       )[0];
     expect([mask("v>0.1"), mask("v==0.1"), mask("v<=0.1")]).toEqual([1, 0, 0]);
+  });
+});
+
+describe("pointNumbers", () => {
+  const points = Array.from({ length: 5000 }, (_, i) => ({ x: i, y: -i, z: 1 }));
+  const layout = pointLayout(cloud({ x: "Float32", y: "Float32", z: "Float32" }, points))!;
+  const filterOf = (text: string) =>
+    parseMessagePath(`/c.points[:]{${text}==0}`)!.messagePath[2] as MessagePathFilter;
+
+  it("gives the number of every point", () => {
+    expect(Array.from(pointNumbers(layout, filterOf("y.@abs.@add(1)")))).toEqual(
+      points.map((_, i) => i + 1),
+    );
+    const distances = pointNumbers(layout, filterOf("@norm"), { first: 2999, count: 2001 });
+    expect(distances).toHaveLength(2001);
+    expect(distances[2000]).toBeCloseTo(Math.hypot(4999, 4999, 1), 6);
+  });
+
+  it("gives NaN for what a point doesn't have", () => {
+    expect(Array.from(pointNumbers(layout, filterOf("nope"), { count: 2 }))).toEqual([NaN, NaN]);
   });
 });
 

@@ -280,6 +280,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
         latest: this.#latest,
         latestPoints,
         played: this.played,
+        decodeKey: pointDecodeKey(this.userData.settings),
         pushLatest: () => {
           this.#pushLatest(ring);
         },

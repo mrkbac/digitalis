@@ -374,3 +374,38 @@ describe("filtered point clouds through seeks", () => {
     expect(slots.filter((slot) => slot !== 65535)).toHaveLength(2 * ring.scanCount());
   });
 });
+
+describe("computed fields through seeks", () => {
+  const recording = Array.from({ length: 300 }, (_, i) => cloud(i));
+  const settings = { colorMode: "colormap", colorField: "far", computedFields: "far = x.@mul(2)" };
+
+  it("reads older scans again only when the color is computed in another way", () => {
+    const scene = createScene(PointClouds, recording, settings);
+    scene.seek(10n * SEC);
+    scene.reads();
+    scene.seek(9n * SEC);
+    expect(scene.reads()).toBeLessThan(13);
+    set(scene, "computedFields", "far = x.@mul(3)");
+    scene.seek(10n * SEC);
+    expect(scene.reads()).toBeGreaterThan(29);
+  });
+
+  it("shows the fields of now for scans from before a seek", () => {
+    const scene = createScene(PointClouds, recording, { ...settings, colorField: "x" });
+    scene.seek(10n * SEC);
+    scene.seek(9n * SEC);
+    set(scene, "computedFields", "far = x.@mul(3)");
+    const ring = scene.layer.renderables.get(TOPIC)!.decayRing()!;
+    const { renderable, instanceIndex } = ring.pickedPart(
+      ring.points(),
+      0,
+      Infinity,
+    ) as unknown as {
+      renderable: { instanceDetails: (i: number) => { x: number; far: number } };
+      instanceIndex: number;
+    };
+    const { x, far } = renderable.instanceDetails(instanceIndex);
+    expect(x).toBeGreaterThan(0);
+    expect(far).toBe(3 * x);
+  });
+});

@@ -21,18 +21,60 @@
   ],
   "screenshots": [
     {
-      "src": "link-preview.jpg",
-      "sizes": "1280x640",
+      "src": "install-desktop-1-drive.jpg",
+      "sizes": "1280x800",
       "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "A drive through Toronto in 3D, camera and map. Data: Boreas, University of Toronto, CC BY 4.0. Imagery: Esri"
+      "label": "A drive through Toronto in 3D, camera, map and gauges. Data: Boreas, University of Toronto, CC BY 4.0. Imagery: Esri"
     },
     {
-      "src": "install-phone.jpg",
-      "sizes": "1076x1722",
+      "src": "install-desktop-2-live.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "A live robot: 3D, camera and plot, with the playhead moved back. Data: Boreas, University of Toronto, CC BY 4.0"
+    },
+    {
+      "src": "install-desktop-3-plots.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Plots, a histogram and state changes of the drive. Data: Boreas, University of Toronto, CC BY 4.0"
+    },
+    {
+      "src": "install-desktop-4-cameras.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Three cameras and the joints of a robot arm. Data: DROID, Alexander Khazatsky et al., CC BY 4.0"
+    },
+    {
+      "src": "install-phone-1-drive.jpg",
+      "sizes": "800x1600",
       "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "Tracked cars and pedestrians in 3D. Data: Boreas, University of Toronto, CC BY 4.0"
+      "label": "The drive in 3D on a phone. Data: Boreas, University of Toronto, CC BY 4.0. Imagery: Esri"
+    },
+    {
+      "src": "install-phone-2-camera.jpg",
+      "sizes": "800x1600",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "LiDAR points and tracked cars on the camera image. Data: Boreas, University of Toronto, CC BY 4.0"
+    },
+    {
+      "src": "install-phone-3-plot.jpg",
+      "sizes": "800x1600",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Speed and acceleration in a plot. Data: Boreas, University of Toronto, CC BY 4.0"
+    },
+    {
+      "src": "install-phone-4-panels.jpg",
+      "sizes": "800x1600",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "All panels of a layout, one tap away. Data: Boreas, University of Toronto, CC BY 4.0. Imagery: Esri"
     }
   ],
   "shortcuts": [
