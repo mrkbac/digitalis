@@ -113,6 +113,9 @@ export class RenderableMeshResource extends RenderableMarker {
             `Unhandled error loading mesh from "${marker.mesh_resource}": ${toError(err).message}`,
           );
         });
+    } else if (this.#mesh) {
+      // A marker that comes back from the pool may still stand the way an older setting had it
+      this.renderer.modelCache.applyUpAxes(this.#mesh);
     }
     this.#updateOutlineVisibility();
     this.#fadeModelMaterials();

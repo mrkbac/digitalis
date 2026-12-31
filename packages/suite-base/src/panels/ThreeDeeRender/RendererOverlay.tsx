@@ -22,7 +22,6 @@ import {
   PanelContextMenu,
   type PanelContextMenuItem,
 } from "@digitalis/suite-base/components/PanelContextMenu";
-import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   toContextMenuItems,
   usePanelMenuItems,
@@ -59,7 +58,6 @@ import type { Renderable } from "./Renderable";
 import type { Renderer } from "./Renderer";
 import { useRenderer, useRendererEvent } from "./RendererContext";
 import classes from "./RendererOverlay.module.css";
-import { Stats } from "./Stats";
 import { IMAGE_BUTTONS, MeasureIcon, THREE_DEE_BUTTONS } from "./buttons";
 import { positionMenuItems } from "./positionMenuItems";
 import type { FrameHandles } from "./renderables/FrameHandles";
@@ -79,7 +77,6 @@ type Props = {
   addPanel: LayoutActions["addPanel"];
   canPublish: boolean;
   canvas: HTMLCanvasElement | null;
-  enableStats: boolean;
   /** Show object details on hover; toggled with a shortcut */
   hoverInspector: boolean;
   interfaceMode: InterfaceMode;
@@ -281,7 +278,7 @@ function RendererHoverTooltip({
 }
 
 /**
- * Provides DOM overlay elements on top of the 3D scene (e.g. stats, debug GUI).
+ * Provides DOM overlay elements on top of the 3D scene (e.g. buttons, inspector).
  *
  * Memoized: the panel re-renders on every frame, and the overlay's toolbars and hover tooltip
  * (buttons and tooltips) change only with their own props and renderer events.
@@ -389,19 +386,6 @@ export const RendererOverlay = memo(function RendererOverlay(
   const onResetView = useCallback(() => {
     renderer?.resetView();
   }, [renderer]);
-
-  const stats = props.enableStats ? (
-    <div
-      id="stats"
-      style={{
-        position: "absolute",
-        top: `calc(10px + ${PANEL_FLOATING_TOOLBAR_HEIGHT})`,
-        left: "10px",
-      }}
-    >
-      <Stats />
-    </div>
-  ) : undefined;
 
   const [detailsVersion, setDetailsVersion] = useState(0);
   // Once a single renderable is selected, convert it to the SelectionObject
@@ -794,7 +778,6 @@ export const RendererOverlay = memo(function RendererOverlay(
       {props.hoverInspector && (
         <RendererHoverTooltip canvas={props.canvas} timezone={props.timezone} />
       )}
-      {stats}
     </>
   );
 });

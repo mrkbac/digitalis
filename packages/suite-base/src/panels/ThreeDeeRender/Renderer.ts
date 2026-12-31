@@ -48,6 +48,10 @@ import {
 import { ICameraHandler } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ICameraHandler";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { showHideAllValue } from "@digitalis/suite-base/panels/shared/topicList";
+import {
+  addDrawStatsSource,
+  type DrawStatsSource,
+} from "@digitalis/suite-base/util/panelDrawStats";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { duration, palette, fontMonospace } from "@digitalis/theme";
@@ -60,7 +64,7 @@ import {
   RendererSubscription,
 } from "./IRenderer";
 import { Input } from "./Input";
-import { ModelCache } from "./ModelCache";
+import { ModelCache, type UpAxes } from "./ModelCache";
 import { MotionResolution } from "./MotionResolution";
 import { PickableLabelPool } from "./PickableLabelPool";
 import { PickedRenderable, PickResult, Picker } from "./Picker";
@@ -91,6 +95,7 @@ import type { FrameAxes } from "./renderables/FrameAxes";
 import { ImageMode } from "./renderables/ImageMode/ImageMode";
 import { MeasurementTool } from "./renderables/MeasurementTool";
 import { PublishClickTool } from "./renderables/PublishClickTool";
+import { SceneSettings } from "./renderables/SceneSettings";
 import { Urdfs } from "./renderables/Urdfs";
 import { MarkerPool } from "./renderables/markers/MarkerPool";
 import { MAX_POINT_SETS, PointRaster } from "./renderables/pointClouds/PointRaster";
@@ -280,9 +285,12 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #gpuReady = false;
   /** Layers with a POINTS_NOT_DRAWN error, by joined path */
   #skippedPointPaths = new Map<string, Path>();
-  /** GPU milliseconds of the last measured frame (render + compute), when stats are enabled */
-  public gpuTimeMs: number | undefined;
   #measuringGpu = false;
+  /** The last measurement had no result, as on GPUs without timestamp queries */
+  #gpuTimeMissing = false;
+  /** For the performance card in the app bar */
+  #drawStats: DrawStatsSource;
+  #removeDrawStats: () => void;
   /** Resolves once the GPU is ready to draw (or failed to start; see gpuError) */
   public readonly ready: Promise<void>;
   /** Why WebGPU could not start, if it couldn't (also emitted as `gpuUnsupported`) */
@@ -491,8 +499,10 @@ export class Renderer extends EventEmitter<RendererEvents> {
     });
 
     this.modelCache = new ModelCache({
-      ignoreColladaUpAxis: config.scene.ignoreColladaUpAxis ?? false,
-      meshUpAxis: config.scene.meshUpAxis ?? DEFAULT_MESH_UP_AXIS,
+      upAxes: this.#modelUpAxes(),
+      onUpAxisSettingUsed: () => {
+        this.sceneExtensions.get(SceneSettings.extensionId)?.updateSettingsTree();
+      },
       edgeMaterial: this.outlineMaterial,
       fetchAsset: this.#fetchAsset,
     });
@@ -634,6 +644,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#watchDevicePixelRatio();
     this.#canvas.ownerDocument.addEventListener("visibilitychange", this.#onVisibilityChange);
 
+    this.#drawStats = {
+      element: canvas,
+      totals: undefined,
+      redraw: () => {
+        this.queueAnimationFrame();
+      },
+    };
+    this.#removeDrawStats = addDrawStatsSource(this.#drawStats);
+
     this.setCameraState(config.cameraState);
     if (args.framesFirstData === true) {
       this.#firstView = {
@@ -774,7 +793,11 @@ export class Renderer extends EventEmitter<RendererEvents> {
   async #readGpuTime(timer: THREE.GPUTimer): Promise<void> {
     this.#measuringGpu = true;
     try {
-      this.gpuTimeMs = (await timer.end())?.delta ?? this.gpuTimeMs;
+      const delta = (await timer.end())?.delta;
+      this.#gpuTimeMissing = delta == undefined;
+      if (this.#drawStats.totals && delta != undefined) {
+        this.#drawStats.totals.gpuMs = delta;
+      }
     } finally {
       this.#measuringGpu = false;
     }
@@ -822,6 +845,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     clearTimeout(this.#historyRepaintTimer);
     clearTimeout(this.#cameraRestTimer);
     log.warn(`Disposing renderer`);
+    this.#removeDrawStats();
     this.#devicePixelRatioMediaQuery?.removeEventListener("change", this.#onDevicePixelRatioChange);
     this.#canvas.ownerDocument.removeEventListener("visibilitychange", this.#onVisibilityChange);
     this.removeAllListeners();
@@ -1545,6 +1569,18 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
     this.#hemiLight.intensity =
       this.config.scene.hemisphereLightIntensity ?? DEFAULT_HEMISPHERE_LIGHT_INTENSITY;
+  }
+
+  #modelUpAxes(): UpAxes {
+    const { ignoreColladaUpAxis = false, meshUpAxis = DEFAULT_MESH_UP_AXIS } = this.config.scene;
+    return { ignoreColladaUpAxis, meshUpAxis };
+  }
+
+  /** Turns the models in the scene to match the up axis settings */
+  public updateModelUpAxes(): void {
+    this.modelCache.setUpAxes(this.#modelUpAxes());
+    this.modelCache.applyUpAxes(this.#scene);
+    this.queueAnimationFrame();
   }
 
   /** Attach the headlight to the active camera each frame (Perspective vs Orthographic can swap). */
@@ -2346,6 +2382,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   /** Returns whether it drew */
   #frameHandler = (currentTime: bigint): boolean => {
+    const { totals } = this.#drawStats;
+    const frameStart = totals ? performance.now() : 0;
     this.#rendering = true;
     this.setCurrentTime(currentTime);
     this.#batchTransformTreeUpdates(() => {
@@ -2393,7 +2431,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
           this.#drawScene();
         }
       };
-      if (this.config.scene.enableStats === true) {
+      if (totals) {
         this.#drawTimed(drawFrameScene);
       } else {
         drawFrameScene();
@@ -2403,6 +2441,16 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#disposeReplaced();
 
     this.emit("endFrame", currentTime, this);
+    if (totals && draw) {
+      totals.draws++;
+      totals.cpuMs += performance.now() - frameStart;
+      totals.drawCalls = this.gl.info.render.drawCalls;
+      totals.triangles = this.gl.info.render.triangles;
+      if (this.#measuringGpu && totals.gpuMs == undefined && !this.#gpuTimeMissing) {
+        // A panel at rest has no other frames, which read the GPU time back
+        this.queueAnimationFrame();
+      }
+    }
     this.gl.info.reset();
     return draw;
   };

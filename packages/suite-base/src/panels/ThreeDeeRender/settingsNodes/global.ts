@@ -16,6 +16,7 @@ import type {
 import { topicListNode, TopicQuickFilter } from "@digitalis/suite-base/panels/shared/topicList";
 
 import type { RendererConfig } from "../IRenderer";
+import type { UpAxes } from "../ModelCache";
 import { isTransformPreloadEnabled } from "../constants";
 import {
   DEFAULT_CAMERA_STATE,
@@ -183,26 +184,20 @@ export function viewSettingsNode(
 // ---- Scene ----
 
 /**
- * `loaded`: the mesh options the model cache was created with; changing them only takes effect
- * after a restart. `debugPicking` is omitted in production builds.
+ * `usedUpAxisSettings`: the up axis settings that a loaded model depends on; the others are left
+ * out. `debugPicking` is omitted in production builds.
  */
 export function sceneSettingsNode(
   scene: RendererConfig["scene"],
   {
     debugPicking,
-    loaded,
+    usedUpAxisSettings,
   }: {
     debugPicking: boolean | undefined;
-    loaded: { ignoreColladaUpAxis: boolean; meshUpAxis: string };
+    usedUpAxisSettings: ReadonlySet<keyof UpAxes>;
   },
 ): DocumentedNode {
   const fields: DocumentedFields = {
-    enableStats: {
-      label: t("threeDee:renderStats"),
-      help: t("threeDee:renderStatsHelp"),
-      input: "boolean",
-      value: scene.enableStats,
-    },
     debugPicking: {
       label: t("threeDee:debugPicking"),
       help: t("threeDee:debugPickingHelp"),
@@ -224,30 +219,6 @@ export function sceneSettingsNode(
       precision: 2,
       value: scene.labelScaleFactor,
       placeholder: String(DEFAULT_LABEL_SCALE_FACTOR),
-    },
-    ignoreColladaUpAxis: {
-      label: t("threeDee:ignoreColladaUpAxis"),
-      help: t("threeDee:ignoreColladaUpAxisHelp"),
-      input: "boolean",
-      value: scene.ignoreColladaUpAxis,
-      error:
-        (scene.ignoreColladaUpAxis ?? false) !== loaded.ignoreColladaUpAxis
-          ? t("threeDee:takeEffectAfterReboot")
-          : undefined,
-    },
-    meshUpAxis: {
-      label: t("threeDee:meshUpAxis"),
-      help: t("threeDee:meshUpAxisHelp"),
-      input: "select",
-      value: scene.meshUpAxis ?? DEFAULT_MESH_UP_AXIS,
-      options: [
-        { label: t("threeDee:YUp"), value: "y_up" },
-        { label: t("threeDee:ZUp"), value: "z_up" },
-      ],
-      error:
-        (scene.meshUpAxis ?? DEFAULT_MESH_UP_AXIS) !== loaded.meshUpAxis
-          ? t("threeDee:takeEffectAfterReboot")
-          : undefined,
     },
     mainLightMode: {
       label: t("threeDee:mainLightMode"),
@@ -279,6 +250,27 @@ export function sceneSettingsNode(
       value: scene.hemisphereLightIntensity,
       placeholder: DEFAULT_HEMISPHERE_LIGHT_INTENSITY.toFixed(2),
     },
+    // Last, so that no other setting moves when they appear
+    ...(usedUpAxisSettings.has("meshUpAxis") && {
+      meshUpAxis: {
+        label: t("threeDee:meshUpAxis"),
+        help: t("threeDee:meshUpAxisHelp"),
+        input: "select",
+        value: scene.meshUpAxis ?? DEFAULT_MESH_UP_AXIS,
+        options: [
+          { label: t("threeDee:YUp"), value: "y_up" },
+          { label: t("threeDee:ZUp"), value: "z_up" },
+        ],
+      },
+    }),
+    ...(usedUpAxisSettings.has("ignoreColladaUpAxis") && {
+      ignoreColladaUpAxis: {
+        label: t("threeDee:ignoreColladaUpAxis"),
+        help: t("threeDee:ignoreColladaUpAxisHelp"),
+        input: "boolean",
+        value: scene.ignoreColladaUpAxis ?? false,
+      },
+    }),
   };
 
   if (process.env.NODE_ENV === "production") {

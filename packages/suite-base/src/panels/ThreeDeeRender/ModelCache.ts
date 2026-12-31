@@ -26,10 +26,19 @@ const log = Logger.getLogger(__filename);
 
 export type MeshUpAxis = "y_up" | "z_up";
 
-export type ModelCacheOptions = {
-  edgeMaterial: THREE.Material;
+export type UpAxes = {
   ignoreColladaUpAxis: boolean;
   meshUpAxis: MeshUpAxis;
+};
+
+/** The setting that decides which way a model is up. Kept in the model's userData, for its copies. */
+type UpAxisSetting = keyof UpAxes;
+
+export type ModelCacheOptions = {
+  edgeMaterial: THREE.Material;
+  upAxes: UpAxes;
+  /** Called once per setting, when the first model that depends on it is loaded */
+  onUpAxisSettingUsed?: () => void;
   fetchAsset: BuiltinPanelExtensionContext["unstable_fetchAsset"];
 };
 
@@ -73,8 +82,47 @@ export class ModelCache {
   #objectUrls = new Map<string, string>();
   #disposed = false;
   #dracoLoader?: DRACOLoader;
+  #upAxes: UpAxes;
+  #usedUpAxisSettings = new Set<UpAxisSetting>();
 
-  public constructor(public readonly options: ModelCacheOptions) {}
+  public constructor(private readonly options: ModelCacheOptions) {
+    this.#upAxes = options.upAxes;
+  }
+
+  /** The settings that change how a loaded model stands. A COLLADA file that is Z-up needs none. */
+  public usedUpAxisSettings(): ReadonlySet<UpAxisSetting> {
+    return this.#usedUpAxisSettings;
+  }
+
+  /** Models that are already in a scene also need {@link applyUpAxes} */
+  public setUpAxes(upAxes: UpAxes): void {
+    this.#upAxes = upAxes;
+  }
+
+  /**
+   * Turns the models under `root`, which come from this cache or are copies of its models, to the
+   * ROS [REP-0103](https://www.ros.org/reps/rep-0103.html) convention of Z-up
+   */
+  public applyUpAxes(root: THREE.Object3D): void {
+    root.traverse((object) => {
+      const setting = object.userData.upAxisSetting as UpAxisSetting | undefined;
+      if (setting) {
+        const isYUp =
+          setting === "meshUpAxis"
+            ? this.#upAxes.meshUpAxis === "y_up"
+            : !this.#upAxes.ignoreColladaUpAxis;
+        object.rotation.x = isYUp ? Math.PI / 2 : 0;
+      }
+    });
+  }
+
+  #useUpAxisSetting(model: LoadedModel, setting: UpAxisSetting): void {
+    model.userData.upAxisSetting = setting;
+    if (!this.#usedUpAxisSettings.has(setting)) {
+      this.#usedUpAxisSettings.add(setting);
+      this.options.onUpAxisSettingUsed?.();
+    }
+  }
 
   public async load(
     url: string,
@@ -102,6 +150,9 @@ export class ModelCache {
     const { model, errors } = await promise;
     for (const error of errors) {
       reportError(error);
+    }
+    if (model) {
+      this.applyUpAxes(model);
     }
     return model;
   }
@@ -140,24 +191,24 @@ export class ModelCache {
       extension.endsWith(".glb") ||
       extension.endsWith(".gltf")
     ) {
-      return await this.#loadGltf(url, copyBuffer(), this.options.meshUpAxis, reportError);
+      return await this.#loadGltf(url, copyBuffer(), reportError);
     }
 
     // Check if this is a STL file based on content-type or file extension
     if (STL_MIME_TYPES.includes(contentType) || extension.endsWith(".stl")) {
-      return this.#loadSTL(url, copyBuffer(), this.options.meshUpAxis);
+      return this.#loadSTL(url, copyBuffer());
     }
 
     // Check if this is a COLLADA file based on content-type or file extension
     if (DAE_MIME_TYPES.includes(contentType) || extension.endsWith(".dae")) {
       const text = this.#textDecoder.decode(buffer);
-      return await this.#loadCollada(url, text, this.options.ignoreColladaUpAxis, reportError);
+      return await this.#loadCollada(url, text, reportError);
     }
 
     // Check if this is an OBJ file based on content-type or file extension
     if (OBJ_MIME_TYPES.includes(contentType) || extension.endsWith(".obj")) {
       const text = this.#textDecoder.decode(buffer);
-      return await this.#loadOBJ(url, text, this.options.meshUpAxis, reportError);
+      return await this.#loadOBJ(url, text, reportError);
     }
 
     throw new Error(`Unknown ${buffer.byteLength} byte mesh (content-type: "${contentType}")`);
@@ -166,7 +217,6 @@ export class ModelCache {
   async #loadGltf(
     url: string,
     buffer: ArrayBuffer,
-    meshUpAxis: MeshUpAxis,
     reportError: ErrorCallback,
   ): Promise<LoadedModel> {
     const onError = this.#assetErrorHandler("GLTF", url, reportError);
@@ -197,17 +247,14 @@ export class ModelCache {
     const gltf = await gltfLoader.parseAsync(buffer, "");
     manager.itemEnd(url);
 
-    // glTF is Y-up by spec, while we follow the ROS
-    // [REP-0103](https://www.ros.org/reps/rep-0103.html) convention of Z-up. Many robot meshes are
-    // exported Z-up anyway, so honor the mesh up axis setting like STL and OBJ do.
-    if (meshUpAxis === "y_up") {
-      gltf.scene.rotateX(Math.PI / 2);
-    }
+    // glTF is Y-up by spec, but many robot meshes are exported Z-up anyway, so honor the mesh up
+    // axis setting like STL and OBJ do.
+    this.#useUpAxisSetting(gltf.scene, "meshUpAxis");
 
     return gltf.scene;
   }
 
-  #loadSTL(url: string, buffer: ArrayBuffer, meshUpAxis: MeshUpAxis): LoadedModel {
+  #loadSTL(url: string, buffer: ArrayBuffer): LoadedModel {
     // three.js would first make room for all triangles that the file claims, maybe gigabytes
     const isText = this.#textDecoder
       .decode(new Uint8Array(buffer).subarray(0, 10))
@@ -231,32 +278,19 @@ export class ModelCache {
     const mesh = new THREE.Mesh(bufferGeometry, material);
     const group = new THREE.Group();
     group.add(mesh);
-
-    // THREE.js uses Y-up, while Studio follows the ROS
-    // [REP-0103](https://www.ros.org/reps/rep-0103.html) convention of Z-up
-    if (meshUpAxis === "y_up") {
-      group.rotateX(Math.PI / 2);
-    }
+    this.#useUpAxisSetting(group, "meshUpAxis");
 
     return group;
   }
 
-  async #loadCollada(
-    url: string,
-    text: string,
-    // eslint-disable-next-line @digitalis/no-boolean-parameters
-    ignoreUpAxis: boolean,
-    reportError: ErrorCallback,
-  ): Promise<LoadedModel> {
+  async #loadCollada(url: string, text: string, reportError: ErrorCallback): Promise<LoadedModel> {
     const onError = this.#assetErrorHandler("COLLADA", url, reportError);
 
     // The three.js ColladaLoader handles <up_axis> by detecting Z_UP and simply
     // applying a scene rotation. Since Studio is already Z_UP, we do our own
     // <up_axis> handling and skip rotation entirely for the Z_UP case
     const xml = new DOMParser().parseFromString(text, "application/xml");
-    const upAxis = ignoreUpAxis
-      ? "Z_UP"
-      : (xml.querySelector("up_axis")?.textContent ?? "Y_UP").trim().toUpperCase();
+    const upAxis = (xml.querySelector("up_axis")?.textContent ?? "Y_UP").trim().toUpperCase();
     xml.querySelectorAll("up_axis").forEach((node) => {
       node.remove();
     });
@@ -284,21 +318,14 @@ export class ModelCache {
       throw new Error(`Failed to parse COLLADA model "${url}"`);
     }
 
-    // If the <up_axis> is Y_UP, rotate to the Studio convention of Z-up following
-    // ROS [REP-0103](https://www.ros.org/reps/rep-0103.html)
     if (upAxis === "Y_UP") {
-      dae.scene.rotateX(Math.PI / 2);
+      this.#useUpAxisSetting(dae.scene, "ignoreColladaUpAxis");
     }
 
     return fixDaeMaterials(dae.scene);
   }
 
-  async #loadOBJ(
-    url: string,
-    text: string,
-    meshUpAxis: MeshUpAxis,
-    reportError: ErrorCallback,
-  ): Promise<LoadedModel> {
+  async #loadOBJ(url: string, text: string, reportError: ErrorCallback): Promise<LoadedModel> {
     const onError = this.#assetErrorHandler("OBJ", url, reportError);
 
     const manager = new THREE.LoadingManager(undefined, undefined, onError);
@@ -353,11 +380,7 @@ export class ModelCache {
     group.hasEmbeddedMaterials = hasEmbeddedMaterials;
     manager.itemEnd(url);
 
-    // THREE.js uses Y-up, while Studio follows the ROS
-    // [REP-0103](https://www.ros.org/reps/rep-0103.html) convention of Z-up
-    if (meshUpAxis === "y_up") {
-      group.rotateX(Math.PI / 2);
-    }
+    this.#useUpAxisSetting(group, "meshUpAxis");
 
     return fixObjMaterials(group);
   }

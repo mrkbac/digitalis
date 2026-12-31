@@ -127,8 +127,6 @@ export type RendererConfig = {
   /** Camera follow mode */
   followMode: FollowMode;
   scene: {
-    /** Show rendering metrics in a DOM overlay */
-    enableStats?: boolean;
     /** Background color override for the scene, sent to `glClearColor()` */
     backgroundColor?: string;
     /* Scale factor to apply to all labels */

@@ -1974,7 +1974,6 @@ describe("ThreeDeeRender", () => {
         initialState: {
           scene: {
             transforms: { enablePreloading: true },
-            enableStats: true, // Enable stats to show loading indicator
           },
           topics: {
             [topicName]: { visible: true },
@@ -2027,7 +2026,6 @@ describe("ThreeDeeRender", () => {
       });
       const mockContext = createPreloadingContext({
         initialState: {
-          scene: { enableStats: true },
           topics: { "/tf": { visible: true } },
         },
       });
@@ -2052,83 +2050,6 @@ describe("ThreeDeeRender", () => {
       await waitFor(() => {
         expect(container.querySelector('[class*="loadingTransforms"]')).not.toBeInTheDocument();
       });
-    });
-
-    it("does not show loading indicator when render stats is disabled", async () => {
-      // Given
-      const topicName = "/tf";
-      const messages = buildTfMessages({
-        topic: topicName,
-        count: 100,
-      });
-
-      const topics = [
-        RenderStateBuilder.topic({ name: topicName, schemaName: "tf2_msgs/TFMessage" }),
-      ];
-
-      const mockBatchIterator = {
-        async *[Symbol.asyncIterator]() {
-          yield messages;
-        },
-      };
-
-      const customRendererInstance = createMockRenderer({
-        schemaSubscriptions: new Map([["tf2_msgs/TFMessage", [{ preload: true }]]]),
-      });
-
-      vi.mocked(Renderer).mockImplementationOnce(function () {
-        return customRendererInstance as any;
-      });
-
-      const mockContext = createPreloadingContext({
-        initialState: {
-          scene: {
-            transforms: {
-              enablePreloading: true,
-            },
-            enableStats: false, // Stats disabled
-          },
-          topics: {
-            [topicName]: { visible: true },
-          },
-        },
-        onSubscribe: (args: any) => {
-          void args.onNewRangeIterator?.(mockBatchIterator);
-        },
-      });
-
-      const props = setup({}, mockContext);
-
-      // When
-      const { container } = render(<ThreeDeeRender {...props} />);
-
-      await waitFor(() => {
-        expect(customRendererInstance.setTopics).toBeDefined();
-        expect(mockContext.onRender).toBeDefined();
-      });
-
-      act(() => {
-        mockContext.onRender!(
-          {
-            topics,
-            currentFrame: [],
-            currentTime: { sec: 100, nsec: 0 },
-          },
-          vi.fn(),
-        );
-      });
-
-      // Wait for preloading to complete
-      await waitFor(
-        () => {
-          expect(customRendererInstance.addTransformMessages).toHaveBeenCalled();
-        },
-        { timeout: 2000 },
-      );
-
-      // Then - Loading indicator should NOT appear (stats disabled)
-      const loadingElement = container.querySelector('[class*="loadingTransforms"]');
-      expect(loadingElement).not.toBeInTheDocument();
     });
   });
 

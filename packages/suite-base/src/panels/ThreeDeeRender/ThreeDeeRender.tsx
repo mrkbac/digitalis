@@ -1539,7 +1539,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
             ...((measureActive || publishActive) && { cursor: "crosshair" }),
           }}
         />
-        {isLoadingTransforms && config.scene.enableStats === true && (
+        {isLoadingTransforms && interfaceMode === "3d" && (
           <div className={classes.loadingTransforms}>
             {t("loadingTransforms", {
               count: loadedTransformCount,
@@ -1568,7 +1568,6 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
             interfaceMode={interfaceMode}
             canvas={canvas}
             addPanel={addPanel}
-            enableStats={config.scene.enableStats ?? false}
             perspective={config.cameraState.perspective}
             onTogglePerspective={onTogglePerspective}
             hoverInspector={hoverInspector}

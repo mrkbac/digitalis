@@ -15,7 +15,7 @@ import type {
 
 import type { RendererConfig } from "../IRenderer";
 import { DEFAULT_FOLLOW_MODE } from "../constants";
-import { DEFAULT_CAMERA_STATE, DEFAULT_MESH_UP_AXIS, DEFAULT_PUBLISH_SETTINGS } from "../defaults";
+import { DEFAULT_CAMERA_STATE, DEFAULT_PUBLISH_SETTINGS } from "../defaults";
 import { POINTCLOUD_DATATYPES } from "../ros";
 import {
   customLayersRootNode,
@@ -227,7 +227,7 @@ export function threeDeeGuideSettings(
     cameraState: viewSettingsNode(config, undefined),
     scene: sceneSettingsNode(config.scene, {
       debugPicking: false,
-      loaded: { ignoreColladaUpAxis: false, meshUpAxis: DEFAULT_MESH_UP_AXIS },
+      usedUpAxisSettings: new Set(["ignoreColladaUpAxis", "meshUpAxis"]),
     }),
     transformSettings: transformSettingsNode(config, {
       keyboardFrames: [],

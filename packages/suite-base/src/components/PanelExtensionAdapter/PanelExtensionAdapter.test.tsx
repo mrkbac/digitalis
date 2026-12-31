@@ -194,7 +194,7 @@ describe("PanelExtensionAdapter", () => {
     // WHEN a normal panel setting is changed
     const panelAction: SettingsTreeAction = {
       action: "update",
-      payload: { path: ["scene", "enableStats"], input: "boolean", value: true },
+      payload: { path: ["scene", "syncCamera"], input: "boolean", value: true },
     };
     act(() => {
       updateSettingsTree.mock.calls.at(-1)![0].actionHandler(panelAction);
