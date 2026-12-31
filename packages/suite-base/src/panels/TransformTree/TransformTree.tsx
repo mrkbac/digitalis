@@ -6,7 +6,16 @@ import { defaultRangeExtractor, Range, useVirtualizer } from "@tanstack/react-vi
 import cx from "clsx";
 import { TFunction } from "i18next";
 import * as _ from "lodash-es";
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { useDeepMemo } from "@digitalis/hooks";
@@ -24,6 +33,7 @@ import {
   selectCurrentTime,
   selectLastSeekTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
@@ -90,6 +100,7 @@ import {
   withAttachedFrames,
 } from "./tree";
 import { FrameEntries, FrameEntry, FrameRow, FrameWarning, TransformTreeConfig } from "./types";
+import { useRecentTransforms } from "./useRecentTransforms";
 
 type Props = {
   config: TransformTreeConfig;
@@ -119,20 +130,21 @@ const VALUE_COLUMNS = [
   { key: "age", chars: 9, groupStart: true },
   { key: "rate", chars: 9, groupStart: false },
 ] as const;
+/** A topic's peek is small and has no settings: where each frame is, the rest in the tooltips */
+const PEEK_COLUMNS = VALUE_COLUMNS.filter(
+  ({ key }) => key === "x" || key === "y" || key === "z",
+).map((column) => ({ ...column, chars: 8 }));
 const FRAME_COLUMN_MIN_CHARS = 24;
 // Matches the frame cell indentation per tree level below.
 const INDENT_PX = 12;
 // Matches the cell padding in TransformTree.style.ts: 8px per side, 20px left at a group start.
-const columnWidth = ({ chars, groupStart }: (typeof VALUE_COLUMNS)[number]) =>
+const columnWidth = ({ chars, groupStart }: { chars: number; groupStart: boolean }) =>
   `calc(${chars}ch + ${groupStart ? 28 : 16}px)`;
 // The frame column fits the deepest level, also while it is collapsed: opening a frame moves no column.
 const tableMinWidth = (maxDepth: number) =>
   `calc(${
     FRAME_COLUMN_MIN_CHARS + VALUE_COLUMNS.reduce((sum, column) => sum + column.chars, 0)
   }ch + ${16 * (VALUE_COLUMNS.length + 1) + 12 * 3 + maxDepth * INDENT_PX}px)`;
-
-/** The value columns for the stacked rows of touch screens, which are grids instead of table rows */
-const VALUE_GRID_COLUMNS = VALUE_COLUMNS.map(columnWidth).join(" ");
 
 // Rows not rendered yet are taken to be this high; the stacked ones are for a name of one line
 const ROW_HEIGHT = 22;
@@ -216,6 +228,10 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   const visibleTopicSet = useMemo(() => new Set(visibleTopics), [visibleTopics]);
   const staticTopics = useMemo(() => new Set(staticTopicNames), [staticTopicNames]);
 
+  const peekTopic = useContext(OneOffPanelContext)?.peekTopic;
+  const isPeek = peekTopic != undefined;
+  const valueColumns = isPeek ? PEEK_COLUMNS : VALUE_COLUMNS;
+
   const convention = config.rotationConvention ?? DEFAULT_ROTATION_CONVENTION;
 
   const updatePanelSettingsTree = usePanelSettingsTreeUpdate();
@@ -261,13 +277,28 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
     [staticBlocks],
   );
 
+  const dynamicTopics = useMemo(
+    () => visibleTopics.filter((topic) => !staticTopics.has(topic)),
+    [staticTopics, visibleTopics],
+  );
+  const recent = useRecentTransforms(dynamicTopics);
+
   const recordedCurrent = useMemo(
-    () => onlyTopics(mergeEntries(preloadedStatic.entries, streamed.entries), visibleTopicSet),
-    [preloadedStatic, streamed, visibleTopicSet],
+    () =>
+      onlyTopics(
+        mergeEntries(mergeEntries(preloadedStatic.entries, recent.entries), streamed.entries),
+        visibleTopicSet,
+      ),
+    [preloadedStatic, recent, streamed, visibleTopicSet],
   );
   const malformedTopics = useMemo(
-    () => new Set([...preloadedStatic.malformedTopics, ...streamed.malformedTopics]),
-    [preloadedStatic.malformedTopics, streamed.malformedTopics],
+    () =>
+      new Set([
+        ...preloadedStatic.malformedTopics,
+        ...recent.malformedTopics,
+        ...streamed.malformedTopics,
+      ]),
+    [preloadedStatic.malformedTopics, recent.malformedTopics, streamed.malformedTopics],
   );
 
   useEffect(() => {
@@ -475,6 +506,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   );
 
   const staticCount = [...known.values()].filter((entry) => staticTopics.has(entry.topic)).length;
+  const peekCount = [...known.values()].filter((entry) => entry.topic === peekTopic).length;
   const rootCount = roots.length;
   const maxDepth = allRows.reduce((max, row) => Math.max(max, row.depth), 0);
   const warningCount = allRows.reduce((sum, row) => sum + row.warnings.length, 0);
@@ -533,8 +565,14 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
     body = (
       <>
         <div className={classes.summary}>
-          <span>{t("frameCount", { count: known.size })}</span>
-          <span>{t("staticCount", { count: staticCount })}</span>
+          {isPeek ? (
+            <span>{t("peekFrameCount", { shown: peekCount, count: known.size })}</span>
+          ) : (
+            <>
+              <span>{t("frameCount", { count: known.size })}</span>
+              <span>{t("staticCount", { count: staticCount })}</span>
+            </>
+          )}
           {notYetPublishedCount > 0 && (
             <span>{t("notYetPublishedCount", { count: notYetPublishedCount })}</span>
           )}
@@ -573,21 +611,24 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
               {offsets.showOriginal === true && ` (${t("showingOriginal")})`}
             </span>
           )}
-          <AttachFrame
-            suggestions={attachSuggestions}
-            parents={frameNames}
-            hasRecordedParent={hasRecordedParent}
-            onAttach={attach}
-          />
+          {!isPeek && (
+            <AttachFrame
+              suggestions={attachSuggestions}
+              parents={frameNames}
+              hasRecordedParent={hasRecordedParent}
+              onAttach={attach}
+            />
+          )}
         </div>
         <div className={classes.scroll} ref={scrollRef}>
           <table
-            className={classes.table}
+            className={cx(classes.table, isPeek && classes.peekTable)}
             aria-rowcount={rows.length + 1}
             style={
               {
-                minWidth: tableMinWidth(maxDepth),
-                "--value-columns": VALUE_GRID_COLUMNS,
+                minWidth: isPeek ? undefined : tableMinWidth(maxDepth),
+                // For the stacked rows of touch screens, which are grids instead of table rows
+                "--value-columns": valueColumns.map(columnWidth).join(" "),
                 "--indent": `${INDENT_PX}px`,
                 "--max-depth": Math.max(1, maxDepth),
               } as React.CSSProperties
@@ -595,14 +636,14 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
           >
             <colgroup>
               <col />
-              {VALUE_COLUMNS.map((column) => (
+              {valueColumns.map((column) => (
                 <col key={column.key} style={{ width: columnWidth(column) }} />
               ))}
             </colgroup>
             <thead>
               <tr aria-rowindex={1}>
                 <th>{t("columns.frame")}</th>
-                {VALUE_COLUMNS.map((column) => (
+                {valueColumns.map((column) => (
                   <th key={column.key} className={cx(column.groupStart && classes.groupStart)}>
                     {column.key === "roll" && (
                       <RotationConventionInfo text={t(`rotationConvention.${convention}`)} />
@@ -644,7 +685,11 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
                             : undefined
                       }
                       onMeasure={setMeasureEnd}
-                      className={cx(row.warnings.length > 0 && classes.warningRow)}
+                      isPeek={isPeek}
+                      className={cx(
+                        row.warnings.length > 0 && classes.warningRow,
+                        isPeek && row.entry?.topic !== peekTopic && classes.otherTopicRow,
+                      )}
                     />
                   </Fragment>
                 );
@@ -653,7 +698,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
             </tbody>
           </table>
         </div>
-        {(measurement.from != undefined || measurement.to != undefined) && (
+        {!isPeek && (measurement.from != undefined || measurement.to != undefined) && (
           <FrameMeasureCard
             className={classes.measureCard}
             frames={frameNames}
@@ -726,13 +771,15 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   return (
     <Stack fullHeight overflow="hidden">
       <PanelToolbar />
-      <FilterBar>
-        <FilterField label={t("filterFrames")} value={query} onChange={setQuery} />
-        {/* Counts the roots too, unlike the frame count below, so not shown next to it all the time */}
-        {query.trim() !== "" && <FilterCount shown={matchCount} total={allRows.length} />}
-      </FilterBar>
+      {!isPeek && (
+        <FilterBar>
+          <FilterField label={t("filterFrames")} value={query} onChange={setQuery} />
+          {/* Counts the roots too, unlike the frame count below, so not shown next to it all the time */}
+          {query.trim() !== "" && <FilterCount shown={matchCount} total={allRows.length} />}
+        </FilterBar>
+      )}
       <CopyNameMenu label={tMenu("copyFrameName")} />
-      {unattached.length > 0 && (
+      {!isPeek && unattached.length > 0 && (
         <div className={classes.unattached} title={t("attach.unattachedHelp")}>
           <span className={classes.warningText}>
             <WarningIcon style={{ fontSize: iconSize.base }} />
@@ -778,6 +825,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
   convention,
   measureEnd,
   onMeasure,
+  isPeek,
   className,
 }: {
   ref: React.Ref<HTMLTableRowElement>;
@@ -795,6 +843,8 @@ const FrameTableRow = memo(function FrameTableRowImpl({
   /** This frame's end of the frame-to-frame measurement, if it is one */
   measureEnd: "from" | "to" | undefined;
   onMeasure: (frame: string, end: "from" | "to") => void;
+  /** Without what changes or measures a frame, and with PEEK_COLUMNS */
+  isPeek: boolean;
   className?: string;
 }) {
   const { t } = useTranslation("transformTree");
@@ -810,6 +860,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
   const { entry: recordedEntry, age, rate } = row;
   const entry = recordedEntry && { ...recordedEntry, ...displayedTransform(recordedEntry, offset) };
   const hasData = !row.notYetPublished && !row.warnings.includes("noData");
+  const isSelectable = entry != undefined && !isPeek;
 
   const details = [
     row.frame,
@@ -835,7 +886,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
                 }),
               ]
             : []),
-          t("selectToAdjust"),
+          ...(isPeek ? [] : [t("selectToAdjust")]),
           ...(row.notYetPublished ? [t("notYetPublished")] : []),
           ...row.warnings.map((warning) => warningMessage(t, row, warning)),
         ]
@@ -864,7 +915,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
       data-copy-name={row.frame}
       className={cx(
         className,
-        entry != undefined && classes.selectableRow,
+        isSelectable && classes.selectableRow,
         selected && classes.selectedRow,
         measureEnd != undefined && classes.measureRow,
       )}
@@ -874,16 +925,16 @@ const FrameTableRow = memo(function FrameTableRowImpl({
           : undefined
       }
       aria-current={selected ? "true" : undefined}
-      tabIndex={entry ? 0 : undefined}
+      tabIndex={isSelectable ? 0 : undefined}
       onClick={
-        entry
+        isSelectable
           ? () => {
               onSelect(row.frame);
             }
           : undefined
       }
       onKeyDown={
-        entry
+        isSelectable
           ? (event) => {
               const shortcut = findShortcut(TRANSFORM_TREE_SHORTCUTS, event);
               if (shortcut?.id === "transformTree.closeEditor" && selected) {
@@ -952,7 +1003,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
             )}
           </div>
           <span className={classes.measureActions} data-measure-actions>
-            {(["from", "to"] as const).map((end) => {
+            {(isPeek ? [] : (["from", "to"] as const)).map((end) => {
               const button = end === "from" ? measureFromButton : measureToButton;
               return (
                 <Tooltip key={end} title={button.title}>
@@ -982,20 +1033,28 @@ const FrameTableRow = memo(function FrameTableRowImpl({
           </td>
         );
       })}
-      {[rpy?.[0], rpy?.[1], rpy?.[2]].map((value, i) => {
-        const text = value != undefined ? formatFixed(value, 1) : undefined;
-        return (
-          <td key={`r${i}`} title={text} className={cx(valueClass, i === 0 && classes.groupStart)}>
-            {text}
+      {!isPeek && (
+        <>
+          {[rpy?.[0], rpy?.[1], rpy?.[2]].map((value, i) => {
+            const text = value != undefined ? formatFixed(value, 1) : undefined;
+            return (
+              <td
+                key={`r${i}`}
+                title={text}
+                className={cx(valueClass, i === 0 && classes.groupStart)}
+              >
+                {text}
+              </td>
+            );
+          })}
+          <td title={ageText} className={cx(valueClass, classes.groupStart)}>
+            {row.isStatic ? <span className={classes.staticBadge}>{t("static")}</span> : ageText}
           </td>
-        );
-      })}
-      <td title={ageText} className={cx(valueClass, classes.groupStart)}>
-        {row.isStatic ? <span className={classes.staticBadge}>{t("static")}</span> : ageText}
-      </td>
-      <td title={rateText} className={valueClass}>
-        {rateText}
-      </td>
+          <td title={rateText} className={valueClass}>
+            {rateText}
+          </td>
+        </>
+      )}
     </tr>
   );
 }, _.isEqual);
