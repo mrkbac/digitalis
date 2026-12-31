@@ -5,10 +5,9 @@ import * as _ from "lodash-es";
 import {
   andPointMasks,
   comparisonInFrame,
-  filterComparisons,
   filterFrames,
-  filterModifiers,
-  isFilterVariable,
+  partVariables,
+  pointComparisons,
   pointFiltersMask,
   pointWordType,
   MessagePathFilter,
@@ -79,15 +78,7 @@ export function createPointFilter(
     return undefined;
   }
   const names = [...columns.keys()];
-  const comparisons = filters.flatMap(filterComparisons);
-  const used = comparisons.flatMap((comparison) => [
-    ...(isFilterVariable(comparison.value) ? [comparison.value.variableName] : []),
-    ...filterModifiers(comparison).flatMap(({ args }) =>
-      args.flatMap((arg) =>
-        typeof arg === "object" && "variableName" in arg ? [arg.variableName] : [],
-      ),
-    ),
-  ]);
+  const used = Array.from(partVariables(filters), ({ variableName }) => variableName);
   const values = Object.fromEntries(used.map((name) => [name, variables.get(name)]));
   const filled = filters.map((filter) =>
     fillInGlobalVariablesInFilter(filter, values as GlobalVariables),
@@ -97,7 +88,7 @@ export function createPointFilter(
     (step.name === "norm" || step.name === "magnitude") &&
     step.args.length === 0;
   const fieldsOf = (filter: MessagePathFilter) =>
-    filterComparisons(filter).flatMap((comparison) => {
+    pointComparisons(filter).flatMap((comparison) => {
       const { path, modifiers: [first] = [] } = comparison;
       if (comparisonInFrame(comparison)) {
         return POSITION_AXES.filter((name) => name !== "z" || columns.has(name));
@@ -114,7 +105,7 @@ export function createPointFilter(
   // A distance is rounded anyway
   const isExact = (filter: MessagePathFilter, name: string) =>
     EXACT_TYPES.has(columns.get(name)?.type ?? "") ||
-    filterComparisons(filter).every(
+    pointComparisons(filter).every(
       ({ path, modifiers }) => path.length === 0 && isDistance(modifiers?.[0]),
     );
   // Scans of a cloud without z have positions with one, so only fields of the cloud count

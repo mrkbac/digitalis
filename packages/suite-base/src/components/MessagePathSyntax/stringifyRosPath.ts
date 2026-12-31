@@ -110,6 +110,9 @@ function slicePartToString(slicePart: SlicePart): string {
 }
 
 function filterToString(filter: MessagePathFilter): string {
+  if (filter.expression) {
+    return `{${expressionToString(filter.expression)}}`;
+  }
   // From its values, not `repr`: filled-in variables must change the string
   return isFilterVariable(filter.value) ? `{${filter.repr}}` : `{${logicToString(filter)}}`;
 }
@@ -231,10 +234,13 @@ function expressionToString(expression: MessagePathExpression, minPrecedence = 0
     case "variable":
       text = `$${expression.variableName}`;
       break;
-    case "path":
+    case "path": {
+      const parts = expression.messagePath.map(stringifyMessagePathPart).join("");
+      // In a filter, a path starts with a field or function
       text =
-        expression.topicNameRepr + expression.messagePath.map(stringifyMessagePathPart).join("");
+        expression.topicName === "" ? parts.replace(/^\./, "") : expression.topicNameRepr + parts;
       break;
+    }
     case "unary":
       precedence = expression.op === "not" ? EXPRESSION_PRECEDENCE.not! : UNARY;
       // A space keeps `- /a.x` from reading as the topic `-/a`

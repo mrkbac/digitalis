@@ -126,6 +126,29 @@ describe("filterShader", () => {
     expect(keyOf('{@in("map").z<3}')).not.toBe(keyOf("{z<3}"));
   });
 
+  it("reads expressions, whose numbers are not part of the shader", () => {
+    const shader = shaderOf("{x - 1<y * 2 and not intensity>3}")!;
+    expect(shader.fields).toEqual(["x", "y", "intensity"]);
+    expect(shaderOf("{x - 5<y * 3 and not intensity>4}")!.key).toBe(shader.key);
+    expect(shaderOf("{x + 5<y * 3 and not intensity>4}")!.key).not.toBe(shader.key);
+    expect(shaderOf("{x - y<2}{intensity>3}")!.fields).toEqual(["x", "y", "intensity"]);
+    // One of a field and a number is as exact as without the rest
+    expect(shaderOf("{(t)<5 and x>1}")!.key).toBe(shaderOf("{t<5 and x>1}")!.key);
+    expect(shaderOf('{@in("map").z - z>1}')!.frames).toEqual(["map"]);
+  });
+
+  it.each([
+    "{x - (x).@min<5}", // needs all points
+    "{x - points[0].x<5}",
+    "{stamp - 1<5}",
+    "{t + x<5}",
+    "{x % 2==0}",
+    "{x / y<2}", // y can be 0
+    "{(x - y).@floor==1}",
+  ])("leaves %s to the CPU", (text) => {
+    expect(shaderOf(text)).toBeUndefined();
+  });
+
   it("reads only the fields it needs", () => {
     expect(shaderOf("{intensity>10}{z<2}")!.fields).toEqual(["intensity", "z"]);
     expect(shaderOf("{@norm<20}")!.fields).toEqual(["x", "y", "z"]);

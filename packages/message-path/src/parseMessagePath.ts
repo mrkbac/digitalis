@@ -14,15 +14,18 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { filterComparisons, filterModifiers, isFilterVariable } from "./filterMatches";
+import { filterComparisons, isFilterVariable } from "./filterMatches";
 import { modifierDocs, STREAM_MODIFIERS } from "./modifiers";
 import { parsePath } from "./parser";
 import {
   MessagePath,
+  MessagePathBinaryOperator,
   MessagePathExpression,
+  MessagePathFilter,
   MessagePathModifier,
   MessagePathPart,
   MessagePathProblem,
+  MessagePathVariable,
   SourceRange,
 } from "./types";
 
@@ -110,36 +113,125 @@ export function flatParts(
   );
 }
 
-function hasVariableArg({ args }: MessagePathModifier): boolean {
-  return args.some((arg) => typeof arg === "object" && "variableName" in arg);
+/** Whether `expression` gives true or false */
+export function isCondition(expression: MessagePathExpression): boolean {
+  return (
+    (expression.kind === "binary" && !ARITHMETIC_OPERATORS.has(expression.op)) ||
+    (expression.kind === "unary" && expression.op === "not") ||
+    (expression.kind === "modified" &&
+      expression.modifiers.length === 0 &&
+      isCondition(expression.expression)) ||
+    (expression.kind === "literal" && typeof expression.value === "boolean")
+  );
+}
+
+const ARITHMETIC_OPERATORS: ReadonlySet<MessagePathBinaryOperator> = new Set([
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "**",
+]);
+
+/** The global variables an expression reads */
+function* expressionVariables(expression: MessagePathExpression): Generator<MessagePathVariable> {
+  for (const node of expressionNodes(expression)) {
+    if (node.kind === "variable") {
+      yield node;
+    } else {
+      yield* partVariables(
+        node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [],
+      );
+    }
+  }
+}
+
+/** The global variables that `parts` of a path read, in reading order */
+export function* partVariables(parts: readonly MessagePathPart[]): Generator<MessagePathVariable> {
+  for (const part of parts) {
+    switch (part.type) {
+      case "expression":
+        yield* expressionVariables(part.expression);
+        break;
+      case "filter":
+        if (part.expression) {
+          yield* expressionVariables(part.expression);
+          break;
+        }
+        for (const { value, valueLoc, modifiers = [] } of filterComparisons(part)) {
+          yield* partVariables(modifiers);
+          if (isFilterVariable(value)) {
+            yield { variableName: value.variableName, startLoc: valueLoc };
+          }
+        }
+        break;
+      case "slice":
+        yield* [part.start, part.end].filter((bound) => typeof bound === "object");
+        break;
+      case "modifier":
+        yield* part.args.filter((arg) => typeof arg === "object" && "variableName" in arg);
+        break;
+      case "name":
+        break;
+    }
+  }
 }
 
 /** Whether `path` reads global variables, which must be filled in before it is evaluated */
 export function hasVariables(path: Pick<MessagePath, "messagePath" | "modifiersAfter">): boolean {
-  return (
-    path.messagePath.some(
-      (part) =>
-        part.type === "expression" &&
-        [...expressionNodes(part.expression)].some((node) => node.kind === "variable"),
-    ) ||
-    flatParts(path).some((part) => {
-      switch (part.type) {
-        case "filter":
-          return filterComparisons(part).some(
-            (comparison) =>
-              isFilterVariable(comparison.value) ||
-              filterModifiers(comparison).some(hasVariableArg),
-          );
-        case "slice":
-          return typeof part.start === "object" || typeof part.end === "object";
-        case "modifier":
-          return hasVariableArg(part);
-        case "name":
-        case "expression":
-          return false;
-      }
-    })
-  );
+  const parts = [...path.messagePath, ...(path.modifiersAfter ?? [])];
+  return partVariables(parts).next().done !== true;
+}
+
+/**
+ * A filter of comparisons as an expression. `{x>y}` compares with a constant or a field `y`; as an
+ * expression, with the field.
+ */
+export function filterToExpression(filter: MessagePathFilter): MessagePathExpression {
+  if (filter.expression) {
+    return filter.expression;
+  }
+  const { logic, path, modifiers = [], nameLoc, operator, value, valueLoc } = filter;
+  if (logic) {
+    const [left, right] = logic.operands.map(filterToExpression);
+    return logic.op === "not"
+      ? { kind: "unary", op: "not", operand: left! }
+      : { kind: "binary", op: logic.op, left: left!, right: right! };
+  }
+  let start = nameLoc;
+  const fieldPath = (names: readonly string[], rest: readonly MessagePathPart[] = []) => ({
+    kind: "path" as const,
+    topicName: "",
+    topicNameRepr: "",
+    messagePath: [
+      ...names.map((name): MessagePathPart => {
+        const loc = { start, end: start + name.length };
+        start = loc.end + 1;
+        return { type: "name", name, repr: name, loc };
+      }),
+      ...rest,
+    ],
+  });
+  const left = fieldPath(path, modifiers);
+  if (operator == undefined) {
+    return left;
+  }
+  start = valueLoc;
+  const right: MessagePathExpression = isFilterVariable(value)
+    ? { kind: "variable", ...value }
+    : filter.isEnum === true
+      ? fieldPath([String(value)])
+      : { kind: "literal", value };
+  return { kind: "binary", op: operator, left, right };
+}
+
+/** The filter for what `expression` says, at the place of `filter` */
+export function filterOfExpression(
+  expression: MessagePathExpression,
+  { nameLoc, repr, loc }: Pick<MessagePathFilter, "nameLoc" | "repr" | "loc">,
+): MessagePathFilter {
+  return { type: "filter", path: [], expression, nameLoc, valueLoc: nameLoc, repr, loc };
 }
 
 /** A copy of `expression` with each node replaced by `fn(node)`, operands before their operators */
@@ -241,6 +333,50 @@ export function expressionProblem(
   );
 }
 
+/**
+ * `path` with its own topic left out where a filter of points names it: `/a.points[:].t` in
+ * `/a.points[:]{t<(/a.points[:].t).@mean}` is read from the same message as `points[:].t`.
+ */
+function withOwnPoints(path: MessagePath): MessagePath {
+  if (!path.messagePath.some((part) => part.type === "expression" || part.type === "filter")) {
+    return path;
+  }
+  const inFilter = (node: MessagePathExpression): MessagePathExpression => {
+    if (node.kind !== "path") {
+      return node;
+    }
+    const [first, ...rest] = node.messagePath;
+    // A topic without a slash reads as a field
+    const isOwnField =
+      node.topicName === "" && first?.type === "name" && first.name === path.topicName;
+    const parts = isOwnField ? rest : node.topicName === path.topicName ? node.messagePath : [];
+    return isPointList(parts)
+      ? { ...node, topicName: "", topicNameRepr: "", messagePath: parts }
+      : node;
+  };
+  const inParts = (parts: readonly MessagePathPart[]): MessagePathPart[] =>
+    parts.map((part, i) => {
+      if (part.type === "expression") {
+        return {
+          ...part,
+          expression: mapExpression(part.expression, (node) =>
+            node.kind === "path" ? { ...node, messagePath: inParts(node.messagePath) } : node,
+          ),
+        };
+      }
+      const list = parts.slice(0, i).filter((each) => each.type !== "filter");
+      return part.type === "filter" && part.expression && isPointList(list.slice(-2))
+        ? { ...part, expression: mapExpression(part.expression, inFilter) }
+        : part;
+    });
+  return { ...path, messagePath: inParts(path.messagePath) };
+}
+
+/** Whether `parts` start with `points[…]` */
+function isPointList([first, second]: readonly MessagePathPart[]): boolean {
+  return first?.type === "name" && first.name === "points" && second?.type === "slice";
+}
+
 /** The message path of `path`, whose time-series modifiers are still among its parts. */
 function parseParts(path: string): MessagePath | undefined {
   const expression = parsePath(path).result;
@@ -304,7 +440,8 @@ function partAfterStreamProblem(parts: readonly MessagePathPart[]): MessagePathP
 
 function parseUncached(path: string): MessagePath | undefined {
   try {
-    const result = parseParts(path);
+    const parsed = parseParts(path);
+    const result = parsed && withOwnPoints(parsed);
     // A time-series modifier like `.@derivative` is computed across messages. At most one is
     // allowed (two if the first is `.@unwrap`), and only modifiers may follow it. Inputs check that those are scalar.
     const parts = result?.messagePath ?? [];

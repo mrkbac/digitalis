@@ -17,6 +17,8 @@ import {
   type PointLayout,
   type MessagePathFilter,
   type PointMask,
+  comparisonInFrame,
+  pointComparisons,
   pointNumbers,
 } from "@digitalis/message-path";
 import { SettingsTreeAction } from "@digitalis/suite";
@@ -513,7 +515,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     const text = settings.computedFields ?? "";
     const input = { text, names: names.join("\n") };
     if (this.#computed?.text !== text || this.#computed.names !== input.names) {
-      const { computed, problem } = parseComputedPointFields(text, names);
+      const { computed, problem } = parseComputedPointFields(text, names, this.userData.topic);
       const { errors } = this.renderer.settings;
       if (problem) {
         errors.add(this.userData.settingsPath, INVALID_COMPUTED_FIELD, problem.message);
@@ -558,7 +560,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       return this.#filter;
     }
     const previous = this.#filter?.key;
-    const parsed = parseComputedPointFilter(filterText, names, computed);
+    const parsed = parseComputedPointFilter(filterText, names, computed, this.userData.topic);
     const { errors } = this.renderer.settings;
     if (parsed.problem) {
       const message = `Filter not applied: ${parsed.problem.message}`;
@@ -815,13 +817,12 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     // Settings changes that don't affect the buffers (point size, shape, decay, ...) re-submit the
     // same message; skip the full decode for those
     const colorNumber = this.#colorNumber(settings);
-    const colorFrames = this.#coloring(settings)?.frames ?? [];
+    const colorFrames = this.#colorFrames(settings);
     const decodeKey = JSON.stringify([
       settings.colorMode,
       settings.colorField,
       settings.colorFieldComputed,
-      colorNumber?.path,
-      colorNumber?.modifiers,
+      colorNumber && numberKey(colorNumber),
       settings.colorMap,
       settings.flatColor,
       settings.gradient,
@@ -934,7 +935,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
 
   /** The other frames that the filter and the color use */
   #frameNames(settings: LayerSettingsPointClouds): readonly string[] {
-    const colorFrames = this.#coloring(settings)?.frames ?? [];
+    const colorFrames = this.#colorFrames(settings);
     return _.union(this.#filter?.frames, colorFrames);
   }
 
@@ -1244,7 +1245,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   #ringDecodeKey(settings: LayerSettingsPointClouds): string {
     const color = this.#colorNumber(settings);
     const key = pointDecodeKey(settings);
-    return color ? `${key} ${JSON.stringify([color.path, color.modifiers])}` : key;
+    return color ? `${key} ${numberKey(color)}` : key;
   }
 
   /** The computed field to color by, if it is one */
@@ -1252,13 +1253,26 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     return this.#filledComputed.find(({ name }) => name === settings.colorField)?.number;
   }
 
-  /** How the points are colored, if by a number in other frames */
+  /** The other frames that the color uses */
+  #colorFrames(settings: LayerSettingsPointClouds): readonly string[] {
+    const number = this.#colorNumber(settings);
+    const isByNumber = settings.colorMode === "colormap" || settings.colorMode === "gradient";
+    return number && isByNumber ? filterFrames([number]) : [];
+  }
+
+  /** How the points are colored, if by their position in other frames */
   #coloring(settings: LayerSettingsPointClouds): FrameColoring | undefined {
     const number = this.#colorNumber(settings);
-    const frames = number ? filterFrames([number]) : [];
+    const frames = this.#colorFrames(settings);
     const { colorMode } = settings;
-    const isByNumber = colorMode === "colormap" || colorMode === "gradient";
-    if (!number || frames.length === 0 || !isByNumber) {
+    // Scans keep only their positions, so with another field they keep the colors they came with
+    const isOfPosition =
+      number && pointComparisons(number).every((read) => comparisonInFrame(read) != undefined);
+    if (
+      isOfPosition !== true ||
+      frames.length === 0 ||
+      (colorMode !== "colormap" && colorMode !== "gradient")
+    ) {
       return undefined;
     }
     return {
@@ -1712,6 +1726,16 @@ function writeNumberColors(
       writeColor(colors, i, tempColor.r, tempColor.g, tempColor.b, tempColor.a);
     }
   }
+}
+
+/** The same for numbers that are computed alike */
+function numberKey({ path, modifiers, expression }: MessagePathFilter): string {
+  const parts = [path, modifiers, expression].map((part) =>
+    JSON.stringify(part, (_key, value: unknown) =>
+      typeof value === "bigint" ? `${value}n` : value,
+    ),
+  );
+  return parts.join();
 }
 
 /** Filters clouds again whose filter or computed fields use a variable */

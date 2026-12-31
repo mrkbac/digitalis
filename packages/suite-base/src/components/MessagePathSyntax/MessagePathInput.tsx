@@ -17,12 +17,10 @@
 import * as _ from "lodash-es";
 import React, { useCallback, useMemo } from "react";
 
-import { filterMap, pushAll } from "@digitalis/den/collection";
+import { filterMap } from "@digitalis/den/collection";
 import {
-  expressionNodes,
   expressionPaths,
-  filterComparisons,
-  isFilterVariable,
+  partVariables,
   quoteTopicNameIfNeeded,
   parseMessagePath,
   FLOAT64_STRUCTURE,
@@ -51,7 +49,6 @@ import {
   groupModifierStart,
   missingData,
   modifierArgProblem,
-  partProblemText,
 } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import {
   MessagePathInputBaseProps,
@@ -75,6 +72,7 @@ import {
   messagePathsForStructure,
   validTerminatingStructureItem,
 } from "./messagePathsForDatatype";
+import { partProblemText } from "./partProblemText";
 import { enumNameProblem } from "./resolveEnumNames";
 import { usePointFields, withPointFields } from "./usePointFields";
 
@@ -84,51 +82,15 @@ export function getFirstInvalidVariableFromRosPath(
 ): { variableName: string; loc: number } | undefined {
   const { messagePath } = rosPath;
   const globalVars = Object.keys(globalVariables);
-  const variablesOf = (path: MessagePathPart): { variableName: string; loc: number }[] => {
-    if (path.type === "expression") {
-      return [...expressionNodes(path.expression)].flatMap((node) =>
-        node.kind === "variable"
-          ? globalVars.includes(node.variableName)
-            ? []
-            : [{ variableName: node.variableName, loc: node.startLoc }]
-          : node.kind === "path"
-            ? node.messagePath.flatMap(variablesOf)
-            : node.kind === "modified"
-              ? node.modifiers.flatMap(variablesOf)
-              : [],
-      );
+  for (const { variableName, startLoc } of partVariables([
+    ...messagePath,
+    ...(rosPath.modifiersAfter ?? []),
+  ])) {
+    if (!globalVars.includes(variableName)) {
+      return { variableName, loc: startLoc };
     }
-    const messagePathParts = [];
-    if (path.type === "filter") {
-      for (const { value, valueLoc, modifiers = [] } of filterComparisons(path)) {
-        pushAll(messagePathParts, modifiers.flatMap(variablesOf));
-        if (isFilterVariable(value) && !globalVars.includes(value.variableName)) {
-          messagePathParts.push({ variableName: value.variableName, loc: valueLoc });
-        }
-      }
-    } else if (path.type === "modifier") {
-      for (const arg of path.args) {
-        if (
-          typeof arg === "object" &&
-          "variableName" in arg &&
-          !globalVars.includes(arg.variableName)
-        ) {
-          messagePathParts.push({ variableName: arg.variableName, loc: arg.startLoc });
-        }
-      }
-    } else if (path.type === "slice") {
-      if (typeof path.start === "object" && !globalVars.includes(path.start.variableName)) {
-        const [variableName, loc] = [path.start.variableName, path.start.startLoc];
-        messagePathParts.push({ variableName, loc });
-      }
-      if (typeof path.end === "object" && !globalVars.includes(path.end.variableName)) {
-        const [variableName, loc] = [path.end.variableName, path.end.startLoc];
-        messagePathParts.push({ variableName, loc });
-      }
-    }
-    return messagePathParts;
-  };
-  return [...messagePath, ...(rosPath.modifiersAfter ?? [])].flatMap(variablesOf)[0];
+  }
+  return undefined;
 }
 
 /** An error makes the path invalid; a warning says why it can't be checked or shows nothing yet. */
@@ -724,6 +686,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         !structureTraversalResult.valid &&
         structureTraversalResult.msgPathPart?.type === "filter" &&
         structureTraversalResult.msgPathPart.logic == undefined &&
+        structureTraversalResult.msgPathPart.expression == undefined &&
         structureTraversalResult.structureItem?.structureType === "message"
       ) {
         const { msgPathPart } = structureTraversalResult;

@@ -117,7 +117,8 @@ const docs: PanelDocs = {
           "Combine",
           "Use `and`, `or`, `not` and parentheses: `/a{(x>0 or y>0) and not stopped}.speed`.",
         ],
-        ["Functions", "Work before the operator, e.g. `/a{x.@abs<2}.y`, but not other topics."],
+        ["Functions", "Work too, e.g. `/a{x.@abs<2}.y`, but not other topics."],
+        ["Math", "Fields can be compared and calculated with: `/a{x - 1<y * 2}.z`."],
         ["Missing field", "`/a{error==null}.x`, or `/a{error!=null}.x` for a present one."],
         ["On or off", "In `and`, `or` and `not`, a field alone is true unless false, 0 or empty."],
       ],
@@ -128,10 +129,18 @@ const docs: PanelDocs = {
         ["Count", "`(/lidar.points[:]{z<2}).@length` is how many points match."],
         ["Distance from the sensor", "`/lidar.points[:]{@norm<20}.intensity`"],
         ["Inside a box", "`/lidar.points[:]{x.@abs<1.2 and y.@abs<0.6}.z`"],
+        [
+          "Compared with the whole cloud",
+          "`/lidar.points[:]{t - (t).@min<0.05}.z`. A field in parentheses is that of all points.",
+        ],
         ["Compressed clouds", "Draco and Cloudini clouds work the same."],
         [
           "In the 3D panel",
           "The topic's **Filter** setting takes only the filters, e.g. `{intensity>10}{z<2}`.",
+        ],
+        [
+          "Computed fields",
+          "The topic's setting for more fields to color by and filter, e.g. `age = t - (t).@min`.",
         ],
       ],
     },

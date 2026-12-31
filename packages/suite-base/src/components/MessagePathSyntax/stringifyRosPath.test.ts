@@ -32,6 +32,8 @@ describe("stringifyRosPath", () => {
     '/topic{foo=="bar"}{baz==2}.a[3].b{x=="y"}',
     "/topic.foo{bar==$}.a{bar.baz==$my_var_1}",
     "/topic.foo{x>5}.a{x<5}.b{x!=5}.c{x>=5}.d{x<=5}",
+    "/topic.foo[:]{x - 1 < y * 2}.z",
+    "/topic.foo[:]{(x - y).@abs < 3 and not @norm > 2}.z",
   ];
   it.each(paths)("returns original string for: %s", (str) => {
     expect(stringifyMessagePath(parseMessagePath(str)!)).toEqual(str);
@@ -41,6 +43,7 @@ describe("stringifyRosPath", () => {
     { path: "/topic.foo[$num1].bar", expected: "/topic.foo[1].bar" },
     { path: "/topic.foo[$num1:$num2].bar", expected: "/topic.foo[1:2].bar" },
     { path: "/topic.foo{bar==$num1}.baz", expected: "/topic.foo{bar==1}.baz" },
+    { path: "/topic.foo{x - $num1<$num2}.baz", expected: "/topic.foo{x - 1.0 < 2.0}.baz" },
     { path: "/topic.foo{bar==$str}.baz", expected: '/topic.foo{bar=="foo"}.baz' },
   ])("turns $path with variables into $expected", ({ path, expected }) => {
     // note: only string and number are currently supported by fillInGlobalVariablesInPath

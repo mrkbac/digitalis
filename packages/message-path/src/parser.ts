@@ -78,6 +78,8 @@ class PathParser {
   readonly #open: number[] = [];
   #furthest = 0;
   #unclosed: number | undefined;
+  /** In an expression in a filter, whose paths start with a field */
+  #isInFilter = false;
 
   public constructor(text: string) {
     this.#text = text;
@@ -96,6 +98,7 @@ class PathParser {
   #whole<T>(rule: () => T): T | undefined {
     this.#pos = 0;
     this.#open.length = 0;
+    this.#isInFilter = false;
     try {
       const result = rule();
       if (this.#pos === this.#text.length) {
@@ -339,11 +342,43 @@ class PathParser {
 
   // Filters
 
+  #filter(): MessagePathFilter {
+    const start = this.#pos;
+    const depth = this.#open.length;
+    try {
+      return this.#fieldFilter();
+    } catch (error: unknown) {
+      if (!(error instanceof ParseError)) {
+        throw error;
+      }
+    }
+    this.#pos = start;
+    this.#open.length = depth;
+    return this.#expressionFilter();
+  }
+
+  /** `{x - 1<y}`: like an expression, but its comparisons need no spaces */
+  #expressionFilter(): MessagePathFilter {
+    const start = this.#pos;
+    const wasInFilter = this.#isInFilter;
+    this.#isInFilter = true;
+    const expression = this.#enclosed("{", "}", () => this.#spacedExpression());
+    this.#isInFilter = wasInFilter;
+    // `{(a)}`: a value alone is not a truth test
+    if (["path", "literal", "variable"].includes(expression.kind)) {
+      this.#fail(this.#pos - 1);
+    }
+    const nameLoc = start + 1;
+    const repr = this.#text.slice(nameLoc, this.#pos - 1);
+    const loc = { start, end: this.#pos };
+    return { type: "filter", path: [], expression, nameLoc, valueLoc: nameLoc, repr, loc };
+  }
+
   /**
    * `{path==value}`, with functions `{path.@abs<2}`, `{@norm<2}` or `{@in("map").z<2}`, a bare field `{path}`, several of these joined by `not`, `and` and `or` (in
    * that precedence), or an unfinished `{}` or `{==0}` for autocomplete.
    */
-  #filter(): MessagePathFilter {
+  #fieldFilter(): MessagePathFilter {
     const start = this.#pos;
     const nameLoc = start + 1;
     const filter = this.#enclosed("{", "}", (): MessagePathFilter => {
@@ -544,6 +579,9 @@ class PathParser {
     if (next !== "/") {
       return this.#simplePath();
     }
+    if (this.#isInFilter) {
+      this.#fail(); // as in `#filterModifier`
+    }
     const topicName = this.#match(/[\w/-]+/y);
     this.#require(".");
     return { topicName, path: this.#simplePath() };
@@ -580,7 +618,9 @@ class PathParser {
       return { kind: "unary", op: "not", operand: this.#logicalNot() };
     }
     const left = this.#additive();
-    const op = this.#spacedWord(COMPARISONS);
+    const op = this.#isInFilter
+      ? this.#compactComparison()
+      : this.#spacedWord<OperatorType>(COMPARISONS);
     if (op == undefined) {
       return left;
     }
@@ -588,6 +628,19 @@ class PathParser {
     const isNull = (op === "==" || op === "!=") && this.#match(/null(?![\w-])/y) !== "";
     const right = isNull ? ({ kind: "literal", value: null } as const) : this.#additive();
     return { kind: "binary", op, left, right };
+  }
+
+  /** A comparison with or without spaces around it. Reads nothing if it isn't there. */
+  #compactComparison(): OperatorType | undefined {
+    const start = this.#pos;
+    this.#spaces();
+    const op = this.#oneOf(COMPARISONS);
+    if (op == undefined) {
+      this.#pos = start;
+    } else {
+      this.#spaces();
+    }
+    return op;
   }
 
   #additive(): MessagePathExpression {
@@ -636,7 +689,39 @@ class PathParser {
       this.#fail();
     }
     this.#pos = start;
-    return this.#path(/[a-zA-Z_/][\w/-]*/y);
+    return this.#isInFilter ? this.#relativePath() : this.#path(/[a-zA-Z_/][\w/-]*/y);
+  }
+
+  /** `x.@abs` or `@norm` of the filtered value. A name with a slash is a topic. */
+  #relativePath(): MessagePathExpression {
+    const start = this.#pos;
+    const parts: MessagePathPart[] = [];
+    if (this.#text[start] === "@") {
+      parts.push(this.#modifier("@"));
+    } else {
+      const name = this.#name(/[a-zA-Z_/][\w/-]*/y);
+      const end = this.#pos;
+      if (end === start) {
+        this.#fail();
+      }
+      if (name.includes("/")) {
+        this.#pos = start;
+        return this.#path(/[\w/-]+/y);
+      }
+      parts.push({
+        type: "name",
+        name,
+        repr: this.#text.slice(start, end),
+        loc: { start, end },
+      });
+      if (this.#text[end] === "[") {
+        parts.push(this.#slice());
+      }
+    }
+    for (const part of this.#messagePath()) {
+      parts.push(part);
+    }
+    return { kind: "path", topicName: "", topicNameRepr: "", messagePath: parts };
   }
 
   /** `(a - b)`, and the modifiers after it */

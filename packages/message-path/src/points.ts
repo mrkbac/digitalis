@@ -4,9 +4,39 @@
 // e.g. `/lidar.points[:]{intensity>10}.z`, without unpacking them: a filter becomes one bit per
 // point, computed a column at a time.
 
-import { filterComparisons, filterMatches, isFilterVariable, onlyModifiers } from "./filterMatches";
-import { fieldsFunction, modifierFrame, numberFunction } from "./modifiers";
-import type { MessagePathFilter, MessagePathModifier } from "./types";
+import {
+  comparisonsMatch,
+  filterComparisons,
+  isFilterVariable,
+  onlyModifiers,
+} from "./filterMatches";
+import {
+  applyModifier,
+  fieldsFunction,
+  FLOAT64_STRUCTURE,
+  modifierFrame,
+  modifierResultStructure,
+  numberFunction,
+} from "./modifiers";
+import { expressionNodes, expressionPaths, isCondition } from "./parseMessagePath";
+import type {
+  MessagePathExpression,
+  MessagePathFilter,
+  MessagePathModifier,
+  OperatorType,
+} from "./types";
+import { toNumber } from "./values";
+
+/** Index range `[first, last]` of a slice from `start` to `end` (inclusive, negative from the end). */
+export function sliceIndexRange(
+  start: number,
+  end: number,
+  length: number,
+): { first: number; last: number } {
+  const first = Math.max(0, start < 0 ? length + start : start);
+  const last = Math.min(length - 1, end < 0 ? length + end : end);
+  return { first, last };
+}
 
 /** The array of points in a point cloud message, next to the message's own fields */
 export const POINTS = "points";
@@ -347,7 +377,7 @@ export function comparisonInFrame(
 /** The frames that `filters` compare in, besides the cloud's own */
 export function filterFrames(filters: readonly MessagePathFilter[]): string[] {
   const frames = filters
-    .flatMap(filterComparisons)
+    .flatMap(pointComparisons)
     .map((comparison) => comparisonInFrame(comparison)?.frame);
   return [...new Set(frames)].filter((frame) => frame != undefined);
 }
@@ -816,7 +846,7 @@ function comparedNumbers(
 }
 
 /**
- * The numbers that `filter` compares, for `count` points from `first` on. NaN where there is none,
+ * The numbers that `filter` compares, or those its expression gives, for `count` points from `first` on. NaN where there is none,
  * also in a frame that is not in `frames`. Variables must be filled in.
  */
 export function pointNumbers(
@@ -828,29 +858,387 @@ export function pointNumbers(
     frames,
   }: { first?: number; count?: number; frames?: PointFrames } = {},
 ): Float64Array {
-  const numbers = new Float64Array(count);
-  const inFrame = comparisonInFrame(filter);
+  const fill = filter.expression
+    ? expressionNumbers(cloud, filter.expression, frames)
+    : (comparisonNumbers(cloud, filter, frames) ?? NO_NUMBER);
+  return filledNumbers(fill, first, count);
+}
+
+// Expressions over points, like `t - (t).@min < 5`. A path without a topic gives a number for each
+// point, or the numbers of all points if the whole is reduced to one, as in a path over `points[:]`.
+
+/** Whether a function makes one number of many, like `.@min` but not `.@min(3)` */
+export function isReducer(modifier: MessagePathModifier): boolean {
+  const result = modifierResultStructure(modifier, {
+    structureType: "array",
+    next: FLOAT64_STRUCTURE,
+    datatype: "",
+  });
+  return result != undefined && result.structureType !== "array";
+}
+
+/** What a path in an expression reads of each point, and of which points if not of all */
+export type PointPath = {
+  comparison: MessagePathFilter;
+  part?: { start: number; end: number; filters: readonly MessagePathFilter[] };
+};
+
+/** Undefined for a path that gives no numbers of points */
+export function pointPath({
+  topicName,
+  messagePath,
+}: Extract<MessagePathExpression, { kind: "path" }>): PointPath | undefined {
+  if (topicName !== "") {
+    return undefined;
+  }
+  let rest = messagePath;
+  let part: PointPath["part"];
+  const [first, slice] = messagePath;
+  if (first?.type === "name" && first.name === POINTS && slice?.type === "slice") {
+    const { start, end } = slice;
+    const after = messagePath.slice(2);
+    const count = after.findIndex((each) => each.type !== "filter");
+    const filters = after.filter((each, i) => each.type === "filter" && i < count);
+    rest = after.slice(count);
+    if (count < 0 || typeof start === "object" || typeof end === "object") {
+      return undefined;
+    }
+    if (start !== 0 || end !== Infinity || filters.length > 0) {
+      part = { start, end, filters: filters as MessagePathFilter[] };
+    }
+  }
+  const steps = rest.filter((each) => each.type === "name" || each.type === "modifier");
+  if (steps.length === 0 || steps.length < rest.length) {
+    return undefined;
+  }
+  const names = steps.findIndex((each) => each.type === "modifier");
+  const fields = names < 0 ? steps : steps.slice(0, names);
+  const modifiers = steps.slice(fields.length);
+  const comparison: MessagePathFilter = {
+    type: "filter",
+    path: fields.map(({ name }) => name),
+    ...(modifiers.length > 0 && { modifiers }),
+    nameLoc: 0,
+    valueLoc: 0,
+    repr: "",
+  };
+  return { comparison, part };
+}
+
+/** What `filter` reads of the points, as comparisons: its own, or one for each path it has */
+export function pointComparisons(filter: MessagePathFilter): MessagePathFilter[] {
+  return filter.expression
+    ? [...expressionPaths(filter.expression)].flatMap((path) => {
+        const read = pointPath(path);
+        return read
+          ? [...(read.part?.filters ?? []).flatMap(pointComparisons), read.comparison]
+          : [];
+      })
+    : filterComparisons(filter);
+}
+
+/** `node` without parentheses that do nothing, and with their functions added to a single path */
+function withoutGroup(node: MessagePathExpression): MessagePathExpression {
+  if (node.kind !== "modified") {
+    return node;
+  }
+  const inner = withoutGroup(node.expression);
+  return node.modifiers.length === 0
+    ? inner
+    : inner.kind === "path" && !node.modifiers.some(isReducer)
+      ? { ...inner, messagePath: [...inner.messagePath, ...node.modifiers] }
+      : node;
+}
+
+/** A number written in an expression, also a negative one */
+function literalNumber(node: MessagePathExpression): number | bigint | undefined {
+  const inner = withoutGroup(node);
+  if (inner.kind === "unary" && inner.op !== "not") {
+    const value = literalNumber(inner.operand);
+    return value != undefined && inner.op === "-" ? -value : value;
+  }
+  return inner.kind === "literal" &&
+    (typeof inner.value === "number" || typeof inner.value === "bigint")
+    ? inner.value
+    : undefined;
+}
+
+const SWAPPED: Partial<Record<string, OperatorType>> = {
+  "==": "==",
+  "!=": "!=",
+  "<": ">",
+  "<=": ">=",
+  ">": "<",
+  ">=": "<=",
+};
+
+/** `node` as a comparison of a field with a number, like `{x<2}`, if it is one */
+export function fieldComparison(node: MessagePathExpression): MessagePathFilter | undefined {
+  const inner = withoutGroup(node);
+  const operator = inner.kind === "binary" ? SWAPPED[inner.op] : undefined;
+  if (inner.kind !== "binary" || !operator) {
+    return undefined;
+  }
+  const isSwapped = literalNumber(inner.left) != undefined;
+  const [field, bound] = isSwapped ? [inner.right, inner.left] : [inner.left, inner.right];
+  const path = withoutGroup(field);
+  const value = literalNumber(bound);
+  const read = path.kind === "path" ? pointPath(path) : undefined;
+  return read && !read.part && value != undefined
+    ? { ...read.comparison, operator: isSwapped ? operator : (inner.op as OperatorType), value }
+    : undefined;
+}
+
+/** The numbers of a field or function, for each point */
+function comparisonNumbers(
+  cloud: PointLayout,
+  comparison: MessagePathFilter,
+  frames: PointFrames | undefined,
+): FillBlock | undefined {
+  const inFrame = comparisonInFrame(comparison);
   const rows = inFrame && frames?.get(inFrame.frame);
   if (inFrame && !rows) {
-    return numbers.fill(NaN);
+    return undefined;
   }
-  const layout = rows ? layoutInFrame(cloud, rows) : cloud;
-  const { path, modifiers = [] } = inFrame?.comparison ?? filter;
-  const fill = comparedNumbers(layout, path, modifiers);
-  if (!fill) {
-    return numbers.fill(NaN);
+  const { path, modifiers = [] } = inFrame?.comparison ?? comparison;
+  return comparedNumbers(rows ? layoutInFrame(cloud, rows) : cloud, path, modifiers);
+}
+
+const constantNumber =
+  (value: number): FillBlock =>
+  (_first, count, out) => {
+    out.fill(value, 0, count);
+  };
+
+const NO_NUMBER = constantNumber(NaN);
+
+const isTrue = (x: number) => Number(x !== 0 && !Number.isNaN(x));
+
+/** As in other expressions, `%` takes the sign of the divisor */
+function modulo(x: number, y: number): number {
+  const rest = x % y;
+  return rest !== 0 && rest < 0 !== y < 0 ? rest + y : rest;
+}
+
+/** `left operator right` for the first `count` numbers, to `left`; one loop per operator is fast */
+function combineNumbers(
+  operator: string,
+  left: Float64Array,
+  right: Float64Array,
+  count: number,
+): void {
+  const each = (fn: (x: number, y: number) => number) => {
+    for (let i = 0; i < count; i++) {
+      left[i] = fn(left[i]!, right[i]!);
+    }
+  };
+  switch (operator) {
+    case "+":
+      for (let i = 0; i < count; i++) {
+        left[i]! += right[i]!;
+      }
+      break;
+    case "-":
+      for (let i = 0; i < count; i++) {
+        left[i]! -= right[i]!;
+      }
+      break;
+    case "*":
+      for (let i = 0; i < count; i++) {
+        left[i]! *= right[i]!;
+      }
+      break;
+    case "/":
+      for (let i = 0; i < count; i++) {
+        left[i]! /= right[i]!;
+      }
+      break;
+    case "%":
+      each(modulo);
+      break;
+    case "**":
+      each((x, y) => x ** y);
+      break;
+    case "==":
+      each((x, y) => Number(x === y));
+      break;
+    case "!=":
+      each((x, y) => Number(x !== y));
+      break;
+    case "<":
+      each((x, y) => Number(x < y));
+      break;
+    case "<=":
+      each((x, y) => Number(x <= y));
+      break;
+    case ">":
+      each((x, y) => Number(x > y));
+      break;
+    case ">=":
+      each((x, y) => Number(x >= y));
+      break;
+    case "and":
+      each((x, y) => isTrue(x) & isTrue(y));
+      break;
+    case "or":
+      each((x, y) => isTrue(x) | isTrue(y));
+      break;
   }
+}
+
+/** The numbers `fill` gives for `count` points from `first` on */
+function filledNumbers(fill: FillBlock, first: number, count: number): Float64Array {
+  const numbers = new Float64Array(count);
   for (let at = 0; at < count; at += BLOCK) {
     fill(first + at, Math.min(BLOCK, count - at), numbers.subarray(at));
   }
   return numbers;
 }
 
+/** The number for each point; 1 and 0 for true and false, NaN where there is none */
+function expressionNumbers(
+  layout: PointLayout,
+  node: MessagePathExpression,
+  frames: PointFrames | undefined,
+): FillBlock {
+  switch (node.kind) {
+    case "literal":
+      return constantNumber(node.value == undefined ? NaN : Number(node.value));
+    case "variable":
+      return NO_NUMBER; // variables are filled in before
+    case "path": {
+      const read = pointPath(node);
+      const fill = read && comparisonNumbers(layout, read.comparison, frames);
+      if (!fill || !read.part) {
+        return fill ?? NO_NUMBER;
+      }
+      // Many numbers for one point are none
+      const numbers = partNumbers(layout, read, frames);
+      return read.part.start === read.part.end && numbers.length === 1
+        ? constantNumber(numbers[0]!)
+        : NO_NUMBER;
+    }
+    case "unary": {
+      const fill = expressionNumbers(layout, node.operand, frames);
+      const { op } = node;
+      return op === "+"
+        ? fill
+        : (first, count, out) => {
+            fill(first, count, out);
+            for (let i = 0; i < count; i++) {
+              out[i] = op === "-" ? -out[i]! : 1 - isTrue(out[i]!);
+            }
+          };
+    }
+    case "binary": {
+      const { op, left, right } = node;
+      const isArithmetic = !isCondition(node);
+      // A comparison with a variable that is not set is never true
+      const isUnset = [...expressionNodes(left), ...expressionNodes(right)].some(
+        // eslint-disable-next-line @digitalis/strict-equality
+        (each) => each.kind === "literal" && each.value === undefined,
+      );
+      if (!isArithmetic && op !== "and" && op !== "or" && isUnset) {
+        return constantNumber(0);
+      }
+      const fillLeft = expressionNumbers(layout, left, frames);
+      // eslint-disable-next-line @digitalis/strict-equality
+      if (right.kind === "literal" && right.value === null) {
+        // Every point has all fields of its cloud
+        return constantNumber(Number((op === "==") === (fillLeft === NO_NUMBER)));
+      }
+      const fillRight = expressionNumbers(layout, right, frames);
+      const numbers = new Float64Array(BLOCK);
+      return (first, count, out) => {
+        fillLeft(first, count, out);
+        fillRight(first, count, numbers);
+        combineNumbers(op, out, numbers, count);
+      };
+    }
+    case "modified": {
+      const { expression, modifiers } = node;
+      if (modifiers.some(isReducer)) {
+        const inner = withoutGroup(expression);
+        const read = inner.kind === "path" ? pointPath(inner) : undefined;
+        let value: unknown = read?.part
+          ? partNumbers(layout, read, frames)
+          : filledNumbers(expressionNumbers(layout, inner, frames), 0, layout.count);
+        for (const modifier of modifiers) {
+          value = value == undefined ? undefined : applyModifier(value, modifier);
+        }
+        return constantNumber(toNumber(value) ?? NaN);
+      }
+      const fill = expressionNumbers(layout, expression, frames);
+      const functions = modifiers.map(numberFunction);
+      return functions.includes(undefined)
+        ? NO_NUMBER
+        : (first, count, out) => {
+            fill(first, count, out);
+            for (const fn of functions) {
+              for (let i = 0; i < count; i++) {
+                out[i] = fn!(out[i]!);
+              }
+            }
+          };
+    }
+  }
+}
+
+/** The numbers of the points that a path like `points[0:9]{x>1}.t` selects */
+function partNumbers(
+  layout: PointLayout,
+  { comparison, part }: PointPath,
+  frames: PointFrames | undefined,
+): Float64Array {
+  const { start = 0, end = Infinity, filters = [] } = part ?? {};
+  const { first, last } = sliceIndexRange(start, end, layout.count);
+  const selection = new PointSelection(layout).select(first, last, filters, frames);
+  const numbers = pointNumbers(layout, comparison, { frames });
+  return Float64Array.from({ length: selection.length }, (_, i) => numbers[selection.indexAt(i)]!);
+}
+
+/** The points for which `node` is true */
+function expressionMask(
+  layout: PointLayout,
+  node: MessagePathExpression,
+  frames: PointFrames | undefined,
+): PointMask {
+  const { count } = layout;
+  const inner = withoutGroup(node);
+  if (inner.kind === "unary" && inner.op === "not") {
+    return invertMask(expressionMask(layout, inner.operand, frames), count);
+  }
+  if (inner.kind === "binary" && (inner.op === "and" || inner.op === "or")) {
+    const [left, right] = [inner.left, inner.right].map((each) =>
+      expressionMask(layout, each, frames),
+    );
+    return inner.op === "and"
+      ? andPointMasks(left!, right!)
+      : left!.map((word, i) => word | right![i]!);
+  }
+  const comparison = fieldComparison(inner);
+  if (comparison) {
+    return pointFilterMask(layout, comparison, frames);
+  }
+  const fill = expressionNumbers(layout, inner, frames);
+  const mask = newPointMask(count);
+  const block = new Float64Array(BLOCK);
+  for (let first = 0; first < count; first += BLOCK) {
+    const size = Math.min(BLOCK, count - first);
+    fill(first, size, block);
+    for (let i = 0; i < size; i++) {
+      block[i] = isTrue(block[i]!);
+    }
+    maskValues(block, first, size, 1, 1, mask);
+  }
+  return mask;
+}
+
 /** Tests each point as an object, for what the fast ways don't know */
 function slowMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
   const mask = newPointMask(layout.count);
   for (let i = 0; i < layout.count; i++) {
-    if (filterMatches(filter, pointAt(layout, i))) {
+    if (comparisonsMatch(filter, pointAt(layout, i))) {
       mask[i >>> 5]! |= 1 << (i & 31);
     }
   }
@@ -888,7 +1276,8 @@ function truthMask(
 }
 
 /**
- * The points `filter` matches, the same as `filterMatches` for each point as an object. Variables
+ * The points `filter` matches, the same as `filterMatches` for each point as an object, except that
+ * an expression can use all of them, as in `(t).@min`. Variables
  * must be filled in. A comparison in a frame that is not in `frames` has no value to compare.
  */
 export function pointFilterMask(
@@ -897,7 +1286,12 @@ export function pointFilterMask(
   frames?: PointFrames,
 ): PointMask {
   const { count } = layout;
-  const { logic, path, modifiers = [] } = filter;
+  const { logic, path, modifiers = [], expression } = filter;
+  if (expression) {
+    return isCondition(expression)
+      ? expressionMask(layout, expression, frames)
+      : newPointMask(count);
+  }
   const inFrame = comparisonInFrame(filter);
   if (inFrame) {
     const rows = frames?.get(inFrame.frame);
@@ -929,7 +1323,7 @@ export function pointFilterMask(
   const isMissing = path.length > 0 && !(path.length === 1 && layout.columns.has(path[0]!));
   if (isIncomplete || isMissing || count === 0) {
     const mask = newPointMask(count);
-    return filterMatches(filter, {}) ? trimMask(mask.fill(0xffffffff), count) : mask;
+    return comparisonsMatch(filter, {}) ? trimMask(mask.fill(0xffffffff), count) : mask;
   }
   const range = filterRange(filter);
   const column =
@@ -1019,9 +1413,10 @@ export class PointSelection {
     first: number,
     last: number,
     filters: readonly MessagePathFilter[],
+    frames?: PointFrames,
   ): PointSelection {
     const { count } = this.layout;
-    let mask = pointFiltersMask(this.layout, filters);
+    let mask = pointFiltersMask(this.layout, filters, frames);
     const isPart = first > 0 || last < this.length - 1;
     if (this.#mask || isPart) {
       const range = newPointMask(count);

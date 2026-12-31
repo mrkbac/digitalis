@@ -69,6 +69,12 @@ export type MessagePathFilter = {
    * `not` has one operand, `and` and `or` two.
    */
   logic?: { op: "and" | "or" | "not"; operands: readonly MessagePathFilter[] };
+  /**
+   * What must be true, if it is more than comparisons of fields with values: `{x - 1<y}`; `path` is
+   * then empty and `value` unset. Its paths without a topic (`topicName` is "") start at the
+   * filtered value, with a field or a function.
+   */
+  expression?: MessagePathExpression;
 };
 
 export type MessagePathName = {

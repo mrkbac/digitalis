@@ -8,42 +8,50 @@ import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { HighlightedMessagePath } from "./HighlightedMessagePath";
 import { renderModifierItem, setCursorOnceValueIs, typeOverClosingBrace } from "./MessagePathInput";
 import classes from "./MessagePathInput.module.css";
+import { parseComputedPointFields } from "./computedPointFields";
+import { computedFieldTokens } from "./messagePathTokens";
 import { parsePointFilter } from "./parsePointFilter";
-import { pointFilterCompletions } from "./pointFilterCompletions";
+import { computedFieldCompletions, pointFilterCompletions } from "./pointFilterCompletions";
 
 const POSITION_FIELDS = ["x", "y", "z"];
 
-/** An input for the filters of a message path alone, like `{intensity>10}{z<2}`. */
+/** An input for the filters of a message path alone, like `{intensity>10}{z<2}`, or for computed fields. */
 export function PointFilterInput(props: {
   value: string;
   /** The fields a point has; empty while they are not known */
   fields: readonly string[];
+  /** Where the points are from, which the value can name */
+  topic?: string;
+  /** The value is computed fields like `far = @norm` instead of filters */
+  isComputed?: boolean;
   /** The frames there are transforms for */
   frames?: readonly string[];
   disabled?: boolean;
   readOnly?: boolean;
   onChange: (value: string) => void;
 }): React.JSX.Element {
-  const { value, fields, frames, disabled, readOnly, onChange } = props;
+  const { value, fields, topic, isComputed = false, frames, disabled, readOnly, onChange } = props;
   const { globalVariables } = useGlobalVariables();
   const [cursor, setCursor] = useState(value.length);
 
   const variables = useMemo(() => Object.keys(globalVariables), [globalVariables]);
   const { items, start, end, isFunctions } = useMemo(
     () =>
-      pointFilterCompletions(
+      (isComputed ? computedFieldCompletions : pointFilterCompletions)(
         value,
         Math.min(cursor, value.length),
         fields.length > 0 ? fields : POSITION_FIELDS,
         variables,
         frames,
       ),
-    [value, cursor, fields, variables, frames],
+    [value, cursor, fields, isComputed, variables, frames],
   );
-  const problem = useMemo(
-    () => parsePointFilter(value, fields.length > 0 ? fields : undefined).problem,
-    [value, fields],
-  );
+  const problem = useMemo(() => {
+    const known = fields.length > 0 ? fields : undefined;
+    return isComputed
+      ? parseComputedPointFields(value, known, topic).problem
+      : parsePointFilter(value, known, topic).problem;
+  }, [value, fields, topic, isComputed]);
   const unknownVariable = useMemo(
     () => [...value.matchAll(/\$([\w-]+)/g)].find(([, name]) => !variables.includes(name!))?.[0],
     [value, variables],
@@ -55,7 +63,9 @@ export function PointFilterInput(props: {
       const position = input.selectionEnd ?? typed.length;
       let text = typed;
       let at = position;
-      if (value === "" && typed !== "" && !typed.startsWith("{")) {
+      if (isComputed) {
+        // Written without braces
+      } else if (value === "" && typed !== "" && !typed.startsWith("{")) {
         // Filters are in braces; typing `z<2` is enough
         text = `{${typed}}`;
         at = position + 1;
@@ -71,17 +81,18 @@ export function PointFilterInput(props: {
       }
       onChange(text);
     },
-    [onChange, value],
+    [onChange, value, isComputed],
   );
 
   const renderValue = useCallback(
     (text: string) => (
       <HighlightedMessagePath
         path={text}
+        tokensOf={isComputed ? computedFieldTokens : undefined}
         problem={problem && (problem.loc ?? { start: 0, end: text.length })}
       />
     ),
-    [problem],
+    [problem, isComputed],
   );
 
   return (
@@ -102,7 +113,7 @@ export function PointFilterInput(props: {
         filterText={value.slice(start, end)}
         renderItem={isFunctions === true ? renderModifierItem : undefined}
         renderValue={renderValue}
-        placeholder="{z<2}"
+        placeholder={isComputed ? "distance = @norm" : "{z<2}"}
         onBeforeInput={typeOverClosingBrace}
         onChange={onInput}
         onSelect={(item, autocomplete) => {

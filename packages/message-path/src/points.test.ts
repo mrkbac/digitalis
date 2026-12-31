@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { topLevelFields, messagePathValues } from "./expression";
-import { filterMatches } from "./filterMatches";
-import { messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
+import { filterMatches, topLevelFields, messagePathValues } from "./expression";
+import { hasVariables, messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
 import {
   addPointCloudDecoder,
   countPoints,
@@ -309,6 +308,17 @@ describe("pointFilterMask", () => {
     "v.@max(3)==3",
     "==1",
     "!=1",
+    "x - y>1",
+    "v - 1<x * 2",
+    "2 >= v",
+    "v / x>1 or not v ** 2 <= x + 3",
+    "(x - y).@abs==2 and v != y",
+    "x % 3==1",
+    "-x % -3 == y",
+    "(v)>1",
+    "@norm - x>1",
+    "x + nope<9",
+    "(x > 1) == (y > 1)",
   ];
   const NUMBERS = [
     0,
@@ -406,6 +416,70 @@ describe("pointNumbers", () => {
 
   it("gives NaN for what a point doesn't have", () => {
     expect(Array.from(pointNumbers(layout, filterOf("nope"), { count: 2 }))).toEqual([NaN, NaN]);
+  });
+});
+
+describe("expressions over all points", () => {
+  const points = [5, 3, 4, 8].map((t, i) => ({ t, x: i }));
+  const layout = pointLayout(cloud({ t: "Float64", x: "Float32" }, points))!;
+  const matches = (text: string) => {
+    const path = parseMessagePath(`/c.points[:]{${text}}`)!;
+    return [...pointIndexes(pointFilterMask(layout, path.messagePath[2] as MessagePathFilter))];
+  };
+
+  it.each([
+    ["t - (t).@min<2", [1, 2]],
+    ["t - (points[:].t).@min<2", [1, 2]],
+    ["t - (/c.points[:].t).@min<2", [1, 2]],
+    ["t == ((t).@max)", [3]],
+    ["t>(t).@mean", [3]],
+    ["t<points[0].t", [1, 2]],
+    ["t>=(points[0:1].t).@max", [0, 3]],
+    ["t>(points[:]{x>=1 and x<3}.t).@max", [0, 3]],
+    ["(t - 3).@max - t == -3", [3]],
+    ["(points[:].t).@length==4 and x==1", [1]],
+    ["t<points[9].t", []],
+    ["t - 1<points[0:1].t", []], // several numbers
+    ["t - 1", []], // no condition
+  ])("matches %s", (text, expected) => {
+    expect(matches(text)).toEqual(expected);
+  });
+
+  it("works in paths, where the filter still sees points that others hide", () => {
+    const message = cloud({ t: "Float64", x: "Float32" }, points);
+    const valuesOf = (text: string) => messagePathValues(parseMessagePath(text)!, message);
+    expect(valuesOf("/c.points[:]{t - (t).@min<2}.x")).toEqual([1, 2]);
+    expect(valuesOf("/c.points[:]{x>1}{t - (t).@min<2}.x")).toEqual([2]);
+    expect(valuesOf("(/c.points[:]{t - (/c.points[:].t).@min<2}.x).@max")).toEqual([2]);
+  });
+});
+
+describe("expressions in filters of other arrays", () => {
+  const items = [
+    { a: 1, b: 2, values: [1, 5], points: [{ x: 7 }] },
+    { a: 3, b: 2, values: [2], points: [{ x: 9 }] },
+  ];
+  const valuesOf = (text: string) =>
+    messagePathValues(parseMessagePath(`/t.items[:]{${text}}.a`)!, { items });
+
+  it.each([
+    ["a - 1<b", [1]],
+    ["a - 1>=b", [3]],
+    ["(values[:]).@max - a>0", [1]],
+    ["values[0] * 2 == a + 1", [1, 3]],
+    ["(points[:].x).@max>8", [3]], // their own field `points`
+    ["a - nope<9", []],
+    ["a - 1", []],
+    ["a - 1<$unset", []],
+    ["a - 1</t.limit", []],
+  ])("matches %s", (text, expected) => {
+    expect(valuesOf(text)).toEqual(expected);
+  });
+
+  it("knows what they read", () => {
+    expect(topLevelFields(parseMessagePath("/t{a - b>1}.c")!)).toEqual(["a", "b", "c"]);
+    expect(hasVariables(parseMessagePath("/t.items[:]{a - $x>1}.a")!)).toBe(true);
+    expect(hasVariables(parseMessagePath("/t.items[:]{a - 1>1}.a")!)).toBe(false);
   });
 });
 

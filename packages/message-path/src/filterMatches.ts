@@ -50,7 +50,7 @@ export function mapFilterComparisons(
     : fn(filter);
 }
 
-type GetField = (object: object, name: string) => unknown;
+export type GetField = (object: object, name: string) => unknown;
 
 const ownField: GetField = (object, name) => (object as Record<string, unknown>)[name];
 
@@ -85,11 +85,11 @@ function comparedValue(
   return current;
 }
 
-/** Whether `value` matches. Pass `messageField` for one that can be a message, to compare its points. */
-export function filterMatches(
+/** Like `filterMatches`, for a filter of comparisons alone, without an expression */
+export function comparisonsMatch(
   filter: MessagePathFilter,
   value: unknown,
-  getField = ownField,
+  getField: GetField = ownField,
 ): boolean {
   const { logic } = filter;
   if (logic) {
@@ -97,7 +97,7 @@ export function filterMatches(
       // A bare field combined with `not`, `and` or `or` is true when set and not false, 0 or empty
       operand.logic == undefined && operand.operator == undefined
         ? Boolean(comparedValue(operand, value, getField))
-        : filterMatches(operand, value, getField),
+        : comparisonsMatch(operand, value, getField),
     );
     return logic.op === "not"
       ? results[0] !== true

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { STAMP_FIELDS } from "./delay";
-import { filterComparisons, filterMatches } from "./filterMatches";
+import { comparisonsMatch, filterComparisons, type GetField } from "./filterMatches";
 import {
   applyModifier,
   DELAY,
@@ -13,8 +13,15 @@ import {
   ResolveTopicArg,
   MAX_AGE,
 } from "./modifiers";
-import { expressionParts, expressionPaths, flatParts } from "./parseMessagePath";
-import { messageField, POINT_CLOUD_FIELDS, pointSelection, POINTS, PointSelection } from "./points";
+import { expressionParts, expressionPaths, flatParts, isCondition } from "./parseMessagePath";
+import {
+  messageField,
+  POINT_CLOUD_FIELDS,
+  pointSelection,
+  POINTS,
+  PointSelection,
+  sliceIndexRange,
+} from "./points";
 import {
   MessagePath,
   MessagePathBinaryOperator,
@@ -26,17 +33,6 @@ import {
   MessagePathTopicArg,
 } from "./types";
 import { isArrayLike, toNumber } from "./values";
-
-/** Index range `[first, last]` of a slice from `start` to `end` (inclusive, negative from the end). */
-export function sliceIndexRange(
-  start: number,
-  end: number,
-  length: number,
-): { first: number; last: number } {
-  const first = Math.max(0, start < 0 ? length + start : start);
-  const last = Math.min(length - 1, end < 0 ? length + end : end);
-  return { first, last };
-}
 
 const BOOL_STRUCTURE: MessagePathStructureItem = {
   structureType: "primitive",
@@ -187,6 +183,14 @@ export function topLevelFields(
   const visitParts = (parts: readonly MessagePathPart[]): boolean => {
     for (const part of parts) {
       if (part.type === "filter") {
+        if (part.expression) {
+          for (const { topicName, messagePath } of expressionPaths(part.expression)) {
+            if (topicName === "" && !visitParts(messagePath)) {
+              return false;
+            }
+          }
+          continue;
+        }
         for (const comparison of filterComparisons(part)) {
           if (comparison.path[0] != undefined) {
             addField(comparison.path[0]);
@@ -703,6 +707,20 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
       };
     }
   }
+}
+
+/**
+ * Whether `value` matches. Pass `messageField` for one that can be a message, to compare its points.
+ */
+export function filterMatches(
+  filter: MessagePathFilter,
+  value: unknown,
+  getField?: GetField,
+): boolean {
+  const { expression } = filter;
+  return expression
+    ? isCondition(expression) && truth(evaluateExpression(expression, "", value)) === true
+    : comparisonsMatch(filter, value, getField);
 }
 
 const compiled = new WeakMap<MessagePathExpression, Evaluate>();

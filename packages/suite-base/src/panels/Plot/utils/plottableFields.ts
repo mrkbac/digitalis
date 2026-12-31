@@ -8,8 +8,8 @@ import {
   parseMessagePath,
   quoteFieldNameIfNeeded,
 } from "@digitalis/message-path";
-import { isUnfinishedFilter } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import { traverseStructure } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { isUnfinishedFilter } from "@digitalis/suite-base/components/MessagePathSyntax/partProblemText";
 import { PLOTABLE_ROS_TYPES, ROS2_TIME_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import { Topic } from "@digitalis/suite-base/players/types";
 

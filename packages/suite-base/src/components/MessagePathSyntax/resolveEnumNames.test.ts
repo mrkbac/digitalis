@@ -29,6 +29,7 @@ const datatypes: RosDatatypes = new Map([
         { name: "OPEN", type: "int32", isConstant: true, value: 5 },
         { name: "gripper", type: "int32" },
         { name: "id", type: "int32" },
+        { name: "limit", type: "int32" },
       ],
     },
   ],
@@ -58,8 +59,8 @@ describe("resolveEnumNamesInPath", () => {
     status: 2,
     name: "MOVING",
     arms: [
-      { gripper: 5, id: 1 },
-      { gripper: 0, id: 2 },
+      { gripper: 5, id: 1, limit: 3 },
+      { gripper: 0, id: 2, limit: 1 },
     ],
   };
 
@@ -77,6 +78,15 @@ describe("resolveEnumNamesInPath", () => {
   it("resolves enum names inside not, and, or", () => {
     expect(query("/robot.arms[:]{id==2 or gripper==OPEN}.id", message)).toEqual([1, 2]);
     expect(query("/robot.arms[:]{not gripper==OPEN}.id", message)).toEqual([2]);
+  });
+
+  it("compares with another field if the name is no constant", () => {
+    expect(query("/robot.arms[:]{id<limit}.id", message)).toEqual([1]);
+    expect(query("/robot.arms[:]{not id<limit}.id", message)).toEqual([2]);
+  });
+
+  it("resolves enum names next to expressions", () => {
+    expect(query("/robot.arms[:]{id + 1<3}{gripper==OPEN}.id", message)).toEqual([1]);
   });
 
   it("matches nothing for unknown names and never treats quoted strings as enums", () => {
