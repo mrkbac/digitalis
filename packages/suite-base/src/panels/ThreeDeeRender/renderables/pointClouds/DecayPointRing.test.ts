@@ -1017,6 +1017,7 @@ describe("DecayPointRing filter", () => {
       text,
       parseMessagePath(`/c.points[:]${text}`)!.messagePath.filter((part) => part.type === "filter"),
       new Map(),
+      ["x", "y", "z", "intensity"],
     );
   const setup = (kept?: KeptSources) => {
     const limits = { maxEntries: 10, maxPoints: 100 };

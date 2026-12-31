@@ -225,6 +225,24 @@ describe("point filter", () => {
     expect(extension.needsHistoryOf(topic)).toBe(false);
   });
 
+  it.each([
+    "{@norm>1 and intensity>10}",
+    "{@norm<2 or intensity>35}",
+    "{not (@norm<2 or intensity<25)}",
+    "{@sum(x, intensity)>30}",
+    "{@max(x, y)>3}",
+    "{@norm>1}{intensity<35}",
+    "{x>0 and intensity>10}",
+  ])("shows the same points of older scans as of the latest one with %s", (filter) => {
+    const { play, setFilter, visible, visibleOlder } = setup({ decayTime: 100 });
+    play(1);
+    play(2);
+    setFilter(filter);
+    expect(visible().length).toBeGreaterThan(0);
+    expect(visible().length).toBeLessThan(POINTS.length);
+    expect(visibleOlder()).toEqual([visible()]);
+  });
+
   it("draws stixels only for matching points", () => {
     const { play, extension, setFilter } = setup({ stixelsEnabled: true, pointFilter: "{z>1}" });
     play(1);

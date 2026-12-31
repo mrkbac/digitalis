@@ -5,7 +5,7 @@
 // point, computed a column at a time.
 
 import { filterMatches, isFilterVariable } from "./filterMatches";
-import { numberFunction } from "./modifiers";
+import { fieldsFunction, numberFunction } from "./modifiers";
 import type { MessagePathFilter, MessagePathModifier } from "./types";
 
 /** The array of points in a point cloud message, next to the message's own fields */
@@ -554,6 +554,41 @@ type FillBlock = (first: number, count: number, out: Float64Array) => void;
 
 const isNorm = ({ name }: MessagePathModifier) => name === "norm" || name === "magnitude";
 
+/** What a function over several fields gives for each point, such as `@max(x, y)` */
+function combinedNumbers(
+  layout: PointLayout,
+  modifier: MessagePathModifier,
+): FillBlock | undefined {
+  const combine = fieldsFunction(modifier);
+  const inputs = modifier.args.map((arg) =>
+    Array.isArray(arg) && arg.length === 1
+      ? layout.columns.get(arg[0] as string)
+      : typeof arg === "number"
+        ? arg
+        : undefined,
+  );
+  if (!combine || inputs.includes(undefined)) {
+    return undefined;
+  }
+  const blocks = inputs.map((input) =>
+    new Float64Array(BLOCK).fill(typeof input === "number" ? input : 0),
+  );
+  const values = new Float64Array(inputs.length);
+  return (first, count, out) => {
+    for (const [n, input] of inputs.entries()) {
+      if (typeof input === "object") {
+        readColumn(layout, input, first, count, blocks[n]!);
+      }
+    }
+    for (let i = 0; i < count; i++) {
+      for (let n = 0; n < values.length; n++) {
+        values[n] = blocks[n]![i]!;
+      }
+      out[i] = combine(values) ?? NaN;
+    }
+  };
+}
+
 /** The numbers a comparison of a point reads, or undefined if they are not simply numbers */
 function comparedNumbers(
   layout: PointLayout,
@@ -568,27 +603,31 @@ function comparedNumbers(
       readColumn(layout, column, first, count, out);
     };
   } else {
-    // The distance from the sensor
     const [norm, ...rest] = modifiers;
+    const combined = path.length === 0 && norm ? combinedNumbers(layout, norm) : undefined;
     const { x, y, z } = Object.fromEntries(layout.columns);
-    if (path.length > 0 || !norm || !isNorm(norm) || norm.args.length > 0 || !x || !y) {
-      return undefined;
-    }
     functions = rest;
-    const axes = z ? [x, y, z] : [x, y];
-    const axis = new Float64Array(BLOCK);
-    fill = (first, count, out) => {
-      out.fill(0, 0, count);
-      for (const each of axes) {
-        readColumn(layout, each, first, count, axis);
-        for (let i = 0; i < count; i++) {
-          out[i]! += axis[i]! * axis[i]!;
+    if (combined) {
+      fill = combined;
+    } else if (path.length > 0 || !norm || !isNorm(norm) || norm.args.length > 0 || !x || !y) {
+      return undefined;
+    } else {
+      // The distance from the sensor
+      const axes = z ? [x, y, z] : [x, y];
+      const axis = new Float64Array(BLOCK);
+      fill = (first, count, out) => {
+        out.fill(0, 0, count);
+        for (const each of axes) {
+          readColumn(layout, each, first, count, axis);
+          for (let i = 0; i < count; i++) {
+            out[i]! += axis[i]! * axis[i]!;
+          }
         }
-      }
-      for (let i = 0; i < count; i++) {
-        out[i] = Math.sqrt(out[i]!);
-      }
-    };
+        for (let i = 0; i < count; i++) {
+          out[i] = Math.sqrt(out[i]!);
+        }
+      };
+    }
   }
   const applied: ((x: number) => number)[] = [];
   for (const modifier of functions) {

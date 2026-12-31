@@ -454,8 +454,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
    * ones whose points are no longer known keep what they show until `refilter` gets them again.
    */
   public setFilter(filter: PointFilter | undefined): void {
-    if (filter?.key !== this.#filter?.key) {
-      this.#filter = filter;
+    this.#filter = filter;
+    if (!filter) {
+      for (const scan of this.#scans) {
+        scan.filterFields = undefined;
+      }
     }
   }
 

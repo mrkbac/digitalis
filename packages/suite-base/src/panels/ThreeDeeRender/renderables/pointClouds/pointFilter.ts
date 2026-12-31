@@ -28,11 +28,15 @@ export type PointFilter = {
 
 const POSITION = new Set(["x", "y", "z"]);
 
-/** `filters` as they apply with these variables; undefined if there are none */
+/**
+ * `filters` as they apply with these variables to points with the fields `names`; undefined if there
+ * are none
+ */
 export function createPointFilter(
   text: string,
   filters: readonly MessagePathFilter[],
   variables: ReadonlyMap<string, unknown>,
+  names: readonly string[],
 ): PointFilter | undefined {
   if (filters.length === 0) {
     return undefined;
@@ -50,8 +54,15 @@ export function createPointFilter(
   const filled = filters.map((filter) =>
     fillInGlobalVariablesInFilter(filter, values as GlobalVariables),
   );
+  // A function of the whole point can read any field, except the distance
   const fieldsOf = (filter: MessagePathFilter) =>
-    filterComparisons(filter).flatMap(({ path }) => path);
+    filterComparisons(filter).flatMap(({ path, modifiers: [first] = [] }) =>
+      path.length > 0
+        ? path
+        : (first?.name === "norm" || first?.name === "magnitude") && first.args.length === 0
+          ? [...POSITION]
+          : names,
+    );
   const [positionFilters, fieldFilters] = _.partition(filled, (filter) =>
     fieldsOf(filter).every((name) => POSITION.has(name)),
   );

@@ -660,7 +660,19 @@ export function numberFunction({
   if (arithmetic && (args.length > 0 || name === "round")) {
     return (x) => arithmetic(x, numbers);
   }
+  if ((name === "min" || name === "max") && numbers.length > 0) {
+    const limit = name === "min" ? Math.min(...numbers) : Math.max(...numbers);
+    return name === "min" ? (x) => Math.min(x, limit) : (x) => Math.max(x, limit);
+  }
   return args.length === 0 ? own(SCALAR, name)?.fn : undefined;
+}
+
+/** How `.@sum(left, right)` combines fields and numbers of an object, if `modifier` does so */
+export function fieldsFunction({
+  name,
+  args,
+}: MessagePathModifier): ((values: ArrayLike<number>) => number | undefined) | undefined {
+  return args.length > 0 ? own(REDUCERS, name)?.fn : undefined;
 }
 
 /** Apply `fn` to a number, or to each element of a numeric array. */

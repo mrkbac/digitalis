@@ -384,7 +384,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       errors.add(this.userData.settingsPath, INVALID_POINT_FILTER, message);
     } else {
       errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
-      this.#filter = createPointFilter(text, parsed.filters, variables);
+      this.#filter = createPointFilter(text, parsed.filters, variables, names);
     }
     this.#filterInput = text === "" ? undefined : input;
     this.#decayRing?.setFilter(this.#filter);
