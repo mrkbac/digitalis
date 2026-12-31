@@ -13,6 +13,9 @@ const GAP = 16;
 const CARD_INSET = 18;
 const CAPTION_HEIGHT = 62;
 
+/** A card that keeps its place on screen, and where its row started. */
+type Anchor = { index: number; start: number };
+
 /** Cards in as many columns as fit. Only those on screen exist, because there can be thousands. */
 export function CardRows({
   recordings,
@@ -64,35 +67,44 @@ export function CardRows({
     },
   });
 
-  // When the number of columns changes, such as next to the details, the selected card stays where
-  // it was on screen, or else the first visible one
+  // When the cards get another size, such as next to the details, the selected card stays where it
+  // was on screen, or else the first visible one
   const lastSelectedRef = useRef(selectedIndex);
+  const layoutRef = useRef<{ columns: number; rowHeight: number; anchor?: Anchor }>({
+    columns,
+    rowHeight,
+  });
+  useLayoutEffect(() => {
+    const before = layoutRef.current;
+    virtualizer.measure();
+    if (!before.anchor || (before.columns === columns && before.rowHeight === rowHeight)) {
+      return;
+    }
+    const start = Math.floor(before.anchor.index / columns) * (rowHeight + GAP);
+    // Already as high as it will be, or the browser stops scrolling at the old end
+    rowsRef.current!.style.height = `${virtualizer.options.count * (rowHeight + GAP)}px`;
+    virtualizer.scrollToOffset(
+      Math.max(0, (virtualizer.scrollOffset ?? 0) + start - before.anchor.start),
+    );
+  }, [virtualizer, rowHeight, columns]);
   useLayoutEffect(() => {
     if (selectedIndex >= 0) {
       lastSelectedRef.current = selectedIndex; // closing the details unselects it first
     }
-  }, [selectedIndex]);
-  const layoutRef = useRef({ columns, rowHeight, range: virtualizer.range });
-  useLayoutEffect(() => {
-    const before = layoutRef.current;
-    virtualizer.measure();
-    if (before.columns === columns || !before.range) {
-      return;
-    }
-    const { startIndex, endIndex } = before.range;
+    const { range } = virtualizer;
     const selected = lastSelectedRef.current;
-    const selectedRow = Math.floor(selected / before.columns);
-    const isSelectedVisible = selected >= 0 && _.inRange(selectedRow, startIndex, endIndex + 1);
-    const anchor = isSelectedVisible ? selected : startIndex * before.columns;
-    const moved =
-      Math.floor(anchor / columns) * (rowHeight + GAP) -
-      Math.floor(anchor / before.columns) * (before.rowHeight + GAP);
-    // Already as high as it will be, or the browser stops scrolling at the old end
-    rowsRef.current!.style.height = `${virtualizer.options.count * (rowHeight + GAP)}px`;
-    virtualizer.scrollToOffset(Math.max(0, (virtualizer.scrollOffset ?? 0) + moved));
-  }, [virtualizer, rowHeight, columns]);
-  useLayoutEffect(() => {
-    layoutRef.current = { columns, rowHeight, range: virtualizer.range };
+    const isSelectedVisible =
+      range != undefined &&
+      selected >= 0 &&
+      _.inRange(Math.floor(selected / columns), range.startIndex, range.endIndex + 1);
+    const index = isSelectedVisible ? selected : (range?.startIndex ?? 0) * columns;
+    // As it was measured, because rows can be lower than estimated
+    const start = virtualizer.measurementsCache[Math.floor(index / columns)]?.start;
+    layoutRef.current = {
+      columns,
+      rowHeight,
+      anchor: range && start != undefined ? { index, start } : undefined,
+    };
   });
 
   return (

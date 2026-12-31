@@ -77,6 +77,35 @@ describe("useCatalogUrl", () => {
       expect(proxiedFetch).toHaveBeenCalledTimes(2);
     });
 
+    it("keeps recordings with the same topics, and replaces those that got details", async () => {
+      const [lidar, camera] = ["/LIDAR_TOP", "/CAM_FRONT"].map((name) => [{ name, schema: "" }]);
+      respond({
+        topicSets: [lidar],
+        recordings: [entry("a", { topicSet: 0 }), entry("b", { topicSet: 0 })],
+        indexing: { done: 1, total: 3 },
+      });
+      const { result } = renderHook(() => useCatalogUrl(url));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const [first] = result.current.recordings;
+      expect(result.current.recordings[1]!.loadDetails).toBeUndefined();
+
+      respond({
+        topicSets: [camera, lidar],
+        recordings: [
+          entry("new", { topicSet: 0 }),
+          entry("a", { topicSet: 1 }),
+          entry("b", { topicSet: 1, details: "details/b" }),
+        ],
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(result.current.recordings[1]).toBe(first);
+      expect(result.current.recordings[2]!.loadDetails).toBeDefined();
+    });
+
     it("keeps the recordings when a reload fails, and tries again", async () => {
       respond({ recordings: [entry("a")], indexing: { done: 0, total: 1 } });
       const { result } = renderHook(() => useCatalogUrl(url));
