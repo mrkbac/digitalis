@@ -275,17 +275,11 @@ describe.each([
     expect(scene.reads()).toBeGreaterThan(4);
   });
 
-  it.each([
-    ["the data source changed", (renderer: Renderer) => (renderer.topics = [])],
-    [
-      "timestamps are synchronized",
-      (renderer: Renderer) => (renderer.config = { ...renderer.config, synchronize: true }),
-    ],
-  ])("reads all again when %s", (_when, change) => {
+  it("reads all again when the data source changed", () => {
     const scene = createScene(Layer, recording);
     scene.seek(10n * SEC);
     scene.reads();
-    change(scene.renderer);
+    scene.renderer.topics = [];
     scene.seek(10n * SEC);
     expect(scene.reads()).toBeGreaterThan(29);
     expectSameAsNew(scene);

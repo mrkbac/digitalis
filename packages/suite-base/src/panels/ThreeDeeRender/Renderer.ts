@@ -385,7 +385,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     | ((topic: string, receiveTime: bigint) => Promise<readonly MessageEvent[]>)
     | undefined;
   public fixedFrameId: string | undefined;
-  /** Whether playback left out messages since the last seek, e.g. at a high speed */
+  /** Whether playback left out messages since the last seek: at a high speed or for sync */
   public hasSkippedMessages = false;
   /** Whether the transforms around the current time are being read again after a seek */
   public isReadingTransforms = false;
@@ -2064,6 +2064,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
       this.#timestampSync.setTopics(this.#syncedTopics());
     }
     const result = this.#timestampSync.filter(messageEvents);
+    // It holds back scans that a read of the history shows
+    this.hasSkippedMessages ||= this.config.synchronize === true;
     this.hud.displayIfTrue(this.#timestampSync.isWaiting(), WAITING_FOR_TIMESTAMP_SYNC_HUD_ITEM);
     return result;
   }

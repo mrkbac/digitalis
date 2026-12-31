@@ -297,7 +297,12 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     this.covered.clip({ from, to });
     const covered = Number(this.covered.duration());
-    if (this.#scans.length === 0 || covered === 0) {
+    if (
+      this.#scans.length === 0 ||
+      covered === 0 ||
+      // Thinned until there was room for more again: parts are less dense
+      this.#scans.some(({ stride }) => stride !== this.#stride)
+    ) {
       return false;
     }
     if (this.#stride === 1) {
@@ -931,14 +936,13 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       scan.failedAt = undefined;
     };
     const due = (scan: RingScan) =>
-      scan.posedAt !== epoch &&
-      scan.failedAt !== epoch &&
-      !(isTreePartial && scan.isHeld === true && scan.posedAt != undefined);
+      scan.posedAt !== epoch && scan.failedAt !== epoch && !(isTreePartial && scan.isHeld === true);
     // Scans never tried first, newest first; then a few retries of ones still missing a transform,
     // in turns so each gets its chance
     for (let i = scans.length - 1; i >= 0 && budget > 0; i--) {
       const scan = scans[i]!;
-      if (scan.posedAt == undefined && scan.failedAt == undefined) {
+      // One that lost its place to another fixed frame stays hidden while transforms are missing
+      if (scan.posedAt == undefined && scan.failedAt == undefined && due(scan)) {
         place(scan);
       }
     }

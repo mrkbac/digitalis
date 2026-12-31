@@ -552,9 +552,7 @@ export function keepRingForSeek(
   if (
     settings.decayTime <= 0 ||
     played.isConvertedByExtension ||
-    played.topics !== renderer.topics ||
-    // It holds back scans, which a read shows
-    renderer.config.synchronize === true
+    played.topics !== renderer.topics
   ) {
     return false;
   }

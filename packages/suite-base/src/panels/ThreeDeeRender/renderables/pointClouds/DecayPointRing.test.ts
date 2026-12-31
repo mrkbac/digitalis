@@ -1136,4 +1136,50 @@ describe("DecayPointRing filter", () => {
     expect(selected.partPose(0)).toBe("gone");
     expect(selected.partPose(2)).toMatchObject({ position: { x: 2 } });
   });
+
+  it("doesn't keep a history through a seek that is less dense in parts", () => {
+    const { ring } = makeRing();
+    const pushScans = (from: number, to: number) => {
+      ring.setDecodeKey("a");
+      for (let i = from; i < to; i++) {
+        ring.push(
+          {
+            recordId: `${i}`,
+            receiveTime: BigInt(i),
+            messageTime: 0n,
+            frameId: "",
+            pose: makePose(),
+          },
+          ...pts(10),
+        );
+      }
+      ring.covered.add({ from: 0n, to: BigInt(to) });
+    };
+    const keep = (from: bigint) =>
+      ring.keepSpan({ from, to: 40n }, { decodeKey: "a", reservePoints: 0 });
+    pushScans(0, 20);
+    expect(keep(0n)).toBe(true);
+    ring.enforceLimits({ maxPoints: 150, reservePoints: 0 });
+    expect(ring.stride()).toBe(2);
+    ring.enforceLimits({ maxPoints: 1000, reservePoints: 0 });
+    expect(ring.stride()).toBe(1);
+    pushScans(20, 30);
+    expect(keep(0n)).toBe(false);
+    expect(keep(20n)).toBe(true);
+  });
+
+  it("hides kept scans rather than place them in another fixed frame with few transforms", () => {
+    const { ring, poseRow } = makeRing();
+    push(ring, 1n, 10);
+    push(ring, 2n, 10);
+    const update = (fixedFrameId: string, { isTreePartial }: { isTreePartial: boolean }) => {
+      ring.updatePoses(transformTree, 0n, fixedFrameId, fixedFrameId, { isTreePartial });
+      return [0, 1].map((slot) => poseRow(slot).some((value) => value !== 0));
+    };
+    expect(update("map", { isTreePartial: false })).toEqual([true, true]);
+    ring.holdPoses();
+    expect(update("map", { isTreePartial: true })).toEqual([true, true]);
+    expect(update("odom", { isTreePartial: true })).toEqual([false, false]);
+    expect(update("map", { isTreePartial: false })).toEqual([true, true]);
+  });
 });
