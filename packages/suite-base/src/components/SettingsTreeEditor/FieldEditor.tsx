@@ -50,6 +50,7 @@ import {
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { CloseIcon, VariableIcon } from "@digitalis/theme/src/icons";
 
+import type { ExpressionRow } from "./ExpressionRow";
 import { FieldRow } from "./FieldRow";
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
 import { useTopicPreviews } from "./useTopicPreviews";
@@ -60,16 +61,34 @@ const PointFilterInput = lazy(async () => ({
     .PointFilterInput,
 }));
 
-// Lazy so formulas stay out of the startup bundle.
-const loadExpressionRow = async () => ({
-  default: (await import("./ExpressionRow")).ExpressionRow,
-});
-const ExpressionRow = lazy(loadExpressionRow);
-const preloadExpressionRow = () => {
-  loadExpressionRow().catch((error: unknown) => {
-    console.warn(error);
-  });
-};
+// Not in the startup bundle. React.lazy would show its fallback for a moment even when the code is
+// there, and what is typed in that moment would be lost.
+let LoadedExpressionRow: typeof ExpressionRow | undefined;
+
+/** Loads the row for formulas ahead of its use; undefined until then. */
+function useExpressionRow({ isLikely, isNeeded }: { isLikely: boolean; isNeeded: boolean }) {
+  const [, setIsLoaded] = useState(false);
+  useEffect(() => {
+    if (LoadedExpressionRow || !isLikely) {
+      return;
+    }
+    let isCurrent = true;
+    import("./ExpressionRow")
+      .then((module) => {
+        LoadedExpressionRow = module.ExpressionRow;
+        if (isCurrent && isNeeded) {
+          setIsLoaded(true);
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn(error);
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [isLikely, isNeeded]);
+  return LoadedExpressionRow;
+}
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
@@ -740,31 +759,25 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
     setDraft(next);
     setHadFocus(document.activeElement instanceof HTMLInputElement);
   };
+  useEffect(() => {
+    // Only for the row that is drawn next, not for one that comes back later
+    setHadFocus(false);
+  }, [hadFocus]);
 
   const linkable = editor != undefined && isLinkable(field);
   const expression = linkable ? findSettingExpression(editor.expressions, path) : undefined;
-  if (linkable && (draft != undefined || expression != undefined)) {
+  const hasExpression = draft != undefined || expression != undefined;
+  const Row = useExpressionRow({ isLikely: linkable, isNeeded: linkable && hasExpression });
+  if (linkable && hasExpression && Row) {
     return (
-      <Suspense
-        fallback={
-          <FieldRow {...props}>
-            <FieldInput
-              actionHandler={props.actionHandler}
-              field={{ ...field, disabled: true }}
-              path={path}
-            />
-          </FieldRow>
-        }
-      >
-        <ExpressionRow
-          {...props}
-          field={field}
-          expression={expression}
-          draft={draft}
-          onDraft={onDraft}
-          editor={editor}
-        />
-      </Suspense>
+      <Row
+        {...props}
+        field={field}
+        expression={expression}
+        draft={draft}
+        onDraft={onDraft}
+        editor={editor}
+      />
     );
   }
 
@@ -773,7 +786,6 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
     <FieldRow
       {...props}
       takesFocus={hadFocus}
-      onFocus={canLink ? preloadExpressionRow : undefined}
       action={
         canLink && (
           <IconButton

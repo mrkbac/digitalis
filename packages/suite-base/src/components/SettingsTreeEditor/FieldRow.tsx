@@ -93,7 +93,6 @@ type FieldRowProps = Pick<FieldEditorProps, "field" | "path" | "indent"> & {
   action?: React.ReactNode;
   /** The row replaces one that had the focus */
   takesFocus?: boolean;
-  onFocus?: () => void;
 };
 
 export function FieldRow(props: Readonly<FieldRowProps>): React.JSX.Element {
@@ -163,7 +162,6 @@ export function FieldRow(props: Readonly<FieldRowProps>): React.JSX.Element {
         }
       >
         <div
-          onFocus={props.onFocus}
           className={cx(
             classes.fieldWrapper,
             highlighted && highlight.highlighted,

@@ -93,6 +93,13 @@ async function setup(config: Record<string, unknown> = {}, globalVariables: Glob
     user: userEvent.setup(),
     config: () => layout?.data?.configById[PANEL_ID],
     variables: () => layout?.data?.globalVariables,
+    setLinks: (settingExpressions: unknown[]) => {
+      act(() => {
+        layoutActions.savePanelConfigs({
+          configs: [{ id: PANEL_ID, config: { settingExpressions } }],
+        });
+      });
+    },
     setVariable: (variables: GlobalVariables) => {
       act(() => {
         layoutActions.setGlobalVariables(variables);
@@ -178,6 +185,30 @@ describe("settings linked to variables", () => {
     await user.clear(screen.getByRole("spinbutton", { name: "Width" }));
     await user.keyboard("20+$d{Enter}");
     expect(config()).toMatchObject({ width: 30 });
+  });
+
+  it.each(["20+5", "30-5", "50/2"])("calculates %s", async (text) => {
+    const { user, config } = await setup();
+    await user.clear(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.keyboard(`${text}{Enter}`);
+    expect(config()).toMatchObject({ size: 25 });
+  });
+
+  it("doesn't take the focus when a link goes away later", async () => {
+    const { user, setLinks } = await setup({}, { d: 10 });
+    await user.click(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.keyboard("$d{Enter}");
+    expect(screen.getByRole("combobox", { name: "Size" })).toHaveFocus();
+    await user.click(document.body);
+    setLinks([]);
+    expect(screen.getByRole("spinbutton", { name: "Size" })).not.toHaveFocus();
+  });
+
+  it("takes a name without $ after an erased number", async () => {
+    const { user, config } = await setup({}, { d: 10 });
+    await user.clear(screen.getByRole("spinbutton", { name: "Size" }));
+    await user.keyboard("5{Backspace}d{Enter}");
+    expect(config()).toMatchObject({ size: 10 });
   });
 
   it("takes no letters after a number", async () => {

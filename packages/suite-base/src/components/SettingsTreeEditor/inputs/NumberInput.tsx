@@ -174,9 +174,14 @@ export function NumberInput(
     if (key === "Backspace") {
       unfinished.current = unfinished.current?.slice(0, -1);
     }
-    if (key.length !== 1 || event.ctrlKey || event.metaKey) {
+    if (event.ctrlKey || event.metaKey) {
+      hasTypedNumber.current = false; // Everything may be selected now
       return;
     }
+    if (key.length !== 1) {
+      return;
+    }
+    const sum = `${unfinished.current ?? ""}${key}`;
     // Letters after a number are a typo or a unit, others the name of a variable
     if (/[$=*/()]/.test(key) || (/[a-df-z_]/i.test(key) && !hasTypedNumber.current)) {
       event.preventDefault();
@@ -184,8 +189,12 @@ export function NumberInput(
       const before = unfinished.current ?? (/[*/]/.test(key) ? (value ?? "") : "");
       unfinished.current = undefined;
       start(`${before}${key}`);
+    } else if (/\d\+\d$/.test(sum) || (/\d-\d$/.test(sum) && hasTypedNumber.current)) {
+      event.preventDefault();
+      unfinished.current = undefined;
+      start(sum);
     } else if (unfinished.current != undefined) {
-      unfinished.current += key;
+      unfinished.current = sum;
     } else if (/[+-]/.test(key)) {
       const isReplaced = (document.getSelection()?.toString() ?? "") !== "";
       unfinished.current = `${isReplaced ? "" : (inputRef.current?.value ?? "")}${key}`;
@@ -212,6 +221,8 @@ export function NumberInput(
         const text = event.target.value;
         if (text.length > 0) {
           unfinished.current = undefined;
+        } else if (unfinished.current == undefined) {
+          hasTypedNumber.current = false;
         }
         if (isSteady) {
           setDraft(text);
