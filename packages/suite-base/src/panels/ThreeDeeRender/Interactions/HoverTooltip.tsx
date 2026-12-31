@@ -46,7 +46,13 @@ function VisibleTooltip({
 
   // Measured before the browser paints, so it never shows at a wrong place
   useLayoutEffect(() => {
-    const { offsetWidth, offsetHeight } = paperRef.current!;
+    const paper = paperRef.current!;
+    // Above all else on the page: the panels next to this one would cover it. A panel in a tab
+    // that isn't shown is off the page, which closes the popover and can't open one.
+    if (paper.isConnected) {
+      paper.showPopover();
+    }
+    const { offsetWidth, offsetHeight } = paper;
     setSize((previous) => {
       // Shorter values don't make it narrower: its edge would move with every point
       const width = Math.max(previous?.width ?? 0, offsetWidth);
@@ -80,6 +86,7 @@ function VisibleTooltip({
   return (
     <Paper
       ref={paperRef}
+      popover="manual"
       className={classes.root}
       elevation={8}
       data-testid="hover-tooltip"
