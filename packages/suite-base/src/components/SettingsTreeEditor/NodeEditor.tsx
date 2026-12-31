@@ -20,6 +20,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -452,7 +453,8 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
 
   const isFocused = _.isEqual(focusedPath, props.path);
 
-  useEffect(() => {
+  // A layout effect: React then unfolds the node before the next frame, in which it is centered
+  useLayoutEffect(() => {
     const isOnFocusedPath =
       focusedPath != undefined && _.isEqual(props.path, focusedPath.slice(0, props.path.length));
 
