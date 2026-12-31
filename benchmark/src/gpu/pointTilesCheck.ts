@@ -59,7 +59,7 @@ function differingPixels(a: Uint8Array, b: Uint8Array): number {
 }
 
 /** A car that drives 1 m per scan through what the synthetic lidar sees */
-function syntheticScans(count: number): Scans {
+export function syntheticScans(count: number): Scans {
   const scan = lidarScanPositions();
   const positions = new Float32Array(scan.length * count);
   for (let i = 0; i < count; i++) {
@@ -69,7 +69,11 @@ function syntheticScans(count: number): Scans {
 }
 
 /** Recorded scans that are in place already: files of float32 positions and uint32 point counts */
-async function loadScans(positionsUrl: string, countsUrl: string, count: number): Promise<Scans> {
+export async function loadScans(
+  positionsUrl: string,
+  countsUrl: string,
+  count: number,
+): Promise<Scans> {
   const load = async (url: string) => await (await fetch(url)).arrayBuffer();
   const counts = [...new Uint32Array(await load(countsUrl))].slice(0, count);
   const total = counts.reduce((sum, points) => sum + points, 0);

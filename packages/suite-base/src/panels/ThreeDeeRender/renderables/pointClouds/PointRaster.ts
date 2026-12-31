@@ -164,6 +164,11 @@ export class PointRaster {
   readonly #passes: SetPasses[] = [];
   readonly #tileOwners = new Set<RasterPoints>();
   readonly #tileGroup: number[] = [];
+  /**
+   * The pixel ratio at rest, when the renderer's is lower for a while: points then cover about as
+   * much of the picture as they do at rest. Undefined when it is the renderer's own.
+   */
+  public restPixelRatio: number | undefined;
   /** Camera layers the screen buffers were last rasterized for */
   public preparedLayers = -1;
   /**
@@ -299,7 +304,7 @@ export class PointRaster {
     const reaches = this.#reach;
     reaches.length = 0;
     for (const points of drawn) {
-      const r = Math.max(0.5, (points.pointSize * pixelRatio) / 2);
+      const r = footprintRadius(points, pixelRatio, this.restPixelRatio ?? pixelRatio);
       r2.push(r * r);
       reaches.push(Math.min(MAX_RADIUS, Math.ceil(r - 0.5)));
     }
@@ -838,6 +843,50 @@ export function releaseRasterData(points: RasterPoints): void {
   passes?.color.dispose();
   passes?.tiles?.culler.dispose();
   points.rasterData = undefined;
+}
+
+/** Pixels that a point covers whose footprint has this radius in pixels */
+function footprintPixels(r: number, { square }: { square: boolean }): number {
+  const reach = Math.min(MAX_RADIUS, Math.ceil(r - 0.5));
+  let pixels = 0;
+  for (let y = -reach; y <= reach; y++) {
+    for (let x = -reach; x <= reach; x++) {
+      const d = square ? Math.max(Math.abs(x), Math.abs(y)) : Math.hypot(x, y);
+      pixels += d <= r ? 1 : 0;
+    }
+  }
+  return pixels;
+}
+
+/**
+ * Radius in pixels of a set's points at `pixelRatio`. Small points can only cover 1, 5 or 9 pixels
+ * and so on, so with fewer pixels than at rest, the plain radius can cover far less of the picture:
+ * the same points then look sparse. Takes the radius that covers most nearly the same.
+ */
+export function footprintRadius(
+  { pointSize, square }: { pointSize: number; square: boolean },
+  pixelRatio: number,
+  restPixelRatio: number,
+): number {
+  const radiusAt = (ratio: number) => Math.max(0.5, (pointSize * ratio) / 2);
+  const plain = radiusAt(pixelRatio);
+  if (pixelRatio === restPixelRatio) {
+    return plain;
+  }
+  const wanted =
+    footprintPixels(radiusAt(restPixelRatio), { square }) * (pixelRatio / restPixelRatio) ** 2;
+  let best = plain;
+  let bestRatio = Infinity;
+  // The radii at which another pixel is covered
+  for (const candidate of [0.5, 1, Math.SQRT2, 2, Math.sqrt(5), Math.sqrt(8), 3, plain]) {
+    const pixels = footprintPixels(candidate, { square });
+    const ratio = Math.max(pixels / wanted, wanted / pixels);
+    if (ratio < bestRatio) {
+      best = candidate;
+      bestRatio = ratio;
+    }
+  }
+  return best;
 }
 
 /**
