@@ -49,6 +49,8 @@ export type RendererEvents = {
   setVariable: (name: string, value: VariableValue, renderer: Renderer) => void;
   /** Fired when the structure of the transform tree changes ie: new frame added/removed or frame assigned new parent */
   transformTreeUpdated: (renderer: Renderer) => void;
+  /** Older scans must be read again without a changed setting, see `needsHistoryOf` */
+  historyNeeded: (renderer: Renderer) => void;
   settingsTreeChange: (renderer: Renderer) => void;
   /** `isAutomatic`: the renderer picked the change itself, it's not a user edit */
   configChange: (renderer: Renderer, options?: { isAutomatic?: boolean }) => void;

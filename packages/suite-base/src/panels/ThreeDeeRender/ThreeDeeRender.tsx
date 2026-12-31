@@ -1242,6 +1242,12 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     }
   }, [variables, renderer]);
 
+  const [historyRequests, setHistoryRequests] = useState(0);
+  const requestHistory = useCallback(() => {
+    setHistoryRequests((count) => count + 1);
+  }, []);
+  useRendererEvent("historyNeeded", requestHistory, renderer);
+
   // A changed point filter or color can need fields of older scans that are no longer in memory:
   // read them again, once the setting stops changing
   useEffect(() => {
@@ -1262,7 +1268,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     return () => {
       clearTimeout(timeout);
     };
-  }, [renderer, variables, config.topics, readDecayHistory, decayTopicsRef]);
+  }, [renderer, variables, config.topics, readDecayHistory, decayTopicsRef, historyRequests]);
 
   // Keep the renderer currentTime up to date and handle seeking
   useEffect(() => {

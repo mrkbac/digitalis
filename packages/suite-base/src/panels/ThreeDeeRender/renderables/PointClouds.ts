@@ -991,6 +991,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     if (this.userData.settings.stixelsEnabled) {
       if (hasFoundFrame) {
         this.#dropOlderStixels(this.userData.settings);
+        this.renderer.emit("historyNeeded", this.renderer);
       }
       this.#stixelsHistory.setMaxPoints(stixelMaxVertices(this.userData.settings));
       this.#stixelsHistory.updateHistoryFromCurrentTime(currentTime);

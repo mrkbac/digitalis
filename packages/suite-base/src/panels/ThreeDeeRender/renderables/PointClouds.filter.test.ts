@@ -65,6 +65,7 @@ function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
     variables: new Map<string, unknown>(),
     on: (name: string, listener: () => void) => listeners.set(name, listener),
     off: vi.fn(),
+    emit: vi.fn(),
     hud: {},
     queueAnimationFrame: vi.fn(),
     config: {
@@ -139,6 +140,7 @@ function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
   };
   return {
     extension,
+    emit: renderer.emit,
     errors,
     transformTree,
     frame,
@@ -415,6 +417,8 @@ describe.each([true, false])("another frame (GPU: %s)", (onGpu) => {
     raise(test, 0, 0);
     test.frame();
     expect(needsHistory()).toBe(true);
+    test.frame();
+    expect(test.emit.mock.calls).toEqual([["historyNeeded", expect.anything()]]);
     readOlder(1);
     expect(needsHistory()).toBe(false);
   });
