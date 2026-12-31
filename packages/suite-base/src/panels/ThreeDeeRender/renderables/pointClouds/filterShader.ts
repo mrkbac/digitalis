@@ -1,0 +1,516 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import {
+  bool,
+  float,
+  floatBitsToUint,
+  log,
+  log2,
+  max,
+  min,
+  select,
+  sqrt,
+  uint,
+  uintBitsToFloat,
+} from "three/tsl";
+import type * as THREE from "three/webgpu";
+
+import {
+  fieldsFunction,
+  filterMatches,
+  filterRange,
+  numberFunction,
+  type MessagePathFilter,
+  type MessagePathModifier,
+  type FilterRange,
+  type PointWordType,
+} from "@digitalis/message-path";
+
+// Translates what a message path does with one point into shader code: the value of a field after
+// its functions, and filters of such values. Whatever a shader can't do like the CPU has no
+// translation, and the caller stays on the CPU.
+//
+// Shaders may assume that numbers are never NaN or infinite, so neither can be compared as floats.
+// Fields are therefore compared by their bits, which is exact, and values know if they are NaN.
+
+type Uint = THREE.Node<"uint">;
+type Float = THREE.Node<"float">;
+type Bool = THREE.Node<"bool">;
+
+/** The types of the fields a shader can read. Others exist but only the CPU can read them. */
+export type ShaderFields = ReadonlyMap<string, PointWordType | undefined>;
+
+/** Reads a field of the point: the bits of its `PointWordType` */
+export type ReadField = (name: string) => Uint;
+/** The value of parameter `index` */
+export type ReadParam = (index: number) => Uint;
+
+/** Shader code with its numbers left out, so that other numbers don't need another shader */
+export type ShaderCode<T> = {
+  /** The same for the same code */
+  key: string;
+  /** The fields it reads */
+  fields: readonly string[];
+  types: ShaderFields;
+  /** Bits of the numbers to run it with */
+  params: readonly number[];
+  build: (read: ReadField, param: ReadParam) => T;
+};
+
+/** Whether a point matches a filter */
+export type FilterShader = ShaderCode<Bool>;
+
+/** A number that may be missing. Infinite ones count as the largest number. */
+type ShaderNumber = { value: Float; isNaN: Bool };
+
+const MAX_FLOAT = 3.4028234663852886e38;
+/** Squares of larger numbers don't fit */
+const MAX_SQUARED = 1e18;
+
+const scratch = new DataView(new ArrayBuffer(4));
+function floatBits(x: number): number {
+  scratch.setFloat32(0, x);
+  return scratch.getUint32(0);
+}
+
+/** Bits of floats, reordered to compare like the floats: -0 is just below 0, NaNs are outside */
+function orderBits(bits: number): number {
+  return (bits >>> 31 === 1 ? ~bits : bits | 0x80000000) >>> 0;
+}
+function orderBitsNode(bits: Uint): Uint {
+  return select(bits.shiftRight(31).equal(1), bits.bitNot(), bits.bitOr(0x80000000));
+}
+
+const isNaNBits = (bits: Uint): Bool => bits.bitAnd(0x7fffffff).greaterThan(0x7f800000);
+
+/** Bounds, both inclusive, of numbers a word can hold, in the order `orderOf` gives them */
+type WordRange = { lo: number; hi: number };
+const NOTHING: WordRange = { lo: 1, hi: 0 };
+
+/** The words of `type` from `lo` to `hi`: no number of the type is on the other side of it */
+export function wordRange(type: PointWordType, lo: number, hi: number): WordRange {
+  if (Number.isNaN(lo) || Number.isNaN(hi)) {
+    return NOTHING;
+  }
+  if (type === "f32") {
+    const up = Math.fround(lo);
+    const down = Math.fround(hi);
+    // Rounded to the nearest float, which can be outside. Both zeros are the same number.
+    const first = orderBits(floatBits(up === 0 && lo <= 0 ? -0 : up)) + (up < lo ? 1 : 0);
+    const last = orderBits(floatBits(down === 0 && hi >= 0 ? 0 : down)) - (down > hi ? 1 : 0);
+    return first <= last ? { lo: first, hi: last } : NOTHING;
+  }
+  const lowest = type === "i32" ? -(2 ** 31) : 0;
+  const first = Math.max(Math.ceil(lo) - lowest, 0);
+  const last = Math.min(Math.floor(hi) - lowest, 2 ** 32 - 1);
+  return first <= last ? { lo: first, hi: last } : NOTHING;
+}
+
+/**
+ * How many floats a calculated value can be off. Within that it counts as equal, e.g. what
+ * `@round(1)` gives for 2.1.
+ */
+const TOLERANCE = 8;
+
+/** The range of calculated values for `value operator bound` */
+export function calculatedRange({ operator, value }: MessagePathFilter): WordRange {
+  const bound = Math.fround(Number(value));
+  if (Number.isNaN(bound)) {
+    return NOTHING;
+  }
+  const at = orderBits(floatBits(Math.max(-MAX_FLOAT, Math.min(MAX_FLOAT, bound))));
+  const lowest = orderBits(floatBits(-Infinity));
+  const highest = orderBits(floatBits(Infinity));
+  const below = Math.max(lowest, at - TOLERANCE);
+  const above = Math.min(highest, at + TOLERANCE);
+  switch (operator) {
+    case "==":
+    case "!=":
+      return { lo: below, hi: above };
+    case ">=":
+      return { lo: below, hi: highest };
+    case "<=":
+      return { lo: lowest, hi: above };
+    case ">":
+      return { lo: above + 1, hi: highest };
+    case "<":
+      return { lo: lowest, hi: below - 1 };
+    case undefined:
+      return NOTHING;
+  }
+}
+
+class Writer {
+  public readonly fields: string[] = [];
+  public readonly params: number[] = [];
+  readonly #types: ShaderFields;
+
+  public constructor(types: ShaderFields) {
+    this.#types = types;
+  }
+
+  /** The type of field `name` in the shader, which now reads it */
+  public field(name: string): PointWordType | undefined {
+    const type = this.#types.get(name);
+    if (type != undefined && !this.fields.includes(name)) {
+      this.fields.push(name);
+    }
+    return type;
+  }
+
+  public param(bits: number): number {
+    return this.params.push(bits) - 1;
+  }
+
+  public floatParam(x: number): (param: ReadParam) => Float {
+    const index = this.param(floatBits(x));
+    return (param) => toFloat(param(index));
+  }
+
+  public has(name: string): boolean {
+    return this.#types.has(name);
+  }
+}
+
+type Part<T> = { key: string; build: (read: ReadField, param: ReadParam) => T };
+
+const NO = () => bool(false) as unknown as Bool;
+const toFloat = (bits: Uint): Float => uintBitsToFloat(bits) as unknown as Float;
+const toBits = (value: Float): Uint => floatBitsToUint(value) as unknown as Uint;
+
+/** Integers of 32 bits don't fit a float, so only the CPU calculates with them */
+function numberOfField(writer: Writer, name: string): Part<ShaderNumber> | undefined {
+  if (writer.field(name) !== "f32") {
+    return undefined;
+  }
+  return {
+    key: name,
+    build: (read) => {
+      const bits = read(name).toVar();
+      const isInfinite = bits.bitAnd(0x7fffffff).equal(0x7f800000);
+      const largest = bits.bitOr(0x7f7fffff).bitAnd(0xff7fffff);
+      return { value: toFloat(select(isInfinite, largest, bits)).toVar(), isNaN: isNaNBits(bits) };
+    },
+  };
+}
+
+type NumberCode = (x: Float) => Float | { value: Float; isNaN: Bool };
+
+/** Functions without arguments. Not here: ones a shader only gets right to a few digits. */
+const SCALARS: Record<string, NumberCode | undefined> = {
+  abs: (x) => x.abs(),
+  negative: (x) => x.negate(),
+  sign: (x) => x.sign(),
+  ceil: (x) => x.ceil(),
+  floor: (x) => x.floor(),
+  trunc: (x) => x.trunc(),
+  sqrt: (x) => ({ value: sqrt(max(x, 0)), isNaN: x.lessThan(0) }),
+  log: (x) => logarithm(x, (v) => log(v)),
+  log2: (x) => logarithm(x, (v) => log2(v)),
+  log10: (x) => logarithm(x, (v) => (log(v) as Float).mul(Math.LOG10E)),
+  degrees: (x) => x.mul(180 / Math.PI),
+  rad2deg: (x) => x.mul(180 / Math.PI),
+  radians: (x) => x.mul(Math.PI / 180),
+  deg2rad: (x) => x.mul(Math.PI / 180),
+};
+
+function logarithm(x: Float, fn: (x: Float) => Float): { value: Float; isNaN: Bool } {
+  const smallest = 1.1754943508222875e-38;
+  const value = select(x.equal(0), float(-MAX_FLOAT), fn(max(x, smallest)));
+  return { value, isNaN: x.lessThan(0) };
+}
+
+/** What `modifier` does to one number */
+function numberFunctionCode(
+  writer: Writer,
+  modifier: MessagePathModifier,
+): Part<NumberCode> | undefined {
+  const { name, args } = modifier;
+  if (!numberFunction(modifier)) {
+    return undefined;
+  }
+  const numbers = args as readonly number[];
+  if (numbers.length === 0 && name !== "round") {
+    const code = Object.hasOwn(SCALARS, name) ? SCALARS[name] : undefined;
+    return code && { key: `@${name}`, build: () => code };
+  }
+  if (numbers.some((x) => !Number.isFinite(Math.fround(x)))) {
+    return undefined;
+  }
+  const oneNumber = (x: number, fn: (x: Float, arg: Float) => Float): Part<NumberCode> => {
+    const arg = writer.floatParam(x);
+    return { key: `@${name}`, build: (_read, param) => (v) => fn(v, arg(param)) };
+  };
+  switch (name) {
+    // Several arguments are one number, as precise as a double
+    case "add":
+      return oneNumber(
+        numbers.reduce((sum, x) => sum + x, 0),
+        (x, arg) => x.add(arg),
+      );
+    case "sub":
+      return oneNumber(
+        numbers.reduce((sum, x) => sum + x, 0),
+        (x, arg) => x.sub(arg),
+      );
+    case "mul":
+      return oneNumber(
+        numbers.reduce((product, x) => product * x, 1),
+        (x, arg) => x.mul(arg),
+      );
+    case "div": {
+      const divisor = numbers.reduce((product, x) => product * x, 1);
+      return divisor === 0 ? undefined : oneNumber(1 / divisor, (x, arg) => x.mul(arg));
+    }
+    case "min":
+      return oneNumber(Math.min(...numbers), (x, arg) => min(x, arg));
+    case "max":
+      return oneNumber(Math.max(...numbers), (x, arg) => max(x, arg));
+    case "round": {
+      const factor = 10 ** (numbers[0] ?? 0);
+      const [up, down] = [writer.floatParam(factor), writer.floatParam(1 / factor)];
+      return {
+        key: "@round",
+        build: (_read, param) => (x) => x.mul(up(param)).add(0.5).floor().mul(down(param)),
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
+const isNorm = ({ name, args }: MessagePathModifier) =>
+  (name === "norm" || name === "magnitude") && args.length === 0;
+
+/** What a function of the whole point gives, such as `@norm` or `@max(x, y)` */
+function pointFunctionCode(
+  writer: Writer,
+  modifier: MessagePathModifier,
+): Part<ShaderNumber> | undefined {
+  const { name } = modifier;
+  const inputs: (Part<ShaderNumber> | undefined)[] = [];
+  if (isNorm(modifier)) {
+    const axes = ["x", "y", "z"].filter((axis) => writer.has(axis));
+    if (!axes.includes("x") || !axes.includes("y")) {
+      return undefined;
+    }
+    inputs.push(...axes.map((axis) => numberOfField(writer, axis)));
+  } else if (fieldsFunction(modifier)) {
+    for (const arg of modifier.args) {
+      if (typeof arg === "number") {
+        const value = writer.floatParam(arg);
+        inputs.push(
+          Number.isFinite(Math.fround(arg))
+            ? { key: "#", build: (_read, param) => ({ value: value(param), isNaN: NO() }) }
+            : undefined,
+        );
+      } else {
+        inputs.push(
+          Array.isArray(arg) && arg.length === 1
+            ? numberOfField(writer, arg[0] as string)
+            : undefined,
+        );
+      }
+    }
+  }
+  const parts = inputs.filter((input) => input != undefined);
+  if (parts.length === 0 || parts.length < inputs.length) {
+    return undefined;
+  }
+  return {
+    key: `@${name}(${parts.map(({ key }) => key).join()})`,
+    build: (read, param) => {
+      const numbers = parts.map(({ build }) => build(read, param));
+      const values = numbers.map(({ value }) => value);
+      const isNaN = numbers.map((number) => number.isNaN).reduce((a, b) => a.or(b));
+      const sum = () => values.reduce((a, b) => a.add(b));
+      const length = (scale: number) => {
+        const largest = values.map((v) => v.abs() as Float).reduce((a, b) => max(a, b) as Float);
+        const squares = values.map((v) => v.mul(v) as Float).reduce((a, b) => a.add(b));
+        return select(
+          largest.greaterThan(MAX_SQUARED),
+          float(MAX_FLOAT),
+          sqrt(squares.mul(scale)) as Float,
+        );
+      };
+      const combine: Record<string, () => Float> = {
+        sum,
+        mean: () => sum().div(values.length),
+        product: () => values.reduce((a, b) => a.mul(b)),
+        min: () => values.reduce((a, b) => min(a, b) as Float),
+        max: () => values.reduce((a, b) => max(a, b) as Float),
+        rms: () => length(1 / values.length),
+        norm: () => length(1),
+        magnitude: () => length(1),
+      };
+      return { value: combine[name]!().toVar(), isNaN };
+    },
+  };
+}
+
+function numberCode(
+  writer: Writer,
+  path: readonly string[],
+  modifiers: readonly MessagePathModifier[],
+): Part<ShaderNumber> | undefined {
+  const [first, ...rest] = modifiers;
+  const isPoint = path.length === 0;
+  const start =
+    path.length === 1
+      ? numberOfField(writer, path[0]!)
+      : isPoint && first
+        ? pointFunctionCode(writer, first)
+        : undefined;
+  if (!start) {
+    return undefined;
+  }
+  const functions = (isPoint ? rest : modifiers).map((each) => numberFunctionCode(writer, each));
+  const known = functions.filter((fn) => fn != undefined);
+  if (known.length < functions.length) {
+    return undefined;
+  }
+  return {
+    key: [start, ...known].map(({ key }) => key).join("."),
+    build: (read, param) => {
+      let { value, isNaN } = start.build(read, param);
+      for (const { build } of known) {
+        const result = build(read, param)(value);
+        value = ("isNaN" in result ? result.value : result).toVar();
+        isNaN = "isNaN" in result ? isNaN.or(result.isNaN) : isNaN;
+      }
+      return { value, isNaN };
+    },
+  };
+}
+
+/** Whether `order` is in a range that is a parameter */
+function rangeCode(
+  writer: Writer,
+  { lo, hi, isInverted }: WordRange & { isInverted: boolean },
+): (order: Uint, param: ReadParam) => Bool {
+  const [first, last, inverted] = [lo, hi, Number(isInverted)].map((x) => writer.param(x));
+  return (order, param) => {
+    const isInside = order.greaterThanEqual(param(first!)).and(order.lessThanEqual(param(last!)));
+    return select(isInside, uint(1), uint(0)).notEqual(param(inverted!));
+  };
+}
+
+function orderOf(type: PointWordType, bits: Uint): Uint {
+  return type === "f32" ? orderBitsNode(bits) : type === "i32" ? bits.bitXor(0x80000000) : bits;
+}
+
+/** Whether a field is in a range: exact, by its bits */
+function fieldRangeCode(
+  writer: Writer,
+  name: string,
+  { lo, hi, isInverted }: FilterRange,
+): Part<Bool> | undefined {
+  const type = writer.field(name);
+  if (type == undefined) {
+    return undefined;
+  }
+  const inRange = rangeCode(writer, { ...wordRange(type, lo, hi), isInverted });
+  return { key: name, build: (read, param) => inRange(orderOf(type, read(name).toVar()), param) };
+}
+
+/** A value on its own in `not`, `and` and `or`: neither 0 nor NaN */
+function truthCode(writer: Writer, { path, modifiers }: MessagePathFilter): Part<Bool> | undefined {
+  if (path.length !== 1 || modifiers) {
+    return undefined;
+  }
+  if (!writer.has(path[0]!)) {
+    return { key: "no", build: NO };
+  }
+  const isNotZero = fieldRangeCode(writer, path[0]!, { lo: 0, hi: 0, isInverted: true });
+  const isNumber = fieldRangeCode(writer, path[0]!, {
+    lo: -Infinity,
+    hi: Infinity,
+    isInverted: false,
+  });
+  return (
+    isNotZero &&
+    isNumber && {
+      key: `set ${isNumber.key}`,
+      build: (read, param) => isNotZero.build(read, param).and(isNumber.build(read, param)),
+    }
+  );
+}
+
+function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | undefined {
+  const { logic, path, modifiers = [] } = filter;
+  if (logic) {
+    const operands = logic.operands.map((operand) =>
+      operand.logic == undefined && operand.operator == undefined
+        ? truthCode(writer, operand)
+        : filterCode(writer, operand),
+    );
+    const parts = operands.filter((operand) => operand != undefined);
+    return parts.length < operands.length
+      ? undefined
+      : {
+          key: `${logic.op}(${parts.map(({ key }) => key).join()})`,
+          build: (read, param) => {
+            const results = parts.map(({ build }) => build(read, param));
+            return logic.op === "not"
+              ? results[0]!.not()
+              : results.reduce((a, b) => (logic.op === "and" ? a.and(b) : a.or(b)));
+          },
+        };
+  }
+  // The same for every point, as on the CPU
+  // eslint-disable-next-line @digitalis/strict-equality
+  const isIncomplete = filter.value === undefined || filter.isEnum === true;
+  if (isIncomplete || (path.length > 0 && !(path.length === 1 && writer.has(path[0]!)))) {
+    const matches = filterMatches(filter, {});
+    return { key: matches ? "yes" : "no", build: () => bool(matches) };
+  }
+  const range = filterRange(filter);
+  if (!range) {
+    return undefined;
+  }
+  if (path.length === 1 && modifiers.length === 0) {
+    return fieldRangeCode(writer, path[0]!, range);
+  }
+  const number = numberCode(writer, path, modifiers);
+  if (!number) {
+    return undefined;
+  }
+  const inRange = rangeCode(writer, {
+    ...calculatedRange(filter),
+    isInverted: range.isInverted,
+  });
+  return {
+    key: number.key,
+    build: (read, param) => {
+      const { value, isNaN } = number.build(read, param);
+      const order = select(isNaN, uint(0xffffffff), orderBitsNode(toBits(value).toVar()));
+      return inRange(order.toVar(), param);
+    },
+  };
+}
+
+function codeOf<T>(writer: Writer, part: Part<T> | undefined, types: ShaderFields) {
+  if (!part) {
+    return undefined;
+  }
+  const { fields, params } = writer;
+  const key = `${part.key} ${fields.map((name) => `${name}:${types.get(name)}`).join()}`;
+  return { key, fields, types, params, build: part.build };
+}
+
+/**
+ * Whether a point matches all `filters`, the same as `pointFiltersMask`; undefined if a shader can't
+ * tell. Variables must be filled in.
+ */
+export function filterShader(
+  filters: readonly MessagePathFilter[],
+  types: ShaderFields,
+): FilterShader | undefined {
+  const writer = new Writer(types);
+  const [first] = filters;
+  const all: MessagePathFilter | undefined =
+    first && filters.length > 1
+      ? { ...first, path: [], logic: { op: "and", operands: filters } }
+      : first;
+  return all && codeOf(writer, filterCode(writer, all), types);
+}

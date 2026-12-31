@@ -3,7 +3,12 @@
 
 import * as THREE from "three/webgpu";
 
-import { parseMessagePath, pointLayout } from "@digitalis/message-path";
+import {
+  parseMessagePath,
+  pointFiltersMask,
+  pointLayout,
+  type PointLayout,
+} from "@digitalis/message-path";
 import type { PickedPart } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderable";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_POINT_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
@@ -13,9 +18,11 @@ import { LAYER_DEFAULT, LAYER_SELECTED } from "../../layers";
 import { pointStyle } from "../pointExtensionUtils";
 import { DecayPointRing, type ReadScanSource } from "./DecayPointRing";
 import type { DecayScan } from "./DecayScan";
+import { storedFields } from "./PointMaskPass";
 import type { RasterPoints } from "./RasterPoints";
 import { KeptSources, type ScanSource } from "./ScanSource";
-import { createPointFilter } from "./pointFilter";
+import type { ShaderFields } from "./filterShader";
+import { createPointFilter, isPointVisible, type PointFilter } from "./pointFilter";
 
 // Small enough to test the per-set point limit without huge arrays
 vi.mock("./PointRaster", async (importOriginal) => ({
@@ -1135,5 +1142,267 @@ describe("DecayPointRing filter", () => {
     expect(copy.maskAttribute()!.array[0]).toBe(0b1100);
     expect(selected.partPose(0)).toBe("gone");
     expect(selected.partPose(2)).toMatchObject({ position: { x: 2 } });
+  });
+});
+
+describe("DecayPointRing filter on the GPU", () => {
+  const FIELDS = ["x", "y", "z", "intensity", "ring"];
+  const TYPES: ShaderFields = new Map(FIELDS.map((name) => [name, "f32"]));
+  const HIDDEN = 40;
+  /** Point `i` of the scan received at `time` */
+  const valuesOf = (time: number, i: number) => [i, (time * 7) % 5, i % 3, (i * time) % 50, i % 8];
+
+  const layoutOf = (time: number, count: number): PointLayout => {
+    const values = Array.from({ length: count }, (_, i) => valuesOf(time, i)).flat();
+    return pointLayout({
+      point_step: FIELDS.length * 4,
+      fields: FIELDS.map((name, i) => ({ name, offset: i * 4, datatype: 7, count: 1 })),
+      data: new Uint8Array(new Float32Array(values).buffer),
+    })!;
+  };
+
+  const filterOf = (text: string, types: ShaderFields | undefined = TYPES) =>
+    createPointFilter(
+      text,
+      parseMessagePath(`/c.points[:]${text}`)!.messagePath.filter((part) => part.type === "filter"),
+      new Map(),
+      FIELDS,
+      types,
+    )!;
+
+  function setup({ maxPoints = 2000, kept }: { maxPoints?: number; kept?: KeptSources } = {}) {
+    const ring = new DecayPointRing("/points", style, { maxEntries: HIDDEN, maxPoints }, { kept });
+    const points = ring.points();
+    const sourceOf = (time: number, count: number): ScanSource => {
+      const layout = layoutOf(time, count);
+      return {
+        message: {},
+        payload: layout.view,
+        pointDetails: () => ({}),
+        layout: () => layout,
+      };
+    };
+    const add = (time: number, count: number) => {
+      const xyz = new Float32Array(
+        Array.from({ length: count }, (_, i) => valuesOf(time, i).slice(0, 3)).flat(),
+      );
+      const stamp = BigInt(time);
+      ring.push(
+        {
+          receiveTime: stamp,
+          messageTime: stamp,
+          recordId: `${time}`,
+          frameId: "lidar",
+          pose: { ...makePose(), position: { x: time, y: count, z: 0 } },
+          source: sourceOf(time, count),
+        },
+        xyz,
+        new Uint8Array(count * 4),
+      );
+    };
+
+    /** Stands in for the GPU: runs the queued tests on the buffers with the CPU's filter */
+    let bits = new Uint8Array(0);
+    let tests = 0;
+    const draw = (gpuFilter: PointFilter | undefined) => {
+      const capacity = ring.capacity();
+      if (bits.length !== capacity) {
+        bits = new Uint8Array(capacity).fill(2); // not known
+      }
+      for (const { start, count, showsAll } of points.queuedFilter()) {
+        tests++;
+        const { shader, filters } = gpuFilter!;
+        const stored = storedFields(shader!);
+        const fields = points.filterFields();
+        const positions = points.positionAttribute().array;
+        const step = 3 + stored.length;
+        const words = new Float32Array(count * step);
+        const floats = fields && new Float32Array(fields.buffer);
+        for (let i = 0; i < count; i++) {
+          for (let axis = 0; axis < 3; axis++) {
+            words[i * step + axis] = positions[(start + i) * 3 + axis]!;
+          }
+          for (let k = 0; k < stored.length; k++) {
+            words[i * step + 3 + k] = floats![(start + i) * stored.length + k]!;
+          }
+        }
+        const mask = pointFiltersMask(
+          pointLayout({
+            point_step: step * 4,
+            fields: ["x", "y", "z", ...stored].map((name, i) => ({
+              name,
+              offset: i * 4,
+              datatype: 7,
+              count: 1,
+            })),
+            data: new Uint8Array(words.buffer),
+          })!,
+          filters,
+        );
+        for (let i = 0; i < count; i++) {
+          bits[start + i] = Number(showsAll || isPointVisible(mask, i));
+        }
+      }
+      points.clearFilterQueue();
+    };
+
+    /** The drawn points of each scan, by the time in its pose */
+    const shown = (): Map<number, number[]> => {
+      if (ring.capacity() === 0) {
+        return new Map();
+      }
+      const slotWords = points.slotAttribute()!.array as Uint32Array;
+      const slots = new Uint16Array(slotWords.buffer, slotWords.byteOffset, ring.capacity());
+      const xyz = points.positionAttribute().array;
+      const hasMask = points.maskAttribute() != undefined;
+      const result = new Map<number, number[]>();
+      ring.updatePoses(transformTree, 0n, "map", "map");
+      const poses = points.poses()!;
+      for (const [at, slot] of slots.entries()) {
+        if (slot === HIDDEN) {
+          continue;
+        }
+        if (hasMask && bits[at] === 2) {
+          throw new Error(`Point ${at} was never tested`);
+        }
+        if (!hasMask || bits[at] === 1) {
+          // The pose is 2 * time plus the origin of the rows
+          const place = poses[slot * 12 + 3]!;
+          result.set(place, [...(result.get(place) ?? []), xyz[at * 3]!]);
+        }
+      }
+      return result;
+    };
+    return { ring, points, add, draw, shown, sourceOf, tests: () => tests };
+  }
+
+  const expected = (time: number, count: number, text: string | undefined) => {
+    const indexes = Array.from({ length: count }, (_, i) => i);
+    if (text == undefined) {
+      return indexes;
+    }
+    const mask = pointFiltersMask(layoutOf(time, count), filterOf(text, undefined).filters);
+    return indexes.filter((i) => isPointVisible(mask, i));
+  };
+
+  it("tests every scan at once when a limit changes, and writes nothing on the CPU", () => {
+    const { ring, points, add, draw, tests } = setup();
+    ring.setFilter(filterOf("{intensity>10}"));
+    for (let time = 1; time <= 5; time++) {
+      add(time, 100);
+    }
+    const slots = points.slotAttribute()!;
+    draw(filterOf("{intensity>10}"));
+    const before = { tests: tests(), slots: slots.version, mask: points.maskAttribute() };
+    const fields = points.filterFields();
+
+    ring.setFilter(filterOf("{intensity>25}"));
+    expect(points.queuedFilter()).toEqual([{ start: 0, count: 500, showsAll: false }]);
+    ring.updateFilter(0);
+    expect(ring.filterPending()).toBe(false);
+    draw(filterOf("{intensity>25}"));
+    expect(tests()).toBe(before.tests + 1);
+    expect(slots.version).toBe(before.slots);
+    expect(points.maskAttribute()).toBe(before.mask);
+    expect(points.filterFields()).toBe(fields);
+  });
+
+  it("drops the test with the filter", () => {
+    const { ring, points, add } = setup();
+    ring.setFilter(filterOf("{x>1}"));
+    add(1, 4);
+    expect(points.maskAttribute()).toBeDefined();
+    ring.setFilter(undefined);
+    expect(points.maskAttribute()).toBeUndefined();
+  });
+
+  it("keeps what a scan shows while its fields are not known", () => {
+    const { ring, add, draw, shown, sourceOf } = setup({ kept: new KeptSources(0) });
+    ring.setFilter(filterOf("{x>1}"));
+    add(1, 6);
+    draw(filterOf("{x>1}"));
+    ring.setFilter(filterOf("{ring<4}"));
+    ring.updateFilter();
+    draw(filterOf("{ring<4}"));
+    expect([...shown().values()]).toEqual([[2, 3, 4, 5]]);
+    expect(ring.needsSources()).toBe(true);
+    ring.refilter("1", sourceOf(1, 6));
+    ring.updateFilter();
+    draw(filterOf("{ring<4}"));
+    expect([...shown().values()]).toEqual([[0, 1, 2, 3]]);
+  });
+
+  it("tells the CPU which points it shows", () => {
+    const { ring, add } = setup();
+    ring.setFilter(filterOf("{intensity>10}"));
+    add(3, 8); // intensities 0, 3, 6 …
+    const { renderable } = ring.pickedPart(ring.points(), 0, Infinity) as PickedPart;
+    const older = renderable as unknown as DecayScan;
+    expect(older.partPose(3)).toBe("gone");
+    expect(older.partPose(4)).toMatchObject({ position: { x: 4 } });
+    ring.setFilter(filterOf("{intensity<10}"));
+    expect(older.partPose(3)).toMatchObject({ position: { x: 3 } });
+    expect(older.partPose(4)).toBe("gone");
+  });
+
+  it("shows the right points whatever happens in between", () => {
+    const FILTERS = [
+      "{x>5}",
+      "{x>9}",
+      "{@norm<12}",
+      "{intensity>10}",
+      "{intensity<30}{x>2}",
+      "{ring==3 or intensity>40}",
+      "{x.@sin>0}", // only on the CPU
+      "{ring.@cos>0}",
+      undefined,
+    ];
+    let seed = 1;
+    const next = (n: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % n;
+    };
+    for (let round = 0; round < 40; round++) {
+      const { ring, points, add, draw, shown } = setup({ maxPoints: 300 + next(1000) });
+      const counts = new Map<number, number>();
+      let text: string | undefined;
+      let time = 0;
+      let onGpu: PointFilter | undefined;
+      for (let step = 0; step < 60; step++) {
+        const action = next(10);
+        if (action < 5) {
+          time++;
+          const count = 1 + next(120);
+          counts.set(time, count);
+          add(time, count);
+        } else if (action < 8) {
+          text = FILTERS[next(FILTERS.length)];
+          const filter = text == undefined ? undefined : filterOf(text);
+          ring.setFilter(filter);
+        } else if (action === 8) {
+          ring.expire(BigInt(Math.max(0, time - next(12))));
+        }
+        const isDone = next(3) > 0;
+        ring.updateFilter(isDone ? Infinity : 0);
+        const filter = text == undefined ? undefined : filterOf(text);
+        if (filter?.shader && points.maskAttribute() && isDone) {
+          onGpu = filter;
+        }
+        if (!isDone && ring.filterPending()) {
+          continue; // the queue waits for the next frame
+        }
+        draw(filter?.shader ? filter : onGpu);
+        const drawn = [...shown().values()].map((xs) => xs.join());
+        const held: string[] = [];
+        for (const [each, count] of counts) {
+          const xs = ring.holdsRecord(`${each}`) ? expected(each, count, text) : [];
+          if (xs.length > 0) {
+            held.push(xs.join());
+          }
+        }
+        expect(drawn.sort()).toEqual(held.sort());
+      }
+      ring.dispose();
+    }
   });
 });

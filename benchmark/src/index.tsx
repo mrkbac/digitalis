@@ -20,9 +20,13 @@ window.onerror = (...args) => {
 
 async function main() {
   const params = new URLSearchParams(window.location.search);
-  if (params.get("bench") === "point-raster") {
-    const { runPointRasterBench } = await import("./gpu/pointRasterBench");
-    const result = await runPointRasterBench(params).catch((error: unknown) => ({
+  const bench = params.get("bench");
+  if (bench === "point-raster" || bench === "point-filter") {
+    const run =
+      bench === "point-raster"
+        ? (await import("./gpu/pointRasterBench")).runPointRasterBench
+        : (await import("./gpu/pointFilterCheck")).runPointFilterCheck;
+    const result = await run(params).catch((error: unknown) => ({
       error: String(error),
     }));
     (window as { benchResult?: unknown }).benchResult = result;

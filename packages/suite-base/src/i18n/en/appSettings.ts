@@ -24,6 +24,8 @@ export const appSettings = {
   general: "General",
   followsAccount:
     "Color scheme, timestamps, step size, scrub preview topic, and the agent's model, instructions and saved questions follow your account. Everything else, including API keys and zero data retention, stays on this device.",
+  gpuPointFilterDescription:
+    "Filter point clouds in 3D on the GPU. Turn this off to filter them on the CPU, for example to compare.",
   light: "Light",
   messageRate: "Message rate",
   messageRateDisplay: "Display refresh rate",

@@ -14,9 +14,12 @@ import {
 import { fillInGlobalVariablesInFilter } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 
+import { storedFields } from "./PointMaskPass";
+import { filterShader, type FilterShader, type ShaderFields } from "./filterShader";
+
 /** Filters with their variables filled in */
 export type PointFilter = {
-  /** The same for filters that match the same points */
+  /** The same for filters that match the same points in the same place */
   key: string;
   filters: readonly MessagePathFilter[];
   /** The ones that read nothing but the position, which every scan keeps */
@@ -24,7 +27,12 @@ export type PointFilter = {
   fieldFilters: readonly MessagePathFilter[];
   /** What `fieldFilters` read */
   fields: readonly string[];
+  /** The same filter for the GPU, if it can run there */
+  shader?: FilterShader;
 };
+
+/** Each takes 4 bytes per point, next to 16 for the position and color */
+const MAX_STORED_FIELDS = 3;
 
 const POSITION = new Set(["x", "y", "z"]);
 
@@ -37,6 +45,8 @@ export function createPointFilter(
   filters: readonly MessagePathFilter[],
   variables: ReadonlyMap<string, unknown>,
   names: readonly string[],
+  /** How a shader can read the fields; undefined to filter on the CPU */
+  shaderFields?: ShaderFields,
 ): PointFilter | undefined {
   if (filters.length === 0) {
     return undefined;
@@ -71,8 +81,11 @@ export function createPointFilter(
   const [positionFilters, fieldFilters] = _.partition(filled, (filter) =>
     fieldsOf(filter).every((name) => POSITION.has(name) && names.includes(name)),
   );
+  const shader = shaderFields && filterShader(filled, shaderFields);
+  const isOnGpu = shader != undefined && storedFields(shader).length <= MAX_STORED_FIELDS;
   return {
-    key: used.length > 0 ? `${text} ${JSON.stringify(values)}` : text,
+    shader: isOnGpu ? shader : undefined,
+    key: `${isOnGpu ? "GPU " : ""}${text}${used.length > 0 ? ` ${JSON.stringify(values)}` : ""}`,
     filters: filled,
     positionFilters,
     fieldFilters,

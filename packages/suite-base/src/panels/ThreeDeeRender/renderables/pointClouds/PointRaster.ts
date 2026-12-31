@@ -253,6 +253,8 @@ export class PointRaster {
         return;
       }
       const points = object as RasterPoints;
+      // Cubes and spheres are filtered here too, though the raster doesn't draw them
+      points.runFilter(renderer);
       if (
         points.shape() !== "point" ||
         points.drawCount === 0 ||

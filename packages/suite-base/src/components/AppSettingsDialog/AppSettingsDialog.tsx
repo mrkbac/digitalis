@@ -90,6 +90,8 @@ export function AppSettingsDialog(
   );
   const [memoryIndicatorEnabled = false, setMemoryIndicatorEnabled] =
     useAppConfigurationValue<boolean>(AppSetting.ENABLE_MEMORY_USE_INDICATOR);
+  const [gpuPointFilterEnabled = true, setGpuPointFilterEnabled] =
+    useAppConfigurationValue<boolean>(AppSetting.GPU_POINT_FILTER);
   const [extensionSandboxEnabled = true, setExtensionSandboxEnabled] =
     useAppConfigurationValue<boolean>(AppSetting.EXTENSION_SANDBOX);
   const theme = useTheme();
@@ -202,6 +204,19 @@ export function AppSettingsDialog(
                   />
                 }
                 label={t("memoryUseIndicatorDescription")}
+              />
+              <FormControlLabel
+                className={classes.formControlLabel}
+                control={
+                  <Checkbox
+                    className={classes.checkbox}
+                    checked={gpuPointFilterEnabled}
+                    onChange={(_, checked) => {
+                      void setGpuPointFilterEnabled(checked);
+                    }}
+                  />
+                }
+                label={t("gpuPointFilterDescription")}
               />
               <TailscaleServerSettings />
               <FormControlLabel
