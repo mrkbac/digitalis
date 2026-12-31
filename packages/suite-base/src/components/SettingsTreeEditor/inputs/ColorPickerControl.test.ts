@@ -136,10 +136,11 @@ describe("useColorPickerControl", () => {
 });
 
 it("shows a color again that comes back after a reset", () => {
+  const initialProps: { value: string | undefined } = { value: "#ff0000" };
   const { result, rerender } = renderHook(
     ({ value }: { value: string | undefined }) =>
       useColorPickerControl({ alphaType: "none", onChange: () => {}, value }),
-    { initialProps: { value: "#ff0000" } },
+    { initialProps },
   );
   rerender({ value: undefined });
   expect(result.current.editedValue).toBe("");
