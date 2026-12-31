@@ -26,8 +26,8 @@ const fetchMock = vi.fn(async (input: URL | string) => {
 beforeEach(() => {
   cached = new Set();
   cacheNames = new Set(["digitalis-offline-copy"]);
-  heldLocks = [`digitalis-build:${LICHTBLICK_SUITE_VERSION ?? ""}`];
-  deployed = { version: LICHTBLICK_SUITE_VERSION, files: ["a.js", "b.js"] };
+  heldLocks = [`digitalis-build:${DIGITALIS_VERSION ?? ""}`];
+  deployed = { version: DIGITALIS_VERSION, files: ["a.js", "b.js"] };
   missingOnHost = new Set();
   registration = { scope: SCOPE };
   fetchMock.mockClear();

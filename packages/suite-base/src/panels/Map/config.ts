@@ -102,7 +102,7 @@ type FoxgloveLayer = { type: string; enabled?: boolean; opacity?: number; custom
 export const DEFAULT_POINT_SIZE = 6;
 
 /** MapLibre copies this onto the move events of the camera moves made to follow a topic. */
-const FOLLOW_MOVE = "lichtblickFollowMove";
+const FOLLOW_MOVE = "digitalisFollowMove";
 export const FOLLOW_MOVE_EVENT = { [FOLLOW_MOVE]: true };
 
 /** Like FOLLOW_MOVE, for framing the first data and for resizing: views the user didn't pick. */

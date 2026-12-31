@@ -113,8 +113,8 @@ export function lazyPanel(module: PanelInfo["module"]): React.ComponentType<{ ch
 }
 
 const DOCKVIEW_THEME: DockviewTheme = {
-  name: "lichtblick",
-  className: "dockview-theme-lichtblick",
+  name: "digitalis",
+  className: "dockview-theme-digitalis",
   gap: SHEET_GAP,
 };
 

@@ -10,8 +10,8 @@ import { APP_VERSION } from "./version";
 
 // Global variables defined by webpack DefinePlugin
 declare const API_URL: string | undefined;
-declare const LICHTBLICK_PRODUCT_NAME: string | undefined;
-declare const LICHTBLICK_REPOSITORY_URL: string | undefined;
+declare const DIGITALIS_PRODUCT_NAME: string | undefined;
+declare const DIGITALIS_REPOSITORY_URL: string | undefined;
 
 export const APP_CONFIG = {
   /**
@@ -27,10 +27,10 @@ export const APP_CONFIG = {
   /**
    * App name shown in the UI (root package.json `productName`)
    */
-  productName: LICHTBLICK_PRODUCT_NAME ?? "Digitalis",
+  productName: DIGITALIS_PRODUCT_NAME ?? "Digitalis",
 
   /**
    * Source repository web URL (root package.json `repository.url`), for source, license and releases
    */
-  repositoryUrl: LICHTBLICK_REPOSITORY_URL ?? "https://github.com/mrkbac/digitalis",
+  repositoryUrl: DIGITALIS_REPOSITORY_URL ?? "https://github.com/mrkbac/digitalis",
 } as const;

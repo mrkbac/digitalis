@@ -6,7 +6,7 @@
  */
 
 describe("APP_CONFIG", () => {
-  const keys = ["API_URL", "LICHTBLICK_SUITE_VERSION"] as const;
+  const keys = ["API_URL", "DIGITALIS_VERSION"] as const;
   let original: Record<string, unknown>;
 
   beforeEach(() => {
@@ -17,7 +17,7 @@ describe("APP_CONFIG", () => {
 
     // Clear any existing global variables
     delete (globalThis as any).API_URL;
-    delete (globalThis as any).LICHTBLICK_SUITE_VERSION;
+    delete (globalThis as any).DIGITALIS_VERSION;
 
     // Clear module cache to ensure fresh imports
     vi.resetModules();
@@ -30,7 +30,7 @@ describe("APP_CONFIG", () => {
   it("should use default values when global variables are not defined", async () => {
     // Define variables as undefined before importing
     (globalThis as any).API_URL = undefined;
-    (globalThis as any).LICHTBLICK_SUITE_VERSION = undefined;
+    (globalThis as any).DIGITALIS_VERSION = undefined;
 
     const { APP_CONFIG } = await import("./config");
 
@@ -41,7 +41,7 @@ describe("APP_CONFIG", () => {
   it("should use global variables when they are defined", async () => {
     // Set global variables
     (globalThis as any).API_URL = "https://api.example.com";
-    (globalThis as any).LICHTBLICK_SUITE_VERSION = "1.2.3";
+    (globalThis as any).DIGITALIS_VERSION = "1.2.3";
 
     const { APP_CONFIG } = await import("./config");
 
@@ -52,7 +52,7 @@ describe("APP_CONFIG", () => {
   it("should handle partial global variables", async () => {
     // Set only some global variables
     (globalThis as any).API_URL = "https://partial.example.com";
-    (globalThis as any).LICHTBLICK_SUITE_VERSION = undefined;
+    (globalThis as any).DIGITALIS_VERSION = undefined;
 
     const { APP_CONFIG } = await import("./config");
 
@@ -63,7 +63,7 @@ describe("APP_CONFIG", () => {
   it("should handle null values in global variables", async () => {
     // Set global variables to undefined (equivalent to null for nullish coalescing)
     (globalThis as any).API_URL = undefined;
-    (globalThis as any).LICHTBLICK_SUITE_VERSION = undefined;
+    (globalThis as any).DIGITALIS_VERSION = undefined;
 
     const { APP_CONFIG } = await import("./config");
 
@@ -76,7 +76,7 @@ describe("APP_CONFIG", () => {
     // Note: The nullish coalescing operator (??) only treats null and undefined as nullish
     // Empty strings are truthy values, so they will be used instead of the default
     (globalThis as any).API_URL = "";
-    (globalThis as any).LICHTBLICK_SUITE_VERSION = "";
+    (globalThis as any).DIGITALIS_VERSION = "";
 
     const { APP_CONFIG } = await import("./config");
 

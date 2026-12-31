@@ -207,7 +207,7 @@
   display: flex;
 
   /* The tabs and the panels below them lie on one well, which also shows in the panels' corners. */
-  && :global(.dockview-theme-lichtblick) {
+  && :global(.dockview-theme-digitalis) {
     --dv-group-view-background-color: var(--background-well);
 
     /* A panel's title bar goes on into the tab above it, without a line in between */

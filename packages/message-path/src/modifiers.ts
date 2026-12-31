@@ -460,9 +460,9 @@ function messageStructure(datatype: string, names: string[]): MessagePathStructu
   };
 }
 
-const POSITION_STRUCTURE = messageStructure("lichtblick.modifier.Position", ["x", "y", "z"]);
-const RPY_STRUCTURE = messageStructure("lichtblick.modifier.EulerAngles", ["roll", "pitch", "yaw"]);
-const QUATERNION_STRUCTURE = messageStructure("lichtblick.modifier.Quaternion", [
+const POSITION_STRUCTURE = messageStructure("digitalis.modifier.Position", ["x", "y", "z"]);
+const RPY_STRUCTURE = messageStructure("digitalis.modifier.EulerAngles", ["roll", "pitch", "yaw"]);
+const QUATERNION_STRUCTURE = messageStructure("digitalis.modifier.Quaternion", [
   "x",
   "y",
   "z",
