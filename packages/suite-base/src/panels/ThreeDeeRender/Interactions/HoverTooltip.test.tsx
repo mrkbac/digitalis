@@ -24,8 +24,17 @@ const ENTITY: HoverEntityInfo = {
 
 describe("<HoverTooltip />", () => {
   let width = 200;
+  // jsdom has no popovers, but hides them
+  const showPopover = vi.fn(function (this: HTMLElement) {
+    if (!this.isConnected) {
+      throw new DOMException("", "InvalidStateError");
+    }
+    this.removeAttribute("popover");
+  });
 
   beforeEach(() => {
+    HTMLElement.prototype.showPopover = showPopover;
+    showPopover.mockClear();
     width = 200;
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => width);
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
@@ -51,6 +60,26 @@ describe("<HoverTooltip />", () => {
   it("shows nothing without entities", () => {
     render(element(10, 20, []));
     expect(screen.queryByTestId("hover-tooltip")).toBeNull();
+  });
+
+  it("is drawn over the panels next to its own", () => {
+    render(element(10, 20));
+    expect(showPopover.mock.contexts).toEqual([screen.getByTestId("hover-tooltip")]);
+  });
+
+  it("shows again once its panel is back on the page", () => {
+    // Given an object found while the panel's tab isn't shown
+    const container = document.createElement("div");
+    const { rerender } = render(element(10, 20), { container });
+    expect(showPopover).not.toHaveBeenCalled();
+
+    // When the panel is shown and another object found
+    document.body.append(container);
+    rerender(element(10, 20, [{ ...ENTITY }]));
+
+    // Then
+    expect(showPopover).toHaveBeenCalledOnce();
+    container.remove();
   });
 
   it("names the topic once, with the scan's time and its values", () => {

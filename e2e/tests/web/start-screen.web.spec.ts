@@ -16,7 +16,8 @@ const TEXTS = [
 
 /** Where each text shown on the page is: left, top and width. */
 async function textPositions(page: Page): Promise<Record<string, number[]>> {
-  await page.evaluate(async () => await document.fonts.ready);
+  // WebKit keeps `document.fonts.ready` waiting until the held app has loaded
+  await page.waitForFunction(() => document.fonts.status === "loaded");
   return await page.evaluate((texts) => {
     const positions: Record<string, number[]> = {};
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

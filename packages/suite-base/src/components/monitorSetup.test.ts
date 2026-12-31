@@ -1,6 +1,8 @@
 /** @jest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
+import { LAYOUT_VERSION } from "@digitalis/suite-base/services/migrateLayout/migratePanelsState";
+
 import {
   captureMonitor,
   capturePanelConfigs,
@@ -125,7 +127,7 @@ it("keeps legacy geometry and validates saved view snapshots", () => {
       { ...saved, configs: { [saved.panelId]: null } },
     ])!,
   );
-  expect(readMonitorSetup("setup")).toEqual([saved, valid]);
+  expect(readMonitorSetup("setup")).toEqual([saved, { ...valid, configsVersion: LAYOUT_VERSION }]);
 });
 
 it("restores panels saved under former setting names", () => {
@@ -147,4 +149,18 @@ it("restores panels saved under former setting names", () => {
     "Notes!a": { markdown: "Hi" },
     "Plot!a": { paths: [], xAxisVal: "custom" },
   });
+});
+
+it("keeps how models stand in a window saved before they stood as in RViz", () => {
+  const bounds = { left: 0, top: 0, width: 800, height: 600 };
+  const configs = { "3D!a": { topics: { "/markers": { visible: true } } } };
+  const sceneOf = (configsVersion?: number) => {
+    localStorage.setItem(
+      "k",
+      JSON.stringify([{ panelId: "3D!a", bounds, configs, configsVersion }])!,
+    );
+    return readMonitorSetup("k")[0]!.configs!["3D!a"]!.scene;
+  };
+  expect(sceneOf()).toEqual({ meshUpAxis: "y_up", ignoreColladaUpAxis: false });
+  expect(sceneOf(5)).toBeUndefined();
 });

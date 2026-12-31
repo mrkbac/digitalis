@@ -30,6 +30,7 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/schemas";
 import { newRow } from "@digitalis/suite-base/panels/Watch/config";
 import { DEFAULT_GRID_LAYERS } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
+import { LAYOUT_VERSION } from "@digitalis/suite-base/services/migrateLayout/migratePanelsState";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import {
@@ -177,6 +178,7 @@ function makeLayout(
     globalVariables: {},
     userNodes: {},
     playbackConfig: { speed: 1 },
+    version: LAYOUT_VERSION,
   } satisfies LayoutData;
 }
 

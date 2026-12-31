@@ -22,6 +22,7 @@ import {
   FLOAT64_STRUCTURE,
   POINTS,
   filterComparisons,
+  isTopicArg,
   modifierDocs,
   modifierResultStructure,
   modifierSuggestions,
@@ -331,6 +332,24 @@ export function messagePathsForStructure(
   return result;
 }
 
+/** The field that `modifier` reads, as in `.@max(x, y)`, and a value of this structure lacks */
+function missingField(
+  { args }: MessagePathModifier,
+  input: MessagePathStructureItem | undefined,
+): string | undefined {
+  const missing = args.find((arg) => {
+    if (typeof arg === "number" || "variableName" in arg || isTopicArg(arg)) {
+      return false;
+    }
+    let item = input;
+    for (const name of arg) {
+      item = item?.structureType === "message" ? structureField(item, name) : undefined;
+    }
+    return item == undefined;
+  });
+  return (missing as readonly string[] | undefined)?.join(".");
+}
+
 // Traverse down the structure given a `messagePath`. Return if the path
 // is valid, given the structure, `validTypes`, and `noMultiSlices`.
 //
@@ -404,6 +423,9 @@ export const traverseStructure = (
           }
         }
         for (const modifier of comparison.modifiers ?? []) {
+          if (missingField(modifier, currentItem) != undefined) {
+            return { valid: false, msgPathPart, structureItem };
+          }
           currentItem = modifierResultStructure(modifier, currentItem);
           if (currentItem == undefined) {
             return { valid: false, msgPathPart, structureItem };
@@ -470,6 +492,13 @@ export function traversalProblem(
           ...options,
           noArithmetic: true,
         });
+      }
+      for (const [i, modifier] of modifiers.entries()) {
+        const input = traverseStructure(structureItem, fields.slice(0, path.length + i));
+        const missing = missingField(modifier, input.structureItem);
+        if (missing != undefined) {
+          return { message: `No such field: ${missing}`, loc: modifier.loc };
+        }
       }
     }
   }

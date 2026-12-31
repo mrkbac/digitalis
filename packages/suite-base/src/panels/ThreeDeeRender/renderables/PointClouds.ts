@@ -12,7 +12,6 @@ import * as THREE from "three/webgpu";
 
 import {
   pointLayout,
-  pointWordType,
   type PointLayout,
   type MessagePathFilter,
   type PointMask,
@@ -118,6 +117,7 @@ import {
   createPointFilter,
   isPointVisible,
   pointFilterMask,
+  shaderFieldsOf,
   type PointFilter,
 } from "./pointClouds/pointFilter";
 import { MISSING_TRANSFORM } from "./transforms";
@@ -501,13 +501,12 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     const { columns } = filterLayout(pointCloud);
     // Stixels are lines made on the CPU, which then has to know the points anyway
     const usesGpu = this.renderer.filterPointsOnGpu && !settings.stixelsEnabled;
-    const shaderFields = usesGpu
-      ? new Map(Array.from(columns, ([name, { type }]) => [name, pointWordType(type)]))
-      : undefined;
-    const fields = names.map((name) => `${name} ${shaderFields?.get(name) ?? ""}`).join("\n");
+    const shaderFields = usesGpu ? shaderFieldsOf(columns) : undefined;
+    const types = names.map((name) => `${name} ${columns.get(name)?.type ?? ""}`).join("\n");
+    const fields = `${usesGpu ? "GPU" : "CPU"}\n${types}`;
     const input = { text, fields, variables };
     const last = this.#filterInput;
-    if (last?.text === text && last.fields === input.fields && last.variables === variables) {
+    if (last?.text === text && last.fields === fields && last.variables === variables) {
       return this.#filter;
     }
     const previous = this.#filter?.key;
@@ -518,7 +517,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       errors.add(this.userData.settingsPath, INVALID_POINT_FILTER, message);
     } else {
       errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
-      this.#filter = createPointFilter(text, parsed.filters, variables, names, shaderFields);
+      this.#filter = createPointFilter(text, parsed.filters, variables, columns, shaderFields);
     }
     this.#filterInput = filterText === "" ? undefined : input;
     this.#decayRing?.setFilter(this.#filter);
@@ -1580,6 +1579,26 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   }
 }
 
+/** Filters clouds again whose filter or computed fields use a variable */
+export function updateVariableFilters(renderables: Iterable<PointCloudHistoryRenderable>): void {
+  for (const renderable of renderables) {
+    const { settings } = renderable.userData;
+    if (`${settings.pointFilter ?? ""}${settings.computedFields ?? ""}`.includes("$")) {
+      renderable.applySettings(settings);
+    }
+  }
+}
+
+/** Applies the filters again after switching between the CPU and the GPU */
+export function updateFilterMode(renderables: Iterable<PointCloudHistoryRenderable>): void {
+  for (const renderable of renderables) {
+    const { settings } = renderable.userData;
+    if (settings.pointFilter) {
+      renderable.applySettings(settings);
+    }
+  }
+}
+
 export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   public static extensionId = "foxglove.PointClouds";
   #fieldsByTopic = new Map<string, string[]>();
@@ -1619,23 +1638,13 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   }
 
   #handleFilterModeChange = (): void => {
-    for (const renderable of this.renderables.values()) {
-      const { settings } = renderable.userData;
-      if (settings.pointFilter) {
-        renderable.applySettings(settings);
-      }
-    }
+    updateFilterMode(this.renderables.values());
     this.renderer.queueAnimationFrame();
   };
 
   /** A filter can compare with a variable, and a computed field can use one */
   #handleVariablesChange = (): void => {
-    for (const renderable of this.renderables.values()) {
-      const { settings } = renderable.userData;
-      if (`${settings.pointFilter ?? ""}${settings.computedFields ?? ""}`.includes("$")) {
-        renderable.applySettings(settings);
-      }
-    }
+    updateVariableFilters(this.renderables.values());
     this.renderer.queueAnimationFrame();
   };
 

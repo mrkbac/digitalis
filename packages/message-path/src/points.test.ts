@@ -12,6 +12,7 @@ import {
   pointIndexes,
   pointLayout,
   pointNumbers,
+  pointSelection,
   pointsOf,
   pointWordType,
   writePointWords,
@@ -146,6 +147,21 @@ describe("points in paths", () => {
     expect(values("/lidar.points[:]{x.@add(1).@abs>1}.intensity", message)).toEqual([20, 40]);
   });
 
+  it("filters the message itself by its points", () => {
+    const message = cloud(XYZ, FOUR);
+    expect(values("/lidar{points.@length>3}.width", message)).toEqual([4]);
+    expect(values("/lidar{points.@length>4}.width", message)).toEqual([]);
+    expect(topLevelFields(parseMessagePath("/lidar{points.@length>3}.width")!)).toEqual(
+      expect.arrayContaining(["points", "data", "fields", "point_step", "width"]),
+    );
+  });
+
+  it("has nothing at a fraction, like any array", () => {
+    const selection = pointSelection(pointsOf(cloud(XYZ, FOUR)))!;
+    expect(selection.select(1.5, 1.5, []).length).toBe(0);
+    expect(selection.select(1, 1, []).length).toBe(1);
+  });
+
   it("keeps the message's own points", () => {
     expect(values("/marker.points[:].x", { points: [{ x: 1 }], fields: [] })).toEqual([1]);
     expect(values("/other.points", { data: new Uint8Array(2) })).toEqual([undefined]);
@@ -238,6 +254,8 @@ describe("pointFilterMask", () => {
     "v!=0.1",
     "v<9007199254740993",
     "v>=-9007199254740993",
+    `v==1${"0".repeat(309)}`,
+    `v>1${"0".repeat(309)}`,
     "v==true",
     "v!=false",
     "v=='10'",

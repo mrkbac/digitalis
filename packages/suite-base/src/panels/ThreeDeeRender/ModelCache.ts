@@ -28,11 +28,18 @@ export type MeshUpAxis = "y_up" | "z_up";
 
 export type UpAxes = {
   ignoreColladaUpAxis: boolean;
-  meshUpAxis: MeshUpAxis;
+  /** Undefined: what RViz does with that kind of file */
+  meshUpAxis: MeshUpAxis | undefined;
 };
 
-/** The setting that decides which way a model is up. Kept in the model's userData, for its copies. */
 type UpAxisSetting = keyof UpAxes;
+
+/** What decides which way a model is up. Kept in the model's userData, for its copies. */
+type ModelUpAxis = {
+  setting: UpAxisSetting;
+  /** Without a setting */
+  fileUpAxis: MeshUpAxis;
+};
 
 export type ModelCacheOptions = {
   edgeMaterial: THREE.Material;
@@ -105,19 +112,19 @@ export class ModelCache {
    */
   public applyUpAxes(root: THREE.Object3D): void {
     root.traverse((object) => {
-      const setting = object.userData.upAxisSetting as UpAxisSetting | undefined;
-      if (setting) {
+      const upAxis = object.userData.upAxis as ModelUpAxis | undefined;
+      if (upAxis) {
         const isYUp =
-          setting === "meshUpAxis"
-            ? this.#upAxes.meshUpAxis === "y_up"
+          upAxis.setting === "meshUpAxis"
+            ? (this.#upAxes.meshUpAxis ?? upAxis.fileUpAxis) === "y_up"
             : !this.#upAxes.ignoreColladaUpAxis;
         object.rotation.x = isYUp ? Math.PI / 2 : 0;
       }
     });
   }
 
-  #useUpAxisSetting(model: LoadedModel, setting: UpAxisSetting): void {
-    model.userData.upAxisSetting = setting;
+  #useUpAxisSetting(model: LoadedModel, setting: UpAxisSetting, fileUpAxis: MeshUpAxis): void {
+    model.userData.upAxis = { setting, fileUpAxis } satisfies ModelUpAxis;
     if (!this.#usedUpAxisSettings.has(setting)) {
       this.#usedUpAxisSettings.add(setting);
       this.options.onUpAxisSettingUsed?.();
@@ -249,7 +256,7 @@ export class ModelCache {
 
     // glTF is Y-up by spec, but many robot meshes are exported Z-up anyway, so honor the mesh up
     // axis setting like STL and OBJ do.
-    this.#useUpAxisSetting(gltf.scene, "meshUpAxis");
+    this.#useUpAxisSetting(gltf.scene, "meshUpAxis", "y_up");
 
     return gltf.scene;
   }
@@ -278,7 +285,7 @@ export class ModelCache {
     const mesh = new THREE.Mesh(bufferGeometry, material);
     const group = new THREE.Group();
     group.add(mesh);
-    this.#useUpAxisSetting(group, "meshUpAxis");
+    this.#useUpAxisSetting(group, "meshUpAxis", "z_up");
 
     return group;
   }
@@ -319,7 +326,7 @@ export class ModelCache {
     }
 
     if (upAxis === "Y_UP") {
-      this.#useUpAxisSetting(dae.scene, "ignoreColladaUpAxis");
+      this.#useUpAxisSetting(dae.scene, "ignoreColladaUpAxis", "y_up");
     }
 
     return fixDaeMaterials(dae.scene);
@@ -380,7 +387,7 @@ export class ModelCache {
     group.hasEmbeddedMaterials = hasEmbeddedMaterials;
     manager.itemEnd(url);
 
-    this.#useUpAxisSetting(group, "meshUpAxis");
+    this.#useUpAxisSetting(group, "meshUpAxis", "z_up");
 
     return fixObjMaterials(group);
   }

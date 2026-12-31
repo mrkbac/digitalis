@@ -170,6 +170,7 @@ export function MenuItem({
   ...rest
 }: MenuItemProps): React.JSX.Element {
   const kind = useContext(MenuKindContext);
+  const isTouch = useRef(false);
   const names = cx(
     "ui-MenuItem",
     dense && "ui-MenuItem-dense",
@@ -195,9 +196,19 @@ export function MenuItem({
     const Element = Component ?? (href != undefined ? "a" : undefined);
     return (
       <BaseMenu.Item
-        {...(props as HTMLAttributes<HTMLElement>)}
         disabled={disabled}
         closeOnClick={false}
+        onPointerDown={(event) => {
+          isTouch.current = event.pointerType === "touch";
+        }}
+        // Focused by a tap, the item may take the focus back from a field that the tap has opened.
+        // A mouse press does focus it: the keyboard goes on from there.
+        onMouseDown={(event) => {
+          if (isTouch.current) {
+            event.preventDefault();
+          }
+        }}
+        {...(props as HTMLAttributes<HTMLElement>)}
         render={
           Element != undefined ? (
             <Element href={href} target={target} rel={rel} download={download} />

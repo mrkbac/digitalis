@@ -343,6 +343,7 @@ test.describe("on a phone", () => {
 });
 
 test("measures letters outside of branches", { tag: "@regression" }, async ({ page }) => {
+  test.setTimeout(60_000);
   // A graphics card draws boxes around letters otherwise. The software renderer of the tests doesn't.
   await page.addInitScript(() => {
     const shaders: string[] = [];
@@ -361,7 +362,8 @@ test("measures letters outside of branches", { tag: "@regression" }, async ({ pa
         .map((code) => code.slice(code.indexOf("fn main")))
         .find((main) => main.includes("dpdy") && main.includes("discard")),
     );
-  await expect.poll(labelShader).toBeDefined();
+  // Software WebGPU compiles the other shaders first, which takes a busy machine several seconds
+  await expect.poll(labelShader, { timeout: 30_000 }).toBeDefined();
   const [beforeBranches, ...branches] = (await labelShader())!.split(/\bif \(/);
   expect(beforeBranches).toMatch(/textureSample[^]*dpdx/);
   expect(branches.join()).not.toMatch(/textureSample|dpdx|dpdy/);

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { keepModelUpAxes } from "@digitalis/suite-base/services/migrateLayout/keepModelUpAxes";
+import { LAYOUT_VERSION } from "@digitalis/suite-base/services/migrateLayout/migratePanelsState";
 import { migrateSettingNames } from "@digitalis/suite-base/services/migrateLayout/migrateSettingNames";
 import type { PanelConfig } from "@digitalis/suite-base/types/panels";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
@@ -12,6 +14,8 @@ export type SavedMonitor = {
   bounds: WindowBounds;
   screen?: MonitorScreen;
   configs?: Record<string, PanelConfig>;
+  /** Layout version of `configs`; missing before version 5 */
+  configsVersion?: number;
 };
 export type ManagedScreen = Screen & {
   availLeft: number;
@@ -115,11 +119,17 @@ export function readMonitorSetup(key: string): SavedMonitor[] {
             (saved.screen.label == undefined || typeof saved.screen.label === "string")))
       );
     });
-    return setup.map((item) =>
-      item.configs
-        ? { ...item, configs: migrateSettingNames(item.configs, { isOwnLayout: true }) }
-        : item,
-    );
+    return setup.map((item) => {
+      if (!item.configs) {
+        return item;
+      }
+      const configs = migrateSettingNames(item.configs, { isOwnLayout: true });
+      return {
+        ...item,
+        configs: item.configsVersion == undefined ? keepModelUpAxes(configs) : configs,
+        configsVersion: LAYOUT_VERSION,
+      };
+    });
   } catch {
     return [];
   }

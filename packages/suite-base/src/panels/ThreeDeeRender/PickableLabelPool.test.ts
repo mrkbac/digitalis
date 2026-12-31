@@ -21,6 +21,25 @@ it("gives the same layout each time, also for a text with a space", () => {
   pool.dispose();
 });
 
+it("counts a label as visible by its real size, however long its text is", () => {
+  setupVitestCanvasMock();
+  const pool = new PickableLabelPool({ fontFamily: "monospace" });
+  const label = pool.acquire();
+  const { mesh } = label;
+  label.setText("a rather long name");
+  label.setLineHeight(2);
+  const { width, height } = pool.fontManager.layout("a rather long name");
+  const scale = 2 / pool.fontManager.atlasData.lineHeight;
+  expect(mesh.boundingSphere?.center.toArray()).toEqual([0, 0, 0]);
+  expect(mesh.boundingSphere?.radius).toBeCloseTo((scale * Math.hypot(width, height)) / 2);
+  label.setAnchorPoint(0, 0);
+  expect(mesh.boundingSphere?.radius).toBeCloseTo(scale * Math.hypot(width, height));
+  expect(mesh.frustumCulled).toBe(true);
+  label.setSizeAttenuation(false);
+  expect(mesh.frustumCulled).toBe(false);
+  pool.dispose();
+});
+
 it("spaces narrow and wide letters evenly, but keeps the room of letters of twice the width", () => {
   setupVitestCanvasMock();
   const pool = new PickableLabelPool({ fontFamily: "monospace" });

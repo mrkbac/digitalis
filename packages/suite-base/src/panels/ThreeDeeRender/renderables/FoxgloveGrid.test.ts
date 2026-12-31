@@ -214,6 +214,32 @@ describe("FoxgloveGrid", () => {
     expect(mesh.geometry).toBe(renderable.userData.planeGeometry);
   });
 
+  it("tells all values, the place and the position of a cell", () => {
+    const grid = makeGrid([0, 1, 2, 3, NaN, 5]);
+    grid.cell_size = { x: 2, y: 4 };
+    grid.pose.position = { x: 100, y: 0, z: 1 };
+    receive(grid);
+    const renderable = extension.renderables.get(TOPIC)!;
+    expect(renderable.instanceDetails(5)).toEqual({
+      value: 5,
+      height: 5,
+      row: 1,
+      column: 2,
+      position: { x: 105, y: 6, z: 1 },
+    });
+    expect(renderable.partPose(undefined)).toBe("origin");
+
+    update("elevationField", "height");
+    expect(renderable.instanceDetails(5)?.position).toEqual({ x: 105, y: 6, z: 6 });
+
+    // A cell without a height
+    expect(renderable.instanceDetails(4)).toMatchObject({ height: NaN, position: { z: 1 } });
+
+    receive(makeGrid([0, 1, 2]));
+    expect(renderable.instanceDetails(5)).toBeUndefined();
+    expect(renderable.partPose(5)).toBe("gone");
+  });
+
   it.each([
     [NumericType.INT16, -32768, 32767],
     [NumericType.INT32, -2147483648, 2147483647],

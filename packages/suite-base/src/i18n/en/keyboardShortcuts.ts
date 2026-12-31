@@ -53,6 +53,7 @@ export const keyboardShortcuts = {
   inspectSelect: "Select an object to show its details (while inspecting)",
   toggleOriginalTransforms: "Show original transforms (with offsets)",
   undoTransformOffset: "Undo transform offset",
+  redoTransformOffset: "Redo transform offset",
   nudgeFrame: "Nudge keyboard frame (hold Alt to rotate, Shift for 10x)",
   placeMeasurementPoint: "Place a measurement point",
   finishMeasurement: "Finish / stop measuring",
