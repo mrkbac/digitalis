@@ -72,7 +72,7 @@ import {
   viridisLinear,
 } from "./colorMapNodes";
 import { autoSelectColorSettings, getColorConverter } from "./colorMode";
-import { cellPose, pickedCell, positionInFrame } from "./gridCells";
+import { cellDetails, cellPose, pickedCell, positionInFrame } from "./gridCells";
 import { FieldReader, getReader } from "./pointClouds/fieldReaders";
 
 type GridColorModeSettings = ColorModeSettings & {
@@ -188,6 +188,7 @@ const tempColor = { r: 0, g: 0, b: 0, a: 1 };
 const tempMinMaxColor: THREE.Vector2Tuple = [0, 0];
 export class FoxgloveGridRenderable extends Renderable<FoxgloveGridUserData> {
   public override pickableInstances = true;
+  public override hasFixedInstances = true;
 
   public override dispose(): void {
     this.userData.texture.dispose();
@@ -206,17 +207,18 @@ export class FoxgloveGridRenderable extends Renderable<FoxgloveGridUserData> {
       return undefined;
     }
     const grid = this.userData.foxgloveGrid;
-    const details: Record<string, RosValue> = {};
+    const values: Record<string, RosValue> = {};
     for (const field of grid.fields) {
       const value = readCell(grid, field, cell);
       if (value != undefined) {
-        details[field.name] = value;
+        values[field.name] = value;
       }
     }
-    details.row = Math.floor(cell / grid.column_count);
-    details.column = cell % grid.column_count;
-    details.position = positionInFrame(grid.pose, pose);
-    return details;
+    return cellDetails(values, {
+      row: Math.floor(cell / grid.column_count),
+      column: cell % grid.column_count,
+      position: positionInFrame(grid.pose, pose),
+    });
   }
 
   /** The center of a cell, or without one a corner of the grid */

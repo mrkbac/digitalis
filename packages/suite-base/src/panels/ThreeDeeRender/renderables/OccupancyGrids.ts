@@ -68,6 +68,7 @@ export type OccupancyGridUserData = BaseUserData & {
 
 export class OccupancyGridRenderable extends Renderable<OccupancyGridUserData> {
   public override pickableInstances = true;
+  public override hasFixedInstances = true;
 
   public override dispose(): void {
     this.userData.texture.dispose();

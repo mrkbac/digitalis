@@ -47,7 +47,7 @@ import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import type { Pose } from "../transforms";
 import { normalizePackedElementField, numericTypeWidth } from "./FoxgloveGrid";
 import { autoSelectColorSettings, getColorConverter } from "./colorMode";
-import { cellPose, positionInFrame } from "./gridCells";
+import { cellDetails, cellPose, positionInFrame } from "./gridCells";
 import { FieldReader, getReader } from "./pointClouds/fieldReaders";
 
 /**
@@ -421,15 +421,14 @@ export class VoxelGridRenderable extends Renderable<VoxelGridUserData> {
     const z = Math.floor(cell / (msg.column_count * msg.row_count));
     const offset = z * msg.slice_stride + y * msg.row_stride + x * msg.cell_stride;
     const view = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);
-    const details: Record<string, RosValue> = { column: x, row: y, slice: z };
+    const values: Record<string, RosValue> = {};
     for (const field of msg.fields) {
       const reader = getReader(field, msg.cell_stride);
       if (reader) {
-        details[field.name] = reader(view, offset);
+        values[field.name] = reader(view, offset);
       }
     }
-    details.position = position;
-    return details;
+    return cellDetails(values, { column: x, row: y, slice: z, position });
   }
 
   public override partPose(instanceId: number | undefined): Pose | "gone" | undefined {

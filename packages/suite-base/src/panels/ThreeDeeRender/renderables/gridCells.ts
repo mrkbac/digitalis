@@ -13,6 +13,14 @@ export function pickedCell(size: THREE.Node<"vec2">): THREE.Node<"uint"> {
   return uint(cell.y.mul(ivec2(size).x).add(cell.x));
 }
 
+/** What is recorded for a cell, then its place, unless the recording has values with those names */
+export function cellDetails(
+  values: Record<string, RosValue>,
+  place: Record<string, RosValue>,
+): Record<string, RosValue> {
+  return { ...values, ...place, ...values };
+}
+
 /** The pose of a point of a grid, in the grid's own axes; level with the grid if it has no height */
 export function cellPose(x: number, y: number, z = 0): Pose {
   const pose = makePose();

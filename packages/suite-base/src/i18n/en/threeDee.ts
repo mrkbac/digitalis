@@ -537,7 +537,7 @@ export const threeDee = {
   placementInstance: "Number {{index}} in the current message.",
   placementVoxel: "Number {{index}} of the voxels drawn now.",
   placementOrigin: "Shows the object's origin. It can be drawn away from it.",
-  placementPartGone: "The selected point isn't drawn in this message. Shows the object's origin.",
+  placementPartGone: "The selected part isn't drawn in this message. Shows the object's origin.",
   placementNoSample: "No transform at this time",
   placementNotLookedUp: "Not looked up",
   placementObjectPose: "Object in",

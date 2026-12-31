@@ -55,7 +55,7 @@ import {
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import type { Pose } from "../transforms/geometry";
 import { colorHasTransparency, getColorConverter } from "./colorMode";
-import { cellPose, pickedCell, positionInFrame } from "./gridCells";
+import { cellDetails, cellPose, pickedCell, positionInFrame } from "./gridCells";
 
 export type LayerSettingsGridMap = BaseSettings &
   ColorModeSettings & {
@@ -145,6 +145,7 @@ export type GridMapUserData = BaseUserData & {
 
 export class GridMapRenderable extends Renderable<GridMapUserData> {
   public override pickableInstances = true;
+  public override hasFixedInstances = true;
 
   public override dispose(): void {
     const { mesh, uniforms } = this.userData;
@@ -167,17 +168,18 @@ export class GridMapRenderable extends Renderable<GridMapUserData> {
     }
     const { gridMap } = this.userData;
     const { row, column } = this.#matrixCell(cell);
-    const details: Record<string, RosValue> = {};
+    const values: Record<string, RosValue> = {};
     for (const layer of gridMap.layers) {
       const value = this.#layerValue(layer, cell);
       if (value != undefined) {
-        details[layer] = value;
+        values[layer] = value;
       }
     }
-    details.row = row;
-    details.column = column;
-    details.position = positionInFrame(gridMap.info.pose, pose);
-    return details;
+    return cellDetails(values, {
+      row,
+      column,
+      position: positionInFrame(gridMap.info.pose, pose),
+    });
   }
 
   /** The center of a cell, or without one the center of the map */
