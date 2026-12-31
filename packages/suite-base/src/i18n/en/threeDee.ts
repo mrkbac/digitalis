@@ -127,12 +127,13 @@ export const threeDee = {
   debugPicking: "Debug picking",
   ignoreColladaUpAxis: "COLLADA files are Z-up",
   ignoreColladaUpAxisHelp:
-    "Turn this on if a robot model from .dae files lies on its side. RViz always shows them this way.",
+    "RViz always shows .dae files this way. Turn this off if a model lies on its side.",
   labelScale: "Label scale",
   labelScaleHelp: "Scale factor to apply to all labels",
   meshUpAxis: "Mesh up axis",
   meshUpAxisHelp:
-    "Which way is up in STL, OBJ and glTF files. Change it if a model lies on its side.",
+    "Which way is up in STL, OBJ and glTF files. Change it if a model lies on its side. Automatic does what RViz does: STL and OBJ files are Z-up, glTF files are Y-up.",
+  meshUpAxisAuto: "Automatic",
   scene: "Scene",
   YUp: "Y-up",
   ZUp: "Z-up",

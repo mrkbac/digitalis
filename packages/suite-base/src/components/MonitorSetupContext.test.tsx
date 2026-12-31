@@ -13,6 +13,7 @@ import {
 import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
+import { LAYOUT_VERSION } from "@digitalis/suite-base/services/migrateLayout/migratePanelsState";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { Toasts } from "@digitalis/suite-base/ui";
 
@@ -285,7 +286,9 @@ it("refreshes a legacy saved setup before removing a window's views", () => {
     </MockCurrentLayoutProvider>,
   );
   fireEvent.click(screen.getByText("Close window"));
-  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([{ ...saved, configs }]);
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([
+    { ...saved, configs, configsVersion: LAYOUT_VERSION },
+  ]);
   expect(onAction).toHaveBeenCalledExactlyOnceWith({
     type: "CLOSE_PANEL",
     payload: { id: "Tab!one" },
