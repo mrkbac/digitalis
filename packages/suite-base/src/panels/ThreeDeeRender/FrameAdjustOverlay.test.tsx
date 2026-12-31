@@ -152,6 +152,36 @@ describe("FrameAdjustOverlay", () => {
     expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
   });
 
+  it("keeps a frame that moved away from the cursor when it was pointed out, for the click", async () => {
+    const { handles, hover, renderer } = setup();
+    await hover({ axesOf: "lidar" });
+    // Its name is elsewhere now, so nothing is below the cursor
+    await hover({});
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith("lidar");
+    await act(async () => {
+      renderer.input.emit("click", new THREE.Vector2(), undefined, new MouseEvent("click"));
+    });
+    expect(handles.setFrame).toHaveBeenLastCalledWith("lidar");
+
+    const event = new MouseEvent("mousemove");
+    await act(async () => {
+      renderer.input.emit("mousemove", new THREE.Vector2(50, 0), undefined, event);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    expect(handles.setHoveredFrame).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("makes a reset an undo step of its own", async () => {
+    const { frameAxes, tap } = setup();
+    await tap({ axesOf: "lidar" });
+    fireEvent.click(screen.getByRole("button", { name: "Exact values and copy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(frameAxes.adjustFrame).toHaveBeenLastCalledWith("lidar", undefined, { isNewStep: true });
+    // And the editor leaves room to say why a frame can't be picked
+    await tap({ axesOf: "map" });
+    expect(screen.getByRole("status")).toHaveTextContent("map has no parent frame");
+  });
+
   it("takes exact values, undo and Escape", async () => {
     const { frameAxes, onClose, tap } = setup();
     await tap({ axesOf: "lidar" });
@@ -162,6 +192,7 @@ describe("FrameAdjustOverlay", () => {
     expect(frameAxes.adjustFrame).toHaveBeenLastCalledWith(
       "lidar",
       expect.objectContaining({ xyz: [2, -0.25, 0] }),
+      { isNewStep: undefined },
     );
 
     fireEvent.keyDown(window, { key: "Escape" });

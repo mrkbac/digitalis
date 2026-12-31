@@ -112,13 +112,13 @@ export function refineLabelMaterial(
  * a monospace font that spaces the letters unevenly, so give all of them the same.
  */
 function evenLetterSpacing(fontManager: LabelPool["fontManager"]): void {
+  const { charInfo } = fontManager.atlasData;
+  // The empty border left of the letter. A space has no width of its own.
+  const border = charInfo[" "]!.width / 2;
+  // Only once: the space gets this advance too
+  const advance = charInfo[" "]!.xAdvance + border;
   const layout = fontManager.layout.bind(fontManager);
   fontManager.layout = (text) => {
-    const { charInfo } = fontManager.atlasData;
-    const space = charInfo[" "]!;
-    // The empty border left of the letter. A space has no width of its own.
-    const border = space.width / 2;
-    const advance = space.xAdvance + border;
     for (const char of text) {
       const info = charInfo[char];
       // Letters of twice the width, such as Chinese ones, keep theirs

@@ -157,6 +157,11 @@ export function FrameAdjustCard(props: Props): React.JSX.Element {
           )}
         </div>
       )}
+      {adjustment && isEditorOpen && rootFrame != undefined && (
+        <Typography variant="caption" color="textSecondary" role="status">
+          {message}
+        </Typography>
+      )}
       {frame != undefined && adjustment && isEditorOpen && (
         <div className={classes.editor}>
           <OffsetEditor

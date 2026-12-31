@@ -121,6 +121,7 @@ class FrameAxisRenderable extends Renderable<FrameAxisUserData> {
     const { label } = this.userData;
     // Its next user may not want it in front of everything
     label.material.depthTest = true;
+    label.pickingMaterial.depthTest = true;
     label.mesh.renderOrder = 0;
     this.renderer.labelPool.release(label);
     super.dispose();
@@ -178,7 +179,8 @@ export function pixelsPerMeter(
   position: THREE.Vector3,
   canvasHeight: number,
 ): number | undefined {
-  const scale = (camera.projectionMatrix.elements[5] * canvasHeight) / 2;
+  // Negative in a flipped image
+  const scale = Math.abs(camera.projectionMatrix.elements[5] * canvasHeight) / 2;
   if (camera instanceof THREE.OrthographicCamera) {
     return scale;
   }
@@ -433,7 +435,11 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     camera.updateWorldMatrix(true, false);
     const placedLabels = this.#placedLabels;
     placedLabels.length = 0;
-    const cameraUp = tempUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+    // Up on screen, which is down for the camera in a flipped image
+    const cameraUp = tempUp
+      .setFromMatrixColumn(camera.matrixWorld, 1)
+      .normalize()
+      .multiplyScalar(Math.sign(camera.projectionMatrix.elements[5]));
 
     // Update the lines and labels between coordinate frames
     // The frame with handles first: its label wins over those it covers
@@ -846,6 +852,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     label.setText(text);
     label.setLineHeight(config.scene.transforms?.labelSize ?? 0);
     label.material.depthTest = false;
+    label.pickingMaterial.depthTest = false;
     label.mesh.renderOrder = LABEL_RENDER_ORDER;
     const { width, height } = this.renderer.labelPool.fontManager.layout(text);
 
