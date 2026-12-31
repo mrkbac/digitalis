@@ -24,6 +24,13 @@ import {
   RenderObjectHistory,
   placeScans,
   type PointBuffers,
+  heldHistory,
+  keepRingForSeek,
+  notePlayedScan,
+  KeptHistories,
+  pointDecodeKey,
+  type DecayHistoryIngest,
+  type PlayedScans,
   type ScanEntry,
   PointsRenderable,
   DECAY_LIMITED,
@@ -85,6 +92,7 @@ import {
   type RingScanInfo,
 } from "./pointClouds/DecayPointRing";
 import { KeptSources, type ScanSource } from "./pointClouds/ScanSource";
+import type { TimeSpan } from "./pointClouds/TimeSpans";
 import {
   applyCameraFallback,
   paintPointColors,
@@ -272,6 +280,8 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   #needsStixels = false;
   #filteredScan: { pointCloud: PointCloud | PointCloud2; key: string | undefined } | undefined;
   readonly #sources: { kept?: KeptSources; readSource?: ReadScanSource };
+  /** Unset while only read-back scans are drawn */
+  public played: PlayedScans | undefined;
 
   /** `buffers`: taken from an earlier renderable of this topic, see takeBuffers */
   public constructor(
@@ -281,9 +291,15 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     buffers?: PointBuffers,
     /** How to look up the messages of older scans, see DecayPointRing */
     sources: { kept?: KeptSources; readSource?: ReadScanSource } = {},
+    /** Older scans kept through a seek */
+    decayRing?: DecayPointRing,
   ) {
     super(topic, renderer, userData);
     this.#sources = sources;
+    this.#decayRing = decayRing;
+    if (decayRing) {
+      this.add(decayRing);
+    }
 
     const isDecay = userData.settings.decayTime > 0;
     // Rewritten by every message, also with a decay time (older scans are copied to the ring)
@@ -353,6 +369,39 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     this.renderer.settings.errors.remove(this.userData.settingsPath, DECAY_LIMITED);
     this.renderer.settings.errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
     super.dispose();
+  }
+
+  /** The older scans, for the renderable that replaces this one after a seek, if they still hold */
+  public takeHistory(): DecayPointRing | undefined {
+    const { settings } = this.userData;
+    const ring = this.#decayRing;
+    const { decoded, geometry } = this.#latest.renderable;
+    if (
+      !ring ||
+      !this.played ||
+      !decoded ||
+      settings.stixelsEnabled ||
+      // Painted by the picture at the playhead
+      pointCloudColorCamera(settings) != undefined ||
+      !keepRingForSeek(this.renderer, ring, {
+        settings,
+        latest: this.#latest,
+        latestPoints: geometry.drawRange.count,
+        played: this.played,
+        pushLatest: () => {
+          this.#pushLatest(ring);
+        },
+      })
+    ) {
+      return undefined;
+    }
+    this.remove(ring);
+    this.#decayRing = undefined;
+    return ring;
+  }
+
+  public decayRing(): DecayPointRing | undefined {
+    return this.#decayRing;
   }
 
   /** Whether older scans must be read again to filter them */
@@ -747,6 +796,28 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     );
   }
 
+  #pushLatest(ring: DecayPointRing): void {
+    const { receiveTime, messageTime, recordId, frameId, renderable: latest } = this.#latest;
+    const { pose, pointCloud, originalMessage = {} } = latest.userData;
+    const count = latest.geometry.drawRange.count;
+    const { position, color } = latest.geometry.attributes;
+    ring.push(
+      {
+        receiveTime,
+        messageTime,
+        recordId,
+        frameId,
+        pose,
+        source: cloudSource(pointCloud, originalMessage),
+        filtered: { mask: this.#latestMask, key: this.#filteredScan?.key },
+      },
+      (position!.array as Float32Array).subarray(0, count * 3),
+      (color!.array as Uint8Array).subarray(0, count * 4),
+      this.#latestUnpaintedColors,
+      this.#latestPaintedPoints,
+    );
+  }
+
   public pushHistory(
     this: PointCloudHistoryRenderable,
     pointCloud: PointCloud | PointCloud2,
@@ -760,28 +831,9 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
 
     // The latest scan moves into the decay ring; updatePointCloud() then decodes the new message
     // into the latest renderable's buffers
-    const latest = this.#latest;
-    const latestCount = latest.renderable.decoded ? latest.renderable.geometry.drawRange.count : 0;
-    if (latestCount > 0) {
-      const { position, color } = latest.renderable.geometry.attributes;
-      this.#ring(settings).push(
-        {
-          receiveTime: latest.receiveTime,
-          messageTime: latest.messageTime,
-          recordId: latest.recordId,
-          frameId: latest.frameId,
-          pose: latest.renderable.userData.pose,
-          source: cloudSource(
-            latest.renderable.userData.pointCloud,
-            latest.renderable.userData.originalMessage ?? {},
-          ),
-          filtered: { mask: this.#latestMask, key: this.#filteredScan?.key },
-        },
-        (position!.array as Float32Array).subarray(0, latestCount * 3),
-        (color!.array as Uint8Array).subarray(0, latestCount * 4),
-        this.#latestUnpaintedColors,
-        this.#latestPaintedPoints,
-      );
+    const latest = this.#latest.renderable;
+    if (latest.decoded && latest.geometry.drawRange.count > 0) {
+      this.#pushLatest(this.#ring(settings));
     }
 
     if (settings.stixelsEnabled) {
@@ -952,7 +1004,12 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       );
       this.#decayRing.setFilter(this.#filter);
       this.add(this.#decayRing);
+      if (this.played) {
+        // Without a decay time, playback left out scans until now
+        this.played.since = this.#latest.receiveTime;
+      }
     }
+    this.#decayRing.setDecodeKey(pointDecodeKey(settings));
     // A limit changed since the last frame applies to this scan already
     this.#decayRing.setMaxPoints(decayMaxPoints(settings));
     return this.#decayRing;
@@ -1413,6 +1470,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   #fieldsByTopic = new Map<string, string[]>();
   #waitingScans = new Map<string, WaitingScan[]>();
   readonly #keptSources = new KeptSources();
+  readonly #keptHistories = new KeptHistories();
   #cameraTimeout: ReturnType<typeof setTimeout> | undefined;
   /** By topic, from the renderables a seek removed, until the next frame is drawn */
   #spareBuffers = new Map<string, PointBuffers>();
@@ -1462,6 +1520,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   public override dispose(): void {
     this.renderer.off("variablesChange", this.#handleVariablesChange);
     this.#clearWaitingScans();
+    this.#keptHistories.dispose();
     for (const topic of this.#spareBuffers.keys()) {
       this.#disposeSpareBuffers(topic);
     }
@@ -1590,7 +1649,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     const messageTime = toNanoSec(pointCloud.timestamp);
     const frameId = pointCloud.frame_id;
 
-    this.#handlePointCloud(
+    const renderable = this.#handlePointCloud(
       topic,
       schemaName,
       pointCloud,
@@ -1600,6 +1659,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
       frameId,
       { recordId: messageEvent.recordId },
     );
+    renderable.played = notePlayedScan(this.renderer, renderable.played, messageEvent);
   };
 
   #handleRosPointCloud = (messageEvent: PartialMessageEvent<PointCloud2>): void => {
@@ -1609,7 +1669,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     const messageTime = toNanoSec(pointCloud.header.stamp);
     const frameId = pointCloud.header.frame_id;
 
-    this.#handlePointCloud(
+    const renderable = this.#handlePointCloud(
       topic,
       schemaName,
       pointCloud,
@@ -1619,6 +1679,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
       frameId,
       { recordId: messageEvent.recordId },
     );
+    renderable.played = notePlayedScan(this.renderer, renderable.played, messageEvent);
   };
 
   #handlePointCloud(
@@ -1706,6 +1767,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
             return event && cloudSource(normalizeCloudEvent(event), event.message as RosObject);
           },
         },
+        this.#keptHistories.take(topic),
       );
       this.#spareBuffers.delete(topic);
 
@@ -1824,6 +1886,18 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     ...ROS_POINTCLOUD_DATATYPES,
     ...FOXGLOVE_POINTCLOUD_DATATYPES,
   ]);
+
+  public keepHistory(): void {
+    this.#keptHistories.keep(this.renderer, this.renderables);
+  }
+
+  public heldHistory(topic: string, span: TimeSpan): ReturnType<DecayHistoryIngest["heldHistory"]> {
+    return heldHistory(this.renderables.get(topic)?.decayRing(), span);
+  }
+
+  public coverHistory(topic: string, span: TimeSpan): void {
+    this.renderables.get(topic)?.decayRing()?.covered.add(span);
+  }
 
   /** See {@link DecayHistoryIngest} */
   public addHistoricalMessage(messageEvent: MessageEvent): bigint | undefined {

@@ -1051,6 +1051,9 @@ function PanelExtensionAdapter(
         return datatypes.get(schemaName);
       },
 
+      unstable_hasSkippedMessages: () =>
+        getMessagePipelineContext().playerState.activeData?.hasSkippedMessages === true,
+
       unstable_getSchemas() {
         const { playerState: state, sortedTopics: topics } = getMessagePipelineContext();
         const schemas = state.activeData?.datatypes;
