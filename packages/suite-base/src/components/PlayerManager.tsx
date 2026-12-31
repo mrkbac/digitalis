@@ -764,6 +764,7 @@ export default function PlayerManager(
       sourceId: item.sourceId,
       type: item.type,
       handles: item.type === "file" ? item.handles : undefined,
+      urls: item.type === "connection" ? item.urls : undefined,
       lastOpened: item.lastOpened,
       pinned: item.pinned,
       current: item.id === currentRecentId,

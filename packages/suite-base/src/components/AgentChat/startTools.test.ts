@@ -486,6 +486,46 @@ describe("start tools", () => {
     expect(text).toContain("bag.bag: skipped, only MCAP files");
   });
 
+  it("lists each recording of several files, and doesn't read only the first one", async () => {
+    const [first, second, third] = ["map.mcap", "a.mcap", "b.mcap"].map(
+      (name) => `https://example.com/${name}`,
+    ) as [string, string, string];
+    useAgentCatalogs.setState({
+      catalogs: {
+        served: {
+          key: "served",
+          name: "served",
+          indexing: false,
+          recordings: [
+            recording("a", {
+              source: { type: "remote-file", url: first, urls: [first, second] },
+            }),
+            recording("b", { source: { type: "remote-file", url: first, urls: [first, third] } }),
+          ],
+          open: vi.fn(async () => {}),
+        },
+      },
+    });
+    const { run } = setup({
+      recents: [
+        {
+          id: "recent",
+          type: "connection",
+          sourceId: "remote-file",
+          title: "map.mcap, a.mcap",
+          name: "Outdoor run",
+          urls: [first, second],
+        },
+      ],
+    });
+    const search = async (query: string) =>
+      await run("search_recordings", { query, paths: ["/odom.speed"], code: "…" });
+    const text = await search("topic:/odom");
+    expect(text).toContain("a: skipped, it consists of several files");
+    expect(text).toContain("b: skipped, it consists of several files");
+    expect(await search("outdoor")).toContain("Outdoor run: skipped, it consists of several files");
+  });
+
   it("opens a catalog's recording through the catalog, with its layout and the selection check", async () => {
     const example = recording("example.mcap", {
       source: { type: "remote-file", url: "https://example.com/example.mcap" },

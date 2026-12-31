@@ -121,6 +121,8 @@ export type RecentSource = {
   type?: "file" | "connection";
   /** A file recent's files, to check whether the browser still lets the app read them */
   handles?: readonly (FileSystemFileHandle | string)[];
+  /** A remote recording's files, in order; the title only names them when there are several */
+  urls?: readonly string[];
   /** Epoch milliseconds of the last time this source was opened */
   lastOpened?: number;
   pinned?: boolean;
