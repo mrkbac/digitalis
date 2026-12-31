@@ -403,19 +403,19 @@ describe.each([true, false])("another frame (GPU: %s)", (onGpu) => {
     test.play(2);
     test.frame();
     const needsHistory = () => test.extension.needsHistoryOf(topic);
-    const readAgain = () => {
-      const { message, receiveTime, recordId } = test.event(1);
+    const readOlder = (id: number) => {
+      const { message, receiveTime, recordId } = test.event(id);
       const layer = test.extension.renderables.get(topic)!;
       const time = BigInt(receiveTime.sec) * 1_000_000_000n;
       layer.addOlderScan(message, layer.userData.settings, time, recordId);
       test.frame();
     };
-    readAgain();
+    readOlder(0);
     expect(needsHistory()).toBe(false);
     raise(test, 0, 0);
     test.frame();
     expect(needsHistory()).toBe(true);
-    readAgain();
+    readOlder(1);
     expect(needsHistory()).toBe(false);
   });
 
