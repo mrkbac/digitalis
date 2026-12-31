@@ -22,6 +22,13 @@ import {
   isSameRecord,
   pointStyle,
   placeScans,
+  heldHistory,
+  keepRingForSeek,
+  notePlayedScan,
+  KeptHistories,
+  pointDecodeKey,
+  type DecayHistoryIngest,
+  type PlayedScans,
   type ScanEntry,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointExtensionUtils";
 import {
@@ -44,8 +51,9 @@ import { laserScanSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { Pose } from "../transforms";
 import { getColorConverter, typicalRange } from "./colorMode";
-import { DecayPointRing, type ReadScanSource, type RingStyle } from "./pointClouds/DecayPointRing";
+import { DecayPointRing, type ReadScanSource } from "./pointClouds/DecayPointRing";
 import { KeptSources, type ScanSource } from "./pointClouds/ScanSource";
+import type { TimeSpan } from "./pointClouds/TimeSpans";
 import { MISSING_TRANSFORM } from "./transforms";
 
 type LayerSettingsLaserScan = LayerSettingsPointExtension;
@@ -136,6 +144,8 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
   // Whether a read-back scan used #scratch since the last frame
   #scratchUsed = false;
   readonly #sources: { kept: KeptSources; readSource: ReadScanSource };
+  /** Unset while only read-back scans are drawn */
+  public played: PlayedScans | undefined;
 
   public constructor(
     topic: string,
@@ -143,9 +153,15 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     userData: LaserScanHistoryUserData,
     /** How to look up the messages of older scans, see DecayPointRing */
     sources: { kept: KeptSources; readSource: ReadScanSource },
+    /** Older scans kept through a seek */
+    decayRing?: DecayPointRing,
   ) {
     super(topic, renderer, userData);
     this.#sources = sources;
+    this.#decayRing = decayRing;
+    if (decayRing) {
+      this.add(decayRing);
+    }
 
     const geometry = createGeometry(topic, THREE.DynamicDrawUsage);
     geometry.resize(0);
@@ -215,19 +231,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
         { ...latestEntry, payload: latest.userData.laserScan.ranges },
       );
     if (settings.decayTime > 0 && previousCount > 0 && !sameScan) {
-      const { position, color } = latest.geometry.attributes;
-      this.#ring(style).push(
-        {
-          receiveTime: latestEntry.receiveTime,
-          messageTime: latestEntry.messageTime,
-          recordId: latestEntry.recordId,
-          frameId: latestEntry.frameId,
-          pose: latest.userData.pose,
-          source: laserSource(latest.userData.laserScan, latest.userData.originalMessage ?? {}),
-        },
-        (position!.array as Float32Array).subarray(0, previousCount * 3),
-        (color!.array as Uint8Array).subarray(0, previousCount * 4),
-      );
+      this.#pushLatest(this.#ring(settings));
     }
 
     if (this.userData.recordId != undefined) {
@@ -243,6 +247,54 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     latest.userData.messageTime = messageTime;
 
     decodeLaserScan(laserScan, settings, latest.geometry);
+  }
+
+  #pushLatest(ring: DecayPointRing): void {
+    const { receiveTime, messageTime, recordId, frameId, renderable: latest } = this.#latest;
+    const count = latest.geometry.drawRange.count;
+    const { position, color } = latest.geometry.attributes;
+    ring.push(
+      {
+        receiveTime,
+        messageTime,
+        recordId,
+        frameId,
+        pose: latest.userData.pose,
+        source: laserSource(latest.userData.laserScan, latest.userData.originalMessage ?? {}),
+      },
+      (position!.array as Float32Array).subarray(0, count * 3),
+      (color!.array as Uint8Array).subarray(0, count * 4),
+    );
+  }
+
+  /** The older scans, for the renderable that replaces this one after a seek, if they still hold */
+  public takeHistory(): DecayPointRing | undefined {
+    const ring = this.#decayRing;
+    const latestPoints = this.#latest.renderable.geometry.drawRange.count;
+    if (
+      !ring ||
+      !this.played ||
+      latestPoints === 0 ||
+      !keepRingForSeek(this.renderer, ring, {
+        settings: this.userData.settings,
+        latest: this.#latest,
+        latestPoints,
+        played: this.played,
+        decodeKey: pointDecodeKey(this.userData.settings),
+        pushLatest: () => {
+          this.#pushLatest(ring);
+        },
+      })
+    ) {
+      return undefined;
+    }
+    this.remove(ring);
+    this.#decayRing = undefined;
+    return ring;
+  }
+
+  public decayRing(): DecayPointRing | undefined {
+    return this.#decayRing;
   }
 
   /**
@@ -268,7 +320,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     decodeLaserScan(laserScan, settings, this.#scratch);
     const { position, color } = this.#scratch.attributes;
     const count = laserScan.ranges.length;
-    this.#ring(pointStyle(settings)).push(
+    this.#ring(settings).push(
       {
         receiveTime,
         messageTime: toNanoSec(laserScan.timestamp),
@@ -282,16 +334,21 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     );
   }
 
-  #ring(style: RingStyle): DecayPointRing {
+  #ring(settings: LayerSettingsLaserScan): DecayPointRing {
     if (!this.#decayRing) {
       this.#decayRing = new DecayPointRing(
         this.userData.topic,
-        style,
+        pointStyle(settings),
         DECAY_HISTORY_LIMITS,
         this.#sources,
       );
       this.add(this.#decayRing);
+      if (this.played) {
+        // Without a decay time, playback left out scans until now
+        this.played.since = this.#latest.receiveTime;
+      }
     }
+    this.#decayRing.setDecodeKey(pointDecodeKey(settings));
     return this.#decayRing;
   }
 
@@ -353,9 +410,15 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
 export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
   public static extensionId = "foxglove.LaserScans";
   readonly #keptSources = new KeptSources();
+  readonly #keptHistories = new KeptHistories();
 
   public constructor(renderer: Renderer) {
     super(LaserScans.extensionId, renderer);
+  }
+
+  public override dispose(): void {
+    this.#keptHistories.dispose();
+    super.dispose();
   }
 
   public override getSubscriptions(): readonly AnyRendererSubscription[] {
@@ -451,6 +514,7 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
     const receiveTime = toNanoSec(messageEvent.receiveTime);
     const renderable = this.#getOrCreateRenderable(messageEvent, laserScan);
     renderable.userData.historyOnly = undefined;
+    renderable.played = notePlayedScan(this.renderer, renderable.played, messageEvent);
     renderable.userData.recordId = messageEvent.recordId;
     renderable.updateLaserScan(
       laserScan,
@@ -511,6 +575,7 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
             return event && laserSource(normalizeLaserEvent(event), event.message as RosObject);
           },
         },
+        this.#keptHistories.take(topic),
       );
 
       this.add(renderable);
@@ -524,6 +589,18 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
     ...ROS_LASERSCAN_DATATYPES,
     ...FOXGLOVE_LASERSCAN_DATATYPES,
   ]);
+
+  public keepHistory(): void {
+    this.#keptHistories.keep(this.renderer, this.renderables);
+  }
+
+  public heldHistory(topic: string, span: TimeSpan): ReturnType<DecayHistoryIngest["heldHistory"]> {
+    return heldHistory(this.renderables.get(topic)?.decayRing(), span);
+  }
+
+  public coverHistory(topic: string, span: TimeSpan): void {
+    this.renderables.get(topic)?.decayRing()?.covered.add(span);
+  }
 
   /** See {@link DecayHistoryIngest} */
   public addHistoricalMessage(messageEvent: MessageEvent): bigint | undefined {

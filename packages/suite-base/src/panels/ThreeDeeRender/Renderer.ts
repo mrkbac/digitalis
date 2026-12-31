@@ -99,6 +99,7 @@ import { SceneSettings } from "./renderables/SceneSettings";
 import { Urdfs } from "./renderables/Urdfs";
 import { MarkerPool } from "./renderables/markers/MarkerPool";
 import { MAX_POINT_SETS, PointRaster } from "./renderables/pointClouds/PointRaster";
+import { isDecayHistoryIngest } from "./renderables/pointExtensionUtils";
 import {
   Header,
   MarkerArray,
@@ -386,6 +387,10 @@ export class Renderer extends EventEmitter<RendererEvents> {
     | ((topic: string, receiveTime: bigint) => Promise<readonly MessageEvent[]>)
     | undefined;
   public fixedFrameId: string | undefined;
+  /** Whether playback left out messages since the last seek: at a high speed or for sync */
+  public hasSkippedMessages = false;
+  /** Whether the transforms around the current time are being read again after a seek */
+  public isReadingTransforms = false;
   public followFrameId: string | undefined;
 
   public labelPool = new PickableLabelPool({ fontFamily: fontMonospace });
@@ -916,6 +921,13 @@ export class Renderer extends EventEmitter<RendererEvents> {
     // A seek that didn't move the playhead (e.g. a subscription change while paused) delivers the
     // frames this panel already shows: keep the decoded video instead of decoding its GOP again
     const keepVideo = this.currentTime === oldTimeNs;
+
+    for (const extension of this.sceneExtensions.values()) {
+      if (isDecayHistoryIngest(extension)) {
+        extension.keepHistory();
+      }
+    }
+    this.hasSkippedMessages = false;
 
     // One tree update for the clear and the static transforms put back
     this.#batchTransformTreeUpdates(() => {
@@ -2062,6 +2074,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
       this.#timestampSync.setTopics(this.#syncedTopics());
     }
     const result = this.#timestampSync.filter(messageEvents);
+    // It holds back scans that a read of the history shows
+    this.hasSkippedMessages ||= this.config.synchronize === true;
     this.hud.displayIfTrue(this.#timestampSync.isWaiting(), WAITING_FOR_TIMESTAMP_SYNC_HUD_ITEM);
     return result;
   }

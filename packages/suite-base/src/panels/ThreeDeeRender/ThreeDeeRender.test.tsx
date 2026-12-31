@@ -32,6 +32,7 @@ import { NodeError } from "./LayerErrors";
 import { Renderer } from "./Renderer";
 import { ThreeDeeRender } from "./ThreeDeeRender";
 import { DEFAULT_CAMERA_STATE } from "./camera";
+import type { TimeSpan } from "./renderables/pointClouds/TimeSpans";
 import type { InterfaceMode, ThreeDeeRenderProps } from "./types";
 
 // three.js modules
@@ -1722,9 +1723,18 @@ describe("ThreeDeeRender", () => {
       });
       const topics = [scanTopic, otherTopic];
 
+      const createHistory = () => ({
+        keepHistory: vi.fn(),
+        heldHistory: vi.fn((_topic: string, span: TimeSpan): { missing: TimeSpan[] } => ({
+          missing: [span],
+        })),
+        coverHistory: vi.fn(),
+      });
+
       function renderWithDecay(initialTopics: Record<string, unknown>) {
         const layer = {
           historySchemas: new Set(["sensor_msgs/LaserScan"]),
+          ...createHistory(),
           addHistoricalMessage: vi.fn(),
         };
         const customRendererInstance = createMockRenderer({
@@ -1808,6 +1818,37 @@ describe("ThreeDeeRender", () => {
         expect(customRendererInstance.queueAnimationFrame).toHaveBeenCalled();
       });
 
+      it("reads only what the layer doesn't hold already", async () => {
+        const { layer, mockContext, customRendererInstance } = renderWithDecay({
+          "/scan": { visible: true, decayTime: 30 },
+        });
+        layer.heldHistory.mockReturnValue({
+          missing: [
+            { from: 70_000_000_000n, to: 72_000_000_000n },
+            { from: 99_000_000_000n, to: 100_000_000_000n },
+          ],
+        });
+        await start(mockContext);
+
+        seek(mockContext, customRendererInstance);
+
+        await waitFor(() => {
+          expect(layer.coverHistory).toHaveBeenLastCalledWith(
+            "/scan",
+            expect.objectContaining({ to: 100_000_000_000n }),
+          );
+        });
+        expect(layer.heldHistory).toHaveBeenCalledWith("/scan", {
+          from: 70_000_000_000n,
+          to: 100_000_000_000n,
+        });
+        const { calls } = vi.mocked(mockContext.unstable_subscribeMessageRange).mock;
+        expect(calls.map(([{ start: from, end }]) => [from?.sec, end?.sec])).toEqual([
+          [70, 72],
+          [99, 100],
+        ]);
+      });
+
       it("only reads the added slice when a decay window grows", async () => {
         const { mockContext, customRendererInstance } = renderWithDecay({
           "/scan": { visible: true, decayTime: 30 },
@@ -1844,6 +1885,7 @@ describe("ThreeDeeRender", () => {
       it("reads the transforms of a new or longer decay window too, e.g. while paused", async () => {
         const layer = {
           historySchemas: new Set(["sensor_msgs/LaserScan"]),
+          ...createHistory(),
           addHistoricalMessage: vi.fn(),
         };
         const customRendererInstance = createMockRenderer({
@@ -1896,6 +1938,7 @@ describe("ThreeDeeRender", () => {
       it("reads transforms back to the oldest header stamp of the scans read back", async () => {
         const layer = {
           historySchemas: new Set(["sensor_msgs/LaserScan"]),
+          ...createHistory(),
           // Stamped 5 s before it was received, before the decay window
           addHistoricalMessage: vi.fn(() => 65_000_000_000n),
         };
