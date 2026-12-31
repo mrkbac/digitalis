@@ -815,6 +815,50 @@ describe("FrameAxes", () => {
       expect(frameAxes.canUndoAdjustment()).toBe(false);
     });
 
+    it("redoes what was undone, until the next edit", () => {
+      const at = (x: number) => ({ xyz: [x, 0, 0] as Vec3, rpy: [0, 0, 0] as Vec3 });
+      const x = () => frameAxes.adjustment("sensor")?.offset?.xyz[0];
+      vi.spyOn(canvas.parentElement!, "matches").mockReturnValue(true);
+      const press = (init: KeyboardEventInit) => {
+        const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+        canvas.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const undo = () => press({ key: "z", ctrlKey: true });
+      const redo = () => press({ key: "Z", ctrlKey: true, shiftKey: true });
+      frameAxes.adjustFrame("sensor", at(1), { isNewStep: true });
+      frameAxes.adjustFrame("sensor", at(2), { isNewStep: true });
+      expect(redo()).toBe(false); // Left to the layout's own redo
+
+      undo();
+      undo();
+      expect(x()).toBeUndefined();
+      expect(redo()).toBe(true);
+      expect(x()).toBe(1);
+      expect(press({ key: "y", ctrlKey: true })).toBe(true);
+      expect(x()).toBe(2);
+      undo();
+      expect(x()).toBe(1);
+
+      frameAxes.adjustFrame("sensor", at(5), { isNewStep: true });
+      expect(redo()).toBe(false);
+      expect(x()).toBe(5);
+
+      // An edit in another panel counts too
+      undo();
+      expect(x()).toBe(1);
+      renderer.setVariables(new Map([[TRANSFORM_OFFSETS_VARIABLE, { frames: { sensor: at(7) } }]]));
+      expect(x()).toBe(7);
+      expect(redo()).toBe(false);
+      expect(x()).toBe(7);
+
+      // A canceled drag is gone for good
+      frameAxes.adjustFrame("sensor", at(6), { isNewStep: true });
+      frameAxes.cancelAdjustment();
+      expect(x()).toBe(7);
+      expect(redo()).toBe(false);
+    });
+
     it("undo waits for the end of a drag and brings a per-panel offset back", () => {
       renderer.updateConfig((draft) => {
         draft.transforms["frame:sensor"] = { xyzOffset: [0, 0.5, 0] };

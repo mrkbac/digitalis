@@ -619,7 +619,7 @@ export class FrameHandles extends SceneExtension {
     const hasChanged = this.#press?.drag?.hasChanged === true;
     this.#endPress();
     if (hasChanged) {
-      this.#frameAxes.undoAdjustment();
+      this.#frameAxes.cancelAdjustment();
     }
   }
 
