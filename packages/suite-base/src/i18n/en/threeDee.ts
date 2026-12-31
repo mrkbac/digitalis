@@ -303,6 +303,9 @@ export const threeDee = {
   frustumLineWidthHelp: "Width of the frustum lines, in meters.",
   frustumColorHelp: "Color of the frustum lines.",
   pointShapeHelp: "Shape drawn for each point.",
+  pointFilter: "Filter",
+  pointFilterHelp:
+    "Shows only the points that match, written like in a message path: `{intensity>10}{z<2}`. `{@norm>1}` leaves out what is within 1 m of the sensor.",
   pointSizeHelp: "Point size in pixels.",
   cubeSizeHelp: "Edge length of each cube, in meters.",
   sphereSizeHelp: "Diameter of each sphere, in meters.",

@@ -339,7 +339,7 @@ class PathParser {
   // Filters
 
   /**
-   * `{path==value}`, a bare field `{path}`, several of these joined by `not`, `and` and `or` (in
+   * `{path==value}`, with functions `{path.@abs<2}` or `{@norm<2}`, a bare field `{path}`, several of these joined by `not`, `and` and `or` (in
    * that precedence), or an unfinished `{}` or `{==0}` for autocomplete.
    */
   #filter(): MessagePathFilter {
@@ -417,23 +417,61 @@ class PathParser {
       });
       return { ...filter, repr: this.#text.slice(start, this.#pos) };
     }
-    const path = this.#simplePath();
+    const field = this.#filterField();
+    const { path, modifiers } = field;
     const end = this.#pos;
     this.#spaces();
     const operator = this.#oneOf(COMPARISONS);
     if (operator != undefined) {
       this.#spaces();
-      return this.#comparisonFilter(path, operator, start);
+      return { ...field, ...this.#comparisonFilter(path, operator, start) };
     }
-    if (path.length === 1 && KEYWORDS.includes(path[0]!)) {
+    if (!modifiers && path.length === 1 && KEYWORDS.includes(path[0]!)) {
       this.#fail();
     }
     this.#pos = end;
-    return { type: "filter", path, nameLoc: start, valueLoc: start, repr: path.join(".") };
+    const repr = this.#text.slice(start, end);
+    return { type: "filter", ...field, nameLoc: start, valueLoc: start, repr };
+  }
+
+  /** What a filter compares: a field, and functions of it or of the filtered value itself */
+  #filterField(): Pick<MessagePathFilter, "path" | "modifiers"> {
+    const path: string[] = [];
+    const modifiers: MessagePathModifier[] = [];
+    if (this.#text[this.#pos] === "@") {
+      modifiers.push(this.#filterModifier("@"));
+    } else {
+      path.push(this.#id());
+    }
+    while (this.#text[this.#pos] === ".") {
+      if (this.#text[this.#pos + 1] === "@") {
+        modifiers.push(this.#filterModifier(".@"));
+      } else if (modifiers.length > 0) {
+        this.#fail(this.#pos + 1);
+      } else {
+        this.#pos++;
+        path.push(this.#id());
+      }
+    }
+    this.#expected();
+    return modifiers.length > 0 ? { path, modifiers } : { path };
+  }
+
+  #filterModifier(prefix: "@" | ".@"): MessagePathModifier {
+    const modifier = this.#modifier(prefix);
+    // A filter has no message to pair another topic's value with
+    if (modifier.args.some((arg) => typeof arg === "object" && "topicName" in arg)) {
+      this.#fail(modifier.loc?.start);
+    }
+    return modifier;
   }
 
   /** The filter whose value starts here. */
-  #comparisonFilter(path: string[], operator: OperatorType, nameLoc: number): MessagePathFilter {
+  #comparisonFilter(
+    path: readonly string[],
+    operator: OperatorType,
+    nameLoc: number,
+  ): MessagePathFilter {
     const valueLoc = this.#pos;
     const value = this.#filterValue();
     const repr = this.#text.slice(nameLoc, this.#pos);
@@ -461,9 +499,9 @@ class PathParser {
   // Modifiers
 
   /** `.@abs` or `.@mul(2, $scale)`; the name may be empty, for autocomplete */
-  #modifier(): MessagePathModifier {
+  #modifier(prefix: "@" | ".@" = ".@"): MessagePathModifier {
     const start = this.#pos;
-    this.#require(".@");
+    this.#require(prefix);
     const name = this.#match(/[\w-]+/y);
     const args: MessagePathModifierArg[] = [];
     let repr = name;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import type { PointLayout } from "@digitalis/message-path";
 import type { RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
 /** The message behind a scan, to look up what its points say beyond where they are */
@@ -10,6 +11,8 @@ export type ScanSource = {
   payload: ArrayBufferView;
   /** Every value of one point */
   pointDetails: (index: number) => Record<string, RosValue> | undefined;
+  /** The packed points, for filters */
+  layout?: () => PointLayout;
 };
 
 /** Something that can do without its source: it is read again, or only positions are shown */

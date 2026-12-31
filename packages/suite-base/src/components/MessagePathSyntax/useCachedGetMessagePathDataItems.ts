@@ -34,9 +34,12 @@ import {
   MessagePathStructureItemMessage,
   MessagePath,
   MessagePathExpression,
+  MessagePathFilter,
   MessagePathModifier,
   MessagePathPart,
   MessagePathVariable,
+  messageField,
+  selectPoints,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
@@ -52,7 +55,7 @@ import {
 
 import type { TopicArgIndex } from "./TopicArgIndex";
 import { TypicalFilterNames } from "./isTypicalFilterName";
-import { messagePathStructures } from "./messagePathsForDatatype";
+import { messagePathStructures, structureField } from "./messagePathsForDatatype";
 import { resolveEnumNamesInPath } from "./resolveEnumNames";
 import { filterLiteral } from "./stringifyRosPath";
 
@@ -196,10 +199,8 @@ export function useCachedGetMessagePathDataItems(
   );
 }
 
-export function fillInGlobalVariablesInPath(
-  rosPath: MessagePath,
-  globalVariables: GlobalVariables,
-): MessagePath {
+/** What replaces the variables in the parts of a path */
+function fillInFunctions(globalVariables: GlobalVariables) {
   const scalarOf = (name: string): number | string | boolean | undefined => {
     const value = globalVariables[name];
     return typeof value === "object" ? undefined : value;
@@ -215,6 +216,30 @@ export function fillInGlobalVariablesInPath(
       typeof arg === "object" && "variableName" in arg ? boundOf(arg, NaN) : arg,
     ),
   });
+  const fillInFilter = (filter: MessagePathFilter): MessagePathFilter =>
+    mapFilterComparisons(filter, (comparison) => ({
+      ...comparison,
+      ...(isFilterVariable(comparison.value) && {
+        value: scalarOf(comparison.value.variableName),
+      }),
+      ...(comparison.modifiers && { modifiers: comparison.modifiers.map(fillInModifier) }),
+    }));
+  return { scalarOf, boundOf, fillInModifier, fillInFilter };
+}
+
+/** `filter` with the values of its variables, for filters outside a path */
+export function fillInGlobalVariablesInFilter(
+  filter: MessagePathFilter,
+  globalVariables: GlobalVariables,
+): MessagePathFilter {
+  return fillInFunctions(globalVariables).fillInFilter(filter);
+}
+
+export function fillInGlobalVariablesInPath(
+  rosPath: MessagePath,
+  globalVariables: GlobalVariables,
+): MessagePath {
+  const { scalarOf, boundOf, fillInModifier, fillInFilter } = fillInFunctions(globalVariables);
   const fillInNode = (node: MessagePathExpression): MessagePathExpression => {
     switch (node.kind) {
       case "variable":
@@ -236,11 +261,7 @@ export function fillInGlobalVariablesInPath(
       case "slice":
         return { ...part, start: boundOf(part.start, 0), end: boundOf(part.end, Infinity) };
       case "filter":
-        return mapFilterComparisons(part, (comparison) =>
-          isFilterVariable(comparison.value)
-            ? { ...comparison, value: scalarOf(comparison.value.variableName) }
-            : comparison,
-        );
+        return fillInFilter(part);
       case "modifier":
         return fillInModifier(part);
       case "expression":
@@ -319,9 +340,9 @@ export function getMessagePathDataItems(
         if (typeof value === "object" && (structureType ?? "message") === "message") {
           const next =
             structureItem?.structureType === "message"
-              ? structureItem.nextByName[pathItem.name]
+              ? structureField(structureItem, pathItem.name)
               : undefined;
-          const field = (value as Record<string, unknown>)[pathItem.name];
+          const field = messageField(value, pathItem.name);
           traverse(field, pathIndex + 1, `${path}.${pathItem.repr}`, next);
         }
         return;
@@ -336,6 +357,32 @@ export function getMessagePathDataItems(
           );
         }
         const next = structureItem?.structureType === "array" ? structureItem.next : undefined;
+        const selected = selectPoints(value, filledInPath.messagePath, pathIndex);
+        if (selected) {
+          const { selection, next: nextIndex } = selected;
+          const filters = filledInPath.messagePath
+            .slice(pathIndex + 1, nextIndex)
+            .map((part) => (part.type === "filter" ? `{${part.repr}}` : ""))
+            .join("");
+          // A field alone is read as a column, without an object per point
+          const field = filledInPath.messagePath[nextIndex];
+          const column = field?.type === "name" ? selection.numbers(field.name) : undefined;
+          const isColumn = field?.type === "name" && column != undefined;
+          const values = column ?? selection.list();
+          const after = isColumn ? `.${field.repr}` : "";
+          const valueStructure =
+            isColumn && next?.structureType === "message" ? structureField(next, field.name) : next;
+          for (let i = 0; i < selection.length; i++) {
+            const selector = filters !== "" ? `[:]${filters}` : `[${selection.indexAt(i)}]`;
+            traverse(
+              values[i],
+              isColumn ? nextIndex + 1 : nextIndex,
+              path + selector + after,
+              valueStructure,
+            );
+          }
+          return;
+        }
         // A filter after this names the element by itself
         const isFiltered = filledInPath.messagePath[pathIndex + 1]?.type === "filter";
         const { first, last } = sliceIndexRange(start, end, value.length);
@@ -353,7 +400,7 @@ export function getMessagePathDataItems(
         return;
       }
       case "filter":
-        if (filterMatches(pathItem, value)) {
+        if (filterMatches(pathItem, value, messageField)) {
           traverse(value, pathIndex + 1, `${path}{${pathItem.repr}}`, structureItem);
         }
         return;

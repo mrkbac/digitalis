@@ -70,6 +70,16 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Read the points of a point cloud",
+      intro: "`points` is the list of a cloud's points, each with the cloud's own fields.",
+      steps: [
+        "Add `.points[:]` to the topic, e.g. `/lidar.points[:]`.",
+        "Keep only some points with a filter: `/lidar.points[:]{intensity>10}`.",
+        "Read a field: `/lidar.points[:]{intensity>10}.z`.",
+        "Get one number for a plot: `(/lidar.points[:]{intensity>10}.z).@min`.",
+      ],
+    },
+    {
       title: "Compare two topics",
       steps: [
         "Write the first path, e.g. `/cmd_vel.linear.x`.",
@@ -106,8 +116,22 @@ const docs: PanelDocs = {
           "Combine",
           "Use `and`, `or`, `not` and parentheses: `/a{(x>0 or y>0) and not stopped}.speed`.",
         ],
+        ["Functions", "Work before the operator, e.g. `/a{x.@abs<2}.y`, but not other topics."],
         ["Missing field", "`/a{error==null}.x`, or `/a{error!=null}.x` for a present one."],
         ["On or off", "In `and`, `or` and `not`, a field alone is true unless false, 0 or empty."],
+      ],
+    },
+    {
+      title: "Point clouds",
+      items: [
+        ["Count", "`(/lidar.points[:]{z<2}).@length` is how many points match."],
+        ["Distance from the sensor", "`/lidar.points[:]{@norm<20}.intensity`"],
+        ["Inside a box", "`/lidar.points[:]{x.@abs<1.2 and y.@abs<0.6}.z`"],
+        ["Compressed clouds", "Draco and Cloudini clouds work the same."],
+        [
+          "In the 3D panel",
+          "The topic's **Filter** setting takes only the filters, e.g. `{intensity>10}{z<2}`.",
+        ],
       ],
     },
     {

@@ -22,6 +22,7 @@ vi.mock("@digitalis/suite-base/PanelAPI", () => ({
     datatypes: new Map(),
     topics: [],
   }),
+  useMessageReducer: () => undefined,
 }));
 
 describe("FieldEditor", () => {
@@ -721,6 +722,23 @@ describe("FieldEditor", () => {
         input: "messagepath",
         value: newValue,
       },
+    });
+  });
+
+  it("shows the value while the point filter input loads, then triggers update actions", async () => {
+    const { props } = await renderComponent({
+      field: { input: "messagepath", label, value: "{z<2}", pointFields: ["z"] },
+    });
+
+    expect(screen.getByRole("combobox")).toHaveValue("{z<2}");
+    await waitFor(() => {
+      expect(screen.getByRole("combobox")).toBeEnabled();
+    });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "{z<3}" } });
+
+    expect(props.actionHandler).toHaveBeenCalledWith({
+      action: "update",
+      payload: { path: props.path, input: "messagepath", value: "{z<3}" },
     });
   });
 

@@ -2028,6 +2028,7 @@ describe("IterablePlayer", () => {
       await vi.waitFor(() => {
         expect(shown("/a").length).toBeGreaterThan(count + 2);
       });
+      expect(frames.some(({ hasSkippedMessages }) => hasSkippedMessages === true)).toBe(false);
       expect(shown("/once")).toHaveLength(1);
       expect(frames.at(-1)).toMatchObject({ isPlaying: true, lastSeekTime });
       // Every message of the other topic, once
@@ -2071,6 +2072,7 @@ describe("IterablePlayer", () => {
       player.pausePlayback();
       await delay(50);
 
+      expect(frames.some(({ hasSkippedMessages }) => hasSkippedMessages === true)).toBe(true);
       const { currentTime, isPlaying } = frames.at(-1)!;
       expect(isPlaying).toBe(false);
       const latest = shown("/a").at(-1)!.receiveTime;

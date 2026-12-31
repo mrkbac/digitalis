@@ -6,10 +6,11 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import cx from "clsx";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
+import { Autocomplete as PathAutocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
 import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
 import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
@@ -44,6 +45,12 @@ import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./i
 import { scrollSettingsRowIntoView, useIsHighlighted } from "./settingsHighlight";
 import highlight from "./settingsHighlight.module.css";
 import { useTopicPreviews } from "./useTopicPreviews";
+
+// Lazy so parsing and completing point filters stays out of the startup bundle.
+const PointFilterInput = lazy(async () => ({
+  default: (await import("@digitalis/suite-base/components/MessagePathSyntax/PointFilterInput"))
+    .PointFilterInput,
+}));
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
@@ -584,6 +591,30 @@ function FieldInput({
         />
       );
     case "messagepath":
+      if (field.pointFields) {
+        return (
+          <Suspense
+            fallback={
+              // As high as the input, so nothing moves once it is loaded
+              <PathAutocomplete
+                variant="filled"
+                disabled
+                items={[]}
+                value={field.value ?? ""}
+                onSelect={() => {}}
+              />
+            }
+          >
+            <PointFilterInput
+              value={field.value ?? ""}
+              fields={field.pointFields}
+              disabled={field.disabled}
+              readOnly={field.readonly}
+              onChange={handleMessagePathChange}
+            />
+          </Suspense>
+        );
+      }
       return (
         <MessagePathInput
           variant="filled"

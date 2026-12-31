@@ -105,7 +105,7 @@ export function fieldType(field: Immutable<SettingsTreeField>): string {
     case "gradient":
       return '["#rrggbb", "#rrggbb"] colors';
     case "messagepath":
-      return "message path";
+      return "pointFields" in field ? "point filter such as {z<2}{@norm>1}" : "message path";
     case "legendcontrols":
       return "not settable";
     case "select":

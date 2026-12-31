@@ -42,6 +42,8 @@ export type MessageEvent<T = unknown> = SuiteMessageEvent<T> & {
    * Stamps in the message are not shifted, so compare them with this.
    */
   recordedTime?: Time;
+  /** An installed extension converted it: later it can give another message for the same record */
+  isConvertedByExtension?: boolean;
 };
 
 export type TopicSelection = Map<string, SubscribePayload>;
@@ -270,6 +272,9 @@ export type PlayerStateActiveData = {
   // PlayerCapabilities.setSpeed), this represents that speed as a fraction of real time.
   // E.g. 1.0 is real time, 0.2 is 20% of real time.
   speed: number;
+
+  /** Whether playback left out messages since they were last loaded, e.g. at a high speed */
+  hasSkippedMessages?: boolean;
 
   // The last time a seek / discontinuity in messages happened. This will clear out data within
   // `PanelAPI` so we're not looking at stale data.
