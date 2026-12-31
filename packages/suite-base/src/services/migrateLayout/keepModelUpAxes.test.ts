@@ -16,7 +16,7 @@ function migrate(configById: LayoutData["configById"], version?: number) {
 
 const FORMER = { meshUpAxis: "y_up", ignoreColladaUpAxis: false };
 const robot = { layers: { a: { layerId: "foxglove.Urdf" } } };
-const marker = { topics: { "/markers": { visible: true } } };
+const marker = { topics: { "/markers": { visible: false } } };
 
 describe("keepModelUpAxes", () => {
   it.each([undefined, 1, 4])("keeps how models stand in a layout of version %s", (version) => {
@@ -38,7 +38,7 @@ describe("keepModelUpAxes", () => {
   it("leaves new layouts and panels without models alone", () => {
     expect(migrate({ "3D!a": robot }, LAYOUT_VERSION)["3D!a"]).toEqual(robot);
     const configById = {
-      "3D!a": { layers: { a: { layerId: "foxglove.Grid" } }, topics: { "/a": { visible: false } } },
+      "3D!a": { layers: { a: { layerId: "foxglove.Grid" } }, topics: {} },
       "map!b": marker,
     };
     expect(migrate(configById, 4)).toEqual(configById);

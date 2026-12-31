@@ -8,12 +8,9 @@ import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
 type ConfigById = LayoutData["configById"];
 
-/** A URDF layer, or a topic that is on: robots, markers and scene entities can bring models */
+/** Robots, markers and scene entities can bring models, also ones that are off for now */
 function mayShowModels({ layers, topics }: PanelConfig): boolean {
-  return (
-    _.some(layers as PanelConfig, { layerId: "foxglove.Urdf" }) ||
-    _.some(topics as PanelConfig, { visible: true })
-  );
+  return _.some(layers as PanelConfig, { layerId: "foxglove.Urdf" }) || !_.isEmpty(topics);
 }
 
 /**
