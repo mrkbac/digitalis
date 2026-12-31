@@ -21,12 +21,16 @@ import {
   expressionNodes,
   expressionPaths,
   expressionPathStructure,
+  IN_FRAME,
   expressionResultStructure,
   FLOAT64_STRUCTURE,
   POINTS,
   filterComparisons,
   isCondition,
+  isArrayReducer,
   isReducer,
+  mapExpression,
+  ofAllPoints,
   isTopicArg,
   modifierDocs,
   modifierResultStructure,
@@ -343,12 +347,15 @@ export function messagePathsForStructure(
 
 /** The field that `modifier` reads, as in `.@max(x, y)`, and a value of this structure lacks */
 function missingField(
-  { args }: MessagePathModifier,
+  { name: modifierName, args }: MessagePathModifier,
   input: MessagePathStructureItem | undefined,
 ): string | undefined {
   const missing = args.find((arg) => {
-    if (typeof arg === "number" || "variableName" in arg || "text" in arg || isTopicArg(arg)) {
+    if (typeof arg === "number" || "variableName" in arg || isTopicArg(arg)) {
       return false;
+    }
+    if ("text" in arg) {
+      return modifierName !== IN_FRAME;
     }
     let item = input;
     for (const name of arg) {
@@ -356,7 +363,9 @@ function missingField(
     }
     return item == undefined;
   });
-  return (missing as readonly string[] | undefined)?.join(".");
+  return missing != undefined && typeof missing === "object" && "text" in missing
+    ? `"${missing.text}"`
+    : (missing as readonly string[] | undefined)?.join(".");
 }
 
 /** Whether values of this structure are points, whose expressions can use all of them */
@@ -364,14 +373,25 @@ function isPointStructure(item: MessagePathStructureItem | undefined): boolean {
   return item?.structureType === "message" && (item.isOpen === true || item.isInFrame === true);
 }
 
+/** What follows the field of a comparison, without functions like `.@min` of all points */
+function checkedSteps(
+  { path, modifiers = [] }: MessagePathFilter,
+  item: MessagePathStructureItem | undefined,
+): NonNullable<MessagePathFilter["modifiers"]> {
+  return isPointStructure(item)
+    ? modifiers.filter((step, i) => path.length + i === 0 || !isArrayReducer(step))
+    : modifiers;
+}
+
 const NO_STREAM = { streamModifiers: false };
 
 /** Why the expression of a filter does not fit what it filters, like `{x - 1<nope}` */
 function filterExpressionProblem(
-  expression: MessagePathExpression,
+  written: MessagePathExpression,
   item: MessagePathStructureItem,
 ): MessagePathProblem | undefined {
   const isPoint = isPointStructure(item);
+  const expression = isPoint ? mapExpression(written, ofAllPoints) : written;
   const arrays = new Set<MessagePathExpression>();
   for (const path of expressionPaths(expression)) {
     const { topicName, topicNameRepr, messagePath } = path;
@@ -529,7 +549,7 @@ export const traverseStructure = (
             return { valid: false, msgPathPart, structureItem };
           }
         }
-        for (const modifier of comparison.modifiers ?? []) {
+        for (const modifier of checkedSteps(comparison, structureItem)) {
           if (modifier.type === "name") {
             currentItem =
               currentItem.structureType === "message"
@@ -602,7 +622,9 @@ export function traversalProblem(
     );
   }
   if (part?.type === "filter" && msgPathPart === part) {
-    for (const { path, nameLoc, modifiers = [] } of filterComparisons(part)) {
+    for (const comparison of filterComparisons(part)) {
+      const { path, nameLoc } = comparison;
+      const modifiers = checkedSteps(comparison, structureItem);
       let start = nameLoc;
       const fields = path.map((name): MessagePathPart => {
         const loc = { start, end: start + name.length };

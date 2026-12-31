@@ -87,6 +87,8 @@ describe("resolveEnumNamesInPath", () => {
 
   it("resolves enum names next to expressions", () => {
     expect(query("/robot.arms[:]{id + 1<3}{gripper==OPEN}.id", message)).toEqual([1]);
+    expect(query("/robot.arms[:]{gripper==OPEN and id<limit}.id", message)).toEqual([1]);
+    expect(query("/robot.arms[:]{gripper!=OPEN and id>limit}.id", message)).toEqual([2]);
   });
 
   it("matches nothing for unknown names and never treats quoted strings as enums", () => {

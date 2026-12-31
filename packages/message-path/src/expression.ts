@@ -7,6 +7,7 @@ import {
   applyModifier,
   DELAY,
   FLOAT64_STRUCTURE,
+  isArrayReducer,
   isTopicArg,
   modifierResultStructure,
   ReceiveTime,
@@ -408,6 +409,16 @@ function walk(
           throw new Error("Variables in slices are not supported");
         }
         const { first, last } = sliceIndexRange(start, end, current.length);
+        const next = parts[i + 1];
+        const element =
+          start === end && next?.type === "filter" && readsAllPoints(next)
+            ? selectPoints(current, parts, i)
+            : undefined;
+        if (element) {
+          current = element.selection.list()[0];
+          i = element.next - 1;
+          break;
+        }
         if (start === end) {
           if (first !== last && missing === "drop") {
             return undefined;
@@ -439,6 +450,14 @@ function walk(
   }
   out?.push(current);
   return current;
+}
+
+/** Whether a filter of points can use the numbers of all, as in `points[5]{t - t.@min<9}` */
+function readsAllPoints(filter: MessagePathFilter): boolean {
+  return (
+    filter.expression != undefined ||
+    filterComparisons(filter).some(({ modifiers = [] }) => modifiers.some(isArrayReducer))
+  );
 }
 
 /** Goes on with `walk` at `parts[index]` from each point */
@@ -719,8 +738,45 @@ export function filterMatches(
 ): boolean {
   const { expression } = filter;
   return expression
-    ? isCondition(expression) && truth(evaluateExpression(expression, "", value)) === true
+    ? isCondition(expression) && conditionMatches(expression, value)
     : comparisonsMatch(filter, value, getField);
+}
+
+/**
+ * Whether an expression is true for `value`, as forgiving as `comparisonsMatch`: a missing value
+ * makes only its own comparison false, and `ok==1` is true for a boolean.
+ */
+function conditionMatches(node: MessagePathExpression, value: unknown): boolean {
+  if (node.kind === "modified" && node.modifiers.length === 0) {
+    return conditionMatches(node.expression, value);
+  }
+  if (node.kind === "unary" && node.op === "not") {
+    return !conditionMatches(node.operand, value);
+  }
+  if (node.kind !== "binary" || !isCondition(node)) {
+    return Boolean(evaluateExpression(node, "", value));
+  }
+  const { op, left, right } = node;
+  if (op === "and" || op === "or") {
+    const isLeft = conditionMatches(left, value);
+    return op === "and"
+      ? isLeft && conditionMatches(right, value)
+      : isLeft || conditionMatches(right, value);
+  }
+  const result = evaluateExpression(node, "", value);
+  if (typeof result === "boolean") {
+    return result;
+  }
+  const [a, b] = [left, right].map((each) => {
+    const operand = evaluateExpression(each, "", value);
+    return typeof operand === "boolean" ? Number(operand) : operand;
+  });
+  if (a == undefined || b == undefined || typeof a === "object" || typeof b === "object") {
+    return false;
+  }
+  // eslint-disable-next-line @digitalis/strict-equality
+  const isEqual = a == b;
+  return op === "==" ? isEqual : op === "!=" ? !isEqual : compareValues(op, a, b) === true;
 }
 
 const compiled = new WeakMap<MessagePathExpression, Evaluate>();

@@ -414,6 +414,16 @@ describe("pointNumbers", () => {
     expect(distances[2000]).toBeCloseTo(Math.hypot(4999, 4999, 1), 6);
   });
 
+  it("gives a part of a value", () => {
+    const fields = { x: "Float32", y: "Float32", z: "Float32", w: "Float32" } as const;
+    const turned = cloud(fields, [
+      { x: 0, y: 0, z: 0, w: 1 },
+      { x: 1, y: 0, z: 0, w: 0 },
+    ]);
+    const roll = pointNumbers(pointLayout(turned)!, filterOf("@rpy.roll"));
+    expect([...roll].map(Math.abs)).toEqual([0, Math.PI]);
+  });
+
   it("gives NaN for what a point doesn't have", () => {
     expect(Array.from(pointNumbers(layout, filterOf("nope"), { count: 2 }))).toEqual([NaN, NaN]);
   });
@@ -460,6 +470,10 @@ describe("expressions over all points", () => {
     expect(valuesOf("/c.points[:]{t - (t).@min<2}.x")).toEqual([1, 2]);
     expect(valuesOf("/c.points[:]{x>1}{t - (t).@min<2}.x")).toEqual([2]);
     expect(valuesOf("(/c.points[:]{t - (/c.points[:].t).@min<2}.x).@max")).toEqual([2]);
+    expect(valuesOf("/c.points[2]{t - t.@min<2}.x")).toEqual([2]);
+    expect(valuesOf("/c.points[0]{t - t.@min<2}.x")).toEqual([]);
+    expect(valuesOf("/c.points[-1]{t.@max==8}.x")).toEqual([3]);
+    expect(valuesOf("/c.points[9]{t.@max==8}.x")).toEqual([]);
   });
 });
 
@@ -491,6 +505,23 @@ describe("expressions in filters of other arrays", () => {
       messagePathValues(parseMessagePath(`/t.points[:]{${text}}.a`)!, message);
     expect(shown("values.@max>4")).toEqual([1]);
     expect(shown("values.@max - a<0")).toEqual([3]);
+  });
+
+  it("are as forgiving as filters without math", () => {
+    const list = [
+      { a: 1, ok: true, name: "in", values: [] },
+      { a: 2, ok: false, name: "", values: [9] },
+    ];
+    const shown = (name: string, text: string) =>
+      messagePathValues(parseMessagePath(`/t.${name}[:]{${text}}.a`)!, { [name]: list });
+    for (const name of ["points", "items"]) {
+      expect(shown(name, "values.@max>1 or a==1")).toEqual([1, 2]);
+      expect(shown(name, "not values.@max>1")).toEqual([1]);
+      expect(shown(name, "a - 1<9 and ok==1")).toEqual([1]);
+      expect(shown(name, "a - 1<9 and name")).toEqual([1]);
+      expect(shown(name, "nope - 1<9 or ok!=1")).toEqual([2]);
+      expect(shown(name, "not values.@max - 1>1")).toEqual([1]);
+    }
   });
 
   it("knows what they read", () => {

@@ -5,6 +5,7 @@
 // point, computed a column at a time.
 
 import {
+  comparedValue,
   comparisonsMatch,
   filterComparisons,
   isFilterVariable,
@@ -13,6 +14,7 @@ import {
 import {
   applyModifier,
   fieldsFunction,
+  isArrayReducer,
   FLOAT64_STRUCTURE,
   modifierFrame,
   modifierResultStructure,
@@ -824,25 +826,35 @@ function comparedNumbers(
       };
     }
   }
-  const applied: ((x: number) => number)[] = [];
+  let applied: ((x: number) => number)[] = [];
   for (const modifier of functions) {
+    if (isArrayReducer(modifier)) {
+      // `t.@min` is that of all points
+      const numbers = filledNumbers(withFunctions(fill, applied), 0, layout.count);
+      fill = constantNumber(toNumber(applyModifier(numbers, modifier)) ?? NaN);
+      applied = [];
+      continue;
+    }
     const fn = numberFunction(modifier);
     if (!fn) {
       return undefined;
     }
     applied.push(fn);
   }
-  if (applied.length === 0) {
-    return fill;
-  }
-  return (first, count, out) => {
-    fill(first, count, out);
-    for (const fn of applied) {
-      for (let i = 0; i < count; i++) {
-        out[i] = fn(out[i]!);
-      }
-    }
-  };
+  return withFunctions(fill, applied);
+}
+
+function withFunctions(fill: FillBlock, functions: readonly ((x: number) => number)[]): FillBlock {
+  return functions.length === 0
+    ? fill
+    : (first, count, out) => {
+        fill(first, count, out);
+        for (const fn of functions) {
+          for (let i = 0; i < count; i++) {
+            out[i] = fn(out[i]!);
+          }
+        }
+      };
 }
 
 /**
@@ -1000,8 +1012,19 @@ function comparisonNumbers(
   if (inFrame && !rows) {
     return undefined;
   }
-  const { path, modifiers = [] } = inFrame?.comparison ?? comparison;
-  return comparedNumbers(rows ? layoutInFrame(cloud, rows) : cloud, path, modifiers);
+  const own = inFrame?.comparison ?? comparison;
+  const { path, modifiers = [] } = own;
+  const layout = rows ? layoutInFrame(cloud, rows) : cloud;
+  const fill = comparedNumbers(layout, path, modifiers);
+  return fill || onlyModifiers(modifiers)
+    ? fill
+    : // A part of a value like `@rpy.roll` has no fast way
+      (first, count, out) => {
+        for (let i = 0; i < count; i++) {
+          const value = comparedValue(own, pointAt(layout, first + i), messageField);
+          out[i] = toNumber(value) ?? NaN;
+        }
+      };
 }
 
 const constantNumber =

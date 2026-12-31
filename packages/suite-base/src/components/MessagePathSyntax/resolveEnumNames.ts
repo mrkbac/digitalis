@@ -109,7 +109,17 @@ function resolveFilter(
       comparedField(comparison, item, enumValues).constants == undefined &&
       structureField(item, comparison.value as string) != undefined,
   );
-  return comparesFields ? filterOfExpression(filterToExpression(resolved), resolved) : resolved;
+  if (!comparesFields) {
+    return resolved;
+  }
+  // Constants are resolved to text, which an expression doesn't compare with numbers
+  const withNumbers = mapFilterComparisons(resolved, (comparison) => {
+    const number = Number(comparison.value);
+    return comparison.isEnum === false && Number.isSafeInteger(number)
+      ? { ...comparison, value: number }
+      : comparison;
+  });
+  return filterOfExpression(filterToExpression(withNumbers), resolved);
 }
 
 /**

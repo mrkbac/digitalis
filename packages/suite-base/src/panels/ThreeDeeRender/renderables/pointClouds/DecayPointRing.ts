@@ -315,6 +315,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #coloring: RingColoring | undefined;
   /** Whether scans wait for their turn in `updateColors` */
   #colorsPending = false;
+  #hasFoundFrame = false;
   /** Where the next frame goes on, counted from the newest scan */
   #colorFrom = 0;
   /** When a frame colored scans last (performance.now()), while there are more */
@@ -1007,6 +1008,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (isSameFrames(found, frames.found)) {
       return;
     }
+    this.#hasFoundFrame ||= found.size > frames.found.size;
     frames.found = found;
     if (isOnGpu === true && scan.filterKey === filter.key && this.#gpu?.filter === filter) {
       if (this.#fitsShader(scan, this.#gpu.shader)) {
@@ -1020,13 +1022,22 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#filterPending = true;
   }
 
+  /** Whether a transform that the filter of a scan was missing has come since the last call */
+  public takeFoundFrame(): boolean {
+    const hasFound = this.#hasFoundFrame;
+    this.#hasFoundFrame = false;
+    return hasFound;
+  }
+
   /** The first scan without a transform to a frame that the filter or color needs */
   public missingFrame(): (RingScanInfo & { missing: string }) | undefined {
     for (const scan of this.#scans) {
-      const { frames, colorFrames } = scan;
+      const { frames, colorFrames, colorKey } = scan;
       const missing =
         frames?.names.find((name) => !frames.found.has(name)) ??
-        (colorFrames && this.#coloring?.frames?.find((name) => !colorFrames.has(name)));
+        (colorFrames && colorKey === this.#coloring?.key
+          ? this.#coloring?.frames?.find((name) => !colorFrames.has(name))
+          : undefined);
       if (missing != undefined) {
         return { ...scan, missing };
       }
@@ -1265,7 +1276,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     const filter = this.#filter;
     const { page, start, count } = scan;
     const hadMask = scan.mask != undefined;
-    if (scan.isOnGpu === true) {
+    const wasOnGpu = scan.isOnGpu === true;
+    if (wasOnGpu) {
       scan.isOnGpu = false;
       scan.gpuMask = undefined;
       page.points.queueFilter(start, count, { showsAll: true });
@@ -1283,6 +1295,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (hadMask || scan.mask) {
       page.writeSlots(scan);
       page.points.markSlots(start, count);
+    }
+    if (hadMask || scan.mask || wasOnGpu) {
       scan.object?.updateMask(scan.mask);
     }
   }

@@ -373,23 +373,18 @@ function withOwnPoints(path: MessagePath): MessagePath {
         };
       }
       const list = parts.slice(0, i).filter((each) => each.type !== "filter");
-      if (part.type !== "filter" || !isPointList(list.slice(-2))) {
-        return part;
-      }
-      const hasReducer = filterComparisons(part).some(({ path: names, modifiers = [] }) =>
-        modifiers.some((each, n) => names.length + n > 0 && isArrayReducer(each)),
-      );
-      return part.expression || hasReducer
-        ? filterOfExpression(mapExpression(filterToExpression(part), inFilter), part)
+      return part.type === "filter" && part.expression && isPointList(list.slice(-2))
+        ? { ...part, expression: mapExpression(part.expression, inFilter) }
         : part;
     });
   return { ...path, messagePath: inParts(path.messagePath) };
 }
 
-/** `t.@min` as `(t).@min` */
-function ofAllPoints(
-  node: Extract<MessagePathExpression, { kind: "path" }>,
-): MessagePathExpression {
+/** A path `t.@min` as `(t).@min` */
+export function ofAllPoints(node: MessagePathExpression): MessagePathExpression {
+  if (node.kind !== "path") {
+    return node;
+  }
   const { messagePath } = node;
   const index = messagePath.findIndex(isArrayReducer);
   const field = messagePath.slice(0, index);

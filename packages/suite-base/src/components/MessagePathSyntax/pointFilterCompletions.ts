@@ -8,6 +8,7 @@ import {
 } from "@digitalis/message-path";
 
 import { readDefinitions } from "./computedPointFields";
+import { filterLiteral } from "./stringifyRosPath";
 
 export type PointFilterCompletions = {
   items: string[];
@@ -80,9 +81,9 @@ export function pointFilterCompletions(
   if (frame) {
     const [, quote, name] = frame;
     const rest = text.slice(cursor).split(quote!)[0]!;
-    const isClosed = text[cursor + rest.length] === quote && /^[^{}()]*$/.test(rest);
+    const isClosed = /^["']\s*\)/.test(text.slice(cursor + rest.length));
     return {
-      items: [...frames],
+      items: frames.filter((each) => !each.includes(quote!)),
       start: cursor - name!.length,
       end: isClosed ? cursor + rest.length : cursor,
     };
@@ -108,7 +109,13 @@ export function pointFilterCompletions(
     // Functions that need the message or several fields don't start a filter
     const isOfField = lead.endsWith(".@") && !isInFrame;
     const known = frames.length > 0 ? frames : ["map"];
-    const inFrames = hasPosition && !isInFrame ? known.map((name) => `in("${name}")`) : [];
+    const inFrames =
+      hasPosition && !isInFrame
+        ? known.flatMap((name) => {
+            const quoted = filterLiteral(name);
+            return quoted != undefined ? [`in(${quoted})`] : [];
+          })
+        : [];
     const items = modifierSuggestions(isOfField ? FLOAT64_STRUCTURE : point, {
       streamModifiers: false,
     });
