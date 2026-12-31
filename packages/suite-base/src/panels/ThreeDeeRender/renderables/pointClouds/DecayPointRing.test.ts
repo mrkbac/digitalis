@@ -1308,7 +1308,7 @@ describe("DecayPointRing filter on the GPU", () => {
 
   /** The transforms after change number `version` */
   const treeAt = (version: number) =>
-    ({ ...transformTree, version }) as unknown as Renderer["transformTree"];
+    Object.assign(Object.create(transformTree) as Renderer["transformTree"], { version });
 
   function setup({
     maxPoints = 2000,
@@ -1400,7 +1400,7 @@ describe("DecayPointRing filter on the GPU", () => {
           data: new Uint8Array(words.buffer),
         })!;
         const names = shader!.frames;
-        const rows = page.filterFrames()?.array;
+        const frameRows = page.filterFrames()?.array;
         const slots = new Uint16Array(page.slotAttribute()!.array.buffer);
         const masks = new Map<number, ReturnType<typeof pointFiltersMask>>();
         for (let i = 0; i < count; i++) {
@@ -1409,7 +1409,7 @@ describe("DecayPointRing filter on the GPU", () => {
           if (!masks.has(slot)) {
             const at = (n: number) => (slot * names.length + n) * FRAME_FLOATS;
             const frames = new Map(
-              names.map((name, n) => [name, rows!.slice(at(n), at(n + 1))] as const),
+              names.map((name, n) => [name, frameRows!.slice(at(n), at(n + 1))] as const),
             );
             masks.set(slot, pointFiltersMask(layout, filters, frames));
           }

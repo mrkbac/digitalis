@@ -33,9 +33,7 @@ export function filterModifiers({ modifiers = [] }: MessagePathFilter): MessageP
 export function onlyModifiers(
   steps: readonly (MessagePathModifier | MessagePathName)[],
 ): readonly MessagePathModifier[] | undefined {
-  return steps.every((step) => step.type === "modifier")
-    ? (steps as readonly MessagePathModifier[])
-    : undefined;
+  return steps.every((step) => step.type === "modifier") ? steps : undefined;
 }
 
 /** A copy of `filter` with each comparison replaced by `fn(comparison)` */
