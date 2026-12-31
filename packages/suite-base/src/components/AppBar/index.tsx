@@ -13,9 +13,9 @@ import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
 import { LichtblickLogo } from "@digitalis/suite-base/components/LichtblickLogo";
 import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
-import { MemoryUseIndicator } from "@digitalis/suite-base/components/MemoryUseIndicator";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { PerformanceIndicator } from "@digitalis/suite-base/components/PerformanceIndicator";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
@@ -62,7 +62,7 @@ export function AppBar(): React.JSX.Element {
   // The Open screen has no panels: the layout tools wait for the workspace.
   const openScreen = useWorkspaceStore(selectOpenScreen);
 
-  const [enableMemoryUseIndicator = false] = useAppConfigurationValue<boolean>(
+  const [isPerformanceShown = false] = useAppConfigurationValue<boolean>(
     AppSetting.ENABLE_MEMORY_USE_INDICATOR,
   );
 
@@ -164,7 +164,7 @@ export function AppBar(): React.JSX.Element {
           <div className={classes.end}>
             <div className={classes.endInner}>
               <UpdateIndicator />
-              {enableMemoryUseIndicator && <MemoryUseIndicator />}
+              {isPerformanceShown && !openScreen && <PerformanceIndicator />}
               <Stack direction="row" alignItems="center" data-tourid="sidebar-button-group">
                 {!openScreen && (
                   <AppBarIconButton

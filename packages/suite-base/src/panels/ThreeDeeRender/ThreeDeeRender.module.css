@@ -30,6 +30,14 @@
   font-size: var(--font-base);
   font-family: var(--font-mono);
   z-index: 1000;
+  /* Only a load that takes long is worth a notice */
+  animation: loading-transforms-in var(--duration-base) 1s both;
+}
+
+@keyframes loading-transforms-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .contextLost {

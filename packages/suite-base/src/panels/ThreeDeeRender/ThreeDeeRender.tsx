@@ -75,7 +75,7 @@ import {
   isDecayHistoryIngest,
   pointDecayTime,
 } from "./renderables/pointExtensionUtils";
-import { THREE_DEE_SHORTCUTS } from "./shortcuts";
+import { isTyping, THREE_DEE_SHORTCUTS } from "./shortcuts";
 import { readTransformRange, readTransformsBefore, TransformTopic } from "./transformHistoryReads";
 import { TransformTree } from "./transforms";
 import { Shared3DPanelState, ThreeDeeRenderProps } from "./types";
@@ -90,6 +90,8 @@ const log = Logger.getLogger(__filename);
 
 /** Transforms are read back this far before a read-back scan's oldest header stamp */
 const STAMP_LOOKBACK_NS = 1_000_000_000n;
+/** How far back a peek reads transforms that change: enough for frames published every few seconds */
+const PEEK_TRANSFORMS_NS = 10_000_000_000n;
 
 type FirstViewConfig = DeepPartial<RendererConfig> & {
   /** Set by layouts made for the open recording (see OVERVIEW_TEMPLATE). */
@@ -125,7 +127,14 @@ function placedFrameIds(renderer: Renderer): string[] {
  * A panel that renders a 3D scene. This is a thin wrapper around a `Renderer` instance.
  */
 export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.Element {
-  const { context, interfaceMode, customCameraModels, logError, showSetting } = props;
+  const {
+    context,
+    interfaceMode,
+    customCameraModels,
+    logError,
+    isPeek = false,
+    showSetting,
+  } = props;
   const {
     initialState,
     saveState,
@@ -584,7 +593,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     );
   }, [setMessagePathDropConfig, renderer, hasTopics]);
 
-  const isPreloadingEnabled = isTransformPreloadEnabled(config);
+  const isPreloadingEnabled = !isPeek && isTransformPreloadEnabled(config);
   // How many times the preloaded transform history was halved to fit the sample budget
   const [transformDecimations, setTransformDecimations] = useState(0);
   // Live transforms are thinned too, without a preload read to report it
@@ -779,6 +788,38 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   );
   useLayoutEffect(() => () => decayReadRef.current?.abort(), [readDecayHistory]);
 
+  // The values of an older scan's points, when the scan is pointed at and its message wasn't kept
+  useEffect(() => {
+    if (!renderer) {
+      return;
+    }
+    const abort = new AbortController();
+    renderer.readMessagesAt = async (topic, receiveTime) => {
+      const source = decayTopicsRef.current.find((decayed) => decayed.topic === topic);
+      const events: MessageEvent[] = [];
+      const read = new AbortController();
+      const isComplete = await readTransformRange({
+        subscribeRange: context.unstable_subscribeMessageRange,
+        topics: source ? [{ topic, convertTo: source.convertTo }] : [],
+        start: receiveTime,
+        end: receiveTime,
+        signal: AbortSignal.any([abort.signal, read.signal]),
+        onBatch: (batch) => {
+          events.push(...batch);
+        },
+      });
+      read.abort(); // ends the subscription
+      if (!isComplete || abort.signal.aborted) {
+        throw new Error(`Reading ${topic} failed`);
+      }
+      return events;
+    };
+    return () => {
+      abort.abort();
+      renderer.readMessagesAt = undefined;
+    };
+  }, [context, decayTopicsRef, renderer]);
+
   // After a seek past the preloaded history (or with preloading off), read the transforms just
   // before the new time, so every frame is placed right without waiting for preloading. The first
   // window covers the longest decay time, so the decay histories read back are placed too.
@@ -786,7 +827,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     (time: bigint, knownFrameIds: readonly string[]) => {
       seekReadRef.current?.abort();
       const floor = transformsCompleteUntilRef.current;
-      if (!renderer || transformTopics.length === 0 || time <= floor) {
+      // A picture alone needs no transforms
+      const isPicture = isPeek && interfaceMode === "image";
+      if (!renderer || transformTopics.length === 0 || time <= floor || isPicture) {
         return;
       }
       const abort = new AbortController();
@@ -799,7 +842,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         floor,
         minLookback: decayTopicsRef.current.reduce(
           (max, d) => (d.decayNs > max ? d.decayNs : max),
-          0n,
+          isPeek ? PEEK_TRANSFORMS_NS : 0n,
         ),
         signal: abort.signal,
         onBatch: (batch) => {
@@ -818,7 +861,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     },
     // context is static, we're just using it to subscribe
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [renderer, transformTopics],
+    [renderer, transformTopics, isPeek, interfaceMode],
   );
   // A layout effect, declared before the preloading one: React runs its cleanup before that effect
   // starts a new read, so the cleanup cannot cancel it (a passive cleanup would run after).
@@ -876,7 +919,18 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       readTransformsAfterSeek(renderer.currentTime, knownFrameIds);
     }
     setTransformDecimations(renderer.transformTree.decimations);
-    if (!isPreloadingEnabled || transformTopics.length === 0) {
+    if (isPeek) {
+      // The last message of a transform topic may hold only some of the frames
+      readTransformsAfterSeek(renderer.currentTime, []);
+    }
+    // A peek needs all static transforms, which may have been published once each
+    const isStaticOnly = isPeek && interfaceMode !== "image";
+    const preloadedTopics = isPreloadingEnabled
+      ? transformTopics
+      : isStaticOnly
+        ? transformTopics.filter(({ topic }) => renderer.isStaticTransformTopic(topic))
+        : [];
+    if (preloadedTopics.length === 0) {
       return;
     }
 
@@ -888,7 +942,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     const key = ({ topic, convertTo }: TransformTopic) => `${topic}\n${convertTo ?? ""}`;
     // The reads still running share the budget's room (see createEarlier)
     const earlierWindows = new Map<string, EarlierWindows<TransformTree>>();
-    for (const source of transformTopics) {
+    for (const source of preloadedTopics) {
       earlierWindows.set(
         key(source),
         new EarlierWindows(
@@ -908,12 +962,12 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
     void readTransformRange({
       subscribeRange: context.unstable_subscribeMessageRange,
-      topics: transformTopics,
+      topics: preloadedTopics,
       playheadFirst: true,
       signal: abort.signal,
       onBatch: (batch, source) => {
         // Only a source with ranges (a recording) has a complete history; live sources never get here
-        if (count === 0) {
+        if (count === 0 && !isStaticOnly) {
           renderer.transformTree.setComplete(true);
           setIsLoadingTransforms(true);
         }
@@ -937,7 +991,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       onTopicDone: (source) => {
         earlierWindows.get(key(source))?.flush();
         earlierWindows.delete(key(source));
-        if (earlierWindows.size === 0) {
+        if (earlierWindows.size === 0 && !isStaticOnly) {
           transformsCompleteUntilRef.current = BigInt(Number.MAX_SAFE_INTEGER) * 1_000_000_000n;
         }
       },
@@ -953,7 +1007,14 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     };
     // in this case context is static, we're just using it to subscribe
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [renderer, isPreloadingEnabled, transformTopics, readTransformsAfterSeek]);
+  }, [
+    renderer,
+    isPreloadingEnabled,
+    isPeek,
+    interfaceMode,
+    transformTopics,
+    readTransformsAfterSeek,
+  ]);
 
   // Establish a connection to the message pipeline with context.watch and context.onRender
   useLayoutEffect(() => {
@@ -1474,6 +1535,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
+      if (isTyping(event)) {
+        return;
+      }
       switch (findShortcut(THREE_DEE_SHORTCUTS, event)?.id) {
         case "3d.togglePerspective":
           onTogglePerspective();
@@ -1529,7 +1593,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
             ...((measureActive || publishActive) && { cursor: "crosshair" }),
           }}
         />
-        {isLoadingTransforms && config.scene.enableStats === true && (
+        {isLoadingTransforms && interfaceMode === "3d" && (
           <div className={classes.loadingTransforms}>
             {t("loadingTransforms", {
               count: loadedTransformCount,
@@ -1558,7 +1622,6 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
             interfaceMode={interfaceMode}
             canvas={canvas}
             addPanel={addPanel}
-            enableStats={config.scene.enableStats ?? false}
             perspective={config.cameraState.perspective}
             onTogglePerspective={onTogglePerspective}
             hoverInspector={hoverInspector}

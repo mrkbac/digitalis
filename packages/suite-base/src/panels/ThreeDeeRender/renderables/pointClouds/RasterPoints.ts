@@ -256,6 +256,7 @@ export class RasterPoints extends THREE.Object3D {
     this.#cubeSize.value = cubeSize;
     this.#outline = outline;
     this.#transparent = transparent;
+    this.userData.isSeeThrough = transparent;
     this.updateShapes();
   }
 

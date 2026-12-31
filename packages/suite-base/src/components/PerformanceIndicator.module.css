@@ -1,0 +1,172 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* Fixed box + strict containment: changing the text relayouts only this box, never the app bar. */
+.root {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: calc(30px + 4px + 8px + 12ch);
+  box-sizing: border-box;
+  height: 2.4em;
+  padding: 0px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+  border-radius: var(--radius-control);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  contain: strict;
+  cursor: pointer;
+
+  &:hover,
+  &:global(.ui-selected) {
+    background-color: var(--action-hover);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--primary);
+  }
+}
+
+/* A narrow window needs the room for the name of the recording */
+@media (max-width: 599.95px) {
+  .root {
+    width: 38px;
+    justify-content: center;
+  }
+
+  .lines {
+    display: none !important;
+  }
+}
+
+.spark {
+  flex: none;
+  display: block;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.line {
+  line-height: 1.15;
+}
+
+/* Room for the longest number, so that the text after it stays in place */
+.fps,
+.ms {
+  display: inline-block;
+  text-align: end;
+}
+
+.fps {
+  min-width: 3ch;
+}
+
+.ms {
+  min-width: 5ch;
+}
+
+.unit {
+  color: var(--text-secondary);
+}
+
+.dim {
+  color: var(--text-secondary);
+}
+
+.warn {
+  color: var(--warning);
+}
+
+.bad {
+  color: var(--error);
+}
+
+.card {
+  box-sizing: border-box;
+  /* Fixed, like the columns: the numbers change every second */
+  width: min(400px, calc(100vw - 16px));
+  margin-top: 4px;
+  padding: 0 12px 8px;
+  font-size: var(--font-base);
+  outline: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  margin-inline-end: -8px;
+  padding-block: 4px;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.title {
+  flex: 1;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  & th {
+    text-align: start;
+    font-weight: var(--weight-regular);
+    color: var(--text-secondary);
+  }
+
+  & td,
+  & thead th:not(:first-child) {
+    text-align: end;
+    white-space: nowrap;
+    padding-inline-start: 12px;
+  }
+
+  & + & {
+    margin-top: 8px;
+    border-top: 1px solid var(--divider);
+  }
+}
+
+.panels {
+  table-layout: fixed;
+
+  & td,
+  & thead th:not(:first-child) {
+    padding-inline-start: 8px;
+  }
+
+  & thead th:nth-child(2) {
+    width: 30px;
+  }
+
+  & thead th:nth-child(n + 3) {
+    width: 52px;
+  }
+
+  & thead th:last-child {
+    width: 64px;
+  }
+}
+
+.panelName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+}

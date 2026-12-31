@@ -79,7 +79,12 @@ import {
   getColorConverter,
   typicalRange,
 } from "./colorMode";
-import { DecayPointRing, type RingScanInfo } from "./pointClouds/DecayPointRing";
+import {
+  DecayPointRing,
+  type ReadScanSource,
+  type RingScanInfo,
+} from "./pointClouds/DecayPointRing";
+import { KeptSources, type ScanSource } from "./pointClouds/ScanSource";
 import {
   applyCameraFallback,
   paintPointColors,
@@ -199,26 +204,44 @@ class PointCloudRenderable extends PointsRenderable<PointCloudUserData> {
   }
 
   public override instanceDetails(instanceId: number): Record<string, RosValue> | undefined {
-    const pointCloud = this.userData.pointCloud;
-    const data = pointCloud.data;
-    const stride = getStride(pointCloud);
-    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    const pointStep = getStride(pointCloud);
-    if ((instanceId + 1) * pointStep > data.byteLength) {
-      return undefined; // a later cloud with fewer points
-    }
-    const details: Record<string, RosValue> = {};
-
-    for (const field of pointCloud.fields) {
-      const pointOffset = instanceId * pointStep;
-      const reader = getReader(field, stride);
-      if (reader) {
-        details[field.name] = reader(view, pointOffset);
-      }
-    }
-
-    return details;
+    return pointDetails(this.userData.pointCloud, instanceId);
   }
+}
+
+/** The values of all fields of a point; undefined if the cloud has fewer points */
+function pointDetails(
+  pointCloud: PointCloud | PointCloud2,
+  index: number,
+): Record<string, RosValue> | undefined {
+  const { data } = pointCloud;
+  const stride = getStride(pointCloud);
+  if ((index + 1) * stride > data.byteLength) {
+    return undefined;
+  }
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const details: Record<string, RosValue> = {};
+  for (const field of pointCloud.fields) {
+    const reader = getReader(field, stride);
+    if (reader) {
+      details[field.name] = reader(view, index * stride);
+    }
+  }
+  return details;
+}
+
+function cloudSource(pointCloud: PointCloud | PointCloud2, message: RosObject): ScanSource {
+  return {
+    message,
+    payload: pointCloud.data,
+    pointDetails: (index) => pointDetails(pointCloud, index),
+    layout: () => filterLayout(pointCloud),
+  };
+}
+
+function normalizeCloudEvent(messageEvent: MessageEvent): PointCloud | PointCloud2 {
+  return ROS_POINTCLOUD_DATATYPES.has(messageEvent.schemaName)
+    ? normalizePointCloud2(messageEvent.message as PartialMessage<PointCloud2>)
+    : normalizePointCloud(messageEvent.message as PartialMessage<PointCloud>);
 }
 
 export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUserData> {
@@ -248,6 +271,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   #latestMask: PointMask | undefined;
   #needsStixels = false;
   #filteredScan: { pointCloud: PointCloud | PointCloud2; key: string | undefined } | undefined;
+  readonly #sources: { kept?: KeptSources; readSource?: ReadScanSource };
 
   /** `buffers`: taken from an earlier renderable of this topic, see takeBuffers */
   public constructor(
@@ -255,8 +279,11 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     renderer: Renderer,
     userData: PointCloudHistoryUserData,
     buffers?: PointBuffers,
+    /** How to look up the messages of older scans, see DecayPointRing */
+    sources: { kept?: KeptSources; readSource?: ReadScanSource } = {},
   ) {
     super(topic, renderer, userData);
+    this.#sources = sources;
 
     const isDecay = userData.settings.decayTime > 0;
     // Rewritten by every message, also with a decay time (older scans are copied to the ring)
@@ -534,6 +561,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     latestPointsEntry.renderable.userData.pose = getPose(pointCloud);
     latestPointsEntry.renderable.userData.pointCloud = pointCloud;
     latestPointsEntry.renderable.userData.originalMessage = originalMessage;
+    latestPointsEntry.renderable.userData.messageTime = messageTime;
 
     const pointCount = Math.trunc(pointCloud.data.length / getStride(pointCloud));
     const latestPoints = latestPointsEntry.renderable;
@@ -743,12 +771,15 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
           recordId: latest.recordId,
           frameId: latest.frameId,
           pose: latest.renderable.userData.pose,
+          source: cloudSource(
+            latest.renderable.userData.pointCloud,
+            latest.renderable.userData.originalMessage ?? {},
+          ),
         },
         (position!.array as Float32Array).subarray(0, latestCount * 3),
         (color!.array as Uint8Array).subarray(0, latestCount * 4),
         this.#latestUnpaintedColors,
         this.#latestPaintedPoints,
-        this.#filter && filterLayout(latest.renderable.userData.pointCloud),
       );
     }
 
@@ -784,10 +815,11 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     receiveTime: bigint,
     recordId?: string,
     camera?: PointCloudCameraFrame,
+    originalMessage: RosObject = {},
   ): void {
     const filter = this.#updateFilter(settings, pointCloud);
     if (filter && recordId != undefined) {
-      this.#decayRing?.refilter(recordId, filterLayout(pointCloud));
+      this.#decayRing?.refilter(recordId, cloudSource(pointCloud, originalMessage));
     }
     if (
       recordId != undefined &&
@@ -863,12 +895,12 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         recordId,
         frameId,
         pose,
+        source: cloudSource(pointCloud, originalMessage),
       },
       positions,
       colors,
       unpaintedColors,
       paintedPoints,
-      filter && filterLayout(pointCloud),
     );
 
     if (!stixels) {
@@ -908,10 +940,15 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   /** The decay ring, created on first use, with the point budget of `settings` */
   #ring(settings: LayerSettingsPointClouds): DecayPointRing {
     if (!this.#decayRing) {
-      this.#decayRing = new DecayPointRing(this.userData.topic, pointStyle(settings), {
-        maxEntries: DECAY_HISTORY_LIMITS.maxEntries,
-        maxPoints: decayMaxPoints(settings),
-      });
+      this.#decayRing = new DecayPointRing(
+        this.userData.topic,
+        pointStyle(settings),
+        {
+          maxEntries: DECAY_HISTORY_LIMITS.maxEntries,
+          maxPoints: decayMaxPoints(settings),
+        },
+        this.#sources,
+      );
       this.#decayRing.setFilter(this.#filter);
       this.add(this.#decayRing);
     }
@@ -1374,6 +1411,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
   public static extensionId = "foxglove.PointClouds";
   #fieldsByTopic = new Map<string, string[]>();
   #waitingScans = new Map<string, WaitingScan[]>();
+  readonly #keptSources = new KeptSources();
   #cameraTimeout: ReturnType<typeof setTimeout> | undefined;
   /** By topic, from the renderables a seek removed, until the next frame is drawn */
   #spareBuffers = new Map<string, PointBuffers>();
@@ -1660,6 +1698,13 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
           stixelMaterial,
         },
         this.#spareBuffers.get(topic),
+        {
+          kept: this.#keptSources,
+          readSource: async (scan) => {
+            const event = await this.renderer.readScan(topic, scan);
+            return event && cloudSource(normalizeCloudEvent(event), event.message as RosObject);
+          },
+        },
       );
       this.#spareBuffers.delete(topic);
 
@@ -1781,7 +1826,6 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
 
   /** See {@link DecayHistoryIngest} */
   public addHistoricalMessage(messageEvent: MessageEvent): bigint | undefined {
-    const ros = ROS_POINTCLOUD_DATATYPES.has(messageEvent.schemaName);
     let renderable = this.renderables.get(messageEvent.topic);
     const receiveTime = toNanoSec(messageEvent.receiveTime);
     const { recordId } = messageEvent;
@@ -1796,9 +1840,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     ) {
       return undefined;
     }
-    const pointCloud = ros
-      ? normalizePointCloud2(messageEvent.message as PartialMessage<PointCloud2>)
-      : normalizePointCloud(messageEvent.message as PartialMessage<PointCloud>);
+    const pointCloud = normalizeCloudEvent(messageEvent);
     const stamp = toNanoSec(getTimestamp(pointCloud));
     renderable ??= this.#handlePointCloud(
       messageEvent.topic,
@@ -1826,6 +1868,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
       receiveTime,
       recordId,
       this.#cameraFrame(settings, stamp),
+      messageEvent.message as RosObject,
     );
     return stamp;
   }

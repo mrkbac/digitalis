@@ -155,6 +155,11 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
     this.#points.setMask(mask);
   }
 
+  /** The layer's older scans are part of the same cloud */
+  public override pickedWith(): THREE.Object3D {
+    return this.parent ?? this;
+  }
+
   public override partPose(instanceId: number | undefined): Pose | "gone" | undefined {
     if (instanceId == undefined) {
       return undefined;

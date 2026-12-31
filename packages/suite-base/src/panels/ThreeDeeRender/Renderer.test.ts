@@ -35,6 +35,7 @@ import {
   MAX_DURATION,
   Transform,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+import { type PanelDrawStats, watchDrawStats } from "@digitalis/suite-base/util/panelDrawStats";
 
 import { DynamicBufferGeometry } from "./DynamicBufferGeometry";
 import { RendererConfig } from "./IRenderer";
@@ -802,34 +803,64 @@ describe("3D Renderer", () => {
     visible.mockRestore();
   });
 
-  it("measures the GPU time of one frame at a time while stats are shown", async () => {
+  it("measures its drawing only while someone looks, and one GPU time at a time", async () => {
     // Given
     const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     const begin = vi.spyOn(THREE_WEBGPU.GPUTimer.prototype, "begin").mockReturnValue(undefined);
+    // Other tests' renderers may still draw
+    const measured = (spy: typeof begin | typeof end) =>
+      spy.mock.contexts.filter((timer) => (timer as THREE_WEBGPU.GPUTimer).renderer === renderer.gl)
+        .length;
     const result = Promise.withResolvers<{ start: number; end: number; delta: number } | null>();
     const end = vi.spyOn(THREE_WEBGPU.GPUTimer.prototype, "end").mockReturnValue(result.promise);
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    // Only the frames below
+    const queueFrame = vi.spyOn(renderer, "queueAnimationFrame").mockReturnValue(undefined);
     await renderer.ready;
+    const panel = document.createElement("div");
+    panel.dataset.panelId = "3D!a";
+    panel.appendChild(canvas.parentElement!);
     renderer.animationFrame();
-    expect(begin).not.toHaveBeenCalled();
+    expect(measured(begin)).toBe(0);
 
-    // When: stats are turned on and two frames are drawn before the first time is read back
-    renderer.updateConfig((draft) => {
-      draft.scene.enableStats = true;
-    });
+    // When: the performance card opens and two frames are drawn before the first time is read back
+    const onStats = vi.fn<(stats: PanelDrawStats[]) => void>();
+    const stop = watchDrawStats(onStats, 10);
     renderer.animationFrame();
     renderer.animationFrame();
 
     // Then
-    expect(begin).toHaveBeenCalledTimes(1);
-    expect(end).toHaveBeenCalledTimes(1);
-    expect(renderer.gpuTimeMs).toBeUndefined();
+    expect(measured(begin)).toBe(1);
+    expect(measured(end)).toBe(1);
+    await vi.waitFor(() => {
+      expect(onStats).toHaveBeenLastCalledWith([
+        expect.objectContaining({ panelId: "3D!a", gpuMs: undefined }),
+      ]);
+    });
     result.resolve({ start: 1, end: 3.5, delta: 2.5 });
     await vi.waitFor(() => {
-      expect(renderer.gpuTimeMs).toBe(2.5);
+      expect(onStats.mock.lastCall![0][0]!.gpuMs).toBe(2.5);
     });
     renderer.animationFrame();
-    expect(begin).toHaveBeenCalledTimes(2);
+    expect(measured(begin)).toBe(2);
+
+    // When: it closes
+    stop();
+    await Promise.resolve();
+    renderer.animationFrame();
+    expect(measured(begin)).toBe(2);
+
+    // When: it opens again, on a GPU that doesn't tell its time
+    end.mockResolvedValue(null);
+    const stopAgain = watchDrawStats(onStats, 1000);
+    renderer.animationFrame();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    queueFrame.mockClear();
+    renderer.animationFrame();
+
+    // Then: a panel at rest doesn't draw on and on for it
+    expect(queueFrame).not.toHaveBeenCalled();
+    stopAgain();
     renderer.dispose();
     vi.restoreAllMocks();
     visible.mockRestore();
@@ -1257,6 +1288,163 @@ describe("3D Renderer", () => {
       await flushPicks();
       expect(hoveredSpy).toHaveBeenCalledTimes(1);
 
+      renderer.dispose();
+    });
+
+    /** One object each, the nearest first */
+    function addBoxes(renderer: Renderer, areSeeThrough: boolean[]): Renderable[] {
+      const extension = [...renderer.sceneExtensions.values()][0]!;
+      return areSeeThrough.map((transparent, index) => {
+        const box = new Renderable(`box${index}`, renderer, {
+          receiveTime: 0n,
+          messageTime: 0n,
+          frameId: "",
+          pose: makePose(),
+          settingsPath: [],
+          settings: { visible: true },
+          topic: `/box${index}`,
+        });
+        box.add(new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ transparent })));
+        extension.add(box);
+        return box;
+      });
+    }
+
+    it.each(["pointerleave", "pointerdown", "wheel"])(
+      "ends hovering on %s, also for a pick that is still reading back",
+      async (type) => {
+        const { renderer, hoverCanvas } = createHoverRenderer();
+        await renderer.ready;
+        const box = addBoxes(renderer, [false])[0]!;
+        const { pick } = vi.mocked(Picker).mock.results.at(-1)!.value as { pick: Mock };
+        pick.mockResolvedValueOnce({ objectId: box.children[0]!.id });
+        const hoveredSpy = vi.fn();
+        renderer.addListener("renderableHovered", hoveredSpy);
+        const endedSpy = vi.fn();
+        renderer.addListener("hoverEnded", endedSpy);
+        const end = () => {
+          const init = { clientX: 11, clientY: 11 };
+          hoverCanvas.dispatchEvent(
+            type === "wheel" ? new WheelEvent(type, init) : new MouseEvent(type, init),
+          );
+        };
+
+        hoverCanvas.dispatchEvent(new MouseEvent("pointermove", { clientX: 10, clientY: 10 }));
+        await flushPicks();
+        expect(hoveredSpy.mock.calls[0]![0][0].name).toBe(box.name);
+        end();
+        expect(endedSpy).toHaveBeenCalledTimes(1);
+
+        hoverCanvas.dispatchEvent(new MouseEvent("pointerup", { clientX: 11, clientY: 11 }));
+        await vi.advanceTimersByTimeAsync(HOVER_PICK_THROTTLE_MS);
+        let finish: ((hit: { objectId: number }) => void) | undefined;
+        pick.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+        hoverCanvas.dispatchEvent(new MouseEvent("pointermove", { clientX: 12, clientY: 12 }));
+        end();
+        finish!({ objectId: box.children[0]!.id });
+        await flushPicks();
+        expect(hoveredSpy).toHaveBeenCalledTimes(1);
+        renderer.dispose();
+      },
+    );
+
+    it("picks one at a time, so slow picks still report", async () => {
+      const { renderer, hoverCanvas } = createHoverRenderer();
+      await renderer.ready;
+      const { pick } = vi.mocked(Picker).mock.results.at(-1)!.value as { pick: Mock };
+      let finish: ((hit: undefined) => void) | undefined;
+      pick.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      const hoveredSpy = vi.fn();
+      renderer.addListener("renderableHovered", hoveredSpy);
+      for (let x = 10; x < 20; x++) {
+        hoverCanvas.dispatchEvent(new MouseEvent("pointermove", { clientX: x, clientY: 10 }));
+        await vi.advanceTimersByTimeAsync(HOVER_PICK_THROTTLE_MS);
+      }
+      expect(pick).toHaveBeenCalledTimes(1);
+      finish!(undefined);
+      await flushPicks();
+      expect(hoveredSpy.mock.calls.map((call) => (call[1] as { x: number }).x)).toEqual([10, 19]);
+      renderer.dispose();
+    });
+
+    it("stops reporting the last object if the next pick takes long", async () => {
+      const { renderer, hoverCanvas } = createHoverRenderer();
+      await renderer.ready;
+      const box = addBoxes(renderer, [false])[0]!;
+      const { pick } = vi.mocked(Picker).mock.results.at(-1)!.value as { pick: Mock };
+      const hit = { objectId: box.children[0]!.id };
+      let finish: ((late: typeof hit) => void) | undefined;
+      pick.mockResolvedValueOnce(hit);
+      const counts: number[] = [];
+      renderer.addListener("renderableHovered", (selections) => counts.push(selections.length));
+      renderer.addListener("hoverEnded", () => counts.push(0));
+      hoverCanvas.dispatchEvent(new MouseEvent("pointermove", { clientX: 10, clientY: 10 }));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(counts).toEqual([1]);
+
+      pick.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      hoverCanvas.dispatchEvent(new MouseEvent("pointermove", { clientX: 20, clientY: 10 }));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(counts).toEqual([1, 0]);
+      finish!(hit);
+      await flushPicks();
+      expect(counts).toEqual([1, 0, 1]);
+      renderer.dispose();
+    });
+
+    it("looks behind see-through objects only, and at the selected one first", async () => {
+      const { renderer, hoverCanvas } = createHoverRenderer();
+      await renderer.ready;
+      const boxes = addBoxes(renderer, [true, false, false]);
+      const { pick } = vi.mocked(Picker).mock.results.at(-1)!.value as { pick: Mock };
+      // The nearest box in the camera's layers that isn't skipped
+      pick.mockImplementation(
+        async (_x, _y, camera: THREE.Camera, hidden: ReadonlySet<THREE.Object3D>) => {
+          const hit = boxes.find(
+            (box) => !hidden.has(box) && box.children[0]!.layers.test(camera.layers),
+          );
+          return hit && { objectId: hit.children[0]!.id };
+        },
+      );
+      const hoveredSpy = vi.fn();
+      renderer.addListener("renderableHovered", hoveredSpy);
+      const hover = async () => {
+        hoverCanvas.dispatchEvent(new MouseEvent("pointermove", { clientX: 10, clientY: 10 }));
+        await vi.advanceTimersByTimeAsync(HOVER_PICK_THROTTLE_MS);
+        const [selections] = hoveredSpy.mock.lastCall as [{ name: string }[]];
+        return selections.map(({ name }) => name);
+      };
+
+      expect(await hover()).toEqual(["box0", "box1"]);
+      renderer.setSelectedRenderable({ renderable: boxes[2]!, name: "box2" });
+      expect(await hover()).toEqual(["box2"]);
+
+      // A click still gets what the selected object covers
+      const clicked = vi.fn();
+      renderer.addListener("renderablesClicked", clicked);
+      renderer.input.emit("click", new THREE.Vector2(5, 5), undefined, new MouseEvent("click"));
+      await flushPicks();
+      const [selections] = clicked.mock.lastCall as [{ name: string }[]];
+      expect(selections.map(({ name }) => name)).toEqual(["box0", "box1"]);
+      renderer.dispose();
+    });
+
+    it("looks behind see-through points", async () => {
+      const { renderer, hoverCanvas } = createHoverRenderer();
+      await renderer.ready;
+      const [points, box] = addBoxes(renderer, [false, false]);
+      points!.children[0]!.userData.isSeeThrough = true;
+      const { pick } = vi.mocked(Picker).mock.results.at(-1)!.value as { pick: Mock };
+      pick
+        .mockResolvedValueOnce({ objectId: points!.children[0]!.id })
+        .mockResolvedValueOnce({ objectId: box!.children[0]!.id });
+      const names: string[] = [];
+      renderer.addListener("renderableHovered", (selections) => {
+        names.push(...selections.map(({ renderable }) => renderable.name));
+      });
+      hoverCanvas.dispatchEvent(new MouseEvent("pointermove", { clientX: 10, clientY: 10 }));
+      await flushPicks();
+      expect(names).toEqual(["box0", "box1"]);
       renderer.dispose();
     });
 

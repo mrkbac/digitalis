@@ -26,6 +26,8 @@ export type ThreeDeeRenderProps = {
   customCameraModels: CameraModelsMap;
   /** Allow for logging errors to panel logs */
   logError?: (message: string, error?: Error, time?: Time) => void;
+  /** Shown for a quick look: it doesn't read the whole transform history */
+  isPeek?: boolean;
   /** Opens this panel's settings in the sidebar and points at the row at `path` */
   showSetting?: (path: readonly string[]) => void;
 };
@@ -35,5 +37,6 @@ export type InitPanelArgs = {
   interfaceMode: InterfaceMode;
   customCameraModels: CameraModelsMap;
   logError?: (message: string, error?: Error, time?: Time) => void;
+  isPeek?: boolean;
   showSetting?: (path: readonly string[]) => void;
 };

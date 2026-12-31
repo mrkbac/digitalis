@@ -150,7 +150,8 @@ async function cardPlaces(page: Page): Promise<unknown> {
 async function adjustLidar(page: Page): Promise<void> {
   await page.getByTestId("adjust-frames-button").click();
   const input = page.getByLabel("Frame to adjust");
-  await input.fill("lidar");
+  // Letters and digits that are also shortcuts of the panel
+  await input.pressSequentially("lidar");
   await input.press("Enter");
   await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);
 }
@@ -206,11 +207,11 @@ test("drags a frame's handles with the mouse", { tag: "@smoke" }, async ({ page 
   const y = page.getByTestId("frame-adjust-values").getByLabel("Offset y (m)");
   await y.click();
   await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.type("-0.25", { delay: 30 });
-  await expect(y).toHaveValue("-0.25");
+  await page.keyboard.type("-1.35", { delay: 30 });
+  await expect(y).toHaveValue("-1.35");
   await page.keyboard.press("Tab");
-  await expect(y).toHaveValue("-0.250");
-  expect(await offsets(page)).toEqual([0, -0.25, 0, 0, 0, 0]);
+  await expect(y).toHaveValue("-1.350");
+  expect(await offsets(page)).toEqual([0, -1.35, 0, 0, 0, 0]);
   expect(await cardPlaces(page)).toEqual(places);
   await page.getByRole("button", { name: "Undo adjustment" }).last().click();
   await expect.poll(async () => await offsets(page)).toEqual([0, 0, 0, 0, 0, 0]);

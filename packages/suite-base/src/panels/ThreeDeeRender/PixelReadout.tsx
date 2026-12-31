@@ -13,7 +13,7 @@ import classes from "./PixelReadout.module.css";
 import type { Renderer } from "./Renderer";
 import type { ImagePixel } from "./renderables/ImageMode/types";
 import type { PixelValue } from "./renderables/Images/pixelValue";
-import { IMAGE_SHORTCUTS } from "./shortcuts";
+import { IMAGE_SHORTCUTS, isTyping } from "./shortcuts";
 
 /** While images play, the numbers change at most this often, so they stay readable and cheap */
 const REFRESH_INTERVAL_MS = 100;
@@ -130,13 +130,10 @@ export function PixelReadout({
       );
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
       if (
         // Only the panel under the pointer reacts, and not while typing somewhere
         renderer.gl.domElement.parentElement?.matches(":hover") === true &&
-        target?.tagName !== "INPUT" &&
-        target?.tagName !== "TEXTAREA" &&
-        target?.isContentEditable !== true &&
+        !isTyping(event) &&
         findShortcut(IMAGE_SHORTCUTS, event)?.id === "image.stopReadingPixel"
       ) {
         onClose();

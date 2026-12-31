@@ -27,6 +27,7 @@ import Logger from "@digitalis/log";
 import { SettingsTreeAction } from "@digitalis/suite";
 import { makeRgba, stringToRgba } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import type { RosValue } from "@digitalis/suite-base/players/types";
 import { eulerToQuaternion } from "@digitalis/suite-base/util/geometry";
 import { isValidUrl } from "@digitalis/suite-base/util/isValidURL";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
@@ -250,6 +251,17 @@ type JointPosition = {
 };
 
 export class UrdfRenderable extends Renderable<UrdfUserData> {
+  public override objectDetails(object: THREE.Object3D): Record<string, RosValue> | undefined {
+    const { parts, axes } = this.userData;
+    for (let node: THREE.Object3D | null = object; node && node !== this; node = node.parent) {
+      const part = [...parts, ...axes].find((each) => each.object === node);
+      if (part) {
+        return { link: part.linkKey, frame_id: part.frameId };
+      }
+    }
+    return undefined;
+  }
+
   public override dispose(): void {
     this.userData.fetching?.control.abort();
     this.removeChildren();

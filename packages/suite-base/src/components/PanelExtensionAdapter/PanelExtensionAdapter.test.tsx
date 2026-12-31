@@ -194,7 +194,7 @@ describe("PanelExtensionAdapter", () => {
     // WHEN a normal panel setting is changed
     const panelAction: SettingsTreeAction = {
       action: "update",
-      payload: { path: ["scene", "enableStats"], input: "boolean", value: true },
+      payload: { path: ["scene", "syncCamera"], input: "boolean", value: true },
     };
     act(() => {
       updateSettingsTree.mock.calls.at(-1)![0].actionHandler(panelAction);
@@ -429,13 +429,13 @@ describe("PanelExtensionAdapter", () => {
       schemaName: "foo",
     };
 
-    const Wrapper = ({ lastSeekTime }: { lastSeekTime?: number }) => {
+    const Wrapper = ({ lastSeekTime, sec = 0 }: { lastSeekTime?: number; sec?: number }) => {
       return (
         <ThemeProvider isDark>
           <MockPanelContextProvider>
             <PanelSetup
               fixture={{
-                activeData: { lastSeekTime },
+                activeData: { lastSeekTime, currentTime: { sec, nsec: 1 } },
                 frame: {
                   x: [message],
                 },
@@ -459,11 +459,12 @@ describe("PanelExtensionAdapter", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    wrapper.rerender(<Wrapper lastSeekTime={1} />);
+    // Time moves on without a seek
+    wrapper.rerender(<Wrapper lastSeekTime={1} sec={1} />);
     await act(async () => {
       await Promise.resolve();
     });
-    wrapper.rerender(<Wrapper lastSeekTime={2} />);
+    wrapper.rerender(<Wrapper lastSeekTime={2} sec={1} />);
     await act(async () => {
       await Promise.resolve();
     });

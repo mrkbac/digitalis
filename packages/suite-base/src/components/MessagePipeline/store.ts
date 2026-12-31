@@ -50,8 +50,6 @@ export function defaultPlayerState(player?: Player): PlayerState {
 type CachedMessageEvent = {
   messageEvent: MessageEvent;
   fields: Immutable<SubscribePayload>["fields"];
-  /** Given to a panel that subscribed after it was emitted */
-  isHandedOut?: boolean;
 };
 
 export type MessagePipelineInternalState = {
@@ -91,10 +89,10 @@ export type MessagePipelineInternalState = {
    */
   lastMessageEventByTopic: Map<string, CachedMessageEvent>;
   /**
-   * Since the player got the last subscriptions, video topics whose cached frame a panel got: it
-   * shows nothing without the frames since the keyframe. Only filled for quiet subscriptions.
+   * Video topics that panels subscribed to after their frame was sent, and those panels: they need
+   * the frames since the keyframe, which the player sends again. Only filled for quiet subscriptions.
    */
-  topicsWithoutKeyframe: ReadonlySet<string>;
+  waitingForKeyframe: ReadonlyMap<string, ReadonlySet<string>>;
   /** While above 0, subscription changes leave the other panels alone (see useQuietSubscriptions) */
   quietSubscriberCount: number;
   /** Function to call when react render has completed with the latest state */
@@ -133,7 +131,7 @@ export function createMessagePipelineStore({
     allPublishers: [],
     subscriptionsById: new Map(),
     subscriptionGeneration: 0,
-    topicsWithoutKeyframe: new Set(),
+    waitingForKeyframe: new Map(),
     quietSubscriberCount: 0,
     subscriptionsByGeneration: new Map(),
     subscriberIdsByTopic: new Map(),
@@ -150,7 +148,7 @@ export function createMessagePipelineStore({
         publishersById: {},
         allPublishers: [],
         subscriptionsById: new Map(),
-        topicsWithoutKeyframe: new Set(),
+        waitingForKeyframe: new Map(),
         quietSubscriberCount: 0,
         subscriptionsByGeneration: new Map(),
         subscriberIdsByTopic: new Map(),
@@ -325,6 +323,24 @@ function lastMessageFor(
     : undefined;
 }
 
+/** Whether `message` is the cached one again, maybe with more fields */
+function isSameMessage(
+  { messageEvent, fields }: CachedMessageEvent,
+  message: MessageEvent,
+): boolean {
+  if (compare(messageEvent.receiveTime, message.receiveTime) !== 0) {
+    return false;
+  }
+  // An edited script's output has the same time but other values
+  return (
+    messageEvent.message === message.message ||
+    _.isEqual(
+      messageEvent.message,
+      fields ? _.pick(message.message as Record<string, unknown>, fields) : message.message,
+    )
+  );
+}
+
 /** Update subscriptions. New topics that have already emit messages previously we emit the last message on the topic to the subscriber */
 function updateSubscriberAction(
   prevState: MessagePipelineInternalState,
@@ -376,6 +392,14 @@ function updateSubscriberAction(
   // panel that replaces another one gets it, also during playback (see updatePlayerStateAction).
   const canSeekBackfill = isRecordingSource(prevState.public.playerState.capabilities);
 
+  const topicsOfId = new Set(action.payloads.map(({ topic }) => topic));
+  let waitingForKeyframe: MessagePipelineInternalState["waitingForKeyframe"] = new Map(
+    [...prevState.waitingForKeyframe].flatMap(([topic, ids]) => {
+      const waiting = topicsOfId.has(topic) ? ids : ids.difference(new Set([action.id]));
+      return waiting.size > 0 ? [[topic, waiting] as const] : [];
+    }),
+  );
+
   // Inject the last message on new topics for this subscriber.
   const messagesForSubscriber: MessageEvent[] = [];
   // A live player knows more than the last message, e.g. each publisher's latched transforms
@@ -392,17 +416,16 @@ function updateSubscriberAction(
     const cached = newTopicsForId.has(payload.topic)
       ? lastMessageFor({ ...prevState, lastMessageEventByTopic }, payload)
       : undefined;
-    const entry = lastMessageEventByTopic.get(payload.topic);
-    if (cached && entry) {
-      lastMessageEventByTopic.set(payload.topic, { ...entry, isHandedOut: true });
+    if (!cached) {
+      continue;
+    }
+    if (canSeekBackfill && prevState.quietSubscriberCount > 0 && !isPreviewFrame(cached)) {
+      const ids = new Set(waitingForKeyframe.get(cached.topic)).add(action.id);
+      waitingForKeyframe = new Map(waitingForKeyframe).set(cached.topic, ids);
+    } else {
       messagesForSubscriber.push(cached);
     }
   }
-
-  const withoutKeyframe =
-    canSeekBackfill && prevState.quietSubscriberCount > 0
-      ? messagesForSubscriber.filter((message) => !isPreviewFrame(message))
-      : [];
 
   let newMessagesBySubscriberId;
 
@@ -428,13 +451,7 @@ function updateSubscriberAction(
   return {
     ...prevState,
     lastMessageEventByTopic,
-    topicsWithoutKeyframe:
-      withoutKeyframe.length > 0
-        ? new Set([
-            ...prevState.topicsWithoutKeyframe,
-            ...withoutKeyframe.map(({ topic }) => topic),
-          ])
-        : prevState.topicsWithoutKeyframe,
+    waitingForKeyframe,
     subscriptionsById,
     subscriptionGeneration,
     subscriberIdsByTopic,
@@ -465,14 +482,13 @@ function updatePlayerStateAction(
   // Without a subscriber, a cached message is valid only until the position changes. A live source
   // has no seek-backfill and never re-sends a latched message (e.g. /tf_static), so there the cached
   // message is the only way a panel that subscribes later can get it.
-  if (
-    previousData &&
-    nextData &&
-    isRecordingSource(action.playerState.capabilities) &&
+  const hasMoved =
+    previousData != undefined &&
+    nextData != undefined &&
     (nextData.isPlaying ||
       nextData.lastSeekTime !== previousData.lastSeekTime ||
-      compare(nextData.currentTime, previousData.currentTime) !== 0)
-  ) {
+      compare(nextData.currentTime, previousData.currentTime) !== 0);
+  if (hasMoved && isRecordingSource(action.playerState.capabilities)) {
     for (const topic of lastMessageEventByTopic.keys()) {
       if (!subscriberIdsByTopic.has(topic)) {
         lastMessageEventByTopic.delete(topic);
@@ -495,6 +511,8 @@ function updatePlayerStateAction(
     byGeneration.delete(older);
   }
 
+  let waitingForKeyframe = prevState.waitingForKeyframe;
+
   // Put messages into per-subscriber queues
   if (messages && messages !== prevState.public.playerState.activeData?.messages) {
     // Playback messages follow the non-preload subscriptions, sliced to their fields.
@@ -504,35 +522,42 @@ function updatePlayerStateAction(
     const coveredFor = (subs: Immutable<SubscribePayload[]> | undefined, topic: string) =>
       subs?.some((sub) => subscriptionCovers({ topic, fields: fieldsByTopic.get(topic) }, sub)) ??
       false;
-    // A frame of a paused player at the same position holds the last messages of topics subscribed
-    // to since. Whoever subscribed got the cached ones already (see updateSubscriberAction).
-    const isSamePosition =
-      nextData?.isPlaying === false &&
-      previousData?.lastSeekTime === nextData.lastSeekTime &&
-      compare(previousData.currentTime, nextData.currentTime) === 0;
-    const countByTopic = isSamePosition ? _.countBy(messages, "topic") : {};
-    for (const messageEvent of messages) {
-      const cached = lastMessageEventByTopic.get(messageEvent.topic);
-      if (
-        cached?.isHandedOut === true &&
-        // Several are a video's frames since its last keyframe, which are needed together
-        countByTopic[messageEvent.topic] === 1 &&
-        subscriptionCovers(
-          { topic: messageEvent.topic, fields: cached.fields },
-          { topic: messageEvent.topic, fields: fieldsByTopic.get(messageEvent.topic) },
-        ) &&
-        compare(cached.messageEvent.receiveTime, messageEvent.receiveTime) === 0 &&
-        // An edited script's output has the same time but other values
-        _.isEqual(cached.messageEvent.message, messageEvent.message)
-      ) {
-        continue;
+    // A frame of a paused player at the same position holds the last messages of topics or fields
+    // subscribed to since, or ones sent again (see SetSubscriptionsOptions.resend). Only panels that
+    // don't have them yet get them: others would draw or count the same message again.
+    const isSamePosition = previousData != undefined && nextData != undefined && !hasMoved;
+    const alreadySent = new Map<string, CachedMessageEvent>();
+    if (isSamePosition) {
+      // A video's frames since its last keyframe come together: the last one tells
+      for (const [topic, message] of new Map(messages.map((msg) => [msg.topic, msg]))) {
+        const cached = lastMessageEventByTopic.get(topic);
+        if (cached && isSameMessage(cached, message)) {
+          alreadySent.set(topic, cached);
+        }
       }
-      // Save the last message on every topic to send the last message
-      // to newly subscribed panels.
-      lastMessageEventByTopic.set(messageEvent.topic, {
-        messageEvent,
-        fields: fieldsByTopic.get(messageEvent.topic),
-      });
+    }
+    const hasAlready = (id: string, topic: string) => {
+      const sent = alreadySent.get(topic);
+      return (
+        sent != undefined &&
+        prevState.waitingForKeyframe.get(topic)?.has(id) !== true &&
+        (prevState.subscriptionsById
+          .get(id)
+          ?.every(
+            (sub) => sub.topic !== topic || subscriptionCovers({ topic, fields: sent.fields }, sub),
+          ) ??
+          false)
+      );
+    };
+    for (const messageEvent of messages) {
+      const { topic } = messageEvent;
+      const fields = fieldsByTopic.get(topic);
+      const sent = alreadySent.get(topic);
+      if (!sent || subscriptionCovers({ topic, fields }, { topic, fields: sent.fields })) {
+        // Save the last message on every topic to send the last message
+        // to newly subscribed panels.
+        lastMessageEventByTopic.set(topic, { messageEvent, fields });
+      }
 
       seenTopics.add(messageEvent.topic);
       const ids = subscriberIdsByTopic.get(messageEvent.topic);
@@ -545,6 +570,9 @@ function updatePlayerStateAction(
         if (stale && !coveredFor(prevState.subscriptionsById.get(id), messageEvent.topic)) {
           continue;
         }
+        if (hasAlready(id, topic)) {
+          continue;
+        }
         const subscriberMessageEvents = messagesBySubscriberId.get(id);
         if (!subscriberMessageEvents) {
           messagesBySubscriberId.set(id, [messageEvent]);
@@ -552,6 +580,19 @@ function updatePlayerStateAction(
           subscriberMessageEvents.push(messageEvent);
         }
       }
+    }
+  }
+
+  if (waitingForKeyframe.size > 0) {
+    if (nextData?.isPlaying === true || previousData?.lastSeekTime !== nextData?.lastSeekTime) {
+      // A seek brings the frames, and playback its next keyframe
+      waitingForKeyframe = new Map();
+    } else if (!hasMoved) {
+      // They got the frames now. A move while paused is the last tick, which ended after the pause:
+      // the frames still come.
+      waitingForKeyframe = new Map(
+        [...waitingForKeyframe].filter(([topic]) => !seenTopics.has(topic)),
+      );
     }
   }
 
@@ -609,6 +650,7 @@ function updatePlayerStateAction(
   return {
     ...prevState,
     renderDone: action.renderDone,
+    waitingForKeyframe,
     public: newPublicState,
     lastCapabilities: capabilities,
     lastMessageEventByTopic,

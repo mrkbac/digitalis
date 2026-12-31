@@ -19,7 +19,12 @@ export type ChildUserData = {
   pose: Pose;
   /** Topic that the Renderable belongs to, if applicable*/
   topic?: string;
+  /** See {@link BaseUserData}; for the scans of a topic, which can have different ones */
+  messageTime?: bigint;
 };
+
+/** What a picked pixel shows, see {@link Renderable.pickedPart} */
+export type PickedPart = { renderable: Renderable; instanceIndex: number | undefined };
 
 export type BaseUserData = ChildUserData & {
   /** Timestamp when the associated `MessageEvent` was received */
@@ -118,6 +123,40 @@ export class Renderable<
    */
   public instanceDetails(_instanceId: number): Record<string, RosValue> | undefined {
     return undefined;
+  }
+
+  /** Tells which part of this Renderable `object`, a descendant of it, is */
+  public objectDetails(_object: THREE.Object3D): Record<string, RosValue> | undefined {
+    return undefined;
+  }
+
+  /**
+   * Reads values that `details()` and `instanceDetails()` can't give yet, e.g. from the recording.
+   * Resolves to whether they have them now; undefined if there is nothing to read.
+   */
+  public loadDetails(): Promise<boolean> | undefined {
+    return undefined;
+  }
+
+  /**
+   * What to select for a pick of this Renderable that hit `object`, drawn at `drawnAt`
+   * (performance.now()): an object that draws several things in one may stand for one of them.
+   * "stale" if this changed so much since then that it can't tell.
+   */
+  public pickedPart(
+    _object: THREE.Object3D,
+    instanceId: number | undefined,
+    _drawnAt: number,
+  ): PickedPart | "stale" {
+    return {
+      renderable: this as unknown as Renderable,
+      instanceIndex: this.pickableInstances ? instanceId : undefined,
+    };
+  }
+
+  /** The object that counts as one with this when looking for what is behind it */
+  public pickedWith(): THREE.Object3D {
+    return this;
   }
 
   /**

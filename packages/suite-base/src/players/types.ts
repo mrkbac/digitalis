@@ -90,10 +90,12 @@ export type InspectionIteratorOptions = {
 export type SetSubscriptionsOptions = {
   /**
    * What a paused recording loads. Unset: when topics or fields changed, the current moment as a
-   * whole, as for a seek, so that all panels start over. "missing": only topics it has not sent for
-   * the current moment, so that panels keep what they show. "all": the whole moment in any case.
+   * whole, as for a seek, so that all panels start over. "missing": only topics or fields it has not
+   * sent for the current moment, so that panels keep what they show.
    */
-  load?: "missing" | "all";
+  load?: "missing";
+  /** With "missing": topics to send again although it has sent them, e.g. a script's inputs */
+  resend?: readonly string[];
 };
 
 export interface Player {

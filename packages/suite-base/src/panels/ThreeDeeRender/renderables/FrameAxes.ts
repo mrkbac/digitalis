@@ -39,7 +39,7 @@ import {
   PRECISION_ADJUST_DEGREES,
   transformSettingsNode,
 } from "../settingsNodes/global";
-import { isThreeDeeShortcut } from "../shortcuts";
+import { isThreeDeeShortcut, isTyping } from "../shortcuts";
 import {
   AddTransformResult,
   CoordinateFrame,
@@ -1273,16 +1273,9 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   };
 
   #handleKeyDown = (event: KeyboardEvent): void => {
-    const target = event.target as HTMLElement | null;
     // Only the panel under the pointer reacts; focus alone would let two panels handle one key
     const forThisPanel = this.renderer.gl.domElement.parentElement?.matches(":hover") === true;
-    if (
-      !forThisPanel ||
-      event.defaultPrevented ||
-      target?.tagName === "INPUT" ||
-      target?.tagName === "TEXTAREA" ||
-      target?.isContentEditable === true
-    ) {
+    if (!forThisPanel || event.defaultPrevented || isTyping(event)) {
       return;
     }
 

@@ -213,22 +213,15 @@ describe("point filter", () => {
     ]);
   });
 
-  it("reads decay scans again for a field it no longer has", () => {
-    const { extension, event, play, setFilter, visibleOlder } = setup({ decayTime: 100 });
+  it("filters kept decay scans by any field, without reading them again", () => {
+    const { extension, play, setFilter, visibleOlder } = setup({ decayTime: 100 });
     play(1);
     play(2);
-    expect(extension.needsHistoryOf(topic)).toBe(false);
-
-    // The position is kept with every scan
     setFilter("{x>2}");
-    expect(extension.needsHistoryOf(topic)).toBe(false);
     expect(visibleOlder()).toEqual([[1, 3]]);
-
     setFilter("{intensity>25}");
-    expect(extension.needsHistoryOf(topic)).toBe(true);
-    extension.addHistoricalMessage(event(1));
-    expect(extension.needsHistoryOf(topic)).toBe(false);
     expect(visibleOlder()).toEqual([[2, 3]]);
+    expect(extension.needsHistoryOf(topic)).toBe(false);
   });
 
   it("draws stixels only for matching points", () => {
