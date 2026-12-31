@@ -535,12 +535,9 @@ describe("computed fields", () => {
       expect(test.errors.add).not.toHaveBeenCalled();
       expect(test.visible()).toEqual([2, 3]);
       expect(test.latest().instanceDetails(0)).toMatchObject({ above: 3, double: 6 });
-      expect(test.ring().points().visiblePoints?.()?.[0] ?? 0b0011).toBe(0b0011);
-      if (!onGpu) {
-        expect(test.visibleOlder()).toEqual([[0, 1]]);
-        test.setVariable("factor", 4);
-        expect(test.visibleOlder()).toEqual([[0]]);
-      }
+      expect(test.visibleOlder()).toEqual([[0, 1]]);
+      test.setVariable("factor", 4);
+      expect(test.visibleOlder()).toEqual([[0]]);
     },
   );
 
