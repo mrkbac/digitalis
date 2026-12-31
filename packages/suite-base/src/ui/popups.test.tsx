@@ -115,8 +115,9 @@ describe("Menu", () => {
     await user.click(screen.getByText("Open"));
     const item = await screen.findByRole("menuitem");
 
-    // When: the press and the click of a tap come within one frame
+    // When: the press and the click of a tap come right after each other
     act(() => {
+      fireEvent.pointerDown(item, { pointerType: "touch" });
       if (fireEvent.mouseDown(item)) {
         item.focus();
       }
