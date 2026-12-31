@@ -6,7 +6,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
@@ -159,16 +159,22 @@ describe("<AppBar />", () => {
   it.each([
     { settings: undefined, count: 0 },
     { settings: [[AppSetting.ENABLE_MEMORY_USE_INDICATOR, true]] as [string, boolean][], count: 1 },
-  ])("shows the performance graph only when it is turned on ($count)", ({ settings, count }) => {
-    render(
-      <Wrapper settings={settings}>
-        <OrganizationProvider value={{ status: "disabled" }}>
-          <AppBar />
-        </OrganizationProvider>
-      </Wrapper>,
-    );
-    expect(screen.queryAllByTestId("perf-indicator")).toHaveLength(count);
-  });
+  ])(
+    "shows the performance graph only when it is turned on ($count)",
+    async ({ settings, count }) => {
+      render(
+        <Wrapper settings={settings}>
+          <OrganizationProvider value={{ status: "disabled" }}>
+            <AppBar />
+          </OrganizationProvider>
+        </Wrapper>,
+      );
+      await act(async () => {
+        await import("@digitalis/suite-base/components/PerformanceIndicator");
+      });
+      expect(screen.queryAllByTestId("perf-indicator")).toHaveLength(count);
+    },
+  );
 
   it("opens the command palette from the middle of the bar", async () => {
     render(
