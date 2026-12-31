@@ -23,6 +23,7 @@ const rendererStub = {
   config: { topics: {} },
   modelCache: {
     load: async () => await new Promise(() => {}),
+    applyUpAxes: () => {},
   } as unknown as Renderer["modelCache"],
 };
 const renderer = rendererStub as unknown as Renderer;
