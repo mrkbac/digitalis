@@ -21,11 +21,13 @@ window.onerror = (...args) => {
 async function main() {
   const params = new URLSearchParams(window.location.search);
   const bench = params.get("bench");
-  if (bench === "point-raster" || bench === "point-filter") {
-    const run =
-      bench === "point-raster"
-        ? (await import("./gpu/pointRasterBench")).runPointRasterBench
-        : (await import("./gpu/pointFilterCheck")).runPointFilterCheck;
+  const gpuBenches = {
+    "point-raster": async () => (await import("./gpu/pointRasterBench")).runPointRasterBench,
+    "point-filter": async () => (await import("./gpu/pointFilterCheck")).runPointFilterCheck,
+    "point-tiles": async () => (await import("./gpu/pointTilesCheck")).runPointTilesCheck,
+  };
+  if (bench != undefined && bench in gpuBenches) {
+    const run = await gpuBenches[bench as keyof typeof gpuBenches]();
     const result = await run(params).catch((error: unknown) => ({
       error: String(error),
     }));

@@ -16,10 +16,12 @@ import { storedFields, storedKey, writeStoredFields } from "./PointMaskPass";
 import { MAX_SET_POINTS } from "./PointRaster";
 import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
 import { KeptSources, ScanSource } from "./ScanSource";
+import { TILE_WORDS } from "./TileCuller";
 import { TimeSpans } from "./TimeSpans";
 import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
 import type { FilterShader, ShaderFields } from "./filterShader";
 import { isPointVisible, scanFilterMask, shaderFieldsOf, type PointFilter } from "./pointFilter";
+import { copyPositions, createTileOrder, createTileSpheres, TILE_POINTS } from "./scanTiles";
 
 /** One accumulated scan: a contiguous range of the ring's buffers */
 type RingScan = {
@@ -32,6 +34,10 @@ type RingScan = {
   slot: number;
   start: number;
   count: number;
+  /** The message's number of each stored point, see `createTileOrder` */
+  order: Uint32Array | undefined;
+  /** Its tiles in the ring's table of tiles */
+  tiles: Uint32Array;
   /** Layer colors before camera paint, held only for scans that are painted. */
   unpaintedColors?: Uint8Array;
   paintedPoints?: Uint8Array;
@@ -100,6 +106,59 @@ function firstIndex(sorted: readonly RingScan[], isAfter: (scan: RingScan) => bo
   return from;
 }
 
+/** `values` of each point, `width` numbers for each, in the order that the points are stored in */
+function inOrder<T extends Float32Array | Uint8Array>(
+  values: T,
+  order: Uint32Array | undefined,
+  width: number,
+  out = new (values.constructor as new (length: number) => T)(values.length),
+): T {
+  if (!order) {
+    out.set(values);
+    return out;
+  }
+  for (let i = 0, at = 0; i < order.length; i++) {
+    const from = order[i]! * width;
+    for (let j = 0; j < width; j++) {
+      out[at++] = values[from + j]!;
+    }
+  }
+  return out;
+}
+
+/** Like `inOrder` for RGBA colors, a word each, because playback does it for every scan */
+function copyColors(colors: Uint8Array, order: Uint32Array | undefined, out: Uint8Array): void {
+  if (!order || colors.byteOffset % 4 !== 0 || out.byteOffset % 4 !== 0) {
+    inOrder(colors, order, 4, out);
+    return;
+  }
+  const from = new Uint32Array(colors.buffer, colors.byteOffset, order.length);
+  const to = new Uint32Array(out.buffer, out.byteOffset, order.length);
+  for (let i = 0; i < order.length; i++) {
+    to[i] = from[order[i]!]!;
+  }
+}
+
+function maskInOrder(mask: PointMask, order: Uint32Array): PointMask {
+  const out = new Uint32Array(Math.ceil(order.length / 32));
+  for (let i = 0; i < order.length; i++) {
+    const from = order[i]!;
+    out[i >>> 5]! |= ((mask[from >>> 5]! >>> (from & 31)) & 1) << (i & 31);
+  }
+  return out;
+}
+
+/** Packed rows in the order that the points are stored in */
+function layoutInOrder(layout: PointLayout, order: Uint32Array | undefined): PointLayout {
+  if (!order) {
+    return layout;
+  }
+  const { view, step } = layout;
+  const bytes = new Uint8Array(view.buffer, view.byteOffset, layout.count * step);
+  const rows = inOrder(bytes, order, step);
+  return { ...layout, view: new DataView(rows.buffer) };
+}
+
 /** Reads the message of a scan again, e.g. from the recording */
 export type ReadScanSource = (scan: RingScanInfo) => Promise<ScanSource | undefined>;
 
@@ -126,6 +185,8 @@ const tempPoint = new THREE.Vector3();
 const GROWTH = 1.5;
 /** Shrink once live points use less than 1/SHRINK_BELOW of the buffers (hysteresis vs. GROWTH) */
 const SHRINK_BELOW = 4;
+/** Room in the table of tiles, at the least */
+const MIN_TILES = 1024;
 /** Buffers below this many points are never shrunk; not worth a reallocation */
 const MIN_SHRINK_CAPACITY = 1_000_000;
 
@@ -206,6 +267,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   /** Where the next frame goes on, counted from the newest scan */
   #filterFrom = 0;
   #freeSlots: number[];
+  /** The table of tiles that the points are drawn by, see RasterPoints.setTiles */
+  #tiles = new Uint32Array(0);
+  #freeTiles: number[] = [];
   readonly #points: RasterPoints;
   /** Receive time of the newest scan evicted to stay in budget, not because it expired */
   #budgetEvictedUntil: bigint | undefined;
@@ -384,7 +448,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   ): PickedPart | "stale" {
     for (let node: THREE.Object3D | null = object; node && node !== this; node = node.parent) {
       if (node instanceof DecayScan) {
-        return { renderable: node as unknown as Renderable, instanceIndex: index }; // its highlight
+        // Its highlight, which has the points in the stored order
+        const instanceIndex = index != undefined ? node.numberOf(index) : undefined;
+        return { renderable: node as unknown as Renderable, instanceIndex };
       }
     }
     const scan =
@@ -396,7 +462,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     return {
       renderable: this.#objectOf(scan) as unknown as Renderable,
-      instanceIndex: index - scan.start,
+      instanceIndex: this.#objectOf(scan).numberOf(index - scan.start),
     };
   }
 
@@ -429,6 +495,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
                 positions: this.#positions.subarray(scan.start * 3, (scan.start + scan.count) * 3),
                 colors: this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4),
                 mask: this.#maskOf(scan),
+                order: scan.order,
               }
             : undefined,
         source: () => scan.source,
@@ -454,6 +521,49 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     object.visible = row[0] !== 0 || row[1] !== 0 || row[2] !== 0;
     if (object.visible) {
       readPoseRows(tempMatrix, row).decompose(object.position, object.quaternion, object.scale);
+    }
+  }
+
+  /** Its tiles say where the scan's points are and which pose they have */
+  #writeTiles({ start, count, slot, tiles }: RingScan): void {
+    for (const [index, tile] of tiles.entries()) {
+      const first = index * TILE_POINTS;
+      this.#tiles.set(
+        [start + first, Math.min(TILE_POINTS, count - first), slot],
+        tile * TILE_WORDS + 4,
+      );
+    }
+  }
+
+  /** Takes room in the table for the tiles around `spheres` */
+  #addTiles(spheres: Float32Array): Uint32Array {
+    const tiles = new Uint32Array(spheres.length / 4);
+    const used = this.#points.tileCount;
+    const added = Math.max(0, tiles.length - this.#freeTiles.length);
+    if ((used + added) * TILE_WORDS > this.#tiles.length) {
+      // A larger table takes new shaders, so it grows rarely; it is small next to the points
+      const table = new Uint32Array(Math.max(MIN_TILES, (used + added) * 2) * TILE_WORDS);
+      table.set(this.#tiles);
+      this.#tiles = table;
+      this.#points.setTiles(table);
+    }
+    const floats = new Float32Array(this.#tiles.buffer);
+    for (let i = 0; i < tiles.length; i++) {
+      const tile = this.#freeTiles.pop() ?? this.#points.tileCount++;
+      floats.set(spheres.subarray(i * 4, (i + 1) * 4), tile * TILE_WORDS);
+      tiles[i] = tile;
+    }
+    return tiles;
+  }
+
+  /** Queues the upload of a scan's tiles, neighbors in the table at once */
+  #markTiles({ tiles }: RingScan): void {
+    const sorted = tiles.toSorted();
+    for (let from = 0, i = 1; i <= sorted.length; i++) {
+      if (sorted[i] !== sorted[i - 1]! + 1) {
+        this.#points.markTiles(sorted[from]!, i - from);
+        from = i;
+      }
     }
   }
 
@@ -486,12 +596,12 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         scan.count * 3 === positions.length &&
         sameBytes(
           this.#positions.subarray(scan.start * 3, (scan.start + scan.count) * 3),
-          positions,
+          inOrder(positions, scan.order, 3),
         ) &&
         sameBytes(
           scan.unpaintedColors ??
             this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4),
-          colors,
+          inOrder(colors, scan.order, 4),
         )
       ) {
         return true;
@@ -825,7 +935,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     const layout = source?.layout?.();
     scan.filterFields = layout && {
       names,
-      layout: packPointFields(layout, names),
+      layout: layoutInOrder(packPointFields(layout, names), scan.order),
       types: shaderFieldsOf(layout.columns),
     };
     return layout != undefined;
@@ -926,6 +1036,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     // A reused slot still has its last scan's row: hidden until this scan is placed
     this.#points.poses()!.fill(0, slot * POSE_FLOATS, (slot + 1) * POSE_FLOATS);
     this.#points.markPoses(slot, 1);
+    const stored = this.#positions.subarray(start * 3, (start + count) * 3);
+    const order = createTileOrder(positions);
+    copyPositions(positions, order, stored);
     // Scans read back after a seek can be older than the newest: keep the list in age order
     const at = firstIndex(this.#scans, (other) => other.receiveTime > info.receiveTime);
     const scan: RingScan = {
@@ -933,8 +1046,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       slot,
       start,
       count,
-      unpaintedColors,
-      paintedPoints,
+      order,
+      tiles: this.#addTiles(createTileSpheres(stored)),
+      unpaintedColors: unpaintedColors && inOrder(unpaintedColors, order, 4),
+      paintedPoints: paintedPoints && inOrder(paintedPoints, order, 1),
       posedAt: undefined,
       failedAt: undefined,
       stride: this.#stride,
@@ -951,15 +1066,17 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     this.#livePoints += count;
 
-    this.#positions.set(positions, start * 3);
-    this.#colors.set(colors, start * 4);
+    copyColors(colors, order, this.#colors.subarray(start * 4, (start + count) * 4));
     this.#writeSlots(scan);
+    this.#writeTiles(scan);
+    this.#markTiles(scan);
     if (this.#readFilterFields(scan, source)) {
       if (this.#gpu?.filter === this.#filter && this.#fitsShader(scan, this.#gpu?.shader)) {
         this.#moveToGpu(scan, { isStored: false });
         this.#points.markFields(start, count);
       } else {
-        this.#applyFilter(scan, filtered?.key === this.#filter?.key ? filtered?.mask : undefined);
+        const known = filtered?.key === this.#filter?.key ? filtered?.mask : undefined;
+        this.#applyFilter(scan, known && order ? maskInOrder(known, order) : known);
       }
     }
     // What the GPU found for the points that were here before means nothing
@@ -1112,6 +1229,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     let budget = POSE_REFRESH_BUDGET;
     let firstSlot = Infinity;
     let lastSlot = -1;
+    let hasNewPoses = false;
     if (scans.length === 0) {
       this.#rowsOrigin = undefined; // the next scans may be far from the old ones
     }
@@ -1169,6 +1287,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       tempQuaternion.set(q.x, q.y, q.z, q.w);
       tempMatrix.compose(tempPosition, tempQuaternion, UNIT_SCALE);
       writePoseRows(data, o, tempMatrix);
+      hasNewPoses ||= scan.posedAt == undefined;
       scan.posedAt = epoch;
       scan.failedAt = undefined;
     };
@@ -1215,7 +1334,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     this.#recheckFrom = scans.length > 0 ? (this.#recheckFrom + checked) % scans.length : 0;
     if (lastSlot >= 0) {
-      this.#points.markPoses(firstSlot, lastSlot - firstSlot + 1);
+      this.#points.markPoses(firstSlot, lastSlot - firstSlot + 1, { hasNew: hasNewPoses });
     }
 
     let missingFrame: { frameId: string; messageTime: bigint } | undefined;
@@ -1234,6 +1353,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     // One dispatch covers every live scan; points in free gaps are hidden by their slot
     this.#points.drawCount = endmost ? endmost.start + endmost.count : 0;
     this.#points.updateShapes();
+    this.#points.hasHidden = scans.some(
+      ({ mask, unpaintedColors }) => mask != undefined || unpaintedColors != undefined,
+    );
 
     const renderFromFixed = transformTree.apply(
       tempPose,
@@ -1444,9 +1566,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#slots = slots;
     for (const scan of this.#scans) {
       this.#writeSlots(scan);
+      this.#writeTiles(scan);
     }
     // New arrays are uploaded in full on first use
     this.#points.setArrays(positions, colors, slots);
+    this.#points.markTiles(0, this.#points.tileCount);
     if (gpu) {
       gpu.fields = fields;
       this.#points.setFilter(gpu.shader, { fields, cpuMask: () => undefined });
@@ -1538,5 +1662,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#slots.fill(this.#hiddenSlot, scan.start, scan.start + scan.count);
     this.#points.markSlots(scan.start, scan.count);
     this.#freeSlots.push(scan.slot);
+    for (const tile of scan.tiles) {
+      this.#tiles.fill(0, tile * TILE_WORDS, (tile + 1) * TILE_WORDS);
+      this.#freeTiles.push(tile);
+    }
+    this.#markTiles(scan);
   }
 }

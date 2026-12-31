@@ -23,6 +23,17 @@ type MaskRange = { start: number; count: number; showsAll: boolean };
 
 const AXES = ["x", "y", "z"];
 
+/** Whether the mask `words` hides point `i` */
+export function isMasked(
+  words: THREE.StorageBufferNode<"uint">,
+  i: THREE.Node<"uint">,
+): THREE.Node<"bool"> {
+  return uint(words.element(i.shiftRight(5)))
+    .shiftRight(i.bitAnd(31))
+    .bitAnd(1)
+    .equal(0);
+}
+
 /** The fields a shader reads that are not in the position buffer, in the order they are stored */
 export function storedFields(shader: ShaderCode<unknown>): string[] {
   return shader.fields.filter((name) => !AXES.includes(name));
