@@ -725,14 +725,14 @@ export class RenderObjectHistory<TRenderable extends HistoryRenderable> {
     this.#evictOldest(this.#history.length - this.#limits.maxEntries);
   }
 
-  /** Whether an entry with these times exists for which `same` (checked only on such a tie) holds */
-  public has(
+  /** The entry with these times for which `same` (checked only on such a tie) holds */
+  public find(
     receiveTime: bigint,
     messageTime: bigint,
     same: (renderable: TRenderable) => boolean,
     recordId?: string,
-  ): boolean {
-    return this.#history.some(
+  ): ScanEntry<TRenderable> | undefined {
+    return this.#history.find(
       (entry) =>
         entry.receiveTime === receiveTime &&
         entry.messageTime === messageTime &&

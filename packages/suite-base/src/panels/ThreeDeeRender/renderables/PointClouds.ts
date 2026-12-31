@@ -511,9 +511,11 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     return this.#decayRing;
   }
 
-  /** Whether older scans must be read again to filter them */
+  /** Whether older scans must be read again to filter or color them */
   public needsHistory(): boolean {
-    return this.#needsStixels || this.#decayRing?.needsSources() === true;
+    return (
+      this.#needsStixels || this.#hasOldStixelColors() || this.#decayRing?.needsSources() === true
+    );
   }
 
   /** Reads the computed fields in `settings`, for clouds with the fields `names` */
@@ -721,13 +723,12 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       stixelsHistory.clearHistory();
     }
 
-    // Invalid point cloud checks
-    if (!this.#validatePointCloud(pointCloud)) {
-      return;
-    }
-
-    // Parse the fields and create typed readers for x/y/z and color
-    if (!this.#getPointCloudFieldReaders(tempFieldReaders, pointCloud, settings)) {
+    if (
+      !this.#validatePointCloud(pointCloud) ||
+      // Parse the fields and create typed readers for x/y/z and color
+      !this.#getPointCloudFieldReaders(tempFieldReaders, pointCloud, settings)
+    ) {
+      this.#decayRing?.setColoring(this.#coloring(settings));
       return;
     }
     // A clean cloud clears the previous message's error (only then, so a cloud that keeps
@@ -842,6 +843,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       return;
     }
     latestPoints.decoded = { pointCloud, key: decodeKey };
+    latestStixelEntry.renderable.colorKey = this.#ringDecodeKey(settings);
 
     const { unpaintedColors, paintedPoints } = this.#updatePointCloudBuffers(
       pointCloud,
@@ -1036,12 +1038,12 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       this.#decayRing?.holdsRecord(recordId) === true &&
       this.#decayRing.hasCurrentColors(recordId) &&
       (!settings.stixelsEnabled ||
-        this.#stixelsHistory.has(
+        this.#stixelsHistory.find(
           receiveTime,
           toNanoSec(getTimestamp(pointCloud)),
           () => false,
           recordId,
-        ))
+        )?.renderable.colorKey === this.#ringDecodeKey(settings))
     ) {
       return;
     }
@@ -1119,24 +1121,22 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       return;
     }
     // Inserted into the stixel history in time order, unless it holds this scan already
-    const sameStixels = (renderable: StixelsRenderable) => {
-      const tops = renderable.geometry.attributes.position!.array as Float32Array;
-      if (renderable.geometry.drawRange.count !== count * 2) {
-        return false;
+    const colorKey = this.#ringDecodeKey(settings);
+    const held = this.#stixelsHistory.find(
+      receiveTime,
+      messageTime,
+      (renderable) => renderable.isAt(positions),
+      recordId,
+    )?.renderable;
+    if (held) {
+      if (held.colorKey !== colorKey) {
+        held.setColors(unpaintedColors ?? colors, { hide: hideUnpaintedPoints(settings) });
+        held.colorKey = colorKey;
       }
-      for (let i = 0; i < count; i++) {
-        const top = tops.subarray(i * 6, i * 6 + 3);
-        const isHidden = top[0] === 0 && top[1] === 0 && top[2] === 0;
-        if (!isHidden && !sameBytes(top, positions.subarray(i * 3, i * 3 + 3))) {
-          return false;
-        }
-      }
-      return true;
-    };
-    if (this.#stixelsHistory.has(receiveTime, messageTime, sameStixels, recordId)) {
       stixels.dispose();
       return;
     }
+    stixels.colorKey = colorKey;
     stixels.setCameraCoverage(unpaintedColors, paintedPoints);
     this.add(stixels);
     this.#stixelsHistory.setMaxPoints(stixelMaxVertices(settings));
@@ -1659,7 +1659,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         }
         const colors = new Uint8Array(Math.trunc(cloud.data.length / getStride(cloud)) * 4);
         this.#writePointColors(cloud, tempFieldReaders, settings, colors);
-        this.#colorStixels(scan, colors, settings);
+        this.#colorStixels(scan, positions, colors, settings);
         return colors;
       },
     };
@@ -1668,23 +1668,39 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   /** The older stixels of a scan get its new colors */
   #colorStixels(
     { recordId, receiveTime, messageTime }: RingScanInfo,
+    positions: () => Float32Array,
     colors: Uint8Array,
     settings: LayerSettingsPointClouds,
   ): void {
     if (!settings.stixelsEnabled) {
       return;
     }
+    const entry = this.#stixelsHistory.find(
+      receiveTime,
+      messageTime,
+      (stixels) => stixels.isAt(positions()),
+      recordId,
+    );
+    if (entry && entry !== this.#stixelsHistory.latest()) {
+      entry.renderable.setColors(colors, { hide: hideUnpaintedPoints(settings) });
+      entry.renderable.colorKey = this.#ringDecodeKey(settings);
+    }
+  }
+
+  /** Whether stixels of older scans have older colors, e.g. because the ring left out the scan */
+  #hasOldStixelColors(): boolean {
+    const { settings } = this.userData;
+    if (!settings.stixelsEnabled || settings.decayTime <= 0) {
+      return false;
+    }
+    const key = this.#ringDecodeKey(settings);
     const latest = this.#stixelsHistory.latest();
+    let isOld = false;
     this.#stixelsHistory.forEach((entry) => {
-      if (
-        entry !== latest &&
-        entry.receiveTime === receiveTime &&
-        entry.messageTime === messageTime &&
-        entry.recordId === recordId
-      ) {
-        entry.renderable.setColors(colors, { hide: hideUnpaintedPoints(settings) });
-      }
+      const { colorKey } = entry.renderable; // undefined while it is empty
+      isOld ||= entry !== latest && colorKey != undefined && colorKey !== key;
     });
+    return isOld;
   }
 }
 
@@ -1956,7 +1972,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
       // Set the initial settings from default values merged with any user settings
       const userSettings = (this.renderer.config.topics[topic] ??
         {}) as Partial<LayerSettingsPointClouds>;
-      const settings = { ...DEFAULT_SETTINGS, ...userSettings };
+      const settings: LayerSettingsPointClouds = { ...DEFAULT_SETTINGS, ...userSettings };
 
       // want to avoid setting this if fields didn't update
       if (settings.colorField == undefined && fieldsForTopicUpdated) {
@@ -1979,6 +1995,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
         this.updateSettingsTree();
       }
 
+      setColorFieldComputed(settings);
       const stixelMaterial = createStixelMaterial(settings);
 
       const computedFields = () => this.renderables.get(topic)?.computedFields() ?? [];
@@ -2363,6 +2380,8 @@ function createStixelGeometry(topic: string, usage: THREE.Usage): DynamicBufferG
 class StixelsRenderable extends Renderable<ChildUserData, /*TRenderer=*/ undefined> {
   #stixels: THREE.LineSegments<DynamicBufferGeometry, THREE.LineBasicMaterial>;
   public readonly geometry: DynamicBufferGeometry;
+  /** What its layer colors were made with, see `RingColoring.key` */
+  public colorKey: string | undefined;
   #cameraOriginalColors: Uint8Array | undefined;
   #cameraPaintedPoints: Uint8Array | undefined;
   #originalOpacity: Uint8Array | undefined;
@@ -2401,6 +2420,22 @@ class StixelsRenderable extends Renderable<ChildUserData, /*TRenderer=*/ undefin
     this.#cameraOriginalColors = original;
     this.#cameraPaintedPoints = painted;
     this.#originalOpacity = undefined;
+  }
+
+  /** Whether the stixels are those of these points; hidden ones have no place */
+  public isAt(positions: Float32Array): boolean {
+    const tops = this.geometry.attributes.position!.array as Float32Array;
+    if (this.geometry.drawRange.count * 3 !== positions.length * 2) {
+      return false;
+    }
+    for (let i = 0; i < positions.length; i += 3) {
+      const top = tops.subarray(i * 2, i * 2 + 3);
+      const isHidden = top[0] === 0 && top[1] === 0 && top[2] === 0;
+      if (!isHidden && !sameBytes(top, positions.subarray(i, i + 3))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Changes the layer colors, which a camera may have painted over */

@@ -211,6 +211,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     this.userData.latestOriginalMessage = originalMessage;
 
     this.userData.settings = settings;
+    this.#decayRing?.setColoring(laserColoring(settings));
     const invalid = laserScanError(laserScan, settings);
     if (invalid != undefined) {
       invalidLaserScanError(this.renderer, this, invalid);
@@ -249,7 +250,6 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     latest.userData.laserScan = laserScan;
     latest.userData.originalMessage = originalMessage;
     latest.userData.messageTime = messageTime;
-    this.#decayRing?.setColoring(laserColoring(settings));
 
     decodeLaserScan(laserScan, settings, latest.geometry);
   }
@@ -509,6 +509,7 @@ export class LaserScans extends SceneExtension<LaserScanHistoryRenderable> {
 
       if (renderable.userData.historyOnly === true) {
         renderable.userData.settings = settings;
+        renderable.decayRing()?.setColoring(laserColoring(settings));
       } else {
         renderable.updateLaserScan(
           renderable.userData.latestLaserScan,

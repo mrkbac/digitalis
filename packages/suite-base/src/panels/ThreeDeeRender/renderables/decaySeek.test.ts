@@ -2,6 +2,7 @@
 
 import { fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
+import type { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { PointFieldType } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import { Transform, TransformTree } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
@@ -192,12 +193,12 @@ function createScene(
     };
   };
   /** Reads the decay time again for a changed setting, as the panel does */
-  const refresh = () => {
+  const refresh = ({ onlyHeld = true } = {}) => {
     const decay = (renderer.config.topics[TOPIC] as { decayTime: number }).decayTime;
     for (const event of recording) {
       const time = timeOf(event);
       if (time >= renderer.currentTime - BigInt(decay) * SEC && time <= renderer.currentTime) {
-        layer.addHistoricalMessage(event, { onlyHeld: true });
+        layer.addHistoricalMessage(event, { onlyHeld });
       }
     }
     frame();
@@ -374,6 +375,36 @@ describe.each([
     },
   );
 
+  it("colors read-back scans without a latest one", () => {
+    const colorsAfter = (before: Record<string, unknown>, change?: [string, string]) => {
+      const scene = createScene(Layer, recording, before);
+      scene.renderer.currentTime = 10n * SEC;
+      scene.refresh({ onlyHeld: false });
+      if (change) {
+        set(scene, ...change);
+        scene.frame();
+      }
+      return scene.colors();
+    };
+    const now = colorsAfter({}, ["flatColor", "#123456"]);
+    expect(now).toHaveLength(60);
+    expect(now).toEqual(colorsAfter({ flatColor: "#123456" }));
+  });
+
+  it("colors older scans when the latest one is invalid", () => {
+    const invalid = message(101);
+    Object.assign(invalid.message as object, { fields: [], intensities: [1, 2, 3] });
+    const messages = [...recording.slice(0, 100), invalid];
+    const scene = createScene(Layer, messages);
+    scene.seek(9n * SEC);
+    scene.play(11n * SEC);
+    set(scene, "flatColor", "#123456");
+    scene.frame();
+    const words = new Set(scene.colors().map((text) => text.split(" ")[1]));
+    expect(words.size).toBe(1);
+    expect(words).not.toContain("ffffffff");
+  });
+
   it("doesn't add scans it left out when it reads for a color", () => {
     const keep = vi.spyOn(KeptSources.prototype, "keep").mockImplementation(noop);
     const scene = createScene(Layer, recording, map);
@@ -464,6 +495,59 @@ describe("filtered point clouds through seeks", () => {
     expect(ring.points().maskAttribute()).toBeUndefined();
     const slots = new Uint16Array(ring.points().slotAttribute()!.array.buffer);
     expect(slots.filter((slot) => slot !== 65535)).toHaveLength(2 * ring.scanCount());
+  });
+});
+
+describe("stixels after a color change", () => {
+  const recording = Array.from({ length: 300 }, (_, i) => cloud(i));
+  const settings = { colorMode: "colormap", colorMap: "turbo", stixelsEnabled: true };
+  const stixelColors = (scene: ReturnType<typeof createScene>) => {
+    scene.colors();
+    return scene.layer.renderables
+      .get(TOPIC)!
+      .children.flatMap((child) => {
+        const { geometry } = child as { geometry?: DynamicBufferGeometry };
+        if (geometry?.name.endsWith("stixelGeometry") !== true) {
+          return [];
+        }
+        const { position, color } = geometry.attributes;
+        return `${position!.array.slice(0, 12).join()} ${color!.array.slice(0, 16).join()}`;
+      })
+      .sort();
+  };
+
+  it.each([
+    ["in memory", { isKept: true, hasIds: true, isThinned: false }],
+    ["read again", { isKept: false, hasIds: true, isThinned: false }],
+    ["read again without IDs", { isKept: false, hasIds: false, isThinned: false }],
+    ["in memory without IDs", { isKept: true, hasIds: false, isThinned: false }],
+    ["that the points left out", { isKept: true, hasIds: true, isThinned: true }],
+  ])("have the new colors, with messages %s", (_name, { isKept, hasIds, isThinned }) => {
+    const keep = isKept
+      ? undefined
+      : vi.spyOn(KeptSources.prototype, "keep").mockImplementation(noop);
+    const messages = hasIds
+      ? recording
+      : recording.map((event) => ({ ...event, recordId: undefined }));
+    const scene = createScene(PointClouds, messages, settings);
+    scene.seek(10n * SEC);
+    const old = stixelColors(scene);
+    if (isThinned) {
+      const ring = scene.layer.renderables.get(TOPIC)!.decayRing()!;
+      ring.enforceLimits({ maxPoints: 40, reservePoints: 0 });
+    }
+    set(scene, "colorMap", "rainbow");
+    scene.colors();
+    if (scene.layer.needsHistoryOf(TOPIC)) {
+      scene.refresh();
+    }
+    expect(scene.layer.needsHistoryOf(TOPIC)).toBe(false);
+    const fresh = createScene(PointClouds, messages, { ...settings, colorMap: "rainbow" });
+    fresh.seek(10n * SEC);
+    expect(stixelColors(scene)).toEqual(stixelColors(fresh));
+    expect(stixelColors(scene)).not.toEqual(old);
+    expect(old.length).toBeGreaterThan(29);
+    keep?.mockRestore();
   });
 });
 

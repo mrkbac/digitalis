@@ -1861,6 +1861,7 @@ describe("ThreeDeeRender", () => {
         });
 
         needsHistoryOf.mockReturnValue(true);
+        layer.coverHistory.mockClear();
         act(() => {
           customRendererInstance.currentTime = 100_000_000_000n;
           customRendererInstance.config = {
@@ -1873,6 +1874,8 @@ describe("ThreeDeeRender", () => {
         await waitFor(() => {
           expect(layer.addHistoricalMessage).toHaveBeenLastCalledWith(older, { onlyHeld: true });
         });
+        // It leaves out scans, which a later seek still has to read
+        expect(layer.coverHistory).not.toHaveBeenCalled();
         expect(mockContext.unstable_subscribeMessageRange).toHaveBeenLastCalledWith(
           expect.objectContaining({
             topic: "/scan",

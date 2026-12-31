@@ -725,6 +725,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (preserveColors && this.#points.encoding !== style.encoding) {
       for (const scan of this.#scans) {
         convertPointColorEncoding(scan.page.colorsOf(scan), style.encoding);
+        scan.colorKey = undefined; // rounded, so not what a new one would have
         if (scan.unpaintedColors) {
           scan.unpaintedColors = scan.unpaintedColors.slice();
           convertPointColorEncoding(scan.unpaintedColors, style.encoding);

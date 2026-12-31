@@ -758,7 +758,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
                     }
                     // Another message received with the last one can still follow
                     const last = toNanoSec(batch.at(-1)!.receiveTime);
-                    ingest.coverHistory(source.topic, { from: next, to: last - 1n });
+                    if (!onlyHeld) {
+                      ingest.coverHistory(source.topic, { from: next, to: last - 1n });
+                    }
                     next = last > next ? last : next;
                     renderer.queueAnimationFrame();
                   },
@@ -766,7 +768,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
                 if (abort.signal.aborted) {
                   return;
                 }
-                if (isRead) {
+                if (isRead && !onlyHeld) {
                   ingest.coverHistory(source.topic, { from: next, to });
                 }
                 ok &&= isRead;
