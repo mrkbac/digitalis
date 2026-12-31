@@ -37,29 +37,23 @@ async function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-const clipsOf = ({ previews }: CatalogRecording) => _.mapValues(previews, (read) => read());
+type Topics = CatalogRecording["topics"];
+type Loaded = { recording: CatalogRecording; entry: Record<string, unknown> };
 
 /** Whether recordings of two loads are the same. Remembers topics, which many of them share. */
-function createComparison(): (a: CatalogRecording, b: CatalogRecording) => boolean {
-  const comparedTopics = new Map<
-    CatalogRecording["topics"],
-    { before: CatalogRecording["topics"]; isSame: boolean }
-  >();
-  const hasSameTopics = ({ topics: before }: CatalogRecording, { topics }: CatalogRecording) => {
-    let compared = comparedTopics.get(topics);
-    if (compared?.before !== before || !compared) {
-      compared = { before, isSame: _.isEqual(before, topics) };
-      comparedTopics.set(topics, compared);
-    }
-    return compared.isSame;
+function createComparison(): (a: Loaded, b: Loaded) => boolean {
+  const comparedTopics = new Map<Topics, Map<Topics, boolean>>();
+  const hasSameTopics = (before: Topics, after: Topics) => {
+    const compared = comparedTopics.get(before) ?? new Map<Topics, boolean>();
+    comparedTopics.set(before, compared);
+    const isSame = compared.get(after) ?? _.isEqual(before, after);
+    compared.set(after, isSame);
+    return isSame;
   };
-  const rest = (recording: CatalogRecording) => ({
-    ...recording,
-    topics: undefined,
-    previews: clipsOf(recording),
-    loadDetails: undefined,
-  });
-  return (a, b) => hasSameTopics(a, b) && _.isEqual(rest(a), rest(b));
+  // The number of a topic set can change while its topics stay the same
+  const rest = ({ entry }: Loaded) => ({ ...entry, topicSet: undefined });
+  return (a, b) =>
+    hasSameTopics(a.recording.topics, b.recording.topics) && _.isEqual(rest(a), rest(b));
 }
 
 /** The same function after every reload, so that a clip on screen doesn't start over. */
@@ -87,7 +81,7 @@ async function untilVisible(signal: AbortSignal): Promise<void> {
 /** The recordings a catalog URL lists, opened from their URLs with their layouts. */
 export function useCatalogUrl(url: string): CatalogBackend {
   const { t } = useTranslation("catalog");
-  const [catalog, setCatalog] = useState<ServedCatalog>();
+  const [catalog, setCatalog] = useState<Omit<ServedCatalog, "entries">>();
   const [error, setError] = useState<string>();
   const [revision, setRevision] = useState(0);
   const launch = useAppLaunch((state) => state.launch);
@@ -99,15 +93,16 @@ export function useCatalogUrl(url: string): CatalogBackend {
     setError(undefined);
 
     // Unchanged recordings stay the same objects, so a reload doesn't restart their clips
-    let shown = new Map<string, CatalogRecording>();
-    const show = (parsed: ServedCatalog) => {
+    let shown = new Map<string, Loaded>();
+    const show = ({ entries, ...parsed }: ServedCatalog) => {
       const isSame = createComparison();
-      const recordings = parsed.recordings.map((next) => {
-        const previous = shown.get(next.id);
+      const loaded = parsed.recordings.map((recording, index): Loaded => {
+        const next = { recording, entry: entries[index]! };
+        const previous = shown.get(recording.id);
         return previous && isSame(previous, next) ? previous : next;
       });
-      shown = new Map(recordings.map((recording) => [recording.id, recording]));
-      setCatalog({ ...parsed, recordings });
+      shown = new Map(loaded.map((item) => [item.recording.id, item]));
+      setCatalog({ ...parsed, recordings: loaded.map(({ recording }) => recording) });
     };
 
     const load = async (): Promise<ServedCatalog> => {

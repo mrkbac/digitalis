@@ -67,6 +67,8 @@ export type ServedCatalog = {
   searchUrl?: string;
   /** Set while the server still indexes, so the recordings are not complete yet. */
   progress?: { done: number; total: number };
+  /** What the catalog says about each of the recordings, to tell whether it changed. */
+  entries: Record<string, unknown>[];
 };
 
 const SOURCE_TYPES = new Set(["remote-file", "foxglove-websocket"]);
@@ -298,6 +300,7 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
   };
   const topicSets = Array.isArray(json.topicSets) ? json.topicSets.map(parseTopics) : [];
   const ids = new Set<string>();
+  const entries: Record<string, unknown>[] = [];
   const recordings = json.recordings.map((entry: unknown, index): CatalogRecording => {
     if (!isRecord(entry) || typeof entry.id !== "string" || entry.id === "" || ids.has(entry.id)) {
       throw new CatalogError(`Recording ${index + 1} needs a unique id`, "catalogNeedsId", {
@@ -305,6 +308,7 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
       });
     }
     ids.add(entry.id);
+    entries.push(entry);
     const source = entry.source;
     const url = isRecord(source) ? resolve(source.url) : undefined;
     if (!isRecord(source) || !SOURCE_TYPES.has(source.type as string) || url == undefined) {
@@ -343,6 +347,7 @@ export function parseCatalog(json: unknown, catalogUrl: string): ServedCatalog {
   return {
     name: optionalString(json.name),
     recordings,
+    entries,
     progress: parseProgress(json.indexing),
     searchUrl: isRecord(json.search) ? resolve(json.search.url) : undefined,
   };
