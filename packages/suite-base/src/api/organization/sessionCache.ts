@@ -7,6 +7,7 @@ import type { Schemas } from "./client";
 const log = Logger.getLogger(__filename);
 
 const SESSION_KEY = "lichtblick.organization.session";
+const LOGGED_OUT_KEY = "digitalis.organization.loggedOut";
 
 /** Of this tab. Another tab can sign in or out meanwhile, which changes the saved session. */
 let accountId: string | undefined;
@@ -47,6 +48,37 @@ export function writeCachedSession(
     }
   } catch (error) {
     log.warn("Could not save the organization session", error);
+  }
+}
+
+/**
+ * How to log in, if the API's last answer was that nobody is logged in and only the user can change
+ * that. The app then starts without waiting for the same answer again.
+ */
+export function readLoggedOut(apiUrl: string): Schemas["OidcConfiguration"] | undefined {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOGGED_OUT_KEY) ?? "null") as {
+      apiUrl: string;
+      oidc: Schemas["OidcConfiguration"];
+    } | null;
+    return saved?.apiUrl === apiUrl ? saved.oidc : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeLoggedOut(
+  apiUrl: string,
+  oidc: Schemas["OidcConfiguration"] | undefined,
+): void {
+  try {
+    if (oidc && oidc.silentLogin !== true) {
+      localStorage.setItem(LOGGED_OUT_KEY, JSON.stringify({ apiUrl, oidc }) ?? "");
+    } else {
+      localStorage.removeItem(LOGGED_OUT_KEY);
+    }
+  } catch (error) {
+    log.warn("Could not save that nobody is logged in", error);
   }
 }
 

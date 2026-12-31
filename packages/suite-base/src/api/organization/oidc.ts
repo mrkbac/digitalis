@@ -244,6 +244,12 @@ function readTokens(): Tokens | undefined {
   }
 }
 
+/** Whether someone has logged in here, also if the access token has expired since. */
+export async function hasTokens(): Promise<boolean> {
+  await loadHostTokens();
+  return readTokens() != undefined;
+}
+
 async function writeTokens(tokens: Tokens | undefined): Promise<void> {
   const text = tokens && JSON.stringify(tokens);
   const host = loginHost();

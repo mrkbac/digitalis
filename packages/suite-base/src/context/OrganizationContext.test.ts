@@ -6,7 +6,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { Schemas, fetchCurrentSession } from "@digitalis/suite-base/api/organization/client";
-import { logout, startSilentLogin } from "@digitalis/suite-base/api/organization/oidc";
+import { hasTokens, logout, startSilentLogin } from "@digitalis/suite-base/api/organization/oidc";
 import * as mapCache from "@digitalis/suite-base/panels/Map/mapCache";
 import { openedFiles } from "@digitalis/suite-base/panels/Map/openedFiles";
 
@@ -20,6 +20,7 @@ vi.mock("@digitalis/suite-base/api/organization/client", async (importOriginal) 
 vi.mock("@digitalis/suite-base/api/organization/oidc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@digitalis/suite-base/api/organization/oidc")>()),
   startSilentLogin: vi.fn(),
+  hasTokens: vi.fn(async () => false),
   logout: vi.fn(),
 }));
 
@@ -34,6 +35,7 @@ const fetchSession = vi.mocked(fetchCurrentSession);
 describe("useOrganizationSession", () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.mocked(startSilentLogin).mockResolvedValue(false);
   });
 
   it("starts from the cached session and keeps it while the API is unreachable", async () => {
@@ -110,6 +112,60 @@ describe("useOrganizationSession", () => {
     fetchSession.mockReturnValueOnce(new Promise(() => {}));
     const { result } = renderHook(() => useOrganizationSession(API_URL));
     expect(result.current.status).toBe("loading");
+  });
+
+  it("starts logged out without waiting, once the API said that only the user can log in", async () => {
+    const oidc = { issuer: "https://idp.example", clientId: "app", scopes: [] };
+    fetchSession.mockResolvedValueOnce({ status: "unauthenticated", oidc });
+    const first = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(first.result.current.status).toBe("unauthenticated");
+    });
+    first.unmount();
+
+    fetchSession.mockReturnValueOnce(new Promise(() => {}));
+    const second = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(second.result.current).toMatchObject({
+        status: "unauthenticated",
+        login: expect.any(Function),
+      });
+    });
+    second.unmount();
+
+    // Someone logged in since: the layouts of that account must not wait behind the local ones
+    vi.mocked(hasTokens).mockResolvedValueOnce(true);
+    fetchSession.mockResolvedValueOnce({ status: "authenticated", session });
+    const third = renderHook(() => useOrganizationSession(API_URL));
+    expect(third.result.current.status).toBe("loading");
+    await waitFor(() => {
+      expect(third.result.current.status).toBe("authenticated");
+    });
+  });
+
+  it("waits for the API on every start while it offers a silent login", async () => {
+    const oidc = { issuer: "https://idp.example", clientId: "app", scopes: [], silentLogin: true };
+    fetchSession.mockResolvedValueOnce({ status: "unauthenticated", oidc });
+    const first = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(first.result.current.status).toBe("unauthenticated");
+    });
+    first.unmount();
+
+    fetchSession.mockReturnValueOnce(new Promise(() => {}));
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(result.current.status).toBe("loading");
+  });
+
+  it("starts logged out in a program that keeps no tokens, also the first time", async () => {
+    vi.stubGlobal("digitalisLoginHost", {});
+    fetchSession.mockReturnValueOnce(new Promise(() => {}));
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(result.current.status).toBe("unauthenticated");
+    });
+    vi.unstubAllGlobals();
   });
 
   it("keeps loading while a silent login leaves the page, and offers login when it can't", async () => {

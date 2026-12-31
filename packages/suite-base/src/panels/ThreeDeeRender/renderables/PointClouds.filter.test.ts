@@ -6,6 +6,7 @@ import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Rende
 import { PointCloud2, PointFieldType } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 
 import { PointClouds } from "./PointClouds";
+import { createColorRamp } from "./pointClouds/ColorRamps";
 import { DecayPointRing } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
 import type { PointsRenderable } from "./pointExtensionUtils";
@@ -342,13 +343,15 @@ describe("point filter", () => {
 });
 
 describe("computed fields", () => {
-  const colors = (test: ReturnType<typeof setup>) =>
-    Array.from(
-      new Uint32Array(
-        (test.latest().geometry.attributes.color!.array as Uint8Array).slice(0, POINTS.length * 4)
-          .buffer,
-      ),
-    );
+  const colors = (test: ReturnType<typeof setup>) => {
+    const { settings } = test.extension.renderables.get(topic)!.userData;
+    test.latest().updateRamp(createColorRamp(settings), undefined);
+    const drawn = test
+      .points()
+      .drawnColors()
+      .slice(0, POINTS.length * 4);
+    return Array.from(new Uint32Array(drawn.buffer));
+  };
 
   it.each([false, true])("filters by them (GPU: %s)", (onGpu) => {
     const settings = { computedFields: "distance = @norm", decayTime: 10 };

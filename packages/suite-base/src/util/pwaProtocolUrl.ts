@@ -4,6 +4,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+/** The manifest's protocols. The second is the former name, which existing links still use. */
+const PROTOCOLS = ["web+digitalis:", "web+lichtblick:"];
+
 /** Translate a manifest protocol callback into an app URL without navigating away. */
 export function pwaProtocolUrl(targetURL: string, appURL: URL): URL | undefined {
   try {
@@ -19,7 +22,7 @@ export function pwaProtocolUrl(targetURL: string, appURL: URL): URL | undefined 
     }
     const protocol = new URL(target.searchParams.get("protocol")!);
     if (
-      protocol.protocol !== "web+lichtblick:" ||
+      !PROTOCOLS.includes(protocol.protocol) ||
       protocol.host !== "open" ||
       (protocol.pathname !== "" && protocol.pathname !== "/") ||
       protocol.username !== "" ||

@@ -25,11 +25,13 @@ await cp(web, app, {
   filter: (file) => !LEFT_OUT.test(path.relative(web, file)),
 });
 
-// Before the app's own script, so that no key is missed while it loads
-const ADDED = ["keys.js", "links.js", "loginHost.js"];
-for (const file of ADDED) {
-  await cp(path.join(import.meta.dirname, file), path.join(app, file));
-}
+// Before the app's own script, so that no key is missed while it loads. Inside the page, so that the
+// browser draws it without waiting for them.
+const added = await Promise.all(
+  ["keys.js", "links.js", "loginHost.js"].map(
+    async (name) => await readFile(path.join(import.meta.dirname, name), "utf8"),
+  ),
+);
 const indexFile = path.join(app, "index.html");
 const index = await readFile(indexFile, "utf8");
 if (!index.includes("<head>")) {
@@ -37,10 +39,7 @@ if (!index.includes("<head>")) {
 }
 await writeFile(
   indexFile,
-  index.replace(
-    "<head>",
-    `<head>${ADDED.map((file) => `<script src="${file}"></script>`).join("")}`,
-  ),
+  index.replace("<head>", () => `<head><script>${added.join("</script><script>")}</script>`),
 );
 
 // Less than half the size once installed, and server.js sends the files as they are

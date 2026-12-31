@@ -147,7 +147,7 @@ export function useLayoutTransfer(): UseLayoutTransfer {
         return;
       }
       const name = (isSelected ? selectedLayout.name : layout?.name)?.trim() ?? "";
-      const layoutName = name.length > 0 ? name : "lichtblick-layout";
+      const layoutName = name.length > 0 ? name : "digitalis-layout";
       const content = JSON.stringify(encodeLayoutTrust(data, layout ?? {}), undefined, 2) ?? "";
       downloadTextFile(content, `${layoutName}.json`);
     },

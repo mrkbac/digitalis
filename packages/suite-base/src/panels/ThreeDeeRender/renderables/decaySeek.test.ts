@@ -4,6 +4,7 @@ import { fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
 import type { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { LAYER_SELECTED } from "@digitalis/suite-base/panels/ThreeDeeRender/layers";
 import { PointFieldType } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import { Transform, TransformTree } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
@@ -211,7 +212,7 @@ function createScene(
     const points = layer.renderables.get(TOPIC)!.decayRing()!.points();
     const slots = new Uint16Array(points.slotAttribute()!.array.buffer);
     const positions = points.positionAttribute().array;
-    const words = points.colorAttribute().array;
+    const words = new Uint32Array(points.drawnColors().slice().buffer);
     return Array.from(slots, (slot, i) =>
       slot === 65535 ? "" : `${positions.slice(i * 3, i * 3 + 3).join()} ${words[i]!.toString(16)}`,
     )
@@ -345,6 +346,28 @@ describe.each([
     expect(scene.reads()).toBeLessThan(13);
   });
 
+  it.each([
+    ["colorMap", "rainbow"],
+    ["maxValue", 250],
+  ])("keeps the highlight of a selected older scan when %s changes", (field, value) => {
+    const scene = createScene(Layer, recording, map);
+    scene.seek(10n * SEC);
+    const ring = scene.layer.renderables.get(TOPIC)!.decayRing()!;
+    const picked = ring.pickedPart(ring.points(), 0, Infinity);
+    if (picked === "stale") {
+      throw new Error("no scan");
+    }
+    const older = picked.renderable;
+    older.layers.enable(LAYER_SELECTED);
+    scene.frame();
+    const before = older.children[0];
+    expect(before).toBeDefined();
+    set(scene, field, value);
+    scene.frame();
+    expect(older.children).toHaveLength(1);
+    expect(older.children[0]).not.toBe(before);
+  });
+
   it("colors scans from before a seek that comes right after the change", () => {
     const scene = createScene(Layer, recording);
     scene.seek(10n * SEC);
@@ -359,18 +382,25 @@ describe.each([
       const keep = vi.spyOn(KeptSources.prototype, "keep").mockImplementation(noop);
       const messages =
         ids === "with" ? recording : recording.map((event) => ({ ...event, recordId: undefined }));
-      const scene = createScene(Layer, messages, map);
+      const before = { ...map, colorField: Layer === PointClouds ? "z" : "range" };
+      const scene = createScene(Layer, messages, before);
       scene.seek(10n * SEC);
       const count = scene.shown().count;
       const old = scene.colors();
       set(scene, "colorMap", "rainbow");
+      scene.frame();
+      expect(scene.layer.needsHistoryOf(TOPIC)).toBe(false);
+      expectColorsAsNew(scene, { ...before, colorMap: "rainbow" }, messages);
+      set(scene, "colorMap", map.colorMap);
+      scene.frame();
+      set(scene, "colorField", "intensity");
       scene.frame();
       expect(scene.colors()).toEqual(old);
       expect(scene.layer.needsHistoryOf(TOPIC)).toBe(true);
       scene.refresh();
       expect(scene.layer.needsHistoryOf(TOPIC)).toBe(false);
       expect(scene.shown().count).toBe(count);
-      expectColorsAsNew(scene, { ...map, colorMap: "rainbow" }, messages);
+      expectColorsAsNew(scene, { ...map, colorField: "intensity" }, messages);
       keep.mockRestore();
     },
   );

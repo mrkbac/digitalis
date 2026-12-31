@@ -50,7 +50,8 @@ import { LASERSCAN_DATATYPES as ROS_LASERSCAN_DATATYPES, LaserScan as RosLaserSc
 import { laserScanSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { Pose } from "../transforms";
-import { getColorConverter, typicalRange, writeColor } from "./colorMode";
+import { getColorConverter, writeColor } from "./colorMode";
+import { createColorRamp, type ValueRange, valueRangeOf } from "./pointClouds/ColorRamps";
 import {
   DecayPointRing,
   type ReadScanSource,
@@ -251,7 +252,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     latest.userData.originalMessage = originalMessage;
     latest.userData.messageTime = messageTime;
 
-    decodeLaserScan(laserScan, settings, latest.geometry);
+    latest.valueRange = decodeLaserScan(laserScan, settings, latest.geometry);
   }
 
   #pushLatest(ring: DecayPointRing): void {
@@ -266,6 +267,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
         frameId,
         pose: latest.userData.pose,
         source: laserSource(latest.userData.laserScan, latest.userData.originalMessage ?? {}),
+        range: latest.valueRange,
       },
       (position!.array as Float32Array).subarray(0, count * 3),
       (color!.array as Uint8Array).subarray(0, count * 4),
@@ -285,7 +287,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
         latest: this.#latest,
         latestPoints,
         played: this.played,
-        decodeKey: pointDecodeKey(this.userData.settings),
+        decodeKey: laserColoring(this.userData.settings).key,
         pushLatest: () => {
           this.#pushLatest(ring);
         },
@@ -327,7 +329,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     }
     this.#scratch ??= createGeometry(`${this.userData.topic}:older`, THREE.StaticDrawUsage);
     this.#scratchUsed = true;
-    decodeLaserScan(laserScan, settings, this.#scratch);
+    const range = decodeLaserScan(laserScan, settings, this.#scratch);
     const { position, color } = this.#scratch.attributes;
     const count = laserScan.ranges.length;
     this.#ring(settings).push(
@@ -338,6 +340,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
         frameId: this.renderer.normalizeFrameId(laserScan.frame_id),
         pose: laserScan.pose,
         source: laserSource(laserScan, originalMessage),
+        range,
       },
       (position!.array as Float32Array).subarray(0, count * 3),
       (color!.array as Uint8Array).subarray(0, count * 4),
@@ -389,6 +392,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
     }
     this.#scratchUsed = false;
     resolved = this.#updateDecayRing(currentTime, renderFrameId, fixedFrameId) && resolved;
+    this.#latest.renderable.updateRamp(createColorRamp(this.userData.settings), this.#decayRing);
     if (resolved) {
       this.renderer.settings.errors.remove(this.userData.settingsPath, MISSING_TRANSFORM);
     }
@@ -412,7 +416,7 @@ class LaserScanHistoryRenderable extends Renderable<LaserScanHistoryUserData> {
       this.userData,
       ring,
       DECAY_HISTORY_LIMITS.maxPoints,
-      this.#latest.renderable.geometry.drawRange.count,
+      this.#latest.renderable,
       currentTime,
       renderFrameId,
       fixedFrameId,
@@ -689,17 +693,17 @@ function laserScanError(
   return undefined;
 }
 
-/** Writes a scan's points and colors into `geometry` */
+/** Writes a scan's points and colors into `geometry`. For the result see `writeLaserColors`. */
 function decodeLaserScan(
   laserScan: NormalizedLaserScan,
   settings: LayerSettingsLaserScan,
   geometry: DynamicBufferGeometry,
-): void {
+): ValueRange | undefined {
   const { ranges } = laserScan;
   geometry.resize(ranges.length);
   const positions = geometry.attributes.position!.array as Float32Array;
   const colorAttribute = geometry.attributes.color!;
-  writeLaserColors(laserScan, settings, colorAttribute.array as Uint8Array);
+  const valueRange = writeLaserColors(laserScan, settings, colorAttribute.array as Uint8Array);
 
   // Ranges to points in the scan plane; out-of-range returns are NaN, which is never drawn
   const { start_angle: angleMin, range_min: rangeMin, range_max: rangeMax } = laserScan;
@@ -725,58 +729,45 @@ function decodeLaserScan(
 
   geometry.attributes.position!.needsUpdate = true;
   colorAttribute.needsUpdate = true;
+  return valueRange;
 }
 
-/** Writes the RGBA of each beam to `colors` */
+/** Writes the RGBA of each beam to `colors`, or a float32 value of each and returns their range */
 function writeLaserColors(
   { intensities, ranges }: NormalizedLaserScan,
   settings: LayerSettingsLaserScan,
   colors: Uint8Array,
-): void {
-  const { colorField } = settings;
-  // Determine min/max color values (if needed)
-  let minColorValue = settings.minValue ?? Number.POSITIVE_INFINITY;
-  let maxColorValue = settings.maxValue ?? Number.NEGATIVE_INFINITY;
-  if (settings.minValue == undefined || settings.maxValue == undefined) {
-    for (let i = 0; i < ranges.length; i++) {
-      const colorValue = colorField === "range" ? ranges[i] : intensities[i];
-      if (Number.isFinite(colorValue)) {
-        minColorValue = Math.min(minColorValue, colorValue!);
-        maxColorValue = Math.max(maxColorValue, colorValue!);
-      }
+): ValueRange | undefined {
+  const { colorField, colorMode } = settings;
+  if (colorMode === "colormap" || colorMode === "gradient") {
+    const values = new Float32Array(colors.buffer, colors.byteOffset, ranges.length);
+    if (colorField === "range") {
+      values.set(ranges);
+    } else {
+      values.fill(0);
+      values.set(intensities);
     }
-    // With one end set, the typical range could lie on the wrong side of it
-    if (
-      colorField === "intensity" &&
-      settings.minValue == undefined &&
-      settings.maxValue == undefined
-    ) {
-      [minColorValue, maxColorValue] = typicalRange(intensities) ?? [minColorValue, maxColorValue];
-    }
-    minColorValue = settings.minValue ?? minColorValue;
-    maxColorValue = settings.maxValue ?? maxColorValue;
+    return valueRangeOf(values, { isIntensity: colorField === "intensity" });
   }
-
   // Build a method to convert raw color field values to RGBA
   const colorConverter =
-    settings.colorMode === "rgba-fields"
+    colorMode === "rgba-fields"
       ? () => NaN // should never happen: rgba-fields is not supported for LaserScans
-      : getColorConverter(
-          settings as typeof settings & { colorMode: typeof settings.colorMode },
-          minColorValue,
-          maxColorValue,
-        );
+      : getColorConverter({ ...settings, colorMode }, 0, 0);
 
   for (let i = 0; i < ranges.length; i++) {
     const colorValue = colorField === "range" ? ranges[i]! : (intensities[i] ?? 0);
     colorConverter(tempColor, colorValue);
     writeColor(colors, i, tempColor.r, tempColor.g, tempColor.b, tempColor.a);
   }
+  return undefined;
 }
 
 function laserColoring(settings: LayerSettingsLaserScan): RingColoring {
+  const ramp = createColorRamp(settings);
   return {
-    key: pointDecodeKey(settings),
+    key: pointDecodeKey(settings, { asValues: ramp != undefined }),
+    ramp,
     needsSource: true,
     colorsOf: (_scan, source) => {
       const laserScan = normalizeLaserMessage(source?.message ?? {});
@@ -784,8 +775,8 @@ function laserColoring(settings: LayerSettingsLaserScan): RingColoring {
         return undefined;
       }
       const colors = new Uint8Array(laserScan.ranges.length * 4);
-      writeLaserColors(laserScan, settings, colors);
-      return colors;
+      const range = writeLaserColors(laserScan, settings, colors);
+      return { colors, range };
     },
   };
 }

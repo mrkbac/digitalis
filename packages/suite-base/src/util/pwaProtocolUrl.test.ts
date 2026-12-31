@@ -14,7 +14,7 @@ const callback = (protocol: string) =>
 describe("pwaProtocolUrl", () => {
   it("decodes once, preserves repeated URLs and signed query parameters, and uses the app path", () => {
     const remoteURL = "https://data.example/one,1.mcap?token=a%2Fb,https://example.com&part=2";
-    const protocol = new URL("web+lichtblick://open");
+    const protocol = new URL("web+digitalis://open");
     protocol.searchParams.append("ds", "remote-file");
     protocol.searchParams.append("ds.url", remoteURL);
     protocol.searchParams.append("ds.url", "https://data.example/two.mcap");
@@ -35,37 +35,43 @@ describe("pwaProtocolUrl", () => {
       "layoutUrl=https%3A%2F%2Fexample.com%2Flayout.json",
       "ds=foxglove-websocket&ds.url=wss%3A%2F%2Fexample.com",
     ]) {
-      expect(pwaProtocolUrl(callback(`web+lichtblick://open/?${query}`), appURL)?.search).toBe(
+      expect(pwaProtocolUrl(callback(`web+digitalis://open/?${query}`), appURL)?.search).toBe(
         `?${query}`,
       );
     }
   });
 
+  it("still opens links with the former name", () => {
+    expect(pwaProtocolUrl(callback("web+lichtblick://open?time=1"), appURL)?.search).toBe(
+      "?time=1",
+    );
+  });
+
   it.each([
     "not a URL",
-    "lichtblick://open?ds=remote-file",
+    "digitalis://open?ds=remote-file",
     "javascript:alert(1)",
-    "web+lichtblick://signin-complete?ds=test",
-    "web+lichtblick://open/path?ds=test",
-    "web+lichtblick://user:password@open?ds=test",
-    "web+lichtblick://open:123?ds=test",
-    "web+lichtblick://open?ds=test#fragment",
-    "web+lichtblick://open?openIn=desktop",
-    "web+lichtblick://open?ds.__proto__=x",
-    "web+lichtblick://open?ds.constructor=x",
-    "web+lichtblick://open?layoutUrl=javascript:alert(1)",
-    "web+lichtblick://open?ds.url=file:///tmp/data.mcap",
-    "web+lichtblick://open?ds.url=https://user:password@example.com/data.mcap",
-    "web+lichtblick://open?ds.url=not-a-url",
-    "web+lichtblick://open?ds.url=https://example.com/a.mcap&ds.url=javascript:alert(1)",
+    "web+digitalis://signin-complete?ds=test",
+    "web+digitalis://open/path?ds=test",
+    "web+digitalis://user:password@open?ds=test",
+    "web+digitalis://open:123?ds=test",
+    "web+digitalis://open?ds=test#fragment",
+    "web+digitalis://open?openIn=desktop",
+    "web+digitalis://open?ds.__proto__=x",
+    "web+digitalis://open?ds.constructor=x",
+    "web+digitalis://open?layoutUrl=javascript:alert(1)",
+    "web+digitalis://open?ds.url=file:///tmp/data.mcap",
+    "web+digitalis://open?ds.url=https://user:password@example.com/data.mcap",
+    "web+digitalis://open?ds.url=not-a-url",
+    "web+digitalis://open?ds.url=https://example.com/a.mcap&ds.url=javascript:alert(1)",
   ])("rejects unsafe or unsupported input: %s", (protocol) => {
     expect(pwaProtocolUrl(callback(protocol), appURL)).toBeUndefined();
   });
 
   it.each([
-    "https://other.example/studio/?protocol=web%2Blichtblick%3A%2F%2Fopen",
-    "https://example.com/other/?protocol=web%2Blichtblick%3A%2F%2Fopen",
-    "https://example.com/studio/?protocol=web%2Blichtblick%3A%2F%2Fopen&protocol=duplicate",
+    "https://other.example/studio/?protocol=web%2Bdigitalis%3A%2F%2Fopen",
+    "https://example.com/other/?protocol=web%2Bdigitalis%3A%2F%2Fopen",
+    "https://example.com/studio/?protocol=web%2Bdigitalis%3A%2F%2Fopen&protocol=duplicate",
     "https://example.com/studio/?ds=remote-file",
     "not a URL",
   ])("rejects callbacks outside the app endpoint or without one protocol: %s", (url) => {

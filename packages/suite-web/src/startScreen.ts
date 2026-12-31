@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { LEFT_SIDEBAR_MIN_WIDTH_PX } from "@digitalis/suite-base/src/components/Sidebars/constants.ts";
 import { LOGO_MARK } from "@digitalis/suite-base/src/components/logoMark.ts";
 import {
   LOCAL_STORAGE_APP_CONFIGURATION,
   LOCAL_STORAGE_START_HAS_FOLDER,
   SESSION_STORAGE_LAST_FILE_SOURCE,
+  SESSION_STORAGE_WORKSPACE,
 } from "@digitalis/suite-base/src/constants/browserStorageKeys.ts";
 import { appBar } from "@digitalis/suite-base/src/i18n/en/appBar.ts";
 import { openDialog } from "@digitalis/suite-base/src/i18n/en/openDialog.ts";
@@ -30,8 +32,9 @@ const card = (path: string, title: string, hint: string) =>
 
 /**
  * Picks what the app will show before anything is drawn, from what Workspace.tsx, Start.tsx and
- * ColorSchemeThemeProvider.tsx look at: a link or a reload that opens a recording gets the app bar
- * only, the embed page and the guide nothing. Remembers the last click for takeEarlyClick().
+ * ColorSchemeThemeProvider.tsx look at: a link that opens a recording gets the empty workspace with
+ * its sidebars as they were, a reload of a local file the app bar only, the embed page and the guide
+ * nothing. Remembers the last click for takeEarlyClick().
  */
 const SCRIPT = `
 (() => {
@@ -43,14 +46,25 @@ const SCRIPT = `
     if (localStorage.getItem(${JSON.stringify(LOCAL_STORAGE_START_HAS_FOLDER)}) != null) page = "folder";
     if (sessionStorage.getItem(${JSON.stringify(SESSION_STORAGE_LAST_FILE_SOURCE)}) != null) page = "bar";
   } catch {}
-  if (params.has("ds") || params.has("catalog")) page = "bar";
+  if (params.has("catalog")) page = "bar";
+  if (params.has("ds")) page = "workspace";
   if (location.pathname === "/embed" || location.pathname.startsWith("/docs")) page = "none";
   screen.dataset.page = page;
+  screen.toggleAttribute("data-live", /^(foxglove|rosbridge)-websocket$|^tailscale$/.test(params.get("ds")));
+  let sidebars;
+  try {
+    sidebars = JSON.parse(localStorage.getItem(${JSON.stringify(SESSION_STORAGE_WORKSPACE)}))?.state?.sidebars;
+  } catch {}
+  // As Sidebars/index.tsx: the left size is a width, the right one is where the sidebar starts
+  const width = (percentage) => \`round(\${percentage ?? 32000 / innerWidth}%, 1px)\`;
+  const { left, right } = sidebars ?? {};
+  if (left?.open !== false) screen.style.setProperty("--left", \`max(${LEFT_SIDEBAR_MIN_WIDTH_PX}px, \${width(left?.size)})\`);
+  if (right?.open === true) screen.style.setProperty("--right", width(right.size == null ? null : 100 - right.size));
   screen.dataset.colorMode =
     scheme === "dark" || (scheme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
   screen.addEventListener("click", (event) => {
     const target = event.target.closest("[data-click]");
-    if (target == null || page === "bar") return;
+    if (target == null || page === "bar" || page === "workspace") return;
     screen.querySelector(".clicked")?.classList.remove("clicked");
     target.classList.add("clicked");
     screen.dataset.clicked = target.dataset.click;
@@ -75,6 +89,8 @@ export function startScreen(productName: string): string {
             card(CircleQuestionMark, t.openPanelGuide, t.openPanelGuideHint),
           ].join("")}</div>
         </div></main>
+        <div class="sidebars"><div class="left"></div><div class="right"></div></div>
+        <div class="playback"></div>
       </div>
       <script>${SCRIPT}</script>`;
 }

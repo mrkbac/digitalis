@@ -210,6 +210,8 @@ export function useTrustedUserScripts({
         await approve(layoutId, scriptsText);
       } else if (!(await isApproved(layoutId, scriptsText))) {
         if (!controller.signal.aborted) {
+          // They came from elsewhere: an edit of something else must not approve them
+          allowedLayoutRef.current = undefined;
           setPending({
             layoutId,
             scripts: scriptsText,

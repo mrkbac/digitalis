@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { create } from "zustand";
 
 import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
-import { lazyPanel } from "@digitalis/suite-base/components/PanelLayout";
+import { lazyPanel } from "@digitalis/suite-base/components/lazyPanel";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
