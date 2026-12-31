@@ -372,15 +372,19 @@ describe("<RendererOverlay /> hover wiring", () => {
       };
     };
     const [passed, stayed] = [scan("a"), scan("b")];
+    const seeThrough = { ...scan("box"), loadDetails: vi.fn() };
     const hover = (renderable: unknown, instanceIndex: number) => {
       act(() => {
-        mockRendererEventCallbacks.get("renderableHovered")!([{ renderable, instanceIndex }]);
+        mockRendererEventCallbacks.get("renderableHovered")!([
+          { renderable: seeThrough, instanceIndex },
+          { renderable, instanceIndex },
+        ]);
       });
     };
     hover(passed, 0);
     hover(stayed, 0);
     hover(stayed, 1);
-    expect(mockLastHoverTooltipProps.entities[0].rows).toEqual([
+    expect(mockLastHoverTooltipProps.entities[1].rows).toEqual([
       { key: "intensity", value: undefined },
     ]);
     await act(async () => {
@@ -388,7 +392,7 @@ describe("<RendererOverlay /> hover wiring", () => {
     });
     expect(passed.loadDetails).not.toHaveBeenCalled();
     expect(stayed.loadDetails).toHaveBeenCalledTimes(1);
-    expect(mockLastHoverTooltipProps.entities[0].rows).toEqual([{ key: "intensity", value: 5 }]);
+    expect(mockLastHoverTooltipProps.entities[1].rows).toEqual([{ key: "intensity", value: 5 }]);
   });
 
   it("clears hovered entities when selections are empty", async () => {

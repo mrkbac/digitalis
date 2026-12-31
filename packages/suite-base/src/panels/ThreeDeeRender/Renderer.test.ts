@@ -1388,6 +1388,25 @@ describe("3D Renderer", () => {
       renderer.dispose();
     });
 
+    it("looks behind see-through points", async () => {
+      const { renderer, hoverCanvas } = createHoverRenderer();
+      await renderer.ready;
+      const [points, box] = addBoxes(renderer, [false, false]);
+      points!.children[0]!.userData.isSeeThrough = true;
+      const { pick } = vi.mocked(Picker).mock.results.at(-1)!.value as { pick: Mock };
+      pick
+        .mockResolvedValueOnce({ objectId: points!.children[0]!.id })
+        .mockResolvedValueOnce({ objectId: box!.children[0]!.id });
+      const names: string[] = [];
+      renderer.addListener("renderableHovered", (selections) => {
+        names.push(...selections.map(({ renderable }) => renderable.name));
+      });
+      hoverCanvas.dispatchEvent(new MouseEvent("pointermove", { clientX: 10, clientY: 10 }));
+      await flushPicks();
+      expect(names).toEqual(["box0", "box1"]);
+      renderer.dispose();
+    });
+
     it("does not emit renderableHovered when picking is disabled", () => {
       const hoverParent = document.createElement("div");
       const hoverCanvas = document.createElement("canvas");

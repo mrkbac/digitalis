@@ -945,6 +945,20 @@ describe("DecayPointRing points of older scans", () => {
     expect(object.loadDetails()).toBeUndefined();
   });
 
+  it("tries again after a read that failed", async () => {
+    const readSource = vi
+      .fn<ReadScanSource>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(sourceOf(1n));
+    const limits = { maxEntries: 10, maxPoints: 100 };
+    const ring = new DecayPointRing("/points", style, limits, { readSource });
+    push(ring, 1n, 2);
+    const { scan: object } = pickAt(ring, 0);
+    await object.loadDetails();
+    await object.loadDetails();
+    expect(object.instanceDetails(0)).toMatchObject({ intensity: 100 });
+  });
+
   it("draws a copy of a selected scan only, and drops it after", () => {
     const { ring } = makeRing();
     pushWithSource(ring, 1n, 2);

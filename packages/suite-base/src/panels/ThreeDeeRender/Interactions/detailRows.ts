@@ -91,9 +91,15 @@ export function detailRows(
   return rows;
 }
 
-/** Without the digits beyond what a float32 holds, if the value is one */
+/** The shortest text that still means the same float32, if the value is one */
 function recordedText(value: number): string {
-  return String(Math.fround(value) === value ? Number(value.toPrecision(7)) : value);
+  for (let digits = 6; digits <= 9; digits++) {
+    const short = Number(value.toPrecision(digits));
+    if (Math.fround(short) === value) {
+      return String(short);
+    }
+  }
+  return String(value);
 }
 
 /**

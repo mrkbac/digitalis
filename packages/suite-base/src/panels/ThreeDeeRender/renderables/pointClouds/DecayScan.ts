@@ -41,8 +41,10 @@ export class DecayScan extends Renderable<
   #highlight: RasterPoints | undefined;
   /** A message read again after the ring dropped the scan */
   #lateSource: ScanSource | undefined;
-  /** Reading the message failed, e.g. because a live source has no past */
+  /** The message can't be read again, e.g. because a live source has no past */
   #isUnreadable = false;
+  /** Found again by its scan only, not by name, so a selected one that is gone is deselected */
+  public override readonly hasOwnName = false;
 
   public constructor(topic: string, messageTime: bigint, pose: Pose, access: ScanAccess) {
     super(`${topic} (${(Number(messageTime) / 1e9).toFixed(3)})`, undefined, {
@@ -93,11 +95,14 @@ export class DecayScan extends Renderable<
     if (this.#source() || this.#isUnreadable) {
       return undefined;
     }
-    return this.#access.readSource().then((source) => {
-      this.#lateSource = this.#access.source() ? undefined : source;
-      this.#isUnreadable = source == undefined;
-      return source != undefined;
-    });
+    return this.#access.readSource().then(
+      (source) => {
+        this.#lateSource = this.#access.source() ? undefined : source;
+        this.#isUnreadable = source == undefined;
+        return source != undefined;
+      },
+      () => false, // e.g. a lost connection: the next look tries again
+    );
   }
 
   public override partPose(index: number | undefined): Pose | "gone" | undefined {

@@ -161,8 +161,8 @@ function RendererHoverTooltip({
   const latestPosition = useRef(position);
   const hasEntities = entities.length > 0;
   const hovered = useRef<PickedRenderable[]>([]);
-  /** The object whose missing values are about to be read, or are being read */
-  const loading = useRef<{ renderable: Renderable; timer: ReturnType<typeof setTimeout> }>(
+  /** The objects whose missing values are about to be read */
+  const loading = useRef<{ renderables: Renderable[]; timer: ReturnType<typeof setTimeout> }>(
     undefined,
   );
 
@@ -229,20 +229,27 @@ function RendererHoverTooltip({
       (selections) => {
         hovered.current = selections;
         showHovered();
-        const renderable = selections[0]?.renderable;
-        if (renderable === loading.current?.renderable) {
+        const renderables = selections.map(({ renderable }) => renderable);
+        const waiting = loading.current?.renderables;
+        if (
+          waiting?.length === renderables.length &&
+          waiting.every((renderable, index) => renderable === renderables[index])
+        ) {
           return;
         }
         clearTimeout(loading.current?.timer);
-        loading.current = renderable && {
-          renderable,
+        loading.current = {
+          renderables,
           // Not for every scan the cursor passes over
           timer: setTimeout(() => {
-            void renderable.loadDetails()?.then(() => {
-              if (hovered.current[0]?.renderable === renderable) {
-                showHovered();
-              }
-            });
+            loading.current = undefined;
+            for (const renderable of renderables) {
+              void renderable.loadDetails()?.then(() => {
+                if (hovered.current.some((picked) => picked.renderable === renderable)) {
+                  showHovered();
+                }
+              });
+            }
           }, LOAD_HOVERED_AFTER_MS),
         };
       },

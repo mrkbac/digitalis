@@ -56,6 +56,7 @@ describe("splitNumber", () => {
       whole: "1",
       fraction: ".54",
     });
+    expect(splitNumber(1234567.5, { isExact: true })).toEqual({ whole: "1234567", fraction: ".5" });
     expect(splitNumber(0.123456789012, { isExact: true }).fraction).toBe(".123456789012");
   });
 });

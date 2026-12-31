@@ -3090,7 +3090,10 @@ function isWithin(object: THREE.Object3D | undefined, ancestor: THREE.Object3D):
 /** Whether something behind `object` can be seen through it */
 function isSeeThrough(object: THREE.Object3D): boolean {
   const { material } = object as Partial<THREE.Mesh>;
-  return [material].flat().some((each) => each?.transparent === true);
+  return (
+    object.userData.isSeeThrough === true || // points have no material of their own
+    [material].flat().some((each) => each?.transparent === true)
+  );
 }
 
 function selectObject(object: THREE.Object3D) {

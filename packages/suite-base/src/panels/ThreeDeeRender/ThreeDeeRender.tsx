@@ -785,16 +785,21 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     renderer.readMessagesAt = async (topic, receiveTime) => {
       const source = decayTopicsRef.current.find((decayed) => decayed.topic === topic);
       const events: MessageEvent[] = [];
-      await readTransformRange({
+      const read = new AbortController();
+      const isComplete = await readTransformRange({
         subscribeRange: context.unstable_subscribeMessageRange,
         topics: source ? [{ topic, convertTo: source.convertTo }] : [],
         start: receiveTime,
         end: receiveTime,
-        signal: abort.signal,
+        signal: AbortSignal.any([abort.signal, read.signal]),
         onBatch: (batch) => {
           events.push(...batch);
         },
       });
+      read.abort(); // ends the subscription
+      if (!isComplete || abort.signal.aborted) {
+        throw new Error(`Reading ${topic} failed`);
+      }
       return events;
     };
     return () => {

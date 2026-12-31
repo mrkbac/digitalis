@@ -943,6 +943,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#slots = slots;
     // New arrays are uploaded in full on first use
     this.#points.setArrays(positions, colors, slots);
+    // A pick before the next frame must not draw the old order
+    this.#points.updateShapes();
   }
 
   /**

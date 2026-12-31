@@ -103,7 +103,11 @@ class LaserScanRenderable extends PointsRenderable<LaserScanUserData> {
 }
 
 function beamDetails(laserScan: NormalizedLaserScan, index: number): Record<string, RosValue> {
-  return { range: laserScan.ranges[index], intensity: laserScan.intensities[index] };
+  const range = laserScan.ranges[index];
+  // Intensities are optional
+  return laserScan.intensities.length > 0
+    ? { range, intensity: laserScan.intensities[index] }
+    : { range };
 }
 
 function laserSource(laserScan: NormalizedLaserScan, message: RosObject): ScanSource {
