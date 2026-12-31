@@ -222,48 +222,41 @@ fn slotsOf(p: vec3f) -> vec2u {
   return vec2u(h1(k) & ${GRID / 2 - 1}u, (h1(k ^ 0x5bd1e995u) & ${GRID / 2 - 1}u) + ${GRID / 2}u);
 }`;
 
-    // In three passes with a scratch buffer instead of workgroup memory, in short dispatches: phones
+    // GEN_TODAY fills scratch buffers in short dispatches, BOX and PACK make tiles of them: a phone's
+    // driver got no valid numbers out of an own generator for tiles
     const CHUNK = 1024; // tiles
-    const GEN = /* wgsl */ `${CITY}
+    const RAW = /* wgsl */ `
 @group(0) @binding(0) var<uniform> page: vec4u;
-@group(0) @binding(1) var<storage, read_write> raw: array<vec4f>;
-@compute @workgroup_size(64) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) l: u32) {
-  let T = page.x * ${TILES_PER_PAGE}u + page.w + wg.x;
-  for (var j = l; j < ${TILE}u; j += 64u) {
-    // Points in golden ratio order: any first part of a tile is spread evenly over it
-    let q = pointOf(T / ${TILES_PER_SCAN}u, T % ${TILES_PER_SCAN}u, (j * 633u) & 1023u);
-    raw[wg.x * ${TILE}u + j] = vec4f(q.p, f32(q.v));
-  }
-}`;
-    const BOX = /* wgsl */ `${TILE_STRUCT}
-@group(0) @binding(0) var<uniform> page: vec4u;
-@group(0) @binding(1) var<storage, read_write> raw: array<vec4f>;
+@group(0) @binding(1) var<storage, read_write> pos: array<f32>;
+fn posOf(i: u32) -> vec3f { return vec3f(pos[i * 3u], pos[i * 3u + 1u], pos[i * 3u + 2u]); }`;
+    const BOX = /* wgsl */ `${TILE_STRUCT}${RAW}
 @group(0) @binding(2) var<storage, read_write> tiles: array<Tile>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {
-  var a = raw[g.x * ${TILE}u].xyz; var b = a;
-  for (var j = 1u; j < ${TILE}u; j++) { let p = raw[g.x * ${TILE}u + j].xyz; a = min(a, p); b = max(b, p); }
+  var a = posOf(g.x * ${TILE}u); var b = a;
+  for (var j = 1u; j < ${TILE}u; j++) { let p = posOf(g.x * ${TILE}u + j); a = min(a, p); b = max(b, p); }
   tiles[page.w + g.x] = Tile(a, 1.0, max(b - a, vec3f(1e-4)), 0.0);
 }`;
-    const PACK = /* wgsl */ `${CITY.slice(0, CITY.indexOf("fn cellHash"))}${TILE_STRUCT}${GRID_FN}
-@group(0) @binding(0) var<uniform> page: vec4u;
-@group(0) @binding(1) var<storage, read_write> raw: array<vec4f>;
+    const PACK = /* wgsl */ `${CITY.slice(0, CITY.indexOf("fn cellHash"))}${TILE_STRUCT}${GRID_FN}${RAW}
 @group(0) @binding(2) var<storage, read_write> tiles: array<Tile>;
 @group(0) @binding(3) var<storage, read_write> coarse: array<u32>;
 @group(0) @binding(4) var<storage, read_write> fine: array<u32>;
 @group(0) @binding(5) var<storage, read_write> vals: array<u32>;
 @group(0) @binding(6) var<storage, read_write> grid: array<atomic<u32>>;
+@group(0) @binding(7) var<storage, read_write> col: array<u32>;
 @compute @workgroup_size(64) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) l: u32) {
   let t = page.w + wg.x; let lo = tiles[t].lo; let e = tiles[t].ext;
   for (var word = l; word < ${TILE / 4}u; word += 64u) {
     var v = 0u;
     for (var k = 0u; k < 4u; k++) {
-      let j = word * 4u + k; let p = raw[wg.x * ${TILE}u + j];
-      let q = vec3u(clamp((p.xyz - lo) / e, vec3f(0.0), vec3f(1.0)) * 1048575.0);
+      let j = word * 4u + k;
+      // Points in golden ratio order: any first part of a tile is spread evenly over it
+      let i = wg.x * ${TILE}u + ((j * 633u) & 1023u); let p = posOf(i);
+      let q = vec3u(clamp((p - lo) / e, vec3f(0.0), vec3f(1.0)) * 1048575.0);
       let c = q >> vec3u(10u); let f = q & vec3u(1023u);
       coarse[t * ${TILE}u + j] = c.x | (c.y << 10u) | (c.z << 20u);
       fine[t * ${TILE}u + j] = f.x | (f.y << 10u) | (f.z << 20u);
-      v |= u32(p.w) << (k * 8u);
-      if (k == 0u) { let s = slotsOf(p.xyz); atomicAdd(&grid[s.x], 4u); atomicAdd(&grid[s.y], 4u); }
+      v |= (col[i] & 255u) << (k * 8u);
+      if (k == 0u) { let s = slotsOf(p); atomicAdd(&grid[s.x], 4u); atomicAdd(&grid[s.y], 4u); }
     }
     vals[t * ${TILE / 4}u + word] = v;
   }
@@ -504,7 +497,6 @@ fn turbo(x: f32) -> vec3f {
             compute: { module: device.createShaderModule({ code }) },
           });
         const names = [
-          "gen",
           "box",
           "pack",
           "rho",
@@ -516,7 +508,6 @@ fn turbo(x: f32) -> vec3f {
           "colorToday",
         ];
         const codes = [
-          GEN,
           BOX,
           PACK,
           RHO,
@@ -602,7 +593,7 @@ fn turbo(x: f32) -> vec3f {
             c.dispatchWorkgroups(x);
             c.end();
           };
-          /** Runs `fn(encoder, id)` for each part of the page, each in its own submission */
+          /** Runs `fn(encoder, id, firstTile)` for each part of the page, each in its own submission */
           const inParts = async (fn) => {
             for (let first = 0; first < size / TILE; first += CHUNK) {
               const part = d.createBuffer({
@@ -616,7 +607,7 @@ fn turbo(x: f32) -> vec3f {
                 new Uint32Array([n, size, this.scanStep ?? 2311, first]),
               );
               const e = d.createCommandEncoder();
-              fn(e, part);
+              fn(e, part, first);
               d.queue.submit([e.finish()]);
               await d.queue.onSubmittedWorkDone();
             }
@@ -627,19 +618,41 @@ fn turbo(x: f32) -> vec3f {
               fine = buf(PAGE * 4),
               vals = buf(PAGE),
               items = buf(TILES_PER_PAGE * 4);
-            const raw = buf(CHUNK * TILE * 16);
-            scratch.push(raw);
-            await inParts((e, part) => {
-              const { gen, box, pack } = this.pipe;
-              const first = [
-                [0, part],
-                [1, raw],
+            const pos = buf(CHUNK * TILE * 12, GPUBufferUsage.COPY_SRC),
+              col = buf(CHUNK * TILE * 4),
+              slot = buf(CHUNK * TILE * 2);
+            scratch.push(pos, col, slot);
+            await inParts((e, part, first) => {
+              const { genToday, box, pack } = this.pipe;
+              // This part as if it were a page of its own, so that it lands at the start of the buffers
+              const own = d.createBuffer({
+                size: 16,
+                usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+              });
+              scratch.push(own);
+              const index = (n * TILES_PER_PAGE + first) / CHUNK;
+              d.queue.writeBuffer(
+                own,
+                0,
+                new Uint32Array([index, CHUNK * TILE, this.scanStep ?? 2311, 0]),
+              );
+              const made = [
+                [0, own],
+                [1, pos],
+                [2, col],
+                [3, slot],
               ];
-              run(e, gen, this.group(gen, 0, first), CHUNK);
-              run(e, box, this.group(box, 0, [...first, [2, tiles]]), CHUNK / 64);
-              const all = [...first, [2, tiles], [3, coarse], [4, fine], [5, vals], [6, this.grid]];
+              run(e, genToday, this.group(genToday, 0, made), CHUNK);
+              const from = [
+                [0, part],
+                [1, pos],
+                [2, tiles],
+              ];
+              run(e, box, this.group(box, 0, from), CHUNK / 64);
+              const all = [...from, [3, coarse], [4, fine], [5, vals], [6, this.grid], [7, col]];
               run(e, pack, this.group(pack, 0, all), CHUNK);
             });
+            this.made ??= [...new Float32Array(await this.read(pos, 24))];
             page = {
               tiles,
               coarse,
@@ -870,6 +883,7 @@ fn turbo(x: f32) -> vec3f {
         const args = new Uint32Array(await this.read(this.args, 12));
         const keys = new Uint32Array(await this.read(this.keys, this.width * this.height * 4));
         return {
+          made: this.made?.map((v) => +v.toFixed(3)),
           tile: [...t.subarray(0, 8)].map((v) => +v.toFixed(3)),
           filledTiles: Array.from({ length: 64 }, (_, i) => t[i * 8 + 4]).filter((v) => v > 0)
             .length,
@@ -1007,11 +1021,16 @@ fn turbo(x: f32) -> vec3f {
             break;
           }
           status(`New way, ${millions(gpu.points)} points`);
+          if (n === 1) {
+            gpu.draw({ ...VIEWS.street(0), density: DENSITY });
+            await gpu.done();
+            report.check = await gpu.check();
+            if (report.check.pixels === 0) {
+              break;
+            }
+          }
           for (const v of views) {
             await measure("new", gpu.points, v, { density: DENSITY }, 40);
-          }
-          if (n === 1) {
-            report.check = await gpu.check();
           }
           for (const v of views.slice(0, 2)) {
             await measure("new, all", gpu.points, v, {}, 5);
@@ -1021,8 +1040,8 @@ fn turbo(x: f32) -> vec3f {
           }
         }
         report.error = gpu.error ?? gpu.lost;
-        if (!report.rows.some((row) => row.drawn > 0)) {
-          report.error ??= "this GPU drew no points, so the times mean nothing";
+        if (report.check?.pixels === 0) {
+          report.error ??= "the new way drew no points on this GPU, please copy the results anyway";
         }
         status(
           report.error
