@@ -70,8 +70,10 @@ function wholePixels(percentage: number): string {
  */
 function useShownSidebar<K extends string>(
   selectedKey: K | undefined,
-): { key: K | undefined; isLeaving: boolean } {
+): { key: K | undefined; isLeaving: boolean; isOpenSinceStart: boolean } {
   const [last, setLast] = useState(selectedKey);
+  // Part of the app's first picture, so it doesn't slide in
+  const [isOpenSinceStart, setIsOpenSinceStart] = useState(selectedKey != undefined);
   if (selectedKey != undefined && selectedKey !== last) {
     setLast(selectedKey);
   }
@@ -82,12 +84,13 @@ function useShownSidebar<K extends string>(
     }
     const timer = setTimeout(() => {
       setLast(undefined);
+      setIsOpenSinceStart(false);
     }, LEAVE_MS);
     return () => {
       clearTimeout(timer);
     };
   }, [isLeaving]);
-  return { key: selectedKey ?? last, isLeaving };
+  return { key: selectedKey ?? last, isLeaving, isOpenSinceStart };
 }
 
 export default function Sidebars<LeftKey extends string, RightKey extends string>(
@@ -118,11 +121,15 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   const rightSidebarOpen = selectedRightKey != undefined;
   const left = useShownSidebar(selectedLeftKey);
   const right = useShownSidebar(selectedRightKey);
-  const sidebarClass = (anchor: "left" | "right", { isLeaving }: { isLeaving: boolean }) =>
+  const sidebarClass = (
+    anchor: "left" | "right",
+    { isLeaving, isOpenSinceStart }: { isLeaving: boolean; isOpenSinceStart: boolean },
+  ) =>
     cx(
       classes.sidebar,
       classes[anchor],
       narrow && classes.narrowSidebar,
+      isOpenSinceStart && classes.openSinceStart,
       isLeaving && !narrow && classes.leaving,
       isLeaving && !narrow && hasGutter && anchor === "left" && classes.leavingLeft,
       isLeaving && !narrow && hasGutter && anchor === "right" && classes.leavingRight,

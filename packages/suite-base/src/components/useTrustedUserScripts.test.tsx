@@ -127,6 +127,14 @@ describe("useTrustedUserScripts", () => {
       expect(hook.result.current.prompt).toBeDefined();
     });
     expect(hook.result.current.scripts).toEqual({});
+
+    // An edit of something else, while the prompt is open
+    hook.rerender({ userScripts: remote, edited: true });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(hook.result.current.scripts).toEqual({});
+    expect(hook.result.current.prompt).toBeDefined();
   });
 
   it("asks before running scripts of a layout opened from a link", async () => {

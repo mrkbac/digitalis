@@ -48,6 +48,7 @@ import { toError } from "@digitalis/suite-base/util/toError";
 
 import { migratePanelsState } from "../migrateLayout";
 import { NamespacedLayoutStorage } from "./NamespacedLayoutStorage";
+import { readStoredFavorites, writeStoredFavorites } from "./utils/storedFavorites";
 
 const log = Logger.getLogger(__filename);
 
@@ -122,6 +123,8 @@ export default class LayoutManager implements ILayoutManager {
   private remoteFavoritesAppliedGeneration = 0;
   /** Favorites as last loaded from or written to their storage. Failed writes roll back to it. */
   private savedFavorites: LayoutFavorites = { personal: new Set(), shared: new Set() };
+  /** Whether there are remote favorites to start with, from the server or as last stored here. */
+  private hasRemoteFavorites = false;
   /** The last write per layout. Each write waits for the previous one of its layout. */
   private favoriteWrites: Record<FavoriteKind, Map<string, Promise<void>>> = {
     personal: new Map(),
@@ -165,6 +168,11 @@ export default class LayoutManager implements ILayoutManager {
     this.supportsSharing = remote != undefined;
     this.userProfile = userProfile;
     this.remoteFavorites = remoteFavorites;
+    const shared = remote && remoteFavorites ? readStoredFavorites(remote.workspace) : undefined;
+    if (shared) {
+      this.hasRemoteFavorites = true;
+      this.favorites = this.savedFavorites = { personal: new Set(), shared };
+    }
   }
 
   public isBusy(): boolean {
@@ -670,7 +678,10 @@ export default class LayoutManager implements ILayoutManager {
   }
 
   public async loadFavorites(): Promise<LayoutFavorites> {
-    await Promise.all([this.loadPersonalFavorites(), this.remoteFavoritesLoad]);
+    await Promise.all([
+      this.loadPersonalFavorites(),
+      this.hasRemoteFavorites ? undefined : this.remoteFavoritesLoad,
+    ]);
     return this.favorites;
   }
 
@@ -733,6 +744,8 @@ export default class LayoutManager implements ILayoutManager {
         saved = updateIds(saved, externalId, { included: favorite });
       }
       this.savedFavorites = { ...this.savedFavorites, shared: saved };
+      this.hasRemoteFavorites = true;
+      this.#storeSharedFavorites();
       // A layout with a pending write keeps its unsaved state; the write settles it.
       let shared = saved;
       for (const externalId of this.favoriteWrites.shared.keys()) {
@@ -745,6 +758,12 @@ export default class LayoutManager implements ILayoutManager {
       log.error("Failed to load remote favorite layouts", error);
     } finally {
       this.remoteFavoriteLoads.delete(savedWhileLoading);
+    }
+  }
+
+  #storeSharedFavorites(): void {
+    if (this.remote) {
+      writeStoredFavorites(this.remote.workspace, this.savedFavorites.shared);
     }
   }
 
@@ -801,6 +820,9 @@ export default class LayoutManager implements ILayoutManager {
         ...this.savedFavorites,
         [kind]: updateIds(this.savedFavorites[kind], id, { included: favorite }),
       };
+      if (kind === "shared" && this.hasRemoteFavorites) {
+        this.#storeSharedFavorites();
+      }
     });
     // The next write of this layout runs after this one, whether it succeeds or fails.
     const settled = write.catch(() => {});

@@ -12,15 +12,19 @@ import {
   createOrganizationApiClient,
   fetchCurrentSession,
 } from "@digitalis/suite-base/api/organization/client";
+import { loginHost } from "@digitalis/suite-base/api/organization/loginHost";
 import {
   getAccessToken,
+  hasTokens,
   logout,
   startLogin,
   startSilentLogin,
 } from "@digitalis/suite-base/api/organization/oidc";
 import {
   readCachedSession,
+  readLoggedOut,
   writeCachedSession,
+  writeLoggedOut,
 } from "@digitalis/suite-base/api/organization/sessionCache";
 import { clearMapCache } from "@digitalis/suite-base/panels/Map/mapCache";
 import { clearOpenedFiles } from "@digitalis/suite-base/panels/Map/openedFiles";
@@ -51,6 +55,17 @@ export const OrganizationProvider = OrganizationContext.Provider;
 
 export function useOrganization(): OrganizationState {
   return useContext(OrganizationContext);
+}
+
+function loggedOut(oidc: Schemas["OidcConfiguration"] | undefined): OrganizationState {
+  return {
+    status: "unauthenticated",
+    login: oidc
+      ? async () => {
+          await startLogin(oidc);
+        }
+      : undefined,
+  };
 }
 
 /** Loads the current session from the organization API at `apiUrl`, if one is configured. */
@@ -89,6 +104,20 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
     );
     void (async () => {
       try {
+        // Nobody can be logged in without tokens then: the app starts without waiting for the server
+        const savedLogin = readLoggedOut(apiUrl);
+        if (
+          retries === 0 &&
+          readCachedSession(apiUrl) == undefined &&
+          (savedLogin != undefined || loginHost() != undefined) &&
+          !(await hasTokens())
+        ) {
+          if (controller.signal.aborted) {
+            return;
+          }
+          isInUse = true;
+          setState(loggedOut(savedLogin));
+        }
         const result = await fetchCurrentSession(client).catch(async (error: unknown) => {
           // Back online while this request was already failing: ask once more
           if (cameOnline && !controller.signal.aborted) {
@@ -102,6 +131,7 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
         }
         if (result.status === "authenticated") {
           writeCachedSession(apiUrl, result.session);
+          writeLoggedOut(apiUrl, undefined);
           if (isInUse) {
             // Loading the page again, whenever the user chooses to log in, starts on the session
             // just saved. An app that already runs on a saved session keeps that until then.
@@ -125,7 +155,8 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
           );
         } else {
           writeCachedSession(apiUrl, undefined);
-          const { oidc } = result;
+          const oidc = result.oidc ?? undefined;
+          writeLoggedOut(apiUrl, oidc);
           const isDone =
             oidc != undefined &&
             !isInUse &&
@@ -139,14 +170,7 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
           if (isDone) {
             return;
           }
-          setState({
-            status: "unauthenticated",
-            login: oidc
-              ? async () => {
-                  await startLogin(oidc);
-                }
-              : undefined,
-          });
+          setState(loggedOut(oidc));
         }
       } catch (error) {
         log.warn("Organization API unavailable", error);
