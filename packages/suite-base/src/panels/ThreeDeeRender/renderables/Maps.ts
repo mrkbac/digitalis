@@ -485,7 +485,7 @@ class MapRenderable extends Renderable<MapUserData> {
 }
 
 export class Maps extends SceneExtension<MapRenderable> {
-  public static extensionId = "lichtblick.Maps";
+  public static extensionId = "digitalis.Maps";
   #fixes = new Map<string, MessageEvent<LocationMessage>>();
   #anchors = new Map<string, Anchor>();
   #unsubscribeSavedMaps: () => void;

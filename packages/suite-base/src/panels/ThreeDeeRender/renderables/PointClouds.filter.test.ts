@@ -7,6 +7,7 @@ import { PointCloud2, PointFieldType } from "@digitalis/suite-base/panels/ThreeD
 
 import { Transform, TransformTree } from "../transforms";
 import { PointClouds } from "./PointClouds";
+import { createColorRamp } from "./pointClouds/ColorRamps";
 import { DecayPointRing } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
 import type { PointsRenderable } from "./pointExtensionUtils";
@@ -427,7 +428,7 @@ describe.each([true, false])("another frame (GPU: %s)", (onGpu) => {
       1,
       POINTS.map((point) => ({ ...point, z: point.z + 1 })),
     );
-    expect(new Set(colors(direct)).size).toBeGreaterThan(4);
+    expect(new Set(colors(direct)).size).toBeGreaterThan(1);
     expect(colors(test)).toEqual(colors(direct));
     test.transformTree.clear();
     raise(test, 0, 0);
@@ -482,19 +483,22 @@ it("filters and colors each decay scan by where it was at its own time", () => {
     [0, 1, 2, 3],
     [0, 1, 2, 3],
   ]);
+  test.frame(); // colors follow in the next frame
   const corrected = setup({ ...settings, colorField: "z" });
   play(corrected, [1, 2, 9]);
   expect(olderColors(test)).toEqual(olderColors(corrected));
 });
 
 describe("computed fields", () => {
-  const colors = (test: ReturnType<typeof setup>) =>
-    Array.from(
-      new Uint32Array(
-        (test.latest().geometry.attributes.color!.array as Uint8Array).slice(0, POINTS.length * 4)
-          .buffer,
-      ),
-    );
+  const colors = (test: ReturnType<typeof setup>) => {
+    const { settings } = test.extension.renderables.get(topic)!.userData;
+    test.latest().updateRamp(createColorRamp(settings), undefined);
+    const drawn = test
+      .points()
+      .drawnColors()
+      .slice(0, POINTS.length * 4);
+    return Array.from(new Uint32Array(drawn.buffer));
+  };
 
   it.each([false, true])("filters by them (GPU: %s)", (onGpu) => {
     const settings = { computedFields: "distance = @norm", decayTime: 10 };

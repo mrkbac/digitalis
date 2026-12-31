@@ -1224,7 +1224,7 @@ describe("DecayPointRing filter", () => {
   it("doesn't keep a history through a seek that is less dense in parts", () => {
     const { ring } = makeRing();
     const pushScans = (from: number, to: number) => {
-      ring.setDecodeKey("a");
+      ring.setColoring({ key: "a", needsSource: false, colorsOf: () => undefined });
       for (let i = from; i < to; i++) {
         ring.push(
           {
@@ -1585,29 +1585,35 @@ describe("DecayPointRing filter on the GPU", () => {
   it("colors scans again when the transforms of their colors change", () => {
     const offsets = new Map<number, number>();
     const { ring, points } = setup({ offsets });
-    const write = vi.fn((positions: Float32Array, frames: PointFrames, colors: Uint8Array) => {
-      colors.fill(frames.get("map")?.[3] ?? 99, 0, (positions.length / 3) * 4);
+    const colorsOf = vi.fn((_scan, _source, positions: () => Float32Array, frames: PointFrames) => {
+      const value = frames.get("map")?.[3] ?? 99;
+      const colors = new Uint8Array((positions().length / 3) * 4).fill(value);
+      return { colors };
     });
+    ring.setColoring({ key: "map", needsSource: false, frames: ["map"], colorsOf });
     const pose = makePose();
     for (const time of [1, 2]) {
       const [xyz, colors] = pts(1);
       const receiveTime = BigInt(time);
-      const coloring = { by: { frames: ["map"], write }, found: new Map() };
-      const info = { receiveTime, messageTime: receiveTime, frameId: "lidar", pose, coloring };
-      ring.push(info, xyz, colors.fill(99));
+      const info = { receiveTime, messageTime: receiveTime, frameId: "lidar", pose };
+      ring.push({ ...info, colorFrames: new Map() }, xyz, colors.fill(99));
     }
     const red = () => {
       const { array } = points.colorAttribute();
       return [0, 4].map((at) => new Uint8Array(array.buffer)[at]);
     };
-    ring.updatePoses(treeAt(1), 0n, "map", "map");
-    expect(write).not.toHaveBeenCalled();
+    const update = (version: number) => {
+      ring.updatePoses(treeAt(version), 0n, "map", "map");
+      ring.updateColors(Infinity);
+    };
+    update(1);
+    expect(colorsOf).not.toHaveBeenCalled();
     expect(ring.missingFrame()?.missing).toBe("map");
     offsets.set(1, 7).set(2, 8);
-    ring.updatePoses(treeAt(2), 0n, "map", "map");
-    ring.updatePoses(treeAt(3), 0n, "map", "map");
+    update(2);
+    update(3);
     expect(red()).toEqual([7, 8]);
-    expect(write).toHaveBeenCalledTimes(2);
+    expect(colorsOf).toHaveBeenCalledTimes(2);
     expect(ring.missingFrame()).toBeUndefined();
   });
 
