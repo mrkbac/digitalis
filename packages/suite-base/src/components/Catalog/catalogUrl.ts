@@ -27,7 +27,8 @@ import {
  *     "id": "droid",                                      // required, unique
  *     "name": "DROID",
  *     "source": { "type": "remote-file", "url": "droid-v1.mcap" }, // or "foxglove-websocket"
- *     // In several files, which open as one: "urls": ["droid_0.mcap", "droid_1.mcap"] as well
+ *     // In several MCAP files, which open as one, the first of them again as "url":
+ *     // { "type": "remote-file", "url": "droid_0.mcap", "urls": ["droid_0.mcap", "droid_1.mcap"] }
  *     "start": "2026-10-01T10:00:00.587056791Z",          // RFC 3339
  *     "end": "2026-10-01T10:12:00Z",
  *     "size": 993703, "messages": 1828,

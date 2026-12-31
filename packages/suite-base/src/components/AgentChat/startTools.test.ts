@@ -506,13 +506,24 @@ describe("start tools", () => {
         },
       },
     });
-    const text = (await setup().run("search_recordings", {
-      query: "topic:/odom",
-      paths: ["/odom.speed"],
-      code: "…",
-    })) as string;
+    const { run } = setup({
+      recents: [
+        {
+          id: "recent",
+          type: "connection",
+          sourceId: "remote-file",
+          title: "map.mcap, a.mcap",
+          name: "Outdoor run",
+          urls: [first, second],
+        },
+      ],
+    });
+    const search = async (query: string) =>
+      await run("search_recordings", { query, paths: ["/odom.speed"], code: "…" });
+    const text = await search("topic:/odom");
     expect(text).toContain("a: skipped, it consists of several files");
     expect(text).toContain("b: skipped, it consists of several files");
+    expect(await search("outdoor")).toContain("Outdoor run: skipped, it consists of several files");
   });
 
   it("opens a catalog's recording through the catalog, with its layout and the selection check", async () => {

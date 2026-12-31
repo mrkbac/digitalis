@@ -537,6 +537,27 @@ describe("MultiIterableSource", () => {
       expect(onlyEmpty.end).toEqual({ sec: 0, nsec: 0 });
     });
 
+    it("with messages at time zero counts in the time range", async () => {
+      const atZero = {
+        initialize: vi.fn().mockResolvedValue(
+          InitializationSourceBuilder.initialization({
+            start: { sec: 0, nsec: 0 },
+            end: { sec: 0, nsec: 0 },
+            topics: [{ name: "/first", schemaName: "A" }],
+            topicStats: new Map([["/first", { numMessages: 1 }]]),
+          }),
+        ),
+      };
+
+      const { start, end } = await open({ type: "urls", urls: urls.slice(0, 2) }, [
+        atZero,
+        makeFile("/last", 10),
+      ]).initialize();
+
+      expect(start).toEqual({ sec: 0, nsec: 0 });
+      expect(end).toEqual({ sec: 20, nsec: 0 });
+    });
+
     it("names a local file", async () => {
       const multiSource = open(
         { type: "files", files: [new File([], "scene_0.mcap"), new File([], "scene_1.mcap")] },

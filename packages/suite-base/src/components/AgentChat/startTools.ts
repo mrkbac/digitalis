@@ -146,7 +146,11 @@ export function listEntries(
         source:
           url != undefined && recent.sourceId === "foxglove-websocket"
             ? { type: "foxglove-websocket", url }
-            : { type: "remote-file", url: url ?? recent.title },
+            : {
+                type: "remote-file",
+                url: recent.urls?.[0] ?? url ?? recent.title,
+                urls: recent.urls && recent.urls.length > 1 ? [...recent.urls] : undefined,
+              },
       },
       recent,
     });
@@ -300,7 +304,7 @@ async function openReadable(
       : "the file is no longer in its folder";
   }
   if (recording.source.type === "remote-file" && recording.source.urls) {
-    return "it consists of several files, which can only be read together: open it with open_source";
+    return "it consists of several files, which can only be read together: open it with open_source, then use get_messages or run_analysis";
   }
   if (
     recording.source.type === "remote-file" &&

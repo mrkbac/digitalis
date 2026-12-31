@@ -94,8 +94,15 @@ const PREWARM_EARLIEST_COUNT = 3;
 export const MIN_UPDATE_INTERVAL_MS = 2000;
 
 /** Whether it has a place in time: a file without messages, e.g. cut off early, is at time zero */
-function hasTimes({ start, end }: Initialization): boolean {
-  return start.sec !== 0 || start.nsec !== 0 || end.sec !== 0 || end.nsec !== 0;
+function hasTimes({ start, end, topicStats }: Initialization): boolean {
+  return (
+    start.sec !== 0 ||
+    start.nsec !== 0 ||
+    end.sec !== 0 ||
+    end.nsec !== 0 ||
+    // Some clocks do start at zero
+    [...topicStats.values()].some(({ numMessages }) => numMessages > 0)
+  );
 }
 
 /** The ones that decide the time range */
