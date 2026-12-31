@@ -16,6 +16,7 @@ import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax
 import classes from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.module.css";
 import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
 import {
+  ColorScaleOption,
   EditorSettingsTreeAction,
   EditorSettingsTreeField,
   EditorSettingsTreeFieldCustomSelect,
@@ -215,7 +216,20 @@ type SelectFieldOption = Immutable<{
   label: string;
   value: undefined | string | number;
   disabled?: boolean;
+  colors?: ColorScaleOption<string>["colors"];
 }>;
+
+/** The colors of an option, from the low to the high value. */
+function ColorBar({ colors }: { colors: readonly string[] }): React.JSX.Element {
+  return (
+    <span
+      aria-hidden
+      data-testid="FieldEditor-ColorBar"
+      className={classes.colorBar}
+      style={{ backgroundImage: `linear-gradient(to right, ${colors.join(", ")})` }}
+    />
+  );
+}
 
 /** A list this long gets a search field, e.g. the topics of a single-topic panel. */
 const SEARCH_MIN_OPTIONS = 8;
@@ -290,7 +304,15 @@ function SelectField({
         // Use field.value rather than the passed-in value so we can render the value even when
         // it was not present in the list of options.
         const value = field.value;
-        return selectedOption?.label.trim() ?? value;
+        const text = selectedOption?.label.trim() ?? value;
+        return selectedOption?.colors ? (
+          <>
+            {text}
+            <ColorBar colors={selectedOption.colors} />
+          </>
+        ) : (
+          text
+        );
       }}
       onChange={(event) => {
         commit(event.target.value);
@@ -311,9 +333,15 @@ function SelectField({
         },
       }}
     >
-      {options.map(({ label, value = UNDEFINED_SENTINEL_VALUE, disabled }) => (
-        <MenuItem key={value} value={value} disabled={disabled} className={classes.selectOption}>
+      {options.map(({ label, value = UNDEFINED_SENTINEL_VALUE, disabled, colors }) => (
+        <MenuItem
+          key={value}
+          value={value}
+          disabled={disabled}
+          className={cx(classes.selectOption, colors && classes.colorOption)}
+        >
           {label}
+          {colors && <ColorBar colors={colors} />}
         </MenuItem>
       ))}
       {isEmpty && <MenuItem disabled>No options</MenuItem>}

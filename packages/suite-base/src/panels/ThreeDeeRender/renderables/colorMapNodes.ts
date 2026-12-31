@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-// GPU (TSL) versions of the color maps in colorMode.ts. Kept apart from colorMode.ts, which the
+// GPU (TSL) versions of the color maps in colorMaps.ts. Kept apart from colorMode.ts, which the
 // image decoder worker imports and which must not pull in three/webgpu.
 // sRGB -> linear on the GPU is three's `sRGBTransferEOTF` from "three/tsl".
 
@@ -21,7 +21,7 @@ import type * as THREE from "three/webgpu";
 
 import { COLOR_MAP_POLYNOMIALS } from "./colorMapPolynomials";
 
-/** Turbo color map, linear RGB; matches `turboLinear` in colorMode.ts */
+/** Turbo color map, linear RGB; matches `turboSrgb` in colorMaps.ts */
 export const turboLinear = Fn(([pct]: [THREE.Node<"float">]) => {
   // adapted from https://gist.github.com/mikhailov-work/0d177465a8151eb6ede1768d51d476c7
   const x = clamp(pct, 0, 1).mul(0.99).add(0.01);
@@ -41,7 +41,7 @@ export const turboLinear = Fn(([pct]: [THREE.Node<"float">]) => {
   return sRGBTransferEOTF(clamp(srgb, 0, 1)) as THREE.Node<"vec3">;
 });
 
-/** rviz rainbow color map, linear RGB; matches `rainbowLinear` in colorMode.ts */
+/** rviz rainbow color map, linear RGB; matches `rainbowSrgb` in colorMaps.ts */
 export const rainbowLinear = Fn(([pct]: [THREE.Node<"float">]) => {
   const h = clamp(pct, 0, 1).oneMinus().mul(5).add(1);
   const i = floor(h);
@@ -71,7 +71,7 @@ function polynomialLinear(map: keyof typeof COLOR_MAP_POLYNOMIALS) {
   });
 }
 
-/** Linear RGB; match `polynomialLinear` in colorMode.ts */
+/** Linear RGB; match `fittedSrgb` in colorMaps.ts */
 export const viridisLinear = polynomialLinear("viridis");
 export const plasmaLinear = polynomialLinear("plasma");
 
