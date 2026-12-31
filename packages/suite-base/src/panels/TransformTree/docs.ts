@@ -16,6 +16,8 @@ const docs: PanelDocs = {
   intro:
     "Inspect the coordinate frame tree with live transforms, publish rates and broken or stale frames.",
   schemas: TRANSFORM_SCHEMAS,
+  // A double-click still opens these topics in 3D
+  peekForSchemas: TRANSFORM_SCHEMAS,
   buttons: Object.values(TRANSFORM_TREE_BUTTONS),
   settings: (config) => {
     const merged = { ...config } as TransformTreeConfig;

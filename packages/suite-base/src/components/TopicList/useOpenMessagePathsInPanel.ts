@@ -20,12 +20,18 @@ type TopicSchemas = {
   offered: ReadonlySet<string>;
   /** Those of them that open in it by default */
   byDefault: ReadonlySet<string>;
+  /** Those of them that a peek shows in it, whatever their default is */
+  forPeek: ReadonlySet<string>;
 };
 
 /** Schemas each panel reads, by panel type; from the panels' lazily loaded docs. */
 export type SchemasByPanelType = ReadonlyMap<string, TopicSchemas>;
 
-const NO_SCHEMAS: TopicSchemas = { offered: new Set(), byDefault: new Set() };
+const NO_SCHEMAS: TopicSchemas = {
+  offered: new Set(),
+  byDefault: new Set(),
+  forPeek: new Set(),
+};
 const schemasByPanel = new WeakMap<PanelInfo, Promise<TopicSchemas>>();
 
 async function loadSchemas(panel: PanelInfo): Promise<TopicSchemas> {
@@ -35,7 +41,11 @@ async function loadSchemas(panel: PanelInfo): Promise<TopicSchemas> {
       (docs) => {
         const offered = new Set(docs?.default.openInSchemas ?? docs?.default.schemas ?? []);
         const byDefault = docs?.default.defaultForSchemas;
-        return { offered, byDefault: byDefault ? new Set(byDefault) : offered };
+        return {
+          offered,
+          byDefault: byDefault ? new Set(byDefault) : offered,
+          forPeek: new Set(docs?.default.peekForSchemas),
+        };
       },
       () => NO_SCHEMAS,
     );
@@ -94,7 +104,7 @@ export function getOpenInPanels(
 const DEFAULT_PREFERENCE = ["Image", "Audio", "RosOut", "map", "CameraGrid", "3D", "Plot"];
 
 /**
- * The panel type that shows `paths` best: for a double-click, a peek and the assistant. Which
+ * The panel type that shows `paths` best: for a double-click and the assistant. Which
  * schemas a panel is best for is up to its docs (`defaultForSchemas`).
  */
 export function getDefaultPanelType(
@@ -119,6 +129,20 @@ export function getDefaultPanelType(
     ["RawMessages", "Watch"].find((type) => types.includes(type)) ??
     "RawMessages"
   );
+}
+
+/** The panel type for a topic's peek: its default, unless a panel's docs claim it (`peekForSchemas`). */
+export function getPeekPanelType(
+  panels: readonly PanelInfo[],
+  schemas: SchemasByPanelType,
+  path: DraggedMessagePath,
+): string {
+  const { rootSchemaName } = path;
+  const claiming = getOpenInPanels(panels, schemas, [path]).find(
+    ({ type }) =>
+      rootSchemaName != undefined && schemas.get(type)?.forPeek.has(rootSchemaName) === true,
+  );
+  return claiming?.type ?? getDefaultPanelType(panels, schemas, [path]);
 }
 
 /**

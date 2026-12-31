@@ -21,18 +21,19 @@ export function OneOffPanel({
   info,
   configKey = info.type,
   width,
-  isPeek = false,
+  peekTopic,
   onClose,
 }: {
   info: PanelInfo;
   configKey?: string;
   /** What it starts at, to size its settings sidebar */
   width: number;
-  /** A small card for a topic, titled with it. In the layout, the panel gets its usual title. */
-  isPeek?: boolean;
+  /** For a small card of a topic, titled with it. In the layout, the panel gets its usual title. */
+  peekTopic?: string;
   onClose: () => void;
 }): ReactNode {
   const { type } = info;
+  const isPeek = peekTopic != undefined;
   const layout = useGuaranteedContext(CurrentLayoutContext);
   const overlay = useMemo(
     () => oneOffLayout(layout, configKey, onClose),
@@ -51,8 +52,9 @@ export function OneOffPanel({
       },
       close: onClose,
       isPeek,
+      peekTopic,
     }),
-    [addPanel, configKey, onClose, type, isPeek],
+    [addPanel, configKey, onClose, type, isPeek, peekTopic],
   );
   const PanelComponent = lazyPanel(info.module);
   const panelId = oneOffPanelId(configKey);

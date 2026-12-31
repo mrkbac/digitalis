@@ -3,12 +3,14 @@
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { getBuiltin } from "@digitalis/suite-base/panels";
+import { TRANSFORM_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/schemas";
 import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { OVERVIEW_TEMPLATE } from "@digitalis/suite-base/util/layoutTemplates";
 
 import {
   getDefaultPanelType,
   getOpenInPanels,
+  getPeekPanelType,
   loadOpenInSchemas,
 } from "./useOpenMessagePathsInPanel";
 
@@ -146,6 +148,26 @@ describe("the built-in panels' defaults", () => {
     expect(getDefaultPanelType(builtin, schemas, [path])).toBe(expected);
     const overview = OVERVIEW_TEMPLATE.build([{ name: "/a", schemaName }], new Map()).data;
     expect(Object.keys(overview.configById).map(getPanelTypeFromId)).toEqual([expected]);
+  });
+
+  it.each([...TRANSFORM_SCHEMAS])(
+    "a %s topic opens in 3D, is offered to Transform Tree and peeked at there",
+    async (schemaName) => {
+      const path = topic("/tf", schemaName);
+      const schemas = await loadOpenInSchemas(builtin);
+
+      expect(getDefaultPanelType(builtin, schemas, [path])).toBe("3D");
+      expect(getOpenInPanels(builtin, schemas, [path]).map((p) => p.type)).toContain(
+        "TransformTree",
+      );
+      expect(getPeekPanelType(builtin, schemas, path)).toBe("TransformTree");
+    },
+  );
+
+  it("other topics are peeked at in the panel they open in", async () => {
+    const schemas = await loadOpenInSchemas(builtin);
+    expect(getPeekPanelType(builtin, schemas, topic("/a", "sensor_msgs/msg/Image"))).toBe("Image");
+    expect(getPeekPanelType(builtin, schemas, topic("/a", "foo/Bar"))).toBe("RawMessages");
   });
 
   it.each([
