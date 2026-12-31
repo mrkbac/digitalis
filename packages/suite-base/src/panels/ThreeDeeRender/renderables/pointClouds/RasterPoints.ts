@@ -20,8 +20,9 @@ import * as THREE from "three/webgpu";
 
 import { type PointMask } from "@digitalis/message-path";
 
-import { PointMaskPass, storedFields } from "./PointMaskPass";
-import { isMasked, MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
+import { isMasked, PointMaskPass, storedFields } from "./PointMaskPass";
+import { MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
+import { TILE_WORDS } from "./TileCuller";
 import type { FilterShader } from "./filterShader";
 
 /** How a set's color bytes are encoded */
@@ -75,6 +76,12 @@ export class RasterPoints extends THREE.Object3D {
   public drawCount = 0;
   /** How the color bytes are encoded */
   public encoding: PointColorEncoding = "linear";
+  /** Tiles [0, tileCount) can be drawn; see setTiles */
+  public tileCount = 0;
+  /** Points of tiles to draw at once; more are only drawn where the pixels need them */
+  public drawBudget: number | undefined;
+  /** Whether some points in tiles are hidden by their slot or color, which makes them less dense */
+  public hasHidden = false;
   /** @internal PointRaster bookkeeping */
   public rasterData: unknown;
   /** Computes points instead of reading the buffers (points shape only); see setSource */
@@ -85,6 +92,9 @@ export class RasterPoints extends THREE.Object3D {
   #colors = new THREE.StorageBufferAttribute(new Uint32Array(0), 1);
   #slots: THREE.StorageBufferAttribute | undefined;
   readonly #poses: THREE.StorageBufferAttribute | undefined;
+  #tiles: THREE.StorageBufferAttribute | undefined;
+  #tilesVersion = 0;
+  #posesVersion = 0;
   /** One bit per point: only points whose bit is set are drawn. Without it nothing is tested. */
   #mask: THREE.StorageBufferAttribute | undefined;
   /** Writes the mask on the GPU; the mask's array then means nothing */
@@ -147,6 +157,17 @@ export class RasterPoints extends THREE.Object3D {
   public poseAttribute(): THREE.StorageBufferAttribute | undefined {
     return this.#poses;
   }
+  public tileAttribute(): THREE.StorageBufferAttribute | undefined {
+    return this.#tiles;
+  }
+  /** Bumped when tiles, or which of their points are shown, changed */
+  public tilesVersion(): number {
+    return this.#tilesVersion;
+  }
+  /** Bumped when scans were placed */
+  public posesVersion(): number {
+    return this.#posesVersion;
+  }
   public maskAttribute(): THREE.StorageBufferAttribute | undefined {
     return this.#mask;
   }
@@ -187,6 +208,7 @@ export class RasterPoints extends THREE.Object3D {
   /** Tests points [start, start + count) in the next frame, or just shows them */
   public queueFilter(start: number, count: number, { showsAll = false } = {}): void {
     this.#filter?.queue(start, count, { showsAll });
+    this.#tilesVersion++;
   }
 
   /** Forgets what is still to be tested, because the points moved */
@@ -268,6 +290,7 @@ export class RasterPoints extends THREE.Object3D {
       return;
     }
     current.set(mask);
+    this.#tilesVersion++;
     addRange(this.#mask!, 0, mask.length);
   }
 
@@ -318,6 +341,28 @@ export class RasterPoints extends THREE.Object3D {
     }
   }
 
+  /**
+   * Draws the points shape by tiles: groups of neighboring points of one scan, of which only those
+   * in view are drawn, and only as many points of each as the pixels can show. `tiles` has
+   * TILE_WORDS words for each (no copy; call `markTiles` after writing to it).
+   */
+  public setTiles(tiles: Uint32Array): void {
+    if (tiles !== this.#tiles?.array) {
+      this.#tiles?.dispose();
+      this.#tiles = tiles.length > 0 ? new THREE.StorageBufferAttribute(tiles, 1) : undefined;
+      this.#version++;
+    }
+    this.#tilesVersion++;
+  }
+
+  /** Queues an upload of tiles [start, start + count) */
+  public markTiles(start: number, count: number): void {
+    if (this.#tiles) {
+      addRange(this.#tiles, start * TILE_WORDS, count * TILE_WORDS);
+      this.#tilesVersion++;
+    }
+  }
+
   /** Queues an upload of points [start, start + count) */
   public markRange(start: number, count: number): void {
     addRange(this.#positions, start * 3, count * 3);
@@ -328,11 +373,13 @@ export class RasterPoints extends THREE.Object3D {
   /** Queues a color-only upload after a history edit. */
   public markAllColors(): void {
     markWhole(this.#colors);
+    this.#tilesVersion++;
   }
 
   /** Queues an upload of the scan slots of points [start, start + count) */
   public markSlots(start: number, count: number): void {
     if (this.#slots) {
+      this.#tilesVersion++;
       const first = start >> 1;
       addRange(this.#slots, first, ((start + count + 1) >> 1) - first);
     }
@@ -342,6 +389,7 @@ export class RasterPoints extends THREE.Object3D {
   public markPoses(first: number, count: number): void {
     if (this.#poses) {
       addRange(this.#poses, first * POSE_FLOATS, count * POSE_FLOATS);
+      this.#posesVersion++;
     }
   }
 
@@ -414,6 +462,8 @@ export class RasterPoints extends THREE.Object3D {
     this.#positions = new THREE.StorageBufferAttribute(new Float32Array(0), 1);
     this.#colors = new THREE.StorageBufferAttribute(new Uint32Array(0), 1);
     this.#slots = undefined;
+    this.#tiles?.dispose();
+    this.#tiles = undefined;
     this.#dropFilter();
   }
 

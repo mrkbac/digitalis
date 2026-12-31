@@ -1553,7 +1553,8 @@ describe("DecayPointRing filter on the GPU", () => {
           continue; // the queue waits for the next frame
         }
         draw(filter?.shader ? filter : onGpu);
-        const drawn = [...shown().values()].map((xs) => xs.join());
+        // A scan of more than 64 points is stored in another order
+        const drawn = [...shown().values()].map((xs) => xs.toSorted((a, b) => a - b).join());
         const held: string[] = [];
         for (const [each, count] of counts) {
           const xs = ring.holdsRecord(`${each}`) ? expected(each, count, text) : [];

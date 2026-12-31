@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { DEFAULT_POINT_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
+import { makePose, Pose } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+
+import { pointStyle } from "../pointExtensionUtils";
+import { DecayPointRing } from "./DecayPointRing";
+import type { DecayScan } from "./DecayScan";
+import { TILE_WORDS } from "./TileCuller";
+
+const COUNT = 3000;
+const style = pointStyle({ ...DEFAULT_POINT_SETTINGS, visible: true });
+const transformTree = {
+  apply: (out: Pose, input: Pose) => Object.assign(out, input),
+  isComplete: () => false,
+  version: 0,
+} as unknown as Renderer["transformTree"];
+
+/** Point `i` of scan `time` is at x = i, with colors that say `i` and `time` */
+function makeScan(time: number, count = COUNT) {
+  const positions = Float32Array.from({ length: count * 3 }, (_, at) =>
+    at % 3 === 0 ? at / 3 : at % 3 === 1 ? ((at * 7) % 50) - 25 : time,
+  );
+  const colors = new Uint8Array(
+    Uint32Array.from({ length: count }, (_, i) => (0xff000000 | (time << 16) | i) >>> 0).buffer,
+  );
+  return { positions, colors };
+}
+
+function setup(limits = { maxEntries: 100, maxPoints: 100_000 }) {
+  const ring = new DecayPointRing("/points", style, limits);
+  const points = ring.points();
+  const push = (
+    time: number,
+    count = COUNT,
+    { unpainted, painted }: { unpainted?: Uint8Array; painted?: Uint8Array } = {},
+  ) => {
+    const { positions, colors } = makeScan(time, count);
+    ring.push(
+      {
+        receiveTime: BigInt(time),
+        messageTime: BigInt(time),
+        frameId: "lidar",
+        pose: makePose(),
+        source: {
+          message: {},
+          payload: new Uint8Array(0),
+          pointDetails: (index) => ({ number: index }),
+        },
+      },
+      positions,
+      colors,
+      unpainted,
+      painted,
+    );
+  };
+  /** x of each point by its scan, as the tiles draw them, after checking what each tile says */
+  const drawn = () => {
+    const words = points.tileAttribute()!.array as Uint32Array;
+    const floats = new Float32Array(words.buffer);
+    const positions = points.positionAttribute().array;
+    const slots = points.slotAttribute()!.array as Uint32Array;
+    const byScan = new Map<number, number[]>();
+    for (let at = 0; at < points.tileCount * TILE_WORDS; at += TILE_WORDS) {
+      const [x, y, z, radius] = floats.subarray(at);
+      const [start, count, slot] = words.subarray(at + 4);
+      for (let i = start!; i < start! + count!; i++) {
+        const p = positions.subarray(i * 3);
+        expect(Math.hypot(p[0]! - x!, p[1]! - y!, p[2]! - z!)).toBeLessThanOrEqual(radius! + 1e-3);
+        expect((slots[i >> 1]! >> ((i & 1) * 16)) & 0xffff).toBe(slot);
+        const xs = byScan.get(p[2]!) ?? [];
+        byScan.set(p[2]!, xs);
+        xs.push(p[0]!);
+      }
+    }
+    return new Map([...byScan].map(([time, xs]) => [time, xs.toSorted((a, b) => a - b)]));
+  };
+  return { ring, points, push, drawn };
+}
+
+const all = (count = COUNT) => Array.from({ length: count }, (_, i) => i);
+
+describe("DecayPointRing tiles", () => {
+  it("has each point of each scan in one tile, whatever happened to the scans", () => {
+    const { ring, push, drawn } = setup({ maxEntries: 100, maxPoints: 20_000 });
+    push(1);
+    push(2, 500);
+    push(3);
+    expect(drawn()).toEqual(
+      new Map([
+        [1, all()],
+        [2, all(500)],
+        [3, all()],
+      ]),
+    );
+
+    ring.expire(2n);
+    push(4, 7000); // grows the buffers, which moves the scans
+    push(5, 10);
+    expect(drawn()).toEqual(
+      new Map([
+        [2, all(500)],
+        [3, all()],
+        [4, all(7000)],
+        [5, all(10)],
+      ]),
+    );
+
+    for (let time = 6; time < 40; time++) {
+      push(time, 1500); // thins the history again and again
+    }
+    const scans = drawn();
+    expect(scans.size).toBe(ring.scanCount());
+    expect([...scans.values()].reduce((sum, xs) => sum + xs.length, 0)).toBe(ring.pointCount());
+    ring.dispose();
+  });
+
+  it("reuses the tiles of scans that are gone", () => {
+    const { ring, points, push } = setup();
+    for (let time = 1; time < 50; time++) {
+      push(time);
+      ring.expire(BigInt(time - 1));
+    }
+
+    expect(points.tileCount).toBeLessThanOrEqual(3 * Math.ceil(COUNT / 1024));
+    ring.dispose();
+  });
+
+  it("knows picked points by their number in the message", () => {
+    const { ring, points, push } = setup();
+    push(1);
+    push(2);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    const positions = points.positionAttribute().array;
+
+    for (const index of [0, 1, 1700, COUNT, COUNT + 1234]) {
+      const part = ring.pickedPart(points, index, Infinity);
+
+      if (part === "stale") {
+        throw new Error("no scan at this point");
+      }
+      const { renderable, instanceIndex } = part;
+      expect(instanceIndex).toBe(positions[index * 3]); // x is the number
+      const scan = renderable as unknown as DecayScan;
+      const position = { x: positions[index * 3], y: positions[index * 3 + 1] };
+      expect(scan.instanceDetails(instanceIndex!)).toMatchObject({
+        number: instanceIndex,
+        ...position,
+      });
+      expect(scan.partPose(instanceIndex)).toMatchObject({ position });
+    }
+    ring.dispose();
+  });
+
+  it("keeps colors, also those from before camera colors, with their points", () => {
+    const { ring, points, push } = setup();
+    const unpainted = makeScan(9).colors;
+    const painted = Uint8Array.from({ length: COUNT }, (_, i) => i % 2);
+    push(1, COUNT, { unpainted, painted });
+    const positions = points.positionAttribute().array;
+    const numbers = () => {
+      const colors = points.colorAttribute().array as Uint32Array;
+      return all().map((i) => ({ x: positions[i * 3], number: colors[i]! & 0xffff }));
+    };
+    const scanOfColors = () => ((points.colorAttribute().array[0] as number) >> 16) & 0xff;
+
+    expect(numbers().every(({ x, number }) => x === number)).toBe(true);
+    expect(scanOfColors()).toBe(1);
+
+    ring.updateCameraFallback({ hide: true });
+    const colors = points.colorAttribute().array as Uint32Array;
+    // Points the camera didn't see are hidden
+    expect(all().every((i) => colors[i]! >>> 24 === (positions[i * 3]! % 2 === 1 ? 255 : 0))).toBe(
+      true,
+    );
+
+    ring.recolor();
+    expect(numbers().every(({ x, number }) => x === number)).toBe(true);
+    expect(scanOfColors()).toBe(9);
+    ring.dispose();
+  });
+
+  it("finds a scan that is pushed again, though it is stored in another order", () => {
+    const { ring, push } = setup();
+    push(1);
+    push(1);
+
+    expect(ring.scanCount()).toBe(1);
+    const { positions, colors } = makeScan(1);
+    expect(ring.holds(1n, 1n, positions, colors)).toBe(true);
+    positions[0]! += 1;
+    expect(ring.holds(1n, 1n, positions, colors)).toBe(false);
+    ring.dispose();
+  });
+});

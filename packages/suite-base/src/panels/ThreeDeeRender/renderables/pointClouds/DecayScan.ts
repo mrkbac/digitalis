@@ -15,9 +15,17 @@ import { isPointVisible } from "./pointFilter";
 export type ScanAccess = {
   /**
    * The scan's positions and colors where they are now, and which of its points a filter shows;
-   * undefined once the scan was dropped
+   * undefined once the scan was dropped. Its points are stored in `order`, which has their numbers
+   * in the message, or as they came if there is none.
    */
-  arrays: () => { positions: Float32Array; colors: Uint8Array; mask?: PointMask } | undefined;
+  arrays: () =>
+    | {
+        positions: Float32Array;
+        colors: Uint8Array;
+        mask?: PointMask;
+        order?: Uint32Array;
+      }
+    | undefined;
   /** The scan's message, if it is still kept */
   source: () => ScanSource | undefined;
   /** Reads the scan's message again; resolves to undefined if it can't be read */
@@ -71,9 +79,9 @@ export class DecayScan extends Renderable<
 
   /** Values that have to be read first are undefined, see {@link loadDetails} */
   public override instanceDetails(index: number): Record<string, RosValue> | undefined {
-    const positions = this.#access.arrays()?.positions;
+    const position = this.#pointAt(index)?.position;
     const source = this.#source();
-    if (!source && !positions) {
+    if (!source && !position) {
       return undefined;
     }
     const values =
@@ -81,14 +89,7 @@ export class DecayScan extends Renderable<
       Object.fromEntries(
         this.#isUnreadable ? [] : this.#access.fieldNames().map((name) => [name, undefined]),
       );
-    return positions
-      ? {
-          ...values,
-          x: positions[index * 3],
-          y: positions[index * 3 + 1],
-          z: positions[index * 3 + 2],
-        }
-      : values;
+    return position ? { ...values, ...position } : values;
   }
 
   public override loadDetails(): Promise<boolean> | undefined {
@@ -109,17 +110,24 @@ export class DecayScan extends Renderable<
     if (index == undefined) {
       return undefined;
     }
-    const { positions, mask } = this.#access.arrays() ?? {};
-    if (!positions || index * 3 >= positions.length || !isPointVisible(mask, index)) {
+    const point = this.#pointAt(index);
+    if (point?.isVisible !== true) {
       return "gone";
     }
     const pose = makePose();
-    pose.position = {
-      x: positions[index * 3]!,
-      y: positions[index * 3 + 1]!,
-      z: positions[index * 3 + 2]!,
-    };
+    pose.position = point.position;
     return pose;
+  }
+
+  /** The point with this number in the message */
+  #pointAt(index: number): { position: Pose["position"]; isVisible: boolean } | undefined {
+    const { positions, mask, order } = this.#access.arrays() ?? {};
+    const at = order ? order.indexOf(index) : index;
+    if (!positions || at < 0 || at * 3 >= positions.length) {
+      return undefined;
+    }
+    const [x, y, z] = positions.subarray(at * 3) as unknown as [number, number, number];
+    return { position: { x, y, z }, isVisible: isPointVisible(mask, at) };
   }
 
   /** Call every frame, after the scan was placed */
