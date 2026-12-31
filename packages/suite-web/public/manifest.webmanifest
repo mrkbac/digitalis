@@ -135,6 +135,9 @@
       ]
     }
   },
-  "protocol_handlers": [{ "protocol": "web+lichtblick", "url": "./?protocol=%s" }],
+  "protocol_handlers": [
+    { "protocol": "web+digitalis", "url": "./?protocol=%s" },
+    { "protocol": "web+lichtblick", "url": "./?protocol=%s" }
+  ],
   "launch_handler": { "client_mode": "focus-existing" }
 }
