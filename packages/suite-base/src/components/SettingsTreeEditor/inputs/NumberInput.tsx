@@ -188,6 +188,11 @@ export function NumberInput(
       const before = unfinished.current ?? (/[*/]/.test(key) ? (value ?? "") : "");
       unfinished.current = undefined;
       start(`${before}${key}`);
+    } else if (/\d\+$/.test(unfinished.current ?? "") && /\d/.test(key)) {
+      event.preventDefault();
+      const before = unfinished.current;
+      unfinished.current = undefined;
+      start(`${before}${key}`);
     } else if (unfinished.current != undefined) {
       unfinished.current += key;
     } else if (/[+-]/.test(key)) {
@@ -256,7 +261,7 @@ export function NumberInput(
           onInput: (event: React.InputEvent<HTMLInputElement>) => {
             // `20-5` is no number to the input, `-5` typed over a selected 20 is one
             const text = unfinished.current ?? "";
-            if (event.currentTarget.value === "" && /\d[+-]\d$/.test(text)) {
+            if (event.currentTarget.value === "" && /\d-\d$/.test(text)) {
               unfinished.current = undefined;
               onStartExpression?.(text);
             }
