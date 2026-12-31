@@ -355,6 +355,37 @@ describe("TeleopPanel", () => {
     });
   });
 
+  describe("shown command", () => {
+    // Read as it is, since spaces keep the digits in place
+    const shown = () => screen.getByTestId("teleop-status").textContent;
+
+    it("keeps every twist axis in its place", () => {
+      setup();
+      expect(shown()).toBe("Stopped");
+      fireEvent.click(screen.getByText("UP"));
+      expect(shown()).toBe("linear.x  1.00  angular.z  0.00");
+      fireEvent.click(screen.getByText("LEFT"));
+      expect(shown()).toBe("linear.x  0.00  angular.z  1.50");
+    });
+
+    it("keeps every stick axis in its place, with room for buttons", () => {
+      setup({ messageType: "Joy", topic: "/joy", joyEnableButton: "lb" });
+      expect(shown()).toBe("Idle");
+      fireEvent.click(screen.getByText("UP"));
+      expect(shown()).toBe("LX  0.00  LY  1.00  RX  0.00  RY  0.00  b9        ");
+    });
+
+    it("tells why it stopped without another line, which would move the controls", () => {
+      const { root } = setup();
+      const lines = () => root.querySelectorAll("p, span").length;
+      const before = lines();
+      fireEvent.keyDown(root, { key: "w" });
+      fireEvent.keyDown(root, { key: " " });
+      expect(shown()).toBe("Stopped · release all controls to drive again");
+      expect(lines()).toBe(before);
+    });
+  });
+
   describe("safety", () => {
     it("stops on Space and stays stopped until every control is released", () => {
       const { publish, root } = setup();
