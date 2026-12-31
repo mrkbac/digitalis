@@ -1858,6 +1858,19 @@ describe("3D Renderer", () => {
     renderer.dispose();
   });
 
+  it("notes that timestamp sync can hold back messages", () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    const message = createTFMessageEvent("parent", "child", 1n, [1n]);
+    renderer.addMessageEvent(message);
+    expect(renderer.hasSkippedMessages).toBe(false);
+    renderer.config = { ...renderer.config, synchronize: true };
+    renderer.addMessageEvent(message);
+    renderer.config = { ...renderer.config, synchronize: false };
+    renderer.addMessageEvent(message);
+    expect(renderer.hasSkippedMessages).toBe(true);
+    renderer.dispose();
+  });
+
   it("reports a message that can't be shown and still handles the other topics", () => {
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
     const errorAt = () => renderer.settings.errors.errors.errorAtPath(["topics", "/broken"]);
