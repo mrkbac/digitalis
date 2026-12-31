@@ -165,26 +165,21 @@ test("shows the empty workspace in the same place when a link opens a recording 
   expect(before[0]?.slice(0, 2)).toEqual(logo.slice(0, 2));
   expect(before.slice(1)).toEqual([sidebar, playback]);
 
-  // It was part of the picture, so it only moves when the user closes it
-  const animations = async () =>
-    await page
-      .getByTestId("sidebar-left")
-      .evaluate((element) =>
-        [element.parentElement!, element].map((node) =>
-          node.getAnimations().map((animation) => (animation as CSSAnimation).animationName),
-        ),
-      );
-  expect(await animations()).toEqual([[], []]);
-  const closing = page.getByTestId("sidebar-left").evaluate(async (element) => {
-    await new Promise<void>((resolve) => {
-      element.parentElement!.addEventListener("animationstart", () => {
-        resolve();
-      });
+  // It was part of the picture, so it only moves when the user closes it. That is read at once:
+  // on a slow computer the sidebar can be gone before the next frame.
+  const moving = await page.getByTestId("sidebar-left").evaluate(async (element) => {
+    const panel = element.parentElement!;
+    const animated = () => [panel, element].map((node) => node.getAnimations().length);
+    const open = animated();
+    const closing = new Promise<number[]>((resolve) => {
+      new MutationObserver(() => {
+        resolve(animated());
+      }).observe(panel, { attributeFilter: ["class"] });
     });
-    return element.getAnimations().length;
+    document.querySelector<HTMLElement>("[data-testid=sidebar-close-left]")!.click();
+    return { open, closing: await closing };
   });
-  await page.getByTestId("sidebar-close-left").click();
-  expect(await closing).toBe(0);
+  expect(moving).toEqual({ open: [0, 0], closing: [1, 0] });
 });
 
 test("starts without the left sidebar if it was closed @smoke", async ({ page }) => {
