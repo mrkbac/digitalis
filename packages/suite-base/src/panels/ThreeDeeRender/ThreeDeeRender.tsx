@@ -75,7 +75,7 @@ import {
   isDecayHistoryIngest,
   pointDecayTime,
 } from "./renderables/pointExtensionUtils";
-import { THREE_DEE_SHORTCUTS } from "./shortcuts";
+import { isTyping, THREE_DEE_SHORTCUTS } from "./shortcuts";
 import { readTransformRange, readTransformsBefore, TransformTopic } from "./transformHistoryReads";
 import { TransformTree } from "./transforms";
 import { Shared3DPanelState, ThreeDeeRenderProps } from "./types";
@@ -1449,6 +1449,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
+      if (isTyping(event)) {
+        return;
+      }
       switch (findShortcut(THREE_DEE_SHORTCUTS, event)?.id) {
         case "3d.togglePerspective":
           onTogglePerspective();

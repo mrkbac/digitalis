@@ -158,3 +158,14 @@ export function isThreeDeeShortcut(id: ThreeDeeShortcutId, event: KeyEventLike):
     (shortcut) => shortcut.id === id && shortcut.keys.some((combo) => matchesCombo(event, combo)),
   );
 }
+
+/** Whether a key press goes into a field, where digits and letters are text and not shortcuts */
+export function isTyping({ target }: { target: EventTarget | null }): boolean {
+  // By tag: a panel in its own window has other classes, so instanceof would miss its fields
+  const element = target as HTMLElement | null;
+  return (
+    element?.tagName === "INPUT" ||
+    element?.tagName === "TEXTAREA" ||
+    element?.isContentEditable === true
+  );
+}
