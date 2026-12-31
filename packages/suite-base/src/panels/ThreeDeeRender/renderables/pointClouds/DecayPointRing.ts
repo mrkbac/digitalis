@@ -12,12 +12,14 @@ import { isRecordingPlacement, recordLookup } from "../../placement";
 import { makePose, Pose } from "../../transforms";
 import type { HistoryLimits } from "../pointExtensionUtils";
 import { applyStyle, DecayScan } from "./DecayScan";
+import { storedFields, storedKey, writeStoredFields } from "./PointMaskPass";
 import { MAX_SET_POINTS } from "./PointRaster";
 import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
 import { KeptSources, ScanSource } from "./ScanSource";
 import { TimeSpans } from "./TimeSpans";
 import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
-import { isPointVisible, scanFilterMask, type PointFilter } from "./pointFilter";
+import type { FilterShader, ShaderFields } from "./filterShader";
+import { isPointVisible, scanFilterMask, shaderFieldsOf, type PointFilter } from "./pointFilter";
 
 /** One accumulated scan: a contiguous range of the ring's buffers */
 type RingScan = {
@@ -36,8 +38,12 @@ type RingScan = {
   /** The points to draw, all if undefined, and the `PointFilter.key` that chose them */
   mask?: PointMask;
   filterKey?: string;
+  /** Tested on the GPU, by `#gpu`. Then `mask` is unset and the slots show all points. */
+  isOnGpu?: boolean;
+  /** The points a filter on the GPU shows, once the CPU had to know */
+  gpuMask?: { filter: PointFilter; mask: PointMask | undefined };
   /** The fields a filter read last, so that a changed limit doesn't need the message again */
-  filterFields?: { names: readonly string[]; layout: PointLayout };
+  filterFields?: { names: readonly string[]; layout: PointLayout; types: ShaderFields };
   /** Transforms epoch its pose row was computed at; undefined while it has no row */
   posedAt: number | undefined;
   /** Transforms epoch its placement last failed at (no transform), so it waits for a change */
@@ -188,6 +194,13 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   /** The settings its scans were decoded with, "mixed" once they differ */
   #decodeKey: string | undefined;
   #filter: PointFilter | undefined;
+  /**
+   * The filter of the scans that are filtered on the GPU. It can be an older one than `#filter`:
+   * scans keep it until it is their turn. `fields` has its stored fields for each point.
+   */
+  #gpu: { filter: PointFilter; shader: FilterShader; fields: Uint32Array | undefined } | undefined;
+  /** The fields for the next filter on the GPU, written over several frames */
+  #next: { key: string; fields: Uint32Array; scans: Set<RingScan> } | undefined;
   /** Whether the last frame's budget ran out before every scan had the filter */
   #filterPending = false;
   /** Where the next frame goes on, counted from the newest scan */
@@ -415,7 +428,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
             ? {
                 positions: this.#positions.subarray(scan.start * 3, (scan.start + scan.count) * 3),
                 colors: this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4),
-                mask: scan.mask,
+                mask: this.#maskOf(scan),
               }
             : undefined,
         source: () => scan.source,
@@ -555,13 +568,164 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
    * Draws only the points `filter` matches. The scans it already holds follow in `updateFilter`;
    * ones whose points are no longer known keep what they show until `refilter` gets them again.
    */
-  public setFilter(filter: PointFilter | undefined): void {
+  public setFilter(next: PointFilter | undefined): void {
+    // Clouds of a topic can have different fields. The same filter with fewer of them stays.
+    const old = this.#gpu;
+    const isPartial =
+      next?.shader != undefined &&
+      old?.filter.key === next.key &&
+      storedFields(next.shader).length < storedFields(old.shader).length;
+    const filter = isPartial ? old.filter : next;
     this.#filter = filter;
     if (!filter) {
       for (const scan of this.#scans) {
         scan.filterFields = undefined;
+        scan.gpuMask = undefined;
+        if (scan.isOnGpu === true) {
+          scan.isOnGpu = false;
+          scan.filterKey = undefined;
+          scan.object?.updatePoints();
+        }
+      }
+      this.#gpu = undefined;
+      this.#next = undefined;
+      this.#points.setMask(undefined);
+    } else if (
+      this.#canStartGpu(filter) &&
+      this.#scans.every((scan) => this.#hasFilterFields(scan))
+    ) {
+      this.#startGpu(filter);
+    }
+  }
+
+  /** Whether the fields the filter reads on the GPU are written, or there are none */
+  #canStartGpu({ shader }: PointFilter): boolean {
+    return (
+      shader != undefined &&
+      (this.#scans.length === 0 ||
+        storedFields(shader).length === 0 ||
+        (this.#gpu != undefined && storedKey(this.#gpu.shader) === storedKey(shader)))
+    );
+  }
+
+  /** Writes the fields for a filter on the GPU until the time is up. Returns whether it has all. */
+  #prepareGpu(shader: FilterShader, until: number): boolean {
+    const key = storedKey(shader);
+    const perPoint = storedFields(shader).length;
+    if (this.#next?.key !== key) {
+      const fields = new Uint32Array(this.#capacity * perPoint);
+      this.#next = { key, fields, scans: new Set() };
+    }
+    const { fields, scans } = this.#next;
+    for (const scan of this.#scans) {
+      if (!scans.has(scan) && scan.filterFields && this.#fitsShader(scan, shader)) {
+        if (performance.now() >= until) {
+          return false;
+        }
+        const { start, count, filterFields } = scan;
+        const words = fields.subarray(start * perPoint, (start + count) * perPoint);
+        writeStoredFields(shader, filterFields.layout, words);
+        scans.add(scan);
       }
     }
+    return true;
+  }
+
+  /** Filters the scans whose fields are known on the GPU, all at once, if the filter can run there */
+  #startGpu(filter: PointFilter): void {
+    const { shader } = filter;
+    if (!shader || this.#gpu?.filter === filter) {
+      return;
+    }
+    const old = this.#gpu;
+    const isSame = old != undefined && storedKey(old.shader) === storedKey(shader);
+    for (const scan of this.#scans) {
+      if (scan.isOnGpu === true && !this.#fitsShader(scan, shader)) {
+        // Keeps what it shows, which the GPU no longer knows
+        scan.mask = this.#maskOf(scan);
+        scan.isOnGpu = false;
+        this.#writeSlots(scan);
+        this.#points.markSlots(scan.start, scan.count);
+      }
+    }
+    const size = this.#capacity * storedFields(shader).length;
+    const next = this.#next?.key === storedKey(shader) ? this.#next : undefined;
+    const fields = isSame
+      ? old.fields
+      : size > 0
+        ? (next?.fields ?? new Uint32Array(size))
+        : undefined;
+    this.#next = undefined;
+    this.#gpu = { filter, shader, fields };
+    this.#points.setFilter(shader, { fields, cpuMask: () => undefined });
+    for (const scan of this.#scans) {
+      if (this.#fitsShader(scan, shader)) {
+        const isStored = isSame ? scan.isOnGpu === true : next?.scans.has(scan) === true;
+        this.#moveToGpu(scan, { isStored });
+        if (isSame && !isStored) {
+          this.#points.markFields(scan.start, scan.count); // a new array is uploaded in full
+        }
+      }
+    }
+    this.#queueAll();
+  }
+
+  /** Lets the GPU test a scan whose fields are known, once it is queued */
+  #moveToGpu(scan: RingScan, { isStored }: { isStored: boolean }): void {
+    const { filter, shader, fields } = this.#gpu!;
+    const { start, count, filterFields } = scan;
+    const perPoint = storedFields(shader).length;
+    if (!isStored && fields && filterFields) {
+      const words = fields.subarray(start * perPoint, (start + count) * perPoint);
+      writeStoredFields(shader, filterFields.layout, words);
+    }
+    scan.isOnGpu = true;
+    scan.filterKey = filter.key;
+    scan.gpuMask = undefined;
+    if (scan.mask) {
+      scan.mask = undefined;
+      this.#writeSlots(scan);
+      this.#points.markSlots(start, count);
+    }
+    scan.object?.updatePoints();
+  }
+
+  /** Tests all scans on the GPU again. Those filtered on the CPU show what their slots say. */
+  #queueAll(): void {
+    this.#points.clearFilterQueue();
+    let first: RingScan | undefined;
+    let end = 0;
+    const flush = () => {
+      if (first) {
+        this.#points.queueFilter(first.start, end - first.start, {
+          showsAll: first.isOnGpu !== true,
+        });
+      }
+    };
+    // Scans next to each other are tested at once, with the hidden points between them
+    for (const scan of this.#scansByStart) {
+      if (first?.isOnGpu !== scan.isOnGpu || !first) {
+        flush();
+        first = scan;
+      }
+      end = scan.start + scan.count;
+    }
+    flush();
+  }
+
+  /** The points of a scan that are drawn, all if undefined */
+  #maskOf(scan: RingScan): PointMask | undefined {
+    const gpu = this.#gpu;
+    if (scan.isOnGpu !== true || !gpu) {
+      return scan.mask;
+    }
+    if (scan.gpuMask?.filter !== gpu.filter) {
+      const { start, count, filterFields } = scan;
+      const positions = this.#positions.subarray(start * 3, (start + count) * 3);
+      const mask = scanFilterMask(gpu.filter, positions, filterFields?.layout);
+      scan.gpuMask = { filter: gpu.filter, mask };
+    }
+    return scan.gpuMask.mask;
   }
 
   /**
@@ -584,9 +748,31 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         this.#filterPending = true;
         return;
       }
-      this.#applyFilter(scan);
+      if (this.#gpu?.filter === this.#filter && this.#fitsShader(scan, this.#gpu?.shader)) {
+        this.#moveToGpu(scan, { isStored: false });
+        this.#points.markFields(scan.start, scan.count);
+        this.#points.queueFilter(scan.start, scan.count);
+      } else {
+        this.#applyFilter(scan);
+      }
     }
     this.#filterFrom = 0;
+    const { shader } = this.#filter ?? {};
+    if (this.#filter && shader && this.#gpu?.filter !== this.#filter) {
+      if (this.#canStartGpu(this.#filter) || this.#prepareGpu(shader, start + budgetMs)) {
+        this.#startGpu(this.#filter);
+      } else {
+        this.#filterPending = true;
+      }
+    } else if (this.#gpu && !shader && !scans.some(({ isOnGpu }) => isOnGpu === true)) {
+      this.#gpu = undefined;
+      this.#points.setMask(undefined);
+    }
+  }
+
+  /** Whether it has a filter, also from the renderable that had it before a seek */
+  public isFiltered(): boolean {
+    return this.#filter != undefined;
   }
 
   /** Whether scans still wait for their turn in `updateFilter` */
@@ -617,6 +803,19 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     );
   }
 
+  /** Whether a scan has the fields the filter reads, as `shader` expects them */
+  #fitsShader(scan: RingScan, shader: FilterShader | undefined): boolean {
+    const types = scan.filterFields?.types;
+    return (
+      shader != undefined &&
+      this.#hasFilterFields(scan) &&
+      (this.#filter?.fields ?? []).every(
+        (name) =>
+          types?.has(name) === shader.types.has(name) && types.get(name) === shader.types.get(name),
+      )
+    );
+  }
+
   /** Copies the fields the filter reads out of the scan's message. Returns whether it has them. */
   #readFilterFields(scan: RingScan, source = scan.source): boolean {
     if (this.#hasFilterFields(scan)) {
@@ -624,7 +823,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     const names = this.#filter?.fields ?? [];
     const layout = source?.layout?.();
-    scan.filterFields = layout && { names, layout: packPointFields(layout, names) };
+    scan.filterFields = layout && {
+      names,
+      layout: packPointFields(layout, names),
+      types: shaderFieldsOf(layout.columns),
+    };
     return layout != undefined;
   }
 
@@ -633,6 +836,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     const filter = this.#filter;
     const { start, count } = scan;
     const hadMask = scan.mask != undefined;
+    if (scan.isOnGpu === true) {
+      scan.isOnGpu = false;
+      scan.gpuMask = undefined;
+      this.#points.queueFilter(start, count, { showsAll: true });
+    }
     scan.filterKey = filter?.key;
     scan.mask =
       known ??
@@ -747,8 +955,15 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#colors.set(colors, start * 4);
     this.#writeSlots(scan);
     if (this.#readFilterFields(scan, source)) {
-      this.#applyFilter(scan, filtered?.key === this.#filter?.key ? filtered?.mask : undefined);
+      if (this.#gpu?.filter === this.#filter && this.#fitsShader(scan, this.#gpu?.shader)) {
+        this.#moveToGpu(scan, { isStored: false });
+        this.#points.markFields(start, count);
+      } else {
+        this.#applyFilter(scan, filtered?.key === this.#filter?.key ? filtered?.mask : undefined);
+      }
     }
+    // What the GPU found for the points that were here before means nothing
+    this.#points.queueFilter(start, count, { showsAll: scan.isOnGpu !== true });
     this.#points.markRange(start, count);
   }
 
@@ -1094,8 +1309,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         continue; // hidden: no transform (a rotation row is never zero)
       }
       readPoseRows(tempMatrix, d.subarray(o, o + POSE_FLOATS));
+      const mask = this.#maskOf(scan);
       for (let i = scan.start * 3; i < (scan.start + scan.count) * 3; i += 3) {
-        if (!isPointVisible(scan.mask, i / 3 - scan.start)) {
+        if (!isPointVisible(mask, i / 3 - scan.start)) {
           continue;
         }
         tempPoint.fromArray(positions, i).applyMatrix4(tempMatrix);
@@ -1204,11 +1420,19 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     const colors = new Uint8Array(capacity * 4);
     // Two 16-bit slots per 32-bit word on the GPU, so round up to whole words
     const slots = new Uint16Array(Math.ceil(capacity / 2) * 2).fill(this.#hiddenSlot);
+    this.#next = undefined;
+    const gpu = this.#gpu;
+    const perPoint = gpu ? storedFields(gpu.shader).length : 0;
+    const fields = perPoint > 0 ? new Uint32Array(capacity * perPoint) : undefined;
     let next = 0;
     for (const scan of this.#scans) {
       const { start, count } = scan;
       positions.set(this.#positions.subarray(start * 3, (start + count) * 3), next * 3);
       colors.set(this.#colors.subarray(start * 4, (start + count) * 4), next * 4);
+      if (gpu?.fields && fields) {
+        const words = gpu.fields.subarray(start * perPoint, (start + count) * perPoint);
+        fields.set(words, next * perPoint);
+      }
       scan.start = next;
       next += count;
     }
@@ -1223,6 +1447,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     // New arrays are uploaded in full on first use
     this.#points.setArrays(positions, colors, slots);
+    if (gpu) {
+      gpu.fields = fields;
+      this.#points.setFilter(gpu.shader, { fields, cpuMask: () => undefined });
+      this.#queueAll();
+    }
     // A pick before the next frame must not draw the old order
     this.#points.updateShapes();
   }

@@ -9,7 +9,7 @@ import { toNanoSec } from "@foxglove/rostime";
 import i18next from "i18next";
 import * as THREE from "three/webgpu";
 
-import type { PointMask } from "@digitalis/message-path";
+import type { PointLayout, PointMask } from "@digitalis/message-path";
 import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import {
   BaseUserData,
@@ -33,8 +33,10 @@ import { LAYER_DEFAULT } from "../layers";
 import type { LayerSettingsPointExtension } from "../settingsNodes/topics";
 import { colorHasTransparency } from "./colorMode";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
+import { storedFields, storedKey, writeStoredFields } from "./pointClouds/PointMaskPass";
 import { RasterPoints } from "./pointClouds/RasterPoints";
 import type { TimeSpan } from "./pointClouds/TimeSpans";
+import type { FilterShader } from "./pointClouds/filterShader";
 import { isPointVisible } from "./pointClouds/pointFilter";
 
 /**
@@ -90,7 +92,7 @@ export function createPointBuffers(topic: string, geometry: DynamicBufferGeometr
   const points = new RasterPoints(`${topic}:PointCloud:points`);
   points.userData.computeBounds = (box: THREE.Box3) => {
     const positions = points.positionAttribute().array as Float32Array;
-    const mask = points.maskAttribute()?.array as Uint32Array | undefined;
+    const mask = points.visiblePoints();
     for (let i = 0; i < points.drawCount * 3; i += 3) {
       tempPoint.fromArray(positions, i);
       if (!isPointVisible(mask, i / 3)) {
@@ -122,6 +124,8 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
   #points: RasterPoints;
   /** Attribute versions last uploaded */
   #uploaded = { position: -1, color: -1 };
+  /** What the points' `filterFields` were written from */
+  #words: { cloud: object; fields: string } | undefined;
 
   public constructor(name: string, userData: TUserData, buffers: PointBuffers) {
     super(name, undefined, userData);
@@ -154,7 +158,36 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
 
   /** Draws only the points in `mask`, or all without one */
   public setMask(mask: PointMask | undefined): void {
+    this.#words = undefined;
     this.#points.setMask(mask);
+  }
+
+  /** Draws only the points that match `shader`, tested on the GPU. `cloud` is what `layout` is of. */
+  public setFilter(
+    shader: FilterShader,
+    {
+      cloud,
+      layout,
+      cpuMask,
+    }: { cloud: object; layout: PointLayout; cpuMask: () => PointMask | undefined },
+  ): void {
+    const fields = storedKey(shader);
+    const size = layout.count * storedFields(shader).length;
+    let words: Uint32Array | undefined;
+    if (size > 0) {
+      const last = this.#points.filterFields();
+      const isWritten = this.#words?.cloud === cloud && this.#words.fields === fields;
+      // Room to grow: a new buffer needs a new shader
+      words = last && last.length >= size ? last : new Uint32Array(Math.ceil(size * 1.25));
+      if (!isWritten || words !== last) {
+        writeStoredFields(shader, layout, words);
+      }
+    }
+    this.#words = { cloud, fields };
+    this.#points.setFilter(shader, { fields: words, cpuMask });
+    this.#points.markFields(0, layout.count);
+    this.#points.clearFilterQueue();
+    this.#points.queueFilter(0, layout.count);
   }
 
   /** The layer's older scans are part of the same cloud */
@@ -166,7 +199,7 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
     if (instanceId == undefined) {
       return undefined;
     }
-    if (!isPointVisible(this.#points.maskAttribute()?.array as PointMask | undefined, instanceId)) {
+    if (!isPointVisible(this.#points.visiblePoints(), instanceId)) {
       return "gone";
     }
     // The buffers keep their size when a scan has fewer points

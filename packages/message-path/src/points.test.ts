@@ -13,6 +13,8 @@ import {
   pointLayout,
   pointSelection,
   pointsOf,
+  pointWordType,
+  writePointWords,
 } from "./points";
 import type { MessagePathFilter } from "./types";
 
@@ -371,5 +373,53 @@ describe("pointFilterMask", () => {
         parseMessagePath(`/t.points[:]{${text}}`)!.messagePath.at(-1) as MessagePathFilter,
       )[0];
     expect([mask("v>0.1"), mask("v==0.1"), mask("v<=0.1")]).toEqual([1, 0, 0]);
+  });
+});
+
+describe("writePointWords", () => {
+  const f32 = (numbers: number[]) => Array.from(new Uint32Array(new Float32Array(numbers).buffer));
+
+  it("keeps every number in the word of its type", () => {
+    const points = [
+      { a: -1.5, b: -7, c: 4294967295, d: -2147483647 },
+      { a: 2.5, b: 9, c: 16777217, d: 5 },
+      { a: NaN, b: 0, c: 0, d: 0 },
+    ];
+    const types = { a: "Float32", b: "Int16", c: "Uint32", d: "Int32" } as const;
+    const variants: Options[] = [{}, { shift: 1 }, { width: 1, padding: 3 }, { bigEndian: true }];
+    for (const options of variants) {
+      const layout = pointLayout(cloud(types, points, options))!;
+      const fields = ["c", "a", "d", "b"].map((name) => ({
+        name,
+        type: pointWordType(layout.columns.get(name)!.type)!,
+      }));
+      const out = new Uint32Array(12);
+      expect(writePointWords(layout, fields, out)).toBe(true);
+      expect(Array.from(out)).toEqual([
+        ...[4294967295, ...f32([-1.5]), 2147483649, ...f32([-7])],
+        ...[16777217, ...f32([2.5]), 5, ...f32([9])],
+        ...[0, ...f32([NaN]), 0, 0],
+      ]);
+    }
+  });
+
+  it("copies clouds that are already laid out like that", () => {
+    const points = [
+      { x: 1, y: -2 },
+      { x: 3, y: 4 },
+    ];
+    const layout = pointLayout(cloud({ x: "Float32", y: "Float32" }, points))!;
+    const [x, y] = [{ name: "x", type: "f32" } as const, { name: "y", type: "f32" } as const];
+    const out = new Uint32Array(5).fill(9);
+    writePointWords(layout, [x, y], out);
+    expect(Array.from(out)).toEqual([...f32([1, -2, 3, 4]), 9]);
+    writePointWords(layout, [y, x], out);
+    expect(Array.from(out)).toEqual([...f32([-2, 1, 4, 3]), 9]);
+  });
+
+  it("has no word for doubles and says when a field is missing", () => {
+    expect(pointWordType("float64")).toBeUndefined();
+    const layout = pointLayout(cloud({ x: "Float32" }, [{ x: 1 }]))!;
+    expect(writePointWords(layout, [{ name: "z", type: "f32" }], new Uint32Array(1))).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import {
   filterComparisons,
   isFilterVariable,
   pointFiltersMask,
+  pointWordType,
   MessagePathFilter,
   MessagePathModifier,
   PointLayout,
@@ -15,9 +16,12 @@ import {
 import { fillInGlobalVariablesInFilter } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 
+import { storedFields } from "./PointMaskPass";
+import { filterShader, type FilterShader, type ShaderFields } from "./filterShader";
+
 /** Filters with their variables filled in */
 export type PointFilter = {
-  /** The same for filters that match the same points */
+  /** The same for filters that match the same points in the same place */
   key: string;
   filters: readonly MessagePathFilter[];
   /** The ones that read nothing but the position, which every scan keeps */
@@ -25,12 +29,30 @@ export type PointFilter = {
   fieldFilters: readonly MessagePathFilter[];
   /** What `fieldFilters` read */
   fields: readonly string[];
+  /** The same filter for the GPU, if it can run there */
+  shader?: FilterShader;
 };
+
+/** Each takes 4 bytes per point, next to 16 for the position and color */
+const MAX_STORED_FIELDS = 3;
 
 const POSITION = new Set(["x", "y", "z"]);
 
 /** Types whose numbers stay the same in the decoded positions, which are float32 */
 const EXACT_TYPES = new Set(["int8", "uint8", "int16", "uint16", "float16", "float32"]);
+
+/**
+ * How a shader can read `columns`. It takes positions from the decoded ones, so it can't read those
+ * that float32 rounds.
+ */
+export function shaderFieldsOf(columns: PointLayout["columns"]): ShaderFields {
+  return new Map(
+    Array.from(columns, ([name, { type }]) => [
+      name,
+      POSITION.has(name) && !EXACT_TYPES.has(type) ? undefined : pointWordType(type),
+    ]),
+  );
+}
 
 /**
  * `filters` as they apply with these variables to points with the fields `columns`; undefined if
@@ -41,6 +63,8 @@ export function createPointFilter(
   filters: readonly MessagePathFilter[],
   variables: ReadonlyMap<string, unknown>,
   columns: PointLayout["columns"],
+  /** How a shader can read the fields; undefined to filter on the CPU */
+  shaderFields?: ShaderFields,
 ): PointFilter | undefined {
   if (filters.length === 0) {
     return undefined;
@@ -84,8 +108,11 @@ export function createPointFilter(
       (name) => POSITION.has(name) && columns.has(name) && isExact(filter, name),
     ),
   );
+  const shader = shaderFields && filterShader(filled, shaderFields);
+  const isOnGpu = shader != undefined && storedFields(shader).length <= MAX_STORED_FIELDS;
   return {
-    key: used.length > 0 ? `${text} ${JSON.stringify(values)}` : text,
+    shader: isOnGpu ? shader : undefined,
+    key: `${isOnGpu ? "GPU " : ""}${text}${used.length > 0 ? ` ${JSON.stringify(values)}` : ""}`,
     filters: filled,
     positionFilters,
     fieldFilters,

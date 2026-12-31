@@ -10,6 +10,20 @@ import { DecayPointRing } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
 import type { PointsRenderable } from "./pointExtensionUtils";
 
+const mode = vi.hoisted(() => ({ onGpu: true }));
+
+// If a shader can't read any field, every filter runs on the CPU, as it does for those a shader can't do
+vi.mock(import("./pointClouds/pointFilter"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    shaderFieldsOf: (columns) =>
+      mode.onGpu
+        ? original.shaderFieldsOf(columns)
+        : new Map(Array.from(columns.keys(), (name) => [name, undefined])),
+  };
+});
+
 const topic = "/lidar";
 const POINTS = [
   { x: 1, y: 0, z: 0, intensity: 5 },
@@ -38,7 +52,8 @@ function makeCloud(points = POINTS): PointCloud2 {
   };
 }
 
-function setup(settings: Record<string, unknown>) {
+function setup(settings: Record<string, unknown>, { onGpu = false } = {}) {
+  mode.onGpu = onGpu;
   const errors = { add: vi.fn(), addToTopic: vi.fn(), remove: vi.fn(), removeFromTopic: vi.fn() };
   const listeners = new Map<string, () => void>();
   const renderer = {
@@ -254,5 +269,66 @@ describe("point filter", () => {
     expect(lengths()).toEqual([0, 0, 2, 3]);
     setFilter("{z<=1}");
     expect(lengths()).toEqual([0, 1, 0, 0]);
+  });
+
+  describe("on the GPU", () => {
+    const onGpu = { onGpu: true };
+
+    it("uploads only the fields it reads, once per scan", () => {
+      const { play, setFilter, points } = setup({ pointFilter: "{intensity>10}{z<3}" }, onGpu);
+      play(1);
+      expect(points().queuedFilter()).toEqual([{ start: 0, count: 4, showsAll: false }]);
+      const fields = points().filterFields()!;
+      expect(Array.from(new Float32Array(fields.buffer).subarray(0, 4))).toEqual([5, 20, 30, 40]);
+      fields.fill(7);
+      setFilter("{intensity>25}{z<3}");
+      expect(points().filterFields()).toBe(fields);
+      expect(fields[0]).toBe(7);
+      play(2);
+      expect(points().filterFields()).toBe(fields);
+      expect(fields[0]).not.toBe(7);
+      setFilter("{@norm<2}");
+      expect(points().filterFields()).toBeUndefined();
+    });
+
+    it("counts a hidden point as gone, and leaves it out of the bounds", () => {
+      const { play, latest, points } = setup({ pointFilter: "{x<5}" }, onGpu);
+      play(1);
+      expect(latest().partPose(3)).toBe("gone");
+      expect(latest().partPose(1)).toMatchObject({ position: { x: 3, y: 4, z: 1 } });
+      const box = new THREE.Box3();
+      (points().userData.computeBounds as (box: THREE.Box3) => void)(box);
+      expect(box.max.toArray()).toEqual([3, 4, 2]);
+    });
+
+    it("stays on the CPU for what a shader can't do, and for stixels", () => {
+      const { play, setFilter, points, visible } = setup({ pointFilter: "{x.@sin>0}" }, onGpu);
+      play(1);
+      expect(points().queuedFilter()).toEqual([]);
+      expect(visible()).toEqual([0, 1, 3]);
+      setFilter("{x>2}");
+      expect(points().queuedFilter()).toHaveLength(1);
+      setFilter("");
+      expect(points().maskAttribute()).toBeUndefined();
+
+      const stixels = setup({ pointFilter: "{x>2}", stixelsEnabled: true }, onGpu);
+      stixels.play(1);
+      expect(stixels.points().queuedFilter()).toEqual([]);
+      expect(stixels.visible()).toEqual([1, 3]);
+    });
+
+    it("moves to the CPU and back for a filter that a shader can't do", () => {
+      const settings = { pointFilter: "{intensity>25}", decayTime: 100 };
+      const { play, setFilter, visible, visibleOlder, points } = setup(settings, onGpu);
+      play(1);
+      play(2);
+      setFilter("{intensity.@sin>0}");
+      expect(points().queuedFilter()).toEqual([]);
+      expect(visible()).toEqual([1, 3]);
+      expect(visibleOlder()).toEqual([[1, 3]]);
+      setFilter("{intensity>25}");
+      expect(points().queuedFilter()).toHaveLength(1);
+      expect(visibleOlder()).toEqual([[0, 1, 2, 3]]); // the slots no longer hide any
+    });
   });
 });
