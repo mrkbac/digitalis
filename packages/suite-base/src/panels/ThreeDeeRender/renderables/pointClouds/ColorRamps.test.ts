@@ -122,14 +122,29 @@ describe("ColorRamps", () => {
     expect(reds([3])).toEqual([[0, 128, 255]]);
   });
 
-  it("finishes the colors of scans that no frame drew yet", () => {
-    const { ring, show, push, reds } = setup();
-    show({ key: "a", ramp: gray() });
-    push(1, [0, 50, 100]);
-    ring.updateCameraFallback({ hide: false });
-    ring.recolor(() => {});
-    show({ key: "camera" });
-    expect(reds([3])).toEqual([[0, 128, 255]]);
+  it.each([["before"], ["after"]])("finishes the colors of scans %s they were drawn", (when) => {
+    for (const finish of ["recolor", "hide"]) {
+      const { ring, show, push, reds } = setup();
+      show({ key: "a", ramp: gray() });
+      push(1, [0, 100]);
+      push(2, [50, 60]);
+      push(3, [70, 80]);
+      if (when === "after") {
+        ring.updateRamp(undefined);
+      }
+      if (finish === "recolor") {
+        ring.recolor(() => {});
+      } else {
+        ring.updateCameraFallback({ hide: true });
+        ring.updateCameraFallback({ hide: false });
+      }
+      show({ key: "camera" });
+      expect(reds([2, 2, 2])).toEqual([
+        [0, 255],
+        [128, 153],
+        [179, 204],
+      ]);
+    }
   });
 
   it("joins typical ranges with full ones", () => {

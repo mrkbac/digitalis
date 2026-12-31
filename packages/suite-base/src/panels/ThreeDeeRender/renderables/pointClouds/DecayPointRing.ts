@@ -286,6 +286,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   readonly #ramps: ColorRamps;
   /** The range of the values of all scans, undefined if it must be determined again */
   #range: ValueRange | undefined;
+  /** The range of the latest scan's values in the last frame */
+  #latestRange: ValueRange | undefined;
   #filter: PointFilter | undefined;
   /**
    * The filter of the scans that are filtered on the GPU. It can be an older one than `#filter`:
@@ -453,16 +455,13 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   /** For values that came since the last frame, which would otherwise have no colors yet */
   #ensureRamp(): void {
     if (!this.#range) {
-      this.updateRamp(undefined);
+      this.updateRamp(this.#latestRange);
     }
   }
 
-  /** Gives points the colors that their values are drawn in */
+  /** Gives points the colors that their values are drawn in. Call `#ensureRamp` first, once. */
   #finishColors(scan: RingScan): void {
     if (scan.words !== PointWords.Color) {
-      if (scan.words === PointWords.Value) {
-        this.#ensureRamp();
-      }
       const stored = scan.page.colorsOf(scan);
       stored.set(this.#ramps.colorsOf(stored, scan.words));
       this.#setWords(scan, PointWords.Color, undefined);
@@ -481,6 +480,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
    * separately. Call every frame. Returns that range.
    */
   public updateRamp(latest: ValueRange | undefined): ValueRange | undefined {
+    this.#latestRange = latest;
     const ramp = this.#coloring?.ramp;
     if (!ramp) {
       return latest;
@@ -1253,6 +1253,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     { hideUnpainted = false }: { hideUnpainted?: boolean } = {},
   ): void {
     let edited = false;
+    this.#ensureRamp();
     for (const scan of this.#scans) {
       if (!paint && !scan.unpaintedColors) {
         continue;
@@ -1284,6 +1285,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
   /** Changes visibility without losing the colors sampled when scans arrived. */
   public updateCameraFallback({ hide }: { hide: boolean }): void {
+    this.#ensureRamp();
     for (const scan of this.#scans) {
       if (!hide && !scan.unpaintedColors) {
         continue;
