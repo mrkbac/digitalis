@@ -59,4 +59,4 @@ The store takes one to five screenshots of 1280x800 and shows them at 640x400.
 
 The pictures show recordings adapted from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/)
 (CC BY 4.0, Keenan Burnett et al., University of Toronto) and the
-[DROID dataset](https://droid-dataset.github.io/) (CC BY 4.0).
+[DROID dataset](https://droid-dataset.github.io/) (CC BY 4.0, Alexander Khazatsky et al.).

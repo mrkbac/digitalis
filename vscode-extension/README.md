@@ -23,7 +23,7 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
 
 - **CSV and TSV:** right-click the file and choose "Open with Digitalis" to plot its columns.
 - **Remote windows:** install the extension there too. VS Code offers it as "Install in SSH: …".
-- **Open in Browser with Digitalis** (tab bar and file menu) opens the same recording in your browser.
+- **Open in Browser** (tab bar and file menu) opens the same recording in your browser.
   It works while the VS Code window stays open.
 - **Robots for a whole team:** put `digitalis.robots` into the project's `.vscode/settings.json`.
 - **Shortcuts:** VS Code's shortcuts work inside the app, except those the app uses itself, like
@@ -38,5 +38,5 @@ Something doesn't work? [Tell us on GitHub](https://github.com/mrkbac/digitalis/
 
 The drive in the pictures is adapted from the
 [Boreas dataset](https://www.boreas.utias.utoronto.ca/) (CC BY 4.0, Keenan Burnett et al., University of
-Toronto), the robot arm from the [DROID dataset](https://droid-dataset.github.io/) (CC BY 4.0). Map:
-OpenFreeMap, © OpenStreetMap contributors.
+Toronto), the robot arm from the [DROID dataset](https://droid-dataset.github.io/) (CC BY 4.0, Alexander
+Khazatsky et al.). Map: OpenFreeMap, © OpenStreetMap contributors.
