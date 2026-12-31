@@ -74,6 +74,10 @@ export function useRecentTransforms(topics: readonly string[]): TransformState {
 
     return () => {
       isStopped = true;
+      for (const iterator of iterators) {
+        // Ends a read that still waits for the file
+        void iterator.return?.();
+      }
       // From before the seek, or of other topics
       setState(EMPTY_TRANSFORM_STATE);
     };

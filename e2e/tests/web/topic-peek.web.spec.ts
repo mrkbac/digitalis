@@ -186,39 +186,43 @@ test("the peeked panel can be used and pinned", { tag: "@smoke" }, async ({ page
   await expect(panels).toHaveCount(count + 1);
 });
 
-test("a transform topic shows the whole tree, with its own frames marked", async ({ page }) => {
-  // Given two nodes that share /tf: its last message knows only one of their frames
-  const { rows } = await openTopics(page, {
-    isMobile: false,
-    transforms: [
-      { topic: "/tf_static", parent: "base_link", child: "camera", atSecond: 0 },
-      { topic: "/tf", parent: "map", child: "odom", atSecond: 0 },
-      { topic: "/tf", parent: "odom", child: "base_link", atSecond: 0 },
-    ],
-  });
-  await expect(page.getByTestId(/^panel-mouseenter-container/)).not.toHaveCount(0);
+test(
+  "a transform topic shows the whole tree and marks its frames",
+  { tag: "@smoke" },
+  async ({ page }) => {
+    // Given two nodes that share /tf: its last message knows only one of their frames
+    const { rows } = await openTopics(page, {
+      isMobile: false,
+      transforms: [
+        { topic: "/tf_static", parent: "base_link", child: "camera", atSecond: 0 },
+        { topic: "/tf", parent: "map", child: "odom", atSecond: 0 },
+        { topic: "/tf", parent: "odom", child: "base_link", atSecond: 0 },
+      ],
+    });
+    await expect(page.getByTestId(/^panel-mouseenter-container/)).not.toHaveCount(0);
 
-  // When the pointer rests on it
-  await rows
-    .filter({ has: page.locator('[data-topic="/tf"]') })
-    .hover({ position: { x: 5, y: 5 } });
+    // When the pointer rests on it
+    await rows
+      .filter({ has: page.locator('[data-topic="/tf"]') })
+      .hover({ position: { x: 5, y: 5 } });
 
-  // Then the tree is complete, although only /tf was pointed at
-  const peek = page.getByTestId("topic-peek");
-  await expect(peek.locator('[data-panel-id^="TransformTree!"]')).toBeVisible();
-  await expect(peek.locator("tr[data-copy-name]")).toHaveCount(4);
-  await expect(peek).toContainText("2 of 3 frames from this topic");
-  // And nothing in it can be changed
-  await peek.getByText("camera").click();
-  await expect(page.getByTestId("offset-editor")).toHaveCount(0);
+    // Then the tree is complete, although only /tf was pointed at
+    const peek = page.getByTestId("topic-peek");
+    await expect(peek.locator('[data-panel-id^="TransformTree!"]')).toBeVisible();
+    await expect(peek.locator("tr[data-copy-name]")).toHaveCount(4);
+    await expect(peek).toContainText("2 of 3 frames from this topic");
+    // And nothing in it can be changed
+    await peek.getByText("camera").click();
+    await expect(page.getByTestId("offset-editor")).toHaveCount(0);
 
-  // And a double-click still opens 3D, while Transform Tree is offered too
-  await rows
-    .filter({ has: page.locator('[data-topic="/tf"]') })
-    .click({ button: "right", position: { x: 5, y: 5 } });
-  await expect(page.getByRole("menuitem", { name: "3D" })).toContainText("Double-click");
-  await expect(page.getByRole("menuitem", { name: "Transform Tree" })).toBeVisible();
-});
+    // And a double-click still opens 3D, while Transform Tree is offered too
+    await rows
+      .filter({ has: page.locator('[data-topic="/tf"]') })
+      .click({ button: "right", position: { x: 5, y: 5 } });
+    await expect(page.getByRole("menuitem", { name: "3D" })).toContainText("Double-click");
+    await expect(page.getByRole("menuitem", { name: "Transform Tree" })).toBeVisible();
+  },
+);
 
 const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];
 
