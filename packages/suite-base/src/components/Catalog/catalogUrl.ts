@@ -54,6 +54,8 @@ import {
  *   // A recording can have "topicSet": 0 instead of "topics", and "details": "details/droid.json",
  *   // a JSON object with the fields left out of the list ("topics", "tracks", "previews",
  *   // "events"), loaded when the recording is on screen. Its URLs are relative to the catalog too.
+ *   // Search, the map and the Events tab only know the list: it needs at least a short track, and
+ *   // all events.
  *
  *   "indexing": { "done": 10, "total": 12 }                // until complete; it is loaded again
  * }

@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 
 import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
@@ -13,12 +13,14 @@ vi.mock("@digitalis/suite-base/util/httpProxy", () => ({
 }));
 
 describe("CatalogImage", () => {
+  const createObjectURL = vi.fn<() => string>();
   const imageOf = (container: HTMLElement) => container.querySelector("img")!;
 
   beforeEach(() => {
     vi.mocked(proxiedFetch).mockReset();
     let count = 0;
-    URL.createObjectURL = vi.fn(() => `blob:${++count}`);
+    createObjectURL.mockReset().mockImplementation(() => `blob:${++count}`);
+    URL.createObjectURL = createObjectURL;
   });
 
   it("lets the browser load an image it can reach", () => {
@@ -52,5 +54,27 @@ describe("CatalogImage", () => {
       expect(imageOf(container).getAttribute("src")).toBe("blob:1");
     });
     expect(proxiedFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows frames that arrive late, but never an older one after a newer one", async () => {
+    vi.mocked(needsHttpProxy).mockReturnValue(true);
+    const requests = [1, 2, 3].map(() => Promise.withResolvers<Response>());
+    for (const { promise } of requests) {
+      vi.mocked(proxiedFetch).mockReturnValueOnce(promise);
+    }
+    const { container, rerender } = render(<CatalogImage src="http://robot.local/1.jpg" />);
+    rerender(<CatalogImage src="http://robot.local/2.jpg" />);
+    rerender(<CatalogImage src="http://robot.local/3.jpg" />);
+
+    requests[1]!.resolve(new Response("2"));
+    await waitFor(() => {
+      expect(imageOf(container).getAttribute("src")).toBe("blob:1");
+    });
+    requests[0]!.resolve(new Response("1"));
+    await act(async () => {
+      await requests[0]!.promise;
+    });
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
+    expect(imageOf(container).getAttribute("src")).toBe("blob:1");
   });
 });

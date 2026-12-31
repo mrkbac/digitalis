@@ -53,7 +53,7 @@ export function CatalogUrlView({
         />
       </Stack>
       {/* Until the catalog arrives there is nothing to index or count. */}
-      {catalog.progress ? (
+      {catalog.progress && catalog.recordings.length === 0 ? (
         <LinearProgress />
       ) : (
         <Catalog

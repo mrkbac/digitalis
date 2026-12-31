@@ -62,6 +62,28 @@ function createComparison(): (a: CatalogRecording, b: CatalogRecording) => boole
   return (a, b) => hasSameTopics(a, b) && _.isEqual(rest(a), rest(b));
 }
 
+/** The same function after every reload, so that a clip on screen doesn't start over. */
+const loadPreview: CatalogBackend["loadPreview"] = async (recording, topic) =>
+  recording.previews?.[topic]?.() ?? [];
+
+/** Resolves once the page is on screen; rejects when `signal` aborts. */
+async function untilVisible(signal: AbortSignal): Promise<void> {
+  while (document.hidden) {
+    await new Promise<void>((resolve, reject) => {
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          resolve();
+        },
+        { once: true, signal },
+      );
+      signal.addEventListener("abort", () => {
+        reject(toError(signal.reason));
+      });
+    });
+  }
+}
+
 /** The recordings a catalog URL lists, opened from their URLs with their layouts. */
 export function useCatalogUrl(url: string): CatalogBackend {
   const { t } = useTranslation("catalog");
@@ -111,6 +133,7 @@ export function useCatalogUrl(url: string): CatalogBackend {
           // A large catalog takes a while to load, so it reloads less often
           const loadMs = performance.now() - startedMs;
           await wait(Math.max(MIN_RELOAD_MS, 10 * loadMs), signal);
+          await untilVisible(signal);
           startedMs = performance.now();
           try {
             current = await load();
@@ -202,7 +225,7 @@ export function useCatalogUrl(url: string): CatalogBackend {
         }
       },
       searchMoments,
-      loadPreview: async (recording, topic) => recording.previews?.[topic]?.() ?? [],
+      loadPreview,
     }),
     [catalog, searchMoments, error, url, launch],
   );
