@@ -387,7 +387,7 @@ function rangeOf({ operator, value }: MessagePathFilter): Range | undefined {
   }
   // A filter compares loosely, so text and booleans count as numbers
   const bound = Number(value);
-  if (typeof value === "bigint" && Number.isFinite(bound) && BigInt(bound) !== value) {
+  if (typeof value === "bigint" && (!Number.isFinite(bound) || BigInt(bound) !== value)) {
     return undefined; // too big to be a double
   }
   switch (operator) {
@@ -802,7 +802,8 @@ export class PointSelection {
     const isPart = first > 0 || last < this.length - 1;
     if (this.#mask || isPart) {
       const range = newPointMask(count);
-      for (let i = first; i <= last; i++) {
+      // As in any array, there is nothing at `[1.5]`, which a variable can ask for
+      for (let i = first; Number.isInteger(first) && i <= last; i++) {
         const index = this.indexAt(i);
         range[index >>> 5]! |= 1 << (index & 31);
       }

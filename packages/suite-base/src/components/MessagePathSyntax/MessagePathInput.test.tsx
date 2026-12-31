@@ -989,6 +989,34 @@ describe("MessagePathInput Component", () => {
         ]);
       });
 
+      it("replaces a whole function, also with spaces in it", async () => {
+        const onChange = vi.fn();
+        const path = "/lidar.points[:]{x.@mu(   1)<2}";
+        renderComponent({ path, onChange, supportsMathModifiers: true });
+        const input = screen.getByRole<HTMLInputElement>("combobox");
+        fireEvent.click(input);
+        fireEvent.focus(input);
+        fireEvent.click((await screen.findAllByRole("option"))[0]!);
+        expect(onChange.mock.lastCall?.[0]).toMatch(/^\/lidar\.points\[:\]\{x\.@mul\(\d+\)<2\}$/);
+      });
+
+      it.each(["(/lidar.points[:]{z>1}).@length", "(/lidar.points[:]{z>1}).@length + 1"])(
+        "accepts the count %s",
+        (path) => {
+          renderComponent({ path, supportsMathModifiers: true });
+          expect(screen.getByRole("combobox").closest("[title]")).toBeNull();
+        },
+      );
+
+      it("does not apply the fields of one cloud to another", () => {
+        mockTopics = [...mockTopics, { name: "/radar", schemaName: "sensor_msgs/PointCloud2" }];
+        renderComponent({
+          path: "/lidar.points[0].z - /radar.points[0].ring",
+          supportsMathModifiers: true,
+        });
+        expect(screen.getByRole("combobox").closest("[title]")).toBeNull();
+      });
+
       it("marks a field that the cloud does not have", () => {
         renderComponent({ path: "/lidar.points[:].intensty" });
         const title = screen.getByRole("combobox").closest("[title]")?.getAttribute("title");
