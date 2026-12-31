@@ -28,7 +28,9 @@ import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   Player,
   PlayerPresence,
+  MessageEvent,
   PlayerStateActiveData,
+  SubscribePayload,
   TopicStats,
 } from "@digitalis/suite-base/players/types";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
@@ -647,7 +649,7 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         const loads: unknown[] = [];
         const setSubscriptions = player.setSubscriptions;
         player.setSubscriptions = (...args) => {
-          loads.push(args[2]?.load);
+          loads.push(args[2]);
           setSubscriptions(...args);
         };
         return {
@@ -656,13 +658,13 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
             rerender(ui(props));
           },
           /** What the player is asked to load for the changed subscriptions */
-          subscribe: async (topicsById: Record<string, string[]>) => {
+          subscribe: async (topicsById: Record<string, (string | SubscribePayload)[]>) => {
             loads.length = 0;
             act(() => {
               for (const [id, topics] of Object.entries(topicsById)) {
                 all.at(-1)!.setSubscriptions(
                   id,
-                  topics.map((topic) => ({ topic })),
+                  topics.map((topic) => (typeof topic === "string" ? { topic } : topic)),
                 );
               }
             });
@@ -671,6 +673,7 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
             });
             return loads[0];
           },
+          sentTo: (id: string) => all.at(-1)!.messageEventsBySubscriberId.get(id),
         };
       }
 
@@ -679,9 +682,9 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         expect(await subscribe({ panel: ["/a"] })).toBeUndefined();
 
         setOpen({ isOpen: true });
-        expect(await subscribe({ look: ["/b"] })).toBe("missing");
+        expect(await subscribe({ look: ["/b"] })).toEqual({ load: "missing", resend: [] });
         setOpen({ isOpen: false });
-        expect(await subscribe({ look: [] })).toBe("missing");
+        expect(await subscribe({ look: [] })).toEqual({ load: "missing", resend: [] });
 
         await act(async () => {
           await delay(150);
@@ -689,26 +692,84 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
         expect(await subscribe({ panel: ["/a", "/c"] })).toBeUndefined();
       });
 
-      it("asks for everything when it shows a video whose keyframe came before", async () => {
-        const { player, setOpen, subscribe } = setup();
+      const videoFrame = (nsec: number, nalType: number) => ({
+        topic: "/camera",
+        receiveTime: { sec: 0, nsec },
+        message: { format: "h264", data: new Uint8Array([0, 0, 0, 1, nalType, nsec]) },
+        schemaName: "foxglove.CompressedVideo",
+        sizeInBytes: 0,
+      });
+
+      it("gives a video's frames since the keyframe only to the quick look", async () => {
+        const { player, setOpen, subscribe, sentTo } = setup();
+        const video = [videoFrame(0, 0x65), videoFrame(1, 0x41)];
         await subscribe({ panel: ["/camera"] });
+        let activeData!: Awaited<ReturnType<typeof emitLatched>>;
         await doubleAct(async () => {
-          const activeData = await emitLatched(player, { isPlaying: false });
-          const deltaFrame = {
-            topic: "/camera",
-            receiveTime: { sec: 0, nsec: 0 },
-            message: { format: "h264", data: new Uint8Array([0, 0, 0, 1, 0x41]) },
-            schemaName: "foxglove.CompressedVideo",
-            sizeInBytes: 0,
-          };
-          await player.emit({ activeData: { ...activeData, messages: [deltaFrame] } });
+          activeData = await emitLatched(player, { isPlaying: false });
         });
+        const show = async (messages: MessageEvent[]) => {
+          await doubleAct(async () => {
+            await player.emit({
+              activeData: { ...activeData, currentTime: { sec: 0, nsec: 5 }, messages },
+            });
+          });
+        };
+        await show(video);
+        expect(sentTo("panel")).toEqual(video);
 
         setOpen({ isOpen: true });
-        expect(await subscribe({ look: ["/camera"] })).toBe("all");
-        expect(await subscribe({ look: ["/camera", "/other"] })).toBe("missing");
+        const again = { load: "missing", resend: ["/camera"] };
+        expect(await subscribe({ look: ["/camera"] })).toEqual(again);
+        // Its last frame alone can't be drawn
+        expect(sentTo("look")).toBeUndefined();
+        await show(video.map((message) => ({ ...message })));
+        expect(sentTo("look")).toEqual(video);
+        expect(sentTo("panel")).toBeUndefined();
+
+        // The player has nothing more to send again
+        expect(await subscribe({ look: ["/camera", "/other"] })).toEqual({
+          load: "missing",
+          resend: [],
+        });
         // Another one takes over at once, so that the player doesn't see the topic leave
-        expect(await subscribe({ panel: [], look: [], next: ["/camera"] })).toBe("all");
+        expect(await subscribe({ look: [], next: ["/camera"] })).toEqual(again);
+        expect(await subscribe({ next: [] })).toEqual({ load: "missing", resend: [] });
+      });
+
+      it("gives a message with more fields only to the quick look that needs them", async () => {
+        const { player, setOpen, subscribe, sentTo } = setup();
+        await subscribe({ plot: [{ topic: "/imu", fields: ["x"] }] });
+        let activeData!: Awaited<ReturnType<typeof emitLatched>>;
+        await doubleAct(async () => {
+          activeData = await emitLatched(player, { isPlaying: false });
+        });
+        const imu = (message: unknown) => ({
+          topic: "/imu",
+          receiveTime: { sec: 0, nsec: 0 },
+          message,
+          schemaName: "imu",
+          sizeInBytes: 0,
+        });
+        const show = async (message: MessageEvent) => {
+          await doubleAct(async () => {
+            await player.emit({ activeData: { ...activeData, messages: [message] } });
+          });
+        };
+        await show(imu({ x: 1 }));
+
+        setOpen({ isOpen: true });
+        await subscribe({ look: ["/imu"] });
+        const whole = imu({ x: 1, y: 2 });
+        await show(whole);
+        expect(sentTo("look")).toEqual([whole]);
+        expect(sentTo("plot")).toBeUndefined();
+
+        // Other values at the same time, e.g. of an edited script, go to both
+        const edited = imu({ x: 3, y: 2 });
+        await show(edited);
+        expect(sentTo("look")).toEqual([edited]);
+        expect(sentTo("plot")).toEqual([edited]);
       });
     });
 

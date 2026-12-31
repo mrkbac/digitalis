@@ -664,6 +664,67 @@ class CachingIterableSource<MessageType = unknown>
     block.lastAccess = Date.now();
   }
 
+  /**
+   * Every message of `args.topics` from `args.start` to `args.end`, if the cache holds all of them.
+   * Unlike messageIterator(), it never reads the source and leaves the cache as it is.
+   */
+  public readCached({
+    topics,
+    start,
+    end,
+    abort,
+  }: MessageIteratorArgs):
+    | AsyncIterableIterator<Readonly<IteratorResult<MessageType>>>
+    | undefined {
+    if (!start || !end || !this.#initResult || this.#updated?.length !== 0) {
+      return undefined;
+    }
+    const want: ReadonlySet<string> = new Set(topics.keys());
+    const endNs = toNanoSec(end);
+    const sourceStartNs = toNanoSec(this.#initResult.start);
+    let readNs = toNanoSec(start);
+    readNs = readNs < sourceStartNs ? sourceStartNs : readNs;
+    const results: Readonly<IteratorResult<MessageType>>[] = [];
+    for (const block of this.#cache) {
+      if (readNs > endNs) {
+        break;
+      }
+      if (toNanoSec(block.end) < readNs) {
+        continue;
+      }
+      if (
+        toNanoSec(block.start) > readNs ||
+        block.skimInterval ||
+        CachingIterableSource.#IsUnread(block) ||
+        CachingIterableSource.#Lacks(block.topics, want)
+      ) {
+        return undefined;
+      }
+      const from = CachingIterableSource.#FindStartCacheItemIndex(block.items, readNs);
+      for (let i = from; i < block.items.length; i++) {
+        const [timeNs, result] = block.items[i]!;
+        if (timeNs > endNs) {
+          break;
+        }
+        if (result.type === "message-event" && want.has(result.msgEvent.topic)) {
+          results.push(result);
+        }
+      }
+      readNs = toNanoSec(block.end) + 1n;
+    }
+    if (readNs <= endNs) {
+      return undefined;
+    }
+    return (async function* () {
+      for (const result of results) {
+        if (abort?.aborted === true) {
+          return;
+        }
+        yield result;
+      }
+    })();
+  }
+
   public async getBackfillMessages(
     args: GetBackfillMessagesArgs,
   ): Promise<MessageEvent<MessageType>[]> {

@@ -601,19 +601,19 @@ describe("TopicAliasingPlayer", () => {
 
     const quiet = { load: "missing" } as const;
     player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], undefined, quiet);
-    expect(fakePlayer.requestedLoad).toBe("missing");
+    expect(fakePlayer.requestedLoad).toEqual({ load: "missing", resend: [] });
     player.setSubscriptions(
       [{ topic: "/a" }, { topic: "/b" }, { topic: "/alias" }],
       undefined,
       quiet,
     );
-    expect(fakePlayer.requestedLoad).toBe("all");
+    expect(fakePlayer.requestedLoad).toEqual({ load: "missing", resend: ["/a"] });
     player.setSubscriptions(
       [{ topic: "/a" }, { topic: "/b" }, { topic: "/alias" }],
       undefined,
       quiet,
     );
-    expect(fakePlayer.requestedLoad).toBe("missing");
+    expect(fakePlayer.requestedLoad).toEqual({ load: "missing", resend: [] });
   });
 
   it("applies new alias functions to the last state", async () => {

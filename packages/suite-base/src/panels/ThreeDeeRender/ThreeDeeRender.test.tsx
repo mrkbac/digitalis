@@ -1627,6 +1627,52 @@ describe("ThreeDeeRender", () => {
       });
     });
 
+    it.each([
+      { interfaceMode: "3d" as const, reads: [{ sec: 98, nsec: 0 }] },
+      { interfaceMode: "image" as const, reads: [] },
+    ])(
+      "a $interfaceMode peek doesn't read the whole transform history",
+      async ({ interfaceMode, reads }) => {
+        // Given a peek with preloading on
+        const topics = [
+          RenderStateBuilder.topic({ name: "/tf", schemaName: "tf2_msgs/TFMessage" }),
+        ];
+        const customRendererInstance = createMockRenderer({
+          currentTime: 100_000_000_000n,
+          schemaSubscriptions: new Map([["tf2_msgs/TFMessage", [{ preload: true }]]]),
+        });
+        vi.mocked(Renderer).mockImplementationOnce(function () {
+          return customRendererInstance as any;
+        });
+        const mockContext = createPreloadingContext({
+          initialState: {
+            scene: { transforms: { enablePreloading: true } },
+            topics: { "/tf": { visible: true } },
+          },
+        });
+        render(<ThreeDeeRender {...setup({ interfaceMode, isPeek: true }, mockContext)} />);
+        await waitFor(() => {
+          expect(mockContext.onRender).toBeDefined();
+        });
+
+        // When its topics arrive
+        act(() => {
+          mockContext.onRender!(
+            { topics, currentFrame: [], currentTime: { sec: 100, nsec: 0 } },
+            vi.fn(),
+          );
+        });
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        // Then at most the moment before the playhead is read
+        const { calls } = vi.mocked(mockContext.unstable_subscribeMessageRange).mock;
+        expect(calls.slice(0, 1).map(([args]) => args.start)).toEqual(reads);
+        expect(calls.every(([args]) => args.start != undefined)).toBe(true);
+      },
+    );
+
     describe("decay history read after a seek", () => {
       const scanTopic = RenderStateBuilder.topic({
         name: "/scan",

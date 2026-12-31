@@ -198,20 +198,17 @@ export function MessagePipelineProvider({ children, player }: ProviderProps): Re
       const {
         quietSubscriberCount,
         subscriptionGeneration,
-        topicsWithoutKeyframe,
+        waitingForKeyframe,
         public: state,
       } = store.getState();
       // The player loads a topic that is new to it anyway
-      const needsKeyframe = [...topicsWithoutKeyframe].some((topic) => sentTopics.has(topic));
+      const resend = [...waitingForKeyframe.keys()].filter((topic) => sentTopics.has(topic));
       sentTopics = new Set(state.subscriptions.map(({ topic }) => topic));
       player?.setSubscriptions(
         state.subscriptions,
         subscriptionGeneration,
-        quietSubscriberCount > 0 ? { load: needsKeyframe ? "all" : "missing" } : undefined,
+        quietSubscriberCount > 0 ? { load: "missing", resend } : undefined,
       );
-      if (topicsWithoutKeyframe.size > 0) {
-        store.setState({ topicsWithoutKeyframe: new Set() });
-      }
     });
   }, [player, store]);
 

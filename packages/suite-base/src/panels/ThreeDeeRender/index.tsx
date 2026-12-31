@@ -11,6 +11,7 @@ import { CameraModelsMap } from "@digitalis/den/image/types";
 import { useCrash } from "@digitalis/hooks";
 import { Time } from "@digitalis/suite";
 import { CaptureErrorBoundary } from "@digitalis/suite-base/components/CaptureErrorBoundary";
+import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import Panel from "@digitalis/suite-base/components/Panel";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import {
@@ -25,7 +26,7 @@ import { ThreeDeeRender } from "./ThreeDeeRender";
 import { InitPanelArgs, InterfaceMode } from "./types";
 
 function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
-  const { crash, interfaceMode, customCameraModels, logError } = args;
+  const { crash, interfaceMode, customCameraModels, logError, isPeek } = args;
   return createSyncRoot(
     <CaptureErrorBoundary onError={crash}>
       <ThreeDeeRender
@@ -33,6 +34,7 @@ function initPanel(args: InitPanelArgs, context: BuiltinPanelExtensionContext) {
         interfaceMode={interfaceMode}
         customCameraModels={customCameraModels}
         logError={logError}
+        isPeek={isPeek}
       />
     </CaptureErrorBoundary>,
     context.panelElement,
@@ -47,6 +49,7 @@ type Props = {
 function ThreeDeeRenderAdapter(interfaceMode: InterfaceMode, props: Props) {
   const crash = useCrash();
   const panelContext = React.useContext(PanelContext);
+  const isPeek = React.useContext(OneOffPanelContext)?.isPeek;
 
   const customCameraModels = useExtensionCatalog(
     (state) => state.installedCameraModels,
@@ -70,8 +73,9 @@ function ThreeDeeRenderAdapter(interfaceMode: InterfaceMode, props: Props) {
         interfaceMode,
         customCameraModels,
         logError,
+        isPeek,
       }),
-    [crash, interfaceMode, customCameraModels, logError],
+    [crash, interfaceMode, customCameraModels, logError, isPeek],
   );
 
   return (

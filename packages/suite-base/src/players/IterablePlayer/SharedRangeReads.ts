@@ -23,6 +23,12 @@ type ReadRange = (
 /** Bytes of messages one reader may have waiting before the shared read waits for it */
 const MAX_QUEUED_BYTES = 16 * 1024 * 1024;
 
+/** Whole histories up to this size are kept, up to MAX_KEPT_BYTES together (see SharedRangeReads) */
+const MAX_KEPT_TOPIC_BYTES = 4 * 1024 * 1024;
+const MAX_KEPT_BYTES = 16 * 1024 * 1024;
+/** What a kept message takes besides its data, about */
+const KEPT_MESSAGE_BYTES = 200;
+
 /** How long a range read waits for others over the same range to join it */
 const GATHER_MS = 10;
 
@@ -183,6 +189,9 @@ function readWindows(
  * the new playhead (see windowsAfterSeek). Playhead-first and ascending reads gather in separate
  * passes: an ascending reader in a playhead-first pass would have to hold everything read before
  * the recording's start comes, about the whole topic.
+ *
+ * Small histories are kept once read to the end, so that the same topic in another panel (e.g. a
+ * quick look at a track that a map shows) doesn't read the recording again.
  */
 export class SharedRangeReads {
   readonly #readRange: ReadRange;
@@ -191,10 +200,18 @@ export class SharedRangeReads {
   readonly #gathering = new Map<boolean, SharedRead>();
   /** Per order, the shared read running now, which a new whole-history read joins */
   readonly #running = new Map<boolean, SharedRead>();
+  /** Per order and topic, the histories kept, the last used one last */
+  #kept = new Map<string, { results: Readonly<ReadResult>[]; bytes: number }>();
 
   public constructor(readRange: ReadRange, playhead: () => Playhead | undefined = () => undefined) {
     this.#readRange = readRange;
     this.#playhead = playhead;
+  }
+
+  /** Forgets the histories kept, because the recording changed */
+  public clear(): void {
+    // Reads that are still running keep theirs in the old map
+    this.#kept = new Map();
   }
 
   public read(
@@ -212,6 +229,46 @@ export class SharedRangeReads {
       reader.detach(this.#readRange(new Map([[topic, { topic }]]), range, abort.signal), 0, abort);
       return reader;
     }
+    const kept = this.#kept;
+    const key = `${playheadFirst} ${topic}`;
+    const history = kept.get(key);
+    if (history) {
+      kept.delete(key);
+      kept.set(key, history);
+      return (async function* () {
+        yield* history.results;
+      })();
+    }
+    let toKeep: { results: Readonly<ReadResult>[]; bytes: number } | undefined = {
+      results: [],
+      bytes: 0,
+    };
+    const keep = (result: IteratorResult<Readonly<ReadResult>>) => {
+      if (!toKeep || closed) {
+        return;
+      }
+      if (result.done !== true) {
+        if (result.value.type === "message-event") {
+          toKeep.results.push(result.value);
+          toKeep.bytes += result.value.msgEvent.sizeInBytes + KEPT_MESSAGE_BYTES;
+        }
+        // After an alert messages may be missing, which another read may get
+        if (result.value.type === "alert" || toKeep.bytes > MAX_KEPT_TOPIC_BYTES) {
+          toKeep = undefined;
+        }
+        return;
+      }
+      kept.delete(key);
+      kept.set(key, toKeep);
+      toKeep = undefined;
+      let bytes = 0;
+      for (const [other, entry] of [...kept].reverse()) {
+        bytes += entry.bytes;
+        if (bytes > MAX_KEPT_BYTES) {
+          kept.delete(other);
+        }
+      }
+    };
     // Joins a shared read on its first pull: an iterator that is never read can't hold up others
     let reader: Reader | undefined;
     let closed = false;
@@ -256,7 +313,9 @@ export class SharedRangeReads {
           return { done: true, value: undefined };
         }
         reader ??= join();
-        return await reader.next();
+        const result = await reader.next();
+        keep(result);
+        return result;
       },
       return: async () => {
         closed = true;

@@ -122,7 +122,7 @@ function placedFrameIds(renderer: Renderer): string[] {
  * A panel that renders a 3D scene. This is a thin wrapper around a `Renderer` instance.
  */
 export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.Element {
-  const { context, interfaceMode, customCameraModels, logError } = props;
+  const { context, interfaceMode, customCameraModels, logError, isPeek = false } = props;
   const {
     initialState,
     saveState,
@@ -579,7 +579,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     );
   }, [setMessagePathDropConfig, renderer, hasTopics]);
 
-  const isPreloadingEnabled = isTransformPreloadEnabled(config);
+  const isPreloadingEnabled = !isPeek && isTransformPreloadEnabled(config);
   // How many times the preloaded transform history was halved to fit the sample budget
   const [transformDecimations, setTransformDecimations] = useState(0);
   // Live transforms are thinned too, without a preload read to report it
@@ -781,7 +781,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     (time: bigint, knownFrameIds: readonly string[]) => {
       seekReadRef.current?.abort();
       const floor = transformsCompleteUntilRef.current;
-      if (!renderer || transformTopics.length === 0 || time <= floor) {
+      // A picture alone needs no transforms
+      const isPicture = isPeek && interfaceMode === "image";
+      if (!renderer || transformTopics.length === 0 || time <= floor || isPicture) {
         return;
       }
       const abort = new AbortController();
@@ -813,7 +815,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     },
     // context is static, we're just using it to subscribe
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [renderer, transformTopics],
+    [renderer, transformTopics, isPeek, interfaceMode],
   );
   // A layout effect, declared before the preloading one: React runs its cleanup before that effect
   // starts a new read, so the cleanup cannot cancel it (a passive cleanup would run after).
@@ -871,6 +873,10 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       readTransformsAfterSeek(renderer.currentTime, knownFrameIds);
     }
     setTransformDecimations(renderer.transformTree.decimations);
+    if (isPeek) {
+      // The last message of a transform topic may hold only some of the frames
+      readTransformsAfterSeek(renderer.currentTime, []);
+    }
     if (!isPreloadingEnabled || transformTopics.length === 0) {
       return;
     }
@@ -948,7 +954,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     };
     // in this case context is static, we're just using it to subscribe
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [renderer, isPreloadingEnabled, transformTopics, readTransformsAfterSeek]);
+  }, [renderer, isPreloadingEnabled, isPeek, transformTopics, readTransformsAfterSeek]);
 
   // Establish a connection to the message pipeline with context.watch and context.onRender
   useLayoutEffect(() => {

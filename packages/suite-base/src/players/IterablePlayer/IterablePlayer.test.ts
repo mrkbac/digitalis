@@ -2241,7 +2241,7 @@ describe("IterablePlayer", () => {
       const update = () => {
         updated.resolve(initial);
       };
-      return { player, reads, frames, shown, update };
+      return { player, source, reads, frames, shown, update };
     }
 
     it("reads only an added topic and leaves what is shown", async () => {
@@ -2330,10 +2330,9 @@ describe("IterablePlayer", () => {
       await player.isClosed;
     });
 
-    it("loads every topic after one was added during playback", async () => {
-      const { player, frames, shown } = await setup();
+    it("loads only what is missing after a topic was added during playback", async () => {
+      const { player, reads, frames, shown } = await setup();
 
-      // Playback shows only messages of /b from here on, and it has none
       player.startPlayback();
       player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
       player.pausePlayback();
@@ -2344,30 +2343,108 @@ describe("IterablePlayer", () => {
         load: "missing",
       });
       await vi.waitFor(() => {
-        expect(shown().toSorted()).toEqual(["/a", "/b", "/c"]);
+        expect(shown().toSorted()).toEqual(["/b", "/c"]);
       });
 
-      expect(frames.at(-1)?.lastSeekTime).toBe(1000);
+      expect(reads.flatMap(({ topics }) => topics).toSorted()).toEqual(["/b", "/c"]);
+      expect(frames.at(-1)?.lastSeekTime).toBe(0);
       player.close();
       await player.isClosed;
     });
 
-    it("loads every topic again when asked to", async () => {
+    it("sends a topic again when asked to, without reading it again", async () => {
       const { player, reads, frames, shown } = await setup();
 
-      player.setSubscriptions([{ topic: "/a" }], 2, { load: "all" });
+      player.setSubscriptions([{ topic: "/a" }], 2, { load: "missing", resend: ["/a"] });
       await vi.waitFor(() => {
         expect(shown()).toEqual(["/a"]);
       });
 
-      expect(reads).toHaveLength(1);
-      expect(frames.at(-1)?.lastSeekTime).toBe(1000);
+      expect(reads.filter(({ topics }) => topics.length > 0)).toEqual([]);
+      expect(frames.at(-1)?.lastSeekTime).toBe(0);
       player.close();
       await player.isClosed;
     });
 
-    it("loads a topic again that was removed during a seek while playing", async () => {
-      const { player, reads, frames, shown } = await setup(20);
+    it("reads a topic once when a quick look comes back to it, until the time changes", async () => {
+      const { player, reads, shown, frames } = await setup();
+      const look = async (generation: number, ...topics: string[]) => {
+        frames.length = 0;
+        player.setSubscriptions(
+          [{ topic: "/a" }, ...topics.map((topic) => ({ topic }))],
+          generation,
+          {
+            load: "missing",
+          },
+        );
+        await vi.waitFor(() => {
+          expect(frames.at(-1)?.subscriptionGeneration).toBe(generation);
+        });
+        expect(shown()).toEqual(topics);
+      };
+
+      await look(2, "/b");
+      await look(3, "/c");
+      await look(4, "/b");
+      expect(reads.flatMap(({ topics }) => topics)).toEqual(["/b", "/c"]);
+
+      await look(5);
+      player.seekPlayback({ sec: 0, nsec: 7e8 });
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/a"]);
+      });
+      await delay(0);
+      await look(6, "/b");
+      expect(reads.at(-1)).toEqual({ topics: ["/b"], time: { sec: 0, nsec: 7e8 } });
+      player.close();
+      await player.isClosed;
+    });
+
+    it("reads ahead for an added topic only once playback goes on", async () => {
+      const { player, source, frames } = await setup();
+      const messageIterator = vi.spyOn(source, "messageIterator");
+      const readAhead = () => messageIterator.mock.calls.map(([args]) => [...args.topics.keys()]);
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
+      await vi.waitFor(() => {
+        expect(frames.at(-1)?.subscriptionGeneration).toBe(2);
+      });
+      await delay(10);
+      expect(readAhead()).toEqual([]);
+
+      player.startPlayback();
+      await vi.waitFor(() => {
+        expect(readAhead()).toContainEqual(expect.arrayContaining(["/b"]));
+      });
+      await vi.waitFor(() => {
+        expect(frames.at(-1)!.currentTime).not.toEqual(playhead);
+      });
+      player.close();
+      await player.isClosed;
+    });
+
+    it("loads only the missing topic after playback was paused", async () => {
+      const { player, reads, frames, shown } = await setup();
+      player.playUntil({ sec: 0, nsec: 6e8 });
+      await vi.waitFor(() => {
+        expect(frames.at(-1)).toMatchObject({
+          isPlaying: false,
+          currentTime: { sec: 0, nsec: 6e8 },
+        });
+      });
+
+      player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/b"]);
+      });
+      expect(reads).toEqual([{ topics: ["/b"], time: { sec: 0, nsec: 6e8 } }]);
+      expect(frames.at(-1)?.lastSeekTime).toBe(0);
+      player.close();
+      await player.isClosed;
+    });
+
+    it("sends a topic again that was removed during a seek while playing", async () => {
+      const { player, frames, shown } = await setup(20);
       player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 2, { load: "missing" });
       await vi.waitFor(() => {
         expect(shown()).toEqual(["/b"]);
@@ -2380,27 +2457,41 @@ describe("IterablePlayer", () => {
       await vi.waitFor(() => {
         expect(frames.at(-1)).toMatchObject({ isPlaying: false, lastSeekTime: 1000 });
       });
-      reads.length = 0;
+      frames.length = 0;
 
       player.setSubscriptions([{ topic: "/a" }, { topic: "/b" }], 4, { load: "missing" });
       await vi.waitFor(() => {
-        expect(reads.flatMap(({ topics }) => topics)).toContain("/b");
+        expect(shown()).toEqual(["/b"]);
       });
       player.close();
       await player.isClosed;
     });
 
-    it("loads every topic when a shown one needs other fields", async () => {
+    it("loads a shown topic again only when it needs more fields", async () => {
       const { player, frames, shown } = await setup();
 
-      player.setSubscriptions([{ topic: "/a", fields: ["x"] }, { topic: "/b" }], 2, {
+      // It was sent whole
+      player.setSubscriptions(
+        [
+          { topic: "/a", fields: ["x"] },
+          { topic: "/b", fields: ["x"] },
+        ],
+        2,
+        {
+          load: "missing",
+        },
+      );
+      await vi.waitFor(() => {
+        expect(shown()).toEqual(["/b"]);
+      });
+      player.setSubscriptions([{ topic: "/a", fields: ["x"] }, { topic: "/b" }], 3, {
         load: "missing",
       });
       await vi.waitFor(() => {
-        expect(shown()).toEqual(["/a", "/b"]);
+        expect(shown()).toEqual(["/b", "/b"]);
       });
 
-      expect(frames.at(-1)?.lastSeekTime).toBe(1000);
+      expect(frames.at(-1)?.lastSeekTime).toBe(0);
       player.close();
       await player.isClosed;
     });

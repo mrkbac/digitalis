@@ -62,6 +62,50 @@ describe("SharedRangeReads", () => {
     expect(b).toEqual(["b0", "b1", "b2", "b3"]);
   });
 
+  it("reads a small history once, until the recording changes", async () => {
+    const { shared, reads } = setup();
+    const a = ["a0", "a1", "a2", "a3"];
+
+    // Given a read that stopped early, Then the next one reads the recording
+    const stopped = shared.read("a", {});
+    await stopped.next();
+    await stopped.return?.();
+    expect(await collect(shared.read("a", {}))).toEqual(a);
+    expect(reads).toHaveLength(2);
+
+    // Then a complete one is used again
+    expect(await collect(shared.read("a", {}))).toEqual(a);
+    expect(reads).toHaveLength(2);
+
+    // Unless the recording changed, also while it was read
+    shared.clear();
+    const running = shared.read("a", {});
+    await running.next();
+    shared.clear();
+    await collect(running);
+    expect(await collect(shared.read("a", {}))).toEqual(a);
+    expect(reads).toHaveLength(4);
+  });
+
+  it("doesn't keep large histories or those with an alert", async () => {
+    let count = 0;
+    const shared = new SharedRangeReads(async function* (topics) {
+      count++;
+      if (topics.has("large")) {
+        const msgEvent = { ...message("large", 0), sizeInBytes: 5 * 1024 * 1024 };
+        yield { type: "message-event", msgEvent };
+      } else {
+        yield { type: "alert", connectionId: 1, alert: { severity: "error", message: "lost" } };
+      }
+    });
+
+    for (const topic of ["large", "large", "failing", "failing"]) {
+      await collect(shared.read(topic, {}));
+    }
+
+    expect(count).toBe(4);
+  });
+
   it("starts reads of part of the recording right away, on their own", async () => {
     const { shared, reads } = setup();
 
@@ -292,7 +336,12 @@ describe("SharedRangeReads", () => {
         : (async function* () {
             yield {
               type: "message-event" as const,
-              msgEvent: { ...message("sparse", 6000), message: tracked() },
+              // Too large to be kept for the next reader
+              msgEvent: {
+                ...message("sparse", 6000),
+                message: tracked(),
+                sizeInBytes: 5 * 1024 * 1024,
+              },
             };
             await new Promise<never>(() => {});
           })(),
