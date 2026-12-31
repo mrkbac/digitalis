@@ -53,6 +53,11 @@ describe("<HoverTooltip />", () => {
     expect(screen.queryByTestId("hover-tooltip")).toBeNull();
   });
 
+  it("is drawn over the panels next to its own", () => {
+    const { container } = render(<div style={{ zIndex: 1 }}>{element(10, 20)}</div>);
+    expect(container).not.toContainElement(screen.getByTestId("hover-tooltip"));
+  });
+
   it("names the topic once, with the scan's time and its values", () => {
     render(element(10, 20));
     expect(screen.getByTestId("hover-tooltip").textContent.match(/LIDAR_TOP/g)).toHaveLength(1);

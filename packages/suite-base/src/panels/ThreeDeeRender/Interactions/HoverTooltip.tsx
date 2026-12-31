@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { Paper } from "@digitalis/suite-base/ui";
+import { usePopupPlace } from "@digitalis/suite-base/ui/shared";
 
 import { DetailTable } from "./DetailTable";
 import classes from "./HoverTooltip.module.css";
@@ -37,6 +39,7 @@ function VisibleTooltip({
   position: { clientX, clientY },
   canvas,
 }: HoverTooltipProperties): React.JSX.Element {
+  const { container, mode } = usePopupPlace(canvas);
   const paperRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number }>();
   const [sides, setSides] = useState<{ x: TooltipSide; y: TooltipSide }>({
@@ -77,9 +80,11 @@ function VisibleTooltip({
     setSides({ x: x.side, y: y.side });
   }
 
-  return (
+  // Outside the panel, whose neighbors would cover it
+  return createPortal(
     <Paper
       ref={paperRef}
+      data-color-mode={mode}
       className={classes.root}
       elevation={8}
       data-testid="hover-tooltip"
@@ -88,7 +93,8 @@ function VisibleTooltip({
       {entities.slice(0, HOVER_TOOLTIP_MAX_ENTITIES).map((entity, index) => (
         <Entity key={index} entity={entity} />
       ))}
-    </Paper>
+    </Paper>,
+    container ?? document.body,
   );
 }
 
