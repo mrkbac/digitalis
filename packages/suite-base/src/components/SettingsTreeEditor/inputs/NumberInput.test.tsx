@@ -102,3 +102,27 @@ describe("NumberInput steady", () => {
     expect(input.value).toBe("-1.200");
   });
 });
+
+describe("NumberInput with a scrub of its own", () => {
+  it("lands on round numbers when dragged and keeps what is typed", () => {
+    const onChange = vi.fn();
+    render(
+      <NumberInput
+        value={40_000}
+        scrub={{ step: 1000, precision: -2 }}
+        precision={0}
+        onChange={onChange}
+        inputAriaLabel="Size"
+      />,
+    );
+    const input = screen.getByRole("spinbutton", { name: "Size" });
+    fireEvent(input, pointer("pointerdown", { x: 100, pointerType: "mouse" }));
+    fireEvent(input, pointer("pointermove", { x: 105, pointerType: "mouse" }));
+    // 0.1 * 7^1.5 steps
+    fireEvent(input, pointer("pointermove", { x: 112, pointerType: "mouse" }));
+    expect(onChange).toHaveBeenLastCalledWith(41_900);
+
+    fireEvent.change(input, { target: { value: "12.345" } });
+    expect(onChange).toHaveBeenLastCalledWith(12.345);
+  });
+});

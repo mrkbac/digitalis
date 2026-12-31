@@ -134,3 +134,16 @@ describe("useColorPickerControl", () => {
     expect(result.current.editedValue).toEqual("aabbccff");
   });
 });
+
+it("shows a color again that comes back after a reset", () => {
+  const initialProps: { value: string | undefined } = { value: "#ff0000" };
+  const { result, rerender } = renderHook(
+    ({ value }: { value: string | undefined }) =>
+      useColorPickerControl({ alphaType: "none", onChange: () => {}, value }),
+    { initialProps },
+  );
+  rerender({ value: undefined });
+  expect(result.current.editedValue).toBe("");
+  rerender({ value: "#ff0000" });
+  expect(result.current.editedValue).toBe("ff0000");
+});

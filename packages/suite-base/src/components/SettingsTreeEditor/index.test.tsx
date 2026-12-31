@@ -165,4 +165,125 @@ describe("SettingsTreeEditor", () => {
     await renderComponent({ settings });
     expect(input()).toHaveValue("pointcloud");
   });
+
+  describe("coming back to a panel", () => {
+    const row = (path: string) => screen.queryByTestId(`settings__nodeHeaderToggle__${path}`);
+    const topics = (...names: string[]) => ({
+      topics: {
+        label: "Topics",
+        enableVisibilityFilter: true,
+        enableTopicNameTree: true,
+        children: Object.fromEntries(
+          names.map((name) => [
+            name,
+            {
+              label: name,
+              defaultExpansionState: "collapsed" as const,
+              children: { inner: { label: "inner" } },
+            },
+          ]),
+        ),
+      },
+    });
+    const show = (
+      id: string,
+      nodes: SettingsTreeEditorProps["settings"]["nodes"],
+      focusedPath?: readonly string[],
+    ) => {
+      (useSelectedPanels as Mock).mockReturnValue({
+        selectedPanelIds: [id],
+        setSelectedPanelIds: mockSetSelectedPanelIds,
+      });
+      const ui = (settingsNodes: typeof nodes) => (
+        <div data-testid="scroller" style={{ overflowY: "auto" }}>
+          <SettingsTreeEditor
+            variant="panel"
+            settings={{ actionHandler: vi.fn(), nodes: settingsNodes, focusedPath }}
+          />
+        </div>
+      );
+      const { rerender, unmount } = render(ui(nodes));
+      return {
+        unmount,
+        update: (settingsNodes: typeof nodes) => {
+          rerender(ui(settingsNodes));
+        },
+      };
+    };
+
+    it("keeps unfolded nodes and list filters per panel", () => {
+      // Given a topic unfolded in one panel, and its list filtered
+      const first = show("3D!nodes-a", topics("/a", "/b"));
+      fireEvent.click(row("topics-/a")!);
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "/a" } });
+      expect(row("topics-/a-inner")).toBeInTheDocument();
+      expect(row("topics-/b")).not.toBeInTheDocument();
+      first.unmount();
+
+      // Then another panel has its own
+      const second = show("3D!nodes-b", topics("/a", "/b"));
+      expect(row("topics-/a-inner")).not.toBeInTheDocument();
+      expect(row("topics-/b")).toBeInTheDocument();
+      second.unmount();
+
+      // And the first one is as it was left, also with a topic that came meanwhile
+      show("3D!nodes-a", topics("/a", "/ab", "/b"));
+      expect(row("topics-/a-inner")).toBeInTheDocument();
+      expect(row("topics-/ab")).toBeInTheDocument();
+      expect(row("topics-/b")).not.toBeInTheDocument();
+    });
+
+    it("starts anew for a node added after one with the same path was removed", () => {
+      const { update } = show("3D!removed", topics("/a", "/b"));
+      fireEvent.click(row("topics-/b")!);
+      expect(row("topics-/b-inner")).toBeInTheDocument();
+      update(topics("/a"));
+      update(topics("/a", "/b"));
+      expect(row("topics-/b-inner")).not.toBeInTheDocument();
+    });
+
+    it("keeps a namespace folded that a filter opened", () => {
+      const nodes = topics("/a/one", "/a/two");
+      const first = show("3D!namespace", nodes);
+      fireEvent.click(screen.getByRole("button", { name: "Group topics by name" }));
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "o" } });
+      expect(row("topics-/a/one")).toBeInTheDocument();
+      fireEvent.click(row("topics-namespace:/a")!);
+      expect(row("topics-/a/one")).not.toBeInTheDocument();
+      first.unmount();
+
+      show("3D!namespace", nodes);
+      expect(row("topics-namespace:/a")).toBeInTheDocument();
+      expect(row("topics-/a/one")).not.toBeInTheDocument();
+    });
+
+    it("keeps the scroll position, but goes to a row that is pointed at anew", () => {
+      const scrollTo = vi.fn();
+      HTMLElement.prototype.scrollTo = scrollTo;
+      const scroller = () => screen.getByTestId("scroller");
+      const nodes = topics("/a", "/b");
+
+      // Given a row that was pointed at, folded and scrolled away again
+      const path = ["topics", "/a"];
+      const first = show("3D!scroll", nodes, path);
+      expect(scrollTo).toHaveBeenCalled();
+      fireEvent.click(row("topics-/a")!);
+      scroller().scrollTop = 120;
+      first.unmount();
+      scrollTo.mockClear();
+
+      // Then it stays so
+      const second = show("3D!scroll", nodes, path);
+      expect(scroller().scrollTop).toBe(120);
+      expect(row("topics-/a-inner")).not.toBeInTheDocument();
+      expect(scrollTo).not.toHaveBeenCalled();
+      second.unmount();
+
+      // Until the same row is pointed at again
+      show("3D!scroll", nodes, [...path]);
+      expect(row("topics-/a-inner")).toBeInTheDocument();
+      expect(scrollTo).toHaveBeenCalled();
+      expect(scroller().scrollTop).toBe(0);
+    });
+  });
 });

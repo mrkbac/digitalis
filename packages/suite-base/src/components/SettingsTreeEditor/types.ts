@@ -184,10 +184,11 @@ export type DragItem = {
 
 export type NodeEditorState = {
   editing: boolean;
-  focusedPath: undefined | readonly string[];
   open: boolean;
   textFilter: string;
   visibilityFilter: SelectVisibilityFilterValue;
   topicTree: boolean;
   topicQuickFilter?: string;
+  /** The `expandKey` this namespace was last opened for. */
+  expandKey?: string;
 };

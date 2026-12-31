@@ -17,6 +17,8 @@ import classes from "./NumberInput.module.css";
 
 const Constants = {
   ScrubPrecision: 4,
+  /** More decimals than are shown, so that slow drags add up */
+  ExtraScrubPrecision: 3,
   /** How far the pointer moves sideways before a press becomes a scrub */
   MouseDeadZonePx: 3,
   TouchDeadZonePx: 8,
@@ -38,6 +40,11 @@ export function NumberInput(
      * the value does. For values that change while you look at them.
      */
     isSteady?: boolean;
+    /**
+     * For a value of unknown size: dragging changes it by about `step` and lands on `precision`
+     * decimals (-2: whole hundreds), while a typed number keeps all of its digits.
+     */
+    scrub?: { step: number; precision: number };
   } & Omit<TextFieldProps, "onChange">,
 ): React.JSX.Element {
   const {
@@ -51,6 +58,7 @@ export function NumberInput(
     precision = 100,
     inputAriaLabel,
     isSteady = false,
+    scrub: valueScrub,
     onKeyDown,
     ...textFieldProps
   } = props;
@@ -70,7 +78,7 @@ export function NumberInput(
     : undefined;
 
   const updateValue = useCallback(
-    (newValue: undefined | number) => {
+    (newValue: undefined | number, decimals: number) => {
       if (disabled === true || readOnly === true) {
         return;
       }
@@ -79,10 +87,14 @@ export function NumberInput(
         newValue == undefined
           ? undefined
           : _.clamp(newValue, min ?? Number.NEGATIVE_INFINITY, max ?? Number.POSITIVE_INFINITY);
-      onChange(clampedValue != undefined ? _.round(clampedValue, precision) : clampedValue);
+      onChange(clampedValue != undefined ? _.round(clampedValue, decimals) : clampedValue);
     },
-    [disabled, readOnly, min, max, onChange, precision],
+    [disabled, readOnly, min, max, onChange],
   );
+
+  const typedPrecision = valueScrub ? 100 : precision;
+  const scrubStep = valueScrub?.step ?? step;
+  const scrubPrecision = valueScrub?.precision ?? precision;
 
   // A scrub starts once the pointer has moved past a small dead zone, so a click or tap that
   // wobbles a pixel focuses the field to type instead of changing the value.
@@ -140,11 +152,15 @@ export function NumberInput(
       const movement = event.clientX - state.lastX;
       state.lastX = event.clientX;
       const scale = event.shiftKey ? 10 : 1;
-      const delta = Math.sign(movement) * Math.pow(Math.abs(movement), 1.5) * 0.1 * step * scale;
-      scrubValue.current = _.round(scrubValue.current + delta, Constants.ScrubPrecision);
-      updateValue(scrubValue.current);
+      const delta =
+        Math.sign(movement) * Math.pow(Math.abs(movement), 1.5) * 0.1 * scrubStep * scale;
+      scrubValue.current = _.round(
+        scrubValue.current + delta,
+        valueScrub ? scrubPrecision + Constants.ExtraScrubPrecision : Constants.ScrubPrecision,
+      );
+      updateValue(scrubValue.current, scrubPrecision);
     },
-    [step, updateValue],
+    [scrubPrecision, scrubStep, updateValue, valueScrub],
   );
 
   const displayValue =
@@ -170,7 +186,7 @@ export function NumberInput(
             return;
           }
         }
-        updateValue(text.length > 0 ? Number(text) : undefined);
+        updateValue(text.length > 0 ? Number(text) : undefined, typedPrecision);
       }}
       onKeyDown={(event) => {
         if (event.key === "ArrowUp" || event.key === "ArrowDown") {
@@ -207,7 +223,10 @@ export function NumberInput(
               edge="start"
               tabIndex={-1} // Disable tabbing to the step buttons.
               onClick={(event: React.MouseEvent) => {
-                updateValue((value ?? placeHolderValue ?? 0) - (event.shiftKey ? step * 10 : step));
+                updateValue(
+                  (value ?? placeHolderValue ?? 0) - (event.shiftKey ? step * 10 : step),
+                  precision,
+                );
               }}
             >
               <ChevronLeftIcon fontSize="small" />
@@ -220,7 +239,10 @@ export function NumberInput(
               edge="end"
               tabIndex={-1} // Disable tabbing to the step buttons.
               onClick={(event: React.MouseEvent) => {
-                updateValue((value ?? placeHolderValue ?? 0) + (event.shiftKey ? step * 10 : step));
+                updateValue(
+                  (value ?? placeHolderValue ?? 0) + (event.shiftKey ? step * 10 : step),
+                  precision,
+                );
               }}
             >
               <ChevronRightIcon fontSize="small" />

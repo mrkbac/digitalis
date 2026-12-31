@@ -54,6 +54,7 @@ export * from "./syncTabs";
 export * from "./threeDee";
 export * from "./topicList";
 export * from "./transformTree";
+export * from "./variablesList";
 export * from "./watch";
 export * from "./workspace";
 export * from "./wsMixedContent";

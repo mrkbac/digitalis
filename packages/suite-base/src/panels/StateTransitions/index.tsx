@@ -26,6 +26,7 @@ import Log from "@digitalis/log";
 import { parseMessagePath } from "@digitalis/message-path";
 import {
   configuredFocus,
+  useConfiguredFocus,
   useComparedPaths,
 } from "@digitalis/suite-base/components/Compare/comparedPaths";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
@@ -409,7 +410,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
     props.config,
     props.saveConfig,
     configuredPathState,
-    configuredFocus(focusedPath, config.paths),
+    useConfiguredFocus(focusedPath, config.paths),
   );
 
   // Read when an action runs: new data must not replace the menu under a finger held down
