@@ -9,13 +9,21 @@ const docs: PanelDocs = {
       title: "Use a variable in several panels",
       steps: [
         "Open **Variables** in the right sidebar.",
+        "Type a name and a value in the last row, e.g. `selected` and `5`.",
         "Click **Add variable**.",
-        "Name it, e.g. `selected`, and set its value.",
         "Use it in message paths: `/detections.objects[:]{id==$selected}.score`.",
       ],
     },
     {
-      title: "Change a number with a slider",
+      title: "Change a number while you watch",
+      steps: [
+        "Open **Variables** in the right sidebar.",
+        "Drag the number left or right.",
+        "Or click it and type.",
+      ],
+    },
+    {
+      title: "Put a slider into the layout",
       steps: [
         "Add a Variable Slider panel.",
         "Set **Variable name** in its settings.",
@@ -29,6 +37,8 @@ const docs: PanelDocs = {
       title: "Values",
       items: [
         ["Types", 'Any JSON value: `5`, `true`, `"front"` or `[1, 2]`.'],
+        ["Colors", "A color such as `#ff8800` gets a color picker."],
+        ["Change the type", "Choose **Edit as JSON** in the variable's menu."],
         ["In paths", "Write `$` before the name, as in `/a.x * $scale`."],
         ["Saved", "With the layout, so an exported layout includes them."],
         ["Delete", "Choose **Delete variable** in the variable's menu."],
