@@ -21,6 +21,7 @@ import {
   pointCloudColorEncoding,
   pointStyle,
   DECAY_HISTORY_LIMITS,
+  STIXEL_HISTORY_LIMITS,
   RenderObjectHistory,
   placeScans,
   type PointBuffers,
@@ -348,7 +349,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       },
       parentRenderable: this,
       renderer,
-      limits: DECAY_HISTORY_LIMITS, // maxPoints set before each trim
+      limits: STIXEL_HISTORY_LIMITS, // maxPoints set before each trim
     });
 
     this.add(stixels);

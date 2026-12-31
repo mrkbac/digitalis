@@ -64,6 +64,8 @@ export type RingScanInfo = Pick<
  * first; the rest are rechecked in turns, for transforms that arrive late.
  */
 const POSE_REFRESH_BUDGET = 128;
+/** New scans are placed for at least this long (ms) per frame, for histories of many small scans */
+const POSE_NEW_BUDGET_MS = 2;
 /** Of those, scans whose transform was missing at the last change (so one that never comes can't use them all) */
 const POSE_RETRY_BUDGET = 16;
 /**
@@ -76,6 +78,21 @@ const DENSER_MARGIN = 0.9;
 /** Rows are rebased once the newest scan is this far (m) from their origin, to keep float32 precise */
 const REBASE_DISTANCE = 1_000;
 const IDENTITY_POSE = makePose();
+
+/** Index of the first of `sorted` for which `isAfter` holds, as it does for all that follow */
+function firstIndex(sorted: readonly RingScan[], isAfter: (scan: RingScan) => boolean): number {
+  let from = 0;
+  let to = sorted.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (isAfter(sorted[middle]!)) {
+      to = middle;
+    } else {
+      from = middle + 1;
+    }
+  }
+  return from;
+}
 
 /** Reads the message of a scan again, e.g. from the recording */
 export type ReadScanSource = (scan: RingScanInfo) => Promise<ScanSource | undefined>;
@@ -164,6 +181,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #colors = new Uint8Array(0);
   #slots = new Uint16Array(0);
   #scans: RingScan[] = [];
+  /** The same scans in the order of their points in the buffers, which don't overlap */
+  #scansByStart: RingScan[] = [];
   readonly #records = new Map<string, RingScan>();
   #expiredUntil: bigint | undefined;
   /** The settings its scans were decoded with, "mixed" once they differ */
@@ -261,6 +280,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       scan.object?.dispose();
     }
     this.#scans = [];
+    this.#scansByStart = [];
     this.#records.clear();
     this.#livePoints = 0;
     this.#resize(0);
@@ -447,9 +467,10 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     positions: Float32Array,
     colors: Uint8Array,
   ): boolean {
-    return this.#scans.some(
-      (scan) =>
-        scan.receiveTime === receiveTime &&
+    let at = firstIndex(this.#scans, (scan) => scan.receiveTime >= receiveTime);
+    for (; this.#scans[at]?.receiveTime === receiveTime; at++) {
+      const scan = this.#scans[at]!;
+      if (
         scan.messageTime === messageTime &&
         scan.count * 3 === positions.length &&
         sameBytes(
@@ -460,8 +481,12 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
           scan.unpaintedColors ??
             this.#colors.subarray(scan.start * 4, (scan.start + scan.count) * 4),
           colors,
-        ),
-    );
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public holdsRecord(recordId: string): boolean {
@@ -696,10 +721,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#points.poses()!.fill(0, slot * POSE_FLOATS, (slot + 1) * POSE_FLOATS);
     this.#points.markPoses(slot, 1);
     // Scans read back after a seek can be older than the newest: keep the list in age order
-    let at = this.#scans.length;
-    while (at > 0 && this.#scans[at - 1]!.receiveTime > info.receiveTime) {
-      at--;
-    }
+    const at = firstIndex(this.#scans, (other) => other.receiveTime > info.receiveTime);
     const scan: RingScan = {
       ...info,
       slot,
@@ -713,6 +735,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       pushedAt: performance.now(),
     };
     this.#scans.splice(at, 0, scan);
+    this.#scansByStart.splice(this.#indexFrom(start), 0, scan);
     if (source) {
       this.#fieldNames = Object.keys(source.pointDetails(0) ?? {});
       this.#kept.keep(scan, source);
@@ -939,10 +962,14 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       scan.posedAt !== epoch && scan.failedAt !== epoch && !(isTreePartial && scan.isHeld === true);
     // Scans never tried first, newest first; then a few retries of ones still missing a transform,
     // in turns so each gets its chance
-    for (let i = scans.length - 1; i >= 0 && budget > 0; i--) {
+    const placeUntil = performance.now() + POSE_NEW_BUDGET_MS;
+    for (let i = scans.length - 1; i >= 0; i--) {
       const scan = scans[i]!;
       // One that lost its place to another fixed frame stays hidden while transforms are missing
       if (scan.posedAt == undefined && scan.failedAt == undefined && due(scan)) {
+        if (budget <= 0 && performance.now() >= placeUntil) {
+          break;
+        }
         place(scan);
       }
     }
@@ -989,12 +1016,9 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       }
     }
 
-    let end = 0;
-    for (const scan of scans) {
-      end = Math.max(end, scan.start + scan.count);
-    }
+    const endmost = this.#scansByStart.at(-1);
     // One dispatch covers every live scan; points in free gaps are hidden by their slot
-    this.#points.drawCount = end;
+    this.#points.drawCount = endmost ? endmost.start + endmost.count : 0;
     this.#points.updateShapes();
 
     const renderFromFixed = transformTree.apply(
@@ -1142,7 +1166,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   /** First free range of `count` points between live scans or after the last one */
   #findGap(count: number): number | undefined {
     let free = 0;
-    for (const scan of [...this.#scans].sort((a, b) => a.start - b.start)) {
+    for (const scan of this.#scansByStart) {
       if (scan.start - free >= count) {
         return free;
       }
@@ -1152,8 +1176,18 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   }
 
   #overlapsScan(start: number, count: number): boolean {
-    const end = start + count;
-    return this.#scans.some((scan) => scan.start < end && scan.start + scan.count > start);
+    const at = this.#indexFrom(start);
+    const before = this.#scansByStart[at - 1];
+    const after = this.#scansByStart[at];
+    return (
+      (before != undefined && before.start + before.count > start) ||
+      (after != undefined && after.start < start + count)
+    );
+  }
+
+  /** Index in `#scansByStart` of the first scan whose points start at `start` or later */
+  #indexFrom(start: number): number {
+    return firstIndex(this.#scansByStart, (scan) => scan.start >= start);
   }
 
   /**
@@ -1173,6 +1207,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       scan.start = next;
       next += count;
     }
+    this.#scansByStart = [...this.#scans];
     this.#packedAt = performance.now();
     this.#capacity = capacity;
     this.#positions = positions;
@@ -1228,15 +1263,21 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   #thin(): void {
     const newest = this.#scans.length - 1;
     this.#stride *= 2;
+    // Rebuilt below: taking out half of a long list one by one takes seconds
+    const byStart = this.#scansByStart;
+    this.#scansByStart = [];
+    const freed = new Set<RingScan>();
     this.#scans = this.#scans.filter((scan, i) => {
       const keep = (newest - i) % 2 === 0;
       if (keep) {
         scan.stride = Math.max(scan.stride * 2, this.#stride);
       } else {
         this.#free(scan);
+        freed.add(scan);
       }
       return keep;
     });
+    this.#scansByStart = byStart.filter((scan) => !freed.has(scan));
   }
 
   #evictOldest({ budget }: { budget: boolean }): void {
@@ -1265,6 +1306,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     scan.object?.dispose();
     scan.object = undefined;
     this.#livePoints -= scan.count;
+    this.#scansByStart.splice(this.#indexFrom(scan.start), 1);
     this.#slots.fill(this.#hiddenSlot, scan.start, scan.start + scan.count);
     this.#points.markSlots(scan.start, scan.count);
     this.#freeSlots.push(scan.slot);

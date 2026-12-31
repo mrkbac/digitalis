@@ -234,10 +234,14 @@ export type HistoryLimits = {
 };
 
 /**
- * ~1000 Hz for 1 s or 10 Hz for 100 s; 10 M points is a few hundred MB of GPU buffers. A point decay
- * ring past these thins evenly, so for it they only set how dense the history can be.
+ * 10 M points is a few hundred MB of GPU buffers. The number of scans is only limited by the 16 bits
+ * per point that name its scan, one of which stands for hidden points: 100 Hz for 10 minutes. A
+ * point decay ring past these thins evenly, so they only set how dense the history can be.
  */
-export const DECAY_HISTORY_LIMITS: HistoryLimits = { maxEntries: 1_000, maxPoints: 10_000_000 };
+export const DECAY_HISTORY_LIMITS: HistoryLimits = { maxEntries: 65_535, maxPoints: 10_000_000 };
+
+/** Each scan of a stixel history is an object with its own draw call */
+export const STIXEL_HISTORY_LIMITS: HistoryLimits = { ...DECAY_HISTORY_LIMITS, maxEntries: 1_000 };
 
 export const DECAY_LIMITED = "DECAY_LIMITED";
 
