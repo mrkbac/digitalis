@@ -60,11 +60,7 @@ import {
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
-import {
-  PanelCatalog,
-  PanelInfo,
-  usePanelCatalog,
-} from "@digitalis/suite-base/context/PanelCatalogContext";
+import { PanelCatalog, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { CircularProgress } from "@digitalis/suite-base/ui";
 import {
@@ -82,6 +78,7 @@ import {
   layOutToContainer,
   observeContainerSize,
 } from "@digitalis/suite-base/util/observeContainerSize";
+import { writeStartPanels } from "@digitalis/suite-base/util/startPanels";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 import { useInstallingExtensionsStore } from "../hooks/useInstallingExtensionsStore";
@@ -91,26 +88,12 @@ import { PanelRemounter } from "./PanelRemounter";
 import { getForeignPanelId } from "./PanelTab";
 import { PanelWindow, PanelWindowContext } from "./PanelWindow";
 import { UnknownPanel } from "./UnknownPanel";
+import { PanelLoading, lazyPanel } from "./lazyPanel";
 import "dockview-react/dist/styles/dockview.css";
 
 import { clearJunctionHover, startSashDrag, updateJunctionHover } from "./sashIntersection";
 
 type PanelComponents = ReadonlyMap<string, React.ComponentType<{ childId: string }>>;
-
-/**
- * One lazy component per panel module, so a remounted panel tree (e.g. for a new player session)
- * renders loaded panels right away. A new React.lazy suspends once even for a loaded module, and
- * React retries a suspended tree at a priority that steady live updates can starve.
- */
-const lazyPanels = new WeakMap<PanelInfo["module"], React.ComponentType<{ childId: string }>>();
-export function lazyPanel(module: PanelInfo["module"]): React.ComponentType<{ childId: string }> {
-  let component = lazyPanels.get(module);
-  if (component == undefined) {
-    component = React.lazy(module);
-    lazyPanels.set(module, component);
-  }
-  return component;
-}
 
 const DOCKVIEW_THEME: DockviewTheme = {
   name: "lichtblick",
@@ -217,6 +200,14 @@ function PanelHostProvider({ children }: { children: React.ReactNode }): React.J
     [drop, entries],
   );
 
+  // Without panels hidden behind other tabs: those load when they are shown
+  const shownTypes = [...entries.keys()].map(getPanelTypeFromId).join("\n");
+  useEffect(() => {
+    if (shownTypes !== "") {
+      writeStartPanels(shownTypes.split("\n"));
+    }
+  }, [shownTypes]);
+
   // A removed panel goes right away instead of running on with its config gone.
   useEffect(() => {
     for (const [panelId, entry] of entries) {
@@ -301,13 +292,7 @@ const HostedPanel = React.memo(function HostedPanel({
           <PanelWindowContext.Provider value={slot.parentWindow}>
             <DockPanelContext.Provider value={slot.dock}>
               <PanelVisibleContext.Provider value={slot.layoutVisible && dockVisible}>
-                <Suspense
-                  fallback={
-                    <EmptyState>
-                      <CircularProgress size={28} />
-                    </EmptyState>
-                  }
-                >
+                <Suspense fallback={<PanelLoading />}>
                   <PanelWindow title={title}>
                     <PanelRemounter id={id}>
                       {PanelComponent ? (

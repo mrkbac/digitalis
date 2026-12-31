@@ -62,6 +62,7 @@ import {
   pruneSharedPanelState,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/utils";
 import { LayoutManagerEventTypes } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import {
   deleteLayoutHistory,
   loadLayoutHistory,
@@ -533,6 +534,33 @@ export default function CurrentLayoutProvider({
     };
   }, [layoutManager, setSelectedLayoutId]);
 
+  /** The layout the app started on, until the first sync has said whether the server has a newer one. */
+  const shownBeforeSync = useRef<Layout | undefined>(undefined);
+  useEffect(() => {
+    const listener: LayoutManagerEventTypes["change"] = async (event) => {
+      const shown = shownBeforeSync.current;
+      // Without a layout: a sync is done
+      if (shown == undefined || event.type !== "change" || event.updatedLayout != undefined) {
+        return;
+      }
+      shownBeforeSync.current = undefined;
+      const layout = await layoutManager.getLayout(shown.id);
+      if (
+        layout != undefined &&
+        layout.baseline.savedAt !== shown.baseline.savedAt &&
+        // Edits made since the sync are based on what is shown
+        layout.working == undefined &&
+        layoutStateRef.current.selectedLayout?.id === shown.id
+      ) {
+        await setSelectedLayoutId(shown.id, { saveToProfile: false });
+      }
+    };
+    layoutManager.on("change", listener);
+    return () => {
+      layoutManager.off("change", listener);
+    };
+  }, [layoutManager, setSelectedLayoutId]);
+
   // Load initial state by re-selecting the last selected layout from the UserProfile.
   useAsync(async () => {
     // Don't restore the layout if there's one specified in the app state url.
@@ -552,9 +580,17 @@ export default function CurrentLayoutProvider({
     // For some reason, this needs to go before the setSelectedLayoutId, probably some initialization
     const { currentLayoutId } = await getUserProfile();
 
-    // Wait for layout manager to finish any ongoing operations (e.g. fetching remote layouts)
     const startTime = Date.now();
-    if (layoutManager.isBusy()) {
+    let layouts = await layoutManager.getLayouts();
+    // Shown as it was stored here, without waiting for the server. A name may also belong to a
+    // shared layout that only the server knows yet.
+    const stored =
+      appParameters.defaultLayout == undefined
+        ? layouts.find(({ id }) => id === currentLayoutId)
+        : undefined;
+
+    // Wait for layout manager to finish any ongoing operations (e.g. fetching remote layouts)
+    if (stored == undefined && layoutManager.isBusy()) {
       await new Promise<void>((resolve) => {
         const checkBusy = () => {
           const elapsed = Date.now() - startTime;
@@ -572,9 +608,9 @@ export default function CurrentLayoutProvider({
         };
         checkBusy();
       });
+      layouts = await layoutManager.getLayouts();
     }
 
-    let layouts = await layoutManager.getLayouts();
     if (layouts.length === 0 && layoutManager.supportsSharing && layoutManager.isOnline) {
       // First start of this account here: its layouts come from the server. Without waiting, the
       // Default created below would be added next to them.
@@ -634,13 +670,10 @@ export default function CurrentLayoutProvider({
     // A favorite is what the app opens with, but a reload keeps the layout that was shown (e.g. a
     // sample's own layout).
     const favoriteLayout = findFavoriteLayout(layouts, loadedFavorites ?? layoutManager.favorites);
-    if (favoriteLayout && !(layout && isPageReload())) {
-      await selectInitial(favoriteLayout.id, { saveToProfile: false });
-      return;
-    }
-
-    if (layout) {
-      await selectInitial(layout.id, { saveToProfile: false });
+    const initialLayout = favoriteLayout && !(layout && isPageReload()) ? favoriteLayout : layout;
+    if (initialLayout) {
+      shownBeforeSync.current = initialLayout;
+      await selectInitial(initialLayout.id, { saveToProfile: false });
       return;
     }
 
