@@ -20,6 +20,15 @@ import { useTranslation } from "react-i18next";
 import { useLatest } from "@digitalis/hooks";
 import { Immutable } from "@digitalis/suite";
 import { useConfigById } from "@digitalis/suite-base/PanelAPI";
+import {
+  SettingExpressionsContext,
+  SettingExpressionsEditor,
+} from "@digitalis/suite-base/components/SettingExpressions/SettingExpressionsContext";
+import {
+  SETTING_EXPRESSIONS_CONFIG_KEY,
+  settingExpressions,
+  withSettingExpression,
+} from "@digitalis/suite-base/components/SettingExpressions/config";
 import { FieldEditor } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor";
 import classes from "@digitalis/suite-base/components/SettingsTreeEditor/SettingsTreeEditor.module.css";
 import {
@@ -189,6 +198,21 @@ export default function SettingsTreeEditor({
     [saveConfig],
   );
 
+  const expressions = settingExpressions(config);
+  const expressionsEditor = useMemo(
+    (): SettingExpressionsEditor | undefined =>
+      variant === "log" || selectedPanelId == undefined
+        ? undefined
+        : {
+            expressions,
+            setExpression: (path, expression, globalVariables) => {
+              const next = withSettingExpression(expressions, path, expression);
+              saveConfig({ [SETTING_EXPRESSIONS_CONFIG_KEY]: next }, { globalVariables });
+            },
+          },
+    [expressions, saveConfig, selectedPanelId, variant],
+  );
+
   const showTitleField =
     filterText.length === 0 && panelInfo?.hasCustomToolbar !== true && variant !== "log";
 
@@ -251,9 +275,11 @@ export default function SettingsTreeEditor({
           </>
         )}
         <SettingsViewContext.Provider value={view}>
-          {memoizedNodes.map((nodeProps) => (
-            <NodeEditor {...nodeProps} key={nodeProps.key} />
-          ))}
+          <SettingExpressionsContext value={expressionsEditor}>
+            {memoizedNodes.map((nodeProps) => (
+              <NodeEditor {...nodeProps} key={nodeProps.key} />
+            ))}
+          </SettingExpressionsContext>
         </SettingsViewContext.Provider>
       </div>
     </Stack>

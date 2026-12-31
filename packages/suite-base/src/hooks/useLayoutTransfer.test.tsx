@@ -82,7 +82,7 @@ describe("useLayoutTransfer", () => {
     expect(getLayoutMock).toHaveBeenCalledWith(layout.id);
     expect(downloadTextFile).toHaveBeenCalledWith(
       JSON.stringify({ ...data, untrusted: true }, undefined, 2),
-      "lichtblick-layout.json",
+      "digitalis-layout.json",
     );
   });
 

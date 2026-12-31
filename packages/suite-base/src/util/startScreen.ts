@@ -11,6 +11,11 @@ const MAX_CLICK_AGE_MS = 1000;
 
 let click: { text: string; time: number } | undefined;
 
+/** Whether the page started on a link to a recording or a robot, so panels come next. */
+export function startsOnWorkspace(): boolean {
+  return document.getElementById(START_SCREEN_ID)?.dataset.page === "workspace";
+}
+
 export function removeStartScreen(): void {
   const screen = document.getElementById(START_SCREEN_ID);
   if (screen?.dataset.clicked != undefined) {

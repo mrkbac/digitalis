@@ -86,8 +86,8 @@ export function StudioApp(): React.JSX.Element {
     };
   }, []);
 
-  // Only before the first login on this browser (later starts use the cached session): until the
-  // session is known, the layout manager would run on the local namespace, and anything created
+  // Only on the first start in this browser and right after a login (other starts know the session, or
+  // that there is none): until the session is known, the layout manager would run on the local namespace, and anything created
   // there (Default, sample layouts) would be imported into the account as a "(local)" copy.
   if (organization.status === "loading") {
     return <></>;

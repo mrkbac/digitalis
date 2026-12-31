@@ -55,15 +55,22 @@ function coalesceKey(action: PanelsActions): string | undefined {
 export function fillsDefaults(data: LayoutData, action: PanelsActions): boolean {
   return (
     action.type === "SAVE_PANEL_CONFIGS" &&
+    action.payload.globalVariables == undefined &&
     (action.payload.fillsDefaults === true ||
       action.payload.configs.every(({ id }) => data.configById[id] == undefined))
   );
+}
+
+/** Values that belong to the step before, see SaveConfigsPayload.isFollowUp. */
+function isFollowUp(action: PanelsActions): boolean {
+  return action.type === "SAVE_PANEL_CONFIGS" && action.payload.isFollowUp === true;
 }
 
 /** Showing another tab of a Tab panel, without a change to its tabs. */
 export function onlySwitchesTabs(action: PanelsActions): boolean {
   return (
     action.type === "SAVE_PANEL_CONFIGS" &&
+    action.payload.globalVariables == undefined &&
     action.payload.configs.every(
       ({ id, config }) => isTabPanel(id) && _.isEqual(Object.keys(config), ["activeTabIdx"]),
     )
@@ -190,7 +197,7 @@ export class LayoutHistory {
     data: LayoutData,
     action: PanelsActions,
     now: number,
-    { isStep = !fillsDefaults(data, action) }: { isStep?: boolean } = {},
+    { isStep = !fillsDefaults(data, action) && !isFollowUp(action) }: { isStep?: boolean } = {},
   ): LayoutData | undefined {
     const next = panelsReducer(data, action);
     if (_.isEqual(data, next)) {

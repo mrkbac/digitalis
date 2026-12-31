@@ -23,6 +23,9 @@ camera images, maps, plots and all other panels of [Digitalis](https://digitalis
 
 - **CSV and TSV:** right-click the file and choose "Open with Digitalis" to plot its columns.
 - **Remote windows:** install the extension there too. VS Code offers it as "Install in SSH: …".
+- **Other editors:** VSCodium, Grok Build (formerly Cursor) and Devin Desktop (formerly Windsurf) install the
+  extension from [Open VSX](https://open-vsx.org/extension/mrkbac/digitalis): search for "Digitalis" in their
+  extensions view. We tried VSCodium, but not the other two yet.
 - **Open in Browser** (tab bar and file menu) opens the same recording in your browser.
   It works while the VS Code window stays open.
 - **Robots for a whole team:** put `digitalis.robots` into the project's `.vscode/settings.json`.

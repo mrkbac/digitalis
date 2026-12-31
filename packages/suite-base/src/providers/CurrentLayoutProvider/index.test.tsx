@@ -42,7 +42,7 @@ import {
 import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { ILayoutManager, LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
-import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import { ISO8601Timestamp, Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
 import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
 import {
@@ -1349,6 +1349,51 @@ describe("CurrentLayoutProvider", () => {
     });
   });
 
+  describe("stored layout while the first sync runs", () => {
+    const stored = (panel: string, savedAt: string): Layout => ({
+      ...LayoutBuilder.layout({ permission: "CREATOR_WRITE" }),
+      id: "stored" as LayoutID,
+      working: undefined,
+      baseline: {
+        data: { ...TEST_LAYOUT, layout: { panels: [panel] } },
+        savedAt: savedAt as ISO8601Timestamp,
+      },
+    });
+    const start = async () => {
+      const layout = stored("Plot!old", "2026-01-01T00:00:00.000Z");
+      const manager = { ...makeMockLayoutManager(), isBusy: vi.fn(() => true) };
+      manager.getLayouts.mockResolvedValue([layout]);
+      manager.getLayout.mockResolvedValue(layout);
+      mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: layout.id });
+      const { result } = renderTest({ mockLayoutManager: manager, mockUserProfile });
+      await waitFor(() => {
+        expect(result.current.layoutState.selectedLayout?.loading).toBe(false);
+      });
+      const finishSync = async (synced: Layout) => {
+        manager.getLayout.mockResolvedValue(synced);
+        await act(async () => {
+          for (const [, listener] of manager.on.mock.calls) {
+            await listener({ type: "change", updatedLayout: undefined });
+          }
+        });
+      };
+      const shown = () => result.current.layoutState.selectedLayout?.data?.layout;
+      return { finishSync, shown };
+    };
+
+    it("is shown without waiting, and replaced when the server has a newer version", async () => {
+      const { finishSync, shown } = await start();
+      expect(shown()).toEqual({ panels: ["Plot!old"] });
+
+      await finishSync(stored("Plot!new", "2026-01-02T00:00:00.000Z"));
+      expect(shown()).toEqual({ panels: ["Plot!new"] });
+
+      // Someone works with it now
+      await finishSync(stored("Plot!newer", "2026-01-03T00:00:00.000Z"));
+      expect(shown()).toEqual({ panels: ["Plot!new"] });
+    });
+  });
+
   describe("Fallback Default layout creation", () => {
     it("creates a personal Default layout when no layouts exist", async () => {
       // Given a layout manager with no existing layouts and a user profile without a selection
@@ -1669,6 +1714,22 @@ describe("CurrentLayoutProvider", () => {
           isAutomatic: true,
           data: { playbackConfig: { speed: 3 } },
         });
+      });
+
+      it("undoes a variable set for a panel outside of the layout", async () => {
+        const { actions, selected } = await start();
+        const before = selected()?.data?.globalVariables;
+        act(() => {
+          actions.savePanelConfigs({ configs: [], globalVariables: { tolerance: 5 } });
+        });
+        expect(selected()).toMatchObject({
+          isAutomatic: false,
+          data: { globalVariables: { tolerance: 5 } },
+        });
+        act(() => {
+          actions.undoLayoutChange();
+        });
+        expect(selected()?.data?.globalVariables).toEqual(before);
       });
 
       it("stays automatic when another tab is shown, but not when tabs change", async () => {

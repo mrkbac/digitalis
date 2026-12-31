@@ -26,6 +26,7 @@ import {
   GroupPanelsPayload,
   MovePanelPayload,
   LayoutData,
+  RenameGlobalVariablePayload,
   SaveConfigsPayload,
   SplitPanelPayload,
   SwapPanelPayload,
@@ -113,6 +114,7 @@ export interface ICurrentLayout {
     changePanelLayout: (payload: ChangePanelLayoutPayload) => void;
     overwriteGlobalVariables: (payload: Record<string, VariableValue>) => void;
     setGlobalVariables: (payload: Record<string, VariableValue>) => void;
+    renameGlobalVariable: (payload: RenameGlobalVariablePayload) => void;
     setUserScripts: (payload: Partial<UserScripts>) => void;
     setPlaybackConfig: (payload: Partial<PlaybackConfig>) => void;
     closePanel: (payload: ClosePanelPayload) => void;

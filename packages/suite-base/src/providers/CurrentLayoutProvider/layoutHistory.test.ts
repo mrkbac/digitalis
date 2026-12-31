@@ -39,6 +39,39 @@ describe("LayoutHistory", () => {
     expect(h.redo(b)).toBeUndefined();
   });
 
+  it("undoes a variable together with the settings that followed it", () => {
+    const h = new LayoutHistory();
+    const setVariable = (d: number): PanelsActions => ({
+      type: "SET_GLOBAL_DATA",
+      payload: { d },
+    });
+    const follow = (title: string): PanelsActions => ({
+      type: "SAVE_PANEL_CONFIGS",
+      payload: { configs: [{ id: "Plot!a", config: { title } }], isFollowUp: true },
+    });
+    let data = initial;
+    // Like dragging a slider: the variable, then the setting, again and again
+    for (let i = 1; i < 4; i++) {
+      data = h.apply(data, setVariable(i), i * 100)!;
+      data = h.apply(data, follow(String(i)), i * 100 + 50)!;
+    }
+    expect(h.undo(data)).toBe(initial);
+    expect(h.redo(initial)).toMatchObject({
+      globalVariables: { d: 3 },
+      configById: { "Plot!a": { title: "3" } },
+    });
+  });
+
+  it("undoes a variable set for a panel outside of the layout", () => {
+    const h = new LayoutHistory();
+    const next = h.apply(
+      initial,
+      { type: "SAVE_PANEL_CONFIGS", payload: { configs: [], globalVariables: { d: 2 } } },
+      0,
+    )!;
+    expect(h.undo(next)).toBe(initial);
+  });
+
   it("drops redo steps after a new edit", () => {
     const h = new LayoutHistory();
     const a = h.apply(initial, setTitle("Plot!a", "x"), 0)!;

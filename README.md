@@ -14,7 +14,7 @@ Free and open source, no account needed.
 
 ## :rocket: Try it
 
-**[Open Digitalis in your browser](https://digitalis.marko.im/)**: no install. **[Open the sample](https://digitalis.marko.im/?ds=sample-boreas)** for a camera, LiDAR, radar, GPS and IMU recording with a layout that shows off the panels, or choose **Explore sample data** on the start screen for more robotics recordings. There is also an extension [for VS Code](https://marketplace.visualstudio.com/items?itemName=mrkbac.digitalis).
+**[Open Digitalis in your browser](https://digitalis.marko.im/)**: no install. **[Open the sample](https://digitalis.marko.im/?ds=sample-boreas)** for a camera, LiDAR, radar, GPS and IMU recording with a layout that shows off the panels, or choose **Explore sample data** on the start screen for more robotics recordings. There is also an extension [for VS Code](https://marketplace.visualstudio.com/items?itemName=mrkbac.digitalis) and, [on Open VSX](https://open-vsx.org/extension/mrkbac/digitalis), for editors built on it, such as VSCodium, Grok Build (formerly Cursor) and Devin Desktop (formerly Windsurf).
 
 ## :sparkles: Highlights
 

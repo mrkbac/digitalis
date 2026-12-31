@@ -1160,17 +1160,19 @@ describe("LayoutManager", () => {
     }
 
     function makeLayoutManager({
+      remote,
       userProfile,
       remoteFavorites,
       online = true,
     }: {
+      remote?: IRemoteLayoutStorage;
       userProfile?: UserProfileStorage;
       remoteFavorites?: IRemoteLayoutFavoritesStorage;
       online?: boolean;
     }): LayoutManager {
       const layoutManager = new LayoutManager({
         local: mockLocalStorage,
-        remote: undefined,
+        remote,
         userProfile,
         remoteFavorites,
       });
@@ -1211,6 +1213,38 @@ describe("LayoutManager", () => {
         // Then
         expect(layoutIsFavorite(favorites, layout)).toBe(true);
         expect(layoutIsFavorite(favorites, sharedLayout())).toBe(false);
+      });
+
+      it("starts with the favorites from last time while the server hasn't answered", async () => {
+        const stored = new Map<string, string>();
+        vi.stubGlobal("localStorage", {
+          getItem: (key: string) => stored.get(key) ?? null,
+          setItem: (key: string, value: string) => stored.set(key, value),
+        });
+        onTestFinished(() => {
+          vi.unstubAllGlobals();
+        });
+        const remote = { workspace: "someone" } as IRemoteLayoutStorage;
+        const layout = sharedLayout();
+        await makeLayoutManager({
+          remote,
+          remoteFavorites: makeRemoteFavorites([layout.externalId!]),
+        }).loadFavorites();
+
+        const remoteFavorites = makeRemoteFavorites();
+        let answer = (_ids: string[]) => {};
+        remoteFavorites.getFavoriteLayoutIds.mockReturnValue(
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        );
+        const layoutManager = makeLayoutManager({ remote, remoteFavorites });
+        expect(layoutIsFavorite(await layoutManager.loadFavorites(), layout)).toBe(true);
+
+        answer([]);
+        await vi.waitFor(() => {
+          expect(layoutIsFavorite(layoutManager.favorites, layout)).toBe(false);
+        });
       });
 
       it("should not load remote favorites while offline", async () => {

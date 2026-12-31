@@ -4,6 +4,8 @@
 import { TextFieldProps } from "@digitalis/suite-base/ui";
 
 export type AutocompleteProps = {
+  /** Accessible name of the input */
+  ariaLabel?: string;
   className?: string;
   disabled?: boolean;
   filterText?: string;

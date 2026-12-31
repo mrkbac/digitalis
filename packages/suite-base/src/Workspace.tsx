@@ -149,7 +149,7 @@ import { keepOpenSource, pwaProtocolUrl } from "@digitalis/suite-base/util/pwaPr
 import { recentFileTitle } from "@digitalis/suite-base/util/recentSources";
 import { offerPickAgain, REOPEN_LAST_FILE_KEY } from "@digitalis/suite-base/util/reopenFiles";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
-import { removeStartScreen } from "@digitalis/suite-base/util/startScreen";
+import { removeStartScreen, startsOnWorkspace } from "@digitalis/suite-base/util/startScreen";
 import { whenIdle } from "@digitalis/suite-base/util/whenIdle";
 
 import { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
@@ -159,6 +159,9 @@ const log = Logger.getLogger(__filename);
 
 /** Layout.from of layouts installed from a `?layoutUrl=` or `#layout=` link. */
 const LAYOUT_FROM_LINK = "link";
+
+/** How long the panels of a link may take before the app shows without them. */
+const MAX_START_SCREEN_WAIT_MS = 500;
 
 // Loaded once a comparison is edited, so it costs nothing at startup
 const CompareDialog = lazy(async () => ({
@@ -317,7 +320,6 @@ function openLaunchedPage(targetURL: string, appURL: URL, { isFirst }: { isFirst
 /** Keeps the active workspace mounted while applying file and protocol launch requests. */
 function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(removeStartScreen, []);
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
   const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
@@ -355,6 +357,21 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   const { dialogActions, sidebarActions } = useWorkspaceActions();
   const isLayoutPending = useAutomaticLayout();
+
+  // The panels of a stored layout remove the start screen as soon as they are there (lazyPanel.tsx),
+  // so that all appears at once. Those made for a recording have to wait for its topics.
+  const isShownWithoutPanels = dataSourceDialog.open || isLayoutPending;
+  useLayoutEffect(() => {
+    // A source that the address got only now (a resumed session) finds the start page there instead
+    if (isShownWithoutPanels || !startsOnWorkspace()) {
+      removeStartScreen();
+      return undefined;
+    }
+    const timer = setTimeout(removeStartScreen, MAX_START_SCREEN_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isShownWithoutPanels]);
   useOfferOverview();
 
   // A narrow window shows a sidebar as a page over the panels: it starts on the panels, and
