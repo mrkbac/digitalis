@@ -775,6 +775,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
             latest.renderable.userData.pointCloud,
             latest.renderable.userData.originalMessage ?? {},
           ),
+          filtered: { mask: this.#latestMask, key: this.#filteredScan?.key },
         },
         (position!.array as Float32Array).subarray(0, latestCount * 3),
         (color!.array as Uint8Array).subarray(0, latestCount * 4),

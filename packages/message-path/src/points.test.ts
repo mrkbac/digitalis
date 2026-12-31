@@ -6,6 +6,7 @@ import { messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
 import {
   addPointCloudDecoder,
   countPoints,
+  packPointFields,
   pointAt,
   pointFilterMask,
   pointIndexes,
@@ -254,6 +255,7 @@ describe("pointFilterMask", () => {
     "not (v>1 and x<0) or v==10",
     "@norm<2",
     "@norm!=5",
+    "@norm>=3",
     "@magnitude.@mul(2)>4",
     "@min(x, v)<0",
     "x.@abs<=1",
@@ -289,6 +291,7 @@ describe("pointFilterMask", () => {
     x: ((i * 7) % 11) - 5,
     y: (i % 5) - 2,
     v: NUMBERS[i % NUMBERS.length]!,
+    z: NUMBERS[(i * 3) % 14]!,
   }));
 
   const check = (types: Record<string, Type>, options: Options) => {
@@ -304,6 +307,8 @@ describe("pointFilterMask", () => {
       const mask = pointFilterMask(layout, filter);
       expect([text, ...pointIndexes(mask)]).toEqual([text, ...expected]);
       expect(countPoints(mask)).toBe(expected.length);
+      const packed = pointFilterMask(packPointFields(layout, Object.keys(types)), filter);
+      expect([text, ...pointIndexes(packed)]).toEqual([text, ...expected]);
     }
   };
 
@@ -312,6 +317,7 @@ describe("pointFilterMask", () => {
     const types = { x: "Float32", y: "Float32", v: type } as const;
     check(types, { schema: "foxglove" });
     check(types, { schema: "foxglove", shift: 1 });
+    check({ ...types, z: "Float32" }, { schema: "foxglove" });
     if (type !== "Float16") {
       check(types, { bigEndian: true });
       check(types, { width: 7, padding: 3 });
@@ -323,7 +329,9 @@ describe("pointFilterMask", () => {
     const types = { x: "Float32", y: "Int16", v: "Float64" } as const;
     for (const options of [{}, { bigEndian: true }, { width: 7, padding: 5 }, { shift: 3 }]) {
       const layout = pointLayout(cloud(types, points, options))!;
-      expect(points.map((_, i) => pointAt(layout, i))).toEqual(points);
+      expect(points.map((_, i) => pointAt(layout, i))).toEqual(
+        points.map(({ x, y, v }) => ({ x, y, v })),
+      );
     }
   });
 

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
+
 import {
+  andPointMasks,
   filterComparisons,
   isFilterVariable,
   pointFiltersMask,
@@ -16,8 +19,11 @@ export type PointFilter = {
   /** The same for filters that match the same points */
   key: string;
   filters: readonly MessagePathFilter[];
-  /** Whether they read nothing but the position, which every scan keeps */
-  readsOnlyPosition: boolean;
+  /** The ones that read nothing but the position, which every scan keeps */
+  positionFilters: readonly MessagePathFilter[];
+  fieldFilters: readonly MessagePathFilter[];
+  /** What `fieldFilters` read */
+  fields: readonly string[];
 };
 
 const POSITION = new Set(["x", "y", "z"]);
@@ -41,12 +47,20 @@ export function createPointFilter(
     ),
   ]);
   const values = Object.fromEntries(used.map((name) => [name, variables.get(name)]));
+  const filled = filters.map((filter) =>
+    fillInGlobalVariablesInFilter(filter, values as GlobalVariables),
+  );
+  const fieldsOf = (filter: MessagePathFilter) =>
+    filterComparisons(filter).flatMap(({ path }) => path);
+  const [positionFilters, fieldFilters] = _.partition(filled, (filter) =>
+    fieldsOf(filter).every((name) => POSITION.has(name)),
+  );
   return {
     key: used.length > 0 ? `${text} ${JSON.stringify(values)}` : text,
-    filters: filters.map((filter) =>
-      fillInGlobalVariablesInFilter(filter, values as GlobalVariables),
-    ),
-    readsOnlyPosition: comparisons.every(({ path }) => path.every((name) => POSITION.has(name))),
+    filters: filled,
+    positionFilters,
+    fieldFilters,
+    fields: _.uniq(fieldFilters.flatMap(fieldsOf)),
   };
 }
 
@@ -57,12 +71,23 @@ export function pointFilterMask(
   return pointFiltersMask(layout, filters);
 }
 
+/** The mask of a scan from its positions and, for `fieldFilters`, the layout of its fields */
+export function scanFilterMask(
+  { positionFilters, fieldFilters }: PointFilter,
+  positions: Float32Array,
+  fields: PointLayout | undefined,
+): PointMask | undefined {
+  const mask = pointFiltersMask(positionLayout(positions), positionFilters);
+  const fieldMask = fields && pointFiltersMask(fields, fieldFilters);
+  return mask && fieldMask ? andPointMasks(mask, fieldMask) : (mask ?? fieldMask);
+}
+
 export function isPointVisible(mask: PointMask | undefined, index: number): boolean {
   return mask == undefined || ((mask[index >>> 5] ?? 0) & (1 << (index & 31))) !== 0;
 }
 
 /** The layout of decoded positions, for filters that read nothing else */
-export function positionLayout(positions: Float32Array): PointLayout {
+function positionLayout(positions: Float32Array): PointLayout {
   const count = positions.length / 3;
   return {
     view: new DataView(positions.buffer, positions.byteOffset, positions.byteLength),

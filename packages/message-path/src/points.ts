@@ -163,6 +163,7 @@ export function pointLayout(message: unknown): PointLayout | undefined {
 }
 
 const BLOCK = 2048;
+const isLittleEndianMachine = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 const hasFloat16 = typeof (DataView.prototype as Partial<DataView>).getFloat16 === "function";
 
 /** Decodes IEEE 754 half-precision bits, for browsers without DataView.getFloat16. */
@@ -263,6 +264,41 @@ function readColumn(
     readRun(layout, type, at, out, done, run);
     done += run;
   }
+}
+
+/** Only the fields `names` of a cloud, copied out of its bytes. Other fields stay unknown. */
+export function packPointFields(layout: PointLayout, names: readonly string[]): PointLayout {
+  const { count } = layout;
+  const fields = names.flatMap((name) => {
+    const column = layout.columns.get(name);
+    // 32-bit integers can need a double; the others fit a float exactly
+    const isDouble =
+      column?.type === "float64" || column?.type === "int32" || column?.type === "uint32";
+    return column ? [{ name, column, isDouble }] : [];
+  });
+  const size = fields.some(({ isDouble }) => isDouble) ? 8 : 4;
+  const step = fields.length * size;
+  const data = new (size === 8 ? Float64Array : Float32Array)(count * fields.length);
+  const block = new Float64Array(BLOCK);
+  fields.forEach(({ column }, field) => {
+    for (let first = 0; first < count; first += BLOCK) {
+      const run = Math.min(BLOCK, count - first);
+      readColumn(layout, column, first, run, block);
+      for (let i = 0, at = first * fields.length + field; i < run; i++, at += fields.length) {
+        data[at] = block[i]!;
+      }
+    }
+  });
+  const type = size === 8 ? "float64" : "float32";
+  return {
+    view: new DataView(data.buffer),
+    count,
+    step,
+    width: count,
+    rowStep: count * step,
+    littleEndian: isLittleEndianMachine,
+    columns: new Map(fields.map(({ name }, i) => [name, { offset: i * size, type }])),
+  };
 }
 
 /** The number at `index` of `column` */
@@ -416,6 +452,53 @@ function maskAlignedFloats(
   }
 }
 
+/** `floats[start + i * step]` are the numbers of `column` for each point, if they can be read so */
+function alignedFloats(
+  { view, step, width, rowStep, littleEndian }: PointLayout,
+  { offset, type }: PointColumn,
+): { floats: Float32Array; start: number; step: number } | undefined {
+  const { byteOffset, byteLength, buffer } = view;
+  const isAligned = byteOffset % 4 === 0 && offset % 4 === 0 && step % 4 === 0;
+  return isLittleEndianMachine &&
+    littleEndian &&
+    type === "float32" &&
+    isAligned &&
+    rowStep === width * step
+    ? {
+        floats: new Float32Array(buffer, byteOffset, byteLength >>> 2),
+        start: offset / 4,
+        step: step / 4,
+      }
+    : undefined;
+}
+
+/** The points whose distance from the origin is in the range, for the most common layout */
+function distanceMask(layout: PointLayout, { lo, hi, isInverted }: Range): PointMask | undefined {
+  const { x, y, z } = Object.fromEntries(layout.columns);
+  const [xs, ys, zs] = [x, y, z].map((column) => column && alignedFloats(layout, column));
+  if (!xs || !ys || !zs) {
+    return undefined;
+  }
+  const { count } = layout;
+  const { floats, step } = xs;
+  const [xAt, yAt, zAt] = [xs.start, ys.start, zs.start];
+  const mask = newPointMask(count);
+  let p = 0;
+  for (let i = 0; i < count; i += 32) {
+    const end = Math.min(32, count - i);
+    let word = 0;
+    for (let bit = 0; bit < end; bit++, p += step) {
+      const vx = floats[p + xAt]!;
+      const vy = floats[p + yAt]!;
+      const vz = floats[p + zAt]!;
+      const v = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      word |= (Number(v >= lo) & Number(v <= hi)) << bit;
+    }
+    mask[i >>> 5] = word;
+  }
+  return isInverted ? invertMask(mask, count) : mask;
+}
+
 function maskFloats(
   { view, step, count }: PointLayout,
   offset: number,
@@ -435,8 +518,6 @@ function maskFloats(
   }
 }
 
-const isLittleEndianMachine = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
-
 function invertMask(mask: PointMask, count: number): PointMask {
   for (let i = 0; i < mask.length; i++) {
     mask[i] = ~mask[i]!;
@@ -450,20 +531,13 @@ function columnMask(
   { offset, type }: PointColumn,
   { lo, hi, isInverted }: Range,
 ): PointMask {
-  const { view, count, step, width, rowStep, littleEndian } = layout;
+  const { count, step, width, rowStep, littleEndian } = layout;
   const mask = newPointMask(count);
-  if (type === "float32" && littleEndian && rowStep === width * step) {
-    const start = view.byteOffset + offset;
-    if (isLittleEndianMachine && start % 4 === 0 && step % 4 === 0) {
-      const floats = new Float32Array(
-        view.buffer,
-        start,
-        Math.floor((view.byteLength - offset) / 4),
-      );
-      maskAlignedFloats(floats, 0, step / 4, count, lo, hi, mask);
-    } else {
-      maskFloats(layout, offset, lo, hi, mask);
-    }
+  const aligned = alignedFloats(layout, { offset, type });
+  if (aligned) {
+    maskAlignedFloats(aligned.floats, aligned.start, aligned.step, count, lo, hi, mask);
+  } else if (type === "float32" && littleEndian && rowStep === width * step) {
+    maskFloats(layout, offset, lo, hi, mask);
   } else {
     const block = new Float64Array(BLOCK);
     for (let first = 0; first < count; first += BLOCK) {
@@ -477,6 +551,8 @@ function columnMask(
 
 /** Fills the start of `out` with a number per point, from point `first` on */
 type FillBlock = (first: number, count: number, out: Float64Array) => void;
+
+const isNorm = ({ name }: MessagePathModifier) => name === "norm" || name === "magnitude";
 
 /** The numbers a comparison of a point reads, or undefined if they are not simply numbers */
 function comparedNumbers(
@@ -495,8 +571,7 @@ function comparedNumbers(
     // The distance from the sensor
     const [norm, ...rest] = modifiers;
     const { x, y, z } = Object.fromEntries(layout.columns);
-    const isNorm = norm?.name === "norm" || norm?.name === "magnitude";
-    if (path.length > 0 || !isNorm || norm.args.length > 0 || !x || !y) {
+    if (path.length > 0 || !norm || !isNorm(norm) || norm.args.length > 0 || !x || !y) {
       return undefined;
     }
     functions = rest;
@@ -608,6 +683,13 @@ export function pointFilterMask(layout: PointLayout, filter: MessagePathFilter):
   if (column) {
     return columnMask(layout, column, range);
   }
+  const [norm, ...others] = modifiers;
+  const isDistance =
+    path.length === 0 && others.length === 0 && norm?.args.length === 0 && isNorm(norm);
+  const distances = isDistance ? distanceMask(layout, range) : undefined;
+  if (distances) {
+    return distances;
+  }
   const fill = comparedNumbers(layout, path, modifiers);
   if (!fill) {
     return slowMask(layout, filter);
@@ -622,6 +704,14 @@ export function pointFilterMask(layout: PointLayout, filter: MessagePathFilter):
   return range.isInverted ? invertMask(mask, count) : mask;
 }
 
+/** The points in both masks, written to `mask` */
+export function andPointMasks(mask: PointMask, other: PointMask): PointMask {
+  for (let i = 0; i < mask.length; i++) {
+    mask[i]! &= other[i]!;
+  }
+  return mask;
+}
+
 /** The points all `filters` match, or undefined without filters */
 export function pointFiltersMask(
   layout: PointLayout,
@@ -630,12 +720,7 @@ export function pointFiltersMask(
   let result: PointMask | undefined;
   for (const filter of filters) {
     const mask = pointFilterMask(layout, filter);
-    if (result) {
-      for (let i = 0; i < mask.length; i++) {
-        mask[i]! &= result[i]!;
-      }
-    }
-    result = mask;
+    result = result ? andPointMasks(mask, result) : mask;
   }
   return result;
 }

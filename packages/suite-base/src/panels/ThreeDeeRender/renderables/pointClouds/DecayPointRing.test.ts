@@ -1043,15 +1043,70 @@ describe("DecayPointRing filter", () => {
     const { ring, add, shown } = setup(new KeptSources(0));
     add(1n, 4);
     ring.setFilter(filterOf("{x>1}")); // the ring has the positions itself
+    ring.updateFilter();
     expect(shown(4)).toEqual([2, 3]);
     expect(ring.needsSources()).toBe(false);
 
     ring.setFilter(filterOf("{intensity<15}"));
+    ring.updateFilter();
     expect(shown(4)).toEqual([2, 3]);
+    expect(ring.filterPending()).toBe(false); // a paused view must not redraw until it is read
     expect(ring.needsSources()).toBe(true);
     ring.refilter("1", cloudOf(4));
+    ring.updateFilter();
     expect(shown(4)).toEqual([0, 1]);
     expect(ring.needsSources()).toBe(false);
+  });
+
+  it("does not need the message again when only a limit changes", () => {
+    const { ring, add, shown } = setup(new KeptSources(0));
+    ring.setFilter(filterOf("{intensity<15}{x>0}"));
+    add(1n, 4);
+    expect(shown(4)).toEqual([1]);
+    ring.setFilter(filterOf("{intensity<25}{x>0}"));
+    expect(ring.needsSources()).toBe(false);
+    ring.updateFilter();
+    expect(shown(4)).toEqual([1, 2]);
+  });
+
+  it("filters older scans over several frames, in turns while the filter keeps changing", () => {
+    const { ring, add, shown } = setup();
+    for (const time of [1n, 2n, 3n]) {
+      add(time, 2);
+    }
+    // Without any time left, a frame filters nothing; the clock moves on by 1 ms per look at it
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now++);
+    try {
+      const frame = (filter: string) => {
+        ring.setFilter(filterOf(filter));
+        ring.updateFilter(2);
+        return shown(6);
+      };
+      expect(frame("{x<1}")).toEqual([0, 1, 2, 3, 4]);
+      expect(ring.filterPending()).toBe(true);
+      expect(frame("{x<0.5}")).toEqual([0, 1, 2, 4]);
+      expect(frame("{x<0.25}")).toEqual([0, 2, 4]);
+      ring.updateFilter(10);
+      expect(ring.filterPending()).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("takes over the mask of the latest scan only from the same filter", () => {
+    const { ring, shown } = setup();
+    const filter = filterOf("{x>0}");
+    ring.setFilter(filter);
+    const addMasked = (time: bigint, key: string | undefined) => {
+      const positions = new Float32Array([0, 0, 0, 1, 0, 0]);
+      const info = { receiveTime: time, messageTime: time, frameId: "lidar", pose: makePose() };
+      const filtered = { mask: new Uint32Array([0b01]), key };
+      ring.push({ ...info, filtered }, positions, new Uint8Array(8));
+    };
+    addMasked(1n, filter?.key);
+    addMasked(2n, "{x>5}");
+    expect(shown(4)).toEqual([0, 3]);
   });
 
   it("keeps points hidden when the buffers grow and scans move", () => {
@@ -1073,6 +1128,7 @@ describe("DecayPointRing filter", () => {
     selected.layers.set(LAYER_SELECTED);
     ring.updatePoses(transformTree, 0n, "map", "map");
     ring.setFilter(filterOf("{intensity>15}"));
+    ring.updateFilter();
     ring.updatePoses(transformTree, 0n, "map", "map");
     const copy = selected.children[0] as RasterPoints;
     expect(copy.maskAttribute()!.array[0]).toBe(0b1100);

@@ -399,14 +399,15 @@ export function updateDecayRing(
     ring.noticeKey = key;
   }
 
+  ring.updateFilter();
   const missingFrame = ring.updatePoses(
     renderer.transformTree,
     currentTime,
     renderFrameId,
     fixedFrameId,
   );
-  if (ring.posesPending()) {
-    // Paused redraws stop on their own: draw again until every scan is placed
+  if (ring.posesPending() || ring.filterPending()) {
+    // Paused redraws stop on their own: draw again until every scan is placed and filtered
     renderer.queueAnimationFrame();
   }
   if (missingFrame != undefined) {
