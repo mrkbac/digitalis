@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { Paper } from "@digitalis/suite-base/ui";
-import { usePopupPlace } from "@digitalis/suite-base/ui/shared";
 
 import { DetailTable } from "./DetailTable";
 import classes from "./HoverTooltip.module.css";
@@ -39,13 +37,17 @@ function VisibleTooltip({
   position: { clientX, clientY },
   canvas,
 }: HoverTooltipProperties): React.JSX.Element {
-  const { container, mode } = usePopupPlace(canvas);
   const paperRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number }>();
   const [sides, setSides] = useState<{ x: TooltipSide; y: TooltipSide }>({
     x: "after",
     y: "after",
   });
+
+  // Above all else on the page: the panels next to this one would cover it
+  useLayoutEffect(() => {
+    paperRef.current!.showPopover();
+  }, []);
 
   // Measured before the browser paints, so it never shows at a wrong place
   useLayoutEffect(() => {
@@ -80,11 +82,10 @@ function VisibleTooltip({
     setSides({ x: x.side, y: y.side });
   }
 
-  // Outside the panel, whose neighbors would cover it
-  return createPortal(
+  return (
     <Paper
       ref={paperRef}
-      data-color-mode={mode}
+      popover="manual"
       className={classes.root}
       elevation={8}
       data-testid="hover-tooltip"
@@ -93,8 +94,7 @@ function VisibleTooltip({
       {entities.slice(0, HOVER_TOOLTIP_MAX_ENTITIES).map((entity, index) => (
         <Entity key={index} entity={entity} />
       ))}
-    </Paper>,
-    container ?? document.body,
+    </Paper>
   );
 }
 

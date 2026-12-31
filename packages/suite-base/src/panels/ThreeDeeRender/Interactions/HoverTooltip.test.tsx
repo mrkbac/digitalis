@@ -24,8 +24,14 @@ const ENTITY: HoverEntityInfo = {
 
 describe("<HoverTooltip />", () => {
   let width = 200;
+  // jsdom has no popovers, but hides them
+  const showPopover = vi.fn(function (this: HTMLElement) {
+    this.removeAttribute("popover");
+  });
 
   beforeEach(() => {
+    HTMLElement.prototype.showPopover = showPopover;
+    showPopover.mockClear();
     width = 200;
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => width);
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
@@ -54,8 +60,8 @@ describe("<HoverTooltip />", () => {
   });
 
   it("is drawn over the panels next to its own", () => {
-    const { container } = render(<div style={{ zIndex: 1 }}>{element(10, 20)}</div>);
-    expect(container).not.toContainElement(screen.getByTestId("hover-tooltip"));
+    render(element(10, 20));
+    expect(showPopover.mock.contexts).toEqual([screen.getByTestId("hover-tooltip")]);
   });
 
   it("names the topic once, with the scan's time and its values", () => {

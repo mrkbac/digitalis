@@ -2,7 +2,10 @@
 
 .root {
   position: fixed;
-  z-index: 1500;
+  /* The browser centers a popover and gives it a border */
+  inset: auto;
+  margin: 0;
+  border: none;
   width: max-content;
   max-width: min(420px, 100vw);
   max-height: 100vh;
