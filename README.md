@@ -24,12 +24,12 @@ Free and open source, no account needed.
 
 - **Fitting panels from the start**: open a recording or connect to a robot, and 3D, cameras, a map and plots of its data appear by themselves.
 - **Recordings**: MCAP (with ROS 1/2, Protobuf, CDR, JSON, CBOR, MessagePack, Cap'n Proto), ROS 1 and ROS 2 bags, CSV/TSV. They are never uploaded. Broken or still-growing MCAP files open while their index is rebuilt.
-- **Live data**: Foxglove WebSocket, WebTransport and Rosbridge, also over Tailscale. Every session is recorded in the browser, so you can pause, go back and export it.
+- **Live data**: Foxglove WebSocket, WebTransport and Rosbridge, also over Tailscale. By default the session is recorded in the browser, so you can pause, go back and export it.
 - **On your phone and offline**: one panel at a time with touch controls, and the app opens without internet once it has been loaded.
 - **Compare and calculate**: open recordings side by side or on one chart, and combine topics with formulas such as `/a.x - /b.y`.
 - **Panels**: 3D, Image and Camera Grid, Map (satellite, 3D buildings), Plot (FFT, histogram, thresholds), Watch, Raw Messages, Log, Topic Health, Transform Tree, Teleop, Audio, Gauge, Notes, and more.
 - **Fix transforms by hand**: drag a sensor's frame in 3D, watch its points move on the camera image, and copy the result as URDF or YAML.
-- **Ask the agent** to find gaps, explain a moment or build a layout, with your own OpenRouter account or a local model.
+- **Ask the agent** to find gaps, explain a moment or build a layout, with your own OpenRouter account or a local model. With OpenRouter, the data it reads goes to the model you pick.
 - **Command palette** (<kbd>Cmd/Ctrl</kbd>+<kbd>K</kbd>) for panels, topics, message paths and actions.
 - **Extensions**: runs Foxglove-built extensions.
 
