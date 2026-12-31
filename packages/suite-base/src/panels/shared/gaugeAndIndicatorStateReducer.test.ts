@@ -98,6 +98,7 @@ describe("stateReducer", () => {
       latestMessage: undefined,
       parsedPath: buildMessagePath(),
       path: "",
+      transforms: undefined,
       topicArgs: new TopicArgIndex(),
       ...stateOverride,
     };

@@ -7,6 +7,7 @@
 
 import { ConnectionBadge } from "@digitalis/suite-base/components/ConnectionBadge";
 import { CurrentLayoutLocalStorageSyncAdapter } from "@digitalis/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
+import { FrameTransformsSync } from "@digitalis/suite-base/components/FrameTransforms/FrameTransformsSync";
 import { TopicEventsSync } from "@digitalis/suite-base/components/TopicEventsSync";
 import { URLStateSyncAdapter } from "@digitalis/suite-base/components/URLStateSyncAdapter";
 
@@ -16,6 +17,7 @@ export function SyncAdapters(): React.JSX.Element {
       <URLStateSyncAdapter />
       <CurrentLayoutLocalStorageSyncAdapter />
       <TopicEventsSync />
+      <FrameTransformsSync />
       <ConnectionBadge />
     </>
   );

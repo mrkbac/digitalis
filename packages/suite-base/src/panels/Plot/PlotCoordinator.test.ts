@@ -66,6 +66,7 @@ vi.mock(
 
 vi.mock("@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath", () => ({
   stringifyMessagePath: vi.fn(),
+  filledInPathKey: () => "",
 }));
 
 vi.mock("./utils/subscription", () => ({

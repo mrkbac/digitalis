@@ -33,7 +33,7 @@ import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import { PANEL_TITLE_TOOLBAR_SPACE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import Stack from "@digitalis/suite-base/components/Stack";
 import TimeBasedChartTooltipContent from "@digitalis/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
-import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { usePathVariables } from "@digitalis/suite-base/hooks/usePathVariables";
 import usePreventWheelDefault from "@digitalis/suite-base/hooks/usePreventWheelDefault";
 import { DeltaMarkerBars } from "@digitalis/suite-base/panels/Plot/DeltaMarkerBars";
 import { VerticalBars } from "@digitalis/suite-base/panels/Plot/VerticalBars";
@@ -164,7 +164,14 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     [config, plotMode, t],
   );
   const renderer = useRenderer(canvasDiv, theme);
-  const { globalVariables } = useGlobalVariables();
+  const globalVariables = usePathVariables([
+    ...config.paths.flatMap(({ value, xValuePath = "", timestampPath = "" }) => [
+      value,
+      xValuePath,
+      timestampPath,
+    ]),
+    config.xAxisPath?.value ?? "",
+  ]);
   const { topics, datatypes } = PanelAPI.useDataSourceInfo();
   const resolveEnumNames = useMemo(() => {
     const structures = messagePathStructures(datatypes);

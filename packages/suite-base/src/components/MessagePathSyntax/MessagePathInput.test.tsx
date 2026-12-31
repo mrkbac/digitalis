@@ -99,6 +99,7 @@ describe("modifier autocomplete", () => {
           definitions: [
             { name: "speed", type: "float64" },
             { name: "orientation", type: "quaternion" },
+            { name: "position", type: "point" },
           ],
         },
       ],
@@ -108,18 +109,36 @@ describe("modifier autocomplete", () => {
           definitions: ["x", "y", "z", "w"].map((name) => ({ name, type: "float64" })),
         },
       ],
+      ["point", { definitions: ["x", "y", "z"].map((name) => ({ name, type: "float64" })) }],
     ]),
   ).msg;
 
-  const nameAutocomplete = (path: string, { supportsStreamModifiers = false } = {}) => {
+  const nameAutocomplete = (
+    path: string,
+    {
+      supportsStreamModifiers = false,
+      frames,
+    }: { supportsStreamModifiers?: boolean; frames?: string[] } = {},
+  ) => {
     const rosPath = parseMessagePath(path)!;
     return getModifierNameAutocomplete(
       path,
       rosPath,
       traverseStructure(structure, rosPath.messagePath),
-      { supportsStreamModifiers },
+      { supportsStreamModifiers, frames },
     );
   };
+
+  it("offers the known frames for a position", () => {
+    expect(
+      nameAutocomplete("/t.position.@i", { frames: ["map", "odom"] })?.autocompleteItems,
+    ).toEqual(["norm", 'in("map")', 'in("odom")']);
+    // Without a frame in the message
+    expect(nameAutocomplete("/t.position.@i")?.autocompleteItems).toEqual(["norm"]);
+    expect(nameAutocomplete("/t.speed.@i", { frames: ["map"] })?.autocompleteItems).not.toContain(
+      'in("map")',
+    );
+  });
 
   it("suggests modifier names that apply to the value", () => {
     expect(nameAutocomplete("/t.orientation.@r")).toEqual({

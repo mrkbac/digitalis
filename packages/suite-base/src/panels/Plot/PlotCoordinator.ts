@@ -15,7 +15,7 @@ import Logger from "@digitalis/log";
 import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { Immutable, Time } from "@digitalis/suite";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { stringifyMessagePath } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
+import { filledInPathKey } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
 import { UseSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter/useSubscribeMessageRange";
@@ -698,9 +698,9 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       const dataKey =
         JSON.stringify([
           path.timestampMethod,
-          stringifyMessagePath(filledParsed),
-          xParsed && stringifyMessagePath(xParsed),
-          timestampParsed && stringifyMessagePath(timestampParsed),
+          filledInPathKey(filledParsed),
+          xParsed && filledInPathKey(xParsed),
+          timestampParsed && filledInPathKey(timestampParsed),
         ]) ?? "";
       const color = getLineColor(path.color, idx);
       const item: Immutable<Omit<SeriesItem, "key">> = {

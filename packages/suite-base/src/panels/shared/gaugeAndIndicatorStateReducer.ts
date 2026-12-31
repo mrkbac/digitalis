@@ -3,6 +3,7 @@
 
 import { MessagePath, parseMessagePath } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
+import { variablesWithFrames } from "@digitalis/suite-base/components/FrameTransforms/store";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
@@ -19,6 +20,9 @@ export function getSingleDataItem(results: unknown[]): unknown {
   throw new Error("Message path produced multiple results");
 }
 
+const variablesOf = ({ globalVariables, transforms }: GaugeAndIndicatorState) =>
+  variablesWithFrames(globalVariables ?? {}, transforms);
+
 function handleFrameActionState({
   messages,
   state,
@@ -29,7 +33,7 @@ function handleFrameActionState({
   if (!state.parsedPath) {
     return { ...state, error: undefined };
   }
-  const filledInPath = fillInGlobalVariablesInPath(state.parsedPath, state.globalVariables ?? {});
+  const filledInPath = fillInGlobalVariablesInPath(state.parsedPath, variablesOf(state));
   state.topicArgs.addFrame(messages, state.latestMessage ? [state.latestMessage.receiveTime] : []);
   let latestMatchingQueriedData = state.latestMatchingQueriedData;
   let latestMessage = state.latestMessage;
@@ -87,7 +91,7 @@ function evaluateLatestMessage(
     return { error: undefined, latestMatchingQueriedData: undefined };
   }
   try {
-    const filledInPath = fillInGlobalVariablesInPath(parsedPath, state.globalVariables ?? {});
+    const filledInPath = fillInGlobalVariablesInPath(parsedPath, variablesOf(state));
     return {
       error: undefined,
       latestMatchingQueriedData: getSingleDataItem(
@@ -103,6 +107,7 @@ export function initialState({ path }: { path: string }): GaugeAndIndicatorState
   const parsedPath = parseMessagePath(path);
   return {
     globalVariables: undefined,
+    transforms: undefined,
     path,
     parsedPath,
     topicArgs: TopicArgIndex.forPaths([parsedPath]),
@@ -132,6 +137,10 @@ export function stateReducer(
           latestMatchingQueriedData: undefined,
           error: undefined,
         };
+      case "transforms": {
+        const next = { ...state, transforms: action.transforms };
+        return { ...next, ...evaluateLatestMessage(next, state.parsedPath) };
+      }
       case "updateGlobalVariables": {
         const next = { ...state, globalVariables: action.globalVariables };
         return { ...next, ...evaluateLatestMessage(next, state.parsedPath) };

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { parseMessagePath } from "@digitalis/message-path";
+import { useFrameTransforms } from "@digitalis/suite-base/components/FrameTransforms/store";
 import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
@@ -47,6 +48,7 @@ export function useLiveStateSamples(
   const { globalVariables } = useGlobalVariables();
   // Values read with other variables would mix two filters
   const variables = paths.some((path) => path.includes("$")) ? globalVariables : undefined;
+  const transforms = useFrameTransforms(paths);
 
   const [subscriberId] = useState(() => randomUUID());
   // The server only sends topics someone subscribes to: the panel may be hidden or closed
@@ -170,7 +172,7 @@ export function useLiveStateSamples(
       abort.abort();
       clearTimeout(timeout);
     };
-  }, [decodeRef, getPipeline, itemsPaths, paths, pathsByTopic, variables]);
+  }, [decodeRef, getPipeline, itemsPaths, paths, pathsByTopic, transforms, variables]);
 
   return samples;
 }

@@ -6,9 +6,10 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { useShallowMemo } from "@digitalis/hooks";
 import { MessagePath, topicArgsOf } from "@digitalis/message-path";
 import { Immutable, RenderState, SettingsTree } from "@digitalis/suite";
+import { useFrameTransforms } from "@digitalis/suite-base/components/FrameTransforms/store";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
-import { FrameAction, PathAction, SeekAction } from "./types";
+import { FrameAction, PathAction, SeekAction, TransformsAction } from "./types";
 
 /**
  * Lifecycle shared by the single-path panels (Gauge, Indicator, Pie chart): saved state and title,
@@ -26,7 +27,7 @@ export function usePathPanel({
 }: {
   context: BuiltinPanelExtensionContext;
   config: { path: string };
-  dispatch: (action: FrameAction | PathAction | SeekAction) => void;
+  dispatch: (action: FrameAction | PathAction | SeekAction | TransformsAction) => void;
   /** The path read: its topic and the other topics whose fields it uses are subscribed */
   parsedPath: MessagePath | undefined;
   actionHandler: SettingsTree["actionHandler"];
@@ -42,6 +43,11 @@ export function usePathPanel({
   useLayoutEffect(() => {
     dispatch({ type: "path", path: config.path });
   }, [config.path, dispatch]);
+
+  const transforms = useFrameTransforms([config.path]);
+  useLayoutEffect(() => {
+    dispatch({ type: "transforms", transforms });
+  }, [dispatch, transforms]);
 
   useEffect(() => {
     context.saveState(config);

@@ -468,6 +468,19 @@ function isReducedPart(expression: MessagePathExpression, path: MessagePathExpre
   });
 }
 
+/** Whether messages of this structure tell the frame of their positions */
+export function hasFrame(item: MessagePathStructureItem | undefined): boolean {
+  if (item?.structureType !== "message") {
+    return false;
+  }
+  const { header, frame_id } = item.nextByName;
+  return (
+    isPointStructure(item) ||
+    frame_id != undefined ||
+    (header?.structureType === "message" && header.nextByName.frame_id != undefined)
+  );
+}
+
 // Traverse down the structure given a `messagePath`. Return if the path
 // is valid, given the structure, `validTypes`, and `noMultiSlices`.
 //
@@ -571,7 +584,7 @@ export const traverseStructure = (
       }
     } else if (msgPathPart.type === "modifier") {
       const next = modifierResultStructure(msgPathPart, structureItem);
-      if (!next) {
+      if (!next || (msgPathPart.name === IN_FRAME && !hasFrame(initialStructureItem))) {
         return { valid: false, msgPathPart, structureItem };
       }
       structureItem = next;

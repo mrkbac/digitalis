@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import { parseMessagePath } from "@digitalis/message-path";
+import { useFrameTransforms } from "@digitalis/suite-base/components/FrameTransforms/store";
 import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
 import { useTopicArgRanges } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgRanges";
 import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
@@ -47,6 +48,7 @@ export function useDecodedMessageRange(
   const decodeRef = useLatest(useCachedGetMessagePathDataItems(pathStrings));
   const pathsRef = useLatest(pathStrings);
   const { globalVariables } = useGlobalVariables();
+  const transformsVersion = useFrameTransforms(pathStrings)?.version;
   // Other topics' fields used as modifier arguments: their topics are read first
   const { ranges: topicArgRanges } = useTopicArgRanges(pathStrings, subscribeMessageRange);
   // Per path, how often the other topics it reads were read: a path reads again when they are
@@ -81,6 +83,9 @@ export function useDecodedMessageRange(
       const variables = paths.some((path) => path.includes("$"))
         ? JSON.stringify(globalVariables)
         : "";
+      const transforms = paths.some((path) => path.includes("@in("))
+        ? transformsVersion
+        : undefined;
       // A path that gains a condition reloads, so its exact changes are kept from the start.
       const tracked = paths.filter((path) => changesPaths.includes(path));
       // Likewise a path that starts keeping its matches.
@@ -89,7 +94,7 @@ export function useDecodedMessageRange(
       const argsVersion = paths.map((path) => versions[path]);
       result.set(topic, {
         paths,
-        key: JSON.stringify([paths, variables, tracked, kept, argsVersion]) ?? "",
+        key: JSON.stringify([paths, variables, tracked, kept, argsVersion, transforms]) ?? "",
       });
     }
     return result;
@@ -101,6 +106,7 @@ export function useDecodedMessageRange(
     readVersions,
     topicArgRanges,
     topics,
+    transformsVersion,
   ]);
 
   const [samplesByPath, setSamplesByPath] = useState<PathSamplesByPath>({});

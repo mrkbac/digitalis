@@ -652,6 +652,33 @@ describe("traverseStructure", () => {
       });
     }
   });
+  it("changes the frame only of positions in messages that tell theirs", () => {
+    const types = messagePathStructures(
+      new Map([
+        ["point", { definitions: ["x", "y", "z"].map((name) => ({ name, type: "float64" })) }],
+        ["header", { definitions: [{ name: "frame_id", type: "string" }] }],
+        [
+          "placed",
+          {
+            definitions: [
+              { name: "header", type: "header", isComplex: true },
+              { name: "position", type: "point", isComplex: true },
+              { name: "speed", type: "float64" },
+            ],
+          },
+        ],
+        ["bare", { definitions: [{ name: "position", type: "point", isComplex: true }] }],
+      ]),
+    );
+    const isValid = (type: string, path: string) =>
+      traverseStructure(types[type], parseMessagePath(path)!.messagePath).valid;
+    expect(isValid("placed", '/a.position.@in("map").x')).toBe(true);
+    expect(isValid("placed", "/a.position.@in($frame).x")).toBe(true);
+    expect(isValid("placed", '/a.speed.@in("map")')).toBe(false);
+    expect(isValid("placed", "/a.position.@in")).toBe(false);
+    expect(isValid("bare", '/a.position.@in("map").x')).toBe(false);
+  });
+
   describe("points of a cloud", () => {
     const structures = messagePathStructures(
       new Map([

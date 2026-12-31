@@ -28,7 +28,7 @@ import Panel from "@digitalis/suite-base/components/Panel";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
-import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { usePathVariables } from "@digitalis/suite-base/hooks/usePathVariables";
 import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
@@ -78,7 +78,7 @@ function Watch({ config: rawConfig, saveConfig }: Props): React.JSX.Element {
   const addTitle = usePanelButtonTitle(WATCH_BUTTONS.add);
   const { openSiblingPanel, setMessagePathDropConfig } = usePanelContext();
   const updatePanelSettingsTree = usePanelSettingsTreeUpdate();
-  const { globalVariables } = useGlobalVariables();
+  const globalVariables = usePathVariables(rows.map(({ path }) => path));
   const { topics, datatypes } = useDataSourceInfo();
 
   /** Update the config from its migrated form, so edits never act on an invalid config. */

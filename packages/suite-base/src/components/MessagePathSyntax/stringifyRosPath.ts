@@ -22,6 +22,12 @@ type Slice = {
   end: SlicePart;
 };
 
+/** The same for paths with the same variables and transforms filled in */
+export function filledInPathKey(path: MessagePath): string {
+  const version = path.frameTargets?.[0]?.version;
+  return stringifyMessagePath(path) + (version != undefined ? `#${version}` : "");
+}
+
 /**
  * Return the string representation of the ros path
  */
