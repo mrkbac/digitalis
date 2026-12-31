@@ -5,6 +5,7 @@ import cx from "clsx";
 import { useEffect, useRef, useState } from "react";
 
 import classes from "./AnimatedThumbnail.module.css";
+import { CatalogImage } from "./CatalogImage";
 import { readCachedPreview } from "./indexFolder";
 import type { PreviewFrame } from "./preview";
 import { CatalogRecording, PREVIEW_FPS } from "./types";
@@ -15,10 +16,14 @@ import { CatalogRecording, PREVIEW_FPS } from "./types";
 const CLIP_CACHE_LIMIT = 24;
 const clips = new Map<string, Promise<PreviewFrame[] | undefined>>();
 
-async function clipFor(recording: CatalogRecording): Promise<PreviewFrame[] | undefined> {
+/** Rows that only scroll past don't load the details of their recordings. */
+const DETAILS_DELAY_MS = 150;
+
+async function clipFor(listed: CatalogRecording): Promise<PreviewFrame[] | undefined> {
+  const recording = (await listed.loadDetails?.().catch(() => undefined)) ?? listed;
   // A catalog URL lists its clips, and its recordings have no cache key
-  if (recording.previews) {
-    return recording.previews[recording.previewTopics?.[0] ?? ""]?.();
+  if (recording.previews || listed.loadDetails) {
+    return recording.previews?.[recording.previewTopics?.[0] ?? ""]?.();
   }
   const key = `${recording.previewKey}|${recording.previewTopics?.[0]}`;
   let clip = clips.get(key);
@@ -54,7 +59,10 @@ export function AnimatedThumbnail({
 }: Props): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const [frames, setFrames] = useState<PreviewFrame[]>();
+  // The clip of the previous recording plays on until that of an updated one is loaded
+  const [clip, setClip] = useState<{ recording: CatalogRecording; frames?: PreviewFrame[] }>();
+  const frames = clip?.frames;
+  const isLoaded = frames != undefined && clip?.recording === recording;
   const [index, setIndex] = useState(0);
   const [hoverIndex, setHoverIndex] = useState<number>();
 
@@ -69,19 +77,26 @@ export function AnimatedThumbnail({
   }, []);
 
   useEffect(() => {
-    if (!visible || frames) {
+    if (!visible || isLoaded) {
       return;
     }
     let cancelled = false;
-    void clipFor(recording).then((clip) => {
+    const load = async () => {
+      const loaded = await clipFor(recording);
       if (!cancelled) {
-        setFrames(clip);
+        setClip({ recording, frames: loaded });
       }
-    });
+    };
+    const timer = setTimeout(() => void load(), recording.loadDetails ? DETAILS_DELAY_MS : 0);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [visible, frames, recording]);
+  }, [visible, isLoaded, recording]);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [frames]);
 
   useEffect(() => {
     if (!visible || !frames || frames.length < 2 || hoverIndex != undefined) {
@@ -115,7 +130,7 @@ export function AnimatedThumbnail({
         setHoverIndex(undefined);
       }}
     >
-      {src != undefined && <img src={src} alt="" className={classes.image} />}
+      {src != undefined && <CatalogImage src={src} className={classes.image} />}
     </div>
   );
 }

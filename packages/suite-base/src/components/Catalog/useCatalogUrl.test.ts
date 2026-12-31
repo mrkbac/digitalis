@@ -32,4 +32,113 @@ describe("useCatalogUrl", () => {
     });
     expect(result.current.error).toBeUndefined();
   });
+
+  describe("while the server is still indexing", () => {
+    const url = "https://example.com/catalog.json";
+    const entry = (id: string, extra: object = {}) => ({
+      id,
+      source: { type: "remote-file", url: `${id}.mcap` },
+      ...extra,
+    });
+    const clip = { previews: [{ topic: "/CAM_FRONT", offsets: [0, 2], url: "a/{index}.jpg" }] };
+    const respond = (catalog: object) => {
+      vi.mocked(proxiedFetch).mockResolvedValueOnce(Response.json({ version: 1, ...catalog }));
+    };
+
+    beforeEach(() => {
+      vi.mocked(proxiedFetch).mockReset();
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("reloads until everything is indexed and keeps unchanged recordings", async () => {
+      respond({ recordings: [entry("a", clip), entry("b")], indexing: { done: 1, total: 2 } });
+      const { result } = renderHook(() => useCatalogUrl(url));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.progress).toEqual({ done: 1, total: 2 });
+      const [first, second] = result.current.recordings;
+
+      respond({ recordings: [entry("a", clip), entry("b", clip), entry("c")] });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(result.current.progress).toBeUndefined();
+      expect(result.current.recordings.map(({ id }) => id)).toEqual(["a", "b", "c"]);
+      expect(result.current.recordings[0]).toBe(first);
+      expect(result.current.recordings[1]).not.toBe(second);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(proxiedFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps recordings with the same topics, and replaces those that got details", async () => {
+      const [lidar, camera] = ["/LIDAR_TOP", "/CAM_FRONT"].map((name) => [{ name, schema: "" }]);
+      respond({
+        topicSets: [lidar],
+        recordings: [entry("a", { topicSet: 0 }), entry("b", { topicSet: 0 })],
+        indexing: { done: 1, total: 3 },
+      });
+      const { result } = renderHook(() => useCatalogUrl(url));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const [first] = result.current.recordings;
+      expect(result.current.recordings[1]!.loadDetails).toBeUndefined();
+
+      respond({
+        topicSets: [camera, lidar],
+        recordings: [
+          entry("new", { topicSet: 0 }),
+          entry("a", { topicSet: 1 }),
+          entry("b", { topicSet: 1, details: "details/b" }),
+        ],
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(result.current.recordings[1]).toBe(first);
+      expect(result.current.recordings[2]!.loadDetails).toBeDefined();
+    });
+
+    it("keeps the recordings when a reload fails, and tries again", async () => {
+      respond({ recordings: [entry("a")], indexing: { done: 0, total: 1 } });
+      const { result } = renderHook(() => useCatalogUrl(url));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      vi.mocked(proxiedFetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      vi.mocked(proxiedFetch).mockResolvedValueOnce(new Response(undefined, { status: 502 }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(result.current.error).toBeUndefined();
+      expect(result.current.recordings).toHaveLength(1);
+
+      respond({ recordings: [entry("a"), entry("b")] });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(result.current.recordings).toHaveLength(2);
+    });
+
+    it("stops once the catalog is closed", async () => {
+      respond({ recordings: [], indexing: { done: 0, total: 1 } });
+      const { unmount } = renderHook(() => useCatalogUrl(url));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      unmount();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(proxiedFetch).toHaveBeenCalledTimes(1);
+    });
+  });
 });
