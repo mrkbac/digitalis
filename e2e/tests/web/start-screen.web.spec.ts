@@ -164,6 +164,27 @@ test("shows the empty workspace in the same place when a link opens a recording 
   ]);
   expect(before[0]?.slice(0, 2)).toEqual(logo.slice(0, 2));
   expect(before.slice(1)).toEqual([sidebar, playback]);
+
+  // It was part of the picture, so it only moves when the user closes it
+  const animations = async () =>
+    await page
+      .getByTestId("sidebar-left")
+      .evaluate((element) =>
+        [element.parentElement!, element].map((node) =>
+          node.getAnimations().map((animation) => (animation as CSSAnimation).animationName),
+        ),
+      );
+  expect(await animations()).toEqual([[], []]);
+  const closing = page.getByTestId("sidebar-left").evaluate(async (element) => {
+    await new Promise<void>((resolve) => {
+      element.parentElement!.addEventListener("animationstart", () => {
+        resolve();
+      });
+    });
+    return element.getAnimations().length;
+  });
+  await page.getByTestId("sidebar-close-left").click();
+  expect(await closing).toBe(0);
 });
 
 test("starts without the left sidebar if it was closed @smoke", async ({ page }) => {

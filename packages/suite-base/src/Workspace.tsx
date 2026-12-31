@@ -149,7 +149,7 @@ import { keepOpenSource, pwaProtocolUrl } from "@digitalis/suite-base/util/pwaPr
 import { recentFileTitle } from "@digitalis/suite-base/util/recentSources";
 import { offerPickAgain, REOPEN_LAST_FILE_KEY } from "@digitalis/suite-base/util/reopenFiles";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
-import { removeStartScreen } from "@digitalis/suite-base/util/startScreen";
+import { START_SCREEN_ID, removeStartScreen } from "@digitalis/suite-base/util/startScreen";
 import { whenIdle } from "@digitalis/suite-base/util/whenIdle";
 
 import { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
@@ -332,7 +332,9 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   // A link's recording is there a moment later, with its name and the playback bar: show all at once
   const isStarted = dataSourceDialog.open || playerPresence !== PlayerPresence.NOT_PRESENT;
   useLayoutEffect(() => {
-    if (isStarted) {
+    // A source that the address got only now (a resumed session) finds the start page there instead
+    const startPage = document.getElementById(START_SCREEN_ID)?.dataset.page;
+    if (isStarted || startPage !== "workspace") {
       removeStartScreen();
       return undefined;
     }
