@@ -207,12 +207,13 @@ export default function Catalog({
   const titleOf = (r: CatalogRecording) => (isLive(r) ? machines.get(r.name) : undefined) ?? r.name;
 
   const selected = useRecordingDetails(recordings.find((r) => r.id === selectedId));
+  const { loadPreview } = folder;
   const loadSelectedPreview = useMemo(
     () =>
       selected?.source.type === "local-file" || selected?.previews != undefined
-        ? async (topic: string) => await folder.loadPreview(selected, topic)
+        ? async (topic: string) => await loadPreview(selected, topic)
         : undefined,
-    [folder, selected],
+    [loadPreview, selected],
   );
   const narrowWindow = useNarrowWindow();
   if (!narrowWindow && optionsAnchor != undefined) {
@@ -655,7 +656,7 @@ export default function Catalog({
                 {recordings.length === 0 ? t("noRecordings") : t("noMatches")}
               </Typography>
             )}
-            <CardRows recordings={shown} gridRef={scrollRef}>
+            <CardRows recordings={shown} selectedId={selectedId} gridRef={scrollRef}>
               {(r) => (
                 <ButtonBase
                   key={r.id}

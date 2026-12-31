@@ -18,7 +18,7 @@ function Grid() {
   const ref = useRef<HTMLDivElement>(null);
   return (
     <div ref={ref}>
-      <CardRows recordings={recordings} gridRef={ref}>
+      <CardRows recordings={recordings} selectedId="600" gridRef={ref}>
         {(recording) => <button key={recording.id}>{recording.name}</button>}
       </CardRows>
     </div>
@@ -40,12 +40,12 @@ it("renders only the cards on screen, in as many columns as fit", () => {
 
   const { container } = render(<Grid />);
 
-  const rows = [...container.querySelectorAll("[data-index]")];
-  expect(rows.length).toBeGreaterThan(0);
-  expect(rows.length).toBeLessThan(10);
-  expect([...rows[1]!.querySelectorAll("button")].map((card) => card.textContent)).toEqual([
-    "run 3",
-    "run 4",
-    "run 5",
-  ]);
+  const cards = [...container.querySelectorAll("button")].map((card) => card.textContent);
+  expect(cards.slice(0, 4)).toEqual(["run 0", "run 1", "run 2", "run 3"]);
+  expect(cards.length).toBeLessThan(30);
+  // The row of the selected card, so that it can have the focus
+  expect(cards.slice(-3)).toEqual(["run 600", "run 601", "run 602"]);
+  const [first, , third, fourth] = container.querySelectorAll<HTMLElement>("[data-index]");
+  expect(first!.style.width).toBe(third!.style.width);
+  expect([first, third, fourth].map((card) => card!.dataset.index)).toEqual(["0", "0", "1"]);
 });

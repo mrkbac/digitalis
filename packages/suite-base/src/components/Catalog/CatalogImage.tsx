@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
-/** Most recently shown last. More than any screen shows at once, so evicted ones aren't in use. */
-const CACHE_LIMIT = 1000;
+/**
+ * Most recently shown last. More frames than all the clips on a screen have together, or they would
+ * be loaded again in every loop: 50 clips of 120 frames, about 60 MB.
+ */
+const CACHE_LIMIT = 6000;
 const objectUrls = new Map<string, Promise<string | undefined>>();
 
 async function fetchImage(url: string): Promise<string | undefined> {
@@ -51,20 +54,21 @@ export function CatalogImage({
 }): React.JSX.Element {
   const isProxied = needsHttpProxy(src);
   const [loaded, setLoaded] = useState<string>();
+  const requested = useRef(0);
+  const shown = useRef(0);
 
   useEffect(() => {
     if (!isProxied) {
       return;
     }
-    let cancelled = false;
+    const number = ++requested.current;
     void objectUrlOf(src).then((url) => {
-      if (!cancelled && url != undefined) {
-        setLoaded(url); // until then the frame before stays
+      // On a slow link frames arrive late, when the next one is due already; they still count
+      if (url != undefined && number > shown.current) {
+        shown.current = number;
+        setLoaded(url);
       }
     });
-    return () => {
-      cancelled = true;
-    };
   }, [src, isProxied]);
 
   return <img src={isProxied ? loaded : src} alt="" className={className} />;

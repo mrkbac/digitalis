@@ -190,6 +190,8 @@
   flex: 1;
   min-width: 0;
   overflow: auto;
+  /* Its width sets the height of the cards, which must not change whether it scrolls */
+  scrollbar-gutter: stable;
   padding-right: 8px;
 }
 

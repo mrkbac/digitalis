@@ -2,11 +2,12 @@
   position: relative;
 }
 
-.row {
+.card {
   position: absolute;
   top: 0;
   left: 0;
-  right: 0;
-  display: grid;
-  gap: 16px;
+
+  & > * {
+    width: 100%;
+  }
 }
