@@ -441,7 +441,7 @@ function staticTransformTopicsNode(
 }
 
 /**
- * The "Settings" child of the Transforms node. `keyboardFrames`: frames that have a parent, so
+ * The Transforms node. `keyboardFrames`: frames that have a parent, so
  * they can be adjusted; `hasOffsets`: some frame is adjusted.
  */
 export function transformSettingsNode(
@@ -590,7 +590,7 @@ export type FrameFieldValues = {
 /** Precision of the offset and result rotation fields, finer than PRECISION_DEGREES */
 export const PRECISION_ADJUST_DEGREES = 3;
 
-/** Fields of one frame under Transforms. `step`: increments for the offset inputs. */
+/** Fields of one frame under Frames. `step`: increments for the offset inputs. */
 export function frameFields(
   values: FrameFieldValues,
   config: Pick<RendererConfig, "scene">,
