@@ -10,6 +10,7 @@ import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import SettingsTreeEditor from "@digitalis/suite-base/components/SettingsTreeEditor";
+import { SettingsHighlightContext } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import { SettingsTreeEditorProps } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 
@@ -103,6 +104,40 @@ describe("SettingsTreeEditor", () => {
     await userEvent.click(clearButton);
 
     expect(inputField).toHaveValue("");
+  });
+
+  it("clears a filter that hides the highlighted row, but not one typed afterwards", async () => {
+    // Given a filter that hides a nested row
+    const settings = {
+      actionHandler: vi.fn(),
+      enableFilter: true,
+      nodes: { topics: { label: "Topics", children: { a: { label: "row" } } } },
+    };
+    const ui = (path: readonly string[] | undefined) => (
+      <SettingsHighlightContext.Provider value={path}>
+        <SettingsTreeEditor variant="panel" settings={settings} />
+      </SettingsHighlightContext.Provider>
+    );
+    const { rerender } = render(ui(undefined));
+    const input = screen.getByTestId("panel-settings-filter-input");
+    fireEvent.change(input, { target: { value: "nothing" } });
+    expect(screen.queryByText("row")).not.toBeInTheDocument();
+
+    // When the row is highlighted, Then it shows
+    const path = ["topics", "a"];
+    rerender(ui(path));
+    expect(input).toHaveValue("");
+    expect(screen.getByText("row")).toBeInTheDocument();
+
+    // And typing works while it is still highlighted
+    fireEvent.change(input, { target: { value: "nothing" } });
+    expect(input).toHaveValue("nothing");
+
+    // And a filter that keeps the next highlighted row stays
+    fireEvent.change(input, { target: { value: "row" } });
+    rerender(ui([...path]));
+    expect(input).toHaveValue("row");
+    fireEvent.change(input, { target: { value: "" } });
   });
 
   it("keeps each panel's filter when switching panels and back", async () => {
