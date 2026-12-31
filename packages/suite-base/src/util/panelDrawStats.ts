@@ -51,16 +51,19 @@ export function addDrawStatsSource(source: DrawStatsSource): () => void {
 export type PanelDrawStats = {
   panelId: string;
   drawsPerSecond: number;
-  /** Per draw, on average. A panel that rests keeps the numbers of its last draws. */
-  cpuMs: number;
-  gpuMs: number | undefined;
-  drawCalls: number;
-  triangles: number;
+  /**
+   * Per draw, on average. A panel that rests keeps the numbers of its last draws, and one that
+   * hasn't drawn yet has none.
+   */
+  cpuMs?: number;
+  gpuMs?: number;
+  drawCalls?: number;
+  triangles?: number;
 };
 
 /**
  * Lets the panels measure their drawing until the returned function is called, and reports the
- * numbers of the panels that drew every `intervalMs`. One watcher at a time.
+ * numbers of all panels now and every `intervalMs`. One watcher at a time.
  */
 export function watchDrawStats(
   onStats: (stats: PanelDrawStats[]) => void,
@@ -70,7 +73,7 @@ export function watchDrawStats(
   sources.forEach(startMeasuring);
   const lastStats = new WeakMap<DrawStatsSource, PanelDrawStats>();
   let lastRead = performance.now();
-  const interval = setInterval(() => {
+  const report = () => {
     const now = performance.now();
     const seconds = (now - lastRead) / 1000;
     lastRead = now;
@@ -97,13 +100,12 @@ export function watchDrawStats(
         // The GPU time of the last draw arrives after it
         lastStats.set(source, { ...last, drawsPerSecond: 0, gpuMs: totals.gpuMs });
       }
-      const stats = lastStats.get(source);
-      if (stats) {
-        all.push(stats);
-      }
+      all.push(lastStats.get(source) ?? { panelId, drawsPerSecond: 0 });
     }
     onStats(all);
-  }, intervalMs);
+  };
+  report();
+  const interval = setInterval(report, intervalMs);
   return () => {
     clearInterval(interval);
     isWatched = false;

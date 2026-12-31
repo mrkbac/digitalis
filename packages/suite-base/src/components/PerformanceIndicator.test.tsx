@@ -69,14 +69,7 @@ describe("PerformanceIndicator", () => {
       vi.advanceTimersByTime(1000);
     });
     const cells = [...screen.getByTestId("performance-panels").querySelectorAll("tbody > tr > *")];
-    expect(cells.map((cell) => cell.textContent)).toEqual([
-      "3D",
-      "2",
-      "4.5 ms",
-      "2.0 ms",
-      "31",
-      "4.2K",
-    ]);
+    expect(cells.map((cell) => cell.textContent)).toEqual(["3D", "2", "4.5", "2.0", "31", "4.2K"]);
 
     fireEvent.click(screen.getByTestId("perf-indicator"));
     expect(card()).toBeNull();

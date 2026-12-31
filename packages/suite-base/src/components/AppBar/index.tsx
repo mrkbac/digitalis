@@ -9,6 +9,7 @@ import cx from "clsx";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
 import { LichtblickLogo } from "@digitalis/suite-base/components/LichtblickLogo";
 import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
@@ -27,6 +28,7 @@ import {
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { Avatar, IconButton, Tooltip } from "@digitalis/suite-base/ui";
@@ -59,6 +61,10 @@ export function AppBar(): React.JSX.Element {
   const hasSource = useMessagePipeline(selectPlayerPresence) !== PlayerPresence.NOT_PRESENT;
   // The Open screen has no panels: the layout tools wait for the workspace.
   const openScreen = useWorkspaceStore(selectOpenScreen);
+
+  const [isPerformanceShown = false] = useAppConfigurationValue<boolean>(
+    AppSetting.ENABLE_MEMORY_USE_INDICATOR,
+  );
 
   const hasCurrentLayout = useCurrentLayoutSelector(selectHasCurrentLayout);
 
@@ -158,7 +164,7 @@ export function AppBar(): React.JSX.Element {
           <div className={classes.end}>
             <div className={classes.endInner}>
               <UpdateIndicator />
-              {!openScreen && <PerformanceIndicator />}
+              {isPerformanceShown && !openScreen && <PerformanceIndicator />}
               <Stack direction="row" alignItems="center" data-tourid="sidebar-button-group">
                 {!openScreen && (
                   <AppBarIconButton

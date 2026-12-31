@@ -27,8 +27,7 @@ describe("watchDrawStats", () => {
     const onStats = vi.fn();
     const stop = watchDrawStats(onStats, 1000);
     expect(source.redraw).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(1000);
-    expect(onStats).toHaveBeenLastCalledWith([]);
+    expect(onStats).toHaveBeenLastCalledWith([{ panelId: "3D!a", drawsPerSecond: 0 }]);
 
     Object.assign(source.totals!, { draws: 4, cpuMs: 10, drawCalls: 7, triangles: 12 });
     vi.advanceTimersByTime(1000);

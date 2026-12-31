@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import cx from "clsx";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
@@ -276,11 +276,18 @@ const numberFormat = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
 
+const formatCount = (count: number | undefined) =>
+  count != undefined ? numberFormat.format(count) : "–";
+
+const formatPanelMs = (ms: number | undefined) =>
+  ms != undefined ? ms.toFixed(ms < 100 ? 1 : 0) : "–";
+
 /** A row for each 3D and Image panel. They measure themselves only while this is shown. */
 function PanelRows(): React.JSX.Element | undefined {
   const { t } = useTranslation("appBar");
   const [panels, setPanels] = useState<readonly PanelDrawStats[]>([]);
-  useEffect(() => watchDrawStats(setPanels, SAMPLE_MS), []);
+  // Before the card shows, so that it opens at its final size
+  useLayoutEffect(() => watchDrawStats(setPanels, SAMPLE_MS), []);
   const panelCatalog = useContext(PanelCatalogContext);
   const configById = useCurrentLayoutSelector(selectConfigById);
   const defaultTitles = usePanelStateStore(selectDefaultTitles);
@@ -289,13 +296,13 @@ function PanelRows(): React.JSX.Element | undefined {
     return undefined;
   }
   return (
-    <table className={classes.table} data-testid="performance-panels">
+    <table className={cx(classes.table, classes.panels)} data-testid="performance-panels">
       <thead>
         <tr>
           <th>{t("performancePanel")}</th>
           <th>fps</th>
-          <th>CPU</th>
-          <th>GPU</th>
+          <th>CPU ms</th>
+          <th>GPU ms</th>
           <th>{t("performanceDrawCalls")}</th>
           <th>{t("performanceTriangles")}</th>
         </tr>
@@ -313,10 +320,10 @@ function PanelRows(): React.JSX.Element | undefined {
                 )}
             </th>
             <td>{panel.drawsPerSecond.toFixed(0)}</td>
-            <td>{panel.cpuMs.toFixed(1)} ms</td>
-            <td>{panel.gpuMs != undefined ? `${panel.gpuMs.toFixed(1)} ms` : "–"}</td>
-            <td>{numberFormat.format(panel.drawCalls)}</td>
-            <td>{numberFormat.format(panel.triangles)}</td>
+            <td>{formatPanelMs(panel.cpuMs)}</td>
+            <td>{formatPanelMs(panel.gpuMs)}</td>
+            <td>{formatCount(panel.drawCalls)}</td>
+            <td>{formatCount(panel.triangles)}</td>
           </tr>
         ))}
       </tbody>
@@ -527,7 +534,7 @@ export function PerformanceIndicator(): React.JSX.Element {
                 <span className={classes.unit}>{t("performanceIdle")}</span>
               ) : (
                 <>
-                  <span className={levelClass(fpsLevelOf(stats))}>
+                  <span className={cx(classes.fps, levelClass(fpsLevelOf(stats)))}>
                     {stats ? stats.fps.toFixed(0) : "–"}
                   </span>
                   <span className={classes.unit}> fps</span>
@@ -535,7 +542,7 @@ export function PerformanceIndicator(): React.JSX.Element {
               )}
             </span>
             <span className={cx(classes.line, classes.dim)}>
-              <span className={levelClass(frameLevelOf(stats))}>
+              <span className={cx(classes.ms, levelClass(frameLevelOf(stats)))}>
                 {stats?.isIdle === false ? formatMs(stats.maxFrameMs) : "–"}
               </span>
               {HAS_HEAP && (

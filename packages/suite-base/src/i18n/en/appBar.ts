@@ -85,7 +85,7 @@ export const appBar = {
   performanceDataRedraws: "Data redraws",
   performanceMemory: "JavaScript memory",
   performancePanel: "Panel",
-  performanceDrawCalls: "Draw calls",
+  performanceDrawCalls: "Draws",
   performanceTriangles: "Triangles",
   performanceNote: "Last second. Graph: worst frame of each of the last {{seconds}} s.",
   settings: "Settings…",
