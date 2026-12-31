@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { parseMessagePath } from "@digitalis/message-path";
+import { messagePathValues, parseMessagePath } from "@digitalis/message-path";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 
 import { stringifyMessagePath } from "./stringifyRosPath";
@@ -32,6 +32,8 @@ describe("stringifyRosPath", () => {
     '/topic{foo=="bar"}{baz==2}.a[3].b{x=="y"}',
     "/topic.foo{bar==$}.a{bar.baz==$my_var_1}",
     "/topic.foo{x>5}.a{x<5}.b{x!=5}.c{x>=5}.d{x<=5}",
+    "/topic.foo[:]{x - 1 < y * 2}.z",
+    "/topic.foo[:]{(x - y).@abs < 3 and not @norm > 2}.z",
   ];
   it.each(paths)("returns original string for: %s", (str) => {
     expect(stringifyMessagePath(parseMessagePath(str)!)).toEqual(str);
@@ -41,6 +43,7 @@ describe("stringifyRosPath", () => {
     { path: "/topic.foo[$num1].bar", expected: "/topic.foo[1].bar" },
     { path: "/topic.foo[$num1:$num2].bar", expected: "/topic.foo[1:2].bar" },
     { path: "/topic.foo{bar==$num1}.baz", expected: "/topic.foo{bar==1}.baz" },
+    { path: "/topic.foo{x - $num1<$num2}.baz", expected: "/topic.foo{x - 1.0 < 2.0}.baz" },
     { path: "/topic.foo{bar==$str}.baz", expected: '/topic.foo{bar=="foo"}.baz' },
   ])("turns $path with variables into $expected", ({ path, expected }) => {
     // note: only string and number are currently supported by fillInGlobalVariablesInPath
@@ -48,6 +51,20 @@ describe("stringifyRosPath", () => {
     expect(
       stringifyMessagePath(fillInGlobalVariablesInPath(parseMessagePath(path)!, globalVariables)),
     ).toEqual(expected);
+  });
+
+  it("keeps texts with escapes the same", () => {
+    const filter = String.raw`/topic.items[:]{label == ("a\nb")}.id`;
+    const path = parseMessagePath(filter)!;
+    const again = parseMessagePath(stringifyMessagePath(path))!;
+    const message = {
+      items: [
+        { label: "a\nb", id: 1 },
+        { label: String.raw`a\nb`, id: 2 },
+      ],
+    };
+    expect(messagePathValues(path, message)).toEqual([1]);
+    expect(messagePathValues(again, message)).toEqual([1]);
   });
 
   it("writes compound filters from their current values, so a variable change shows", () => {

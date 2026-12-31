@@ -18,19 +18,29 @@ import * as _ from "lodash-es";
 
 import { pushAll } from "@digitalis/den/collection";
 import {
+  expressionNodes,
+  expressionPaths,
+  expressionPathStructure,
   IN_FRAME,
   expressionResultStructure,
   FLOAT64_STRUCTURE,
   POINTS,
   filterComparisons,
+  isCondition,
+  isArrayReducer,
+  isReducer,
+  mapExpression,
+  ofAllPoints,
   isTopicArg,
   modifierDocs,
   modifierResultStructure,
   modifierSuggestions,
   MessagePath,
+  MessagePathExpression,
   MessagePathFilter,
   MessagePathModifier,
   MessagePathProblem,
+  pathRange,
   quoteFieldNameIfNeeded,
   MessagePathPart,
   PrimitiveType,
@@ -49,6 +59,8 @@ import { assertNever } from "@digitalis/suite-base/util/assertNever";
 import { closestName } from "@digitalis/suite-base/util/closestName";
 import { COMPRESSED_POINT_CLOUD_SCHEMAS } from "@digitalis/suite-base/util/draco";
 import naturalSort from "@digitalis/suite-base/util/naturalSort";
+
+import { partProblemText } from "./partProblemText";
 
 const STRUCTURE_ITEM_INTEGER_TYPES = [
   "int8",
@@ -356,6 +368,106 @@ function missingField(
     : (missing as readonly string[] | undefined)?.join(".");
 }
 
+/** Whether values of this structure are points, whose expressions can use all of them */
+function isPointStructure(item: MessagePathStructureItem | undefined): boolean {
+  return item?.structureType === "message" && (item.isOpen === true || item.isInFrame === true);
+}
+
+/** What follows the field of a comparison, without functions like `.@min` of all points */
+function checkedSteps(
+  { path, modifiers = [] }: MessagePathFilter,
+  item: MessagePathStructureItem | undefined,
+): NonNullable<MessagePathFilter["modifiers"]> {
+  return isPointStructure(item)
+    ? modifiers.filter((step, i) => path.length + i === 0 || !isArrayReducer(step))
+    : modifiers;
+}
+
+const NO_STREAM = { streamModifiers: false };
+
+/** Why the expression of a filter does not fit what it filters, like `{x - 1<nope}` */
+function filterExpressionProblem(
+  written: MessagePathExpression,
+  item: MessagePathStructureItem,
+): MessagePathProblem | undefined {
+  const isPoint = isPointStructure(item);
+  const expression = isPoint ? mapExpression(written, ofAllPoints) : written;
+  const arrays = new Set<MessagePathExpression>();
+  for (const path of expressionPaths(expression)) {
+    const { topicName, topicNameRepr, messagePath } = path;
+    if (topicName !== "") {
+      const loc = pathRange(path);
+      const message = isPoint
+        ? `${topicNameRepr}: only the points of this cloud can be read here, like x or points[:].x.@min`
+        : `${topicNameRepr}: a filter can only read the fields of what it filters`;
+      return { message, loc };
+    }
+    const [first, slice] = messagePath;
+    const isList = isPoint && first?.type === "name" && first.name === POINTS;
+    const parts = isList && slice?.type === "slice" ? messagePath.slice(2) : messagePath;
+    const traversal = traverseStructure(item, parts);
+    const { valid, msgPathPart, structureItem } = traversal;
+    const last = messagePath.at(-1);
+    if (!valid || structureItem == undefined) {
+      const isMissing = (part: MessagePathPart, i: number) =>
+        part.type === "name" &&
+        part.name !== "" &&
+        traverseStructure(item, parts.slice(0, i + 1)).structureItem == undefined;
+      const missing = parts.findIndex(isMissing);
+      const names = parts.slice(0, missing + 1).flatMap((p) => (p.type === "name" ? p.repr : []));
+      const misfit = msgPathPart ?? last;
+      const message =
+        missing >= 0
+          ? `No such field: ${names.join(".")}`
+          : misfit && misfit.type !== "expression"
+            ? partProblemText(misfit)
+            : "Pick a field";
+      return { message, ...traversalProblem({ messagePath: parts }, traversal, item, NO_STREAM) };
+    }
+    const element = structureItem.structureType === "array" ? structureItem.next : structureItem;
+    const loc = first?.loc && last?.loc && { start: first.loc.start, end: last.loc.end };
+    if (element.structureType !== "primitive") {
+      return { message: "Pick a field that is a number, text or boolean", loc };
+    }
+    const isRange = (part: MessagePathPart) => part.type === "slice" && part.start !== part.end;
+    if (isPoint) {
+      // Each field stands for the numbers of all points, one of which is compared at a time
+      if (parts === messagePath || !slice || isRange(slice)) {
+        arrays.add(path);
+      }
+      const isPart =
+        parts !== messagePath &&
+        slice?.type === "slice" &&
+        isRange(slice) &&
+        (slice.start !== 0 || slice.end !== Infinity || parts[0]?.type === "filter");
+      if (isPart && !isReducedPart(expression, path)) {
+        const message = "Put a function after some of the points, like points[0:9].x.@mean";
+        return { message, loc };
+      }
+    } else if (structureItem.structureType === "array" || messagePath.some(isRange)) {
+      arrays.add(path);
+    }
+  }
+  const result = expressionPathStructure(
+    { messagePath: [{ type: "expression", expression, repr: "" }] },
+    (operand) => arrays.has(operand),
+  );
+  return "problem" in result ? result.problem : undefined;
+}
+
+/** Whether a function right around `path` makes one number of it: `(points[0:9].x).@mean` */
+function isReducedPart(expression: MessagePathExpression, path: MessagePathExpression): boolean {
+  return [...expressionNodes(expression)].some((node) => {
+    let inner = node;
+    let isReduced = false;
+    while (inner.kind === "modified") {
+      isReduced ||= inner.modifiers.some(isReducer);
+      inner = inner.expression;
+    }
+    return isReduced && inner === path;
+  });
+}
+
 // Traverse down the structure given a `messagePath`. Return if the path
 // is valid, given the structure, `validTypes`, and `noMultiSlices`.
 //
@@ -391,6 +503,15 @@ export const traverseStructure = (
       }
       structureItem = structureItem.next;
     } else if (msgPathPart.type === "filter") {
+      if (msgPathPart.expression) {
+        if (
+          !isCondition(msgPathPart.expression) ||
+          filterExpressionProblem(msgPathPart.expression, structureItem) != undefined
+        ) {
+          return { valid: false, msgPathPart, structureItem };
+        }
+        continue;
+      }
       // A filter without a field compares the value itself, e.g. `.@norm{<=30}`. `null` is a value.
       if (
         msgPathPart.logic == undefined &&
@@ -428,7 +549,7 @@ export const traverseStructure = (
             return { valid: false, msgPathPart, structureItem };
           }
         }
-        for (const modifier of comparison.modifiers ?? []) {
+        for (const modifier of checkedSteps(comparison, structureItem)) {
           if (modifier.type === "name") {
             currentItem =
               currentItem.structureType === "message"
@@ -487,14 +608,23 @@ export function traversalProblem(
   { messagePath, topicLoc }: Pick<MessagePath, "messagePath" | "topicLoc">,
   { msgPathPart, structureItem }: StructureTraversalResult,
   structure: MessagePathStructureItem | undefined,
-  options: { streamModifiers: boolean; noArithmetic?: boolean },
+  options: { streamModifiers: boolean },
 ): Partial<MessagePathProblem> {
   const partIndex = msgPathPart ? messagePath.indexOf(msgPathPart) : messagePath.length;
   // An unknown field is only noticed at the part after it
   const index = msgPathPart && structureItem ? partIndex : partIndex - 1;
   const part = messagePath[index];
+  if (part?.type === "filter" && part.expression && structureItem) {
+    return (
+      (isCondition(part.expression)
+        ? filterExpressionProblem(part.expression, structureItem)
+        : undefined) ?? { loc: part.loc }
+    );
+  }
   if (part?.type === "filter" && msgPathPart === part) {
-    for (const { path, nameLoc, modifiers = [] } of filterComparisons(part)) {
+    for (const comparison of filterComparisons(part)) {
+      const { path, nameLoc } = comparison;
+      const modifiers = checkedSteps(comparison, structureItem);
       let start = nameLoc;
       const fields = path.map((name): MessagePathPart => {
         const loc = { start, end: start + name.length };
@@ -506,7 +636,6 @@ export function traversalProblem(
       if (!result.valid || result.structureItem == undefined) {
         return traversalProblem({ messagePath: fields, topicLoc }, result, structureItem, {
           ...options,
-          noArithmetic: true,
         });
       }
       for (const [i, modifier] of modifiers.entries()) {
@@ -530,10 +659,9 @@ export function traversalProblem(
     return { loc };
   }
   const names = Object.keys(container.nextByName);
-  // `/a.x-2` reads as a field `x-2`. Filters have no arithmetic
+  // `/a.x-2` reads as a field `x-2`
   const [, field, number] = /^(.*\w)-(\d*)$/.exec(part.name) ?? [];
   if (
-    options.noArithmetic !== true &&
     part.loc &&
     part.repr === part.name &&
     field != undefined &&

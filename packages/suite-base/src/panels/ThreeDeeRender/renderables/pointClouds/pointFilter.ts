@@ -5,12 +5,16 @@ import * as _ from "lodash-es";
 import {
   andPointMasks,
   comparisonInFrame,
-  filterComparisons,
+  expressionNodes,
+  expressionPaths,
+  isReducer,
+  MessagePathExpression,
   filterFrames,
-  filterModifiers,
-  isFilterVariable,
+  partVariables,
+  pointComparisons,
   pointFiltersMask,
   pointWordType,
+  readsPointsByIndex,
   MessagePathFilter,
   MessagePathModifier,
   MessagePathName,
@@ -39,6 +43,8 @@ export type PointFilter = {
   frames: readonly string[];
   /** The same filter for the GPU, if it can run there */
   shader?: FilterShader;
+  /** Whether the order of the points matters, as for `points[0].t` */
+  readsByIndex: boolean;
 };
 
 /** Each takes 4 bytes per point, next to 16 for the position and color */
@@ -79,15 +85,7 @@ export function createPointFilter(
     return undefined;
   }
   const names = [...columns.keys()];
-  const comparisons = filters.flatMap(filterComparisons);
-  const used = comparisons.flatMap((comparison) => [
-    ...(isFilterVariable(comparison.value) ? [comparison.value.variableName] : []),
-    ...filterModifiers(comparison).flatMap(({ args }) =>
-      args.flatMap((arg) =>
-        typeof arg === "object" && "variableName" in arg ? [arg.variableName] : [],
-      ),
-    ),
-  ]);
+  const used = Array.from(partVariables(filters), ({ variableName }) => variableName);
   const values = Object.fromEntries(used.map((name) => [name, variables.get(name)]));
   const filled = filters.map((filter) =>
     fillInGlobalVariablesInFilter(filter, values as GlobalVariables),
@@ -97,7 +95,7 @@ export function createPointFilter(
     (step.name === "norm" || step.name === "magnitude") &&
     step.args.length === 0;
   const fieldsOf = (filter: MessagePathFilter) =>
-    filterComparisons(filter).flatMap((comparison) => {
+    pointComparisons(filter).flatMap((comparison) => {
       const { path, modifiers: [first] = [] } = comparison;
       if (comparisonInFrame(comparison)) {
         return POSITION_AXES.filter((name) => name !== "z" || columns.has(name));
@@ -114,7 +112,7 @@ export function createPointFilter(
   // A distance is rounded anyway
   const isExact = (filter: MessagePathFilter, name: string) =>
     EXACT_TYPES.has(columns.get(name)?.type ?? "") ||
-    filterComparisons(filter).every(
+    pointComparisons(filter).every(
       ({ path, modifiers }) => path.length === 0 && isDistance(modifiers?.[0]),
     );
   // Scans of a cloud without z have positions with one, so only fields of the cloud count
@@ -129,6 +127,7 @@ export function createPointFilter(
     shader: isOnGpu ? shader : undefined,
     key: `${isOnGpu ? "GPU " : ""}${text}${used.length > 0 ? ` ${JSON.stringify(values)}` : ""}`,
     filters: filled,
+    readsByIndex: filled.some(readsPointsByIndex),
     positionFilters,
     fieldFilters,
     fields: _.uniq(fieldFilters.flatMap(fieldsOf)),
@@ -183,4 +182,26 @@ export function positionLayout(positions: Float32Array): PointLayout {
       ["z", { offset: 8, type: "float32" }],
     ]),
   };
+}
+
+/** Whether `expression` has a difference to all points' `field`, like `t - t.@min`, which is small */
+export function isRelativeTo(expression: MessagePathExpression, field: string): boolean {
+  const reads = (node: MessagePathExpression) =>
+    [...expressionPaths(node)].some(({ messagePath }) =>
+      messagePath.some((part) => part.type === "name" && part.name === field),
+    );
+  const reduces = (node: MessagePathExpression) =>
+    [...expressionNodes(node)].some(
+      (each) =>
+        reads(each) &&
+        ((each.kind === "modified" && each.modifiers.some(isReducer)) ||
+          (each.kind === "path" &&
+            each.messagePath.some((part) => part.type === "modifier" && isReducer(part)))),
+    );
+  return [...expressionNodes(expression)].some(
+    (node) =>
+      node.kind === "binary" &&
+      node.op === "-" &&
+      ((reduces(node.right) && reads(node.left)) || (reduces(node.left) && reads(node.right))),
+  );
 }

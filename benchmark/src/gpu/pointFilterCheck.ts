@@ -113,6 +113,14 @@ const FILTERS = [
   '{@in("map").x.@sub(100).@abs<1.2}',
   '{@in("map").intensity<3}',
   '{@in("map").z.@round==2}',
+  "{(x)>y}",
+  "{(x) != y}",
+  "{x - 1<y * 2}",
+  "{x * 2 - y / 3<=4 and not y ** 2>50}",
+  "{(x - y).@abs<3}{intensity + 1>10}",
+  '{@in("map").z - z>1}',
+  "{x - (x).@min<20}",
+  "{ring % 2==0}",
 ];
 
 /** Frames of scan `slot`, each of which is somewhere else */
@@ -266,7 +274,8 @@ export async function runPointFilterCheck(params: URLSearchParams): Promise<Poin
     const actual = new Uint32Array(await renderer.getArrayBufferAsync(points.maskAttribute()!));
     const different = expected.map((word, i) => word ^ actual[i]!);
     if (names.length > 0) {
-      // Infinity times 0 is not a number, but a shader can't tell. No such point is ever drawn.
+      // Infinity times 0 or minus itself is not a number, but a shader can't tell. No such point
+      // is ever drawn.
       for (let i = 0; i < count; i++) {
         if (!positions.subarray(i * 3, i * 3 + 3).every(Number.isFinite)) {
           different[i >> 5]! &= ~(1 << (i & 31));

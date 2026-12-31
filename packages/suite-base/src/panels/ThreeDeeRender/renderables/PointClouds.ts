@@ -17,6 +17,8 @@ import {
   type PointLayout,
   type MessagePathFilter,
   type PointMask,
+  comparisonInFrame,
+  pointComparisons,
   pointNumbers,
 } from "@digitalis/message-path";
 import { SettingsTreeAction } from "@digitalis/suite";
@@ -124,6 +126,7 @@ import {
 } from "./pointClouds/cameraColor";
 import { FieldReader, getReader, isSupportedField } from "./pointClouds/fieldReaders";
 import {
+  isRelativeTo,
   createPointFilter,
   isPointVisible,
   pointFilterMask,
@@ -384,14 +387,14 @@ function isColoredByPosition(
   const isPosition = (name: string) =>
     names.has(name) && POSITION_FIELDS.some((field) => field.name === name);
   if (computed) {
-    const { path, modifiers = [] } = computed;
-    return (
-      filterFrames([computed]).length > 0 || // only positions are known in other frames
-      (path.length > 0 &&
-        path.every(isPosition) &&
-        modifiers.every(
-          (part) => part.type === "modifier" && part.args.every((arg) => typeof arg === "number"),
-        ))
+    return pointComparisons(computed).every(
+      (read) =>
+        comparisonInFrame(read) != undefined || // only positions are known in other frames
+        (read.path.length > 0 &&
+          read.path.every(isPosition) &&
+          (read.modifiers ?? []).every(
+            (part) => part.type === "modifier" && part.args.every((arg) => typeof arg === "number"),
+          )),
     );
   }
   return colorFieldComputed === "distance" || (colorField != undefined && isPosition(colorField));
@@ -585,7 +588,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     const text = settings.computedFields ?? "";
     const input = { text, names: names.join("\n") };
     if (this.#computed?.text !== text || this.#computed.names !== input.names) {
-      const { computed, problem } = parseComputedPointFields(text, names);
+      const { computed, problem } = parseComputedPointFields(text, names, this.userData.topic);
       const { errors } = this.renderer.settings;
       if (problem) {
         errors.add(this.userData.settingsPath, INVALID_COMPUTED_FIELD, problem.message);
@@ -630,7 +633,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       return this.#filter;
     }
     const previous = this.#filter?.key;
-    const parsed = parseComputedPointFilter(filterText, names, computed);
+    const parsed = parseComputedPointFilter(filterText, names, computed, this.userData.topic);
     const { errors } = this.renderer.settings;
     if (parsed.problem) {
       const message = `Filter not applied: ${parsed.problem.message}`;
@@ -1323,7 +1326,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   #ringDecodeKey(settings: LayerSettingsPointClouds): string {
     const color = this.#colorNumber(settings);
     const key = pointDecodeKey(settings, { asValues: this.#usesValues(settings) });
-    return color ? `${key} ${JSON.stringify([color.path, color.modifiers])}` : key;
+    return color ? `${key} ${numberKey(color)}` : key;
   }
 
   /** The colors for the values of the points, undefined if points get finished colors */
@@ -1345,10 +1348,14 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     ) {
       return false;
     }
-    const names = this.#colorNumber(settings)?.path ?? [settings.colorField];
+    const number = this.#colorNumber(settings);
+    const names = number
+      ? pointComparisons(number).flatMap(({ path }) => path)
+      : [settings.colorField];
     return !this.userData.latestPointCloud.fields.some(
       (field) =>
         names.includes(field.name) &&
+        !(number?.expression && isRelativeTo(number.expression, field.name)) &&
         ("datatype" in field
           ? PRECISE_ROS_TYPES.has(field.datatype)
           : PRECISE_TYPES.has(field.type)),
@@ -1827,6 +1834,16 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     });
     return isOld;
   }
+}
+
+/** The same for numbers that are computed alike */
+function numberKey({ path, modifiers, expression }: MessagePathFilter): string {
+  const parts = [path, modifiers, expression].map((part) =>
+    JSON.stringify(part, (_key, value: unknown) =>
+      typeof value === "bigint" ? `${value}n` : value,
+    ),
+  );
+  return parts.join();
 }
 
 /** Filters clouds again whose filter or computed fields use a variable */

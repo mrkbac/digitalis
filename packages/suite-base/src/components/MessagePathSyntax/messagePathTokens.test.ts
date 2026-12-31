@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { messagePathTokens, topicOfToken } from "./messagePathTokens";
+import { computedFieldTokens, messagePathTokens, topicOfToken } from "./messagePathTokens";
 
 const tokensOf = (path: string, kind: string) =>
   messagePathTokens(path)
@@ -87,6 +87,28 @@ describe("messagePathTokens", () => {
         expect(prefix.startsWith(text, start)).toBe(true);
       }
     }
+  });
+
+  it("finds the topic, fields and functions of an expression in a filter", () => {
+    const path = "/a.points[:]{t - (/a.points[:].t).@min<5 and x>y}.z";
+    expect(tokensOf(path, "topic")).toEqual(["/a", "/a"]);
+    expect(tokensOf(path, "modifier")).toEqual([".@min"]);
+  });
+});
+
+describe("computedFieldTokens", () => {
+  it("splits each field like a filter, and keeps every character", () => {
+    const text = "far = @norm;  a = t - (/a.points[:].t).@min; ";
+    const tokens = computedFieldTokens(text);
+    expect(tokens.map((token) => token.text).join("")).toBe(text);
+    for (const token of tokens) {
+      expect(text.startsWith(token.text, token.start)).toBe(true);
+    }
+    const kinds = tokens.map(({ kind, text: part }) => [kind, part]);
+    expect(kinds[0]).toEqual(["text", "far = "]);
+    expect(kinds).toContainEqual(["modifier", "@norm"]);
+    expect(kinds).toContainEqual(["field", "t"]);
+    expect(kinds).toContainEqual(["topic", "/a"]);
   });
 });
 

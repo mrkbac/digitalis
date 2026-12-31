@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { readDefinitions } from "./computedPointFields";
+
 export type MessagePathTokenKind =
   | "topic"
   | "field"
@@ -25,6 +27,7 @@ const STRING = new RegExp(String.raw`${DOUBLE_QUOTED}|'(?:[^'\\]|\\.)*'`, "y");
 // A double-quoted name is a topic only with a field after it; otherwise it is a string
 const QUOTED_TOPIC = new RegExp(String.raw`${DOUBLE_QUOTED}(?=[.{])|${BACKTICKED}`, "y");
 const TOPIC = /(?:[a-zA-Z0-9_][a-zA-Z0-9_-]*)?(?:\/[a-zA-Z0-9_-]*)+|[a-zA-Z_][a-zA-Z0-9_-]*/y;
+const ABSOLUTE_TOPIC = /\/[a-zA-Z0-9_/-]+/y;
 const NUMBER = /-?(?:0[xXbBoO][\da-fA-F_]+|(?:\d[\d_]*)?\.?\d[\d_]*(?:[eE][+-]?\d+)?)(?![\w/])/y;
 const FIELD = new RegExp(String.raw`\.(?:${DOUBLE_QUOTED}|${BACKTICKED}|[a-zA-Z0-9_-]*)`, "y");
 const WORD = /[a-zA-Z_][a-zA-Z0-9_-]*/y;
@@ -89,6 +92,8 @@ export function messagePathTokens(path: string): MessagePathToken[] {
       if (KEYWORDS.has(word)) {
         push("keyword", word);
         expectsValue = false;
+      } else if (take("topic", ABSOLUTE_TOPIC)) {
+        expectsValue = false;
       } else if (take(expectsValue ? "literal" : "field", WORD)) {
         expectsValue = false;
       } else if (take("punctuation", COMPARISON)) {
@@ -149,4 +154,25 @@ export function topicOfToken(text: string): string {
     return text.slice(1, -1).replaceAll("``", "`");
   }
   return text.startsWith('"') ? text.slice(1, -1).replace(/\\(.)/g, "$1") : text;
+}
+
+/** Like `messagePathTokens`, for computed fields like `far = @norm; t - 1` */
+export function computedFieldTokens(text: string): MessagePathToken[] {
+  const tokens: MessagePathToken[] = [];
+  let end = 0;
+  const pushText = (to: number) => {
+    if (to > end) {
+      tokens.push({ kind: "text", text: text.slice(end, to), start: end });
+    }
+  };
+  for (const { expression, start } of readDefinitions(text)) {
+    pushText(start);
+    // Written like in the braces of a filter
+    for (const token of messagePathTokens(`{${expression}`).slice(1)) {
+      tokens.push({ ...token, start: token.start - 1 + start });
+    }
+    end = start + expression.length;
+  }
+  pushText(text.length);
+  return tokens;
 }

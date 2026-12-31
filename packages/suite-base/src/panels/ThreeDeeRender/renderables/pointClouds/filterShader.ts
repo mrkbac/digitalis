@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  abs,
   bool,
   float,
   floatBitsToUint,
@@ -17,14 +18,22 @@ import type * as THREE from "three/webgpu";
 
 import {
   comparisonInFrame,
+  expressionNodes,
+  fieldComparison,
   fieldsFunction,
   filterMatches,
+  isCondition,
+  isReducer,
+  pointPath,
   filterRange,
   numberFunction,
   onlyModifiers,
+  type MessagePathBinaryOperator,
+  type MessagePathExpression,
   type MessagePathFilter,
   type MessagePathModifier,
   type FilterRange,
+  type OperatorType,
   type PointWordType,
 } from "@digitalis/message-path";
 
@@ -528,11 +537,254 @@ function truthCode(writer: Writer, { path, modifiers }: MessagePathFilter): Part
   );
 }
 
+type Inputs = Parameters<Part<Bool>["build"]>;
+
+/** Operators that floats get right to the last digits. Not here: `%`, which jumps. */
+const OPERATORS: Partial<Record<MessagePathBinaryOperator, (a: Float, b: Float) => Float>> = {
+  "+": (a, b) => a.add(b),
+  "-": (a, b) => a.sub(b),
+  "*": (a, b) => a.mul(b),
+};
+
+/** A number that a shader knows before it runs; undefined if it is another for each point */
+function constantOf(node: MessagePathExpression): number | undefined {
+  switch (node.kind) {
+    case "literal":
+      return typeof node.value === "number" || typeof node.value === "bigint"
+        ? Number(node.value)
+        : undefined;
+    case "unary": {
+      const value = node.op === "not" ? undefined : constantOf(node.operand);
+      return value != undefined && node.op === "-" ? -value : value;
+    }
+    case "modified":
+      return node.modifiers.length === 0 ? constantOf(node.expression) : undefined;
+    case "path":
+    case "binary":
+    case "variable":
+      return undefined;
+  }
+}
+
+/** What an expression like `x * 2 - y` gives for a point */
+function expressionNumberCode(
+  writer: Writer,
+  node: MessagePathExpression,
+): Part<ShaderNumber> | undefined {
+  const constant = constantOf(node);
+  if (constant != undefined) {
+    if (!Number.isFinite(Math.fround(constant))) {
+      return undefined;
+    }
+    const value = writer.floatParam(constant);
+    return { key: "#", build: (_read, param) => ({ value: value(param), isNaN: NO() }) };
+  }
+  switch (node.kind) {
+    case "path": {
+      const read = pointPath(node);
+      if (!read || read.part) {
+        return undefined; // of other points
+      }
+      const inFrame = comparisonInFrame(read.comparison);
+      const { path, modifiers: steps = [] } = inFrame?.comparison ?? read.comparison;
+      const modifiers = onlyModifiers(steps);
+      return modifiers && numberCode(writer, path, modifiers, inFrame?.frame);
+    }
+    case "unary": {
+      const operand = node.op === "not" ? undefined : expressionNumberCode(writer, node.operand);
+      return node.op === "-" && operand
+        ? {
+            key: `-(${operand.key})`,
+            build: (...inputs) => {
+              const { value, isNaN } = operand.build(...inputs);
+              return { value: value.negate(), isNaN };
+            },
+          }
+        : operand;
+    }
+    case "binary": {
+      const divisor = node.op === "/" ? constantOf(node.right) : undefined;
+      if (divisor != undefined && divisor !== 0) {
+        // Multiplied with what is as precise as a double
+        const right = { kind: "literal", value: 1 / divisor } as const;
+        return expressionNumberCode(writer, { ...node, op: "*", right });
+      }
+      if (node.op === "**" && constantOf(node.right) === 2) {
+        return combinedCode(writer, node.left, node.left, "**2", (a) => a.mul(a));
+      }
+      const operator = OPERATORS[node.op];
+      return operator && combinedCode(writer, node.left, node.right, node.op, operator);
+    }
+    case "modified": {
+      const { modifiers } = node;
+      // Numbers of the whole scan, and jumps at numbers that are slightly off, are for the CPU
+      if (modifiers.some((modifier) => isReducer(modifier) || JUMPS.has(modifier.name))) {
+        return undefined;
+      }
+      const inner = expressionNumberCode(writer, node.expression);
+      const functions = modifiers.map((modifier) => numberFunctionCode(writer, modifier));
+      const known = functions.filter((fn) => fn != undefined);
+      return inner && known.length === functions.length
+        ? {
+            key: [`(${inner.key})`, ...known.map(({ key }) => key)].join("."),
+            build: (...inputs) => {
+              let { value, isNaN } = inner.build(...inputs);
+              for (const { build } of known) {
+                const result = build(...inputs)(value);
+                value = ("isNaN" in result ? result.value : result).toVar();
+                isNaN = "isNaN" in result ? isNaN.or(result.isNaN) : isNaN;
+              }
+              return { value, isNaN };
+            },
+          }
+        : undefined;
+    }
+    case "literal":
+    case "variable":
+      return undefined;
+  }
+}
+
+/** For a difference that only tells which number is larger */
+const COMPARED = "<>";
+
+/** Larger numbers leave a float few digits for what they are added to */
+const MAX_ADDED = 4096;
+
+/** Whether floats lose digits of the calculated `node` next to `added`, as in `x + 1e8 - 1e8` */
+function isLostIn(added: MessagePathExpression, node: MessagePathExpression): boolean {
+  const constant = constantOf(added);
+  return (
+    constant != undefined &&
+    Math.abs(constant) > MAX_ADDED &&
+    [...expressionNodes(node)].some(({ kind }) => kind === "binary")
+  );
+}
+
+function combinedCode(
+  writer: Writer,
+  left: MessagePathExpression,
+  right: MessagePathExpression,
+  key: string,
+  combine: (a: Float, b: Float) => Float,
+): Part<ShaderNumber> | undefined {
+  if (key !== "*" && (isLostIn(left, right) || isLostIn(right, left))) {
+    return undefined;
+  }
+  const a = expressionNumberCode(writer, left);
+  const b = a && expressionNumberCode(writer, right);
+  return (
+    b && {
+      key: `(${a.key} ${key} ${b.key})`,
+      build: (...inputs) => {
+        const [x, y] = [a.build(...inputs), b.build(...inputs)];
+        const value = combine(x.value, y.value).toVar();
+        if (key === COMPARED) {
+          return { value, isNaN: x.isNaN.or(y.isNaN) }; // infinity is equal to itself
+        }
+        // Infinity is the largest float here, and only what is NaN gives 0 with it
+        const isUndefined = value.equal(0).and(max(abs(x.value), abs(y.value)).equal(MAX_FLOAT));
+        return { value, isNaN: x.isNaN.or(y.isNaN).or(isUndefined) };
+      },
+    }
+  );
+}
+
+const SWAPPED: Partial<Record<MessagePathBinaryOperator, OperatorType>> = {
+  "==": "==",
+  "!=": "!=",
+  "<": ">",
+  "<=": ">=",
+  ">": "<",
+  ">=": "<=",
+};
+
+/** Whether an expression like `x - 1<y` is true for a point */
+function conditionCode(writer: Writer, node: MessagePathExpression): Part<Bool> | undefined {
+  if (node.kind === "modified" && node.modifiers.length === 0) {
+    return conditionCode(writer, node.expression);
+  }
+  if (node.kind === "unary" && node.op === "not") {
+    const operand = conditionCode(writer, node.operand);
+    return (
+      operand && {
+        key: `not(${operand.key})`,
+        build: (...inputs) => operand.build(...inputs).not(),
+      }
+    );
+  }
+  if (node.kind !== "binary" || !isCondition(node)) {
+    return undefined; // whether a number is 0
+  }
+  const { op, left, right } = node;
+  if (op === "and" || op === "or") {
+    const [a, b] = [conditionCode(writer, left), conditionCode(writer, right)];
+    return (
+      a &&
+      b && {
+        key: `${op}(${a.key},${b.key})`,
+        build: (...inputs) => {
+          const [x, y] = [a.build(...inputs), b.build(...inputs)];
+          return op === "and" ? x.and(y) : x.or(y);
+        },
+      }
+    );
+  }
+  const comparison = fieldComparison(node);
+  if (comparison) {
+    return filterCode(writer, comparison);
+  }
+  const bound = constantOf(right);
+  if (bound != undefined) {
+    return numberRangeCode(writer, expressionNumberCode(writer, left), op as OperatorType, bound);
+  }
+  const swapped = constantOf(left);
+  if (swapped != undefined) {
+    const number = expressionNumberCode(writer, right);
+    return numberRangeCode(writer, number, SWAPPED[op]!, swapped);
+  }
+  // Equal only within the tolerance, like a calculated number and its bound
+  return numberRangeCode(
+    writer,
+    combinedCode(writer, left, right, COMPARED, (a, b) => a.sub(b)),
+    op as OperatorType,
+    0,
+  );
+}
+
+/** Whether a calculated number is on the side of `bound` that `operator` says */
+function numberRangeCode(
+  writer: Writer,
+  number: Part<ShaderNumber> | undefined,
+  operator: OperatorType,
+  bound: number,
+): Part<Bool> | undefined {
+  if (!number) {
+    return undefined;
+  }
+  const comparison = { type: "filter", path: [], nameLoc: 0, valueLoc: 0, repr: "" } as const;
+  const inRange = rangeCode(writer, {
+    ...calculatedRange({ ...comparison, operator, value: bound }),
+    isInverted: operator === "!=",
+  });
+  return {
+    key: number.key,
+    build: (...inputs: Inputs) => {
+      const { value, isNaN } = number.build(...inputs);
+      const order = select(isNaN, uint(0xffffffff), orderBitsNode(toBits(value).toVar()));
+      return inRange(order.toVar(), inputs[1]);
+    },
+  };
+}
+
 function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | undefined {
+  if (filter.expression) {
+    return conditionCode(writer, filter.expression);
+  }
   const { logic } = filter;
   if (logic) {
     const operands = logic.operands.map((operand) =>
-      operand.logic == undefined && operand.operator == undefined
+      !operand.expression && !operand.logic && operand.operator == undefined
         ? truthCode(writer, operand)
         : filterCode(writer, operand),
     );
@@ -574,18 +826,7 @@ function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | und
   if (!number) {
     return undefined;
   }
-  const inRange = rangeCode(writer, {
-    ...calculatedRange(filter),
-    isInverted: range.isInverted,
-  });
-  return {
-    key: number.key,
-    build: (read, param, frame) => {
-      const { value, isNaN } = number.build(read, param, frame);
-      const order = select(isNaN, uint(0xffffffff), orderBitsNode(toBits(value).toVar()));
-      return inRange(order.toVar(), param);
-    },
-  };
+  return numberRangeCode(writer, number, filter.operator!, Number(filter.value));
 }
 
 function codeOf<T>(writer: Writer, part: Part<T> | undefined, types: ShaderFields) {
@@ -609,7 +850,7 @@ export function filterShader(
   const [first] = filters;
   const all: MessagePathFilter | undefined =
     first && filters.length > 1
-      ? { ...first, path: [], logic: { op: "and", operands: filters } }
+      ? { ...first, path: [], expression: undefined, logic: { op: "and", operands: filters } }
       : first;
   return all && codeOf(writer, filterCode(writer, all), types);
 }

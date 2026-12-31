@@ -545,6 +545,47 @@ describe("computed fields", () => {
     expect(test.points().visiblePoints()?.[0]).toBe(0b1000);
   });
 
+  it.each([false, true])(
+    "uses numbers of the whole scan, for older ones too (GPU: %s)",
+    (onGpu) => {
+      const test = setup(
+        {
+          computedFields: "above = z - (/lidar.points[:].z).@min; double = above * $factor",
+          pointFilter: "{above<1.5 and double<3 and intensity>x}",
+          decayTime: 10,
+        },
+        { onGpu },
+      );
+      test.setVariable("factor", 2);
+      test.play(1);
+      test.play(
+        2,
+        POINTS.map((point) => ({ ...point, z: 10 - point.z })),
+      );
+      expect(test.errors.add).not.toHaveBeenCalled();
+      expect(test.visible()).toEqual([2, 3]);
+      expect(test.latest().instanceDetails(0)).toMatchObject({ above: 3, double: 6 });
+      expect(test.visibleOlder()).toEqual([[0, 1]]);
+      test.setVariable("factor", 4);
+      expect(test.visibleOlder()).toEqual([[0]]);
+    },
+  );
+
+  it("colors by an expression, like by a field with the same numbers", () => {
+    const color = { colorMode: "colormap", colorMap: "turbo" };
+    const byField = setup({ ...color, colorField: "z" });
+    byField.play(1);
+    const byComputed = setup({
+      ...color,
+      colorField: "height",
+      computedFields: "height = (z - 3) * 2",
+    });
+    byComputed.play(1);
+    expect(colors(byComputed)).toEqual(colors(byField));
+    byComputed.setComputed("height = (z - 3) * -2");
+    expect(colors(byComputed)).not.toEqual(colors(byField));
+  });
+
   it("colors by them, like by a field with the same numbers", () => {
     const color = { colorMode: "colormap", colorMap: "turbo" };
     const byField = setup({ ...color, colorField: "z" });

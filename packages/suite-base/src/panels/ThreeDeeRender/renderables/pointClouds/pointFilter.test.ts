@@ -1,9 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { packPointFields, pointIndexes, pointLayout } from "@digitalis/message-path";
+import {
+  MessagePathFilter,
+  packPointFields,
+  parseMessagePath,
+  pointIndexes,
+  pointLayout,
+} from "@digitalis/message-path";
 import { parsePointFilter } from "@digitalis/suite-base/components/MessagePathSyntax/parsePointFilter";
 
-import { createPointFilter, pointFilterMask, scanFilterMask, shaderFieldsOf } from "./pointFilter";
+import {
+  createPointFilter,
+  isRelativeTo,
+  pointFilterMask,
+  scanFilterMask,
+  shaderFieldsOf,
+} from "./pointFilter";
 
 const NO_FRAMES = new Map();
 const POINTS = [
@@ -113,4 +125,20 @@ describe("scanFilterMask", () => {
       }
     },
   );
+});
+
+describe("isRelativeTo", () => {
+  it.each([
+    ["t - t.@min", true],
+    ["(t - (t).@min) * 1000", true],
+    ["(points[:].t).@max - t", true],
+    ["t - 1", false],
+    ["t + z.@min", false],
+    ["t - z.@min", false],
+    ["t + t.@min", false],
+  ])("tells whether %s is a difference in time", (text, expected) => {
+    const [filter] = parseMessagePath(`/c.points[:]{(${text}) - 0<0}`)!.messagePath.slice(2);
+    const { expression } = filter as MessagePathFilter;
+    expect(isRelativeTo(expression!, "t")).toBe(expected);
+  });
 });

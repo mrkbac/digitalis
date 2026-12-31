@@ -654,6 +654,8 @@ function FieldInput({
             <PointFilterInput
               value={field.value ?? ""}
               fields={field.pointFields}
+              topic={field.pointTopic}
+              isComputed={field.isComputedPointFields}
               frames={field.frames}
               disabled={field.disabled}
               readOnly={field.readonly}

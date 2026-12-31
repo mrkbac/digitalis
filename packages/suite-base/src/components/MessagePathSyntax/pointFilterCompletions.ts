@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  ARRAY_REDUCERS,
   FLOAT64_STRUCTURE,
   MessagePathStructureItem,
   modifierSuggestions,
 } from "@digitalis/message-path";
 
+import { readDefinitions } from "./computedPointFields";
 import { filterLiteral } from "./stringifyRosPath";
 
 export type PointFilterCompletions = {
@@ -16,6 +18,53 @@ export type PointFilterCompletions = {
   /** The items are functions, e.g. `abs` */
   isFunctions?: true;
 };
+
+const POINT_NUMBERS: MessagePathStructureItem = {
+  structureType: "array",
+  datatype: "",
+  next: FLOAT64_STRUCTURE,
+};
+
+const TIME_FIELD = /^(t|time|timestamp|offset_time|time_offset)$/;
+
+/** The same for computed fields like `far = @norm; t - t.@min` */
+export function computedFieldCompletions(
+  text: string,
+  cursor: number,
+  allFields: readonly string[],
+  variables: readonly string[],
+  frames?: readonly string[],
+): PointFilterCompletions {
+  if (text.trim() === "") {
+    const has = (name: string) => allFields.includes(name);
+    const time = allFields.find((name) => TIME_FIELD.test(name));
+    const items = [
+      ...(has("z") ? ["height = z + 1"] : []),
+      ...(has("x") && has("y") ? ["distance = @norm"] : []),
+      ...(time != undefined ? [`after = ${time} - ${time}.@min`] : []),
+    ];
+    return { items, start: 0, end: text.length };
+  }
+  const definition = readDefinitions(text).findLast(({ start }) => start <= cursor);
+  const from = text.lastIndexOf(";", cursor - 1) + 1;
+  const isInName = readDefinitions(text.slice(from).split(";")[0]!).some(
+    ({ ownName, start }) => ownName != undefined && cursor < from + start,
+  );
+  if (isInName) {
+    return { items: [], start: cursor, end: cursor };
+  }
+  // Otherwise nothing is written there yet
+  const { expression, start: at } =
+    definition && definition.start >= from ? definition : { expression: "", start: cursor };
+  const inFilter = pointFilterCompletions(
+    `{${expression}}`,
+    Math.min(cursor - at, expression.length) + 1,
+    allFields,
+    variables,
+    frames,
+  );
+  return { ...inFilter, start: inFilter.start - 1 + at, end: inFilter.end - 1 + at };
+}
 
 /** What can stand where the cursor is in a point filter like `{intensity>10 and z<$top}` */
 export function pointFilterCompletions(
@@ -76,10 +125,20 @@ export function pointFilterCompletions(
     const items = modifierSuggestions(isOfField ? FLOAT64_STRUCTURE : point, {
       streamModifiers: false,
     });
+    if (isOfField) {
+      // Also functions of the numbers of all points
+      const ofAll = lead.endsWith(").@")
+        ? modifierSuggestions(POINT_NUMBERS, { streamModifiers: false })
+        : ARRAY_REDUCERS;
+      return {
+        items: [...new Set([...items, ...ofAll])].filter((item) => !item.startsWith("max_age")),
+        start,
+        end,
+        isFunctions: true,
+      };
+    }
     return {
-      items: isOfField
-        ? items.filter((item) => !item.startsWith("max_age"))
-        : [...items.filter((name) => name === "norm"), ...inFrames],
+      items: [...items.filter((name) => name === "norm"), ...inFrames],
       start,
       end,
       isFunctions: true,
@@ -87,10 +146,12 @@ export function pointFilterCompletions(
   }
   if (/[=!<>]\s*\$?$/.test(lead)) {
     const from = lead.endsWith("$") ? start - 1 : start;
-    return { items: variables.map((name) => `$${name}`), start: from, end };
+    // Another field too, once it is not the start of a number
+    const names = lead.endsWith("$") || typed === "" ? [] : fields;
+    return { items: [...variables.map((name) => `$${name}`), ...names], start: from, end };
   }
   // A new comparison starts here, not the rest of a number or an operator
-  const startsComparison = /(?:[{(]|\b(?:and|or|not) )\s*$/.test(lead);
+  const startsComparison = /(?:[{(]|\b(?:and|or|not) | (?:\*\*|[*/%+-]) )\s*$/.test(lead);
   const isComplete = fields.includes(typed);
   return {
     items: startsComparison && !isComplete ? [...fields, ...(hasPosition ? ["@norm"] : [])] : [],

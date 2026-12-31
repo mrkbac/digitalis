@@ -225,8 +225,11 @@ function fillInFunctions(globalVariables: GlobalVariables) {
     ...modifier,
     args: modifier.args.map((arg) => fillInArg(modifier.name, arg)),
   });
-  const fillInFilter = (filter: MessagePathFilter): MessagePathFilter =>
-    mapFilterComparisons(filter, (comparison) => ({
+  const fillInFilter = (filter: MessagePathFilter): MessagePathFilter => {
+    if (filter.expression) {
+      return { ...filter, expression: mapExpression(filter.expression, fillInNode) };
+    }
+    return mapFilterComparisons(filter, (comparison) => ({
       ...comparison,
       ...(isFilterVariable(comparison.value) && {
         value: scalarOf(comparison.value.variableName),
@@ -237,22 +240,7 @@ function fillInFunctions(globalVariables: GlobalVariables) {
         ),
       }),
     }));
-  return { scalarOf, boundOf, fillInModifier, fillInFilter };
-}
-
-/** `filter` with the values of its variables, for filters outside a path */
-export function fillInGlobalVariablesInFilter(
-  filter: MessagePathFilter,
-  globalVariables: GlobalVariables,
-): MessagePathFilter {
-  return fillInFunctions(globalVariables).fillInFilter(filter);
-}
-
-export function fillInGlobalVariablesInPath(
-  rosPath: MessagePath,
-  globalVariables: GlobalVariables,
-): MessagePath {
-  const { scalarOf, boundOf, fillInModifier, fillInFilter } = fillInFunctions(globalVariables);
+  };
   const fillInNode = (node: MessagePathExpression): MessagePathExpression => {
     switch (node.kind) {
       case "variable":
@@ -281,6 +269,22 @@ export function fillInGlobalVariablesInPath(
         return { ...part, expression: mapExpression(part.expression, fillInNode) };
     }
   };
+  return { fillInModifier, fillInFilter, fillInPart };
+}
+
+/** `filter` with the values of its variables, for filters outside a path */
+export function fillInGlobalVariablesInFilter(
+  filter: MessagePathFilter,
+  globalVariables: GlobalVariables,
+): MessagePathFilter {
+  return fillInFunctions(globalVariables).fillInFilter(filter);
+}
+
+export function fillInGlobalVariablesInPath(
+  rosPath: MessagePath,
+  globalVariables: GlobalVariables,
+): MessagePath {
+  const { fillInModifier, fillInPart } = fillInFunctions(globalVariables);
   return {
     ...rosPath,
     messagePath: rosPath.messagePath.map(fillInPart),

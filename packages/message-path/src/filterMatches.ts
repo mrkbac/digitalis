@@ -11,6 +11,7 @@ import {
   MessagePathModifier,
   MessagePathName,
   MessagePathVariable,
+  OperatorType,
 } from "./types";
 
 /** Whether a filter value is a `$variable`, which is filled in before matching */
@@ -50,7 +51,7 @@ export function mapFilterComparisons(
     : fn(filter);
 }
 
-type GetField = (object: object, name: string) => unknown;
+export type GetField = (object: object, name: string) => unknown;
 
 const ownField: GetField = (object, name) => (object as Record<string, unknown>)[name];
 
@@ -85,11 +86,11 @@ export function comparedValue(
   return current;
 }
 
-/** Whether `value` matches. Pass `messageField` for one that can be a message, to compare its points. */
-export function filterMatches(
+/** Like `filterMatches`, for a filter of comparisons alone, without an expression */
+export function comparisonsMatch(
   filter: MessagePathFilter,
   value: unknown,
-  getField = ownField,
+  getField: GetField = ownField,
 ): boolean {
   const { logic } = filter;
   if (logic) {
@@ -97,7 +98,7 @@ export function filterMatches(
       // A bare field combined with `not`, `and` or `or` is true when set and not false, 0 or empty
       operand.logic == undefined && operand.operator == undefined
         ? Boolean(comparedValue(operand, value, getField))
-        : filterMatches(operand, value, getField),
+        : comparisonsMatch(operand, value, getField),
     );
     return logic.op === "not"
       ? results[0] !== true
@@ -121,28 +122,38 @@ export function filterMatches(
       : filter.operator === "!=" && currentValue != undefined;
   }
 
-  // Test equality using non strict operators so we can be forgiving for comparing booleans with integers,
-  // comparing numbers with strings, bigints with numbers, and so on.
+  return (
+    currentValue != undefined &&
+    filter.operator != undefined &&
+    compareLoosely(filter.operator, currentValue, filter.value)
+  );
+}
 
-  if (currentValue != undefined) {
-    switch (filter.operator) {
-      case "==":
-        // eslint-disable-next-line @digitalis/strict-equality
-        return currentValue == filter.value;
-      case "!=":
-        // eslint-disable-next-line @digitalis/strict-equality
-        return currentValue != filter.value;
-      case ">=":
-        return currentValue >= filter.value;
-      case "<=":
-        return currentValue <= filter.value;
-      case ">":
-        return currentValue > filter.value;
-      case "<":
-        return currentValue < filter.value;
-      default:
-        return false;
-    }
+/**
+ * Compares with non strict operators, so as to be forgiving for booleans with integers, numbers with
+ * strings, bigints with numbers, and so on.
+ */
+export function compareLoosely(
+  operator: OperatorType,
+  a: NonNullable<unknown>,
+  b: NonNullable<unknown>,
+): boolean {
+  switch (operator) {
+    case "==":
+      // eslint-disable-next-line @digitalis/strict-equality
+      return a == b;
+    case "!=":
+      // eslint-disable-next-line @digitalis/strict-equality
+      return a != b;
+    case ">=":
+      return a >= b;
+    case "<=":
+      return a <= b;
+    case ">":
+      return a > b;
+    case "<":
+      return a < b;
+    default:
+      return false;
   }
-  return false;
 }

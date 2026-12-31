@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { parsePointFilter } from "./parsePointFilter";
-import { pointFilterCompletions } from "./pointFilterCompletions";
+import { computedFieldCompletions, pointFilterCompletions } from "./pointFilterCompletions";
 
 const FIELDS = ["x", "y", "z", "intensity"];
 
@@ -26,6 +26,14 @@ describe("parsePointFilter", () => {
     '{@in("map").z<3}{@in("base_link").@norm>2}',
     "{not @in($frame).@norm(x, y)<2}",
     '{@in("map").z.@abs<3}',
+    "{x>y}",
+    "{z - 1<$ceiling * 2}{(x).@max - x<=1}",
+    '{@in("map").z - z>1}',
+    "{(points[0:9]{z>1}.x).@mean<x}",
+    "{points[0:9]{z>1}.x.@mean<x}",
+    "{z.@min<2 and z.@abs.@max>x}",
+    '{@in("map").z - @in("map").z.@min<1}',
+    "{@norm - @norm.@min<1}",
   ])("accepts %s", (text) => {
     expect(marked(text)).toBeUndefined();
   });
@@ -43,6 +51,13 @@ describe("parsePointFilter", () => {
     ['{@in("map")<3}', '{«@in("map")»<3}'],
     ['{@in("map").intensity<3}', '{@in("map").«intensity»<3}'],
     ['{z.@in("map").z<3}', '{z«.@in("map")».z<3}'],
+    ["{z - 1<nope * 2}", "{z - 1<«nope» * 2}"],
+    ["{z-1<2}", "{z«-1»<2}"],
+    ["{z - 1}", "«{z - 1}»"],
+    ["{z.@length<2}", "{z«.@length»<2}"],
+    ["{(z - 1).@nope<2}", "{(z - 1)«.@nope»<2}"],
+    ["{x - @in(map).z<3}", "{x - «@in(map)».z<3}"],
+    ["{x - /other.points[:].x<3}", "{x - «/other.points[:].x»<3}"],
   ])("marks what is wrong in %s", (text, expected) => {
     expect(marked(text)).toBe(expected);
   });
@@ -53,7 +68,8 @@ describe("parsePointFilter", () => {
     ["{z}", "The filter {z} is not finished"],
     ["{@max(x, nope)>1}", "No such field: nope"],
     ['{@norm("x", "y")>1}', 'No such field: "x"'],
-    ["{z<HIGH}", "Compare with a number or a $variable, not HIGH"],
+    ["{points[:]{z<HIGH}.x.@min<x}", "Compare with a number, a $variable or a field, not HIGH"],
+    ["{z<HIGH}", "Compare with a number, a $variable or a field, not HIGH"],
     ["{@in(map).z<3}", '@in needs the name of a frame in quotes, like @in("map")'],
     ['{@in("map")<3}', '@in("map") is a position: add .x, .y, .z or .@norm'],
   ])("explains what is wrong in %s", (text, message) => {
@@ -73,6 +89,47 @@ describe("parsePointFilter", () => {
 
   it("suggests the field that was probably meant", () => {
     expect(parsePointFilter("{intensty>10}", FIELDS).problem?.fix).toBe("intensity");
+  });
+});
+
+describe("computedFieldCompletions", () => {
+  const complete = (text: string) => {
+    const cursor = text.indexOf("|");
+    const value = text.replace("|", "");
+    const fields = ["x", "y", "z", "timestamp"];
+    const { items, start, end } = computedFieldCompletions(value, cursor, fields, ["top"]);
+    return { items, replaces: value.slice(start, end) };
+  };
+  const FIELD_ITEMS = ["x", "y", "z", "timestamp", "@norm"];
+
+  it("offers whole examples at first", () => {
+    expect(complete("|").items).toEqual([
+      "height = z + 1",
+      "distance = @norm",
+      "after = timestamp - timestamp.@min",
+    ]);
+  });
+
+  it.each([
+    ["ti|", "ti"],
+    ["a = |", ""],
+    ["a = ti|", "ti"],
+    ["a = x - t|", "t"],
+    ["far = @norm; |", ""],
+    ["far = @norm; b = x * (t|)", "t"],
+    ["a = t|; b = x", "t"],
+  ])("offers fields at %s", (text, replaces) => {
+    expect(complete(text)).toEqual({ items: FIELD_ITEMS, replaces });
+  });
+
+  it.each(["hei|ght = x", "a = x; |b = y", "|a = x"])("offers nothing for a name at %s", (text) => {
+    expect(complete(text).items).toEqual([]);
+  });
+
+  it("offers functions", () => {
+    const { items, replaces } = complete("a = x; b = timestamp.@mi|");
+    expect(items).toContain("min");
+    expect(replaces).toBe("mi");
   });
 });
 
@@ -128,6 +185,18 @@ describe("pointFilterCompletions", () => {
     expect(inFrames('{@in("|} {@in("map").z>0}').replaces).toBe("");
     expect(inFrames('{@in("map").|}').items).toEqual(["x", "y", "z"]);
     expect(inFrames('{@in("map").@|}').items).toEqual(["norm"]);
+  });
+
+  it("offers fields after an operator, and functions of all points", () => {
+    expect(complete("{z - |}").items).toEqual([...FIELDS, "@norm"]);
+    expect(complete("{z>in|}").items).toEqual(["$top", ...FIELDS]);
+    expect(complete("{(z).@m|}")).toEqual({
+      items: expect.arrayContaining(["min", "min(0)", "mean", "length"]),
+      replaces: "m",
+    });
+    const { items } = complete("{z.@m|}");
+    expect(items).toEqual(expect.arrayContaining(["min", "min(0)", "mean"]));
+    expect(items).not.toContain("length");
   });
 
   it.each(["{z|}", "{z<2}|", "{z<2 |}"])("offers nothing at %s", (text) => {

@@ -10,11 +10,17 @@ type Props = {
   path: string;
   /** The part of `path` that is wrong, drawn in the error color */
   problem?: SourceRange;
+  /** Splits another kind of text than a path */
+  tokensOf?: (text: string) => MessagePathToken[];
 };
 
 /** A message path or expression in syntax colors, with its topics in their usual colors. */
-export function HighlightedMessagePath({ path, problem }: Props): React.JSX.Element {
-  const tokens = messagePathTokens(path);
+export function HighlightedMessagePath({
+  path,
+  problem,
+  tokensOf = messagePathTokens,
+}: Props): React.JSX.Element {
+  const tokens = tokensOf(path);
   /** The tokens from `from` to `to`, cut there if one spans it */
   const renderTokens = (from: number, to: number) =>
     tokens.map((token) => {

@@ -159,7 +159,13 @@ describe("pointCloudSettingsNode computed fields", () => {
       "_auto_distance",
     ]);
     expect(pointFilter).toMatchObject({ pointFields: ["x", "y", "z", "distance"] });
-    expect(computedFields).toMatchObject({ error: "bad: No such field: q" });
+    expect(computedFields).toMatchObject({
+      input: "messagepath",
+      isComputedPointFields: true,
+      pointFields: ["x", "y", "z"],
+      pointTopic: "/points",
+      error: "bad: No such field: q",
+    });
   });
 
   it("doesn't offer them as packed colors", () => {

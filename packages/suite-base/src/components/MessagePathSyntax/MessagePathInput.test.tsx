@@ -675,10 +675,21 @@ describe("MessagePathInput Component", () => {
       expect(openList(path).title).toBe(expected);
     });
 
-    it("suggests no arithmetic in a filter", () => {
-      const { title, first } = openList("/odom.items[:]{size-1>0}.size");
-      expect(title).toBe("The filter {size-1>0} does not fit this field");
-      expect(first ?? "").not.toMatch(/^(Did you mean|Add spaces)/);
+    it.each([
+      ["/odom.items[:]{size-1>0}.size", "Put spaces around operators, like /a.x - /a.y"],
+      ["/odom.items[:]{size - 1>nope}.size", "No such field: nope"],
+      [
+        "/odom.items[:]{size - 1>/state.velocity}.size",
+        "/state: a filter can only read the fields of what it filters",
+      ],
+      ["/odom.items[:]{size - 1}.size", "The filter {size - 1} is not finished"],
+      ["/odom.items[:]{(size - 1).@max>1}.size", ".@max is unknown or does not fit a number"],
+    ])("explains what is wrong with the arithmetic in %s", (path, expected) => {
+      expect(openList(path).title).toBe(expected);
+    });
+
+    it("accepts arithmetic in a filter", () => {
+      expect(openList("/odom.items[:]{size - 1<size * 2}.size").title).toBeFalsy();
     });
 
     it("puts the cursor after the corrected part", async () => {

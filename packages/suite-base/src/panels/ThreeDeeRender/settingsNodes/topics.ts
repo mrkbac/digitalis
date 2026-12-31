@@ -1065,7 +1065,11 @@ export function pointCloudSettingsNode(
   }: { decayLimit?: boolean; cameraTopics?: string[]; frames?: readonly string[] } = {},
 ): DocumentedNode {
   const knownFields = messageFields === POINT_CLOUD_REQUIRED_FIELDS ? undefined : messageFields;
-  const { computed, problem } = parseComputedPointFields(config.computedFields ?? "", knownFields);
+  const { computed, problem } = parseComputedPointFields(
+    config.computedFields ?? "",
+    knownFields,
+    topic.name,
+  );
   const computedNames = computed.map(({ name }) => name);
   // Packed colors are read as they are in the message
   const isPacked = config.colorMode === "rgb" || config.colorMode === "rgba";
@@ -1082,16 +1086,20 @@ export function pointCloudSettingsNode(
       pointFields: knownFields
         ? [...knownFields, ...computed.filter((f) => f.hasOwnName).map(({ name }) => name)]
         : [],
+      pointTopic: topic.name,
       frames,
     }),
-    computedFields: {
+    computedFields: pointFilterField({
       label: t("threeDee:computedFields"),
       help: t("threeDee:computedFieldsHelp"),
-      input: "string",
+      input: "messagepath",
       value: config.computedFields,
-      placeholder: "distance = @norm",
+      pointFields: knownFields ?? [],
+      pointTopic: topic.name,
+      isComputedPointFields: true,
+      frames,
       error: problem?.message,
-    },
+    }),
     pointShape,
     ...otherFields,
   };

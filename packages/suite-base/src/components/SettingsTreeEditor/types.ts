@@ -36,6 +36,10 @@ type MessagePathFieldExtras = {
   supportsNumbers?: boolean;
   /** The value is only the filters of a path, like `{z<2}`, for points with these fields. Empty while they are not known. */
   pointFields?: readonly string[];
+  /** With `pointFields`: the topic of the points, which the value can name */
+  pointTopic?: string;
+  /** With `pointFields`: the value is computed fields like `far = @norm` instead of filters */
+  isComputedPointFields?: boolean;
   /** For a point filter: the frames that `@in("map")` can name */
   frames?: readonly string[];
 };
@@ -111,10 +115,12 @@ export function builtinMessagePathField<
   return field;
 }
 
-/** Built-in panels: filters like in a message path, see `pointFields`. */
+/** Built-in panels: filters like in a message path, or computed fields, see `pointFields`. */
 export function pointFilterField<
   F extends SettingsTreeFieldMessagePath & {
     pointFields: readonly string[];
+    pointTopic?: string;
+    isComputedPointFields?: boolean;
     frames?: readonly string[];
   },
 >(field: F): F {

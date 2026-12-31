@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  expressionParts,
   filterComparisons,
+  filterOfExpression,
+  filterToExpression,
   mapExpression,
   mapFilterComparisons,
   MessagePath,
@@ -15,7 +18,7 @@ import {
 import { closestName } from "@digitalis/suite-base/util/closestName";
 import { enumValuesByDatatypeAndField, SHARED_VALUE } from "@digitalis/suite-base/util/enums";
 
-import { traverseStructure } from "./messagePathsForDatatype";
+import { structureField, traverseStructure } from "./messagePathsForDatatype";
 
 type EnumValues = ReturnType<typeof enumValuesByDatatypeAndField>;
 
@@ -45,7 +48,7 @@ function resolveEnumFilter(
 ): MessagePathFilter {
   const { constants = {} } = comparedField(filter, structureItem, enumValues);
   const entry = Object.entries(constants).find(([, name]) => name === filter.value);
-  // An unknown name keeps `isEnum`, so the filter matches nothing
+  // An unknown name keeps `isEnum`, so the filter matches nothing, unless it is another field
   return entry ? { ...filter, value: entry[0], isEnum: false } : filter;
 }
 
@@ -77,12 +80,46 @@ export function enumNameProblem(
               }
             : { message: `Unknown constant ${value}`, loc, fix: closestName(value, names) };
         }
+      } else if (
+        structureItem?.structureType === "message" &&
+        structureField(structureItem, value)
+      ) {
+        continue; // another field
       } else if (item?.structureType === "primitive" && item.primitiveType === "string") {
         return { message: "Text needs quotes", loc, fix: `"${value}"` };
       }
     }
   }
   return undefined;
+}
+
+/** `{x>y}` compares with the constant `y` of `x`, or else with the field `y` */
+function resolveFilter(
+  filter: MessagePathFilter,
+  item: MessagePathStructureItem | undefined,
+  enumValues: EnumValues,
+): MessagePathFilter {
+  const resolved = mapFilterComparisons(filter, (comparison) =>
+    comparison.isEnum === true ? resolveEnumFilter(comparison, item, enumValues) : comparison,
+  );
+  const comparesFields = filterComparisons(resolved).some(
+    (comparison) =>
+      comparison.isEnum === true &&
+      item?.structureType === "message" &&
+      comparedField(comparison, item, enumValues).constants == undefined &&
+      structureField(item, comparison.value as string) != undefined,
+  );
+  if (!comparesFields) {
+    return resolved;
+  }
+  // Constants are resolved to text, which an expression doesn't compare with numbers
+  const withNumbers = mapFilterComparisons(resolved, (comparison) => {
+    const number = Number(comparison.value);
+    return comparison.isEnum === false && Number.isSafeInteger(number)
+      ? { ...comparison, value: number }
+      : comparison;
+  });
+  return filterOfExpression(filterToExpression(withNumbers), resolved);
 }
 
 /**
@@ -108,18 +145,31 @@ export function resolveEnumNamesInPath(
       messagePath: [{ ...expressionPart, expression }, ...path.messagePath.slice(1)],
     };
   }
-  if (
-    !path.messagePath.some(
-      (part) =>
-        part.type === "filter" &&
-        filterComparisons(part).some((comparison) => comparison.isEnum === true),
-    )
-  ) {
+  const messagePath = path.messagePath;
+  if (!hasEnumNames(messagePath)) {
     return path;
   }
-  let item: MessagePathStructureItem | undefined =
-    schemaName != undefined ? structures[schemaName] : undefined;
-  const messagePath = path.messagePath.map((part) => {
+  const structure = schemaName != undefined ? structures[schemaName] : undefined;
+  return { ...path, messagePath: resolveParts(messagePath, structure, enumValues) };
+}
+
+function hasEnumNames(parts: readonly MessagePathPart[]): boolean {
+  return parts.some(
+    (part) =>
+      part.type === "filter" &&
+      (part.expression
+        ? hasEnumNames(expressionParts(part.expression))
+        : filterComparisons(part).some((comparison) => comparison.isEnum === true)),
+  );
+}
+
+function resolveParts(
+  parts: readonly MessagePathPart[],
+  structure: MessagePathStructureItem | undefined,
+  enumValues: EnumValues,
+): MessagePathPart[] {
+  let item = structure;
+  return parts.map((part) => {
     switch (part.type) {
       case "name":
         item = item?.structureType === "message" ? item.nextByName[part.name] : undefined;
@@ -132,12 +182,18 @@ export function resolveEnumNamesInPath(
         // The schema does not describe modifier results
         item = undefined;
         break;
-      case "filter":
-        return mapFilterComparisons(part, (comparison) =>
-          comparison.isEnum === true ? resolveEnumFilter(comparison, item, enumValues) : comparison,
+      case "filter": {
+        if (!part.expression) {
+          return resolveFilter(part, item, enumValues);
+        }
+        const expression = mapExpression(part.expression, (node) =>
+          node.kind === "path"
+            ? { ...node, messagePath: resolveParts(node.messagePath, item, enumValues) }
+            : node,
         );
+        return { ...part, expression };
+      }
     }
     return part;
   });
-  return { ...path, messagePath };
 }

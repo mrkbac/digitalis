@@ -2,19 +2,32 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { STAMP_FIELDS } from "./delay";
-import { filterComparisons, filterMatches } from "./filterMatches";
+import {
+  compareLoosely,
+  comparisonsMatch,
+  filterComparisons,
+  type GetField,
+} from "./filterMatches";
 import {
   applyModifier,
   DELAY,
   FLOAT64_STRUCTURE,
+  isArrayReducer,
   isTopicArg,
   modifierResultStructure,
   ReceiveTime,
   ResolveTopicArg,
   MAX_AGE,
 } from "./modifiers";
-import { expressionParts, expressionPaths, flatParts } from "./parseMessagePath";
-import { messageField, POINT_CLOUD_FIELDS, pointSelection, POINTS, PointSelection } from "./points";
+import { expressionParts, expressionPaths, flatParts, isCondition } from "./parseMessagePath";
+import {
+  messageField,
+  POINT_CLOUD_FIELDS,
+  pointSelection,
+  POINTS,
+  PointSelection,
+  sliceIndexRange,
+} from "./points";
 import {
   MessagePath,
   MessagePathBinaryOperator,
@@ -24,19 +37,9 @@ import {
   MessagePathProblem,
   MessagePathStructureItem,
   MessagePathTopicArg,
+  OperatorType,
 } from "./types";
 import { isArrayLike, toNumber } from "./values";
-
-/** Index range `[first, last]` of a slice from `start` to `end` (inclusive, negative from the end). */
-export function sliceIndexRange(
-  start: number,
-  end: number,
-  length: number,
-): { first: number; last: number } {
-  const first = Math.max(0, start < 0 ? length + start : start);
-  const last = Math.min(length - 1, end < 0 ? length + end : end);
-  return { first, last };
-}
 
 const BOOL_STRUCTURE: MessagePathStructureItem = {
   structureType: "primitive",
@@ -187,6 +190,14 @@ export function topLevelFields(
   const visitParts = (parts: readonly MessagePathPart[]): boolean => {
     for (const part of parts) {
       if (part.type === "filter") {
+        if (part.expression) {
+          for (const { topicName, messagePath } of expressionPaths(part.expression)) {
+            if (topicName === "" && !visitParts(messagePath)) {
+              return false;
+            }
+          }
+          continue;
+        }
         for (const comparison of filterComparisons(part)) {
           if (comparison.path[0] != undefined) {
             addField(comparison.path[0]);
@@ -404,6 +415,18 @@ function walk(
           throw new Error("Variables in slices are not supported");
         }
         const { first, last } = sliceIndexRange(start, end, current.length);
+        const element =
+          start === end && filtersReadAllPoints(parts, i + 1)
+            ? selectPoints(current, parts, i)
+            : undefined;
+        if (element) {
+          if (element.selection.length === 0) {
+            return undefined;
+          }
+          current = element.selection.list()[0];
+          i = element.next - 1;
+          break;
+        }
         if (start === end) {
           if (first !== last && missing === "drop") {
             return undefined;
@@ -435,6 +458,22 @@ function walk(
   }
   out?.push(current);
   return current;
+}
+
+/** Whether a filter from `index` on can use the numbers of all points: `points[5]{t - t.@min<9}` */
+function filtersReadAllPoints(parts: readonly MessagePathPart[], index: number): boolean {
+  for (let i = index; ; i++) {
+    const part = parts[i];
+    if (part?.type !== "filter") {
+      return false;
+    }
+    if (
+      part.expression ||
+      filterComparisons(part).some(({ modifiers = [] }) => modifiers.some(isArrayReducer))
+    ) {
+      return true;
+    }
+  }
 }
 
 /** Goes on with `walk` at `parts[index]` from each point */
@@ -703,6 +742,53 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
       };
     }
   }
+}
+
+/**
+ * Whether `value` matches. Pass `messageField` for one that can be a message, to compare its points.
+ */
+export function filterMatches(
+  filter: MessagePathFilter,
+  value: unknown,
+  getField?: GetField,
+): boolean {
+  const { expression } = filter;
+  return expression
+    ? isCondition(expression) && conditionMatches(expression, value)
+    : comparisonsMatch(filter, value, getField);
+}
+
+/**
+ * Whether an expression is true for `value`, as forgiving as `comparisonsMatch`: a missing value
+ * makes only its own comparison false, and `ok==1` is true for a boolean.
+ */
+function conditionMatches(node: MessagePathExpression, value: unknown): boolean {
+  if (node.kind === "modified" && node.modifiers.length === 0) {
+    return conditionMatches(node.expression, value);
+  }
+  if (node.kind === "unary" && node.op === "not") {
+    return !conditionMatches(node.operand, value);
+  }
+  if (node.kind !== "binary" || !isCondition(node)) {
+    return Boolean(evaluateExpression(node, "", value));
+  }
+  const { op, left, right } = node;
+  if (op === "and" || op === "or") {
+    const isLeft = conditionMatches(left, value);
+    return op === "and"
+      ? isLeft && conditionMatches(right, value)
+      : isLeft || conditionMatches(right, value);
+  }
+  const isNull = (each: MessagePathExpression) =>
+    // eslint-disable-next-line @digitalis/strict-equality
+    each.kind === "literal" && each.value === null;
+  const [a, b] = [left, right].map((each) =>
+    isCondition(each) ? conditionMatches(each, value) : evaluateExpression(each, "", value),
+  );
+  if (isNull(left) || isNull(right)) {
+    return ((isNull(left) ? b : a) == undefined) === (op === "==");
+  }
+  return a != undefined && b != undefined && compareLoosely(op as OperatorType, a, b);
 }
 
 const compiled = new WeakMap<MessagePathExpression, Evaluate>();

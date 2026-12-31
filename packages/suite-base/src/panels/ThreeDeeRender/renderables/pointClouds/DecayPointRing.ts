@@ -210,6 +210,30 @@ function maskInOrder(mask: PointMask, order: Uint32Array): PointMask {
   return out;
 }
 
+/** The mask of a scan whose points are stored in `order` */
+function storedFilterMask(
+  filter: PointFilter,
+  positions: Float32Array,
+  fields: PointLayout | undefined,
+  frames: PointFrames,
+  order: Uint32Array | undefined,
+): PointMask | undefined {
+  if (!order || !filter.readsByIndex) {
+    return scanFilterMask(filter, positions, fields, frames);
+  }
+  const back = new Uint32Array(order.length);
+  for (let i = 0; i < order.length; i++) {
+    back[order[i]!] = i;
+  }
+  const mask = scanFilterMask(
+    filter,
+    positionsOfMessage(positions, order),
+    fields && layoutInOrder(fields, back),
+    frames,
+  );
+  return mask && maskInOrder(mask, order);
+}
+
 /** Packed rows in the order that the points are stored in */
 function layoutInOrder(layout: PointLayout, order: Uint32Array | undefined): PointLayout {
   if (!order) {
@@ -1286,11 +1310,12 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     scan.mask =
       known ??
       (filter &&
-        scanFilterMask(
+        storedFilterMask(
           filter,
           page.positionsOf(scan),
           scan.filterFields?.layout,
           this.#framesOf(scan),
+          scan.order,
         ));
     if (hadMask || scan.mask) {
       page.writeSlots(scan);

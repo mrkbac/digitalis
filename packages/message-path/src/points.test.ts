@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { topLevelFields, messagePathValues } from "./expression";
-import { filterMatches } from "./filterMatches";
-import { messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
+import { filterMatches, topLevelFields, messagePathValues } from "./expression";
+import { hasVariables, messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
 import {
   addPointCloudDecoder,
   countPoints,
@@ -309,6 +308,17 @@ describe("pointFilterMask", () => {
     "v.@max(3)==3",
     "==1",
     "!=1",
+    "x - y>1",
+    "v - 1<x * 2",
+    "2 >= v",
+    "v / x>1 or not v ** 2 <= x + 3",
+    "(x - y).@abs==2 and v != y",
+    "x % 3==1",
+    "-x % -3 == y",
+    "(v)>1",
+    "@norm - x>1",
+    "x + nope<9",
+    "(x > 1) == (y > 1)",
   ];
   const NUMBERS = [
     0,
@@ -419,6 +429,118 @@ describe("pointNumbers", () => {
   });
 });
 
+describe("expressions over all points", () => {
+  const points = [5, 3, 4, 8].map((t, i) => ({ t, x: i }));
+  const layout = pointLayout(cloud({ t: "Float64", x: "Float32" }, points))!;
+  const matches = (text: string) => {
+    const path = parseMessagePath(`/c.points[:]{${text}}`)!;
+    return [...pointIndexes(pointFilterMask(layout, path.messagePath[2] as MessagePathFilter))];
+  };
+
+  it.each([
+    ["t - (t).@min<2", [1, 2]],
+    ["t - (points[:].t).@min<2", [1, 2]],
+    ["t - t.@min<2", [1, 2]],
+    ["t - points[:].t.@min<2", [1, 2]],
+    ["t - /c.points[:].t.@min<2", [1, 2]],
+    ["t.@min>2 and x==1", [1]],
+    ["t.@min>3", []],
+    ["t.@min!=null", [0, 1, 2, 3]],
+    ["t.@min==null", []],
+    ["x.@min or x==2", [2]], // the smallest is 0
+    ["t.@min and x>0", [1, 2, 3]],
+    ["not t == t.@max.@sub(5)", [0, 2, 3]],
+    ["t>=points[0:1].t.@max", [0, 3]],
+    ["t>points[:]{t - t.@min<2}.t.@max", [0, 3]],
+    ["t.@min(4)==4", [0, 2, 3]], // a limit for each point
+    ["t - (/c.points[:].t).@min<2", [1, 2]],
+    ["t == ((t).@max)", [3]],
+    ["t>(t).@mean", [3]],
+    ["t<points[0].t", [1, 2]],
+    ["t>=(points[0:1].t).@max", [0, 3]],
+    ["t>(points[:]{x>=1 and x<3}.t).@max", [0, 3]],
+    ["(t - 3).@max - t == -3", [3]],
+    ["(points[:].t).@length==4 and x==1", [1]],
+    ["t<points[9].t", []],
+    ["t - 1<points[0:1].t", []], // several numbers
+    ["t - 1", []], // no condition
+  ])("matches %s", (text, expected) => {
+    expect(matches(text)).toEqual(expected);
+  });
+
+  it("works in paths, where the filter still sees points that others hide", () => {
+    const message = cloud({ t: "Float64", x: "Float32" }, points);
+    const valuesOf = (text: string) => messagePathValues(parseMessagePath(text)!, message);
+    expect(valuesOf("/c.points[:]{t - (t).@min<2}.x")).toEqual([1, 2]);
+    expect(valuesOf("/c.points[:]{x>1}{t - (t).@min<2}.x")).toEqual([2]);
+    expect(valuesOf("(/c.points[:]{t - (/c.points[:].t).@min<2}.x).@max")).toEqual([2]);
+    expect(valuesOf("/c.points[2]{t - t.@min<2}.x")).toEqual([2]);
+    expect(valuesOf("/c.points[0]{t - t.@min<2}.x")).toEqual([]);
+    expect(valuesOf("/c.points[-1]{t.@max==8}.x")).toEqual([3]);
+    expect(valuesOf("/c.points[9]{t.@max==8}.x")).toEqual([]);
+    expect(valuesOf("/c.points[2]{x>1}{t - t.@min<2}.x")).toEqual([2]);
+    expect(valuesOf("/c.points[0]{t - t.@min<2}")).toEqual([]);
+    expect(valuesOf("/c.points[9]{t - t.@min<2}")).toEqual([]);
+  });
+});
+
+describe("expressions in filters of other arrays", () => {
+  const items = [
+    { a: 1, b: 2, values: [1, 5], points: [{ x: 7 }] },
+    { a: 3, b: 2, values: [2], points: [{ x: 9 }] },
+  ];
+  const valuesOf = (text: string) =>
+    messagePathValues(parseMessagePath(`/t.items[:]{${text}}.a`)!, { items });
+
+  it.each([
+    ["a - 1<b", [1]],
+    ["a - 1>=b", [3]],
+    ["(values[:]).@max - a>0", [1]],
+    ["values[0] * 2 == a + 1", [1, 3]],
+    ["(points[:].x).@max>8", [3]], // their own field `points`
+    ["a - nope<9", []],
+    ["a - 1", []],
+    ["a - 1<$unset", []],
+    ["a - 1</t.limit", []],
+  ])("matches %s", (text, expected) => {
+    expect(valuesOf(text)).toEqual(expected);
+  });
+
+  it("reduces the arrays in elements that are only called points", () => {
+    const message = { points: items };
+    const shown = (text: string) =>
+      messagePathValues(parseMessagePath(`/t.points[:]{${text}}.a`)!, message);
+    expect(shown("values.@max>4")).toEqual([1]);
+    expect(shown("values.@max - a<0")).toEqual([3]);
+  });
+
+  it("are as forgiving as filters without math", () => {
+    const list = [
+      { a: 1, ok: true, name: "in", text: "2", values: [] },
+      { a: 2, ok: false, name: "", text: "5", values: [9] },
+    ];
+    const shown = (name: string, text: string) =>
+      messagePathValues(parseMessagePath(`/t.${name}[:]{${text}}.a`)!, { [name]: list });
+    for (const name of ["points", "items"]) {
+      expect(shown(name, "values.@max>1 or a==1")).toEqual([1, 2]);
+      expect(shown(name, "not values.@max>1")).toEqual([1]);
+      expect(shown(name, "a - 1<9 and ok==1")).toEqual([1]);
+      expect(shown(name, "a - 1<9 and name")).toEqual([1]);
+      expect(shown(name, "nope - 1<9 or ok!=1")).toEqual([2]);
+      expect(shown(name, "not values.@max - 1>1")).toEqual([1]);
+      expect(shown(name, "values!=null and a - 1<9")).toEqual([1, 2]);
+      expect(shown(name, "nope==null and a - 1<1")).toEqual([1]);
+      expect(shown(name, "text>3 and a - 1<9")).toEqual([2]);
+    }
+  });
+
+  it("knows what they read", () => {
+    expect(topLevelFields(parseMessagePath("/t{a - b>1}.c")!)).toEqual(["a", "b", "c"]);
+    expect(hasVariables(parseMessagePath("/t.items[:]{a - $x>1}.a")!)).toBe(true);
+    expect(hasVariables(parseMessagePath("/t.items[:]{a - 1>1}.a")!)).toBe(false);
+  });
+});
+
 describe("points in another frame", () => {
   const layout = pointLayout(cloud(XYZ, FOUR))!;
   const filterOf = (text: string) =>
@@ -510,4 +632,51 @@ describe("writePointWords", () => {
     const layout = pointLayout(cloud({ x: "Float32" }, [{ x: 1 }]))!;
     expect(writePointWords(layout, [{ name: "z", type: "f32" }], new Uint32Array(1))).toBe(false);
   });
+});
+
+describe("expressions as in other paths", () => {
+  const points = [
+    { x: 1, t: 5 },
+    { x: 1, t: 3 },
+    { x: 1, t: 4 },
+    { x: 1, t: 8 },
+  ];
+  const data = new Uint8Array(new Float32Array(points.flatMap(({ x, t }) => [x, t])).buffer);
+  const small = {
+    width: points.length,
+    height: 1,
+    point_step: 8,
+    row_step: data.length,
+    is_bigendian: false,
+    fields: ["x", "t"].map((name, i) => ({ name, offset: i * 4, datatype: 7, count: 1 })),
+    data,
+  };
+
+  it.each([
+    // A number has no sum
+    ["{(t.@min.@sum)==12}", []],
+    ["{(t).@min.@mul(2)==6}", [5, 3, 4, 8]],
+    // No point is that far, so there is no smallest one
+    ["{t - points[:]{x>99}.t.@min != 0}", []],
+    ["{(points[:]{x>99}.t).@min != null}", []],
+    ["{(points[:]{x>99}.t).@min == null}", [5, 3, 4, 8]],
+    ["{not (t - points[:]{x>99}.t.@min != 0)}", [5, 3, 4, 8]],
+    // Texts, like a variable, stay texts
+    ['{t - 1<9 and ("2" < "10")}', []],
+    ['{t - 1>3 and ("a" == "a")}', [5, 8]],
+  ])("selects by %s", (filter, expected) => {
+    expect(messagePathValues(parseMessagePath(`/c.points[:]${filter}.t`)!, small)).toEqual(
+      expected,
+    );
+  });
+});
+
+it("compares a condition with true as loosely as a value", () => {
+  const items = [
+    { ok: true, a: 1 },
+    { ok: false, a: 2 },
+  ];
+  const read = (path: string) => messagePathValues(parseMessagePath(path)!, { items });
+  expect(read("/t.items[:]{ok == 1}.a")).toEqual([1]);
+  expect(read("/t.items[:]{(ok == 1) == true}.a")).toEqual([1]);
 });
