@@ -23,7 +23,8 @@ export const useSettingsHighlight = create<{
   path: undefined,
   show: (panelId, path) => {
     clearTimeout(clearTimer);
-    set({ panelId, path });
+    // A copy, so that pointing at the same row again counts as new
+    set({ panelId, path: [...path] });
     clearTimer = setTimeout(() => {
       set({ panelId: undefined, path: undefined });
     }, HIGHLIGHT_MS);
@@ -54,6 +55,15 @@ export function useIsHighlighted(path: readonly string[]): boolean {
   );
 }
 
+/** The nearest ancestor that scrolls. */
+export function scrollContainerOf(element: HTMLElement): HTMLElement | undefined {
+  let container = element.parentElement;
+  while (container && !/auto|scroll/.test(getComputedStyle(container).overflowY)) {
+    container = container.parentElement;
+  }
+  return container ?? undefined;
+}
+
 /**
  * Centers `element` in the settings tree's own scroll container. Unlike `scrollIntoView` it
  * leaves outer scroll containers alone, e.g. the panel guide page around a demo's settings.
@@ -62,10 +72,7 @@ export function useIsHighlighted(path: readonly string[]): boolean {
  * hidden. Walk every scrolling ancestor if settings ever nest scroll areas.
  */
 export function scrollSettingsRowIntoView(element: HTMLElement, behavior: ScrollBehavior): void {
-  let container = element.parentElement;
-  while (container && !/auto|scroll/.test(getComputedStyle(container).overflowY)) {
-    container = container.parentElement;
-  }
+  const container = scrollContainerOf(element);
   if (!container) {
     return;
   }

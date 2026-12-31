@@ -6,7 +6,15 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import memoizeWeak from "memoize-weak";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLatest } from "@digitalis/hooks";
@@ -29,13 +37,16 @@ import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-bas
 import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 import { NodeEditor } from "./NodeEditor";
-import { SettingsHighlightContext } from "./settingsHighlight";
+import { scrollContainerOf, SettingsHighlightContext } from "./settingsHighlight";
+import {
+  forgetRemovedNodes,
+  getSettingsView,
+  restoreScroll,
+  SettingsViewContext,
+} from "./settingsView";
 import { filterTreeNodes, isHiddenByFilter, prepareSettingsNodes } from "./utils";
 
 const makeStablePath = memoizeWeak((key: string) => [key]);
-
-// Filter text per panel id, kept in memory so it survives switching panels but not a reload.
-const filterTextByPanel = new Map<string, string>();
 
 export default function SettingsTreeEditor({
   variant,
@@ -51,15 +62,17 @@ export default function SettingsTreeEditor({
     () => (selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined),
     [selectedPanelIds],
   );
-  // The log editor shows in the same sidebar as a selected panel; keep its filter separate.
-  const filterKey = variant === "log" ? variant : (selectedPanelId ?? variant);
-  const [filterText, setFilterTextState] = useState(() => filterTextByPanel.get(filterKey) ?? "");
+  // The log editor shows in the same sidebar as a selected panel; keep its view separate.
+  const [view] = useState(() =>
+    getSettingsView(variant === "log" ? variant : (selectedPanelId ?? variant)),
+  );
+  const [filterText, setFilterTextState] = useState(view.filterText);
   const setFilterText = useCallback(
     (text: string) => {
-      filterTextByPanel.set(filterKey, text);
+      view.filterText = text;
       setFilterTextState(text);
     },
-    [filterKey],
+    [view],
   );
 
   const filteredNodes = useMemo(() => {
@@ -77,10 +90,52 @@ export default function SettingsTreeEditor({
     }
   });
   useEffect(() => {
-    if (highlightPath) {
+    if (highlightPath && highlightPath !== view.seenFocus) {
       revealHighlight.current(highlightPath);
     }
-  }, [highlightPath, revealHighlight]);
+  }, [highlightPath, revealHighlight, view]);
+
+  // Layout effects, so that the first frame shows the settings as they were left
+  const gridRef = useRef<HTMLDivElement>(null);
+  const cancelRestoreRef = useRef<() => void>(undefined);
+  const latestFocusedPath = useLatest(focusedPath);
+  useLayoutEffect(() => {
+    const scroller = gridRef.current ? scrollContainerOf(gridRef.current) : undefined;
+    if (!gridRef.current || !scroller) {
+      return undefined;
+    }
+    const isFocusNew =
+      latestFocusedPath.current != undefined && latestFocusedPath.current !== view.seenFocus;
+    const restoring = isFocusNew ? undefined : restoreScroll(view, scroller, gridRef.current);
+    cancelRestoreRef.current = restoring?.cancel;
+    return () => {
+      if (restoring?.isPending() !== true) {
+        view.scrollTop = scroller.scrollTop;
+      }
+      restoring?.cancel();
+    };
+  }, [latestFocusedPath, view]);
+  // After the rows' own effects, which scroll to a new focused path
+  useLayoutEffect(() => {
+    if (focusedPath !== view.seenFocus) {
+      view.seenFocus = undefined;
+      if (focusedPath != undefined) {
+        cancelRestoreRef.current?.();
+      }
+    }
+  }, [focusedPath, view]);
+  useLayoutEffect(
+    () => () => {
+      view.seenFocus = latestFocusedPath.current;
+    },
+    [latestFocusedPath, view],
+  );
+
+  const previousNodes = useRef(settings.nodes);
+  useEffect(() => {
+    forgetRemovedNodes(view, previousNodes.current, settings.nodes);
+    previousNodes.current = settings.nodes;
+  }, [settings.nodes, view]);
 
   const memoizedNodes = useMemo(() => {
     const preparedNodes = prepareSettingsNodes(filteredNodes);
@@ -181,7 +236,7 @@ export default function SettingsTreeEditor({
           />
         </header>
       )}
-      <div className={classes.fieldGrid}>
+      <div className={classes.fieldGrid} ref={gridRef}>
         {showTitleField && (
           <>
             <Stack paddingBottom={0.5} style={{ gridColumn: "span 2" }} />
@@ -192,9 +247,11 @@ export default function SettingsTreeEditor({
             />
           </>
         )}
-        {memoizedNodes.map((nodeProps) => (
-          <NodeEditor {...nodeProps} key={nodeProps.key} />
-        ))}
+        <SettingsViewContext.Provider value={view}>
+          {memoizedNodes.map((nodeProps) => (
+            <NodeEditor {...nodeProps} key={nodeProps.key} />
+          ))}
+        </SettingsViewContext.Provider>
       </div>
     </Stack>
   );
