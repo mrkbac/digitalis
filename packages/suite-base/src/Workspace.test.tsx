@@ -660,7 +660,7 @@ describe("Workspace - session-based MCAP resolution", () => {
   });
 
   const protocolCallback = (query: string) =>
-    `http://localhost/?protocol=${encodeURIComponent(`web+lichtblick://open?${query}`)}`;
+    `http://localhost/?protocol=${encodeURIComponent(`web+digitalis://open?${query}`)}`;
 
   afterEach(() => {
     delete window.launchQueue;
@@ -1030,7 +1030,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     await act(async () => {
       await consume({
         files: [],
-        targetURL: `http://localhost/?protocol=${encodeURIComponent("web+lichtblick://open?ds=remote-file&ds.url=https://example.com/new.mcap")}`,
+        targetURL: `http://localhost/?protocol=${encodeURIComponent("web+digitalis://open?ds=remote-file&ds.url=https://example.com/new.mcap")}`,
       });
     });
     await act(async () => {
@@ -1463,7 +1463,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     await act(async () => {
       await consume({
         files: [],
-        targetURL: `http://localhost/?protocol=${encodeURIComponent("web+lichtblick://open?ds=sample-other")}`,
+        targetURL: `http://localhost/?protocol=${encodeURIComponent("web+digitalis://open?ds=sample-other")}`,
       });
     });
     await waitFor(() => {
