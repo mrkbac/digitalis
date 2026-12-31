@@ -384,8 +384,6 @@ export class Renderer extends EventEmitter<RendererEvents> {
   /** Latest click and hover pick, so only its readback reports */
   #clickPickRequest = 0;
   #hoverPickRequest = 0;
-  /** Something was reported as hovered and still is */
-  #isHovering = false;
   #rendering = false;
   #disposed = false;
   /** Only ImageMode is subscribed, see enableImageOnlySubscriptionMode */
@@ -2664,7 +2662,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     const request = ++this.#hoverPickRequest;
     const outdated = setTimeout(() => {
       if (request === this.#hoverPickRequest) {
-        this.#reportHoverEnd();
+        this.emit("hoverEnded", this);
       }
     }, HOVER_OUTDATED_MS);
     const selections = await this.#pickStack(cursor).finally(() => {
@@ -2673,21 +2671,13 @@ export class Renderer extends EventEmitter<RendererEvents> {
     if (!this.#pickStillWanted(request, this.#hoverPickRequest)) {
       return;
     }
-    this.#isHovering = selections.length > 0;
     this.emit("renderableHovered", selections, cursor, this);
   };
 
   /** Nothing is hovered anymore, whatever a pick still reading back finds */
   #endHover(): void {
     this.#hoverPickRequest++;
-    this.#reportHoverEnd();
-  }
-
-  #reportHoverEnd(): void {
-    if (this.#isHovering) {
-      this.#isHovering = false;
-      this.emit("renderableHovered", [], { x: 0, y: 0 }, this);
-    }
+    this.emit("hoverEnded", this);
   }
 
   /**

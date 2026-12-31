@@ -1289,6 +1289,8 @@ describe("3D Renderer", () => {
         pick.mockResolvedValueOnce({ objectId: box.children[0]!.id });
         const hoveredSpy = vi.fn();
         renderer.addListener("renderableHovered", hoveredSpy);
+        const endedSpy = vi.fn();
+        renderer.addListener("hoverEnded", endedSpy);
         const end = () => {
           const init = { clientX: 11, clientY: 11 };
           hoverCanvas.dispatchEvent(
@@ -1300,8 +1302,7 @@ describe("3D Renderer", () => {
         await flushPicks();
         expect(hoveredSpy.mock.calls[0]![0][0].name).toBe(box.name);
         end();
-        expect(hoveredSpy).toHaveBeenCalledTimes(2);
-        expect(hoveredSpy.mock.calls[1]![0]).toHaveLength(0);
+        expect(endedSpy).toHaveBeenCalledTimes(1);
 
         hoverCanvas.dispatchEvent(new MouseEvent("pointerup", { clientX: 11, clientY: 11 }));
         await vi.advanceTimersByTimeAsync(HOVER_PICK_THROTTLE_MS);
@@ -1311,7 +1312,7 @@ describe("3D Renderer", () => {
         end();
         finish!({ objectId: box.children[0]!.id });
         await flushPicks();
-        expect(hoveredSpy).toHaveBeenCalledTimes(2);
+        expect(hoveredSpy).toHaveBeenCalledTimes(1);
         renderer.dispose();
       },
     );
@@ -1345,6 +1346,7 @@ describe("3D Renderer", () => {
       pick.mockResolvedValueOnce(hit);
       const counts: number[] = [];
       renderer.addListener("renderableHovered", (selections) => counts.push(selections.length));
+      renderer.addListener("hoverEnded", () => counts.push(0));
       hoverCanvas.dispatchEvent(new MouseEvent("pointermove", { clientX: 10, clientY: 10 }));
       await vi.advanceTimersByTimeAsync(1000);
       expect(counts).toEqual([1]);

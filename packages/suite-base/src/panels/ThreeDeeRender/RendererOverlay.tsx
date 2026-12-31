@@ -144,6 +144,9 @@ const NO_ENTITIES: HoverEntityInfo[] = [];
 /** How long the cursor stays on a scan before its message is read from the recording again */
 const LOAD_HOVERED_AFTER_MS = 120;
 
+/** How long the tooltip stays over nothing, so that it doesn't flicker between the points of a cloud */
+const HOVER_GAP_MS = 400;
+
 /**
  * Owns the hover state, so pointer moves re-render only the tooltip and not the whole overlay.
  * While nothing is hovered, the cursor position is kept in a ref without rendering at all.
@@ -166,15 +169,26 @@ function RendererHoverTooltip({
     undefined,
   );
 
-  useEffect(() => {
-    // Hovered objects belong to the previous renderer
+  /** Runs while nothing is under the cursor, until the tooltip hides */
+  const gapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const hide = useCallback(() => {
+    clearTimeout(gapTimer.current);
+    gapTimer.current = undefined;
     hovered.current = [];
     setEntities(NO_ENTITIES);
+  }, []);
+  useRendererEvent("hoverEnded", hide);
+
+  useEffect(() => {
+    // Hovered objects belong to the previous renderer
+    hide();
     return () => {
+      clearTimeout(gapTimer.current);
       clearTimeout(loading.current?.timer);
       loading.current = undefined;
     };
-  }, [renderer]);
+  }, [hide, renderer]);
 
   // Follow the cursor at full frame rate, but only while there is a tooltip to move
   useRendererEvent(
@@ -216,12 +230,15 @@ function RendererHoverTooltip({
         rows,
       });
     }
-    // Hovering empty space repeats an empty pick; keep the same array so nothing re-renders
-    setEntities((previous) => (infos.length === 0 && previous.length === 0 ? previous : infos));
-    if (infos.length > 0) {
-      setPosition(latestPosition.current);
+    if (infos.length === 0) {
+      gapTimer.current ??= setTimeout(hide, HOVER_GAP_MS);
+      return;
     }
-  }, [renderer, timezone]);
+    clearTimeout(gapTimer.current);
+    gapTimer.current = undefined;
+    setEntities(infos);
+    setPosition(latestPosition.current);
+  }, [hide, renderer, timezone]);
 
   useRendererEvent(
     "renderableHovered",

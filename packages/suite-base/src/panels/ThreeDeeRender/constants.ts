@@ -24,4 +24,4 @@ export const HOVER_PICK_THROTTLE_MS = 100;
 export const GEOMETRY_SEGMENTS = 32;
 
 /** On a slow GPU, what was hovered before is dropped rather than shown at the new place for longer */
-export const HOVER_OUTDATED_MS = 300;
+export const HOVER_OUTDATED_MS = 700;

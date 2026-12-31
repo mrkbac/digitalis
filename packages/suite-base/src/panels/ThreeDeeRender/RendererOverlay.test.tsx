@@ -351,6 +351,62 @@ describe("<RendererOverlay /> hover wiring", () => {
     ]);
   });
 
+  it("stays over gaps between points, but not for long, nor once hovering ended", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    renderOverlay(document.createElement("canvas"));
+    const point = {
+      renderable: {
+        topic: "/t",
+        name: "t",
+        userData: {},
+        details: () => ({}),
+        instanceDetails: () => ({ x: 1 }),
+        loadDetails: vi.fn(),
+      },
+      instanceIndex: 0,
+    };
+    const ground = {
+      renderable: { ...point.renderable, topic: undefined },
+      instanceIndex: undefined,
+    };
+    const hover = (...selections: unknown[]) => {
+      act(() => {
+        mockRendererEventCallbacks.get("renderableHovered")!(selections);
+      });
+    };
+    const wait = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+    const shown = () => mockLastHoverTooltipProps.entities.length as number;
+
+    hover(point);
+    for (let i = 0; i < 5; i++) {
+      hover();
+      wait(100);
+      hover(ground);
+      wait(100);
+      expect(shown()).toBe(1);
+      hover(point);
+    }
+    // More empty picks don't keep it
+    for (let i = 0; i < 4; i++) {
+      hover();
+      wait(100);
+    }
+    expect(shown()).toBe(0);
+
+    hover(point);
+    act(() => {
+      mockRendererEventCallbacks.get("hoverEnded")!();
+    });
+    expect(shown()).toBe(0);
+  });
+
   it("reads missing values once the cursor stays on a scan, but not while passing over it", async () => {
     vi.useFakeTimers();
     onTestFinished(() => {
