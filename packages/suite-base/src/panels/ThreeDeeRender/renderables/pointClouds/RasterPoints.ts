@@ -18,7 +18,11 @@ import {
 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
+import { type PointMask } from "@digitalis/message-path";
+
+import { PointMaskPass, storedFields } from "./PointMaskPass";
 import { isMasked, MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
+import type { FilterShader } from "./filterShader";
 
 /** How a set's color bytes are encoded */
 export type PointColorEncoding = "srgb" | "linear";
@@ -83,6 +87,11 @@ export class RasterPoints extends THREE.Object3D {
   readonly #poses: THREE.StorageBufferAttribute | undefined;
   /** One bit per point: only points whose bit is set are drawn. Without it nothing is tested. */
   #mask: THREE.StorageBufferAttribute | undefined;
+  /** Writes the mask on the GPU; the mask's array then means nothing */
+  #filter: PointMaskPass | undefined;
+  #fields: THREE.StorageBufferAttribute | undefined;
+  /** The mask for the CPU, while the GPU has its own */
+  #cpuMask: (() => PointMask | undefined) | undefined;
   /** Bumped whenever buffers are replaced, so shaders reading them are rebuilt */
   #version = 0;
 
@@ -142,11 +151,104 @@ export class RasterPoints extends THREE.Object3D {
     return this.#mask;
   }
 
+  /** Which points are drawn, as far as the CPU knows; undefined for all */
+  public visiblePoints(): PointMask | undefined {
+    return this.#cpuMask ? this.#cpuMask() : (this.#mask?.array as PointMask | undefined);
+  }
+
+  /**
+   * Draws only the points that match `shader`, tested on the GPU. `fields` has its stored fields
+   * for each point (no copy; call `markFields` after writing to it). Points are tested once they are
+   * passed to `queueFilter`. `cpuMask` gives the same mask where the CPU has to know it.
+   */
+  public setFilter(
+    shader: FilterShader,
+    { fields, cpuMask }: { fields: Uint32Array | undefined; cpuMask: () => PointMask | undefined },
+  ): void {
+    if (this.#filter) {
+      this.#filter.setShader(shader);
+    } else {
+      this.setMask(undefined);
+      this.#filter = new PointMaskPass(shader);
+    }
+    this.#cpuMask = cpuMask;
+    if (fields !== this.#fields?.array) {
+      this.#fields?.dispose();
+      this.#fields = fields && new THREE.StorageBufferAttribute(fields, 1);
+    }
+    this.#fitFilterMask();
+  }
+
+  /** The array `setFilter` got as `fields` */
+  public filterFields(): Uint32Array | undefined {
+    return this.#fields?.array as Uint32Array | undefined;
+  }
+
+  /** Tests points [start, start + count) in the next frame, or just shows them */
+  public queueFilter(start: number, count: number, { showsAll = false } = {}): void {
+    this.#filter?.queue(start, count, { showsAll });
+  }
+
+  /** Forgets what is still to be tested, because the points moved */
+  public clearFilterQueue(): void {
+    this.#filter?.clearQueue();
+  }
+
+  /** The points still to be tested, for tests */
+  public queuedFilter(): ReturnType<PointMaskPass["queued"]> {
+    return this.#filter?.queued() ?? [];
+  }
+
+  /** Queues an upload of the filter's fields of points [start, start + count) */
+  public markFields(start: number, count: number): void {
+    if (this.#filter && this.#fields) {
+      const perPoint = storedFields(this.#filter.shader()).length;
+      addRange(this.#fields, start * perPoint, count * perPoint);
+    }
+  }
+
+  /** Tests the queued points; call before drawing */
+  public runFilter(renderer: THREE.WebGPURenderer): void {
+    if (this.#filter && this.#mask && this.#capacity > 0) {
+      this.#filter.run(renderer, {
+        positions: this.#positions,
+        fields: this.#fields,
+        mask: this.#mask,
+      });
+    }
+  }
+
+  #dropFilter(): void {
+    this.#filter?.dispose();
+    this.#filter = undefined;
+    this.#cpuMask = undefined;
+    this.#fields?.dispose();
+    this.#fields = undefined;
+    this.#mask?.dispose();
+    this.#mask = undefined;
+    this.#version++;
+  }
+
+  /** Makes room for a bit per point. Returns whether the mask is new, so all is to be tested. */
+  #fitFilterMask(): boolean {
+    const words = Math.max(1, Math.ceil(this.#capacity / 32));
+    if (this.#filter && this.#mask?.array.length !== words) {
+      this.#mask?.dispose();
+      this.#mask = new THREE.StorageBufferAttribute(new Uint32Array(words), 1);
+      this.#version++;
+      return true;
+    }
+    return false;
+  }
+
   /**
    * Draws only the points whose bit is set, the lowest of each word first, or all without a mask.
    * Changing which points that are uploads the mask alone.
    */
   public setMask(mask: Uint32Array | undefined): void {
+    if (this.#filter) {
+      this.#dropFilter();
+    }
     const current = this.#mask?.array as Uint32Array | undefined;
     if (!mask) {
       if (this.#mask) {
@@ -211,6 +313,9 @@ export class RasterPoints extends THREE.Object3D {
       : undefined;
     this.#capacity = capacity;
     this.#version++;
+    if (this.#fitFilterMask()) {
+      this.queueFilter(0, capacity);
+    }
   }
 
   /** Queues an upload of points [start, start + count) */
@@ -309,9 +414,7 @@ export class RasterPoints extends THREE.Object3D {
     this.#positions = new THREE.StorageBufferAttribute(new Float32Array(0), 1);
     this.#colors = new THREE.StorageBufferAttribute(new Uint32Array(0), 1);
     this.#slots = undefined;
-    this.#mask?.dispose();
-    this.#mask = undefined;
-    this.#version++;
+    this.#dropFilter();
   }
 
   /** Frees the GPU copies of the point buffers now, rather than whenever they are collected */

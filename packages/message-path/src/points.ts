@@ -301,6 +301,76 @@ export function packPointFields(layout: PointLayout, names: readonly string[]): 
   };
 }
 
+/** How a number is kept in the 32 bits of a word */
+export type PointWordType = "f32" | "i32" | "u32";
+
+/** The type a word keeps every number of `type` in without loss, undefined if there is none */
+export function pointWordType(type: PointNumberType): PointWordType | undefined {
+  return type === "float64"
+    ? undefined
+    : type === "int32"
+      ? "i32"
+      : type === "uint32"
+        ? "u32"
+        : "f32";
+}
+
+/** Whether the bytes of a cloud are already what `writePointWords` writes */
+function hasSameWords(
+  { view, step, width, rowStep, littleEndian, columns }: PointLayout,
+  fields: readonly { name: string; type: PointWordType }[],
+): boolean {
+  return (
+    isLittleEndianMachine &&
+    littleEndian &&
+    view.byteOffset % 4 === 0 &&
+    step === fields.length * 4 &&
+    rowStep === width * step &&
+    fields.every(({ name, type }, i) => {
+      const column = columns.get(name);
+      return type === "f32" && column?.type === "float32" && column.offset === i * 4;
+    })
+  );
+}
+
+/**
+ * Writes the numbers of `fields` for all points to `out`, for a GPU: a word per field, all fields of
+ * a point next to each other. Returns whether the cloud has all the fields.
+ */
+export function writePointWords(
+  layout: PointLayout,
+  fields: readonly { name: string; type: PointWordType }[],
+  out: Uint32Array,
+): boolean {
+  if (hasSameWords(layout, fields)) {
+    const { view, count } = layout;
+    out.set(new Uint32Array(view.buffer, view.byteOffset, count * fields.length));
+    return true;
+  }
+  const { buffer, byteOffset, length } = out;
+  const views = {
+    f32: new Float32Array(buffer, byteOffset, length),
+    i32: new Int32Array(buffer, byteOffset, length),
+    u32: out,
+  };
+  const block = new Float64Array(BLOCK);
+  for (const [field, { name, type }] of fields.entries()) {
+    const column = layout.columns.get(name);
+    if (!column) {
+      return false;
+    }
+    const words = views[type];
+    for (let first = 0; first < layout.count; first += BLOCK) {
+      const run = Math.min(BLOCK, layout.count - first);
+      readColumn(layout, column, first, run, block);
+      for (let i = 0, at = first * fields.length + field; i < run; i++, at += fields.length) {
+        words[at] = block[i]!;
+      }
+    }
+  }
+  return true;
+}
+
 /** The number at `index` of `column` */
 function readNumber(layout: PointLayout, column: PointColumn, index: number): number {
   const out = new Float64Array(1);
@@ -377,10 +447,10 @@ function nextUp(x: number): number {
   return float[0];
 }
 
-type Range = { lo: number; hi: number; isInverted: boolean };
+export type FilterRange = { lo: number; hi: number; isInverted: boolean };
 
 /** The numbers `x` for which `x operator value` holds; NaN bounds hold none */
-function rangeOf({ operator, value }: MessagePathFilter): Range | undefined {
+export function filterRange({ operator, value }: MessagePathFilter): FilterRange | undefined {
   // eslint-disable-next-line @digitalis/strict-equality
   if (value === null || value === undefined || isFilterVariable(value)) {
     return undefined;
@@ -473,7 +543,10 @@ function alignedFloats(
 }
 
 /** The points whose distance from the origin is in the range, for the most common layout */
-function distanceMask(layout: PointLayout, { lo, hi, isInverted }: Range): PointMask | undefined {
+function distanceMask(
+  layout: PointLayout,
+  { lo, hi, isInverted }: FilterRange,
+): PointMask | undefined {
   const { x, y, z } = Object.fromEntries(layout.columns);
   const [xs, ys, zs] = [x, y, z].map((column) => column && alignedFloats(layout, column));
   if (!xs || !ys || !zs) {
@@ -529,7 +602,7 @@ function invertMask(mask: PointMask, count: number): PointMask {
 function columnMask(
   layout: PointLayout,
   { offset, type }: PointColumn,
-  { lo, hi, isInverted }: Range,
+  { lo, hi, isInverted }: FilterRange,
 ): PointMask {
   const { count, step, width, rowStep, littleEndian } = layout;
   const mask = newPointMask(count);
@@ -662,7 +735,7 @@ function slowMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
 }
 
 /** A bare field in `not`, `and` or `or`: true when set and not 0 or NaN */
-const TRUTH: Range = { lo: 0, hi: 0, isInverted: true };
+const TRUTH: FilterRange = { lo: 0, hi: 0, isInverted: true };
 
 function truthMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
   const column = filter.path.length === 1 ? layout.columns.get(filter.path[0]!) : undefined;
@@ -713,7 +786,7 @@ export function pointFilterMask(layout: PointLayout, filter: MessagePathFilter):
     const mask = newPointMask(count);
     return filterMatches(filter, {}) ? trimMask(mask.fill(0xffffffff), count) : mask;
   }
-  const range = rangeOf(filter);
+  const range = filterRange(filter);
   const column =
     modifiers.length === 0 && path.length === 1 ? layout.columns.get(path[0]!) : undefined;
   if (!range) {

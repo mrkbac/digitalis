@@ -285,6 +285,9 @@ importers:
       '@digitalis/mcap-support':
         specifier: workspace:*
         version: link:../packages/mcap-support
+      '@digitalis/message-path':
+        specifier: workspace:*
+        version: link:../packages/message-path
       '@digitalis/suite':
         specifier: workspace:*
         version: link:../packages/suite

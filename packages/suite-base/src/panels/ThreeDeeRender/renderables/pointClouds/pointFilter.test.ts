@@ -3,7 +3,7 @@
 import { packPointFields, pointIndexes, pointLayout } from "@digitalis/message-path";
 import { parsePointFilter } from "@digitalis/suite-base/components/MessagePathSyntax/parsePointFilter";
 
-import { createPointFilter, pointFilterMask, scanFilterMask } from "./pointFilter";
+import { createPointFilter, pointFilterMask, scanFilterMask, shaderFieldsOf } from "./pointFilter";
 
 const POINTS = [
   [0, 0, 0, 5],
@@ -33,6 +33,28 @@ describe("createPointFilter", () => {
     ["{@norm>1 and intensity>10}", ["x", "y", "z", "intensity"]],
   ])("copies only the fields that %s reads", (text, fields) => {
     expect(filterOf(text, ["x", "y", "z", "intensity"]).fields).toEqual(fields);
+  });
+});
+
+describe("shaderFieldsOf", () => {
+  it("leaves out coordinates that the decoded positions round", () => {
+    const types = {
+      x: "int32",
+      y: "float64",
+      z: "int16",
+      intensity: "int32",
+      ring: "uint32",
+    } as const;
+    const columns = new Map(
+      Object.entries(types).map(([name, type]) => [name, { offset: 0, type }]),
+    );
+    expect([...shaderFieldsOf(columns)]).toEqual([
+      ["x", undefined],
+      ["y", undefined],
+      ["z", "f32"],
+      ["intensity", "i32"],
+      ["ring", "u32"],
+    ]);
   });
 });
 

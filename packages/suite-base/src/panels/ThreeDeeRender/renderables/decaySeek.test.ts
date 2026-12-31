@@ -333,3 +333,44 @@ describe.each([
     expect(dispose).toHaveBeenCalledOnce();
   });
 });
+
+describe("filtered point clouds through seeks", () => {
+  const recording = Array.from({ length: 300 }, (_, i) => cloud(i));
+  const rasterOf = ({ layer }: ReturnType<typeof createScene>) =>
+    layer.renderables.get(TOPIC)!.decayRing()!.points();
+
+  it("tests kept and new scans on the GPU", () => {
+    const scene = createScene(PointClouds, recording, { pointFilter: "{x>95}" });
+    scene.seek(10n * SEC);
+    const before = rasterOf(scene);
+    before.clearFilterQueue(); // as drawing does
+    scene.play(105n * (SEC / 10n));
+    before.clearFilterQueue();
+    scene.seek(9n * SEC);
+    const after = rasterOf(scene);
+    expect(after).toBe(before);
+    const tested = after.queuedFilter();
+    expect(tested.every(({ showsAll }) => !showsAll)).toBe(true);
+    expect(tested.reduce((sum, { count }) => sum + count, 0)).toBeGreaterThanOrEqual(
+      2 * scene.shown().count,
+    );
+  });
+
+  // The sine is filtered on the CPU
+  it.each(["{x>1000}", "{x.@sin>2}"])("forgets the filter %s removed during the seek", (filter) => {
+    const scene = createScene(PointClouds, recording, { pointFilter: filter });
+    scene.seek(10n * SEC);
+    const { layer, renderer } = scene;
+    layer.keepHistory();
+    layer.removeAllRenderables();
+    set(scene, "pointFilter", "");
+    const { handler } = layer.getSubscriptions()[0]!.subscription;
+    handler(recording[100] as never);
+    layer.startFrame(renderer.currentTime, "map", "map");
+    const ring = layer.renderables.get(TOPIC)!.decayRing()!;
+    expect(ring.isFiltered()).toBe(false);
+    expect(ring.points().maskAttribute()).toBeUndefined();
+    const slots = new Uint16Array(ring.points().slotAttribute()!.array.buffer);
+    expect(slots.filter((slot) => slot !== 65535)).toHaveLength(2 * ring.scanCount());
+  });
+});
