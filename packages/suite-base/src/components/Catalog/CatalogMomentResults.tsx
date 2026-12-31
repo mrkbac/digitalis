@@ -69,6 +69,17 @@ function MomentImage({ url }: { url: string }): React.JSX.Element {
   return <img className={classes.image} src={isProxied ? proxiedUrl : url} alt="" loading="lazy" />;
 }
 
+/** Takes the place of a moment, so that nothing moves once the first ones are found */
+function EmptyMoment(): React.JSX.Element {
+  return (
+    <div className={classes.emptyMoment} aria-hidden>
+      <div className={classes.image} />
+      <Typography variant="body2">&nbsp;</Typography>
+      <Typography variant="caption">&nbsp;</Typography>
+    </div>
+  );
+}
+
 /** Moments whose camera pictures show what the query's free text describes. */
 export function CatalogMomentResults({
   recordings,
@@ -186,33 +197,27 @@ export function CatalogMomentResults({
           {status}
         </Typography>
       </div>
-      {moments.length > 0 && (
-        <div className={classes.strip}>
-          {moments.map(({ recording, topic, time, image }) => (
-            <ButtonBase
-              key={[recording.id, topic, time.sec, time.nsec].join("\n")}
-              className={classes.moment}
-              title={topic}
-              onClick={() => {
-                onOpen(recording, time);
-              }}
-            >
-              {image != undefined && <MomentImage url={image} />}
-              <Typography variant="body2" noWrap className={classes.caption}>
-                {titleOf(recording)}
-              </Typography>
-              <Typography
-                variant="caption"
-                color="textSecondary"
-                noWrap
-                className={classes.caption}
-              >
-                {formatCatalogTime(time, timeZone)}
-              </Typography>
-            </ButtonBase>
-          ))}
-        </div>
-      )}
+      <div className={classes.strip}>
+        {moments.length === 0 && <EmptyMoment />}
+        {moments.map(({ recording, topic, time, image }) => (
+          <ButtonBase
+            key={[recording.id, topic, time.sec, time.nsec].join("\n")}
+            className={classes.moment}
+            title={topic}
+            onClick={() => {
+              onOpen(recording, time);
+            }}
+          >
+            {image != undefined ? <MomentImage url={image} /> : <div className={classes.image} />}
+            <Typography variant="body2" noWrap className={classes.caption}>
+              {titleOf(recording)}
+            </Typography>
+            <Typography variant="caption" color="textSecondary" noWrap className={classes.caption}>
+              {formatCatalogTime(time, timeZone)}
+            </Typography>
+          </ButtonBase>
+        ))}
+      </div>
     </section>
   );
 }
