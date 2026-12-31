@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDebounce } from "use-debounce";
 
+import Log from "@digitalis/log";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { ButtonBase, Typography } from "@digitalis/suite-base/ui";
 import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
@@ -14,10 +15,15 @@ import { formatCatalogTime } from "./CatalogEvents";
 import classes from "./CatalogMomentResults.module.css";
 import { filterRecordings, splitQuery } from "./search";
 import { CatalogBackend, CatalogMoments, CatalogRecording } from "./types";
+import { untilVisible, wait } from "./waiting";
+
+const log = Log.getLogger(__filename);
 
 const DEBOUNCE_MS = 400;
 /** A single letter is still being typed. */
 const MIN_LENGTH = 2;
+/** How soon a search is repeated while the catalog is still reading pictures. */
+const REPEAT_MS = 10_000;
 
 type Results = { request: string } & ({ found: CatalogMoments } | { error: string });
 
@@ -111,13 +117,36 @@ export function CatalogMomentResults({
       return;
     }
     const controller = new AbortController();
+    const { signal } = controller;
+    const search = async () => {
+      const found = await searchMoments(searchText, signal, recordingIds);
+      signal.throwIfAborted();
+      setResults({ request: settledRequest, found });
+      return found;
+    };
     void (async () => {
       try {
-        const found = await searchMoments(searchText, controller.signal, recordingIds);
-        controller.signal.throwIfAborted();
-        setResults({ request: settledRequest, found });
+        let { searched = 0, total = 0 } = await search();
+        let repeatMs = REPEAT_MS;
+        while (searched < total) {
+          await wait(repeatMs, signal);
+          await untilVisible(signal);
+          // Some recordings may never be read, so ask less often while nothing changes
+          repeatMs *= 2;
+          try {
+            const next = await search();
+            if (next.searched !== searched) {
+              repeatMs = REPEAT_MS;
+            }
+            ({ searched = 0, total = 0 } = next);
+          } catch (err: unknown) {
+            // The moments found so far stay on screen while the server is away
+            log.debug("Could not repeat the search", err);
+          }
+          signal.throwIfAborted();
+        }
       } catch (err: unknown) {
-        if (!controller.signal.aborted) {
+        if (!signal.aborted) {
           setResults({ request: settledRequest, error: toError(err).message });
         }
       }

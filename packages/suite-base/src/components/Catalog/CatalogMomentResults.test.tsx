@@ -2,7 +2,7 @@
 
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
@@ -95,11 +95,13 @@ describe("CatalogMomentResults", () => {
   });
 
   it("searches once typing stops, and drops outdated answers", async () => {
-    const signals: AbortSignal[] = [];
-    const searchMoments = vi.fn(async (_text: string, signal: AbortSignal) => {
-      signals.push(signal);
-      return FOUND;
-    });
+    const answers: ((found: CatalogMoments) => void)[] = [];
+    const searchMoments = vi.fn(
+      async (_text: string, _signal: AbortSignal) =>
+        await new Promise<CatalogMoments>((resolve) => {
+          answers.push(resolve);
+        }),
+    );
     const { setQuery } = setup(searchMoments, "bus");
     setQuery("bus st");
     setQuery("bus stop");
@@ -108,7 +110,44 @@ describe("CatalogMomentResults", () => {
       expect(searchMoments).toHaveBeenLastCalledWith("bus stop", expect.anything(), undefined);
     });
     expect(searchMoments).toHaveBeenCalledTimes(2);
-    expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+    expect(searchMoments.mock.calls.map(([, signal]) => signal.aborted)).toEqual([true, false]);
+
+    await act(async () => {
+      answers[1]!({ moments: [moment("scene-0103", 1533151621)] });
+    });
+    await act(async () => {
+      answers[0]!({ moments: [moment("scene-0061", 1532402927)] });
+    });
+    expect(screen.getByRole("button").textContent).toContain("scene-0103");
+  });
+
+  it("searches again until all recordings are searched", async () => {
+    vi.useFakeTimers();
+    try {
+      const searchMoments = vi
+        .fn()
+        .mockResolvedValueOnce({ moments: [], searched: 1, total: 2 })
+        .mockRejectedValueOnce(new Error("HTTP 503"))
+        .mockResolvedValueOnce({ ...FOUND, searched: 2, total: 2 });
+      setup(searchMoments, "bus");
+      const advance = async (ms: number) => {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(ms);
+        });
+      };
+
+      await advance(1_000);
+      expect(screen.getByRole("status").textContent).toBe("1 of 2 recordings searched so far");
+      await advance(10_000);
+      expect(searchMoments).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("status").textContent).toBe("1 of 2 recordings searched so far");
+      await advance(20_000);
+      expect(screen.getAllByRole("button")).toHaveLength(2);
+      await advance(600_000);
+      expect(searchMoments).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("tells how much is searched so far, and why a search failed", async () => {
@@ -128,17 +167,20 @@ describe("CatalogMomentResults", () => {
   it("shows pictures that the browser would block through the proxy", async () => {
     vi.mocked(needsHttpProxy).mockReturnValue(true);
     vi.mocked(proxiedFetch).mockImplementation(async () => new Response("jpeg"));
-    URL.createObjectURL = vi.fn(() => "blob:picture");
+    let created = 0;
+    URL.createObjectURL = vi.fn(() => `blob:picture-${++created}`);
     const revoke = vi.fn();
     URL.revokeObjectURL = revoke;
     const { setQuery } = setup(async () => FOUND, "a bus");
 
     await waitFor(() => {
       const images = [...document.querySelectorAll("img")].map((image) => image.src);
-      expect(images).toEqual(["blob:picture", "blob:picture"]);
+      expect(images).toHaveLength(2);
+      expect(new Set(images)).toEqual(new Set(["blob:picture-1", "blob:picture-2"]));
     });
+    expect(revoke).not.toHaveBeenCalled();
     setQuery("");
 
-    expect(revoke).toHaveBeenCalledTimes(2);
+    expect(revoke.mock.calls.flat().sort()).toEqual(["blob:picture-1", "blob:picture-2"]);
   });
 });

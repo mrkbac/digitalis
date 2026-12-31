@@ -11,6 +11,7 @@ import { toError } from "@digitalis/suite-base/util/toError";
 
 import { CatalogError, ServedCatalog, parseCatalog, parseMoments } from "./catalogUrl";
 import { CatalogBackend, CatalogRecording } from "./types";
+import { untilVisible, wait } from "./waiting";
 
 const log = Log.getLogger(__filename);
 
@@ -25,17 +26,6 @@ function hostOf(url: string): string {
 
 /** How long to wait before reloading a catalog that its server is still indexing. */
 const MIN_RELOAD_MS = 5000;
-
-/** Resolves after `ms`; rejects when `signal` aborts. */
-async function wait(ms: number, signal: AbortSignal): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
-      clearTimeout(timer);
-      reject(toError(signal.reason));
-    });
-  });
-}
 
 type Topics = CatalogRecording["topics"];
 type Loaded = { recording: CatalogRecording; entry: Record<string, unknown> };
@@ -59,24 +49,6 @@ function createComparison(): (a: Loaded, b: Loaded) => boolean {
 /** The same function after every reload, so that a clip on screen doesn't start over. */
 const loadPreview: CatalogBackend["loadPreview"] = async (recording, topic) =>
   recording.previews?.[topic]?.() ?? [];
-
-/** Resolves once the page is on screen; rejects when `signal` aborts. */
-async function untilVisible(signal: AbortSignal): Promise<void> {
-  while (document.hidden) {
-    await new Promise<void>((resolve, reject) => {
-      document.addEventListener(
-        "visibilitychange",
-        () => {
-          resolve();
-        },
-        { once: true, signal },
-      );
-      signal.addEventListener("abort", () => {
-        reject(toError(signal.reason));
-      });
-    });
-  }
-}
 
 /** The recordings a catalog URL lists, opened from their URLs with their layouts. */
 export function useCatalogUrl(url: string): CatalogBackend {
