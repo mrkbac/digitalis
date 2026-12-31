@@ -28,4 +28,17 @@ describe("hidden tab", () => {
     );
     expect(getComputedStyle(screen.getByTestId("bar")).visibility).toBe("hidden");
   });
+
+  it("has no size containers, which crash some Chromium versions in a skipped subtree", () => {
+    render(
+      <>
+        <style>{`.gauge { container-type: size; } ${hiddenTabCss()}`}</style>
+        <div className="hiddenTab">
+          <div data-testid="gauge" className="gauge" />
+        </div>
+      </>,
+    );
+    const style = getComputedStyle(screen.getByTestId("gauge"));
+    expect(style.getPropertyValue("container-type")).toBe("normal");
+  });
 });
