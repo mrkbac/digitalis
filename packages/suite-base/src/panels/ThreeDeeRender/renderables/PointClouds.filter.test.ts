@@ -103,7 +103,7 @@ function setup(settings: Record<string, unknown>, { filterPointsOnGpu = false } 
   /** Which points of each older scan are drawn */
   const visibleOlder = () => {
     const ring = renderable().children.find((child) => child instanceof DecayPointRing)!;
-    ring.updateFilter(); // as each frame does
+    ring.updateFilter(Infinity); // frames do this in steps
     const slots = new Uint16Array(ring.points().slotAttribute()!.array.buffer);
     const hidden = 2000; // DECAY_HISTORY_LIMITS.maxEntries or free
     return Array.from({ length: ring.scanCount() }, (_, scan) => {

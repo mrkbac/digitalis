@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import React, { useCallback, useState, PropsWithChildren } from "react";
+import React, { useCallback, useEffect, useState, PropsWithChildren } from "react";
 
 import {
   Button,
@@ -60,14 +60,23 @@ function CopyButtonComponent(
       .copy(getText())
       .then(() => {
         setCopied(true);
-        setTimeout(() => {
-          setCopied(false);
-        }, 1500);
       })
       .catch((err: unknown) => {
         console.warn(err);
       });
   }, [getText]);
+
+  useEffect(() => {
+    if (!copied) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setCopied(false);
+    }, 1500);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [copied]);
 
   if (children == undefined) {
     return (

@@ -195,13 +195,20 @@ describe("SceneSettings — settingsNodes", () => {
     renderer.sceneExtensions.get(SceneSettings.extensionId)!.add(model!);
     // Last, so that nothing moves
     expect(Object.keys(fields()).at(-1)).toBe("meshUpAxis");
+    expect(model!.rotation.x).toBe(0);
+
+    renderer.sceneExtensions.get(SceneSettings.extensionId)!.handleSettingsAction({
+      action: "update",
+      payload: { path: ["scene", "meshUpAxis"], value: "y_up", input: "select" },
+    });
     expect(model!.rotation.x).toBeCloseTo(Math.PI / 2);
 
     renderer.sceneExtensions.get(SceneSettings.extensionId)!.handleSettingsAction({
       action: "update",
-      payload: { path: ["scene", "meshUpAxis"], value: "z_up", input: "select" },
+      payload: { path: ["scene", "meshUpAxis"], value: undefined, input: "select" },
     });
     expect(model!.rotation.x).toBe(0);
+    expect(renderer.config.scene).not.toHaveProperty("meshUpAxis");
     renderer.dispose();
   });
 

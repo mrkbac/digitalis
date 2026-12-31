@@ -384,14 +384,16 @@ describe("Workspace - alerts badge in leftSidebarItems", () => {
 
 describe("Workspace - Open screen", () => {
   let presence: PlayerPresence;
+  let playerId: string;
   beforeEach(() => {
     vi.clearAllMocks();
     presence = PlayerPresence.NOT_PRESENT;
+    playerId = "";
     (useMessagePipeline as Mock).mockImplementation(
       (selector: (ctx: typeof mockPipelineContext) => unknown) =>
         selector({
           ...mockPipelineContext,
-          playerState: { ...mockPipelineContext.playerState, presence },
+          playerState: { ...mockPipelineContext.playerState, presence, playerId },
         }),
     );
     (useMessagePipelineGetter as Mock).mockReturnValue(() => mockPipelineContext);
@@ -539,6 +541,39 @@ describe("Workspace - Open screen", () => {
     expect(mockWorkspaceActions.dialogActions.dataSource.open).toHaveBeenCalledExactlyOnceWith(
       "start",
     );
+  });
+
+  it("stays on the Open screen when the open source has loaded something", () => {
+    // Given an open recording, and the Open screen opened over it
+    const { close } = mockWorkspaceActions.dialogActions.dataSource;
+    playerId = "first";
+    presence = PlayerPresence.INITIALIZING;
+    const { rerender } = render(<Workspace />);
+    expect(close).toHaveBeenCalledOnce();
+
+    // When the recording has loaded, or loads slowly
+    for (const next of [
+      PlayerPresence.PRESENT,
+      PlayerPresence.BUFFERING,
+      PlayerPresence.PRESENT,
+      PlayerPresence.RECONNECTING,
+      PlayerPresence.PRESENT,
+    ]) {
+      presence = next;
+      rerender(<Workspace />);
+    }
+
+    // Or a robot starts a new session on the same connection
+    playerId = "first, restarted";
+    rerender(<Workspace />);
+
+    // Then the Open screen stays
+    expect(close).toHaveBeenCalledOnce();
+
+    // And another recording opens the workspace, however far it is
+    (useMessagePipelineGetter as Mock).mockReturnValue(() => mockPipelineContext);
+    rerender(<Workspace />);
+    expect(close).toHaveBeenCalledTimes(2);
   });
 
   it.each([

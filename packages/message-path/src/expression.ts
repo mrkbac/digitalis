@@ -175,24 +175,27 @@ export function topLevelFields(
   path: Pick<MessagePath, "topicName" | "messagePath">,
 ): string[] | undefined {
   const fields = new Set<string>();
+  const addField = (name: string) => {
+    fields.add(name);
+    if (name === POINTS) {
+      for (const field of POINT_CLOUD_FIELDS) {
+        fields.add(field);
+      }
+    }
+  };
   /** Whether only fields are read, not the whole message */
   const visitParts = (parts: readonly MessagePathPart[]): boolean => {
     for (const part of parts) {
       if (part.type === "filter") {
         for (const comparison of filterComparisons(part)) {
           if (comparison.path[0] != undefined) {
-            fields.add(comparison.path[0]);
+            addField(comparison.path[0]);
           } else if (comparison.modifiers) {
             return false;
           }
         }
       } else if (part.type === "name") {
-        fields.add(part.name);
-        if (part.name === POINTS) {
-          for (const field of POINT_CLOUD_FIELDS) {
-            fields.add(field);
-          }
-        }
+        addField(part.name);
         return true;
       } else if (part.type === "modifier" && part.name === DELAY) {
         for (const field of STAMP_FIELDS) {
@@ -382,7 +385,7 @@ function walk(
         current = undefined;
         break;
       case "filter":
-        if (!filterMatches(part, current)) {
+        if (!filterMatches(part, current, messageField)) {
           return undefined;
         }
         break;

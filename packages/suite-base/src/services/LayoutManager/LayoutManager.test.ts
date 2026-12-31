@@ -373,7 +373,7 @@ describe("LayoutManager", () => {
         expect.objectContaining({
           name: layoutName,
           permission,
-          baseline: expect.objectContaining({ data: { ...layoutData, version: 4 } }),
+          baseline: expect.objectContaining({ data: { ...layoutData, version: 5 } }),
           working: undefined,
         }),
       );

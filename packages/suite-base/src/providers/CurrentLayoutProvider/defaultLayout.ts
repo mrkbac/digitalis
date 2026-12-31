@@ -10,6 +10,7 @@ import * as _ from "lodash-es";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
+import { LAYOUT_VERSION } from "@digitalis/suite-base/services/migrateLayout/migratePanelsState";
 import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
 /**
@@ -64,7 +65,7 @@ export const defaultLayout: LayoutData =
       ],
       sizes: [70, 30],
     },
-    version: 4,
+    version: LAYOUT_VERSION,
   } satisfies LayoutData);
 
 /** The 3D panel of the built-in default before its grid changed, still stored for most people. */

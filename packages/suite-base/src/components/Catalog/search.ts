@@ -210,6 +210,22 @@ function filterPredicate(
   return undefined;
 }
 
+function termPredicate(term: string, timezone: string | undefined): Predicate | undefined {
+  const match = /^([a-z]+)([:<>=])(.+)$/i.exec(term);
+  return match
+    ? filterPredicate(match[1]!.toLowerCase(), match[2]!, match[3]!, timezone)
+    : undefined;
+}
+
+/** The query's filters (`topic:`, `size<2GB`, ...) and, apart from them, its free text. */
+export function splitQuery(query: string, timezone?: string): { filters: string; text: string } {
+  const [filters, text] = _.partition(
+    query.trim().split(/\s+/),
+    (term) => termPredicate(term, timezone) != undefined,
+  );
+  return { filters: filters.join(" "), text: text.join(" ") };
+}
+
 /**
  * Filter recordings with a query of space-separated terms, all of which must match:
  * free text (name, path or machine), `topic:`, `schema:`, `path:`, `machine:` (or exact `machine=`),
@@ -225,10 +241,7 @@ export function filterRecordings(
 ): CatalogRecording[] {
   const predicates: Predicate[] = [];
   for (const term of query.trim().split(/\s+/).filter(Boolean)) {
-    const match = /^([a-z]+)([:<>=])(.+)$/i.exec(term);
-    const predicate = match
-      ? filterPredicate(match[1]!.toLowerCase(), match[2]!, match[3]!, timezone)
-      : undefined;
+    const predicate = termPredicate(term, timezone);
     if (predicate) {
       predicates.push(predicate);
       continue;

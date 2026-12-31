@@ -9,8 +9,9 @@ import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { CatalogError, ServedCatalog, parseCatalog } from "./catalogUrl";
+import { CatalogError, ServedCatalog, parseCatalog, parseMoments } from "./catalogUrl";
 import { CatalogBackend, CatalogRecording } from "./types";
+import { untilVisible, wait } from "./waiting";
 
 const log = Log.getLogger(__filename);
 
@@ -25,17 +26,6 @@ function hostOf(url: string): string {
 
 /** How long to wait before reloading a catalog that its server is still indexing. */
 const MIN_RELOAD_MS = 5000;
-
-/** Resolves after `ms`; rejects when `signal` aborts. */
-async function wait(ms: number, signal: AbortSignal): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
-      clearTimeout(timer);
-      reject(toError(signal.reason));
-    });
-  });
-}
 
 type Topics = CatalogRecording["topics"];
 type Loaded = { recording: CatalogRecording; entry: Record<string, unknown> };
@@ -59,24 +49,6 @@ function createComparison(): (a: Loaded, b: Loaded) => boolean {
 /** The same function after every reload, so that a clip on screen doesn't start over. */
 const loadPreview: CatalogBackend["loadPreview"] = async (recording, topic) =>
   recording.previews?.[topic]?.() ?? [];
-
-/** Resolves once the page is on screen; rejects when `signal` aborts. */
-async function untilVisible(signal: AbortSignal): Promise<void> {
-  while (document.hidden) {
-    await new Promise<void>((resolve, reject) => {
-      document.addEventListener(
-        "visibilitychange",
-        () => {
-          resolve();
-        },
-        { once: true, signal },
-      );
-      signal.addEventListener("abort", () => {
-        reject(toError(signal.reason));
-      });
-    });
-  }
-}
 
 /** The recordings a catalog URL lists, opened from their URLs with their layouts. */
 export function useCatalogUrl(url: string): CatalogBackend {
@@ -169,6 +141,31 @@ export function useCatalogUrl(url: string): CatalogBackend {
     };
   }, [error]);
 
+  const searchUrl = catalog?.searchUrl;
+  // On its own, so that it stays the same function when the catalog is loaded again
+  const searchMoments = useMemo(
+    (): CatalogBackend["searchMoments"] =>
+      searchUrl
+        ? async (text, signal, recordingIds) => {
+            const requestUrl = new URL(searchUrl);
+            const init: RequestInit = { signal };
+            if (recordingIds) {
+              // Too many ids for a URL
+              init.method = "POST";
+              init.headers = { "Content-Type": "application/json" };
+              init.body = JSON.stringify({ q: text, recordings: recordingIds });
+            } else {
+              requestUrl.searchParams.set("q", text);
+            }
+            const response = await proxiedFetch(requestUrl.href, init);
+            if (!response.ok) {
+              throw new Error(t("catalogHttpError", { status: response.status }));
+            }
+            return parseMoments(await response.json(), response.url || requestUrl.href);
+          }
+        : undefined,
+    [searchUrl, t],
+  );
   return useMemo(
     (): CatalogBackend => ({
       id: url,
@@ -183,11 +180,20 @@ export function useCatalogUrl(url: string): CatalogBackend {
       open: async ({ source, layoutUrl, name }: CatalogRecording, options) => {
         if (source.type !== "local-file") {
           // The name titles the window and recents instead of the URL
-          launch({ ds: source.type, dsParams: { url: source.url, name }, layoutUrl }, options);
+          launch(
+            {
+              ds: source.type,
+              dsParams: { url: source.url, name },
+              layoutUrl,
+              time: options?.time,
+            },
+            options,
+          );
         }
       },
+      searchMoments,
       loadPreview,
     }),
-    [catalog, error, url, launch],
+    [catalog, searchMoments, error, url, launch],
   );
 }

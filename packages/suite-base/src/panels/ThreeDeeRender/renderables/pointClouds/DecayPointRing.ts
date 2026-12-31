@@ -829,7 +829,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (hadMask || scan.mask) {
       this.#writeSlots(scan);
       this.#points.markSlots(start, count);
-      scan.object?.updatePoints();
+      scan.object?.updateMask(scan.mask);
     }
   }
 

@@ -74,6 +74,21 @@ describe("getMessagePathDataItems with the points of a cloud", () => {
     expect(read("/c.points[0:1].intensity")?.map(([, value]) => value)).toEqual([5, 20]);
   });
 
+  it("reads one field of all points without making each point", () => {
+    expect(read("/c.points[:].z")).toEqual([
+      ["/c.points[0].z", 1],
+      ["/c.points[1].z", 2],
+      ["/c.points[2].z", 3],
+    ]);
+    expect(read("/c.points[1:2].z.@mul(2)")?.map(([, value]) => value)).toEqual([4, 6]);
+    expect(read("/c.points[1:1].nope")).toEqual([["/c.points[1].nope", undefined]]);
+  });
+
+  it("filters the message by its points", () => {
+    expect(read("/c{points.@length>2}.points[0].z")?.map(([, value]) => value)).toEqual([1]);
+    expect(read("/c{points.@length>3}.points[0].z")).toEqual([]);
+  });
+
   it("has nothing for a field the cloud does not have", () => {
     expect(read("/c.points[:]{ring>1}.z")).toEqual([]);
   });
