@@ -187,7 +187,11 @@ function usePlacement(selection: PickedRenderable | undefined): State | undefine
           (...sample) => renderer.isStaticSample(...sample),
         ),
         note,
-        isPoint: renderable.pickableInstances && instanceIndex != undefined && note == undefined,
+        isPoint:
+          renderable.pickableInstances &&
+          !renderable.hasFixedInstances &&
+          instanceIndex != undefined &&
+          note == undefined,
         messageTime: (renderable.userData as Partial<typeof renderable.userData>).messageTime,
       };
       if (next.placement.drawn && !hasVisiblePart(renderable)) {

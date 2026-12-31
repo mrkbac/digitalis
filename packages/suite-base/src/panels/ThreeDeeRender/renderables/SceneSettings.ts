@@ -59,7 +59,13 @@ export class SceneSettings extends SceneExtension {
         return;
       }
       // Update the configuration
-      this.renderer.updateConfig((draft) => _.set(draft, path, value));
+      this.renderer.updateConfig((draft) => {
+        if (value == undefined) {
+          _.unset(draft, path);
+        } else {
+          _.set(draft, path, value);
+        }
+      });
 
       if (path[1] === "backgroundColor") {
         const backgroundColor = value as string | undefined;

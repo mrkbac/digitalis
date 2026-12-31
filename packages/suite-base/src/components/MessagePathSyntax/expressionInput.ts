@@ -293,6 +293,10 @@ export function checkExpressionPath(
   }
   // `(/a.items[:]{x>1}).@length` counts elements, whatever they are
   const counted = new Set<MessagePathExpression>();
+  const after = path.messagePath[1];
+  if (after?.type === "modifier" && after.name === "length") {
+    counted.add(part.expression);
+  }
   for (const node of expressionNodes(part.expression)) {
     if (node.kind === "modified" && node.modifiers[0]?.name === "length") {
       counted.add(node.expression);

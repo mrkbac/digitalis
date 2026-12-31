@@ -68,8 +68,17 @@ function mockNavigation(): void {
     replaceState(state, unused, url);
     urls[entry.index] = window.location.href;
   });
+  // Like the browser, moves only once the traversal is done, just before its popstate event
+  const deltas: number[] = [];
+  const onTraversed = () => {
+    entry.index = Math.min(Math.max(entry.index + deltas.shift()!, 0), urls.length - 1);
+  };
+  window.addEventListener("popstate", onTraversed);
+  onTestFinished(() => {
+    window.removeEventListener("popstate", onTraversed);
+  });
   vi.spyOn(history, "go").mockImplementation((delta = 0) => {
-    entry.index = Math.min(Math.max(entry.index + delta, 0), urls.length - 1);
+    deltas.push(delta);
     go(delta);
   });
   vi.spyOn(history, "back").mockImplementation(() => {
@@ -212,6 +221,17 @@ describe("useBackCloses", () => {
     // Each page reuses the entry the last one left: nothing piles up to go Back through
     expect(new Set(lengths).size).toBe(1);
     expect(window.location.search).toBe("?time=4");
+  });
+
+  it("keeps a URL the app writes while the entry is being removed", async () => {
+    mockViewport(375, 812, "coarse");
+    const page = renderPage();
+    page.close();
+    // A recording opened from the catalog closes the catalog and then writes its source
+    await Promise.resolve();
+    window.history.replaceState(undefined, "", "?ds=remote-file");
+    await settle();
+    expect(window.location.search).toBe("?ds=remote-file");
   });
 
   it("closes only the topmost page after one page opened as another closed", async () => {

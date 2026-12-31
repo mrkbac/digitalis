@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { filterRecordings, parsePeriod, recordingKinds, sortRecordings } from "./search";
+import {
+  filterRecordings,
+  parsePeriod,
+  recordingKinds,
+  sortRecordings,
+  splitQuery,
+} from "./search";
 import { CatalogRecording } from "./types";
 
 const day = (iso: string) => ({ sec: Date.parse(iso) / 1000, nsec: 0 });
@@ -223,4 +229,14 @@ it("sorts and finds a live recording with sim time by when it was made", () => {
   expect(found("since:2026-10-10")).toEqual(["sim"]);
   expect(found("since:2026-10-11")).toEqual([]);
   expect(found("until:2026-10-09")).toEqual([]);
+});
+
+describe("splitQuery", () => {
+  it("separates filters from free text", () => {
+    expect(splitQuery("a red  size<2GB truck topic:CAM note:x")).toEqual({
+      filters: "size<2GB topic:CAM",
+      text: "a red truck note:x",
+    });
+    expect(splitQuery(" ")).toEqual({ filters: "", text: "" });
+  });
 });

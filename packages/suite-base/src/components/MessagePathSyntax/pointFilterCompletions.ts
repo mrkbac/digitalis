@@ -19,9 +19,11 @@ export type PointFilterCompletions = {
 export function pointFilterCompletions(
   text: string,
   cursor: number,
-  fields: readonly string[],
+  allFields: readonly string[],
   variables: readonly string[],
 ): PointFilterCompletions {
+  // A filter can't name others, like `return.id`
+  const fields = allFields.filter((name) => /^[\w-]+$/.test(name));
   const hasPosition = fields.includes("x") && fields.includes("y");
   if (text === "") {
     const examples = fields.map((name) => `{${name}>0}`);

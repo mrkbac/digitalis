@@ -21,6 +21,7 @@ describe("parsePointFilter", () => {
     "{intensity>10}{z<2}",
     "{x.@abs<1.2 and y.@abs<0.6}",
     "{not (@norm<2 or z>$ceiling)}",
+    "{@max(x, intensity, 2, $least)>1}",
   ])("accepts %s", (text) => {
     expect(marked(text)).toBeUndefined();
   });
@@ -42,9 +43,21 @@ describe("parsePointFilter", () => {
     ["{z<}", 'Unexpected "}"'],
     ["{z<2}{nope>1}", "No such field: nope"],
     ["{z}", "The filter {z} is not finished"],
+    ["{@max(x, nope)>1}", "No such field: nope"],
     ["{z<HIGH}", "Compare with a number or a $variable, not HIGH"],
   ])("explains what is wrong in %s", (text, message) => {
     expect(parsePointFilter(text, FIELDS).problem?.message).toBe(message);
+  });
+
+  it("accepts a distance until the fields are known", () => {
+    expect(parsePointFilter("{@norm>1}").problem).toBeUndefined();
+    expect(parsePointFilter("{@norm>1}", ["intensity"]).problem).toBeDefined();
+  });
+
+  it("suggests only fields that a filter can name", () => {
+    const fields = ["x", "return.id", "return id", "ring_2"];
+    expect(pointFilterCompletions("", 0, fields, []).items).toEqual(["{x>0}", "{ring_2>0}"]);
+    expect(pointFilterCompletions("{}", 1, fields, []).items).toEqual(["x", "ring_2"]);
   });
 
   it("suggests the field that was probably meant", () => {

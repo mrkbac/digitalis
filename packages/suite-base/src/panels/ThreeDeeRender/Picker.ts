@@ -65,7 +65,8 @@ type PickingCamera = THREE.PerspectiveCamera | THREE.OrthographicCamera;
 /**
  * GPU picking: draws the scene into a 1x1 uint target centered on the cursor, where every object's
  * material is swapped for a picking variant that writes (object id, instance index, view depth).
- * One pass answers object, instance and depth picking.
+ * One pass answers object, instance and depth picking. An object that isn't instanced can tell its
+ * parts apart with a node for the instance index in `userData.pickInstance`.
  *
  * Picking variants are derived from the object's own material (same vertex nodes, so custom
  * transforms, line widths and point sizes pick exactly as drawn); objects can provide their own with
@@ -170,7 +171,10 @@ export class Picker {
           }
           const pickMaterial =
             (object.userData.pickingMaterial as THREE.NodeMaterial | undefined) ??
-            this.#pickMaterialFor(material, { instanced: isInstanced(object, geometry) });
+            this.#pickMaterialFor(material, {
+              instanced: isInstanced(object, geometry),
+              instance: object.userData.pickInstance as THREE.Node<"uint"> | undefined,
+            });
           renderer.renderObject(
             object,
             scene,
@@ -205,7 +209,7 @@ export class Picker {
 
   #pickMaterialFor(
     material: THREE.Material,
-    { instanced }: { instanced: boolean },
+    { instanced, instance }: { instanced: boolean; instance?: THREE.Node<"uint"> },
   ): THREE.NodeMaterial {
     let variants = this.#pickMaterials.get(material);
     if (!variants) {
@@ -221,7 +225,7 @@ export class Picker {
     let pickMaterial = variants.get(instanced);
     if (pickMaterial?.userData.sourceVersion !== material.version) {
       pickMaterial?.dispose();
-      pickMaterial = derivePickMaterial(material, { instanced });
+      pickMaterial = derivePickMaterial(material, { instanced, instance });
       pickMaterial.userData.sourceVersion = material.version;
       variants.set(instanced, pickMaterial);
     }
@@ -284,11 +288,11 @@ function isHidden(object: THREE.Object3D, hidden: ReadonlySet<THREE.Object3D>): 
 
 /**
  * A picking variant of `material`: same class and vertex nodes, opaque, writing the pick output.
- * Instanced objects report their instance index. Exported for tests.
+ * Instanced objects report their instance index, others `instance` if given. Exported for tests.
  */
 export function derivePickMaterial(
   material: THREE.Material,
-  { instanced }: { instanced: boolean },
+  { instanced, instance }: { instanced: boolean; instance?: THREE.Node<"uint"> },
 ): THREE.NodeMaterial {
   const source = material as THREE.NodeMaterial;
   const pick = source.isNodeMaterial ? source.clone() : new THREE.MeshBasicNodeMaterial();
@@ -299,6 +303,6 @@ export function derivePickMaterial(
   pick.depthWrite = material.depthTest;
   pick.transparent = false;
   pick.blending = THREE.NoBlending;
-  pick.outputNode = pickOutput(pickObjectId, instanced ? vertexStage(instanceIndex) : undefined);
+  pick.outputNode = pickOutput(pickObjectId, instanced ? vertexStage(instanceIndex) : instance);
   return pick;
 }

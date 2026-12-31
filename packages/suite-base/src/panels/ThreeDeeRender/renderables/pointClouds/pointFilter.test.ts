@@ -12,11 +12,16 @@ const POINTS = [
   [8, 1, 3, 40],
 ];
 
-function filterOf(text: string, names: readonly string[]) {
-  const { filters = [] } = parsePointFilter(text, names) as Partial<
+function filterOf(text: string, names: readonly string[], type: "float32" | "float64" = "float32") {
+  const { filters = [] } = parsePointFilter(text) as Partial<
     Extract<ReturnType<typeof parsePointFilter>, { filters: unknown }>
   >;
-  return createPointFilter(text, filters, new Map(), names)!;
+  return createPointFilter(
+    text,
+    filters,
+    new Map(),
+    new Map(names.map((name) => [name, { offset: 0, type }])),
+  )!;
 }
 
 describe("createPointFilter", () => {
@@ -32,6 +37,20 @@ describe("createPointFilter", () => {
 });
 
 describe("scanFilterMask", () => {
+  it("compares coordinates as the message has them, not rounded to float32", () => {
+    const layout = pointLayout({
+      point_stride: 16,
+      fields: ["x", "y"].map((name, i) => ({ name, offset: i * 8, type: 8 })),
+      data: new Uint8Array(new Float64Array([0.1, 0, 0.2, 0]).buffer),
+    })!;
+    const filter = filterOf("{x==0.1}", ["x", "y"], "float64");
+    const positions = new Float32Array([0.1, 0, 0, 0.2, 0, 0]);
+    const mask = scanFilterMask(filter, positions, packPointFields(layout, filter.fields))!;
+    expect([...pointIndexes(mask)]).toEqual([0]);
+    // A distance is computed anyway, so it doesn't need a copy
+    expect(filterOf("{@norm<1}", ["x", "y", "z"], "float64").fields).toEqual([]);
+  });
+
   it.each(["{@norm>4}", "{@max(x, z)>1}", "{@max(x, y)>1}", "{@min(x, y, z)>=0}", "{not y}"])(
     "matches the points of the message with %s, also without z",
     (text) => {

@@ -30,6 +30,7 @@ import {
   hasPendingDrop,
   queuePanelDrop,
 } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
+import { LAYOUT_VERSION } from "@digitalis/suite-base/services/migrateLayout/migratePanelsState";
 import { LayoutDropPosition, LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
@@ -1783,6 +1784,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           globalVariables: {},
           userNodes: {},
           playbackConfig: defaultPlaybackConfig,
+          version: LAYOUT_VERSION,
         },
         permission: "CREATOR_WRITE",
       });

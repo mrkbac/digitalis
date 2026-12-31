@@ -1085,7 +1085,7 @@ describe("DecayPointRing filter", () => {
       text,
       parseMessagePath(`/c.points[:]${text}`)!.messagePath.filter((part) => part.type === "filter"),
       new Map(),
-      ["x", "y", "z", "intensity"],
+      new Map(["x", "y", "z", "intensity"].map((name) => [name, { offset: 0, type: "float32" }])),
     );
   const setup = (kept?: KeptSources) => {
     const limits = { maxEntries: 10, maxPoints: 100 };
@@ -1112,17 +1112,17 @@ describe("DecayPointRing filter", () => {
     const { ring, add, shown } = setup(new KeptSources(0));
     add(1n, 4);
     ring.setFilter(filterOf("{x>1}")); // the ring has the positions itself
-    ring.updateFilter();
+    ring.updateFilter(Infinity);
     expect(shown(4)).toEqual([2, 3]);
     expect(ring.needsSources()).toBe(false);
 
     ring.setFilter(filterOf("{intensity<15}"));
-    ring.updateFilter();
+    ring.updateFilter(Infinity);
     expect(shown(4)).toEqual([2, 3]);
     expect(ring.filterPending()).toBe(false); // a paused view must not redraw until it is read
     expect(ring.needsSources()).toBe(true);
     ring.refilter("1", cloudOf(4));
-    ring.updateFilter();
+    ring.updateFilter(Infinity);
     expect(shown(4)).toEqual([0, 1]);
     expect(ring.needsSources()).toBe(false);
   });
@@ -1134,7 +1134,7 @@ describe("DecayPointRing filter", () => {
     expect(shown(4)).toEqual([1]);
     ring.setFilter(filterOf("{intensity<25}{x>0}"));
     expect(ring.needsSources()).toBe(false);
-    ring.updateFilter();
+    ring.updateFilter(Infinity);
     expect(shown(4)).toEqual([1, 2]);
   });
 
@@ -1197,10 +1197,17 @@ describe("DecayPointRing filter", () => {
     selected.layers.set(LAYER_SELECTED);
     ring.updatePoses(transformTree, 0n, "map", "map");
     ring.setFilter(filterOf("{intensity>15}"));
-    ring.updateFilter();
+    ring.updateFilter(Infinity);
     ring.updatePoses(transformTree, 0n, "map", "map");
     const copy = selected.children[0] as RasterPoints;
     expect(copy.maskAttribute()!.array[0]).toBe(0b1100);
+    ring.setFilter(filterOf("{intensity>25}"));
+    ring.updateFilter(Infinity);
+    ring.updatePoses(transformTree, 0n, "map", "map");
+    expect(selected.children[0]).toBe(copy); // its points are not copied again
+    expect(copy.maskAttribute()!.array[0]).toBe(0b1000);
+    ring.setFilter(filterOf("{intensity>15}"));
+    ring.updateFilter(Infinity);
     expect(selected.partPose(0)).toBe("gone");
     expect(selected.partPose(2)).toMatchObject({ position: { x: 2 } });
   });

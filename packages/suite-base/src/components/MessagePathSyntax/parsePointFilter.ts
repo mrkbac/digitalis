@@ -59,7 +59,10 @@ export function parsePointFilter(
     structureType: "message",
     datatype: "",
     ...(fields == undefined && { isOpen: true }),
-    nextByName: Object.fromEntries((fields ?? []).map((name) => [name, FLOAT64_STRUCTURE])),
+    // Until its fields are known, a point has at least a position
+    nextByName: Object.fromEntries(
+      (fields ?? ["x", "y", "z"]).map((name) => [name, FLOAT64_STRUCTURE]),
+    ),
   };
   const traversal = traverseStructure(point, filters);
   const misfit = traversal.msgPathPart;

@@ -8,6 +8,7 @@ import {
   isFilterVariable,
   pointFiltersMask,
   MessagePathFilter,
+  MessagePathModifier,
   PointLayout,
   PointMask,
 } from "@digitalis/message-path";
@@ -28,19 +29,23 @@ export type PointFilter = {
 
 const POSITION = new Set(["x", "y", "z"]);
 
+/** Types whose numbers stay the same in the decoded positions, which are float32 */
+const EXACT_TYPES = new Set(["int8", "uint8", "int16", "uint16", "float16", "float32"]);
+
 /**
- * `filters` as they apply with these variables to points with the fields `names`; undefined if there
- * are none
+ * `filters` as they apply with these variables to points with the fields `columns`; undefined if
+ * there are none
  */
 export function createPointFilter(
   text: string,
   filters: readonly MessagePathFilter[],
   variables: ReadonlyMap<string, unknown>,
-  names: readonly string[],
+  columns: PointLayout["columns"],
 ): PointFilter | undefined {
   if (filters.length === 0) {
     return undefined;
   }
+  const names = [...columns.keys()];
   const comparisons = filters.flatMap(filterComparisons);
   const used = comparisons.flatMap(({ value, modifiers = [] }) => [
     ...(isFilterVariable(value) ? [value.variableName] : []),
@@ -54,6 +59,8 @@ export function createPointFilter(
   const filled = filters.map((filter) =>
     fillInGlobalVariablesInFilter(filter, values as GlobalVariables),
   );
+  const isDistance = (modifier: MessagePathModifier | undefined) =>
+    (modifier?.name === "norm" || modifier?.name === "magnitude") && modifier.args.length === 0;
   const fieldsOf = (filter: MessagePathFilter) =>
     filterComparisons(filter).flatMap(({ path, modifiers: [first] = [] }) => {
       if (path.length > 0) {
@@ -62,14 +69,20 @@ export function createPointFilter(
       const args = (first?.args ?? []).flatMap(
         (arg) => (Array.isArray(arg) ? arg : []) as string[],
       );
-      const isDistance =
-        (first?.name === "norm" || first?.name === "magnitude") && first.args.length === 0;
       // Other functions of the whole point can read any field
-      return isDistance ? [...POSITION] : args.length > 0 ? args : names;
+      return isDistance(first) ? [...POSITION] : args.length > 0 ? args : names;
     });
+  // A distance is rounded anyway
+  const isExact = (filter: MessagePathFilter, name: string) =>
+    EXACT_TYPES.has(columns.get(name)?.type ?? "") ||
+    filterComparisons(filter).every(
+      ({ path, modifiers }) => path.length === 0 && isDistance(modifiers?.[0]),
+    );
   // Scans of a cloud without z have positions with one, so only fields of the cloud count
   const [positionFilters, fieldFilters] = _.partition(filled, (filter) =>
-    fieldsOf(filter).every((name) => POSITION.has(name) && names.includes(name)),
+    fieldsOf(filter).every(
+      (name) => POSITION.has(name) && columns.has(name) && isExact(filter, name),
+    ),
   );
   return {
     key: used.length > 0 ? `${text} ${JSON.stringify(values)}` : text,

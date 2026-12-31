@@ -15,18 +15,26 @@ import {
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
 
-type PointFields = { topic: string; schemaName: string; names: readonly string[] };
+type PointFields = {
+  topic: string;
+  schemaName: string;
+  names: readonly string[];
+  /** The path also reads the points of another topic, whose fields can differ */
+  hasOtherTopics?: boolean;
+};
 
 const restore = (): undefined => undefined;
 
-/** The topic whose `points` the path reads, or undefined */
-function pointsTopic(path: string): string | undefined {
+/** The topics whose `points` the path reads */
+function pointsTopics(path: string): string[] {
   const parsed = parseMessagePath(path);
   const first = parsed?.messagePath[0];
   const operands =
     first?.type === "expression" ? [...expressionPaths(first.expression)] : parsed ? [parsed] : [];
-  return operands.find(({ messagePath: [part] }) => part?.type === "name" && part.name === POINTS)
-    ?.topicName;
+  const names = operands
+    .filter(({ messagePath: [part] }) => part?.type === "name" && part.name === POINTS)
+    .map(({ topicName }) => topicName);
+  return [...new Set(names)];
 }
 
 /**
@@ -35,7 +43,8 @@ function pointsTopic(path: string): string | undefined {
  */
 export function usePointFields(path: string): PointFields | undefined {
   const [known, setKnown] = useState<PointFields>();
-  const topic = useMemo(() => pointsTopic(path), [path]);
+  const [topic, other] = useMemo(() => pointsTopics(path), [path]);
+  const hasOtherTopics = other != undefined;
   const isKnown = topic == undefined || known?.topic === topic;
   const topics = useMemo(
     (): SubscribePayload[] =>
@@ -72,20 +81,28 @@ export function usePointFields(path: string): PointFields | undefined {
   if (found && !isKnown && found.topic === topic) {
     setKnown(found);
   }
-  return known?.topic === topic ? known : undefined;
+  return useMemo(
+    () => (known && known.topic === topic ? { ...known, hasOtherTopics } : undefined),
+    [known, topic, hasOtherTopics],
+  );
 }
 
-/** `structures` in which the points of a schema have exactly these fields */
+/** `structures` in which the points of a schema have these fields, and no others if that is sure */
 export function withPointFields(
   structures: Record<string, MessagePathStructureItemMessage>,
-  { schemaName, names }: PointFields,
+  { schemaName, names, hasOtherTopics = false }: PointFields,
 ): Record<string, MessagePathStructureItemMessage> {
   const structure = structures[schemaName];
   if (structure?.nextByName[POINTS]?.structureType !== "array") {
     return structures;
   }
   const nextByName = Object.fromEntries(names.map((name) => [name, FLOAT64_STRUCTURE]));
-  const next = { structureType: "message", datatype: "", isOpen: false, nextByName } as const;
+  const next = {
+    structureType: "message",
+    datatype: "",
+    isOpen: hasOtherTopics,
+    nextByName,
+  } as const;
   const points = { structureType: "array", datatype: "", next } as const;
   return {
     ...structures,

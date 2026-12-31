@@ -87,6 +87,30 @@ export type CatalogRecording = CatalogSummary & {
   loadDetails?: () => Promise<CatalogRecording>;
 };
 
+/** A moment that a search found. */
+export type CatalogMoment = {
+  recordingId: string;
+  topic: string;
+  time: Time;
+  /** The URL of what the camera saw. */
+  image?: string;
+};
+
+export type CatalogMoments = {
+  /** The best match first. */
+  moments: CatalogMoment[];
+  /** How many of the catalog's recordings the search covers so far. */
+  searched?: number;
+  total?: number;
+};
+
+export type CatalogOpenOptions = {
+  /** Asked right before the switch (after e.g. a file read): false switches nothing. */
+  canSelect?: () => boolean;
+  /** Where to start in the recording. */
+  time?: Time;
+};
+
 export type CatalogBackend = {
   /** Display name of the catalog, once available. */
   name?: string;
@@ -105,10 +129,16 @@ export type CatalogBackend = {
    * slot with its folder, or the catalog URL.
    */
   id?: string;
+  open: (recording: CatalogRecording, options?: CatalogOpenOptions) => Promise<void>;
   /**
-   * `canSelect`, asked right before the switch (after e.g. a file read): false switches nothing.
+   * Find moments by what the cameras show, in the recordings with these ids or else in all;
+   * undefined where the catalog can't.
    */
-  open: (recording: CatalogRecording, options?: { canSelect?: () => boolean }) => Promise<void>;
+  searchMoments?: (
+    text: string,
+    signal: AbortSignal,
+    recordingIds?: readonly string[],
+  ) => Promise<CatalogMoments>;
   /** A recording's file, for catalogs of local files; lets the agent read it without opening it. */
   getFile?: (recording: CatalogRecording) => Promise<Blob | undefined>;
   /** False when opening the recording needs a click to read it again (an expired permission). */
