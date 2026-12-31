@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { AppBarContainer } from "@digitalis/suite-base/components/AppBar/AppBarContainer";
 import { AppBarIconButton } from "@digitalis/suite-base/components/AppBar/AppBarIconButton";
 import CssBaseline from "@digitalis/suite-base/components/CssBaseline";
-import { LichtblickLogo } from "@digitalis/suite-base/components/LichtblickLogo";
+import { LichtblickLogo } from "@digitalis/suite-base/components/DigitalisLogo";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 import { getBuiltin } from "@digitalis/suite-base/panels";

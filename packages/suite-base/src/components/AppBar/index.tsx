@@ -11,8 +11,8 @@ import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
-import { LichtblickLogo } from "@digitalis/suite-base/components/LichtblickLogo";
-import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
+import { LichtblickLogo } from "@digitalis/suite-base/components/DigitalisLogo";
+import LichtblickLogoText from "@digitalis/suite-base/components/DigitalisLogoText";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { PerformanceIndicator } from "@digitalis/suite-base/components/PerformanceIndicator";

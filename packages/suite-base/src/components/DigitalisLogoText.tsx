@@ -8,7 +8,7 @@
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { SvgIcon, SvgIconProps, fontSansSerif } from "@digitalis/theme";
 
-import { TraceMark } from "./LichtblickLogo";
+import { TraceMark } from "./DigitalisLogo";
 
 export default function LichtblickLogoText(props: SvgIconProps): React.JSX.Element {
   return (

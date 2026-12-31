@@ -15,7 +15,7 @@ import { APP_SETTINGS_ABOUT_ITEMS } from "@digitalis/suite-base/components/AppSe
 import { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
-import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
+import LichtblickLogoText from "@digitalis/suite-base/components/DigitalisLogoText";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";

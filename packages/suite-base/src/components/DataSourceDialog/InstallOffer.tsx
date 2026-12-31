@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 
-import { LichtblickLogo } from "@digitalis/suite-base/components/LichtblickLogo";
+import { LichtblickLogo } from "@digitalis/suite-base/components/DigitalisLogo";
 import { isInstalledApp, useInstallPrompt } from "@digitalis/suite-base/hooks/useInstallPrompt";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { Button, IconButton, Tooltip, Typography } from "@digitalis/suite-base/ui";
