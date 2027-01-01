@@ -65,11 +65,14 @@ import {
 import {
   DEFAULT_DECAY_MAX_POINTS_MILLIONS,
   DEFAULT_POINT_SETTINGS,
+  DEFAULT_SPEED_ARROW_SECONDS,
   LayerSettingsPointExtension,
   POINT_CLOUD_REQUIRED_FIELDS,
   pointCloudColorCamera,
   type PointCloudCameraSettings,
   pointCloudSettingsNode,
+  speedFieldOf,
+  type SpeedArrowSettings,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import type { MessageEvent, RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
@@ -114,10 +117,12 @@ import {
 import {
   DecayPointRing,
   type ReadScanSource,
+  type RingArrows,
   type RingColoring,
   type RingScanInfo,
 } from "./pointClouds/DecayPointRing";
 import { KeptSources, type ScanSource } from "./pointClouds/ScanSource";
+import { OWN_ORIGIN } from "./pointClouds/SpeedArrows";
 import type { TimeSpan } from "./pointClouds/TimeSpans";
 import {
   applyCameraFallback,
@@ -150,7 +155,8 @@ type PointCloudFieldReaders = {
 };
 
 type LayerSettingsPointClouds = LayerSettingsPointExtension &
-  PointCloudCameraSettings & {
+  PointCloudCameraSettings &
+  SpeedArrowSettings & {
     stixelsEnabled: boolean;
     colorFieldComputed: "distance" | undefined;
     /** Filters of a message path, like `{intensity>10}`: only points they match are drawn */
@@ -212,6 +218,7 @@ const INVALID_COMPUTED_FIELD = "INVALID_COMPUTED_FIELD";
 const INVALID_POINT_FILTER = "INVALID_POINT_FILTER";
 const INVALID_POINTCLOUD = "INVALID_POINTCLOUD";
 const MISSING_FILTER_FRAME = "MISSING_FILTER_FRAME";
+const MISSING_SENSOR_FRAME = "MISSING_SENSOR_FRAME";
 const CAMERA_DECODE_WAIT_MS = 120;
 const MAX_WAITING_SCANS = 16;
 const tempCameraPose = makePose();
@@ -221,6 +228,10 @@ type ScanSources = {
   readSource?: ReadScanSource;
   /** The computed fields the topic has now */
   computedFields?: () => readonly ComputedPointField[];
+};
+
+type CloudArrows = RingArrows & {
+  speedsOfCloud: (cloud: PointCloud | PointCloud2) => Float64Array;
 };
 
 /** Finds the frames `names` for a cloud that is not in a history */
@@ -539,6 +550,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     this.renderer.settings.errors.remove(this.userData.settingsPath, INVALID_POINT_FILTER);
     this.renderer.settings.errors.remove(this.userData.settingsPath, INVALID_COMPUTED_FIELD);
     this.renderer.settings.errors.remove(this.userData.settingsPath, MISSING_FILTER_FRAME);
+    this.renderer.settings.errors.remove(this.userData.settingsPath, MISSING_SENSOR_FRAME);
     super.dispose();
   }
 
@@ -684,6 +696,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       setColorFieldComputed(settings);
       this.#updateFilter(settings, this.userData.latestPointCloud);
       this.#decayRing?.setColoring(this.#coloring(settings));
+      this.#decayRing?.setArrows(this.#arrows(settings));
       this.#decayRing?.setStyle(pointStyle(settings), { preserveColors: true });
       this.#updateStixelMaterial(settings);
       return;
@@ -798,6 +811,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       !this.#getPointCloudFieldReaders(tempFieldReaders, pointCloud, settings)
     ) {
       this.#decayRing?.setColoring(this.#coloring(settings));
+      this.#decayRing?.setArrows(this.#arrows(settings));
       return;
     }
     // A clean cloud clears the previous message's error (only then, so a cloud that keeps
@@ -828,6 +842,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     const frames = this.#findFrames(pointCloud, this.#frameNames(settings));
     this.#latestFrames = frames;
     this.#decayRing?.setColoring(this.#coloring(settings));
+    this.#decayRing?.setArrows(this.#arrows(settings));
     const filtered = this.#filteredScan;
     if (
       filtered?.pointCloud !== pointCloud ||
@@ -983,6 +998,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     posesResolved =
       this.#updateDecayRing(currentTime, renderFrameId, fixedFrameId) && posesResolved;
     this.#latest.renderable.updateRamp(this.#ramp(this.userData.settings), this.#decayRing);
+    this.#updateLatestArrows();
     this.#latest.renderable.syncPoints();
     // A frame with no read-back scan ends the burst after a seek: don't keep its buffers
     if (!this.#scratchUsed) {
@@ -1153,6 +1169,13 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
         cloudSource(pointCloud, originalMessage, this.#computedFields, this.#findFrames),
       );
     }
+    if (recordId != undefined && settings.speedArrows === true) {
+      this.#decayRing?.setArrows(this.#arrows(settings));
+      this.#decayRing?.readSpeeds(
+        recordId,
+        cloudSource(pointCloud, originalMessage, this.#computedFields, this.#findFrames),
+      );
+    }
     if (
       recordId != undefined &&
       this.#decayRing?.holdsRecord(recordId) === true &&
@@ -1292,6 +1315,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       }
     }
     this.#decayRing.setColoring(this.#coloring(settings));
+    this.#decayRing.setArrows(this.#arrows(settings));
     // A limit changed since the last frame applies to this scan already
     this.#decayRing.setMaxPoints(decayMaxPoints(settings));
     return this.#decayRing;
@@ -1797,6 +1821,73 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     };
   }
 
+  /** How `settings` show the speeds of points, undefined for no arrows */
+  #arrows(settings: LayerSettingsPointClouds): CloudArrows | undefined {
+    if (settings.speedArrows !== true) {
+      return undefined;
+    }
+    const names = this.userData.latestPointCloud.fields.map(({ name }) => name);
+    const computed = this.#filledComputed;
+    const field = speedFieldOf(settings, [...names, ...computed.map(({ name }) => name)]);
+    if (field == undefined) {
+      return undefined;
+    }
+    const number: MessagePathFilter = computed.find(({ name }) => name === field)?.number ?? {
+      type: "filter",
+      path: [field],
+      nameLoc: 0,
+      valueLoc: 0,
+      repr: field,
+    };
+    const frames = filterFrames([number]);
+    const speedsOf = (cloud: PointCloud | PointCloud2) =>
+      pointNumbers(filterLayout(cloud), number, { frames: this.#findFrames(cloud, frames) });
+    const { speedArrowSeconds, speedOriginFrame } = settings;
+    return {
+      key: numberKey(number),
+      seconds: speedArrowSeconds ?? DEFAULT_SPEED_ARROW_SECONDS,
+      originFrame: speedOriginFrame,
+      speedsOf: (source) => speedsOf(normalizeCloudMessage(source.message)),
+      speedsOfCloud: speedsOf,
+    };
+  }
+
+  #updateLatestArrows(): void {
+    const { settings, settingsPath, latestPointCloud: cloud, frameId, messageTime } = this.userData;
+    const { renderable } = this.#latest;
+    const { errors } = this.renderer.settings;
+    // While there is no latest scan, no point is drawn that could have an arrow
+    const arrows = renderable.decoded ? this.#arrows(settings) : undefined;
+    const { originFrame } = arrows ?? {};
+    const originRows =
+      originFrame == undefined
+        ? OWN_ORIGIN
+        : this.#findFrames(cloud, [originFrame]).get(originFrame);
+    renderable.setArrows(
+      arrows && {
+        ...arrows,
+        cloud,
+        testsAlpha: hideUnpaintedPoints(settings),
+        originRows,
+        speedsOf: () => arrows.speedsOfCloud(cloud),
+      },
+    );
+    if (originFrame == undefined || originRows) {
+      errors.remove(settingsPath, MISSING_SENSOR_FRAME);
+      return;
+    }
+    const frame = this.renderer.normalizeFrameId(originFrame);
+    const reason = missingTransformMessage(
+      this.renderer.transformTree,
+      frame,
+      frame,
+      frameId,
+      messageTime,
+      messageTime,
+    );
+    errors.add(settingsPath, MISSING_SENSOR_FRAME, `No speed arrows. ${reason}`);
+  }
+
   /** The older stixels of a scan get its new colors */
   #colorStixels(
     { recordId, receiveTime, messageTime }: RingScanInfo,
@@ -1959,6 +2050,7 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
       const node: SettingsTreeNodeWithActionHandler = {
         ...pointCloudSettingsNode(topic, messageFields, config, {
           decayLimit: true,
+          hasSpeedArrows: true,
           cameraTopics,
           frames,
         }),
@@ -2022,13 +2114,18 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
       });
       this.updateSettingsTree();
     } else {
-      const { computedFields = "", colorField } = (this.renderer.config.topics[topicName] ??
-        {}) as Partial<LayerSettingsPointClouds>;
-      if (path[2] === "computedFields" && colorField) {
+      const {
+        computedFields = "",
+        colorField,
+        speedField,
+      } = (this.renderer.config.topics[topicName] ?? {}) as Partial<LayerSettingsPointClouds>;
+      if (path[2] === "computedFields") {
         const after = typeof value === "string" ? value : "";
-        const name = followComputedPointField(colorField, computedFields, after);
-        if (name !== colorField) {
-          this.saveSetting(["topics", topicName, "colorField"], name);
+        for (const [key, field] of Object.entries({ colorField, speedField })) {
+          const name = field && followComputedPointField(field, computedFields, after);
+          if (name !== field) {
+            this.saveSetting(["topics", topicName, key], name);
+          }
         }
       }
       this.saveSetting(path, value);

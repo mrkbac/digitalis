@@ -6,6 +6,7 @@ import { type PointMask } from "@digitalis/message-path";
 
 import { storedFields } from "./PointMaskPass";
 import { RasterPoints } from "./RasterPoints";
+import { SpeedArrows } from "./SpeedArrows";
 import { TILE_WORDS } from "./TileCuller";
 import type { FilterShader } from "./filterShader";
 import { TILE_POINTS } from "./scanTiles";
@@ -84,6 +85,13 @@ export class PointPage {
     this.nextFields = undefined;
     this.resize(0, [], undefined);
     this.points.dispose();
+  }
+
+  /** Shows arrows from `origins`, without speeds at first, or none */
+  public setArrows(origins: THREE.StorageBufferAttribute | undefined): void {
+    const arrows = origins && new SpeedArrows(origins);
+    arrows?.setSpeeds(new Float32Array(this.capacity).fill(NaN));
+    this.points.setSpeedArrows(arrows);
   }
 
   public positionsOf({ start, count }: StoredScan): Float32Array {
@@ -274,9 +282,12 @@ export class PointPage {
     const slots = new Uint16Array(Math.ceil(capacity / 2) * 2).fill(this.#hiddenSlot);
     const perPoint = shader ? storedFields(shader).length : 0;
     const fields = perPoint > 0 ? new Uint32Array(capacity * perPoint) : undefined;
+    const arrows = this.points.speedArrows();
+    const speeds = arrows && new Float32Array(capacity).fill(NaN);
     let next = 0;
     for (const scan of scans) {
       const { start, count } = scan;
+      speeds?.set(arrows!.speeds().subarray(start, start + count), next);
       positions.set(this.positionsOf(scan), next * 3);
       colors.set(this.colorsOf(scan), next * 4);
       if (this.fields && fields) {
@@ -299,6 +310,9 @@ export class PointPage {
     }
     // New arrays are uploaded in full on first use
     this.points.setArrays(positions, colors, slots);
+    if (speeds) {
+      arrows.setSpeeds(speeds);
+    }
     this.points.markTiles(0, this.points.tileCount);
     if (shader) {
       this.fields = fields;

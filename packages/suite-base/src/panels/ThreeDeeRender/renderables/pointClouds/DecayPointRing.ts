@@ -21,14 +21,9 @@ import { applyStyle, DecayScan } from "./DecayScan";
 import { storedFields, storedKey, writeStoredFields } from "./PointMaskPass";
 import { firstIndex, PointPage, type StoredScan } from "./PointPage";
 import { MAX_SET_POINTS } from "./PointRaster";
-import {
-  addRange,
-  POSE_FLOATS,
-  PointColorEncoding,
-  PointShape,
-  RasterPoints,
-} from "./RasterPoints";
+import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
 import { KeptSources, ScanSource } from "./ScanSource";
+import { createOrigins, OWN_ORIGIN, setOrigin } from "./SpeedArrows";
 import { TimeSpans } from "./TimeSpans";
 import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
 import type { FilterShader, ShaderFields } from "./filterShader";
@@ -41,6 +36,7 @@ import {
   type FindFrames,
 } from "./pointFrames";
 import { copyPositions, createTileOrder, createTileSpheres } from "./scanTiles";
+import { addRange } from "./uploadRanges";
 
 /** One accumulated scan */
 type RingScan = StoredScan & {
@@ -69,6 +65,8 @@ type RingScan = StoredScan & {
   frames?: { names: readonly string[]; found: PointFrames };
   /** The frames of `RingColoring.frames` when it was colored */
   colorFrames?: PointFrames;
+  /** The `RingArrows.key` its speeds were read with */
+  speedKey?: string;
   /** The fields a filter read last, so that a changed limit doesn't need the message again */
   filterFields?: { names: readonly string[]; layout: PointLayout; types: ShaderFields };
   /** Transforms epoch its pose row was computed at; undefined while it has no row */
@@ -122,6 +120,8 @@ const FILTER_BUDGET_MS = 2;
  * anyway, it is a quarter of their time, so that slow devices don't need many of them.
  */
 const COLOR_BUDGET_MS = { min: 8, max: 30 };
+/** The same (ms) to read the speeds of older scans */
+const SPEED_BUDGET_MS = 4;
 /** How full a history read again may get at most, for the guess whether it could be denser */
 const DENSER_MARGIN = 0.9;
 /** Rows are rebased once the newest scan is this far (m) from their origin, to keep float32 precise */
@@ -151,6 +151,18 @@ export type RingColoring = {
     positions: () => Float32Array,
     frames: PointFrames,
   ) => { colors: Uint8Array; range?: ValueRange } | undefined;
+};
+
+/** How the layer shows the speeds of points */
+export type RingArrows = {
+  /** The same for the same speeds */
+  key: string;
+  /** See SpeedArrows */
+  seconds: number;
+  /** The frame at whose origin the sensor is, if it is not the points' own */
+  originFrame?: string;
+  /** The speed of each point in the order of the message, undefined if it has none */
+  speedsOf: (source: ScanSource) => ArrayLike<number> | undefined;
 };
 
 /** `values` of each point, `width` numbers for each, in the order that the points are stored in */
@@ -398,6 +410,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
   readonly #findFrames: FindFrames;
   /** The frames of the filter on the GPU for each slot, see PointMaskBuffers */
   #frameRows: THREE.StorageBufferAttribute | undefined;
+  #arrows: RingArrows | undefined;
+  /** Where the sensor was in each scan, while there are arrows */
+  #origins: THREE.StorageBufferAttribute | undefined;
+  /** Whether scans wait for their turn in `updateSpeeds` */
+  #speedsPending = false;
   /** Names of the values the points of the last scan had */
   #fieldNames: readonly string[] = [];
   public constructor(
@@ -477,6 +494,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.#gpu = undefined;
     this.#next = undefined;
     this.#dropFrameRows();
+    this.#origins?.dispose();
     super.dispose();
   }
 
@@ -1230,6 +1248,105 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
   }
 
+  /**
+   * Shows arrows for the speeds of points, or none. The scans it already holds follow in
+   * `updateSpeeds`; ones whose message is gone have none until `readSpeeds` gets it again.
+   */
+  public setArrows(arrows: RingArrows | undefined): void {
+    const last = this.#arrows;
+    this.#arrows = arrows;
+    if (!arrows) {
+      if (last) {
+        for (const page of this.#pages) {
+          page.setArrows(undefined);
+        }
+        for (const scan of this.#scans) {
+          scan.speedKey = undefined;
+        }
+        this.#origins?.dispose();
+        this.#origins = undefined;
+      }
+      return;
+    }
+    if (!this.#origins) {
+      this.#origins = createOrigins(this.#limits.maxEntries + 1);
+      for (const page of this.#pages) {
+        page.setArrows(this.#origins);
+      }
+    }
+    for (const { points } of this.#pages) {
+      points.speedArrows()!.setSeconds(arrows.seconds);
+      points.speedArrows()!.testsAlpha = this.#coloring?.hidesUnpainted === true;
+    }
+    if (!last || last.originFrame !== arrows.originFrame) {
+      for (const scan of this.#scans) {
+        this.#placeSensor(scan);
+      }
+    }
+    this.#speedsPending ||= last?.key !== arrows.key;
+  }
+
+  #placeSensor(scan: RingScan): void {
+    const frame = this.#arrows?.originFrame;
+    if (this.#origins) {
+      const rows = frame == undefined ? OWN_ORIGIN : this.#findFrames(scan, [frame]).get(frame);
+      setOrigin(this.#origins, scan.slot, rows);
+    }
+  }
+
+  /** Reads the speeds of scans that don't have the current ones, the newest first */
+  public updateSpeeds(budgetMs = SPEED_BUDGET_MS): void {
+    if (!this.#speedsPending) {
+      return;
+    }
+    this.#speedsPending = false;
+    const until = performance.now() + budgetMs;
+    for (const scan of this.#scans.toReversed()) {
+      if (scan.source && scan.speedKey !== this.#arrows?.key) {
+        if (performance.now() >= until) {
+          this.#speedsPending = true;
+          return;
+        }
+        this.#writeSpeeds(scan, scan.source);
+      }
+    }
+  }
+
+  /** Whether scans still wait for their turn in `updateSpeeds` */
+  public speedsPending(): boolean {
+    return this.#speedsPending;
+  }
+
+  /** Takes the speeds of a scan it holds, whose message was read again */
+  public readSpeeds(recordId: string, source: ScanSource): void {
+    const scan = this.#records.get(recordId);
+    if (scan && scan.speedKey !== this.#arrows?.key) {
+      this.#writeSpeeds(scan, source);
+    }
+  }
+
+  #writeSpeeds(scan: RingScan, source: ScanSource | undefined): void {
+    const { page, start, count, order } = scan;
+    const arrows = this.#arrows;
+    const out = page.points
+      .speedArrows()
+      ?.speeds()
+      .subarray(start, start + count);
+    if (!arrows || !out) {
+      return;
+    }
+    const speeds = source && arrows.speedsOf(source);
+    if (speeds?.length === count) {
+      for (let i = 0; i < count; i++) {
+        out[i] = speeds[order ? order[i]! : i]!;
+      }
+    } else {
+      out.fill(NaN); // also over what another scan left there
+    }
+    scan.speedKey = source && arrows.key;
+    page.points.speedArrows()!.markSpeeds(start, count);
+  }
+
   /** Whether it has a filter, also from the renderable that had it before a seek */
   public isFiltered(): boolean {
     return this.#filter != undefined;
@@ -1240,13 +1357,14 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     return this.#filterPending;
   }
 
-  /** Whether scans have older colors or an older filter, because their points are no longer known */
+  /** Whether scans have older colors, speeds or an older filter, because their points are no longer known */
   public needsSources(): boolean {
     const coloring = this.#coloring;
     return this.#scans.some(
       (scan) =>
         !scan.source &&
         ((coloring?.needsSource === true && scan.colorKey !== coloring.key) ||
+          scan.speedKey !== this.#arrows?.key ||
           (scan.filterKey !== this.#filter?.key && !this.#hasFilterFields(scan))),
     );
   }
@@ -1415,6 +1533,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
 
     copyColors(colors, order, page.colorsOf(scan));
     this.#setWords(scan, range ? PointWords.Value : PointWords.Color, range);
+    this.#writeSpeeds(scan, source);
     if (this.#readFilterFields(scan, source)) {
       if (this.#gpu?.filter === this.#filter && this.#fitsShader(scan, this.#gpu?.shader)) {
         this.#moveToGpu(scan, { isStored: false });
@@ -1605,6 +1724,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       budget--;
       scan.isHeld = undefined;
       this.#updateFrames(scan);
+      this.#placeSensor(scan);
       const o = scan.slot * POSE_FLOATS;
       firstSlot = Math.min(firstSlot, scan.slot);
       lastSlot = Math.max(lastSlot, scan.slot);
@@ -1890,6 +2010,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     this.add(points);
     const page = new PointPage(points, this.#hiddenSlot);
     page.frames = this.#frameRows;
+    page.setArrows(this.#origins);
     this.#pages.push(page);
     return page;
   }
