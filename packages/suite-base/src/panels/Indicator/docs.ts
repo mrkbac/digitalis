@@ -85,7 +85,10 @@ const docs: PanelDocs = {
       title: "Alerts",
       items: [
         ["No false alarms", "Alerts don't fire on load, after a seek, or after editing a rule."],
-        ["Short peaks count", "Every message is checked, also ones between two screen updates."],
+        [
+          "Short peaks count",
+          "Every message is checked, also ones between two screen updates. Playback at 10× speed or more skips some.",
+        ],
         ["Mute", "Silences sounds and notifications. **Pause playback** still pauses."],
       ],
     },

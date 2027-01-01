@@ -69,7 +69,8 @@ describe("getAlerts", () => {
     values.map((value, sec) => ({ value, receiveTime: { sec, nsec: 0 } }));
 
   it("finds a peak between two renders, at its first message", () => {
-    const { alerts, snapshot } = getAlerts(undefined, next, at(10, 90, 95, 20, 91, 10));
+    const before = getAlerts(undefined, next, at(10)).snapshot;
+    const { alerts, snapshot } = getAlerts(before, next, at(10, 90, 95, 20, 91, 10));
     expect([...alerts]).toEqual([[pausing, { sec: 1, nsec: 0 }]]);
     expect(snapshot?.ruleIndex).toBe(-1);
   });
@@ -86,7 +87,10 @@ describe("getAlerts", () => {
   it("doesn't alert for the first values after a seek or without data", () => {
     const { snapshot } = getAlerts(undefined, next, at(10));
     expect(getAlerts(snapshot, { ...next, seekCount: 1 }, at(90)).alerts.size).toBe(0);
-    expect(getAlerts(undefined, next, at(undefined, 90)).alerts.size).toBe(0);
+    // going live again brings all messages received meanwhile
+    expect(getAlerts(snapshot, { ...next, seekCount: 1 }, at(20, 95, 20)).alerts.size).toBe(0);
+    const empty = getAlerts(undefined, next, at(undefined)).snapshot;
+    expect(getAlerts(empty, next, at(90)).alerts.size).toBe(0);
   });
 });
 

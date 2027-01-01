@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { compare, fromSec, isLessThan, toSec } from "@foxglove/rostime";
+import { compare, fromSec, isGreaterThan, isLessThan, toSec } from "@foxglove/rostime";
 import { current, isDraft, produce } from "immer";
 import {
   CSSProperties,
@@ -102,6 +102,9 @@ import { useSubscribeMessageRange } from "./useSubscribeMessageRange";
 
 /** How long a panel may take to save its initial state, see initialStateUntilRef. */
 const INITIAL_STATE_MAX_MS = 5000;
+
+/** Where panels paused the player state they were shown: of several at once, the earliest wins. */
+const pausedAt = new WeakMap<object, Time>();
 
 const log = Logger.getLogger(__filename);
 
@@ -1020,12 +1023,19 @@ function PanelExtensionAdapter(
         if (!isMounted() || activeData?.isPlaying !== true || !ctx.pausePlayback) {
           return;
         }
-        ctx.pausePlayback();
-        const isPast = at != undefined && isLessThan(at, activeData.currentTime);
-        if (isPast) {
-          ctx.seekPlayback?.(at);
+        const { currentTime } = activeData;
+        const time = at == undefined || isGreaterThan(at, currentTime) ? currentTime : at;
+        const earlier = pausedAt.get(activeData);
+        if (earlier && !isLessThan(time, earlier)) {
+          return;
         }
-        postBroadcastRef.current({ type: "pause", time: isPast ? at : activeData.currentTime });
+        pausedAt.set(activeData, time);
+        ctx.pausePlayback();
+        if (at) {
+          // Also at the current time: live data received since has the same time or a later one
+          ctx.seekPlayback?.(time);
+        }
+        postBroadcastRef.current({ type: "pause", time });
       },
 
       unstable_setStepTopic: (topic: string | undefined) => {

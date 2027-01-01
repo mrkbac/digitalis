@@ -21,6 +21,11 @@ export function hasAlert(rule: IndicatorRule | undefined): boolean {
   return (rule?.alertSound ?? "none") !== "none" || rule?.alertNotify === true;
 }
 
+/** Whether anything happens when the rule starts matching. */
+export function isAlerting(rule: IndicatorRule): boolean {
+  return hasAlert(rule) || rule.alertPause === true;
+}
+
 /**
  * Returns the rule to alert for when the panel transitioned into it, otherwise undefined.
  * Never alerts on the first render, after a seek, after a rule edit, or when the previous
@@ -41,7 +46,7 @@ export function getAlertRule(
     return undefined;
   }
   const rule = next.rules[next.ruleIndex];
-  return hasAlert(rule) || rule?.alertPause === true ? rule : undefined;
+  return rule && isAlerting(rule) ? rule : undefined;
 }
 
 /**
@@ -55,7 +60,9 @@ export function getAlerts(
 ): { alerts: Map<IndicatorRule, Time | undefined>; snapshot: AlertSnapshot | undefined } {
   const alerts = new Map<IndicatorRule, Time | undefined>();
   let snapshot = prev;
-  for (const { value, receiveTime } of values) {
+  // A seek's first frame also brings what was skipped, e.g. everything since a live source was paused
+  const isNewBaseline = prev?.seekCount !== next.seekCount;
+  for (const { value, receiveTime } of isNewBaseline ? values.slice(-1) : values) {
     const matching = getMatchingRule(value, next.rules);
     const current: AlertSnapshot = {
       ...next,

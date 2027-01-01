@@ -136,8 +136,9 @@ export type BuiltinPanelExtensionContext = {
   unstable_setStepTopic?: (topic: string | undefined) => void;
 
   /**
-   * Pause playback, at `at` if playback is past it already. Does nothing while playback is paused
-   * or can't be controlled.
+   * Pause playback, at `at` if it is given: playback is often past it already. Of several panels
+   * that pause in one frame, the earliest time wins. Does nothing while playback is paused or can't
+   * be controlled.
    */
   unstable_pausePlayback?: (at?: Time) => void;
 

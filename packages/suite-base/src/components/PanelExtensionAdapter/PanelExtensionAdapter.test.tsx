@@ -135,7 +135,7 @@ describe("PanelExtensionAdapter", () => {
 
   it.each([
     { name: "past the message", isPlaying: true, at: 3, pauses: 1, seeksTo: [3] },
-    { name: "at the message", isPlaying: true, at: 5, pauses: 1, seeksTo: [] },
+    { name: "at the message", isPlaying: true, at: 5, pauses: 1, seeksTo: [5] },
     { name: "already paused", isPlaying: false, at: 3, pauses: 0, seeksTo: [] },
   ])("pauses playback for a panel: $name", ({ isPlaying, at, pauses, seeksTo }) => {
     let context!: BuiltinPanelExtensionContext;
@@ -163,6 +163,8 @@ describe("PanelExtensionAdapter", () => {
     );
 
     context.unstable_pausePlayback?.({ sec: at, nsec: 0 });
+    // Another panel's later alert in the same frame doesn't move it
+    context.unstable_pausePlayback?.({ sec: at + 1, nsec: 0 });
 
     expect(pausePlayback).toHaveBeenCalledTimes(pauses);
     expect(seekPlayback.mock.calls).toEqual(seeksTo.map((sec) => [{ sec, nsec: 0 }]));

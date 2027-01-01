@@ -35,6 +35,7 @@ import {
   getAlerts,
   getNotificationPermission,
   hasAlert,
+  isAlerting,
   playAlertSound,
   requestNotificationPermission,
   sendTestAlert,
@@ -172,7 +173,8 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
   useEffect(() => {
     const isNewFrame = frameValues !== prevFrameValues.current;
     prevFrameValues.current = frameValues;
-    const values = (isNewFrame ? (frameValues ?? []) : []).map(({ value, receiveTime }) => ({
+    const checksAll = isNewFrame && rules.some(isAlerting);
+    const values = (checksAll ? (frameValues ?? []) : []).map(({ value, receiveTime }) => ({
       value: toRawValue(value),
       receiveTime,
     }));
