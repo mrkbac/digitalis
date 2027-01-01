@@ -113,6 +113,11 @@ describe("resolveEnumNamesInPath", () => {
     expect(query("/robot.arms[:].length()", empty)).toEqual([0]);
     expect(query("/robot.labels[:].length()", empty)).toEqual([]);
     expect(query("/robot.labels[:].length() + 0", empty)).toEqual([]);
+    expect(query("/robot.labels[:].lower().length()", empty)).toEqual([]);
+    expect(query("/robot.labels[:].length().string().length()", empty)).toEqual([]);
+    expect(query("/robot.labels[:].length().length()", empty)).toEqual([0]);
+    expect(query('/robot.labels[:].string().contains("a")', empty)).toEqual([]);
+    expect(query("/robot.labels[:].lower().length().max()", { labels: ["a", "bc"] })).toEqual([2]);
     expect(query("/robot.labels[:].length()", { labels: ["a", "bc"] })).toEqual([1, 2]);
   });
 

@@ -405,7 +405,6 @@ export function isListFunction(part: MessagePathPart): part is MessagePathModifi
   return (
     part.type === "modifier" &&
     part.isCall === true &&
-    part.takesEach !== true &&
     resultOfList(part, FLOAT64_STRUCTURE) != undefined
   );
 }

@@ -130,7 +130,7 @@ const docs: PanelDocs = {
         ],
         [
           "On or off",
-          "A field alone is true unless false, 0 or empty: `/detections.objects[:]{visible}.id`.",
+          "A field alone is true unless it is false, 0 or an empty text: `/detections.objects[:]{visible}.id`.",
         ],
         [
           "Compared with the whole list",

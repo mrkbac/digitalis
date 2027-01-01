@@ -1477,6 +1477,8 @@ function expressionMask(
     return pointFilterMask(layout, comparison, frames, wanted);
   }
   const fill = expressionNumbers(layout, inner, frames);
+  // A value that is not a number is false, while a comparison with one has no result
+  const isNaNFalse = !isCondition(inner) && fill !== NO_NUMBER;
   const mask = newPointMask(count);
   const block = new Float64Array(BLOCK);
   for (let first = 0; first < count; first += BLOCK) {
@@ -1484,7 +1486,7 @@ function expressionMask(
     fill(first, size, block);
     for (let i = 0; i < size; i++) {
       const x = block[i]!;
-      block[i] = wanted === "true" ? isTrue(x) : Number(x === 0);
+      block[i] = wanted === "true" ? isTrue(x) : Number(x === 0 || (isNaNFalse && Number.isNaN(x)));
     }
     maskValues(block, first, size, 1, 1, mask);
   }

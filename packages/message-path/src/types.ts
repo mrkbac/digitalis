@@ -145,10 +145,10 @@ export type MessagePathModifier = {
    */
   isCall?: true;
   /**
-   * After a slice, takes each value although it could take all, like `.length()` of texts. Set when
-   * the schema is known; else the values tell.
+   * After a slice, whether it takes each value, like `.length()` of texts, or all of them, like that
+   * of messages. Set when the schema is known; else the values tell.
    */
-  takesEach?: true;
+  takesEach?: boolean;
   name: string;
   args: readonly MessagePathModifierArg[];
   /** Original spelling without the `.` or `.@` before it, e.g. `mul(2)` */

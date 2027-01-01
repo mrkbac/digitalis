@@ -7,6 +7,7 @@ import {
   filterOfExpression,
   filterToExpression,
   isListFunction,
+  isRange,
   mapExpression,
   mapFilterComparisons,
   MessagePath,
@@ -16,6 +17,7 @@ import {
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
   modifierResultStructure,
+  resultOfList,
 } from "@digitalis/message-path";
 import { closestName } from "@digitalis/suite-base/util/closestName";
 import { enumValuesByDatatypeAndField, SHARED_VALUE } from "@digitalis/suite-base/util/enums";
@@ -184,6 +186,7 @@ function resolveParts(
   enumValues: EnumValues,
 ): MessagePathPart[] {
   let item = structure;
+  let isSelected = false; // whether `item` is each of several values
   return parts.map((part): MessagePathPart => {
     switch (part.type) {
       case "name":
@@ -191,11 +194,24 @@ function resolveParts(
         break;
       case "slice":
         item = item?.structureType === "array" ? item.next : undefined;
+        isSelected ||= isRange(part);
         break;
       case "modifier": {
-        const isOfEach = item != undefined && modifierResultStructure(part, item) != undefined;
-        item = undefined;
-        return isOfEach && isListFunction(part) ? { ...part, takesEach: true } : part;
+        const input = item;
+        // Another spelling takes the whole slice, whatever it gives
+        item =
+          input && (!isSelected || part.isCall === true)
+            ? modifierResultStructure(part, input)
+            : undefined;
+        if (!input || !isSelected || !isListFunction(part)) {
+          return part;
+        }
+        const takesEach = item != undefined;
+        if (!takesEach) {
+          item = resultOfList(part, input);
+          isSelected = false;
+        }
+        return { ...part, takesEach };
       }
       case "expression":
         // The schema does not describe modifier results

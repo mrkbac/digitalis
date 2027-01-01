@@ -35,7 +35,18 @@ describe("functions of a whole slice", () => {
     ["/t.objects[:]{score>1}.score.length()", [2]],
     ["/t.objects[1:2].length()", [2]],
     ["/t.numbers[:]{.abs()>2}.length()", [2]],
-    ["/t.none[:].length()", [0]],
+    // Could be empty texts as well, which the schema tells, see resolveEnumNames.test.ts
+    ["/t.none[:].length()", []],
+    ["/t.none[:].string().length()", []],
+    // One after the other
+    ["/t.objects[:].p.norm().max()", [10]],
+    ["/t.objects[:].name.length().max()", [3]],
+    ["/t.objects[:].name.lower().length().max()", [3]],
+    ["/t.objects[:].sizes.max().max()", [3]],
+    ["/t.objects[:]{score>1}.sizes.length().sum().mul(2)", [2]],
+    ["(/t.objects[:].p).norm().max()", [10]],
+    ["/t.objects[:]{score>9}.name.length().length()", [0]],
+    ["/t.objects[:]{sizes[:].abs().max().length()==1}.name", []],
     ["/t.nope[:].length()", []],
     ["/t.objects[:].nope.length()", []],
     // Only the present ones count
@@ -80,6 +91,15 @@ describe("the whole list in a filter", () => {
     ["{score==score.max() and not error==0}", []],
     ["{score.max()==3}", ["car", "bus", "van"]],
     ["{nope.max()==null and on}", ["car"]],
+    ["{score.max()}", ["car", "bus", "van"]],
+    ["{(score.max())}", ["car", "bus", "van"]],
+    ["{(score).max()}", ["car", "bus", "van"]],
+    ["{error.min()}", []],
+    ["{not error.min()}", ["car", "bus", "van"]],
+    // Missing everywhere
+    ["{nope.sum()==0}", []],
+    ["{not nope.sum()==1}", []],
+    ["{nope.sum()==null}", ["car", "bus", "van"]],
     // Each object has sizes of its own
     ["{sizes.max()==3}", ["bus"]],
     ["{sizes.max() - 1==1}", ["car"]],

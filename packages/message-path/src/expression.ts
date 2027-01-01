@@ -971,12 +971,9 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
       return compileCall(node, topicName);
     case "modified": {
       const { modifiers } = node;
-      const index = modifiers.findIndex(
-        (step, i) =>
-          isListFunction(step) && isSelection(withSteps(node.expression, modifiers.slice(0, i))),
-      );
-      if (index >= 0) {
-        const list = withSteps(node.expression, modifiers.slice(0, index));
+      const index = modifiers.map(mayTakeAll).lastIndexOf(true);
+      const list = withSteps(node.expression, modifiers.slice(0, Math.max(index, 0)));
+      if (index >= 0 && isSelection(list)) {
         return compileListFunction(list, modifiers.slice(index), topicName);
       }
       const inner = compileNode(node.expression, topicName);
@@ -993,10 +990,13 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
   }
 }
 
-/** Where a function in `parts` may take all values of the slice before it, or -1 */
+/** Whether `part` may take all values of the slice before it */
+const mayTakeAll = (part: MessagePathPart) => isListFunction(part) && part.takesEach !== true;
+
+/** Where the last function in `parts` is that may take all values of the slice before it, or -1 */
 function listFunctionIndex(parts: readonly MessagePathPart[]): number {
-  const slice = parts.findIndex(isRange);
-  return slice < 0 ? -1 : parts.findIndex((part, i) => i > slice && isListFunction(part));
+  const index = parts.map(mayTakeAll).lastIndexOf(true);
+  return parts.slice(0, index + 1).some(isRange) ? index : -1;
 }
 
 /**
@@ -1009,23 +1009,23 @@ function compileListFunction(
   topicName: string,
 ): Evaluate {
   const values = compileNode(list, topicName);
-  const hasList = list.kind === "path" ? compileHasList(list, topicName) : undefined;
+  const hasList = compileHasList(list, topicName);
   // What the filters leave out tells what was selected from
-  const unfiltered =
-    list.kind === "path" && list.messagePath.some((part) => part.type === "filter")
-      ? compileNode(
-          { ...list, messagePath: list.messagePath.filter((part) => part.type !== "filter") },
-          topicName,
-        )
-      : undefined;
+  const unfiltered = expressionParts(list).some((part) => part.type === "filter")
+    ? compileNode(mapExpression(list, withoutFilters), topicName)
+    : undefined;
   const fn = steps[0] as MessagePathModifier;
   return (...args) => {
     const [, resolveTopicArg, receiveTime] = args;
     const result = values(...args);
-    const example = firstPresent(result) ?? firstPresent(unfiltered?.(...args));
-    const isEach = !isArrayLike(result) || fitsEach(fn, example);
+    let isEach = !isArrayLike(result) || (fn.takesEach ?? false);
+    if (isArrayLike(result) && fn.takesEach == undefined) {
+      // Without any value it is not known what they would be, so there is no result
+      const example = exampleOf(result) ?? exampleOf(unfiltered?.(...args));
+      isEach = example == undefined || fitsEach(fn, example);
+    }
     return afterSteps(
-      isEach ? result : collected(result, () => hasList?.(...args) !== false),
+      isEach ? result : collected(result as ArrayLike<unknown>, () => hasList?.(...args) !== false),
       steps,
       isEach,
       resolveTopicArg,
@@ -1034,7 +1034,20 @@ function compileListFunction(
   };
 }
 
-function firstPresent(values: unknown): unknown {
+function withoutFilters(node: MessagePathExpression): MessagePathExpression {
+  const isKept = (part: MessagePathPart) => part.type !== "filter";
+  switch (node.kind) {
+    case "path":
+      return { ...node, messagePath: node.messagePath.filter(isKept) };
+    case "modified":
+      return { ...node, modifiers: node.modifiers.filter(isKept) };
+    default:
+      return node;
+  }
+}
+
+/** One of `values`, or what it would be if they are known to be numbers or points */
+function exampleOf(values: unknown): unknown {
   if (isArrayLike(values)) {
     // An ArrayLike has no iterator
     // eslint-disable-next-line @typescript-eslint/prefer-for-of
@@ -1043,6 +1056,11 @@ function firstPresent(values: unknown): unknown {
         return values[i];
       }
     }
+    return ArrayBuffer.isView(values)
+      ? 0
+      : pointSelection(values)
+        ? { x: 0, y: 0, z: 0 }
+        : undefined;
   }
   return undefined;
 }
@@ -1075,7 +1093,7 @@ function compileCall(
     if (first == undefined || value == undefined || args.length > 1) {
       return () => undefined;
     }
-    const hasList = first.kind === "path" ? compileHasList(first, topicName) : undefined;
+    const hasList = compileHasList(first, topicName);
     return (message, resolveTopicArg, receiveTime) => {
       const result = value(message, resolveTopicArg, receiveTime);
       if (!isArrayLike(result)) {
@@ -1114,10 +1132,14 @@ function compileCall(
 }
 
 /** Whether the list is there that the first slice of a path like `/a.b[:]{x>1}` selects from */
-function compileHasList(
-  path: Extract<MessagePathExpression, { kind: "path" }>,
-  topicName: string,
-): Evaluate {
+function compileHasList(node: MessagePathExpression, topicName: string): Evaluate | undefined {
+  let path = node;
+  while (path.kind === "modified") {
+    path = path.expression;
+  }
+  if (path.kind !== "path" || !path.messagePath.some(isRange)) {
+    return undefined;
+  }
   const index = path.messagePath.findIndex(isRange);
   const list = compileNode({ ...path, messagePath: path.messagePath.slice(0, index) }, topicName);
   return (...args) => isArrayLike(list(...args));
@@ -1270,8 +1292,16 @@ export function withListValues(
     }
     if (usesList(part)) {
       result ??= [...parts];
+      const expression = filterToExpression(part);
+      const test = mapExpression(expression, (node) => ofList(node, list));
+      // A number alone is no test, so `score.max()` becomes `not not 3`
+      const not = (operand: MessagePathExpression): MessagePathExpression => ({
+        kind: "unary",
+        op: "not",
+        operand,
+      });
       result[i] = filterOfExpression(
-        mapExpression(filterToExpression(part), (node) => ofList(node, list)),
+        isTest(test) || !isTest(expression) ? test : not(not(test)),
         part,
       );
     }
@@ -1294,7 +1324,10 @@ function ofList(node: MessagePathExpression, list: ArrayLike<unknown>): MessageP
   const values = Array.from(list, (each) => evaluateExpression(inner, "", each)).filter(
     (each) => each != undefined,
   );
-  if (!values.every((each) => typeof each === "number" || typeof each === "bigint")) {
+  if (
+    values.length === 0 ||
+    !values.every((each) => typeof each === "number" || typeof each === "bigint")
+  ) {
     return node;
   }
   const value = applyModifier(values, steps[index] as MessagePathModifier) as number | undefined;
@@ -1355,7 +1388,7 @@ export function withListFunctions<T extends Pick<MessagePath, "topicName" | "mes
     const [first, ...steps] = messagePath;
     const isExpression = first?.type === "expression";
     const isList = isExpression
-      ? isSelection(first.expression) && steps.some(isListFunction)
+      ? isSelection(first.expression) && steps.some(mayTakeAll)
       : listFunctionIndex(messagePath) >= 0;
     const expression: MessagePathExpression = isExpression
       ? withSteps(first.expression, steps)
