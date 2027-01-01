@@ -25,14 +25,20 @@ function setup(capabilities: string[]) {
   const getBackfillMessages = vi.fn(async ({ time }: { time: Time }) => [
     message("/other", time.sec),
   ]);
+  const getBatchIterator = vi.fn<NonNullable<Player["getBatchIterator"]>>();
   const base = createMessagePipelineStore({
     promisesToWaitForRef: { current: [] },
-    initialPlayer: { getBackfillMessages } as unknown as Player,
+    initialPlayer: { getBackfillMessages, getBatchIterator } as unknown as Player,
   });
   const onResumed = vi.fn();
   const onNeedsData = vi.fn();
   const store = new HoldableStore(base, { onResumed, onNeedsData });
-  const emit = (sec: number, messages: MessageEvent[], lastSeekTime = 1000) => {
+  const emit = (
+    sec: number,
+    messages: MessageEvent[],
+    lastSeekTime = 1000,
+    generation?: number,
+  ) => {
     base.getState().dispatch({
       type: "update-player-state",
       playerState: {
@@ -48,6 +54,7 @@ function setup(capabilities: string[]) {
           endTime: at(100),
           isPlaying: true,
           lastSeekTime,
+          subscriptionGeneration: generation,
           speed: 1,
           topics: [],
           topicStats: new Map(),
@@ -68,7 +75,17 @@ function setup(capabilities: string[]) {
   const subscribed = () => [
     ...new Set(base.getState().public.subscriptions.map(({ topic }) => topic)),
   ];
-  return { base, store, emit, shown, subscribed, onResumed, onNeedsData, getBackfillMessages };
+  return {
+    base,
+    store,
+    emit,
+    shown,
+    subscribed,
+    onResumed,
+    onNeedsData,
+    getBackfillMessages,
+    getBatchIterator,
+  };
 }
 
 beforeEach(() => {
@@ -77,6 +94,14 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
+
+const video = (sec: number, nalType: number, topic = "/video"): MessageEvent => ({
+  ...message(topic, sec),
+  schemaName: "foxglove.CompressedVideo",
+  message: { format: "h264", data: new Uint8Array([0, 0, 0, 1, nalType, 0]), frame_id: "" },
+});
+const KEY = 0x65;
+const DELTA = 0x41;
 
 describe("HoldableStore with a recording", () => {
   it("stands still without listening or reading, and starts over with the current messages", () => {
@@ -159,13 +184,6 @@ describe("HoldableStore with a recording", () => {
 
   it("waits for the keyframe of a video that another panel plays", () => {
     const { base, store, emit, shown, onResumed } = setup(RECORDING);
-    const video = (sec: number, nalType: number): MessageEvent => ({
-      ...message("/video", sec),
-      schemaName: "foxglove.CompressedVideo",
-      message: { format: "h264", data: new Uint8Array([0, 0, 0, 1, nalType, 0]), frame_id: "" },
-    });
-    const KEY = 0x65;
-    const DELTA = 0x41;
     base.getState().public.setSubscriptions("other panel", [{ topic: "/video" }, { topic: "/a" }]);
     store.getState().public.setSubscriptions("panel", [{ topic: "/video" }, { topic: "/a" }]);
     emit(1, [video(1, KEY)]);
@@ -182,6 +200,23 @@ describe("HoldableStore with a recording", () => {
     expect(shown()).toMatchObject({ time: 4, messages: [2, 4] });
   });
 
+  it("keeps the frames since the keyframe of a video that starts before another one", () => {
+    const { base, store, emit, shown, onResumed } = setup(RECORDING);
+    const videos = [{ topic: "/v1" }, { topic: "/v2" }];
+    base.getState().public.setSubscriptions("other panel", videos);
+    store.getState().public.setSubscriptions("panel", videos);
+    emit(1, [video(1, KEY, "/v1"), video(1, KEY, "/v2")]);
+    store.hold();
+    emit(2, [video(2, DELTA, "/v1"), video(2, DELTA, "/v2")]);
+    store.resume();
+    emit(3, [video(3, KEY, "/v1"), video(3, DELTA, "/v2")]);
+    emit(4, [video(4, DELTA, "/v1")]);
+    expect(onResumed).not.toHaveBeenCalled();
+    emit(5, [video(5, DELTA, "/v1"), video(5, KEY, "/v2")]);
+    expect(onResumed).toHaveBeenCalledTimes(1);
+    expect(shown().messages).toEqual([3, 4, 5, 5]);
+  });
+
   it("goes on after a while if its topics have no message", () => {
     const { store, emit, shown, onResumed } = setup(RECORDING);
     store.getState().public.setSubscriptions("panel", [{ topic: "/a" }]);
@@ -194,19 +229,34 @@ describe("HoldableStore with a recording", () => {
     expect(shown().time).toBe(2);
   });
 
-  it("stays at the held moment when held again before its messages came", () => {
-    const { store, emit, shown, subscribed, onResumed } = setup(RECORDING);
+  it("waits for a topic of its own when another panel already has the other one", () => {
+    const { base, store, emit, shown, onResumed } = setup(RECORDING);
+    base.getState().public.setSubscriptions("other panel", [{ topic: "/a" }]);
+    store.getState().public.setSubscriptions("panel", [{ topic: "/a" }, { topic: "/once" }]);
+    emit(1, [message("/a", 1), message("/once", 0)]);
+    store.hold();
+    emit(2, [message("/a", 2)]);
+    store.resume();
+    emit(3, [message("/a", 3)]);
+    expect(onResumed).not.toHaveBeenCalled();
+    expect(shown().time).toBe(1);
+    emit(4, [message("/once", 0)]);
+    expect(onResumed).toHaveBeenCalledTimes(1);
+    expect(shown()).toMatchObject({ time: 4, messages: [3, 0] });
+  });
+
+  it("goes on once its topics are loaded, also without a message", () => {
+    const { base, store, emit, onResumed } = setup(RECORDING);
     store.getState().public.setSubscriptions("panel", [{ topic: "/a" }]);
-    emit(1, [message("/a", 1)]);
+    emit(1, []);
     store.hold();
     emit(2, []);
     store.resume();
-    store.hold();
-    vi.advanceTimersByTime(2000);
-    emit(3, [message("/a", 3)]);
-    expect(shown()).toMatchObject({ time: 1, messages: [1] });
-    expect(subscribed()).toEqual([]);
+    const { subscriptionGeneration } = base.getState();
+    emit(3, [], 1000, subscriptionGeneration - 1);
     expect(onResumed).not.toHaveBeenCalled();
+    emit(4, [], 1000, subscriptionGeneration);
+    expect(onResumed).toHaveBeenCalledTimes(1);
   });
 
   it("loads a topic chosen while held as it was at that moment", async () => {
@@ -221,6 +271,28 @@ describe("HoldableStore with a recording", () => {
     expect(shown()).toMatchObject({ time: 7, messages: [7] });
     expect(store.getState().public.playerState.activeData?.messages[0]?.topic).toBe("/other");
     expect(subscribed()).toEqual([]);
+  });
+
+  it("loads a video chosen while held from its keyframe on", async () => {
+    const { store, emit, shown, getBackfillMessages, getBatchIterator } = setup(RECORDING);
+    store.getState().public.setSubscriptions("panel", [{ topic: "/a" }]);
+    emit(20, [message("/a", 20)]);
+    store.hold();
+    getBackfillMessages.mockResolvedValue([video(20, DELTA)]);
+    getBatchIterator.mockImplementation(async function* () {
+      for (const [sec, type] of [
+        [17, DELTA],
+        [18, KEY],
+        [19, DELTA],
+        [20, DELTA],
+      ] as const) {
+        yield { type: "message-event", msgEvent: video(sec, type) };
+      }
+    });
+    store.getState().public.setSubscriptions("panel", [{ topic: "/video" }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getBatchIterator).toHaveBeenCalledWith("/video", { start: at(10), end: at(20) });
+    expect(shown()).toMatchObject({ time: 20, messages: [18, 19, 20] });
   });
 
   it("drops the subscriptions of a panel that closes while held", () => {
@@ -275,5 +347,29 @@ describe("HoldableStore with a live source", () => {
     expect(onNeedsData).not.toHaveBeenCalled();
     store.getState().public.setSubscriptions("panel", [{ topic: "/b" }]);
     expect(onNeedsData).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes on with the last message of a topic chosen while held", () => {
+    const { base, store, emit, shown } = setup(LIVE);
+    base.getState().public.setSubscriptions("someone", [{ topic: "/map" }]);
+    store.getState().public.setSubscriptions("panel", [{ topic: "/a" }]);
+    emit(0, [message("/map", 0)]);
+    emit(1, [message("/a", 1)]);
+    store.hold();
+    emit(2, [message("/a", 2)]);
+    store.getState().public.setSubscriptions("panel", [{ topic: "/map" }]);
+    store.resume();
+    expect(shown()).toMatchObject({ time: 2, messages: [0] });
+  });
+
+  it("does not repeat the frame it was held at", () => {
+    const { store, emit } = setup(LIVE);
+    store.getState().public.setSubscriptions("panel", [{ topic: "/a" }]);
+    emit(1, [message("/a", 1)]);
+    const shownMessages = () => store.getState().public.messageEventsBySubscriberId.get("panel");
+    const before = shownMessages();
+    store.hold();
+    store.resume();
+    expect(shownMessages()).toBe(before);
   });
 });

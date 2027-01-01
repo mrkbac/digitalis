@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { subtract, Time } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 import { StoreApi } from "zustand";
 
 import { Immutable, MessageEvent } from "@digitalis/suite";
 import type { MessagePipelineInternalState } from "@digitalis/suite-base/components/MessagePipeline/store";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
-import {
-  isPreviewFrame,
-  VIDEO_SCHEMAS,
-} from "@digitalis/suite-base/components/PlaybackControls/scrubPreview";
+import { isPreviewFrame } from "@digitalis/suite-base/components/PlaybackControls/scrubPreview";
 import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import { subscriptionCovers } from "@digitalis/suite-base/players/subscriptionEquality";
 import { SubscribePayload } from "@digitalis/suite-base/players/types";
 
 import { MissedMessages } from "./MissedMessages";
+import { ResumeWait } from "./ResumeWait";
 
 type State = MessagePipelineInternalState;
 type Payloads = Immutable<SubscribePayload[]>;
@@ -27,6 +26,28 @@ const RESUME_TIMEOUT_MS = 1000;
 const KEYFRAME_TIMEOUT_MS = 10_000;
 /** Longer than it takes until the player has the changed subscriptions */
 const QUIET_MS = 100;
+
+/** How far back to look for the keyframe of a video */
+const KEYFRAME_SEARCH: Time = { sec: 10, nsec: 0 };
+
+/** A video's frame shows nothing without the ones since its keyframe: all of them up to `message` */
+async function withVideoStart(
+  context: MessagePipelineContext,
+  message: Immutable<MessageEvent>,
+  time: Immutable<Time>,
+): Promise<Immutable<MessageEvent>[]> {
+  if (isPreviewFrame(message)) {
+    return [message];
+  }
+  const start = subtract(time, KEYFRAME_SEARCH);
+  let frames: Immutable<MessageEvent>[] = [];
+  for await (const result of context.getBatchIterator(message.topic, { start, end: time }) ?? []) {
+    if (result.type === "message-event") {
+      frames = isPreviewFrame(result.msgEvent) ? [result.msgEvent] : [...frames, result.msgEvent];
+    }
+  }
+  return frames;
+}
 
 /**
  * A panel's view of the message pipeline that can stand still while the pipeline goes on: the same
@@ -53,14 +74,9 @@ export class HoldableStore implements StoreApi<State> {
   readonly #sent = new Map<string, Payloads>();
   #missed: MissedMessages | undefined;
   #resumeTimer: ReturnType<typeof setTimeout> | undefined;
-  #resumeFrom:
-    | {
-        seek: number | undefined;
-        byId: MessagesById;
-        videoCount: number;
-        startedVideos: Set<string>;
-      }
-    | undefined;
+  #resumeWait: ResumeWait | undefined;
+  /** What the pipeline had for the panel's subscribers when it was held */
+  #byIdAtHold: MessagesById | undefined;
 
   /** The messages to show instead of the pipeline's own, for as long as its frame is `source` */
   #catchUp:
@@ -108,26 +124,22 @@ export class HoldableStore implements StoreApi<State> {
     };
   };
 
-  /** Stand still at the current moment, or at the one still shown if the panel waits to go on. */
+  /** Stand still at the current moment. */
   public hold(): void {
-    if (this.#mode === "held") {
+    if (this.#mode !== "follow") {
       return;
     }
-    const wasFollowing = this.#mode === "follow";
-    this.#stopWaiting();
     this.#mode = "held";
-    if (wasFollowing) {
-      this.#frozen = this.#freeze(this.getState());
-    }
+    this.#frozen = this.#freeze(this.getState());
     if (this.#isRecording()) {
       this.#sendSubscriptions();
     } else {
-      this.#missed = new MissedMessages(this.#base.getState().public.playerState);
+      const { playerState, messageEventsBySubscriberId } = this.#base.getState().public;
+      this.#missed = new MissedMessages(playerState);
+      this.#byIdAtHold = messageEventsBySubscriberId;
     }
     this.#updateBaseSubscription();
-    if (wasFollowing) {
-      this.#notify();
-    }
+    this.#notify();
   }
 
   /** Follow the pipeline again. A recording's messages load first; until then nothing changes. */
@@ -139,18 +151,18 @@ export class HoldableStore implements StoreApi<State> {
       this.#follow();
       return;
     }
-    const { playerState, messageEventsBySubscriberId } = this.#base.getState().public;
     this.#mode = "resuming";
-    this.#resumeFrom = {
-      seek: playerState.activeData?.lastSeekTime,
-      byId: messageEventsBySubscriberId,
-      videoCount: 0,
-      startedVideos: new Set(),
-    };
-    const isLoading = this.#sendSubscriptions();
-    this.#resumeFrom.videoCount = this.#countWaitingVideos();
-    // Messages that another panel already has arrived within that call
-    if (!isLoading || this.#hasResumeData()) {
+    const before = this.#base.getState().public;
+    const topics = this.#sendSubscriptions();
+    const videoCount = this.#countWaitingVideos();
+    this.#resumeWait = new ResumeWait({
+      before,
+      topics,
+      generation: this.#base.getState().subscriptionGeneration,
+      videoCount,
+    });
+    // Messages that another panel already has arrived with the subscriptions
+    if (this.#resumeWait.add(this.#base.getState().public, this.#wanted.keys())) {
       this.#follow();
       return;
     }
@@ -158,7 +170,7 @@ export class HoldableStore implements StoreApi<State> {
       () => {
         this.#follow();
       },
-      this.#resumeFrom.videoCount > 0 ? KEYFRAME_TIMEOUT_MS : RESUME_TIMEOUT_MS,
+      videoCount > 0 ? KEYFRAME_TIMEOUT_MS : RESUME_TIMEOUT_MS,
     );
     this.#updateBaseSubscription();
   }
@@ -209,14 +221,15 @@ export class HoldableStore implements StoreApi<State> {
     const loaded = await Promise.all(
       topics.map(async (topic) => {
         try {
-          return await held.public.getMessageAtTime(topic, time);
+          const message = await held.public.getMessageAtTime(topic, time);
+          return message ? await withVideoStart(held.public, message, time) : [];
         } catch {
           // The player reports what it can't read
-          return undefined;
+          return [];
         }
       }),
     );
-    const messages = loaded.filter((message) => message != undefined);
+    const messages = loaded.flat();
     const current = this.#frozen;
     const activeData = current?.public.playerState.activeData;
     if (messages.length === 0 || !current || !activeData || activeData.currentTime !== time) {
@@ -258,9 +271,9 @@ export class HoldableStore implements StoreApi<State> {
 
   /**
    * Tell the pipeline what the panel needs now: while held only what is preloaded anyway, which
-   * would otherwise be dropped and load again. Returns whether anything changed.
+   * would otherwise be dropped and load again. Returns the topics it was told anew.
    */
-  #sendSubscriptions(): boolean {
+  #sendSubscriptions(): string[] {
     const changes = [...this.#wanted].flatMap(([id, wanted]) => {
       const payloads =
         this.#mode === "held" ? wanted.filter(({ preloadType }) => preloadType === "full") : wanted;
@@ -271,14 +284,15 @@ export class HoldableStore implements StoreApi<State> {
     );
     const all = [...changes, ...gone];
     if (all.length === 0) {
-      return false;
+      return [];
     }
     this.#keepOthersQuiet();
-    for (const { id, payloads } of all) {
+    return all.flatMap(({ id, payloads }) => {
+      const before = new Set(this.#sent.get(id)?.map(({ topic }) => topic));
       this.#sent.set(id, payloads);
       this.#base.getState().public.setSubscriptions(id, payloads);
-    }
-    return true;
+      return payloads.flatMap(({ topic }) => (before.has(topic) ? [] : [topic]));
+    });
   }
 
   /** The other panels keep what they show (see useQuietSubscriptions) */
@@ -290,28 +304,6 @@ export class HoldableStore implements StoreApi<State> {
     };
     add(1);
     setTimeout(add, QUIET_MS, -1);
-  }
-
-  /** Whether there is something new to show. A video without its keyframe shows nothing yet. */
-  #hasResumeData(): boolean {
-    const { playerState, messageEventsBySubscriberId } = this.#base.getState().public;
-    const from = this.#resumeFrom;
-    if (!from || playerState.activeData?.lastSeekTime !== from.seek) {
-      return true;
-    }
-    let hasNew = false;
-    for (const id of this.#wanted.keys()) {
-      const messages = messageEventsBySubscriberId.get(id);
-      if (messages && messages !== from.byId.get(id)) {
-        hasNew = true;
-        for (const message of from.videoCount > 0 ? messages : []) {
-          if (VIDEO_SCHEMAS.has(message.schemaName) && isPreviewFrame(message)) {
-            from.startedVideos.add(message.topic);
-          }
-        }
-      }
-    }
-    return hasNew && from.startedVideos.size >= from.videoCount;
   }
 
   /** The videos that go on with their next keyframe, as another panel already has the last frame */
@@ -326,7 +318,7 @@ export class HoldableStore implements StoreApi<State> {
   #stopWaiting(): void {
     clearTimeout(this.#resumeTimer);
     this.#resumeTimer = undefined;
-    this.#resumeFrom = undefined;
+    this.#resumeWait = undefined;
   }
 
   #follow(): void {
@@ -334,35 +326,40 @@ export class HoldableStore implements StoreApi<State> {
     const { activeData } = base.playerState;
     const byId = base.messageEventsBySubscriberId;
     const heldSeek = this.#frozen?.public.playerState.activeData?.lastSeekTime;
+    const own = new Map<string, Messages>();
     if (this.#missed) {
-      const messages = this.#missed.take();
-      if (messages.length > 0) {
-        this.#catchUp = {
-          source: activeData?.messages,
-          sourceById: byId,
-          messages,
-          byId: new Map(
-            [...this.#wanted].map(([id, payloads]) => {
-              const topics = new Set(payloads.map(({ topic }) => topic));
-              return [id, messages.filter(({ topic }) => topics.has(topic))];
-            }),
-          ),
-        };
+      const missed = this.#missed.take();
+      const known = new Set(missed);
+      for (const [id, payloads] of this.#wanted) {
+        const topics = new Set(payloads.map(({ topic }) => topic));
+        // The last message of a topic chosen while held came to its subscriber only
+        const sent = byId.get(id);
+        const added =
+          sent && sent !== this.#byIdAtHold?.get(id) ? sent.filter((msg) => !known.has(msg)) : [];
+        const messages = [...added, ...missed.filter(({ topic }) => topics.has(topic))];
+        if (messages.length > 0) {
+          own.set(id, messages);
+        }
+      }
+      if (own.size > 0) {
+        const messages = [...new Set([...[...own.values()].flat(), ...missed])];
+        this.#catchUp = { source: activeData?.messages, sourceById: byId, messages, byId: own };
       }
     } else {
-      // Topics read all along, e.g. preloaded ones, don't load again: their last messages
-      const own = new Map(
-        [...this.#wanted.keys()].map((id) => {
-          const sent = byId.get(id) ?? [];
-          const topics = new Set(sent.map(({ topic }) => topic));
-          const known = base.getLastMessages(id).filter(({ topic }) => !topics.has(topic));
-          return [id, known.length > 0 ? [...known, ...sent] : sent];
-        }),
-      );
+      const videoFrames = this.#resumeWait?.videoFrames() ?? [];
+      for (const [id, payloads] of this.#wanted) {
+        const wanted = new Set(payloads.map(({ topic }) => topic));
+        const videos = videoFrames.filter(({ topic }) => wanted.has(topic));
+        const sent = (byId.get(id) ?? []).filter((msg) => !videos.includes(msg));
+        const topics = new Set([...videos, ...sent].map(({ topic }) => topic));
+        // Topics read all along, e.g. preloaded ones, don't load again: their last messages
+        const known = base.getLastMessages(id).filter(({ topic }) => !topics.has(topic));
+        own.set(id, [...known, ...videos, ...sent]);
+      }
       this.#catchUp = {
         source: activeData?.messages,
         sourceById: byId,
-        messages: [...new Set([...(activeData?.messages ?? []), ...[...own.values()].flat()])],
+        messages: [...new Set([...[...own.values()].flat(), ...(activeData?.messages ?? [])])],
         byId: own,
       };
       const seek = activeData?.lastSeekTime;
@@ -374,6 +371,7 @@ export class HoldableStore implements StoreApi<State> {
     }
     this.#stopWaiting();
     this.#missed = undefined;
+    this.#byIdAtHold = undefined;
     this.#mode = "follow";
     this.#frozen = undefined;
     this.#lastBase = undefined;
@@ -402,7 +400,7 @@ export class HoldableStore implements StoreApi<State> {
     if (this.#mode === "follow") {
       this.#notify();
     } else if (this.#mode === "resuming") {
-      if (this.#hasResumeData()) {
+      if (this.#resumeWait?.add(this.#base.getState().public, this.#wanted.keys()) === true) {
         this.#follow();
       }
     } else {

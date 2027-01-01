@@ -608,13 +608,13 @@ export default function Panel<
         }) as PanelProps,
       [otherPanelProps, panelComponentConfig, saveConfig],
     );
-    const { hold, toggleHold, endHold } = usePanelHoldControl();
+    const { hold, toggleHold, scopes } = usePanelHoldControl();
     const panel = useMemo(() => <PanelComponent {...childProps} />, [childProps]);
     // The panels in a container are held one by one
     const child = isContainerPanel(childId) ? (
       panel
     ) : (
-      <PanelHoldScope hold={hold} endHold={endHold}>
+      <PanelHoldScope hold={hold} scopes={scopes}>
         {panel}
       </PanelHoldScope>
     );
@@ -631,7 +631,7 @@ export default function Panel<
       [childProps],
     );
     const copy = (
-      <PanelHoldScope hold={hold} endHold={endHold}>
+      <PanelHoldScope hold={hold} scopes={scopes}>
         {copiedPanel}
       </PanelHoldScope>
     );

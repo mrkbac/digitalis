@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { StoreApi } from "zustand";
 
@@ -29,9 +37,19 @@ export type PanelHold = {
 export type PanelHoldControl = {
   hold: PanelHold | undefined;
   toggleHold: () => void;
-  /** To be called when the panel follows again */
-  endHold: () => void;
+  /** For the panel's scopes: one, or one per side while recordings are compared */
+  scopes: PanelHoldScopes;
 };
+
+type PanelHoldScopes = {
+  onHeld: (store: HoldableStore) => void;
+  /** It follows again, or is gone */
+  onReleased: (store: HoldableStore) => void;
+  /** It can't show the held moment (any longer) */
+  onNeedsData: () => void;
+};
+
+const resuming = (hold: PanelHold | undefined) => hold && { ...hold, isResuming: true };
 
 /**
  * Whether a panel is held. Kept with the mounted panel and never in the layout: after a reload, or
@@ -42,31 +60,41 @@ export function usePanelHoldControl(): PanelHoldControl {
   const [hold, setHold] = useState<PanelHold>();
   const toggleHold = useCallback(() => {
     const time = getMessagePipeline().playerState.activeData?.currentTime;
-    setHold((current) =>
-      current
-        ? { ...current, isResuming: !current.isResuming }
-        : time && { time, isResuming: false },
-    );
+    setHold((current) => (current ? resuming(current) : time && { time, isResuming: false }));
   }, [getMessagePipeline]);
-  const endHold = useCallback(() => {
-    setHold(undefined);
-  }, []);
-  return { hold, toggleHold, endHold };
+  const [scopes] = useState<PanelHoldScopes>(() => {
+    const held = new Set<HoldableStore>();
+    return {
+      onHeld: (store) => {
+        held.add(store);
+      },
+      onReleased: (store) => {
+        if (held.delete(store)) {
+          // All sides go on together; the mark stays until the last one does
+          setHold(held.size > 0 ? resuming : undefined);
+        }
+      },
+      onNeedsData: () => {
+        setHold(resuming);
+      },
+    };
+  });
+  return { hold, toggleHold, scopes };
 }
 
 /** Gives the panel inside a message pipeline that stands still while the panel is held. */
 export function PanelHoldScope({
   hold,
-  endHold,
+  scopes,
   children,
 }: {
   hold: PanelHold | undefined;
-  endHold: () => void;
+  scopes: PanelHoldScopes;
   children: React.ReactNode;
 }): React.ReactNode {
   const base = useContext(ContextInternal);
   return base ? (
-    <HoldableScope base={base} isHeld={hold != undefined && !hold.isResuming} endHold={endHold}>
+    <HoldableScope base={base} isHeld={hold != undefined && !hold.isResuming} scopes={scopes}>
       {children}
     </HoldableScope>
   ) : (
@@ -77,33 +105,44 @@ export function PanelHoldScope({
 function HoldableScope({
   base,
   isHeld,
-  endHold,
+  scopes,
   children,
 }: {
   base: StoreApi<MessagePipelineInternalState>;
   isHeld: boolean;
-  endHold: () => void;
+  scopes: PanelHoldScopes;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const store = useMemo(
-    () => new HoldableStore(base, { onResumed: endHold, onNeedsData: endHold }),
-    [base, endHold],
-  );
+  const store = useMemo(() => {
+    const created: HoldableStore = new HoldableStore(base, {
+      onResumed: () => {
+        scopes.onReleased(created);
+      },
+      onNeedsData: scopes.onNeedsData,
+    });
+    return created;
+  }, [base, scopes]);
   // The moment it stands at is gone with the store, e.g. when it shows another compared recording
   useEffect(
     () => () => {
       store.dispose();
-      endHold();
+      scopes.onReleased(store);
     },
-    [endHold, store],
+    [scopes, store],
   );
+  const followed = useRef<HoldableStore>(undefined);
   useLayoutEffect(() => {
-    if (isHeld) {
+    if (!isHeld) {
+      followed.current = store;
+      store.resume();
+    } else if (followed.current === store) {
+      scopes.onHeld(store);
       store.hold();
     } else {
-      store.resume();
+      // A side that shows up while the panel is held never was at the held moment
+      scopes.onNeedsData();
     }
-  }, [isHeld, store]);
+  }, [isHeld, scopes, store]);
   return <ContextInternal.Provider value={store}>{children}</ContextInternal.Provider>;
 }
 
@@ -116,10 +155,11 @@ export function usePanelHoldToggle():
   const readsTopics = usePanelTopicsStore(
     useCallback(({ readers }) => [...readers.values()].some(({ panelId }) => panelId === id), [id]),
   );
-  if (!toggleHold || (!readsTopics && !hold)) {
+  // Going on takes a moment at most
+  if (!toggleHold || hold?.isResuming === true || (!readsTopics && !hold)) {
     return undefined;
   }
-  const isHeld = hold != undefined && !hold.isResuming;
+  const isHeld = hold != undefined;
   return { isHeld, title: t(isHeld ? "resumePanel" : "pausePanel"), toggle: toggleHold };
 }
 
