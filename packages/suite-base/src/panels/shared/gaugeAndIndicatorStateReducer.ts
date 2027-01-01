@@ -80,7 +80,11 @@ function readMessages(
     latestMessage,
     latestMatchingQueriedData,
     messageWithoutValue,
-    frameValues: frameValues.length > 0 ? frameValues : state.frameValues,
+    // The same frame again, e.g. for a changed color scheme, brings nothing new
+    frame:
+      frameValues.length === 0 || messages === state.frame?.messages
+        ? state.frame
+        : { messages, values: frameValues },
     error: undefined,
   };
 }

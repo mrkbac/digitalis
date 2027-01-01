@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import type { Mock } from "vitest";
 
+import { MessageEvent } from "@digitalis/suite";
 import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
 import {
   BuiltinPanelExtensionContext,
@@ -190,33 +191,32 @@ describe("Indicator Component", () => {
       setDefaultPanelTitle: vi.fn(),
       subscribe: vi.fn(),
       unsubscribeAll: vi.fn(),
-      unstable_pausePlayback: vi.fn(),
+      unstable_pausePlayback: vi.fn(() => true),
       unstable_setMessagePathDropConfig: vi.fn(),
       updatePanelSettingsEditor: vi.fn(),
       watch: vi.fn(),
     } as unknown as BuiltinPanelExtensionContext;
     render(<IndicatorPanel context={context} />);
-    const frame = (...values: [sec: number, percentage: number][]) => {
+    const show = (currentFrame: MessageEvent[], colorScheme: "dark" | "light" = "dark") => {
       act(() => {
-        context.onRender?.(
-          {
-            currentFrame: values.map(([sec, percentage]) => ({
-              topic: "/battery",
-              schemaName: "Battery",
-              receiveTime: { sec, nsec: 0 },
-              message: { percentage },
-              sizeInBytes: 0,
-            })),
-          },
-          () => {},
-        );
+        context.onRender?.({ currentFrame, colorScheme }, () => {});
       });
     };
-    frame([1, 0.5]);
+    const frame = (...values: [sec: number, percentage: number][]): MessageEvent[] =>
+      values.map(([sec, percentage]) => ({
+        topic: "/battery",
+        schemaName: "Battery",
+        receiveTime: { sec, nsec: 0 },
+        message: { percentage },
+        sizeInBytes: 0,
+      }));
+    show(frame([1, 0.5]));
     expect(context.unstable_pausePlayback).not.toHaveBeenCalled();
 
-    // WHEN the value is low for one message between two renders
-    frame([2, 0.4], [3, 0.1], [4, 0.6]);
+    // WHEN the value is low for one message between two renders, which are then drawn again
+    const peak = frame([2, 0.4], [3, 0.1], [4, 0.6]);
+    show(peak);
+    show(peak, "light");
 
     // THEN
     expect(context.unstable_pausePlayback).toHaveBeenCalledExactlyOnceWith({ sec: 3, nsec: 0 });

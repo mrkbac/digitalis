@@ -65,7 +65,7 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
 
   const [state, dispatch] = useReducer(stateReducer, config, initialState);
 
-  const { error, frameValues, latestMatchingQueriedData, latestMessage, parsedPath } = state;
+  const { error, frame, latestMatchingQueriedData, parsedPath } = state;
 
   // Drop a field from the topic list to show it
   useReplacePathDrop(context, setConfig);
@@ -169,12 +169,12 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
 
   // Alert only on transitions into a rule; seeks, rule edits and missing data just reset the baseline.
   const prevSnapshot = useRef<AlertSnapshot | undefined>(undefined);
-  const prevFrameValues = useRef(frameValues);
+  const prevFrame = useRef(frame);
   useEffect(() => {
-    const isNewFrame = frameValues !== prevFrameValues.current;
-    prevFrameValues.current = frameValues;
+    const isNewFrame = frame !== prevFrame.current;
+    prevFrame.current = frame;
     const checksAll = isNewFrame && rules.some(isAlerting);
-    const values = (checksAll ? (frameValues ?? []) : []).map(({ value, receiveTime }) => ({
+    const values = (checksAll ? (frame?.values ?? []) : []).map(({ value, receiveTime }) => ({
       value: toRawValue(value),
       receiveTime,
     }));
@@ -182,26 +182,26 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
       prevSnapshot.current,
       // the reducer's path, which updates together with rawValue (config.path changes a render earlier)
       { rules, path: state.path, seekCount },
-      // rawValue also changes without a message, e.g. with a variable
-      [...values, { value: rawValue, receiveTime: latestMessage?.receiveTime }],
+      // rawValue also changes without a message, e.g. with a variable: that is now, at no message
+      [...values, { value: rawValue, receiveTime: undefined }],
     );
     prevSnapshot.current = snapshot;
-    for (const rule of alertsMuted ? [] : alerts.keys()) {
-      playAlertSound(rule.alertSound);
-      if (rule.alertNotify === true) {
-        showAlertNotification(config.path, rule.label, notificationTag);
+    for (const [rule, receiveTime] of alerts) {
+      if (!alertsMuted) {
+        playAlertSound(rule.alertSound);
+        if (rule.alertNotify === true) {
+          showAlertNotification(config.path, rule.label, notificationTag);
+        }
       }
-    }
-    const pausing = [...alerts].find(([rule]) => rule.alertPause === true);
-    if (pausing) {
-      context.unstable_pausePlayback?.(pausing[1]);
+      if (rule.alertPause === true && context.unstable_pausePlayback?.(receiveTime) === true) {
+        break; // later alerts come once playback goes on
+      }
     }
   }, [
     alertsMuted,
     config.path,
     context,
-    frameValues,
-    latestMessage,
+    frame,
     notificationTag,
     rawValue,
     rules,

@@ -13,8 +13,11 @@ export type GaugeAndIndicatorState = {
   globalVariables: GlobalVariables | undefined;
   latestMatchingQueriedData: unknown;
   latestMessage: MessageEvent | undefined;
-  /** Every value of the last frame that had one, in order; `latestMatchingQueriedData` is only its last one */
-  frameValues?: readonly { value: unknown; receiveTime: Time }[];
+  /** The last frame that had a value and all its values, in order; `latestMatchingQueriedData` is the last one */
+  frame?: {
+    messages: readonly MessageEvent[];
+    values: readonly { value: unknown; receiveTime: Time }[];
+  };
   /** Newer than `latestMessage`, but without a value: maybe its transform is not known yet */
   messageWithoutValue?: MessageEvent;
   parsedPath: MessagePath | undefined;

@@ -1021,13 +1021,13 @@ function PanelExtensionAdapter(
         const ctx = getMessagePipelineContext();
         const { activeData } = ctx.playerState;
         if (!isMounted() || activeData?.isPlaying !== true || !ctx.pausePlayback) {
-          return;
+          return false;
         }
         const { currentTime } = activeData;
         const time = at == undefined || isGreaterThan(at, currentTime) ? currentTime : at;
         const earlier = pausedAt.get(activeData);
         if (earlier && !isLessThan(time, earlier)) {
-          return;
+          return true;
         }
         pausedAt.set(activeData, time);
         ctx.pausePlayback();
@@ -1036,6 +1036,7 @@ function PanelExtensionAdapter(
           ctx.seekPlayback?.(time);
         }
         postBroadcastRef.current({ type: "pause", time });
+        return true;
       },
 
       unstable_setStepTopic: (topic: string | undefined) => {
@@ -1241,7 +1242,8 @@ function PanelExtensionAdapter(
       updatePanelSettingsEditor: ifCurrent(ctx.updatePanelSettingsEditor),
       setDefaultPanelTitle: ifCurrent(ctx.setDefaultPanelTitle),
       unstable_setAlert: ctx.unstable_setAlert && ifCurrent(ctx.unstable_setAlert),
-      unstable_pausePlayback: ctx.unstable_pausePlayback && ifCurrent(ctx.unstable_pausePlayback),
+      unstable_pausePlayback: (at) =>
+        isCurrentInstance && ctx.unstable_pausePlayback?.(at) === true,
       unstable_setStepTopic: ctx.unstable_setStepTopic && ifCurrent(ctx.unstable_setStepTopic),
       unstable_setMessagePathDropConfig: ifCurrent(ctx.unstable_setMessagePathDropConfig),
       unstable_subscribeMessageRange: subscribeInstanceRange,

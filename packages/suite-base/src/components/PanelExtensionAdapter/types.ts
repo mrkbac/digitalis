@@ -138,9 +138,9 @@ export type BuiltinPanelExtensionContext = {
   /**
    * Pause playback, at `at` if it is given: playback is often past it already. Of several panels
    * that pause in one frame, the earliest time wins. Does nothing while playback is paused or can't
-   * be controlled.
+   * be controlled. Returns whether it paused.
    */
-  unstable_pausePlayback?: (at?: Time) => void;
+  unstable_pausePlayback?: (at?: Time) => boolean;
 
   /** Whether playback left out messages since the last seek, e.g. at a high speed */
   unstable_hasSkippedMessages?: () => boolean;
