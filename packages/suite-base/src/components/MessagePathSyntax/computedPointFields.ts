@@ -72,7 +72,7 @@ export function parseComputedPointFields(
     const hasOwnName = ownName != undefined;
     const loc = { start, end: start + expression.length };
     if (expression === "") {
-      problem ??= { message: `Write what ${name} is, like ${name} = @norm` };
+      problem ??= { message: `Write what ${name} is, like ${name} = .norm()` };
     } else if (fields?.includes(name) === true || computed.some((other) => other.name === name)) {
       problem ??= { message: `There is already a field ${name}`, loc };
     } else {
@@ -120,7 +120,7 @@ function parseNumber(
   const [filter] = parsed.filters;
   const comparison = filter?.expression;
   if (parsed.filters.length !== 1 || !filter || comparison?.kind !== "binary") {
-    return { problem: { message: "Write a field and its functions, like z.@abs or @norm" } };
+    return { problem: { message: "Write a field and its functions, like z.abs() or .norm()" } };
   }
   // A field and its functions alone are faster to compute and to filter by
   const field = fieldComparison(comparison);

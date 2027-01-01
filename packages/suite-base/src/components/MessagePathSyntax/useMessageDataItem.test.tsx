@@ -81,6 +81,41 @@ describe("useMessageDataItem", () => {
     expect(result.current).toEqual([]);
   });
 
+  it("gives a path without a topic its value, without messages", () => {
+    const { result } = renderHook(() => useMessageDataItem("[1, 2]", { historySize: 2 }), {
+      wrapper: ({ children }) => (
+        <MockCurrentLayoutProvider>
+          <MockMessagePipelineProvider topics={topics} datatypes={datatypes}>
+            {children}
+          </MockMessagePipelineProvider>
+        </MockCurrentLayoutProvider>
+      ),
+    });
+    const queriedData = [{ path: "[1, 2]", value: [1n, 2n], constantName: undefined }];
+    expect(result.current.map((item) => item.queriedData)).toEqual([queriedData, queriedData]);
+  });
+
+  it("has no value once a path without a topic has none", () => {
+    const { result, rerender } = renderHook(({ path }) => useMessageDataItem(path), {
+      initialProps: { path: "/topic.value" },
+      wrapper: ({ children }) => (
+        <MockCurrentLayoutProvider>
+          <MockMessagePipelineProvider
+            messages={fixtureMessages}
+            topics={topics}
+            datatypes={datatypes}
+          >
+            {children}
+          </MockMessagePipelineProvider>
+        </MockCurrentLayoutProvider>
+      ),
+    });
+    rerender({ path: "2" });
+    expect(result.current).toHaveLength(1);
+    rerender({ path: "$unset" });
+    expect(result.current).toEqual([]);
+  });
+
   it("uses the latest message", async () => {
     let messages = [fixtureMessages[0]!];
     const { result, rerender } = renderHook(({ path }) => useMessageDataItem(path), {

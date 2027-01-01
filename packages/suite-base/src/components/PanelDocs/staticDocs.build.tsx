@@ -137,7 +137,7 @@ it("renders the static panel guide", async () => {
   }
   expect(files["sitemap.xml"]).toContain(`<loc>${rootPackage.homepage}docs/plot</loc>`);
   // Generated from the functions themselves (message-path's modifiers.ts)
-  expect(files["docs/message-paths.html"]).toContain(".@derivative");
+  expect(files["docs/message-paths.html"]).toContain(".derivative()");
   expect(files["docs/connect-to-a-robot.html"]).toContain("Tailscale");
   expect(files["docs/plot.html"]).toContain("Plot one value against another");
   // The browser hydrates with the real product name; the tests' one would mismatch on every page.

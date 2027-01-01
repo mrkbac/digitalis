@@ -34,12 +34,14 @@ export function unfinishedModifierText({
   }
   if (name === IN_FRAME) {
     return modifierFrame({ name, args }) == undefined && !args.some(isVariable)
-      ? '@in needs the name of a frame in quotes, like @in("map")'
-      : "@in needs a position or a pose, in a message with a frame";
+      ? '.in() needs the name of a frame in quotes, like .in("map")'
+      : ".in() needs a position or a pose, in a message with a frame";
   }
   const examples = modifierDocs(name)?.suggest ?? [];
-  return repr === name && examples.length > 0 && examples.every((example) => example.includes("("))
-    ? `.@${name} needs a value, like .@${examples[0]}`
+  return (repr === name || repr === `${name}()`) &&
+    examples.length > 0 &&
+    examples.every((example) => !example.endsWith("()"))
+    ? `.${name}() needs a value, like .${examples[0]}`
     : undefined;
 }
 
@@ -64,7 +66,7 @@ export function partProblemText(
     case "modifier":
       return (
         unfinishedModifierText(part) ??
-        `.@${part.repr} is unknown${item ? " or does not fit this field" : ""}`
+        `${part.isCall ? "." : ".@"}${part.repr} is unknown${item ? " or does not fit this field" : ""}`
       );
   }
 }

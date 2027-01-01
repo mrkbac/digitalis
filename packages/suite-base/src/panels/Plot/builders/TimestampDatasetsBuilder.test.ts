@@ -416,9 +416,16 @@ describe("TimestampDatasetsBuilder", () => {
     [
       "/foo.val.@mul(2).@integral",
       [
-        { x: 0, y: 0, value: 0 },
+        { x: 0, y: NaN, value: null },
         { x: 1, y: 1, value: 1 },
         { x: 2, y: 5, value: 5 },
+      ],
+    ],
+    [
+      "/foo.val.delta() * -10 + 1",
+      [
+        { x: 1, y: -9, value: -9 },
+        { x: 2, y: -19, value: -19 },
       ],
     ],
     [

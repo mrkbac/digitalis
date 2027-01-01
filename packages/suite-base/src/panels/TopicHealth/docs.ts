@@ -45,7 +45,7 @@ const docs: PanelDocs = {
         "Click **Detailed statistics** in the topic's row.",
         "Read **Delay** and **Max delay**: the time from a message's stamp until it was received.",
         "Set **Highlight delay above (s)** in the settings to color long delays.",
-        "To see it over time, plot the topic with `.@delay`, e.g. `/imu.@delay`.",
+        "To see it over time, plot the topic with `.delay()`, e.g. `/imu.delay()`.",
       ],
     },
   ],

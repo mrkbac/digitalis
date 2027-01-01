@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo } from "react";
 
-import { parseMessagePath } from "@digitalis/message-path";
+import { isConstantPath, parseMessagePath } from "@digitalis/message-path";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { CurrentCustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CurrentCustomDatasetsBuilder";
@@ -50,7 +50,8 @@ const usePlotDataHandling = (
       }
 
       const parsed = parseMessagePath(xAxisPath.value);
-      if (!parsed) {
+      // A constant is set on each series of the accumulated plot (see PlotCoordinator)
+      if (!parsed || (datasetsBuilder instanceof CustomDatasetsBuilder && isConstantPath(parsed))) {
         datasetsBuilder.setXPath(undefined);
         return;
       }

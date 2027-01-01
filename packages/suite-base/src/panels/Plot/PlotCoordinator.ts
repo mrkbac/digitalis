@@ -12,7 +12,12 @@ import * as _ from "lodash-es";
 import { debouncePromise } from "@digitalis/den/async";
 import { filterMap } from "@digitalis/den/collection";
 import Logger from "@digitalis/log";
-import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import {
+  MessagePath,
+  parseConstantPath,
+  parseMessagePath,
+  topicArgsOf,
+} from "@digitalis/message-path";
 import { Immutable, Time } from "@digitalis/suite";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { filledInPathKey } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
@@ -60,6 +65,7 @@ import {
   PlotPath,
   yBound,
 } from "./utils/config";
+import { constantPathNumber } from "./utils/constantPathNumber";
 import { getPixelForXValue } from "./utils/getPixelForXValue";
 import { getPixelForYValue } from "./utils/getPixelForYValue";
 import type { PackedDataset } from "./utils/packedDataset";
@@ -601,8 +607,8 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         return;
       }
 
-      const value = +path.value;
-      if (Number.isNaN(value)) {
+      const value = constantPathNumber(path.value, globalVariables);
+      if (value == undefined) {
         return;
       }
 
@@ -680,7 +686,13 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
 
       // A series' own x path only applies to accumulated path plots
       const xPath = config.xAxisVal === "custom" ? path.xValuePath?.trim() : undefined;
-      const xParsedRaw = xPath ? parseMessagePath(xPath) : undefined;
+      const xParsedRaw =
+        xPath != undefined && xPath !== ""
+          ? parseMessagePath(xPath)
+          : // A constant x has no messages to pair with: every series reads it itself
+            config.xAxisVal === "custom"
+            ? parseConstantPath(config.xAxisPath?.value ?? "")
+            : undefined;
       const xParsed = xParsedRaw
         ? fillInGlobalVariablesInPath(xParsedRaw, globalVariables)
         : undefined;
@@ -1327,7 +1339,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     // Adds back the old topic when the new paths still read its values
     this.syncTopicArgs(this.series, this.seriesKeysByTopic);
     const xTopic = xPath?.topicName;
-    if (xTopic == undefined) {
+    if (xTopic == undefined || xTopic === "") {
       return;
     }
     if (!this.seriesKeysByTopic.has(xTopic)) {

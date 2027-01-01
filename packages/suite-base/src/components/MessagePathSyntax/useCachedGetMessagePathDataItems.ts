@@ -21,6 +21,7 @@ import { filterMap } from "@digitalis/den/collection";
 import { useDeepMemo, useShallowMemo } from "@digitalis/hooks";
 import {
   applyModifier,
+  constantPathValues,
   createFrameTarget,
   enterMessage,
   forEachExpressionValue,
@@ -28,6 +29,7 @@ import {
   IN_FRAME,
   filterMatches,
   isArrayLike,
+  isConstantPath,
   isFilterVariable,
   mapExpression,
   mapFilterComparisons,
@@ -42,6 +44,7 @@ import {
   MessagePathModifier,
   MessagePathModifierArg,
   MessagePathPart,
+  MessagePathStep,
   MessagePathTextArg,
   MessagePathVariable,
   messageField,
@@ -63,7 +66,7 @@ import type { TopicArgIndex } from "./TopicArgIndex";
 import { TypicalFilterNames } from "./isTypicalFilterName";
 import { messagePathStructures, structureField } from "./messagePathsForDatatype";
 import { resolveEnumNamesInPath } from "./resolveEnumNames";
-import { filterLiteral } from "./stringifyRosPath";
+import { filterLiteral, stringifyMessagePath, stringifyMessagePathPart } from "./stringifyRosPath";
 
 type ValueInMapRecord<T> = T extends Map<unknown, infer I> ? I : never;
 
@@ -71,6 +74,15 @@ export type MessagePathDataItem = {
   value: unknown; // The actual value.
   path: string; // The path to get to this value. Tries to use "nice ids" like `[:]{some_id==123}` wherever possible.
   constantName?: string; // The name of the constant that the value matches up with, if any.
+};
+
+/** In place of a message for a path that reads no topic, like `2 * 4` */
+export const NO_MESSAGE: MessageEvent = {
+  topic: "",
+  schemaName: "",
+  receiveTime: { sec: 0, nsec: 0 },
+  message: undefined,
+  sizeInBytes: 0,
 };
 
 // Given a set of message paths, this returns a function that you can call to resolve a single path
@@ -205,6 +217,26 @@ export function useCachedGetMessagePathDataItems(
   );
 }
 
+/** Functions that look for a value of any type. Others take numbers, also those written as text. */
+const TYPED_ARGS: ReadonlySet<string> = new Set(["contains", "starts_with", "ends_with"]);
+
+const typedArg = (value: unknown): MessagePathModifierArg =>
+  typeof value === "number" ? value : typeof value === "string" ? { text: value } : { value };
+
+/** The value of a variable, which can be a list */
+function variableNode(value: unknown): MessagePathExpression {
+  if (Array.isArray(value)) {
+    return { kind: "array", items: value.map(variableNode) };
+  }
+  return {
+    kind: "literal",
+    value:
+      typeof value === "number" || typeof value === "string" || typeof value === "boolean"
+        ? value
+        : undefined,
+  };
+}
+
 /** What replaces the variables in the parts of a path */
 function fillInFunctions(globalVariables: GlobalVariables) {
   const transforms = frameTransformsOf(globalVariables);
@@ -236,7 +268,10 @@ function fillInFunctions(globalVariables: GlobalVariables) {
     if (typeof arg !== "object" || !("variableName" in arg)) {
       return arg;
     }
-    return isFrame ? fillInFrame(String(scalarOf(arg.variableName) ?? "")) : boundOf(arg, NaN);
+    if (isFrame) {
+      return fillInFrame(String(scalarOf(arg.variableName) ?? ""));
+    }
+    return TYPED_ARGS.has(name) ? typedArg(globalVariables[arg.variableName]) : boundOf(arg, NaN);
   };
   const fillInModifier = (modifier: MessagePathModifier): MessagePathModifier => ({
     ...modifier,
@@ -261,13 +296,15 @@ function fillInFunctions(globalVariables: GlobalVariables) {
   const fillInNode = (node: MessagePathExpression): MessagePathExpression => {
     switch (node.kind) {
       case "variable":
-        return { kind: "literal", value: scalarOf(node.variableName) };
+        return variableNode(globalVariables[node.variableName]);
       case "path":
         return { ...node, messagePath: node.messagePath.map(fillInPart) };
       case "modified":
-        return { ...node, modifiers: node.modifiers.map(fillInModifier) };
+        return { ...node, modifiers: node.modifiers.map(fillInPart) as MessagePathStep[] };
       case "unary":
       case "binary":
+      case "call":
+      case "array":
       case "literal":
         return node;
     }
@@ -286,7 +323,7 @@ function fillInFunctions(globalVariables: GlobalVariables) {
         return { ...part, expression: mapExpression(part.expression, fillInNode) };
     }
   };
-  return { fillInModifier, fillInFilter, fillInPart, targets };
+  return { fillInModifier, fillInFilter, fillInNode, fillInPart, targets };
 }
 
 /** `filter` with the values of its variables, for filters outside a path */
@@ -301,11 +338,12 @@ export function fillInGlobalVariablesInPath(
   rosPath: MessagePath,
   globalVariables: GlobalVariables,
 ): MessagePath {
-  const { fillInModifier, fillInPart, targets } = fillInFunctions(globalVariables);
-  const filledIn = {
+  const { fillInModifier, fillInNode, fillInPart, targets } = fillInFunctions(globalVariables);
+  const filledIn: MessagePath = {
     ...rosPath,
     messagePath: rosPath.messagePath.map(fillInPart),
     modifiersAfter: rosPath.modifiersAfter?.map(fillInModifier),
+    ...(rosPath.mathAfter && { mathAfter: mapExpression(rosPath.mathAfter, fillInNode) }),
   };
   return targets.size > 0 ? { ...filledIn, frameTargets: [...targets.values()] } : filledIn;
 }
@@ -330,6 +368,14 @@ export function getMessagePathDataItems(
   enumValues: ReturnType<typeof enumValuesByDatatypeAndField>,
   topicArgs?: TopicArgIndex,
 ): MessagePathDataItem[] | undefined {
+  if (isConstantPath(filledInPath)) {
+    const path = stringifyMessagePath(filledInPath);
+    return constantPathValues(filledInPath).map((value) => ({
+      value,
+      path,
+      constantName: undefined,
+    }));
+  }
   const topic = topicsByName[filledInPath.topicName];
 
   // We don't care about messages that don't match the topic we're looking for.
@@ -367,13 +413,20 @@ export function getMessagePathDataItems(
       return;
     }
 
-    if (value == undefined) {
+    // `null` as text is empty
+    // eslint-disable-next-line @digitalis/strict-equality
+    const isNullText = value === null && pathItem.type === "modifier" && pathItem.name === "string";
+    if (value == undefined && !isNullText) {
       return;
     }
     const structureType = structureItem?.structureType;
     switch (pathItem.type) {
       case "name":
-        if (typeof value === "object" && (structureType ?? "message") === "message") {
+        if (
+          typeof value === "object" &&
+          value != undefined &&
+          (structureType ?? "message") === "message"
+        ) {
           const next =
             structureItem?.structureType === "message"
               ? structureField(structureItem, pathItem.name)
@@ -444,7 +497,7 @@ export function getMessagePathDataItems(
         const modified = applyModifier(value, pathItem, resolveTopicArg, receiveTime);
         if (modified != undefined) {
           // The schema does not describe modifier results
-          traverse(modified, pathIndex + 1, `${path}.@${pathItem.repr}`, undefined);
+          traverse(modified, pathIndex + 1, path + stringifyMessagePathPart(pathItem), undefined);
         }
         return;
       }
@@ -456,9 +509,7 @@ export function getMessagePathDataItems(
   // `traverse` so plain paths keep their speed.
   const [first, ...modifiers] = filledInPath.messagePath;
   if (first?.type === "expression") {
-    const suffix = modifiers
-      .map((part) => (part.type === "modifier" ? `.@${part.repr}` : ""))
-      .join("");
+    const suffix = modifiers.map(stringifyMessagePathPart).join("");
     forEachExpressionValue(
       filledInPath,
       message.message,

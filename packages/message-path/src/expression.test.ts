@@ -81,13 +81,12 @@ describe("expressions", () => {
     "/a.x -/a.y", // operators need spaces on both sides
     "/a.x *2",
     "/a.x+ /a.y",
-    "1 + 2", // no topic
     "/a.x - /b.y[0:2]", // other topics only as plain fields and single indexes
     "/a.x - /b.y{z==1}",
     "/a.x - /b[0]",
     "/a.x - /b",
-    "/a.x.@derivative - 1", // time-series modifiers only after the whole expression
-    "(/a.x.@derivative) + 1",
+    "/a.x.@derivative - /a.y", // only constants with a time-series function
+    "/a.x.@derivative - /a.y.@delta",
     "/a.x - ",
     "(/a.x - /a.y",
     "/a.x == true == false",
@@ -95,8 +94,6 @@ describe("expressions", () => {
     "/a.x * 0x_1",
     "/a.x * 1__0",
     "/a.x * 01",
-    "/a.x - null",
-    "null == /a.x",
     "/a.x - and",
     "/a.x and",
   ])("rejects %s", (path) => {
@@ -213,7 +210,7 @@ describe("expressions", () => {
     expect(evaluate("/t.big / 2", message)).toBe(Number(9007199254740993n) / 2);
     expect(evaluate("/t.big ** 2", message)).toBe(9007199254740993n ** 2n);
     expect(evaluate("/t.a % 1e20", message)).toBe(7);
-    expect(evaluate("/t.c % -360", message)).toBe(-30);
+    expect(evaluate("/t.c % -360", message)).toBe(-30n);
     expect(evaluate("/t.big % -10", message)).toBe(-7n);
     // Huge exponents become floats instead of throwing
     expect(evaluate("/t.big ** 100000000000", message)).toBe(Infinity);
@@ -371,14 +368,17 @@ describe("expressions", () => {
       "/a.x - /b.y[0:2]",
       "/b: fields of other topics than /a must be plain fields like /b.field or /b.values[0]",
     ],
-    ["1 + 2", "An expression must read at least one topic"],
     [
-      "/a.x.@derivative - 1",
-      "Time-series modifiers like .@derivative go after the whole expression: (a - b).@derivative",
+      "/a.x.@derivative - /a.y",
+      "Only numbers can be combined with a time-series function. For fields, put it after all of them: (a - b).derivative()",
+    ],
+    [
+      "/a.x.@derivative - /a.y.delta()",
+      "Only one time-series function like .derivative() is allowed",
     ],
     [
       "/a.x.@derivative.y",
-      "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed (after .@unwrap, one more)",
+      "Only functions of one number may follow a time-series function like .derivative(), and only one is allowed (after .unwrap(), one more)",
     ],
     ["(/a.x - /a.y", '"(" is not closed'],
     ["/a.x -", "Incomplete path"],
@@ -400,7 +400,8 @@ describe("expressions", () => {
     "/a.x - «#»",
     "/a.x - «/b.y[0:2]»",
     "(/a.x - 1) - «/b.y{z==1}.w»",
-    "/a.x«.@derivative» - 1",
+    "/a.x«.@derivative» - /a.y",
+    "/a.x.@derivative - /a.y«.delta()»",
     "/a.x.@derivative.«y»",
     "/a.x.@derivative«.@delta»",
     "(/a.x - 1).@derivative«.@delta»",
@@ -446,16 +447,10 @@ describe("expressions", () => {
     ["/a.b{id=>5}.x", "/a.b{id>=5}.x"],
     ["/a.b{id===5}.x", "/a.b{id==5}.x"],
     // Function calls
-    ["abs(/a.x)", "/a.x.@abs"],
-    ["1 + sqrt(/a.x ** 2)", "1 + (/a.x ** 2).@sqrt"],
-    ["/a.x * sqrt(2)", "/a.x * (2).@sqrt"],
-    ["abs( (/a.x - 1) * 2 ) > 3", "((/a.x - 1) * 2).@abs > 3"],
-    ["abs(/a.b{s==')'}.x)", "/a.b{s==')'}.x.@abs"],
-    ["derivative(/a.x)", "/a.x.@derivative"],
-    ["-abs(/a.x)", "-(/a.x).@abs"],
-    ["abs(/a.x-2)", "(/a.x-2).@abs"],
-    ["abs(/a.x)-2", "/a.x.@abs - 2"],
-    ["abs(/a.x)*2", "/a.x.@abs * 2"],
+    ["abs(/a.x)-2", "abs(/a.x) - 2"],
+    ["abs(/a.x)*2", "abs(/a.x) * 2"],
+    ["1/abs(/a.x)", "1 / abs(/a.x)"],
+    ["/a.x.abs()/2", "/a.x.abs() / 2"],
   ])("knows how to fix %s", (path, expected) => {
     let fixed = path;
     for (let i = 0; i < 5 && messagePathSyntaxError(fixed); i++) {
@@ -467,12 +462,8 @@ describe("expressions", () => {
   });
 
   it.each([
-    ["abs(/a.x", /^Write \.@abs after the value, like \/.*\.@abs$/],
-    ["max(/a.x, /a.y)", /^Write \.@max after the value/],
     // The field may be a number whose constant this is, so quotes may be wrong
     ["/a.s == READY", /^READY is not a topic/],
-    ["1/abs(/a.x)", /^Write \.@abs after the value/],
-    ["2abs(/a.x)", /^Write \.@abs after the value/],
     ["/a.x - /b", /^Pick a field of \/b$/],
     ["/a.x - /b.", /^Pick a field of \/b$/],
   ])("says what to do about %s", (path, message) => {

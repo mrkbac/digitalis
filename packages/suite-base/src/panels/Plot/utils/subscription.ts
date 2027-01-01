@@ -5,21 +5,22 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { topLevelFields, type MessagePath } from "@digitalis/message-path";
+import { isConstantPath, topLevelFields, type MessagePath } from "@digitalis/message-path";
 import type { Immutable } from "@digitalis/suite";
 import type {
   SubscribePayload,
   SubscriptionPreloadType,
 } from "@digitalis/suite-base/players/types";
 
-/** The subscription for a plotted path; undefined for a whole message, which has no value to plot. */
+/** The subscription for a plotted path; undefined for a whole message, which has no value to plot,
+ * and for a constant. */
 export function pathToSubscribePayload(
   path: Immutable<MessagePath>,
   preloadType: SubscriptionPreloadType,
 ): SubscribePayload | undefined {
   const { messagePath: parts, topicName: topic } = path;
   const first = parts.find((part) => part.type !== "filter");
-  if (first == undefined || (first.type === "name" && first.name === "")) {
+  if (isConstantPath(path) || first == undefined || (first.type === "name" && first.name === "")) {
     return undefined;
   }
   const fields = topLevelFields(path);

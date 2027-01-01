@@ -62,7 +62,7 @@ describe("parseComputedPointFields", () => {
 
   it.each([
     ["distance", "No such field: distance"],
-    ["distance = ", "Write what distance is, like distance = @norm"],
+    ["distance = ", "Write what distance is, like distance = .norm()"],
     ["z", "There is already a field z"],
     ["@norm; @norm", "There is already a field @norm"],
     ["z = @norm", "There is already a field z"],
@@ -76,7 +76,7 @@ describe("parseComputedPointFields", () => {
     ],
     [
       "a = points[0:9].x - 1",
-      "a: Put a function after some of the points, like points[0:9].x.@mean",
+      "a: Put a function around some of the points, like mean(array(points[0:9].x))",
     ],
     [
       "a = x - 1; b = (points[0:9].a).@min",

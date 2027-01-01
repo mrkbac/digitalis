@@ -16,7 +16,7 @@ export const DEMO_POSITION = `${DEMO_TOPIC}.pose.pose.position`;
 /** The demo's speed row, in km/h. */
 export const DEMO_SPEED_KMH: WatchRow = {
   id: "speed-kmh",
-  path: `${DEMO_SPEED}.@mul(3.6)`,
+  path: `${DEMO_SPEED}.mul(3.6)`,
   label: "Speed",
   unit: "km/h",
   precision: 1,
@@ -48,7 +48,7 @@ const docs: PanelDocs = {
       title: "Show a value in other units",
       intro: "Read speed in km/h instead of m/s.",
       steps: [
-        "Add a math modifier to the path, e.g. `.@mul(3.6)`.",
+        "Add a math modifier to the path, e.g. `.mul(3.6)`.",
         "Set **Unit** to `km/h`.",
         "Set **Decimals** to `1`.",
         "Set **Label** to a short name.",

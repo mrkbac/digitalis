@@ -5,7 +5,10 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import { parseMessagePath } from "@digitalis/message-path";
-import { useFrameTransforms } from "@digitalis/suite-base/components/FrameTransforms/store";
+import {
+  useFrameTransforms,
+  usesFrames,
+} from "@digitalis/suite-base/components/FrameTransforms/store";
 import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
 import { useTopicArgRanges } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgRanges";
 import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
@@ -83,9 +86,7 @@ export function useDecodedMessageRange(
       const variables = paths.some((path) => path.includes("$"))
         ? JSON.stringify(globalVariables)
         : "";
-      const transforms = paths.some((path) => path.includes("@in("))
-        ? transformsVersion
-        : undefined;
+      const transforms = paths.some(usesFrames) ? transformsVersion : undefined;
       // A path that gains a condition reloads, so its exact changes are kept from the start.
       const tracked = paths.filter((path) => changesPaths.includes(path));
       // Likewise a path that starts keeping its matches.

@@ -40,8 +40,8 @@ export function computedFieldCompletions(
     const time = allFields.find((name) => TIME_FIELD.test(name));
     const items = [
       ...(has("z") ? ["height = z + 1"] : []),
-      ...(has("x") && has("y") ? ["distance = @norm"] : []),
-      ...(time != undefined ? [`after = ${time} - ${time}.@min`] : []),
+      ...(has("x") && has("y") ? ["distance = .norm()"] : []),
+      ...(time != undefined ? [`after = ${time} - ${time}.min()`] : []),
     ];
     return { items, start: 0, end: text.length };
   }
@@ -80,10 +80,10 @@ export function pointFilterCompletions(
   const hasPosition = fields.includes("x") && fields.includes("y");
   if (text === "") {
     const examples = fields.map((name) => `{${name}>0}`);
-    return { items: hasPosition ? [...examples, "{@norm>1}"] : examples, start: 0, end: 0 };
+    return { items: hasPosition ? [...examples, "{.norm()>1}"] : examples, start: 0, end: 0 };
   }
   const before = text.slice(0, cursor);
-  const frame = /@in\((["'])([^"']*)$/.exec(before);
+  const frame = /[.@]in\((["'])([^"']*)$/.exec(before);
   if (frame) {
     const [, quote, name] = frame;
     const rest = text.slice(cursor).split(quote!)[0]!;
@@ -102,24 +102,25 @@ export function pointFilterCompletions(
   if (!isInBraces) {
     return { items: [], start, end };
   }
-  const isInFrame = /@in\([^()]*\)\.@?$/.test(lead);
+  const isInFrame = /[.@]in\([^()]*\)\.@?$/.test(lead);
   if (isInFrame && lead.endsWith(".")) {
     return { items: ["x", "y", "z"], start, end };
   }
-  if (lead.endsWith("@")) {
+  // `{x.` and `{x.@`, but not `{x>3.`
+  const isOfField = /(?:(?<![\w.])[a-zA-Z_][\w-]*|\))\.@?$/.test(lead) && !isInFrame;
+  if (lead.endsWith("@") || isOfField) {
     const point: MessagePathStructureItem = {
       structureType: "message",
       datatype: "",
       nextByName: Object.fromEntries(fields.map((name) => [name, FLOAT64_STRUCTURE])),
     };
     // Functions that need the message or several fields don't start a filter
-    const isOfField = lead.endsWith(".@") && !isInFrame;
     const known = frames.length > 0 ? frames : ["map"];
     const inFrames =
       hasPosition && !isInFrame
         ? known.flatMap((name) => {
             const quoted = filterLiteral(name);
-            return quoted != undefined ? [`in(${quoted})`] : [];
+            return quoted != undefined ? [`.in(${quoted})`] : [];
           })
         : [];
     const items = modifierSuggestions(isOfField ? FLOAT64_STRUCTURE : point, {
@@ -127,19 +128,20 @@ export function pointFilterCompletions(
     });
     if (isOfField) {
       // Also functions of the numbers of all points
-      const ofAll = lead.endsWith(").@")
+      const ofAll = /\)\.@?$/.test(lead)
         ? modifierSuggestions(POINT_NUMBERS, { streamModifiers: false })
-        : ARRAY_REDUCERS;
+        : ARRAY_REDUCERS.map((name) => `${name}()`);
       return {
         items: [...new Set([...items, ...ofAll])].filter((item) => !item.startsWith("max_age")),
-        start,
+        // Functions are written without the old `@`
+        start: start - (lead.endsWith("@") ? 1 : 0),
         end,
         isFunctions: true,
       };
     }
     return {
-      items: [...items.filter((name) => name === "norm"), ...inFrames],
-      start,
+      items: isInFrame ? ["norm()"] : [...(hasPosition ? [".norm()"] : []), ...inFrames],
+      start: start - 1,
       end,
       isFunctions: true,
     };
@@ -154,7 +156,7 @@ export function pointFilterCompletions(
   const startsComparison = /(?:[{(]|\b(?:and|or|not) | (?:\*\*|[*/%+-]) )\s*$/.test(lead);
   const isComplete = fields.includes(typed);
   return {
-    items: startsComparison && !isComplete ? [...fields, ...(hasPosition ? ["@norm"] : [])] : [],
+    items: startsComparison && !isComplete ? [...fields, ...(hasPosition ? [".norm()"] : [])] : [],
     start,
     end,
   };

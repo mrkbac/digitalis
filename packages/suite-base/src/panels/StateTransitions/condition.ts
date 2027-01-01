@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { filterMatches, MessagePathFilter } from "@digitalis/message-path";
+import type { MessagePathFilter } from "@digitalis/message-path";
 
 import { ValidQueriedDataValue } from "./types";
 
@@ -57,6 +57,36 @@ function parseLiteral(literal: string): number | bigint | string | undefined {
 }
 
 /**
+ * Unlike the filters of a path, a condition compares `"3"` with the number 3, and `true` with 1:
+ * it is one setting for values of any type.
+ */
+function matchesLoosely(
+  { operator, value: literal }: MessagePathFilter,
+  value: ValidQueriedDataValue,
+): boolean {
+  // `parseCondition` only gives numbers and texts
+  const other = literal as number | bigint | string;
+  switch (operator) {
+    case "==":
+      // eslint-disable-next-line @digitalis/strict-equality
+      return value == other;
+    case "!=":
+      // eslint-disable-next-line @digitalis/strict-equality
+      return value != other;
+    case ">=":
+      return value >= other;
+    case "<=":
+      return value <= other;
+    case ">":
+      return value > other;
+    case "<":
+      return value < other;
+    default:
+      return false;
+  }
+}
+
+/**
  * String literals are also compared against the constant name, so `== ERROR` works on ROS enum
  * constants while `== 3` (or `== "3"`) still matches the raw value.
  */
@@ -65,10 +95,10 @@ export function conditionMatches(
   value: ValidQueriedDataValue,
   constantName: string | undefined,
 ): boolean {
-  const matchesValue = filterMatches(condition, value);
+  const matchesValue = matchesLoosely(condition, value);
   if (typeof condition.value !== "string" || constantName == undefined) {
     return matchesValue;
   }
-  const matchesName = filterMatches(condition, constantName);
+  const matchesName = matchesLoosely(condition, constantName);
   return condition.operator === "!=" ? matchesValue && matchesName : matchesValue || matchesName;
 }

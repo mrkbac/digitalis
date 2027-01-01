@@ -60,10 +60,16 @@ describe("conditionMatches", () => {
     expect(matches(">= 2", 2n)).toBe(true);
     expect(matches("== 9007199254740993", 9007199254740993n)).toBe(true);
     expect(matches("== 9007199254740993", 9007199254740992n)).toBe(false);
+    expect(matches('== "9007199254740993"', 9007199254740992n)).toBe(false);
+    expect(matches("== 0", "")).toBe(true);
+    expect(matches("< ERROR", 3)).toBe(false);
     expect(matches('== "ERROR"', "ERROR")).toBe(true);
     expect(matches("!= ERROR", "OK")).toBe(true);
     expect(matches("== true", true)).toBe(true);
     expect(matches("== false", true)).toBe(false);
+    expect(matches("== 3", "3")).toBe(true);
+    expect(matches("!= 3", "off")).toBe(true);
+    expect(matches('> "2"', 10)).toBe(true);
   });
 
   it("matches string literals against the enum constant name", () => {

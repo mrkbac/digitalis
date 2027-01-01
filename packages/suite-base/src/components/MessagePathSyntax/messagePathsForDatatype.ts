@@ -28,7 +28,7 @@ import {
   filterComparisons,
   isCondition,
   isArrayReducer,
-  isReducer,
+  isReducingStep,
   mapExpression,
   ofAllPoints,
   isTopicArg,
@@ -354,6 +354,9 @@ function missingField(
     if (typeof arg === "number" || "variableName" in arg || isTopicArg(arg)) {
       return false;
     }
+    if ("value" in arg) {
+      return false;
+    }
     if ("text" in arg) {
       return modifierName !== IN_FRAME;
     }
@@ -445,7 +448,7 @@ function filterExpressionProblem(
         isRange(slice) &&
         (slice.start !== 0 || slice.end !== Infinity || parts[0]?.type === "filter");
       if (isPart && !isReducedPart(expression, path)) {
-        const message = "Put a function after some of the points, like points[0:9].x.@mean";
+        const message = "Put a function around some of the points, like mean(array(points[0:9].x))";
         return { message, loc };
       }
     } else if (structureItem.structureType === "array" || messagePath.some(isRange)) {
@@ -461,11 +464,15 @@ function filterExpressionProblem(
 
 /** Whether a function right around `path` makes one number of it: `(points[0:9].x).@mean` */
 function isReducedPart(expression: MessagePathExpression, path: MessagePathExpression): boolean {
-  return [...expressionNodes(expression)].some((node) => {
+  // `mean(array(points[0:9].x))` is a function of one value, as in `array(points[0:9].x).mean()`
+  const unwrapped = mapExpression(expression, (node) =>
+    node.kind === "call" && node.name === "array" && node.args.length === 1 ? node.args[0]! : node,
+  );
+  return [...expressionNodes(unwrapped)].some((node) => {
     let inner = node;
     let isReduced = false;
     while (inner.kind === "modified") {
-      isReduced ||= inner.modifiers.some(isReducer);
+      isReduced ||= inner.modifiers.some(isReducingStep);
       inner = inner.expression;
     }
     return isReduced && inner === path;
@@ -626,7 +633,7 @@ function traverseWithFrame(
   return { valid: true, msgPathPart: undefined, structureItem };
 }
 
-/** The modifier probably meant by one that is unknown for `input`, e.g. `.@round(2)`. */
+/** The modifier probably meant by one that is unknown for `input`, e.g. `.rond(2)`. */
 export function modifierFix(
   { name, repr }: MessagePathModifier,
   input: MessagePathStructureItem | undefined,
@@ -634,7 +641,8 @@ export function modifierFix(
 ): string | undefined {
   const names = modifierSuggestions(input, options).map((item) => item.split("(")[0]!);
   const closest = modifierDocs(name) ? undefined : closestName(name, names);
-  return closest != undefined ? `.@${closest}${repr.slice(name.length)}` : undefined;
+  const args = repr.slice(name.length);
+  return closest != undefined ? `.${closest}${args.startsWith("(") ? args : "()"}` : undefined;
 }
 
 /**
@@ -701,6 +709,16 @@ export function traversalProblem(
     part && traverseWithFrame(structure, messagePath.slice(0, index), frameSource).structureItem;
   if (part?.type === "modifier") {
     return { loc, fix: modifierFix(part, container, options) };
+  }
+  if (
+    part?.type === "name" &&
+    part.name !== "" &&
+    container != undefined &&
+    (container.structureType !== "message" || !structureField(container, part.name)) &&
+    modifierResultStructure({ name: part.name, args: [] }, container)
+  ) {
+    const call = `${part.name}()`;
+    return { message: `.${part.name} is a function, written .${call}`, loc, fix: call };
   }
   if (part?.type !== "name" || container?.structureType !== "message") {
     return { loc };

@@ -514,7 +514,7 @@ describe("expressions in filters of other arrays", () => {
     expect(shown("values.@max - a<0")).toEqual([3]);
   });
 
-  it("are as forgiving as filters without math", () => {
+  it("treat missing values and types like filters without math", () => {
     const list = [
       { a: 1, ok: true, name: "in", text: "2", values: [] },
       { a: 2, ok: false, name: "", text: "5", values: [9] },
@@ -524,13 +524,18 @@ describe("expressions in filters of other arrays", () => {
     for (const name of ["points", "items"]) {
       expect(shown(name, "values.@max>1 or a==1")).toEqual([1, 2]);
       expect(shown(name, "not values.@max>1")).toEqual([1]);
-      expect(shown(name, "a - 1<9 and ok==1")).toEqual([1]);
+      expect(shown(name, "a - 1<9 and ok==true")).toEqual([1]);
+      // Numbers, texts and booleans never match each other, not even with !=
+      expect(shown(name, "ok==1")).toEqual([]);
+      expect(shown(name, "a - 1<9 and ok==1")).toEqual([]);
       expect(shown(name, "a - 1<9 and name")).toEqual([1]);
-      expect(shown(name, "nope - 1<9 or ok!=1")).toEqual([2]);
+      expect(shown(name, "nope - 1<9 or ok!=true")).toEqual([2]);
+      expect(shown(name, "nope - 1<9 or ok!=1")).toEqual([]);
       expect(shown(name, "not values.@max - 1>1")).toEqual([1]);
       expect(shown(name, "values!=null and a - 1<9")).toEqual([1, 2]);
       expect(shown(name, "nope==null and a - 1<1")).toEqual([1]);
-      expect(shown(name, "text>3 and a - 1<9")).toEqual([2]);
+      expect(shown(name, "text>3 and a - 1<9")).toEqual([]);
+      expect(shown(name, 'text>"3" and a - 1<9')).toEqual([2]);
     }
   });
 
@@ -661,6 +666,18 @@ describe("expressions as in other paths", () => {
     ["{(points[:]{x>99}.t).@min != null}", []],
     ["{(points[:]{x>99}.t).@min == null}", [5, 3, 4, 8]],
     ["{not (t - points[:]{x>99}.t.@min != 0)}", [5, 3, 4, 8]],
+    // What numbers alone can't tell
+    ["{t>mean([3, 5])}", [5, 8]],
+    ["{t == [x, 5].max()}", [5]],
+    ["{float(t - 0)>4}", [5, 8]],
+    ['{(t - 0).string() == "4"}', [4]],
+    ['{(t - 0).string() == "4" or t - 1>6}', [4, 8]],
+    ["{atan2(x, true)>0}", []],
+    ['{atan2(x, "1")>0}', []],
+    ["{atan2(x, t)>0.15}", [5, 3, 4]],
+    ["{t.sub(x, x)==3}", [5]],
+    ["{(t)<null}", []],
+    ["{(t)!=null}", [5, 3, 4, 8]],
     // Texts, like a variable, stay texts
     ['{t - 1<9 and ("2" < "10")}', []],
     ['{t - 1>3 and ("a" == "a")}', [5, 8]],
@@ -671,12 +688,13 @@ describe("expressions as in other paths", () => {
   });
 });
 
-it("compares a condition with true as loosely as a value", () => {
+it("compares a condition with true", () => {
   const items = [
     { ok: true, a: 1 },
     { ok: false, a: 2 },
   ];
   const read = (path: string) => messagePathValues(parseMessagePath(path)!, { items });
-  expect(read("/t.items[:]{ok == 1}.a")).toEqual([1]);
-  expect(read("/t.items[:]{(ok == 1) == true}.a")).toEqual([1]);
+  expect(read("/t.items[:]{(ok == true) == true}.a")).toEqual([1]);
+  expect(read("/t.items[:]{(a > 1) == false}.a")).toEqual([1]);
+  expect(read("/t.items[:]{(a > 1) == 1}.a")).toEqual([]);
 });

@@ -36,14 +36,14 @@ function frameProblem({
   if (!isFrame || args.length !== 1) {
     const name = Array.isArray(frame) && args.length === 1 ? frame.join(".") : undefined;
     return {
-      message: '@in needs the name of a frame in quotes, like @in("map")',
+      message: '.in() needs the name of a frame in quotes, like .in("map")',
       loc,
-      fix: name != undefined ? `@in("${name}")` : undefined,
+      fix: name != undefined ? `.in("${name}")` : undefined,
     };
   }
   if (!next || (next.type === "name" && !["x", "y", "z"].includes(next.name))) {
     return {
-      message: `@${first.repr} is a position: add .x, .y, .z or .@norm`,
+      message: `.${first.repr} is a position: add .x, .y, .z or .norm()`,
       loc: next?.loc ?? loc,
     };
   }

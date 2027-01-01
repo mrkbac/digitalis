@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  isConstantPath,
   MessagePath,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
@@ -172,13 +173,17 @@ export function compileRows(
 export function subscriptionsFor(rows: readonly CompiledRow[]): SubscribePayload[] {
   // Freshly built payloads, so dropping the readonly view is safe
   return mergeSubscriptions(
-    rows.flatMap((row): SubscribePayload[] => [
-      {
-        topic: row.path.topicName,
-        preloadType: "partial",
-        fields: pathToSubscribePayload(row.path, "partial")?.fields,
-      },
-      ...topicArgSubscribePayloads(row.path),
-    ]),
+    rows.flatMap((row): SubscribePayload[] =>
+      isConstantPath(row.path)
+        ? []
+        : [
+            {
+              topic: row.path.topicName,
+              preloadType: "partial",
+              fields: pathToSubscribePayload(row.path, "partial")?.fields,
+            },
+            ...topicArgSubscribePayloads(row.path),
+          ],
+    ),
   ) as SubscribePayload[];
 }

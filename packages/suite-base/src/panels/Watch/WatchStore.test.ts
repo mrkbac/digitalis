@@ -73,6 +73,14 @@ describe("WatchStore", () => {
     expect(store.get("e")?.value).toBe(2);
   });
 
+  it("shows a path without a topic without messages, also after a seek", () => {
+    const store = new WatchStore();
+    store.setRows([row("a", "norm([3, 4])")]);
+    expect(store.get("a")?.value).toBe(5);
+    store.reset();
+    expect(store.get("a")?.value).toBe(5);
+  });
+
   it("continues after a sample that is not a number, like Plot", () => {
     const store = new WatchStore();
     store.setRows([row("d", "/a.x.@delta"), row("i", "/a.x.@integral")]);
@@ -80,7 +88,8 @@ describe("WatchStore", () => {
     expect(store.get("d")?.value).toBeUndefined();
     store.addMessages([msg("/a", { x: 4 }, 3), msg("/a", { x: 6 }, 4)]);
     expect(store.get("d")?.value).toBe(2);
-    expect(store.get("i")?.value).toBe(5);
+    // The missing sample is bridged: 3 on average for 2 seconds, then 5 for one
+    expect(store.get("i")?.value).toBe(11);
   });
 
   it("applies time-series modifiers to int64 fields", () => {

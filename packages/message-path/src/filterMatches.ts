@@ -9,10 +9,10 @@ import { applyModifier } from "./modifiers";
 import {
   MessagePathFilter,
   MessagePathModifier,
-  MessagePathName,
+  MessagePathStep,
   MessagePathVariable,
-  OperatorType,
 } from "./types";
+import { toNumber } from "./values";
 
 /** Whether a filter value is a `$variable`, which is filled in before matching */
 export function isFilterVariable(value: MessagePathFilter["value"]): value is MessagePathVariable {
@@ -30,9 +30,9 @@ export function filterModifiers({ modifiers = [] }: MessagePathFilter): MessageP
   return modifiers.filter((step) => step.type === "modifier");
 }
 
-/** `steps` as functions of a number or point; undefined if a field is read in between */
+/** `steps` as functions of a number or point; undefined if there is something else in between */
 export function onlyModifiers(
-  steps: readonly (MessagePathModifier | MessagePathName)[],
+  steps: readonly MessagePathStep[],
 ): readonly MessagePathModifier[] | undefined {
   return steps.every((step) => step.type === "modifier") ? steps : undefined;
 }
@@ -125,35 +125,55 @@ export function comparisonsMatch(
   return (
     currentValue != undefined &&
     filter.operator != undefined &&
-    compareLoosely(filter.operator, currentValue, filter.value)
+    compareValues(filter.operator, currentValue, filter.value) === true
   );
 }
 
-/**
- * Compares with non strict operators, so as to be forgiving for booleans with integers, numbers with
- * strings, bigints with numbers, and so on.
- */
-export function compareLoosely(
-  operator: OperatorType,
-  a: NonNullable<unknown>,
-  b: NonNullable<unknown>,
-): boolean {
-  switch (operator) {
-    case "==":
-      // eslint-disable-next-line @digitalis/strict-equality
-      return a == b;
-    case "!=":
-      // eslint-disable-next-line @digitalis/strict-equality
-      return a != b;
-    case ">=":
-      return a >= b;
-    case "<=":
-      return a <= b;
-    case ">":
-      return a > b;
-    case "<":
-      return a < b;
-    default:
-      return false;
+/** A boolean, or a number that is true when not 0; anything else has no truth value */
+export function truth(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") {
+    return value;
   }
+  const x = toNumber(value);
+  return x == undefined ? undefined : x !== 0 && !Number.isNaN(x);
+}
+
+/** Comparisons need two numbers, two strings or two booleans; ordering not booleans. */
+export function compareValues(op: string, a: unknown, b: unknown): boolean | undefined {
+  const x = toNumber(a);
+  const y = toNumber(b);
+  let order: number;
+  if (x != undefined && y != undefined) {
+    if (Number.isNaN(x) || Number.isNaN(y)) {
+      return op === "!=";
+    }
+    // Relational operators compare a bigint and a number exactly, without rounding the bigint
+    const p = a as number | bigint;
+    const q = b as number | bigint;
+    order = p < q ? -1 : p > q ? 1 : 0;
+  } else if (typeof a === "string" && typeof b === "string") {
+    order = a < b ? -1 : a > b ? 1 : 0;
+  } else if (typeof a === "boolean" && typeof b === "boolean") {
+    if (op !== "==" && op !== "!=") {
+      return undefined;
+    }
+    order = a === b ? 0 : 1;
+  } else {
+    return undefined;
+  }
+  switch (op) {
+    case "==":
+      return order === 0;
+    case "!=":
+      return order !== 0;
+    case "<":
+      return order < 0;
+    case "<=":
+      return order <= 0;
+    case ">":
+      return order > 0;
+    case ">=":
+      return order >= 0;
+  }
+  return undefined;
 }

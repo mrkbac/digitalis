@@ -224,8 +224,8 @@ describe("stateReducer", () => {
       const pathAction = action as PathAction;
       const newPath: MessagePath = {
         messagePath: [{ type: "filter", value: BasicBuilder.number() } as MessagePathPart],
-        topicName: "",
-        topicNameRepr: "",
+        topicName: "/a",
+        topicNameRepr: "/a",
       };
       const expectedLatestMessage = MessageEventBuilder.messageEvent();
       (parseMessagePath as Mock).mockReturnValue(newPath);

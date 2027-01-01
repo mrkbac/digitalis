@@ -108,8 +108,8 @@ export function fieldType(field: Immutable<SettingsTreeField>): string {
       return !("pointFields" in field)
         ? "message path"
         : "isComputedPointFields" in field
-          ? "computed fields such as far = @norm; after = t - t.@min"
-          : "point filter such as {z<2}{@norm>1}";
+          ? "computed fields such as far = .norm(); after = t - t.min()"
+          : "point filter such as {z<2}{.norm()>1}";
     case "legendcontrols":
       return "not settable";
     case "select":

@@ -3,14 +3,18 @@
 
 import { STAMP_FIELDS } from "./delay";
 import {
-  compareLoosely,
   comparisonsMatch,
+  compareValues,
   filterComparisons,
+  truth,
   type GetField,
 } from "./filterMatches";
 import { enterMessage } from "./frames";
+import { SEVERAL_VALUES } from "./functions";
 import {
+  applyFunction,
   applyModifier,
+  BOOL_STRUCTURE,
   DELAY,
   FLOAT64_STRUCTURE,
   IN_FRAME,
@@ -20,8 +24,10 @@ import {
   ReceiveTime,
   ResolveTopicArg,
   MAX_AGE,
+  STRING_STRUCTURE,
 } from "./modifiers";
 import { expressionParts, expressionPaths, flatParts, isCondition } from "./parseMessagePath";
+// Expressions read points, and filters of points have expressions: both only when they run
 import {
   messageField,
   POINT_CLOUD_FIELDS,
@@ -29,6 +35,7 @@ import {
   POINTS,
   PointSelection,
   sliceIndexRange,
+  // eslint-disable-next-line import/no-cycle
 } from "./points";
 import {
   MessagePath,
@@ -37,22 +44,11 @@ import {
   MessagePathFilter,
   MessagePathPart,
   MessagePathProblem,
+  MessagePathStep,
   MessagePathStructureItem,
   MessagePathTopicArg,
-  OperatorType,
 } from "./types";
 import { isArrayLike, toNumber } from "./values";
-
-const BOOL_STRUCTURE: MessagePathStructureItem = {
-  structureType: "primitive",
-  primitiveType: "bool",
-  datatype: "",
-};
-const STRING_STRUCTURE: MessagePathStructureItem = {
-  structureType: "primitive",
-  primitiveType: "string",
-  datatype: "",
-};
 
 const COMPARISONS: ReadonlySet<MessagePathBinaryOperator> = new Set([
   "==",
@@ -84,8 +80,12 @@ export function expressionResultStructure(
         ? BOOL_STRUCTURE
         : FLOAT64_STRUCTURE;
   }
-  return FLOAT64_STRUCTURE;
+  const structure = nodeStructure(expression, () => false);
+  return "structure" in structure ? elementOf(structure.structure) : FLOAT64_STRUCTURE;
 }
+
+const elementOf = (item: MessagePathStructureItem) =>
+  item.structureType === "array" ? item.next : item;
 
 /**
  * Structure of each item of a path that starts with an expression, after the modifiers in and
@@ -95,54 +95,154 @@ export function expressionResultStructure(
 export function expressionPathStructure(
   path: { readonly messagePath: readonly MessagePathPart[] },
   isArray: (operand: MessagePathExpression) => boolean,
+  /** What an operand reads, each element of an array; a number if not known */
+  elementOfOperand?: (operand: MessagePathExpression) => MessagePathStructureItem | undefined,
 ): { structure: MessagePathStructureItem } | { problem: MessagePathProblem } {
-  const [first, ...modifiers] = path.messagePath;
+  const [first, ...steps] = path.messagePath;
   if (first?.type !== "expression") {
     return { problem: { message: "Not an expression" } };
   }
-  const isArrayResult = resultIsArray(first.expression, isArray);
-  if (typeof isArrayResult !== "boolean") {
-    return { problem: isArrayResult };
+  const inner = nodeStructure(first.expression, isArray, elementOfOperand);
+  if ("problem" in inner) {
+    return inner;
   }
-  const result = expressionResultStructure(first.expression);
-  const checked = structureAfterModifiers(modifiers, isArrayResult ? arrayOf(result) : result);
-  // An array gives one item per element
-  return "structure" in checked && checked.structure.structureType === "array"
-    ? { structure: checked.structure.next }
+  const checked = structureAfterSteps(steps, inner.structure, isSelection(first.expression));
+  // An array of calculated values gives one item per element
+  return "structure" in checked && !givesOneValue(withSteps(first.expression, steps))
+    ? { structure: elementOf(checked.structure) }
     : checked;
 }
 
 /**
- * Whether `node` gives an array, or why a modifier inside it does not fit. Operators work on each
- * element; a modifier like the one in `(a - b).@max + 1` can reduce an array to one value.
+ * Whether `node` has one value for each element that a slice like `[:]` selects. Functions written
+ * as calls then take each of them; `array(…)` makes them one value.
  */
-function resultIsArray(
-  node: MessagePathExpression,
-  isArray: (operand: MessagePathExpression) => boolean,
-): boolean | MessagePathProblem {
+export function isSelection(node: MessagePathExpression): boolean {
   switch (node.kind) {
     case "literal":
     case "variable":
+    case "array":
       return false;
     case "path":
-      return isArray(node);
+      return node.messagePath.some(isRange);
     case "unary":
-      return resultIsArray(node.operand, isArray);
-    case "binary": {
-      const left = resultIsArray(node.left, isArray);
-      const right = resultIsArray(node.right, isArray);
-      return typeof left !== "boolean" ? left : typeof right !== "boolean" ? right : left || right;
+      return isSelection(node.operand);
+    case "binary":
+      return isSelection(node.left) || isSelection(node.right);
+    case "call":
+      return node.name !== "array" && node.args.some(isSelection);
+    case "modified":
+      return (
+        node.modifiers.some(isRange) ||
+        (isSelection(node.expression) &&
+          // `.@max` takes all values, unlike `.max()`
+          !node.modifiers.some(
+            (step) =>
+              step.type === "modifier" &&
+              step.isCall !== true &&
+              modifierResultStructure(step, arrayOf(FLOAT64_STRUCTURE))?.structureType !== "array",
+          ))
+      );
+  }
+}
+
+/** Whether an array that `node` gives is one value, like an array field, not one per element */
+function givesOneValue(node: MessagePathExpression): boolean {
+  return (
+    !isSelection(node) &&
+    (node.kind === "array" ||
+      node.kind === "call" ||
+      (node.kind === "modified" &&
+        (givesOneValue(node.expression) ||
+          node.modifiers.some((step) => step.type === "modifier" && step.isCall === true))))
+  );
+}
+
+/** `expression` and what follows it in its path as one node */
+const withSteps = (
+  expression: MessagePathExpression,
+  steps: readonly MessagePathPart[],
+): MessagePathExpression =>
+  steps.length > 0
+    ? { kind: "modified", expression, modifiers: steps as MessagePathStep[], end: 0 }
+    : expression;
+
+type Checked = { structure: MessagePathStructureItem } | { problem: MessagePathProblem };
+
+/** Structure of what `node` gives, an array for the values of a slice, or why it gives nothing */
+function nodeStructure(
+  node: MessagePathExpression,
+  isArray: (operand: MessagePathExpression) => boolean,
+  elementOfOperand?: (operand: MessagePathExpression) => MessagePathStructureItem | undefined,
+): Checked {
+  const check = (each: MessagePathExpression) => nodeStructure(each, isArray, elementOfOperand);
+  const isList = (each: Checked) => "structure" in each && each.structure.structureType === "array";
+  const like = (operands: readonly Checked[], element: MessagePathStructureItem): Checked =>
+    operands.find((each) => "problem" in each) ?? {
+      structure: operands.some(isList) ? arrayOf(element) : element,
+    };
+  switch (node.kind) {
+    case "literal":
+      return {
+        structure:
+          typeof node.value === "string"
+            ? STRING_STRUCTURE
+            : typeof node.value === "boolean"
+              ? BOOL_STRUCTURE
+              : FLOAT64_STRUCTURE,
+      };
+    case "variable":
+      return { structure: FLOAT64_STRUCTURE };
+    case "path": {
+      const element = elementOfOperand?.(node) ?? FLOAT64_STRUCTURE;
+      return { structure: isArray(node) ? arrayOf(element) : element };
+    }
+    case "unary":
+      return like([check(node.operand)], node.op === "not" ? BOOL_STRUCTURE : FLOAT64_STRUCTURE);
+    case "binary":
+      return like(
+        [check(node.left), check(node.right)],
+        isCondition(node) ? BOOL_STRUCTURE : FLOAT64_STRUCTURE,
+      );
+    case "array": {
+      const items = node.items.map(check);
+      const [first] = items;
+      const next = first && "structure" in first ? first.structure : FLOAT64_STRUCTURE;
+      return items.find((each) => "problem" in each) ?? { structure: arrayOf(next) };
+    }
+    case "call": {
+      const args = node.args.map(check);
+      const [first] = args;
+      if (node.name === "array" && first && "structure" in first && args.length === 1) {
+        return { structure: arrayOf(elementOf(first.structure)) };
+      }
+      const problem = args.find((each) => "problem" in each);
+      if (problem) {
+        return problem;
+      }
+      const several = Object.hasOwn(SEVERAL_VALUES, node.name);
+      const [min, max] = node.name === "hypot" ? [2, 3] : [2, node.name === "atan2" ? 2 : Infinity];
+      if (several && args.length >= min && args.length <= max) {
+        return like(args, node.name === "concat" ? STRING_STRUCTURE : FLOAT64_STRUCTURE);
+      }
+      if (!several && node.name !== "array" && first && "structure" in first) {
+        const isEach = isSelection(node.args[0]!);
+        const result = modifierResultStructure(
+          { name: node.name, args: args.slice(1).map(() => 0) },
+          isEach ? elementOf(first.structure) : first.structure,
+        );
+        if (result) {
+          return { structure: isEach ? arrayOf(result) : result };
+        }
+      }
+      const message = `${node.name}() is unknown or does not fit what it is given`;
+      return { problem: { message, loc: node.loc } };
     }
     case "modified": {
-      const inner = resultIsArray(node.expression, isArray);
-      if (typeof inner !== "boolean") {
-        return inner;
-      }
-      const checked = structureAfterModifiers(
-        node.modifiers,
-        inner ? arrayOf(FLOAT64_STRUCTURE) : FLOAT64_STRUCTURE,
-      );
-      return "problem" in checked ? checked.problem : checked.structure.structureType === "array";
+      const inner = check(node.expression);
+      return "problem" in inner
+        ? inner
+        : structureAfterSteps(node.modifiers, inner.structure, isSelection(node.expression));
     }
   }
 }
@@ -151,22 +251,74 @@ function arrayOf(next: MessagePathStructureItem): MessagePathStructureItem {
   return { structureType: "array", next, datatype: "" };
 }
 
-/** Structure after `parts` (modifiers) from `input`, or which of them does not fit */
-function structureAfterModifiers(
-  parts: readonly MessagePathPart[],
+/**
+ * Structure after `steps` from `input`, or which of them does not fit. `isEach`: `input` is an array
+ * of the values a slice selects.
+ */
+function structureAfterSteps(
+  steps: readonly MessagePathPart[],
   input: MessagePathStructureItem,
-): { structure: MessagePathStructureItem } | { problem: MessagePathProblem } {
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
+  isEach: boolean,
+): Checked {
+  let isSelected = isEach;
   let item = input;
-  for (const part of parts) {
-    const next = part.type === "modifier" ? modifierResultStructure(part, item) : undefined;
-    if (!next) {
-      const message =
-        part.type === "modifier"
-          ? `.@${part.repr} is unknown or does not fit ${item.structureType === "array" ? "an array" : "a number"}`
-          : "Only modifiers may follow an expression";
-      return { problem: { message, loc: part.loc } };
+  for (const step of steps) {
+    const isWhole = !isSelected || (step.type === "modifier" && step.isCall !== true);
+    const from = isWhole ? item : elementOf(item);
+    let next: MessagePathStructureItem | undefined;
+    switch (step.type) {
+      case "modifier":
+        next = modifierResultStructure(step, from);
+        break;
+      case "name":
+        next = from.structureType === "message" ? from.nextByName[step.name] : undefined;
+        break;
+      case "slice":
+        next =
+          from.structureType !== "array"
+            ? undefined
+            : isRange(step) && !isSelected
+              ? arrayOf(from.next)
+              : from.next;
+        isSelected ||= isRange(step);
+        break;
+      case "filter":
+        next = from;
+        break;
+      case "expression":
+        break;
     }
-    item = next;
+    if (!next) {
+      const isCall = step.type === "modifier" && step.isCall === true;
+      const what =
+        from.structureType === "array"
+          ? "an array"
+          : from.structureType === "message"
+            ? "a message"
+            : from.primitiveType === "string"
+              ? "text"
+              : from.primitiveType === "bool"
+                ? "true or false"
+                : "a number";
+      const hint =
+        isCall && isSelected && modifierResultStructure(step, item)
+          ? `. For all values at once, write array(…).${step.repr}`
+          : "";
+      const message =
+        step.type === "modifier"
+          ? `${isCall ? "." : ".@"}${step.repr} is unknown or does not fit ${what}${hint}`
+          : step.type === "name"
+            ? `There is no ${step.repr} in ${what}`
+            : `An index does not fit ${what}`;
+      return { problem: { message, loc: step.loc } };
+    }
+    if (isWhole) {
+      item = next;
+      isSelected &&= next.structureType === "array";
+    } else {
+      item = arrayOf(next);
+    }
   }
   return { structure: item };
 }
@@ -242,6 +394,10 @@ export function topLevelFields(
         return visit(node.operand);
       case "binary":
         return visit(node.left) && visit(node.right);
+      case "call":
+        return node.args.every(visit);
+      case "array":
+        return node.items.every(visit);
       case "modified": {
         // `(/t).@delay` reads only the stamp, like `/t.@delay`
         const { expression: inner, modifiers } = node;
@@ -325,7 +481,7 @@ type Evaluate = (
 ) => unknown;
 
 /** A slice that can select more than one element, e.g. `[:]` but not `[0]` */
-function isRange(part: MessagePathPart): boolean {
+export function isRange(part: MessagePathPart): boolean {
   return part.type === "slice" && part.start !== part.end;
 }
 
@@ -395,13 +551,16 @@ function walk(
 ): unknown {
   let current = value;
   for (let i = index; i < parts.length; i++) {
-    if (current == undefined) {
+    const part = parts[i]!;
+    // `null` as text is empty, a missing field is not
+    // eslint-disable-next-line @digitalis/strict-equality
+    const isNullText = current === null && part.type === "modifier" && part.name === "string";
+    if (current == undefined && !isNullText) {
       return undefined;
     }
-    const part = parts[i]!;
     switch (part.type) {
       case "name":
-        if (typeof current === "object") {
+        if (typeof current === "object" && current != undefined) {
           current = messageField(current, part.name);
           break;
         }
@@ -571,82 +730,85 @@ function arithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unkn
   return undefined;
 }
 
-/** Comparisons need two numbers, two strings or two booleans; ordering not booleans. */
-export function compareValues(
-  op: MessagePathBinaryOperator,
-  a: unknown,
-  b: unknown,
-): boolean | undefined {
-  const x = toNumber(a);
-  const y = toNumber(b);
-  let order: number;
-  if (x != undefined && y != undefined) {
-    if (Number.isNaN(x) || Number.isNaN(y)) {
-      return op === "!=";
-    }
-    // Relational operators compare a bigint and a number exactly, without rounding the bigint
-    const p = a as number | bigint;
-    const q = b as number | bigint;
-    order = p < q ? -1 : p > q ? 1 : 0;
-  } else if (typeof a === "string" && typeof b === "string") {
-    order = a < b ? -1 : a > b ? 1 : 0;
-  } else if (typeof a === "boolean" && typeof b === "boolean") {
-    if (op !== "==" && op !== "!=") {
-      return undefined;
-    }
-    order = a === b ? 0 : 1;
-  } else {
-    return undefined;
-  }
-  switch (op) {
-    case "==":
-      return order === 0;
-    case "!=":
-      return order !== 0;
-    case "<":
-      return order < 0;
-    case "<=":
-      return order <= 0;
-    case ">":
-      return order > 0;
-    case ">=":
-      return order >= 0;
-  }
-  return undefined;
+/**
+ * `a op b`, exact for a 64-bit integer field and a field of fewer bits, which arrives as a number.
+ * `isField`: the operands are no numbers written with decimals, divided or the like.
+ */
+function fieldArithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unknown {
+  return typeof a === "bigint" && Number.isSafeInteger(b)
+    ? arithmetic(op, a, BigInt(b as number))
+    : typeof b === "bigint" && Number.isSafeInteger(a)
+      ? arithmetic(op, BigInt(a as number), b)
+      : arithmetic(op, a, b);
 }
 
-/** A boolean, or a number that is true when not 0; anything else has no truth value */
-function truth(value: unknown): boolean | undefined {
-  if (typeof value === "boolean") {
-    return value;
+/** Whether `node` is a field, or only adds, subtracts and multiplies fields and whole numbers */
+function isOfFields(node: MessagePathExpression): boolean {
+  switch (node.kind) {
+    case "path":
+      return node.messagePath.every((part) => part.type !== "modifier");
+    case "literal":
+      return typeof node.value === "bigint";
+    case "binary":
+      return ["+", "-", "*", "%"].includes(node.op) && [node.left, node.right].every(isOfFields);
+    case "unary":
+      return node.op !== "not" && isOfFields(node.operand);
+    case "modified":
+      return node.modifiers.length === 0 && isOfFields(node.expression);
+    case "variable":
+    case "call":
+    case "array":
+      return false;
   }
-  const x = toNumber(value);
-  return x == undefined ? undefined : x !== 0 && !Number.isNaN(x);
 }
 
 function binary(op: MessagePathBinaryOperator, a: unknown, b: unknown): unknown {
   if (op === "and" || op === "or") {
-    const x = truth(a);
-    const y = truth(b);
-    return x == undefined || y == undefined ? undefined : op === "and" ? x && y : x || y;
+    // One side can decide without the other: `false and …` is false
+    const [x, y] = [truth(a), truth(b)];
+    const deciding = op === "or";
+    return x === deciding || y === deciding
+      ? deciding
+      : x == undefined || y == undefined
+        ? undefined
+        : !deciding;
   }
-  return COMPARISONS.has(op) ? compareValues(op, a, b) : arithmetic(op, a, b);
+  if (!COMPARISONS.has(op)) {
+    return arithmetic(op, a, b);
+  }
+  const isFinite = (x: unknown) => typeof x !== "number" || Number.isFinite(x);
+  return op === "==" || op === "!=" || (isFinite(a) && isFinite(b))
+    ? compareValues(op, a, b)
+    : undefined;
 }
 
-/** Whether `value` is missing (`== null`) or present (`!= null`), element-wise over an array */
-function nullCheck(value: unknown, op: MessagePathBinaryOperator): unknown {
+/**
+ * Whether `value` is missing (`== null`) or present (`!= null`), for each of the values a slice
+ * selects (`isEach`)
+ */
+// eslint-disable-next-line @digitalis/no-boolean-parameters
+function nullCheck(value: unknown, op: MessagePathBinaryOperator, isEach: boolean): unknown {
   const isMissing = op === "==";
-  return isArrayLike(value)
+  return isEach && isArrayLike(value)
     ? Array.from(value, (x) => (x == undefined) === isMissing)
     : (value == undefined) === isMissing;
 }
 
-/** Apply `fn` to scalars, or element-wise when either side is an array (a scalar applies to each). */
-function elementWise(a: unknown, b: unknown, fn: (x: unknown, y: unknown) => unknown): unknown {
+/**
+ * Apply `fn` to scalars, or element-wise when either side is an array (a scalar applies to each).
+ * Only with `takesMissing` also if one of them is missing.
+ */
+function elementWise(
+  a: unknown,
+  b: unknown,
+  fn: (x: unknown, y: unknown) => unknown,
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
+  takesMissing = false,
+): unknown {
   const aArray = isArrayLike(a);
   const bArray = isArrayLike(b);
   if (!aArray && !bArray) {
-    return a == undefined || b == undefined ? undefined : fn(a, b);
+    return !takesMissing && (a == undefined || b == undefined) ? undefined : fn(a, b);
   }
   if (aArray && bArray && a.length !== b.length) {
     return undefined;
@@ -656,7 +818,7 @@ function elementWise(a: unknown, b: unknown, fn: (x: unknown, y: unknown) => unk
   for (let i = 0; i < length; i++) {
     const x = aArray ? a[i] : a;
     const y = bArray ? b[i] : b;
-    result[i] = x == undefined || y == undefined ? undefined : fn(x, y);
+    result[i] = !takesMissing && (x == undefined || y == undefined) ? undefined : fn(x, y);
   }
   return result;
 }
@@ -726,38 +888,164 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
     }
     case "binary": {
       const { op } = node;
-      // `x == null` is true when `x` is missing, `x != null` when it is present
-      // eslint-disable-next-line @digitalis/strict-equality
-      if (node.right.kind === "literal" && node.right.value === null) {
-        const left = compileNode(node.left, topicName);
-        return (message, resolveTopicArg, receiveTime) =>
-          nullCheck(left(message, resolveTopicArg, receiveTime), op);
-      }
       const left = compileNode(node.left, topicName);
       const right = compileNode(node.right, topicName);
-      const fn = (x: unknown, y: unknown) => binary(op, x, y);
+      // `x == null` is true when `x` is missing, `x != null` when it is present
+      const checked = [node.left, node.right].findIndex(
+        // eslint-disable-next-line @digitalis/strict-equality
+        (each) => each.kind === "literal" && each.value === null,
+      );
+      if (checked >= 0 && (op === "==" || op === "!=")) {
+        const [other, operand] = checked === 0 ? [right, node.right] : [left, node.left];
+        const isEach = isSelection(operand);
+        return (message, resolveTopicArg, receiveTime) =>
+          nullCheck(other(message, resolveTopicArg, receiveTime), op, isEach);
+      }
+      const isExact =
+        !isCondition(node) &&
+        [node.left, node.right].every((each) => isOfFields(each) && each.kind !== "literal");
+      const fn = (x: unknown, y: unknown) =>
+        isExact ? fieldArithmetic(op, x, y) : binary(op, x, y);
+      const takesMissing = op === "and" || op === "or";
       return (message, resolveTopicArg, receiveTime) =>
         elementWise(
           left(message, resolveTopicArg, receiveTime),
           right(message, resolveTopicArg, receiveTime),
           fn,
+          takesMissing,
         );
     }
+    case "array": {
+      const items = node.items.map((item) => compileNode(item, topicName));
+      return (message, resolveTopicArg, receiveTime) =>
+        items.map((item) => item(message, resolveTopicArg, receiveTime));
+    }
+    case "call":
+      return compileCall(node, topicName);
     case "modified": {
       const inner = compileNode(node.expression, topicName);
       const { modifiers } = node;
-      return (message, resolveTopicArg, receiveTime) => {
-        let value = inner(message, resolveTopicArg, receiveTime);
-        for (const modifier of modifiers) {
-          if (value == undefined) {
-            return undefined;
-          }
-          value = applyModifier(value, modifier, resolveTopicArg, receiveTime);
-        }
-        return value;
-      };
+      const isEach = isSelection(node.expression);
+      return (message, resolveTopicArg, receiveTime) =>
+        afterSteps(
+          inner(message, resolveTopicArg, receiveTime),
+          modifiers,
+          isEach,
+          resolveTopicArg,
+          receiveTime,
+        );
     }
   }
+}
+
+function compileCall(
+  { name, args }: Extract<MessagePathExpression, { kind: "call" }>,
+  topicName: string,
+): Evaluate {
+  const compiledArgs = args.map((arg) => compileNode(arg, topicName));
+  const areEach = args.map(isSelection);
+  const [first] = args;
+  if (name === "array") {
+    const value = compiledArgs[0];
+    if (first == undefined || value == undefined || args.length > 1) {
+      return () => undefined;
+    }
+    const hasList = first.kind === "path" ? compileHasList(first, topicName) : undefined;
+    return (message, resolveTopicArg, receiveTime) => {
+      const result = value(message, resolveTopicArg, receiveTime);
+      if (!isArrayLike(result)) {
+        return result == undefined ? undefined : [result];
+      }
+      if (areEach[0] !== true) {
+        return result;
+      }
+      if (result.length === 0) {
+        // Nothing selected, or nothing to select from
+        return hasList?.(message, resolveTopicArg, receiveTime) === false ? undefined : [];
+      }
+      const values = Array.from(result).filter((each) => each != undefined);
+      return values.length > 0 ? values : undefined;
+    };
+  }
+  const several = Object.hasOwn(SEVERAL_VALUES, name) ? SEVERAL_VALUES[name] : undefined;
+  const call = (values: readonly unknown[]) =>
+    values.some((each) => each == undefined)
+      ? undefined
+      : several
+        ? several(values)
+        : applyFunction({ name }, values[0], values.slice(1));
+  return (message, resolveTopicArg, receiveTime) => {
+    const values = compiledArgs.map((arg) => arg(message, resolveTopicArg, receiveTime));
+    const lists = values.filter((value, i) => areEach[i] === true && isArrayLike(value));
+    if (lists.length === 0) {
+      return call(values);
+    }
+    const [{ length }] = lists as [ArrayLike<unknown>];
+    return lists.some((list) => (list as ArrayLike<unknown>).length !== length)
+      ? undefined
+      : Array.from({ length }, (_, i) =>
+          call(
+            values.map((value, k) =>
+              areEach[k] === true && isArrayLike(value) ? value[i] : value,
+            ),
+          ),
+        );
+  };
+}
+
+/** Whether the list is there that the first slice of a path like `/a.b[:]{x>1}` selects from */
+function compileHasList(
+  path: Extract<MessagePathExpression, { kind: "path" }>,
+  topicName: string,
+): Evaluate {
+  const index = path.messagePath.findIndex(isRange);
+  const list = compileNode({ ...path, messagePath: path.messagePath.slice(0, index) }, topicName);
+  return (...args) => isArrayLike(list(...args));
+}
+
+/**
+ * `value` after `steps`. With `isEach` it has the values that a slice selects: a call takes each of
+ * them, while a modifier like `.@max` takes the whole.
+ */
+function afterSteps(
+  value: unknown,
+  steps: readonly MessagePathPart[],
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
+  isEach: boolean,
+  resolveTopicArg: ResolveTopicArg | undefined,
+  receiveTime: ReceiveTime | undefined,
+): unknown {
+  let current = value;
+  let isSelected = isEach;
+  for (const step of steps) {
+    // eslint-disable-next-line @digitalis/strict-equality
+    const isNullText = current === null && step.type === "modifier" && step.name === "string";
+    if (current == undefined && !isNullText) {
+      return undefined;
+    }
+    if (isSelected && !isArrayLike(current)) {
+      isSelected = false;
+    }
+    const next = (each: unknown, out?: unknown[]) =>
+      walk(each, [step], 0, resolveTopicArg, receiveTime, out, "keep");
+    if (isRange(step)) {
+      const out: unknown[] = [];
+      for (const each of isSelected ? Array.from(current as ArrayLike<unknown>) : [current]) {
+        next(each, out);
+      }
+      current = out;
+      isSelected = true;
+    } else if (isSelected && !(step.type === "modifier" && step.isCall !== true)) {
+      const values = Array.from(current as ArrayLike<unknown>);
+      current =
+        step.type === "filter"
+          ? values.filter((each) => filterMatches(step, each, messageField))
+          : values.map((each) => next(each));
+    } else {
+      current = next(current);
+    }
+  }
+  return current;
 }
 
 /**
@@ -775,10 +1063,10 @@ export function filterMatches(
 }
 
 /**
- * Whether an expression is true for `value`, as forgiving as `comparisonsMatch`: a missing value
- * makes only its own comparison false, and `ok==1` is true for a boolean.
+ * Whether an expression is true for `value`, like `comparisonsMatch`: a missing value makes only its
+ * own comparison false.
  */
-function conditionMatches(node: MessagePathExpression, value: unknown): boolean {
+export function conditionMatches(node: MessagePathExpression, value: unknown): boolean {
   if (node.kind === "modified" && node.modifiers.length === 0) {
     return conditionMatches(node.expression, value);
   }
@@ -802,9 +1090,10 @@ function conditionMatches(node: MessagePathExpression, value: unknown): boolean 
     isCondition(each) ? conditionMatches(each, value) : evaluateExpression(each, "", value),
   );
   if (isNull(left) || isNull(right)) {
-    return ((isNull(left) ? b : a) == undefined) === (op === "==");
+    const isMissing = (isNull(left) ? b : a) == undefined;
+    return op === "==" ? isMissing : op === "!=" && !isMissing;
   }
-  return a != undefined && b != undefined && compareLoosely(op as OperatorType, a, b);
+  return a != undefined && b != undefined && compareValues(op, a, b) === true;
 }
 
 const compiled = new WeakMap<MessagePathExpression, Evaluate>();
@@ -865,14 +1154,19 @@ export function forEachExpressionValue(
   if (first?.type !== "expression") {
     return;
   }
-  // Modifiers apply to the whole result, so `(/a.v[:] * 2).@max` reduces the array
-  const result = afterModifiers(
-    evaluateExpression(first.expression, path.topicName, message, resolveTopicArg, receiveTime),
-    parts,
+  // `.@max` applies to the whole result, so `(/a.v[:] * 2).@max` reduces the array
+  const { expression } = first;
+  const steps = parts.slice(1);
+  const isEach = isSelection(expression);
+  const result = afterSteps(
+    evaluateExpression(expression, path.topicName, message, resolveTopicArg, receiveTime),
+    steps,
+    isEach,
     resolveTopicArg,
     receiveTime,
   );
-  if (!isArrayLike(result)) {
+  const isOneValue = givesOneValue(withSteps(expression, steps));
+  if (!isArrayLike(result) || isOneValue) {
     if (result != undefined) {
       fn(result, undefined);
     }
@@ -883,22 +1177,4 @@ export function forEachExpressionValue(
       fn(result[i], i);
     }
   }
-}
-
-/** `value` after the modifiers that follow the expression at `parts[0]` */
-function afterModifiers(
-  value: unknown,
-  parts: readonly MessagePathPart[],
-  resolveTopicArg: ResolveTopicArg | undefined,
-  receiveTime: ReceiveTime | undefined,
-): unknown {
-  let current = value;
-  for (let i = 1; i < parts.length && current != undefined; i++) {
-    const part = parts[i]!;
-    current =
-      part.type === "modifier"
-        ? applyModifier(current, part, resolveTopicArg, receiveTime)
-        : undefined;
-  }
-  return current;
 }

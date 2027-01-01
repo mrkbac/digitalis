@@ -654,7 +654,7 @@ describe("TimestampDatasetsBuilderImpl", () => {
     );
   });
 
-  it("keeps integrating after an infinite sample", () => {
+  it("keeps integrating over an infinite sample", () => {
     const ys = [1, 1, -Infinity, 1, 1];
     const builder = build([seriesItem("0", { path: "/topic.value.@integral" })]);
     builder.applyAction({
@@ -662,7 +662,7 @@ describe("TimestampDatasetsBuilderImpl", () => {
       series: key,
       items: items(range(0, 5), (x) => ys[x]!),
     });
-    expect(builder.getCsvData()[0]!.data.map((item) => item.y)).toEqual([0, 1, 1, 1, 2]);
+    expect(builder.getCsvData()[0]!.data.map((item) => item.y)).toEqual([NaN, 1, NaN, 3, 4]);
   });
 
   it("measures the plotted values between two times without building export rows", () => {

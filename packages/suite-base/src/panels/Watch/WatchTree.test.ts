@@ -6,7 +6,7 @@ describe("treeChildren", () => {
   it("gives each field and element its message path", () => {
     expect(treeChildren({ x: 1, "odd name": 2 }, "/a.b").map((child) => child.path)).toEqual([
       "/a.b.x",
-      '/a.b."odd name"',
+      "/a.b.`odd name`",
     ]);
     expect(treeChildren(new Float32Array(2), "/a.@rpy").map((child) => child.path)).toEqual([
       "/a.@rpy[0]",

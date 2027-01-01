@@ -14,8 +14,8 @@ import { filledInPathKey, stringifyMessagePath } from "./stringifyRosPath";
 describe("stringifyRosPath", () => {
   const paths = [
     "/some0/nice_topic.with[99].stuff[0]",
-    "/some0/nice_topic.with[99].stuff[0].@derivative",
-    "/topic.yaw.@unwrap.@derivative.@abs",
+    "/some0/nice_topic.with[99].stuff[0].derivative()",
+    "/topic.yaw.unwrap().derivative().@abs",
     "some0/nice_topic.with[99].stuff[0]",
     "some_nice_topic",
     String.raw`"/foo/bar".baz`,
@@ -80,7 +80,16 @@ describe("stringifyRosPath", () => {
   const semantics = (value: unknown): unknown =>
     JSON.parse(
       JSON.stringify(value, (key, item: unknown) =>
-        ["repr", "loc", "topicLoc", "nameLoc", "valueLoc", "startLoc", "end"].includes(key)
+        [
+          "repr",
+          "loc",
+          "topicLoc",
+          "modifierLoc",
+          "nameLoc",
+          "valueLoc",
+          "startLoc",
+          "end",
+        ].includes(key)
           ? undefined
           : typeof item === "bigint" || typeof item === "number"
             ? `#${String(Number.isInteger(item) ? BigInt(item) : item)}`
@@ -121,6 +130,17 @@ describe("stringifyRosPath", () => {
     "(/a.x - /a.y).@derivative",
     String.raw`/a.s == 'it\'s "q"\n'`,
     "/a.x * 0.0000001 + 1e21 - 0x10",
+    "/a.x.derivative() * 3.6 > $k",
+    "(/a.x - 1).unwrap().delta().abs() + 1",
+    "hypot(/a.x, abs(/a.y)).degrees() ** 2",
+    "array(/a.items[:]{x>1}.y).sum() - [1, 2, /a.x][0]",
+    'concat("a", /a.s).upper()',
+    "2 * 4",
+    "(2).add(1)",
+    '/a.items[:]{.norm()<2 and name.contains("x\\n")}[0].rpy().yaw',
+    "/a{`my field`==1 and `null`>2}.`a b`",
+    "/a.items[:]{abs(x) > 1}.y",
+    "/a.items[:]{.norm() - x<1}.y",
     "/a.items[:]{not id==1 or id==$id}.v * $k + `my topic`.x",
   ])("keeps the meaning of %s", (path) => {
     const parsed = parseMessagePath(path)!;
@@ -129,11 +149,11 @@ describe("stringifyRosPath", () => {
   });
 
   it.each([
-    { variables: { x: 0.0000001 }, expected: "/t{a==0.0000001 and b==0.0000001}.v" },
-    { variables: { x: 1e21 }, expected: "/t{a==0.0000001 and b==1000000000000000000000}.v" },
-    { variables: { x: -1.5e-9 }, expected: "/t{a==0.0000001 and b==-0.0000000015}.v" },
-    { variables: { x: `a"b` }, expected: `/t{a==0.0000001 and b=='a"b'}.v` },
-    { variables: { x: "it's" }, expected: `/t{a==0.0000001 and b=="it's"}.v` },
+    { variables: { x: 0.0000001 }, expected: "/t{a==1e-7 and b==1e-7}.v" },
+    { variables: { x: 1e21 }, expected: "/t{a==1e-7 and b==1000000000000000000000}.v" },
+    { variables: { x: -1.5e-9 }, expected: "/t{a==1e-7 and b==-1.5e-9}.v" },
+    { variables: { x: `a"b` }, expected: String.raw`/t{a==1e-7 and b=="a\"b"}.v` },
+    { variables: { x: "it's" }, expected: `/t{a==1e-7 and b=="it's"}.v` },
   ])("writes filled-in variables so they parse back: $expected", ({ variables, expected }) => {
     const parsed = parseMessagePath("/t{a==0.0000001 and b==$x}.v")!;
     const filled = fillInGlobalVariablesInPath(parsed, variables);
@@ -147,7 +167,7 @@ describe("stringifyRosPath", () => {
       stringifyMessagePath(fillInGlobalVariablesInPath(parseMessagePath(path)!, variables));
     expect(write("/a.x.@mul($k)", { k: 2 })).toEqual("/a.x.@mul(2)");
     expect(write("/a.x.@derivative.@add(y.z, $k)", { k: 2 })).toEqual(
-      "/a.x.@derivative.@add(y.z, 2)",
+      "/a.x.derivative().@add(y.z, 2)",
     );
     expect(write("(/a.x - 1).@sub(/b.v.x, $k)", {})).toEqual("(/a.x - 1).@sub(/b.v.x, NaN)");
     expect(write("/a.p[:]{@norm<$k}{x.@abs>=1 and y.@sub($k)<2}.z", { k: 2 })).toEqual(

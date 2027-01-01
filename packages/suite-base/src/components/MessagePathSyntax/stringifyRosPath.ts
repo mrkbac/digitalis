@@ -7,12 +7,14 @@
 
 import {
   isFilterVariable,
+  mapExpression,
   MessagePathExpression,
   MessagePathFilter,
   MessagePathModifier,
   MessagePathModifierArg,
   MessagePathPart,
   MessagePath,
+  quoteFieldNameIfNeeded,
 } from "@digitalis/message-path";
 
 type SlicePart = number | { variableName: string; startLoc: number };
@@ -32,23 +34,36 @@ export function filledInPathKey(path: MessagePath): string {
  * Return the string representation of the ros path
  */
 export function stringifyMessagePath(path: MessagePath): string {
+  const { mathAfter } = path;
+  const text = stringifyWithoutMath(path);
+  return mathAfter
+    ? expressionToString(
+        mapExpression(mathAfter, (node) =>
+          node.kind === "path" ? { ...node, topicName: text, topicNameRepr: text } : node,
+        ),
+      )
+    : text;
+}
+
+function stringifyWithoutMath(path: MessagePath): string {
   const [first, ...rest] = path.messagePath;
   const after =
     rest.map(stringifyMessagePathPart).join("") +
-    (path.unwrapFirst ? ".@unwrap" : "") +
-    (path.modifier ? `.@${path.modifier}` : "") +
+    (path.unwrapFirst ? ".unwrap()" : "") +
+    (path.modifier ? `.${path.modifier}()` : "") +
     (path.modifiersAfter ?? []).map(stringifyMessagePathPart).join("");
-  const head =
-    first?.type === "expression"
-      ? // Modifiers after an expression apply to all of it: `(a - b).@abs`
-        expressionToString(first.expression, after === "" ? 0 : PRIMARY)
-      : first
-        ? stringifyMessagePathPart(first)
-        : "";
-  return path.topicNameRepr + head + after;
+  if (first?.type !== "expression") {
+    return path.topicNameRepr + (first ? stringifyMessagePathPart(first) : "") + after;
+  }
+  // Functions after an expression apply to all of it: `(a - b).abs()`. `2.abs()` is no number.
+  const isNumber = first.expression.kind === "literal";
+  return (
+    expressionToString(first.expression, after === "" ? 0 : isNumber ? GROUP : PRIMARY) + after
+  );
 }
 
-function stringifyMessagePathPart(part: MessagePathPart): string {
+/** What `part` is written as after a value, like `.x` or `.abs()` */
+export function stringifyMessagePathPart(part: MessagePathPart): string {
   switch (part.type) {
     case "name":
       return `.${part.repr}`;
@@ -64,9 +79,10 @@ function stringifyMessagePathPart(part: MessagePathPart): string {
   return "";
 }
 
-function modifierToString({ name, args, repr }: MessagePathModifier): string {
+function modifierToString({ name, args, repr, isCall }: MessagePathModifier): string {
   // Filled-in variables must change the string, else it stays as written
-  return repr.includes("$") ? `.@${name}(${args.map(argToString).join(", ")})` : `.@${repr}`;
+  const text = repr.includes("$") ? `${name}(${args.map(argToString).join(", ")})` : repr;
+  return (isCall ? "." : ".@") + text;
 }
 
 function argToString(arg: MessagePathModifierArg): string {
@@ -77,7 +93,10 @@ function argToString(arg: MessagePathModifierArg): string {
     return `$${arg.variableName}`;
   }
   if ("text" in arg) {
-    return filterLiteral(arg.text) ?? "";
+    return JSON.stringify(arg.text) ?? "";
+  }
+  if ("value" in arg) {
+    return JSON.stringify(arg.value) ?? "";
   }
   return "topicName" in arg ? [arg.topicName, ...arg.path].join(".") : arg.join(".");
 }
@@ -123,26 +142,17 @@ function filterToString(filter: MessagePathFilter): string {
   return isFilterVariable(filter.value) ? `{${filter.repr}}` : `{${logicToString(filter)}}`;
 }
 
-/**
- * `value` as written in a filter, or undefined if a filter can't hold it: numbers without
- * exponents, strings in quotes they don't contain (filters have no escapes).
- */
+/** `value` as written in a filter, or undefined if a filter can't hold it */
 export function filterLiteral(value: unknown): string | undefined {
   switch (typeof value) {
     case "string":
-      return !value.includes('"') ? `"${value}"` : !value.includes("'") ? `'${value}'` : undefined;
-    case "number": {
-      if (Number.isInteger(value)) {
-        return BigInt(value).toString();
-      }
-      // Only fractions below 1e-6 have an exponent
-      const match = /^(-?)(\d)(?:\.(\d+))?e-(\d+)$/.exec(String(value));
-      if (match) {
-        const [, sign, lead, rest = "", exponent] = match;
-        return `${sign}0.${"0".repeat(Number(exponent) - 1)}${lead}${rest}`;
-      }
-      return Number.isFinite(value) ? String(value) : undefined;
-    }
+      return JSON.stringify(value);
+    case "number":
+      return Number.isInteger(value)
+        ? BigInt(value).toString()
+        : Number.isFinite(value)
+          ? String(value)
+          : undefined;
     case "bigint":
     case "boolean":
       return String(value);
@@ -172,12 +182,25 @@ function logicToString(filter: MessagePathFilter, minPrecedence = 0): string {
   return precedence < minPrecedence ? `(${text})` : text;
 }
 
+/** Words that are no field without quotes */
+const KEYWORDS = /^(?:true|false|null|and|or|not)$/i;
+
+/** The fields and functions a filter compares; only the first one has no `.`, unless it is a call */
+function fieldToString({ path, modifiers = [] }: MessagePathFilter): string {
+  const names = path.map((name) =>
+    path.length === 1 && KEYWORDS.test(name) ? `\`${name}\`` : quoteFieldNameIfNeeded(name),
+  );
+  const steps = modifiers.map(stringifyMessagePathPart).join("");
+  return names.length > 0 ? names.join(".") + steps : relative(steps);
+}
+
+/** `.x` as `x` and `.@norm` as `@norm`, but `.norm()` as it is */
+function relative(steps: string): string {
+  return /^\.[\w-]+\(/.test(steps) ? steps : steps.replace(/^\./, "");
+}
+
 function comparisonToString(filter: MessagePathFilter): string {
-  const field =
-    filter.path.join(".") +
-    (filter.modifiers ?? [])
-      .map((step, i) => stringifyMessagePathPart(step).slice(i === 0 && !filter.path[0] ? 1 : 0))
-      .join("");
+  const field = fieldToString(filter);
   if (filter.operator == undefined) {
     return field; // a bare field, a truth test
   }
@@ -212,6 +235,8 @@ const EXPRESSION_PRECEDENCE: Record<string, number> = {
 const COMPARISON = 3;
 const UNARY = 6;
 const PRIMARY = 8;
+/** Always in parentheses */
+const GROUP = 9;
 
 /**
  * An expression from its parsed tree, not `repr`, so filled-in variables change the string; in
@@ -234,10 +259,6 @@ function expressionToString(expression: MessagePathExpression, minPrecedence = 0
         }
       } else {
         text = typeof value === "string" ? JSON.stringify(value)! : String(value);
-        if (text.includes("\\")) {
-          // A filter that compares a field with just a text has no escapes
-          precedence = COMPARISON;
-        }
       }
       break;
     }
@@ -247,8 +268,7 @@ function expressionToString(expression: MessagePathExpression, minPrecedence = 0
     case "path": {
       const parts = expression.messagePath.map(stringifyMessagePathPart).join("");
       // In a filter, a path starts with a field or function
-      text =
-        expression.topicName === "" ? parts.replace(/^\./, "") : expression.topicNameRepr + parts;
+      text = expression.topicName === "" ? relative(parts) : expression.topicNameRepr + parts;
       break;
     }
     case "unary":
@@ -272,6 +292,15 @@ function expressionToString(expression: MessagePathExpression, minPrecedence = 0
     case "modified":
       text = `(${expressionToString(expression.expression)})${expression.modifiers.map(stringifyMessagePathPart).join("")}`;
       break;
+    case "call":
+      text = `${expression.name}(${listToString(expression.args)})`;
+      break;
+    case "array":
+      text = `[${listToString(expression.items)}]`;
+      break;
   }
   return precedence < minPrecedence ? `(${text})` : text;
 }
+
+const listToString = (items: readonly MessagePathExpression[]): string =>
+  items.map((item) => expressionToString(item)).join(", ");
