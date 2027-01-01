@@ -895,7 +895,7 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
         const index = listFunctionIndex(parts);
         if (index >= 0) {
           const list = { ...node, messagePath: parts.slice(0, index) };
-          return compileListFunction(list, parts.slice(index), topicName);
+          return compileListFunction(list, parts.slice(index), topicName, "path");
         }
         return (message, resolveTopicArg, receiveTime) => {
           const points = pointValues(message, parts);
@@ -974,7 +974,7 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
       const index = modifiers.map(mayTakeAll).lastIndexOf(true);
       const list = withSteps(node.expression, modifiers.slice(0, Math.max(index, 0)));
       if (index >= 0 && isSelection(list)) {
-        return compileListFunction(list, modifiers.slice(index), topicName);
+        return compileListFunction(list, modifiers.slice(index), topicName, "group");
       }
       const inner = compileNode(node.expression, topicName);
       const isEach = isSelection(node.expression);
@@ -1007,6 +1007,7 @@ function compileListFunction(
   list: MessagePathExpression,
   steps: readonly MessagePathPart[],
   topicName: string,
+  after: "path" | "group",
 ): Evaluate {
   const values = compileNode(list, topicName);
   const hasList = compileHasList(list, topicName);
@@ -1023,8 +1024,8 @@ function compileListFunction(
       // Without any value it is not known what they would be, so there is no result
       isEach = fitsAny(fn, result) ?? fitsAny(fn, unfiltered?.(...args)) ?? true;
     }
-    if (isEach && list.kind === "path" && isArrayLike(result)) {
-      // After a slice in a path, also older spellings like `.@string` take each value
+    if (isEach && after === "path" && isArrayLike(result)) {
+      // In a path, also older spellings like `.@string` take each value, in a group the whole slice
       const out: unknown[] = [];
       for (const each of Array.from(result)) {
         walk(each, steps, 0, resolveTopicArg, receiveTime, out, "keep");

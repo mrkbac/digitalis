@@ -49,6 +49,10 @@ describe("functions of a whole slice", () => {
     // Older spellings after a call take each value, as after the slice
     ["/t.objects[:].name.length().@string", ["3", "3", "3"]],
     ["/t.objects[:].p.norm().@float", [5, 1, 10]],
+    // and after a group the whole slice
+    ["(/t.objects[:].name).length().@max", [3]],
+    ["(/t.objects[:].p).norm().@sum * 2", [32]],
+    ["norm(/t.objects[:].p).@max", [10]],
     // One after the other
     ["/t.objects[:].p.norm().max()", [10]],
     ["/t.objects[:].name.length().max()", [3]],
