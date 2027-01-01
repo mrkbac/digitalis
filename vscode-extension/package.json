@@ -2,7 +2,7 @@
   "name": "digitalis",
   "displayName": "Digitalis: MCAP & ROS Bag Viewer",
   "description": "Play MCAP and ROS bag recordings in VS Code: 3D, camera images, maps and plots. Works over SSH and offline, no account.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "preview": true,
   "publisher": "mrkbac",
