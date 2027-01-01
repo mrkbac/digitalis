@@ -18,6 +18,7 @@ import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types"
 import { Dataset } from "../types";
 import { OriginalValue } from "../utils/datum";
 import { computeSeriesStats, RangeStat } from "../utils/rangeStats";
+import { toValueBounds } from "../utils/seriesTransform";
 import {
   CsvDataset,
   GetViewportDatasetsResult,
@@ -248,8 +249,7 @@ export class CustomDatasetsBuilderImpl {
 
       const xMin = viewport.bounds.x?.min;
       const xMax = viewport.bounds.x?.max;
-      const yMin = viewport.bounds.y?.min;
-      const yMax = viewport.bounds.y?.max;
+      const { min: yMin, max: yMax } = toValueBounds(dataset.transform, viewport.bounds.y) ?? {};
       const bounds = {
         x: { min: xMin ?? 0, max: xMax ?? 0 },
         y: { min: yMin ?? 0, max: yMax ?? 0 },

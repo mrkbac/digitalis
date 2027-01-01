@@ -34,6 +34,7 @@ export const panelButtons = {
   plotMeasure: { title: "Measure" },
   plotToggleSeries: { title: "Toggle visibility" },
   plotAddSeries: { title: "Add series" },
+  plotAdjustSeries: { title: "Scale and shift" },
   plotSeriesSettings: { title: "Series settings" },
   plotDeleteSeries: { title: "Delete series" },
   plotDownloadCsv: { title: "Download plot data as CSV" },

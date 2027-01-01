@@ -30,6 +30,7 @@ import { Datum, OriginalValue } from "../utils/datum";
 import { findDropouts } from "../utils/dropouts";
 import { computeSeriesStats, RangeStat } from "../utils/rangeStats";
 import { SampleGroups } from "../utils/sampleGroups";
+import { toValueBounds } from "../utils/seriesTransform";
 import { buildShadeSpans } from "../utils/shading";
 import {
   CsvDataset,
@@ -345,11 +346,12 @@ function downsampleInto(
   const startIdx = Math.max(firstIdx, firstInView - 1);
   const endIdx = Math.min(afterView + 1, count);
 
+  const viewY = toValueBounds(dataset.transform, viewport.bounds.y);
   const needBounds =
     viewMin == undefined ||
     viewMax == undefined ||
-    viewport.bounds.y?.min == undefined ||
-    viewport.bounds.y.max == undefined;
+    viewY?.min == undefined ||
+    viewY.max == undefined;
   // Bounds skip the point before the view; plain locals keep this hot loop fast
   // MIN_VALUE is the smallest positive number, so all-negative data needs -MAX_VALUE here
   let xMin = Number.MAX_VALUE;
@@ -375,8 +377,8 @@ function downsampleInto(
     bounds: {
       x: { min: viewMin ?? xMin, max: viewMax ?? xMax },
       y: {
-        min: viewport.bounds.y?.min ?? yMin,
-        max: viewport.bounds.y?.max ?? yMax,
+        min: viewY?.min ?? yMin,
+        max: viewY?.max ?? yMax,
       },
     },
   };

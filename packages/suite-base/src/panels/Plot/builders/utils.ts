@@ -42,13 +42,15 @@ export function isDerivedSeries(
  * `setSeries` below for builders that only track the current frame.
  */
 export function buildDatasetStyle(config: Immutable<SeriesItem>): Omit<Dataset, "data"> {
-  const { color, contrastColor, showLine, lineSize, lineDash, interpolation, yAxisID } = config;
+  const { color, contrastColor, showLine, lineSize, lineDash, interpolation, yAxisID, transform } =
+    config;
   return {
     borderColor: color,
     showLine,
     // "before" draws the horizontal segment first, i.e. holds each value until the next sample.
     stepped: interpolation === "step" ? "before" : false,
     yAxisID: yAxisID ?? "y",
+    transform,
     fill: false,
     borderWidth: lineSize,
     borderDash: lineDash != undefined ? [...lineDash] : [],

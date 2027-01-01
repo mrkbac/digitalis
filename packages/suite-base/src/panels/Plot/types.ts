@@ -32,6 +32,7 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 
 import { OriginalValue } from "./utils/datum";
+import type { SeriesTransform } from "./utils/seriesTransform";
 
 export type Scale = {
   min: number;
@@ -67,6 +68,8 @@ export type ShadeSpan = { start: number; end: number; color: string; label?: str
 export type Dataset = ChartDataset<"scatter", Datum[]> & {
   /** Drawn behind the lines, see `createShadingPlugin` */
   shadeSpans?: ShadeSpan[];
+  /** The points' y are values; the chart draws them moved by this */
+  transform?: SeriesTransform;
 };
 
 export type ChartType = Chart<"scatter", Datum[]>;
@@ -217,6 +220,8 @@ export type DeltaMarkerBarsProps = {
   markerA?: DeltaMarker;
   markerB?: DeltaMarker;
   colorsByDatasetIndex: Record<string, string>;
+  /** Of each series, by config index: its marker sits on the drawn line */
+  transformsByConfigIndex?: readonly (SeriesTransform | undefined)[];
   deltaRowLabel: string;
   xColumnLabel: string;
   yColumnLabel: string;

@@ -128,6 +128,17 @@ describe("buildSettingsTree", () => {
     expect(fieldsOf("index")).toHaveProperty("showLine");
   });
 
+  it("flags a scale of 0", () => {
+    const errorOf = (yScale?: number) => {
+      const paths = [PlotBuilder.path({ value: "/a.x", drawAs: undefined, yScale })];
+      const tree = buildSettingsTree(PlotBuilder.config({ paths }), t);
+      return tree.paths?.children?.["0"]?.fields?.yScale?.error;
+    };
+    expect(errorOf(0)).toBe("seriesScaleError");
+    expect(errorOf(2)).toBeUndefined();
+    expect(errorOf()).toBeUndefined();
+  });
+
   it("offers breaks at dropouts for lines over time, on unless turned off", () => {
     const fieldOf = (config: Partial<PlotConfig>, path: Partial<PlotPath> = {}) => {
       const paths = [{ value: "/a.x", enabled: true, timestampMethod: "receiveTime", ...path }];
