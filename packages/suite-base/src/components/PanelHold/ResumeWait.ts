@@ -15,31 +15,42 @@ export class ResumeWait {
   readonly #seen: Map<string, Messages>;
   readonly #missingTopics: Set<string>;
   readonly #generation: number;
-  readonly #videoCount: number;
+  readonly #waitingVideos: Set<string>;
   /** What came of each video since its keyframe: the first may start before the last does */
   readonly #videos = new Map<string, Immutable<MessageEvent>[]>();
 
   /**
    * `before`: the pipeline before it was told the subscriptions. `topics`: those to wait for.
-   * `generation`: of the subscriptions that hold them. `videoCount`: how many videos only go on
-   * with their next keyframe, as another panel already has the last frame.
+   * `generation`: of the subscriptions that hold them. `waitingVideos`: those that only go on with
+   * their next keyframe, as another panel already has the last frame.
    */
   public constructor({
     before,
     topics,
     generation,
-    videoCount,
+    waitingVideos,
   }: {
     before: MessagePipelineContext;
     topics: Iterable<string>;
     generation: number;
-    videoCount: number;
+    waitingVideos: Iterable<string>;
   }) {
     this.#seekTime = before.playerState.activeData?.lastSeekTime;
     this.#seen = new Map(before.messageEventsBySubscriberId);
     this.#missingTopics = new Set(topics);
     this.#generation = generation;
-    this.#videoCount = videoCount;
+    this.#waitingVideos = new Set(waitingVideos);
+  }
+
+  /** The panel's topics changed: don't wait for the others any longer */
+  public keepTopics(topics: ReadonlySet<string>): void {
+    for (const waiting of [this.#missingTopics, this.#waitingVideos]) {
+      for (const topic of waiting) {
+        if (!topics.has(topic)) {
+          waiting.delete(topic);
+        }
+      }
+    }
   }
 
   /** Takes note of a pipeline state. Returns whether the panel has all it needs to go on. */
@@ -65,7 +76,7 @@ export class ResumeWait {
     }
     // The player loaded the topics, also those without a message so far
     const isLoaded = (activeData?.subscriptionGeneration ?? -1) >= this.#generation;
-    return (isLoaded || this.#missingTopics.size === 0) && this.#videos.size >= this.#videoCount;
+    return (isLoaded || this.#missingTopics.size === 0) && this.#waitingVideos.size === 0;
   }
 
   /** The videos' frames since their last keyframe */
@@ -83,6 +94,7 @@ export class ResumeWait {
     }
     if (isPreviewFrame(message)) {
       this.#videos.set(message.topic, [message]);
+      this.#waitingVideos.delete(message.topic);
     } else {
       frames?.push(message);
     }

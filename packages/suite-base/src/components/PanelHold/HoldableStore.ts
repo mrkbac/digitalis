@@ -26,6 +26,8 @@ const RESUME_TIMEOUT_MS = 1000;
 const KEYFRAME_TIMEOUT_MS = 10_000;
 /** Longer than it takes until the player has the changed subscriptions */
 const QUIET_MS = 100;
+/** Between two frames of a held panel, so that it renders each: a frame replaces the last one */
+const HELD_FRAME_MS = 50;
 
 /** How far back to look for the keyframe of a video */
 const KEYFRAME_SEARCH: Time = { sec: 10, nsec: 0 };
@@ -75,8 +77,11 @@ export class HoldableStore implements StoreApi<State> {
   #missed: MissedMessages | undefined;
   #resumeTimer: ReturnType<typeof setTimeout> | undefined;
   #resumeWait: ResumeWait | undefined;
-  /** What the pipeline had for the panel's subscribers when it was held */
-  #byIdAtHold: MessagesById | undefined;
+  /** The last messages of topics chosen while held on a live source: they come only once */
+  readonly #sentWhileHeld = new Map<string, Messages>();
+  /** The topics that a held panel still has to load, by subscriber */
+  readonly #toLoad = new Map<string, Set<string>>();
+  #isLoading = false;
 
   /** The messages to show instead of the pipeline's own, for as long as its frame is `source` */
   #catchUp:
@@ -131,12 +136,10 @@ export class HoldableStore implements StoreApi<State> {
     }
     this.#mode = "held";
     this.#frozen = this.#freeze(this.getState());
-    if (this.#isRecording()) {
+    if (this.#canReadAgain()) {
       this.#sendSubscriptions();
     } else {
-      const { playerState, messageEventsBySubscriberId } = this.#base.getState().public;
-      this.#missed = new MissedMessages(playerState);
-      this.#byIdAtHold = messageEventsBySubscriberId;
+      this.#missed = new MissedMessages(this.#base.getState().public.playerState);
     }
     this.#updateBaseSubscription();
     this.#notify();
@@ -154,12 +157,12 @@ export class HoldableStore implements StoreApi<State> {
     this.#mode = "resuming";
     const before = this.#base.getState().public;
     const topics = this.#sendSubscriptions();
-    const videoCount = this.#countWaitingVideos();
+    const waitingVideos = this.#getWaitingVideos();
     this.#resumeWait = new ResumeWait({
       before,
       topics,
       generation: this.#base.getState().subscriptionGeneration,
-      videoCount,
+      waitingVideos,
     });
     // Messages that another panel already has arrived with the subscriptions
     if (this.#resumeWait.add(this.#base.getState().public, this.#wanted.keys())) {
@@ -170,15 +173,14 @@ export class HoldableStore implements StoreApi<State> {
       () => {
         this.#follow();
       },
-      videoCount > 0 ? KEYFRAME_TIMEOUT_MS : RESUME_TIMEOUT_MS,
+      waitingVideos.length > 0 ? KEYFRAME_TIMEOUT_MS : RESUME_TIMEOUT_MS,
     );
     this.#updateBaseSubscription();
   }
 
   /** When the panel is gone */
   public dispose(): void {
-    this.#stopWaiting();
-    this.#missed = undefined;
+    this.#stopHolding();
   }
 
   readonly #setSubscriptions: MessagePipelineContext["setSubscriptions"] = (id, payloads) => {
@@ -189,8 +191,15 @@ export class HoldableStore implements StoreApi<State> {
       this.#wanted.delete(id);
     }
     if (this.#mode !== "held" || this.#missed) {
+      this.#resumeWait?.keepTopics(this.#getTopics());
       this.#sent.set(id, payloads);
+      const sentBefore = this.#base.getState().public.messageEventsBySubscriberId.get(id);
       this.#base.getState().public.setSubscriptions(id, payloads);
+      const sent = this.#base.getState().public.messageEventsBySubscriberId.get(id);
+      if (this.#missed && sent && sent !== sentBefore) {
+        // The next frame replaces them, which may come before the panel goes on
+        this.#sentWhileHeld.set(id, [...(this.#sentWhileHeld.get(id) ?? []), ...sent]);
+      }
     } else {
       this.#sendSubscriptions();
     }
@@ -205,19 +214,40 @@ export class HoldableStore implements StoreApi<State> {
       if (this.#missed) {
         this.#onNeedsData();
       } else {
-        void this.#loadHeldMoment(id, added);
+        const topics = this.#toLoad.get(id) ?? new Set();
+        this.#toLoad.set(id, topics);
+        for (const { topic } of added) {
+          topics.add(topic);
+        }
+        void this.#loadHeldMoment();
       }
     }
   };
 
   /** A held panel shows another topic, or more fields: get them as they were at the held moment */
-  async #loadHeldMoment(id: string, payloads: Payloads): Promise<void> {
+  async #loadHeldMoment(): Promise<void> {
+    if (this.#isLoading) {
+      return; // the running one takes them next
+    }
+    this.#isLoading = true;
+    while (this.#toLoad.size > 0) {
+      const toLoad = [...this.#toLoad];
+      this.#toLoad.clear();
+      if (await this.#loadTopics(toLoad)) {
+        await new Promise((resolve) => setTimeout(resolve, HELD_FRAME_MS));
+      }
+    }
+    this.#isLoading = false;
+  }
+
+  /** Returns whether the panel got a frame */
+  async #loadTopics(toLoad: [id: string, topics: Set<string>][]): Promise<boolean> {
     const held = this.#frozen;
     const time = held?.public.playerState.activeData?.currentTime;
     if (!held || !time) {
-      return;
+      return false;
     }
-    const topics = _.uniq(payloads.map(({ topic }) => topic));
+    const topics = _.uniq(toLoad.flatMap(([, ofSubscriber]) => [...ofSubscriber]));
     const loaded = await Promise.all(
       topics.map(async (topic) => {
         try {
@@ -233,13 +263,18 @@ export class HoldableStore implements StoreApi<State> {
     const current = this.#frozen;
     const activeData = current?.public.playerState.activeData;
     if (messages.length === 0 || !current || !activeData || activeData.currentTime !== time) {
-      return;
+      return false;
     }
     this.#frozen = {
       ...current,
       public: {
         ...current.public,
-        messageEventsBySubscriberId: new Map([[id, messages]]),
+        messageEventsBySubscriberId: new Map(
+          toLoad.map(([id, ofSubscriber]) => [
+            id,
+            messages.filter(({ topic }) => ofSubscriber.has(topic)),
+          ]),
+        ),
         playerState: {
           ...current.public.playerState,
           activeData: { ...activeData, messages },
@@ -247,10 +282,20 @@ export class HoldableStore implements StoreApi<State> {
       },
     };
     this.#notify();
+    return true;
   }
 
-  #isRecording(): boolean {
-    return isRecordingSource(this.#base.getState().public.playerState.capabilities);
+  /**
+   * Not so for a live source, nor for a server that controls the playback itself: it sends each
+   * message once. Only players that load topics when asked for them tell the generation.
+   */
+  #canReadAgain(): boolean {
+    const { capabilities, activeData } = this.#base.getState().public.playerState;
+    return isRecordingSource(capabilities) && activeData?.subscriptionGeneration != undefined;
+  }
+
+  #getTopics(): Set<string> {
+    return new Set([...this.#wanted.values()].flat().map(({ topic }) => topic));
   }
 
   /** What a held panel shows: paused, and with the last messages of this moment */
@@ -307,18 +352,26 @@ export class HoldableStore implements StoreApi<State> {
   }
 
   /** The videos that go on with their next keyframe, as another panel already has the last frame */
-  #countWaitingVideos(): number {
+  #getWaitingVideos(): string[] {
     // While recordings are compared, a subscriber's id has the side at its end
     const ids = [...this.#wanted.keys()];
-    return [...this.#base.getState().waitingForKeyframe.values()].filter((waiting) =>
-      [...waiting].some((waitingId) => ids.some((id) => waitingId.startsWith(id))),
-    ).length;
+    return [...this.#base.getState().waitingForKeyframe].flatMap(([topic, waiting]) =>
+      [...waiting].some((waitingId) => ids.some((id) => waitingId.startsWith(id))) ? [topic] : [],
+    );
   }
 
-  #stopWaiting(): void {
+  #stopHolding(): void {
     clearTimeout(this.#resumeTimer);
     this.#resumeTimer = undefined;
     this.#resumeWait = undefined;
+    this.#missed = undefined;
+    this.#sentWhileHeld.clear();
+    this.#toLoad.clear();
+    this.#mode = "follow";
+    this.#frozen = undefined;
+    this.#lastBase = undefined;
+    this.#lastPublic = undefined;
+    this.#updateBaseSubscription();
   }
 
   #follow(): void {
@@ -333,10 +386,8 @@ export class HoldableStore implements StoreApi<State> {
       for (const [id, payloads] of this.#wanted) {
         const topics = new Set(payloads.map(({ topic }) => topic));
         // The last message of a topic chosen while held came to its subscriber only
-        const sent = byId.get(id);
-        const added =
-          sent && sent !== this.#byIdAtHold?.get(id) ? sent.filter((msg) => !known.has(msg)) : [];
-        const messages = [...added, ...missed.filter(({ topic }) => topics.has(topic))];
+        const sent = (this.#sentWhileHeld.get(id) ?? []).filter((msg) => !known.has(msg));
+        const messages = [...sent, ...missed].filter(({ topic }) => topics.has(topic));
         if (messages.length > 0) {
           own.set(id, messages);
         }
@@ -369,14 +420,7 @@ export class HoldableStore implements StoreApi<State> {
         this.#seekShift = { at: seek, by: (this.#seekShiftCount + 1) / 1024 };
       }
     }
-    this.#stopWaiting();
-    this.#missed = undefined;
-    this.#byIdAtHold = undefined;
-    this.#mode = "follow";
-    this.#frozen = undefined;
-    this.#lastBase = undefined;
-    this.#lastPublic = undefined;
-    this.#updateBaseSubscription();
+    this.#stopHolding();
     this.#notify();
     this.#onResumed();
   }
