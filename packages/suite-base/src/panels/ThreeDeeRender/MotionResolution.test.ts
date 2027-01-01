@@ -4,10 +4,10 @@ import { MotionResolution } from "./MotionResolution";
 
 const REFRESH = 1000 / 60;
 
-/** Three frames of `frameMs`, each right after the last; returns whether the scale changed */
+/** Five frames of `frameMs`, each right after the last; returns whether the scale changed */
 function frames(motion: MotionResolution, frameMs: number, intervalMs = frameMs): boolean {
   let changed = false;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     changed = motion.frameDone(frameMs, intervalMs, REFRESH) || changed;
   }
   return changed;
@@ -64,26 +64,63 @@ describe("MotionResolution", () => {
     expect(motion.scale()).toBe(1);
   });
 
-  it("ignores a single slow frame among fast ones", () => {
+  it("ignores two slow frames among fast ones", () => {
     const motion = new MotionResolution();
     motion.setDevicePixelRatio(3);
     motion.move();
-    motion.frameDone(5, 16, REFRESH);
-    motion.frameDone(200, 200, REFRESH);
+    for (const ms of [5, 200, 200, 5]) {
+      motion.frameDone(ms, ms, REFRESH);
+    }
     expect(motion.frameDone(5, 16, REFRESH)).toBe(false);
     expect(motion.scale()).toBe(1);
   });
 
-  it("raises the resolution step by step once frames are fast again", () => {
+  it("keeps full resolution while frames are only a little late, or at 60 per second", () => {
+    const motion = new MotionResolution();
+    motion.setDevicePixelRatio(2);
+    motion.move();
+    expect(frames(motion, REFRESH * 1.1)).toBe(false);
+    // A display with 120 Hz
+    for (let i = 0; i < 5; i++) {
+      expect(motion.frameDone(REFRESH, REFRESH, 1000 / 120)).toBe(false);
+    }
+    expect(motion.scale()).toBe(1);
+  });
+
+  it("raises the resolution only at the start of the next move", () => {
     const motion = new MotionResolution();
     motion.setDevicePixelRatio(3);
     motion.move();
     frames(motion, 50);
-    expect(frames(motion, 4)).toBe(true);
-    expect(motion.scale()).toBe(0.625);
-    // Within budget but not fast: stays
-    expect(frames(motion, 12)).toBe(false);
-    expect(motion.scale()).toBe(0.625);
+    expect(motion.scale()).toBe(0.5);
+
+    // Fast again: 6 ms with a quarter of the pixels would be 24 ms with all
+    expect(frames(motion, 6)).toBe(false);
+    expect(motion.scale()).toBe(0.5);
+
+    motion.rest();
+    motion.move();
+    expect(motion.scale()).toBe(0.75);
+    // What it takes now fits as calculated, so it stays there
+    frames(motion, 24 * 0.75 ** 2);
+    motion.rest();
+    motion.move();
+    expect(motion.scale()).toBe(0.75);
+  });
+
+  it("gets back to full resolution over a few moves, even if fewer pixels are not faster", () => {
+    const motion = new MotionResolution();
+    motion.setDevicePixelRatio(2);
+    motion.move();
+    frames(motion, 200); // a stall while loading
+    const scales = [];
+    for (let i = 0; i < 5; i++) {
+      motion.rest();
+      motion.move();
+      frames(motion, 10);
+      scales.push(motion.scale());
+    }
+    expect(scales).toEqual([0.5, 0.625, 0.75, 0.875, 1]);
   });
 
   it("measures nothing at rest", () => {

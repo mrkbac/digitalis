@@ -25,6 +25,7 @@ async function main() {
     "point-raster": async () => (await import("./gpu/pointRasterBench")).runPointRasterBench,
     "point-filter": async () => (await import("./gpu/pointFilterCheck")).runPointFilterCheck,
     "point-tiles": async () => (await import("./gpu/pointTilesCheck")).runPointTilesCheck,
+    "point-flicker": async () => (await import("./gpu/pointFlickerBench")).runPointFlickerBench,
   };
   if (bench != undefined && bench in gpuBenches) {
     const run = await gpuBenches[bench as keyof typeof gpuBenches]();
