@@ -556,6 +556,9 @@ function walk(
     // eslint-disable-next-line @digitalis/strict-equality
     const isNullText = current === null && part.type === "modifier" && part.name === "string";
     if (current == undefined && !isNullText) {
+      if (missing === "keep" && !selectsLater(parts, i)) {
+        out?.push(undefined);
+      }
       return undefined;
     }
     switch (part.type) {
@@ -584,7 +587,10 @@ function walk(
       case "slice": {
         const { start, end } = part;
         if (!isArrayLike(current)) {
-          return undefined;
+          // Goes on as a missing value
+          current = undefined;
+          i--;
+          break;
         }
         if (typeof start === "object" || typeof end === "object") {
           throw new Error("Variables in slices are not supported");
@@ -633,6 +639,11 @@ function walk(
   }
   out?.push(current);
   return current;
+}
+
+/** Whether a filter or slice from `index` on selects, which leaves out a missing value */
+function selectsLater(parts: readonly MessagePathPart[], index: number): boolean {
+  return parts.some((part, i) => i >= index && (part.type === "filter" || isRange(part)));
 }
 
 /** Whether a filter from `index` on can use the numbers of all points: `points[5]{t - t.@min<9}` */
@@ -1041,11 +1052,37 @@ function afterSteps(
         step.type === "filter"
           ? values.filter((each) => filterMatches(step, each, messageField))
           : values.map((each) => next(each));
+    } else if (isSelected) {
+      current = withoutGaps(current as ArrayLike<unknown>, next);
     } else {
       current = next(current);
     }
   }
   return current;
+}
+
+/**
+ * What `fn` gives for the values that are there. If it gives one for each of them, like `.@abs`, the
+ * gaps stay, so the values still line up with those of another operand.
+ */
+function withoutGaps(
+  values: ArrayLike<unknown>,
+  fn: (present: ArrayLike<unknown>) => unknown,
+): unknown {
+  // Typed arrays have no gaps
+  const present = ArrayBuffer.isView(values)
+    ? values
+    : Array.from(values).filter((each) => each != undefined);
+  const result = fn(present);
+  if (
+    present.length === values.length ||
+    !isArrayLike(result) ||
+    result.length !== present.length
+  ) {
+    return result;
+  }
+  let index = 0;
+  return Array.from(values, (each) => (each == undefined ? undefined : result[index++]));
 }
 
 /**

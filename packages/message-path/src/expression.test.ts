@@ -5,6 +5,7 @@ import {
   evaluateExpression,
   forEachExpressionValue,
   expressionResultStructure,
+  messagePathValues,
   topicArgsOf,
   topLevelFields,
 } from "./expression";
@@ -538,6 +539,31 @@ describe("expressions", () => {
     }
     expect(broken).toEqual([]);
     expect(fixed).toBeGreaterThan(1000);
+  });
+
+  it.each([
+    ["/t.items[:].v + /t.items[:].w", [33]],
+    ["/t.items[:].v.abs() + /t.items[:].w.abs()", [33]],
+    ["/t.items[:].v.@abs + /t.items[:].w.@abs", [33]],
+    ["(/t.items[:].v).@abs + (/t.items[:].w).@abs", [33]],
+    ["/t.items[:].v.add(1) * /t.items[:].w", [120]],
+    ["/t.items[:].p.x + /t.items[:].q.x", [10]],
+    ["/t.items[:].l[0] + /t.items[:].w", [37]],
+    ["hypot(/t.items[:].p.x, /t.items[:].q.x)", [Math.hypot(4, 6)]],
+    ["/t.items[:].p.x != null", [true, false, true]],
+    ["(/t.items[:].v * 1).@length", [2]],
+    ["(/t.items[:].v * 1).@max", [3]],
+    ["(/t.items[:].p.x * 1).@abs", [1, 4]],
+    ["/t.items[:]{w>0}.p.x + /t.items[:]{w>0}.w", [34]],
+    ["array(/t.items[:].p.x).length()", [2]],
+  ])("keeps the values of %s with their items if a field is missing", (path, expected) => {
+    const items = [
+      { v: 1, p: { x: 1 } },
+      { w: 20, q: { x: 2 } },
+      { v: 3, w: 30, p: { x: 4 }, q: { x: 6 }, l: [7] },
+    ];
+
+    expect(messagePathValues(parseMessagePath(path)!, { items })).toEqual(expected);
   });
 
   it("gives no place for a problem of the whole path", () => {
