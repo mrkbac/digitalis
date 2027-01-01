@@ -136,11 +136,12 @@ export class SideView {
   ): ReadonlyMap<string, ReadonlySet<string>> {
     return new Map(
       [...idsByTopic].flatMap(([topic, ids]) => {
-        const name = this.fromSide(topic);
+        // A panel can read another side's topic by its full name
+        const name = this.fromSide(topic) ?? topic;
         const own = [...ids].flatMap((id) =>
           id.endsWith(this.#idSuffix) ? [id.slice(0, -this.#idSuffix.length)] : [],
         );
-        return name != undefined && own.length > 0 ? [[name, new Set(own)] as const] : [];
+        return own.length > 0 ? [[name, new Set(own)] as const] : [];
       }),
     );
   }
