@@ -52,6 +52,7 @@ type OpenClip = {
   endNs: bigint;
   bytes: number;
   isPartial: boolean;
+  isFinished: boolean;
   error?: Error;
   /** When it ends even if the server's clock doesn't get to its end */
   giveUpAtMs: number;
@@ -224,6 +225,7 @@ export class AlertClips {
         startNs: firstNs,
         endNs,
         bytes,
+        isFinished: false,
         isPartial: isCut || firstNs > startNs,
         giveUpAtMs: Date.now() + nsToMs(endNs - nowNs) + MAX_EXTRA_WAIT_MS,
         timer: setInterval(this.#check, CHECK_INTERVAL_MS),
@@ -280,9 +282,10 @@ export class AlertClips {
   };
 
   #finish(clip = this.#open): void {
-    if (!clip) {
-      return;
+    if (!clip || clip.isFinished) {
+      return; // an error while its last data is written: what waits for that reports it
     }
+    clip.isFinished = true;
     if (this.#open === clip) {
       this.#open = undefined;
     }

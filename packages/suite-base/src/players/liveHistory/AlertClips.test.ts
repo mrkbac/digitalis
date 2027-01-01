@@ -223,6 +223,21 @@ describe("AlertClips", () => {
     await expect(keep(8, 1, 1)).resolves.toMatchObject({ type: "kept" });
   });
 
+  it("can keep an alert again after an error while its clip was being finished", async () => {
+    const stopped = Promise.withResolvers<void>();
+    const stops = vi.fn(async () => {
+      await stopped.promise;
+    });
+    stop = stops;
+    const failing = keep(8, 1, 1);
+    files[0]!.fail(new Error("Disk full"));
+    stopped.resolve();
+    await expect(failing).resolves.toMatchObject({ type: "failed" });
+    expect(stops).toHaveBeenCalledTimes(1);
+    stop = async () => {};
+    await expect(keep(8, 1, 1)).resolves.toMatchObject({ type: "kept" });
+  });
+
   it("keeps what is there when the connection ends, and reports a failure", async () => {
     const result = keep(10);
     receive(11);
