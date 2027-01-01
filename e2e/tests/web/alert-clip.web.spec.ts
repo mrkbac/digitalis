@@ -12,7 +12,7 @@ test.afterEach(async () => {
   await server.close();
 });
 
-/** The server counts from 0, 20 times a second: this is 10 s after it started. */
+/** The server counts from 0, 20 times a second: this is 10 s after the panel subscribed. */
 const LIMIT = 200;
 
 const LAYOUT = {
@@ -54,7 +54,7 @@ async function expectPauseAndClip(page: Page): Promise<void> {
 
   // WHEN a single message matches the rule
   // THEN it pauses there, and the clip goes on
-  await expect(page.getByText("Too hot").last()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Too hot", { exact: true }).last()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("play-button")).toHaveAccessibleName("Play");
   await expect(page.getByText(/Kept a clip of “Too hot” \(4 s\)/)).toBeVisible();
 
@@ -69,7 +69,7 @@ async function expectPauseAndClip(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Open recording" }).click();
   await expect(page.getByTestId("PlaybackTime-elapsed")).toHaveText(/ \/ 0:00:0[34]$/);
   await page.getByTestId("play-button").click();
-  await expect(page.getByText("Too hot").last()).toBeVisible();
+  await expect(page.getByText("Too hot", { exact: true }).last()).toBeVisible();
 }
 
 test(

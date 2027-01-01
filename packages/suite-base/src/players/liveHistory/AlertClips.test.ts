@@ -21,6 +21,7 @@ describe("AlertClips", () => {
   let size: number;
   /** Per clip what was written: topic, receive time and publish time in seconds */
   let files: { label: string; messages: [string, number, number][]; fail: (e: Error) => void }[];
+  let stop: () => Promise<void>;
 
   const receive = (sec: number, topic = "/value") => {
     now = { sec, nsec: 0 };
@@ -48,6 +49,7 @@ describe("AlertClips", () => {
     now = { sec: 0, nsec: 0 };
     size = 1;
     files = [];
+    stop = async () => {};
     history = new LiveHistoryBuffer({ windowNs: 30n * SEC, maxBytes: 1000 });
     clips = new AlertClips({
       history,
@@ -60,7 +62,9 @@ describe("AlertClips", () => {
           record: ({ topic }, receiveTime, _data, publishTime) => {
             messages.push([topic, receiveTime.sec, publishTime?.sec ?? -1]);
           },
-          stop: async () => {},
+          stop: async () => {
+            await stop();
+          },
         };
       },
     });
@@ -115,13 +119,18 @@ describe("AlertClips", () => {
     receive(11);
     await expect(keep(11)).resolves.toEqual({ type: "covered" });
     for (let sec = 12; sec <= 400; sec++) {
+      vi.advanceTimersByTime(1000);
       receive(sec);
       if (sec < 7 + MAX_CLIP_SEC) {
         void keep(sec);
       }
     }
     expect(files).toHaveLength(1);
-    await expect(first).resolves.toMatchObject({ type: "kept", durationSec: MAX_CLIP_SEC });
+    await expect(first).resolves.toEqual({
+      type: "kept",
+      durationSec: MAX_CLIP_SEC,
+      isPartial: false,
+    });
   });
 
   it("keeps nothing again when the history is replayed", async () => {
@@ -142,7 +151,11 @@ describe("AlertClips", () => {
 
   it("keeps an earlier alert of the replayed history beside the open clip", async () => {
     const live = keep(10, 2);
-    await expect(keep(5, 2, 20)).resolves.toMatchObject({ type: "kept", durationSec: 7 });
+    await expect(keep(5, 2, 20)).resolves.toEqual({
+      type: "kept",
+      durationSec: 7,
+      isPartial: true,
+    });
     expect(times(1)).toEqual([3, 3, 4, 5, 6, 7, 8, 9, 10]);
     receive(13);
     await expect(live).resolves.toMatchObject({ type: "kept", durationSec: 4, isPartial: false });
@@ -178,6 +191,36 @@ describe("AlertClips", () => {
     receive(12);
     receive(13);
     await expect(result).resolves.toMatchObject({ type: "kept", isPartial: true });
+  });
+
+  it("goes on after the alert when older data was too much", async () => {
+    size = MAX_CLIP_BYTES / 4;
+    void keep(10, 8);
+    size = MAX_CLIP_BYTES / 8;
+    receive(11);
+    receive(12);
+    expect(times(0)).toEqual([9, 9, 10, 11, 12]);
+  });
+
+  it("counts the state at the start, and leaves out what is too much", async () => {
+    for (const topic of ["/a", "/b", "/c"]) {
+      receive(10, topic);
+    }
+    receive(20);
+    size = MAX_CLIP_BYTES * 0.4;
+    const result = keep(20, 1, 0);
+    // the message of the alert, and one of the five states
+    expect(files[0]!.messages).toHaveLength(2);
+    await expect(result).resolves.toMatchObject({ type: "kept", isPartial: true });
+  });
+
+  it("can keep an alert again when its clip couldn't be finished", async () => {
+    stop = async () => {
+      throw new Error("Disk full");
+    };
+    await expect(keep(8, 1, 1)).resolves.toMatchObject({ type: "failed" });
+    stop = async () => {};
+    await expect(keep(8, 1, 1)).resolves.toMatchObject({ type: "kept" });
   });
 
   it("keeps what is there when the connection ends, and reports a failure", async () => {

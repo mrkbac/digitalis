@@ -309,12 +309,13 @@ const CLIPS_BUDGET_SHARE = 1 / 4;
 async function deleteOldest(
   recordings: readonly LiveRecording[],
   fits: (left: { count: number; bytes: number }) => boolean,
-): Promise<string[]> {
+): Promise<{ deleted: string[]; gone: string[] }> {
   const left = {
     count: recordings.length,
     bytes: recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0),
   };
   const deleted: string[] = [];
+  const gone: string[] = [];
   for (const rec of recordings) {
     if (fits(left)) {
       break;
@@ -345,9 +346,11 @@ async function deleteOldest(
     }
     if (result === "removed") {
       deleted.push(rec.name);
+    } else if (result === "gone") {
+      gone.push(rec.name);
     }
   }
-  return deleted;
+  return { deleted, gone };
 }
 
 /**
@@ -359,7 +362,7 @@ export async function evictClips(budgetBytes: number): Promise<string[]> {
   return await navigator.locks.request(FOLDER_LOCK, async () => {
     const factor = (await getRecordingFolder()) != undefined ? HELD_FOR_FOLDER_BUDGETS : 1;
     const all = await listDirectory(await browserDirectory(), "browser");
-    return await deleteOldestClips(all, budgetBytes, factor);
+    return (await deleteOldestClips(all, budgetBytes, factor)).deleted;
   });
 }
 
@@ -367,12 +370,14 @@ async function deleteOldestClips(
   recordings: readonly LiveRecording[],
   budgetBytes: number,
   factor: number,
-): Promise<string[]> {
+): Promise<{ deleted: string[]; gone: string[] }> {
+  const clips = recordings.filter((rec) => isClip(rec.name)).sort(byStart);
+  const newestBytes = clips.pop()?.sizeBytes ?? 0;
   return await deleteOldest(
-    recordings.filter((rec) => isClip(rec.name)).sort(byStart),
+    clips,
     ({ count, bytes }) =>
-      count <= 1 ||
-      (count <= MAX_CLIPS * factor && bytes <= budgetBytes * CLIPS_BUDGET_SHARE * factor),
+      count + 1 <= MAX_CLIPS * factor &&
+      bytes + newestBytes <= budgetBytes * CLIPS_BUDGET_SHARE * factor,
   );
 }
 
@@ -397,17 +402,14 @@ export async function evictLiveRecordings(
     // held for the folder beyond that.
     const reserve = Math.min(activeBytes, budgetBytes);
     const listed = await listDirectory(await browserDirectory(), "browser");
-    const evictedClips = await deleteOldestClips(
-      listed,
-      budgetBytes,
-      held ? HELD_FOR_FOLDER_BUDGETS : 1,
-    );
-    const all = listed.filter((rec) => !evictedClips.includes(rec.name));
+    const clips = await deleteOldestClips(listed, budgetBytes, held ? HELD_FOR_FOLDER_BUDGETS : 1);
+    const freedClips = new Set([...clips.deleted, ...clips.gone]);
+    const all = listed.filter((rec) => !freedClips.has(rec.name));
     const total = all.reduce((sum, rec) => sum + rec.sizeBytes, 0);
     const cap = held ? await heldCap(budgetBytes, total, reserve) : budgetBytes - reserve;
     const recordings = all.filter((rec) => !isClip(rec.name)).sort(byStart);
     const clipBytes = total - recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0);
-    const deleted = await deleteOldest(recordings, ({ bytes }) => bytes + clipBytes <= cap);
+    const { deleted } = await deleteOldest(recordings, ({ bytes }) => bytes + clipBytes <= cap);
     return { deleted, held };
   });
 }

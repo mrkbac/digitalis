@@ -171,6 +171,28 @@ describe("evictLiveRecordings", () => {
     expect(files.has("clip-2026-01-01T00-00-00-000-ab12-Low.mcap")).toBe(false);
   });
 
+  it("keeps the newest clip while an older one is being written", async () => {
+    const older = "clip-2026-01-01T00-00-00-000-ab12-Low.mcap";
+    files.set(older, 1);
+    files.set("clip-2026-01-04T00-00-00-000-ab12-Low.mcap", 30);
+    held = [liveRecordingLockName(older)];
+    expect(await evictClips(100)).toEqual([]);
+  });
+
+  it("counts a clip that is already gone as freed, so no recording goes for it", async () => {
+    for (const [day, size] of [
+      ["01", 200],
+      ["02", 200],
+      ["04", 100],
+    ] as const) {
+      files.set(`clip-2026-01-${day}T00-00-00-000-ab12-Low.mcap`, size);
+    }
+    vanish = ["clip-2026-01-01T00-00-00-000-ab12-Low.mcap"];
+    // a quarter of 1000 leaves the newest clip, and the 900 of recordings fit beside it
+    expect((await evictLiveRecordings(1000)).deleted).toEqual([]);
+    expect(files.has("live-2026-01-01T00-00-00.mcap")).toBe(true);
+  });
+
   it("deletes the oldest clips past their number", async () => {
     for (let i = 0; i < MAX_CLIPS + 2; i++) {
       const second = String(i).padStart(2, "0");

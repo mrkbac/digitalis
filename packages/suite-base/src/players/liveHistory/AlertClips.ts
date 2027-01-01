@@ -107,7 +107,9 @@ export class AlertClips {
     }
     if (open && atNs >= open.startNs && atNs <= open.endNs) {
       const maxEndNs = open.startNs + secToNs(MAX_CLIP_SEC);
-      open.endNs = max(open.endNs, min(endNs, maxEndNs));
+      const newEndNs = max(open.endNs, min(endNs, maxEndNs));
+      open.giveUpAtMs += nsToMs(newEndNs - open.endNs);
+      open.endNs = newEndNs;
       return { type: "covered" };
     }
     if (this.#kept.some((kept) => atNs >= kept.startNs && atNs <= kept.endNs)) {
@@ -124,7 +126,12 @@ export class AlertClips {
     this.#clipCount++;
     if (open && atNs < open.startNs) {
       // Seen while replaying the history: what there is of it goes to a clip beside the open one
-      return await this.#start({ startNs, endNs: min(endNs, nowNs), label });
+      return await this.#start({
+        startNs,
+        endNs: min(endNs, nowNs),
+        label,
+        isCut: endNs > nowNs,
+      });
     }
     this.#finish();
     return await this.#start({ startNs, endNs, label });
@@ -167,10 +174,13 @@ export class AlertClips {
     startNs,
     endNs,
     label,
+    isCut = false,
   }: {
     startNs: bigint;
     endNs: bigint;
     label: string;
+    /** `endNs` is earlier than asked for */
+    isCut?: boolean;
   }): Promise<LiveClipResult> {
     const nowNs = toNanoSec(this.#now());
     const fromNs = max(startNs, toNanoSec(this.#history.startTime(this.#now())));
@@ -184,11 +194,11 @@ export class AlertClips {
       if (!raw) {
         continue;
       }
-      bytes += raw.data.byteLength;
-      if (bytes > MAX_CLIP_BYTES / 2) {
+      if (bytes + raw.data.byteLength > MAX_CLIP_BYTES / 2) {
         firstNs = toNanoSec(before.at(-1)?.msg.receiveTime ?? msg.receiveTime);
         break;
       }
+      bytes += raw.data.byteLength;
       before.push({ msg, raw });
     }
 
@@ -214,8 +224,8 @@ export class AlertClips {
         startNs: firstNs,
         endNs,
         bytes,
-        isPartial: firstNs > startNs,
-        giveUpAtMs: Date.now() + Number((endNs - nowNs) / 1_000_000n) + MAX_EXTRA_WAIT_MS,
+        isPartial: isCut || firstNs > startNs,
+        giveUpAtMs: Date.now() + nsToMs(endNs - nowNs) + MAX_EXTRA_WAIT_MS,
         timer: setInterval(this.#check, CHECK_INTERVAL_MS),
         result: Promise.withResolvers<LiveClipResult>(),
       };
@@ -233,9 +243,15 @@ export class AlertClips {
     const written = new Set(before.map(({ msg }) => msg));
     for (const msg of this.#history.backfill(start, topics)) {
       const raw = this.#rawOf(msg);
-      if (raw && !written.has(msg)) {
-        clip.recorder.record(raw.channel, start, raw.data, msg.publishTime ?? msg.receiveTime);
+      if (!raw || written.has(msg)) {
+        continue;
       }
+      if (clip.bytes + raw.data.byteLength > MAX_CLIP_BYTES) {
+        clip.isPartial = true;
+        continue;
+      }
+      clip.bytes += raw.data.byteLength;
+      clip.recorder.record(raw.channel, start, raw.data, msg.publishTime ?? msg.receiveTime);
     }
     for (const { msg, raw } of before.reverse()) {
       clip.recorder.record(
@@ -272,25 +288,31 @@ export class AlertClips {
     }
     clearInterval(clip.timer);
     const lastNs = max(clip.startNs, min(clip.endNs, toNanoSec(this.#now())));
-    if (!clip.error) {
-      this.#kept.push({ startNs: clip.startNs, endNs: lastNs });
-    }
+    const kept = { startNs: clip.startNs, endNs: lastNs };
+    this.#kept.push(kept);
+    const fail = (error: Error) => {
+      // Not kept after all: the same alert may try again
+      this.#kept = this.#kept.filter((other) => other !== kept);
+      clip.result.resolve({ type: "failed", error });
+    };
     const isPartial = clip.isPartial || lastNs < clip.endNs;
     void clip.recorder.stop().then(
       () => {
-        clip.result.resolve(
-          clip.error
-            ? { type: "failed", error: clip.error }
-            : { type: "kept", durationSec: Number(lastNs - clip.startNs) / 1e9, isPartial },
-        );
+        if (clip.error) {
+          fail(clip.error);
+          return;
+        }
+        const durationSec = Number(lastNs - clip.startNs) / 1e9;
+        clip.result.resolve({ type: "kept", durationSec, isPartial });
       },
       (error: unknown) => {
-        clip.result.resolve({ type: "failed", error: toError(error) });
+        fail(toError(error));
       },
     );
   }
 }
 
 const secToNs = (sec: number): bigint => BigInt(Math.round(sec * 1000)) * (SEC / 1000n);
+const nsToMs = (ns: bigint): number => Number(ns / 1_000_000n);
 const min = (a: bigint, b: bigint): bigint => (a < b ? a : b);
 const max = (a: bigint, b: bigint): bigint => (a > b ? a : b);
