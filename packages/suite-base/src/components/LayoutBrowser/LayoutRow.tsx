@@ -7,7 +7,9 @@
 
 import cx from "clsx";
 import React, {
+  lazy,
   MouseEvent,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -40,9 +42,12 @@ import { SvgIcon } from "@digitalis/theme";
 import { ErrorIcon, MoreIcon, StarIcon } from "@digitalis/theme/src/icons";
 
 import classes from "./LayoutRow.module.css";
-import { OlderVersionsDialog } from "./RestoreDialog";
 import { ADD_TO_FAVORITES_LABEL, OFFLINE_LABEL, REMOVE_FROM_FAVORITES_LABEL } from "./constants";
 import { LayoutActionMenuItem } from "./types";
+
+const OlderVersionsDialog = lazy(async () => ({
+  default: (await import("./RestoreDialog")).OlderVersionsDialog,
+}));
 
 export default React.memo(function LayoutRow({
   layout,
@@ -399,13 +404,15 @@ export default React.memo(function LayoutRow({
     >
       {confirmModal}
       {isVersionsOpen && storage && (
-        <OlderVersionsDialog
-          layout={layout}
-          storage={storage}
-          onClose={() => {
-            setIsVersionsOpen(false);
-          }}
-        />
+        <Suspense fallback={undefined}>
+          <OlderVersionsDialog
+            layout={layout}
+            storage={storage}
+            onClose={() => {
+              setIsVersionsOpen(false);
+            }}
+          />
+        </Suspense>
       )}
       <ListItemButton
         data-testid="layout-list-item"
