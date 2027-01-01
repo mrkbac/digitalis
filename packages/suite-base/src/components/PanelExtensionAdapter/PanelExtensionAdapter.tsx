@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { compare, fromSec, toSec } from "@foxglove/rostime";
+import { compare, fromSec, isLessThan, toSec } from "@foxglove/rostime";
 import { current, isDraft, produce } from "immer";
 import {
   CSSProperties,
@@ -79,6 +79,7 @@ import {
 } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
 import { assertNever } from "@digitalis/suite-base/util/assertNever";
+import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { useTheme } from "@digitalis/theme";
@@ -199,6 +200,8 @@ function PanelExtensionAdapter(
   //
   // This getter allows the extension context to remain stable through pipeline changes
   const getMessagePipelineContext = useMessagePipelineGetter();
+  // A ref: a change of the syncing setting must not initialize the panel again
+  const postBroadcastRef = useLatest(usePostBroadcast());
 
   // A hidden panel (inactive tab, behind a maximized panel) doesn't re-render for every pipeline
   // update: a pipeline subscription below batches its frames, and it reads the pipeline when it
@@ -1011,6 +1014,20 @@ function PanelExtensionAdapter(
         return await getMessagePipelineContext().getMessageAtTime(topic, time);
       },
 
+      unstable_pausePlayback: (at) => {
+        const ctx = getMessagePipelineContext();
+        const { activeData } = ctx.playerState;
+        if (!isMounted() || activeData?.isPlaying !== true || !ctx.pausePlayback) {
+          return;
+        }
+        ctx.pausePlayback();
+        const isPast = at != undefined && isLessThan(at, activeData.currentTime);
+        if (isPast) {
+          ctx.seekPlayback?.(at);
+        }
+        postBroadcastRef.current({ type: "pause", time: isPast ? at : activeData.currentTime });
+      },
+
       unstable_setStepTopic: (topic: string | undefined) => {
         if (isMounted()) {
           setNamedStepTopic({ topic });
@@ -1085,6 +1102,7 @@ function PanelExtensionAdapter(
     panelId,
     updatePanelSettingsTree,
     setDefaultPanelTitle,
+    postBroadcastRef,
     setMessagePathDropConfig,
     subscribeMessageRange,
     setAlert,
@@ -1213,6 +1231,7 @@ function PanelExtensionAdapter(
       updatePanelSettingsEditor: ifCurrent(ctx.updatePanelSettingsEditor),
       setDefaultPanelTitle: ifCurrent(ctx.setDefaultPanelTitle),
       unstable_setAlert: ctx.unstable_setAlert && ifCurrent(ctx.unstable_setAlert),
+      unstable_pausePlayback: ctx.unstable_pausePlayback && ifCurrent(ctx.unstable_pausePlayback),
       unstable_setStepTopic: ctx.unstable_setStepTopic && ifCurrent(ctx.unstable_setStepTopic),
       unstable_setMessagePathDropConfig: ifCurrent(ctx.unstable_setMessagePathDropConfig),
       unstable_subscribeMessageRange: subscribeInstanceRange,

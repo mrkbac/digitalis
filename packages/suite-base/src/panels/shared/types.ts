@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { Time } from "@foxglove/rostime";
+
 import { FrameTransforms, MessagePath } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
@@ -11,6 +13,8 @@ export type GaugeAndIndicatorState = {
   globalVariables: GlobalVariables | undefined;
   latestMatchingQueriedData: unknown;
   latestMessage: MessageEvent | undefined;
+  /** Every value of the last frame that had one, in order; `latestMatchingQueriedData` is only its last one */
+  frameValues?: readonly { value: unknown; receiveTime: Time }[];
   /** Newer than `latestMessage`, but without a value: maybe its transform is not known yet */
   messageWithoutValue?: MessageEvent;
   parsedPath: MessagePath | undefined;

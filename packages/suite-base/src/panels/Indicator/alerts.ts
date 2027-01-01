@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { IndicatorAlertSound, IndicatorRule } from "./types";
+import { Time } from "@foxglove/rostime";
+
+import { getMatchingRule } from "./getMatchingRule";
+import { IndicatorAlertSound, IndicatorRule, RawValueIndicator } from "./types";
 
 /** What the panel showed on one render, used to detect transitions between renders. */
 export type AlertSnapshot = {
@@ -13,6 +16,7 @@ export type AlertSnapshot = {
   seekCount: number;
 };
 
+/** Whether the rule plays a sound or notifies: what Mute silences and a test alert plays. */
 export function hasAlert(rule: IndicatorRule | undefined): boolean {
   return (rule?.alertSound ?? "none") !== "none" || rule?.alertNotify === true;
 }
@@ -37,7 +41,33 @@ export function getAlertRule(
     return undefined;
   }
   const rule = next.rules[next.ruleIndex];
-  return hasAlert(rule) ? rule : undefined;
+  return hasAlert(rule) || rule?.alertPause === true ? rule : undefined;
+}
+
+/**
+ * The alerts of one render: `values` are all values it brought, in order, so one that matched only
+ * between two renders isn't missed. Each rule alerts once, at its first match.
+ */
+export function getAlerts(
+  prev: AlertSnapshot | undefined,
+  next: Omit<AlertSnapshot, "ruleIndex">,
+  values: readonly { value: RawValueIndicator; receiveTime: Time | undefined }[],
+): { alerts: Map<IndicatorRule, Time | undefined>; snapshot: AlertSnapshot | undefined } {
+  const alerts = new Map<IndicatorRule, Time | undefined>();
+  let snapshot = prev;
+  for (const { value, receiveTime } of values) {
+    const matching = getMatchingRule(value, next.rules);
+    const current: AlertSnapshot = {
+      ...next,
+      ruleIndex: value == undefined ? undefined : matching ? next.rules.indexOf(matching) : -1,
+    };
+    const rule = getAlertRule(snapshot, current);
+    if (rule && !alerts.has(rule)) {
+      alerts.set(rule, receiveTime);
+    }
+    snapshot = current;
+  }
+  return { alerts, snapshot };
 }
 
 // [frequency Hz, start s, duration s] per note

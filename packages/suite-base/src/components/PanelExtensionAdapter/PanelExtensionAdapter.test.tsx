@@ -133,6 +133,41 @@ describe("PanelExtensionAdapter", () => {
     expect(topics()).toEqual(["/b"]);
   });
 
+  it.each([
+    { name: "past the message", isPlaying: true, at: 3, pauses: 1, seeksTo: [3] },
+    { name: "at the message", isPlaying: true, at: 5, pauses: 1, seeksTo: [] },
+    { name: "already paused", isPlaying: false, at: 3, pauses: 0, seeksTo: [] },
+  ])("pauses playback for a panel: $name", ({ isPlaying, at, pauses, seeksTo }) => {
+    let context!: BuiltinPanelExtensionContext;
+    const pausePlayback = vi.fn();
+    const seekPlayback = vi.fn();
+    render(
+      <MockPanelContextProvider>
+        <PanelSetup
+          fixture={{
+            activeData: { isPlaying, currentTime: { sec: 5, nsec: 0 } },
+            pausePlayback,
+            seekPlayback,
+          }}
+        >
+          <PanelExtensionAdapter
+            config={{}}
+            saveConfig={() => {}}
+            initPanel={(ctx: BuiltinPanelExtensionContext) => {
+              context = ctx;
+              return () => {};
+            }}
+          />
+        </PanelSetup>
+      </MockPanelContextProvider>,
+    );
+
+    context.unstable_pausePlayback?.({ sec: at, nsec: 0 });
+
+    expect(pausePlayback).toHaveBeenCalledTimes(pauses);
+    expect(seekPlayback.mock.calls).toEqual(seeksTo.map((sec) => [{ sec, nsec: 0 }]));
+  });
+
   it("routes nested converter settings through the panel updater", () => {
     // GIVEN a panel that handles converter settings updates
     const saveConfig = vi.fn();
