@@ -94,6 +94,14 @@ const docs: PanelDocs = {
       } satisfies Partial<PlotConfig>,
     },
     {
+      title: "See where a sensor dropped out",
+      intro: "The line has a gap where messages stopped.",
+      steps: [
+        "Add a series of a topic that sends at a steady rate.",
+        "To draw across gaps, turn off **Break at dropouts** in **Settings › Series**.",
+      ],
+    },
+    {
       title: "See how late messages arrive",
       intro: "Spot a lagging sensor or network.",
       steps: [

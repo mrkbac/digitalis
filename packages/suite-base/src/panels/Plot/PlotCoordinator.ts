@@ -727,6 +727,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         showLine: path.showLine ?? true,
         enabled: path.enabled,
         interpolation: path.lineInterpolation ?? "linear",
+        breakAtDropouts: path.breakAtDropouts ?? true,
         yAxisID: isOnSecondaryAxis(config, path) ? "y2" : "y",
         smoothing: path.smoothing ?? 0,
         drawAs: path.drawAs,

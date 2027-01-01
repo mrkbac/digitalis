@@ -24,6 +24,7 @@ export const plot = {
   axisLabel: "Axis label",
   axisScales: "Axis scales",
   betweenMarkers: "Between markers",
+  breakAtDropouts: "Break at dropouts",
   center: "Center",
   addSeriesPlaceholder: "Field, or a message to add all its fields",
   editSeriesHint: "Click to edit the path",
@@ -127,6 +128,8 @@ export const plot = {
   analyzedDataHelp: "Which samples the spectrum or histogram is computed from.",
   axisLabelHelp: "Title drawn along the axis.",
   axisScalesHelp: "1:1 gives both axes the same units per pixel, e.g. for X/Y positions.",
+  breakAtDropoutsHelp:
+    "Leaves a gap where messages stopped for over 5 times their usual interval (at least 0.5 s), instead of a straight line across.",
   colorHelp: "Line and point color.",
   displayHelp:
     "Plots each series over time, as its frequency spectrum, or as a histogram of its values.",

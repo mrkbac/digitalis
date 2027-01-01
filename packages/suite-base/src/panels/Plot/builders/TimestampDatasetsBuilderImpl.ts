@@ -27,6 +27,7 @@ import { Dataset, ShadeSpan } from "../types";
 import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
 import type { RollingFunction } from "../utils/config";
 import { Datum, OriginalValue } from "../utils/datum";
+import { findDropouts } from "../utils/dropouts";
 import { computeSeriesStats, RangeStat } from "../utils/rangeStats";
 import { SampleGroups } from "../utils/sampleGroups";
 import { buildShadeSpans } from "../utils/shading";
@@ -321,7 +322,8 @@ function deriveRows(
 /**
  * Fill `dataset` with the rows of sorted columns that are in the viewport, downsampled to what the
  * viewport can show. Rows before `firstIdx` are skipped. `fullLength` is the number of preloaded
- * rows; a gap separates them from the current rows that follow.
+ * rows; a gap separates them from the current rows that follow. With `breakAtDropouts` one also
+ * separates the rows before and after a dropout.
  */
 function downsampleInto(
   dataset: Dataset,
@@ -332,6 +334,7 @@ function downsampleInto(
   fullLength: number,
   valueAt: (i: number) => OriginalValue,
   viewport: Immutable<Viewport>,
+  { breakAtDropouts = false }: { breakAtDropouts?: boolean } = {},
 ): void {
   // Trim the dataset down to the view area. Include one point on either side so it appears
   // to extend out of the view area. Points are sorted by x.
@@ -421,17 +424,65 @@ function downsampleInto(
   // to create a discontinuity after the full data.
   let shouldAddNan = dataset.showLine === true && fullLength > 0;
 
+  // A dropout narrower than two pixels is no visible gap
+  const { min: drawnMin, max: drawnMax } = downsampleViewport.bounds.x;
+  const pixelWidth = (drawnMax - drawnMin) / Math.max(downsampleViewport.width, 1);
+  const dropouts =
+    breakAtDropouts && dataset.showLine === true
+      ? findDropouts(xs, startIdx, endIdx, count, 2 * pixelWidth)
+      : [];
+  let nextDropout = 0;
+
   for (const index of downsampledIndices) {
+    const isAfterDropout = nextDropout < dropouts.length && index >= dropouts[nextDropout]!;
+    while (nextDropout < dropouts.length && index >= dropouts[nextDropout]!) {
+      nextDropout++;
+    }
     // Add a NaN entry to create a discontinuity between the full data and the current data and
     // avoid the "long interpolated line" during preloading if the current playback head is
     // later in the data
-    if (shouldAddNan && index >= fullLength) {
+    const isFirstCurrent = shouldAddNan && index >= fullLength;
+    if (isFirstCurrent) {
       shouldAddNan = false;
+    }
+    if (isFirstCurrent || (isAfterDropout && dataset.data.length > 0)) {
       dataset.data.push({ x: NaN, y: NaN, value: NaN });
     }
 
     dataset.data.push({ x: xs[index]!, y: ys[index]!, value: valueAt(index) });
   }
+
+  if (dataset.pointRadius === 0) {
+    showNarrowPieces(dataset, pixelWidth);
+  }
+}
+
+/** A piece between two gaps that is narrower than a pixel has no visible line: show its points */
+function showNarrowPieces(dataset: Dataset, pixelWidth: number): void {
+  const { data, borderWidth } = dataset;
+  const narrow: [start: number, end: number][] = [];
+  let start = 0;
+  for (let i = 0; i <= data.length; i++) {
+    if (i < data.length && !Number.isNaN(data[i]!.y)) {
+      continue;
+    }
+    if (i > start && data[i - 1]!.x - data[start]!.x < pixelWidth) {
+      narrow.push([start, i]);
+    }
+    start = i + 1;
+  }
+  if (narrow.length > 0) {
+    const radii = new Array<number>(data.length).fill(0);
+    for (const [from, to] of narrow) {
+      radii.fill(pieceRadius(borderWidth), from, to);
+    }
+    dataset.pointRadius = radii;
+  }
+}
+
+/** At least a pixel wide, also for thin lines */
+function pieceRadius(lineWidth: Dataset["borderWidth"]): number {
+  return Math.max(typeof lineWidth === "number" ? lineWidth / 2 : 0, 1);
 }
 
 export class TimestampDatasetsBuilderImpl {
@@ -481,6 +532,7 @@ export class TimestampDatasetsBuilderImpl {
         series.fullLength,
         this.#valueGetter(series, ys),
         viewport,
+        series.config,
       );
     }
 
