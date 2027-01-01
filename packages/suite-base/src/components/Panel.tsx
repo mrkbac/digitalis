@@ -42,6 +42,11 @@ import classes from "@digitalis/suite-base/components/Panel.module.css";
 import PanelContext, { COPY_ID_SUFFIX } from "@digitalis/suite-base/components/PanelContext";
 import PanelErrorBoundary from "@digitalis/suite-base/components/PanelErrorBoundary";
 import { MessagePathDropConfig } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import {
+  PanelHoldMark,
+  PanelHoldScope,
+  usePanelHoldControl,
+} from "@digitalis/suite-base/components/PanelHold/PanelHold";
 import PanelLogs from "@digitalis/suite-base/components/PanelLogs";
 import { PanelOverlay, PanelOverlayProps } from "@digitalis/suite-base/components/PanelOverlay";
 import { PanelRoot } from "@digitalis/suite-base/components/PanelRoot";
@@ -603,7 +608,16 @@ export default function Panel<
         }) as PanelProps,
       [otherPanelProps, panelComponentConfig, saveConfig],
     );
-    const child = useMemo(() => <PanelComponent {...childProps} />, [childProps]);
+    const { hold, toggleHold, endHold } = usePanelHoldControl();
+    const panel = useMemo(() => <PanelComponent {...childProps} />, [childProps]);
+    // The panels in a container are held one by one
+    const child = isContainerPanel(childId) ? (
+      panel
+    ) : (
+      <PanelHoldScope hold={hold} endHold={endHold}>
+        {panel}
+      </PanelHoldScope>
+    );
 
     // While recordings are compared: the panel shows one of them, or every one of them through
     // read-only copies of itself (see ComparedPanel)
@@ -612,9 +626,14 @@ export default function Panel<
       () => compareSupport(type, panelComponentConfig),
       [panelComponentConfig, type],
     );
-    const copy = useMemo(
+    const copiedPanel = useMemo(
       () => <PanelComponent {...childProps} saveConfig={ignoreSaveConfig} />,
       [childProps],
+    );
+    const copy = (
+      <PanelHoldScope hold={hold} endHold={endHold}>
+        {copiedPanel}
+      </PanelHoldScope>
     );
 
     const renderCount = useRef(0);
@@ -731,6 +750,9 @@ export default function Panel<
       exitFullscreen,
       setHasFullscreenDescendant,
       isFullscreen,
+      hold,
+      toggleHold:
+        isContainerPanel(childId) || oneOffContext?.isPeek === true ? undefined : toggleHold,
       // Dragging moves a panel within the layout, which a one-off panel isn't in (it has Pin instead)
       connectToolbarDragHandle: oneOff ? undefined : connectDragHandle,
       setMessagePathDropConfig,
@@ -820,6 +842,7 @@ export default function Panel<
             </PanelErrorBoundary>
             {/* Containers hold panels that show it themselves */}
             {needsPlayer && <PanelPlayerState />}
+            {hold && <PanelHoldMark hold={hold} onResume={toggleHold} />}
             {process.env.NODE_ENV !== "production" && (
               <div className={classes.perfInfo} ref={perfInfo} />
             )}
