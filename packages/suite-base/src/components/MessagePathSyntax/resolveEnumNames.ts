@@ -65,7 +65,7 @@ function constantValue(
     return text === "true" || text === "1";
   }
   const number = Number(text);
-  return Number.isInteger(number) && !Number.isSafeInteger(number)
+  return /^-?\d+$/.test(text) && !Number.isSafeInteger(number)
     ? BigInt(text)
     : Number.isNaN(number)
       ? text

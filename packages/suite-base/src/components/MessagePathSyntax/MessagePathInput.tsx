@@ -50,6 +50,7 @@ import {
   lastOperandStart,
   certainProblem,
   groupModifierStart,
+  groupStructure,
   missingData,
   modifierArgProblem,
 } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
@@ -361,6 +362,7 @@ export function getModifierResultFieldAutocomplete(
 function filterFunctionAutocomplete(
   { path, modifiers, nameLoc }: MessagePathFilter,
   item: MessagePathStructureItem,
+  text: string,
 ): AutocompleteState | undefined {
   const last = modifiers?.at(-1);
   const field = path
@@ -369,7 +371,11 @@ function filterFunctionAutocomplete(
   const owner = traverseStructure(item, field).structureItem;
   if (!last && field.length > 0 && owner?.structureType === "primitive") {
     const name = path.at(-1)!;
-    const start = nameLoc + path.slice(0, -1).join(".").length + 1;
+    // The names before it can be written in backticks
+    let start = nameLoc;
+    for (let i = 1; i < path.length; i++) {
+      start += /^\s*(?:`(?:[^`]|``)*`|[^.`]*)\s*\.\s*/.exec(text.slice(start))?.[0].length ?? 0;
+    }
     return {
       autocompleteItems: modifierSuggestions(owner, { streamModifiers: false }),
       autocompleteFilterText: name,
@@ -732,10 +738,14 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     } else if (autocompleteType === "messagePath" && groupModifier) {
       // Ranges count from the operand
       const start = groupModifier.start - operandStart;
+      const given = groupStructure(groupModifier.operand, topicsByName, structures);
       return {
-        autocompleteItems: modifierSuggestions(FLOAT64_STRUCTURE, {
-          streamModifiers: supportsStreamModifiers && groupModifier.isWhole,
-        }),
+        autocompleteItems: [
+          ...(given.structureType === "message" ? Object.keys(given.nextByName) : []),
+          ...modifierSuggestions(given, {
+            streamModifiers: supportsStreamModifiers && groupModifier.isWhole,
+          }),
+        ],
         autocompleteFilterText: operandPath.slice(start).replace(/^@/, ""),
         autocompleteRange: { start, end: Infinity },
         isModifierNames: true,
@@ -755,6 +765,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         const functionNames = filterFunctionAutocomplete(
           msgPathPart,
           structureTraversalResult.structureItem,
+          operandPath,
         );
         if (functionNames) {
           return functionNames;
@@ -891,6 +902,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     supportsMathModifiers,
     supportsStreamModifiers,
     knownFrames,
+    topicsByName,
   ]);
   const { autocompleteItems, autocompleteFilterText } = operandAutocomplete;
   const autocompleteRange = useMemo(

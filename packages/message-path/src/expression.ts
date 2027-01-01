@@ -27,6 +27,7 @@ import {
   STRING_STRUCTURE,
 } from "./modifiers";
 import { expressionParts, expressionPaths, flatParts, isCondition } from "./parseMessagePath";
+// Expressions read points, and filters of points have expressions: both only when they run
 import {
   messageField,
   POINT_CLOUD_FIELDS,
@@ -34,6 +35,7 @@ import {
   POINTS,
   PointSelection,
   sliceIndexRange,
+  // eslint-disable-next-line import/no-cycle
 } from "./points";
 import {
   MessagePath,
@@ -106,7 +108,7 @@ export function expressionPathStructure(
   }
   const checked = structureAfterSteps(steps, inner.structure, isSelection(first.expression));
   // An array of calculated values gives one item per element
-  return "structure" in checked && !givesOneValue(first.expression)
+  return "structure" in checked && !givesOneValue(withSteps(first.expression, steps))
     ? { structure: elementOf(checked.structure) }
     : checked;
 }
@@ -155,6 +157,15 @@ function givesOneValue(node: MessagePathExpression): boolean {
           node.modifiers.some((step) => step.type === "modifier" && step.isCall === true))))
   );
 }
+
+/** `expression` and what follows it in its path as one node */
+const withSteps = (
+  expression: MessagePathExpression,
+  steps: readonly MessagePathPart[],
+): MessagePathExpression =>
+  steps.length > 0
+    ? { kind: "modified", expression, modifiers: steps as MessagePathStep[], end: 0 }
+    : expression;
 
 type Checked = { structure: MessagePathStructureItem } | { problem: MessagePathProblem };
 
@@ -1055,7 +1066,7 @@ export function filterMatches(
  * Whether an expression is true for `value`, like `comparisonsMatch`: a missing value makes only its
  * own comparison false.
  */
-function conditionMatches(node: MessagePathExpression, value: unknown): boolean {
+export function conditionMatches(node: MessagePathExpression, value: unknown): boolean {
   if (node.kind === "modified" && node.modifiers.length === 0) {
     return conditionMatches(node.expression, value);
   }
@@ -1079,7 +1090,8 @@ function conditionMatches(node: MessagePathExpression, value: unknown): boolean 
     isCondition(each) ? conditionMatches(each, value) : evaluateExpression(each, "", value),
   );
   if (isNull(left) || isNull(right)) {
-    return ((isNull(left) ? b : a) == undefined) === (op === "==");
+    const isMissing = (isNull(left) ? b : a) == undefined;
+    return op === "==" ? isMissing : op === "!=" && !isMissing;
   }
   return a != undefined && b != undefined && compareValues(op, a, b) === true;
 }
@@ -1153,11 +1165,7 @@ export function forEachExpressionValue(
     resolveTopicArg,
     receiveTime,
   );
-  const isOneValue = givesOneValue(
-    steps.length > 0
-      ? { kind: "modified", expression, modifiers: steps as MessagePathStep[], end: 0 }
-      : expression,
-  );
+  const isOneValue = givesOneValue(withSteps(expression, steps));
   if (!isArrayLike(result) || isOneValue) {
     if (result != undefined) {
       fn(result, undefined);

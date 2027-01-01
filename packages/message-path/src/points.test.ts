@@ -666,6 +666,18 @@ describe("expressions as in other paths", () => {
     ["{(points[:]{x>99}.t).@min != null}", []],
     ["{(points[:]{x>99}.t).@min == null}", [5, 3, 4, 8]],
     ["{not (t - points[:]{x>99}.t.@min != 0)}", [5, 3, 4, 8]],
+    // What numbers alone can't tell
+    ["{t>mean([3, 5])}", [5, 8]],
+    ["{t == [x, 5].max()}", [5]],
+    ["{float(t - 0)>4}", [5, 8]],
+    ['{(t - 0).string() == "4"}', [4]],
+    ['{(t - 0).string() == "4" or t - 1>6}', [4, 8]],
+    ["{atan2(x, true)>0}", []],
+    ['{atan2(x, "1")>0}', []],
+    ["{atan2(x, t)>0.15}", [5, 3, 4]],
+    ["{t.sub(x, x)==3}", [5]],
+    ["{(t)<null}", []],
+    ["{(t)!=null}", [5, 3, 4, 8]],
     // Texts, like a variable, stay texts
     ['{t - 1<9 and ("2" < "10")}', []],
     ['{t - 1>3 and ("a" == "a")}', [5, 8]],

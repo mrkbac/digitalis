@@ -548,8 +548,14 @@ describe("MessagePathInput Component", () => {
               { name: "velocity", type: "float64" },
               { name: "frame", type: "string" },
               { name: "items", type: "item", isArray: true },
+              { name: "rotation", type: "quaternion" },
+              { name: "a b", type: "item" },
             ],
           },
+        ],
+        [
+          "quaternion",
+          { definitions: ["x", "y", "z", "w"].map((name) => ({ name, type: "float64" })) },
         ],
         [
           "item",
@@ -781,6 +787,23 @@ describe("MessagePathInput Component", () => {
       }
       expect(broken).toEqual([]);
       expect(fixed).toBeGreaterThan(20);
+    });
+
+    it("suggests what a closed call gives", () => {
+      openList("rpy(/odom.rotation).");
+      const options = screen.getAllByRole("option").map(({ textContent }) => textContent);
+      expect(options.slice(0, 3).map((text) => /^\w+/.exec(text)?.[0])).toEqual([
+        "roll",
+        "pitch",
+        "yaw",
+      ]);
+      expect(options.some((text) => text.startsWith("abs"))).toBe(false);
+    });
+
+    it("replaces only the function after a name in backticks", () => {
+      const { onChange } = openList("/odom{`a b`.size.ab<1}.velocity");
+      fireEvent.click(screen.getAllByRole("option")[0]!);
+      expect(onChange.mock.lastCall![0]).toBe("/odom{`a b`.size.abs()<1}.velocity");
     });
 
     it("suggests functions after a group and selects their argument", async () => {

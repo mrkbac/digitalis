@@ -28,6 +28,8 @@ const datatypes: RosDatatypes = new Map([
       definitions: [
         { name: "OPEN", type: "int32", isConstant: true, value: 5 },
         { name: "gripper", type: "int32" },
+        { name: "HUGE", type: "float64", isConstant: true, value: 1e21 },
+        { name: "scale", type: "float64" },
         { name: "id", type: "int32" },
         { name: "limit", type: "int32" },
       ],
@@ -78,6 +80,14 @@ describe("resolveEnumNamesInPath", () => {
   it("resolves enum names inside not, and, or", () => {
     expect(query("/robot.arms[:]{id==2 or gripper==OPEN}.id", message)).toEqual([1, 2]);
     expect(query("/robot.arms[:]{not gripper==OPEN}.id", message)).toEqual([2]);
+  });
+
+  it("compares large floats", () => {
+    const arms = [
+      { id: 1, scale: 1e21 },
+      { id: 2, scale: 1 },
+    ];
+    expect(query("/robot.arms[:]{scale==HUGE}.id", { arms })).toEqual([1]);
   });
 
   it("compares with another field if the name is no constant", () => {

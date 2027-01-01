@@ -51,12 +51,12 @@ describe("firstOperandTopic", () => {
 
 describe("groupModifierStart", () => {
   it.each([
-    ["(/a.x - /b.x).@", { start: 14, isWhole: true }],
-    ["(/a.x - /b.x).@abs.@ro", { start: 19, isWhole: true }],
-    ["((/a.x + 1).@mul(2).@ab", { start: 20, isWhole: false }],
-    ["2 * (/a.x - /b.x).@a", { start: 18, isWhole: false }],
-    ["(/a.x - /b.x).abs().ro", { start: 20, isWhole: true }],
-    ["hypot(/a.x, /a.y).", { start: 18, isWhole: true }],
+    ["(/a.x - /b.x).@", { start: 14, isWhole: true, operand: "(/a.x - /b.x)" }],
+    ["(/a.x - /b.x).@abs.@ro", { start: 19, isWhole: true, operand: "(/a.x - /b.x).@abs" }],
+    ["((/a.x + 1).@mul(2).@ab", { start: 20, isWhole: false, operand: "(/a.x + 1).@mul(2)" }],
+    ["2 * (/a.x - /b.x).@a", { start: 18, isWhole: false, operand: "(/a.x - /b.x)" }],
+    ["(/a.x - /b.x).abs().ro", { start: 20, isWhole: true, operand: "(/a.x - /b.x).abs()" }],
+    ["hypot(/a.x, /a.y).", { start: 18, isWhole: true, operand: "hypot(/a.x, /a.y)" }],
     ["/a.x.@mul(2).@a", undefined],
     ["(/a.x - /b.x)", undefined],
     ["(/a.x - /b.x).@abs + /a.@a", undefined],
@@ -66,6 +66,7 @@ describe("groupModifierStart", () => {
 });
 
 describe("checkExpressionPath", () => {
+  const primitive = { structureType: "primitive" };
   const topics = new Map([
     ["/a", { name: "/a", schemaName: "msg" }],
     ["/b", { name: "/b", schemaName: "msg" }],
@@ -93,6 +94,24 @@ describe("checkExpressionPath", () => {
     const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
     return check && "problem" in check ? check.problem.message : undefined;
   };
+  it.each([
+    // `.@max` takes all values, `.max()` each of them
+    ["(/a.list[:] * 2).@maxx", ".@max()"],
+    ["(/a.list[:] * 2).rond()", ".round()"],
+    ["(/a.list * 2).@maxx", ".max()"],
+  ])("corrects %s without changing its meaning", (path, fix) => {
+    const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
+    expect(check && "problem" in check ? check.problem.fix : undefined).toBe(fix);
+  });
+  it.each([
+    ["[1, 2][:]", primitive],
+    ["(/a.list).diff()", { structureType: "array" }],
+    ["/a.list * 2", primitive],
+  ])("knows what each value of %s is", (path, structure) => {
+    expect(checkExpressionPath(parseMessagePath(path)!, topics, structures)).toMatchObject({
+      structure,
+    });
+  });
   const unchecked = (path: string) => {
     const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
     return check && "structure" in check ? check.unchecked?.message : undefined;
@@ -142,6 +161,8 @@ describe("checkExpressionPath", () => {
     ["abs(/a.s)", ".abs() is unknown or does not fit text"],
     ["upper(/a.s)", undefined],
     ["length(/a.list)", undefined],
+    ["length([/a.inner])", undefined],
+    ["[/a.inner].length()", undefined],
     [
       "sum(/a.list[:])",
       ".sum() is unknown or does not fit a number. For all values at once, write array(…).sum()",

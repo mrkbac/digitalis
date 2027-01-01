@@ -4,6 +4,7 @@
 // e.g. `/lidar.points[:]{intensity>10}.z`, without unpacking them: a filter becomes one bit per
 // point, computed a column at a time.
 
+import { conditionMatches, evaluateExpression } from "./expression"; // eslint-disable-line import/no-cycle
 import {
   comparedValue,
   comparisonsMatch,
@@ -1192,12 +1193,88 @@ function filledNumbers(fill: FillBlock, first: number, count: number): Float64Ar
   return numbers;
 }
 
+/** Whether numbers alone can't tell what `node` itself gives: a list, a text, a cast or the like */
+function isBeyondNumbers(node: MessagePathExpression): boolean {
+  switch (node.kind) {
+    case "array":
+      return true;
+    case "literal":
+      return typeof node.value === "string" || typeof node.value === "boolean";
+    case "call":
+      return node.args.some(isCondition);
+    case "path":
+      return node.messagePath.some(isOther);
+    case "modified":
+      return node.modifiers.some(isOther);
+    case "variable":
+    case "unary":
+    case "binary":
+      return false;
+  }
+}
+
+/** Whether `step` is a function of one value that is no function of numbers, like `.float()` */
+const isOther = (step: MessagePathPart) =>
+  step.type === "modifier" && !isReducer(step) && !numberFunction(step) && !modifierFrame(step);
+
+/** Whether `node` reads only fields of the point itself, not all points or another frame */
+function isOfOnePoint(node: MessagePathExpression): boolean {
+  return [...expressionNodes(node)].every((each) => {
+    switch (each.kind) {
+      case "path":
+        return (
+          pointPath(each)?.part == undefined &&
+          each.messagePath.every(
+            (step) =>
+              step.type === "name" ||
+              (step.type === "modifier" &&
+                !modifierFrame(step) &&
+                (step.args.length > 0 || !isReducer(step))),
+          )
+        );
+      case "modified": {
+        // `(t).min()` is that of all points, unlike `[x, t].min()`
+        return (
+          withoutGroup(each.expression).kind === "array" || !each.modifiers.some(isReducingStep)
+        );
+      }
+      default:
+        return true;
+    }
+  });
+}
+
+/** Calculates `node` with each point as an object, for what the fast ways don't know */
+function eachPointNumbers(layout: PointLayout, node: MessagePathExpression): FillBlock {
+  const numberOf = (point: unknown) => {
+    const value = isCondition(node)
+      ? conditionMatches(node, point)
+      : evaluateExpression(node, "", point);
+    return typeof value === "boolean" ? Number(value) : (toNumber(value) ?? NaN);
+  };
+  if (expressionPaths(node).next().done === true) {
+    return constantNumber(numberOf(undefined));
+  }
+  return (first, count, out) => {
+    for (let i = 0; i < count; i++) {
+      out[i] = numberOf(pointAt(layout, first + i));
+    }
+  };
+}
+
 /** The number for each point; 1 and 0 for true and false, NaN where there is none */
 function expressionNumbers(
   layout: PointLayout,
   node: MessagePathExpression,
   frames: PointFrames | undefined,
 ): FillBlock {
+  if (
+    node.kind !== "literal" &&
+    [...expressionNodes(node)].some(isBeyondNumbers) &&
+    isOfOnePoint(node)
+  ) {
+    return eachPointNumbers(layout, node);
+  }
   switch (node.kind) {
     case "literal":
       return constantNumber(node.value == undefined ? NaN : Number(node.value));
@@ -1251,7 +1328,7 @@ function expressionNumbers(
       if (!isArithmetic && (isNull(a) || isNull(b))) {
         // Every point has all fields of its cloud
         const isMissing = (isNull(a) ? fillRight : fillLeft) === NO_NUMBER;
-        return constantNumber(Number((op === "==") === isMissing));
+        return constantNumber(Number(op === "==" ? isMissing : op === "!=" && !isMissing));
       }
       if (op !== "and" && op !== "or") {
         if (a.kind === "literal" && b.kind === "literal" && !isArithmetic) {
@@ -1301,6 +1378,9 @@ function expressionNumbers(
   }
 }
 
+/** Functions that do the same as an operator between all their arguments, which has a fast loop */
+const FOLDED: Partial<Record<string, string>> = { add: "+", sub: "-", mul: "*" };
+
 /** What a function of several numbers gives for each point, like `atan2(y, x)` or `x.sub(y)` */
 function callNumbers(
   layout: PointLayout,
@@ -1316,6 +1396,18 @@ function callNumbers(
     return NO_NUMBER;
   }
   const { name } = node;
+  const operator = FOLDED[name];
+  if (operator) {
+    const [fillFirst, ...others] = fills;
+    const numbers = new Float64Array(BLOCK);
+    return (first, count, out) => {
+      fillFirst!(first, count, out);
+      for (const fill of others) {
+        fill(first, count, numbers);
+        combineNumbers(operator, out, numbers, count);
+      }
+    };
+  }
   const isSeveral = Object.hasOwn(SEVERAL_VALUES, name);
   const blocks = fills.map(() => new Float64Array(BLOCK));
   const numbers = fills.map(() => 0);

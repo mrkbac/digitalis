@@ -16,6 +16,11 @@ describe("constantPathValues", () => {
     ["[1, 2][1]", [2n]],
     ["norm([3, 4])", [5]],
     ['concat("stand", "by")', ["standby"]],
+    ["[1.5, 2].sum()", [3.5]],
+    ["[2, 1.5].sum()", [3.5]],
+    ["[1.5, 2].norm()", [2.5]],
+    ["[2, 1.5].norm()", [2.5]],
+    ["[1.5, 2].max()", [2n]],
     // Without a value
     ["$unset * 2", []],
   ])("%s", (path, expected) => {
@@ -24,7 +29,17 @@ describe("constantPathValues", () => {
 });
 
 describe("parseConstantPath", () => {
-  it.each(["/a.x", "a", "-a", "2 * /a.x", "2d/scan.x", "2 *", ""])("skips %s", (path) => {
+  it.each([
+    "(2).derivative() * 3",
+    "(2 * 4).unwrap()",
+    "/a.x",
+    "a",
+    "-a",
+    "2 * /a.x",
+    "2d/scan.x",
+    "2 *",
+    "",
+  ])("skips %s", (path) => {
     expect(parseConstantPath(path)).toBeUndefined();
   });
 });

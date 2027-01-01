@@ -37,9 +37,11 @@ function combine(a: Numeric, b: Numeric, sign: 1 | -1): Numeric {
   return Number(a) + sign * Number(b);
 }
 
-/** Whether an array holds 64-bit integers, which lose digits as floats */
-export function hasBigInts(values: ArrayLike<unknown>): values is ArrayLike<bigint> {
-  return typeof values[0] === "bigint";
+/** Whether an array holds 64-bit integers, which lose digits as floats, maybe next to floats */
+export function hasBigInts(values: ArrayLike<Numeric>): boolean {
+  return Array.isArray(values)
+    ? values.some((value) => typeof value === "bigint")
+    : typeof values[0] === "bigint";
 }
 
 export function sumOfBigInts(values: ArrayLike<Numeric>): Numeric {

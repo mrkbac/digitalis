@@ -9,6 +9,7 @@ import {
   applyStreamModifier,
   MessagePath,
   newStreamState,
+  shiftStreamX,
   STREAM_MODIFIERS,
   StreamState,
 } from "@digitalis/message-path";
@@ -1048,9 +1049,9 @@ export class TimestampDatasetsBuilderImpl {
           points.shiftX(action.delta);
           // the cached running state continues from the last derived row
           if (derived) {
-            derived.state.stream.prevX -= action.delta;
+            shiftStreamX(derived.state.stream, action.delta);
             if (derived.current) {
-              derived.current.state.stream.prevX -= action.delta;
+              shiftStreamX(derived.current.state.stream, action.delta);
               derived.current.groups.shiftX(action.delta);
             }
           }

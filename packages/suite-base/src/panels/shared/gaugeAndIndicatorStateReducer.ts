@@ -35,8 +35,11 @@ function handleFrameActionState({
   messages: readonly MessageEvent[];
   state: GaugeAndIndicatorState;
 }): GaugeAndIndicatorState {
-  if (!state.parsedPath || isConstantPath(state.parsedPath)) {
+  if (!state.parsedPath) {
     return { ...state, error: undefined };
+  }
+  if (isConstantPath(state.parsedPath)) {
+    return state;
   }
   const filledInPath = fillInGlobalVariablesInPath(state.parsedPath, variablesOf(state));
   state.topicArgs.addFrame(messages, state.latestMessage ? [state.latestMessage.receiveTime] : []);

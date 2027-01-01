@@ -127,9 +127,7 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
 
     // When the x-path changes we clear any existing data from the datasets
     this.#xParsedPath = path;
-    if (path && isConstantPath(path)) {
-      this.#xValues = chartValues(constantPathValues(path));
-    }
+    this.#xValues = path && isConstantPath(path) ? chartValues(constantPathValues(path)) : [];
     for (const series of this.#seriesByKey.values()) {
       series.dataset.data = [];
     }

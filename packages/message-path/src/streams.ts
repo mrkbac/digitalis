@@ -32,6 +32,14 @@ export function newStreamState(): StreamState {
   return { hasPrev: false, prevX: 0, prevY: 0, integral: 0 };
 }
 
+/** Continues `state` at x values that are `delta` smaller from now on */
+export function shiftStreamX(state: StreamState, delta: number): void {
+  state.prevX -= delta;
+  if (state.last) {
+    state.last = { ...state.last, x: state.last.x - delta };
+  }
+}
+
 /**
  * Applies a time-series modifier like `.@delta`, and the functions and math after it, to the samples
  * [from, to) of `ys` at `xs` seconds and writes the results to `out`. NaN where there is none: at
@@ -89,7 +97,7 @@ export function applyStreamModifier(
     }
     for (const after of modifiersAfter) {
       const modified = Number.isNaN(result) ? result : applyModifier(result, after);
-      result = typeof modified === "number" ? modified : Number.NaN;
+      result = toNumber(modified) ?? Number.NaN;
     }
     if (mathAfter && !Number.isNaN(result)) {
       const value = evaluateExpression(mathAfter, "", result);

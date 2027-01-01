@@ -17,8 +17,10 @@
 import { topicArgsOf } from "./expression";
 import {
   expressionPaths,
+  messagePathSyntaxError,
   parseMessagePath as parseWithRanges,
   pathRange,
+  quoteTopicNameIfNeeded,
 } from "./parseMessagePath";
 import * as parser from "./parser";
 import { withoutRanges } from "./testing/withoutRanges";
@@ -821,4 +823,15 @@ describe("source ranges", () => {
       '"/b c".y[0]',
     ]);
   });
+});
+
+it.each(["1e3", "1e-3", "12"])("quotes the topic name %s, which reads as a number", (name) => {
+  expect(parseMessagePath(`${quoteTopicNameIfNeeded(name)}.x`)?.topicName).toBe(name);
+  expect(quoteTopicNameIfNeeded(name)).toBe(`\`${name}\``);
+});
+
+it("asks for a topic in a time-series function", () => {
+  expect(messagePathSyntaxError("(2).derivative() * 3")?.message).toBe(
+    "A time-series function needs a topic, whose values change over time",
+  );
 });

@@ -5,6 +5,7 @@ import {
   FLOAT64_STRUCTURE,
   flatParts,
   isNumericStructure,
+  isSelection,
   isTopicArg,
   parseMessagePath,
   expressionNodes,
@@ -54,18 +55,49 @@ export function firstOperandTopic(path: string): string | undefined {
 
 /**
  * Offset after the `.` of the function being typed after a group or call, e.g. 14 in
- * `(/a.x - /b.x).a` and in `(/a.x - /b.x).@a`, and whether the group is the whole expression, so that a time-series modifier may follow.
+ * `(/a.x - /b.x).a` and in `(/a.x - /b.x).@a`, whether the group is the whole expression, so that a
+ * time-series modifier may follow, and the `operand` it applies to.
  */
-export function groupModifierStart(path: string): { start: number; isWhole: boolean } | undefined {
+export function groupModifierStart(
+  path: string,
+): { start: number; isWhole: boolean; operand: string } | undefined {
   const { closed } = scanOperands(path);
   const typed =
     closed &&
     /^(?:\.@[\w-]+(?:\([^()]*\))?|\.[\w-]+\([^()]*\))*\.(?=@?[\w-]*$)/.exec(
       path.slice(closed.end),
     )?.[0];
-  return typed != undefined
-    ? { start: closed!.end + typed.length, isWhole: path.slice(0, closed!.start).trim() === "" }
-    : undefined;
+  if (typed == undefined) {
+    return undefined;
+  }
+  const start = closed!.end + typed.length;
+  return {
+    start,
+    isWhole: path.slice(0, closed!.start).trim() === "",
+    operand: path.slice(closed!.start, start - 1),
+  };
+}
+
+/** Structure of what a group or call like `rpy(/a.q)` gives; a number if not known */
+export function groupStructure(
+  operand: string,
+  topicsByName: ReadonlyMap<string, Topic>,
+  structures: Record<string, MessagePathStructureItemMessage>,
+): MessagePathStructureItem {
+  const path = parseMessagePath(operand);
+  if (!path) {
+    return FLOAT64_STRUCTURE;
+  }
+  const checked = checkExpressionPath(path, topicsByName, structures);
+  if (checked) {
+    return "structure" in checked ? checked.structure : FLOAT64_STRUCTURE;
+  }
+  const schemaName = topicsByName.get(path.topicName)?.schemaName;
+  const { valid, structureItem } = traverseStructure(
+    schemaName != undefined ? structures[schemaName] : undefined,
+    path.messagePath,
+  );
+  return (valid ? structureItem : undefined) ?? FLOAT64_STRUCTURE;
 }
 
 function scanOperands(path: string): {
@@ -261,6 +293,8 @@ export function checkExpressionPath(
   for (const node of expressionNodes(part.expression)) {
     if (node.kind === "call") {
       node.args.forEach((arg) => taken.add(arg));
+    } else if (node.kind === "array" && taken.has(node)) {
+      node.items.forEach((item) => taken.add(item));
     } else if (node.kind === "modified" && (node.modifiers.length > 0 || taken.has(node))) {
       taken.add(node.expression);
     }
@@ -349,19 +383,22 @@ export function checkExpressionPath(
   const isProblem = (other: MessagePathPart): other is MessagePathModifier =>
     other.type === "modifier" && other.loc === problem.loc;
   const outer = path.messagePath.find(isProblem);
+  const inner = [...expressionNodes(part.expression)].find(
+    (node) => node.kind === "modified" && node.modifiers.some(isProblem),
+  );
   const modifier =
-    outer ??
-    [...expressionNodes(part.expression)]
-      .flatMap((node) => (node.kind === "modified" ? node.modifiers : []))
-      .find(isProblem);
+    outer ?? (inner?.kind === "modified" ? inner.modifiers.find(isProblem) : undefined);
   if (!modifier) {
     return ofArray;
   }
+  const operand = outer || inner?.kind !== "modified" ? part.expression : inner.expression;
+  const fix = modifierFix(modifier, FLOAT64_STRUCTURE, outer ? options : NO_STREAM);
   return {
     problem: {
       ...problem,
       message: unfinishedModifierText(modifier) ?? problem.message,
-      fix: modifierFix(modifier, FLOAT64_STRUCTURE, outer ? options : NO_STREAM),
+      // After a slice, `.@mean` takes all values and `.mean()` each of them
+      fix: modifier.isCall !== true && isSelection(operand) ? fix?.replace(/^\.(?!@)/, ".@") : fix,
     },
   };
 }

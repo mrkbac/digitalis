@@ -37,7 +37,7 @@ function quoteIfNeeded(name: string, pattern: RegExp): string {
 export const quoteTopicNameIfNeeded = (name: string): string =>
   quoteIfNeeded(
     name,
-    /^(?!-)(?!(?:true|false|null|and|or|not)$)(?!\d[\d_]*$)(?!0[xob][\da-f_]+$)[a-zA-Z0-9_/-]+$/i,
+    /^(?!-)(?!(?:true|false|null|and|or|not)$)(?!\d[\d_]*(?:e-?\d[\d_]*)?$)(?!0[xob][\da-f_]+$)[a-zA-Z0-9_/-]+$/i,
   );
 
 /** Wrap a field name in backticks if it has special characters */
@@ -556,7 +556,8 @@ function parseUncached(path: string): MessagePath | undefined {
     const { index, unwrapFirst: isUnwrapFirst } = streamModifierIndex(parts);
     const stream = parts[index];
     if (result && stream?.type === "modifier") {
-      if (partAfterStreamProblem(parts)) {
+      // Without a topic there are no samples over time
+      if (result.topicName === "" || partAfterStreamProblem(parts)) {
         return undefined;
       }
       const after = parts.slice(index + 1) as MessagePathModifier[];
@@ -686,6 +687,14 @@ function findSyntaxProblem(path: string): MessagePathProblem | undefined {
     return {
       message: "Only one time-series function like .derivative() is allowed",
       loc: streams[1]!.loc,
+    };
+  }
+  const readsTopic =
+    expression && [...expressionPaths(expression)].some(({ topicName }) => topicName !== "");
+  if (streams[0] && readsTopic === false) {
+    return {
+      message: "A time-series function needs a topic, whose values change over time",
+      loc: streams[0].loc,
     };
   }
   const inner = expression?.kind === "modified" ? expression.expression : expression;

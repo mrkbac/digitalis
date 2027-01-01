@@ -151,12 +151,13 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
 
   // No message brings a constant: it is there from the start, and never changes between two
   const constant = useMemo((): ReducedValue["matches"] | undefined => {
-    const queriedData = parseConstantPath(path)
-      ? cachedGetMessagePathDataItems(path, NO_MESSAGE)
-      : undefined;
-    return queriedData && queriedData.length > 0
+    if (!parseConstantPath(path)) {
+      return undefined;
+    }
+    const queriedData = cachedGetMessagePathDataItems(path, NO_MESSAGE) ?? [];
+    return queriedData.length > 0
       ? new Array<MessageAndData>(historySize).fill({ messageEvent: NO_MESSAGE, queriedData })
-      : undefined;
+      : [];
   }, [cachedGetMessagePathDataItems, historySize, path]);
 
   return constant ?? reducedValue.matches;

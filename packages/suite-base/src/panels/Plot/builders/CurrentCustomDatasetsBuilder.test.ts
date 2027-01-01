@@ -146,6 +146,24 @@ describe("CurrentCustomDatasetsBuilder", () => {
     ]);
   });
 
+  it("has no x after a constant until the new path has one", async () => {
+    const builder = new CurrentCustomDatasetsBuilder();
+    builder.setXPath(parseMessagePath("2 * 4"));
+    builder.setXPath(parseMessagePath("/foo.val"));
+    builder.setSeries(buildSeriesItems([{ value: "/bar.val" }]));
+    const receiveTime = { sec: 0, nsec: 0 };
+    builder.handlePlayerState(
+      buildPlayerState({
+        messages: [
+          { topic: "/bar", schemaName: "", receiveTime, sizeInBytes: 0, message: { val: 1 } },
+        ],
+      }),
+    );
+
+    const result = await builder.getViewportDatasets();
+    expect(result.datasetsByConfigIndex[0]?.data.map(({ x }) => x)).toEqual([Number.NaN]);
+  });
+
   it("should apply a math function", async () => {
     const builder = new CurrentCustomDatasetsBuilder();
 

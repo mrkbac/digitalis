@@ -89,3 +89,9 @@ describe("stateReducer with a path that reads no topic", () => {
     expect(state.latestMatchingQueriedData).toBe(8);
   });
 });
+
+it("keeps the error of a path without a topic over frames", () => {
+  const withPath = stateReducer(initialState({ path: "" }), { type: "path", path: "[1, 2][:]" });
+  expect(withPath.error?.message).toBe("Message path produced multiple results");
+  expect(stateReducer(withPath, { type: "frame", messages: [] }).error).toBe(withPath.error);
+});
