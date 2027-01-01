@@ -26,7 +26,12 @@ import {
 import { Topic } from "@digitalis/suite-base/players/types";
 import { closestName } from "@digitalis/suite-base/util/closestName";
 
-import { modifierFix, traversalProblem, traverseStructure } from "./messagePathsForDatatype";
+import {
+  givesSeveral,
+  modifierFix,
+  traversalProblem,
+  traverseStructure,
+} from "./messagePathsForDatatype";
 import { isUnfinishedFilter, partProblemText, unfinishedModifierText } from "./partProblemText";
 import { stringifyMessagePath } from "./stringifyRosPath";
 
@@ -360,7 +365,7 @@ export function checkExpressionPath(
       }
     } else if (
       structureItem.structureType === "array" ||
-      operand.messagePath.some((p) => p.type === "slice" && p.start !== p.end)
+      givesSeveral(structures[topic.schemaName], operand.messagePath)
     ) {
       arrays.add(operand);
     }

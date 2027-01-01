@@ -2,7 +2,8 @@
 
 import {
   IN_FRAME,
-  isCondition,
+  isBareField,
+  isTest,
   MessagePathModifier,
   MessagePathPart,
   MessagePathStructureItem,
@@ -10,13 +11,13 @@ import {
   modifierFrame,
 } from "@digitalis/message-path";
 
-/** Whether a filter compares nothing yet, like `{}` or `{key}`. */
+/** Whether a filter compares nothing yet, like `{}` or `{x - 1}`. */
 export function isUnfinishedFilter(part: MessagePathPart): boolean {
   return (
     part.type === "filter" &&
     part.operator == undefined &&
     part.logic == undefined &&
-    (part.expression == undefined || !isCondition(part.expression))
+    !(part.expression ? isTest(part.expression) : isBareField(part))
   );
 }
 

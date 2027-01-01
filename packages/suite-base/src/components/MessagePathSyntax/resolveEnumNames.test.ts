@@ -18,6 +18,7 @@ const datatypes: RosDatatypes = new Map([
         { name: "MOVING", type: "uint8", isConstant: true, value: 2 },
         { name: "status", type: "uint8" },
         { name: "name", type: "string" },
+        { name: "labels", type: "string", isArray: true },
         { name: "arms", type: "arm", isArray: true, isComplex: true },
       ],
     },
@@ -105,6 +106,29 @@ describe("resolveEnumNamesInPath", () => {
     expect(query("/robot{status==STOPPED}.status", message)).toEqual([]);
     expect(query("/robot{name==MOVING}.status", message)).toEqual([]);
     expect(query('/robot{name=="MOVING"}.status', message)).toEqual([2]);
+  });
+
+  it("knows from the schema whether a function takes each value of an empty list", () => {
+    const empty = { labels: [], arms: [] };
+    expect(query("/robot.arms[:].length()", empty)).toEqual([0]);
+    expect(query("/robot.labels[:].length()", empty)).toEqual([]);
+    expect(query("/robot.labels[:].length() + 0", empty)).toEqual([]);
+    expect(query("/robot.labels[:].lower().length()", empty)).toEqual([]);
+    expect(query("/robot.labels[:].length().string().length()", empty)).toEqual([]);
+    expect(query("/robot.labels[:].length().length()", empty)).toEqual([0]);
+    expect(query("(/robot.arms[:]).length()", empty)).toEqual([0]);
+    expect(query("length(/robot.arms[:]) + 1", empty)).toEqual([1]);
+    expect(query("(/robot.labels[:]).length()", empty)).toEqual([]);
+    expect(query("/robot{arms[:].length()==0}.arms.length()", empty)).toEqual([0]);
+    expect(query("/robot{arms[:].length() + 0==0}.arms.length()", empty)).toEqual([0]);
+    expect(query("/robot{labels[:].length()==0}.arms.length()", empty)).toEqual([]);
+    expect(query("/robot.labels[:].@upper.length().@string", { labels: ["a", "bc"] })).toEqual([
+      "1",
+      "2",
+    ]);
+    expect(query('/robot.labels[:].string().contains("a")', empty)).toEqual([]);
+    expect(query("/robot.labels[:].lower().length().max()", { labels: ["a", "bc"] })).toEqual([2]);
+    expect(query("/robot.labels[:].length()", { labels: ["a", "bc"] })).toEqual([1, 2]);
   });
 
   it("matches nothing when the enum name was never resolved", () => {
