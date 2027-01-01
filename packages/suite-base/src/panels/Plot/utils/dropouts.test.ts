@@ -34,6 +34,17 @@ describe("findDropouts", () => {
     expect(find(times)).toEqual([100, 200, 300, 400]);
   });
 
+  it("finds a long outage near several shorter ones", () => {
+    const times = [
+      ...every(0.1, 0, 500),
+      ...every(0.1, 60, 75),
+      ...every(0.1, 70, 75),
+      ...every(0.1, 80, 75),
+      ...every(0.1, 90, 500),
+    ];
+    expect(find(times)).toEqual([500, 575, 650, 725]);
+  });
+
   it("waits for a second sample after a pause", () => {
     expect(find([...every(0.1, 0, 20), 5])).toEqual([]);
     expect(find([...every(0.1, 0, 20), 5, 5.1])).toEqual([20]);

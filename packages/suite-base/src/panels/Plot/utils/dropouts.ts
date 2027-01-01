@@ -8,8 +8,10 @@ const USUAL_INTERVALS = 5;
 const SIDE_INTERVALS = 16;
 const MAX_LONG_SHARE = 0.2;
 const MIN_SIDE_INTERVALS = 3;
-/** This many long intervals soon before or after a pause make it part of the series' rhythm */
-const RHYTHM_INTERVALS = 3;
+/** This many similar pauses soon before or after a pause make it part of the series' rhythm */
+const RHYTHM_PAUSES = 3;
+/** Share of a pause that another one has to last to be similar: shorter outages are no rhythm */
+const SIMILAR_SHARE = 0.5;
 
 /**
  * Rows in (start, end) that come after a dropout: the series had samples at a usual interval, then
@@ -57,8 +59,8 @@ function countShortIntervals(
   const long = pause / USUAL_INTERVALS;
   const reach = pause * USUAL_INTERVALS;
   let intervals = 0;
-  let longOnes = 0;
   let longOnSide = 0;
+  let similar = 0;
   for (let i = from + direction; i >= 0 && i < count; i += direction) {
     const interval = Math.abs(xs[i]! - xs[i - direction]!);
     if (interval === 0) {
@@ -69,14 +71,14 @@ function countShortIntervals(
       break;
     }
     intervals++;
-    if (interval >= long) {
-      longOnes++;
-      if (longOnes >= RHYTHM_INTERVALS && isNear) {
+    if (interval >= long && intervals <= SIDE_INTERVALS) {
+      longOnSide++;
+    }
+    if (interval >= pause * SIMILAR_SHARE && isNear) {
+      similar++;
+      if (similar >= RHYTHM_PAUSES) {
         return 0;
       }
-    }
-    if (intervals <= SIDE_INTERVALS) {
-      longOnSide = longOnes;
     }
   }
   const side = Math.min(intervals, SIDE_INTERVALS);
