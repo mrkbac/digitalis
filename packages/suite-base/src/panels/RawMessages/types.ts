@@ -103,6 +103,8 @@ export type PropsValue = {
   itemLabel: string;
   itemValue: unknown;
   valueAction: ValueAction | undefined;
+  /** Left out where playback can't move */
+  onGoTo?: (path: string, value: unknown) => void;
   onTopicPathChange: (arg0: string) => void;
   openSiblingPanel: OpenSiblingPanel;
 };
@@ -187,6 +189,7 @@ export type UseValueRendererProps = {
     }
   >;
   hoverObserverClassName: string;
+  onGoTo?: PropsValue["onGoTo"];
   onTopicPathChange: (path: string) => void;
   openSiblingPanel: OpenSiblingPanel;
 };

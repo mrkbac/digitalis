@@ -45,6 +45,10 @@ export type MessagePathInputBaseProps = {
   supportsStreamModifiers?: boolean;
   /** Accept a plain number like `1.5` too, e.g. for a reference line */
   supportsNumbers?: boolean;
+  /** Keep the cursor behind a picked completion, where more is to be typed, e.g. `> 80` */
+  keepsFocusOnSelect?: boolean;
+  /** Text that is not a path but fine too, e.g. a time: no completions, no error */
+  isOtherText?: boolean;
   path: string; // A path of the form `/topic.some_field[:]{id==42}.x`
   index?: number; // Optional index field which gets passed to `onChange` (so you don't have to create anonymous functions)
   onChange: (value: string, index?: number) => void;

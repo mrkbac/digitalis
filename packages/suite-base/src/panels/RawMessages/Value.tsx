@@ -69,6 +69,7 @@ function Value(props: PropsValue): React.JSX.Element {
     itemLabel,
     itemValue,
     valueAction,
+    onGoTo,
     onTopicPathChange,
     openSiblingPanel,
   } = props;
@@ -164,13 +165,25 @@ function Value(props: PropsValue): React.JSX.Element {
       });
     }
 
+    if (onGoTo) {
+      actions.push({
+        key: "goTo",
+        button: RAW_MESSAGES_BUTTONS.goTo,
+        onClick: () => {
+          onGoTo(`${basePath}${valueAction.singleSlicePath}`, itemValue);
+        },
+      });
+    }
+
     return actions;
   }, [
     arrLabel.length,
+    basePath,
     copied,
     handleCopy,
     itemValue,
     onFilter,
+    onGoTo,
     openPlotPanel,
     openStateTransitionsPanel,
     valueAction,

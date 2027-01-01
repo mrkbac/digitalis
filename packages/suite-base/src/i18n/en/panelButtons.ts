@@ -50,6 +50,7 @@ export const panelButtons = {
   rawMessagesCopyMessage: { title: "Copy message" },
   rawMessagesDragValue: { title: "Drag to a panel" },
   rawMessagesCopyValue: { title: "Copy value" },
+  rawMessagesGoTo: { title: "Go to where this has a value…" },
   rawMessagesFilter: { title: "Filter on this value" },
   rawMessagesPlotLine: { title: "Plot this value on a line chart" },
   rawMessagesPlotScatter: { title: "Plot this value on a scatter plot" },

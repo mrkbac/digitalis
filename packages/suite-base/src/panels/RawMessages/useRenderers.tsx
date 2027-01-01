@@ -36,6 +36,7 @@ function HoverArea({
 export function useValueRenderer({
   datatypes,
   hoverObserverClassName,
+  onGoTo,
   onTopicPathChange,
   openSiblingPanel,
 }: UseValueRendererProps): ValueRendererFunction {
@@ -96,6 +97,7 @@ export function useValueRenderer({
               itemLabel={itemLabel}
               itemValue={itemValue}
               valueAction={valueAction}
+              onGoTo={onGoTo}
               onTopicPathChange={onTopicPathChange}
               openSiblingPanel={openSiblingPanel}
             />
@@ -103,7 +105,7 @@ export function useValueRenderer({
         }}
       </HoverArea>
     ),
-    [hoverObserverClassName, enumMapping, onTopicPathChange, openSiblingPanel],
+    [hoverObserverClassName, enumMapping, onGoTo, onTopicPathChange, openSiblingPanel],
   );
 
   return valueRenderer;

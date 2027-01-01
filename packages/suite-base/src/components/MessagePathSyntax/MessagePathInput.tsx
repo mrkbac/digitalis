@@ -452,15 +452,17 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     supportsMathModifiers = false,
     supportsStreamModifiers = false,
     supportsNumbers = false,
+    isOtherText = false,
+    keepsFocusOnSelect = false,
     path,
     prioritizedDatatype,
     validTypes,
     validTopics,
     placeholder,
     noMultiSlices,
-    disableAutocomplete = false,
     variant = "standard",
   } = props;
+  const disableAutocomplete = isOtherText || props.disableAutocomplete === true;
 
   const structureItemsByPath = useStructuredItemsByPath({
     noMultiSlices,
@@ -534,6 +536,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       // have just autocompleted a name inside that filter).
       // Also keep going after a modifier with arguments, so the arguments can be edited.
       if (
+        keepsFocusOnSelect ||
         keepGoingAfterTopicName ||
         value.includes("{") ||
         path.includes("{") ||
@@ -552,7 +555,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         autocomplete.blur();
       }
     },
-    [path, operandStart, structureItemsByPath, validTypes, onChangeProp],
+    [path, operandStart, structureItemsByPath, validTypes, onChangeProp, keepsFocusOnSelect],
   );
 
   const knownFrames = useKnownFrames();
@@ -933,7 +936,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   );
 
   const foundIssue = useMemo((): PathIssue | undefined => {
-    if (path.length === 0 || (supportsNumbers && isNumber(path))) {
+    if (path.length === 0 || isOtherText || (supportsNumbers && isNumber(path))) {
       return undefined;
     }
     const syntaxError = messagePathSyntaxError(path);
@@ -1004,6 +1007,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     return missing && { warning: missing };
   }, [
     path,
+    isOtherText,
     supportsNumbers,
     supportsMathModifiers,
     supportsStreamModifiers,
