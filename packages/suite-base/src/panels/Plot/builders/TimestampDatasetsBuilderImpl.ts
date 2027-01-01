@@ -27,6 +27,7 @@ import { Dataset, ShadeSpan } from "../types";
 import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
 import type { RollingFunction } from "../utils/config";
 import { Datum, OriginalValue } from "../utils/datum";
+import { findDropouts } from "../utils/dropouts";
 import { computeSeriesStats, RangeStat } from "../utils/rangeStats";
 import { SampleGroups } from "../utils/sampleGroups";
 import { buildShadeSpans } from "../utils/shading";
@@ -321,7 +322,8 @@ function deriveRows(
 /**
  * Fill `dataset` with the rows of sorted columns that are in the viewport, downsampled to what the
  * viewport can show. Rows before `firstIdx` are skipped. `fullLength` is the number of preloaded
- * rows; a gap separates them from the current rows that follow.
+ * rows; a gap separates them from the current rows that follow. With `breakAtDropouts` one also
+ * separates the rows before and after a dropout.
  */
 function downsampleInto(
   dataset: Dataset,
@@ -332,6 +334,7 @@ function downsampleInto(
   fullLength: number,
   valueAt: (i: number) => OriginalValue,
   viewport: Immutable<Viewport>,
+  { breakAtDropouts = false }: { breakAtDropouts?: boolean } = {},
 ): void {
   // Trim the dataset down to the view area. Include one point on either side so it appears
   // to extend out of the view area. Points are sorted by x.
@@ -421,12 +424,33 @@ function downsampleInto(
   // to create a discontinuity after the full data.
   let shouldAddNan = dataset.showLine === true && fullLength > 0;
 
+  // A dropout narrower than two pixels is no visible gap
+  const { min: drawnMin, max: drawnMax } = downsampleViewport.bounds.x;
+  const dropouts =
+    breakAtDropouts && dataset.showLine === true
+      ? findDropouts(
+          xs,
+          startIdx,
+          endIdx,
+          count,
+          (2 * (drawnMax - drawnMin)) / Math.max(downsampleViewport.width, 1),
+        )
+      : [];
+  let nextDropout = 0;
+
   for (const index of downsampledIndices) {
+    const isAfterDropout = nextDropout < dropouts.length && index >= dropouts[nextDropout]!;
+    while (nextDropout < dropouts.length && index >= dropouts[nextDropout]!) {
+      nextDropout++;
+    }
     // Add a NaN entry to create a discontinuity between the full data and the current data and
     // avoid the "long interpolated line" during preloading if the current playback head is
     // later in the data
-    if (shouldAddNan && index >= fullLength) {
+    const isFirstCurrent = shouldAddNan && index >= fullLength;
+    if (isFirstCurrent) {
       shouldAddNan = false;
+    }
+    if (isFirstCurrent || (isAfterDropout && dataset.data.length > 0)) {
       dataset.data.push({ x: NaN, y: NaN, value: NaN });
     }
 
@@ -481,6 +505,7 @@ export class TimestampDatasetsBuilderImpl {
         series.fullLength,
         this.#valueGetter(series, ys),
         viewport,
+        series.config,
       );
     }
 

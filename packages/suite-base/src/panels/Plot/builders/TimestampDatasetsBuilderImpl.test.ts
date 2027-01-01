@@ -424,6 +424,43 @@ describe("TimestampDatasetsBuilderImpl", () => {
     });
   });
 
+  describe("dropouts", () => {
+    const withDropout = [...range(0, 20), ...range(50, 70)];
+    const drawnXs = (
+      config: Partial<SeriesItem>,
+      xs: number[],
+      type: "append-full" | "append-current" = "append-full",
+      width = 1000,
+    ) => {
+      const builder = build([seriesItem("0", config)]);
+      builder.applyAction({ type, series: key, items: items(xs) });
+      const result = builder.getViewportDatasets({ size: { width, height: 500 }, bounds: {} });
+      return result.datasetsByConfigIndex[0]!.data.map(({ x }) => x);
+    };
+
+    it("breaks the line where messages stopped, in recorded and live data", () => {
+      const expected = [...range(0, 20), NaN, ...range(50, 70)];
+      const config = { breakAtDropouts: true };
+      expect(drawnXs(config, withDropout)).toEqual(expected);
+      expect(drawnXs(config, withDropout, "append-current")).toEqual(expected);
+    });
+
+    it("breaks a downsampled line too", () => {
+      const xs = [...range(0, 2000), ...range(3000, 5000)];
+      const drawn = drawnXs({ breakAtDropouts: true }, xs, "append-full", 300);
+      expect(drawn.length).toBeLessThan(1000);
+      const gaps = drawn.flatMap((x, i) => (Number.isNaN(x) ? [i] : []));
+      expect(gaps).toHaveLength(1);
+      expect(drawn[gaps[0]! - 1]).toBeLessThan(2000);
+      expect(drawn[gaps[0]! + 1]).toBe(3000);
+    });
+
+    it("keeps the line whole when turned off or without lines", () => {
+      expect(drawnXs({ breakAtDropouts: false }, withDropout)).toEqual(withDropout);
+      expect(drawnXs({ breakAtDropouts: true, showLine: false }, withDropout)).toEqual(withDropout);
+    });
+  });
+
   it("gives a shading series spans instead of points", () => {
     // GIVEN a condition that turns true at 2 s, and a series that goes on until 9 s
     const builder = build([seriesItem("0", { drawAs: "shade" }), seriesItem("1")]);
