@@ -60,8 +60,7 @@ export type MessagePathFilter = {
   /** Where it was read, with its braces; missing on filters combined by `logic` */
   loc?: SourceRange;
   /**
-   * Missing for a bare field like `{enabled}`: incomplete on its own (matches nothing), a truth
-   * test inside `not`, `and` or `or`.
+   * Missing for a bare field like `{enabled}`, which is a truth test.
    */
   operator?: OperatorType;
   /** `value` is a bare enum constant name like `MOVING`, to be resolved against the schema */

@@ -1021,8 +1021,15 @@ function compileListFunction(
     let isEach = !isArrayLike(result) || (fn.takesEach ?? false);
     if (isArrayLike(result) && fn.takesEach == undefined) {
       // Without any value it is not known what they would be, so there is no result
-      const example = exampleOf(result) ?? exampleOf(unfiltered?.(...args));
-      isEach = example == undefined || fitsEach(fn, example);
+      isEach = fitsAny(fn, result) ?? fitsAny(fn, unfiltered?.(...args)) ?? true;
+    }
+    if (isEach && list.kind === "path" && isArrayLike(result)) {
+      // After a slice in a path, also older spellings like `.@string` take each value
+      const out: unknown[] = [];
+      for (const each of Array.from(result)) {
+        walk(each, steps, 0, resolveTopicArg, receiveTime, out, "keep");
+      }
+      return out;
     }
     return afterSteps(
       isEach ? result : collected(result as ArrayLike<unknown>, () => hasList?.(...args) !== false),
@@ -1046,23 +1053,30 @@ function withoutFilters(node: MessagePathExpression): MessagePathExpression {
   }
 }
 
-/** One of `values`, or what it would be if they are known to be numbers or points */
-function exampleOf(values: unknown): unknown {
-  if (isArrayLike(values)) {
-    // An ArrayLike has no iterator
-    // eslint-disable-next-line @typescript-eslint/prefer-for-of
-    for (let i = 0; i < values.length; i++) {
-      if (values[i] != undefined) {
-        return values[i];
-      }
-    }
-    return ArrayBuffer.isView(values)
-      ? 0
-      : pointSelection(values)
-        ? { x: 0, y: 0, z: 0 }
-        : undefined;
+/** Whether `fn` takes one of `values` by itself, or undefined if there is none to tell */
+function fitsAny(fn: MessagePathModifier, values: unknown): boolean | undefined {
+  if (!isArrayLike(values)) {
+    return undefined;
   }
-  return undefined;
+  if (ArrayBuffer.isView(values)) {
+    return fitsEach(fn, 0);
+  }
+  if (pointSelection(values)) {
+    return fitsEach(fn, values[0] ?? { x: 0, y: 0, z: 0 });
+  }
+  let result: boolean | undefined;
+  // An ArrayLike has no iterator
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i];
+    if (value != undefined) {
+      if (fitsEach(fn, value)) {
+        return true;
+      }
+      result = false;
+    }
+  }
+  return result;
 }
 
 /** The selected values as one list, or undefined if there is none or nothing in it has a value */
@@ -1159,7 +1173,9 @@ function afterSteps(
 ): unknown {
   let current = value;
   let isSelected = isEach;
+  let unfiltered: unknown; // before the filters that follow each other, as in `walk`
   for (const step of steps) {
+    unfiltered = step.type === "filter" ? (unfiltered ?? current) : undefined;
     // eslint-disable-next-line @digitalis/strict-equality
     const isNullText = current === null && step.type === "modifier" && step.name === "string";
     if (current == undefined && !isNullText) {
@@ -1179,7 +1195,8 @@ function afterSteps(
       isSelected = true;
     } else if (isSelected && !(step.type === "modifier" && step.isCall !== true)) {
       const values = Array.from(current as ArrayLike<unknown>);
-      const [bound] = withListValues([step], 0, values);
+      const list = isArrayLike(unfiltered) ? unfiltered : values;
+      const [bound] = withListValues([step], 0, list);
       current =
         bound?.type === "filter"
           ? values.filter((each) => filterMatches(bound, each, messageField))

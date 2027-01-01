@@ -6,11 +6,13 @@ import {
   filterComparisons,
   filterOfExpression,
   filterToExpression,
+  flatParts,
   isListFunction,
   isRange,
   mapExpression,
   mapFilterComparisons,
   MessagePath,
+  MessagePathExpression,
   MessagePathFilter,
   MessagePathPart,
   MessagePathProblem,
@@ -141,7 +143,8 @@ function resolveFilter(
 
 /**
  * Replace bare enum names in filters, like `{status==MOVING}`, with the constant values from the
- * topic's schema, and mark functions that take each value of a slice, like `.length()` of texts.
+ * topic's schema, and mark whether functions after a slice take each value, like `.length()` of
+ * texts, or all.
  */
 export function resolveEnumNamesInPath(
   path: MessagePath,
@@ -149,35 +152,90 @@ export function resolveEnumNamesInPath(
   enumValues: EnumValues,
   schemaName: string | undefined,
 ): MessagePath {
-  const expressionPart = path.messagePath[0];
-  if (expressionPart?.type === "expression") {
-    // Filters of operands on the path's own topic, like `/a.items[:]{kind==CAR}.v * 2`
-    const expression = mapExpression(expressionPart.expression, (operand) =>
-      operand.kind === "path" && operand.topicName === path.topicName
-        ? { ...operand, ...resolveEnumNamesInPath(operand, structures, enumValues, schemaName) }
-        : operand,
-    );
-    return {
-      ...path,
-      messagePath: [{ ...expressionPart, expression }, ...path.messagePath.slice(1)],
-    };
-  }
-  const messagePath = path.messagePath;
-  if (!hasEnumNames(messagePath) && !messagePath.some(isListFunction)) {
+  const { messagePath, topicName } = path;
+  if (!needsSchema(flatParts({ messagePath }))) {
     return path;
   }
   const structure = schemaName != undefined ? structures[schemaName] : undefined;
-  return { ...path, messagePath: resolveParts(messagePath, structure, enumValues) };
+  const [first, ...steps] = messagePath;
+  if (first?.type !== "expression") {
+    return { ...path, messagePath: resolveParts(messagePath, structure, enumValues) };
+  }
+  // Operands on the path's own topic, like `/a.items[:]{kind==CAR}.v * 2`
+  const resolve = (node: MessagePathExpression) =>
+    resolveNode(node, structure, enumValues, topicName);
+  const expression = mapExpression(first.expression, resolve);
+  return {
+    ...path,
+    messagePath: [
+      { ...first, expression },
+      ...resolveSteps(expression, steps, structure, enumValues, topicName),
+    ],
+  };
 }
 
-function hasEnumNames(parts: readonly MessagePathPart[]): boolean {
+/** Whether a filter names an enum constant, or a function may take all values of a slice */
+function needsSchema(parts: readonly MessagePathPart[]): boolean {
   return parts.some(
     (part) =>
-      part.type === "filter" &&
-      (part.expression
-        ? hasEnumNames(expressionParts(part.expression))
-        : filterComparisons(part).some((comparison) => comparison.isEnum === true)),
+      isListFunction(part) ||
+      (part.type === "filter" &&
+        (part.expression
+          ? needsSchema(expressionParts(part.expression))
+          : filterComparisons(part).some((comparison) => comparison.isEnum === true))),
   );
+}
+
+/** A path or group of an expression that reads `structure` */
+function resolveNode(
+  node: MessagePathExpression,
+  structure: MessagePathStructureItem | undefined,
+  enumValues: EnumValues,
+  topicName: string,
+): MessagePathExpression {
+  switch (node.kind) {
+    case "path":
+      return node.topicName === topicName
+        ? { ...node, messagePath: resolveParts(node.messagePath, structure, enumValues) }
+        : node;
+    case "modified": {
+      const steps = resolveSteps(node.expression, node.modifiers, structure, enumValues, topicName);
+      return { ...node, modifiers: steps as typeof node.modifiers };
+    }
+    default:
+      return node;
+  }
+}
+
+/** The `steps` after a group: those of `(/a.b[:]).length()` are resolved like `/a.b[:].length()` */
+function resolveSteps(
+  group: MessagePathExpression,
+  steps: readonly MessagePathPart[],
+  structure: MessagePathStructureItem | undefined,
+  enumValues: EnumValues,
+  topicName: string,
+): readonly MessagePathPart[] {
+  let inner = group;
+  let before: readonly MessagePathPart[] = [];
+  while (inner.kind === "modified") {
+    before = [...inner.modifiers, ...before];
+    inner = inner.expression;
+  }
+  if (inner.kind !== "path" || inner.topicName !== topicName) {
+    return steps;
+  }
+  // After a group, older spellings take the whole slice, whose type is not known here
+  const isOld = (part: MessagePathPart) => part.type === "modifier" && part.isCall !== true;
+  if (before.some(isOld)) {
+    return steps;
+  }
+  const end = steps.findIndex(isOld);
+  const known = end < 0 ? steps : steps.slice(0, end);
+  const parts = [...inner.messagePath, ...before, ...known];
+  return [
+    ...resolveParts(parts, structure, enumValues).slice(parts.length - known.length),
+    ...steps.slice(known.length),
+  ];
 }
 
 function resolveParts(
@@ -198,11 +256,7 @@ function resolveParts(
         break;
       case "modifier": {
         const input = item;
-        // Another spelling takes the whole slice, whatever it gives
-        item =
-          input && (!isSelected || part.isCall === true)
-            ? modifierResultStructure(part, input)
-            : undefined;
+        item = input && modifierResultStructure(part, input);
         if (!input || !isSelected || !isListFunction(part)) {
           return part;
         }
@@ -222,9 +276,7 @@ function resolveParts(
           return resolveFilter(part, item, enumValues);
         }
         const expression = mapExpression(part.expression, (node) =>
-          node.kind === "path"
-            ? { ...node, messagePath: resolveParts(node.messagePath, item, enumValues) }
-            : node,
+          resolveNode(node, item, enumValues, ""),
         );
         return { ...part, expression };
       }

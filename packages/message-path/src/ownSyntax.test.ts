@@ -15,6 +15,8 @@ const MESSAGE = {
   floats: new Float64Array([2, 4]),
   ids: [9007199254740993n, 9007199254740995n],
   none: [],
+  odd: [{ p: { x: null, y: 1 } }, { p: { x: 3, y: 4 } }, { p: { x: 6, y: 8 } }],
+  mixed: [1, "abc", [1, 2], null],
   q: [0, 0, 0, 1],
 };
 
@@ -38,6 +40,15 @@ describe("functions of a whole slice", () => {
     // Could be empty texts as well, which the schema tells, see resolveEnumNames.test.ts
     ["/t.none[:].length()", []],
     ["/t.none[:].string().length()", []],
+    // A value without a result at the start does not change what the function takes
+    ["/t.odd[:].p.norm()", [5, 10]],
+    ["/t.odd[:].p.norm() * 2", [10, 20]],
+    ["norm(/t.odd[:].p)", [5, 10]],
+    ["/t.mixed[:].length()", [3, 2]],
+    ["/t.mixed[:].max()", [2]],
+    // Older spellings after a call take each value, as after the slice
+    ["/t.objects[:].name.length().@string", ["3", "3", "3"]],
+    ["/t.objects[:].p.norm().@float", [5, 1, 10]],
     // One after the other
     ["/t.objects[:].p.norm().max()", [10]],
     ["/t.objects[:].name.length().max()", [3]],
@@ -113,6 +124,7 @@ describe("the whole list in a filter", () => {
     expect(valuesOf("/t.objects[0]{score<score.max()}.name")).toEqual(["car"]);
     expect(valuesOf("/t.objects[0:1]{score==score.min()}.name")).toEqual(["car"]);
     expect(valuesOf("(/t.objects[:]){score==score.max()}.name")).toEqual(["bus", "van"]);
+    expect(valuesOf("(/t.objects[:]){score<2}{score==score.max()}.name")).toEqual([]);
     expect(valuesOf("/t.objects[:]{score==score.max()}.score * 2")).toEqual([6, 6]);
   });
 

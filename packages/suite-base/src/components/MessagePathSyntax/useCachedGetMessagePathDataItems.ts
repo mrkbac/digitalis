@@ -525,7 +525,10 @@ export function getMessagePathDataItems(
       resolveTopicArg,
       receiveTime,
       (value, index) => {
-        const path = index == undefined ? text : `(${text})[${index}]`;
+        // An index after a slice would be that in each value, so `array` makes them one list. It
+        // has only the values that are there.
+        const element = isWhole ? `array(${text})[${queriedData.length}]` : `(${text})[${index}]`;
+        const path = index == undefined ? text : element;
         queriedData.push({ value, path: path + suffix, constantName: undefined });
       },
     );
