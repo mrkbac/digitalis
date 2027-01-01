@@ -65,6 +65,10 @@ import {
   Y_AXIS_MAX,
 } from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
 import useChartScalesAndBounds from "@digitalis/suite-base/panels/StateTransitions/hooks/useChartScalesAndBounds";
+import {
+  hasTopic,
+  useConstantItems,
+} from "@digitalis/suite-base/panels/StateTransitions/hooks/useConstantItems";
 import { useDecodedMessageRange } from "@digitalis/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange";
 import { usePanelSettings } from "@digitalis/suite-base/panels/StateTransitions/hooks/usePanelSettings";
 import { useStateStepMoments } from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateStepMoments";
@@ -108,6 +112,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
     props.config,
     props.saveConfig,
     sameStyle,
+    hasTopic,
   );
   const { paths, [PANEL_TITLE_CONFIG_KEY]: fileTitle = DEFAULT_FILE_TITLE } = config;
   const theme = useTheme();
@@ -130,8 +135,10 @@ function StateTransitions(props: StateTransitionPanelProps) {
 
   const { startTime, currentTimeSinceStart, endTimeSinceStart } = useStateTransitionsTime();
 
+  const constantItems = useConstantItems(paths);
+  const topicPaths = useMemo(() => paths.filter(hasTopic), [paths]);
   const { topics, pathStrings } = useMemo(() => {
-    const newPathStrings = paths.map(({ value }) => value);
+    const newPathStrings = topicPaths.map(({ value }) => value);
     const uniqueTopics = new Set<string>();
 
     for (const pathString of newPathStrings) {
@@ -145,7 +152,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
       topics: [...uniqueTopics],
       pathStrings: newPathStrings,
     };
-  }, [paths]);
+  }, [topicPaths]);
 
   // Series with a condition need exact matches even once their samples are thinned.
   const changesPaths = useMemo(
@@ -198,10 +205,13 @@ function StateTransitions(props: StateTransitionPanelProps) {
   const [throttledItemsByPath] = useDebounce(itemsByPath, LIVE_REDRAW_MS, {
     maxWait: LIVE_REDRAW_MS,
   });
-  const newItemsByPath = hasRangeData ? EMPTY_ITEMS_BY_PATH : throttledItemsByPath;
+  const newItemsByPath = useMemo(
+    () => ({ ...(hasRangeData ? EMPTY_ITEMS_BY_PATH : throttledItemsByPath), ...constantItems }),
+    [constantItems, hasRangeData, throttledItemsByPath],
+  );
 
   useStateStepMoments({
-    paths,
+    paths: topicPaths,
     pathStrings,
     itemsPaths,
     recorded: decodedMessages,

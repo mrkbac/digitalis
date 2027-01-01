@@ -32,13 +32,15 @@ const NUMBER = /-?(?:0[xXbBoO][\da-fA-F_]+|(?:\d[\d_]*)?\.?\d[\d_]*(?:[eE][+-]?\
 const FIELD = new RegExp(String.raw`\.(?:${DOUBLE_QUOTED}|${BACKTICKED}|[a-zA-Z0-9_-]*)`, "y");
 const WORD = /[a-zA-Z_][a-zA-Z0-9_-]*/y;
 const VARIABLE = /\$[a-zA-Z0-9_-]*/y;
-const MODIFIER = /\.@[a-zA-Z0-9_-]*/y;
+const MODIFIER = /\.@[a-zA-Z0-9_-]*|\.[a-zA-Z0-9_-]+(?=\()/y;
+/** A function around its values, like `hypot(x, y)` */
+const CALL = /[a-zA-Z_][a-zA-Z0-9_-]*(?=\()/y;
 // In a filter a function can also come first: `{@norm<2}`
-const FILTER_MODIFIER = /\.?@[a-zA-Z0-9_-]*/y;
+const FILTER_MODIFIER = /\.?@[a-zA-Z0-9_-]*|\.[a-zA-Z0-9_-]+(?=\()/y;
 const COMPARISON = /[=!<>]+/y;
 const OPERATOR = /[=!<>+*/%-]+/y;
 
-const KEYWORDS = new Set(["and", "or", "not", "true", "false", "null"]);
+const isKeyword = (word: string) => /^(?:and|or|not|true|false|null)$/i.test(word);
 
 /**
  * Splits a message path or expression into tokens for syntax colors. It never fails: together the
@@ -78,10 +80,14 @@ export function messagePathTokens(path: string): MessagePathToken[] {
       continue;
     }
     if (char === "{" || char === "[" || char === "(") {
-      const isArguments = char === "(" && tokens.at(-1)?.kind === "modifier";
-      open.push(isArguments ? "@" : char);
+      const before = tokens.at(-1);
+      const isArguments: boolean =
+        char === "(" && before?.kind === "modifier" && before.text.startsWith(".");
+      // Values in a list, not an index
+      const isList: boolean = char === "[" && expectsOperand && !isInFilter;
+      open.push(isArguments ? "@" : isList ? "(" : char);
       push("punctuation", char);
-      expectsOperand = char === "(";
+      expectsOperand = char === "(" || isList;
       expectsValue = false;
     } else if (char === "}" || char === "]" || char === ")") {
       open.pop();
@@ -89,8 +95,10 @@ export function messagePathTokens(path: string): MessagePathToken[] {
       expectsOperand = false;
     } else if (isInFilter || context === "[") {
       const word = wordAt();
-      if (KEYWORDS.has(word)) {
+      if (isKeyword(word)) {
         push("keyword", word);
+        expectsValue = false;
+      } else if (take("modifier", CALL)) {
         expectsValue = false;
       } else if (take("topic", ABSOLUTE_TOPIC)) {
         expectsValue = false;
@@ -109,9 +117,11 @@ export function messagePathTokens(path: string): MessagePathToken[] {
       }
     } else if (expectsOperand) {
       const word = wordAt();
-      if (KEYWORDS.has(word) && path[pos + word.length] !== "/") {
+      if (isKeyword(word) && path[pos + word.length] !== "/") {
         push("keyword", word);
-        expectsOperand = word === "not";
+        expectsOperand = word.toLowerCase() === "not";
+      } else if (take("modifier", CALL)) {
+        // Its values follow
       } else if (context === "@" && take("field", WORD)) {
         // A modifier argument without a slash is a field of the value
         expectsOperand = false;
@@ -137,7 +147,7 @@ export function messagePathTokens(path: string): MessagePathToken[] {
       expectsOperand = true;
     } else {
       const word = wordAt();
-      if (KEYWORDS.has(word)) {
+      if (isKeyword(word)) {
         push("keyword", word);
         expectsOperand = true;
       } else {

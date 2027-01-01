@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import {
+  isConstantPath,
   MessagePath,
   parseMessagePath,
   topicArgsOf,
@@ -26,7 +27,7 @@ export function subscribePayloadFromMessagePath(
 ): undefined | SubscribePayload {
   const parsedPath = parseMessagePath(path);
 
-  if (!parsedPath) {
+  if (!parsedPath || isConstantPath(parsedPath)) {
     return undefined;
   }
 

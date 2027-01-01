@@ -142,7 +142,7 @@ describe("usePathSampleHistory", () => {
   });
 
   it("keeps the history when a variable named only inside a quoted literal changes", () => {
-    const { send, values, hook } = setup(10, "/state{mode!='$min'}.mode");
+    const { send, values, hook } = setup(10, "/state{mode!=9 or mode=='$min'}.mode");
     send(message(1, 1), message(2, 2));
 
     act(() => {
@@ -153,12 +153,12 @@ describe("usePathSampleHistory", () => {
   });
 
   it("filters by a boolean variable", () => {
-    const { send, values, hook } = setup(10, "/state{mode==$on}.mode");
+    const { send, values, hook } = setup(10, "/state{(mode > 0)==$on}.mode");
     act(() => {
       hook.result.current.setGlobalVariables({ on: true });
     });
     send(message(0, 1), message(1, 2));
-    // `mode == true` holds for 1 only; the other message has no value
+    // The other message has no value
     expect(values()).toEqual([undefined, 1]);
   });
 

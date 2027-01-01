@@ -4,6 +4,8 @@ import { toSec } from "@foxglove/rostime";
 
 import {
   applyStreamModifier,
+  constantPathValues,
+  isConstantPath,
   MessagePath,
   newStreamState,
   StreamState,
@@ -66,6 +68,16 @@ function pushHistory(state: RowState, y: number): void {
   }
 }
 
+/** The state of a row before any message: without a value, unless its path reads no topic */
+function createRowState({ path }: CompiledRow): RowState {
+  const state = createState();
+  if (isConstantPath(path)) {
+    const values = constantPathValues(path);
+    state.value = values.length > 1 ? values : values[0];
+  }
+  return state;
+}
+
 /**
  * Current playback time in seconds. While playing it advances with the wall clock between player
  * updates, so values keep aging when a live stream stalls.
@@ -126,7 +138,7 @@ export class WatchStore {
       }
       // New or changed path: evaluate against the latest message so paused playback shows it too
       this.#keys.set(row.id, row.key);
-      const state = createState();
+      const state = createRowState(row);
       this.#states.set(row.id, state);
       const last = this.#lastByTopic.get(row.path.topicName);
       if (last) {
@@ -166,9 +178,9 @@ export class WatchStore {
     this.#topicArgs = TopicArgIndex.forPaths(
       [...this.#rowsByTopic.values()].flat().map((row) => row.path),
     );
-    for (const id of this.#states.keys()) {
-      this.#states.set(id, createState());
-      this.#dirty.add(id);
+    for (const row of [...this.#rowsByTopic.values()].flat()) {
+      this.#states.set(row.id, createRowState(row));
+      this.#dirty.add(row.id);
     }
   }
 
@@ -192,7 +204,7 @@ export class WatchStore {
       let value = items.length === 1 ? items[0] : items;
       if (row.path.modifier != undefined) {
         if (typeof value !== "number" && typeof value !== "bigint") {
-          throw new Error(`.@${row.path.modifier} needs a number, got ${typeof value}`);
+          throw new Error(`.${row.path.modifier}() needs a number, got ${typeof value}`);
         }
         const out = [Number.NaN];
         const time = toSec(event.receiveTime);

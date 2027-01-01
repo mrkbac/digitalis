@@ -305,10 +305,10 @@ export const threeDee = {
   pointShapeHelp: "Shape drawn for each point.",
   pointFilter: "Filter",
   pointFilterHelp:
-    'Shows only the points that match, written like in a message path: `{intensity>10}{z<2}`. `{@norm>1}` leaves out what is within 1 m of the sensor. `{@in("map").z<3}` compares the position in another frame at the time of the scan, so older scans use where the robot was then. `{z - z.@min<0.5}` compares with the lowest point of the whole scan.',
+    'Shows only the points that match, written like in a message path: `{intensity>10}{z<2}`. `{.norm()>1}` leaves out what is within 1 m of the sensor. `{.in("map").z<3}` compares the position in another frame at the time of the scan, so older scans use where the robot was then. `{z - z.min()<0.5}` compares with the lowest point of the whole scan.',
   computedFields: "Computed fields",
   computedFieldsHelp:
-    'Extra fields to color by and to filter, separated by semicolons: `@norm; height = z + 1.8`. Written like a message path, also `@in("map").z`. `t.@min` is the smallest of the whole scan: `age = t - t.@min`. The name is optional.',
+    'Extra fields to color by and to filter, separated by semicolons: `.norm(); height = z + 1.8`. Written like a message path, also `.in("map").z`. `t.min()` is the smallest of the whole scan: `age = t - t.min()`. The name is optional.',
   pointSizeHelp: "Point size in pixels.",
   cubeSizeHelp: "Edge length of each cube, in meters.",
   sphereSizeHelp: "Diameter of each sphere, in meters.",

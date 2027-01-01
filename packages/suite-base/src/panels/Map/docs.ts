@@ -93,7 +93,7 @@ const docs: PanelDocs = {
       intro: "Right also in reverse and when turning on the spot.",
       steps: [
         "Open the GPS topic in **Settings › Topics**.",
-        "Set **Heading path** to a field such as `/imu.orientation.@rpy.yaw`.",
+        "Set **Heading path** to a field such as `/imu.orientation.rpy().yaw`.",
       ],
     },
     {

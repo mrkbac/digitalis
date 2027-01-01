@@ -124,6 +124,46 @@ describe("CurrentCustomDatasetsBuilder", () => {
     });
   });
 
+  it("places every value at a constant x", async () => {
+    const builder = new CurrentCustomDatasetsBuilder();
+    builder.setXPath(parseMessagePath("2 * 4"));
+    expect(builder.getXPath()).toBeUndefined();
+    builder.setSeries(buildSeriesItems([{ value: "/bar.val[:]" }]));
+    const receiveTime = { sec: 0, nsec: 0 };
+    builder.handlePlayerState(
+      buildPlayerState({
+        messages: [
+          { topic: "/bar", schemaName: "", receiveTime, sizeInBytes: 0, message: { val: [1, 2] } },
+        ],
+      }),
+    );
+
+    const result = await builder.getViewportDatasets();
+    expect(result.pathsWithMismatchedDataLengths).toEqual(new Set());
+    expect(result.datasetsByConfigIndex[0]?.data.map(({ x, y }) => [x, y])).toEqual([
+      [8, 1],
+      [8, 2],
+    ]);
+  });
+
+  it("has no x after a constant until the new path has one", async () => {
+    const builder = new CurrentCustomDatasetsBuilder();
+    builder.setXPath(parseMessagePath("2 * 4"));
+    builder.setXPath(parseMessagePath("/foo.val"));
+    builder.setSeries(buildSeriesItems([{ value: "/bar.val" }]));
+    const receiveTime = { sec: 0, nsec: 0 };
+    builder.handlePlayerState(
+      buildPlayerState({
+        messages: [
+          { topic: "/bar", schemaName: "", receiveTime, sizeInBytes: 0, message: { val: 1 } },
+        ],
+      }),
+    );
+
+    const result = await builder.getViewportDatasets();
+    expect(result.datasetsByConfigIndex[0]?.data.map(({ x }) => x)).toEqual([Number.NaN]);
+  });
+
   it("should apply a math function", async () => {
     const builder = new CurrentCustomDatasetsBuilder();
 

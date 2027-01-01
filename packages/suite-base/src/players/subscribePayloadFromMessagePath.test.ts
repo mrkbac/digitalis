@@ -17,6 +17,10 @@ describe("subscribePayloadFromMessagePath", () => {
     expect(result).toEqual({ topic: "topic", preloadType: "partial" });
   });
 
+  it("needs no topic for a constant", () => {
+    expect(subscribePayloadFromMessagePath("2 * 4")).toBeUndefined();
+  });
+
   it("handles specific field paths", () => {
     const result = subscribePayloadFromMessagePath("topic.field");
     expect(result).toEqual({ topic: "topic", fields: ["field"], preloadType: "partial" });

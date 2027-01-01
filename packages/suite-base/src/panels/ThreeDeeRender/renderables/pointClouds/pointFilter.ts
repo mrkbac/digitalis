@@ -7,7 +7,7 @@ import {
   comparisonInFrame,
   expressionNodes,
   expressionPaths,
-  isReducer,
+  isReducingStep,
   MessagePathExpression,
   filterFrames,
   partVariables,
@@ -194,9 +194,8 @@ export function isRelativeTo(expression: MessagePathExpression, field: string): 
     [...expressionNodes(node)].some(
       (each) =>
         reads(each) &&
-        ((each.kind === "modified" && each.modifiers.some(isReducer)) ||
-          (each.kind === "path" &&
-            each.messagePath.some((part) => part.type === "modifier" && isReducer(part)))),
+        ((each.kind === "modified" && each.modifiers.some(isReducingStep)) ||
+          (each.kind === "path" && each.messagePath.some(isReducingStep))),
     );
   return [...expressionNodes(expression)].some(
     (node) =>

@@ -1,7 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import {
+  constantPathValues,
+  isConstantPath,
+  MessagePath,
+  parseMessagePath,
+} from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
 import { variablesWithFrames } from "@digitalis/suite-base/components/FrameTransforms/store";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
@@ -32,6 +37,9 @@ function handleFrameActionState({
 }): GaugeAndIndicatorState {
   if (!state.parsedPath) {
     return { ...state, error: undefined };
+  }
+  if (isConstantPath(state.parsedPath)) {
+    return state;
   }
   const filledInPath = fillInGlobalVariablesInPath(state.parsedPath, variablesOf(state));
   state.topicArgs.addFrame(messages, state.latestMessage ? [state.latestMessage.receiveTime] : []);
@@ -100,12 +108,13 @@ function handlePathActionStateWithGlobalVars({
   };
 }
 
-/** Re-reads the value from the last received message with the current variables. */
+/** Re-reads the value from the last received message, if it needs one, with the current variables. */
 function evaluateLatestMessage(
   state: GaugeAndIndicatorState,
   parsedPath: MessagePath | undefined,
 ): Pick<GaugeAndIndicatorState, "error" | "latestMatchingQueriedData"> {
-  if (!state.latestMessage || !parsedPath) {
+  const isConstant = parsedPath != undefined && isConstantPath(parsedPath);
+  if (!parsedPath || (!state.latestMessage && !isConstant)) {
     return { error: undefined, latestMatchingQueriedData: undefined };
   }
   try {
@@ -113,7 +122,9 @@ function evaluateLatestMessage(
     return {
       error: undefined,
       latestMatchingQueriedData: getSingleDataItem(
-        simpleGetMessagePathDataItems(state.latestMessage, filledInPath, state.topicArgs),
+        state.latestMessage && !isConstant
+          ? simpleGetMessagePathDataItems(state.latestMessage, filledInPath, state.topicArgs)
+          : constantPathValues(filledInPath),
       ),
     };
   } catch (err: unknown) {
@@ -147,15 +158,15 @@ export function stateReducer(
       case "path": {
         return handlePathActionStateWithGlobalVars({ state, path: action.path });
       }
-      case "seek":
-        return {
+      case "seek": {
+        const next: GaugeAndIndicatorState = {
           ...state,
           topicArgs: TopicArgIndex.forPaths([state.parsedPath]),
           latestMessage: undefined,
           messageWithoutValue: undefined,
-          latestMatchingQueriedData: undefined,
-          error: undefined,
         };
+        return { ...next, ...evaluateLatestMessage(next, state.parsedPath) };
+      }
       case "transforms": {
         const { parsedPath, messageWithoutValue } = state;
         let next: GaugeAndIndicatorState = { ...state, transforms: action.transforms };

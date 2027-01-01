@@ -17,7 +17,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { filterMap } from "@digitalis/den/collection";
-import { parseMessagePath } from "@digitalis/message-path";
+import { parseConstantPath, parseMessagePath } from "@digitalis/message-path";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import {
   subscribePayloadFromMessagePath,
@@ -29,6 +29,7 @@ import { TopicArgIndex } from "./TopicArgIndex";
 import type { Options, ReducedValue } from "./types";
 import {
   MessageAndData,
+  NO_MESSAGE,
   useCachedGetMessagePathDataItems,
 } from "./useCachedGetMessagePathDataItems";
 
@@ -148,5 +149,16 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
     restore,
   });
 
-  return reducedValue.matches;
+  // No message brings a constant: it is there from the start, and never changes between two
+  const constant = useMemo((): ReducedValue["matches"] | undefined => {
+    if (!parseConstantPath(path)) {
+      return undefined;
+    }
+    const queriedData = cachedGetMessagePathDataItems(path, NO_MESSAGE) ?? [];
+    return queriedData.length > 0
+      ? new Array<MessageAndData>(historySize).fill({ messageEvent: NO_MESSAGE, queriedData })
+      : [];
+  }, [cachedGetMessagePathDataItems, historySize, path]);
+
+  return constant ?? reducedValue.matches;
 }

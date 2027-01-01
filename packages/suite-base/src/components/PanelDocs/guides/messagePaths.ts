@@ -46,7 +46,7 @@ function functionSections(): PanelDocsSection[] {
     title,
     items: Object.entries<ModifierDocs>(
       MODIFIERS_BY_KIND[kind as keyof typeof MODIFIERS_BY_KIND],
-    ).map(([name, { help, example }]) => [`.@${name}`, `${help} E.g. \`${example}\`.`] as const),
+    ).map(([name, { help, example }]) => [`.${name}()`, `${help} E.g. \`${example}\`.`] as const),
   }));
 }
 
@@ -65,9 +65,9 @@ const docs: PanelDocs = {
       title: "Change a value with a function",
       intro: "Functions go at the end of a path and can be chained.",
       steps: [
-        "Type `.@` after a number to list the functions that fit.",
-        "Pick one, e.g. `/odom.twist.twist.linear.x.@mul(3.6)` for km/h.",
-        "Add another: `/odom.twist.twist.linear.x.@mul(3.6).@round(1)`.",
+        "Type `.` after a number to list the functions that fit.",
+        "Pick one, e.g. `/odom.twist.twist.linear.x.mul(3.6)` for km/h.",
+        "Add another: `/odom.twist.twist.linear.x.mul(3.6).round(1)`.",
       ],
     },
     {
@@ -77,7 +77,7 @@ const docs: PanelDocs = {
         "Add `.points[:]` to the topic, e.g. `/lidar.points[:]`.",
         "Keep only some points with a filter: `/lidar.points[:]{intensity>10}`.",
         "Read a field: `/lidar.points[:]{intensity>10}.z`.",
-        "Get one number for a plot: `(/lidar.points[:]{intensity>10}.z).@min`.",
+        "Get one number for a plot: `array(/lidar.points[:]{intensity>10}.z).min()`.",
       ],
     },
     {
@@ -98,7 +98,8 @@ const docs: PanelDocs = {
         ["From the end", "`/joint_states.position[-1]` is the last element."],
         ["A range", "`/joint_states.position[0:2]` is the first three. Both ends are included."],
         ["Every element", "`/detections.objects[:].score`"],
-        ["Special characters", 'Put the name in quotes or backticks: `/a."my field"`.'],
+        ["Special characters", 'Put the name in quotes: `/a."my field"`. Backticks work too.'],
+        ["List of values", "`[/a.x, /a.y, 0]`, e.g. for `[/a.x, /a.y].norm()`."],
       ],
     },
     {
@@ -117,7 +118,7 @@ const docs: PanelDocs = {
           "Combine",
           "Use `and`, `or`, `not` and parentheses: `/a{(x>0 or y>0) and not stopped}.speed`.",
         ],
-        ["Functions", "Work too, e.g. `/a{x.@abs<2}.y`, but not other topics."],
+        ["Functions", "Work too, e.g. `/a{x.abs()<2}.y`, but not other topics."],
         ["Math", "Fields can be compared and calculated with: `/a{x - 1<y * 2}.z`."],
         ["Missing field", "`/a{error==null}.x`, or `/a{error!=null}.x` for a present one."],
         ["On or off", "In `and`, `or` and `not`, a field alone is true unless false, 0 or empty."],
@@ -126,12 +127,12 @@ const docs: PanelDocs = {
     {
       title: "Point clouds",
       items: [
-        ["Count", "`(/lidar.points[:]{z<2}).@length` is how many points match."],
-        ["Distance from the sensor", "`/lidar.points[:]{@norm<20}.intensity`"],
-        ["Inside a box", "`/lidar.points[:]{x.@abs<1.2 and y.@abs<0.6}.z`"],
+        ["Count", "`array(/lidar.points[:]{z<2}).length()` is how many points match."],
+        ["Distance from the sensor", "`/lidar.points[:]{.norm()<20}.intensity`"],
+        ["Inside a box", "`/lidar.points[:]{x.abs()<1.2 and y.abs()<0.6}.z`"],
         [
           "Compared with the whole cloud",
-          "`/lidar.points[:]{t - t.@min<0.05}.z`. `t.@min` is the smallest `t` of all points.",
+          "`/lidar.points[:]{t - t.min()<0.05}.z`. `t.min()` is the smallest `t` of all points.",
         ],
         ["Compressed clouds", "Draco and Cloudini clouds work the same."],
         [
@@ -140,7 +141,7 @@ const docs: PanelDocs = {
         ],
         [
           "Computed fields",
-          "The topic's setting for more fields to color by and filter, e.g. `age = t - t.@min`.",
+          "The topic's setting for more fields to color by and filter, e.g. `age = t - t.min()`.",
         ],
       ],
     },
@@ -151,9 +152,16 @@ const docs: PanelDocs = {
         ...Object.values(OPERATORS),
         ["not a", "The opposite, e.g. `not /robot/state.enabled`."],
         ["a == null", "True when a field is missing, e.g. `/a.error == null`. Also `!=`."],
+        [
+          "Without a topic",
+          "A value like `2 * 4` or `$limit * 2`. In Plot, it draws a line there.",
+        ],
         ["Order", "As in math. Use parentheses to change it: `(/a.x + /a.y) * 2`."],
         ["Arrays", "Work element by element, e.g. `/joint_states.position[:] * 57.3`."],
-        ["Functions", "Go after parentheses: `(/a.x - /b.x).@abs`."],
+        [
+          "Functions",
+          "Go after parentheses: `(/a.x - /b.x).abs()`, or before: `abs(/a.x - /b.x)`.",
+        ],
       ],
     },
     {
@@ -164,7 +172,7 @@ const docs: PanelDocs = {
           "Each message of the first topic uses the other's latest value up to then.",
         ],
         ["What fits", "Plain fields and single elements, e.g. `/a.x - /b.values[0]`."],
-        ["As an argument", "`/a.x.@sub(/b.x)`"],
+        ["As an argument", "`/a.x.sub(/b.x)`"],
       ],
     },
     {
@@ -173,7 +181,7 @@ const docs: PanelDocs = {
         ["In a filter", "`/detections.objects[:]{id==$selected}.score`"],
         ["As an index", "`/joint_states.position[$joint]`"],
         ["In math", "`/a.x * $scale`"],
-        ["As an argument", "`/a.x.@mul($scale)`"],
+        ["As an argument", "`/a.x.mul($scale)`"],
       ],
     },
     {
@@ -183,7 +191,10 @@ const docs: PanelDocs = {
           "Math and functions",
           "Plot, State Transitions, Gauge, Indicator, Map, Watch, Table, Raw Messages and Pie Chart.",
         ],
-        ["Functions over time", "Watch, and Plot with time on the X axis. One per path."],
+        [
+          "Functions over time",
+          "Watch, and Plot with time on the X axis. One per path. Math with numbers may follow, e.g. `/a.x.derivative() * 3.6`.",
+        ],
       ],
     },
     ...functionSections(),

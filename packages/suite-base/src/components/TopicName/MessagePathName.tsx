@@ -33,8 +33,8 @@ export function MessagePathName({
       </span>
     );
   }
-  // A quoted topic ("/a b") keeps its quotes as plain text around the colored name
-  const quote = repr.startsWith('"') ? '"' : "";
+  // A quoted topic ("/a b" or `/a b`) keeps its quotes as plain text around the colored name
+  const quote = /^["`]/.exec(repr)?.[0] ?? "";
   const topic = quote ? repr.slice(1, -1) : repr;
   const restStart = Array.from(repr).length;
   return (

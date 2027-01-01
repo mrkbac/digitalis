@@ -39,10 +39,10 @@ const isTopicPath = (path: Path) => Number.isNaN(Number(path.value));
 describe("sidePath", () => {
   it("prefixes the topic of a path, quoting it when needed", () => {
     expect(sidePath("/odom.pose.x", "/b")).toEqual("/b/odom.pose.x");
-    expect(sidePath('"/my.topic".x', "/b")).toEqual('"/b/my.topic".x');
+    expect(sidePath('"/my.topic".x', "/b")).toEqual("`/b/my.topic`.x");
     expect(sidePath("/b/odom.x", "/b")).toEqual("/b/odom.x");
     expect(unsidePath("/b/odom.pose.x", PREFIXES)).toEqual("/odom.pose.x");
-    expect(unsidePath('"/b/my.topic".x', PREFIXES)).toEqual('"/my.topic".x');
+    expect(unsidePath('"/b/my.topic".x', PREFIXES)).toEqual("`/my.topic`.x");
     expect(unsidePath("/odom.x", PREFIXES)).toEqual("/odom.x");
   });
 });

@@ -390,7 +390,7 @@ describe.each([true, false])("another frame (GPU: %s)", (onGpu) => {
     expect(test.errors.add).toHaveBeenCalledWith(
       ["topics", topic],
       MISSING,
-      expect.stringMatching(/^@in\("map"\) not applied, so all points show\. Missing transform /),
+      expect.stringMatching(/^in\("map"\) not applied, so all points show\. Missing transform /),
     );
     raise(test, 0, 0);
     test.frame();

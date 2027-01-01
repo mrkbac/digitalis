@@ -193,17 +193,17 @@ describe("modifierResultStructure", () => {
 
   it("suggests only modifiers that apply to the input", () => {
     expect(modifierSuggestions(quaternion, { streamModifiers: true })).toEqual([
-      "norm",
-      "rpy",
-      "ypr",
-      "yrp",
+      "norm()",
+      "rpy()",
+      "ypr()",
+      "yrp()",
     ]);
     expect(modifierSuggestions(floats, { streamModifiers: true })).toEqual(
-      expect.arrayContaining(["abs", "mul(1)", "max", "length", "norm"]),
+      expect.arrayContaining(["abs()", "mul(1)", "max()", "length()", "norm()"]),
     );
-    expect(modifierSuggestions(floats, { streamModifiers: true })).not.toContain("delta");
-    expect(modifierSuggestions(float64, { streamModifiers: false })).not.toContain("delta");
-    expect(modifierSuggestions(float64, { streamModifiers: true })).toContain("delta");
+    expect(modifierSuggestions(floats, { streamModifiers: true })).not.toContain("delta()");
+    expect(modifierSuggestions(float64, { streamModifiers: false })).not.toContain("delta()");
+    expect(modifierSuggestions(float64, { streamModifiers: true })).toContain("delta()");
   });
 });
 
@@ -211,14 +211,14 @@ describe("modifierResultStructure", () => {
 it("modifiers don't compile without docs of their own", () => {
   const define = defineModifiers<unknown>();
   const help = "Twice the value.";
-  define({ twice: { help, example: "/a.x.@twice" } });
+  define({ twice: { help, example: "/a.x.twice()" } });
   // @ts-expect-error no help
-  define({ twice: { example: "/a.x.@twice" } });
+  define({ twice: { example: "/a.x.twice()" } });
   // @ts-expect-error no example
   define({ twice: { help } });
   // @ts-expect-error empty help
-  define({ twice: { help: "", example: "/a.x.@twice" } });
+  define({ twice: { help: "", example: "/a.x.twice()" } });
   // @ts-expect-error the example uses another modifier
   define({ twice: { help, example: "/a.x.@abs" } });
-  expect(define({ twice: { help, example: "/a.x.@twice" } })).toHaveProperty("twice");
+  expect(define({ twice: { help, example: "/a.x.twice()" } })).toHaveProperty("twice");
 });

@@ -4,12 +4,29 @@
 import { hasStampStructure, messageDelay } from "./delay";
 import { FrameTarget, valueInFrame } from "./frames";
 import {
-  MessagePath,
+  argmax,
+  argmin,
+  contains,
+  cumsum,
+  diff,
+  extremum,
+  gradient,
+  hasBigInts,
+  lengthOf,
+  numbersOf,
+  sumOfBigInts,
+  toBool,
+  toFloat,
+  toInt,
+  toText,
+} from "./functions";
+import {
   MessagePathModifier,
   MessagePathModifierArg,
   MessagePathPart,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
+  MessagePathStructureItemPrimitive,
   MessagePathTopicArg,
 } from "./types";
 import { isArrayLike, toNumber } from "./values";
@@ -32,7 +49,7 @@ export type ModifierDocs<Name extends string = string> = {
   /** One short sentence ending with a period: what it gives. */
   help: `${string} ${string}.`;
   /** A path that uses it. */
-  example: `/${string}@${Name}${string}`;
+  example: `/${string}.${Name}(${string}`;
   /**
    * What the autocomplete list offers, e.g. `round(2)`; the name by default. Empty for old names
    * that only keep saved layouts working.
@@ -54,111 +71,27 @@ export function defineModifiers<Extra>() {
 const STREAM = defineModifiers<unknown>()({
   derivative: {
     help: "Change per second since the previous message.",
-    example: "/odom.twist.twist.linear.x.@derivative",
+    example: "/odom.twist.twist.linear.x.derivative()",
   },
   delta: {
     help: "Change since the previous message.",
-    example: "/battery.voltage.@delta",
+    example: "/battery.voltage.delta()",
   },
   timedelta: {
     help: "Seconds since the previous message.",
-    example: "/odom.pose.pose.position.x.@timedelta",
+    example: "/odom.pose.pose.position.x.timedelta()",
   },
   integral: {
     help: "Running total over time, e.g. a distance from a speed.",
-    example: "/odom.twist.twist.linear.x.@integral",
+    example: "/odom.twist.twist.linear.x.integral()",
   },
   unwrap: {
     help: "Removes the jumps of an angle in radians that wraps around, so it changes smoothly.",
-    example: "/imu.yaw.@unwrap",
+    example: "/imu.yaw.unwrap()",
   },
 });
 
 export const STREAM_MODIFIERS: readonly string[] = Object.keys(STREAM);
-
-const TURN = 2 * Math.PI;
-
-/**
- * `.@unwrap`: the angle (radians) moved by whole turns to within half a turn of `previous`, the
- * unwrapped angle before it.
- */
-function unwrapAngle(angle: number, previous: number | undefined): number {
-  return previous == undefined ? angle : angle - TURN * Math.round((angle - previous) / TURN);
-}
-
-/** What a time-series modifier remembers of the samples before. */
-export type StreamState = {
-  hasPrev: boolean;
-  prevX: number;
-  prevY: number;
-  integral: number;
-  /** last unwrapped angle, kept across gaps so turns are not lost */
-  unwrapped?: number;
-};
-
-export function newStreamState(): StreamState {
-  return { hasPrev: false, prevX: 0, prevY: 0, integral: 0 };
-}
-
-/**
- * Applies a time-series modifier like `.@delta`, and the scalar modifiers after it, to the samples
- * [from, to) of `ys` at `xs` seconds and writes the results to `out`. NaN where there is none: at
- * the first sample, or at and right after a NaN sample (a gap). `state` continues over calls.
- */
-export function applyStreamModifier(
-  state: StreamState,
-  path: Readonly<Pick<MessagePath, "modifier" | "unwrapFirst" | "modifiersAfter">>,
-  xs: ArrayLike<number>,
-  ys: ArrayLike<number>,
-  from: number,
-  to: number,
-  out: { [index: number]: number },
-): void {
-  const { modifier, unwrapFirst, modifiersAfter = [] } = path;
-  const isUnwrapped = unwrapFirst === true || modifier === "unwrap";
-  for (let i = from; i < to; i++) {
-    const x = xs[i]!;
-    let y = ys[i]!;
-    if (isUnwrapped && Number.isFinite(y)) {
-      y = unwrapAngle(y, state.unwrapped);
-      state.unwrapped = y;
-    }
-    const valid = !Number.isNaN(x) && !Number.isNaN(y);
-    let result = Number.NaN;
-    if (valid) {
-      switch (modifier) {
-        case "derivative":
-          result =
-            state.hasPrev && x !== state.prevX ? (y - state.prevY) / (x - state.prevX) : Number.NaN;
-          break;
-        case "delta":
-          result = state.hasPrev ? y - state.prevY : Number.NaN;
-          break;
-        case "timedelta":
-          result = state.hasPrev ? x - state.prevX : Number.NaN;
-          break;
-        case "integral":
-          // Trapezoidal rule. Gaps (NaN) and infinite values contribute nothing.
-          if (state.hasPrev && Number.isFinite(y) && Number.isFinite(state.prevY)) {
-            state.integral += ((y + state.prevY) / 2) * (x - state.prevX);
-          }
-          result = state.integral;
-          break;
-        case "unwrap":
-          result = y;
-          break;
-      }
-    }
-    for (const after of modifiersAfter) {
-      const modified = Number.isNaN(result) ? result : applyModifier(result, after);
-      result = typeof modified === "number" ? modified : Number.NaN;
-    }
-    state.hasPrev = valid;
-    state.prevX = x;
-    state.prevY = y;
-    out[i] = result;
-  }
-}
 
 /** `.@max_age(0.5)` limits the age of other topics' values, see `topicArgMaxAge`. */
 export const MAX_AGE = "max_age";
@@ -167,7 +100,7 @@ export const MAX_AGE = "max_age";
 const TOPICS = defineModifiers<unknown>()({
   [MAX_AGE]: {
     help: "Leaves out values where another topic's value is older than this many seconds.",
-    example: "/a.x.@sub(/b.x).@max_age(0.5)",
+    example: "/a.x.sub(/b.x).max_age(0.5)",
     suggest: ["max_age(1)"],
   },
 });
@@ -179,7 +112,7 @@ export const DELAY = "delay";
 const TIME = defineModifiers<unknown>()({
   [DELAY]: {
     help: "Seconds from the message's stamp until it was received. Below 0, the clocks differ.",
-    example: "/imu.@delay",
+    example: "/imu.delay()",
   },
 });
 
@@ -189,7 +122,7 @@ export const IN_FRAME = "in";
 const FRAMES = defineModifiers<unknown>()({
   [IN_FRAME]: {
     help: "A position or a pose in another frame, at the time of the message.",
-    example: '/odom.pose.pose.@in("map").position',
+    example: '/odom.pose.pose.in("map").position',
     suggest: ['in("map")'],
   },
 });
@@ -223,97 +156,97 @@ const SCALAR = defineModifiers<{ fn: (x: number) => number }>()({
   abs: {
     fn: Math.abs,
     help: "Distance from zero, without the sign.",
-    example: "/odom.twist.twist.linear.x.@abs",
+    example: "/odom.twist.twist.linear.x.abs()",
   },
   negative: {
     fn: (x) => -x,
     help: "Flips the sign.",
-    example: "/odom.pose.pose.position.y.@negative",
+    example: "/odom.pose.pose.position.y.negative()",
   },
   sign: {
     fn: Math.sign,
     help: "-1, 0 or 1 for a negative value, zero or a positive value.",
-    example: "/cmd_vel.angular.z.@sign",
+    example: "/cmd_vel.angular.z.sign()",
   },
   ceil: {
     fn: Math.ceil,
     help: "Rounds up to a whole number.",
-    example: "/battery.percentage.@ceil",
+    example: "/battery.percentage.ceil()",
   },
   floor: {
     fn: Math.floor,
     help: "Rounds down to a whole number.",
-    example: "/battery.percentage.@floor",
+    example: "/battery.percentage.floor()",
   },
   trunc: {
     fn: Math.trunc,
     help: "Drops the decimals.",
-    example: "/battery.voltage.@trunc",
+    example: "/battery.voltage.trunc()",
   },
   sqrt: {
     fn: Math.sqrt,
     help: "Square root.",
-    example: "/gps/fix.position_covariance[0].@sqrt",
+    example: "/gps/fix.position_covariance[0].sqrt()",
   },
   log: {
     fn: Math.log,
     help: "Natural logarithm.",
-    example: "/a.x.@log",
+    example: "/a.x.log()",
   },
   log1p: {
     fn: Math.log1p,
     help: "Natural logarithm of 1 plus the value. Exact for tiny values.",
-    example: "/a.x.@log1p",
+    example: "/a.x.log1p()",
   },
   log2: {
     fn: Math.log2,
     help: "Logarithm to base 2.",
-    example: "/a.x.@log2",
+    example: "/a.x.log2()",
   },
   log10: {
     fn: Math.log10,
     help: "Logarithm to base 10.",
-    example: "/a.x.@log10",
+    example: "/a.x.log10()",
   },
   sin: {
     fn: Math.sin,
     help: "Sine of an angle in radians.",
-    example: "/a.angle.@sin",
+    example: "/a.angle.sin()",
   },
   cos: {
     fn: Math.cos,
     help: "Cosine of an angle in radians.",
-    example: "/a.angle.@cos",
+    example: "/a.angle.cos()",
   },
   tan: {
     fn: Math.tan,
     help: "Tangent of an angle in radians.",
-    example: "/a.angle.@tan",
+    example: "/a.angle.tan()",
   },
   asin: {
     fn: Math.asin,
     help: "Arcsine, in radians.",
-    example: "/a.x.@asin",
+    example: "/a.x.asin()",
   },
   acos: {
     fn: Math.acos,
     help: "Arccosine, in radians.",
-    example: "/a.x.@acos",
+    example: "/a.x.acos()",
   },
   atan: {
     fn: Math.atan,
     help: "Arctangent, in radians.",
-    example: "/a.x.@atan",
+    example: "/a.x.atan()",
   },
   degrees: {
     fn: (x) => x * DEG_PER_RAD,
     help: "Radians to degrees.",
-    example: "/odom.pose.pose.orientation.@rpy.yaw.@degrees",
+    example: "/odom.pose.pose.orientation.rpy().yaw.degrees()",
   },
   radians: {
     fn: (x) => x / DEG_PER_RAD,
     help: "Degrees to radians.",
-    example: "/a.angle_deg.@radians",
+    example: "/a.angle_deg.radians()",
   },
   wrap_angle: {
     fn: (x) => {
@@ -321,19 +254,19 @@ const SCALAR = defineModifiers<{ fn: (x: number) => number }>()({
       return (wrapped < 0 ? wrapped + 2 * Math.PI : wrapped) - Math.PI;
     },
     help: "Brings an angle in radians into the range from -π to π.",
-    example: "/a.angle.@wrap_angle",
+    example: "/a.angle.wrap_angle()",
   },
   // Legacy names from the Plot panel
   deg2rad: {
     fn: (x) => x / DEG_PER_RAD,
-    help: "Old name of `.@radians`.",
-    example: "/a.angle_deg.@deg2rad",
+    help: "Old name of `.radians()`.",
+    example: "/a.angle_deg.deg2rad()",
     suggest: [],
   },
   rad2deg: {
     fn: (x) => x * DEG_PER_RAD,
-    help: "Old name of `.@degrees`.",
-    example: "/a.angle.@rad2deg",
+    help: "Old name of `.degrees()`.",
+    example: "/a.angle.rad2deg()",
     suggest: [],
   },
 });
@@ -343,25 +276,25 @@ const ARITHMETIC = defineModifiers<{ fn: (x: number, args: number[]) => number }
   add: {
     fn: (x, args) => args.reduce((acc, a) => acc + a, x),
     help: "Adds each argument.",
-    example: "/a.x.@add(1.5)",
+    example: "/a.x.add(1.5)",
     suggest: ["add(1)"],
   },
   sub: {
     fn: (x, args) => args.reduce((acc, a) => acc - a, x),
     help: "Subtracts each argument.",
-    example: "/a.x.@sub(/b.x)",
+    example: "/a.x.sub(/b.x)",
     suggest: ["sub(1)"],
   },
   mul: {
     fn: (x, args) => args.reduce((acc, a) => acc * a, x),
     help: "Multiplies by each argument.",
-    example: "/odom.twist.twist.linear.x.@mul(3.6)",
+    example: "/odom.twist.twist.linear.x.mul(3.6)",
     suggest: ["mul(1)"],
   },
   div: {
     fn: (x, args) => args.reduce((acc, a) => (a === 0 ? NaN : acc / a), x),
     help: "Divides by each argument. Dividing by 0 gives no value.",
-    example: "/a.x.@div($scale)",
+    example: "/a.x.div($scale)",
     suggest: ["div(1)"],
   },
   round: {
@@ -370,7 +303,7 @@ const ARITHMETIC = defineModifiers<{ fn: (x: number, args: number[]) => number }
       return Math.round(x * factor) / factor;
     },
     help: "Rounds to that many decimals, or to a whole number without an argument.",
-    example: "/battery.voltage.@round(2)",
+    example: "/battery.voltage.round(2)",
     suggest: ["round(2)"],
   },
 });
@@ -399,7 +332,7 @@ const REDUCERS = defineModifiers<{ fn: (values: ArrayLike<number>) => number | u
   sum: {
     fn: sumOf,
     help: "Sum of an array, or of the fields named as arguments.",
-    example: "/a.@sum(left, right)",
+    example: "/a.sum(left, right)",
   },
   product: {
     fn: (v) => {
@@ -410,17 +343,17 @@ const REDUCERS = defineModifiers<{ fn: (values: ArrayLike<number>) => number | u
       return product;
     },
     help: "Product of an array, or of the fields named as arguments.",
-    example: "/camera/front.@product(width, height)",
+    example: "/camera/front.product(width, height)",
   },
   mean: {
     fn: (v) => (v.length > 0 ? sumOf(v) / v.length : undefined),
     help: "Average of an array, or of the fields named as arguments.",
-    example: "/a.values.@mean",
+    example: "/a.values.mean()",
   },
   rms: {
     fn: (v) => (v.length > 0 ? Math.sqrt(sumOfSquares(v) / v.length) : undefined),
     help: "Root mean square of an array, or of the fields named as arguments.",
-    example: "/a.values.@rms",
+    example: "/a.values.rms()",
   },
   min: {
     // Not Math.min(...v): it throws a RangeError on very large arrays
@@ -431,9 +364,9 @@ const REDUCERS = defineModifiers<{ fn: (values: ArrayLike<number>) => number | u
       }
       return v.length > 0 ? min : undefined;
     },
-    help: "Smallest of an array or of the fields named. With numbers, an upper limit: `.@min(10)`.",
-    example: "/scan.ranges.@min",
-    suggest: ["min(0)", "min"],
+    help: "Smallest of an array or of the fields named. With numbers, an upper limit: `.min(10)`.",
+    example: "/scan.ranges.min()",
+    suggest: ["min(0)", "min()"],
   },
   max: {
     fn: (v) => {
@@ -443,9 +376,9 @@ const REDUCERS = defineModifiers<{ fn: (values: ArrayLike<number>) => number | u
       }
       return v.length > 0 ? max : undefined;
     },
-    help: "Largest of an array or of the fields named. With numbers, a lower limit: `.@max(0)`.",
-    example: "/scan.ranges.@max",
-    suggest: ["max(0)", "max"],
+    help: "Largest of an array or of the fields named. With numbers, a lower limit: `.max(0)`.",
+    example: "/scan.ranges.max()",
+    suggest: ["max(0)", "max()"],
   },
 });
 
@@ -506,50 +439,194 @@ function isNumericArray(item: MessagePathStructureItem): boolean {
   return item.structureType === "array" && isNumericStructure(item.next);
 }
 
-/** Modifiers of a whole array or message, with no arguments. */
+const primitive = (
+  primitiveType: "bool" | "string" | "int64",
+): MessagePathStructureItemPrimitive => ({
+  structureType: "primitive",
+  primitiveType,
+  datatype: "",
+});
+
+export const BOOL_STRUCTURE = primitive("bool");
+export const STRING_STRUCTURE = primitive("string");
+const INT64_STRUCTURE = primitive("int64");
+const NUMBERS_STRUCTURE: MessagePathStructureItem = {
+  structureType: "array",
+  next: FLOAT64_STRUCTURE,
+  datatype: "",
+};
+
+const isText = (item: MessagePathStructureItem) =>
+  item.structureType === "primitive" && item.primitiveType === "string";
+const isPrimitive = (item: MessagePathStructureItem) => item.structureType === "primitive";
+
+/** Functions of one value of any type, most with no arguments. */
 const STRUCTURAL = defineModifiers<{
-  fn: (value: unknown) => unknown;
+  fn: (value: unknown, arg: unknown) => unknown;
+  /** How many arguments it takes, none by default */
+  args?: readonly [min: number, max: number];
   /** Structure of the result */
   result: MessagePathStructureItem;
   /** Whether it applies to a value of this structure */
   fits: (input: MessagePathStructureItem) => boolean;
 }>()({
-  length: {
-    fn: (value) => (isArrayLike(value) ? value.length : undefined),
+  int: {
+    fn: toInt,
+    result: INT64_STRUCTURE,
+    fits: isPrimitive,
+    help: "As a whole number: a text like `12` or `0xff`, or a number without its decimals.",
+    example: "/a.count_text.int()",
+  },
+  float: {
+    fn: toFloat,
     result: FLOAT64_STRUCTURE,
-    fits: (input) => input.structureType === "array",
-    help: "Number of elements in an array.",
-    example: "/detections.objects.@length",
+    fits: isPrimitive,
+    help: "As a number: a text like `7.5`, or a boolean as 1 or 0.",
+    example: "/motor.speed_text.float()",
+  },
+  string: {
+    fn: toText,
+    result: STRING_STRUCTURE,
+    fits: isPrimitive,
+    help: "As text.",
+    example: "/a.count.string()",
+  },
+  bool: {
+    fn: toBool,
+    result: BOOL_STRUCTURE,
+    fits: isPrimitive,
+    help: "As a boolean: 0, 1, or a text like `true`.",
+    example: "/robot.enabled.bool()",
+  },
+  lower: {
+    fn: (value) => (typeof value === "string" ? value.toLowerCase() : undefined),
+    result: STRING_STRUCTURE,
+    fits: isText,
+    help: "Text in lowercase.",
+    example: "/robot.status.lower()",
+  },
+  upper: {
+    fn: (value) => (typeof value === "string" ? value.toUpperCase() : undefined),
+    result: STRING_STRUCTURE,
+    fits: isText,
+    help: "Text in uppercase.",
+    example: "/robot.status.upper()",
+  },
+  contains: {
+    fn: contains,
+    args: [1, 1],
+    result: BOOL_STRUCTURE,
+    fits: (input) => isText(input) || (input.structureType === "array" && isPrimitive(input.next)),
+    help: "Whether a text has another one in it, or an array an element.",
+    example: '/rosout.msg.contains("error")',
+    suggest: ['contains("")'],
+  },
+  starts_with: {
+    fn: (value, start) =>
+      typeof value === "string" && typeof start === "string" ? value.startsWith(start) : undefined,
+    args: [1, 1],
+    result: BOOL_STRUCTURE,
+    fits: isText,
+    help: "Whether a text begins with another one.",
+    example: '/rosout.msg.starts_with("WARN")',
+    suggest: ['starts_with("")'],
+  },
+  ends_with: {
+    fn: (value, end) =>
+      typeof value === "string" && typeof end === "string" ? value.endsWith(end) : undefined,
+    args: [1, 1],
+    result: BOOL_STRUCTURE,
+    fits: isText,
+    help: "Whether a text ends with another one.",
+    example: '/rosout.msg.ends_with("done")',
+    suggest: ['ends_with("")'],
+  },
+  diff: {
+    fn: diff,
+    result: NUMBERS_STRUCTURE,
+    fits: isNumericArray,
+    help: "Each element of an array minus the one before.",
+    example: "/plan.x.diff()",
+  },
+  cumsum: {
+    fn: cumsum,
+    result: NUMBERS_STRUCTURE,
+    fits: isNumericArray,
+    help: "Running sum over an array.",
+    example: "/plan.x.cumsum()",
+  },
+  gradient: {
+    fn: gradient,
+    args: [0, 1],
+    result: NUMBERS_STRUCTURE,
+    fits: isNumericArray,
+    help: "Slope at each element of an array, with the distance between them as an argument.",
+    example: "/plan.x.gradient(0.5)",
+  },
+  argmin: {
+    fn: argmin,
+    result: FLOAT64_STRUCTURE,
+    fits: isNumericArray,
+    help: "Index of the smallest element of an array.",
+    example: "/scan.ranges.argmin()",
+  },
+  argmax: {
+    fn: argmax,
+    result: FLOAT64_STRUCTURE,
+    fits: isNumericArray,
+    help: "Index of the largest element of an array.",
+    example: "/scan.ranges.argmax()",
+  },
+  quat_xyzw: {
+    fn: (value) => quaternionOf(value, ["x", "y", "z", "w"]),
+    result: QUATERNION_STRUCTURE,
+    fits: isNumericArray,
+    help: "An array `[x, y, z, w]` as a quaternion.",
+    example: "/imu.orientation.quat_xyzw().w",
+  },
+  quat_wxyz: {
+    fn: (value) => quaternionOf(value, ["w", "x", "y", "z"]),
+    result: QUATERNION_STRUCTURE,
+    fits: isNumericArray,
+    help: "An array `[w, x, y, z]` as a quaternion.",
+    example: "/imu.orientation.quat_wxyz().w",
+  },
+  length: {
+    fn: lengthOf,
+    result: FLOAT64_STRUCTURE,
+    fits: (input) => input.structureType === "array" || isText(input),
+    help: "Number of elements in an array, or of characters in a text.",
+    example: "/detections.objects.length()",
   },
   norm: {
     fn: norm,
     result: FLOAT64_STRUCTURE,
     fits: hasNorm,
-    help: "Length of a vector: its `x`, `y` and `z` fields, or a numeric array. `.@norm(x, y)` takes only these fields.",
-    example: "/odom.twist.twist.linear.@norm",
+    help: "Length of a vector: its `x`, `y` and `z` fields, or a numeric array. `.norm(x, y)` takes only these fields.",
+    example: "/odom.twist.twist.linear.norm()",
   },
   magnitude: {
     fn: norm,
     result: FLOAT64_STRUCTURE,
     fits: hasNorm,
-    help: "Same as `.@norm`.",
-    example: "/imu.linear_acceleration.@magnitude",
+    help: "Same as `.norm()`.",
+    example: "/imu.linear_acceleration.magnitude()",
     suggest: [],
   },
   rpy: {
     ...eulerModifier("rpy"),
     help: "Quaternion to `roll`, `pitch` and `yaw` in radians, rotating about X, then Y, then Z.",
-    example: "/odom.pose.pose.orientation.@rpy.yaw",
+    example: "/odom.pose.pose.orientation.rpy().yaw",
   },
   ypr: {
     ...eulerModifier("ypr"),
-    help: "Like `.@rpy`, rotating about Z, then Y, then X. The usual order for a robot's heading.",
-    example: "/odom.pose.pose.orientation.@ypr.yaw",
+    help: "Like `.rpy()`, rotating about Z, then Y, then X. The usual order for a robot's heading.",
+    example: "/odom.pose.pose.orientation.ypr().yaw",
   },
   yrp: {
     ...eulerModifier("yrp"),
-    help: "Like `.@rpy`, rotating about Z, then X, then Y.",
-    example: "/odom.pose.pose.orientation.@yrp.yaw",
+    help: "Like `.rpy()`, rotating about Z, then X, then Y.",
+    example: "/odom.pose.pose.orientation.yrp().yaw",
   },
   quat: {
     fn: (value) => {
@@ -558,10 +635,17 @@ const STRUCTURAL = defineModifiers<{
     },
     result: QUATERNION_STRUCTURE,
     fits: (input) => hasNumericFields(input, ["roll", "pitch", "yaw"]),
-    help: "`roll`, `pitch` and `yaw` in radians to a quaternion, rotating about Z, then Y, then X. The inverse of `.@ypr`.",
-    example: "/imu/tilt.@quat.w",
+    help: "`roll`, `pitch` and `yaw` in radians to a quaternion, rotating about Z, then Y, then X. The inverse of `.ypr()`.",
+    example: "/imu/tilt.quat().w",
   },
 });
+
+function quaternionOf(value: unknown, names: readonly string[]): Obj | undefined {
+  const numbers = numbersOf(value);
+  return numbers?.length === 4 && Array.from(numbers, Number).every(Number.isFinite)
+    ? Object.fromEntries(names.map((name, i) => [name, numbers[i]!]))
+    : undefined;
+}
 
 function eulerModifier(order: EulerOrder) {
   return {
@@ -668,6 +752,9 @@ export function modifierResultStructure(
   const isReducer = own(REDUCERS, name) != undefined || (isNorm(name) && hasArgs);
   const structural = own(STRUCTURAL, name);
   if (input == undefined) {
+    if (structural && !takesArgs(structural, modifier.args.length) && !isReducer) {
+      return undefined;
+    }
     return structural?.result ?? (isElementWise || isReducer ? FLOAT64_STRUCTURE : undefined);
   }
   if (isElementWise) {
@@ -682,34 +769,41 @@ export function modifierResultStructure(
     }
     return name === "min" || name === "max" ? mapNumericStructure(input) : undefined;
   }
-  return structural?.fits(input) === true ? structural.result : undefined;
+  return structural?.fits(input) === true && takesArgs(structural, modifier.args.length)
+    ? structural.result
+    : undefined;
 }
 
+const takesArgs = (
+  { args: [min, max] = [0, 0] }: { args?: readonly [number, number] },
+  n: number,
+) => n >= min && n <= max;
+
 const SUGGESTIONS = [SCALAR, ARITHMETIC, REDUCERS, STRUCTURAL, TIME, TOPICS].flatMap((modifiers) =>
-  Object.entries<ModifierDocs>(modifiers).flatMap(([name, { suggest }]) => suggest ?? [name]),
+  Object.entries<ModifierDocs>(modifiers).flatMap(
+    ([name, { suggest }]) => suggest ?? [`${name}()`],
+  ),
 );
 
-/** Autocomplete suggestions for a modifier applied to a value with the given structure. */
+/** Autocomplete suggestions like `abs()` for a value with the given structure. */
 export function modifierSuggestions(
   input: MessagePathStructureItem | undefined,
   { streamModifiers }: { streamModifiers: boolean },
 ): string[] {
   const result = SUGGESTIONS.filter((suggestion) => {
-    const [name = "", args] = suggestion.split("(");
-    if (args != undefined && input?.structureType === "message") {
+    const [, name = "", args = ""] = /^(\w+)\((.*)\)$/.exec(suggestion) ?? [];
+    if (args !== "" && input?.structureType === "message") {
       // Templates with numeric arguments make no sense for messages
       return false;
     }
-    return (
-      modifierResultStructure({ name, args: args != undefined ? [0] : [] }, input) != undefined
-    );
+    return modifierResultStructure({ name, args: args !== "" ? [0] : [] }, input) != undefined;
   });
   if (input?.structureType === "message" && structureInFrame(input)) {
     result.push(`${IN_FRAME}("map")`);
   }
   if (streamModifiers && (input == undefined || isNumericStructure(input))) {
     for (const modifier of STREAM_MODIFIERS) {
-      result.push(modifier);
+      result.push(`${modifier}()`);
     }
   }
   return result;
@@ -771,10 +865,10 @@ function mapNumeric(value: unknown, fn: (x: number) => number): number | number[
 }
 
 function numericArray(value: unknown): ArrayLike<number> | undefined {
-  if (value instanceof Float64Array || value instanceof Float32Array) {
-    return value;
-  }
-  return isArrayLike(value) ? Array.from(value, (x) => toNumber(x) ?? NaN) : undefined;
+  const numbers = numbersOf(value);
+  return numbers && hasBigInts(numbers)
+    ? Array.from(numbers, Number)
+    : (numbers as ArrayLike<number> | undefined);
 }
 
 function fields(value: unknown, names: string[]): number[] | undefined {
@@ -796,11 +890,17 @@ function resolveArg(
   value: unknown,
   arg: MessagePathModifierArg,
   resolveTopicArg: ResolveTopicArg | undefined,
-): number | undefined {
+): unknown {
   if (typeof arg === "number") {
     return arg;
   }
-  if ("variableName" in arg || "text" in arg) {
+  if ("text" in arg) {
+    return arg.text;
+  }
+  if ("value" in arg) {
+    return arg.value;
+  }
+  if ("variableName" in arg) {
     // Variables must be filled in before evaluation
     return undefined;
   }
@@ -895,13 +995,32 @@ export function applyModifier(
     const transform = modifierTarget(modifier)?.ofValue(value);
     return transform && valueInFrame(value, transform);
   }
-  const args: number[] = [];
+  const values: unknown[] = [];
   for (const arg of modifier.args) {
     const resolved = resolveArg(value, arg, resolveTopicArg);
     if (resolved == undefined) {
       return undefined;
     }
-    args.push(resolved);
+    values.push(resolved);
+  }
+  return applyFunction(modifier, value, values, receiveTime);
+}
+
+/** What the function `name` gives for `value` with arguments that are already values */
+export function applyFunction(
+  modifier: Pick<MessagePathModifier, "name">,
+  value: unknown,
+  values: readonly unknown[],
+  receiveTime?: ReceiveTime,
+): unknown {
+  const { name } = modifier;
+  const structural = own(STRUCTURAL, name);
+  if (structural && takesArgs(structural, values.length)) {
+    return structural.fn(value, values[0]);
+  }
+  const args = values.map(toNumber).filter((arg) => arg != undefined);
+  if (args.length < values.length) {
+    return undefined;
   }
 
   if (name === MAX_AGE) {
@@ -920,12 +1039,15 @@ export function applyModifier(
   if (arithmeticFn && (args.length > 0 || name === "round")) {
     return mapNumeric(value, (x) => arithmeticFn(x, args));
   }
-  const reducer = fieldsFunction(modifier) ?? own(REDUCERS, name)?.fn;
+  const reducer =
+    args.length > 0 && isNorm(name)
+      ? (numbers: ArrayLike<number>) => Math.sqrt(sumOfSquares(numbers))
+      : own(REDUCERS, name)?.fn;
   if (reducer) {
     if (args.length === 0) {
       // `/topic.values.@max`: reduce an array within the message
-      const values = numericArray(value);
-      return values && reducer(values);
+      const numbers = numbersOf(value);
+      return numbers && reduceNumbers(name, numbers, reducer);
     }
     if ((name === "min" || name === "max") && !isObject(value)) {
       // `/topic.value.@max(0)`: clamp element-wise
@@ -934,6 +1056,25 @@ export function applyModifier(
     // `/topic.@sum(left, right)`: reduce fields of an object
     return isObject(value) ? reducer(args) : undefined;
   }
+  return undefined;
+}
 
-  return own(STRUCTURAL, name)?.fn(value);
+function reduceNumbers(
+  name: string,
+  numbers: ArrayLike<number | bigint>,
+  reducer: (values: ArrayLike<number>) => number | undefined,
+): number | bigint | undefined {
+  if (!hasBigInts(numbers)) {
+    return reducer(numbers as ArrayLike<number>);
+  }
+  switch (name) {
+    case "sum":
+      return sumOfBigInts(numbers);
+    case "min":
+      return extremum(numbers, 1)?.value;
+    case "max":
+      return extremum(numbers, -1)?.value;
+    default:
+      return reducer(Array.from(numbers, Number));
+  }
 }

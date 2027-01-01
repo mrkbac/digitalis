@@ -16,6 +16,10 @@ import {
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
+import {
+  hasTopic as readsTopic,
+  useConstantItems,
+} from "@digitalis/suite-base/panels/StateTransitions/hooks/useConstantItems";
 import { useDecodedMessageRange } from "@digitalis/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange";
 import { stateTransitionPathDisplayName } from "@digitalis/suite-base/panels/StateTransitions/shared";
 import type { StateTransitionPath } from "@digitalis/suite-base/panels/StateTransitions/types";
@@ -109,6 +113,19 @@ function LiveTrack(props: TrackProps): React.JSX.Element | undefined {
   return samples && <Track {...props} samples={samples} />;
 }
 
+/** A state that reads no topic, like `2 * 4`: the same at all times */
+function ConstantTrack(props: TrackProps): React.JSX.Element | undefined {
+  const { path } = props;
+  const byPath = useConstantItems(useMemo(() => [path], [path]));
+  const start = useMessagePipeline(selectStartTime);
+  const end = useMessagePipeline(selectEndTime);
+  const samples = useMemo(
+    () => (start && end ? { byPath, start, end } : undefined),
+    [byPath, end, start],
+  );
+  return samples && <Track {...props} samples={samples} />;
+}
+
 /** Colors the scrubber's track by a pinned state. */
 export function StateTrack(props: TrackProps): React.JSX.Element | undefined {
   const isLive = useMessagePipeline(selectHasLiveHistory);
@@ -116,12 +133,16 @@ export function StateTrack(props: TrackProps): React.JSX.Element | undefined {
   const hasStarted = useMessagePipeline(selectStartTime) != undefined;
   // A script's output is there only once the script is registered, e.g. after a layout switch
   const topicName = parseMessagePath(props.path.value)?.topicName ?? "";
+  const isConstant = !readsTopic(props.path);
   const hasTopic = useMessagePipeline(
     useCallback(
       (ctx: MessagePipelineContext) => Object.hasOwn(getTopicToSchemaNameMap(ctx), topicName),
       [topicName],
     ),
   );
+  if (hasStarted && isConstant) {
+    return <ConstantTrack key={playerId} {...props} />;
+  }
   if (!hasStarted || !hasTopic) {
     return undefined;
   }

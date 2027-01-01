@@ -33,7 +33,7 @@ import MessagePathInput, {
   getModifierNameAutocomplete,
   getModifierResultFieldAutocomplete,
 } from "./MessagePathInput";
-import { messagePathStructures, traverseStructure } from "./messagePathsForDatatype";
+import { messagePathStructures } from "./messagePathsForDatatype";
 import { MessagePathInputBaseProps } from "./types";
 
 // Re-assignable mocks for tests
@@ -120,21 +120,15 @@ describe("modifier autocomplete", () => {
       frames,
     }: { supportsStreamModifiers?: boolean; frames?: string[] } = {},
   ) => {
-    const rosPath = parseMessagePath(path)!;
-    return getModifierNameAutocomplete(
-      path,
-      rosPath,
-      traverseStructure(structure, rosPath.messagePath),
-      { supportsStreamModifiers, frames },
-    );
+    return getModifierNameAutocomplete(path, structure, { supportsStreamModifiers, frames });
   };
 
   it("offers the known frames for a position", () => {
     expect(
       nameAutocomplete("/t.position.@i", { frames: ["map", "odom"] })?.autocompleteItems,
-    ).toEqual(["norm", 'in("map")', 'in("odom")']);
+    ).toEqual(["norm()", 'in("map")', 'in("odom")']);
     // Without a frame in the message
-    expect(nameAutocomplete("/t.position.@i")?.autocompleteItems).toEqual(["norm"]);
+    expect(nameAutocomplete("/t.position.@i")?.autocompleteItems).toEqual(["norm()"]);
     expect(nameAutocomplete("/t.speed.@i", { frames: ["map"] })?.autocompleteItems).not.toContain(
       'in("map")',
     );
@@ -142,28 +136,38 @@ describe("modifier autocomplete", () => {
 
   it("suggests modifier names that apply to the value", () => {
     expect(nameAutocomplete("/t.orientation.@r")).toEqual({
-      autocompleteItems: ["norm", "rpy", "ypr", "yrp"],
+      autocompleteItems: ["norm()", "rpy()", "ypr()", "yrp()"],
       autocompleteFilterText: "r",
-      autocompleteRange: { start: 16, end: 17 },
+      autocompleteRange: { start: 15, end: 17 },
     });
+    // Without the old `@`, too
+    expect(nameAutocomplete("/t.speed.ab")).toMatchObject({
+      autocompleteItems: expect.arrayContaining(["abs()"]),
+      autocompleteFilterText: "ab",
+      autocompleteRange: { start: 9, end: 11 },
+    });
+    // A message has fields as well, which are offered with its functions
+    expect(nameAutocomplete("/t.orientation.r")).toBeUndefined();
     expect(nameAutocomplete("/t.speed.@")?.autocompleteItems).toContain("mul(1)");
-    expect(nameAutocomplete("/t.speed.@")?.autocompleteItems).not.toContain("delta");
+    expect(nameAutocomplete("/t.speed.@")?.autocompleteItems).not.toContain("delta()");
     expect(
       nameAutocomplete("/t.speed.@", { supportsStreamModifiers: true })?.autocompleteItems,
-    ).toContain("delta");
-    // Complete modifiers need no suggestions
-    expect(nameAutocomplete("/t.speed.@abs")).toBeUndefined();
+    ).toContain("delta()");
     // Only scalar modifiers follow a time-series modifier
     const afterDelta = nameAutocomplete("/t.speed.@delta.@ab", { supportsStreamModifiers: true });
-    expect(afterDelta?.autocompleteItems).toContain("abs");
-    expect(afterDelta?.autocompleteItems).not.toContain("length");
-    expect(afterDelta?.autocompleteItems).not.toContain("delta");
+    expect(afterDelta?.autocompleteItems).toContain("abs()");
+    expect(afterDelta?.autocompleteItems).not.toContain("length()");
+    expect(afterDelta?.autocompleteItems).not.toContain("delta()");
     // Except for one more after unwrap
     const afterUnwrap = nameAutocomplete("/t.speed.@unwrap.@de", { supportsStreamModifiers: true });
-    expect(afterUnwrap?.autocompleteItems).toContain("derivative");
-    expect(afterUnwrap?.autocompleteItems).not.toContain("unwrap");
+    expect(afterUnwrap?.autocompleteItems).toContain("derivative()");
+    expect(afterUnwrap?.autocompleteItems).not.toContain("unwrap()");
     expect(afterDelta?.autocompleteFilterText).toBe("ab");
-    expect(nameAutocomplete("/t.speed.@delta.@abs")).toBeUndefined();
+    expect(nameAutocomplete("/t.speed.delta().ab")).toEqual({
+      ...afterDelta,
+      autocompleteItems: expect.arrayContaining(["abs()"]),
+      autocompleteRange: { start: 17, end: 19 },
+    });
   });
 
   it("suggests fields of a modifier result", () => {
@@ -516,10 +520,10 @@ describe("MessagePathInput Component", () => {
       ],
       ["/robot/io/status.status", "A value of type array can't be used here"],
       ["/robot/io/status.status[$i].name", "Unknown variable $i"],
-      ["/robot/io/status.status.@length", "Modifiers like .@abs are not supported here"],
+      ["/robot/io/status.status.@length", "Functions like .abs() are not supported here"],
       [
         "/robot/io/status.status[0].name.@delta",
-        "Time-series modifiers like .@delta are not supported here",
+        "Time-series functions like .delta() are not supported here",
       ],
     ])("explains the error in %s", (path, reason) => {
       expect(marked({ path })).toEqual({ state: "error", reason });
@@ -544,8 +548,14 @@ describe("MessagePathInput Component", () => {
               { name: "velocity", type: "float64" },
               { name: "frame", type: "string" },
               { name: "items", type: "item", isArray: true },
+              { name: "rotation", type: "quaternion" },
+              { name: "a b", type: "item" },
             ],
           },
+        ],
+        [
+          "quaternion",
+          { definitions: ["x", "y", "z", "w"].map((name) => ({ name, type: "float64" })) },
         ],
         [
           "item",
@@ -581,10 +591,10 @@ describe("MessagePathInput Component", () => {
       ["/odom.«velocty»", "«velocity»", "Did you mean .velocity?"],
       ["/odom.velocity - /state.«velocty»", "«velocity»", "Did you mean .velocity?"],
       ["/odom.«velocty» - /state.velocity", "«velocity»", "Did you mean .velocity?"],
-      ["/odom.velocity«.@derivitive»", "«.@derivative»", "Did you mean .@derivative?"],
-      ["(/odom.velocity - 1)«.@derivitive»", "«.@derivative»", "Did you mean .@derivative?"],
-      ["/odom.velocity«.@rond(2)» + 1", "«.@round(2)»", "Did you mean .@round(2)?"],
-      ["/odom.velocity.@delta«.@rond(2)»", "«.@round(2)»", "Did you mean .@round(2)?"],
+      ["/odom.velocity«.@derivitive»", "«.derivative()»", "Did you mean .derivative()?"],
+      ["(/odom.velocity - 1)«.@derivitive»", "«.derivative()»", "Did you mean .derivative()?"],
+      ["/odom.velocity«.@rond(2)» + 1", "«.round(2)»", "Did you mean .round(2)?"],
+      ["/odom.velocity.@delta«.@rond(2)»", "«.round(2)»", "Did you mean .round(2)?"],
       ["«/odmo».velocity", "«/odom»", "Did you mean /odom?"],
       ["/odom.velocity - «/satte».velocity", "«/state»", "Did you mean /state?"],
       ["/odom.items[:]{«lable»=='a'}.size", "«label»", "Did you mean label?"],
@@ -606,7 +616,6 @@ describe("MessagePathInput Component", () => {
       ["(/odom.velocity - 1).@add(/state.«velocty»)", "«velocity»", "Did you mean .velocity?"],
       ["/odom.velocity.@add(/state.«velocty») * 2", "«velocity»", "Did you mean .velocity?"],
       ["/odom.velocity.@delta.@add(/state.«velocty»)", "«velocity»", "Did you mean .velocity?"],
-      ["«abs(/odom.velocity)»", "«/odom.velocity.@abs»", "Did you mean /odom.velocity.@abs?"],
       ["«/Odom»", "«/odom»", "Did you mean /odom?"],
     ])("corrects only the wrong part of %s", async (marked, fixed, label) => {
       const path = marked.replaceAll(/[«»]/g, "");
@@ -780,6 +789,23 @@ describe("MessagePathInput Component", () => {
       expect(fixed).toBeGreaterThan(20);
     });
 
+    it("suggests what a closed call gives", () => {
+      openList("rpy(/odom.rotation).");
+      const options = screen.getAllByRole("option").map(({ textContent }) => textContent);
+      expect(options.slice(0, 3).map((text) => /^\w+/.exec(text)?.[0])).toEqual([
+        "roll",
+        "pitch",
+        "yaw",
+      ]);
+      expect(options.some((text) => text.startsWith("abs"))).toBe(false);
+    });
+
+    it("replaces only the function after a name in backticks", () => {
+      const { onChange } = openList("/odom{`a b`.size.ab<1}.velocity");
+      fireEvent.click(screen.getAllByRole("option")[0]!);
+      expect(onChange.mock.lastCall![0]).toBe("/odom{`a b`.size.abs()<1}.velocity");
+    });
+
     it("suggests functions after a group and selects their argument", async () => {
       const onChange = vi.fn();
       function Harness() {
@@ -805,7 +831,7 @@ describe("MessagePathInput Component", () => {
       expect(option!.textContent).toMatch(/^mul\(1\)/);
       fireEvent.click(option!);
 
-      expect(onChange).toHaveBeenLastCalledWith("(/odom.velocity - 1).@mul(1)");
+      expect(onChange).toHaveBeenLastCalledWith("(/odom.velocity - 1).mul(1)");
       await waitFor(() => {
         expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe("1");
       });
@@ -1015,7 +1041,7 @@ describe("MessagePathInput Component", () => {
 
       it("suggests functions in a filter", async () => {
         expect(await options("/lidar.points[:]{x.@ab}")).toEqual([
-          expect.stringMatching(/^absDistance from zero/),
+          expect.stringMatching(/^abs\(\)Distance from zero/),
         ]);
       });
 
@@ -1027,7 +1053,7 @@ describe("MessagePathInput Component", () => {
         fireEvent.click(input);
         fireEvent.focus(input);
         fireEvent.click((await screen.findAllByRole("option"))[0]!);
-        expect(onChange.mock.lastCall?.[0]).toMatch(/^\/lidar\.points\[:\]\{x\.@mul\(\d+\)<2\}$/);
+        expect(onChange.mock.lastCall?.[0]).toMatch(/^\/lidar\.points\[:\]\{x\.mul\(\d+\)<2\}$/);
       });
 
       it.each(["(/lidar.points[:]{z>1}).@length", "(/lidar.points[:]{z>1}).@length + 1"])(

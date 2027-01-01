@@ -46,10 +46,30 @@ function resolveEnumFilter(
   structureItem: MessagePathStructureItem | undefined,
   enumValues: EnumValues,
 ): MessagePathFilter {
-  const { constants = {} } = comparedField(filter, structureItem, enumValues);
+  const { item, constants = {} } = comparedField(filter, structureItem, enumValues);
   const entry = Object.entries(constants).find(([, name]) => name === filter.value);
   // An unknown name keeps `isEnum`, so the filter matches nothing, unless it is another field
-  return entry ? { ...filter, value: entry[0], isEnum: false } : filter;
+  return entry ? { ...filter, value: constantValue(entry[0], item), isEnum: false } : filter;
+}
+
+/** A constant as its field has it, as filters don't compare texts with numbers */
+function constantValue(
+  text: string,
+  item: MessagePathStructureItem | undefined,
+): bigint | number | string | boolean {
+  const type = item?.structureType === "primitive" ? item.primitiveType : undefined;
+  if (type === "string") {
+    return text;
+  }
+  if (type === "bool") {
+    return text === "true" || text === "1";
+  }
+  const number = Number(text);
+  return /^-?\d+$/.test(text) && !Number.isSafeInteger(number)
+    ? BigInt(text)
+    : Number.isNaN(number)
+      ? text
+      : number;
 }
 
 /** A bare word in a filter that is no constant of the field, so the filter matches nothing. */
@@ -112,14 +132,7 @@ function resolveFilter(
   if (!comparesFields) {
     return resolved;
   }
-  // Constants are resolved to text, which an expression doesn't compare with numbers
-  const withNumbers = mapFilterComparisons(resolved, (comparison) => {
-    const number = Number(comparison.value);
-    return comparison.isEnum === false && Number.isSafeInteger(number)
-      ? { ...comparison, value: number }
-      : comparison;
-  });
-  return filterOfExpression(filterToExpression(withNumbers), resolved);
+  return filterOfExpression(filterToExpression(resolved), resolved);
 }
 
 /**

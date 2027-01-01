@@ -9,6 +9,7 @@ import {
   applyStreamModifier,
   MessagePath,
   newStreamState,
+  shiftStreamX,
   STREAM_MODIFIERS,
   StreamState,
 } from "@digitalis/message-path";
@@ -59,7 +60,10 @@ type DeriveState = {
   sorted: Float64Array;
 };
 
-type StreamModifiers = Pick<MessagePath, "modifier" | "unwrapFirst" | "modifiersAfter">;
+type StreamModifiers = Pick<
+  MessagePath,
+  "modifier" | "unwrapFirst" | "modifiersAfter" | "mathAfter"
+>;
 
 type Derived = {
   key: string;
@@ -747,9 +751,9 @@ export class TimestampDatasetsBuilderImpl {
   }
 
   #streamModifiers(series: Series): Immutable<StreamModifiers> {
-    const { modifier, unwrapFirst, modifiersAfter } = series.config.parsed;
+    const { modifier, unwrapFirst, modifiersAfter, mathAfter } = series.config.parsed;
     return modifier != undefined && STREAM_MODIFIERS.includes(modifier)
-      ? { modifier, unwrapFirst, modifiersAfter }
+      ? { modifier, unwrapFirst, modifiersAfter, mathAfter }
       : {};
   }
 
@@ -767,7 +771,10 @@ export class TimestampDatasetsBuilderImpl {
       return series.points.y;
     }
 
-    const key = JSON.stringify([modifiers, smoothing, rollingFunction]) ?? "";
+    const key =
+      JSON.stringify([modifiers, smoothing, rollingFunction], (_key, value: unknown) =>
+        typeof value === "bigint" ? `${value}n` : value,
+      ) ?? "";
     const { points, fullLength } = series;
     let derived = series.derived;
     if (derived == undefined || derived.key !== key) {
@@ -1042,9 +1049,9 @@ export class TimestampDatasetsBuilderImpl {
           points.shiftX(action.delta);
           // the cached running state continues from the last derived row
           if (derived) {
-            derived.state.stream.prevX -= action.delta;
+            shiftStreamX(derived.state.stream, action.delta);
             if (derived.current) {
-              derived.current.state.stream.prevX -= action.delta;
+              shiftStreamX(derived.current.state.stream, action.delta);
               derived.current.groups.shiftX(action.delta);
             }
           }

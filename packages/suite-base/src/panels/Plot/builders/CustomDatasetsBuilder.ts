@@ -10,7 +10,7 @@ import * as _ from "lodash-es";
 
 import { pushAll } from "@digitalis/den/collection";
 import { ComlinkWrap } from "@digitalis/den/worker";
-import { MessagePath } from "@digitalis/message-path";
+import { constantPathValues, isConstantPath, MessagePath } from "@digitalis/message-path";
 import { Immutable, MessageEvent, Time } from "@digitalis/suite";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
@@ -281,7 +281,7 @@ function readSeriesItems(
 
 /**
  * Pairs x and y values read from the same message, by their index in that message. The x path must
- * be on the same topic as the y path; values from other topics have no message to pair with.
+ * be on the same topic as the y path, or a constant; values from other topics have no message to pair with.
  */
 export function readXYItems(
   events: Immutable<MessageEvent[]>,
@@ -290,7 +290,8 @@ export function readXYItems(
   topicArgs?: TopicArgIndex,
 ): ValueItem[] {
   const out: ValueItem[] = [];
-  if (xPath.topicName !== yPath.topicName) {
+  const constantX = isConstantPath(xPath) ? constantPathValues(xPath) : undefined;
+  if (!constantX && xPath.topicName !== yPath.topicName) {
     return out;
   }
   for (const event of events) {
@@ -298,7 +299,11 @@ export function readXYItems(
       continue;
     }
     const yItems = simpleGetMessagePathDataItems(event, yPath, topicArgs);
-    const xItems = simpleGetMessagePathDataItems(event, xPath, topicArgs);
+    // One constant is the x of every value
+    const xItems =
+      constantX?.length === 1
+        ? yItems.map(() => constantX[0])
+        : (constantX ?? simpleGetMessagePathDataItems(event, xPath, topicArgs));
     for (let i = 0; i < yItems.length && i < xItems.length; ++i) {
       const yDatum = resolveChartDatum(yItems[i]);
       const xDatum = resolveChartDatum(xItems[i]);

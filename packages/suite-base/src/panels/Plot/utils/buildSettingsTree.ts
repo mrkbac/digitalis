@@ -338,7 +338,7 @@ function xValueError(path: PlotPath, t: MakeSeriesNode["t"]): string | undefined
   }
   const xTopic = parseMessagePath(xValuePath)?.topicName;
   const yTopic = parseMessagePath(path.value)?.topicName;
-  return xTopic != undefined && yTopic != undefined && xTopic !== yTopic
+  return xTopic != undefined && xTopic !== "" && yTopic != undefined && xTopic !== yTopic
     ? t("xValueTopicError")
     : undefined;
 }

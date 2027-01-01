@@ -2487,6 +2487,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       camera.updateMatrixWorld();
     }
     this.pointRaster.skipped.clear();
+    this.pointRaster.restPixelRatio = this.ownerWindow.devicePixelRatio;
     this.pointRaster.prepare(camera);
     this.gl.render(this.#scene, camera);
 

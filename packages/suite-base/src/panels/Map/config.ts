@@ -430,7 +430,7 @@ function topicNode(
               value: style.headingPath ?? "",
               validTypes: PLOTABLE_ROS_TYPES,
               error: valuePathError(style.headingPath),
-              help: "A numeric field that turns the arrow, e.g. `/imu.orientation.@rpy.yaw`. Leave empty for the direction of travel.",
+              help: "A numeric field that turns the arrow, e.g. `/imu.orientation.rpy().yaw`. Leave empty for the direction of travel.",
             }
           : undefined,
       headingFormat:

@@ -268,8 +268,8 @@ describe("getMessagePathSearchItems", () => {
       {
         topic: { name: "foo with spaces", schemaName: "Foo" },
         suffix: { pathSuffix: ".num", type: "float64", isLeaf: true },
-        fullPath: `"foo with spaces".num`,
-        offset: `"foo with spaces"`.length,
+        fullPath: "`foo with spaces`.num",
+        offset: "`foo with spaces`".length,
       },
     ]);
   });

@@ -147,7 +147,7 @@ export const plot = {
     "Averages each point over the last N samples, or computes another function of them; empty turns it off.",
   orientationHelp: "Horizontal marks a Y value, vertical an X value.",
   playheadPositionHelp: "Where the playhead sits in the sliding window.",
-  referenceValueHelp: "The number at which the line is drawn.",
+  referenceValueHelp: "Where the line is drawn: a number, or a calculation like `$limit * 2`.",
   seriesAxisHelp: "Which Y axis the series is drawn against.",
   seriesHelp: "Each series is a message path, or a number drawn as a reference line.",
   seriesLabelHelp: "Name in the legend; empty uses the message path.",

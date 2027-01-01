@@ -73,7 +73,7 @@ describe(".@delay", () => {
 
     for (const input of [time, stamped, message("Log", { timestamp: time })]) {
       expect(modifierResultStructure(modifier, input)).toBeDefined();
-      expect(modifierSuggestions(input, { streamModifiers: false })).toContain("delay");
+      expect(modifierSuggestions(input, { streamModifiers: false })).toContain("delay()");
     }
     for (const input of [duration, number("float64"), message("Twist", { linear: stamped })]) {
       expect(modifierResultStructure(modifier, input)).toBeUndefined();

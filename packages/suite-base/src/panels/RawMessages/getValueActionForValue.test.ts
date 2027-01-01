@@ -428,7 +428,7 @@ describe("getStructureItemForPath", () => {
       ["my items", 0, "speed"],
     )!;
 
-    expect(paths.singleSlicePath).toBe(`."my items"[:]{id=='the "left" one'}.speed`);
+    expect(paths.singleSlicePath).toBe('.`my items`[:]{id=="the \\"left\\" one"}.speed');
     const message = { topic: "/t", receiveTime: { sec: 0, nsec: 0 }, message: rootValue };
     expect(
       simpleGetMessagePathDataItems(

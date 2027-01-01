@@ -977,7 +977,7 @@ describe("3D Renderer", () => {
     expect(renderer.getPixelRatio()).toBe(3);
 
     // When: the camera moves for a few frames
-    for (let frame = 0; frame < 4; frame++) {
+    for (let frame = 0; frame < 6; frame++) {
       renderer.emit("cameraMove", renderer);
       renderer.animationFrame(frame * 50);
       await Promise.resolve();
@@ -1017,7 +1017,7 @@ describe("3D Renderer", () => {
     });
 
     // When
-    for (let frame = 0; frame < 4; frame++) {
+    for (let frame = 0; frame < 6; frame++) {
       renderer.emit("cameraMove", renderer);
       renderer.animationFrame(frame * 50);
       await Promise.resolve();

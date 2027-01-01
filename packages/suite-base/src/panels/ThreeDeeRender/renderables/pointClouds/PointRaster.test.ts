@@ -4,7 +4,7 @@
 
 import * as THREE from "three/webgpu";
 
-import { PointRaster, splatsFootprints } from "./PointRaster";
+import { footprintRadius, PointRaster, splatsFootprints } from "./PointRaster";
 import { RasterPoints } from "./RasterPoints";
 import { TILE_WORDS, TileCuller } from "./TileCuller";
 
@@ -43,6 +43,38 @@ describe("splatsFootprints", () => {
     // 2 * (289 + 1.1M) = 2.2M splat taps vs 1920x1080 * 289 = 599M search taps
     const sets = [{ drawCount: 1 }, { drawCount: 1_100_000 }];
     expect(splatsFootprints(sets, [8, 0], 1920 * 1080)).toBe(true);
+  });
+});
+
+describe("footprintRadius", () => {
+  /** Share of a CSS pixel that a point covers */
+  const covered = (pointSize: number, ratio: number, restRatio: number) => {
+    const r = footprintRadius({ pointSize, square: false }, ratio, restRatio);
+    let pixels = 0;
+    for (let y = -20; y <= 20; y++) {
+      for (let x = -20; x <= 20; x++) {
+        pixels += x * x + y * y <= r * r ? 1 : 0;
+      }
+    }
+    return pixels / ratio ** 2;
+  };
+
+  it("is the plain radius at rest", () => {
+    expect(footprintRadius({ pointSize: 1.5, square: false }, 2, 2)).toBe(1.5);
+    expect(footprintRadius({ pointSize: 0.1, square: false }, 1, 1)).toBe(0.5);
+  });
+
+  it.each([
+    { pointSize: 1.5, rest: 2 },
+    { pointSize: 1.5, rest: 3 },
+    { pointSize: 2, rest: 2 },
+    { pointSize: 4, rest: 2 },
+  ])("covers about as much as at rest, never much less: %o", ({ pointSize, rest }) => {
+    for (let scale = 7 / 8; scale >= 1 / rest; scale -= 1 / 8) {
+      const share = covered(pointSize, rest * scale, rest) / covered(pointSize, rest, rest);
+      expect(share).toBeGreaterThan(0.7);
+      expect(share).toBeLessThan(2.3);
+    }
   });
 });
 

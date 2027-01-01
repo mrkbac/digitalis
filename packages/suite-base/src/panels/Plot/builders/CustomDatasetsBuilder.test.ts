@@ -857,6 +857,18 @@ describe("readXYItems", () => {
     ]);
   });
 
+  it("places every value at a constant x", () => {
+    const items = readXYItems(
+      [event({ ys: [10, 20] })],
+      unwrap(parseMessagePath("/pose.ys[:]")),
+      unwrap(parseMessagePath("2 * 4")),
+    );
+    expect(items.map(({ x, value }) => [x, value])).toEqual([
+      [8, 10],
+      [8, 20],
+    ]);
+  });
+
   it("reads nothing when x is on another topic", () => {
     // GIVEN x and y paths on different topics
     const events = [event({ x: 1, y: 2 })];
