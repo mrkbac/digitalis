@@ -19,6 +19,7 @@ describe("stateReducer with $variables", () => {
   it("applies variable changes made after the path was set", () => {
     let state: GaugeAndIndicatorState = {
       globalVariables: undefined,
+      transforms: undefined,
       path: "",
       parsedPath: undefined,
       latestMessage: undefined,

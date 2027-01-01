@@ -7,6 +7,7 @@ import {
   MessagePathPart,
   MessagePathStructureItem,
   modifierDocs,
+  modifierFrame,
 } from "@digitalis/message-path";
 
 /** Whether a filter compares nothing yet, like `{}` or `{key}`. */
@@ -19,13 +20,22 @@ export function isUnfinishedFilter(part: MessagePathPart): boolean {
   );
 }
 
+const isVariable = (arg: MessagePathModifier["args"][number]) =>
+  typeof arg === "object" && "variableName" in arg;
+
 /** What is missing after `.@` or `.@mul` */
-export function unfinishedModifierText({ name, repr }: MessagePathModifier): string | undefined {
+export function unfinishedModifierText({
+  name,
+  args,
+  repr,
+}: MessagePathModifier): string | undefined {
   if (repr === "") {
     return "Pick a function";
   }
   if (name === IN_FRAME) {
-    return "@in works only in the Filter and Computed fields of a point cloud in the 3D panel for now";
+    return modifierFrame({ name, args }) == undefined && !args.some(isVariable)
+      ? '@in needs the name of a frame in quotes, like @in("map")'
+      : "@in needs a position or a pose, in a message with a frame";
   }
   const examples = modifierDocs(name)?.suggest ?? [];
   return repr === name && examples.length > 0 && examples.every((example) => example.includes("("))

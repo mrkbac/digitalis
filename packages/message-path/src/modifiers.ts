@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { hasStampStructure, messageDelay } from "./delay";
+import { FrameTarget, valueInFrame } from "./frames";
 import {
   MessagePath,
   MessagePathModifier,
@@ -182,13 +183,13 @@ const TIME = defineModifiers<unknown>()({
   },
 });
 
-/** `.@in("map")`: a position in another frame. Needs transforms, so not every place can do it. */
+/** `.@in("map")`: a position in another frame. Needs transforms, see `FrameTarget`. */
 export const IN_FRAME = "in";
 
 const FRAMES = defineModifiers<unknown>()({
   [IN_FRAME]: {
-    help: "The position in another frame, at the time of the message. For now only for the points of a cloud in the 3D panel: in its Filter and Computed fields.",
-    example: '/lidar.points[:]{@in("map").z<3}',
+    help: "A position or a pose in another frame, at the time of the message.",
+    example: '/odom.pose.pose.@in("map").position',
     suggest: ['in("map")'],
   },
 });
@@ -201,6 +202,14 @@ export function modifierFrame({
   const [frame] = args;
   return name === IN_FRAME && args.length === 1 && typeof frame === "object" && "text" in frame
     ? frame.text
+    : undefined;
+}
+
+/** The filled in target of `.@in("map")` */
+export function modifierTarget({ name, args }: MessagePathModifier): FrameTarget | undefined {
+  const [frame] = args;
+  return name === IN_FRAME && args.length === 1 && typeof frame === "object" && "text" in frame
+    ? frame.target
     : undefined;
 }
 
@@ -605,6 +614,29 @@ function mapNumericStructure(
     : undefined;
 }
 
+/** What `.@in("map")` gives for a position or a pose */
+function structureInFrame(
+  input: MessagePathStructureItemMessage,
+): MessagePathStructureItemMessage | undefined {
+  const { position, orientation } = input.nextByName;
+  if (isPosition(input)) {
+    return POSITION_STRUCTURE;
+  }
+  return position?.structureType === "message" && isPosition(position) && orientation
+    ? { ...input, nextByName: { position: POSITION_STRUCTURE, orientation } }
+    : undefined;
+}
+
+function isPosition({ nextByName, isInFrame, datatype }: MessagePathStructureItemMessage): boolean {
+  return (
+    isInFrame === true ||
+    (["x", "y", "z"].every((name) => isNumericStructure(nextByName[name])) &&
+      nextByName.w == undefined &&
+      // In ROS a direction or speed, which doesn't move with the origin
+      !/^geometry_msgs\/(msg\/)?Vector3$/.test(datatype))
+  );
+}
+
 /**
  * Structure of a modifier's result, mirroring `applyModifier`. Returns undefined for unknown
  * modifiers and for modifiers that do not apply to `input`. An undefined `input` (unknown schema)
@@ -625,12 +657,10 @@ export function modifierResultStructure(
       : undefined;
   }
   if (name === IN_FRAME) {
-    return modifier.args.length === 1 &&
-      input?.structureType === "message" &&
-      input.isInFrame === true &&
-      (modifierFrame(modifier) != undefined || isVariableArg(modifier.args[0]!))
-      ? POSITION_STRUCTURE
-      : undefined;
+    const isFrame =
+      modifier.args.length === 1 &&
+      (modifierFrame(modifier) != undefined || isVariableArg(modifier.args[0]!));
+    return isFrame && input?.structureType === "message" ? structureInFrame(input) : undefined;
   }
   const isElementWise =
     (own(SCALAR, name) != undefined && !hasArgs) ||
@@ -674,6 +704,9 @@ export function modifierSuggestions(
       modifierResultStructure({ name, args: args != undefined ? [0] : [] }, input) != undefined
     );
   });
+  if (input?.structureType === "message" && structureInFrame(input)) {
+    result.push(`${IN_FRAME}("map")`);
+  }
   if (streamModifiers && (input == undefined || isNumericStructure(input))) {
     for (const modifier of STREAM_MODIFIERS) {
       result.push(modifier);
@@ -858,6 +891,10 @@ export function applyModifier(
   receiveTime?: ReceiveTime,
 ): unknown {
   const { name } = modifier;
+  if (name === IN_FRAME) {
+    const transform = modifierTarget(modifier)?.ofValue(value);
+    return transform && valueInFrame(value, transform);
+  }
   const args: number[] = [];
   for (const arg of modifier.args) {
     const resolved = resolveArg(value, arg, resolveTopicArg);

@@ -155,6 +155,7 @@ export function PieChart({ context }: PieChartProps): React.JSX.Element {
     latestMessage: undefined,
     latestMatchingQueriedData: undefined,
     pathParseError: undefined,
+    transforms: undefined,
     error: undefined,
   }));
 

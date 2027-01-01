@@ -21,7 +21,10 @@ import { filterMap } from "@digitalis/den/collection";
 import { useDeepMemo, useShallowMemo } from "@digitalis/hooks";
 import {
   applyModifier,
+  createFrameTarget,
+  enterMessage,
   forEachExpressionValue,
+  FrameTarget,
   IN_FRAME,
   filterMatches,
   isArrayLike,
@@ -39,15 +42,16 @@ import {
   MessagePathModifier,
   MessagePathModifierArg,
   MessagePathPart,
+  MessagePathTextArg,
   MessagePathVariable,
   messageField,
   selectPoints,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
-import useGlobalVariables, {
-  GlobalVariables,
-} from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { frameTransformsOf } from "@digitalis/suite-base/components/FrameTransforms/store";
+import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { usePathVariables } from "@digitalis/suite-base/hooks/usePathVariables";
 import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import {
@@ -81,8 +85,8 @@ export function useCachedGetMessagePathDataItems(
   topicArgs?: TopicArgIndex,
 ) => MessagePathDataItem[] | undefined {
   const { topics: providerTopics, datatypes } = PanelAPI.useDataSourceInfo();
-  const { globalVariables } = useGlobalVariables();
   const memoizedPaths = useShallowMemo(paths);
+  const globalVariables = usePathVariables(memoizedPaths);
 
   const parsedPaths = useMemo(() => {
     return filterMap(memoizedPaths, (path) => {
@@ -203,6 +207,17 @@ export function useCachedGetMessagePathDataItems(
 
 /** What replaces the variables in the parts of a path */
 function fillInFunctions(globalVariables: GlobalVariables) {
+  const transforms = frameTransformsOf(globalVariables);
+  // One for each frame, so a transform is looked up once for a message
+  const targets = new Map<string, FrameTarget>();
+  const fillInFrame = (frame: string): MessagePathTextArg => {
+    if (!transforms) {
+      return { text: frame };
+    }
+    const target = targets.get(frame) ?? createFrameTarget(frame, transforms);
+    targets.set(frame, target);
+    return { text: frame, target };
+  };
   const scalarOf = (name: string): number | string | boolean | undefined => {
     const value = globalVariables[name];
     return typeof value === "object" ? undefined : value;
@@ -213,13 +228,15 @@ function fillInFunctions(globalVariables: GlobalVariables) {
     return isNaN(value) ? unset : value;
   };
   const fillInArg = (name: string, arg: MessagePathModifierArg): MessagePathModifierArg => {
+    // The one function that takes a text
+    const isFrame = name === IN_FRAME;
+    if (isFrame && typeof arg === "object" && "text" in arg) {
+      return fillInFrame(arg.text);
+    }
     if (typeof arg !== "object" || !("variableName" in arg)) {
       return arg;
     }
-    // The one function that takes a text
-    return name === IN_FRAME
-      ? { text: String(scalarOf(arg.variableName) ?? "") }
-      : boundOf(arg, NaN);
+    return isFrame ? fillInFrame(String(scalarOf(arg.variableName) ?? "")) : boundOf(arg, NaN);
   };
   const fillInModifier = (modifier: MessagePathModifier): MessagePathModifier => ({
     ...modifier,
@@ -269,7 +286,7 @@ function fillInFunctions(globalVariables: GlobalVariables) {
         return { ...part, expression: mapExpression(part.expression, fillInNode) };
     }
   };
-  return { fillInModifier, fillInFilter, fillInPart };
+  return { fillInModifier, fillInFilter, fillInPart, targets };
 }
 
 /** `filter` with the values of its variables, for filters outside a path */
@@ -284,12 +301,13 @@ export function fillInGlobalVariablesInPath(
   rosPath: MessagePath,
   globalVariables: GlobalVariables,
 ): MessagePath {
-  const { fillInModifier, fillInPart } = fillInFunctions(globalVariables);
-  return {
+  const { fillInModifier, fillInPart, targets } = fillInFunctions(globalVariables);
+  const filledIn = {
     ...rosPath,
     messagePath: rosPath.messagePath.map(fillInPart),
     modifiersAfter: rosPath.modifiersAfter?.map(fillInModifier),
   };
+  return targets.size > 0 ? { ...filledIn, frameTargets: [...targets.values()] } : filledIn;
 }
 
 /** `[:]{some_id==123}` for an array element with a field that is typically filtered on */
@@ -319,6 +337,7 @@ export function getMessagePathDataItems(
     return;
   }
 
+  enterMessage(filledInPath, message.message);
   const resolveTopicArg = topicArgs?.resolverFor(filledInPath, message.receiveTime);
   const receiveTime = message.recordedTime ?? message.receiveTime;
   const queriedData: MessagePathDataItem[] = [];

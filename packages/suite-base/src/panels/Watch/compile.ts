@@ -10,7 +10,7 @@ import {
 } from "@digitalis/message-path";
 import { traverseStructure } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import { resolveEnumNamesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/resolveEnumNames";
-import { stringifyMessagePath } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
+import { filledInPathKey } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
@@ -156,7 +156,7 @@ export function compileRows(
       schema.enumValues,
       schema.schemaNames.get(filled.topicName),
     );
-    compiled.push({ id: row.id, path, key: stringifyMessagePath(path) });
+    compiled.push({ id: row.id, path, key: filledInPathKey(path) });
     const names = enumNamesForPath(path, schema);
     if (names) {
       enumNames.set(row.id, names);

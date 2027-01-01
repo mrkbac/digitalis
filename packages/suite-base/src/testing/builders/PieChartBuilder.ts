@@ -40,6 +40,7 @@ export default class PieChartBuilder {
       latestMatchingQueriedData: this.float32Array(),
       error: undefined,
       pathParseError: undefined,
+      transforms: undefined,
       topicArgs: new TopicArgIndex(),
     });
   }

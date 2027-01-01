@@ -12,6 +12,7 @@ import {
   isFilterVariable,
   onlyModifiers,
 } from "./filterMatches";
+import type { FrameTarget } from "./frames";
 import {
   applyModifier,
   fieldsFunction,
@@ -19,6 +20,7 @@ import {
   FLOAT64_STRUCTURE,
   modifierFrame,
   modifierResultStructure,
+  modifierTarget,
   numberFunction,
 } from "./modifiers";
 import { expressionNodes, expressionPaths, isCondition } from "./parseMessagePath";
@@ -357,7 +359,7 @@ function layoutInFrame(layout: PointLayout, rows: ArrayLike<number>): PointLayou
  */
 export function comparisonInFrame(
   comparison: MessagePathFilter,
-): { frame: string; comparison: MessagePathFilter } | undefined {
+): { frame: string; target?: FrameTarget; comparison: MessagePathFilter } | undefined {
   const [first, ...rest] = comparison.modifiers ?? [];
   const frame =
     first?.type === "modifier" && comparison.path.length === 0 ? modifierFrame(first) : undefined;
@@ -369,12 +371,21 @@ export function comparisonInFrame(
   const modifiers = rest.slice(fields.length);
   return {
     frame,
+    target: first?.type === "modifier" ? modifierTarget(first) : undefined,
     comparison: {
       ...comparison,
       path: fields.map(({ name }) => name),
       modifiers: modifiers.length > 0 ? modifiers : undefined,
     },
   };
+}
+
+/** From `frames`, or else for the message that a path is evaluated for */
+function rowsToFrame(
+  { frame, target }: { frame: string; target?: FrameTarget },
+  frames: PointFrames | undefined,
+): ArrayLike<number> | undefined {
+  return frames ? frames.get(frame) : target?.ofPoints()?.rows;
 }
 
 /** The frames that `filters` compare in, besides the cloud's own */
@@ -1023,7 +1034,7 @@ function comparisonNumbers(
   frames: PointFrames | undefined,
 ): FillBlock | undefined {
   const inFrame = comparisonInFrame(comparison);
-  const rows = inFrame && frames?.get(inFrame.frame);
+  const rows = inFrame && rowsToFrame(inFrame, frames);
   if (inFrame && !rows) {
     return undefined;
   }
@@ -1253,8 +1264,15 @@ function partNumbers(
   const { start = 0, end = Infinity, filters = [] } = part ?? {};
   const { first, last } = sliceIndexRange(start, end, layout.count);
   const selection = new PointSelection(layout).select(first, last, filters, frames);
-  const numbers = pointNumbers(layout, comparison, { frames });
-  return Float64Array.from({ length: selection.length }, (_, i) => numbers[selection.indexAt(i)]!);
+  if (selection.length === 0) {
+    return new Float64Array();
+  }
+  const count = last - first + 1;
+  const numbers = pointNumbers(layout, comparison, { first, count, frames });
+  return Float64Array.from(
+    { length: selection.length },
+    (_, i) => numbers[selection.indexAt(i) - first]!,
+  );
 }
 
 /** The points for which `node` is true */
@@ -1354,7 +1372,7 @@ export function pointFilterMask(
   }
   const inFrame = comparisonInFrame(filter);
   if (inFrame) {
-    const rows = frames?.get(inFrame.frame);
+    const rows = rowsToFrame(inFrame, frames);
     const placed = rows ? layoutInFrame(layout, rows) : { ...layout, columns: new Map() };
     return pointFilterMask(placed, inFrame.comparison);
   }

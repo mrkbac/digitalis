@@ -14,6 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import type { FrameTarget } from "./frames";
+
 export type PrimitiveType =
   | "bool"
   | "int8"
@@ -113,7 +115,11 @@ export type MessagePathTopicArg = {
 };
 
 /** A text in quotes, e.g. the frame in `.@in("map")` */
-export type MessagePathTextArg = { text: string };
+export type MessagePathTextArg = {
+  text: string;
+  /** Where the transforms to that frame come from, once filled in like a variable */
+  target?: FrameTarget;
+};
 
 /**
  * A modifier argument: a number, a text, a field path relative to the modified value, a variable,
@@ -222,6 +228,8 @@ export type MessagePath = {
   unwrapFirst?: true;
   /** Scalar modifiers applied to the result of `modifier`, e.g. `.@abs` in `.@derivative.@abs` */
   modifiersAfter?: readonly MessagePathModifier[];
+  /** The `target`s of its `.@in("map")`, see `enterMessage` */
+  frameTargets?: readonly FrameTarget[];
 };
 
 // "Structure items" are a more useful version of `datatypes`. They can be

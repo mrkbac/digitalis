@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessagePath } from "@digitalis/message-path";
+import { FrameTransforms, MessagePath } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
@@ -11,8 +11,12 @@ export type GaugeAndIndicatorState = {
   globalVariables: GlobalVariables | undefined;
   latestMatchingQueriedData: unknown;
   latestMessage: MessageEvent | undefined;
+  /** Newer than `latestMessage`, but without a value: maybe its transform is not known yet */
+  messageWithoutValue?: MessageEvent;
   parsedPath: MessagePath | undefined;
   path: string;
+  /** For `.@in("map")`, see useFrameTransforms */
+  transforms: FrameTransforms | undefined;
   /** Values of other topics' fields the path reads as modifier arguments */
   topicArgs: TopicArgIndex;
 };
@@ -20,6 +24,7 @@ export type GaugeAndIndicatorState = {
 export type FrameAction = { type: "frame"; messages: readonly MessageEvent[] };
 export type PathAction = { type: "path"; path: string };
 export type SeekAction = { type: "seek" };
+export type TransformsAction = { type: "transforms"; transforms: FrameTransforms | undefined };
 export type UpdateGlobalVariablesAction = {
   type: "updateGlobalVariables";
   globalVariables: GlobalVariables;
@@ -28,6 +33,7 @@ export type GaugeAndIndicatorAction =
   | FrameAction
   | PathAction
   | SeekAction
+  | TransformsAction
   | UpdateGlobalVariablesAction;
 
 export type DeltaMarkerSeriesValue = {

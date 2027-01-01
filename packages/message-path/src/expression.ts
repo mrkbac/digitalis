@@ -8,10 +8,12 @@ import {
   filterComparisons,
   type GetField,
 } from "./filterMatches";
+import { enterMessage } from "./frames";
 import {
   applyModifier,
   DELAY,
   FLOAT64_STRUCTURE,
+  IN_FRAME,
   isArrayReducer,
   isTopicArg,
   modifierResultStructure,
@@ -169,6 +171,19 @@ function structureAfterModifiers(
   return { structure: item };
 }
 
+/** Whether there is a `.@in("map")` in `parts` */
+function usesFrames(parts: readonly MessagePathPart[]): boolean {
+  return parts.some((part) => {
+    if (part.type === "filter") {
+      const steps = filterComparisons(part).flatMap(({ modifiers = [] }) => modifiers);
+      return usesFrames([...steps, ...(part.expression ? expressionParts(part.expression) : [])]);
+    }
+    return part.type === "expression"
+      ? usesFrames(expressionParts(part.expression))
+      : part.type === "modifier" && part.name === IN_FRAME;
+  });
+}
+
 /**
  * Fields of the message `path` reads at the top level, e.g. `["a", "b"]` for `/t.a.x` with a filter
  * on `b` or for `/t.a.x - /t.b`. Undefined if it reads the whole message (it, or an operand, has no
@@ -240,7 +255,8 @@ export function topLevelFields(
         return true;
     }
   };
-  return visitParts(path.messagePath) ? [...fields] : undefined;
+  // `.@in("map")` also reads the frame and time
+  return !usesFrames(path.messagePath) && visitParts(path.messagePath) ? [...fields] : undefined;
 }
 
 /** Plain fields of other topics an expression on `topicName` reads, e.g. `/b.x` in `/a.x - /b.x` */
@@ -815,11 +831,12 @@ export function evaluateExpression(
 
 /** The values `path` selects in a message on its topic; global variables must be filled in. */
 export function messagePathValues(
-  path: Pick<MessagePath, "topicName" | "messagePath">,
+  path: Pick<MessagePath, "topicName" | "messagePath" | "frameTargets">,
   message: unknown,
   resolveTopicArg?: ResolveTopicArg,
   receiveTime?: ReceiveTime,
 ): unknown[] {
+  enterMessage(path, message);
   const values: unknown[] = [];
   if (path.messagePath[0]?.type === "expression") {
     forEachExpressionValue(path, message, resolveTopicArg, receiveTime, (value) => {

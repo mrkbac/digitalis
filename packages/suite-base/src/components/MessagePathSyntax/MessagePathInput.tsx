@@ -24,6 +24,7 @@ import {
   quoteTopicNameIfNeeded,
   parseMessagePath,
   FLOAT64_STRUCTURE,
+  IN_FRAME,
   MessagePath,
   MessagePathFilter,
   MessagePathModifier,
@@ -40,6 +41,7 @@ import {
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { Autocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
 import { IAutocomplete } from "@digitalis/suite-base/components/Autocomplete/types";
+import { useKnownFrames } from "@digitalis/suite-base/components/FrameTransforms/store";
 import classes from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput.module.css";
 import {
   checkExpressionPath,
@@ -65,6 +67,7 @@ import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 import { HighlightedMessagePath } from "./HighlightedMessagePath";
 import { ModifierSuggestion } from "./ModifierSuggestion";
 import {
+  hasFrame,
   modifierFix,
   traversalProblem,
   traverseStructure,
@@ -253,7 +256,14 @@ export function getModifierNameAutocomplete(
   path: string,
   rosPath: MessagePath,
   traversal: StructureTraversalResult | undefined,
-  { supportsStreamModifiers }: { supportsStreamModifiers: boolean },
+  {
+    supportsStreamModifiers,
+    frames = [],
+  }: {
+    supportsStreamModifiers: boolean;
+    /** The frames to offer for `.@in` */
+    frames?: readonly string[];
+  },
 ): AutocompleteState | undefined {
   if (rosPath.modifier != undefined) {
     // Only scalar modifiers may follow a time-series modifier, e.g. `/topic.x.@derivative.@ab`,
@@ -282,7 +292,9 @@ export function getModifierNameAutocomplete(
   return {
     autocompleteItems: modifierSuggestions(traversal.structureItem, {
       streamModifiers: supportsStreamModifiers,
-    }),
+    }).flatMap((name) =>
+      name.startsWith(`${IN_FRAME}(`) ? frames.map((frame) => `${IN_FRAME}("${frame}")`) : [name],
+    ),
     autocompleteFilterText: path.slice(start),
     autocompleteRange: { start, end: path.length },
   };
@@ -499,6 +511,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     [path, operandStart, structureItemsByPath, validTypes, onChangeProp],
   );
 
+  const knownFrames = useKnownFrames();
   const rosPath = useMemo(() => parseMessagePath(operandPath), [operandPath]);
 
   // Fields of other topics than the first take single indexes only: `/b.values[0]`, not `[:]`
@@ -728,7 +741,10 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         operandPath,
         rosPath,
         structureTraversalResult,
-        { supportsStreamModifiers },
+        {
+          supportsStreamModifiers,
+          frames: !hasFrame(structure) ? [] : knownFrames.length > 0 ? knownFrames : ["map"],
+        },
       );
       if (modifierNames) {
         return { ...modifierNames, isModifierNames: true };
@@ -816,6 +832,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     operandNoMultiSlices,
     globalVariables,
     supportsStreamModifiers,
+    knownFrames,
   ]);
   const { autocompleteItems, autocompleteFilterText } = operandAutocomplete;
   const autocompleteRange = useMemo(
