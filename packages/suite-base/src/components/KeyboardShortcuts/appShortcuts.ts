@@ -67,6 +67,12 @@ export const PLAYBACK_SHORTCUTS = [
   },
   { id: "playback.seekStart", titleKey: "seekStart", keys: [{ key: "Home" }] },
   { id: "playback.seekEnd", titleKey: "seekEnd", keys: [{ key: "End" }] },
+  { id: "playback.goTo", titleKey: "goTo", keys: [{ key: "g", mod: true, shift: false }] },
+  {
+    id: "playback.goToPrevious",
+    titleKey: "goToPrevious",
+    keys: [{ key: "g", mod: true, shift: true }],
+  },
   { id: "playback.trimIn", titleKey: "trimIn", keys: [{ key: "i" }] },
   { id: "playback.trimOut", titleKey: "trimOut", keys: [{ key: "o" }] },
 ] as const satisfies readonly KeyboardShortcut[];

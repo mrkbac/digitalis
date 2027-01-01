@@ -67,6 +67,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   rawMessagesCopyMessage: "Copies the whole message as JSON.",
   rawMessagesDragValue: "Grip shown next to a hovered field: carries its path to another panel.",
   rawMessagesCopyValue: "Copies the value as JSON.",
+  rawMessagesGoTo:
+    "Opens **Go to** with this field: finds the next or previous message with a value, e.g. `> 80`.",
   rawMessagesFilter: "Rewrites the path to keep only array items with this value.",
   rawMessagesPlotLine: "Adds the value to the Plot panel next to this one.",
   rawMessagesPlotScatter:

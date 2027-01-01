@@ -37,6 +37,8 @@ export const keyboardShortcuts = {
   previousTopicMessage: "Previous message on the topic selected in the Topics list",
   seekStart: "Jump to start",
   seekEnd: "Jump to end",
+  goTo: "Go to a time or value, then to the next match",
+  goToPrevious: "Go to the previous match (while Go to is open)",
   trimIn: "Set trim start at playhead (while trimming)",
   trimOut: "Set trim end at playhead (while trimming)",
 

@@ -441,7 +441,8 @@ export function Autocomplete<
         }
         return;
       case "Escape":
-        if (isPopupOpen) {
+        // Open without anything to show, it doesn't take the key from what is around it
+        if (isListShown || isStatusShown) {
           // Not also the dialog around it
           event.preventDefault();
           event.stopPropagation();

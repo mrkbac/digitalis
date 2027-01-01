@@ -51,6 +51,7 @@ import {
 import type { StartHandle } from "@digitalis/suite-base/components/DataSourceDialog/Start";
 import DocumentDropListener from "@digitalis/suite-base/components/DocumentDropListener";
 import { EventsList } from "@digitalis/suite-base/components/EventsList";
+import { GoToHost } from "@digitalis/suite-base/components/GoTo/GoToHost";
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { KeyboardShortcuts } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
@@ -1189,6 +1190,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             )}
           </div>
         </Sidebars>
+        {play && pause && seek && <GoToHost play={playUntil} pause={pause} seek={seek} />}
         {/* A narrow window's panel tabs: below the sidebars, which cover the panels only, so another
             panel is one tap away. The Open screen has no panels to switch. */}
         <div ref={setPanelBar} className={classes.panelBar} hidden={dataSourceDialog.open} />
